@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local LLM for G2</title></head>
+<body style="font-family:sans-serif;padding:12px">
+<h3>Local LLM for G2</h3>
+<p id="st">Starting...</p>
+<p>Click the touchpad (or the button) to start listening, click again to send.</p>
+<button id="b">Talk</button>
+<input id="q" placeholder="or type a question" style="width:60%"><button id="s">Ask</button>
+<script type="module">
+import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList } from './sdk.js';
+
+const BRIDGE = location.origin;            // this page is served by the bridge
+const st = (t) => { document.getElementById('st').textContent = t; console.log('[app]', t); };
+const bridge = await waitForEvenAppBridge();
+const TEXT = { containerID: 1, containerName: 'main' };
+
+const ok = await bridge.createStartUpPageContainer({
+  containerTotalNum: 1,
+  textObject: [{ xPosition: 8, yPosition: 8, width: 560, height: 272, ...TEXT, content: 'Local LLM ready. Tap to talk.', isEventCapture: 1 }],
+});
+console.log('[app] startup page result', ok);
+
+const show = async (content) => {
+  const r = await bridge.textContainerUpgrade({ ...TEXT, content: content.slice(0, 900) });
+  console.log('[app] display <-', JSON.stringify(content), r);
+};
+
+let listening = false, chunks = [], bytes = 0, busy = false;
+
+bridge.onEvenHubEvent(async (ev) => {
+  if (ev.audioEvent && listening) {
+    const pcm = ev.audioEvent.audioPcm;
+    chunks.push(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm));
+    bytes += pcm.length;
+    return;
+  }
+  const t = ev.textEvent || ev.sysEvent || ev.listEvent;
+  // a click arrives with eventType 0, which the host may leave out entirely
+  if (t && (t.eventType ?? OsEventTypeList.CLICK_EVENT) === OsEventTypeList.CLICK_EVENT) toggle();
+});
+
+async function toggle() {
+  if (busy) return;
+  if (!listening) {
+    chunks = []; bytes = 0; listening = true;
+    const r = await bridge.audioControl(true, AudioInputSource.Glasses);
+    st('listening, mic=' + r); await show('Listening... tap to send');
+    return;
+  }
+  listening = false; busy = true;
+  await bridge.audioControl(false);
+  const pcm = new Uint8Array(bytes); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
+  st(`sending ${bytes} bytes of audio`); await show('Thinking...');
+  try {
+    const r = await (await fetch(BRIDGE + '/ask-audio', { method: 'POST', body: pcm })).json();
+    if (r.error) throw new Error(r.error);
+    await show(`Q: ${r.heard}\n\n${r.reply}`); st('heard: ' + r.heard + ' | reply: ' + r.reply);
+  } catch (e) { await show('Error: ' + e.message); st('error ' + e.message); }
+  busy = false;
+}
+
+async function askText(text) {
+  await show('Thinking...');
+  const r = await (await fetch(BRIDGE + '/ask-text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json();
+  await show(r.error ? 'Error: ' + r.error : `Q: ${text}\n\n${r.reply}`); st('reply: ' + (r.reply || r.error));
+}
+document.getElementById('b').onclick = toggle;
+document.getElementById('s').onclick = () => askText(document.getElementById('q').value);
+window.askText = askText; window.toggleMic = toggle;
+st('ready');
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "g2-local-llm-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lets Even Realities G2 glasses talk to a local OpenAI-compatible model such as LM Studio",
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "@evenrealities/even_hub_sdk": "0.0.16" },
+  "devDependencies": { "@evenrealities/evenhub-simulator": "0.9.5", "@evenrealities/evenhub-cli": "*" }
+}
