@@ -166,7 +166,7 @@ function startBuild(request, id = '') {
         name: appName(html, before?.name || want), request: before?.request || want,
         changes: [...(before?.changes || []), ...(before ? [want] : [])].slice(-20),
         model, created: before?.created || now, updated: now,
-      }, html);
+      }, html, Boolean(before));                                          // a change keeps the earlier version, for Undo
       jobs.delete(job.id);
       log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, `| "${want}"`);
     } catch (e) {
@@ -181,10 +181,10 @@ function startBuild(request, id = '') {
 
 /** The apps for the screen: those being built first, then the saved ones, newest first. */
 function appList() {
-  const saved = appStore.list().map(({ id, name, request, model, created, updated }) => {
+  const saved = appStore.list().map(({ id, name, request, model, created, updated, canUndo }) => {
     const job = jobs.get(id);
     return {
-      id, name, request, model, created, updated, state: job?.state === 'building' ? 'changing' : 'ready',
+      id, name, request, model, created, updated, canUndo, state: job?.state === 'building' ? 'changing' : 'ready',
       ...(job?.state === 'building' ? { written: job.written } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
     };
   });
@@ -464,7 +464,7 @@ async function pcOnly(req, res, route, query) {
     if (route === 'apps') return json(res, 200, { apps: appList() });
     return false;
   }
-  const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open))?$/);
+  const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
   if (req.method !== 'POST' || !(app || ['settings', 'simulator', 'start-lm-studio'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
@@ -474,6 +474,13 @@ async function pcOnly(req, res, route, query) {
     if (what === 'open') {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
       return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });
+    }
+    if (what === 'undo') {
+      if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is being changed right now. Undo when that is done.'), { status: 409 });
+      appStore.get(id);
+      appStore.undo(id);
+      jobs.delete(id);
+      return json(res, 200, { ok: true });
     }
     if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is still being built. Delete it when that is done.'), { status: 409 });
     jobs.delete(id);

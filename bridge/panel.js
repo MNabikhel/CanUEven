@@ -222,6 +222,8 @@ function drawApps() {
   const list = $('app-list');
   list.innerHTML = '';
   $('app-none').hidden = apps.length > 0;
+  const open = openApp && apps.find((a) => a.id === openApp.id);
+  $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
   for (const a of apps) {
     const li = el('li', a.state);
     const detail = el('span', `detail${a.error ? ' bad' : ''}${a.state === 'building' || a.state === 'changing' ? ' busy' : ''}`, appStatus(a));
@@ -283,7 +285,7 @@ async function showApp(id) {
   frame = Object.assign(document.createElement('iframe'), { title: a.name, referrerPolicy: 'no-referrer' });
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.src = url;
-  frame.onload = () => frame?.focus();
+  frame.onload = () => frame?.focus({ preventScroll: true });
   $('frame-holder').append(frame);
   openApp = a; lastError = '';
   $('player-name').textContent = a.name;
@@ -319,6 +321,20 @@ async function change(request) {
 $('app-change-go').onclick = () => change($('app-change').value);
 $('app-change').onkeydown = (e) => { if (e.key === 'Enter') change($('app-change').value); };
 $('player-fix').onclick = () => change(`Fix this error, which happens when the app runs: ${lastError}`);
+
+// a change made it worse: go back to the version before it
+$('player-undo').onclick = async () => {
+  if (!openApp) return;
+  const id = openApp.id;
+  $('player-undo').disabled = true;
+  try {
+    await post(`apps/${id}/undo`);
+    await refreshApps();
+    await showApp(id);
+    note('player-note', 'The last change is undone.', 'good');
+  } catch (e) { note('player-note', e.message, 'bad'); }
+  $('player-undo').disabled = false;
+};
 
 async function removeApp(a) {
   try {

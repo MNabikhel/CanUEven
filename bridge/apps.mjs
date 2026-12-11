@@ -28,11 +28,38 @@ export const BUILDER = [
   '- Everything is in that one file: CSS in a <style> tag, JavaScript in a <script> tag.',
   '- It runs in a locked frame with no network. Load nothing: no libraries, images, fonts, sounds or links from the internet, and no fetch calls. Draw with CSS, canvas or inline SVG.',
   '- These do not work in the frame, so do not use them: localStorage, sessionStorage, cookies, alert, prompt, confirm, pop-ups, downloads, forms that submit, links to other pages.',
-  '- Fill the whole window and adapt when it is resized. It is often about 840 by 520 pixels.',
-  '- It must work with the keyboard and with the mouse. For a game: show the controls on screen, keep score, and let the player start again without reloading the page.',
+  '- It must fill the whole window, whatever its size (often about 840 by 520 pixels), and adapt when the window is resized. Nothing may overlap.',
+  '- It must work with the keyboard and with the mouse. For a game: keep score, show the controls, and let the player start again without reloading the page.',
   '- Give it a short <title>: the name of the app.',
   '- Keep it small and complete: working code only, no placeholders.',
   "- Write the app's words in the language of the request.",
+  '',
+  'For a game, start from this skeleton. Its canvas fills the window. Draw everything on the canvas, the score and the controls included, with sizes and speeds worked out from canvas.width and canvas.height:',
+  '',
+  '<!doctype html>',
+  '<html>',
+  '<head>',
+  '<meta charset="utf-8">',
+  '<title>Name of the game</title>',
+  '<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #111; } canvas { display: block; }</style>',
+  '</head>',
+  '<body>',
+  '<canvas id="game"></canvas>',
+  '<script>',
+  "const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');",
+  'function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }',
+  "addEventListener('resize', resize);",
+  'resize();',
+  'const keys = {};',
+  "addEventListener('keydown', (e) => { keys[e.key] = true; e.preventDefault(); });",
+  "addEventListener('keyup', (e) => { keys[e.key] = false; });",
+  'function update() { /* move things */ }',
+  'function draw() { /* clear the canvas, then draw everything */ }',
+  'function frame() { update(); draw(); requestAnimationFrame(frame); }',
+  'requestAnimationFrame(frame);',
+  '</script>',
+  '</body>',
+  '</html>',
 ].join('\n');
 
 /** The conversation for a build, or for a change to an app that exists. */
@@ -126,8 +153,9 @@ export function makeStore(dir) {
     fs.writeFileSync(`${target}.tmp`, text, { mode: 0o600 });
     fs.renameSync(`${target}.tmp`, target);
   };
+  const earlier = (id) => ['html', 'json'].every((ext) => fs.existsSync(file(id, `prev.${ext}`)));
   function get(id) {
-    try { return { id, ...JSON.parse(fs.readFileSync(file(id, 'json'), 'utf8')) }; } catch { throw missing(); }
+    try { return { id, ...JSON.parse(fs.readFileSync(file(id, 'json'), 'utf8')), canUndo: earlier(id) }; } catch { throw missing(); }
   }
   return {
     get,
@@ -138,12 +166,19 @@ export function makeStore(dir) {
       return names.filter((n) => /^[a-f0-9]{12}\.json$/.test(n)).map((n) => { try { return get(n.slice(0, 12)); } catch { return null; } })
         .filter(Boolean).sort((a, b) => (b.updated || 0) - (a.updated || 0));
     },
-    save(id, meta, html) {
+    /** keep: set the version there is now aside first, so that a change can be undone. */
+    save(id, meta, html, keep = false) {
+      if (keep) for (const ext of ['html', 'json']) write(file(id, `prev.${ext}`), fs.readFileSync(file(id, ext), 'utf8'));
       write(file(id, 'html'), html);
       write(file(id, 'json'), JSON.stringify(meta, null, 1));
     },
+    /** Go back to the version from before the last change. */
+    undo(id) {
+      if (!earlier(id)) throw Object.assign(new Error('There is no earlier version to go back to.'), { status: 409 });
+      for (const ext of ['html', 'json']) fs.renameSync(file(id, `prev.${ext}`), file(id, ext));
+    },
     remove(id) {
-      for (const ext of ['html', 'json']) fs.rmSync(file(id, ext), { force: true });
+      for (const ext of ['html', 'json', 'prev.html', 'prev.json']) fs.rmSync(file(id, ext), { force: true });
     },
   };
 }

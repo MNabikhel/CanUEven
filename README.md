@@ -14,6 +14,7 @@ appears on the display.
 - [How it works](#how-it-works)
 - [Set it up, step by step](#set-it-up-step-by-step)
 - [The app's screens](#the-apps-screens)
+- [Apps the AI builds](#apps-the-ai-builds)
 - [When the phone is not on the same Wi-Fi](#when-the-phone-is-not-on-the-same-wi-fi)
 - [English and Mandarin](#english-and-mandarin)
 - [Use ChatGPT or Claude instead (cloud)](#use-chatgpt-or-claude-instead-cloud)
@@ -36,26 +37,25 @@ flowchart LR
   G["G2 glasses<br/>microphone, display, touchpad"]
   P["Even app on the phone<br/>shows the CanUEven page"]
   subgraph PC["Your computer (Mac or Windows)"]
-    direction TB
-    W["CanUEven window<br/>Home, Try it, Settings"]
     B["Bridge<br/>checks the key, keeps nothing"]
+    W["CanUEven window<br/>Home, Try it, Apps, Settings"]
     S["Speech-to-text<br/>Whisper, on this computer"]
     L["LM Studio<br/>the AI model"]
-    W --- B
-    B --> S
-    B --> L
   end
   C["OpenAI or Anthropic<br/>only if you choose it in Settings"]
   G <-- "Bluetooth" --> P
-  P <-- "Wi-Fi or VPN, with a secret key" --> B
-  B -. "optional, off by default" .-> C
+  P <-- "Wi-Fi or VPN,<br/>with a secret key" --> B
+  B --> S
+  B --> L
+  B --- W
+  B -. "optional,<br/>off by default" .-> C
 ```
 
 | Part | Runs on | What it does |
 | --- | --- | --- |
 | G2 glasses | The wearer | Record the question, show the answer. |
 | Even app | The phone | Connects to the glasses over Bluetooth. Opens the CanUEven page when it scans the code, and passes sound and text between the glasses and the computer. |
-| CanUEven window | Your computer | The app you see. **Home** shows what is running and the code for the phone, **Try it** asks a question without glasses, **Settings** changes the model, language and connection. |
+| CanUEven window | Your computer | The app you see. **Home** shows what is running and the code for the phone, **Try it** asks a question without glasses, **Apps** holds the small apps the AI builds for you, **Settings** changes the model, language and connection. |
 | Bridge | Your computer, inside CanUEven | A small web server (port 8787). It hands the page to the phone, checks the secret key on every request, and carries the question to the model and the answer back. It stores nothing. |
 | Speech-to-text | Your computer, inside CanUEven | Turns the recording into text with a Whisper model. English and Mandarin. |
 | LM Studio | The same computer | Runs the AI model. CanUEven talks to it at `127.0.0.1:1234`, so LM Studio never has to be reachable from the network. |
@@ -207,6 +207,9 @@ microphone, for trying speech without the real glasses.
 | --- | --- |
 | ![The Try it screen with a question and its answer](docs/app-try.png) | ![The simulator: the phone page on the left, the glasses display on the right](docs/simulator.png) |
 
+**Apps** is where the AI builds small apps and games for you: see
+[Apps the AI builds](#apps-the-ai-builds).
+
 **Settings** changes things while the app runs. Nothing needs restarting.
 
 ![The Settings screen](docs/app-settings.png)
@@ -219,6 +222,49 @@ microphone, for trying speech without the real glasses.
 | Write Chinese in | Simplified or Traditional characters |
 | Show the model's thinking | Shows a thinking model's reasoning on the glasses while it works, then wipes it and leaves only the answer |
 | Away from this Wi-Fi | An encrypted address for reaching the computer from anywhere |
+
+## Apps the AI builds
+
+Describe a small app or game in plain words and the model writes it: "a ping pong game
+for two players", "a tip calculator", "a timer for 25-minute work sessions".
+
+![The Apps screen with a ping pong game the model wrote](docs/app-apps.png)
+
+*A ping pong game written by Qwen2.5 Coder 7B in LM Studio, from "a ping pong game for two
+players". It plays, but it forgets the score after each point: expect small flaws like
+this from a model of that size.*
+
+| To | Do this |
+| --- | --- |
+| Build one on the computer | Open **Apps**, type what you want, press **Build it**. It opens by itself when it is done. |
+| Build one from the glasses | Say it: "create a ping pong game", or in Mandarin "做一个乒乓球游戏". Start with *create*, *make* or *build*, and name an *app*, *game* or *tool*. The glasses confirm, and the app turns up under **Apps** on the computer. |
+| Change one | Open it and type what should be different, for example "make the ball faster". |
+| Undo a change | **Undo the last change**, under the app, brings back the version from before the most recent change. |
+| Fix one | If an app's code fails, the screen says so and offers **Ask the AI to fix it**, which sends the error back to the model. |
+| Remove one | **Delete**, in the list. |
+
+What to expect:
+
+- **It runs on the computer.** An app is one page that opens inside the CanUEven window.
+  It does not run on the glasses themselves yet (see [What comes next](#what-comes-next)).
+- **The model matters a lot.** Writing a working game is much harder than answering a
+  question. Use a model made for writing code, about 7B or larger (for example Qwen2.5
+  Coder 7B), or a cloud model. Models of 1B to 2B usually produce something broken.
+- **Give the model room.** In LM Studio, set the model's context length to 8192 or more.
+  With the usual 4096, bigger apps and changes get cut off part-way.
+- **It takes a minute or two** on a recent Mac or a PC with a graphics chip. On a
+  computer without one it can take ten minutes or more. The Apps screen shows how far
+  the model is, and you can keep using the glasses meanwhile.
+
+What an app can and cannot do:
+
+- An app runs in a locked box. It **cannot use the internet or the network at all**, and
+  it cannot see your files, your settings, the bridge key, or the rest of the CanUEven
+  window. It only knows what you type or click inside it.
+- Apps, and the descriptions they were built from, are saved in `bridge/apps/` until you
+  delete them. This is the one place CanUEven keeps something you asked for.
+- With a cloud model, the description goes to that company like any question, and so
+  does the app's code when you ask for a change.
 
 ## When the phone is not on the same Wi-Fi
 
@@ -308,6 +354,7 @@ CanUEven completely, delete that folder.
 | --- | --- |
 | `bridge/node_modules/` | The app's parts and the program that draws its window |
 | `bridge/models/` | The speech model |
+| `bridge/apps/` | The apps the AI built for you |
 | `bridge/.local/` | The private copy of Node.js (if one was needed), the window's own data, and temporary files |
 | `bridge/.env` | Your settings, and a cloud API key if you added one |
 | `bridge/.bridge-token` | The secret key that is part of the code the phone scans |
@@ -340,6 +387,8 @@ Outside the folder, and not under CanUEven's control:
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings. |
 | Glasses: `I didn't hear anything` | Speak after `Listening...` appears, then tap. The microphone stops by itself after 30 seconds. |
 | The answer says the model used up its answer length while thinking | Use a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
+| An app "could not be built", or stops part-way | Use a larger model made for code, and raise the model's context length in LM Studio to 8192 or more. Then press **Try again**. |
+| An app opens but doesn't react to the keyboard | Click inside the app first. |
 | A cloud key is refused | Paste it again in Settings. Check that the account has billing set up. |
 | Answers are slow | Use a smaller model. The first question after a model loads is the slowest. |
 | Mandarin is heard as English, or the other way round | Choose a single language in Settings. |
@@ -360,6 +409,10 @@ The short version. The full description is in [docs/security.md](docs/security.m
   code, are served only to the computer CanUEven runs on, never to the phone or the network.
 - **Keeps nothing.** Questions, answers and sound are held in memory only. They are not
   logged and not written to disk. The conversation is forgotten after 10 idle minutes.
+  The one exception is an app you asked the AI to build: it is saved, with its
+  description, until you delete it.
+- **Built apps are boxed in.** An app the AI wrote cannot reach the network, your files,
+  the settings or the bridge key.
 - **Not encrypted on plain Wi-Fi.** On the same Wi-Fi, phone and computer talk over
   plain HTTP. Use a network you trust, or the [From anywhere](#from-anywhere) route,
   which is encrypted.
@@ -370,8 +423,9 @@ The short version. The full description is in [docs/security.md](docs/security.m
 
 ## What was tested, and what was not
 
-Tested on Dec 11, 2026, on Linux, with LM Studio's real server, two real models
-(google/gemma-3-1b and qwen/qwen3-1.7b), Even's simulator 0.9.5 and SDK 0.0.16:
+Tested on Dec 11, 2026, on Linux, with LM Studio's real server, three real models
+(google/gemma-3-1b, qwen/qwen3-1.7b and qwen2.5-coder-7b-instruct), Even's simulator
+0.9.5 and SDK 0.0.16:
 
 - **Spoken questions, end to end.** Recordings in English and in Mandarin, played into
   the simulated glasses' microphone, were turned into text, answered by the model in
@@ -384,13 +438,27 @@ Tested on Dec 11, 2026, on Linux, with LM Studio's real server, two real models
   Node.js: the start file fetched its private copy, the parts and the window, and the
   app opened. A second start downloaded nothing. Nothing was written outside the folder
   apart from the exceptions listed above.
-- **56 automated checks** (`npm test` in `bridge`): access needs the key, settings are
-  reachable only from the computer itself, nothing is logged, internet addresses are
-  refused, the cloud option never reveals the API key.
+- **Apps.** In the real app window, with a stand-in for the model: build, play (the ball
+  moves, the keys move a paddle), change, the error message with its fix button, delete.
+  Undo was checked in the same screen opened in a browser. A test app that tried 13 ways
+  out of its box (the bridge, the internet, the rest of the window, saved data, pop-ups)
+  was stopped every time. Saying "create a ping pong game" to the simulated glasses
+  started a build, and the glasses showed the confirmation.
+- **Apps with real models in LM Studio.** Qwen2.5 Coder 7B built a two-player ping pong
+  game twice. Both play (ball, paddles and keys work) and both have a flaw: the first
+  did not fill the window, which led to a better instruction for the model, and the
+  second forgets the score after each point. Asked to fix the score, the model added the
+  controls text it was asked for but broke the score display, which is why there is an
+  Undo. Each build took 10 to 14 minutes on this computer, which has no graphics chip.
+  Gemma 3 1B returned a page that was not a game. Cloud models were not tried.
+- **67 automated checks** (`npm test` in `bridge`): access needs the key, settings and
+  apps are reachable only from the computer itself, nothing is logged, internet
+  addresses are refused, the cloud option never reveals the API key, a built app is
+  served locked down and never with the bridge key.
 
 Checked only with stand-ins:
 
-- **The Windows start file** ran through nine situations in a Windows command emulator
+- **The Windows start file** ran through ten situations in a Windows command emulator
   (first start, later start, no Node.js, a failed or tampered download, and so on). It
   has not run on a real Windows PC.
 - **The Mac start file** ran on Linux, not on a real Mac.
@@ -411,7 +479,11 @@ Not tested, because it needs things that weren't available:
    package the app and install it on the owner's phone as a beta tester (`evenhub pack`,
    then invite their email). That needs the bridge on a stable `https://` address: see
    [From anywhere](#from-anywhere).
-3. **A shared, hosted computer and Microsoft Work IQ.** Notes are in
+3. **Apps on the glasses.** Built apps run on the computer today. The next step is a
+   small set of commands an app can use to put text on the glasses and react to the
+   touchpad, so that a built timer, checklist or quiz works on the glasses themselves.
+   That needs real glasses to test against.
+4. **A shared, hosted computer and Microsoft Work IQ.** Notes are in
    [docs/work-iq.md](docs/work-iq.md). The conditions to meet before any company data is
    involved are in [docs/security.md](docs/security.md).
 
@@ -441,6 +513,7 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 | `bridge/server.mjs` | The bridge |
 | `bridge/panel.html`, `bridge/panel.js` | The app's screens (Home, Try it, Settings) |
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
+| `bridge/apps.mjs` | Apps the AI builds: the instruction to the model, the saved apps, the locked frame's rules |
 | `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
 | `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio, helpers |
 | `bridge/test/` | The automated checks |

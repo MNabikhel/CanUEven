@@ -205,6 +205,24 @@ test('an app can be changed: the model gets the app and the wish, and the new ve
   assert.match((await request(port, 'GET', ticketUrl)).text, /<title>Faster pong<\/title>/, 'the open frame gets the new version');
 });
 
+test('a change can be undone, once', async () => {
+  assert.equal((await list(port)).find((a) => a.id === pong).canUndo, true);
+  assert.equal((await post(port, `apps/${pong}/undo`, {}, phone)).status, 404, 'not from the phone');
+  assert.equal((await post(port, `apps/${pong}/undo`)).status, 200);
+  const back = (await list(port)).find((a) => a.id === pong);
+  assert.equal(back.name, 'Pong');
+  assert.equal(back.canUndo, false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dataDir, 'apps', `${pong}.json`), 'utf8')).changes, []);
+  assert.match((await request(port, 'GET', ticketUrl)).text, /<title>Pong<\/title>/, 'the open frame gets the earlier version');
+  assert.ok(!filesOnDisk().some((f) => f.includes('prev')), 'the kept copy is used up');
+  const again = await post(port, `apps/${pong}/undo`);
+  assert.equal(again.status, 409);
+  assert.match(again.json.error, /no earlier version/);
+  // put the change back for the checks that follow
+  await post(port, `apps/${pong}/change`, { request: 'make the ball faster' });
+  assert.equal((await settled(port, pong)).name, 'Faster pong');
+});
+
 test('a build that fails says why, and leaves nothing behind', async () => {
   const count = filesOnDisk().length;
   const broken = await settled(port, (await post(port, 'apps', { request: 'a broken app' })).json.id);
