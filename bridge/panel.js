@@ -1,4 +1,4 @@
-// The app's own screen: Home (is it ready, and the code for the phone), Try it, Settings.
+// The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
 const $ = (id) => document.getElementById(id);
@@ -14,7 +14,7 @@ async function call(route, init = {}) {
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
 
 // ---- the menu -----------------------------------------------------------------------
-const screens = ['home', 'try', 'settings'];
+const screens = ['home', 'try', 'apps', 'settings'];
 function go(name) {
   if (!screens.includes(name)) name = 'home';
   for (const s of screens) $(s).hidden = s !== name;
@@ -25,6 +25,7 @@ function go(name) {
   document.querySelector('main').scrollTop = 0;
   if (name === 'try') $('q').focus();
   if (name === 'settings') loadSettings();
+  if (name === 'apps') { drawAppHelp(); refreshApps(); }
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go));
 
@@ -197,6 +198,136 @@ $('sim').onclick = async () => {
   $('sim').disabled = false;
 };
 
+// ---- Apps: small apps and games the AI builds ---------------------------------------
+let apps = [], openApp = null, frame = null, watching = '', lastError = '';
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? '' });
+const count = (n) => Number(n || 0).toLocaleString();
+
+function drawAppHelp() {
+  const cloud = health?.llm.cloud ? health.llm.provider : '';
+  $('app-help').textContent = cloud
+    ? `Building takes a minute or two. The description is sent to ${cloud}, like every question.`
+    : 'Building takes the model a minute or two. A model that is good at writing code works best; very small models often get it wrong.';
+}
+
+function appStatus(a) {
+  if (a.state === 'building') return a.written ? `Being built: ${count(a.written)} characters written so far.` : 'Being built. The model is working on it.';
+  if (a.state === 'changing') return a.written ? `Being changed: ${count(a.written)} characters written so far.` : 'Being changed. The model is working on it.';
+  if (a.state === 'failed') return `Could not be built. ${a.error}`;
+  if (a.error) return `The change did not work, so the app is as it was. ${a.error}`;
+  return a.name.toLowerCase() === a.request.toLowerCase() ? `Built by ${a.model}.` : `"${a.request}". Built by ${a.model}.`;
+}
+
+function drawApps() {
+  const list = $('app-list');
+  list.innerHTML = '';
+  $('app-none').hidden = apps.length > 0;
+  for (const a of apps) {
+    const li = el('li', a.state);
+    const detail = el('span', `detail${a.error ? ' bad' : ''}${a.state === 'building' || a.state === 'changing' ? ' busy' : ''}`, appStatus(a));
+    const buttons = el('div', 'row-buttons');
+    const button = (label, kind, run) => { const b = el('button', `${kind} small`, label); b.type = 'button'; b.onclick = run; buttons.append(b); };
+    if (a.state === 'ready' || a.state === 'changing') button(openApp?.id === a.id ? 'Open again' : 'Open', 'act', () => showApp(a.id));
+    if (a.state === 'failed') button('Try again', 'act', () => build(a.request, a.id));
+    if (a.state !== 'building' && a.state !== 'changing') button(a.state === 'failed' ? 'Remove' : 'Delete', 'plain', () => removeApp(a));
+    li.append(el('span', 'title', a.name), buttons, detail);
+    list.append(li);
+  }
+}
+
+async function refreshApps() {
+  let next;
+  try { next = (await call('apps')).apps; } catch { return; }
+  const was = apps.find((a) => a.id === watching), now = next.find((a) => a.id === watching);
+  apps = next;
+  drawApps();
+  // the app this screen asked for has just been finished: open it
+  if (watching && now && was && (was.state === 'building' || was.state === 'changing') && now.state === 'ready') {
+    watching = '';
+    if (now.error) note('app-note', '');
+    else { note('app-note', `"${now.name}" is ready.`, 'good'); showApp(now.id); }
+  } else if (watching && now?.state === 'failed') { watching = ''; note('app-note', ''); }
+}
+
+async function build(request, failedId = '') {
+  const text = request.trim();
+  if (!text) { $('app-want').focus(); return; }
+  $('app-build').disabled = true;
+  try {
+    if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
+    watching = (await post('apps', { request: text })).id;
+    $('app-want').value = '';
+    note('app-note', 'The model is building it. It opens here when it is done; you can keep using the app meanwhile.');
+  } catch (e) { note('app-note', e.message, 'bad'); }
+  $('app-build').disabled = false;
+  await refreshApps();
+}
+$('app-build').onclick = () => build($('app-want').value);
+$('app-want').onkeydown = (e) => { if (e.key === 'Enter') build($('app-want').value); };
+
+function closeApp() {
+  frame?.remove();
+  frame = null; openApp = null; lastError = '';
+  $('player').hidden = true;
+  drawApps();
+}
+$('player-close').onclick = closeApp;
+
+async function showApp(id) {
+  const a = apps.find((x) => x.id === id);
+  if (!a) return;
+  let url;
+  try { ({ url } = await post(`apps/${id}/open`)); } catch (e) { note('app-note', e.message, 'bad'); return refreshApps(); }
+  frame?.remove();
+  // a locked frame: scripts may run, and nothing else. Its address is a throwaway ticket.
+  frame = Object.assign(document.createElement('iframe'), { title: a.name, referrerPolicy: 'no-referrer' });
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.src = url;
+  frame.onload = () => frame?.focus();
+  $('frame-holder').append(frame);
+  openApp = a; lastError = '';
+  $('player-name').textContent = a.name;
+  note('player-note', '');
+  $('player-fix-row').hidden = true;
+  $('app-change').value = '';
+  $('player').hidden = false;
+  document.querySelector('main').scrollTop = 0;
+  drawApps();
+}
+
+// the app's own code failed: say so, and offer to have it fixed
+window.addEventListener('message', (e) => {
+  if (!frame || e.source !== frame.contentWindow || e.data?.canueven !== 'error') return;
+  lastError = String(e.data.text || 'unknown error').slice(0, 400);
+  note('player-note', `The app hit a problem: ${lastError}`, 'bad');
+  $('player-fix-row').hidden = false;
+});
+
+async function change(request) {
+  const text = request.trim();
+  if (!openApp || !text) { $('app-change').focus(); return; }
+  $('app-change-go').disabled = true; $('player-fix').disabled = true;
+  try {
+    watching = (await post(`apps/${openApp.id}/change`, { request: text })).id;
+    $('app-change').value = '';
+    $('player-fix-row').hidden = true;
+    note('player-note', 'The model is changing it. The new version opens here when it is done.');
+  } catch (e) { note('player-note', e.message, 'bad'); }
+  $('app-change-go').disabled = false; $('player-fix').disabled = false;
+  await refreshApps();
+}
+$('app-change-go').onclick = () => change($('app-change').value);
+$('app-change').onkeydown = (e) => { if (e.key === 'Enter') change($('app-change').value); };
+$('player-fix').onclick = () => change(`Fix this error, which happens when the app runs: ${lastError}`);
+
+async function removeApp(a) {
+  try {
+    await post(`apps/${a.id}/delete`);
+    if (openApp?.id === a.id) closeApp();
+  } catch (e) { note('app-note', e.message, 'bad'); }
+  await refreshApps();
+}
+
 // ---- Settings -----------------------------------------------------------------------
 const SERVICES = {
   openai: { company: 'OpenAI', keysAt: 'https://platform.openai.com/api-keys', ideas: [] },
@@ -290,3 +421,4 @@ go(location.hash.slice(1) || 'home');
 await Promise.all([refreshPc(), refreshHealth()]);
 setInterval(refreshPc, 3000);                                  // has the phone connected? did the network change?
 setInterval(refreshHealth, 6000);                              // e.g. LM Studio was started after this screen opened
+setInterval(() => { if (!$('apps').hidden || watching) refreshApps(); }, 2500);   // builds finish in the background

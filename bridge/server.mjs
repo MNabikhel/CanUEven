@@ -30,6 +30,9 @@ import {
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, chineseOf } from './settings.mjs';
 import { startLmStudio } from './lmstudio.mjs';
+import {
+  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, withReporter, makeStore, newAppId,
+} from './apps.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -127,6 +130,78 @@ async function answer(text, { onProgress = null, cancel = null }) {
     talk.pop();                                                           // don't keep a question that got no answer
     throw e;
   }
+}
+
+// ---- apps the AI builds ("create a ping pong game") ------------------------------------
+// The model writes one HTML file; it is kept in the "apps" folder and only ever shown in
+// a locked frame on this computer's screen (see apps.mjs). Builds run one at a time, in
+// the background: a description comes in, and the app turns up in the list when it is done.
+const appStore = makeStore(paths.apps);
+const jobs = new Map();                    // id -> { id, request, state: 'building' | 'failed', error, written, startedAt, change }
+let buildQueue = Promise.resolve();
+
+/** Start building an app, or changing the app with this id. Returns at once. */
+function startBuild(request, id = '') {
+  const want = String(request ?? '').replace(/\s+/g, ' ').trim();
+  if (!want) throw Object.assign(new Error('Describe what to build first.'), { status: 400 });
+  if (want.length > MAX_REQUEST) throw Object.assign(new Error(`Keep the description under ${MAX_REQUEST} characters.`), { status: 400 });
+  const before = id ? appStore.get(id) : null;                            // "not here any more" if it was deleted
+  if ([...jobs.values()].filter((j) => j.state === 'building').length >= 3) {
+    throw Object.assign(new Error('Three apps are being built already. Wait for one to finish.'), { status: 429 });
+  }
+  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, startedAt: Date.now(), change: Boolean(id) };
+  jobs.set(job.id, job);
+  buildQueue = buildQueue.then(async () => {
+    const t0 = Date.now();
+    try {
+      const current = before ? appStore.html(job.id) : '';
+      const { message, model } = await cfg.provider.ask({
+        system: BUILDER, history: buildMessages({ request: want, current }),
+        onProgress: ({ answer }) => { job.written = answer.length; },      // streamed, so a long build doesn't look stuck
+        most: cfg.provider.cloud ? 16000 : 8000, timeoutMs: 15 * 60000, effort: 'medium',
+      });
+      const html = extractHtml(message?.content);
+      const now = Date.now();
+      appStore.save(job.id, {
+        name: appName(html, before?.name || want), request: before?.request || want,
+        changes: [...(before?.changes || []), ...(before ? [want] : [])].slice(-20),
+        model, created: before?.created || now, updated: now,
+      }, html);
+      jobs.delete(job.id);
+      log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, `| "${want}"`);
+    } catch (e) {
+      job.state = 'failed';
+      job.error = /context|token/i.test(e.message) && !cfg.provider.cloud
+        ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
+      log(`app not built: ${e.message}`);
+    }
+  });
+  return job;
+}
+
+/** The apps for the screen: those being built first, then the saved ones, newest first. */
+function appList() {
+  const saved = appStore.list().map(({ id, name, request, model, created, updated }) => {
+    const job = jobs.get(id);
+    return {
+      id, name, request, model, created, updated, state: job?.state === 'building' ? 'changing' : 'ready',
+      ...(job?.state === 'building' ? { written: job.written } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
+    };
+  });
+  const fresh = [...jobs.values()].filter((j) => !j.change)
+    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, written: j.written, created: j.startedAt }));
+  return [...fresh.reverse(), ...saved];
+}
+
+// An app's frame is given a throwaway address, so its code never sees the bridge key.
+const tickets = new Map();                 // ticket -> { id, until }
+function ticketFor(id) {
+  appStore.get(id);
+  for (const [t, v] of tickets) if (v.until < Date.now()) tickets.delete(t);
+  while (tickets.size >= 40) tickets.delete(tickets.keys().next().value);
+  const ticket = crypto.randomBytes(18).toString('base64url');
+  tickets.set(ticket, { id, until: Date.now() + 12 * 3600 * 1000 });
+  return ticket;
 }
 
 /** Have LM Studio load the chosen model now (it loads on first use), so that the first
@@ -316,7 +391,7 @@ const json = (res, code, obj) => send(res, code, 'application/json; charset=utf-
 const notFound = (res) => send(res, 404, 'text/plain', 'not found');
 const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
 // The app's own screen loads nothing from anywhere but this bridge.
-const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
+const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -386,10 +461,26 @@ async function pcOnly(req, res, route, query) {
       return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
     }
     if (route === 'settings') return json(res, 200, { ...settingsView(env), models: await cfg.provider.list() });
+    if (route === 'apps') return json(res, 200, { apps: appList() });
     return false;
   }
-  if (req.method !== 'POST' || !['settings', 'simulator', 'start-lm-studio'].includes(route)) return false;
+  const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open))?$/);
+  if (req.method !== 'POST' || !(app || ['settings', 'simulator', 'start-lm-studio'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
+  if (app) {
+    const [, id, what] = app;
+    if (!id) return json(res, 200, { ok: true, id: startBuild((await readJson(req)).request).id });
+    if (what === 'change') return json(res, 200, { ok: true, id: startBuild((await readJson(req)).request, id).id });
+    if (what === 'open') {
+      if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
+      return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });
+    }
+    if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is still being built. Delete it when that is done.'), { status: 409 });
+    jobs.delete(id);
+    appStore.remove(id);
+    for (const [t, v] of tickets) if (v.id === id) tickets.delete(t);
+    return json(res, 200, { ok: true });
+  }
   if (route === 'settings') {
     await applySettings(await readJson(req));
     return json(res, 200, { ok: true, ...settingsView(env), models: await cfg.provider.list() });
@@ -430,6 +521,18 @@ async function api(req, res, route, query) {
       if (!text) return heardNothing('no words recognised');
     }
     live?.write({ heard: text });
+    const want = appRequest(text);
+    if (want) {                                                           // "create a ping pong game": build it, don't chat about it
+      let reply;
+      try {
+        startBuild(want);
+        reply = /[\u3400-\u9fff]/.test(text)
+          ? await inChosenScript('好的，正在制作。一两分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
+          : `Building it now. In a minute or two it will be under Apps in CanUEven on the computer.`;
+      } catch (e) { reply = e.message; }
+      log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
+      return finish({ heard: text, reply });
+    }
     const { reply, model } = await chat(text, { onProgress: live?.progress, cancel: gone.signal });
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`);
     return finish({ heard: text, reply });
@@ -445,6 +548,9 @@ const server = http.createServer(async (req, res) => {
     if (m) return tokenOk(m[1], TOKEN) ? await api(req, res, m[2], searchParams) : notFound(res);
     const bare = pathname.match(/^\/k\/([^/]+)$/);                        // key without the final slash
     if (bare && tokenOk(bare[1], TOKEN)) return send(res, 302, 'text/plain', '', { Location: `/k/${TOKEN}/` });
+    const frame = req.method === 'GET' && pathname.match(/^\/t\/([\w-]{20,})\/$/);   // a built app, for its locked frame
+    const ticket = frame && onThisPc(req) && tickets.get(frame[1]);
+    if (ticket && ticket.until > Date.now()) return send(res, 200, 'text/html; charset=utf-8', withReporter(appStore.html(ticket.id)), APP_RULES);
     notFound(res);
   } catch (e) {
     log(`error: ${e.message}`);

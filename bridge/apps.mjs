@@ -1,0 +1,149 @@
+// Apps the AI builds on request: "create a ping pong game".
+//
+// An app is one HTML file, written by the model and kept in the "apps" folder inside the
+// project. It is only ever shown in a locked frame on this computer's own screen:
+//   - it cannot load or send anything over the network (APP_RULES below),
+//   - it cannot see the bridge key, the settings or any other page: the frame has no
+//     origin of its own, and its address is a throwaway ticket, not the bridge key,
+//   - it gets no files, camera, microphone, pop-ups or downloads.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { splitReply } from './lib.mjs';
+
+/** The rules the browser enforces on a built app: scripts and styles from its own file
+ *  only, pictures and fonts only if they are inside the file, and no connections at all. */
+export const APP_RULES = {
+  'Content-Security-Policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    + "img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+};
+
+const MAX_APP = 400 * 1024;                // bytes; a small game is a few thousand
+export const MAX_REQUEST = 600;            // characters in a description
+
+/** What the model is told before every build. */
+export const BUILDER = [
+  'You build small web apps and games. Reply with one complete HTML file and nothing else: no explanation before or after it.',
+  'Rules:',
+  '- Everything is in that one file: CSS in a <style> tag, JavaScript in a <script> tag.',
+  '- It runs in a locked frame with no network. Load nothing: no libraries, images, fonts, sounds or links from the internet, and no fetch calls. Draw with CSS, canvas or inline SVG.',
+  '- These do not work in the frame, so do not use them: localStorage, sessionStorage, cookies, alert, prompt, confirm, pop-ups, downloads, forms that submit, links to other pages.',
+  '- Fill the whole window and adapt when it is resized. It is often about 840 by 520 pixels.',
+  '- It must work with the keyboard and with the mouse. For a game: show the controls on screen, keep score, and let the player start again without reloading the page.',
+  '- Give it a short <title>: the name of the app.',
+  '- Keep it small and complete: working code only, no placeholders.',
+  "- Write the app's words in the language of the request.",
+].join('\n');
+
+/** The conversation for a build, or for a change to an app that exists. */
+export function buildMessages({ request, current = '' }) {
+  return [{
+    role: 'user',
+    content: current
+      ? `Here is an app:\n\n${current}\n\nChange it like this: ${request}\n\nReply with the complete new HTML file.`
+      : `Build this: ${request}`,
+  }];
+}
+
+const NOUN = /\b(apps?|applications?|games?|tools?|widgets?|workflows?)\b(?:\s+([\w']+))?/i;
+const AFTER_NOUN = /^(that|which|where|with|for|to|about|called|named|like|and|so|in|on|i|we|you|it|please|where)$/i;
+const ZH = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|帮忙|幫忙|你能|能不能|可以|可不可以)*\s*(?:做出|做|创建|創建|生成|写|寫|制作|製作|开发|開發|编写|編寫)(?:一下)?(?:一个|一個|一款|个|個)?(.*?(?:游戏|遊戲|应用|應用|小程序|小程式|工具|工作流).*)$/u;
+
+/** If a question asks for an app to be built ("create a ping pong game", "做一个乒乓球游戏"),
+ *  what to build; otherwise null. Deliberately narrow: "make a game plan" is a question. */
+export function appRequest(text) {
+  const s = String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '');
+  if (!s || s.length > MAX_REQUEST) return null;
+  const en = s.match(/^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|i want you to|i'd like you to)[\s,]+)*(?:create|make|build|generate|code)\s+(?:me\s+|us\s+)?(.+)$/i);
+  if (en) {
+    const noun = en[1].match(NOUN);
+    if (!noun || (noun[2] && !AFTER_NOUN.test(noun[2]))) return null;
+    return en[1].replace(/^(an?|the|some)\s+/i, '').trim();
+  }
+  const zh = s.match(ZH);
+  return zh ? zh[1].trim() : null;
+}
+
+/** The HTML file out of the model's reply. Throws a sentence a person can act on. */
+export function extractHtml(reply) {
+  let text = splitReply(reply).answer || String(reply ?? '');             // without a thinking model's notes
+  const open = text.search(/```(?:html)?[ \t]*\r?\n/i);                   // inside a code block
+  if (open !== -1) {
+    text = text.slice(open).replace(/^```(?:html)?[ \t]*\r?\n/i, '');
+    const close = text.lastIndexOf('```');
+    if (close !== -1) text = text.slice(0, close);
+  }
+  const start = text.search(/<!doctype html|<html\b/i);
+  if (start > 0) text = text.slice(start);
+  const end = text.toLowerCase().lastIndexOf('</html>');
+  if (end !== -1) text = text.slice(0, end + 7);
+  text = text.trim();
+  if (!/<(?:script|canvas|body|button|svg)\b/i.test(text)) {
+    throw new Error("The model's reply was not an app. Try again, or use a model that is better at writing code.");
+  }
+  const opened = (text.match(/<script\b/gi) || []).length, closed = (text.match(/<\/script>/gi) || []).length;
+  if (opened !== closed) {
+    throw new Error("The model stopped before the app was finished. Ask for something simpler, or give the model more room: raise its context length in LM Studio.");
+  }
+  if (Buffer.byteLength(text) > MAX_APP) throw new Error('The app the model wrote is too big to keep.');
+  return text;
+}
+
+/** A name for the list: the app's own title, or else the request. */
+export function appName(html, request) {
+  const title = html.match(/<title[^>]*>([^<]{1,200})<\/title>/i)?.[1].replace(/\s+/g, ' ').trim();
+  const name = title || String(request).replace(/\s+/g, ' ').trim();
+  const short = name.length > 60 ? `${name.slice(0, 57)}...` : name;
+  return short.charAt(0).toUpperCase() + short.slice(1);
+}
+
+// Added to an app as it is shown, on one line so its own line numbers stay right:
+// tells the screen around it when the app's code fails, so the AI can be asked to fix it.
+const REPORTER = '<script>(function(){var s=function(t){try{parent.postMessage({canueven:"error",text:String(t).slice(0,400)},"*")}catch(e){}};'
+  + 'addEventListener("error",function(e){s(e.message+(e.lineno?" (line "+e.lineno+")":""))});'
+  + 'addEventListener("unhandledrejection",function(e){s(e.reason&&e.reason.message||e.reason)})})();</script>';
+
+/** The app as it is sent to the frame. */
+export function withReporter(html) {
+  for (const tag of [/<head\b[^>]*>/i, /<html\b[^>]*>/i, /<!doctype[^>]*>/i]) {
+    const m = html.match(tag);
+    if (m) return html.slice(0, m.index + m[0].length) + REPORTER + html.slice(m.index + m[0].length);
+  }
+  return REPORTER + html;
+}
+
+export const newAppId = () => crypto.randomBytes(6).toString('hex');
+const missing = () => Object.assign(new Error('That app is not here any more.'), { status: 404 });
+
+/** The apps on disk: "<id>.html" and "<id>.json" (its name and the request it came from). */
+export function makeStore(dir) {
+  const file = (id, ext) => {
+    if (!/^[a-f0-9]{12}$/.test(String(id))) throw missing();
+    return path.join(dir, `${id}.${ext}`);
+  };
+  const write = (target, text) => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(`${target}.tmp`, text, { mode: 0o600 });
+    fs.renameSync(`${target}.tmp`, target);
+  };
+  function get(id) {
+    try { return { id, ...JSON.parse(fs.readFileSync(file(id, 'json'), 'utf8')) }; } catch { throw missing(); }
+  }
+  return {
+    get,
+    html(id) { try { return fs.readFileSync(file(id, 'html'), 'utf8'); } catch { throw missing(); } },
+    list() {
+      let names = [];
+      try { names = fs.readdirSync(dir); } catch { return []; }
+      return names.filter((n) => /^[a-f0-9]{12}\.json$/.test(n)).map((n) => { try { return get(n.slice(0, 12)); } catch { return null; } })
+        .filter(Boolean).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    },
+    save(id, meta, html) {
+      write(file(id, 'html'), html);
+      write(file(id, 'json'), JSON.stringify(meta, null, 1));
+    },
+    remove(id) {
+      for (const ext of ['html', 'json']) fs.rmSync(file(id, ext), { force: true });
+    },
+  };
+}

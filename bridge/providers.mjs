@@ -7,7 +7,8 @@
 // Each provider offers:
 //   name, cloud                     for the status lines
 //   model()                         -> { id, loaded, note }, or throws a message a person can act on
-//   ask({ system, history, onProgress, cancel })
+//   ask({ system, history, onProgress, cancel, most, timeoutMs, effort })
+//                                   most: the longest reply in tokens, for this request only
 //                                   -> { message: { content, reasoning_content }, model }
 //   load()                          get the model into memory (local only)
 //   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
@@ -92,19 +93,20 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens }
     try { return chatModels(await nativeList()); } catch { return []; }
   }
 
-  function body(id, messages, stream) {
+  function body(id, messages, stream, most) {
     // OpenAI's own models take max_completion_tokens and may refuse a temperature; local servers take the older names.
+    const limit = most || maxTokens;
     return cloud
-      ? { model: id, messages, stream, ...(maxTokens ? { max_completion_tokens: maxTokens } : {}) }
-      : { model: id, messages, stream, temperature: 0.3, max_tokens: maxTokens || 1024 };
+      ? { model: id, messages, stream, ...(limit ? { max_completion_tokens: limit } : {}) }
+      : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024 };
   }
 
-  async function ask({ system, history, onProgress = null, cancel = null }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000 }) {
     const { id } = await model();
     const r = await call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress))),
-    }, 180000, cancel);
+      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most)),
+    }, timeoutMs, cancel);
     if (!r.ok) throw new Error(await problem(r));
     const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
     try {
@@ -165,19 +167,21 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
     return { id, loaded: null, note: 'cloud: Anthropic' };
   });
 
-  async function ask({ system, history, onProgress = null, cancel = null }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, effort = 'low' }) {
     await start();
-    const base = { model: id, max_tokens: maxTokens || 16000, system, messages: history.map(({ role, content }) => ({ role, content })) };
-    // The short answers wanted here need little effort. If the model declines a question for
-    // safety reasons, Anthropic re-runs it on another Claude model ("fallbacks").
+    const base = { model: id, max_tokens: most || maxTokens || 16000, system, messages: history.map(({ role, content }) => ({ role, content })) };
+    // The short answers wanted here need little effort (building an app asks for more). If the
+    // model declines a question for safety reasons, Anthropic re-runs it on another Claude
+    // model ("fallbacks").
+    const how = { signal: cancel ?? undefined, timeout: timeoutMs };
     const full = {
-      ...base, output_config: { effort: 'low' },
+      ...base, output_config: { effort },
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       ...(onProgress ? { thinking: { type: 'adaptive', display: 'summarized' } } : {}),
     };
     const run = async (params) => {
-      if (!onProgress) return client.beta.messages.create(params, { signal: cancel ?? undefined });
-      const stream = client.beta.messages.stream(params, { signal: cancel ?? undefined });
+      if (!onProgress) return client.beta.messages.create(params, how);
+      const stream = client.beta.messages.stream(params, how);
       let thinking = '', answer = '';
       for await (const event of stream) {
         if (event.type !== 'content_block_delta') continue;

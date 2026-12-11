@@ -1,0 +1,236 @@
+// Apps the AI builds: starts the real bridge against a stand-in for LM Studio that
+// "writes" a known game, and checks that an app is built, kept inside the project's data
+// folder, shown only in a locked frame on this computer, and can be changed and deleted.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { appRequest, extractHtml, appName, withReporter, BUILDER } from '../apps.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serverFile = path.join(here, '..', 'server.mjs');
+const PONG = fs.readFileSync(path.join(here, 'pong.fixture.html'), 'utf8').trim();
+const KEY = 'test-key-0123456789abcdefghijklmn';
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-apps-test-'));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+
+// ---- stand-in for LM Studio: answers a build request with a small game ---------------
+const lm = { requests: [] };
+const fakeLm = http.createServer((req, res) => {
+  const body = [];
+  req.on('data', (c) => body.push(c));
+  req.on('end', () => {
+    const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (req.url === '/api/v1/models') return out(200, { models: [{ type: 'llm', key: 'test/coder', display_name: 'Test Coder', loaded_instances: [{ id: 'test/coder' }] }] });
+    if (req.url !== '/v1/chat/completions') return out(404, { error: 'not found' });
+    const asked = JSON.parse(Buffer.concat(body).toString());
+    lm.requests.push(asked);
+    const said = asked.messages.at(-1).content;
+    let reply = 'Paris.';
+    if (asked.messages[0].content === BUILDER) {
+      if (/broken/.test(said)) reply = 'Sure! You could use a canvas and move two paddles with the keyboard.';
+      else if (/cut off/.test(said)) reply = '<!doctype html><html><body><script>let a = 1;';
+      else if (said.startsWith('Here is an app:')) reply = `\`\`\`html\n${PONG.replace('<title>Pong</title>', '<title>Faster pong</title>')}\n\`\`\``;
+      else reply = `<think>They want pong.</think>Here is your game:\n\n\`\`\`html\n${PONG}\n\`\`\`\n\nEnjoy!`;
+    }
+    if (!asked.stream) return out(200, { choices: [{ message: { role: 'assistant', content: reply } }] });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    for (let i = 0; i < reply.length; i += 700) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: reply.slice(i, i + 700) } }] })}\n\n`);
+    res.end('data: [DONE]\n\n');
+  });
+});
+
+function request(port, method, target, { headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: target.startsWith('/') ? target : `/k/${KEY}/${target}`, headers: { Host: `localhost:${port}`, ...headers } }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(parts).toString();
+        let data = null; try { data = JSON.parse(text); } catch { /* not JSON */ }
+        resolve({ status: res.statusCode, headers: res.headers, text, json: data });
+      });
+    });
+    r.on('error', reject);
+    r.end(body);
+  });
+}
+const json = { 'Content-Type': 'application/json' };
+const post = (port, route, data, headers = {}) => request(port, 'POST', route, { headers: { ...json, ...headers }, body: JSON.stringify(data ?? {}) });
+const phone = { 'X-Forwarded-For': '203.0.113.9' };                      // anything that did not come from this computer itself
+const list = async (port) => (await request(port, 'GET', 'apps')).json.apps;
+async function settled(port, id) {
+  for (let i = 0; i < 100; i++) {
+    const a = (await list(port)).find((x) => x.id === id);
+    if (a && a.state !== 'building' && a.state !== 'changing') return a;
+    await sleep(50);
+  }
+  throw new Error('the build did not finish');
+}
+const filesOnDisk = () => { try { return fs.readdirSync(path.join(dataDir, 'apps')).sort(); } catch { return []; } };
+
+const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fakeLm.address().port)));
+let log = '';
+const port = await freePort();
+const bridge = spawn(process.execPath, [serverFile], {
+  env: {
+    ...process.env, DATA_DIR: dataDir, SETTINGS_FILE: path.join(dataDir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+    PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: '', SHOW_THINKING: '', STT_LANGUAGE: '', STT_CHINESE: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
+    LOG_TEXT: '', MAX_TOKENS: '', SYSTEM: '', LLM_URL: `http://127.0.0.1:${lmPort}/v1`, STT_URL: '', STT_CMD: 'x',
+  },
+});
+bridge.stdout.on('data', (d) => { log += d; });
+bridge.stderr.on('data', (d) => { log += d; });
+for (let i = 0; ; i++) {
+  try { if ((await request(port, 'GET', 'health')).status === 200) break; } catch { /* not up yet */ }
+  if (i > 100) throw new Error('bridge did not start:\n' + log);
+  await sleep(100);
+}
+after(() => { bridge.kill(); fakeLm.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+
+test('only a clear request for an app counts as one', () => {
+  assert.equal(appRequest('Create a ping pong game!'), 'ping pong game');
+  assert.equal(appRequest('please make me a tip calculator app'), 'tip calculator app');
+  assert.equal(appRequest('Can you build a game where I catch falling stars?'), 'game where I catch falling stars');
+  assert.equal(appRequest('build an app that counts my push-ups'), 'app that counts my push-ups');
+  assert.equal(appRequest('做一个乒乓球游戏'), '乒乓球游戏');
+  assert.equal(appRequest('請幫我製作一個計時器工具。'), '計時器工具');
+  for (const no of ['What is the capital of France?', 'make a game plan for Monday', 'How do I make an app?', 'create a poem about rain',
+    'who made the game of chess', 'tell me about tools', '今天天气怎么样', '什么游戏最好玩']) assert.equal(appRequest(no), null, no);
+});
+
+test("the app is taken out of the model's reply, and a reply that is not an app is refused", () => {
+  assert.equal(extractHtml(`Here you go:\n\`\`\`html\n${PONG}\n\`\`\`\nHave fun!`), PONG);
+  assert.equal(extractHtml(`<think>hmm</think>\n${PONG}\n\nThat is the game.`), PONG);
+  assert.throws(() => extractHtml('You could use a canvas.'), /was not an app/);
+  assert.throws(() => extractHtml('<!doctype html><html><body><script>let a = 1;'), /stopped before the app was finished/);
+  assert.equal(appName(PONG, 'ping pong game'), 'Pong');
+  assert.equal(appName('<body><script>1</script></body>', 'ping pong game'), 'Ping pong game');
+  const shown = withReporter(PONG);
+  assert.match(shown, /<head><script>.*canueven.*<\/script>\n<meta/, 'the error reporter goes first in the head');
+  assert.equal(shown.split('\n').length, PONG.split('\n').length, "the app's line numbers stay as they were");
+});
+
+let pong = '';
+test('a description becomes an app, kept in the data folder', async () => {
+  const r = await post(port, 'apps', { request: '  a ping pong game  ' });
+  assert.equal(r.status, 200);
+  const a = await settled(port, r.json.id);
+  pong = a.id;
+  assert.equal(a.state, 'ready', a.error);
+  assert.equal(a.name, 'Pong', "named by the app's own title");
+  assert.equal(a.request, 'a ping pong game');
+  assert.equal(a.model, 'test/coder');
+  const asked = lm.requests.at(-1);
+  assert.equal(asked.messages[0].content, BUILDER);
+  assert.equal(asked.messages[1].content, 'Build this: a ping pong game');
+  assert.equal(asked.max_tokens, 8000, 'a build may be much longer than an answer for the glasses');
+  assert.deepEqual(filesOnDisk(), [`${pong}.html`, `${pong}.json`]);
+  assert.equal(fs.readFileSync(path.join(dataDir, 'apps', `${pong}.html`), 'utf8'), PONG);
+});
+
+let ticketUrl = '';
+test('an app is shown through a throwaway address, locked down, and never with the bridge key', async () => {
+  const r = await post(port, `apps/${pong}/open`);
+  assert.equal(r.status, 200);
+  ticketUrl = r.json.url;
+  assert.match(ticketUrl, /^\/t\/[\w-]{20,}\/$/);
+  assert.ok(!ticketUrl.includes(KEY));
+  const shown = await request(port, 'GET', ticketUrl);
+  assert.equal(shown.status, 200);
+  const rules = shown.headers['content-security-policy'];
+  for (const rule of ['sandbox allow-scripts', "default-src 'none'", "connect-src 'none'", "form-action 'none'", "frame-ancestors 'self'"]) assert.ok(rules.includes(rule), rule);
+  assert.ok(!/allow-same-origin|allow-top-navigation|allow-popups|allow-forms|https?:/.test(rules), 'nothing else is allowed');
+  assert.ok(shown.text.includes('const c = document.getElementById'), 'the game itself');
+  assert.ok(shown.text.includes('canueven'), 'with the error reporter');
+  assert.ok(!shown.text.includes(KEY), 'the app never contains the bridge key');
+  assert.equal((await request(port, 'GET', ticketUrl, { headers: phone })).status, 404, 'not from another device');
+  assert.equal((await request(port, 'GET', ticketUrl.slice(0, -1))).status, 404);
+  assert.equal((await request(port, 'GET', '/t/aaaaaaaaaaaaaaaaaaaaaaaa/')).status, 404, 'a made-up ticket');
+});
+
+test('apps can be seen, built and opened only from this computer, and only from its own screen', async () => {
+  assert.equal((await request(port, 'GET', 'apps', { headers: phone })).status, 404);
+  assert.equal((await post(port, 'apps', { request: 'a clock app' }, phone)).status, 404);
+  assert.equal((await post(port, `apps/${pong}/open`, {}, phone)).status, 404);
+  assert.equal((await post(port, `apps/${pong}/delete`, {}, phone)).status, 404);
+  assert.equal((await post(port, 'apps', { request: 'a clock app' }, { Origin: 'https://evil.example' })).status, 403, 'another web page');
+  assert.equal((await request(port, 'POST', 'apps', { headers: { 'Content-Type': 'text/plain' }, body: '{"request":"a clock app"}' })).status, 415);
+  assert.equal((await post(port, 'apps', { request: '   ' })).status, 400);
+  assert.equal((await post(port, 'apps', { request: 'x'.repeat(601) })).status, 400);
+  assert.equal((await post(port, 'apps/000000000000/open')).status, 404, 'an app that does not exist');
+  assert.equal((await post(port, 'apps/..%2F..%2Fserver/open')).status, 404);
+  assert.equal((await list(port)).length, 1, 'none of that built anything');
+  const screen = await request(port, 'GET', 'panel');
+  assert.ok(screen.headers['content-security-policy'].includes("frame-src 'self'"), 'the screen shows frames from the bridge only');
+  assert.match(screen.text, /id="apps"/);
+});
+
+test('saying "create a ping pong game" builds it instead of chatting about it', async () => {
+  const before = lm.requests.length;
+  const r = await post(port, 'ask-text', { text: 'Create a ping pong game!' });
+  assert.equal(r.status, 200);
+  assert.match(r.json.reply, /Building it now/);
+  for (let i = 0; i < 100 && (await list(port)).some((a) => a.state === 'building'); i++) await sleep(50);
+  const apps = await list(port);
+  assert.equal(apps.length, 2);
+  assert.equal(apps[0].request, 'ping pong game');
+  assert.equal(lm.requests.length, before + 1, 'one request to the model: the build');
+  assert.equal(lm.requests.at(-1).messages[0].content, BUILDER);
+  const zh = await post(port, 'ask-text', { text: '做一个乒乓球游戏' });
+  assert.match(zh.json.reply, /正在制作/);
+  for (let i = 0; i < 100 && (await list(port)).some((a) => a.state === 'building'); i++) await sleep(50);
+  const plain = await post(port, 'ask-text', { text: 'make a game plan for Monday' });
+  assert.equal(plain.json.reply, 'Paris.', 'an ordinary question is still answered');
+  assert.equal((await list(port)).length, 3);
+});
+
+test('an app can be changed: the model gets the app and the wish, and the new version replaces it', async () => {
+  const was = (await list(port)).find((a) => a.id === pong);
+  const r = await post(port, `apps/${pong}/change`, { request: 'make the ball faster' });
+  assert.equal(r.status, 200);
+  const a = await settled(port, pong);
+  assert.equal(a.name, 'Faster pong');
+  assert.equal(a.request, 'a ping pong game', 'the first description is kept');
+  assert.equal(a.created, was.created);
+  const said = lm.requests.at(-1).messages[1].content;
+  assert.ok(said.startsWith('Here is an app:') && said.includes('const c = document.getElementById') && said.includes('Change it like this: make the ball faster'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dataDir, 'apps', `${pong}.json`), 'utf8')).changes, ['make the ball faster']);
+  assert.match((await request(port, 'GET', ticketUrl)).text, /<title>Faster pong<\/title>/, 'the open frame gets the new version');
+});
+
+test('a build that fails says why, and leaves nothing behind', async () => {
+  const count = filesOnDisk().length;
+  const broken = await settled(port, (await post(port, 'apps', { request: 'a broken app' })).json.id);
+  assert.equal(broken.state, 'failed');
+  assert.match(broken.error, /was not an app/);
+  const cut = await settled(port, (await post(port, 'apps', { request: 'a cut off app' })).json.id);
+  assert.match(cut.error, /stopped before the app was finished/);
+  assert.equal((await post(port, `apps/${broken.id}/open`)).status, 404, 'nothing to open');
+  assert.equal(filesOnDisk().length, count);
+  // a change that fails keeps the app as it was
+  const kept = await settled(port, (await post(port, `apps/${pong}/change`, { request: 'make it broken' })).json.id);
+  assert.equal(kept.state, 'ready');
+  assert.match(kept.error, /was not an app/);
+  assert.match(fs.readFileSync(path.join(dataDir, 'apps', `${pong}.html`), 'utf8'), /Faster pong/);
+  for (const id of [broken.id, cut.id]) assert.equal((await post(port, `apps/${id}/delete`)).status, 200);
+  assert.ok(!(await list(port)).some((a) => a.state === 'failed'));
+});
+
+test('deleting an app removes its files and closes its address', async () => {
+  assert.equal((await post(port, `apps/${pong}/delete`)).status, 200);
+  assert.ok(!filesOnDisk().some((f) => f.startsWith(pong)));
+  assert.equal((await request(port, 'GET', ticketUrl)).status, 404);
+  assert.ok(!(await list(port)).some((a) => a.id === pong));
+});
+
+test('descriptions are not written to the log', () => {
+  assert.ok(!/ping pong|乒乓/.test(log), log);
+  assert.match(log, /app built by test\/coder/);
+});

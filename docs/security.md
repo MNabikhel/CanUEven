@@ -47,13 +47,22 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
   leave the computer, and a key that the service accepts. It refuses any cloud address
   that isn't encrypted.
 - **Nothing is kept.** Questions, answers and sound live in memory only. They are not
-  written to disk or to the log. The log line for a question holds its length and
+  written to disk or to the log. (An app you ask the AI to build is the exception: the
+  app and its description are saved in `bridge/apps/` until you delete it.) The log line for a question holds its length and
   timing, not its words. The conversation is forgotten after 10 idle minutes, and when
   the app closes.
 - **API keys stay put.** A cloud API key is saved only in `bridge/.env` on the computer
   (on a Mac or Linux, readable only by your user account). The app never shows it
   again, only its last four characters. It is never sent to the phone and never written
   to the log. Git ignores the file.
+- **Apps the AI builds are boxed in.** An app is code the model wrote, so it is treated
+  as untrusted. It is shown only on the computer CanUEven runs on, inside a frame that
+  may run scripts and nothing else. The browser enforces that it cannot open any
+  connection (no web requests, no pictures or scripts from elsewhere, no pop-ups, no
+  leaving for another website), cannot read files, cookies or saved data, and cannot see
+  or touch the screen around it. Its address is a throwaway ticket, not the bridge key,
+  so the key is never within its reach. Apps cannot be listed, built, opened or deleted
+  from the phone or the network.
 - **Limits.** Recordings stop after 30 seconds, uploads over 2 MB are refused, and a
   question whose phone has gone away is cancelled at the model.
 
@@ -82,6 +91,10 @@ faces the network, to build the phone's address. That lookup sends nothing.)
   (Electron) from GitHub, a speech model from huggingface.co, and, if the computer has
   no Node.js, a copy from nodejs.org that is checked against Node.js's official
   checksum before it is used. All of it is kept inside the project folder.
+- **What a built app does inside its box.** The box stops an app from reaching anything
+  outside itself. It does not make the app correct: a model can write an app that
+  miscalculates or misleads. Don't rely on a built app for anything that matters
+  without checking it.
 - **A cloud service, if you choose one.** What OpenAI or Anthropic do with questions is
   set by their terms for API customers, not by this project.
 

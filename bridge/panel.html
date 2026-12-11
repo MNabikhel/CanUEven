@@ -98,6 +98,24 @@
   #lens { background: #000; color: var(--lens); font: 15px/1.4 var(--mono); border-radius: 12px; padding: 16px 18px; margin: 0; aspect-ratio: 2 / 1; width: 100%; max-width: 576px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
   .ask { display: flex; gap: 10px; margin: 14px 0 0; max-width: 576px; }
 
+  /* ---- apps the AI built ---- */
+  .apps { list-style: none; margin: 0; padding: 0; }
+  .apps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+  .apps li:first-child { border-top: 0; padding-top: 0; }
+  .apps .title { font-weight: 600; overflow-wrap: anywhere; }
+  .apps .detail { grid-column: 1; color: var(--soft); font-size: 13.5px; overflow-wrap: anywhere; }
+  .apps .failed .detail, .apps .detail.bad { color: var(--stop); }
+  .apps .row-buttons { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
+  button.small { padding: 5px 11px; font-size: 14px; }
+  .player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .player-head h2 { margin: 0; overflow-wrap: anywhere; }
+  #frame-holder iframe { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 68vh; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .ask.wide { max-width: none; }
+  .ask button { flex: none; white-space: nowrap; }
+  .busy::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 2px solid var(--go); border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: turn .9s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .busy::before { animation: none; } }
+
   @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
   @media (max-width: 620px) {
     body { grid-template-columns: 1fr; }
@@ -114,6 +132,7 @@
   <div class="what">Answers for Even G2 glasses</div>
   <button class="go" data-go="home" aria-current="page">Home<span class="dot" id="dot-home" role="img" aria-label="checking"></span></button>
   <button class="go" data-go="try">Try it</button>
+  <button class="go" data-go="apps">Apps</button>
   <button class="go" data-go="settings">Settings</button>
   <div class="privacy" id="privacy"><b>Private</b>Questions and answers stay on this computer.</div>
   <div class="version" id="version"></div>
@@ -177,6 +196,45 @@
         ask out loud into this computer's microphone, and press <b>Click</b> again.</p>
       <div class="buttons"><button class="plain" id="sim">Open the simulator</button></div>
       <p class="note" id="sim-note" hidden></p>
+    </div>
+  </section>
+
+  <!-- ================= Apps: small apps and games the AI builds ================= -->
+  <section class="screen" id="apps" hidden>
+    <h1>Apps</h1>
+    <p class="lead">Describe a small app or game and the AI builds it. You can also say it to the glasses, for example
+      <q>create a ping pong game</q>, and find it here.</p>
+
+    <div class="box" id="player" hidden>
+      <div class="player-head">
+        <h2 id="player-name"></h2>
+        <button class="plain small" id="player-close">Close</button>
+      </div>
+      <div id="frame-holder"></div>
+      <p class="note" id="player-note" hidden></p>
+      <div class="buttons" id="player-fix-row" hidden><button class="plain small" id="player-fix">Ask the AI to fix it</button></div>
+      <div class="ask wide">
+        <input type="text" id="app-change" maxlength="600" placeholder="Change something, for example: make the ball faster" autocomplete="off" aria-label="What to change">
+        <button class="plain" id="app-change-go">Change it</button>
+      </div>
+      <p class="help">Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see
+        your files, your settings or anything else on this computer.</p>
+    </div>
+
+    <div class="box">
+      <h2>Build something new</h2>
+      <div class="ask wide" style="margin-top:0">
+        <input type="text" id="app-want" maxlength="600" placeholder="A ping pong game for two players" autocomplete="off" aria-label="What to build">
+        <button class="act" id="app-build">Build it</button>
+      </div>
+      <p class="help" id="app-help"></p>
+      <p class="note" id="app-note" hidden></p>
+    </div>
+
+    <div class="box">
+      <h2>Your apps</h2>
+      <ul class="apps" id="app-list"></ul>
+      <p class="help" id="app-none" style="margin:0">Nothing has been built yet.</p>
     </div>
   </section>
 
