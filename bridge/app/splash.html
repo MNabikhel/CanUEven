@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>CanUEven</title>
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; display: grid; place-items: center; background: #eef2f0; color: #1b2b26;
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  .card { width: min(620px, 90vw); }
+  h1 { font-size: 25px; font-weight: 650; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h1.bad { color: #a8281f; }
+  p { margin: 0 0 16px; color: #55655f; }
+  .bar { height: 4px; border-radius: 2px; background: #d3dbd7; overflow: hidden; margin: 0 0 16px; }
+  .bar::after { content: ""; display: block; width: 35%; height: 100%; background: #0f6a50; border-radius: 2px; animation: slide 1.4s ease-in-out infinite alternate; }
+  @keyframes slide { from { transform: translateX(0); } to { transform: translateX(186%); } }
+  @media (prefers-reduced-motion: reduce) { .bar::after { animation: none; width: 100%; opacity: .5; } }
+  #log { background: #fff; border: 1px solid #d3dbd7; border-radius: 12px; padding: 14px 16px; margin: 0; height: 190px; overflow: auto;
+    font: 12.5px/1.5 ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #33443e; }
+  .buttons { display: flex; gap: 10px; margin-top: 16px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; padding: 8px 14px; border: 1px solid #1b2b26; background: #fff; color: #1b2b26; }
+  button.act { background: #1b2b26; color: #fff; font-weight: 600; }
+  button:focus-visible { outline: 3px solid #2f9a7a; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1 id="title">Starting CanUEven</h1>
+  <p id="what">Getting the model and speech-to-text ready. The first start downloads a speech model, which can take a minute.</p>
+  <div class="bar" id="bar"></div>
+  <pre id="log" aria-live="polite"></pre>
+  <div class="buttons" id="buttons" hidden>
+    <button class="act" id="retry">Try again</button>
+    <button id="quit">Quit</button>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const log = $('log');
+  const add = (line) => { log.textContent += line + '\n'; log.scrollTop = log.scrollHeight; };
+  function showProblem(text) {
+    $('title').textContent = "CanUEven couldn't start";
+    $('title').className = 'bad';
+    $('what').textContent = /already in use/.test(text)
+      ? 'Another copy seems to be running already, perhaps in a terminal window. Close it, then try again.'
+      : text.replace(/^Refusing to start: /, '');
+    $('bar').hidden = true;
+    $('buttons').hidden = false;
+  }
+  window.app.onLine(add);
+  window.app.state().then(({ lines, problem }) => { log.textContent = ''; lines.forEach(add); if (problem) showProblem(problem); });
+  $('retry').onclick = () => window.app.retry();
+  $('quit').onclick = () => window.app.quit();
+</script>
+</body>
+</html>

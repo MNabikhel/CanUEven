@@ -1,319 +1,466 @@
-# AI on Even G2 glasses, from your own PC
+# CanUEven
 
-Ask a question through Even Realities G2 glasses and get the answer from a model
-running on your own PC in LM Studio. By default nothing is sent to an internet AI service.
+Ask a question through **Even Realities G2** glasses and get the answer from an AI model
+running on **your own computer** in LM Studio. Nothing goes to an internet AI service
+unless you switch that on yourself.
 
-```
-G2 glasses  <-Bluetooth->  Even app on the phone  <-Wi-Fi or VPN->  bridge on the PC  ->  LM Studio (same PC)
- mic, display              runs the app page                     speech-to-text         the model
-```
+Tap the touchpad on the glasses, ask in English or Mandarin, tap again. The answer
+appears on the display.
 
-Tap the glasses touchpad, ask, tap again. The answer appears on the display.
-Double tap to exit.
+![The CanUEven app on the computer: what is running, and the code the phone scans](docs/app-home.png)
 
-- [Start it (every time)](#start-it-every-time)
-- [Set up the PC (once)](#set-up-the-pc-once)
-- [Set up the phone (once)](#set-up-the-phone-once)
-- [Try it without glasses](#try-it-without-glasses)
-- [Two ways for the phone to reach the PC](#two-ways-for-the-phone-to-reach-the-pc)
-- [Show the model's thinking](#show-the-models-thinking)
+## Contents
+
+- [How it works](#how-it-works)
+- [Set it up, step by step](#set-it-up-step-by-step)
+- [The app's screens](#the-apps-screens)
+- [When the phone is not on the same Wi-Fi](#when-the-phone-is-not-on-the-same-wi-fi)
+- [English and Mandarin](#english-and-mandarin)
 - [Use ChatGPT or Claude instead (cloud)](#use-chatgpt-or-claude-instead-cloud)
+- [Where everything is kept](#where-everything-is-kept)
 - [If something doesn't work](#if-something-doesnt-work)
 - [Privacy and security](#privacy-and-security)
 - [What was tested, and what was not](#what-was-tested-and-what-was-not)
 - [What comes next](#what-comes-next)
-- [Settings](#settings) and [Files](#files)
+- [For developers](#for-developers)
 
-## Start it (every time)
+## How it works
 
-1. **On the PC, double-click the start file** in this folder:
-   `windows-start.bat` on Windows, `mac-start.command` on a Mac.
-   A window opens. It starts LM Studio's server if it isn't running, loads a model
-   if none is loaded, starts the bridge, and opens the **start page** in your browser.
-2. **Check the start page.** It should say `OK Model` and `OK Speech-to-text`, and it
-   shows a QR code. (You can type a question there to try the PC side straight away.)
-3. **On the phone, scan the QR code**: Even app, **Even Hub** tab, **Scan QR** at the
-   top right. The glasses show `Local AI ready. Tap to talk.`
-4. **Use it.** Tap the touchpad on the glasses, ask, tap again. Swipe to scroll a long
-   answer. Double tap to exit.
+The glasses have a microphone, a display and a touchpad, but no AI of their own. The
+Even app on the phone links them to the outside world. CanUEven runs on your computer
+and gives the Even app a page to open; through that page the glasses reach the model in
+LM Studio.
 
-Leave the window on the PC open while you use the glasses. Close it to stop.
+```mermaid
+flowchart LR
+  G["G2 glasses<br/>microphone, display, touchpad"]
+  P["Even app on the phone<br/>shows the CanUEven page"]
+  subgraph PC["Your computer (Mac or Windows)"]
+    direction TB
+    W["CanUEven window<br/>Home, Try it, Settings"]
+    B["Bridge<br/>checks the key, keeps nothing"]
+    S["Speech-to-text<br/>Whisper, on this computer"]
+    L["LM Studio<br/>the AI model"]
+    W --- B
+    B --> S
+    B --> L
+  end
+  C["OpenAI or Anthropic<br/>only if you choose it in Settings"]
+  G <-- "Bluetooth" --> P
+  P <-- "Wi-Fi or VPN, with a secret key" --> B
+  B -. "optional, off by default" .-> C
+```
 
-The QR code is Even's developer mode: the app stops when the phone locks or the Even
-app goes to the background. Scan the code again to bring it back.
+| Part | Runs on | What it does |
+| --- | --- | --- |
+| G2 glasses | The wearer | Record the question, show the answer. |
+| Even app | The phone | Connects to the glasses over Bluetooth. Opens the CanUEven page when it scans the code, and passes sound and text between the glasses and the computer. |
+| CanUEven window | Your computer | The app you see. **Home** shows what is running and the code for the phone, **Try it** asks a question without glasses, **Settings** changes the model, language and connection. |
+| Bridge | Your computer, inside CanUEven | A small web server (port 8787). It hands the page to the phone, checks the secret key on every request, and carries the question to the model and the answer back. It stores nothing. |
+| Speech-to-text | Your computer, inside CanUEven | Turns the recording into text with a Whisper model. English and Mandarin. |
+| LM Studio | The same computer | Runs the AI model. CanUEven talks to it at `127.0.0.1:1234`, so LM Studio never has to be reachable from the network. |
+| Cloud model | The internet | Optional. Used only if you pick ChatGPT or Claude in Settings and add your own API key. |
 
-## Set up the PC (once)
+What happens when you ask a question:
 
-Any PC that can run LM Studio, Windows or Mac.
+```mermaid
+sequenceDiagram
+  participant G as G2 glasses
+  participant P as Even app on the phone
+  participant B as CanUEven on the computer
+  participant L as LM Studio on the computer
+  G->>P: Tap, then your voice (Bluetooth)
+  G->>P: Tap again to send
+  P->>B: The recording (Wi-Fi or VPN, with the key)
+  Note over B: Speech becomes text here.<br/>The sound never leaves the computer.
+  B->>L: The question as text
+  L-->>B: The answer
+  B-->>P: Question and answer as text
+  P-->>G: Shown on the display
+  Note over B: Nothing is saved or logged.
+```
 
-1. **LM Studio.** Install it from lmstudio.ai and open it once. Download a chat model
-   of about 3B to 8B (for example Gemma 3 4B or Llama 3.2 3B). Leave
-   **Serve on Local Network** switched **off** in its server settings: the bridge talks
-   to LM Studio on the same PC, so LM Studio never needs to be reachable from the network.
-2. **Node.js.** Install the LTS version (20.17 or newer) from nodejs.org.
-3. **This project.** On the project's GitHub page choose **Code**, **Download ZIP**, and
-   unzip it somewhere you'll find it again. (Or `git clone` it.)
-4. **Double-click the start file.** The first start downloads what the bridge needs
-   (a few hundred MB, once) and a speech model (about 80 MB, once). After that it
-   starts in a few seconds and works without internet.
+## Set it up, step by step
 
-**First start on Windows**
+Steps 1 to 3 are on the computer and need no glasses. Steps 4 to 6 are for the person
+who owns the glasses.
+
+**You need**
+
+- A Mac or a Windows PC that can run LM Studio.
+- About 1.5 GB of free disk space for CanUEven, plus room for a model in LM Studio.
+- An internet connection for the first start. After that it works without one.
+- For steps 4 to 6: G2 glasses, and a phone with the Even app.
+
+### Step 1. Install LM Studio and download a model (once)
+
+1. Install LM Studio from [lmstudio.ai](https://lmstudio.ai) and open it.
+2. Download a chat model. A model of about 3B to 8B is a good start, for example
+   Gemma 3 4B or Qwen3 4B. For Mandarin, pick one that handles Chinese well, such as Qwen.
+3. In LM Studio's server settings, leave **Serve on Local Network** switched **off**.
+   CanUEven talks to LM Studio on the same computer, so nothing else needs to reach it.
+
+### Step 2. Download CanUEven (once)
+
+On this project's GitHub page choose **Code**, then **Download ZIP**, and unzip it where
+you want to keep it, for example in Downloads. Everything CanUEven downloads or saves
+later stays inside that folder.
+
+### Step 3. Start CanUEven
+
+Double-click the start file in the project folder:
+
+| Computer | File |
+| --- | --- |
+| Mac | `mac-start.command` |
+| Windows | `windows-start.bat` |
+
+A small window lists what it checks, then the CanUEven app opens in its own window.
+
+**Each start checks what is already on the computer and downloads only what is missing.**
+The first start takes a few minutes; later starts take a few seconds and download nothing.
+
+| What it needs | How it checks | If it is missing |
+| --- | --- | --- |
+| Node.js, which runs the app | Looks for Node.js 20.17 or newer on the computer, then for a private copy in the project folder | Fetches a private copy into the project folder (35 to 50 MB) and checks it against Node.js's official checksum. Nothing is installed on the computer. |
+| The app's parts | Looks for them in `bridge/node_modules` | Downloads them once |
+| The app's window | Looks for it among the parts | Fetches it once (about 100 MB) |
+| The speech model | Looks in `bridge/models` | Downloads it once (about 77 MB) |
+| LM Studio's server | Asks it | Starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
+| A model in LM Studio | Asks LM Studio | Loads the first one you downloaded. Choose another in **Settings**. |
+
+When the Home screen says **Ready for the glasses**, the computer side is done. You can
+try it straight away: open **Try it**, type a question, press **Ask**.
+
+<details>
+<summary><b>First start on a Mac</b></summary>
+
+- macOS may refuse to open `mac-start.command` because it was downloaded. Right-click
+  the file and choose **Open**. If that isn't offered, open **System Settings**,
+  **Privacy & Security**, and choose **Open Anyway** next to the file's name.
+- If double-clicking opens the file in a text editor, open Terminal, type `bash ` (with
+  the space), drag the file into the Terminal window, and press Return.
+- If macOS asks whether **Electron** or **node** may accept incoming connections, allow
+  it. Electron is the program that draws CanUEven's window; the phone can't reach the
+  computer without this.
+- In the Dock the app shows Electron's icon. The window is named CanUEven.
+
+</details>
+
+<details>
+<summary><b>First start on Windows</b></summary>
 
 - Windows may show "Windows protected your PC" for `windows-start.bat`. Choose
   **More info**, then **Run anyway**.
-- Windows Firewall asks whether Node.js may accept connections. Allow it for
-  **Private** networks, and make sure your Wi-Fi is set to Private in Windows network
-  settings. Without this the phone can't reach the PC.
+- Windows Firewall asks whether **Electron** or **Node.js** may accept connections.
+  Allow it for **Private** networks, and make sure your Wi-Fi is set to Private in
+  Windows network settings. Electron is the program that draws CanUEven's window; the
+  phone can't reach the PC without this.
 
-**First start on a Mac**
+</details>
 
-- macOS may refuse to open `mac-start.command` because it was downloaded. Right-click
-  the file and choose **Open**; if that isn't offered, open **System Settings**,
-  **Privacy & Security**, and choose **Open Anyway** next to the file's name.
-- If double-clicking opens the file in a text editor instead, open Terminal, type
-  `bash ` (with the space), drag the file into the Terminal window, and press Return.
-- If macOS asks whether Node may accept incoming connections, allow it.
+### Step 4. Prepare the phone (once)
 
-On Linux, or if you prefer a terminal on any system: `cd bridge`, `npm install`, `npm start`.
+1. In any web browser, sign in at [hub.evenrealities.com](https://hub.evenrealities.com)
+   with the same account the Even app on the phone uses. This switches on Even's
+   developer mode for that account.
+2. Close the Even app fully and open it again. A **Scan QR** button now appears at the
+   top right of the **Even Hub** tab.
+3. When the Even app asks for the microphone, allow it. On an iPhone, also allow it to
+   find devices on the local network.
 
-If several models are downloaded and none is loaded, the start file loads the first
-one LM Studio lists. To choose, load a model in LM Studio before starting, or name
-one in the settings.
+### Step 5. Connect the glasses
 
-## Set up the phone (once)
+1. Put the phone on the same Wi-Fi as the computer.
+   (Not possible? See [When the phone is not on the same Wi-Fi](#when-the-phone-is-not-on-the-same-wi-fi).)
+2. In the Even app, open the **Even Hub** tab and tap **Scan QR**.
+3. Scan the code on CanUEven's **Home** screen. The glasses show
+   `Local AI ready. Tap to talk.`, and Home shows the phone as connected.
 
-This is for the person who owns the glasses.
+### Step 6. Ask something
 
-1. **Developer mode.** In any browser, sign in at hub.evenrealities.com with the same
-   account the Even app on the phone uses. Then close the Even app fully and open it
-   again. A **Scan QR** button now appears at the top right of the **Even Hub** tab.
-2. **Permissions.** When the Even app asks for the microphone, allow it. On an iPhone,
-   also allow it to find devices on the local network when it asks.
+| On the glasses | What happens |
+| --- | --- |
+| Tap the touchpad | Starts listening |
+| Tap again | Sends the question. The answer appears. |
+| Swipe | Scrolls a long answer |
+| Double tap | Leaves the app |
 
-## Try it without glasses
+### Every day after that
 
-Both of these run on the PC, after the start file is running.
+Open LM Studio, double-click the start file, scan the code. Leave the CanUEven window
+open while the glasses are in use; closing it stops the answers.
 
-- **Type a question** on the start page and press **Ask**. The black box mirrors what
-  the glasses would show. This proves the PC side: bridge, speech model and LM Studio.
-- **Even's simulator**: double-click `windows-simulator.bat` or `mac-simulator.command`
-  (or run `npm run sim` in the `bridge` folder). It shows the phone page on the left and
-  the glasses display on the right. Press **Click**, ask a question out loud (it uses the
-  PC's microphone), press **Click** again. Your question and the answer appear on the
-  simulated glasses.
+The code uses Even's developer mode, so the app on the glasses stops when the phone
+locks or the Even app goes to the background. Scan the code again to bring it back.
 
-  ![The simulator: the phone page on the left, the glasses display on the right](docs/simulator.png)
+## The app's screens
 
-## Two ways for the phone to reach the PC
+**Home** shows whether the model, speech-to-text and the phone are ready, and the code
+for the phone. If something is missing it says what, with a button where one helps.
 
-The start page offers every way it finds, under **How the phone reaches this PC**, and
-makes a QR code for the one you pick.
+**Try it** answers a typed question and shows what the glasses would show. It can also
+open Even's simulator: virtual glasses in a window that listen through the computer's
+microphone, for trying speech without the real glasses.
+
+| Try it | Even's simulator |
+| --- | --- |
+| ![The Try it screen with a question and its answer](docs/app-try.png) | ![The simulator: the phone page on the left, the glasses display on the right](docs/simulator.png) |
+
+**Settings** changes things while the app runs. Nothing needs restarting.
+
+![The Settings screen](docs/app-settings.png)
+
+| Setting | Choices |
+| --- | --- |
+| Where the answers come from | LM Studio on this computer (private), ChatGPT, or Claude |
+| Model | Any chat model downloaded in LM Studio. Choosing one loads it. |
+| The questions are spoken in | English or Mandarin, English only, Mandarin only |
+| Write Chinese in | Simplified or Traditional characters |
+| Show the model's thinking | Shows a thinking model's reasoning on the glasses while it works, then wipes it and leaves only the answer |
+| Away from this Wi-Fi | An encrypted address for reaching the computer from anywhere |
+
+## When the phone is not on the same Wi-Fi
+
+Home offers every way it finds for the phone to reach the computer, and makes a code
+for the one you pick.
 
 ### Same Wi-Fi
 
-The default, with nothing to set up: phone and PC on the same Wi-Fi.
+The default, with nothing to set up.
 
 - Office and guest Wi-Fi often stop devices from reaching each other. If the phone
-  can't connect, use a home network or the phone's hotspot (connect the PC to it).
+  can't connect, use a home network, or the phone's hotspot with the computer joined to it.
 - The connection is not encrypted on that Wi-Fi. Use a network you trust.
 
 ### From anywhere
 
-The phone can be on any internet connection, and the PC stays at home or in the office.
-This needs a private network between the two. The steps below use Tailscale, which is
+The phone can be on any internet connection while the computer stays at home or in the
+office. This needs a private network between the two. The steps use Tailscale, which is
 free for personal use; a company VPN that the phone can join works the same way.
 
-1. Install Tailscale on the PC and on the phone, and sign in to the same Tailscale
-   account on both. Switch it on.
-2. Start the bridge. The start page now also offers
-   **From anywhere, with the VPN on**. Pick it and scan its QR code. That's all:
-   Tailscale encrypts everything between the phone and the PC.
+1. Install Tailscale on the computer and on the phone, sign in to the same Tailscale
+   account on both, and switch it on.
+2. Start CanUEven. Home now also offers **From anywhere, with the VPN on**. Pick it and
+   scan its code. Tailscale encrypts everything between the phone and the computer.
 
-For an `https://` address as well (needed later for an app that is installed on the
-phone rather than loaded by QR code):
+<details>
+<summary>An <code>https://</code> address as well (needed later for an app installed on the phone)</summary>
 
 1. In Tailscale's admin console, on the DNS page, switch on **MagicDNS** and
-   **HTTPS Certificates**. Note that this publishes the PC's Tailscale name (not its
+   **HTTPS Certificates**. This publishes the computer's Tailscale name (not its
    contents) in a public certificate list.
-2. On the PC run `tailscale serve --bg 8787`. It prints an address such as
+2. On the computer run `tailscale serve --bg 8787`. It prints an address such as
    `https://my-pc.tail1234.ts.net`, which only your own Tailscale devices can open.
-3. Open the settings (`windows-settings.bat` or `mac-settings.command`) and enter that
-   address at the last question. Start the bridge again: the start page now offers
-   **From anywhere** first.
+3. In CanUEven, open **Settings**, paste the address under **Away from this Wi-Fi**, and
+   save. Home now offers **From anywhere** first.
 
 To stop sharing: `tailscale serve reset`.
 
-Do not use a public tunnel service (ngrok, Cloudflare Tunnel, Tailscale Funnel and
-the like) for this. Those put the bridge on the open internet, and most of them can
-read the traffic. The bridge key would be the only protection.
+</details>
 
-On a company PC or phone, ask IT before installing a VPN.
+Do not use a public tunnel service (ngrok, Cloudflare Tunnel, Tailscale Funnel and the
+like). Those put the bridge on the open internet, and most can read the traffic.
 
-## Show the model's thinking
+On a company computer or phone, ask IT before installing a VPN.
 
-Some models think before they answer. To watch that on the glasses, tick
-**Show the model's thinking while it works, then only the answer** on the app page
-(the start page on the PC, or the page in the Even app on the phone). While the model
-works, the display shows its latest thinking under `Thinking...`. As soon as the answer
-starts, the thinking is wiped and only the question and the answer remain.
+## English and Mandarin
 
-The tick is remembered on that phone or browser. To switch it on for everyone by
-default, answer **y** to the question in the settings.
+By default CanUEven listens for English or Mandarin and works out which one each
+question is in. The answer comes back in the language of the question.
+
+- Chinese is written in Simplified characters unless you choose Traditional in Settings.
+- If only one language is ever spoken, choose it in Settings; recognition is a little
+  more reliable.
+- The quality of Chinese answers depends on the model in LM Studio. Qwen models handle
+  Chinese well.
+- Speech is always turned into text on the computer, also when a cloud model is in use.
 
 ## Use ChatGPT or Claude instead (cloud)
 
-The bridge can ask OpenAI's models (ChatGPT) or Anthropic's Claude instead of LM Studio,
+CanUEven can ask OpenAI's models (ChatGPT) or Anthropic's Claude instead of LM Studio,
 with your own API key.
 
 > **This is a cloud option.** Every question asked on the glasses, and every answer, is
 > sent to that company over the internet. Do not use it for company or confidential
-> information unless your company has approved that. Speech is still turned into text
-> on the PC, so no audio is sent.
+> information unless your company has approved that. Sound is never sent: speech is
+> still turned into text on the computer.
 
-1. Get an API key. This is separate from a ChatGPT or Claude subscription, and usage
-   is billed to the account that owns the key.
-   - OpenAI: platform.openai.com/api-keys
-   - Anthropic: either sign in on the PC with Anthropic's command-line tool
-     (`ant auth login`, no key needed), or create a key at
-     platform.claude.com/keys/api-keys. On Windows the key is the simpler route.
-     If you use Claude Code on the same PC and it warns that its own login is expiring,
-     run `/login` there first; otherwise Claude Code can switch to the `ant` sign-in
-     and bill that organization.
-2. Double-click `windows-settings.bat` or `mac-settings.command`. Choose **2** (ChatGPT)
-   or **3** (Claude), type `yes` at the warning, and paste the key. The key is not shown
-   on screen. It is checked with the company straight away and saved in `bridge/.env`
-   on this PC only.
-3. Start the bridge again. The start window and the start page both say that a cloud
-   model is in use, and the glasses show `Cloud AI ready.`
+1. Get an API key: [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
+   for OpenAI, or [platform.claude.com/keys/api-keys](https://platform.claude.com/keys/api-keys)
+   for Anthropic. A key is separate from a ChatGPT or Claude subscription, and usage is
+   billed to the account that owns it.
+2. In **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)**, tick the box
+   that confirms you understand questions will leave the computer, paste the key, and save.
+   The key is checked with the company straight away.
+3. The app now shows **Cloud model in use**, and the glasses show `Cloud AI ready.`
 
-To go back, open the settings and choose **1**. Nothing uses the cloud unless the
-settings say so: a saved key alone changes nothing.
+The key is saved only in `bridge/.env` on this computer. The app never shows it again
+and never sends it to the phone. To go back, choose **LM Studio on this computer** in
+Settings. A saved key alone changes nothing.
 
-Models: the usual ones are `gpt-6.3-astra` (OpenAI) and `claude-opus-5-5` (Anthropic);
-the settings list cheaper ones. With Claude, **show thinking** displays Claude's own
-summary of its thinking. OpenAI does not send its thinking, so there the answer simply
-appears as it is written. If Claude declines a question for safety reasons, Anthropic
-may answer it with another Claude model instead (their "fallback" feature is on).
+## Where everything is kept
+
+Everything CanUEven downloads or saves stays inside the project folder. To remove
+CanUEven completely, delete that folder.
+
+| In the project folder | What it is |
+| --- | --- |
+| `bridge/node_modules/` | The app's parts and the program that draws its window |
+| `bridge/models/` | The speech model |
+| `bridge/.local/` | The private copy of Node.js (if one was needed), the window's own data, and temporary files |
+| `bridge/.env` | Your settings, and a cloud API key if you added one |
+| `bridge/.bridge-token` | The secret key that is part of the code the phone scans |
+
+`bridge/.env` and `bridge/.bridge-token` are yours. They are never part of the project
+on GitHub. Don't share them.
+
+Outside the folder, and not under CanUEven's control:
+
+- **LM Studio** and its models. It is a separate program with its own folders.
+- **Even's simulator**, if you open it from Try it, keeps a few small settings files of
+  its own in your user account.
+- **The system's temporary folder.** The program that draws the window puts short-lived
+  scratch files there, as most apps do.
 
 ## If something doesn't work
 
 | What you see | What to do |
 | --- | --- |
-| `Node.js is not installed` | Install the LTS version from nodejs.org, then start again. |
-| `Model: Can't reach the model server` | Open LM Studio. In its **Developer** tab, switch the server on. The start page notices by itself. |
-| `LM Studio has no chat model` | Download a chat model in LM Studio. |
-| `The model server asks for an API token` | LM Studio has "Require Authentication" on. Put the token in `LLM_API_KEY` in `bridge/.env`. |
-| `Speech-to-text: Not ready` | The first start needs internet once, for the speech model. Start again with internet. |
-| `did not accept the API key` | Open the settings and paste the key again. |
-| `Port 8787 is already in use` | The bridge is already running in another window. Close that one, or use it. |
-| The phone can't open the page | Firewall or Wi-Fi: see [First start on Windows](#set-up-the-pc-once) and [Same Wi-Fi](#same-wi-fi). To check, open the address from `npm run url` in the phone's ordinary browser. |
-| The PC has several network addresses | Pick another one under **How the phone reaches this PC** on the start page. |
-| No **Scan QR** button in the Even app | Do [Set up the phone](#set-up-the-phone-once), step 1. |
-| Glasses: `The bridge key is wrong or old` | Scan the QR code on the start page again. |
+| Home: the model is not ready | Open LM Studio, or press **Start LM Studio's server** on Home. Home notices by itself when it is back. |
+| Home: LM Studio has no chat model | Download a chat model in LM Studio. |
+| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Start again with internet. |
+| `CanUEven couldn't start` | Another copy is already running. Close it, then press **Try again**. |
+| The start window says the download did not finish | Check the internet connection and double-click the start file again. It carries on with what is missing. |
+| The app opens in the web browser, not its own window | The window program could not be fetched or started. The browser version works the same; keep the start window open. |
+| The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi). |
+| The computer has several network addresses | Pick another one under the code on Home. |
+| No **Scan QR** button in the Even app | Do [Step 4](#step-4-prepare-the-phone-once). |
+| Glasses: `The bridge key is wrong or old` | Scan the code on Home again. |
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings. |
 | Glasses: `I didn't hear anything` | Speak after `Listening...` appears, then tap. The microphone stops by itself after 30 seconds. |
-| The answer says the model used up its answer length while thinking | Raise `MAX_TOKENS` in `bridge/.env`, or use a model that doesn't think before answering. |
+| The answer says the model used up its answer length while thinking | Use a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
+| A cloud key is refused | Paste it again in Settings. Check that the account has billing set up. |
 | Answers are slow | Use a smaller model. The first question after a model loads is the slowest. |
-| Speech in another language isn't understood | The built-in speech model is English only. Set `STT_MODEL=Xenova/whisper-small` in `bridge/.env`. |
-
-To see what the bridge hears and answers while troubleshooting, set `LOG_TEXT=1` in
-`bridge/.env`. It is off by default so questions don't end up in a log.
+| Mandarin is heard as English, or the other way round | Choose a single language in Settings. |
 
 ## Privacy and security
 
-Short version; the full description is in [docs/security.md](docs/security.md).
+The short version. The full description is in [docs/security.md](docs/security.md).
 
-- **Stays on the PC by default.** The bridge only talks to LM Studio and speech-to-text
-  on the same PC or private network, and refuses to start if pointed at an internet
+- **Stays on the computer by default.** CanUEven only talks to LM Studio and
+  speech-to-text on the same computer, and refuses to start if pointed at an internet
   address. After the one-time downloads it makes no internet connections. The cloud
-  option is off unless you choose it in the settings, and it says so everywhere when on.
+  option is off until you choose it, confirm it and add a key, and the app says so
+  while it is on.
 - **Needs a key.** Every request must carry the bridge key, a long random value that is
-  part of the address in the QR code. Without it the bridge answers "not found", even to
-  the PC itself. To change the key, delete `bridge/.bridge-token` and start again.
-- **Keeps nothing.** Questions, answers and audio are held in memory only. They are not
+  part of the code the phone scans. Without it the bridge answers "not found". To make a
+  new key, delete `bridge/.bridge-token` and start again.
+- **Settings only from the computer itself.** The Home and Settings screens, and the
+  code, are served only to the computer CanUEven runs on, never to the phone or the network.
+- **Keeps nothing.** Questions, answers and sound are held in memory only. They are not
   logged and not written to disk. The conversation is forgotten after 10 idle minutes.
-- **Not encrypted on plain Wi-Fi.** In the same-Wi-Fi mode, phone and PC talk over plain
-  HTTP. Use a network you trust, or the [From anywhere](#from-anywhere) route, which is
-  encrypted.
-- **Outside this project's control:** the Even app on the phone carries the audio and
-  the text between glasses and PC. Even's documentation does not say what the app
-  itself sends to Even Realities. Have IT review that before company data flows
-  through the glasses.
+- **Not encrypted on plain Wi-Fi.** On the same Wi-Fi, phone and computer talk over
+  plain HTTP. Use a network you trust, or the [From anywhere](#from-anywhere) route,
+  which is encrypted.
+- **Outside this project's control:** the Even app carries the sound and the text
+  between glasses and computer. Even's documentation does not say what the app itself
+  sends to Even Realities. Have IT review that before company data flows through the
+  glasses.
 
 ## What was tested, and what was not
 
-Tested on Dec 11, 2026, on Linux, with LM Studio's real server (llmster 0.1.5), two real
-models (google/gemma-3-1b and qwen/qwen3-1.7b, a thinking model), Even's simulator
-0.9.5 and SDK 0.0.16:
+Tested on Dec 11, 2026, on Linux, with LM Studio's real server, two real models
+(google/gemma-3-1b and qwen/qwen3-1.7b), Even's simulator 0.9.5 and SDK 0.0.16:
 
-- A spoken question played into the simulated glasses microphone was turned into text,
-  answered by the model in LM Studio, and drawn on the simulated glasses display. The
-  same with **show thinking** on: thinking appeared, then only the answer remained.
-- The start page in a real browser: status, typed questions, and a QR code that decodes
-  to the phone's address.
-- The start script started LM Studio's server and loaded a model by itself.
-- An `https://` address for use away from the Wi-Fi, through a local stand-in for
-  `tailscale serve`.
-- 47 automated checks (`npm test` in `bridge`): access needs the key, nothing is
-  logged, internet addresses are refused, the cloud option sends what it should and
-  never reveals the API key, the settings tool saves and hides the key.
+- **Spoken questions, end to end.** Recordings in English and in Mandarin, played into
+  the simulated glasses' microphone, were turned into text, answered by the model in
+  LM Studio, and drawn on the simulated glasses, Chinese characters included. Seven
+  recordings (three English, four Mandarin) were all heard in the right language.
+- **The app window.** Started for real: Home, a typed question, changing the model,
+  language and script, the cloud warning and key check, opening the simulator, the
+  "couldn't start" screen and its **Try again**.
+- **A fresh copy** in a folder named `Downloads/CanUEven main`, on a machine with no
+  Node.js: the start file fetched its private copy, the parts and the window, and the
+  app opened. A second start downloaded nothing. Nothing was written outside the folder
+  apart from the exceptions listed above.
+- **56 automated checks** (`npm test` in `bridge`): access needs the key, settings are
+  reachable only from the computer itself, nothing is logged, internet addresses are
+  refused, the cloud option never reveals the API key.
 
 Checked only with stand-ins:
 
-- **The Windows and Mac start files.** Their steps were run in a Windows command
-  emulator and in bash with stand-ins for Node.js. They have not run on a real Windows
-  PC or Mac.
-- **OpenAI and Anthropic.** The requests were checked against local stand-ins that
-  follow the companies' published formats. The real services need a real key.
+- **The Windows start file** ran through nine situations in a Windows command emulator
+  (first start, later start, no Node.js, a failed or tampered download, and so on). It
+  has not run on a real Windows PC.
+- **The Mac start file** ran on Linux, not on a real Mac.
+- **OpenAI and Anthropic.** Requests were checked against local stand-ins that follow
+  the companies' published formats, not against the real services.
 
 Not tested, because it needs things that weren't available:
 
 - Real G2 glasses and the real Even app on a phone.
-- LM Studio's desktop app on Windows or Mac (the test used the same server without
-  its window), and Even's simulator on Windows or Mac.
+- LM Studio's desktop app on a Mac or Windows (the test used the same server without
+  its window).
 - A real Tailscale network.
 
 ## What comes next
 
 1. **Try it on real glasses.** This is the main untested step.
-2. **Everyday use.** Loading by QR code stops when the phone locks. The lasting route is
-   to package the app and install it on the owner's phone as a beta tester
-   (`evenhub pack`, then invite their email). A packaged app needs the bridge on a
-   stable `https://` address: see [From anywhere](#from-anywhere).
-3. **A shared, hosted PC and Microsoft Work IQ.** Notes are in
-   [docs/work-iq.md](docs/work-iq.md), and the conditions to meet before any company
-   data is involved are in [docs/security.md](docs/security.md).
+2. **Everyday use.** Loading by code stops when the phone locks. The lasting route is to
+   package the app and install it on the owner's phone as a beta tester (`evenhub pack`,
+   then invite their email). That needs the bridge on a stable `https://` address: see
+   [From anywhere](#from-anywhere).
+3. **A shared, hosted computer and Microsoft Work IQ.** Notes are in
+   [docs/work-iq.md](docs/work-iq.md). The conditions to meet before any company data is
+   involved are in [docs/security.md](docs/security.md).
 
-## Settings
+## For developers
 
-The common ones are asked by the settings tool (`windows-settings.bat`,
-`mac-settings.command`, or `npm run setup` in `bridge`). All of them, with
-explanations, are in `bridge/.env.example`; copy lines from it into `bridge/.env`.
+<details>
+<summary>Commands, files and settings by hand</summary>
+
+Run these in the `bridge` folder (Node.js 20.17 or newer).
+
+| Command | What it does |
+| --- | --- |
+| `npm install` | Downloads the parts |
+| `npm start` | Opens the app in its own window (what the start files run) |
+| `npm run browser` | The same screens in the web browser, with the bridge in the terminal |
+| `npm run bridge` | Only the bridge |
+| `npm test` | The automated checks |
+| `npm run qr`, `npm run url`, `npm run sim` | The phone's code in the terminal, its address, Even's simulator |
+
+`test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux).
+
+| File | What it is |
+| --- | --- |
+| `mac-start.command`, `windows-start.bat` | The start files |
+| `bridge/app/` | The window: `launch.mjs` finds or fetches Electron, `main.cjs` is the window, `splash.html` the starting screen |
+| `bridge/start.mjs` | Starts LM Studio's server and the bridge |
+| `bridge/server.mjs` | The bridge |
+| `bridge/panel.html`, `bridge/panel.js` | The app's screens (Home, Try it, Settings) |
+| `bridge/app.html` | The page the Even app opens; it drives the glasses |
+| `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
+| `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio, helpers |
+| `bridge/test/` | The automated checks |
+
+The Settings screen writes `bridge/.env`. Less common settings can be added to that
+file by hand; all of them are explained in `bridge/.env.example`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `PROVIDER` | `lmstudio` | Where answers come from: `lmstudio`, `openai` or `anthropic` |
+| `PROVIDER` | `lmstudio` | `lmstudio`, `openai` or `anthropic` |
 | `LLM_MODEL` | the model loaded in LM Studio | Which model to ask |
-| `SHOW_THINKING` | 0 | 1 shows the model's thinking, then only the answer |
+| `STT_LANGUAGE` | `en,zh` | Languages to listen for; `auto` for any language Whisper knows |
+| `STT_CHINESE` | `simplified` | `simplified` or `traditional` |
+| `STT_MODEL` | `Xenova/whisper-base` | The speech model; `Xenova/whisper-small` is more accurate and slower |
+| `SHOW_THINKING` | `0` | `1` shows the model's thinking, then only the answer |
 | `REMOTE_URL` | not set | An `https://` address for use away from the Wi-Fi |
 | `SYSTEM` | short plain answers | The instruction given to the model |
-| `MAX_TOKENS` | 512 with LM Studio | Longest answer |
-| `STT_MODEL` | `Xenova/whisper-base.en` | Speech model. English only by default; `Xenova/whisper-small` handles other languages |
-| `PORT` | 8787 | The bridge's port |
-| `LOG_TEXT` | 0 | 1 prints questions and answers, for troubleshooting |
+| `MAX_TOKENS` | `1024` with LM Studio | Longest answer |
+| `PORT` | `8787` | The bridge's port |
+| `APP_WINDOW` | `1` | `0` always uses the web browser instead of the app's own window |
+| `LOG_TEXT` | `0` | `1` prints questions and answers, for troubleshooting |
 
-## Files
-
-- `windows-start.bat`, `mac-start.command`: start everything.
-  `windows-settings.bat`, `mac-settings.command`: change the settings.
-  `windows-simulator.bat`, `mac-simulator.command`: try it without glasses.
-- `bridge/start.mjs`: what the start files run. `bridge/server.mjs`: the bridge.
-  `bridge/providers.mjs`: LM Studio, OpenAI and Anthropic. `bridge/lib.mjs`: helpers.
-  `bridge/app.html`: the page shown on the PC, the phone and the glasses.
-  `bridge/setup.mjs`: the settings tool.
-- `bridge/tools.mjs`: `npm run qr`, `npm run url`, `npm run sim` (in `bridge`).
-- `bridge/test/`: automated checks, run with `npm test` in `bridge`.
-- `test/run-simulator-test.sh`: the full spoken-question test in the simulator (Linux).
-- `docs/security.md`, `docs/work-iq.md`.
-- `bridge/.env` (your settings and any API key) and `bridge/.bridge-token` (the bridge
-  key) are created on your PC and are never part of the project. Don't share them.
+</details>

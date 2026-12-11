@@ -1,0 +1,292 @@
+// The Settings screen: starts the real bridge against stand-ins for LM Studio and OpenAI,
+// changes settings the way the app's screen does, and checks that each change is used
+// straight away, is saved, and that an API key is never shown again.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { settingsChanges, settingsView, saveSettings, readSettings } from '../settings.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serverFile = path.join(here, '..', 'server.mjs');
+const KEY = 'test-key-0123456789abcdefghijklmn';
+const OPENAI_KEY = 'sk-test-openai-SECRETSECRET-wxyz';
+const settingsFile = path.join(os.tmpdir(), `g2-settings-test-${process.pid}.env`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
+const k = (route) => `/k/${KEY}/${route}`;
+
+// ---- stand-in for LM Studio: two chat models, one of them loaded ---------------------
+const lm = { requests: [], loaded: 'google/gemma-3-1b' };
+const fakeLm = http.createServer((req, res) => {
+  const body = [];
+  req.on('data', (c) => body.push(c));
+  req.on('end', () => {
+    const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    const model = (key, name) => ({ type: 'llm', key, display_name: name, loaded_instances: lm.loaded === key ? [{ id: key }] : [] });
+    if (req.url === '/api/v1/models') return out(200, { models: [{ type: 'embedding', key: 'nomic-embed', loaded_instances: [] }, model('google/gemma-3-1b', 'Gemma 3 1B'), model('qwen/qwen3-1.7b', 'Qwen3 1.7B')] });
+    if (req.url === '/v1/models') return out(200, { data: [] });
+    if (req.url === '/v1/chat/completions') {
+      const asked = JSON.parse(Buffer.concat(body).toString());
+      lm.requests.push(asked);
+      if (asked.max_tokens === 1) lm.loaded = asked.model;                // the bridge's "load it now" request
+      if (asked.stream) {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: 'Let me think.' } }] })}\n\n`);
+        return setTimeout(() => { res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: `Answer from ${asked.model}.` } }] })}\n\n`); res.end('data: [DONE]\n\n'); }, 350);
+      }
+      return out(200, { choices: [{ message: { role: 'assistant', content: `Answer from ${asked.model}.` } }] });
+    }
+    out(404, { error: 'not found' });
+  });
+});
+
+// ---- stand-in for OpenAI: accepts one key ---------------------------------------------
+const cloud = { requests: [] };
+const fakeOpenAi = http.createServer((req, res) => {
+  const body = [];
+  req.on('data', (c) => body.push(c));
+  req.on('end', () => {
+    const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (req.headers.authorization !== `Bearer ${OPENAI_KEY}`) return out(401, { error: { message: 'Incorrect API key provided.' } });
+    if (req.url.startsWith('/v1/models/')) return req.url.endsWith('no-such-model') ? out(404, { error: { message: 'no such model' } }) : out(200, { id: req.url.split('/').pop() });
+    if (req.url === '/v1/chat/completions') { cloud.requests.push(JSON.parse(Buffer.concat(body).toString())); return out(200, { choices: [{ message: { role: 'assistant', content: 'Answer from the cloud.' } }] }); }
+    out(404, { error: { message: 'not found' } });
+  });
+});
+
+// ---- stand-in for a speech-to-text server ---------------------------------------------
+const stt = { bodies: [] };
+const fakeStt = http.createServer((req, res) => {
+  const body = [];
+  req.on('data', (c) => body.push(c));
+  req.on('end', () => { stt.bodies.push(Buffer.concat(body).toString('latin1')); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: '月亮離地球有多遠' })); });
+});
+
+function request(port, method, route, { headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: k(route), headers: { Host: `localhost:${port}`, ...headers } }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(parts).toString();
+        let data = null; try { data = JSON.parse(text); } catch { /* not JSON */ }
+        resolve({ status: res.statusCode, headers: res.headers, text, json: data });
+      });
+    });
+    r.on('error', reject);
+    r.end(body);
+  });
+}
+const json = { 'Content-Type': 'application/json' };
+const save = (port, data, headers = {}) => request(port, 'POST', 'settings', { headers: { ...json, ...headers }, body: JSON.stringify(data) });
+const ask = (port, text, query = '') => request(port, 'POST', `ask-text${query}`, { headers: json, body: JSON.stringify({ text }) });
+const onDisk = () => readSettings(settingsFile);
+
+const lmPort = await listen(fakeLm), cloudPort = await listen(fakeOpenAi), sttPort = await listen(fakeStt);
+const started = [];
+let log = '';
+async function startBridge(extra = {}) {
+  const port = await freePort();
+  const child = spawn(process.execPath, [serverFile], {
+    env: {
+      ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+      PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: '', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
+      SHOW_THINKING: '', STT_LANGUAGE: '', STT_CHINESE: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', MAX_TOKENS: '', SYSTEM: '',
+      LLM_URL: `http://127.0.0.1:${lmPort}/v1`, OPENAI_BASE_URL: `http://127.0.0.1:${cloudPort}/v1`, STT_URL: '', STT_CMD: 'x', ...extra,
+    },
+  });
+  started.push(child);
+  child.stdout.on('data', (d) => { log += d; });
+  child.stderr.on('data', (d) => { log += d; });
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, 'GET', 'health')).status === 200) return port; } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  throw new Error('bridge did not start:\n' + log);
+}
+// Empty values in the environment would hide what the tests save, as they do for a tester's own
+// file; so the settings under test are left out of the environment altogether.
+const unset = Object.fromEntries(['PROVIDER', 'LLM_MODEL', 'OPENAI_API_KEY', 'SHOW_THINKING', 'STT_LANGUAGE', 'STT_CHINESE', 'REMOTE_URL'].map((n) => [n, undefined]));
+fs.rmSync(settingsFile, { force: true });
+const port = await startBridge(unset);
+after(() => { started.forEach((c) => c.kill()); fakeLm.close(); fakeOpenAi.close(); fakeStt.close(); fs.rmSync(settingsFile, { force: true }); });
+
+test('the Settings screen sees the choices and the models LM Studio has, and never a key', async () => {
+  const r = await request(port, 'GET', 'settings');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.provider, 'lmstudio');
+  assert.equal(r.json.language, 'en,zh', 'English and Mandarin unless changed');
+  assert.equal(r.json.chinese, 'simplified');
+  assert.equal(r.json.showThinking, false);
+  assert.deepEqual(r.json.models, [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'Qwen3 1.7B', loaded: false }]);
+  assert.deepEqual(r.json.keys, { openai: '', anthropic: '' });
+});
+
+test('a change must come from the app screen itself, as JSON', async () => {
+  const fromWebPage = await save(port, { showThinking: true }, { Origin: 'https://evil.example' });
+  assert.equal(fromWebPage.status, 403);
+  const asForm = await request(port, 'POST', 'settings', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'showThinking=true' });
+  assert.equal(asForm.status, 415);
+  const fromScreen = await save(port, { showThinking: false }, { Origin: `http://localhost:${port}` });
+  assert.equal(fromScreen.status, 200);
+  assert.equal((await request(port, 'GET', 'settings')).json.showThinking, false);
+});
+
+test('choosing a model: it is loaded right away, used for the next question, and saved', async () => {
+  assert.equal((await ask(port, 'first')).json.reply, 'Answer from google/gemma-3-1b.');
+  lm.requests.length = 0;
+  const r = await save(port, { provider: 'lmstudio', model: 'qwen/qwen3-1.7b' });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.model, 'qwen/qwen3-1.7b');
+  for (let i = 0; i < 50 && !lm.requests.some((q) => q.max_tokens === 1); i++) await sleep(50);
+  assert.equal(lm.requests.find((q) => q.max_tokens === 1)?.model, 'qwen/qwen3-1.7b', 'LM Studio is asked to load it without waiting for a question');
+  const next = await ask(port, 'second');
+  assert.equal(next.json.reply, 'Answer from qwen/qwen3-1.7b.');
+  assert.equal(lm.requests.at(-1).messages.filter((m) => m.role === 'user').length, 1, 'a new model starts a new conversation');
+  assert.equal(onDisk().LLM_MODEL, 'qwen/qwen3-1.7b');
+  const h = (await request(port, 'GET', 'health')).json;
+  assert.equal(h.llm.model, 'qwen/qwen3-1.7b');
+  assert.equal(h.llm.loaded, true);
+  // back to "whichever is loaded"
+  await save(port, { provider: 'lmstudio', model: '' });
+  assert.equal(onDisk().LLM_MODEL, undefined);
+});
+
+test('show thinking is switched in the app and applies to the next question, with no reload on the phone', async () => {
+  const off = await ask(port, 'hi', '?stream=auto');
+  assert.match(off.headers['content-type'], /application\/json/);
+  await save(port, { showThinking: true });
+  assert.equal(onDisk().SHOW_THINKING, '1');
+  const on = await ask(port, 'hi', '?stream=auto');
+  assert.match(on.headers['content-type'], /ndjson/);
+  const events = on.text.trim().split('\n').map((l) => JSON.parse(l));
+  assert.ok(events.some((e) => e.thinking), 'the thinking is sent while the model works');
+  assert.equal(events.at(-1).done, true);
+  assert.doesNotMatch(events.at(-1).reply, /think/i, 'and is not part of the answer');
+  assert.equal((await request(port, 'GET', 'health')).json.showThinking, true);
+  await save(port, { showThinking: false });
+  assert.equal(onDisk().SHOW_THINKING, undefined);
+});
+
+test('speech language and Chinese characters are chosen in the app; anything else is refused', async () => {
+  for (const [language, expected] of [['zh', 'zh'], ['en', 'en'], ['en,zh', undefined]]) {
+    assert.equal((await save(port, { language })).status, 200);
+    assert.equal(onDisk().STT_LANGUAGE, expected);
+    assert.deepEqual((await request(port, 'GET', 'health')).json.stt.languages, language.split(','));
+  }
+  assert.equal((await save(port, { chinese: 'traditional' })).json.chinese, 'traditional');
+  assert.equal(onDisk().STT_CHINESE, 'traditional');
+  assert.equal((await save(port, { chinese: 'simplified' })).json.chinese, 'simplified');
+  for (const bad of [{ language: 'en; rm -rf' }, { language: 'english' }, { chinese: 'klingon' }, { provider: 'somewhere-else' }, { model: 'a\nPROVIDER=openai' }]) {
+    const r = await save(port, bad);
+    assert.equal(r.status, 400, JSON.stringify(bad));
+    assert.ok(r.json.error);
+  }
+  assert.doesNotMatch(fs.readFileSync(settingsFile, 'utf8'), /rm -rf|klingon|somewhere-else/);
+});
+
+test('the address for use away from the Wi-Fi must be encrypted, and works as soon as it is saved', async () => {
+  const plain = await save(port, { remoteUrl: 'http://glasses.example.com' });
+  assert.equal(plain.status, 400);
+  assert.match(plain.json.error, /https/);
+  const ok = await save(port, { remoteUrl: 'glasses.tail1234.ts.net' });
+  assert.equal(ok.json.remoteUrl, 'https://glasses.tail1234.ts.net', 'https:// is added to a bare name');
+  const info = (await request(port, 'GET', 'pc')).json;
+  assert.equal(info.targets[0].kind, 'remote');
+  const viaRemote = { Host: 'glasses.tail1234.ts.net', 'X-Forwarded-For': '100.101.102.103' };
+  assert.equal((await request(port, 'GET', 'health', { headers: viaRemote })).status, 200, 'the phone is let in under the new name');
+  assert.equal((await request(port, 'GET', 'settings', { headers: viaRemote })).status, 404, 'but still gets no settings');
+  await save(port, { remoteUrl: '' });
+  assert.equal((await request(port, 'GET', 'health', { headers: viaRemote })).status, 421, 'and not after the address is removed');
+  assert.equal(onDisk().REMOTE_URL, undefined);
+});
+
+test('a cloud service is only switched on with a clear yes and a key that works; the key is never shown again', async () => {
+  lm.loaded = 'google/gemma-3-1b';
+  const noYes = await save(port, { provider: 'openai', apiKey: OPENAI_KEY, model: '' });
+  assert.equal(noYes.status, 400);
+  assert.match(noYes.json.error, /confirm that questions may be sent to OpenAI/);
+  const wrongKey = await save(port, { provider: 'openai', apiKey: 'sk-wrong', model: '', cloudOk: true });
+  assert.equal(wrongKey.status, 400);
+  assert.match(wrongKey.json.error, /OpenAI did not accept the API key/);
+  const noKey = await save(port, { provider: 'openai', apiKey: '', model: '', cloudOk: true });
+  assert.match(noKey.json.error, /No OpenAI API key is saved/);
+  const wrongModel = await save(port, { provider: 'openai', apiKey: OPENAI_KEY, model: 'no-such-model', cloudOk: true });
+  assert.match(wrongModel.json.error, /no model called "no-such-model"/);
+  // after four refusals nothing has changed and nothing was saved
+  assert.equal((await request(port, 'GET', 'settings')).json.provider, 'lmstudio');
+  assert.equal(onDisk().PROVIDER, undefined);
+  assert.equal(onDisk().OPENAI_API_KEY, undefined);
+  assert.equal((await ask(port, 'still local?')).json.reply, 'Answer from google/gemma-3-1b.');
+  assert.equal(cloud.requests.length, 0, 'no question went to the cloud');
+
+  const yes = await save(port, { provider: 'openai', apiKey: OPENAI_KEY, model: '', cloudOk: true });
+  assert.equal(yes.status, 200);
+  assert.equal(yes.json.provider, 'openai');
+  assert.equal(yes.json.keys.openai, 'saved, ends in ...wxyz');
+  assert.equal((await ask(port, 'to the cloud')).json.reply, 'Answer from the cloud.');
+  assert.equal(cloud.requests.at(-1).messages.at(-1).content, 'to the cloud');
+  const h = (await request(port, 'GET', 'health')).json;
+  assert.equal(h.llm.cloud, true);
+  assert.equal(h.llm.provider, 'OpenAI');
+  // the key is on disk for this user only, and nowhere else
+  assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(settingsFile).mode & 0o777, 0o600);
+  for (const r of [yes, await request(port, 'GET', 'settings'), await request(port, 'GET', 'health'), await request(port, 'GET', 'pc'), await request(port, 'GET', 'panel')]) {
+    assert.equal(r.text.includes(OPENAI_KEY), false);
+    assert.equal(r.text.includes('SECRETSECRET'), false);
+  }
+  assert.equal(log.includes('SECRETSECRET'), false, 'not in the log either');
+
+  // changing another setting keeps the service and the key; going back to LM Studio needs no yes
+  assert.equal((await save(port, { provider: 'openai', model: '', showThinking: false })).status, 200);
+  assert.equal((await save(port, { provider: 'lmstudio', model: '' })).json.provider, 'lmstudio');
+  assert.equal((await ask(port, 'local again')).json.reply, 'Answer from google/gemma-3-1b.');
+  assert.equal(onDisk().PROVIDER, undefined);
+  assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY, 'the key stays saved for next time');
+});
+
+test('saved settings are used again after a restart', async () => {
+  await save(port, { provider: 'lmstudio', model: 'qwen/qwen3-1.7b', language: 'zh', chinese: 'traditional' });
+  const again = await startBridge(unset);
+  const s = (await request(again, 'GET', 'settings')).json;
+  assert.equal(s.model, 'qwen/qwen3-1.7b');
+  assert.equal(s.language, 'zh');
+  assert.equal(s.chinese, 'traditional');
+  assert.equal((await ask(again, 'hello')).json.reply, 'Answer from qwen/qwen3-1.7b.');
+});
+
+test('a speech server is told the language only when one is set, and Chinese comes back in the chosen characters', async () => {
+  const tone = Buffer.alloc(64000);
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  const speak = (p) => request(p, 'POST', 'ask-audio', { body: tone });
+  const both = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/v1`, STT_CMD: '' });
+  assert.equal((await speak(both)).json.heard, '月亮离地球有多远', 'Simplified unless Traditional is chosen');
+  assert.doesNotMatch(stt.bodies.at(-1), /name="language"/);
+  const zh = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/v1`, STT_CMD: '', STT_LANGUAGE: 'zh', STT_CHINESE: 'traditional' });
+  assert.equal((await speak(zh)).json.heard, '月亮離地球有多遠');
+  assert.match(stt.bodies.at(-1), /name="language"\r\n\r\nzh/);
+});
+
+test('the settings file: other lines are kept, a setting can be removed, values with spaces survive', () => {
+  const f = path.join(os.tmpdir(), `g2-settings-file-${process.pid}.env`);
+  fs.writeFileSync(f, '# my notes\nPORT=9000\nLLM_MODEL=old\n');
+  saveSettings(f, { LLM_MODEL: 'new model', SHOW_THINKING: '1', PORT: '' });
+  assert.equal(fs.readFileSync(f, 'utf8'), "# my notes\nLLM_MODEL='new model'\nSHOW_THINKING=1\n");
+  assert.deepEqual(readSettings(f), { LLM_MODEL: 'new model', SHOW_THINKING: '1' });
+  fs.rmSync(f);
+});
+
+test('what the screen may change is a short, checked list', () => {
+  const { changes } = settingsChanges({ provider: 'lmstudio', model: 'm', PORT: '1', LLM_URL: 'https://evil.example/v1', ALLOW_REMOTE: '1', BRIDGE_TOKEN: 'x', SYSTEM: 'x' }, {});
+  assert.deepEqual(Object.keys(changes).sort(), ['LLM_MODEL', 'PROVIDER'], 'where the model server is, the bridge key and the safety switches are not on the list');
+  assert.throws(() => settingsChanges({ provider: 'openai', apiKey: 'has space' }, {}), /no spaces/);
+  assert.deepEqual(settingsView({ PROVIDER: 'claude', ANTHROPIC_API_KEY: 'short' }).keys, { openai: '', anthropic: 'saved' });
+});

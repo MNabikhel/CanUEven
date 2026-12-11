@@ -1,17 +1,19 @@
 {
-  "name": "g2-local-llm-bridge",
-  "version": "0.2.0",
+  "name": "canueven",
+  "productName": "CanUEven",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Lets Even Realities G2 glasses talk to a model in LM Studio on your own PC (or, if you choose, to a cloud model)",
+  "description": "CanUEven: an app that lets Even Realities G2 glasses talk to a model in LM Studio on your own computer (or, if you choose, to a cloud model)",
+  "main": "app/main.cjs",
   "scripts": {
-    "start": "node start.mjs",
+    "start": "node app/launch.mjs",
+    "browser": "node start.mjs",
     "bridge": "node server.mjs",
     "qr": "node tools.mjs qr",
     "sim": "node tools.mjs sim",
     "url": "node tools.mjs url",
-    "setup": "node setup.mjs",
-    "test": "node --test test/lib.test.mjs test/server.test.mjs test/cloud.test.mjs test/setup.test.mjs"
+    "test": "node --test test/lib.test.mjs test/server.test.mjs test/cloud.test.mjs test/settings.test.mjs"
   },
   "engines": {
     "node": ">=20.17"
@@ -19,6 +21,7 @@
   "dependencies": {
     "@evenrealities/even_hub_sdk": "0.0.16",
     "@evenrealities/evenhub-simulator": "0.9.5",
+    "opencc-js": "1.4.2",
     "qrcode-generator": "2.0.4"
   },
   "optionalDependencies": {
@@ -26,6 +29,7 @@
     "@huggingface/transformers": "4.3.2"
   },
   "devDependencies": {
+    "electron": "45.7.0",
     "jsqr": "1.4.0"
   }
 }

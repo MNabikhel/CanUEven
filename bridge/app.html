@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Local AI for G2</title>
+<title>CanUEven</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 560px; line-height: 1.4; color: #111; }
   h1 { font-size: 20px; margin: 0 0 12px; }
-  h2 { font-size: 17px; margin: 0 0 8px; }
   .row { display: flex; gap: 8px; margin: 12px 0; }
   input[type=text] { flex: 1; min-width: 0; padding: 10px; font-size: 16px; }
   button { padding: 10px 16px; font-size: 16px; }
@@ -15,47 +14,24 @@
   #checks li { padding: 2px 0; }
   .ok::before { content: "OK  "; font-weight: 600; color: #0a7d2c; }
   .bad::before { content: "Not ready  "; font-weight: 600; color: #b3261e; }
-  #pc { border: 1px solid #ccc; border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
-  #pc ol { margin: 0 0 12px; padding-left: 20px; }
-  #pc select { font-size: 15px; padding: 4px; max-width: 100%; }
-  #qr { display: block; width: 240px; height: 240px; margin: 0 auto 8px; }
   #lens { background: #000; color: #3f3; padding: 12px; min-height: 96px; white-space: pre-wrap; font: 15px/1.4 ui-monospace, monospace; border-radius: 6px; }
-  label.opt { display: block; margin: 12px 0; }
   #cloud { border: 1px solid #b26a00; background: #fff6e5; border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
   small { color: #555; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<h1 id="title">Local AI for G2</h1>
+<h1 id="title">CanUEven</h1>
 <ul id="checks">
   <li id="c-llm">Model: checking...</li>
   <li id="c-stt">Speech-to-text: checking...</li>
   <li id="c-glasses">Glasses: checking...</li>
-  <li id="c-phone" hidden>Phone: not connected yet</li>
 </ul>
 <p id="cloud" hidden></p>
-
-<!-- Shown only in a browser on the PC that runs the bridge -->
-<section id="pc" hidden>
-  <h2>Connect the phone and glasses</h2>
-  <p id="way-row" hidden><label>How the phone reaches this PC:
-    <select id="way"></select></label></p>
-  <ol>
-    <li id="step1">Put the phone on the same Wi-Fi as this PC.</li>
-    <li>In the Even app, open the <b>Even Hub</b> tab and tap <b>Scan QR</b> at the top right.</li>
-    <li>Scan this code. The glasses show <b id="ready-text">Local AI ready. Tap to talk.</b></li>
-  </ol>
-  <img id="qr" alt="QR code with this PC's address, for the Even app to scan">
-  <p id="no-net" hidden><b>This PC has no network connection.</b> Connect it to Wi-Fi, then reload this page.</p>
-  <small>No <b>Scan QR</b> button? Sign in once at hub.evenrealities.com with the Even app's account, then close the Even app fully and open it again.
-  Keep this code private: it holds the key to this bridge.</small>
-</section>
 
 <p id="st">Starting...</p>
 <div class="row"><input type="text" id="q" placeholder="Type a question" autocomplete="off"><button id="s">Ask</button></div>
 <div class="row" id="talk-row"><button id="b">Talk (tap again to send)</button></div>
-<label class="opt"><input type="checkbox" id="think"> Show the model's thinking while it works, then only the answer</label>
 <small id="hint">On the glasses: tap the touchpad to talk, tap again to send, double tap to exit. This box mirrors the glasses display:</small>
 <pre id="lens"></pre>
 <script type="module">
@@ -66,9 +42,9 @@ const st = (t) => { $('st').textContent = t; console.log('[app]', t); };
 const check = (id, ok, text) => { const el = $(id); el.className = ok ? 'ok' : 'bad'; el.textContent = text; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- talking to the bridge on the PC ------------------------------------------------
-// The page lives at /k/<bridge key>/ on the PC, so relative addresses carry the key.
-const CANT_REACH = "Can't reach the PC. Is the bridge running, and is the phone on the same Wi-Fi?";
+// ---- talking to the bridge on the computer ------------------------------------------------
+// The page lives at /k/<bridge key>/ on the computer, so relative addresses carry the key.
+const CANT_REACH = "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?";
 const KEY_WRONG = 'The bridge key is wrong or old. Scan the QR code again.';
 
 async function send(route, init, timeoutMs, read) {
@@ -91,9 +67,15 @@ function call(route, init = {}, timeoutMs = 200000) {
   });
 }
 
-// The same question, answered piece by piece: one JSON object per line while the model works.
-function callLive(route, init, onEvent, timeoutMs = 200000) {
-  return send(`${route}?stream=1`, init, timeoutMs, async (r) => {
+// A question. If "show thinking" is on in the app on the computer, the bridge answers piece by
+// piece, one JSON object per line while the model works; otherwise with one plain reply.
+function callAsk(route, init, onEvent, timeoutMs = 200000) {
+  return send(`${route}?stream=auto`, init, timeoutMs, async (r) => {
+    if (!(r.headers.get('content-type') || '').includes('ndjson')) {
+      const body = await r.json().catch(() => ({}));
+      if (body.error) throw new Error(body.error);
+      return body;
+    }
     let rest = '', done = null;
     const take = (text) => {
       const lines = (rest + text).split('\n');
@@ -110,13 +92,13 @@ function callLive(route, init, onEvent, timeoutMs = 200000) {
       const decoder = new TextDecoder();
       for (;;) {
         let part;
-        try { part = await reader.read(); } catch { throw new Error('The connection to the PC was lost. Try again.'); }
+        try { part = await reader.read(); } catch { throw new Error('The connection to the computer was lost. Try again.'); }
         if (part.done) break;
         take(decoder.decode(part.value, { stream: true }));
       }
     } else take(await r.text());                 // no live reading here: everything arrives at the end
     take('\n');
-    if (!done) throw new Error('The connection to the PC was lost. Try again.');
+    if (!done) throw new Error('The connection to the computer was lost. Try again.');
     return done;
   });
 }
@@ -179,27 +161,23 @@ function showLive(content) {
 async function endLive() { liveText = null; await liveLoop; }
 
 // The newest part of the thinking that fits on the display under the "Thinking..." line.
-const THINKING_CHARS = 330;
+// A Chinese, Japanese or Korean character takes the room of two Latin letters.
+const THINKING_WIDTH = 330;
+const wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
 const newest = (s) => {
-  if (s.length <= THINKING_CHARS) return s;
-  const cut = s.slice(-THINKING_CHARS), space = cut.indexOf(' ');
-  return '...' + cut.slice(space === -1 ? 0 : space);
+  const chars = [...s];
+  let width = 0, from = chars.length;
+  while (from > 0 && width + (wide.test(chars[from - 1]) ? 2 : 1) <= THINKING_WIDTH) width += wide.test(chars[--from]) ? 2 : 1;
+  if (from === 0) return s;
+  const cut = chars.slice(from).join(''), space = cut.indexOf(' ');
+  return '...' + cut.slice(space === -1 || space > 40 ? 0 : space);
 };
 
 // ---- asking -------------------------------------------------------------------------
-let showThinking = false;
-let saved = null;
-try { saved = localStorage.getItem('showThinking'); } catch { /* storage not available */ }
-$('think').onchange = () => {
-  showThinking = $('think').checked;
-  try { localStorage.setItem('showThinking', showThinking ? '1' : '0'); } catch { /* not remembered, still applies now */ }
-};
-
 async function ask(route, init, question = '') {
-  if (!showThinking) return call(route, init);
   let heard = question;
   try {
-    return await callLive(route, init, (ev) => {
+    return await callAsk(route, init, (ev) => {
       if (ev.heard) { heard = ev.heard; showLive(`Q: ${heard}\n\nThinking...`); }
       else if (ev.thinking) showLive(`Thinking...\n${newest(ev.thinking)}`);
       else if (ev.answer) showLive(`Q: ${heard}\n\n${ev.answer}`);     // the thinking is wiped as soon as the answer starts
@@ -272,42 +250,12 @@ async function checkHealth() {
     const cloud = health.llm.cloud ? health.llm.provider : '';             // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
     $('cloud').hidden = !cloud;
-    $('title').textContent = document.title = cloud ? 'Cloud AI for G2' : 'Local AI for G2';
+    $('title').textContent = document.title = cloud ? 'CanUEven (cloud AI)' : 'CanUEven (local AI)';
     $('cloud').textContent = cloud ? `Cloud model in use. Every question and answer is sent to ${cloud} over the internet. `
-      + "Don't use it for company or confidential information unless that is approved. Speech is still turned into text on this PC." : '';
-    $('ready-text').textContent = `${readyText()} Tap to talk.`;
+      + "Don't use it for company or confidential information unless that is approved. Speech is still turned into text on the computer." : '';
     check('c-stt', health.stt.ok, health.stt.ok ? 'Speech-to-text: ready' : `Speech-to-text: ${health.stt.error}`);
   } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Speech-to-text: unknown'); }
   return health;
-}
-
-// In a browser on the PC that runs the bridge, show how to connect the phone.
-// The bridge answers "pc" only to that PC, so nothing appears anywhere else.
-async function startPage() {
-  const info = async () => { try { const r = await fetch('pc'); return r.ok ? await r.json() : null; } catch { return null; } };
-  const first = await info();
-  if (!first) return false;
-  const ways = first.targets, pick = $('way');
-  ways.forEach((w, i) => pick.add(new Option(w.label, i)));
-  const draw = () => { $('qr').src = `qr.svg?t=${pick.value}`; $('step1').textContent = ways[pick.value].step; };
-  pick.onchange = draw;
-  if (ways.length) draw();
-  $('qr').hidden = !ways.length;
-  $('no-net').hidden = ways.length > 0;
-  $('way-row').hidden = ways.length < 2;
-  const phone = (at) => {
-    if (at) check('c-phone', true, `Phone: reached this PC at ${new Date(at).toLocaleTimeString()}`);
-    else { $('c-phone').className = ''; $('c-phone').textContent = 'Phone: not connected yet. Scan the code below.'; }
-  };
-  phone(first.phoneSeenAt);
-  $('pc').hidden = false; $('c-phone').hidden = false; $('c-glasses').hidden = true;
-  let tick = 0;
-  setInterval(async () => {
-    const now = await info();
-    if (now) phone(now.phoneSeenAt);
-    if (++tick % 3 === 0 && !health?.ok && !busy) await checkHealth();     // e.g. LM Studio was started after this page opened
-  }, 3000);
-  return true;
 }
 
 // ---- start --------------------------------------------------------------------------
@@ -317,7 +265,8 @@ if (glasses) check('c-glasses', true, 'Glasses: connected');
 else {
   $('talk-row').hidden = true;
   $('hint').textContent = 'The answer appears here, as it would on the glasses:';
-  if (!await startPage()) $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code with the Even app.';
+  $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.';
+  setInterval(() => { if (!health?.ok && !busy) checkHealth(); }, 9000);   // e.g. LM Studio was started after this page opened
 }
 
 if (glasses) {
@@ -340,11 +289,9 @@ if (glasses) {
 }
 
 const h = await healthCheck;
-showThinking = saved !== null ? saved === '1' : Boolean(h?.showThinking);
-$('think').checked = showThinking;
 if (h?.ok) { await show(glasses ? `${readyText()}\nTap to talk.` : readyText()); st('ready'); }
 else {
-  const why = !h ? "Can't reach the PC." : !h.llm.ok ? h.llm.error : h.stt.error;
+  const why = !h ? "Can't reach the computer." : !h.llm.ok ? h.llm.error : h.stt.error;
   await show(`Not ready: ${why}`); st('not ready: ' + why);
 }
 </script>

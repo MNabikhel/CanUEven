@@ -4,7 +4,9 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -14,8 +16,9 @@ const serverFile = path.join(here, '..', 'server.mjs');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const OPENAI_KEY = 'sk-test-openai-SECRETSECRET';
 const CLAUDE_KEY = 'sk-ant-test-SECRETSECRET';
+const settingsFile = path.join(os.tmpdir(), `g2-cloud-test-${process.pid}.env`);   // an empty one of the tests' own
 const cleanEnv = {
-  ...process.env, PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
+  ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', STT_LANGUAGE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
   LLM_URL: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
   LOG_TEXT: '', STT_URL: '', STT_CMD: 'x', HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
 };
@@ -138,7 +141,7 @@ const fakeClaude = standIn((r, res) => {
 
 await fakeOpenAi.listen();
 await fakeClaude.listen();
-after(() => { started.forEach((c) => c.kill()); fakeOpenAi.server.close(); fakeClaude.server.close(); });
+after(() => { started.forEach((c) => c.kill()); fakeOpenAi.server.close(); fakeClaude.server.close(); fs.rmSync(settingsFile, { force: true }); });
 
 test('OpenAI: the question goes out with the key, in the form OpenAI expects, and the answer comes back', async () => {
   const fakePort = fakeOpenAi.server.address().port;
@@ -194,7 +197,7 @@ test('the cloud is never used by accident: it needs PROVIDER and a key, over an 
   const run = (env) => spawnSync(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: '0', ...env }, encoding: 'utf8', timeout: 20000 });
   const noKey = run({ PROVIDER: 'openai' });
   assert.equal(noKey.status, 1);
-  assert.match(noKey.stderr, /no OpenAI API key is saved/);
+  assert.match(noKey.stderr, /No OpenAI API key is saved/);
   const plain = run({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: 'http://api.example.com/v1' });
   assert.equal(plain.status, 1);
   assert.match(plain.stderr, /must start with https/);

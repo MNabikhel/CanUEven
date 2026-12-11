@@ -7,6 +7,8 @@
 #   QUESTION="how far is the moon" test/run-simulator-test.sh
 #   SHOW_THINKING=1 LLM_MODEL=<a thinking model> test/run-simulator-test.sh    (also checks live thinking)
 #   WINDOW_SHOT=/tmp/sim.png test/run-simulator-test.sh                        (also saves a picture of the simulator window)
+#   AUDIO_FILE=mandarin.wav EXPECT=法国 test/run-simulator-test.sh              (a recording instead of the built-in English voice;
+#                                                                               EXPECT must appear in what the glasses show)
 #
 # Uses LM Studio if its server is on port 1234, otherwise a stand-in that echoes the question.
 # Needs: node 20.17+, python3, curl, ffmpeg, espeak-ng, xvfb, pulseaudio, pulseaudio-utils,
@@ -33,7 +35,7 @@ if curl -sf -m 3 http://127.0.0.1:1234/v1/models >/dev/null; then echo "Model se
 else echo "Model server: stand-in (LM Studio is not running)"; python3 "$HERE/standin_lmstudio.py" 1234 > "$OUT/standin.log" 2>&1 & PIDS+=($!); wait_for "curl -sf http://127.0.0.1:1234/v1/models"; fi
 
 # 2. bridge, with built-in speech-to-text
-(cd "$ROOT/bridge" && PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
+(cd "$ROOT/bridge" && SETTINGS_FILE="$WORK/none.env" PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
 wait_for "grep -q 'Privacy:' '$OUT/bridge.log'" 240
 grep -E "Model server|Speech-to-text" "$OUT/bridge.log"
 
@@ -55,10 +57,12 @@ curl -s "$API/screenshot/glasses" -o "$OUT/1-ready.png"
 # 5. tap, speak, tap
 tap click; wait_for "logged 'listening'" 20
 curl -s "$API/screenshot/glasses" -o "$OUT/2-listening.png"
-espeak-ng -v en-us -s 140 -w "$WORK/q.wav" "$QUESTION"
-ffmpeg -loglevel error -y -i "$WORK/q.wav" -ar 16000 -ac 1 -f s16le "$WORK/queue.tmp" && mv "$WORK/queue.tmp" "$WORK/queue.pcm"
+if [ -n "${AUDIO_FILE:-}" ]; then cp "$AUDIO_FILE" "$WORK/q.wav"; else espeak-ng -v en-us -s 140 -w "$WORK/q.wav" "$QUESTION"; fi
+ffmpeg -loglevel error -y -i "$WORK/q.wav" -ar 16000 -ac 1 -f s16le "$WORK/queue.tmp"
+SPEECH_SECONDS="$(python3 -c "import os; print(round(os.path.getsize('$WORK/queue.tmp') / 32000 + 1.5, 1))")"
+mv "$WORK/queue.tmp" "$WORK/queue.pcm"
 wait_for "[ ! -e '$WORK/queue.pcm' ]" 20                       # the feeder picked the speech up
-sleep "$(python3 -c "import os; print(round(os.path.getsize('$WORK/q.wav') / 44100 + 1.5, 1))" 2>/dev/null || echo 5)"
+sleep "$SPEECH_SECONDS"
 tap click
 if [ "${SHOW_THINKING:-}" = 1 ]; then      # the model's thinking must appear on the glasses while it works
   thinking_shown() { logged -F 'display <- "Thinking...\n'; }
@@ -79,6 +83,9 @@ echo "--- bridge log"; grep -E "^\[" "$OUT/bridge.log" || true
 console > "$WORK/console.txt"
 if [ "${SHOW_THINKING:-}" = 1 ] && grep -F 'display <- ' "$WORK/console.txt" | tail -n 1 | grep -qF 'display <- "Thinking...'; then
   echo "FAIL: the thinking was still on the display at the end."; exit 1
+fi
+if [ -n "${EXPECT:-}" ] && ! grep -F 'display <- "Q: ' "$WORK/console.txt" | grep -qF "$EXPECT"; then
+  echo "FAIL: \"$EXPECT\" did not appear on the glasses display."; exit 1
 fi
 if grep -q 'answered' "$WORK/console.txt" && grep -q 'display <- "Q: ' "$WORK/console.txt"; then
   echo "PASS: the spoken question was answered on the glasses display. Screenshots: $OUT/"

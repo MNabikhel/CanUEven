@@ -1,87 +1,103 @@
-// G2 <-> LLM bridge.
+// The bridge: the part of CanUEven that the phone talks to.
 //
-// Runs on the PC next to LM Studio. It serves the glasses app page, turns microphone
-// audio into text, asks the model, and returns the reply for the glasses display.
+// It runs on the computer next to LM Studio. It serves the page the Even app opens, turns
+// microphone audio into text, asks the model, and returns the reply for the glasses
+// display. It also serves the app's own screens (Home, Try it, Settings), but only to
+// this computer.
 //
 // Privacy by design:
-//   - By default it only talks to model and speech servers on this PC or the private
+//   - By default it only talks to model and speech servers on this computer or the private
 //     network (it refuses to start otherwise, unless ALLOW_REMOTE=1).
 //   - A cloud service (PROVIDER=openai or anthropic) is used only if the owner chooses it.
-//     Then the question's text goes to that service; audio never leaves this PC.
-//   - Every request must carry the bridge key (part of the address in the QR code).
+//     Then the question's text goes to that service; audio never leaves this computer.
+//   - Every request must carry the bridge key (part of the address in the code the phone scans).
 //   - Questions, replies and audio are held in memory only and are not logged.
 //
-// Settings come from the environment or from a ".env" file in this folder
-// (see .env.example). All are optional.
+// Settings come from the environment or from a ".env" file in this folder, which the
+// Settings screen writes (see .env.example). All are optional.
 import http from 'node:http';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, phoneTargets, qrSvg, isLocalHost,
+  speechLanguages, likeliest,
 } from './lib.mjs';
 import { makeProvider } from './providers.mjs';
+import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, chineseOf } from './settings.mjs';
+import { startLmStudio } from './lmstudio.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-try { process.loadEnvFile?.(process.env.SETTINGS_FILE || path.join(here, '.env')); } catch { /* no .env file: use defaults */ }
+const paths = dataPaths(here);
+loadSettings(paths.settings);
 
 const env = process.env;
+// ---- fixed while the bridge runs ------------------------------------------------------
 const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
-const LLM_URL = (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, '');
-const SYSTEM = env.SYSTEM || 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists.';
-const STT_URL = (env.STT_URL || '').replace(/\/$/, '');
-const STT_CMD = env.STT_CMD || '';
-const STT_MODE = STT_URL ? 'server' : STT_CMD ? 'command' : 'built-in';
-const STT_MODEL = env.STT_MODEL || (STT_MODE === 'server' ? 'whisper-1' : 'Xenova/whisper-base.en');
-const STT_LANGUAGE = env.STT_LANGUAGE || '';
-const ALLOW_REMOTE = env.ALLOW_REMOTE === '1';
-const ALLOWED_HOSTS = (env.ALLOWED_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean);
-const LOG_TEXT = env.LOG_TEXT === '1';
-const SHOW_THINKING = env.SHOW_THINKING === '1';
-const FORGET_AFTER_MS = Number(env.FORGET_AFTER_MIN || 10) * 60000;
 const MAX_BODY = 2 * 1024 * 1024;          // 2 MB is about 60 s of 16 kHz audio
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
+const VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version;
 
-// ---- where the answers come from ----------------------------------------------------
-let provider;
-try { provider = makeProvider(env); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
+// ---- everything the Settings screen can change while the bridge runs -------------------
+/** Work out the configuration from the settings. Throws a sentence a person can act on,
+ *  so a bad setting is refused both at start and when it is changed in the app. */
+function readConfig(env) {
+  const provider = makeProvider(env);                                    // where the answers come from
+  const llmUrl = (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, '');
+  const sttUrl = (env.STT_URL || '').replace(/\/$/, '');
+  const sttCmd = env.STT_CMD || '';
+  const sttMode = sttUrl ? 'server' : sttCmd ? 'command' : 'built-in';
+  const allowedHosts = (env.ALLOWED_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean);
 
-// ---- refuse to send anything outside this PC or the private network -----------------
-// (speech never leaves it; the model only does when the owner chose a cloud service)
-for (const [name, url] of [...(provider.cloud ? [] : [['LLM_URL', LLM_URL]]), ['STT_URL', STT_URL]]) {
-  if (url && !isLocalUrl(url) && !ALLOW_REMOTE) {
-    console.error(`Refusing to start: ${name} (${url}) is not on this PC or the private network.\n`
-      + 'Questions and speech would leave your network. If that is really intended, set ALLOW_REMOTE=1.');
-    process.exit(1);
+  // refuse to send anything outside this PC or the private network
+  // (speech never leaves it; the model only does when the owner chose a cloud service)
+  for (const [name, url] of [...(provider.cloud ? [] : [['LLM_URL', llmUrl]]), ['STT_URL', sttUrl]]) {
+    if (url && !isLocalUrl(url) && env.ALLOW_REMOTE !== '1') {
+      throw new Error(`${name} (${url}) is not on this PC or the private network.\n`
+        + 'Questions and speech would leave your network. If that is really intended, set ALLOW_REMOTE=1.');
+    }
   }
+
+  // the address the phone uses away from this PC's Wi-Fi (optional)
+  let remoteUrl = '';
+  if (env.REMOTE_URL) {
+    let u = null;
+    try { u = new URL(env.REMOTE_URL); } catch { /* reported below */ }
+    if (!u || !/^https?:$/.test(u.protocol)) throw new Error(`REMOTE_URL (${env.REMOTE_URL}) is not a web address.`);
+    if (u.protocol !== 'https:' && !isLocalHost(u.hostname)) {
+      throw new Error(`REMOTE_URL (${env.REMOTE_URL}) must start with https://.\n`
+        + 'Without it, questions and answers would cross the internet unencrypted.');
+    }
+    remoteUrl = u.origin;
+    allowedHosts.push(u.hostname);
+  }
+
+  return {
+    provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl,
+    system: env.SYSTEM || 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists. Answer in the language of the question.',
+    sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : 'Xenova/whisper-base'),
+    sttApiKey: env.STT_API_KEY || '',
+    languages: speechLanguages(env.STT_LANGUAGE),                        // what speech may be in; [] = any language
+    chinese: chineseOf(env),                                             // Simplified or Traditional characters
+    logText: env.LOG_TEXT === '1',
+    showThinking: env.SHOW_THINKING === '1',
+    forgetAfterMs: Number(env.FORGET_AFTER_MIN || 10) * 60000,
+  };
 }
 
-// ---- the address the phone uses away from this PC's Wi-Fi (optional) ------------------
-let REMOTE_URL = '';
-if (env.REMOTE_URL) {
-  let u = null;
-  try { u = new URL(env.REMOTE_URL); } catch { /* reported below */ }
-  if (!u || !/^https?:$/.test(u.protocol)) { console.error(`Refusing to start: REMOTE_URL (${env.REMOTE_URL}) is not a web address.`); process.exit(1); }
-  if (u.protocol !== 'https:' && !isLocalHost(u.hostname)) {
-    console.error(`Refusing to start: REMOTE_URL (${env.REMOTE_URL}) must start with https://.\n`
-      + 'Without it, questions and answers would cross the internet unencrypted.');
-    process.exit(1);
-  }
-  REMOTE_URL = u.origin;
-  ALLOWED_HOSTS.push(u.hostname);
-}
+let cfg;
+try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
 
 // ---- bridge key ---------------------------------------------------------------------
-const tokenFile = path.join(here, '.bridge-token');
 let TOKEN = env.BRIDGE_TOKEN || '';
 if (!TOKEN) {
-  try { TOKEN = fs.readFileSync(tokenFile, 'utf8').trim(); } catch { /* first run */ }
-  if (!TOKEN) { TOKEN = newToken(); fs.writeFileSync(tokenFile, TOKEN + '\n', { mode: 0o600 }); }
+  try { TOKEN = fs.readFileSync(paths.token, 'utf8').trim(); } catch { /* first run */ }
+  if (!TOKEN) { TOKEN = newToken(); fs.mkdirSync(paths.dir, { recursive: true }); fs.writeFileSync(paths.token, TOKEN + '\n', { mode: 0o600 }); }
 }
 
 // ---- asking the model ----------------------------------------------------------------
@@ -96,101 +112,211 @@ function chat(text, options = {}) {
 }
 async function answer(text, { onProgress = null, cancel = null }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
-  if (Date.now() - lastUsed > FORGET_AFTER_MS) history = [];              // forget an old conversation
+  const { provider, system, forgetAfterMs } = cfg;                        // the settings as they are when the question starts
+  if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
-  history.push({ role: 'user', content: text });
-  while (history.length > 10 || history[0].role !== 'user') history.shift();   // keep it short; always start with a question
+  const talk = history;
+  talk.push({ role: 'user', content: text });
+  while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
   try {
-    const { message, model } = await provider.ask({ system: SYSTEM, history, onProgress, cancel });
+    const { message, model } = await provider.ask({ system, history: talk, onProgress, cancel });
     const reply = cleanReply(message);
-    history.push({ role: 'assistant', content: reply });
+    talk.push({ role: 'assistant', content: reply });
     return { reply, model };
   } catch (e) {
-    history.pop();                                                        // don't keep a question that got no answer
+    talk.pop();                                                           // don't keep a question that got no answer
     throw e;
   }
 }
 
 /** Have LM Studio load the chosen model now (it loads on first use), so that the first
  *  real question isn't the slow one. Sends a one-word request. Nothing to do for a cloud service. */
-export const loadModel = () => provider.load();
+let loading = '';                          // the model LM Studio is loading for us right now
+export async function loadModel() {
+  const { provider } = cfg;
+  if (provider.cloud) return provider.load();
+  const m = await provider.model();
+  if (m.loaded === true) return m.id;
+  loading = m.id;
+  try { return await provider.load(); } finally { if (loading === m.id) loading = ''; }
+}
 
 // ---- speech-to-text -----------------------------------------------------------------
-let asrPromise = null;
-function builtInAsr() {
-  return asrPromise ??= (async () => {
+const speechModels = new Map();            // model name -> promise of { tf, asr }
+function builtInAsr(name = cfg.sttModel) {
+  if (speechModels.has(name)) return speechModels.get(name);
+  const ready = (async () => {
     let tf;
     try { tf = await import('@huggingface/transformers'); } catch {
       throw new Error('Built-in speech-to-text is not installed. Run "npm install" in the bridge folder, or set STT_URL or STT_CMD.');
     }
-    tf.env.cacheDir = path.join(here, 'models');
-    const load = () => tf.pipeline('automatic-speech-recognition', STT_MODEL, { dtype: 'q8' });
+    tf.env.cacheDir = paths.models;
+    const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
     tf.env.allowRemoteModels = false;                                     // use the copy on disk: no network at all
     let asr;
     try { asr = await load(); } catch {
-      console.log(`Downloading the speech model ${STT_MODEL} from huggingface.co (one time, about 80 MB)...`);
+      console.log(`Downloading the speech model ${name} from huggingface.co (one time, about 80 MB)...`);
       tf.env.allowRemoteModels = true;
       try { asr = await load(); } finally { tf.env.allowRemoteModels = false; }
     }
-    await asr(new Float32Array(16000));                                   // warm up so the first question is not slow
-    return asr;
-  })().catch((e) => { asrPromise = null; throw e; });
+    // warm up so the first question is not slow (a model for many languages is told which, or it says it assumes English)
+    await asr(new Float32Array(16000), asr.model.generation_config?.lang_to_id ? { language: 'en' } : {});
+    return { tf, asr };
+  })();
+  speechModels.set(name, ready);
+  ready.catch(() => speechModels.delete(name));                           // try again next time
+  return ready;
 }
 
-async function transcribe(pcm) {
-  if (STT_MODE === 'built-in') {
-    const asr = await builtInAsr();
-    const out = await asr(pcmToFloat32(pcm), { chunk_length_s: 30, ...(STT_LANGUAGE ? { language: STT_LANGUAGE } : {}) });
-    return out.text ?? '';
+/** Which of the allowed languages a recording is in. Whisper is asked once for its first
+ *  word, which is always a language mark, and the likeliest of the allowed ones is taken.
+ *  (Left to itself, the speech library assumes English.) Returns null for an English-only model. */
+async function spokenLanguage({ tf, asr }, audio, allowed) {
+  const marks = asr.model.generation_config?.lang_to_id;
+  if (!marks || asr.model.generation_config.is_multilingual === false) return null;
+  const known = (allowed.length ? allowed : Object.keys(marks).map((m) => m.slice(2, -2))).filter((c) => marks[`<|${c}|>`] !== undefined);
+  if (known.length < 2) return known[0] ?? null;
+  const { input_features } = await asr.processor(audio);
+  const first = asr.tokenizer.convert_tokens_to_ids(['<|startoftranscript|>'])[0];
+  const out = await asr.model({ input_features, decoder_input_ids: new tf.Tensor('int64', [BigInt(first)], [1, 1]) });
+  const scores = out.logits.data;
+  return likeliest(known, (c) => scores[marks[`<|${c}|>`]]);
+}
+
+/** Write Chinese in the characters chosen in the settings. Whisper mixes Simplified and
+ *  Traditional as it pleases. Other text is returned unchanged. */
+let scripts = null;
+async function inChosenScript(text, chinese) {
+  if (!/[㐀-鿿]/.test(text)) return text;
+  try {
+    scripts ??= await import('opencc-js').then((o) => ({
+      simplified: o.Converter({ from: 'tw', to: 'cn' }), traditional: o.Converter({ from: 'cn', to: 'tw' }),
+    }));
+    return scripts[chinese](text);
+  } catch { return text; }                                                // the converter is missing: show it as heard
+}
+
+let speechQueue = Promise.resolve();       // one recording at a time
+function transcribe(pcm) {
+  const run = speechQueue.then(() => transcribeNow(pcm, cfg));
+  speechQueue = run.catch(() => {});
+  return run;
+}
+async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
+  if (sttMode === 'built-in') {
+    const speech = await builtInAsr(sttModel);
+    const audio = pcmToFloat32(pcm);
+    const language = await spokenLanguage(speech, audio, languages);
+    const out = await speech.asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
+    return inChosenScript(out.text ?? '', chinese);
   }
   const wav = wavFromPcm(pcm);
-  if (STT_MODE === 'server') {
+  if (sttMode === 'server') {
     const fd = new FormData();
     fd.append('file', new Blob([wav], { type: 'audio/wav' }), 'speech.wav');
-    fd.append('model', STT_MODEL);
+    fd.append('model', sttModel);
+    if (languages.length === 1) fd.append('language', languages[0]);      // otherwise the server works it out
     let r;
     try {
-      r = await fetch(`${STT_URL}/audio/transcriptions`, {
+      r = await fetch(`${sttUrl}/audio/transcriptions`, {
         method: 'POST', body: fd, signal: AbortSignal.timeout(60000),
-        headers: env.STT_API_KEY ? { Authorization: `Bearer ${env.STT_API_KEY}` } : {},
+        headers: sttApiKey ? { Authorization: `Bearer ${sttApiKey}` } : {},
       });
-    } catch { throw new Error(`Can't reach the speech-to-text server at ${STT_URL}.`); }
+    } catch { throw new Error(`Can't reach the speech-to-text server at ${sttUrl}.`); }
     if (!r.ok) throw new Error(`The speech-to-text server answered ${r.status}.`);
-    return (await r.json()).text ?? '';
+    return inChosenScript((await r.json()).text ?? '', chinese);
   }
-  const f = path.join(os.tmpdir(), `g2-${crypto.randomBytes(8).toString('hex')}.wav`);
+  fs.mkdirSync(paths.temp, { recursive: true });                          // inside the project folder, like everything else
+  const f = path.join(paths.temp, `g2-${crypto.randomBytes(8).toString('hex')}.wav`);
   fs.writeFileSync(f, wav, { mode: 0o600 });
-  const [cmd, ...args] = parseCommand(STT_CMD);
-  return new Promise((res, rej) => execFile(cmd, [...args, f], { timeout: 60000 }, (e, out) => {
+  const [cmd, ...args] = parseCommand(sttCmd);
+  const heard = await new Promise((res, rej) => execFile(cmd, [...args, f], { timeout: 60000 }, (e, out) => {
     fs.rmSync(f, { force: true });                                        // the recording never stays on disk
     e ? rej(new Error(`The speech-to-text command failed: ${e.message.split('\n')[0]}`)) : res(out);
   }));
+  return inChosenScript(heard, chinese);
 }
 
 // ---- status -------------------------------------------------------------------------
 async function health() {
-  const out = { ok: false, showThinking: SHOW_THINKING, llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: LLM_URL }), ok: false }, stt: { mode: STT_MODE, model: STT_MODE === 'command' ? undefined : STT_MODEL, ok: false } };
-  try { const m = await provider.model(); Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note }); }
-  catch (e) { out.llm.error = e.message; }
+  const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, showThinking } = cfg;
+  const out = {
+    ok: false, showThinking,
+    llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl }), ok: false },
+    stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, ok: false },
+  };
   try {
-    if (STT_MODE === 'built-in') await builtInAsr();
-    else if (STT_MODE === 'server') await fetch(STT_URL, { signal: AbortSignal.timeout(3000) });
+    const m = await provider.model();
+    Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
+  } catch (e) { out.llm.error = e.message; }
+  try {
+    if (sttMode === 'built-in') await builtInAsr(sttModel);
+    else if (sttMode === 'server') await fetch(sttUrl, { signal: AbortSignal.timeout(3000) });
     out.stt.ok = true;
-  } catch (e) { out.stt.error = STT_MODE === 'server' ? `Can't reach the speech-to-text server at ${STT_URL}.` : e.message; }
+  } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   out.ok = out.llm.ok && out.stt.ok;
   return out;
 }
 
-// ---- the start page on this PC --------------------------------------------------------
+// ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
-const targets = () => phoneTargets({ port: PORT, token: TOKEN, remoteUrl: REMOTE_URL });
-const startPage = `http://localhost:${PORT}/k/${TOKEN}/`;
+const targets = () => phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
+const startPage = `http://localhost:${PORT}/k/${TOKEN}/panel`;           // the app's screen, for this PC only
+const appPage = `http://127.0.0.1:${PORT}/k/${TOKEN}/`;                  // the page the glasses app is made of
+
+/** Apply what the Settings screen sent: check it, save it, and use it from the next question on. */
+async function applySettings(input) {
+  const { changes, cloud } = settingsChanges(input, env);
+  const next = { ...env };
+  for (const [name, value] of Object.entries(changes)) { if (value) next[name] = value; else delete next[name]; }
+  const bad = (e) => Object.assign(new Error(e.message), { status: 400 });
+  let fresh;
+  try { fresh = readConfig(next); } catch (e) { throw bad(e); }
+  // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
+  if (cloud) { try { await fresh.provider.model(); } catch (e) { throw bad(e); } }
+  const otherModel = fresh.provider.name !== cfg.provider.name || (next.LLM_MODEL || '') !== (env.LLM_MODEL || '');
+  saveSettings(paths.settings, changes);
+  for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else delete env[name]; }
+  cfg = fresh;
+  if (otherModel) {
+    history = [];                                                         // a new model starts a new conversation
+    loadModel().catch(() => {});                                          // get it into memory now, not at the first question
+  }
+  log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
+}
+
+// Even's simulator: virtual glasses on this PC, for trying the app without the real ones.
+const require = createRequire(import.meta.url);
+let simulator = null;
+function simulatorProgram() {
+  const exe = process.platform === 'win32' ? 'evenhub-simulator.exe' : 'evenhub-simulator';
+  try {
+    const from = createRequire(require.resolve('@evenrealities/evenhub-simulator/bin/index.js'));
+    return from.resolve(`@evenrealities/sim-${process.platform}-${process.arch}/bin/${exe}`);
+  } catch { return null; }
+}
+function openSimulator() {
+  if (simulator) return { already: true };
+  const program = simulatorProgram();
+  if (!program) throw Object.assign(new Error('The simulator is not installed for this kind of computer.'), { status: 400 });
+  // a fixed command: the simulator, pointed at this bridge (SIMULATOR_ARGS is for the automated tests)
+  const child = spawn(program, [appPage, ...parseCommand(env.SIMULATOR_ARGS || '')], { stdio: 'ignore' });
+  child.on('error', () => { if (simulator === child) simulator = null; });
+  child.on('exit', () => { if (simulator === child) simulator = null; });
+  simulator = child;
+  return { already: false };
+}
+process.on('exit', () => { try { simulator?.kill(); } catch { /* already gone */ } });
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(0));
 
 // ---- HTTP ---------------------------------------------------------------------------
 const baseHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 const send = (res, code, type, body, extra = {}) => { res.writeHead(code, { 'Content-Type': type, ...baseHeaders, ...extra }); res.end(body); };
 const json = (res, code, obj) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(obj));
 const notFound = (res) => send(res, 404, 'text/plain', 'not found');
+const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
+// The app's own screen loads nothing from anywhere but this bridge.
+const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -202,6 +328,10 @@ function readBody(req) {
     req.on('end', () => resolve(Buffer.concat(parts)));
     req.on('error', reject);
   });
+}
+async function readJson(req) {
+  if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) throw Object.assign(new Error('Send JSON.'), { status: 415 });
+  try { return JSON.parse((await readBody(req)).toString() || '{}'); } catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }
 }
 
 /** A reply sent to the app piece by piece, one JSON object per line:
@@ -223,29 +353,57 @@ function liveResponse(res) {
   };
 }
 
-const log = (line, text) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${line}${LOG_TEXT && text ? ` ${text}` : ''}`);
+const log = (line, text) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${line}${cfg.logText && text ? ` ${text}` : ''}`);
 
-/** True for a browser on this PC itself. Used only to decide what a page shows: access
- *  always needs the bridge key, because a proxy or tunnel on this PC makes every visitor
- *  look local. */
+/** True for a browser on this PC itself. It decides what a visitor may see and change
+ *  beyond asking questions; access always needs the bridge key as well, because a proxy
+ *  or tunnel on this PC makes every visitor look local. */
 function onThisPc(req) {
   return isLoopbackAddress(req.socket.remoteAddress)
     && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(String(req.headers.host).toLowerCase())
     && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
 }
+/** A change must come from the app's own screen, not from another web page open on this PC. */
+function fromOwnScreen(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname); } catch { return false; }
+}
+
+/** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
+async function pcOnly(req, res, route, query) {
+  if (req.method === 'GET') {
+    if (route === 'panel') return page(res, 'panel.html', PANEL_RULES);
+    if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
+    if (route === 'pc') {
+      return json(res, 200, {
+        targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt,
+        simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
+      });
+    }
+    if (route === 'qr.svg') {
+      const target = (await targets())[Number(query.get('t')) || 0];
+      return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
+    }
+    if (route === 'settings') return json(res, 200, { ...settingsView(env), models: await cfg.provider.list() });
+    return false;
+  }
+  if (req.method !== 'POST' || !['settings', 'simulator', 'start-lm-studio'].includes(route)) return false;
+  if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
+  if (route === 'settings') {
+    await applySettings(await readJson(req));
+    return json(res, 200, { ok: true, ...settingsView(env), models: await cfg.provider.list() });
+  }
+  if (route === 'simulator') return json(res, 200, { ok: true, ...openSimulator() });
+  return json(res, 200, await startLmStudio(cfg.llmUrl));
+}
 
 async function api(req, res, route, query) {
   const t0 = Date.now();
-  if (!onThisPc(req)) phoneSeenAt = Date.now();
-  // The start page's "connect the phone" part. Only for a browser on this PC.
-  if (req.method === 'GET' && route === 'pc' && onThisPc(req)) {
-    return json(res, 200, { targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt });
-  }
-  if (req.method === 'GET' && route === 'qr.svg' && onThisPc(req)) {
-    const target = (await targets())[Number(query.get('t')) || 0];
-    return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
-  }
-  if (req.method === 'GET' && (route === '' || route === 'index.html')) return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, 'app.html')));
+  const local = onThisPc(req);
+  if (!local) phoneSeenAt = Date.now();
+  else if (await pcOnly(req, res, route, query) !== false) return;
+  if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(res, 'app.html');
   if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
   if (req.method === 'GET' && route === 'health') return json(res, 200, await health());
   if (req.method === 'POST' && route === 'reset') { history = []; return json(res, 200, { ok: true }); }
@@ -256,8 +414,10 @@ async function api(req, res, route, query) {
       try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }
       if (!text) return json(res, 400, { error: 'Type a question first.' });
     }
-    // "?stream=1": send the model's thinking and answer as they arrive (the app's "show thinking" option)
-    const live = query.get('stream') === '1' ? liveResponse(res) : null;
+    // "?stream=auto": if "show thinking" is on in the settings, send the model's thinking and
+    // answer as they arrive; otherwise one plain reply. "?stream=1" always sends them as they arrive.
+    const stream = query.get('stream');
+    const live = stream === '1' || (stream === 'auto' && cfg.showThinking) ? liveResponse(res) : null;
     const finish = (obj) => (live ? live.end({ done: true, ...obj }) : json(res, 200, obj));
     const gone = new AbortController();                                  // the phone left: stop the model
     res.on('close', () => { if (!res.writableEnded) gone.abort(); });
@@ -279,7 +439,7 @@ async function api(req, res, route, query) {
 
 const server = http.createServer(async (req, res) => {
   try {
-    if (!hostAllowed(req.headers.host, ALLOWED_HOSTS)) return send(res, 421, 'text/plain', 'wrong host');
+    if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', 'wrong host');
     const { pathname, searchParams } = new URL(req.url, 'http://bridge');
     const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/);
     if (m) return tokenOk(m[1], TOKEN) ? await api(req, res, m[2], searchParams) : notFound(res);
@@ -302,21 +462,22 @@ server.on('error', (e) => {
 export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
     const ways = await targets();
+    const { provider, llmUrl, sttMode, sttModel, logText } = cfg;
     console.log('\nG2 bridge is running.\n');
-    console.log(`  Start page:     ${startPage}`);
-    console.log('                  (on this PC; it shows the QR code for the phone)');
+    console.log(`  App screen:     ${startPage}`);
+    console.log('                  (on this computer only; it shows the QR code for the phone and the settings)');
     ways.forEach((w, i) => console.log(`  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`));
     if (!ways.length) console.log('  For the phone:  no network connection found on this PC');
     const h = await health();
-    console.log(`\n  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${LLM_URL}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})` : `NOT READY. ${h.llm.error}`}`);
-    console.log(`  Speech-to-text: ${STT_MODE}${STT_MODE === 'command' ? '' : ` (${STT_MODEL})`}: ${h.stt.ok ? 'OK' : `NOT READY. ${h.stt.error}`}`);
+    console.log(`\n  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})` : `NOT READY. ${h.llm.error}`}`);
+    console.log(`  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : `NOT READY. ${h.stt.error}`}`);
     if (provider.cloud) {
       console.log(`  CLOUD:          every question and answer is sent to ${provider.name} over the internet.`);
       console.log('                  Do not use it for company or confidential information unless that is approved.');
       console.log('                  Speech is still turned into text on this PC; no audio is sent.');
     }
-    console.log(`  Privacy:        questions and replies are ${LOG_TEXT ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this PC' : 'not logged or saved'}.`);
+    console.log(`  Privacy:        questions and replies are ${logText ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this PC' : 'not logged or saved'}.`);
     console.log('                  Keep the addresses above private: they hold the key to this bridge.\n');
-    resolve({ port: PORT, health: h, startPage, targets: ways });
+    resolve({ port: PORT, health: h, startPage, appPage, targets: ways });
   });
 });

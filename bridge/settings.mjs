@@ -1,0 +1,127 @@
+// The settings: where they are kept, and the ones the app's Settings screen can change.
+//
+// Settings live in a file called ".env" (see .env.example), which stays on this PC and is
+// never committed. The bridge reads it at start, and rewrites single lines of it when a
+// setting is changed in the app. An API key is only ever written there: no screen, log or
+// reply of the bridge shows one.
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseEnv } from 'node:util';
+import { isLocalHost, speechLanguages } from './lib.mjs';
+
+/** Where this computer's own files are kept. Everything the app saves or downloads stays
+ *  inside the project folder: the settings, the bridge key, the speech model, apps the AI
+ *  made, and (under ".local") the app window's own data and short-lived files.
+ *  DATA_DIR moves them all to another folder, for someone who wants that. */
+export function dataPaths(here, env = process.env) {
+  const dir = env.DATA_DIR || here;
+  return {
+    dir, settings: env.SETTINGS_FILE || path.join(dir, '.env'), token: path.join(dir, '.bridge-token'),
+    models: path.join(dir, 'models'), apps: path.join(dir, 'apps'), local: path.join(dir, '.local'), temp: path.join(dir, '.local', 'tmp'),
+  };
+}
+
+/** Load the settings file into the environment, without replacing what is already set there. */
+export function loadSettings(file) {
+  try { process.loadEnvFile(file); } catch { /* no settings saved yet: use the defaults */ }
+}
+
+const quote = (v) => (/^[\w.:/@+=,-]*$/.test(v) ? v : v.includes("'") ? JSON.stringify(v) : `'${v}'`);
+
+/** Change single settings in the file and leave every other line as it is.
+ *  changes: { NAME: 'value' }; an empty value removes the line. Only this user may read the file. */
+export function saveSettings(file, changes) {
+  let lines = [];
+  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch { /* first save */ }
+  if (lines.at(-1) === '') lines.pop();
+  for (const [name, value] of Object.entries(changes)) {
+    const at = lines.findIndex((l) => new RegExp(`^\\s*(export\\s+)?${name}\\s*=`).test(l));
+    if (!value) { if (at >= 0) lines.splice(at, 1); } else if (at >= 0) lines[at] = `${name}=${quote(value)}`; else lines.push(`${name}=${quote(value)}`);
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.new`;
+  fs.writeFileSync(temp, lines.join('\n') + '\n', { mode: 0o600 });
+  fs.renameSync(temp, file);
+  fs.chmodSync(file, 0o600);
+}
+
+/** What the file holds now (for tests and tools). */
+export function readSettings(file) {
+  try { return parseEnv(fs.readFileSync(file, 'utf8')); } catch { return {}; }
+}
+
+// ---- the choices on the Settings screen ---------------------------------------------
+export const SERVICES = {
+  lmstudio: { label: 'LM Studio on this computer', cloud: false },
+  openai: { label: 'ChatGPT (OpenAI)', company: 'OpenAI', cloud: true, keyName: 'OPENAI_API_KEY', usual: 'gpt-6.3-astra' },
+  anthropic: { label: 'Claude (Anthropic)', company: 'Anthropic', cloud: true, keyName: 'ANTHROPIC_API_KEY', usual: 'claude-opus-5-5' },
+};
+export const serviceOf = (env) => ({ '': 'lmstudio', local: 'lmstudio', chatgpt: 'openai', claude: 'anthropic' }[(env.PROVIDER || '').toLowerCase()] ?? (env.PROVIDER || '').toLowerCase());
+export const chineseOf = (env) => (/^trad/i.test(env.STT_CHINESE || '') ? 'traditional' : 'simplified');
+
+/** What the Settings screen shows. Never includes an API key, only whether one is saved. */
+export function settingsView(env) {
+  const saved = (name) => (env[name] ? (env[name].length > 8 ? `saved, ends in ...${env[name].slice(-4)}` : 'saved') : '');
+  let language = 'en,zh';
+  try { language = speechLanguages(env.STT_LANGUAGE).join(',') || 'auto'; } catch { /* shown as the default */ }
+  return {
+    provider: serviceOf(env), model: env.LLM_MODEL || '', language, chinese: chineseOf(env),
+    showThinking: env.SHOW_THINKING === '1', remoteUrl: env.REMOTE_URL || '',
+    keys: { openai: saved('OPENAI_API_KEY'), anthropic: saved('ANTHROPIC_API_KEY') },
+    usual: { openai: SERVICES.openai.usual, anthropic: SERVICES.anthropic.usual },
+  };
+}
+
+const fail = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
+const plain = (v, max, what) => {
+  const s = String(v ?? '').trim();
+  if (s.length > max || /[\u0000-\u001f\u007f]/.test(s)) fail(`${what} has characters that can't be used, or is too long.`);
+  return s;
+};
+
+/** Turn what the Settings screen sent into changes for the settings file.
+ *  Only the fields below can be changed this way, and each is checked.
+ *  Returns { changes, cloud } or throws a message for the screen. */
+export function settingsChanges(input, env) {
+  if (!input || typeof input !== 'object') fail('Nothing to save.');
+  const changes = {};
+  const now = serviceOf(env);
+  const provider = input.provider === undefined ? now : String(input.provider);
+  const service = SERVICES[provider];
+  if (!service) fail('Choose LM Studio, ChatGPT or Claude.');
+  changes.PROVIDER = provider === 'lmstudio' ? '' : provider;
+
+  if (service.cloud) {
+    const key = plain(input.apiKey, 400, 'The API key');
+    if (/\s/.test(key)) fail('An API key has no spaces in it. Paste it again.');
+    if (key) changes[service.keyName] = key;
+    // Switching to a cloud service sends questions off this PC: it must be asked for in so many words.
+    if (provider !== now && input.cloudOk !== true) fail(`Tick the box to confirm that questions may be sent to ${service.company}.`);
+  }
+  if (input.model !== undefined || provider !== now) changes.LLM_MODEL = plain(input.model, 200, 'The model name');
+
+  if (input.language !== undefined) {
+    const language = plain(input.language, 40, 'The language').toLowerCase();
+    try { speechLanguages(language); } catch { fail('Choose the language from the list.'); }
+    changes.STT_LANGUAGE = language === 'en,zh' ? '' : language;
+  }
+  if (input.chinese !== undefined) {
+    if (!['simplified', 'traditional'].includes(input.chinese)) fail('Choose Simplified or Traditional.');
+    changes.STT_CHINESE = input.chinese === 'traditional' ? 'traditional' : '';
+  }
+  if (input.showThinking !== undefined) changes.SHOW_THINKING = input.showThinking === true ? '1' : '';
+
+  if (input.remoteUrl !== undefined) {
+    let address = plain(input.remoteUrl, 300, 'The address');
+    if (address) {
+      if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(address)) address = `https://${address}`;
+      let u = null;
+      try { u = new URL(address); } catch { /* reported below */ }
+      if (!u || !/^https?:$/.test(u.protocol)) fail("That doesn't look like a web address. It should look like https://my-pc.example.ts.net");
+      if (u.protocol !== 'https:' && !isLocalHost(u.hostname)) fail('The address must start with https://, so that questions and answers are encrypted on the way.');
+      address = u.origin;
+    }
+    changes.REMOTE_URL = address;
+  }
+  return { changes, cloud: service.cloud ? service : null };
+}

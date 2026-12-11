@@ -1,4 +1,5 @@
-// Helper commands for a second window, while the bridge is running:
+// Helper commands for a terminal, while the app or the bridge is running.
+// (The app's own screen shows the QR code and opens the simulator without these.)
 //   npm run qr         show the QR code the Even app scans to load the app on the glasses
 //   npm run qr -- 2    the same for the second way of reaching this PC (see "npm run url")
 //   npm run url        list the addresses the phone can use
@@ -9,16 +10,18 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { phoneTargets, qrTerminal } from './lib.mjs';
+import { dataPaths, loadSettings } from './settings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-try { process.loadEnvFile?.(process.env.SETTINGS_FILE || path.join(here, '.env')); } catch { /* no .env file */ }
+const paths = dataPaths(here);
+loadSettings(paths.settings);
 const require = createRequire(import.meta.url);
 const [cmd, ...rest] = process.argv.slice(2);
 const port = Number(process.env.PORT || 8787);
 
 function token() {
   if (process.env.BRIDGE_TOKEN) return process.env.BRIDGE_TOKEN;
-  try { return fs.readFileSync(path.join(here, '.bridge-token'), 'utf8').trim(); } catch {
+  try { return fs.readFileSync(paths.token, 'utf8').trim(); } catch {
     console.error('No bridge key yet. Start the bridge once first.');
     process.exit(1);
   }
@@ -45,7 +48,7 @@ if (cmd === 'url') {
   console.log(`\n${t.url}`);
 } else if (cmd === 'sim') {
   try { await fetch(`http://127.0.0.1:${port}/k/${token()}/`, { signal: AbortSignal.timeout(5000) }); } catch {
-    console.error('The bridge is not running on this PC. Start it first (windows-start.bat or mac-start.command,\nor "npm start"), leave its window open, and then open the simulator again.');
+    console.error('The bridge is not running on this computer. Start the app first (windows-start.bat or\nmac-start.command, or "npm start"), and then open the simulator again.');
     process.exit(1);
   }
   console.log('Opening the simulator. It shows the phone page on the left and the glasses display on the right.');

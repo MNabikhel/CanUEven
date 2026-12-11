@@ -11,5 +11,8 @@ __pycache__/
 !.env.example
 .bridge-token
 
-# speech model downloaded on first run
+# downloaded or made on this computer: the speech model, the app window's own data,
+# a private copy of Node.js, and apps the AI built
 bridge/models/
+bridge/.local/
+bridge/apps/

@@ -108,35 +108,70 @@ export function pcmToFloat32(pcm) {
   return out;
 }
 
-/** Whisper marks non-speech as [BLANK_AUDIO], (silence), [Music] and so on; drop those. */
+/** Whisper marks non-speech as [BLANK_AUDIO], (silence), [Music] and so on; drop those.
+ *  It also "hears" stock phrases in a recording with no words in it; drop those too. */
 export function cleanTranscript(text) {
-  const t = String(text ?? '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-  // what Whisper typically "hears" in a recording with no words in it
-  const bare = t.toLowerCase().replace(/[^a-z ]/g, '').trim();
-  return NOT_A_QUESTION.has(bare) ? '' : t;
+  const t = String(text ?? '').replace(/\[[^\]]*\]|\([^)]*\)|（[^）]*）|【[^】]*】/g, ' ').replace(/\s+/g, ' ').trim();
+  // compare without punctuation, in any script (Chinese has no a-z to compare)
+  const bare = t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+  if (NOT_A_QUESTION.has(bare) || SUBTITLE_CREDIT.test(bare)) return '';
+  return t;
 }
-const NOT_A_QUESTION = new Set(['', 'you', 'and', 'the', 'so', 'uh', 'um', 'oh', 'i', 'a', 'bye', 'thank you', 'thanks for watching', 'thank you for watching']);
+const NOT_A_QUESTION = new Set(['', 'you', 'and', 'the', 'so', 'uh', 'um', 'oh', 'i', 'a', 'bye', 'thank you', 'thanks for watching', 'thank you for watching',
+  '谢谢观看', '謝謝觀看', '谢谢大家', '謝謝大家', '谢谢收看', '謝謝收看', '谢谢', '謝謝', '嗯', '呃', '啊']);
+// video subtitle credits, which Whisper learned from its training videos
+const SUBTITLE_CREDIT = /字幕|订阅|訂閱|点赞|點贊|amaraorg|subtitles by/;
+
+/** The languages speech may be in, from the STT_LANGUAGE setting: "en,zh" (the default),
+ *  one code such as "en", or "auto" for any language. Returns a list of codes; an empty
+ *  list means any language. */
+export function speechLanguages(setting) {
+  const s = String(setting ?? '').toLowerCase().trim();
+  if (s === 'auto' || s === 'any') return [];
+  const list = [...new Set((s || 'en,zh').split(/[\s,]+/).filter(Boolean))];
+  for (const code of list) if (!/^[a-z]{2,3}$/.test(code)) throw new Error(`STT_LANGUAGE has "${code}", which is not a language code. Use for example en,zh.`);
+  return list;
+}
+
+/** Pick the most likely language from a model's scores. scores: (code) => number. */
+export function likeliest(codes, score) {
+  let best = null, top = -Infinity;
+  for (const code of codes) { const v = score(code); if (v > top) { top = v; best = code; } }
+  return best;
+}
 
 /** Choose which model to ask.
  *  native: the body of LM Studio's GET /api/v1/models (or null if unavailable)
  *  openai: the body of GET /v1/models (or null)
- *  wanted: LLM_MODEL from the settings, if any
+ *  wanted: the model chosen in the settings (LLM_MODEL), if any
  *  Returns { id, loaded, note } or throws with a message a person can act on. */
 export function pickModel({ native, openai, wanted }) {
-  if (wanted) return { id: wanted, loaded: null, note: 'set by LLM_MODEL' };
   const models = native?.models;
   if (Array.isArray(models)) {
     const llms = models.filter((m) => m.type === 'llm');
+    if (wanted) {
+      const m = llms.find((x) => x.key === wanted || x.loaded_instances?.some((i) => i.id === wanted));
+      if (!m) return { id: wanted, loaded: null, note: 'chosen in the settings' };
+      return m.loaded_instances?.length ? { id: wanted, loaded: true, note: 'chosen in the settings; loaded in LM Studio' }
+        : { id: wanted, loaded: false, note: 'chosen in the settings; not loaded yet, LM Studio will load it on first use, which can be slow' };
+    }
     const loaded = llms.find((m) => m.loaded_instances?.length);
     if (loaded) return { id: loaded.loaded_instances[0].id || loaded.key, loaded: true, note: 'loaded in LM Studio' };
     if (llms.length) return { id: llms[0].key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow' };
     throw new Error('LM Studio has no chat model. Download one in LM Studio, then load it.');
   }
+  if (wanted) return { id: wanted, loaded: null, note: 'chosen in the settings' };
   // Plain OpenAI-compatible server: the list has no type, so skip names that look like embedding models.
   const ids = (openai?.data ?? []).map((m) => m.id).filter(Boolean);
   const chat = ids.filter((id) => !/embed|bge-|e5-|gte-|rerank/i.test(id));
   if (chat.length) return { id: chat[0], loaded: null, note: 'first chat model the server lists' };
   throw new Error('The model server lists no chat model. Load one in LM Studio.');
+}
+
+/** The chat models LM Studio has, for the settings: [{ id, name, loaded }]. */
+export function chatModels(native) {
+  return (native?.models ?? []).filter((m) => m.type === 'llm')
+    .map((m) => ({ id: m.key, name: m.display_name || m.key, loaded: Boolean(m.loaded_instances?.length) }));
 }
 
 /** Separate a model's thinking from its answer.
@@ -244,7 +279,7 @@ export async function phoneTargets({ port, token, remoteUrl = '' }) {
     out.push({
       kind: vpn ? 'vpn' : 'wifi', url: `http://${address}:${port}/k/${token}/`,
       label: `${vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
-      step: vpn ? 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.' : 'Put the phone on the same Wi-Fi as this PC.',
+      step: vpn ? 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.' : 'Put the phone on the same Wi-Fi as this computer.',
     });
   }
   return out;

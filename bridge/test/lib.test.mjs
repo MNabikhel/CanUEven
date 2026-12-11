@@ -4,6 +4,7 @@ import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, splitReply, readChatStream,
   qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress, phoneTargets,
+  speechLanguages, likeliest, chatModels,
 } from '../lib.mjs';
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -73,6 +74,19 @@ test('pickModel falls back to the OpenAI-style list and honours LLM_MODEL', () =
   assert.equal(pickModel({ wanted: 'my-model', openai }).id, 'my-model');
 });
 
+test('a model chosen in the settings is used whether or not it is loaded, and the screen can tell which', () => {
+  const native = { models: [
+    { type: 'embedding', key: 'nomic-embed', loaded_instances: [] },
+    { type: 'llm', key: 'google/gemma-3-1b', display_name: 'Gemma 3 1B', loaded_instances: [{ id: 'google/gemma-3-1b' }] },
+    { type: 'llm', key: 'qwen/qwen3-1.7b', loaded_instances: [] },
+  ] };
+  assert.deepEqual(pickModel({ native, wanted: 'qwen/qwen3-1.7b' }).loaded, false);
+  assert.deepEqual(pickModel({ native, wanted: 'google/gemma-3-1b' }).loaded, true);
+  assert.deepEqual(pickModel({ native, wanted: 'not-in-the-list' }), { id: 'not-in-the-list', loaded: null, note: 'chosen in the settings' });
+  assert.deepEqual(chatModels(native), [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'qwen/qwen3-1.7b', loaded: false }]);
+  assert.deepEqual(chatModels(null), []);
+});
+
 test('cleanReply shows the answer and hides the thinking', () => {
   assert.equal(cleanReply({ content: 'Paris.' }), 'Paris.');
   assert.equal(cleanReply({ content: '<think>\nThe user asks...\n</think>\n\nParis.' }), 'Paris.');
@@ -93,6 +107,29 @@ test('cleanTranscript drops non-speech markers', () => {
 test('cleanTranscript drops what Whisper invents for silence', () => {
   for (const t of [' you', 'You.', ' And', 'Thank you.', ' Thanks for watching!']) assert.equal(cleanTranscript(t), '', t);
   assert.equal(cleanTranscript('And you are?'), 'And you are?');
+});
+
+test('cleanTranscript keeps Chinese questions and drops what Whisper invents in Chinese', () => {
+  assert.equal(cleanTranscript('法国的首都是哪里?'), '法国的首都是哪里?');
+  assert.equal(cleanTranscript(' 今天天气怎么样？ '), '今天天气怎么样？');
+  assert.equal(cleanTranscript('你好'), '你好');
+  for (const t of ['谢谢观看', '謝謝觀看!', '字幕由Amara.org社区提供', '请不吝点赞 订阅 转发 打赏支持明镜与点点栏目', '(音乐)', '（字幕君）', '嗯。']) assert.equal(cleanTranscript(t), '', t);
+});
+
+test('speechLanguages reads the language setting: English and Mandarin unless told otherwise', () => {
+  assert.deepEqual(speechLanguages(''), ['en', 'zh']);
+  assert.deepEqual(speechLanguages(undefined), ['en', 'zh']);
+  assert.deepEqual(speechLanguages('zh'), ['zh']);
+  assert.deepEqual(speechLanguages('EN, zh,fr'), ['en', 'zh', 'fr']);
+  assert.deepEqual(speechLanguages('auto'), []);
+  assert.throws(() => speechLanguages('english'), /not a language code/);
+});
+
+test('likeliest takes the best-scoring of the allowed languages only', () => {
+  const scores = { en: 2.5, zh: 7.1, ja: 9.9 };
+  assert.equal(likeliest(['en', 'zh'], (c) => scores[c]), 'zh', 'Japanese scores higher but is not allowed');
+  assert.equal(likeliest(['en'], (c) => scores[c]), 'en');
+  assert.equal(likeliest([], (c) => scores[c]), null);
 });
 
 test('hasSpeech tells speech from silence and steady noise', () => {

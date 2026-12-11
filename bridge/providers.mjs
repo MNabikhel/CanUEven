@@ -10,7 +10,8 @@
 //   ask({ system, history, onProgress, cancel })
 //                                   -> { message: { content, reasoning_content }, model }
 //   load()                          get the model into memory (local only)
-import { pickModel, readChatStream, isLocalUrl } from './lib.mjs';
+//   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
+import { pickModel, chatModels, readChatStream, isLocalUrl } from './lib.mjs';
 
 const MINUTE = 60000;
 
@@ -34,7 +35,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens }
     slow: `${name} took too long to answer.`,
   } : {
     unreachable: `Can't reach the model server at ${url}. Is LM Studio's server started?`,
-    denied: 'The model server asks for an API token. Put it in LLM_API_KEY.',
+    denied: 'The model server asks for an API token. Put it in LLM_API_KEY in the settings file.',
     slow: 'The model took too long to answer.',
   };
 
@@ -63,31 +64,39 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens }
 
   const cloudModel = remembered(async () => {
     const r = await call(`${url}/models/${encodeURIComponent(wanted)}`, {}, 15000);
-    if (r.status === 404) throw new Error(`${name} has no model called "${wanted}". Check LLM_MODEL in the settings.`);
+    if (r.status === 404) throw new Error(`${name} has no model called "${wanted}". Check the model name in the settings.`);
     if (!r.ok) throw new Error(await problem(r));
     return { id: wanted, loaded: null, note: `cloud: ${name}` };
   });
 
+  /** LM Studio's own list: it tells chat models from others, and which are loaded. */
+  async function nativeList() {
+    const r = await call(`${nativeBase}/api/v1/models`);
+    const list = r.ok ? await r.json().catch(() => null) : null;
+    return Array.isArray(list?.models) ? list : null;
+  }
+
   async function model() {
     if (cloud) return cloudModel();
-    let native = null, openai = null;
-    if (!wanted) {
-      const r = await call(`${nativeBase}/api/v1/models`);              // LM Studio's own list: has type and load state
-      if (r.ok) native = await r.json().catch(() => null);
-      if (!Array.isArray(native?.models)) {
-        native = null;
-        const r2 = await call(`${url}/models`);                         // any OpenAI-compatible server
-        if (r2.ok) openai = await r2.json().catch(() => null);
-      }
+    const native = await nativeList();
+    let openai = null;
+    if (!native && !wanted) {
+      const r = await call(`${url}/models`);                            // any OpenAI-compatible server
+      if (r.ok) openai = await r.json().catch(() => null);
     }
     return pickModel({ native, openai, wanted });
+  }
+
+  async function list() {
+    if (cloud) return [];
+    try { return chatModels(await nativeList()); } catch { return []; }
   }
 
   function body(id, messages, stream) {
     // OpenAI's own models take max_completion_tokens and may refuse a temperature; local servers take the older names.
     return cloud
       ? { model: id, messages, stream, ...(maxTokens ? { max_completion_tokens: maxTokens } : {}) }
-      : { model: id, messages, stream, temperature: 0.3, max_tokens: maxTokens || 512 };
+      : { model: id, messages, stream, temperature: 0.3, max_tokens: maxTokens || 1024 };
   }
 
   async function ask({ system, history, onProgress = null, cancel = null }) {
@@ -118,11 +127,11 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens }
     return id;
   }
 
-  return { name, cloud, model, ask, load };
+  return { name, cloud, model, ask, load, list };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
-export function anthropic({ wanted, maxTokens }) {
+export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
   const name = 'Anthropic';
   const id = wanted || 'claude-opus-5-5';
   let sdk = null, client = null;
@@ -132,8 +141,9 @@ export function anthropic({ wanted, maxTokens }) {
     try { sdk = (await import('@anthropic-ai/sdk')).default; } catch {
       throw new Error("Anthropic's software is not installed. Run \"npm install\" in the bridge folder.");
     }
-    // Signs in with ANTHROPIC_API_KEY from the settings, or with an "ant auth login" profile on this PC.
-    client = new sdk({ timeout: 180000 });
+    // Signs in with the API key from the settings. Without one, the SDK looks for an
+    // "ant auth login" sign-in on this PC.
+    client = new sdk({ timeout: 180000, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
   }
 
   /** A message a person can act on, from the SDK's error classes. */
@@ -141,7 +151,7 @@ export function anthropic({ wanted, maxTokens }) {
     if (cancel?.aborted || e instanceof sdk.APIUserAbortError) return new Error('The question was cancelled.');
     if (e instanceof sdk.AuthenticationError) return new Error('Anthropic did not accept the API key. Check it in the settings.');
     if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${e.message}`.slice(0, 300));
-    if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check LLM_MODEL in the settings.`);
+    if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check the model name in the settings.`);
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
     if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return new Error(`Anthropic answered ${e.status}: ${e.message}`.slice(0, 300));
@@ -191,7 +201,7 @@ export function anthropic({ wanted, maxTokens }) {
     return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking') }, model: reply.model || id };
   }
 
-  return { name, cloud: true, model, ask, load: async () => id };
+  return { name, cloud: true, model, ask, load: async () => id, list: async () => [] };
 }
 
 /** An API key must not cross the internet unencrypted. */
@@ -205,10 +215,10 @@ export function makeProvider(env) {
   const maxTokens = Number(env.MAX_TOKENS) || 0;
   if (which === 'anthropic' || which === 'claude') {
     encrypted('ANTHROPIC_BASE_URL', env.ANTHROPIC_BASE_URL);
-    return anthropic({ wanted: env.LLM_MODEL || '', maxTokens });
+    return anthropic({ wanted: env.LLM_MODEL || '', maxTokens, apiKey: env.ANTHROPIC_API_KEY || '', baseURL: env.ANTHROPIC_BASE_URL || '' });
   }
   if (which === 'openai' || which === 'chatgpt') {
-    if (!env.OPENAI_API_KEY) throw new Error('PROVIDER is openai but no OpenAI API key is saved. Add it in the settings.');
+    if (!env.OPENAI_API_KEY) throw new Error('No OpenAI API key is saved. Add it in the settings.');
     encrypted('OPENAI_BASE_URL', env.OPENAI_BASE_URL);
     return openAiCompatible({
       name: 'OpenAI', cloud: true, url: (env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''),
@@ -218,6 +228,6 @@ export function makeProvider(env) {
   if (which !== 'lmstudio' && which !== 'local') throw new Error(`PROVIDER is "${env.PROVIDER}". Use lmstudio, openai or anthropic.`);
   return openAiCompatible({
     name: 'LM Studio', cloud: false, url: (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, ''),
-    apiKey: env.LLM_API_KEY || '', wanted: env.LLM_MODEL || '', maxTokens: maxTokens || 512,
+    apiKey: env.LLM_API_KEY || '', wanted: env.LLM_MODEL || '', maxTokens: maxTokens || 1024,
   });
 }

@@ -2,7 +2,9 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -11,9 +13,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const SECRET_QUESTION = 'what is the secret project codename';
-// The bridge also reads a ".env" file. Settings given here, even empty ones, win over it,
-// so a tester's own settings can't change what is tested.
-const cleanEnv = { ...process.env, PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' };
+// The bridge also reads a settings file. The tests give it an empty one of their own, so a
+// tester's own settings can't change what is tested and the tests can't change theirs.
+const settingsFile = path.join(os.tmpdir(), `g2-server-test-${process.pid}.env`);
+const cleanEnv = { ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' };
 
 // ---- fake LM Studio -----------------------------------------------------------------
 const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false };
@@ -92,7 +95,7 @@ before(async () => {
   }
   throw new Error('bridge did not start:\n' + bridgeLog);
 });
-after(() => { bridge?.kill(); fake.close(); });
+after(() => { bridge?.kill(); fake.close(); fs.rmSync(settingsFile, { force: true }); });
 
 test('another device gets nothing without the bridge key', async () => {
   for (const p of ['/', '/health', '/sdk.js', '/ask-text', '/k/wrong-key/', '/k/wrong-key/health', `/k/${KEY.slice(0, -1)}/`]) {
@@ -108,7 +111,7 @@ test('another device gets nothing without the bridge key', async () => {
 test('with the key, the phone gets the app page, the SDK and the status', async () => {
   const page = await request(port, 'GET', k(''), { headers: asPhone(port) });
   assert.equal(page.status, 200);
-  assert.match(page.text, /Local AI for G2/);
+  assert.match(page.text, /CanUEven/);
   assert.equal(page.headers['cache-control'], 'no-store');
   assert.equal(page.headers['access-control-allow-origin'], undefined);   // no cross-site access
   const sdk = await request(port, 'GET', k('sdk.js'), { headers: asPhone(port) });
@@ -129,14 +132,29 @@ test('a look-alike domain name is refused (DNS rebinding)', async () => {
 
 test('this PC gets nothing without the key either', async () => {
   // A proxy or tunnel on the PC makes every visitor look local, so being local opens nothing.
-  for (const p of ['/', '/health', '/pc', '/qr.svg']) {
+  for (const p of ['/', '/health', '/pc', '/qr.svg', '/panel', '/settings']) {
     const r = await request(port, 'GET', p, { headers: onPc(port) });
     assert.equal(r.status, 404, p);
     assert.equal(r.headers.location, undefined, p);
   }
 });
 
-test('the start page shows how to connect the phone only to a browser on this PC', async () => {
+test("the app's own screen, the QR code and the settings are only for a browser on this PC", async () => {
+  const screen = await request(port, 'GET', k('panel'), { headers: onPc(port) });
+  assert.equal(screen.status, 200);
+  assert.match(screen.text, /CanUEven/);
+  assert.match(screen.headers['content-security-policy'], /default-src 'none'/, 'the screen may load nothing from outside the bridge');
+  assert.doesNotMatch(screen.text, /https?:\/\/[^"]*\.(js|css|woff2?)\b/, 'no scripts, styles or fonts from the internet');
+  assert.equal((await request(port, 'GET', k('panel.js'), { headers: onPc(port) })).status, 200);
+  assert.equal((await request(port, 'GET', k('settings'), { headers: onPc(port) })).status, 200);
+  for (const headers of [asPhone(port), { ...onPc(port), 'X-Forwarded-For': '203.0.113.9' }, { ...onPc(port), Forwarded: 'for=203.0.113.9' }]) {
+    for (const route of ['panel', 'panel.js', 'settings']) assert.equal((await request(port, 'GET', k(route), { headers })).status, 404, route);
+    for (const route of ['settings', 'simulator', 'start-lm-studio']) {
+      const r = await request(port, 'POST', k(route), { headers: { ...headers, 'Content-Type': 'application/json' }, body: '{"showThinking":true}' });
+      assert.equal(r.status, 404, route);
+    }
+  }
+
   const info = await request(port, 'GET', k('pc'), { headers: onPc(port) });
   assert.equal(info.status, 200);
   assert.ok(Array.isArray(info.json.targets));
@@ -145,6 +163,7 @@ test('the start page shows how to connect the phone only to a browser on this PC
   const qr = await request(port, 'GET', k('qr.svg'), { headers: onPc(port) });
   if (info.json.targets.length) { assert.equal(qr.status, 200); assert.match(qr.headers['content-type'], /svg/); assert.match(qr.text, /^<svg /); }
   assert.equal((await request(port, 'GET', k('qr.svg?t=99'), { headers: onPc(port) })).status, 404);
+  assert.equal(typeof info.json.simulator.available, 'boolean');
   for (const headers of [asPhone(port), { ...onPc(port), 'X-Forwarded-For': '203.0.113.9' }]) {
     assert.equal((await request(port, 'GET', k('pc'), { headers })).status, 404);
     assert.equal((await request(port, 'GET', k('qr.svg'), { headers })).status, 404);
