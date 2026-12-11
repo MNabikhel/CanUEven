@@ -8,21 +8,45 @@
 <button id="b">Talk</button>
 <input id="q" placeholder="or type a question" style="width:60%"><button id="s">Ask</button>
 <script type="module">
-import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList } from './sdk.js';
+import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult } from './sdk.js';
 
 const BRIDGE = location.origin;            // this page is served by the bridge
 const st = (t) => { document.getElementById('st').textContent = t; console.log('[app]', t); };
 const bridge = await waitForEvenAppBridge();
 const TEXT = { containerID: 1, containerName: 'main' };
 
-const ok = await bridge.createStartUpPageContainer({
+// The glasses refuse text over 999 UTF-8 bytes (create, rebuild and update alike;
+// measured in simulator 0.9.5), and a refused update leaves the old text on screen.
+// Curly quotes, dashes and accented letters take 2-3 bytes, so count bytes, not characters.
+const MAX_TEXT_BYTES = 999;
+const utf8 = new TextEncoder();
+const fit = (s) => {
+  if (utf8.encode(s).length <= MAX_TEXT_BYTES) return s;
+  let out = '', n = 0;
+  for (const ch of s) {                    // whole code points, so nothing is cut in half
+    const b = utf8.encode(ch).length;
+    if (n + b > MAX_TEXT_BYTES - 3) break;
+    out += ch; n += b;
+  }
+  return out + '...';
+};
+
+const PAGE = {
   containerTotalNum: 1,
   textObject: [{ xPosition: 8, yPosition: 8, width: 560, height: 272, ...TEXT, content: 'Local LLM ready. Tap to talk.', isEventCapture: 1 }],
-});
+};
+let ok = await bridge.createStartUpPageContainer(PAGE);
+// After a reload of this page the glasses still show its old page, and a second
+// create is refused as invalid; rebuild the page instead.
+if (ok !== StartUpPageCreateResult.success) {
+  const rebuilt = await bridge.rebuildPageContainer(PAGE);
+  console.log('[app] create refused (' + ok + '), rebuild', rebuilt);
+  if (rebuilt) ok = StartUpPageCreateResult.success;
+}
 console.log('[app] startup page result', ok);
 
 const show = async (content) => {
-  const r = await bridge.textContainerUpgrade({ ...TEXT, content: content.slice(0, 900) });
+  const r = await bridge.textContainerUpgrade({ ...TEXT, content: fit(content) });
   console.log('[app] display <-', JSON.stringify(content), r);
 };
 
