@@ -11,6 +11,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const SECRET_QUESTION = 'what is the secret project codename';
+// The bridge also reads a ".env" file. Settings given here, even empty ones, win over it,
+// so a tester's own settings can't change what is tested.
+const cleanEnv = { ...process.env, PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' };
 
 // ---- fake LM Studio -----------------------------------------------------------------
 const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false };
@@ -76,7 +79,7 @@ before(async () => {
   port = await freePort();
   bridge = spawn(process.execPath, [serverFile], {
     env: {
-      ...process.env, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '', ALLOW_REMOTE: '',
+      ...cleanEnv, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '', ALLOW_REMOTE: '',
       LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: '', LLM_API_KEY: '', STT_URL: '',
       STT_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-stt.mjs')}"`,
     },
@@ -250,17 +253,17 @@ test('an LM Studio that requires a token gives a clear message', async () => {
 });
 
 test('refuses to start when the model server is on the internet', () => {
-  const r = spawnSync(process.execPath, [serverFile], { env: { ...process.env, PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: 'https://api.openai.com/v1', ALLOW_REMOTE: '', STT_URL: '' }, encoding: 'utf8', timeout: 20000 });
+  const r = spawnSync(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: 'https://api.openai.com/v1', ALLOW_REMOTE: '', STT_URL: '' }, encoding: 'utf8', timeout: 20000 });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /Refusing to start/);
-  const s = spawnSync(process.execPath, [serverFile], { env: { ...process.env, PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: 'http://127.0.0.1:1234/v1', STT_URL: 'https://api.example.com/v1', ALLOW_REMOTE: '' }, encoding: 'utf8', timeout: 20000 });
+  const s = spawnSync(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: 'http://127.0.0.1:1234/v1', STT_URL: 'https://api.example.com/v1', ALLOW_REMOTE: '' }, encoding: 'utf8', timeout: 20000 });
   assert.equal(s.status, 1);
   assert.match(s.stderr, /STT_URL/);
 });
 
 test('says so plainly when LM Studio is not running', async () => {
   const deadPort = await freePort(), p2 = await freePort();
-  const b2 = spawn(process.execPath, [serverFile], { env: { ...process.env, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
+  const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
   try {
     let r;
     for (let i = 0; i < 100; i++) {
@@ -272,12 +275,12 @@ test('says so plainly when LM Studio is not running', async () => {
 });
 
 test('REMOTE_URL: an encrypted address for use away from the Wi-Fi is offered first; an unencrypted one is refused', async () => {
-  const bad = spawnSync(process.execPath, [serverFile], { env: { ...process.env, PORT: '0', BRIDGE_TOKEN: KEY, REMOTE_URL: 'http://glasses.example.com', STT_URL: '' }, encoding: 'utf8', timeout: 20000 });
+  const bad = spawnSync(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: '0', BRIDGE_TOKEN: KEY, REMOTE_URL: 'http://glasses.example.com', STT_URL: '' }, encoding: 'utf8', timeout: 20000 });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /REMOTE_URL.*https/s);
 
   const p3 = await freePort();
-  const b3 = spawn(process.execPath, [serverFile], { env: { ...process.env, PORT: String(p3), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, REMOTE_URL: 'https://glasses.tail1234.ts.net/', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
+  const b3 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: String(p3), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, REMOTE_URL: 'https://glasses.tail1234.ts.net/', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
   try {
     let info;
     for (let i = 0; i < 100; i++) {

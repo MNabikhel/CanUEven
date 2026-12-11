@@ -1,0 +1,6 @@
+# Windows start files need Windows line endings; everything else uses Unix ones.
+*.bat      text eol=crlf
+*.command  text eol=lf
+*.sh       text eol=lf
+*.mjs      text eol=lf
+*.html     text eol=lf

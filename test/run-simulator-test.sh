@@ -6,6 +6,7 @@
 #   test/run-simulator-test.sh
 #   QUESTION="how far is the moon" test/run-simulator-test.sh
 #   SHOW_THINKING=1 LLM_MODEL=<a thinking model> test/run-simulator-test.sh    (also checks live thinking)
+#   WINDOW_SHOT=/tmp/sim.png test/run-simulator-test.sh                        (also saves a picture of the simulator window)
 #
 # Uses LM Studio if its server is on port 1234, otherwise a stand-in that echoes the question.
 # Needs: node 20.17+, python3, curl, ffmpeg, espeak-ng, xvfb, pulseaudio, pulseaudio-utils,
@@ -66,6 +67,8 @@ if [ "${SHOW_THINKING:-}" = 1 ]; then      # the model's thinking must appear on
 fi
 wait_for "logged -E 'answered|error'" 240
 curl -s "$API/screenshot/glasses" -o "$OUT/3-answer.png"
+# optional: a picture of the whole simulator window (phone page and glasses display)
+if [ -n "${WINDOW_SHOT:-}" ]; then sleep 1; import -display "$DISPLAY" -window root "$WINDOW_SHOT" || true; fi
 
 # 6. double tap exits (real glasses ask to confirm first; the simulator just closes the app)
 tap double_click; sleep 1

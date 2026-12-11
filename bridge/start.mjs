@@ -4,6 +4,7 @@
 //   2. Start the bridge.
 //   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow.
 //   4. Show the QR code for the phone and open the start page in the browser.
+// With a cloud service chosen in the settings (PROVIDER), steps 1 and 3 are skipped.
 //
 // Settings (in ".env", all optional): START_LM_STUDIO=0 skips step 1, OPEN_BROWSER=0 skips the browser.
 import fs from 'node:fs';
@@ -19,11 +20,12 @@ if (major < 20 || (major === 20 && minor < 17)) {
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-try { process.loadEnvFile(path.join(here, '.env')); } catch { /* no .env file: use defaults */ }
+try { process.loadEnvFile(process.env.SETTINGS_FILE || path.join(here, '.env')); } catch { /* no .env file: use defaults */ }
 const { isLocalUrl, qrTerminal } = await import('./lib.mjs');
 
 const env = process.env;
 const LLM_URL = (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, '');
+const usesLmStudio = ['', 'lmstudio', 'local'].includes((env.PROVIDER || '').toLowerCase());
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- 1. LM Studio's server ----------------------------------------------------------
@@ -45,7 +47,7 @@ function startWithLms(port) {
 
 const llm = new URL(LLM_URL);
 const onThisPc = ['localhost', '127.0.0.1', '[::1]'].includes(llm.hostname);
-if (isLocalUrl(LLM_URL) && !(await serverAnswers())) {
+if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers())) {
   if (onThisPc && env.START_LM_STUDIO !== '0') {
     console.log("LM Studio's server isn't running. Asking LM Studio to start it...");
     const result = startWithLms(llm.port || 80);
@@ -65,7 +67,7 @@ const { ready, loadModel } = await import('./server.mjs');
 const { health, startPage, targets } = await ready;
 
 // ---- 3. a loaded model --------------------------------------------------------------
-if (health.llm.ok && health.llm.loaded !== true) {
+if (usesLmStudio && health.llm.ok && health.llm.loaded !== true) {
   console.log(`Getting LM Studio to load "${health.llm.model}". This can take a minute...`);
   try { await loadModel(); console.log('The model is loaded.\n'); }
   catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }

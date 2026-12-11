@@ -3,14 +3,15 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Lets Even Realities G2 glasses talk to a local model in LM Studio, without sending anything to the internet",
+  "description": "Lets Even Realities G2 glasses talk to a model in LM Studio on your own PC (or, if you choose, to a cloud model)",
   "scripts": {
     "start": "node start.mjs",
     "bridge": "node server.mjs",
     "qr": "node tools.mjs qr",
     "sim": "node tools.mjs sim",
     "url": "node tools.mjs url",
-    "test": "node --test test/lib.test.mjs test/server.test.mjs"
+    "setup": "node setup.mjs",
+    "test": "node --test test/lib.test.mjs test/server.test.mjs test/cloud.test.mjs test/setup.test.mjs"
   },
   "engines": {
     "node": ">=20.17"
@@ -21,6 +22,7 @@
     "qrcode-generator": "2.0.4"
   },
   "optionalDependencies": {
+    "@anthropic-ai/sdk": "1.20.0",
     "@huggingface/transformers": "4.3.2"
   },
   "devDependencies": {

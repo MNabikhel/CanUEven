@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { phoneTargets, qrTerminal } from './lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-try { process.loadEnvFile?.(path.join(here, '.env')); } catch { /* no .env file */ }
+try { process.loadEnvFile?.(process.env.SETTINGS_FILE || path.join(here, '.env')); } catch { /* no .env file */ }
 const require = createRequire(import.meta.url);
 const [cmd, ...rest] = process.argv.slice(2);
 const port = Number(process.env.PORT || 8787);
@@ -44,6 +44,12 @@ if (cmd === 'url') {
   console.log(qrTerminal(t.url, { color: Boolean(process.stdout.isTTY) }));
   console.log(`\n${t.url}`);
 } else if (cmd === 'sim') {
+  try { await fetch(`http://127.0.0.1:${port}/k/${token()}/`, { signal: AbortSignal.timeout(5000) }); } catch {
+    console.error('The bridge is not running on this PC. Start it first (windows-start.bat or mac-start.command,\nor "npm start"), leave its window open, and then open the simulator again.');
+    process.exit(1);
+  }
+  console.log('Opening the simulator. It shows the phone page on the left and the glasses display on the right.');
+  console.log('Press Click, ask a question out loud (it uses this PC\'s microphone), and press Click again.\n');
   runNode(require.resolve('@evenrealities/evenhub-simulator/bin/index.js'), [`http://127.0.0.1:${port}/k/${token()}/`, ...rest]);
 } else {
   console.log('Usage: node tools.mjs qr | url | sim');

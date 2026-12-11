@@ -1,0 +1,223 @@
+// Where the answers come from. One of:
+//   LM Studio on this PC (the default): private, nothing leaves the PC.
+//   OpenAI (ChatGPT) or Anthropic (Claude): cloud services. The question's text is sent
+//   to them over the internet, using the owner's own API key. Speech is still turned
+//   into text on this PC, so no audio ever leaves it.
+//
+// Each provider offers:
+//   name, cloud                     for the status lines
+//   model()                         -> { id, loaded, note }, or throws a message a person can act on
+//   ask({ system, history, onProgress, cancel })
+//                                   -> { message: { content, reasoning_content }, model }
+//   load()                          get the model into memory (local only)
+import { pickModel, readChatStream, isLocalUrl } from './lib.mjs';
+
+const MINUTE = 60000;
+
+/** Remember a successful check for a minute, so a cloud service isn't asked on every status poll. */
+function remembered(check) {
+  let value = null, at = 0;
+  return async () => {
+    if (value && Date.now() - at < MINUTE) return value;
+    value = await check(); at = Date.now();
+    return value;
+  };
+}
+
+// ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
+export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens }) {
+  const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
+  const nativeBase = url.replace(/\/v1$/, '');
+  const says = cloud ? {
+    unreachable: `Can't reach ${name}. Check this PC's internet connection.`,
+    denied: `${name} did not accept the API key. Check it in the settings.`,
+    slow: `${name} took too long to answer.`,
+  } : {
+    unreachable: `Can't reach the model server at ${url}. Is LM Studio's server started?`,
+    denied: 'The model server asks for an API token. Put it in LLM_API_KEY.',
+    slow: 'The model took too long to answer.',
+  };
+
+  async function call(target, init = {}, timeoutMs = 5000, cancel = null) {
+    const signal = cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
+    let r;
+    try {
+      r = await fetch(target, { ...init, headers: { ...headers, ...init.headers }, signal });
+    } catch (e) {
+      if (e.name === 'TimeoutError') throw new Error(says.slow);
+      if (cancel?.aborted) throw new Error('The question was cancelled.');
+      throw new Error(says.unreachable);
+    }
+    if (r.status === 401 || r.status === 403) throw new Error(says.denied);
+    return r;
+  }
+
+  /** What the server said went wrong, in one line. */
+  async function problem(r) {
+    const text = await r.text();
+    let detail = text;
+    try { detail = JSON.parse(text).error?.message ?? text; } catch { /* not JSON */ }
+    if (r.status === 429) return `${name} says: too many requests, or the account is out of credit. ${detail}`.slice(0, 300);
+    return `${cloud ? name : 'The model server'} answered ${r.status}: ${detail}`.slice(0, 300);
+  }
+
+  const cloudModel = remembered(async () => {
+    const r = await call(`${url}/models/${encodeURIComponent(wanted)}`, {}, 15000);
+    if (r.status === 404) throw new Error(`${name} has no model called "${wanted}". Check LLM_MODEL in the settings.`);
+    if (!r.ok) throw new Error(await problem(r));
+    return { id: wanted, loaded: null, note: `cloud: ${name}` };
+  });
+
+  async function model() {
+    if (cloud) return cloudModel();
+    let native = null, openai = null;
+    if (!wanted) {
+      const r = await call(`${nativeBase}/api/v1/models`);              // LM Studio's own list: has type and load state
+      if (r.ok) native = await r.json().catch(() => null);
+      if (!Array.isArray(native?.models)) {
+        native = null;
+        const r2 = await call(`${url}/models`);                         // any OpenAI-compatible server
+        if (r2.ok) openai = await r2.json().catch(() => null);
+      }
+    }
+    return pickModel({ native, openai, wanted });
+  }
+
+  function body(id, messages, stream) {
+    // OpenAI's own models take max_completion_tokens and may refuse a temperature; local servers take the older names.
+    return cloud
+      ? { model: id, messages, stream, ...(maxTokens ? { max_completion_tokens: maxTokens } : {}) }
+      : { model: id, messages, stream, temperature: 0.3, max_tokens: maxTokens || 512 };
+  }
+
+  async function ask({ system, history, onProgress = null, cancel = null }) {
+    const { id } = await model();
+    const r = await call(`${url}/chat/completions`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress))),
+    }, 180000, cancel);
+    if (!r.ok) throw new Error(await problem(r));
+    const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
+    try {
+      const message = streamed ? await readChatStream(r.body, onProgress) : (await r.json()).choices?.[0]?.message;
+      return { message, model: id };
+    } catch (e) {
+      throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : `${cloud ? name : 'The model server'} stopped in the middle of its reply.`);
+    }
+  }
+
+  /** LM Studio loads a model on first use; a one-word request gets that out of the way. */
+  async function load() {
+    const { id } = await model();
+    const r = await call(`${url}/chat/completions`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: id, messages: [{ role: 'user', content: 'Hi' }], max_tokens: 1, stream: false }),
+    }, 300000);
+    if (!r.ok) throw new Error(await problem(r));
+    await r.arrayBuffer();
+    return id;
+  }
+
+  return { name, cloud, model, ask, load };
+}
+
+// ---- Claude, through Anthropic's own SDK --------------------------------------------------------
+export function anthropic({ wanted, maxTokens }) {
+  const name = 'Anthropic';
+  const id = wanted || 'claude-opus-5-5';
+  let sdk = null, client = null;
+
+  async function start() {
+    if (client) return;
+    try { sdk = (await import('@anthropic-ai/sdk')).default; } catch {
+      throw new Error("Anthropic's software is not installed. Run \"npm install\" in the bridge folder.");
+    }
+    // Signs in with ANTHROPIC_API_KEY from the settings, or with an "ant auth login" profile on this PC.
+    client = new sdk({ timeout: 180000 });
+  }
+
+  /** A message a person can act on, from the SDK's error classes. */
+  function explain(e, cancel) {
+    if (cancel?.aborted || e instanceof sdk.APIUserAbortError) return new Error('The question was cancelled.');
+    if (e instanceof sdk.AuthenticationError) return new Error('Anthropic did not accept the API key. Check it in the settings.');
+    if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${e.message}`.slice(0, 300));
+    if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check LLM_MODEL in the settings.`);
+    if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
+    if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
+    if (e instanceof sdk.APIError) return new Error(`Anthropic answered ${e.status}: ${e.message}`.slice(0, 300));
+    if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
+    return e;
+  }
+
+  const model = remembered(async () => {
+    await start();
+    try { await client.models.retrieve(id); } catch (e) { throw explain(e); }      // checks the key and the model; costs nothing
+    return { id, loaded: null, note: 'cloud: Anthropic' };
+  });
+
+  async function ask({ system, history, onProgress = null, cancel = null }) {
+    await start();
+    const base = { model: id, max_tokens: maxTokens || 16000, system, messages: history.map(({ role, content }) => ({ role, content })) };
+    // The short answers wanted here need little effort. If the model declines a question for
+    // safety reasons, Anthropic re-runs it on another Claude model ("fallbacks").
+    const full = {
+      ...base, output_config: { effort: 'low' },
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      ...(onProgress ? { thinking: { type: 'adaptive', display: 'summarized' } } : {}),
+    };
+    const run = async (params) => {
+      if (!onProgress) return client.beta.messages.create(params, { signal: cancel ?? undefined });
+      const stream = client.beta.messages.stream(params, { signal: cancel ?? undefined });
+      let thinking = '', answer = '';
+      for await (const event of stream) {
+        if (event.type !== 'content_block_delta') continue;
+        if (event.delta.type === 'thinking_delta') thinking += event.delta.thinking;
+        else if (event.delta.type === 'text_delta') answer += event.delta.text;
+        else continue;
+        onProgress({ thinking, answer });
+      }
+      return stream.finalMessage();
+    };
+    let reply;
+    try {
+      try { reply = await run(full); } catch (e) {
+        // An older Claude model can reject the extras above; ask again without them.
+        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted) throw e;
+        reply = await run(base);
+      }
+    } catch (e) { throw explain(e, cancel); }
+    const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
+    if (reply.stop_reason === 'refusal') return { message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };
+    return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking') }, model: reply.model || id };
+  }
+
+  return { name, cloud: true, model, ask, load: async () => id };
+}
+
+/** An API key must not cross the internet unencrypted. */
+function encrypted(name, url) {
+  if (url && !/^https:\/\//i.test(url) && !isLocalUrl(url)) throw new Error(`${name} (${url}) must start with https://, or the API key would be sent unencrypted.`);
+}
+
+/** Choose the provider from the settings. Throws a message a person can act on. */
+export function makeProvider(env) {
+  const which = (env.PROVIDER || 'lmstudio').toLowerCase();
+  const maxTokens = Number(env.MAX_TOKENS) || 0;
+  if (which === 'anthropic' || which === 'claude') {
+    encrypted('ANTHROPIC_BASE_URL', env.ANTHROPIC_BASE_URL);
+    return anthropic({ wanted: env.LLM_MODEL || '', maxTokens });
+  }
+  if (which === 'openai' || which === 'chatgpt') {
+    if (!env.OPENAI_API_KEY) throw new Error('PROVIDER is openai but no OpenAI API key is saved. Add it in the settings.');
+    encrypted('OPENAI_BASE_URL', env.OPENAI_BASE_URL);
+    return openAiCompatible({
+      name: 'OpenAI', cloud: true, url: (env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''),
+      apiKey: env.OPENAI_API_KEY, wanted: env.LLM_MODEL || 'gpt-6.3-astra', maxTokens,
+    });
+  }
+  if (which !== 'lmstudio' && which !== 'local') throw new Error(`PROVIDER is "${env.PROVIDER}". Use lmstudio, openai or anthropic.`);
+  return openAiCompatible({
+    name: 'LM Studio', cloud: false, url: (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, ''),
+    apiKey: env.LLM_API_KEY || '', wanted: env.LLM_MODEL || '', maxTokens: maxTokens || 512,
+  });
+}

@@ -21,18 +21,20 @@
   #qr { display: block; width: 240px; height: 240px; margin: 0 auto 8px; }
   #lens { background: #000; color: #3f3; padding: 12px; min-height: 96px; white-space: pre-wrap; font: 15px/1.4 ui-monospace, monospace; border-radius: 6px; }
   label.opt { display: block; margin: 12px 0; }
+  #cloud { border: 1px solid #b26a00; background: #fff6e5; border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
   small { color: #555; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<h1>Local AI for G2</h1>
+<h1 id="title">Local AI for G2</h1>
 <ul id="checks">
   <li id="c-llm">Model: checking...</li>
   <li id="c-stt">Speech-to-text: checking...</li>
   <li id="c-glasses">Glasses: checking...</li>
   <li id="c-phone" hidden>Phone: not connected yet</li>
 </ul>
+<p id="cloud" hidden></p>
 
 <!-- Shown only in a browser on the PC that runs the bridge -->
 <section id="pc" hidden>
@@ -42,7 +44,7 @@
   <ol>
     <li id="step1">Put the phone on the same Wi-Fi as this PC.</li>
     <li>In the Even app, open the <b>Even Hub</b> tab and tap <b>Scan QR</b> at the top right.</li>
-    <li>Scan this code. The glasses show <b>Local AI ready. Tap to talk.</b></li>
+    <li>Scan this code. The glasses show <b id="ready-text">Local AI ready. Tap to talk.</b></li>
   </ol>
   <img id="qr" alt="QR code with this PC's address, for the Even app to scan">
   <p id="no-net" hidden><b>This PC has no network connection.</b> Connect it to Wi-Fi, then reload this page.</p>
@@ -138,7 +140,7 @@ const fit = (s) => {
 const TEXT = { containerID: 1, containerName: 'main' };
 const PAGE = {
   containerTotalNum: 1,
-  textObject: [{ xPosition: 8, yPosition: 8, width: 560, height: 272, ...TEXT, content: 'Local AI\nStarting...', isEventCapture: 1 }],
+  textObject: [{ xPosition: 8, yPosition: 8, width: 560, height: 272, ...TEXT, content: 'AI for G2\nStarting...', isEventCapture: 1 }],
 };
 let bridge = null, glasses = false;
 
@@ -263,10 +265,17 @@ window.askText = askText; window.toggleMic = toggle;
 
 // ---- status -------------------------------------------------------------------------
 let health = null;
+const readyText = () => (health?.llm.cloud ? 'Cloud AI ready.' : 'Local AI ready.');
 async function checkHealth() {
   try {
     health = await call('health', {}, 60000);
-    check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}` : `Model: ${health.llm.error}`);
+    const cloud = health.llm.cloud ? health.llm.provider : '';             // a cloud service instead of LM Studio
+    check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
+    $('cloud').hidden = !cloud;
+    $('title').textContent = document.title = cloud ? 'Cloud AI for G2' : 'Local AI for G2';
+    $('cloud').textContent = cloud ? `Cloud model in use. Every question and answer is sent to ${cloud} over the internet. `
+      + "Don't use it for company or confidential information unless that is approved. Speech is still turned into text on this PC." : '';
+    $('ready-text').textContent = `${readyText()} Tap to talk.`;
     check('c-stt', health.stt.ok, health.stt.ok ? 'Speech-to-text: ready' : `Speech-to-text: ${health.stt.error}`);
   } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Speech-to-text: unknown'); }
   return health;
@@ -333,7 +342,7 @@ if (glasses) {
 const h = await healthCheck;
 showThinking = saved !== null ? saved === '1' : Boolean(h?.showThinking);
 $('think').checked = showThinking;
-if (h?.ok) { await show(glasses ? 'Local AI ready.\nTap to talk.' : 'Local AI ready.'); st('ready'); }
+if (h?.ok) { await show(glasses ? `${readyText()}\nTap to talk.` : readyText()); st('ready'); }
 else {
   const why = !h ? "Can't reach the PC." : !h.llm.ok ? h.llm.error : h.stt.error;
   await show(`Not ready: ${why}`); st('not ready: ' + why);

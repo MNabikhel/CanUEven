@@ -1,11 +1,13 @@
-// G2 <-> local LLM bridge.
+// G2 <-> LLM bridge.
 //
 // Runs on the PC next to LM Studio. It serves the glasses app page, turns microphone
-// audio into text, asks the local model, and returns the reply for the glasses display.
+// audio into text, asks the model, and returns the reply for the glasses display.
 //
 // Privacy by design:
-//   - It only talks to model and speech servers on this PC or the private network
-//     (it refuses to start otherwise, unless ALLOW_REMOTE=1).
+//   - By default it only talks to model and speech servers on this PC or the private
+//     network (it refuses to start otherwise, unless ALLOW_REMOTE=1).
+//   - A cloud service (PROVIDER=openai or anthropic) is used only if the owner chooses it.
+//     Then the question's text goes to that service; audio never leaves this PC.
 //   - Every request must carry the bridge key (part of the address in the QR code).
 //   - Questions, replies and audio are held in memory only and are not logged.
 //
@@ -20,20 +22,18 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
-  hasSpeech, pcmToFloat32, cleanTranscript, pickModel, cleanReply, readChatStream, phoneTargets, qrSvg, isLocalHost,
+  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, phoneTargets, qrSvg, isLocalHost,
 } from './lib.mjs';
+import { makeProvider } from './providers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-try { process.loadEnvFile?.(path.join(here, '.env')); } catch { /* no .env file: use defaults */ }
+try { process.loadEnvFile?.(process.env.SETTINGS_FILE || path.join(here, '.env')); } catch { /* no .env file: use defaults */ }
 
 const env = process.env;
 const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
 const LLM_URL = (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, '');
-const LLM_MODEL = env.LLM_MODEL || '';
-const LLM_API_KEY = env.LLM_API_KEY || '';
 const SYSTEM = env.SYSTEM || 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists.';
-const MAX_TOKENS = Number(env.MAX_TOKENS || 512);
 const STT_URL = (env.STT_URL || '').replace(/\/$/, '');
 const STT_CMD = env.STT_CMD || '';
 const STT_MODE = STT_URL ? 'server' : STT_CMD ? 'command' : 'built-in';
@@ -47,8 +47,13 @@ const FORGET_AFTER_MS = Number(env.FORGET_AFTER_MIN || 10) * 60000;
 const MAX_BODY = 2 * 1024 * 1024;          // 2 MB is about 60 s of 16 kHz audio
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
 
+// ---- where the answers come from ----------------------------------------------------
+let provider;
+try { provider = makeProvider(env); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
+
 // ---- refuse to send anything outside this PC or the private network -----------------
-for (const [name, url] of [['LLM_URL', LLM_URL], ['STT_URL', STT_URL]]) {
+// (speech never leaves it; the model only does when the owner chose a cloud service)
+for (const [name, url] of [...(provider.cloud ? [] : [['LLM_URL', LLM_URL]]), ['STT_URL', STT_URL]]) {
   if (url && !isLocalUrl(url) && !ALLOW_REMOTE) {
     console.error(`Refusing to start: ${name} (${url}) is not on this PC or the private network.\n`
       + 'Questions and speech would leave your network. If that is really intended, set ALLOW_REMOTE=1.');
@@ -79,78 +84,36 @@ if (!TOKEN) {
   if (!TOKEN) { TOKEN = newToken(); fs.writeFileSync(tokenFile, TOKEN + '\n', { mode: 0o600 }); }
 }
 
-// ---- model server -------------------------------------------------------------------
-const llmHeaders = LLM_API_KEY ? { Authorization: `Bearer ${LLM_API_KEY}` } : {};
-const nativeBase = LLM_URL.replace(/\/v1$/, '');
-
-async function llmFetch(url, init = {}, timeoutMs = 5000, cancel = null) {
-  const signal = cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
-  let r;
-  try {
-    r = await fetch(url, { ...init, headers: { ...llmHeaders, ...init.headers }, signal });
-  } catch (e) {
-    if (e.name === 'TimeoutError') throw new Error('The model took too long to answer.');
-    if (cancel?.aborted) throw new Error('The question was cancelled.');
-    throw new Error(`Can't reach the model server at ${LLM_URL}. Is LM Studio's server started?`);
-  }
-  if (r.status === 401 || r.status === 403) throw new Error('The model server asks for an API token. Put it in LLM_API_KEY.');
-  return r;
-}
-
-async function chooseModel() {
-  let native = null, openai = null;
-  if (!LLM_MODEL) {
-    const r = await llmFetch(`${nativeBase}/api/v1/models`);            // LM Studio's own list: has type and load state
-    if (r.ok) native = await r.json().catch(() => null);
-    if (!Array.isArray(native?.models)) {
-      native = null;
-      const r2 = await llmFetch(`${LLM_URL}/models`);                    // any OpenAI-compatible server
-      if (r2.ok) openai = await r2.json().catch(() => null);
-    }
-  }
-  return pickModel({ native, openai, wanted: LLM_MODEL });
-}
-
+// ---- asking the model ----------------------------------------------------------------
 /** Ask the model. With onProgress, the reply is streamed and onProgress({ thinking, answer })
- *  is called as it arrives. cancel is an AbortSignal: the phone went away, stop the model. */
-let history = [], lastUsed = 0;
-async function chat(text, { onProgress = null, cancel = null } = {}) {
+ *  is called as it arrives. cancel is an AbortSignal: the phone went away, stop the model.
+ *  Questions are answered one at a time, so the conversation stays in order. */
+let history = [], lastUsed = 0, queue = Promise.resolve();
+function chat(text, options = {}) {
+  const run = queue.then(() => answer(text, options));
+  queue = run.catch(() => {});
+  return run;
+}
+async function answer(text, { onProgress = null, cancel = null }) {
+  if (cancel?.aborted) throw new Error('The question was cancelled.');
   if (Date.now() - lastUsed > FORGET_AFTER_MS) history = [];              // forget an old conversation
   lastUsed = Date.now();
-  const { id } = await chooseModel();
   history.push({ role: 'user', content: text });
-  while (history.length > 10) history.shift();
+  while (history.length > 10 || history[0].role !== 'user') history.shift();   // keep it short; always start with a question
   try {
-    const r = await llmFetch(`${LLM_URL}/chat/completions`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: id, messages: [{ role: 'system', content: SYSTEM }, ...history], temperature: 0.3, max_tokens: MAX_TOKENS, stream: Boolean(onProgress) }),
-    }, 180000, cancel);
-    if (!r.ok) throw new Error(`The model server answered ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
-    let message;
-    try { message = streamed ? await readChatStream(r.body, onProgress) : (await r.json()).choices?.[0]?.message; }
-    catch (e) { throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? 'The model took too long to answer.' : 'The model server stopped in the middle of its reply.'); }
+    const { message, model } = await provider.ask({ system: SYSTEM, history, onProgress, cancel });
     const reply = cleanReply(message);
     history.push({ role: 'assistant', content: reply });
-    return { reply, model: id };
+    return { reply, model };
   } catch (e) {
     history.pop();                                                        // don't keep a question that got no answer
     throw e;
   }
 }
 
-/** Have the model server load the chosen model now (LM Studio loads on first use),
- *  so that the first real question isn't the slow one. Sends a one-word request. */
-export async function loadModel() {
-  const { id } = await chooseModel();
-  const r = await llmFetch(`${LLM_URL}/chat/completions`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: id, messages: [{ role: 'user', content: 'Hi' }], max_tokens: 1, stream: false }),
-  }, 300000);
-  if (!r.ok) throw new Error(`The model server answered ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  await r.arrayBuffer();
-  return id;
-}
+/** Have LM Studio load the chosen model now (it loads on first use), so that the first
+ *  real question isn't the slow one. Sends a one-word request. Nothing to do for a cloud service. */
+export const loadModel = () => provider.load();
 
 // ---- speech-to-text -----------------------------------------------------------------
 let asrPromise = null;
@@ -206,8 +169,8 @@ async function transcribe(pcm) {
 
 // ---- status -------------------------------------------------------------------------
 async function health() {
-  const out = { ok: false, showThinking: SHOW_THINKING, llm: { url: LLM_URL, ok: false }, stt: { mode: STT_MODE, model: STT_MODE === 'command' ? undefined : STT_MODEL, ok: false } };
-  try { const m = await chooseModel(); Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note }); }
+  const out = { ok: false, showThinking: SHOW_THINKING, llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: LLM_URL }), ok: false }, stt: { mode: STT_MODE, model: STT_MODE === 'command' ? undefined : STT_MODEL, ok: false } };
+  try { const m = await provider.model(); Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note }); }
   catch (e) { out.llm.error = e.message; }
   try {
     if (STT_MODE === 'built-in') await builtInAsr();
@@ -345,9 +308,14 @@ export const ready = new Promise((resolve) => {
     ways.forEach((w, i) => console.log(`  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`));
     if (!ways.length) console.log('  For the phone:  no network connection found on this PC');
     const h = await health();
-    console.log(`\n  Model server:   ${LLM_URL}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})` : `NOT READY. ${h.llm.error}`}`);
+    console.log(`\n  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${LLM_URL}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})` : `NOT READY. ${h.llm.error}`}`);
     console.log(`  Speech-to-text: ${STT_MODE}${STT_MODE === 'command' ? '' : ` (${STT_MODEL})`}: ${h.stt.ok ? 'OK' : `NOT READY. ${h.stt.error}`}`);
-    console.log(`  Privacy:        questions and replies are ${LOG_TEXT ? 'PRINTED BELOW because LOG_TEXT=1' : 'not logged or saved'}.`);
+    if (provider.cloud) {
+      console.log(`  CLOUD:          every question and answer is sent to ${provider.name} over the internet.`);
+      console.log('                  Do not use it for company or confidential information unless that is approved.');
+      console.log('                  Speech is still turned into text on this PC; no audio is sent.');
+    }
+    console.log(`  Privacy:        questions and replies are ${LOG_TEXT ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this PC' : 'not logged or saved'}.`);
     console.log('                  Keep the addresses above private: they hold the key to this bridge.\n');
     resolve({ port: PORT, health: h, startPage, targets: ways });
   });

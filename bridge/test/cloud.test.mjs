@@ -1,0 +1,303 @@
+// The cloud option: starts the real bridge against stand-ins for OpenAI's and Anthropic's
+// services and checks what is sent to them, what comes back, and that the API key stays put.
+// (The stand-ins follow the services' published formats. The real services need a real key.)
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serverFile = path.join(here, '..', 'server.mjs');
+const KEY = 'test-key-0123456789abcdefghijklmn';
+const OPENAI_KEY = 'sk-test-openai-SECRETSECRET';
+const CLAUDE_KEY = 'sk-ant-test-SECRETSECRET';
+const cleanEnv = {
+  ...process.env, PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
+  LLM_URL: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
+  LOG_TEXT: '', STT_URL: '', STT_CMD: 'x', HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+};
+
+const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const k = (route) => `/k/${KEY}/${route}`;
+const lines = (text) => text.trim().split('\n').map((l) => JSON.parse(l));
+
+function request(port, method, urlPath, { headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers: { Host: `192.168.1.20:${port}`, ...headers } }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(parts).toString();
+        let data = null; try { data = JSON.parse(text); } catch { /* not JSON */ }
+        resolve({ status: res.statusCode, text, json: data });
+      });
+    });
+    r.on('error', reject);
+    r.end(body);
+  });
+}
+const ask = (port, text, live = false) => request(port, 'POST', k(`ask-text${live ? '?stream=1' : ''}`), { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+
+/** A stand-in service: records each request and answers with whatever the test put in "say". */
+function standIn(handler) {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    const parts = [];
+    req.on('data', (c) => parts.push(c));
+    req.on('end', () => {
+      const text = Buffer.concat(parts).toString();
+      const entry = { method: req.method, url: req.url, headers: req.headers, body: text ? JSON.parse(text) : null, aborted: false };
+      seen.push(entry);
+      res.on('close', () => { if (!res.writableEnded) entry.aborted = true; });
+      handler(entry, res);
+    });
+  });
+  return { seen, server, listen: () => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port))) };
+}
+const sendJson = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+
+const started = [];
+async function startBridge(env) {
+  const port = await freePort();
+  const out = { port, log: '' };
+  out.child = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: String(port), ...env } });
+  out.child.stdout.on('data', (d) => { out.log += d; });
+  out.child.stderr.on('data', (d) => { out.log += d; });
+  started.push(out.child);
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, 'GET', k('health'))).status === 200) return out; } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  throw new Error('bridge did not start:\n' + out.log);
+}
+
+// ---- OpenAI (ChatGPT) ---------------------------------------------------------------
+const openai = { reply: 'Paris.', stream: null, status: 200 };
+const fakeOpenAi = standIn((r, res) => {
+  if (r.headers.authorization !== `Bearer ${OPENAI_KEY}`) return sendJson(res, 401, { error: { message: 'Incorrect API key provided.' } });
+  if (r.method === 'GET' && r.url.startsWith('/v1/models/')) {
+    const id = decodeURIComponent(r.url.slice('/v1/models/'.length));
+    return id.startsWith('gpt-') ? sendJson(res, 200, { id, object: 'model' }) : sendJson(res, 404, { error: { message: 'The model does not exist.' } });
+  }
+  if (r.method === 'POST' && r.url === '/v1/chat/completions') {
+    if (openai.status !== 200) return sendJson(res, openai.status, { error: { message: 'You exceeded your current quota.' } });
+    if (r.body.stream && openai.stream) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      (async () => {
+        for (const piece of openai.stream) { res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`); await sleep(350); }
+        res.end('data: [DONE]\n\n');
+      })();
+      return;
+    }
+    return sendJson(res, 200, { choices: [{ message: { role: 'assistant', content: openai.reply } }] });
+  }
+  sendJson(res, 404, { error: { message: 'not found' } });
+});
+
+// ---- stand-in for Anthropic (Claude) -------------------------------------------------
+const claude = { blocks: [{ type: 'text', text: 'Paris.' }], stop: 'end_turn', rejectExtras: false, slow: 0 };
+const event = (res, obj) => res.write(`event: ${obj.type}\ndata: ${JSON.stringify(obj)}\n\n`);
+const claudeKey = (r) => r.headers['x-api-key'] ?? String(r.headers.authorization ?? '').replace(/^Bearer /, '');   // the SDK chooses the header
+const fakeClaude = standIn((r, res) => {
+  if (claudeKey(r) !== CLAUDE_KEY) return sendJson(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } });
+  if (r.method === 'GET' && r.url.startsWith('/v1/models/')) {
+    const id = r.url.slice('/v1/models/'.length).split('?')[0];
+    return id.startsWith('claude-') ? sendJson(res, 200, { type: 'model', id, display_name: id })
+      : sendJson(res, 404, { type: 'error', error: { type: 'not_found_error', message: `model: ${id}` } });
+  }
+  if (r.method === 'POST' && r.url.startsWith('/v1/messages')) {
+    if (claude.rejectExtras && (r.body.fallbacks || r.body.output_config)) return sendJson(res, 400, { type: 'error', error: { type: 'invalid_request_error', message: 'fallbacks: Extra inputs are not permitted' } });
+    const message = { id: 'msg_test', type: 'message', role: 'assistant', model: r.body.model, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } };
+    if (!r.body.stream) return sendJson(res, 200, { ...message, content: claude.blocks, stop_reason: claude.stop });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    (async () => {
+      event(res, { type: 'message_start', message: { ...message, content: [], stop_reason: null } });
+      for (const [index, block] of claude.blocks.entries()) {
+        const field = block.type === 'thinking' ? 'thinking' : 'text';
+        event(res, { type: 'content_block_start', index, content_block: block.type === 'thinking' ? { type: 'thinking', thinking: '', signature: '' } : { type: 'text', text: '' } });
+        for (const piece of block[field].match(/.{1,12}/gs)) {
+          if (res.destroyed) return;
+          event(res, { type: 'content_block_delta', index, delta: { type: `${field}_delta`, [field]: piece } });
+          await sleep(claude.slow || 120);
+        }
+        if (block.type === 'thinking') event(res, { type: 'content_block_delta', index, delta: { type: 'signature_delta', signature: 'sig' } });
+        event(res, { type: 'content_block_stop', index });
+      }
+      event(res, { type: 'message_delta', delta: { stop_reason: claude.stop, stop_sequence: null }, usage: { output_tokens: 5 } });
+      event(res, { type: 'message_stop' });
+      res.end();
+    })();
+    return;
+  }
+  sendJson(res, 404, { type: 'error', error: { type: 'not_found_error', message: 'not found' } });
+});
+
+await fakeOpenAi.listen();
+await fakeClaude.listen();
+after(() => { started.forEach((c) => c.kill()); fakeOpenAi.server.close(); fakeClaude.server.close(); });
+
+test('OpenAI: the question goes out with the key, in the form OpenAI expects, and the answer comes back', async () => {
+  const fakePort = fakeOpenAi.server.address().port;
+  const b = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakePort}/v1` });
+  const health = (await request(b.port, 'GET', k('health'))).json;
+  assert.equal(health.ok && health.llm.ok, true);
+  assert.deepEqual([health.llm.provider, health.llm.cloud, health.llm.model, health.llm.url], ['OpenAI', true, 'gpt-6.3-astra', undefined]);
+  assert.match(b.log, /CLOUD: +every question and answer is sent to OpenAI/);
+
+  const r = await ask(b.port, 'capital of France?');
+  assert.deepEqual(r.json, { heard: 'capital of France?', reply: 'Paris.' });
+  const sent = fakeOpenAi.seen.findLast((x) => x.url === '/v1/chat/completions');
+  assert.equal(sent.headers.authorization, `Bearer ${OPENAI_KEY}`);
+  assert.equal(sent.body.model, 'gpt-6.3-astra');
+  assert.deepEqual(sent.body.messages.map((m) => m.role), ['system', 'user']);
+  assert.equal(sent.body.messages[1].content, 'capital of France?');
+  for (const absent of ['temperature', 'max_tokens', 'max_completion_tokens']) assert.equal(absent in sent.body, false, absent);
+
+  openai.stream = ['Par', 'is', ' again.'];
+  const live = lines((await ask(b.port, 'and again?', true)).text);
+  assert.deepEqual(live[0], { heard: 'and again?' });
+  assert.ok(live.some((l) => l.answer === 'Par'), JSON.stringify(live));
+  assert.deepEqual(live.at(-1), { done: true, heard: 'and again?', reply: 'Paris again.' });
+  openai.stream = null;
+
+  openai.status = 429;
+  const broke = await ask(b.port, 'one more');
+  openai.status = 200;
+  assert.equal(broke.status, 500);
+  assert.match(broke.json.error, /OpenAI says: too many requests, or the account is out of credit/);
+
+  // the key appears nowhere a phone or a passer-by could see it
+  const page = (await request(b.port, 'GET', k(''))).text;
+  for (const [where, text] of [['log', b.log], ['status', JSON.stringify(health)], ['page', page], ['error', JSON.stringify(broke.json)]]) {
+    assert.equal(text.includes(OPENAI_KEY), false, where);
+    assert.equal(text.includes('SECRETSECRET'), false, where);
+  }
+});
+
+test('OpenAI: a wrong key and a wrong model name each give a message a person can act on', async () => {
+  const fakePort = fakeOpenAi.server.address().port;
+  const wrongKey = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-wrong', OPENAI_BASE_URL: `http://127.0.0.1:${fakePort}/v1` });
+  const h1 = (await request(wrongKey.port, 'GET', k('health'))).json;
+  assert.equal(h1.llm.ok, false);
+  assert.match(h1.llm.error, /OpenAI did not accept the API key/);
+  assert.match((await ask(wrongKey.port, 'hi')).json.error, /OpenAI did not accept the API key/);
+
+  const wrongModel = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakePort}/v1`, LLM_MODEL: 'no-such-model' });
+  assert.match((await request(wrongModel.port, 'GET', k('health'))).json.llm.error, /no model called "no-such-model"/);
+});
+
+test('the cloud is never used by accident: it needs PROVIDER and a key, over an encrypted address', () => {
+  const run = (env) => spawnSync(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: '0', ...env }, encoding: 'utf8', timeout: 20000 });
+  const noKey = run({ PROVIDER: 'openai' });
+  assert.equal(noKey.status, 1);
+  assert.match(noKey.stderr, /no OpenAI API key is saved/);
+  const plain = run({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: 'http://api.example.com/v1' });
+  assert.equal(plain.status, 1);
+  assert.match(plain.stderr, /must start with https/);
+  const plainClaude = run({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: 'http://api.example.com' });
+  assert.equal(plainClaude.status, 1);
+  assert.match(plainClaude.stderr, /must start with https/);
+  const typo = run({ PROVIDER: 'opnai' });
+  assert.equal(typo.status, 1);
+  assert.match(typo.stderr, /Use lmstudio, openai or anthropic/);
+  // a key alone changes nothing: without PROVIDER the bridge stays on LM Studio and refuses an internet address
+  const keyOnly = run({ OPENAI_API_KEY: OPENAI_KEY, LLM_URL: 'https://api.openai.com/v1' });
+  assert.equal(keyOnly.status, 1);
+  assert.match(keyOnly.stderr, /Refusing to start: LLM_URL/);
+  for (const r of [noKey, plain, plainClaude, typo, keyOnly]) assert.equal((r.stdout + r.stderr).includes('SECRETSECRET'), false);
+});
+
+// ---- Anthropic (Claude): the tests ---------------------------------------------------
+test('Anthropic: the question goes out through the official SDK with the key, and the answer comes back', async () => {
+  const fakePort = fakeClaude.server.address().port;
+  const b = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}` });
+
+  const health = (await request(b.port, 'GET', k('health'))).json;
+  assert.equal(health.ok && health.llm.ok, true, JSON.stringify(health));
+  assert.deepEqual([health.llm.provider, health.llm.cloud, health.llm.model], ['Anthropic', true, 'claude-opus-5-5']);
+  assert.match(b.log, /CLOUD: +every question and answer is sent to Anthropic/);
+
+  claude.blocks = [{ type: 'thinking', thinking: 'The user asks about France.', signature: 'sig' }, { type: 'text', text: 'Paris.' }];
+  const r = await ask(b.port, 'capital of France?');
+  assert.deepEqual(r.json, { heard: 'capital of France?', reply: 'Paris.' });           // thinking is not part of the answer
+  const sent = fakeClaude.seen.findLast((x) => x.method === 'POST');
+  assert.equal(claudeKey(sent), CLAUDE_KEY);
+  assert.match(sent.headers['anthropic-beta'], /server-side-fallback-2026-07-01/);
+  assert.equal(sent.body.model, 'claude-opus-5-5');
+  assert.match(sent.body.system, /smart glasses/);
+  assert.deepEqual(sent.body.messages, [{ role: 'user', content: 'capital of France?' }]);
+  assert.deepEqual(sent.body.output_config, { effort: 'low' });
+  assert.equal(sent.body.fallbacks, 'default');
+  assert.equal(sent.body.max_tokens, 16000);
+  for (const absent of ['temperature', 'top_p', 'top_k']) assert.equal(absent in sent.body, false, absent);
+  assert.notEqual(sent.body.thinking?.type, 'disabled');
+  assert.equal('budget_tokens' in (sent.body.thinking ?? {}), false);
+
+  // show thinking: Claude's summarized thinking first, then only the answer
+  claude.blocks = [{ type: 'thinking', thinking: 'They want another city. Lyon is the third largest, a fair pick for this.', signature: 'sig' }, { type: 'text', text: 'Lyon is another French city.' }];
+  const live = lines((await ask(b.port, 'name another city', true)).text);
+  const kinds = live.map((l) => Object.keys(l)[0]).filter((x, i, a) => x !== a[i - 1]);
+  assert.deepEqual(kinds, ['heard', 'thinking', 'answer', 'done'], JSON.stringify(live));
+  assert.deepEqual(live.at(-1), { done: true, heard: 'name another city', reply: 'Lyon is another French city.' });
+  const streamed = fakeClaude.seen.findLast((x) => x.method === 'POST');
+  assert.equal(streamed.body.stream, true);
+  assert.deepEqual(streamed.body.thinking, { type: 'adaptive', display: 'summarized' });
+  // the conversation so far goes along, as plain questions and answers
+  assert.deepEqual(streamed.body.messages, [
+    { role: 'user', content: 'capital of France?' }, { role: 'assistant', content: 'Paris.' }, { role: 'user', content: 'name another city' },
+  ]);
+
+  claude.blocks = []; claude.stop = 'refusal';
+  assert.equal((await ask(b.port, 'something it will not answer')).json.reply, '(Claude declined to answer that.)');
+  claude.blocks = [{ type: 'text', text: 'Fine.' }]; claude.stop = 'end_turn';
+
+  // a model that rejects the extra settings is asked again without them
+  claude.rejectExtras = true;
+  const before = fakeClaude.seen.length;
+  assert.equal((await ask(b.port, 'still there?')).json.reply, 'Fine.');
+  claude.rejectExtras = false;
+  const tries = fakeClaude.seen.slice(before).filter((x) => x.method === 'POST');
+  assert.equal(tries.length, 2);
+  assert.equal('fallbacks' in tries[1].body || 'output_config' in tries[1].body, false);
+
+  const page = (await request(b.port, 'GET', k(''))).text;
+  for (const [where, text] of [['log', b.log], ['status', JSON.stringify(health)], ['page', page]]) assert.equal(text.includes('SECRETSECRET'), false, where);
+});
+
+test('Anthropic: when the phone goes away mid-answer, Claude is told to stop', async () => {
+  const fakePort = fakeClaude.server.address().port;
+  const b = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}` });
+  claude.blocks = [{ type: 'thinking', thinking: 'x'.repeat(600), signature: 'sig' }, { type: 'text', text: 'Late answer.' }];
+  claude.slow = 200;
+  await new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: k('ask-text?stream=1'), headers: { Host: `192.168.1.20:${b.port}`, 'Content-Type': 'application/json' } }, (res) => {
+      res.on('data', (c) => { if (c.toString().includes('"thinking"')) { r.destroy(); resolve(); } });
+      res.on('error', () => {});
+    });
+    r.on('error', (e) => (e.code === 'ECONNRESET' ? resolve() : reject(e)));
+    r.end(JSON.stringify({ text: 'a long one' }));
+  });
+  const sent = fakeClaude.seen.findLast((x) => x.method === 'POST');
+  for (let i = 0; i < 30 && !sent.aborted; i++) await sleep(100);
+  claude.slow = 0; claude.blocks = [{ type: 'text', text: 'Fine.' }];
+  assert.equal(sent.aborted, true);
+  // and the unanswered question is not kept in the conversation
+  await ask(b.port, 'next');
+  assert.deepEqual(fakeClaude.seen.findLast((x) => x.method === 'POST').body.messages, [{ role: 'user', content: 'next' }]);
+});
+
+test('Anthropic: a wrong key, a wrong model name and a missing key each give a message a person can act on', async () => {
+  const fakePort = fakeClaude.server.address().port;
+  const base = { PROVIDER: 'anthropic', ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}`, HOME: path.join(here, 'fixtures'), USERPROFILE: path.join(here, 'fixtures') };
+  const wrongKey = await startBridge({ ...base, ANTHROPIC_API_KEY: 'sk-ant-wrong' });
+  assert.match((await request(wrongKey.port, 'GET', k('health'))).json.llm.error, /Anthropic did not accept the API key/);
+  assert.match((await ask(wrongKey.port, 'hi')).json.error, /Anthropic did not accept the API key/);
+  const wrongModel = await startBridge({ ...base, ANTHROPIC_API_KEY: CLAUDE_KEY, LLM_MODEL: 'no-such-model' });
+  assert.match((await request(wrongModel.port, 'GET', k('health'))).json.llm.error, /no model called "no-such-model"/);
+  const noKey = await startBridge(base);
+  assert.match((await request(noKey.port, 'GET', k('health'))).json.llm.error, /No Anthropic API key is saved/);
+});
