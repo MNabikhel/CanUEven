@@ -1,0 +1,192 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
+  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, splitReply, readChatStream,
+  qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress, phoneTargets,
+} from '../lib.mjs';
+
+test('parseCommand keeps quoted paths with spaces together', () => {
+  assert.deepEqual(parseCommand('whisper-cli -nt -m model.bin -f'), ['whisper-cli', '-nt', '-m', 'model.bin', '-f']);
+  assert.deepEqual(parseCommand('"C:\\Program Files\\w\\whisper-cli.exe" -m "D:\\my models\\base.bin" -f'),
+    ['C:\\Program Files\\w\\whisper-cli.exe', '-m', 'D:\\my models\\base.bin', '-f']);
+  assert.deepEqual(parseCommand("  python3 '/opt/my tools/stt.py'  "), ['python3', '/opt/my tools/stt.py']);
+  assert.deepEqual(parseCommand(''), []);
+});
+
+test('isLocalHost accepts this PC and private networks only', () => {
+  for (const h of ['localhost', '127.0.0.1', '10.1.2.3', '172.16.0.9', '172.31.255.1', '192.168.1.20', '169.254.3.4', '100.100.1.1', '::1', '[::1]', 'fd12::1', 'fe80::1', 'my-pc', 'my-pc.local'])
+    assert.equal(isLocalHost(h), true, h);
+  for (const h of ['api.openai.com', '8.8.8.8', '172.32.0.1', '192.169.1.1', '100.128.0.1', '2606:4700::1', 'example.com', 'localhost.example.com'])
+    assert.equal(isLocalHost(h), false, h);
+  assert.equal(isLocalUrl('http://127.0.0.1:1234/v1'), true);
+  assert.equal(isLocalUrl('https://api.openai.com/v1'), false);
+  assert.equal(isLocalUrl('not a url'), false);
+});
+
+test('hostAllowed blocks look-alike domain names', () => {
+  assert.equal(hostAllowed('localhost:8787'), true);
+  assert.equal(hostAllowed('192.168.1.20:8787'), true);
+  assert.equal(hostAllowed('[::1]:8787'), true);
+  assert.equal(hostAllowed('evil.example:8787'), false);
+  assert.equal(hostAllowed('127.0.0.1.evil.example'), false);
+  assert.equal(hostAllowed(undefined), false);
+  assert.equal(hostAllowed('pc.tailnet.ts.net', ['PC.tailnet.ts.net']), true);
+});
+
+test('isLoopbackAddress', () => {
+  assert.equal(isLoopbackAddress('127.0.0.1'), true);
+  assert.equal(isLoopbackAddress('::ffff:127.0.0.1'), true);
+  assert.equal(isLoopbackAddress('::1'), true);
+  assert.equal(isLoopbackAddress('192.168.1.5'), false);
+  assert.equal(isLoopbackAddress(undefined), false);
+});
+
+test('tokens are long, random and compared exactly', () => {
+  const a = newToken(), b = newToken();
+  assert.match(a, /^[A-Za-z0-9_-]{32}$/);
+  assert.notEqual(a, b);
+  assert.equal(tokenOk(a, a), true);
+  assert.equal(tokenOk(a.slice(0, -1), a), false);
+  assert.equal(tokenOk('', ''), false);
+  assert.equal(tokenOk(undefined, a), false);
+});
+
+test('pickModel prefers the chat model that is loaded and never picks an embedding model', () => {
+  const native = { models: [
+    { type: 'embedding', key: 'text-embedding-nomic-embed-text-v1.5', loaded_instances: [{ id: 'text-embedding-nomic-embed-text-v1.5' }] },
+    { type: 'llm', key: 'qwen/qwen3-1.7b', loaded_instances: [] },
+    { type: 'llm', key: 'google/gemma-3-1b', loaded_instances: [{ id: 'google/gemma-3-1b' }] },
+  ] };
+  assert.deepEqual(pickModel({ native }), { id: 'google/gemma-3-1b', loaded: true, note: 'loaded in LM Studio' });
+  native.models[2].loaded_instances = [];
+  const p = pickModel({ native });
+  assert.equal(p.id, 'qwen/qwen3-1.7b'); assert.equal(p.loaded, false);
+  assert.throws(() => pickModel({ native: { models: [native.models[0]] } }), /no chat model/);
+});
+
+test('pickModel falls back to the OpenAI-style list and honours LLM_MODEL', () => {
+  const openai = { data: [{ id: 'text-embedding-nomic-embed-text-v1.5' }, { id: 'gemma-3-1b' }] };
+  assert.equal(pickModel({ openai }).id, 'gemma-3-1b');
+  assert.throws(() => pickModel({ openai: { data: [{ id: 'text-embedding-x' }] } }), /no chat model/);
+  assert.throws(() => pickModel({}), /no chat model/);
+  assert.equal(pickModel({ wanted: 'my-model', openai }).id, 'my-model');
+});
+
+test('cleanReply shows the answer and hides the thinking', () => {
+  assert.equal(cleanReply({ content: 'Paris.' }), 'Paris.');
+  assert.equal(cleanReply({ content: '<think>\nThe user asks...\n</think>\n\nParis.' }), 'Paris.');
+  assert.equal(cleanReply({ content: 'user asks about France...</think>Paris.' }), 'Paris.');
+  assert.equal(cleanReply({ content: '**Paris** is the `capital`.' }), 'Paris is the capital.');
+  assert.match(cleanReply({ content: '<think>still thinking when the tokens ran out' }), /while thinking/);
+  assert.match(cleanReply({ content: '', reasoning_content: 'long thoughts' }), /while thinking/);
+  assert.match(cleanReply({ content: '', reasoning: 'long thoughts' }), /while thinking/);
+  assert.equal(cleanReply(undefined), '(empty reply)');
+});
+
+test('cleanTranscript drops non-speech markers', () => {
+  assert.equal(cleanTranscript(' What is the capital of France?'), 'What is the capital of France?');
+  assert.equal(cleanTranscript('[BLANK_AUDIO]'), '');
+  assert.equal(cleanTranscript(' (silence) [Music] '), '');
+});
+
+test('cleanTranscript drops what Whisper invents for silence', () => {
+  for (const t of [' you', 'You.', ' And', 'Thank you.', ' Thanks for watching!']) assert.equal(cleanTranscript(t), '', t);
+  assert.equal(cleanTranscript('And you are?'), 'And you are?');
+});
+
+test('hasSpeech tells speech from silence and steady noise', () => {
+  const make = (secs, fn) => { const b = Buffer.alloc(32000 * secs); for (let i = 0; i < 16000 * secs; i++) b.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(fn(i) * 32767))), i * 2); return b; };
+  let seed = 7; const noise = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; };
+  assert.equal(hasSpeech(Buffer.alloc(32000 * 5)).speech, false, 'silence');
+  assert.equal(hasSpeech(make(5, () => noise() * 0.03)).speech, false, 'steady hiss');
+  assert.equal(hasSpeech(make(5, () => noise() * 0.3)).speech, false, 'steady loud noise');
+  assert.equal(hasSpeech(Buffer.alloc(3200)).speech, false, 'too short');
+  // bursts of sound with gaps, like words: half a second on, half a second off, over quiet hiss
+  const wordy = make(4, (i) => noise() * 0.004 + (Math.floor(i / 8000) % 2 ? 0 : Math.sin(i / 6) * 0.2));
+  const r = hasSpeech(wordy);
+  assert.equal(r.speech, true, 'speech-like');
+  assert.equal(r.seconds, 4);
+});
+
+test('pcmStats and wavFromPcm', () => {
+  const silent = Buffer.alloc(32000);
+  assert.deepEqual(pcmStats(silent), { seconds: 1, rms: 0 });
+  const loud = Buffer.alloc(32000);
+  for (let i = 0; i < 16000; i++) loud.writeInt16LE(Math.round(Math.sin(i / 5) * 8000), i * 2);
+  assert.ok(pcmStats(loud).rms > 0.1);
+  const wav = wavFromPcm(loud);
+  assert.equal(wav.length, 32044);
+  assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(wav.readUInt32LE(24), 16000);
+  assert.equal(wav.readUInt32LE(40), 32000);
+});
+
+test('splitReply separates thinking from the answer, also while the reply is still arriving', () => {
+  assert.deepEqual(splitReply('<think>hmm</think>Paris.'), { thinking: 'hmm', answer: 'Paris.' });
+  assert.deepEqual(splitReply('Paris.', 'from the separate field'), { thinking: 'from the separate field', answer: 'Paris.' });
+  assert.deepEqual(splitReply('<think>still going'), { thinking: 'still going', answer: '' });
+  assert.deepEqual(splitReply('2 < 3 is true'), { thinking: '', answer: '2 < 3 is true' });
+  // a tag cut in half by the stream must not flash on the display
+  assert.deepEqual(splitReply('<think>abc</thi', '', { partial: true }), { thinking: 'abc', answer: '' });
+  assert.deepEqual(splitReply('Paris is <th', '', { partial: true }), { thinking: '', answer: 'Paris is' });
+});
+
+test('readChatStream follows a streamed reply: thinking first, then the answer', async () => {
+  const sse = (delta) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`;
+  const text = sse({ role: 'assistant', reasoning_content: 'The user' }) + sse({ reasoning_content: ' asks.' })
+    + sse({ content: 'Par' }) + sse({ content: 'is.' }) + sse({}) + 'data: [DONE]\n\n';
+  const bytes = Buffer.from(text);
+  async function* body() { for (let i = 0; i < bytes.length; i += 7) yield bytes.subarray(i, i + 7); }   // lines cut mid-way
+  const seen = [];
+  const message = await readChatStream(body(), (p) => seen.push(p));
+  assert.deepEqual(seen, [
+    { thinking: 'The user', answer: '' }, { thinking: 'The user asks.', answer: '' },
+    { thinking: 'The user asks.', answer: 'Par' }, { thinking: 'The user asks.', answer: 'Paris.' },
+  ]);
+  assert.equal(cleanReply(message), 'Paris.');
+});
+
+test('the QR code reads back as exactly the address it was given', async (t) => {
+  let jsQR;
+  try { jsQR = (await import('jsqr')).default; } catch { return t.skip('jsqr is not installed (npm install without --omit=dev)'); }
+  jsQR = jsQR.default ?? jsQR;
+  const url = 'http://192.168.1.23:8787/k/AbCdEfGhIjKlMnOpQrStUvWxYz012345/';
+  // Paint the terminal drawing into pixels and read it with an independent QR reader.
+  const rows = [];
+  for (const line of qrTerminal(url, { color: false }).split('\n')) {
+    rows.push([...line].map((ch) => ch === '█' || ch === '▀'));     // upper half of the line
+    rows.push([...line].map((ch) => ch === '█' || ch === '▄'));     // lower half
+  }
+  const scale = 4, w = rows[0].length * scale, h = rows.length * scale, px = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = rows[Math.floor(y / scale)][Math.floor(x / scale)] ? 0 : 255;
+    px.set([v, v, v, 255], (y * w + x) * 4);
+  }
+  assert.equal(jsQR(px, w, h)?.data, url);
+
+  const svg = qrSvg(url);
+  assert.match(svg, /^<svg [^>]*viewBox="0 0 (\d+) \1"/);
+  assert.equal(Number(svg.match(/viewBox="0 0 (\d+)/)[1]), rows[0].length, 'the image and the terminal drawing are the same size');
+  assert.ok(!svg.includes('192.168'), 'the address is in the pattern, not in readable text');
+  assert.match(qrTerminal(url), /\x1b\[30;107m/, 'drawn black on white whatever the window colours are');
+});
+
+test('phoneAddresses puts the default connection first', async () => {
+  assert.deepEqual(phoneAddresses(['172.20.0.1', '192.168.1.7', '192.168.1.7'], '192.168.1.7'), ['192.168.1.7', '172.20.0.1']);
+  assert.deepEqual(phoneAddresses(['10.0.0.5'], null), ['10.0.0.5']);
+  assert.deepEqual(phoneAddresses(['10.0.0.5'], '192.168.9.9'), ['10.0.0.5']);
+  const mine = await defaultRouteAddress();
+  assert.ok(mine === null || lanAddresses().includes(mine));
+});
+
+test('phoneTargets lists the ways to reach this PC, with the key in each address', async () => {
+  assert.equal(isVpnAddress('100.101.102.103'), true);                   // Tailscale's range
+  assert.equal(isVpnAddress('100.63.0.1'), false);
+  assert.equal(isVpnAddress('192.168.1.7', 'Wi-Fi'), false);
+  assert.equal(isVpnAddress('10.147.17.5', 'ZeroTier One [abc]'), true);
+  const list = await phoneTargets({ port: 8787, token: 'KEY', remoteUrl: 'https://pc.tail1234.ts.net' });
+  assert.deepEqual(list[0], { kind: 'remote', label: 'From anywhere: pc.tail1234.ts.net', url: 'https://pc.tail1234.ts.net/k/KEY/', step: list[0].step });
+  for (const t of list.slice(1)) { assert.match(t.url, /^http:\/\/\d+\.\d+\.\d+\.\d+:8787\/k\/KEY\/$/); assert.ok(['wifi', 'vpn'].includes(t.kind)); }
+  assert.equal(list.length - 1, lanAddresses().length);
+});

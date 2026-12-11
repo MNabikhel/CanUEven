@@ -2,5 +2,12 @@ node_modules/
 *.log
 *.wav
 *.pcm
-.env
 test/out/
+__pycache__/
+
+# secrets and machine-specific files: never commit these
+.env
+.bridge-token
+
+# speech model downloaded on first run
+bridge/models/

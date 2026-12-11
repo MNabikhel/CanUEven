@@ -1,0 +1,295 @@
+// Starts the real bridge against a fake LM Studio and checks access control, privacy guards and model choice.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serverFile = path.join(here, '..', 'server.mjs');
+const KEY = 'test-key-0123456789abcdefghijklmn';
+const SECRET_QUESTION = 'what is the secret project codename';
+
+// ---- fake LM Studio -----------------------------------------------------------------
+const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false };
+const fake = http.createServer((req, res) => {
+  const body = [];
+  req.on('data', (c) => body.push(c));
+  req.on('end', () => {
+    const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (lm.authRequired && req.headers.authorization !== 'Bearer lm-token') return out(401, { error: 'auth' });
+    if (req.url === '/api/v1/models') return out(200, { models: [
+      { type: 'embedding', key: 'text-embedding-nomic-embed-text-v1.5', loaded_instances: [] },
+      { type: 'llm', key: 'not-loaded-model', loaded_instances: [] },
+      { type: 'llm', key: 'google/gemma-3-1b', loaded_instances: [{ id: 'google/gemma-3-1b' }] },
+    ] });
+    if (req.url === '/v1/chat/completions') {
+      const asked = JSON.parse(Buffer.concat(body).toString());
+      lm.requests.push(asked);
+      if (asked.stream && lm.stream && !lm.ignoreStream) {                // [delta, pause in ms] pairs, sent as server-sent events
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        res.on('close', () => { if (!res.writableEnded) lm.aborted = true; });
+        (async () => {
+          for (const [delta, pause] of lm.stream) {
+            if (res.destroyed) return;
+            res.write(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`);
+            await new Promise((r) => setTimeout(r, pause));
+          }
+          res.end('data: [DONE]\n\n');
+        })();
+        return;
+      }
+      return out(200, { choices: [{ message: { role: 'assistant', ...lm.reply } }] });
+    }
+    out(404, { error: 'not found' });
+  });
+});
+
+const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+
+function request(port, method, urlPath, { headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(parts).toString();
+        let data = null; try { data = JSON.parse(text); } catch { /* not JSON */ }
+        resolve({ status: res.statusCode, headers: res.headers, text, json: data });
+      });
+    });
+    r.on('error', reject);
+    r.end(body);
+  });
+}
+
+let bridge, port, bridgeLog = '';
+const k = (route) => `/k/${KEY}/${route}`;
+const asPhone = (p) => ({ Host: `192.168.1.20:${p}` });     // how a request from another device looks
+const onPc = (p) => ({ Host: `localhost:${p}` });           // how a browser on the PC itself looks
+const lines = (text) => text.trim().split('\n').map((l) => JSON.parse(l));
+
+before(async () => {
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  port = await freePort();
+  bridge = spawn(process.execPath, [serverFile], {
+    env: {
+      ...process.env, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '', ALLOW_REMOTE: '',
+      LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: '', LLM_API_KEY: '', STT_URL: '',
+      STT_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-stt.mjs')}"`,
+    },
+  });
+  bridge.stdout.on('data', (d) => { bridgeLog += d; });
+  bridge.stderr.on('data', (d) => { bridgeLog += d; });
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, 'GET', k('health'), { headers: onPc(port) })).status === 200) return; } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('bridge did not start:\n' + bridgeLog);
+});
+after(() => { bridge?.kill(); fake.close(); });
+
+test('another device gets nothing without the bridge key', async () => {
+  for (const p of ['/', '/health', '/sdk.js', '/ask-text', '/k/wrong-key/', '/k/wrong-key/health', `/k/${KEY.slice(0, -1)}/`]) {
+    const r = await request(port, 'GET', p, { headers: asPhone(port) });
+    assert.equal(r.status, 404, p);
+    assert.equal(r.text, 'not found', p);
+  }
+  const post = await request(port, 'POST', '/ask-text', { headers: asPhone(port), body: JSON.stringify({ text: 'hi' }) });
+  assert.equal(post.status, 404);
+  assert.equal(lm.requests.length, 0);
+});
+
+test('with the key, the phone gets the app page, the SDK and the status', async () => {
+  const page = await request(port, 'GET', k(''), { headers: asPhone(port) });
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Local AI for G2/);
+  assert.equal(page.headers['cache-control'], 'no-store');
+  assert.equal(page.headers['access-control-allow-origin'], undefined);   // no cross-site access
+  const sdk = await request(port, 'GET', k('sdk.js'), { headers: asPhone(port) });
+  assert.equal(sdk.status, 200);
+  assert.match(sdk.headers['content-type'], /javascript/);
+  const h = (await request(port, 'GET', k('health'), { headers: asPhone(port) })).json;
+  assert.equal(h.ok, true);
+  assert.equal(h.llm.model, 'google/gemma-3-1b');
+  assert.equal(h.stt.mode, 'command');
+  const bare = await request(port, 'GET', `/k/${KEY}`, { headers: asPhone(port) });
+  assert.equal(bare.status, 302);
+});
+
+test('a look-alike domain name is refused (DNS rebinding)', async () => {
+  const r = await request(port, 'GET', k('health'), { headers: { Host: 'evil.example' } });
+  assert.equal(r.status, 421);
+});
+
+test('this PC gets nothing without the key either', async () => {
+  // A proxy or tunnel on the PC makes every visitor look local, so being local opens nothing.
+  for (const p of ['/', '/health', '/pc', '/qr.svg']) {
+    const r = await request(port, 'GET', p, { headers: onPc(port) });
+    assert.equal(r.status, 404, p);
+    assert.equal(r.headers.location, undefined, p);
+  }
+});
+
+test('the start page shows how to connect the phone only to a browser on this PC', async () => {
+  const info = await request(port, 'GET', k('pc'), { headers: onPc(port) });
+  assert.equal(info.status, 200);
+  assert.ok(Array.isArray(info.json.targets));
+  for (const t of info.json.targets) { assert.ok(t.label && t.step); assert.equal(t.url, undefined, 'the page gets labels, the QR image carries the address'); }
+  assert.ok(info.json.phoneSeenAt > 0, 'earlier requests from another device were noticed');
+  const qr = await request(port, 'GET', k('qr.svg'), { headers: onPc(port) });
+  if (info.json.targets.length) { assert.equal(qr.status, 200); assert.match(qr.headers['content-type'], /svg/); assert.match(qr.text, /^<svg /); }
+  assert.equal((await request(port, 'GET', k('qr.svg?t=99'), { headers: onPc(port) })).status, 404);
+  for (const headers of [asPhone(port), { ...onPc(port), 'X-Forwarded-For': '203.0.113.9' }]) {
+    assert.equal((await request(port, 'GET', k('pc'), { headers })).status, 404);
+    assert.equal((await request(port, 'GET', k('qr.svg'), { headers })).status, 404);
+  }
+});
+
+test('a typed question goes to the loaded chat model, not the embedding model', async () => {
+  lm.requests.length = 0; lm.reply = { content: 'Four.' };
+  const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: SECRET_QUESTION }) });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json, { heard: SECRET_QUESTION, reply: 'Four.' });
+  assert.equal(lm.requests[0].model, 'google/gemma-3-1b');
+  assert.equal(lm.requests[0].messages[0].role, 'system');
+  assert.equal(lm.requests[0].messages.at(-1).content, SECRET_QUESTION);
+  assert.equal(lm.requests[0].stream, false);
+});
+
+test("a reasoning model's thinking is not shown", async () => {
+  lm.reply = { content: '<think>\nLet me work this out step by step...\n</think>\n\nIt is four.' };
+  const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'two plus two?' }) });
+  assert.equal(r.json.reply, 'It is four.');
+  lm.reply = { content: 'Four.' };
+});
+
+test('show thinking: the reply arrives live, thinking first, and the final answer has no thinking in it', async () => {
+  lm.requests.length = 0;
+  lm.stream = [[{ role: 'assistant', reasoning_content: 'The user asks about France.' }, 350], [{ content: 'Par' }, 350], [{ content: 'is.' }, 0]];
+  const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'capital of France?' }) });
+  lm.stream = null;
+  assert.equal(r.status, 200);
+  assert.match(r.headers['content-type'], /ndjson/);
+  const events = lines(r.text);
+  assert.deepEqual(events[0], { heard: 'capital of France?' });
+  assert.deepEqual(events[1], { thinking: 'The user asks about France.' });
+  assert.deepEqual(events[2], { answer: 'Par' });
+  assert.deepEqual(events.at(-1), { done: true, heard: 'capital of France?', reply: 'Paris.' });
+  assert.equal(lm.requests[0].stream, true);
+  // the next question's history holds the answer only
+  lm.reply = { content: 'ok' };
+  await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'next' }) });
+  assert.doesNotMatch(JSON.stringify(lm.requests.at(-1).messages), /The user asks about France/);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
+test('show thinking still works with a model server that cannot stream', async () => {
+  lm.ignoreStream = true; lm.reply = { content: 'Four.' };
+  const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '2+2?' }) });
+  lm.ignoreStream = false;
+  assert.deepEqual(lines(r.text), [{ heard: '2+2?' }, { done: true, heard: '2+2?', reply: 'Four.' }]);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
+test('when the phone goes away mid-answer, the model is told to stop', async () => {
+  lm.aborted = false;
+  lm.stream = [[{ reasoning_content: 'thinking for a long time' }, 5000], [{ content: 'late' }, 0]];
+  await new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: k('ask-text?stream=1'), headers: { ...asPhone(port), 'Content-Type': 'application/json' } }, (res) => {
+      res.on('data', (d) => { if (String(d).includes('thinking')) { res.destroy(); resolve(); } });   // hang up while the model is thinking
+    });
+    r.on('error', reject);
+    r.end(JSON.stringify({ text: 'never mind' }));
+  });
+  for (let i = 0; i < 30 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 100));
+  lm.stream = null;
+  assert.equal(lm.aborted, true);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
+test('speech: silence is not sent to the model; speech is transcribed and answered', async () => {
+  lm.requests.length = 0;
+  const silent = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: Buffer.alloc(32000) });
+  assert.equal(silent.json.heard, '');
+  assert.match(silent.json.reply, /didn't hear/);
+  assert.equal(lm.requests.length, 0);
+  const tone = Buffer.alloc(64000);                         // half a second of sound, half a second of quiet, twice
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: tone });
+  assert.deepEqual(r.json, { heard: 'what is two plus two', reply: 'Four.' });
+  assert.equal(lm.requests.at(-1).messages.at(-1).content, 'what is two plus two');
+});
+
+test('an over-long recording is refused', async () => {
+  const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: Buffer.alloc(3 * 1024 * 1024, 1) }).catch((e) => ({ status: 413, err: e.code }));
+  assert.equal(r.status, 413);
+});
+
+test('reset forgets the conversation', async () => {
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+  lm.requests.length = 0;
+  await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'first' }) });
+  assert.equal(lm.requests[0].messages.length, 2);        // system + this question only
+});
+
+test('questions and replies are not written to the log', () => {
+  assert.doesNotMatch(bridgeLog, new RegExp(SECRET_QUESTION));
+  assert.doesNotMatch(bridgeLog, /Four\./);
+  assert.match(bridgeLog, /typed \d+ chars/);
+});
+
+test('an LM Studio that requires a token gives a clear message', async () => {
+  lm.authRequired = true;
+  const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'hi' }) });
+  lm.authRequired = false;
+  assert.equal(r.status, 500);
+  assert.match(r.json.error, /LLM_API_KEY/);
+});
+
+test('refuses to start when the model server is on the internet', () => {
+  const r = spawnSync(process.execPath, [serverFile], { env: { ...process.env, PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: 'https://api.openai.com/v1', ALLOW_REMOTE: '', STT_URL: '' }, encoding: 'utf8', timeout: 20000 });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Refusing to start/);
+  const s = spawnSync(process.execPath, [serverFile], { env: { ...process.env, PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: 'http://127.0.0.1:1234/v1', STT_URL: 'https://api.example.com/v1', ALLOW_REMOTE: '' }, encoding: 'utf8', timeout: 20000 });
+  assert.equal(s.status, 1);
+  assert.match(s.stderr, /STT_URL/);
+});
+
+test('says so plainly when LM Studio is not running', async () => {
+  const deadPort = await freePort(), p2 = await freePort();
+  const b2 = spawn(process.execPath, [serverFile], { env: { ...process.env, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
+  try {
+    let r;
+    for (let i = 0; i < 100; i++) {
+      try { r = await request(p2, 'POST', k('ask-text'), { headers: { ...asPhone(p2), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'hi' }) }); break; } catch { await new Promise((res) => setTimeout(res, 100)); }
+    }
+    assert.equal(r.status, 500);
+    assert.match(r.json.error, /Can't reach the model server.*LM Studio/);
+  } finally { b2.kill(); }
+});
+
+test('REMOTE_URL: an encrypted address for use away from the Wi-Fi is offered first; an unencrypted one is refused', async () => {
+  const bad = spawnSync(process.execPath, [serverFile], { env: { ...process.env, PORT: '0', BRIDGE_TOKEN: KEY, REMOTE_URL: 'http://glasses.example.com', STT_URL: '' }, encoding: 'utf8', timeout: 20000 });
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /REMOTE_URL.*https/s);
+
+  const p3 = await freePort();
+  const b3 = spawn(process.execPath, [serverFile], { env: { ...process.env, PORT: String(p3), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, REMOTE_URL: 'https://glasses.tail1234.ts.net/', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
+  try {
+    let info;
+    for (let i = 0; i < 100; i++) {
+      try { info = await request(p3, 'GET', k('pc'), { headers: onPc(p3) }); break; } catch { await new Promise((res) => setTimeout(res, 100)); }
+    }
+    assert.equal(info.json.targets[0].kind, 'remote');
+    assert.match(info.json.targets[0].label, /glasses\.tail1234\.ts\.net/);
+    // the phone arrives through the encrypted address: allowed with the key, nothing without
+    const viaRemote = { Host: 'glasses.tail1234.ts.net', 'X-Forwarded-For': '100.101.102.103' };
+    assert.equal((await request(p3, 'GET', k('health'), { headers: viaRemote })).status, 200);
+    assert.equal((await request(p3, 'GET', '/', { headers: viaRemote })).status, 404);
+    assert.equal((await request(p3, 'GET', k('pc'), { headers: viaRemote })).status, 404);
+    assert.equal((await request(p3, 'GET', k('health'), { headers: { Host: 'other.tail1234.ts.net' } })).status, 421);
+  } finally { b3.kill(); }
+});

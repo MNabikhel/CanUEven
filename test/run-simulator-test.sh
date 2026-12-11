@@ -1,42 +1,84 @@
 #!/usr/bin/env bash
-# Headless end-to-end test on Linux (Ubuntu 24.04), no glasses needed.
-# Needs: libwebkit2gtk-4.1-0 pulseaudio pulseaudio-utils espeak-ng ffmpeg xvfb, python3, node 20+,
-# and `pip install pocketsphinx` (offline speech-to-text used only for this test).
-# Flow: spoken question -> simulated glasses mic -> bridge -> speech-to-text -> model -> glasses display.
+# End-to-end test on Linux with no glasses: a spoken question goes through the simulated
+# glasses microphone, the app, the bridge, Whisper and the model, and the answer must
+# appear on the simulated glasses display.
+#
+#   test/run-simulator-test.sh
+#   QUESTION="how far is the moon" test/run-simulator-test.sh
+#   SHOW_THINKING=1 LLM_MODEL=<a thinking model> test/run-simulator-test.sh    (also checks live thinking)
+#
+# Uses LM Studio if its server is on port 1234, otherwise a stand-in that echoes the question.
+# Needs: node 20.17+, python3, curl, ffmpeg, espeak-ng, xvfb, pulseaudio, pulseaudio-utils,
+# libwebkit2gtk-4.1-0, and "npm install" done in bridge/.
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$HERE/.."
-PY="${PY:-python3}"
+HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/.." && pwd)"
 SIM="$ROOT/bridge/node_modules/@evenrealities/sim-linux-x64/bin/evenhub-simulator"
 OUT="$HERE/out"; mkdir -p "$OUT"
+WORK="$(mktemp -d)"
+QUESTION="${QUESTION:-what is the capital of France}"
+PORT=8799; SIM_PORT=9899; KEY="simulator-test-key-0123456789abcd"
+API="http://127.0.0.1:$SIM_PORT/api"
+PIDS=()
+cleanup() { for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done; [ -n "${PA_MODULE:-}" ] && pactl unload-module "$PA_MODULE" 2>/dev/null || true; rm -rf "$WORK"; }
+trap cleanup EXIT
+wait_for() { for _ in $(seq 1 "${2:-60}"); do if eval "$1" >/dev/null 2>&1; then return 0; fi; sleep 0.5; done; echo "FAIL: timed out waiting for: $1"; exit 1; }
+tap() { curl -s -X POST "$API/input" -H 'Content-Type: application/json' -d "{\"action\":\"$1\"}" >/dev/null; }
+console() { curl -s "$API/console" | python3 -c "import json,sys; [print(e['message']) for e in json.load(sys.stdin)['entries'] if '[app]' in e['message']]"; }
+# does the app's log contain this? (grep options and pattern as arguments)
+logged() { console > "$WORK/console.txt" 2>/dev/null || true; grep -q "$@" "$WORK/console.txt"; }
 
-# 1. model server: real LM Studio on :1234 if running, otherwise the stand-in
-if ! curl -sf localhost:1234/v1/models >/dev/null; then
-  python3 "$HERE/standin_lmstudio.py" 1234 > "$OUT/standin.log" 2>&1 & sleep 1
-fi
-curl -sf localhost:1234/v1/models
+# 1. model server: LM Studio if it is running, otherwise the stand-in
+if curl -sf -m 3 http://127.0.0.1:1234/v1/models >/dev/null; then echo "Model server: LM Studio on :1234"
+else echo "Model server: stand-in (LM Studio is not running)"; python3 "$HERE/standin_lmstudio.py" 1234 > "$OUT/standin.log" 2>&1 & PIDS+=($!); wait_for "curl -sf http://127.0.0.1:1234/v1/models"; fi
 
-# 2. bridge
-(cd "$ROOT/bridge" && STT_CMD="$PY $ROOT/bridge/stt_pocketsphinx.py" node server.mjs > "$OUT/bridge.log" 2>&1 &) ; sleep 1
+# 2. bridge, with built-in speech-to-text
+(cd "$ROOT/bridge" && PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
+wait_for "grep -q 'Privacy:' '$OUT/bridge.log'" 240
+grep -E "Model server|Speech-to-text" "$OUT/bridge.log"
 
-# 3. virtual display and microphone
-export DISPLAY=:99; (Xvfb :99 -screen 0 1280x900x24 >/dev/null 2>&1 &) ; sleep 1
+# 3. virtual display and virtual microphone
+if [ -z "${DISPLAY:-}" ]; then export DISPLAY=:97; Xvfb :97 -screen 0 1280x900x24 >/dev/null 2>&1 & PIDS+=($!); sleep 1; fi
 pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
-rm -f /tmp/mic.fifo
-pactl load-module module-pipe-source source_name=virtmic file=/tmp/mic.fifo format=s16le rate=16000 channels=1 >/dev/null
-pactl set-default-source virtmic
-python3 "$HERE/feeder.py" > "$OUT/feeder.log" 2>&1 &
+PA_MODULE="$(pactl load-module module-pipe-source source_name=g2testmic file="$WORK/mic.fifo" format=s16le rate=16000 channels=1)"
+pactl set-default-source g2testmic
+wait_for "[ -p '$WORK/mic.fifo' ]" 10
+python3 "$HERE/feeder.py" "$WORK/mic.fifo" "$WORK/queue.pcm" > "$OUT/feeder.log" 2>&1 & PIDS+=($!)
 
-# 4. simulator with automation API
-"$SIM" http://127.0.0.1:8787/ --aid alsa:pulse --automation-port 9898 > "$OUT/sim.log" 2>&1 & sleep 8
-curl -sf localhost:9898/api/ping; echo
+# 4. simulator, loading the app the way the phone would
+"$SIM" "http://127.0.0.1:$PORT/k/$KEY/" --aid alsa:pulse --no-glow --automation-port $SIM_PORT > "$OUT/sim.log" 2>&1 & PIDS+=($!)
+wait_for "curl -sf $API/ping"
+wait_for "logged 'ready'" 60
+if logged 'not ready'; then echo "FAIL: the app reports:"; console; exit 1; fi
+curl -s "$API/screenshot/glasses" -o "$OUT/1-ready.png"
 
 # 5. tap, speak, tap
-API=localhost:9898/api
-curl -s -X POST $API/input -H 'Content-Type: application/json' -d '{"action":"click"}' >/dev/null; sleep 1
-espeak-ng -v en-us -s 130 -w /tmp/q.wav "${QUESTION:-what is the weather today}"
-ffmpeg -loglevel error -y -i /tmp/q.wav -ar 16000 -ac 1 -f s16le /tmp/feed_queue.tmp && mv /tmp/feed_queue.tmp /tmp/feed_queue.pcm
-sleep 4
-curl -s -X POST $API/input -H 'Content-Type: application/json' -d '{"action":"click"}' >/dev/null; sleep 5
-curl -s $API/screenshot/glasses -o "$OUT/glasses.png"
-curl -s $API/console | python3 -c "import json,sys; [print(e['message'][:200]) for e in json.load(sys.stdin)['entries'] if '[app]' in e['message']]"
-echo "Glasses screenshot: $OUT/glasses.png"
+tap click; wait_for "logged 'listening'" 20
+curl -s "$API/screenshot/glasses" -o "$OUT/2-listening.png"
+espeak-ng -v en-us -s 140 -w "$WORK/q.wav" "$QUESTION"
+ffmpeg -loglevel error -y -i "$WORK/q.wav" -ar 16000 -ac 1 -f s16le "$WORK/queue.tmp" && mv "$WORK/queue.tmp" "$WORK/queue.pcm"
+wait_for "[ ! -e '$WORK/queue.pcm' ]" 20                       # the feeder picked the speech up
+sleep "$(python3 -c "import os; print(round(os.path.getsize('$WORK/q.wav') / 44100 + 1.5, 1))" 2>/dev/null || echo 5)"
+tap click
+if [ "${SHOW_THINKING:-}" = 1 ]; then      # the model's thinking must appear on the glasses while it works
+  thinking_shown() { logged -F 'display <- "Thinking...\n'; }
+  wait_for thinking_shown 240; sleep 3
+  curl -s "$API/screenshot/glasses" -o "$OUT/2b-thinking.png"
+fi
+wait_for "logged -E 'answered|error'" 240
+curl -s "$API/screenshot/glasses" -o "$OUT/3-answer.png"
+
+# 6. double tap exits (real glasses ask to confirm first; the simulator just closes the app)
+tap double_click; sleep 1
+curl -s "$API/screenshot/glasses" -o "$OUT/4-after-double-tap.png"
+
+echo "--- app log"; console
+echo "--- bridge log"; grep -E "^\[" "$OUT/bridge.log" || true
+console > "$WORK/console.txt"
+if [ "${SHOW_THINKING:-}" = 1 ] && grep -F 'display <- ' "$WORK/console.txt" | tail -n 1 | grep -qF 'display <- "Thinking...'; then
+  echo "FAIL: the thinking was still on the display at the end."; exit 1
+fi
+if grep -q 'answered' "$WORK/console.txt" && grep -q 'display <- "Q: ' "$WORK/console.txt"; then
+  echo "PASS: the spoken question was answered on the glasses display. Screenshots: $OUT/"
+else
+  echo "FAIL: no answer reached the glasses display. See $OUT/"; exit 1
+fi

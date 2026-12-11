@@ -1,23 +1,127 @@
 <!doctype html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local LLM for G2</title></head>
-<body style="font-family:sans-serif;padding:12px">
-<h3>Local LLM for G2</h3>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local AI for G2</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 560px; line-height: 1.4; color: #111; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  .row { display: flex; gap: 8px; margin: 12px 0; }
+  input[type=text] { flex: 1; min-width: 0; padding: 10px; font-size: 16px; }
+  button { padding: 10px 16px; font-size: 16px; }
+  #checks { list-style: none; padding: 0; margin: 0 0 12px; }
+  #checks li { padding: 2px 0; }
+  .ok::before { content: "OK  "; font-weight: 600; color: #0a7d2c; }
+  .bad::before { content: "Not ready  "; font-weight: 600; color: #b3261e; }
+  #pc { border: 1px solid #ccc; border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
+  #pc ol { margin: 0 0 12px; padding-left: 20px; }
+  #pc select { font-size: 15px; padding: 4px; max-width: 100%; }
+  #qr { display: block; width: 240px; height: 240px; margin: 0 auto 8px; }
+  #lens { background: #000; color: #3f3; padding: 12px; min-height: 96px; white-space: pre-wrap; font: 15px/1.4 ui-monospace, monospace; border-radius: 6px; }
+  label.opt { display: block; margin: 12px 0; }
+  small { color: #555; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Local AI for G2</h1>
+<ul id="checks">
+  <li id="c-llm">Model: checking...</li>
+  <li id="c-stt">Speech-to-text: checking...</li>
+  <li id="c-glasses">Glasses: checking...</li>
+  <li id="c-phone" hidden>Phone: not connected yet</li>
+</ul>
+
+<!-- Shown only in a browser on the PC that runs the bridge -->
+<section id="pc" hidden>
+  <h2>Connect the phone and glasses</h2>
+  <p id="way-row" hidden><label>How the phone reaches this PC:
+    <select id="way"></select></label></p>
+  <ol>
+    <li id="step1">Put the phone on the same Wi-Fi as this PC.</li>
+    <li>In the Even app, open the <b>Even Hub</b> tab and tap <b>Scan QR</b> at the top right.</li>
+    <li>Scan this code. The glasses show <b>Local AI ready. Tap to talk.</b></li>
+  </ol>
+  <img id="qr" alt="QR code with this PC's address, for the Even app to scan">
+  <p id="no-net" hidden><b>This PC has no network connection.</b> Connect it to Wi-Fi, then reload this page.</p>
+  <small>No <b>Scan QR</b> button? Sign in once at hub.evenrealities.com with the Even app's account, then close the Even app fully and open it again.
+  Keep this code private: it holds the key to this bridge.</small>
+</section>
+
 <p id="st">Starting...</p>
-<p>Click the touchpad (or the button) to start listening, click again to send.</p>
-<button id="b">Talk</button>
-<input id="q" placeholder="or type a question" style="width:60%"><button id="s">Ask</button>
+<div class="row"><input type="text" id="q" placeholder="Type a question" autocomplete="off"><button id="s">Ask</button></div>
+<div class="row" id="talk-row"><button id="b">Talk (tap again to send)</button></div>
+<label class="opt"><input type="checkbox" id="think"> Show the model's thinking while it works, then only the answer</label>
+<small id="hint">On the glasses: tap the touchpad to talk, tap again to send, double tap to exit. This box mirrors the glasses display:</small>
+<pre id="lens"></pre>
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult } from './sdk.js';
 
-const BRIDGE = location.origin;            // this page is served by the bridge
-const st = (t) => { document.getElementById('st').textContent = t; console.log('[app]', t); };
-const bridge = await waitForEvenAppBridge();
-const TEXT = { containerID: 1, containerName: 'main' };
+const $ = (id) => document.getElementById(id);
+const st = (t) => { $('st').textContent = t; console.log('[app]', t); };
+const check = (id, ok, text) => { const el = $(id); el.className = ok ? 'ok' : 'bad'; el.textContent = text; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// ---- talking to the bridge on the PC ------------------------------------------------
+// The page lives at /k/<bridge key>/ on the PC, so relative addresses carry the key.
+const CANT_REACH = "Can't reach the PC. Is the bridge running, and is the phone on the same Wi-Fi?";
+const KEY_WRONG = 'The bridge key is wrong or old. Scan the QR code again.';
+
+async function send(route, init, timeoutMs, read) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    let r;
+    try { r = await fetch(route, { ...init, signal: ctl.signal }); } catch { throw new Error(CANT_REACH); }
+    if (r.status === 404) throw new Error(KEY_WRONG);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `The bridge answered ${r.status}.`);
+    return await read(r);
+  } finally { clearTimeout(timer); }
+}
+
+function call(route, init = {}, timeoutMs = 200000) {
+  return send(route, init, timeoutMs, async (r) => {
+    const body = await r.json().catch(() => ({}));
+    if (body.error) throw new Error(body.error);
+    return body;
+  });
+}
+
+// The same question, answered piece by piece: one JSON object per line while the model works.
+function callLive(route, init, onEvent, timeoutMs = 200000) {
+  return send(`${route}?stream=1`, init, timeoutMs, async (r) => {
+    let rest = '', done = null;
+    const take = (text) => {
+      const lines = (rest + text).split('\n');
+      rest = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        let ev; try { ev = JSON.parse(line); } catch { continue; }
+        if (ev.error) throw new Error(ev.error);
+        if (ev.done) done = ev; else onEvent(ev);
+      }
+    };
+    const reader = r.body?.getReader?.();
+    if (reader) {
+      const decoder = new TextDecoder();
+      for (;;) {
+        let part;
+        try { part = await reader.read(); } catch { throw new Error('The connection to the PC was lost. Try again.'); }
+        if (part.done) break;
+        take(decoder.decode(part.value, { stream: true }));
+      }
+    } else take(await r.text());                 // no live reading here: everything arrives at the end
+    take('\n');
+    if (!done) throw new Error('The connection to the PC was lost. Try again.');
+    return done;
+  });
+}
+
+// ---- glasses display ----------------------------------------------------------------
 // The glasses refuse text over 999 UTF-8 bytes (create, rebuild and update alike;
 // measured in simulator 0.9.5), and a refused update leaves the old text on screen.
-// Curly quotes, dashes and accented letters take 2-3 bytes, so count bytes, not characters.
 const MAX_TEXT_BYTES = 999;
 const utf8 = new TextEncoder();
 const fit = (s) => {
@@ -31,68 +135,209 @@ const fit = (s) => {
   return out + '...';
 };
 
+const TEXT = { containerID: 1, containerName: 'main' };
 const PAGE = {
   containerTotalNum: 1,
-  textObject: [{ xPosition: 8, yPosition: 8, width: 560, height: 272, ...TEXT, content: 'Local LLM ready. Tap to talk.', isEventCapture: 1 }],
+  textObject: [{ xPosition: 8, yPosition: 8, width: 560, height: 272, ...TEXT, content: 'Local AI\nStarting...', isEventCapture: 1 }],
 };
-let ok = await bridge.createStartUpPageContainer(PAGE);
-// After a reload of this page the glasses still show its old page, and a second
-// create is refused as invalid; rebuild the page instead.
-if (ok !== StartUpPageCreateResult.success) {
-  const rebuilt = await bridge.rebuildPageContainer(PAGE);
-  console.log('[app] create refused (' + ok + '), rebuild', rebuilt);
-  if (rebuilt) ok = StartUpPageCreateResult.success;
-}
-console.log('[app] startup page result', ok);
+let bridge = null, glasses = false;
 
-const show = async (content) => {
-  const r = await bridge.textContainerUpgrade({ ...TEXT, content: fit(content) });
-  console.log('[app] display <-', JSON.stringify(content), r);
-};
-
-let listening = false, chunks = [], bytes = 0, busy = false;
-
-bridge.onEvenHubEvent(async (ev) => {
-  if (ev.audioEvent && listening) {
-    const pcm = ev.audioEvent.audioPcm;
-    chunks.push(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm));
-    bytes += pcm.length;
-    return;
+async function startGlasses() {
+  bridge = await waitForEvenAppBridge();
+  for (let i = 0; i < 6; i++) {            // the Even app's side of the bridge can take a moment to appear
+    try {
+      let r = await bridge.createStartUpPageContainer(PAGE);
+      // After a reload the glasses still hold the old page and refuse a second create: rebuild instead.
+      if (r !== StartUpPageCreateResult.success && await bridge.rebuildPageContainer(PAGE)) r = StartUpPageCreateResult.success;
+      console.log('[app] startup page result', r);
+      return r === StartUpPageCreateResult.success;
+    } catch { await sleep(500); }
   }
-  const t = ev.textEvent || ev.sysEvent || ev.listEvent;
-  // a click arrives with eventType 0, which the host may leave out entirely
-  if (t && (t.eventType ?? OsEventTypeList.CLICK_EVENT) === OsEventTypeList.CLICK_EVENT) toggle();
-});
+  return false;                            // an ordinary browser: no Even app, no glasses
+}
+
+async function show(content) {
+  $('lens').textContent = content;
+  if (!glasses) return;
+  const ok = await bridge.textContainerUpgrade({ ...TEXT, content: fit(content) }).catch(() => false);
+  console.log('[app] display <-', JSON.stringify(content), ok);
+}
+
+// Text that changes while the model works. Only the newest text is drawn, never two
+// display updates at once, and with a pause between them so the glasses keep up.
+const LIVE_GAP_MS = 500;
+let liveText = null, liveLoop = null;
+function showLive(content) {
+  liveText = content;
+  liveLoop ??= (async () => {
+    while (liveText !== null) { const c = liveText; liveText = null; await show(c); await sleep(LIVE_GAP_MS); }
+    liveLoop = null;
+  })();
+}
+async function endLive() { liveText = null; await liveLoop; }
+
+// The newest part of the thinking that fits on the display under the "Thinking..." line.
+const THINKING_CHARS = 330;
+const newest = (s) => {
+  if (s.length <= THINKING_CHARS) return s;
+  const cut = s.slice(-THINKING_CHARS), space = cut.indexOf(' ');
+  return '...' + cut.slice(space === -1 ? 0 : space);
+};
+
+// ---- asking -------------------------------------------------------------------------
+let showThinking = false;
+let saved = null;
+try { saved = localStorage.getItem('showThinking'); } catch { /* storage not available */ }
+$('think').onchange = () => {
+  showThinking = $('think').checked;
+  try { localStorage.setItem('showThinking', showThinking ? '1' : '0'); } catch { /* not remembered, still applies now */ }
+};
+
+async function ask(route, init, question = '') {
+  if (!showThinking) return call(route, init);
+  let heard = question;
+  try {
+    return await callLive(route, init, (ev) => {
+      if (ev.heard) { heard = ev.heard; showLive(`Q: ${heard}\n\nThinking...`); }
+      else if (ev.thinking) showLive(`Thinking...\n${newest(ev.thinking)}`);
+      else if (ev.answer) showLive(`Q: ${heard}\n\n${ev.answer}`);     // the thinking is wiped as soon as the answer starts
+    });
+  } finally { await endLive(); }
+}
+
+const MAX_LISTEN_MS = 30000;               // the microphone never stays on longer than this
+const MAX_AUDIO_BYTES = 32000 * 30;        // 16 kHz, 16-bit, mono
+let listening = false, busy = false, chunks = [], bytes = 0, listenTimer = null;
+
+async function stopMic() {
+  clearTimeout(listenTimer);
+  listening = false;
+  if (glasses) await bridge.audioControl(false).catch(() => false);
+}
 
 async function toggle() {
   if (busy) return;
+  if (!glasses) return st('Voice needs the glasses or the simulator. Type a question instead.');
   if (!listening) {
-    chunks = []; bytes = 0; listening = true;
-    const r = await bridge.audioControl(true, AudioInputSource.Glasses);
-    st('listening, mic=' + r); await show('Listening... tap to send');
+    chunks = []; bytes = 0;
+    const on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
+    if (!on) { await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again."); return st('microphone did not start'); }
+    listening = true;
+    listenTimer = setTimeout(toggle, MAX_LISTEN_MS);
+    st('listening'); await show('Listening...\nTap to send.');
     return;
   }
-  listening = false; busy = true;
-  await bridge.audioControl(false);
+  busy = true;
+  await stopMic();
   const pcm = new Uint8Array(bytes); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
-  st(`sending ${bytes} bytes of audio`); await show('Thinking...');
+  chunks = [];
+  st(`sending ${(bytes / 32000).toFixed(1)} s of audio`); await show('Thinking...');
   try {
-    const r = await (await fetch(BRIDGE + '/ask-audio', { method: 'POST', body: pcm })).json();
-    if (r.error) throw new Error(r.error);
-    await show(`Q: ${r.heard}\n\n${r.reply}`); st('heard: ' + r.heard + ' | reply: ' + r.reply);
-  } catch (e) { await show('Error: ' + e.message); st('error ' + e.message); }
+    const r = await ask('ask-audio', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
+    await show(r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`);
+    st('answered');
+  } catch (e) { await show(`${e.message}\nTap to try again.`); st('error: ' + e.message); }
   busy = false;
 }
 
 async function askText(text) {
-  await show('Thinking...');
-  const r = await (await fetch(BRIDGE + '/ask-text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json();
-  await show(r.error ? 'Error: ' + r.error : `Q: ${text}\n\n${r.reply}`); st('reply: ' + (r.reply || r.error));
+  text = String(text || '').trim();
+  if (!text || busy) return;
+  busy = true; st('asking'); await show('Thinking...');
+  try {
+    const r = await ask('ask-text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }, text);
+    await show(`Q: ${text}\n\n${r.reply}`); st('answered');
+  } catch (e) { await show(e.message); st('error: ' + e.message); }
+  busy = false;
 }
-document.getElementById('b').onclick = toggle;
-document.getElementById('s').onclick = () => askText(document.getElementById('q').value);
+
+async function exitApp() {
+  await stopMic();
+  if (glasses) await bridge.shutDownPageContainer(1).catch(() => false);   // 1 = the system's own exit dialog
+}
+
+$('b').onclick = toggle;
+$('s').onclick = () => askText($('q').value);
+$('q').onkeydown = (e) => { if (e.key === 'Enter') askText($('q').value); };
 window.askText = askText; window.toggleMic = toggle;
-st('ready');
+
+// ---- status -------------------------------------------------------------------------
+let health = null;
+async function checkHealth() {
+  try {
+    health = await call('health', {}, 60000);
+    check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}` : `Model: ${health.llm.error}`);
+    check('c-stt', health.stt.ok, health.stt.ok ? 'Speech-to-text: ready' : `Speech-to-text: ${health.stt.error}`);
+  } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Speech-to-text: unknown'); }
+  return health;
+}
+
+// In a browser on the PC that runs the bridge, show how to connect the phone.
+// The bridge answers "pc" only to that PC, so nothing appears anywhere else.
+async function startPage() {
+  const info = async () => { try { const r = await fetch('pc'); return r.ok ? await r.json() : null; } catch { return null; } };
+  const first = await info();
+  if (!first) return false;
+  const ways = first.targets, pick = $('way');
+  ways.forEach((w, i) => pick.add(new Option(w.label, i)));
+  const draw = () => { $('qr').src = `qr.svg?t=${pick.value}`; $('step1').textContent = ways[pick.value].step; };
+  pick.onchange = draw;
+  if (ways.length) draw();
+  $('qr').hidden = !ways.length;
+  $('no-net').hidden = ways.length > 0;
+  $('way-row').hidden = ways.length < 2;
+  const phone = (at) => {
+    if (at) check('c-phone', true, `Phone: reached this PC at ${new Date(at).toLocaleTimeString()}`);
+    else { $('c-phone').className = ''; $('c-phone').textContent = 'Phone: not connected yet. Scan the code below.'; }
+  };
+  phone(first.phoneSeenAt);
+  $('pc').hidden = false; $('c-phone').hidden = false; $('c-glasses').hidden = true;
+  let tick = 0;
+  setInterval(async () => {
+    const now = await info();
+    if (now) phone(now.phoneSeenAt);
+    if (++tick % 3 === 0 && !health?.ok && !busy) await checkHealth();     // e.g. LM Studio was started after this page opened
+  }, 3000);
+  return true;
+}
+
+// ---- start --------------------------------------------------------------------------
+const healthCheck = checkHealth();
+glasses = await startGlasses();
+if (glasses) check('c-glasses', true, 'Glasses: connected');
+else {
+  $('talk-row').hidden = true;
+  $('hint').textContent = 'The answer appears here, as it would on the glasses:';
+  if (!await startPage()) $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code with the Even app.';
+}
+
+if (glasses) {
+  bridge.onEvenHubEvent((ev) => {
+    if (ev.audioEvent) {
+      if (!listening || bytes >= MAX_AUDIO_BYTES) return;
+      const pcm = ev.audioEvent.audioPcm;
+      chunks.push(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm));
+      bytes += pcm.length;
+      return;
+    }
+    const e = ev.sysEvent ?? ev.textEvent;
+    if (!e) return;
+    // a click has eventType 0, which the Even app may leave out entirely
+    const type = e.eventType ?? OsEventTypeList.CLICK_EVENT;
+    if (type === OsEventTypeList.CLICK_EVENT) toggle();
+    else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) exitApp();
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) stopMic();
+  });
+}
+
+const h = await healthCheck;
+showThinking = saved !== null ? saved === '1' : Boolean(h?.showThinking);
+$('think').checked = showThinking;
+if (h?.ok) { await show(glasses ? 'Local AI ready.\nTap to talk.' : 'Local AI ready.'); st('ready'); }
+else {
+  const why = !h ? "Can't reach the PC." : !h.llm.ok ? h.llm.error : h.stt.error;
+  await show(`Not ready: ${why}`); st('not ready: ' + why);
+}
 </script>
 </body>
 </html>

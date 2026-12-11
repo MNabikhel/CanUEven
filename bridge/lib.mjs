@@ -1,0 +1,295 @@
+// Pure helpers for the bridge, kept apart from server.mjs so they can be unit-tested.
+import crypto from 'node:crypto';
+import dgram from 'node:dgram';
+import net from 'node:net';
+import os from 'node:os';
+import qrcode from 'qrcode-generator';
+
+/** Split a command line into arguments, honouring "double" and 'single' quotes,
+ *  so paths with spaces work: "C:\Program Files\whisper\whisper-cli.exe" -m model.bin -f */
+export function parseCommand(str) {
+  const out = [];
+  let cur = '', quote = null, started = false;
+  for (const ch of String(str).trim()) {
+    if (quote) {
+      if (ch === quote) quote = null; else cur += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch; started = true;
+    } else if (/\s/.test(ch)) {
+      if (started || cur) { out.push(cur); cur = ''; started = false; }
+    } else cur += ch;
+  }
+  if (started || cur) out.push(cur);
+  return out;
+}
+
+/** True when the host part of a URL is this machine or a private-network address.
+ *  Used to refuse sending speech or questions to an internet service by mistake. */
+export function isLocalHost(hostname) {
+  const h = String(hostname).toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost')) return true;
+  if (net.isIPv4(h)) {
+    const [a, b] = h.split('.').map(Number);
+    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+      || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (net.isIPv6(h)) return h === '::1' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h);
+  // a bare machine name ("my-pc") or mDNS name ("my-pc.local") can only resolve inside the network
+  return !h.includes('.') || h.endsWith('.local');
+}
+
+export function isLocalUrl(url) {
+  try { return isLocalHost(new URL(url).hostname); } catch { return false; }
+}
+
+/** The Host header must name this machine by IP address, "localhost", or a name the
+ *  owner listed. This stops a web page from reaching the bridge through a look-alike
+ *  domain that resolves to this PC (DNS rebinding). */
+export function hostAllowed(hostHeader, extraNames = []) {
+  if (!hostHeader) return false;
+  let h = String(hostHeader).toLowerCase();
+  if (h.startsWith('[')) h = h.slice(1, h.indexOf(']')); else h = h.replace(/:\d+$/, '');
+  return h === 'localhost' || net.isIP(h) !== 0 || extraNames.map((n) => n.toLowerCase()).includes(h);
+}
+
+export function isLoopbackAddress(addr) {
+  const a = String(addr || '').replace(/^::ffff:/, '');
+  return a === '::1' || a.startsWith('127.');
+}
+
+export function newToken() {
+  return crypto.randomBytes(24).toString('base64url'); // 192 bits, URL-safe
+}
+
+/** Constant-time comparison, so response timing gives no hint about the key. */
+export function tokenOk(given, expected) {
+  const a = Buffer.from(String(given ?? '')), b = Buffer.from(String(expected ?? ''));
+  return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/** Wrap raw 16-bit mono PCM in a WAV header. */
+export function wavFromPcm(pcm, rate = 16000) {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8);
+  h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+
+/** Length in seconds and loudness (RMS, 0..1) of 16 kHz 16-bit mono PCM. */
+export function pcmStats(pcm, rate = 16000) {
+  const n = pcm.length >> 1;
+  let sum = 0;
+  for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2) / 32768; sum += v * v; }
+  return { seconds: n / rate, rms: n ? Math.sqrt(sum / n) : 0 };
+}
+
+/** Decide whether a recording contains speech, before spending time on it.
+ *  Whisper invents words ("you", "and", whole sentences) when given silence or steady
+ *  noise, and those would be sent to the model as if they were a question.
+ *  Speech is loud in some 30 ms slices and quiet in others; silence and steady noise are not. */
+export function hasSpeech(pcm, rate = 16000) {
+  const frame = Math.round(rate * 0.03), n = pcm.length >> 1, levels = [];
+  for (let i = 0; i + frame <= n; i += frame) {
+    let sum = 0;
+    for (let j = i; j < i + frame; j++) { const v = pcm.readInt16LE(j * 2) / 32768; sum += v * v; }
+    levels.push(Math.sqrt(sum / frame));
+  }
+  levels.sort((a, b) => a - b);
+  const at = (q) => levels[Math.min(levels.length - 1, Math.floor(levels.length * q))] ?? 0;
+  const floor = at(0.1), peak = at(0.95), seconds = n / rate;
+  return { speech: seconds >= 0.3 && peak >= 0.01 && peak >= 2 * floor, seconds, floor, peak };
+}
+
+export function pcmToFloat32(pcm) {
+  const n = pcm.length >> 1, out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = pcm.readInt16LE(i * 2) / 32768;
+  return out;
+}
+
+/** Whisper marks non-speech as [BLANK_AUDIO], (silence), [Music] and so on; drop those. */
+export function cleanTranscript(text) {
+  const t = String(text ?? '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  // what Whisper typically "hears" in a recording with no words in it
+  const bare = t.toLowerCase().replace(/[^a-z ]/g, '').trim();
+  return NOT_A_QUESTION.has(bare) ? '' : t;
+}
+const NOT_A_QUESTION = new Set(['', 'you', 'and', 'the', 'so', 'uh', 'um', 'oh', 'i', 'a', 'bye', 'thank you', 'thanks for watching', 'thank you for watching']);
+
+/** Choose which model to ask.
+ *  native: the body of LM Studio's GET /api/v1/models (or null if unavailable)
+ *  openai: the body of GET /v1/models (or null)
+ *  wanted: LLM_MODEL from the settings, if any
+ *  Returns { id, loaded, note } or throws with a message a person can act on. */
+export function pickModel({ native, openai, wanted }) {
+  if (wanted) return { id: wanted, loaded: null, note: 'set by LLM_MODEL' };
+  const models = native?.models;
+  if (Array.isArray(models)) {
+    const llms = models.filter((m) => m.type === 'llm');
+    const loaded = llms.find((m) => m.loaded_instances?.length);
+    if (loaded) return { id: loaded.loaded_instances[0].id || loaded.key, loaded: true, note: 'loaded in LM Studio' };
+    if (llms.length) return { id: llms[0].key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow' };
+    throw new Error('LM Studio has no chat model. Download one in LM Studio, then load it.');
+  }
+  // Plain OpenAI-compatible server: the list has no type, so skip names that look like embedding models.
+  const ids = (openai?.data ?? []).map((m) => m.id).filter(Boolean);
+  const chat = ids.filter((id) => !/embed|bge-|e5-|gte-|rerank/i.test(id));
+  if (chat.length) return { id: chat[0], loaded: null, note: 'first chat model the server lists' };
+  throw new Error('The model server lists no chat model. Load one in LM Studio.');
+}
+
+/** Separate a model's thinking from its answer.
+ *  Reasoning models put their thinking in <think> tags inside the content, or in a
+ *  separate field (LM Studio: reasoning_content). Works on a finished reply and on a
+ *  reply that is still arriving (partial: true), where a tag may be cut in half. */
+export function splitReply(content, reasoning = '', { partial = false } = {}) {
+  let text = String(content ?? ''), thinking = String(reasoning ?? '');
+  const think = (t) => { thinking += (thinking && t ? '\n' : '') + t; };
+  text = text.replace(/<think>([\s\S]*?)<\/think>/gi, (_, t) => { think(t); return ''; });
+  const closed = text.match(/^([\s\S]*)<\/think>/i);    // closing tag only: thinking started before the content
+  if (closed) { think(closed[1]); text = text.slice(closed[0].length); }
+  const open = text.search(/<think>/i);                 // opening tag only: still thinking, or ran out of tokens
+  if (open !== -1) { think(text.slice(open + 7)); text = text.slice(0, open); }
+  if (partial) { text = text.replace(/<\/?[a-z]{0,5}$/i, ''); thinking = thinking.replace(/<\/?[a-z]{0,5}$/i, ''); }
+  // light markdown clean-up; the glasses show plain text only
+  text = text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').replace(/`/g, '');
+  text = text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { thinking: thinking.trim(), answer: text };
+}
+
+/** Turn a chat-completion message into the text to show: the answer without the thinking. */
+export function cleanReply(message) {
+  const { answer, thinking } = splitReply(message?.content, message?.reasoning_content || message?.reasoning);
+  if (answer) return answer;
+  return thinking
+    ? '(The model used up its answer length while thinking. Ask again, or raise MAX_TOKENS.)'
+    : '(empty reply)';
+}
+
+/** Read a streamed chat completion (server-sent events) and report progress.
+ *  body: the response body (async iterable of bytes). onProgress({ thinking, answer }) is
+ *  called as text arrives. Resolves to a message object like a non-streamed reply. */
+export async function readChatStream(body, onProgress) {
+  const decoder = new TextDecoder();
+  let buffer = '', content = '', reasoning = '';
+  const line = (l) => {
+    if (!l.startsWith('data:')) return;
+    const data = l.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    let delta;
+    try { delta = JSON.parse(data).choices?.[0]?.delta; } catch { return; }
+    if (!delta) return;
+    const before = content.length + reasoning.length;
+    content += delta.content ?? '';
+    reasoning += delta.reasoning_content ?? delta.reasoning ?? '';
+    if (content.length + reasoning.length !== before) onProgress?.(splitReply(content, reasoning, { partial: true }));
+  };
+  for await (const chunk of body) {
+    buffer += decoder.decode(chunk, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    lines.forEach((l) => line(l.trimEnd()));
+  }
+  line(buffer.trimEnd());
+  return { content, reasoning_content: reasoning };
+}
+
+/** This PC's addresses on its networks, with the name of each connection. */
+export function lanInterfaces() {
+  return Object.entries(os.networkInterfaces()).flatMap(([name, list]) => (list ?? [])
+    .filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address })));
+}
+export const lanAddresses = () => lanInterfaces().map((a) => a.address);
+
+/** The address of the network connection this PC uses by default (its Wi-Fi or cable),
+ *  as opposed to virtual adapters from VPNs, Docker, WSL and the like.
+ *  Asks the operating system which address it would use to reach 192.0.2.1, an address
+ *  reserved for documentation that exists nowhere. Nothing is sent: "connecting" a UDP
+ *  socket only looks up the route. Resolves to null when the PC has no network. */
+export function defaultRouteAddress() {
+  return new Promise((resolve) => {
+    const sock = dgram.createSocket('udp4');
+    const done = (value) => { try { sock.close(); } catch { /* already closed */ } resolve(value); };
+    sock.once('error', () => done(null));
+    try { sock.connect(9, '192.0.2.1', () => { try { done(sock.address().address); } catch { done(null); } }); } catch { done(null); }
+  });
+}
+
+/** Addresses to offer the phone, best guess first. */
+export function phoneAddresses(all, preferred) {
+  const list = [...new Set(all)];
+  return preferred && list.includes(preferred) ? [preferred, ...list.filter((a) => a !== preferred)] : list;
+}
+
+/** True for an address on a private VPN such as Tailscale (100.64.0.0/10) or a
+ *  connection whose name says so. Such an address works from anywhere the VPN is on. */
+export function isVpnAddress(address, name = '') {
+  const [x, y] = String(address).split('.').map(Number);
+  return (x === 100 && y >= 64 && y <= 127) || /tailscale|zerotier|wireguard|^(wg|tun|utun|zt)\d*/i.test(name);
+}
+
+/** The ways the phone can reach this PC, best first. Each has a label for the start page,
+ *  the first step to tell the user, and the address the QR code holds. */
+export async function phoneTargets({ port, token, remoteUrl = '' }) {
+  const out = [];
+  if (remoteUrl) {
+    out.push({ kind: 'remote', label: `From anywhere: ${new URL(remoteUrl).host}`, url: `${remoteUrl}/k/${token}/`,
+      step: 'Give the phone an internet connection (and switch on the VPN, if this address needs one).' });
+  }
+  const mine = lanInterfaces();
+  for (const address of phoneAddresses(mine.map((a) => a.address), await defaultRouteAddress())) {
+    const name = mine.find((a) => a.address === address).name;
+    const vpn = isVpnAddress(address, name);
+    out.push({
+      kind: vpn ? 'vpn' : 'wifi', url: `http://${address}:${port}/k/${token}/`,
+      label: `${vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
+      step: vpn ? 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.' : 'Put the phone on the same Wi-Fi as this PC.',
+    });
+  }
+  return out;
+}
+
+// ---- QR code --------------------------------------------------------------------------
+function qrModules(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  return { n, dark: (r, c) => r >= 0 && c >= 0 && r < n && c < n && qr.isDark(r, c) };
+}
+
+/** A QR code as an SVG image, black on white with the quiet border scanners need. */
+export function qrSvg(text) {
+  const { n, dark } = qrModules(text);
+  const margin = 4, size = n + margin * 2;
+  let d = '';
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!dark(r, c)) continue;
+      let w = 1;
+      while (dark(r, c + w)) w++;                       // one rectangle per run of dark squares
+      d += `M${c + margin} ${r + margin}h${w}v1h-${w}z`;
+      c += w - 1;
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">`
+    + `<rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
+/** A QR code for a terminal window: two rows of squares per text line, drawn black on
+ *  white whatever the window's own colours are. */
+export function qrTerminal(text, { color = true } = {}) {
+  const { n, dark } = qrModules(text);
+  const margin = 4, lines = [];
+  const on = color ? '\x1b[30;107m' : '', off = color ? '\x1b[0m' : '';
+  for (let r = -margin; r < n + margin; r += 2) {
+    let line = '';
+    for (let c = -margin; c < n + margin; c++) {
+      const top = dark(r, c), bottom = dark(r + 1, c);
+      line += top && bottom ? '█' : top ? '▀' : bottom ? '▄' : ' ';
+    }
+    lines.push(on + line + off);
+  }
+  return lines.join('\n');
+}
