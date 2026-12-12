@@ -100,6 +100,10 @@ who owns the glasses.
 3. In LM Studio's server settings, leave **Serve on Local Network** switched **off**.
    CanUEven talks to LM Studio on the same computer, so nothing else needs to reach it.
 
+Using an OpenAI or Anthropic key instead of a local model? Skip this step. After
+Step 3, open **Settings**, choose the service and paste the key. See
+[Use ChatGPT or Claude instead](#use-chatgpt-or-claude-instead-cloud) for what that sends over the internet.
+
 ### Step 2. Download CanUEven (once)
 
 On this project's GitHub page choose **Code**, then **Download ZIP**, and unzip it where
@@ -463,7 +467,9 @@ Checked only with stand-ins:
   has not run on a real Windows PC.
 - **The Mac start file** ran on Linux, not on a real Mac.
 - **OpenAI and Anthropic.** Requests were checked against local stand-ins that follow
-  the companies' published formats, not against the real services.
+  the companies' published formats, not against the real services. With no LM Studio on
+  the computer at all, the app still started, said what was missing, and answered
+  questions once OpenAI was chosen in Settings (again with a stand-in).
 
 Not tested, because it needs things that weren't available:
 

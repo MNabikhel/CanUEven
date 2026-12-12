@@ -42,7 +42,7 @@ export async function startLmStudio(llmUrl) {
   for (let i = 0; result.ok && i < 20 && !(await serverAnswers(llmUrl)); i++) await sleep(500);
   if (await serverAnswers(llmUrl)) return { running: true };
   const how = 'Open LM Studio, go to the Developer tab and switch the server on.';
-  if (result.missing) return { running: false, why: `Couldn't find LM Studio on this computer. Install it from lmstudio.ai and open it once. ${how}` };
+  if (result.missing) return { running: false, why: `Couldn't find LM Studio on this computer. Install it from lmstudio.ai and open it once. ${how} Or use OpenAI or Anthropic with your own key: choose it in Settings.` };
   const said = String(result.out || '').trim().split('\n').pop().slice(0, 200);
   return { running: false, why: `LM Studio didn't start its server${said ? ` (it said: ${said})` : ''}. ${how}` };
 }
