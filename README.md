@@ -131,7 +131,7 @@ The first start takes a few minutes; later starts take a few seconds and downloa
 | The app's window | Looks for it among the parts | Fetches it once (about 100 MB) |
 | The speech model | Looks in `bridge/models` | Downloads it once (about 77 MB) |
 | LM Studio's server | Asks it | Starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
-| A model in LM Studio | Asks LM Studio | Loads the first one you downloaded. Choose another in **Settings**. |
+| A model in LM Studio | Asks LM Studio | Loads the first one in LM Studio's list. Choose another in **Settings**. |
 
 When the Home screen says **Ready for the glasses**, the computer side is done. You can
 try it straight away: open **Try it**, type a question, press **Ask**.
@@ -373,6 +373,10 @@ Outside the folder, and not under CanUEven's control:
   its own in your user account.
 - **The system's temporary folder.** The program that draws the window puts short-lived
   scratch files there, as most apps do.
+- **Small system caches.** On Linux the window's drawing engine left a graphics cache
+  and an empty certificate store in the user account (about 1.5 MB together). They hold
+  no questions, answers, settings or keys. macOS and Windows may keep similar small
+  files for any app with a window; that has not been checked on a real Mac or PC.
 
 ## If something doesn't work
 
@@ -427,7 +431,7 @@ The short version. The full description is in [docs/security.md](docs/security.m
 
 ## What was tested, and what was not
 
-Tested on Dec 11, 2026, on Linux, with LM Studio's real server, three real models
+Tested on Dec 11 and 14, 2026, on Linux, with LM Studio's real server, three real models
 (google/gemma-3-1b, qwen/qwen3-1.7b and qwen2.5-coder-7b-instruct), Even's simulator
 0.9.5 and SDK 0.0.16:
 
@@ -442,6 +446,15 @@ Tested on Dec 11, 2026, on Linux, with LM Studio's real server, three real model
   Node.js: the start file fetched its private copy, the parts and the window, and the
   app opened. A second start downloaded nothing. Nothing was written outside the folder
   apart from the exceptions listed above.
+- **The download from GitHub.** The ZIP that **Code**, **Download ZIP** gives was
+  unzipped and started with its start file. It fetched its parts, opened the window,
+  started LM Studio's server by itself and answered typed and spoken questions in
+  English and Mandarin. From another address on the network, the page for the glasses
+  worked and the settings, apps and code were refused. Stopping LM Studio's server and
+  bringing it back with the button on Home worked. This pass found and fixed three
+  faults: a question asked the moment the model was switched failed, an entry made
+  quickly in Settings could be overwritten, and Home kept saying the phone was
+  connected after it had gone.
 - **Apps.** In the real app window, with a stand-in for the model: build, play (the ball
   moves, the keys move a paddle), change, the error message with its fix button, delete.
   Undo was checked in the same screen opened in a browser. A test app that tried 13 ways
@@ -455,7 +468,7 @@ Tested on Dec 11, 2026, on Linux, with LM Studio's real server, three real model
   controls text it was asked for but broke the score display, which is why there is an
   Undo. Each build took 10 to 14 minutes on this computer, which has no graphics chip.
   Gemma 3 1B returned a page that was not a game. Cloud models were not tried.
-- **67 automated checks** (`npm test` in `bridge`): access needs the key, settings and
+- **70 automated checks** (`npm test` in `bridge`): access needs the key, settings and
   apps are reachable only from the computer itself, nothing is logged, internet
   addresses are refused, the cloud option never reveals the API key, a built app is
   served locked down and never with the bridge key.

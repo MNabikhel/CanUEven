@@ -210,10 +210,11 @@ let loading = '';                          // the model LM Studio is loading for
 export async function loadModel() {
   const { provider } = cfg;
   if (provider.cloud) return provider.load();
-  const m = await provider.model();
-  if (m.loaded === true) return m.id;
-  loading = m.id;
-  try { return await provider.load(); } finally { if (loading === m.id) loading = ''; }
+  const pending = provider.load();                                        // started at once, so that a question waits for it
+  pending.catch(() => {});
+  const m = await provider.model().catch(() => null);
+  if (m && m.loaded !== true) loading = m.id;
+  try { return await pending; } finally { if (m && loading === m.id) loading = ''; }
 }
 
 // ---- speech-to-text -----------------------------------------------------------------

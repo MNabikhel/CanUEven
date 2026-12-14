@@ -260,6 +260,8 @@ async function checkHealth() {
 
 // ---- start --------------------------------------------------------------------------
 const healthCheck = checkHealth();
+// A quiet sign of life, so the app on the computer can tell whether this page is still open.
+setInterval(() => { fetch('health').catch(() => {}); }, 30000);
 glasses = await startGlasses();
 if (glasses) check('c-glasses', true, 'Glasses: connected');
 else {

@@ -58,9 +58,12 @@ function drawStatus() {
   else if (!h.stt.ok) check('c-stt', 'bad', h.stt.error);
   else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. Runs on this computer.`);
   // the phone
-  const seen = pc?.phoneSeenAt;
-  check('c-phone', seen ? 'ok' : '', seen ? `Reached this computer at ${new Date(seen).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`
-    : 'Not connected yet. Scan the code with the Even app.');
+  // the page on the phone gives a sign of life every 30 seconds while it is open
+  const last = pc?.phoneSeenAt, seen = Boolean(last) && Date.now() - last < 75000;
+  const at = last ? new Date(last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  check('c-phone', seen ? 'ok' : '', seen ? 'Connected.'
+    : last ? `Not connected now. It last reached this computer at ${at}. If the app on the glasses has stopped, scan the code again.`
+      : 'Not connected yet. Scan the code with the Even app.');
 
   // one sentence that says where things stand
   const head = $('headline'), lead = $('lead');
@@ -402,8 +405,11 @@ function drawSettings() {
 
 async function loadSettings() {
   if (dirty) return;                                           // don't wipe what is being typed
-  try { settings = await call('settings'); drawSettings(); }
-  catch (e) { note('saved', e.message, 'bad'); }
+  let fresh;
+  try { fresh = await call('settings'); } catch (e) { note('saved', e.message, 'bad'); return; }
+  if (dirty && settings) return;                               // something was changed while this was on its way: keep it
+  settings = fresh;
+  drawSettings();
 }
 
 form.addEventListener('input', () => { dirty = true; note('saved', ''); });

@@ -34,7 +34,8 @@ logged() { console > "$WORK/console.txt" 2>/dev/null || true; grep -q "$@" "$WOR
 if curl -sf -m 3 http://127.0.0.1:1234/v1/models >/dev/null; then echo "Model server: LM Studio on :1234"
 else echo "Model server: stand-in (LM Studio is not running)"; python3 "$HERE/standin_lmstudio.py" 1234 > "$OUT/standin.log" 2>&1 & PIDS+=($!); wait_for "curl -sf http://127.0.0.1:1234/v1/models"; fi
 
-# 2. bridge, with built-in speech-to-text
+# 2. bridge, with built-in speech-to-text (a bridge from a run just before may still be letting go of the port)
+wait_for "! curl -s -m 1 -o /dev/null http://127.0.0.1:$PORT/" 40
 (cd "$ROOT/bridge" && SETTINGS_FILE="$WORK/none.env" PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
 wait_for "grep -q 'Privacy:' '$OUT/bridge.log'" 240
 grep -E "Model server|Speech-to-text" "$OUT/bridge.log"
@@ -86,6 +87,10 @@ if [ "${SHOW_THINKING:-}" = 1 ] && grep -F 'display <- ' "$WORK/console.txt" | t
 fi
 if [ -n "${EXPECT:-}" ] && ! grep -F 'display <- "Q: ' "$WORK/console.txt" | grep -qF "$EXPECT"; then
   echo "FAIL: \"$EXPECT\" did not appear on the glasses display."; exit 1
+fi
+if [ -z "${AUDIO_FILE:-}" ] && [ -z "${EXPECT:-}" ] && [ "$QUESTION" = "what is the capital of France" ] && ! grep -F 'display <- "Q: ' "$WORK/console.txt" | grep -qi "France"; then
+  echo "NOTE: the built-in robotic voice was misheard (see the app log above). Speech-to-text is tuned for real voices:"
+  echo "      to check what is heard, pass a real recording with AUDIO_FILE=... and the word to look for with EXPECT=..."
 fi
 if grep -q 'answered' "$WORK/console.txt" && grep -q 'display <- "Q: ' "$WORK/console.txt"; then
   echo "PASS: the spoken question was answered on the glasses display. Screenshots: $OUT/"

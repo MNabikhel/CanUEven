@@ -27,7 +27,7 @@ function remembered(check) {
 }
 
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
-export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens }) {
+export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500 }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const nativeBase = url.replace(/\/v1$/, '');
   const says = cloud ? {
@@ -59,6 +59,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens }
     const text = await r.text();
     let detail = text;
     try { detail = JSON.parse(text).error?.message ?? text; } catch { /* not JSON */ }
+    if (/^\s*</.test(detail)) {                                          // an error page: keep its words, not its markup
+      detail = (detail.match(/<pre>([^<]*)<\/pre>/i)?.[1] || detail.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim() || r.statusText;
+    }
     if (r.status === 429) return `${name} says: too many requests, or the account is out of credit. ${detail}`.slice(0, 300);
     return `${cloud ? name : 'The model server'} answered ${r.status}: ${detail}`.slice(0, 300);
   }
@@ -101,12 +104,24 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens }
       : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024 };
   }
 
+  // LM Studio fails a question that arrives while it is swapping one model for another
+  // (it answers 500 at once, and the load fails too). So a question waits for a load that
+  // this bridge started, and a 5xx from the local server is tried once more after a moment.
+  let loadingNow = null;
+
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000 }) {
+    if (loadingNow) await loadingNow.catch(() => {});
     const { id } = await model();
-    const r = await call(`${url}/chat/completions`, {
+    const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most)),
     }, timeoutMs, cancel);
+    let r = await send();
+    if (!cloud && r.status >= 500) {
+      await r.arrayBuffer().catch(() => {});
+      await new Promise((done) => setTimeout(done, retryMs));
+      r = await send();
+    }
     if (!r.ok) throw new Error(await problem(r));
     const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
     try {
@@ -119,14 +134,19 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens }
 
   /** LM Studio loads a model on first use; a one-word request gets that out of the way. */
   async function load() {
-    const { id } = await model();
-    const r = await call(`${url}/chat/completions`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: id, messages: [{ role: 'user', content: 'Hi' }], max_tokens: 1, stream: false }),
-    }, 300000);
-    if (!r.ok) throw new Error(await problem(r));
-    await r.arrayBuffer();
-    return id;
+    const run = (async () => {
+      const { id, loaded } = await model();
+      if (loaded === true) return id;                                    // in memory already
+      const r = await call(`${url}/chat/completions`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: id, messages: [{ role: 'user', content: 'Hi' }], max_tokens: 1, stream: false }),
+      }, 300000);
+      if (!r.ok) throw new Error(await problem(r));
+      await r.arrayBuffer();
+      return id;
+    })();
+    loadingNow = run;
+    try { return await run; } finally { if (loadingNow === run) loadingNow = null; }
   }
 
   return { name, cloud, model, ask, load, list };
