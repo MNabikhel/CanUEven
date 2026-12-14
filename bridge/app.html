@@ -243,16 +243,18 @@ window.askText = askText; window.toggleMic = toggle;
 
 // ---- status -------------------------------------------------------------------------
 let health = null;
-const readyText = () => (health?.llm.cloud ? 'Cloud AI ready.' : 'Local AI ready.');
+const readyText = () => (health?.llm.cloud ? 'Cloud AI ready.' : health?.workIq?.on ? 'Local AI with Work IQ ready.' : 'Local AI ready.');
 async function checkHealth() {
   try {
     health = await call('health', {}, 60000);
     const cloud = health.llm.cloud ? health.llm.provider : '';             // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
-    $('cloud').hidden = !cloud;
-    $('title').textContent = document.title = cloud ? 'CanUEven (cloud AI)' : 'CanUEven (local AI)';
+    const work = Boolean(health.workIq?.on);                               // answers can hold company information
+    $('cloud').hidden = !cloud && !work;
+    $('title').textContent = document.title = cloud ? 'CanUEven (cloud AI)' : work ? 'CanUEven (local AI with Work IQ)' : 'CanUEven (local AI)';
     $('cloud').textContent = cloud ? `Cloud model in use. Every question and answer is sent to ${cloud} over the internet. `
-      + "Don't use it for company or confidential information unless that is approved. Speech is still turned into text on the computer." : '';
+      + "Don't use it for company or confidential information unless that is approved. Speech is still turned into text on the computer."
+      : work ? 'Work IQ is on. Answers can hold company information from Microsoft 365; the ones that do end with "(from Work IQ)".' : '';
     check('c-stt', health.stt.ok, health.stt.ok ? 'Speech-to-text: ready' : `Speech-to-text: ${health.stt.error}`);
   } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Speech-to-text: unknown'); }
   return health;
@@ -291,7 +293,11 @@ if (glasses) {
 }
 
 const h = await healthCheck;
-if (h?.ok) { await show(glasses ? `${readyText()}\nTap to talk.` : readyText()); st('ready'); }
+if (h?.ok && h.workIq?.needsEncryption) {
+  // Work IQ is on and this connection is not encrypted: the computer will not answer over it
+  const why = 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.';
+  await show(why); st('not ready: ' + why);
+} else if (h?.ok) { await show(glasses ? `${readyText()}\nTap to talk.` : readyText()); st('ready'); }
 else {
   const why = !h ? "Can't reach the computer." : !h.llm.ok ? h.llm.error : h.stt.error;
   await show(`Not ready: ${why}`); st('not ready: ' + why);

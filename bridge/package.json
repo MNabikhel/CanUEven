@@ -13,7 +13,7 @@
     "qr": "node tools.mjs qr",
     "sim": "node tools.mjs sim",
     "url": "node tools.mjs url",
-    "test": "node --test test/lib.test.mjs test/server.test.mjs test/cloud.test.mjs test/settings.test.mjs test/apps.test.mjs test/providers.test.mjs"
+    "test": "node --test test/lib.test.mjs test/server.test.mjs test/cloud.test.mjs test/settings.test.mjs test/apps.test.mjs test/providers.test.mjs test/workiq.test.mjs"
   },
   "engines": {
     "node": ">=20.17"

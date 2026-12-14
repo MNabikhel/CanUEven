@@ -18,6 +18,7 @@ appears on the display.
 - [When the phone is not on the same Wi-Fi](#when-the-phone-is-not-on-the-same-wi-fi)
 - [English and Mandarin](#english-and-mandarin)
 - [Use ChatGPT or Claude instead (cloud)](#use-chatgpt-or-claude-instead-cloud)
+- [Work IQ: questions about your own work](#work-iq-questions-about-your-own-work)
 - [Where everything is kept](#where-everything-is-kept)
 - [If something doesn't work](#if-something-doesnt-work)
 - [Privacy and security](#privacy-and-security)
@@ -43,12 +44,14 @@ flowchart LR
     L["LM Studio<br/>the AI model"]
   end
   C["OpenAI or Anthropic<br/>only if you choose it in Settings"]
+  M["Work IQ (Microsoft 365)<br/>only if you switch it on"]
   G <-- "Bluetooth" --> P
   P <-- "Wi-Fi or VPN,<br/>with a secret key" --> B
   B --> S
   B --> L
   B --- W
   B -. "optional,<br/>off by default" .-> C
+  L -. "optional,<br/>off by default" .-> M
 ```
 
 | Part | Runs on | What it does |
@@ -60,6 +63,7 @@ flowchart LR
 | Speech-to-text | Your computer, inside CanUEven | Turns the recording into text with a Whisper model. English and Mandarin. |
 | LM Studio | The same computer | Runs the AI model. CanUEven talks to it at `127.0.0.1:1234`, so LM Studio never has to be reachable from the network. |
 | Cloud model | The internet | Optional. Used only if you pick ChatGPT or Claude in Settings and add your own API key. |
+| Work IQ | Microsoft 365 | Optional. Lets LM Studio look up questions about your own work. Off unless you switch it on: see [Work IQ](#work-iq-questions-about-your-own-work). |
 
 What happens when you ask a question:
 
@@ -77,7 +81,7 @@ sequenceDiagram
   L-->>B: The answer
   B-->>P: Question and answer as text
   P-->>G: Shown on the display
-  Note over B: Nothing is saved or logged.
+  Note over B: CanUEven saves and logs nothing.
 ```
 
 ## Set it up, step by step
@@ -229,6 +233,8 @@ microphone, for trying speech without the real glasses.
 | --- | --- |
 | Where the answers come from | LM Studio on this computer (private), ChatGPT, or Claude |
 | Model | Any chat model downloaded in LM Studio. Choosing one loads it. |
+| LM Studio API token | Only if **Require Authentication** is on in LM Studio, which Work IQ needs |
+| Work IQ | Lets questions use your own work information in Microsoft 365, through LM Studio. Off unless you switch it on. |
 | The questions are spoken in | English or Mandarin, English only, Mandarin only |
 | Write Chinese in | Simplified or Traditional characters |
 | Show the model's thinking | Shows a thinking model's reasoning on the glasses while it works, then wipes it and leaves only the answer |
@@ -356,6 +362,53 @@ The key is saved only in `bridge/.env` on this computer. The app never shows it 
 and never sends it to the phone. To go back, choose **LM Studio on this computer** in
 Settings. A saved key alone changes nothing.
 
+## Work IQ: questions about your own work
+
+Work IQ is Microsoft's service that answers from a person's own work in Microsoft 365:
+mail, calendar, meetings, files and chats. With it switched on, "When is my next
+meeting?" asked on the glasses can be looked up there. It is **off** unless you switch
+it on, and it needs your company's go-ahead first.
+
+> **Built, but not tried against real Work IQ.** That needs a company's Microsoft 365,
+> an administrator's consent and a sign-in. The switch and its rules were tested against
+> stand-ins. The setup steps, and what IT has to do, are in
+> [docs/work-iq.md](docs/work-iq.md).
+
+How it works: Work IQ is added to **LM Studio** as a connected server, and you sign in
+to Microsoft there. CanUEven only tells LM Studio, for each question, that the model may
+use it. CanUEven never talks to Microsoft and never holds a Microsoft password or token.
+
+In short, once IT has enabled Work IQ:
+
+1. In LM Studio, add Work IQ to `mcp.json`, sign in, and check that it answers in LM
+   Studio's own chat.
+2. In LM Studio's **Server Settings**, switch on **Require Authentication** and
+   **Allow calling servers from mcp.json**, and create an API token.
+3. Set up the encrypted connection for the phone: [From anywhere](#from-anywhere).
+4. In CanUEven's **Settings**, paste the token, tick **Let questions use Work IQ**,
+   confirm, and save. CanUEven asks LM Studio whether it is allowed and says what is
+   missing if not.
+
+![The Work IQ box in Settings, with what switching it on means](docs/app-workiq.png)
+
+What CanUEven enforces while it is on:
+
+- **Only with the model on your computer.** Never together with ChatGPT or Claude:
+  choosing one switches Work IQ off.
+- **Read-only.** The model gets one tool, for asking. The tools that send mail or change
+  files cannot be offered.
+- **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
+  saying why. Home offers only the encrypted ways in.
+- **Marked.** An answer that came from Work IQ ends with `(from Work IQ)`. Anything
+  without that line is the model's own words.
+- **Not kept by CanUEven**, and never printed in its output. Apps the AI builds never
+  use it.
+
+What it cannot control: LM Studio writes the requests it receives to its own log files
+on the computer, so questions, and possibly what Work IQ returned, are kept there.
+Answers still pass through the Even app on the phone. And a model can misreport what
+Work IQ returned: check anything that matters in Outlook or Teams.
+
 ## Where everything is kept
 
 Everything CanUEven downloads or saves stays inside the project folder. To remove
@@ -367,7 +420,7 @@ CanUEven completely, delete that folder.
 | `bridge/models/` | The speech model |
 | `bridge/apps/` | The apps the AI built for you |
 | `bridge/.local/` | The private copy of Node.js (if one was needed), the window's own data, and temporary files |
-| `bridge/.env` | Your settings, and a cloud API key if you added one |
+| `bridge/.env` | Your settings, and a cloud API key or LM Studio API token if you added one |
 | `bridge/.bridge-token` | The secret key that is part of the code the phone scans |
 
 `bridge/.env` and `bridge/.bridge-token` are yours. They are never part of the project
@@ -375,7 +428,10 @@ on GitHub. Don't share them.
 
 Outside the folder, and not under CanUEven's control:
 
-- **LM Studio** and its models. It is a separate program with its own folders.
+- **LM Studio** and its models. It is a separate program with its own folders. It also
+  keeps its own log files there (in `server-logs`), and those hold the questions it was
+  sent, in plain text. They stay on the computer. CanUEven cannot switch that off; look
+  at the logging options in LM Studio's server settings if it matters to you.
 - **Even's simulator**, if you open it from Try it, keeps a few small settings files of
   its own in your user account.
 - **The system's temporary folder.** The program that draws the window puts short-lived
@@ -405,6 +461,11 @@ Outside the folder, and not under CanUEven's control:
 | An app "could not be built", or stops part-way | Use a larger model made for code, and raise the model's context length in LM Studio to 8192 or more. Then press **Try again**. |
 | An app opens but doesn't react to the keyboard | Click inside the app first. |
 | A cloud key is refused | Paste it again in Settings. Check that the account has billing set up. |
+| Saving Work IQ: `LM Studio did not let CanUEven use Work IQ` | In LM Studio's Server Settings, switch on **Require Authentication** and **Allow calling servers from mcp.json**, and use a token that may use them. |
+| Saving Work IQ: `LM Studio asks for an API token` | Create a token in LM Studio (**Manage Tokens**) and paste it in Settings. |
+| Glasses: `Work IQ is on, so this computer only answers over an encrypted connection` | Set up [From anywhere](#from-anywhere), then scan the code on Home again. |
+| A work question is answered without `(from Work IQ)` | The model did not look it up. Choose a model that LM Studio marks as trained for tool use, and check that Work IQ answers in LM Studio's own chat. |
+| Glasses: `The model tried to use Work IQ but wrote the request out as text` | That model does not handle tools well. Choose another one in Settings. |
 | Answers are slow | Use a smaller model. The first question after a model loads is the slowest. |
 | Mandarin is heard as English, or the other way round | Choose a single language in Settings. |
 
@@ -422,10 +483,16 @@ The short version. The full description is in [docs/security.md](docs/security.m
   new key, delete `bridge/.bridge-token` and start again.
 - **Settings only from the computer itself.** The Home and Settings screens, and the
   code, are served only to the computer CanUEven runs on, never to the phone or the network.
-- **Keeps nothing.** Questions, answers and sound are held in memory only. They are not
-  logged and not written to disk. The conversation is forgotten after 10 idle minutes.
-  The one exception is an app you asked the AI to build: it is saved, with its
-  description, until you delete it.
+- **Keeps nothing.** Questions, answers and sound are held in memory only. CanUEven does
+  not log them and does not write them to disk. The conversation is forgotten after 10
+  idle minutes. The one exception is an app you asked the AI to build: it is saved, with
+  its description, until you delete it.
+- **LM Studio keeps its own logs.** LM Studio is a separate program. It writes the
+  questions it is sent to log files on the computer. They do not leave the computer, but
+  they are kept: see [Where everything is kept](#where-everything-is-kept).
+- **Work IQ is off unless you switch it on**, and then it is read-only, works only with
+  the model on your computer, and answers reach the phone only over an encrypted
+  connection: see [Work IQ](#work-iq-questions-about-your-own-work).
 - **Built apps are boxed in.** An app the AI wrote cannot reach the network, your files,
   the settings or the bridge key.
 - **Not encrypted on plain Wi-Fi.** On the same Wi-Fi, phone and computer talk over
@@ -475,10 +542,10 @@ Tested on Dec 11 and 14, 2026, on Linux, with LM Studio's real server, three rea
   controls text it was asked for but broke the score display, which is why there is an
   Undo. Each build took 10 to 14 minutes on this computer, which has no graphics chip.
   Gemma 3 1B returned a page that was not a game. Cloud models were not tried.
-- **70 automated checks** (`npm test` in `bridge`): access needs the key, settings and
+- **86 automated checks** (`npm test` in `bridge`): access needs the key, settings and
   apps are reachable only from the computer itself, nothing is logged, internet
   addresses are refused, the cloud option never reveals the API key, a built app is
-  served locked down and never with the bridge key.
+  served locked down and never with the bridge key, and the Work IQ rules hold.
 
 Checked only with stand-ins:
 
@@ -491,9 +558,20 @@ Checked only with stand-ins:
   the computer at all, the app still started, said what was missing, and answered
   questions once OpenAI was chosen in Settings (again with a stand-in).
 
+- **Work IQ.** Its rules were checked against a stand-in that answers the way LM
+  Studio's documentation describes. A real LM Studio that had not been set up for it
+  refused the switch at once, with the message naming the two settings to turn on, and
+  nothing was saved. Two real models were also given a stand-in look-up tool: Qwen3
+  1.7B looked up the work questions and left the general one alone, four out of four;
+  Qwen2.5 Coder 7B wrote the look-up out as text, which CanUEven now answers with a
+  message to choose another model.
+
 Not tested, because it needs things that weren't available:
 
 - Real G2 glasses and the real Even app on a phone.
+- Real Work IQ: it needs a company's Microsoft 365, an administrator's consent and a
+  sign-in. LM Studio's permission for connected servers can only be switched on in its
+  desktop app, so that side was not tried either.
 - LM Studio's desktop app on a Mac or Windows (the test used the same server without
   its window).
 - A real Tailscale network.
@@ -509,9 +587,11 @@ Not tested, because it needs things that weren't available:
    small set of commands an app can use to put text on the glasses and react to the
    touchpad, so that a built timer, checklist or quiz works on the glasses themselves.
    That needs real glasses to test against.
-4. **A shared, hosted computer and Microsoft Work IQ.** Notes are in
-   [docs/work-iq.md](docs/work-iq.md). The conditions to meet before any company data is
-   involved are in [docs/security.md](docs/security.md).
+4. **Work IQ against a real Microsoft 365.** The switch is built; the first real try
+   has to happen with IT: [docs/work-iq.md](docs/work-iq.md).
+5. **A shared, hosted computer.** One machine that runs LM Studio, CanUEven and Work IQ
+   for several people needs a sign-in for each person first. The conditions are in
+   [docs/security.md](docs/security.md).
 
 ## For developers
 

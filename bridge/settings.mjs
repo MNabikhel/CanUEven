@@ -67,7 +67,8 @@ export function settingsView(env) {
   return {
     provider: serviceOf(env), model: env.LLM_MODEL || '', language, chinese: chineseOf(env),
     showThinking: env.SHOW_THINKING === '1', remoteUrl: env.REMOTE_URL || '',
-    keys: { openai: saved('OPENAI_API_KEY'), anthropic: saved('ANTHROPIC_API_KEY') },
+    workIq: { on: env.WORK_IQ === '1', server: env.WORK_IQ_SERVER || 'workiq' },
+    keys: { openai: saved('OPENAI_API_KEY'), anthropic: saved('ANTHROPIC_API_KEY'), lmstudio: saved('LLM_API_KEY') },
     usual: { openai: SERVICES.openai.usual, anthropic: SERVICES.anthropic.usual },
   };
 }
@@ -99,6 +100,28 @@ export function settingsChanges(input, env) {
     if (provider !== now && input.cloudOk !== true) fail(`Tick the box to confirm that questions may be sent to ${service.company}.`);
   }
   if (input.model !== undefined || provider !== now) changes.LLM_MODEL = plain(input.model, 200, 'The model name');
+
+  // LM Studio's own API token, for an LM Studio that has "Require Authentication" switched on
+  if (!service.cloud && input.lmToken !== undefined) {
+    const token = plain(input.lmToken, 400, 'The API token');
+    if (/\s/.test(token)) fail('An API token has no spaces in it. Paste it again.');
+    if (token) changes.LLM_API_KEY = token;
+  }
+
+  // Work IQ: company information. Only with the local model, and switched on in so many words.
+  const workIqWas = env.WORK_IQ === '1';
+  if (service.cloud) {
+    if (input.workIq === true) fail('Work IQ only works with LM Studio on this computer. Company information is never sent to a cloud service.');
+    if (workIqWas) changes.WORK_IQ = '';
+  } else if (input.workIq !== undefined) {
+    if (input.workIq === true && !workIqWas && input.workIqOk !== true) fail('Tick the box to confirm that Work IQ may be used.');
+    changes.WORK_IQ = input.workIq === true ? '1' : '';
+  }
+  if (input.workIqServer !== undefined) {
+    const name = plain(input.workIqServer, 60, 'The server name');
+    if (name && !/^[A-Za-z0-9][\w.-]*$/.test(name)) fail("That is not a server name. Use the name Work IQ has in LM Studio's mcp.json, for example workiq.");
+    changes.WORK_IQ_SERVER = name === 'workiq' ? '' : name;
+  }
 
   if (input.language !== undefined) {
     const language = plain(input.language, 40, 'The language').toLowerCase();

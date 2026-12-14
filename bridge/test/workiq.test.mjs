@@ -1,0 +1,391 @@
+// Work IQ: company information from Microsoft 365, reached through LM Studio.
+//
+// The stand-in for LM Studio below answers POST /api/v1/chat the way LM Studio's
+// documentation describes and the way a real LM Studio 0.4 answered when it was asked:
+// the refusals are copied from it word for word. Real Work IQ needs a company's Microsoft
+// 365, so it is not part of these tests.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { openAiCompatible } from '../providers.mjs';
+import { workIqConfig, transcript, workIqProblem, fromOutput, withSource, WORK_IQ_SYSTEM, NEEDS_ENCRYPTION, writtenToolCall } from '../workiq.mjs';
+import { settingsChanges, settingsView, readSettings } from '../settings.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serverFile = path.join(here, '..', 'server.mjs');
+const KEY = 'test-key-0123456789abcdefghijklmn';
+const LM_TOKEN = 'sk-lm-test-TOKENTOKEN-9876';
+const MEETING = 'Your next meeting is Budget review at 3:30 PM in room Maple.';
+const SECRET_QUESTION = 'when is my next meeting about the secret merger';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+
+// What a real LM Studio answered (Dec 14, 2026) when its settings did not allow it:
+const DENIED = { error: { message: "Permission denied to use plugin 'mcp/workiq'. Ensure that the server configuration allows plugin usage and, if using an API token, it has the necessary permissions.", type: 'invalid_request', param: 'integrations', code: null } };
+const WRITTEN = '{"name": "ask", "arguments": {"question": "What\'s the date and time of my next scheduled meeting?"}}';
+const NOT_REACHED = { error: { message: "Unable to connect to remote MCP server 'workiq' at url 'http://127.0.0.1:18111/mcp'. URL resolves to a non-public address. We only allow public addresses for dynamic remote MCP connections.", type: 'mcp_connection_error', param: 'integrations' } };
+
+// ---- stand-in for LM Studio ------------------------------------------------------------
+// mode: 'ok' | 'denied' | 'token' | 'write-tool' | 'broken' | 'old' | 'written'
+const lm = { mode: 'ok', chats: [], completions: [], auth: [], cutOff: false };
+const plugin = { type: 'plugin', plugin_id: 'mcp/workiq' };
+const fakeLm = http.createServer((req, res) => {
+  const body = [];
+  req.on('data', (c) => body.push(c));
+  req.on('end', async () => {
+    const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (req.url === '/api/v1/models') return out(200, { models: [{ type: 'llm', key: 'qwen/qwen3-1.7b', display_name: 'Qwen3 1.7B', loaded_instances: [{ id: 'qwen/qwen3-1.7b' }] }] });
+    const asked = JSON.parse(Buffer.concat(body).toString() || '{}');
+    if (req.url === '/v1/chat/completions') {
+      lm.completions.push(asked);
+      return out(200, { choices: [{ message: { role: 'assistant', content: asked.max_tokens === 1 ? '' : '<!doctype html><html><head><title>Tip Sheet</title></head><body><h1>Tips</h1><script>1</script></body></html>' } }] });
+    }
+    if (req.url !== '/api/v1/chat') return out(404, { error: 'not found' });
+    lm.chats.push(asked);
+    lm.auth.push(req.headers.authorization || '');
+    if (lm.mode === 'old') return out(404, { error: 'Unexpected endpoint or method. (POST /api/v1/chat)' });
+    if (lm.mode === 'token' && req.headers.authorization !== `Bearer ${LM_TOKEN}`) return out(401, { error: { message: 'An API token is required.', type: 'invalid_request' } });
+    if (lm.mode === 'denied') return out(403, DENIED);
+    if (!asked.stream) {                                                    // the one-word check before Work IQ is switched on
+      return out(200, { model_instance_id: asked.model, output: [{ type: 'message', content: 'Hi' }], stats: {} });
+    }
+    const tool = lm.mode === 'write-tool' ? 'do_action' : 'ask';
+    const args = { question: 'next meeting' };
+    const found = JSON.stringify({ response: MEETING, conversationId: 'c-1' });
+    const events = lm.mode === 'broken'
+      ? [{ type: 'chat.start', model_instance_id: asked.model }, { type: 'error', error: { type: 'plugin_connection_error', message: "Failed to connect to plugin 'mcp/workiq': sign-in required." } }]
+      : lm.mode === 'written'                                               // what a real 7B coding model did (Dec 14, 2026): the request, as text
+        ? [{ type: 'chat.start', model_instance_id: asked.model }, { type: 'message.delta', content: WRITTEN },
+          { type: 'chat.end', result: { model_instance_id: asked.model, output: [{ type: 'message', content: WRITTEN }], stats: {} } }]
+        : [
+        { type: 'chat.start', model_instance_id: asked.model },
+        { type: 'reasoning.delta', content: 'This is about their calendar.' },
+        { type: 'message.delta', content: 'Let me check.' },
+        { type: 'tool_call.start', tool, provider_info: plugin },
+        { type: 'tool_call.arguments', tool, arguments: args, provider_info: plugin },
+        { type: 'tool_call.success', tool, arguments: args, output: found, provider_info: plugin },
+        { type: 'message.delta', content: 'Your next meeting is Budget review ' },
+        { type: 'message.delta', content: 'at 3:30 PM in room Maple.' },
+        { type: 'chat.end', result: { model_instance_id: asked.model, output: [
+          { type: 'reasoning', content: 'This is about their calendar.' }, { type: 'message', content: 'Let me check.' },
+          { type: 'tool_call', tool, arguments: args, output: found, provider_info: plugin }, { type: 'message', content: MEETING },
+        ], stats: {} } },
+      ];
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.on('close', () => { if (!res.writableEnded) lm.cutOff = true; });
+    for (const ev of events) {
+      if (res.destroyed) return;
+      res.write(`event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
+      await sleep(lm.mode === 'write-tool' ? 40 : 2);
+    }
+    res.end();
+  });
+});
+const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fakeLm.address().port)));
+const lmUrl = `http://127.0.0.1:${lmPort}/v1`;
+const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false });
+
+const started = [];
+const settingsFiles = [];
+after(() => { started.forEach((c) => c.kill()); fakeLm.close(); settingsFiles.forEach((f) => fs.rmSync(f, { force: true })); });
+
+// ---- the rules, on their own ------------------------------------------------------------
+const local = { cloud: false, llmUrl: 'http://127.0.0.1:1234/v1' };
+
+test('Work IQ is off unless it is switched on, and then offers only the "ask" tool', () => {
+  assert.equal(workIqConfig({}, local), null);
+  assert.equal(workIqConfig({ WORK_IQ: '0' }, local), null);
+  assert.deepEqual(workIqConfig({ WORK_IQ: '1' }, local), { server: 'workiq', tools: ['ask'] });
+  assert.deepEqual(workIqConfig({ WORK_IQ: '1', WORK_IQ_SERVER: 'work-iq', WORK_IQ_TOOLS: 'ask, list_agents' }, local), { server: 'work-iq', tools: ['ask', 'list_agents'] });
+});
+
+test('it never goes together with a cloud AI service, or with an LM Studio on another computer', () => {
+  assert.throws(() => workIqConfig({ WORK_IQ: '1' }, { cloud: true, llmUrl: 'https://api.openai.com/v1' }), /never sent to a cloud/);
+  assert.throws(() => workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://192.168.1.50:1234/v1' }), /same computer/);
+  assert.ok(workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://localhost:1234/v1' }));
+  assert.ok(workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://[::1]:1234/v1' }));
+});
+
+test('the tools that change things in Microsoft 365 cannot be offered', () => {
+  for (const tool of ['create_entity', 'update_entity', 'delete_entity', 'do_action']) {
+    assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_TOOLS: `ask,${tool}` }, local), /only reads/);
+  }
+  assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_TOOLS: 'ask;rm -rf' }, local), /not a tool name/);
+  assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_SERVER: '../x' }, local), /WORK_IQ_SERVER/);
+});
+
+test("LM Studio's refusals are explained with what to do", () => {
+  const w = { server: 'workiq', tools: ['ask'] };
+  assert.match(workIqProblem(403, JSON.stringify(DENIED), w), /Require Authentication.*Allow calling servers from mcp\.json/);
+  assert.match(workIqProblem(400, JSON.stringify(NOT_REACHED), w), /could not use the server "workiq".*mcp\.json.*signed in/);
+  assert.match(workIqProblem(401, '{"error":"auth"}', w), /API token.*Manage Tokens.*Settings/);
+  assert.match(workIqProblem(404, '{"error":"Unexpected endpoint or method. (POST /api/v1/chat)"}', w), /too old.*0\.4/);
+  assert.equal(workIqProblem(500, '<html><body><pre>Internal Server Error</pre></body></html>', w), 'LM Studio answered 500. LM Studio said: Internal Server Error');
+});
+
+test('the conversation is sent as text, and only the words after a look-up count as the answer', () => {
+  assert.equal(transcript([{ role: 'user', content: 'Hello?' }]), 'Hello?');
+  assert.equal(transcript([{ role: 'user', content: 'Who wrote?' }, { role: 'assistant', content: 'Dana.' }, { role: 'user', content: 'When?' }]),
+    'The conversation so far:\nUser: Who wrote?\nYou: Dana.\n\nThe user now asks: When?');
+  const got = fromOutput([{ type: 'message', content: 'Let me check.' }, { type: 'tool_call', tool: 'ask' }, { type: 'message', content: 'At 3.' },
+    { type: 'invalid_tool_call', reason: 'Cannot find tool with name send_mail.', metadata: { type: 'invalid_name', tool_name: 'send_mail' } }]);
+  assert.deepEqual(got, { content: '', reasoning_content: '', used: ['ask'], failed: [{ tool: 'send_mail', reason: 'Cannot find tool with name send_mail.' }] });
+  assert.equal(fromOutput([{ type: 'message', content: 'Four.' }]).content, 'Four.');
+  assert.equal(withSource('At 3.', { used: ['ask'] }), 'At 3.\n(from Work IQ)');
+  assert.equal(withSource('下午三点。', { used: ['ask'] }), '下午三点。\n（来自 Work IQ）');
+  assert.equal(withSource('Four.', { used: [] }), 'Four.');
+});
+
+// ---- the question, as LM Studio receives it --------------------------------------------
+const provider = (apiKey = '') => openAiCompatible({ name: 'LM Studio', cloud: false, url: lmUrl, apiKey, wanted: '', maxTokens: 500, retryMs: 20 });
+const workIq = { server: 'workiq', tools: ['ask'] };
+const question = { system: 'Be brief.', history: [{ role: 'user', content: 'When is my next meeting?' }] };
+
+test('a question with Work IQ asks LM Studio for that one server and tool, and not to keep the conversation', async () => {
+  reset();
+  const seen = [];
+  const r = await provider(LM_TOKEN).ask({ ...question, workIq, onProgress: (p) => seen.push(p) });
+  assert.equal(lm.chats.length, 1);
+  assert.equal(lm.completions.length, 0, 'nothing went to the ordinary chat address');
+  const asked = lm.chats[0];
+  assert.deepEqual(asked.integrations, [{ type: 'plugin', id: 'mcp/workiq', allowed_tools: ['ask'] }]);
+  assert.equal(asked.store, false);
+  assert.equal(asked.input, 'When is my next meeting?');
+  assert.equal(asked.system_prompt, `Be brief. ${WORK_IQ_SYSTEM}`);
+  assert.equal(asked.max_output_tokens, 500);
+  assert.equal(lm.auth[0], `Bearer ${LM_TOKEN}`);
+  // the answer is what came after the look-up; what was said before it is dropped
+  assert.equal(r.message.content, MEETING);
+  assert.equal(r.message.reasoning_content, 'This is about their calendar.');
+  assert.deepEqual(r.tools, { used: ['ask'], failed: [] });
+  // while Work IQ is asked, the display says so; then the answer replaces it
+  assert.ok(seen.some((p) => /Asking Work IQ\.\.\.$/.test(p.thinking) && p.answer === ''));
+  assert.equal(seen.at(-1).answer, MEETING);
+});
+
+test('without Work IQ the same provider uses the ordinary chat address, with no server attached', async () => {
+  reset();
+  await provider().ask(question);
+  assert.equal(lm.chats.length, 0);
+  assert.equal(lm.completions.length, 1);
+  assert.equal(lm.completions[0].integrations, undefined);
+});
+
+test('a tool that is not on the list stops the question, and the request is cut off', async () => {
+  reset('write-tool');
+  await assert.rejects(provider().ask({ ...question, workIq }), /stopped: the model used "do_action", which is not on the list/);
+  await sleep(150);
+  assert.equal(lm.cutOff, true, 'LM Studio saw the connection close before it had finished');
+});
+
+test('refusals and failures from LM Studio reach the person in plain words', async () => {
+  reset('denied');
+  await assert.rejects(provider().ask({ ...question, workIq }), /did not let CanUEven use Work IQ.*Allow calling servers from mcp\.json/);
+  await assert.rejects(provider().checkWorkIq(workIq), /did not let CanUEven use Work IQ/);
+  reset('token');
+  await assert.rejects(provider().ask({ ...question, workIq }), /asks for an API token/);
+  await provider(LM_TOKEN).checkWorkIq(workIq);                             // with the token, the check passes
+  assert.equal(lm.chats.at(-1).max_output_tokens, 1, 'the check asks for one token: too short for a look-up');
+  assert.equal(lm.chats.at(-1).store, false);
+  reset('broken');
+  await assert.rejects(provider().ask({ ...question, workIq }), /could not use the server "workiq".*sign-in required/);
+  reset('old');
+  await assert.rejects(provider().ask({ ...question, workIq }), /too old for Work IQ/);
+});
+
+test('a model that writes the look-up out as text gets a plain message, not that text on the glasses', async () => {
+  assert.equal(writtenToolCall(WRITTEN), true);
+  assert.equal(writtenToolCall('<' + WRITTEN), true);
+  assert.equal(writtenToolCall('<tool_call>\n{"name":"ask","arguments":{"question":"x"}}\n</tool_call>'), true);
+  assert.equal(writtenToolCall('```json\n{"name": "ask", "parameters": {}}\n```'), true);
+  assert.equal(writtenToolCall('Your next meeting is at 3.'), false);
+  assert.equal(writtenToolCall('The name is "ask", and the arguments are short.'), false);
+  assert.equal(writtenToolCall(''), false);
+  reset('written');
+  await assert.rejects(provider().ask({ ...question, workIq }), /wrote the request out as text.*another model in Settings/);
+});
+
+// ---- the Settings screen's rules --------------------------------------------------------
+test('switching it on takes a tick; a cloud service switches it off; the token is never shown', () => {
+  assert.throws(() => settingsChanges({ provider: 'lmstudio', workIq: true }, {}), /Tick the box/);
+  assert.equal(settingsChanges({ provider: 'lmstudio', workIq: true, workIqOk: true }, {}).changes.WORK_IQ, '1');
+  assert.equal(settingsChanges({ provider: 'lmstudio', workIq: true }, { WORK_IQ: '1' }).changes.WORK_IQ, '1', 'already on: no second tick');
+  assert.equal(settingsChanges({ provider: 'lmstudio', workIq: false }, { WORK_IQ: '1' }).changes.WORK_IQ, '');
+  assert.throws(() => settingsChanges({ provider: 'openai', apiKey: 'k', cloudOk: true, workIq: true, workIqOk: true }, {}), /never sent to a cloud/);
+  assert.equal(settingsChanges({ provider: 'openai', apiKey: 'k', cloudOk: true }, { WORK_IQ: '1' }).changes.WORK_IQ, '');
+  assert.throws(() => settingsChanges({ provider: 'lmstudio', workIqServer: 'a b' }, {}), /not a server name/);
+  assert.equal(settingsChanges({ provider: 'lmstudio', workIqServer: 'work-iq' }, {}).changes.WORK_IQ_SERVER, 'work-iq');
+  assert.equal(settingsChanges({ provider: 'lmstudio', lmToken: LM_TOKEN }, {}).changes.LLM_API_KEY, LM_TOKEN);
+  assert.throws(() => settingsChanges({ provider: 'lmstudio', lmToken: 'two words' }, {}), /no spaces/);
+  const view = settingsView({ WORK_IQ: '1', LLM_API_KEY: LM_TOKEN });
+  assert.deepEqual(view.workIq, { on: true, server: 'workiq' });
+  assert.equal(view.keys.lmstudio, 'saved, ends in ...9876');
+  assert.doesNotMatch(JSON.stringify(view), /TOKENTOKEN/);
+});
+
+// ---- the real bridge --------------------------------------------------------------------
+function request(port, method, route, { headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: route.startsWith('/') ? route : `/k/${KEY}/${route}`, headers: { Host: `localhost:${port}`, ...headers } }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => { const text = Buffer.concat(parts).toString(); let data = null; try { data = JSON.parse(text); } catch { /* not JSON */ } resolve({ status: res.statusCode, text, json: data }); });
+    });
+    r.on('error', reject);
+    r.end(body);
+  });
+}
+const json = { 'Content-Type': 'application/json' };
+const ask = (port, text, headers = {}) => request(port, 'POST', 'ask-text', { headers: { ...json, ...headers }, body: JSON.stringify({ text }) });
+const onWifi = (port) => ({ Host: `192.168.1.20:${port}` });                 // a phone on the same Wi-Fi, unencrypted
+const REMOTE = 'glasses.tail1234.ts.net';
+const viaRemote = { Host: REMOTE, 'X-Forwarded-For': '100.101.102.103' };    // through the https address, served on this computer
+
+const unset = { PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', STT_URL: '', STT_MODEL: '', STT_LANGUAGE: '', STT_CHINESE: '', FORGET_AFTER_MIN: '', WORK_IQ: '', WORK_IQ_SERVER: '', WORK_IQ_TOOLS: '' };
+async function startBridge(extra = {}) {
+  const port = await freePort();
+  const settingsFile = path.join(os.tmpdir(), `g2-workiq-test-${process.pid}-${port}.env`);
+  settingsFiles.push(settingsFile);
+  const child = spawn(process.execPath, [serverFile], {
+    env: { ...process.env, ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-')), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', ...extra },
+  });
+  started.push(child);
+  const b = { port, child, settingsFile, log: '' };
+  child.stdout.on('data', (d) => { b.log += d; });
+  child.stderr.on('data', (d) => { b.log += d; });
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, 'GET', 'health')).status === 200) return b; } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  throw new Error(`bridge did not start:\n${b.log}`);
+}
+const refusesToStart = (extra) => spawnSync(process.execPath, [serverFile], {
+  env: { ...process.env, ...unset, SETTINGS_FILE: path.join(os.tmpdir(), `g2-workiq-none-${process.pid}.env`), DATA_DIR: os.tmpdir(), PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, ...extra }, encoding: 'utf8', timeout: 20000,
+});
+
+test('the bridge refuses to start with Work IQ and a cloud service, a distant LM Studio, or a tool that writes', () => {
+  const cloud = refusesToStart({ WORK_IQ: '1', PROVIDER: 'openai', OPENAI_API_KEY: 'k' });
+  assert.equal(cloud.status, 1);
+  assert.match(cloud.stderr, /Refusing to start.*WORK_IQ=1 only works with LM Studio/s);
+  const far = refusesToStart({ WORK_IQ: '1', LLM_URL: 'http://192.168.1.50:1234/v1' });
+  assert.equal(far.status, 1);
+  assert.match(far.stderr, /same computer/);
+  const writes = refusesToStart({ WORK_IQ: '1', WORK_IQ_TOOLS: 'ask,do_action' });
+  assert.equal(writes.status, 1);
+  assert.match(writes.stderr, /only reads/);
+});
+
+test('with Work IQ on: answered on this computer and over the encrypted address, marked "(from Work IQ)", never over plain Wi-Fi', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', REMOTE_URL: `https://${REMOTE}`, LOG_TEXT: '1' });
+  const here = await ask(b.port, SECRET_QUESTION);
+  assert.equal(here.status, 200);
+  assert.equal(here.json.reply, `${MEETING}\n(from Work IQ)`);
+  assert.equal(here.json.workIq, true);
+  assert.deepEqual(lm.chats[0].integrations, [{ type: 'plugin', id: 'mcp/workiq', allowed_tools: ['ask'] }]);
+  assert.equal(lm.chats[0].store, false);
+
+  const remote = await ask(b.port, 'and after that?', viaRemote);
+  assert.equal(remote.json.reply, `${MEETING}\n(from Work IQ)`);
+  assert.match(lm.chats[1].input, /The conversation so far:\nUser: when is my next meeting.*\nYou: Your next meeting.*\n\nThe user now asks: and after that\?/s);
+  assert.doesNotMatch(lm.chats[1].input, /from Work IQ/, 'the mark is for the display, not for the model');
+
+  // a phone on plain Wi-Fi: told why, and nothing is asked of the model or of Work IQ
+  const before = lm.chats.length;
+  const wifi = await ask(b.port, 'what is in my inbox', onWifi(b.port));
+  assert.equal(wifi.status, 200);
+  assert.deepEqual(wifi.json, { heard: '', reply: NEEDS_ENCRYPTION });
+  assert.equal(lm.chats.length, before);
+  assert.equal((await request(b.port, 'GET', 'health', { headers: onWifi(b.port) })).json.workIq.needsEncryption, true);
+  assert.equal((await request(b.port, 'GET', 'health', { headers: viaRemote })).json.workIq.needsEncryption, undefined);
+
+  // Home offers the phone only the encrypted way in
+  const pc = (await request(b.port, 'GET', 'pc')).json;
+  assert.equal(pc.encryptedOnly, true);
+  assert.deepEqual(pc.targets.map((t) => t.kind), ['remote']);
+  assert.deepEqual((await request(b.port, 'GET', 'health')).json.workIq, { on: true, server: 'workiq' });
+
+  // even with LOG_TEXT=1, company information is not printed
+  await sleep(100);
+  assert.doesNotMatch(b.log, /secret merger|Budget review|inbox/);
+  assert.match(b.log, /WORK IQ:\s+on/);
+  assert.match(b.log, /with Work IQ -> \d+ chars/);
+  assert.match(b.log, /not answered: Work IQ is on/);
+});
+
+test('with Work IQ on and no encrypted address, Home has no code to offer and says why', async () => {
+  const b = await startBridge({ WORK_IQ: '1' });
+  const pc = (await request(b.port, 'GET', 'pc')).json;
+  assert.equal(pc.encryptedOnly, true);
+  assert.equal(pc.targets.filter((t) => t.kind === 'wifi').length, 0);
+  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /id="no-safe-way"/);
+});
+
+test('apps the AI builds never use Work IQ', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1' });
+  const made = await request(b.port, 'POST', 'apps', { headers: json, body: JSON.stringify({ request: 'a tip sheet' }) });
+  assert.equal(made.status, 200);
+  for (let i = 0; i < 50 && !(await request(b.port, 'GET', 'apps')).json.apps.some((a) => a.state === 'ready'); i++) await sleep(100);
+  assert.equal(lm.chats.length, 0, 'the build did not go to the address that can use Work IQ');
+  assert.equal(lm.completions.filter((c) => c.max_tokens !== 1).length, 1);
+  assert.equal(lm.completions.at(-1).integrations, undefined);
+});
+
+test('Settings: Work IQ is switched on only after LM Studio allows it, shows a failed question on Home, and can be switched off', async () => {
+  reset('denied');
+  const b = await startBridge();
+  const save = (data) => request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify(data) });
+  assert.deepEqual((await request(b.port, 'GET', 'settings')).json.workIq, { on: false, server: 'workiq' });
+
+  const noTick = await save({ provider: 'lmstudio', workIq: true });
+  assert.equal(noTick.status, 400);
+  assert.match(noTick.json.error, /Tick the box/);
+
+  const refused = await save({ provider: 'lmstudio', workIq: true, workIqOk: true });
+  assert.equal(refused.status, 400);
+  assert.match(refused.json.error, /Require Authentication.*Allow calling servers from mcp\.json/);
+  assert.equal(readSettings(b.settingsFile).WORK_IQ, undefined, 'nothing was saved');
+  assert.equal((await request(b.port, 'GET', 'health')).json.workIq.on, false);
+
+  reset('token');                                                           // LM Studio now allows it, with a token
+  const noToken = await save({ provider: 'lmstudio', workIq: true, workIqOk: true });
+  assert.match(noToken.json.error, /asks for an API token/);
+  const yes = await save({ provider: 'lmstudio', workIq: true, workIqOk: true, lmToken: LM_TOKEN, workIqServer: 'workiq' });
+  assert.equal(yes.status, 200);
+  assert.deepEqual(yes.json.workIq, { on: true, server: 'workiq' });
+  assert.equal(yes.json.keys.lmstudio, 'saved, ends in ...9876');
+  assert.doesNotMatch(yes.text, /TOKENTOKEN/);
+  assert.equal(readSettings(b.settingsFile).WORK_IQ, '1');
+  assert.equal(readSettings(b.settingsFile).LLM_API_KEY, LM_TOKEN);
+  assert.equal(lm.chats.at(-1).max_output_tokens, 1, 'the check before saving asked for one word');
+
+  // in use from the next question, with the token
+  const r = await ask(b.port, 'when is my next meeting');
+  assert.equal(r.json.reply, `${MEETING}\n(from Work IQ)`);
+  assert.equal(lm.auth.at(-1), `Bearer ${LM_TOKEN}`);
+
+  // a failed question shows on Home, and clears with the next one that works
+  reset('broken');
+  assert.equal((await ask(b.port, 'and tomorrow?')).status, 500);
+  assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /could not use the server "workiq"/);
+  reset('token');
+  await ask(b.port, 'and tomorrow?');
+  assert.equal((await request(b.port, 'GET', 'health')).json.workIq.error, undefined);
+
+  // switching it off: questions go the ordinary way again
+  const off = await save({ provider: 'lmstudio', workIq: false });
+  assert.equal(off.json.workIq.on, false);
+  assert.equal(readSettings(b.settingsFile).WORK_IQ, undefined);
+  reset();
+  await ask(b.port, 'what is two plus two');
+  assert.equal(lm.chats.length, 0);
+  assert.equal(lm.completions.length, 1);
+  assert.doesNotMatch(JSON.stringify(lm.completions[0].messages), /Budget review/, 'what Work IQ answered earlier is not carried over');
+});

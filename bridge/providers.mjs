@@ -7,12 +7,16 @@
 // Each provider offers:
 //   name, cloud                     for the status lines
 //   model()                         -> { id, loaded, note }, or throws a message a person can act on
-//   ask({ system, history, onProgress, cancel, most, timeoutMs, effort })
+//   ask({ system, history, onProgress, cancel, most, timeoutMs, effort, workIq })
 //                                   most: the longest reply in tokens, for this request only
-//                                   -> { message: { content, reasoning_content }, model }
+//                                   workIq: { server, tools } lets the model look things up in Work IQ
+//                                   for this question (LM Studio only; see workiq.mjs)
+//                                   -> { message: { content, reasoning_content }, model, tools }
+//   checkWorkIq(workIq)             does LM Studio let this bridge use Work IQ? (LM Studio only)
 //   load()                          get the model into memory (local only)
 //   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
 import { pickModel, chatModels, readChatStream, isLocalUrl } from './lib.mjs';
+import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, WROTE_IT_OUT } from './workiq.mjs';
 
 const MINUTE = 60000;
 
@@ -36,11 +40,12 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     slow: `${name} took too long to answer.`,
   } : {
     unreachable: `Can't reach the model server at ${url}. Is LM Studio's server started?`,
-    denied: 'The model server asks for an API token. Put it in LLM_API_KEY in the settings file.',
+    denied: 'LM Studio asks for an API token. Add it in Settings, under LM Studio (or as LLM_API_KEY in the settings file).',
     slow: 'The model took too long to answer.',
   };
 
-  async function call(target, init = {}, timeoutMs = 5000, cancel = null) {
+  /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself. */
+  async function call(target, init = {}, timeoutMs = 5000, cancel = null, plain = false) {
     const signal = cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
     let r;
     try {
@@ -50,7 +55,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       throw new Error(says.unreachable);
     }
-    if (r.status === 401 || r.status === 403) throw new Error(says.denied);
+    if (!plain && (r.status === 401 || r.status === 403)) throw new Error(says.denied);
     return r;
   }
 
@@ -109,9 +114,10 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // this bridge started, and a 5xx from the local server is tried once more after a moment.
   let loadingNow = null;
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000 }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null }) {
     if (loadingNow) await loadingNow.catch(() => {});
     const { id } = await model();
+    if (workIq && !cloud) return askWithWorkIq({ id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq });
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most)),
@@ -132,6 +138,52 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     }
   }
 
+  // ---- Work IQ (see workiq.mjs) ----
+  // The question goes to LM Studio's own chat address, which can use a server from LM Studio's
+  // mcp.json. LM Studio makes the connection and holds the Microsoft sign-in.
+  const nativeChat = (data, timeoutMs, cancel) => call(`${nativeBase}/api/v1/chat`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  }, timeoutMs, cancel, true);
+
+  async function askWithWorkIq({ id, system, history, onProgress, cancel, most, timeoutMs, workIq }) {
+    const stop = new AbortController();                                  // cuts the request off if a tool outside the list is used
+    const signal = cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal;
+    const send = () => nativeChat(workIqRequest({ model: id, system, history, workIq, most: most || maxTokens }), timeoutMs, signal);
+    let r = await send();
+    if (r.status >= 500) {                                               // the model was being swapped: once more, as above
+      await r.arrayBuffer().catch(() => {});
+      await new Promise((done) => setTimeout(done, retryMs));
+      r = await send();
+    }
+    if (!r.ok) throw new Error(workIqProblem(r.status, await r.text(), workIq));
+    let stopped = false;
+    try {
+      const streamed = (r.headers.get('content-type') || '').includes('text/event-stream');
+      const got = streamed
+        ? await readToolStream(r.body, { onProgress, allowed: workIq.tools, onForbidden: () => { stopped = true; stop.abort(); } })
+        : fromOutput((await r.json()).output);
+      const off = got.used.find((tool) => !workIq.tools.includes(tool));
+      if (off) throw Object.assign(new Error(`The answer was thrown away: the model used "${off}", which is not on the list of Work IQ tools it may use.`), { stopped: true });
+      const { used, failed, ...message } = got;
+      if (!used.length && writtenToolCall(message.content)) throw Object.assign(new Error(WROTE_IT_OUT), { stopped: true });
+      return { message, model: id, tools: { used, failed } };
+    } catch (e) {
+      if (stopped || e.stopped) throw e;
+      if (e.lmStudio) throw new Error(workIqProblem(200, JSON.stringify({ error: e.lmStudio }), workIq));
+      throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : 'The model server stopped in the middle of its reply.');
+    }
+  }
+
+  /** Ask LM Studio for one word with Work IQ allowed. Throws what to do if LM Studio refuses. */
+  async function checkWorkIq(workIq) {
+    if (cloud) throw new Error('Work IQ only works with LM Studio on this computer.');
+    if (loadingNow) await loadingNow.catch(() => {});
+    const { id } = await model();
+    const r = await nativeChat(workIqCheck({ model: id, workIq }), 300000, null);
+    if (!r.ok) throw new Error(workIqProblem(r.status, await r.text(), workIq));
+    await r.arrayBuffer();
+  }
+
   /** LM Studio loads a model on first use; a one-word request gets that out of the way. */
   async function load() {
     const run = (async () => {
@@ -149,7 +201,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     try { return await run; } finally { if (loadingNow === run) loadingNow = null; }
   }
 
-  return { name, cloud, model, ask, load, list };
+  return { name, cloud, model, ask, load, list, checkWorkIq };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------

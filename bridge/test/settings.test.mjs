@@ -126,7 +126,8 @@ test('the Settings screen sees the choices and the models LM Studio has, and nev
   assert.equal(r.json.chinese, 'simplified');
   assert.equal(r.json.showThinking, false);
   assert.deepEqual(r.json.models, [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'Qwen3 1.7B', loaded: false }]);
-  assert.deepEqual(r.json.keys, { openai: '', anthropic: '' });
+  assert.deepEqual(r.json.keys, { openai: '', anthropic: '', lmstudio: '' });
+  assert.deepEqual(r.json.workIq, { on: false, server: 'workiq' }, 'Work IQ is off unless switched on');
 });
 
 test('a change must come from the app screen itself, as JSON', async () => {
@@ -288,5 +289,5 @@ test('what the screen may change is a short, checked list', () => {
   const { changes } = settingsChanges({ provider: 'lmstudio', model: 'm', PORT: '1', LLM_URL: 'https://evil.example/v1', ALLOW_REMOTE: '1', BRIDGE_TOKEN: 'x', SYSTEM: 'x' }, {});
   assert.deepEqual(Object.keys(changes).sort(), ['LLM_MODEL', 'PROVIDER'], 'where the model server is, the bridge key and the safety switches are not on the list');
   assert.throws(() => settingsChanges({ provider: 'openai', apiKey: 'has space' }, {}), /no spaces/);
-  assert.deepEqual(settingsView({ PROVIDER: 'claude', ANTHROPIC_API_KEY: 'short' }).keys, { openai: '', anthropic: 'saved' });
+  assert.deepEqual(settingsView({ PROVIDER: 'claude', ANTHROPIC_API_KEY: 'short' }).keys, { openai: '', anthropic: 'saved', lmstudio: '' });
 });

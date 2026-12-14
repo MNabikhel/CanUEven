@@ -12,6 +12,9 @@
 //     Then the question's text goes to that service; audio never leaves this computer.
 //   - Every request must carry the bridge key (part of the address in the code the phone scans).
 //   - Questions, replies and audio are held in memory only and are not logged.
+//   - Work IQ (company information from Microsoft 365, through LM Studio) is off unless the
+//     owner switches it on, and then only with the local model. With it on, answers go to
+//     another device only over an encrypted connection. The rules are in workiq.mjs.
 //
 // Settings come from the environment or from a ".env" file in this folder, which the
 // Settings screen writes (see .env.example). All are optional.
@@ -25,8 +28,9 @@ import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, phoneTargets, qrSvg, isLocalHost,
-  speechLanguages, likeliest,
+  speechLanguages, likeliest, lanInterfaces, isVpnAddress,
 } from './lib.mjs';
+import { workIqConfig, withSource, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, chineseOf } from './settings.mjs';
 import { startLmStudio } from './lmstudio.mjs';
@@ -80,14 +84,16 @@ function readConfig(env) {
     allowedHosts.push(u.hostname);
   }
 
+  const workIq = workIqConfig(env, { cloud: provider.cloud, llmUrl });      // null, or { server, tools }
+
   return {
-    provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl,
+    provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
     system: env.SYSTEM || 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists. Answer in the language of the question.',
     sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : 'Xenova/whisper-base'),
     sttApiKey: env.STT_API_KEY || '',
     languages: speechLanguages(env.STT_LANGUAGE),                        // what speech may be in; [] = any language
     chinese: chineseOf(env),                                             // Simplified or Traditional characters
-    logText: env.LOG_TEXT === '1',
+    logText: env.LOG_TEXT === '1' && !workIq,                              // company information is never printed
     showThinking: env.SHOW_THINKING === '1',
     forgetAfterMs: Number(env.FORGET_AFTER_MIN || 10) * 60000,
   };
@@ -108,6 +114,7 @@ if (!TOKEN) {
  *  is called as it arrives. cancel is an AbortSignal: the phone went away, stop the model.
  *  Questions are answered one at a time, so the conversation stays in order. */
 let history = [], lastUsed = 0, queue = Promise.resolve();
+let workIqError = '';                      // why the last question could not use Work IQ, for the status
 function chat(text, options = {}) {
   const run = queue.then(() => answer(text, options));
   queue = run.catch(() => {});
@@ -115,19 +122,22 @@ function chat(text, options = {}) {
 }
 async function answer(text, { onProgress = null, cancel = null }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
-  const { provider, system, forgetAfterMs } = cfg;                        // the settings as they are when the question starts
+  const { provider, system, forgetAfterMs, workIq } = cfg;                // the settings as they are when the question starts
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
   const talk = history;
   talk.push({ role: 'user', content: text });
   while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
   try {
-    const { message, model } = await provider.ask({ system, history: talk, onProgress, cancel });
+    const { message, model, tools } = await provider.ask({ system, history: talk, onProgress, cancel, ...(workIq ? { workIq } : {}) });
     const reply = cleanReply(message);
     talk.push({ role: 'assistant', content: reply });
-    return { reply, model };
+    if (workIq) workIqError = '';
+    // an answer that came from Work IQ says so, to tell it from the model's own words
+    return { reply: withSource(reply, tools), model, usedWorkIq: Boolean(tools?.used?.length) };
   } catch (e) {
     talk.pop();                                                           // don't keep a question that got no answer
+    if (workIq && !cancel?.aborted) workIqError = e.message;
     throw e;
   }
 }
@@ -315,9 +325,10 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
 
 // ---- status -------------------------------------------------------------------------
 async function health() {
-  const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, showThinking } = cfg;
+  const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, showThinking, workIq } = cfg;
   const out = {
     ok: false, showThinking,
+    workIq: workIq ? { on: true, server: workIq.server, ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl }), ok: false },
     stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, ok: false },
   };
@@ -336,7 +347,22 @@ async function health() {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
-const targets = () => phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
+/** The ways the phone can reach this computer. With Work IQ on, only the encrypted ones. */
+async function targets() {
+  const all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
+  return cfg.workIq ? all.filter((t) => t.kind === 'vpn' || (t.kind === 'remote' && t.url.startsWith('https://'))) : all;
+}
+/** With Work IQ on, answers can hold company information, so another device gets them only
+ *  over an encrypted connection: through the https address (served by a program on this
+ *  computer, such as "tailscale serve"), or over a private VPN such as Tailscale.
+ *  Plain Wi-Fi is neither. */
+function arrivedEncrypted(req) {
+  const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
+  if (cfg.remoteUrl.startsWith('https://') && host === new URL(cfg.remoteUrl).hostname && isLoopbackAddress(req.socket.remoteAddress)) return true;
+  const here = String(req.socket.localAddress || '').replace(/^::ffff:/, '');
+  const via = lanInterfaces().find((a) => a.address === here);
+  return Boolean(via && isVpnAddress(via.address, via.name));
+}
 const startPage = `http://localhost:${PORT}/k/${TOKEN}/panel`;           // the app's screen, for this PC only
 const appPage = `http://127.0.0.1:${PORT}/k/${TOKEN}/`;                  // the page the glasses app is made of
 
@@ -351,9 +377,15 @@ async function applySettings(input) {
   // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
   if (cloud) { try { await fresh.provider.model(); } catch (e) { throw bad(e); } }
   const otherModel = fresh.provider.name !== cfg.provider.name || (next.LLM_MODEL || '') !== (env.LLM_MODEL || '');
+  // So is Work IQ, when it is switched on or something it depends on changes: does LM Studio allow it?
+  const otherWorkIq = JSON.stringify(fresh.workIq) !== JSON.stringify(cfg.workIq);
+  if (fresh.workIq && (otherWorkIq || otherModel || 'LLM_API_KEY' in changes)) {
+    try { await fresh.provider.checkWorkIq(fresh.workIq); } catch (e) { throw bad(e); }
+  }
   saveSettings(paths.settings, changes);
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else delete env[name]; }
   cfg = fresh;
+  if (otherWorkIq) { history = []; workIqError = ''; }                    // answers from Work IQ are not carried over, either way
   if (otherModel) {
     history = [];                                                         // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
@@ -454,6 +486,7 @@ async function pcOnly(req, res, route, query) {
     if (route === 'pc') {
       return json(res, 200, {
         targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt,
+        encryptedOnly: Boolean(cfg.workIq),
         simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
       });
     }
@@ -504,7 +537,13 @@ async function api(req, res, route, query) {
   else if (await pcOnly(req, res, route, query) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(res, 'app.html');
   if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
-  if (req.method === 'GET' && route === 'health') return json(res, 200, await health());
+  // Work IQ is on and this device came in over a connection that is not encrypted: it gets no answers
+  const refused = Boolean(cfg.workIq) && !local && !arrivedEncrypted(req);
+  if (req.method === 'GET' && route === 'health') {
+    const h = await health();
+    if (refused) h.workIq.needsEncryption = true;
+    return json(res, 200, h);
+  }
   if (req.method === 'POST' && route === 'reset') { history = []; return json(res, 200, { ok: true }); }
   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text')) {
     const body = await readBody(req);
@@ -520,6 +559,10 @@ async function api(req, res, route, query) {
     const finish = (obj) => (live ? live.end({ done: true, ...obj }) : json(res, 200, obj));
     const gone = new AbortController();                                  // the phone left: stop the model
     res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+    if (refused) {
+      log('a question was not answered: Work IQ is on, and it did not arrive over an encrypted connection');
+      return finish({ heard: '', reply: NEEDS_ENCRYPTION });
+    }
     if (route === 'ask-audio') {
       const { speech, seconds, peak } = hasSpeech(body);
       how = `audio ${seconds.toFixed(1)}s, level ${peak.toFixed(3)}`;
@@ -541,9 +584,9 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const { reply, model } = await chat(text, { onProgress: live?.progress, cancel: gone.signal });
-    log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`);
-    return finish({ heard: text, reply });
+    const { reply, model, usedWorkIq } = await chat(text, { onProgress: live?.progress, cancel: gone.signal });
+    log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`);
+    return finish({ heard: text, reply, ...(usedWorkIq ? { workIq: true } : {}) });
   }
   notFound(res);
 }
@@ -576,12 +619,12 @@ server.on('error', (e) => {
 export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
     const ways = await targets();
-    const { provider, llmUrl, sttMode, sttModel, logText } = cfg;
+    const { provider, llmUrl, sttMode, sttModel, logText, workIq } = cfg;
     console.log('\nG2 bridge is running.\n');
     console.log(`  App screen:     ${startPage}`);
     console.log('                  (on this computer only; it shows the QR code for the phone and the settings)');
     ways.forEach((w, i) => console.log(`  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`));
-    if (!ways.length) console.log('  For the phone:  no network connection found on this PC');
+    if (!ways.length) console.log(workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC');
     const h = await health();
     console.log(`\n  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})` : `NOT READY. ${h.llm.error}`}`);
     console.log(`  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : `NOT READY. ${h.stt.error}`}`);
@@ -589,6 +632,10 @@ export const ready = new Promise((resolve) => {
       console.log(`  CLOUD:          every question and answer is sent to ${provider.name} over the internet.`);
       console.log('                  Do not use it for company or confidential information unless that is approved.');
       console.log('                  Speech is still turned into text on this PC; no audio is sent.');
+    }
+    if (workIq) {
+      console.log(`  WORK IQ:        on. Questions can use company information from Microsoft 365, through "${workIq.server}" in LM Studio (tools: ${workIq.tools.join(', ')}).`);
+      console.log('                  Answers go to the phone only over an encrypted connection, and are never printed here.');
     }
     console.log(`  Privacy:        questions and replies are ${logText ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this PC' : 'not logged or saved'}.`);
     console.log('                  Keep the addresses above private: they hold the key to this bridge.\n');

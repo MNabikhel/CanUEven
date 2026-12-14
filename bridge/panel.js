@@ -53,6 +53,13 @@ function drawStatus() {
     check('c-llm', 'ok', `${h.llm.model}. ${where}.${state ? ` ${state}` : ''}`);
   }
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && /reach the model server/.test(h.llm.error || ''));
+  // Work IQ, when it is switched on
+  const work = Boolean(h?.workIq?.on);
+  $('c-workiq').hidden = !work;
+  if (work) {
+    if (h.workIq.error) check('c-workiq', 'bad', `The last question could not use it. ${h.workIq.error}`);
+    else check('c-workiq', 'ok', 'On. Questions about your work are looked up in Microsoft 365, through LM Studio. Those answers end with "(from Work IQ)".');
+  }
   // speech
   if (!h) check('c-stt', '', 'Unknown.');
   else if (!h.stt.ok) check('c-stt', 'bad', h.stt.error);
@@ -72,19 +79,21 @@ function drawStatus() {
   else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = h.llm.error; }
   else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
   else if (seen) { head.textContent = 'Ready. The phone is connected.'; lead.textContent = 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.'; }
+  else if (pc?.encryptedOnly && !pc.targets.length) { head.textContent = 'Ready, but the phone has no encrypted way in'; lead.textContent = 'Work IQ is on, so the phone must reach this computer over an encrypted connection. See below.'; }
   else { head.textContent = 'Ready for the glasses'; lead.textContent = 'Scan the code below with the Even app to put the app on the glasses.'; }
   $('dot-home').className = `dot ${h?.ok ? 'ok' : 'bad'}`;
   $('dot-home').setAttribute('aria-label', h?.ok ? 'ready' : 'not ready');
 
   // private or not: always in view
   const box = $('privacy');
-  box.className = cloud ? 'privacy cloud' : 'privacy';
+  box.className = cloud ? 'privacy cloud' : work ? 'privacy work' : 'privacy';
   box.innerHTML = '';
   const b = document.createElement('b');
-  b.textContent = cloud ? 'Cloud model in use' : 'Private';
+  b.textContent = cloud ? 'Cloud model in use' : work ? 'Work IQ is on' : 'Private';
   box.append(b, cloud ? `Every question and answer is sent to ${cloud}. Don't use it for company or confidential information unless that is approved.`
-    : 'Questions and answers stay on this computer.');
-  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : 'Local AI ready.'} Tap to talk.`;
+    : work ? 'The model runs on this computer. Answers can hold company information: they reach the phone only over an encrypted connection.'
+      : 'Questions and answers stay on this computer.');
+  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'} Tap to talk.`;
 }
 
 async function refreshHealth() {
@@ -103,7 +112,8 @@ function drawWays() {
   ways.forEach((w, i) => pick.add(new Option(w.label, i)));
   if (before && before < ways.length) pick.value = before;
   $('qr').hidden = !ways.length;
-  $('no-net').hidden = ways.length > 0;
+  $('no-net').hidden = ways.length > 0 || Boolean(pc?.encryptedOnly);
+  $('no-safe-way').hidden = ways.length > 0 || !pc?.encryptedOnly;
   $('way-row').hidden = ways.length < 2;
   drawCode();
 }
@@ -182,7 +192,7 @@ async function askTyped() {
       else if (ev.answer) lens(`Q: ${text}\n\n${ev.answer}`);
     });
     lens(`Q: ${text}\n\n${r.reply}`);
-    note('try-note', `Answered in ${((Date.now() - t0) / 1000).toFixed(1)} seconds.`);
+    note('try-note', `Answered in ${((Date.now() - t0) / 1000).toFixed(1)} seconds${r.workIq ? ', with Work IQ' : ''}.`);
     $('q').select();
   } catch (e) { lens(e.message); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); }
   busy = false; $('ask').disabled = false;
@@ -356,10 +366,21 @@ const form = $('form');
 const chosen = () => form.elements.provider.value;
 let dirty = false;
 
+// Work IQ: only with LM Studio; switching it on asks for a tick first
+function drawWorkIqPart() {
+  const cloud = Boolean(SERVICES[chosen()]), on = $('workiq').checked && !cloud;
+  $('workiq').disabled = cloud;
+  $('workiq-cloud').hidden = !cloud;
+  $('workiq-part').hidden = !on;
+  $('workiq-warn').hidden = !on || Boolean(settings?.workIq?.on);        // the warning is for switching it on
+  if ($('workiq-warn').hidden) $('workiq-ok').checked = false;
+}
+
 function drawProviderPart() {
   const p = chosen(), service = SERVICES[p];
   $('local-part').hidden = Boolean(service);
   $('cloud-part').hidden = !service;
+  drawWorkIqPart();
   if (!service) return;
   const switching = settings && settings.provider !== p;
   $('cloud-warn-text').textContent = `With this choice, every question and answer is sent to ${service.company} over the internet, `
@@ -394,6 +415,11 @@ function drawModels() {
 function drawSettings() {
   form.elements.provider.value = settings.provider;
   drawModels();
+  const token = settings.keys?.lmstudio;
+  $('lm-token').value = '';
+  $('lm-token').placeholder = token ? `A token is ${token}. Leave empty to keep it.` : 'Paste the token here, if LM Studio asks for one';
+  $('workiq').checked = Boolean(settings.workIq?.on);
+  $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
   drawProviderPart();
   $('language').value = ['en,zh', 'en', 'zh'].includes(settings.language) ? settings.language : 'en,zh';
   $('chinese').value = settings.chinese;
@@ -414,6 +440,7 @@ async function loadSettings() {
 
 form.addEventListener('input', () => { dirty = true; note('saved', ''); });
 for (const r of form.elements.provider) r.addEventListener('change', drawProviderPart);
+$('workiq').addEventListener('change', drawWorkIqPart);
 $('language').addEventListener('change', () => { $('chinese-part').hidden = $('language').value === 'en'; });
 
 form.addEventListener('submit', async (e) => {
@@ -423,10 +450,11 @@ form.addEventListener('submit', async (e) => {
     provider: p, model: cloud ? $('model-name').value.trim() : $('model-pick').value,
     language: $('language').value, chinese: $('chinese').value,
     showThinking: $('thinking').checked, remoteUrl: $('remote').value.trim(),
-    ...(cloud ? { apiKey: $('api-key').value.trim(), cloudOk: $('cloud-ok').checked } : {}),
+    ...(cloud ? { apiKey: $('api-key').value.trim(), cloudOk: $('cloud-ok').checked, workIq: false }
+      : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked, workIqServer: $('workiq-server').value.trim() || 'workiq' }),
   };
   $('save').disabled = true;
-  note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : 'Saving...');
+  note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
     settings = await post('settings', data);
     drawSettings();

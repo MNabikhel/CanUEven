@@ -34,6 +34,8 @@
   .rail .privacy b { display: block; color: #fff; font-size: 13px; margin-bottom: 2px; }
   .rail .privacy.cloud { background: var(--care-tint); color: #4a3000; }
   .rail .privacy.cloud b { color: #4a3000; }
+  .rail .privacy.work { background: #dfe9f7; color: #16304f; }
+  .rail .privacy.work b { color: #16304f; }
   .rail .version { font-size: 11.5px; color: #8fa39b; padding: 8px 12px 0; }
 
   /* ---- the screens ---- */
@@ -90,6 +92,7 @@
   .choice span { grid-column: 2; font-size: 13px; color: var(--soft); }
   .warn { background: var(--care-tint); color: #4a3000; border: 1px solid #e2c36a; border-radius: 10px; padding: 12px 14px; margin: 12px 0 0; font-size: 14px; }
   .warn label { display: flex; gap: 8px; margin-top: 8px; font-weight: 600; cursor: pointer; }
+  .warn ul { margin: 6px 0 2px; padding-left: 20px; }
   .tick { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
   .tick input { margin-top: 4px; accent-color: var(--go); }
   .save { position: sticky; bottom: -34px; background: var(--paper); border-top: 1px solid var(--line); margin-top: 18px; padding: 14px 0 44px; display: flex; gap: 14px; align-items: center; }
@@ -151,6 +154,7 @@
             <li id="c-llm"><span class="mark"></span><span class="title">Model</span><span class="detail">Checking...</span>
               <span class="fix" id="fix-llm" hidden><button class="plain" id="start-lm">Start LM Studio's server</button></span></li>
             <li id="c-stt"><span class="mark"></span><span class="title">Speech-to-text</span><span class="detail">Checking...</span></li>
+            <li id="c-workiq" hidden><span class="mark"></span><span class="title">Work IQ</span><span class="detail"></span></li>
             <li id="c-phone"><span class="mark"></span><span class="title">Phone</span><span class="detail">Not connected yet. Scan the code with the Even app.</span></li>
           </ul>
           <div class="buttons">
@@ -168,6 +172,9 @@
         </ol>
         <img id="qr" alt="QR code with this computer's address, for the Even app to scan">
         <p class="note bad" id="no-net" hidden><b>This computer has no network connection.</b> Connect it to Wi-Fi; the code appears by itself.</p>
+        <p class="note bad" id="no-safe-way" hidden><b>Work IQ is on, so the phone needs an encrypted connection, and none is set up.</b>
+          Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. README.md explains both under
+          <q>From anywhere</q>. The code appears by itself.</p>
         <div id="way-row" hidden>
           <label class="field" for="way">How the phone reaches this computer</label>
           <select id="way"></select>
@@ -259,6 +266,10 @@
           <label class="field" for="model-pick">Model</label>
           <select id="model-pick"></select>
           <p class="help" id="model-help">The list shows the chat models downloaded in LM Studio.</p>
+          <label class="field" for="lm-token">LM Studio API token</label>
+          <input type="password" id="lm-token" autocomplete="new-password" spellcheck="false">
+          <p class="help">Only needed when <b>Require Authentication</b> is switched on in LM Studio's Server Settings, which Work IQ needs.
+            The token is saved on this computer only and is never shown again.</p>
         </div>
 
         <div id="cloud-part" hidden>
@@ -273,6 +284,32 @@
           <input type="text" id="model-name" list="model-ideas" spellcheck="false">
           <datalist id="model-ideas"></datalist>
           <p class="help">Leave empty for the usual one.</p>
+        </div>
+      </div>
+
+      <div class="box" id="workiq-box">
+        <h2>Work IQ</h2>
+        <label class="tick"><input type="checkbox" id="workiq">
+          <span>Let questions use Work IQ
+            <span class="help" style="display:block">Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
+              LM Studio makes the connection and holds the Microsoft sign-in; CanUEven never sees it.
+              Set it up in LM Studio first: <b>docs/work-iq.md</b> has the steps.</span></span></label>
+        <p class="note" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic.
+          Choose LM Studio above to use Work IQ.</p>
+        <div id="workiq-part" hidden>
+          <div class="warn" id="workiq-warn" hidden>
+            <span>With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:</span>
+            <ul>
+              <li>Answers reach the phone only over an encrypted connection. Home offers only those.</li>
+              <li>They pass through the Even app on their way to the glasses.</li>
+              <li>Microsoft bills Work IQ use to your company, in Copilot Credits.</li>
+              <li>LM Studio's own log files on this computer can hold the questions and what Work IQ answered.</li>
+            </ul>
+            <label><input type="checkbox" id="workiq-ok"> <span>My company allows this. Use Work IQ.</span></label>
+          </div>
+          <label class="field" for="workiq-server">Its name in LM Studio's mcp.json</label>
+          <input type="text" id="workiq-server" placeholder="workiq" spellcheck="false">
+          <p class="help">Leave empty if it is called workiq there. Saving asks LM Studio whether it allows this, and tells you what to switch on if not.</p>
         </div>
       </div>
 
