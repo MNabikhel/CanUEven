@@ -92,11 +92,17 @@ who owns the glasses.
 - An internet connection for the first start. After that it works without one.
 - For steps 4 to 6: G2 glasses, and a phone with the Even app.
 
-### Step 1. Install LM Studio and download a model (once)
+### Step 1. Have LM Studio with a model (once)
+
+Already use LM Studio and have a chat model in it? Then this step is done: go to Step 2.
+
+**Any chat model in LM Studio works.** CanUEven names no model of its own and contains
+none; it uses the one you choose in LM Studio or in CanUEven's Settings.
 
 1. Install LM Studio from [lmstudio.ai](https://lmstudio.ai) and open it.
-2. Download a chat model. A model of about 3B to 8B is a good start, for example
-   Gemma 3 4B or Qwen3 4B. For Mandarin, pick one that handles Chinese well, such as Qwen.
+2. Download a chat model there, whichever you like. If you have no favourite, a model
+   of about 3B to 8B is a good start, for example Gemma 3 4B or Qwen3 4B. For Mandarin,
+   pick one that handles Chinese well, such as Qwen.
 3. In LM Studio's server settings, leave **Serve on Local Network** switched **off**.
    CanUEven talks to LM Studio on the same computer, so nothing else needs to reach it.
 
@@ -107,7 +113,8 @@ Step 3, open **Settings**, choose the service and paste the key. See
 ### Step 2. Download CanUEven (once)
 
 On this project's GitHub page choose **Code**, then **Download ZIP**, and unzip it where
-you want to keep it, for example in Downloads. Everything CanUEven downloads or saves
+you want to keep it, for example in Downloads. The download is about 1 MB: it holds the
+app only, no model. Everything CanUEven downloads or saves
 later stays inside that folder.
 
 ### Step 3. Start CanUEven
