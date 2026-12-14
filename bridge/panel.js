@@ -58,7 +58,7 @@ function drawStatus() {
   $('c-workiq').hidden = !work;
   if (work) {
     if (h.workIq.error) check('c-workiq', 'bad', `The last question could not use it. ${h.workIq.error}`);
-    else check('c-workiq', 'ok', 'On. Questions about your work are looked up in Microsoft 365, through LM Studio. Those answers end with "(from Work IQ)".');
+    else check('c-workiq', 'ok', `On. Questions about your work are looked up in Microsoft 365, through ${h.workIq.via === 'program' ? "Microsoft's Work IQ program" : 'LM Studio'}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".`);
   }
   // speech
   if (!h) check('c-stt', '', 'Unknown.');
@@ -374,6 +374,9 @@ function drawWorkIqPart() {
   $('workiq-part').hidden = !on;
   $('workiq-warn').hidden = !on || Boolean(settings?.workIq?.on);        // the warning is for switching it on
   if ($('workiq-warn').hidden) $('workiq-ok').checked = false;
+  const program = form.elements.workiqVia.value === 'program';
+  $('workiq-program-part').hidden = !program;
+  $('workiq-lmstudio-part').hidden = program;
 }
 
 function drawProviderPart() {
@@ -419,6 +422,7 @@ function drawSettings() {
   $('lm-token').value = '';
   $('lm-token').placeholder = token ? `A token is ${token}. Leave empty to keep it.` : 'Paste the token here, if LM Studio asks for one';
   $('workiq').checked = Boolean(settings.workIq?.on);
+  form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
   drawProviderPart();
   $('language').value = ['en,zh', 'en', 'zh'].includes(settings.language) ? settings.language : 'en,zh';
@@ -441,6 +445,7 @@ async function loadSettings() {
 form.addEventListener('input', () => { dirty = true; note('saved', ''); });
 for (const r of form.elements.provider) r.addEventListener('change', drawProviderPart);
 $('workiq').addEventListener('change', drawWorkIqPart);
+for (const radio of form.elements.workiqVia) radio.addEventListener('change', drawWorkIqPart);
 $('language').addEventListener('change', () => { $('chinese-part').hidden = $('language').value === 'en'; });
 
 form.addEventListener('submit', async (e) => {
@@ -451,10 +456,13 @@ form.addEventListener('submit', async (e) => {
     language: $('language').value, chinese: $('chinese').value,
     showThinking: $('thinking').checked, remoteUrl: $('remote').value.trim(),
     ...(cloud ? { apiKey: $('api-key').value.trim(), cloudOk: $('cloud-ok').checked, workIq: false }
-      : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked, workIqServer: $('workiq-server').value.trim() || 'workiq' }),
+      : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,
+          ...($('workiq').checked ? { workIqVia: form.elements.workiqVia.value, workIqServer: $('workiq-server').value.trim() || 'workiq' } : {}) }),
   };
+  const viaProgram = data.workIq && data.workIqVia === 'program';
   $('save').disabled = true;
-  note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
+  note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
+    : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
     settings = await post('settings', data);
     drawSettings();

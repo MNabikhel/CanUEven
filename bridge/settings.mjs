@@ -67,7 +67,7 @@ export function settingsView(env) {
   return {
     provider: serviceOf(env), model: env.LLM_MODEL || '', language, chinese: chineseOf(env),
     showThinking: env.SHOW_THINKING === '1', remoteUrl: env.REMOTE_URL || '',
-    workIq: { on: env.WORK_IQ === '1', server: env.WORK_IQ_SERVER || 'workiq' },
+    workIq: { on: env.WORK_IQ === '1', via: env.WORK_IQ_VIA === 'program' ? 'program' : 'lmstudio', server: env.WORK_IQ_SERVER || 'workiq' },
     keys: { openai: saved('OPENAI_API_KEY'), anthropic: saved('ANTHROPIC_API_KEY'), lmstudio: saved('LLM_API_KEY') },
     usual: { openai: SERVICES.openai.usual, anthropic: SERVICES.anthropic.usual },
   };
@@ -116,6 +116,10 @@ export function settingsChanges(input, env) {
   } else if (input.workIq !== undefined) {
     if (input.workIq === true && !workIqWas && input.workIqOk !== true) fail('Tick the box to confirm that Work IQ may be used.');
     changes.WORK_IQ = input.workIq === true ? '1' : '';
+  }
+  if (input.workIqVia !== undefined) {
+    if (input.workIqVia !== 'program' && input.workIqVia !== 'lmstudio') fail('Choose how CanUEven reaches Work IQ.');
+    changes.WORK_IQ_VIA = input.workIqVia === 'program' ? 'program' : '';
   }
   if (input.workIqServer !== undefined) {
     const name = plain(input.workIqServer, 60, 'The server name');

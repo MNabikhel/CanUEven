@@ -127,7 +127,7 @@ test('the Settings screen sees the choices and the models LM Studio has, and nev
   assert.equal(r.json.showThinking, false);
   assert.deepEqual(r.json.models, [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'Qwen3 1.7B', loaded: false }]);
   assert.deepEqual(r.json.keys, { openai: '', anthropic: '', lmstudio: '' });
-  assert.deepEqual(r.json.workIq, { on: false, server: 'workiq' }, 'Work IQ is off unless switched on');
+  assert.deepEqual(r.json.workIq, { on: false, via: 'lmstudio', server: 'workiq' }, 'Work IQ is off unless switched on');
 });
 
 test('a change must come from the app screen itself, as JSON', async () => {

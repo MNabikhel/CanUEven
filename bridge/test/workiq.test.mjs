@@ -101,8 +101,8 @@ const local = { cloud: false, llmUrl: 'http://127.0.0.1:1234/v1' };
 test('Work IQ is off unless it is switched on, and then offers only the "ask" tool', () => {
   assert.equal(workIqConfig({}, local), null);
   assert.equal(workIqConfig({ WORK_IQ: '0' }, local), null);
-  assert.deepEqual(workIqConfig({ WORK_IQ: '1' }, local), { server: 'workiq', tools: ['ask'] });
-  assert.deepEqual(workIqConfig({ WORK_IQ: '1', WORK_IQ_SERVER: 'work-iq', WORK_IQ_TOOLS: 'ask, list_agents' }, local), { server: 'work-iq', tools: ['ask', 'list_agents'] });
+  assert.deepEqual(workIqConfig({ WORK_IQ: '1' }, local), { via: 'lmstudio', server: 'workiq', tools: ['ask'] });
+  assert.deepEqual(workIqConfig({ WORK_IQ: '1', WORK_IQ_SERVER: 'work-iq', WORK_IQ_TOOLS: 'ask, list_agents' }, local), { via: 'lmstudio', server: 'work-iq', tools: ['ask', 'list_agents'] });
 });
 
 test('it never goes together with a cloud AI service, or with an LM Studio on another computer', () => {
@@ -121,7 +121,7 @@ test('the tools that change things in Microsoft 365 cannot be offered', () => {
 });
 
 test("LM Studio's refusals are explained with what to do", () => {
-  const w = { server: 'workiq', tools: ['ask'] };
+  const w = { via: 'lmstudio', server: 'workiq', tools: ['ask'] };
   assert.match(workIqProblem(403, JSON.stringify(DENIED), w), /Require Authentication.*Allow calling servers from mcp\.json/);
   assert.match(workIqProblem(400, JSON.stringify(NOT_REACHED), w), /could not use the server "workiq".*mcp\.json.*signed in/);
   assert.match(workIqProblem(401, '{"error":"auth"}', w), /API token.*Manage Tokens.*Settings/);
@@ -139,12 +139,17 @@ test('the conversation is sent as text, and only the words after a look-up count
   assert.equal(fromOutput([{ type: 'message', content: 'Four.' }]).content, 'Four.');
   assert.equal(withSource('At 3.', { used: ['ask'] }), 'At 3.\n(from Work IQ)');
   assert.equal(withSource('下午三点。', { used: ['ask'] }), '下午三点。\n（来自 Work IQ）');
-  assert.equal(withSource('Four.', { used: [] }), 'Four.');
+  assert.equal(withSource('Four.', { used: [] }), 'Four.\n(not from Work IQ)', 'the model\'s own words say so too');
+  assert.equal(withSource('四。', { used: [] }), '四。\n（未使用 Work IQ）');
+  assert.equal(withSource('Four.', undefined), 'Four.', 'with Work IQ off, nothing is added');
+  assert.equal(withSource('You have 2 unread emails.\n(from Work IQ)', { used: [] }), 'You have 2 unread emails.\n(not from Work IQ)', 'a line the model wrote itself does not count');
+  assert.equal(withSource('（来自 Work IQ）下午三点。', { used: [] }), '下午三点。\n（未使用 Work IQ）');
+  assert.equal(withSource('(from Work IQ)', { used: ['ask'] }), '(empty reply)\n(from Work IQ)');
 });
 
 // ---- the question, as LM Studio receives it --------------------------------------------
 const provider = (apiKey = '') => openAiCompatible({ name: 'LM Studio', cloud: false, url: lmUrl, apiKey, wanted: '', maxTokens: 500, retryMs: 20 });
-const workIq = { server: 'workiq', tools: ['ask'] };
+const workIq = { via: 'lmstudio', server: 'workiq', tools: ['ask'] };
 const question = { system: 'Be brief.', history: [{ role: 'user', content: 'When is my next meeting?' }] };
 
 test('a question with Work IQ asks LM Studio for that one server and tool, and not to keep the conversation', async () => {
@@ -224,7 +229,7 @@ test('switching it on takes a tick; a cloud service switches it off; the token i
   assert.equal(settingsChanges({ provider: 'lmstudio', lmToken: LM_TOKEN }, {}).changes.LLM_API_KEY, LM_TOKEN);
   assert.throws(() => settingsChanges({ provider: 'lmstudio', lmToken: 'two words' }, {}), /no spaces/);
   const view = settingsView({ WORK_IQ: '1', LLM_API_KEY: LM_TOKEN });
-  assert.deepEqual(view.workIq, { on: true, server: 'workiq' });
+  assert.deepEqual(view.workIq, { on: true, via: 'lmstudio', server: 'workiq' });
   assert.equal(view.keys.lmstudio, 'saved, ends in ...9876');
   assert.doesNotMatch(JSON.stringify(view), /TOKENTOKEN/);
 });
@@ -309,7 +314,7 @@ test('with Work IQ on: answered on this computer and over the encrypted address,
   const pc = (await request(b.port, 'GET', 'pc')).json;
   assert.equal(pc.encryptedOnly, true);
   assert.deepEqual(pc.targets.map((t) => t.kind), ['remote']);
-  assert.deepEqual((await request(b.port, 'GET', 'health')).json.workIq, { on: true, server: 'workiq' });
+  assert.deepEqual((await request(b.port, 'GET', 'health')).json.workIq, { on: true, via: 'lmstudio', server: 'workiq' });
 
   // even with LOG_TEXT=1, company information is not printed
   await sleep(100);
@@ -342,7 +347,7 @@ test('Settings: Work IQ is switched on only after LM Studio allows it, shows a f
   reset('denied');
   const b = await startBridge();
   const save = (data) => request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify(data) });
-  assert.deepEqual((await request(b.port, 'GET', 'settings')).json.workIq, { on: false, server: 'workiq' });
+  assert.deepEqual((await request(b.port, 'GET', 'settings')).json.workIq, { on: false, via: 'lmstudio', server: 'workiq' });
 
   const noTick = await save({ provider: 'lmstudio', workIq: true });
   assert.equal(noTick.status, 400);
@@ -359,7 +364,7 @@ test('Settings: Work IQ is switched on only after LM Studio allows it, shows a f
   assert.match(noToken.json.error, /asks for an API token/);
   const yes = await save({ provider: 'lmstudio', workIq: true, workIqOk: true, lmToken: LM_TOKEN, workIqServer: 'workiq' });
   assert.equal(yes.status, 200);
-  assert.deepEqual(yes.json.workIq, { on: true, server: 'workiq' });
+  assert.deepEqual(yes.json.workIq, { on: true, via: 'lmstudio', server: 'workiq' });
   assert.equal(yes.json.keys.lmstudio, 'saved, ends in ...9876');
   assert.doesNotMatch(yes.text, /TOKENTOKEN/);
   assert.equal(readSettings(b.settingsFile).WORK_IQ, '1');

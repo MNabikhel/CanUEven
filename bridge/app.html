@@ -254,7 +254,7 @@ async function checkHealth() {
     $('title').textContent = document.title = cloud ? 'CanUEven (cloud AI)' : work ? 'CanUEven (local AI with Work IQ)' : 'CanUEven (local AI)';
     $('cloud').textContent = cloud ? `Cloud model in use. Every question and answer is sent to ${cloud} over the internet. `
       + "Don't use it for company or confidential information unless that is approved. Speech is still turned into text on the computer."
-      : work ? 'Work IQ is on. Answers can hold company information from Microsoft 365; the ones that do end with "(from Work IQ)".' : '';
+      : work ? 'Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".' : '';
     check('c-stt', health.stt.ok, health.stt.ok ? 'Speech-to-text: ready' : `Speech-to-text: ${health.stt.error}`);
   } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Speech-to-text: unknown'); }
   return health;

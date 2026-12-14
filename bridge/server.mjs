@@ -30,7 +30,8 @@ import {
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, phoneTargets, qrSvg, isLocalHost,
   speechLanguages, likeliest, lanInterfaces, isVpnAddress,
 } from './lib.mjs';
-import { workIqConfig, withSource, NEEDS_ENCRYPTION } from './workiq.mjs';
+import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
+import { toolProgram } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, chineseOf } from './settings.mjs';
 import { startLmStudio } from './lmstudio.mjs';
@@ -84,7 +85,7 @@ function readConfig(env) {
     allowedHosts.push(u.hostname);
   }
 
-  const workIq = workIqConfig(env, { cloud: provider.cloud, llmUrl });      // null, or { server, tools }
+  const workIq = workIqConfig(env, { cloud: provider.cloud, llmUrl });      // null, or { via, tools, server or command }
 
   return {
     provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
@@ -115,6 +116,19 @@ if (!TOKEN) {
  *  Questions are answered one at a time, so the conversation stays in order. */
 let history = [], lastUsed = 0, queue = Promise.resolve();
 let workIqError = '';                      // why the last question could not use Work IQ, for the status
+
+// Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
+// kept running between questions, and stopped when it is no longer wanted.
+let workIqProgram = null;
+function lookUpFor(workIq) {
+  if (workIq?.via !== 'program') return null;
+  const shown = workIq.command.join(' ');
+  if (workIqProgram?.shown !== shown) { workIqProgram?.stop(); workIqProgram = toolProgram(workIq.command); }
+  return programLookUp(workIqProgram, workIq);
+}
+function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
+process.on('exit', stopWorkIqProgram);
+
 function chat(text, options = {}) {
   const run = queue.then(() => answer(text, options));
   queue = run.catch(() => {});
@@ -129,12 +143,12 @@ async function answer(text, { onProgress = null, cancel = null }) {
   talk.push({ role: 'user', content: text });
   while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
   try {
-    const { message, model, tools } = await provider.ask({ system, history: talk, onProgress, cancel, ...(workIq ? { workIq } : {}) });
+    const { message, model, tools } = await provider.ask({ system, history: talk, onProgress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : {}) });
     const reply = cleanReply(message);
     talk.push({ role: 'assistant', content: reply });
     if (workIq) workIqError = '';
-    // an answer that came from Work IQ says so, to tell it from the model's own words
-    return { reply: withSource(reply, tools), model, usedWorkIq: Boolean(tools?.used?.length) };
+    // while Work IQ is on, every answer says whether it was looked up or is the model's own words
+    return { reply: withSource(reply, tools, Boolean(workIq)), model, usedWorkIq: Boolean(tools?.used?.length) };
   } catch (e) {
     talk.pop();                                                           // don't keep a question that got no answer
     if (workIq && !cancel?.aborted) workIqError = e.message;
@@ -328,7 +342,7 @@ async function health() {
   const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, showThinking, workIq } = cfg;
   const out = {
     ok: false, showThinking,
-    workIq: workIq ? { on: true, server: workIq.server, ...(workIqError ? { error: workIqError } : {}) } : { on: false },
+    workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl }), ok: false },
     stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, ok: false },
   };
@@ -377,14 +391,21 @@ async function applySettings(input) {
   // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
   if (cloud) { try { await fresh.provider.model(); } catch (e) { throw bad(e); } }
   const otherModel = fresh.provider.name !== cfg.provider.name || (next.LLM_MODEL || '') !== (env.LLM_MODEL || '');
-  // So is Work IQ, when it is switched on or something it depends on changes: does LM Studio allow it?
+  // So is Work IQ, when it is switched on or something it depends on changes: does Microsoft's
+  // program start and have the tool, or does LM Studio allow it?
   const otherWorkIq = JSON.stringify(fresh.workIq) !== JSON.stringify(cfg.workIq);
-  if (fresh.workIq && (otherWorkIq || otherModel || 'LLM_API_KEY' in changes)) {
+  if (fresh.workIq?.via === 'program') {
+    if (otherWorkIq) {
+      try { await lookUpFor(fresh.workIq).check(); }
+      catch (e) { if (cfg.workIq?.via === 'program') lookUpFor(cfg.workIq); else stopWorkIqProgram(); throw bad(e); }
+    }
+  } else if (fresh.workIq && (otherWorkIq || otherModel || 'LLM_API_KEY' in changes)) {
     try { await fresh.provider.checkWorkIq(fresh.workIq); } catch (e) { throw bad(e); }
   }
   saveSettings(paths.settings, changes);
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else delete env[name]; }
   cfg = fresh;
+  if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
   if (otherWorkIq) { history = []; workIqError = ''; }                    // answers from Work IQ are not carried over, either way
   if (otherModel) {
     history = [];                                                         // a new model starts a new conversation
@@ -620,7 +641,7 @@ export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
     const ways = await targets();
     const { provider, llmUrl, sttMode, sttModel, logText, workIq } = cfg;
-    console.log('\nG2 bridge is running.\n');
+    console.log('\nCanUEven is running.\n');
     console.log(`  App screen:     ${startPage}`);
     console.log('                  (on this computer only; it shows the QR code for the phone and the settings)');
     ways.forEach((w, i) => console.log(`  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`));
@@ -634,11 +655,13 @@ export const ready = new Promise((resolve) => {
       console.log('                  Speech is still turned into text on this PC; no audio is sent.');
     }
     if (workIq) {
-      console.log(`  WORK IQ:        on. Questions can use company information from Microsoft 365, through "${workIq.server}" in LM Studio (tools: ${workIq.tools.join(', ')}).`);
+      console.log(`  WORK IQ:        on. Questions can use company information from Microsoft 365, through ${workIq.via === 'program'
+        ? `Microsoft's Work IQ program (${workIq.command.join(' ')})` : `"${workIq.server}" in LM Studio`} (tools: ${workIq.tools.join(', ')}).`);
       console.log('                  Answers go to the phone only over an encrypted connection, and are never printed here.');
     }
     console.log(`  Privacy:        questions and replies are ${logText ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this PC' : 'not logged or saved'}.`);
     console.log('                  Keep the addresses above private: they hold the key to this bridge.\n');
+    lookUpFor(workIq)?.offered().catch(() => {});                         // start the Work IQ program now, not at the first question
     resolve({ port: PORT, health: h, startPage, appPage, targets: ways });
   });
 });

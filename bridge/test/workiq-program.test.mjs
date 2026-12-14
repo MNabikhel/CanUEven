@@ -1,0 +1,375 @@
+// Work IQ through Microsoft's own program (WORK_IQ_VIA=program), the way GitHub Copilot uses it.
+//
+// The program here is a stand-in (fixtures/fake-workiq.mjs) whose tool list, start-up answer
+// and licence refusal were copied from the real one. LM Studio is a stand-in too: it speaks
+// the ordinary chat address, asks for a look-up when the question is about work, and answers
+// from what the look-up returned.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import net from 'node:net';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { toolProgram } from '../mcp.mjs';
+import { workIqConfig, programLookUp, readWrittenCall, LICENCE_FIRST, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS } from '../workiq.mjs';
+import { openAiCompatible } from '../providers.mjs';
+import { settingsChanges, settingsView } from '../settings.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serverFile = path.join(here, '..', 'server.mjs');
+const fixture = path.join(here, 'fixtures', 'fake-workiq.mjs');
+const KEY = 'test-key-0123456789abcdef-PROGRAM';
+const MEETING = 'Your next meeting is "Budget review" with Dana Whitfield at 3:30 PM today in room Maple.';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+
+// ---- the stand-in program, started the way the bridge starts the real one ---------------
+const logs = [], programs = [];
+function standIn(mode = 'ok') {
+  const log = path.join(os.tmpdir(), `g2-fake-workiq-${process.pid}-${logs.length}.log`);
+  logs.push(log);
+  const program = toolProgram([process.execPath, fixture], { env: { ...process.env, FAKE_WORKIQ_MODE: mode, FAKE_WORKIQ_LOG: log, BRIDGE_TOKEN: 'must-not-be-passed-on' } });
+  programs.push(program);
+  return { program, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : []) };
+}
+const onlyAsk = { via: 'program', command: WORK_IQ_PROGRAM, tools: ['ask'] };
+
+// ---- stand-in for LM Studio's ordinary chat address --------------------------------------
+// mode: 'ok' | 'forbidden' (asks for a tool that writes) | 'written' (writes the request out as text)
+//       | 'greedy' (asks again and again) | 'thinks' (thinks aloud first)
+const lm = { mode: 'ok', asked: [] };
+const WRITTEN = (q) => `<tool_call>\n{"name": "ask", "arguments": {"question": ${JSON.stringify(q)}}}\n</tool_call>`;
+const fakeLm = http.createServer((req, res) => {
+  const body = [];
+  req.on('data', (c) => body.push(c));
+  req.on('end', async () => {
+    const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (req.url === '/api/v1/models') return out(200, { models: [{ type: 'llm', key: 'qwen/qwen3-1.7b', display_name: 'Qwen3 1.7B', loaded_instances: [{ id: 'qwen/qwen3-1.7b' }] }] });
+    if (req.url !== '/v1/chat/completions') return out(404, { error: 'not found' });
+    const asked = JSON.parse(Buffer.concat(body).toString() || '{}');
+    if (asked.max_tokens === 1) return out(200, { choices: [{ message: { role: 'assistant', content: '' } }] });   // the one-word request that loads a model
+    lm.asked.push(asked);
+    if (!asked.stream) return out(200, { choices: [{ message: { role: 'assistant', content: 'Paris.' } }] });      // an ordinary question, with Work IQ off
+    const question = asked.messages.findLast((m) => m.role === 'user')?.content ?? '';
+    const results = asked.messages.filter((m) => m.role === 'tool');
+    const work = /meeting|mail|会议/i.test(question);
+    const deltas = [];
+    const callFor = (name, args) => {                                       // a tool request arrives in pieces
+      const text = JSON.stringify(args), cut = Math.ceil(text.length / 2);
+      deltas.push({ tool_calls: [{ index: 0, id: `call_${lm.asked.length}`, type: 'function', function: { name, arguments: '' } }] },
+        { tool_calls: [{ index: 0, function: { arguments: text.slice(0, cut) } }] }, { tool_calls: [{ index: 0, function: { arguments: text.slice(cut) } }] });
+    };
+    const answer = () => deltas.push({ content: 'On the glasses: ' }, { content: results.at(-1).content });
+    if (lm.mode === 'forbidden' && asked.tools) callFor('do-action', { url: 'me/sendMail', body: '{}' });
+    else if (lm.mode === 'greedy' && asked.tools) callFor('ask', { question });
+    else if (lm.mode === 'greedy') deltas.push({ content: 'Done after two look-ups.' });
+    else if (results.length) answer();
+    else if (!work || !asked.tools) deltas.push({ content: 'Paris.' });
+    else if (lm.mode === 'written') deltas.push({ content: WRITTEN(question) });
+    else {
+      if (lm.mode === 'thinks') deltas.push({ reasoning_content: 'This is about their calendar.' }, { content: 'Let me check.' });
+      callFor('ask', { question, fileUrls: ['https://contoso.example/secret.docx'], agentId: 'another-agent' });   // extras the model must not get to choose
+    }
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    for (const delta of deltas) { res.write(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`); await sleep(1); }
+    res.end('data: [DONE]\n\n');
+  });
+});
+const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fakeLm.address().port)));
+const lmUrl = `http://127.0.0.1:${lmPort}/v1`;
+const reset = (mode = 'ok') => Object.assign(lm, { mode, asked: [] });
+
+const started = [], settingsFiles = [];
+after(() => {
+  programs.forEach((p) => p.stop());
+  started.forEach((c) => c.kill());
+  fakeLm.close();
+  [...logs, ...settingsFiles].forEach((f) => fs.rmSync(f, { force: true }));
+});
+
+// ---- the settings ------------------------------------------------------------------------
+const local = { cloud: false, llmUrl: 'http://127.0.0.1:1234/v1' };
+
+test('the program route is chosen in the settings, with Microsoft\'s documented command unless another is given', () => {
+  assert.deepEqual(workIqConfig({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, local), { via: 'program', command: ['npx', '-y', '@microsoft/workiq', 'mcp'], tools: ['ask'] });
+  assert.deepEqual(workIqConfig({ WORK_IQ: '1', WORK_IQ_VIA: 'program', WORK_IQ_CMD: '"C:\\Program Files\\workiq\\workiq.exe" mcp' }, local).command, ['C:\\Program Files\\workiq\\workiq.exe', 'mcp']);
+  assert.equal(workIqConfig({ WORK_IQ: '1' }, local).via, 'lmstudio', 'without the setting, nothing changes for an existing set-up');
+  assert.equal(workIqConfig({ WORK_IQ_VIA: 'program' }, local), null, 'the route alone switches nothing on');
+  assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_VIA: 'cloud' }, local), /WORK_IQ_VIA/);
+  // the same rules as the other route
+  assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, { cloud: true, llmUrl: 'https://api.openai.com/v1' }), /never sent to a cloud/);
+  assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, { cloud: false, llmUrl: 'http://192.168.1.50:1234/v1' }), /same computer/);
+  for (const tool of ['create', 'update', 'delete', 'do-action', 'do_action', 'accept_eula']) {
+    assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_VIA: 'program', WORK_IQ_TOOLS: `ask,${tool}` }, local), /only reads/);
+  }
+  // the Settings screen can choose the route, and never the command
+  assert.equal(settingsChanges({ provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }, {}).changes.WORK_IQ_VIA, 'program');
+  assert.equal(settingsChanges({ provider: 'lmstudio', workIqVia: 'lmstudio' }, { WORK_IQ_VIA: 'program' }).changes.WORK_IQ_VIA, '');
+  assert.throws(() => settingsChanges({ provider: 'lmstudio', workIqVia: 'sh -c x' }, {}), /Choose how/);
+  assert.equal(settingsChanges({ provider: 'lmstudio', workIqCmd: 'evil', workIqCommand: 'evil' }, {}).changes.WORK_IQ_CMD, undefined);
+  assert.equal(settingsView({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }).workIq.via, 'program');
+});
+
+// ---- talking to the program ----------------------------------------------------------------
+test('the program is started, lists its tools and answers a call; its own requests are turned down', async () => {
+  const { program, calls } = standIn('asks');
+  assert.equal(program.running(), false, 'nothing is started before it is needed');
+  const tools = await program.tools();
+  assert.deepEqual(tools.map((t) => t.name), ['accept_eula', 'ask', 'list_agents', 'do-action']);
+  const notes = [];
+  const r = await program.call('ask', { question: 'When is my next meeting?' }, { onNote: (n) => notes.push(n) });
+  assert.deepEqual(r, { text: MEETING, failed: false });
+  assert.deepEqual(notes, ['Searching...']);
+  await sleep(50);
+  assert.ok(calls().includes('REFUSED -32601'), 'the program asked us something, and was told that is not supported');
+  program.stop();
+  await sleep(50);
+  assert.equal(program.running(), false);
+});
+
+test('CanUEven\'s own keys are not handed to the program', async () => {
+  const log = path.join(os.tmpdir(), `g2-fake-workiq-keys-${process.pid}.log`);
+  logs.push(log);
+  const secrets = { BRIDGE_TOKEN: 'k1', LLM_API_KEY: 'k2', OPENAI_API_KEY: 'k3', ANTHROPIC_API_KEY: 'k4', STT_API_KEY: 'k5' };
+  const program = toolProgram([process.execPath, fixture], { env: { ...process.env, ...secrets, FAKE_WORKIQ_LOG: log } });
+  programs.push(program);
+  await program.call('ask', { question: 'When is my next meeting?' });
+  const lines = fs.readFileSync(log, 'utf8').trim().split('\n');
+  assert.deepEqual(lines, ['CALL ask {"question":"When is my next meeting?"}'], 'the program was started, and saw none of the keys');
+  program.stop();
+});
+
+test('a program that is missing, or that stops, is reported in plain words, and started again next time', async () => {
+  await assert.rejects(toolProgram(['no-such-program-for-canueven']).tools(), /"no-such-program-for-canueven" was not found on this computer/);
+  const { program } = standIn('crash');
+  await program.tools();
+  await assert.rejects(program.call('ask', { question: 'x' }), /The Work IQ program stopped \(code 3\)/);
+  assert.equal(program.running(), false);
+  assert.equal((await program.tools()).length, 4, 'the next use starts it again');
+  const gone = new AbortController();
+  const waiting = standIn('ok').program.call('ask', { question: 'x' }, { signal: gone.signal });
+  gone.abort();
+  await assert.rejects(waiting, /cancelled/);
+});
+
+// ---- the rules, between the model and the program ------------------------------------------
+test('the model is told about "ask" only, with only a question to fill in', async () => {
+  const { program } = standIn();
+  const offered = await programLookUp(program, onlyAsk).offered();
+  assert.equal(offered.length, 1);
+  assert.equal(offered[0].name, 'ask');
+  assert.deepEqual(Object.keys(offered[0].parameters.properties), ['question']);
+  await assert.rejects(programLookUp(program, { ...onlyAsk, tools: ['search'] }).offered(), /no tool called "search"\. It offers: accept_eula, ask, list_agents, do-action/);
+});
+
+test('only the question is passed on; a tool that is not on the list never reaches the program', async () => {
+  const { program, calls } = standIn();
+  const lookUp = programLookUp(program, onlyAsk);
+  assert.equal(await lookUp.call('ask', { question: 'When is my next meeting?', fileUrls: ['https://contoso.example/x'], agentId: 'other', conversationId: 'c-9' }), MEETING);
+  assert.deepEqual(calls(), ['CALL ask {"question":"When is my next meeting?"}']);
+  for (const tool of ['do-action', 'accept_eula', 'list_agents', 'delete']) {
+    await assert.rejects(lookUp.call(tool, { url: 'me/sendMail' }), /stopped: the model asked for ".*", which is not on the list/);
+  }
+  // even if someone got a writing tool onto the list, it is not offered and not passed on
+  const loose = programLookUp(program, { ...onlyAsk, tools: ['ask', 'do-action', 'accept_eula'] });
+  assert.deepEqual((await loose.offered()).map((t) => t.name), ['ask']);
+  await assert.rejects(loose.call('do-action', {}), /not on the list/);
+  assert.equal(calls().length, 1, 'the program saw the one question and nothing else');
+  assert.equal(await lookUp.call('ask', { question: '   ' }), 'Nothing was looked up: the question was empty.');
+});
+
+test('licence terms are never accepted for the person: they are told what to run instead', async () => {
+  const { program, calls } = standIn('eula');
+  const lookUp = programLookUp(program, onlyAsk);
+  await assert.rejects(lookUp.call('ask', { question: 'When is my next meeting?' }), (e) => e.message === LICENCE_FIRST && e.stopped === true);
+  await assert.rejects(lookUp.check(), (e) => e.message === LICENCE_FIRST);
+  assert.match(LICENCE_FIRST, /npx -y @microsoft\/workiq accept-eula/);
+  assert.ok(calls().every((line) => !line.includes('accept_eula')), 'accept_eula was never called');
+});
+
+test('a failure at Work IQ is passed on as it is, and a very long answer is cut', async () => {
+  await assert.rejects(programLookUp(standIn('fail').program, onlyAsk).call('ask', { question: 'mail?' }),
+    /Work IQ could not answer\. It said: Authentication failed: no account is signed in\. Run "workiq auth login"\./);
+  const long = await programLookUp(standIn('long').program, onlyAsk).call('ask', { question: 'mail?' });
+  assert.ok(long.length < 6100 && long.endsWith('[The rest was cut off.]'));
+  await programLookUp(standIn('ok').program, onlyAsk).check();              // a working program passes the check
+});
+
+test('a request the model wrote out as text is read back', () => {
+  assert.deepEqual(readWrittenCall(WRITTEN('When?')), { name: 'ask', args: { question: 'When?' } });
+  assert.deepEqual(readWrittenCall('<{"name": "ask", "arguments": {"question": "When?"}}'), { name: 'ask', args: { question: 'When?' } });
+  assert.deepEqual(readWrittenCall('{"name":"ask","arguments":"{\\"question\\":\\"When?\\"}"}'), { name: 'ask', args: { question: 'When?' } });
+  assert.equal(readWrittenCall('Your next meeting is at 3.'), null);
+  assert.equal(readWrittenCall('{"name": "ask", "arguments": {"question": "When'), null);
+});
+
+// ---- a question, from the model's side -------------------------------------------------------
+const provider = () => openAiCompatible({ name: 'LM Studio', cloud: false, url: lmUrl, apiKey: '', wanted: '', maxTokens: 500, retryMs: 20 });
+const question = (text) => ({ system: 'Be brief.', history: [{ role: 'user', content: text }] });
+
+test('a work question is looked up through the program and answered from what came back', async () => {
+  reset('thinks');
+  const { program, calls } = standIn();
+  const seen = [];
+  const r = await provider().ask({ ...question('When is my next meeting?'), workIq: onlyAsk, lookUp: programLookUp(program, onlyAsk), onProgress: (p) => seen.push(p) });
+  assert.equal(r.message.content, `On the glasses: ${MEETING}`);
+  assert.equal(r.message.reasoning_content, 'This is about their calendar.');
+  assert.deepEqual(r.tools, { used: ['ask'], failed: [] });
+  assert.deepEqual(calls(), ['CALL ask {"question":"When is my next meeting?"}'], 'the file address and the other agent the model added were dropped');
+  // what LM Studio was sent: the ordinary chat request, with the one tool, and then the result
+  const [first, second] = lm.asked;
+  assert.equal(first.messages[0].content, `Be brief. ${WORK_IQ_SYSTEM}`);
+  assert.deepEqual(first.tools.map((t) => t.function.name), ['ask']);
+  assert.deepEqual(Object.keys(first.tools[0].function.parameters.properties), ['question']);
+  assert.deepEqual(second.messages.slice(-2).map((m) => m.role), ['assistant', 'tool']);
+  assert.equal(second.messages.at(-1).content, MEETING);
+  assert.equal(second.messages.at(-2).tool_calls[0].function.name, 'ask');
+  // the display: thinking, then "Asking Work IQ...", then the answer
+  assert.ok(seen.some((p) => /This is about their calendar\.\nAsking Work IQ\.\.\.$/.test(p.thinking) && p.answer === ''));
+  assert.equal(seen.at(-1).answer, `On the glasses: ${MEETING}`);
+});
+
+test('a general question is answered without a look-up', async () => {
+  reset();
+  const { program, calls } = standIn();
+  const r = await provider().ask({ ...question('What is the capital of France?'), workIq: onlyAsk, lookUp: programLookUp(program, onlyAsk) });
+  assert.equal(r.message.content, 'Paris.');
+  assert.deepEqual(r.tools.used, []);
+  assert.deepEqual(calls(), []);
+});
+
+test('a model that asks for a tool that writes is stopped, and the program never hears of it', async () => {
+  reset('forbidden');
+  const { program, calls } = standIn();
+  await assert.rejects(provider().ask({ ...question('Send a mail to Dana'), workIq: onlyAsk, lookUp: programLookUp(program, onlyAsk) }),
+    /stopped: the model asked for "do-action", which is not on the list/);
+  assert.deepEqual(calls(), []);
+  assert.equal(lm.asked.length, 1, 'nothing more was asked of the model either');
+});
+
+test('a model that writes its request out as text still gets its look-up', async () => {
+  reset('written');
+  const { program, calls } = standIn();
+  const seen = [];
+  const r = await provider().ask({ ...question('When is my next meeting?'), workIq: onlyAsk, lookUp: programLookUp(program, onlyAsk), onProgress: (p) => seen.push(p) });
+  assert.equal(r.message.content, `On the glasses: ${MEETING}`);
+  assert.deepEqual(r.tools.used, ['ask']);
+  assert.deepEqual(calls(), ['CALL ask {"question":"When is my next meeting?"}']);
+  assert.ok(seen.every((p) => !p.answer.includes('"name"')), 'the written-out request never showed on the display');
+});
+
+test(`one question makes at most ${MOST_LOOKUPS} look-ups`, async () => {
+  reset('greedy');
+  const { program, calls } = standIn();
+  const r = await provider().ask({ ...question('When is my next meeting?'), workIq: onlyAsk, lookUp: programLookUp(program, onlyAsk) });
+  assert.equal(r.message.content, 'Done after two look-ups.');
+  assert.equal(calls().length, MOST_LOOKUPS);
+  assert.equal(lm.asked.at(-1).tools, undefined, 'after that the model is not offered the tool again');
+});
+
+test('Work IQ without its program is refused, not answered some other way', async () => {
+  reset();
+  await assert.rejects(provider().ask({ ...question('When is my next meeting?'), workIq: onlyAsk }), /its program is not available/);
+  assert.equal(lm.asked.length, 0);
+});
+
+// ---- the real bridge ---------------------------------------------------------------------------
+function request(port, method, route, { headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: `localhost:${port}`, ...headers } }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => { const text = Buffer.concat(parts).toString(); let data = null; try { data = JSON.parse(text); } catch { /* not JSON */ } resolve({ status: res.statusCode, text, json: data }); });
+    });
+    r.on('error', reject);
+    r.end(body);
+  });
+}
+const json = { 'Content-Type': 'application/json' };
+const ask = (port, text, headers = {}) => request(port, 'POST', 'ask-text', { headers: { ...json, ...headers }, body: JSON.stringify({ text }) });
+const unset = { PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', STT_URL: '', STT_MODEL: '', STT_LANGUAGE: '', STT_CHINESE: '', FORGET_AFTER_MIN: '', WORK_IQ: '', WORK_IQ_VIA: '', WORK_IQ_CMD: '', WORK_IQ_SERVER: '', WORK_IQ_TOOLS: '' };
+async function startBridge(extra = {}, mode = 'ok') {
+  const port = await freePort();
+  const settingsFile = path.join(os.tmpdir(), `g2-workiq-program-test-${process.pid}-${port}.env`);
+  const log = path.join(os.tmpdir(), `g2-fake-workiq-bridge-${process.pid}-${port}.log`);
+  settingsFiles.push(settingsFile, log);
+  const child = spawn(process.execPath, [serverFile], {
+    env: { ...process.env, ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-program-')), PORT: String(port), HOST: '127.0.0.1',
+      BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', WORK_IQ_CMD: `"${process.execPath}" "${fixture}"`, FAKE_WORKIQ_MODE: mode, FAKE_WORKIQ_LOG: log, ...extra },
+  });
+  started.push(child);
+  const b = { port, child, settingsFile, log: '', calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : []) };
+  child.stdout.on('data', (d) => { b.log += d; });
+  child.stderr.on('data', (d) => { b.log += d; });
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, 'GET', 'health')).status === 200) return b; } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  throw new Error(`bridge did not start:\n${b.log}`);
+}
+
+test('the bridge, with the program: a work question is marked "(from Work IQ)", plain Wi-Fi is refused, nothing is printed', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program', LOG_TEXT: '1' });
+  const h = (await request(b.port, 'GET', 'health')).json;
+  assert.deepEqual(h.workIq, { on: true, via: 'program' });
+  assert.match(b.log, /WORK IQ:\s+on\..*Microsoft's Work IQ program/);
+
+  const work = await ask(b.port, 'When is my next meeting?');
+  assert.equal(work.status, 200);
+  assert.equal(work.json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
+  assert.equal(work.json.workIq, true);
+  const other = await ask(b.port, 'What is the capital of France?');
+  assert.equal(other.json.reply, 'Paris.\n(not from Work IQ)', 'an answer that was not looked up says so');
+  assert.equal(other.json.workIq, undefined);
+  assert.deepEqual(b.calls().filter((l) => l.startsWith('CALL')), ['CALL ask {"question":"When is my next meeting?"}']);
+  assert.ok(b.calls().every((l) => !l.startsWith('KEYS')), 'the bridge key and LM Studio token were not handed to the program');
+
+  const before = lm.asked.length;
+  const wifi = await ask(b.port, 'When is my next meeting?', { Host: `192.168.1.20:${b.port}` });
+  assert.match(wifi.json.reply, /only answers over an encrypted connection/);
+  assert.equal(lm.asked.length, before, 'the model was not asked');
+  assert.equal(b.calls().filter((l) => l.startsWith('CALL')).length, 1, 'and neither was Work IQ');
+
+  await sleep(100);
+  assert.doesNotMatch(b.log, /Budget review|Dana|next meeting/i, 'neither the question nor the answer is in the output, even with LOG_TEXT=1');
+  assert.match(b.log, /with Work IQ/);
+});
+
+test('Settings: the program is tried before anything is saved, and switching off stops it', async () => {
+  reset();
+  const refused = await startBridge({}, 'eula');
+  const no = await request(refused.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }) });
+  assert.equal(no.status, 400);
+  assert.equal(no.json.error, LICENCE_FIRST);
+  assert.equal(fs.existsSync(refused.settingsFile) ? fs.readFileSync(refused.settingsFile, 'utf8').includes('WORK_IQ') : false, false, 'nothing was saved');
+  assert.deepEqual((await request(refused.port, 'GET', 'health')).json.workIq, { on: false });
+  assert.ok(refused.calls().every((l) => !l.includes('accept_eula')));
+
+  const b = await startBridge();
+  const yes = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }) });
+  assert.equal(yes.status, 200, yes.text);
+  assert.deepEqual(yes.json.workIq, { on: true, via: 'program', server: 'workiq' });
+  const saved = fs.readFileSync(b.settingsFile, 'utf8');
+  assert.match(saved, /WORK_IQ=1/);
+  assert.match(saved, /WORK_IQ_VIA=program/);
+  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
+
+  const off = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: false }) });
+  assert.equal(off.status, 200);
+  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, 'Paris.', 'with it off, the model answers alone and is offered no tool');
+  assert.equal(lm.asked.at(-1).tools, undefined);
+});
+
+test('the bridge refuses to start with the program route and a cloud service or a tool that writes', () => {
+  const run = (extra) => spawnSync(process.execPath, [serverFile], {
+    env: { ...process.env, ...unset, SETTINGS_FILE: path.join(os.tmpdir(), `g2-workiq-program-none-${process.pid}.env`), DATA_DIR: os.tmpdir(), PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, WORK_IQ: '1', WORK_IQ_VIA: 'program', ...extra },
+    encoding: 'utf8', timeout: 20000,
+  });
+  assert.match(run({ PROVIDER: 'openai', OPENAI_API_KEY: 'k' }).stderr, /Refusing to start.*only works with LM Studio/s);
+  assert.match(run({ WORK_IQ_TOOLS: 'ask,do-action' }).stderr, /only reads/);
+  assert.match(run({ WORK_IQ_TOOLS: 'accept_eula' }).stderr, /only reads/);
+});

@@ -63,7 +63,7 @@ flowchart LR
 | Speech-to-text | Your computer, inside CanUEven | Turns the recording into text with a Whisper model. English and Mandarin. |
 | LM Studio | The same computer | Runs the AI model. CanUEven talks to it at `127.0.0.1:1234`, so LM Studio never has to be reachable from the network. |
 | Cloud model | The internet | Optional. Used only if you pick ChatGPT or Claude in Settings and add your own API key. |
-| Work IQ | Microsoft 365 | Optional. Lets LM Studio look up questions about your own work. Off unless you switch it on: see [Work IQ](#work-iq-questions-about-your-own-work). |
+| Work IQ | Microsoft 365 | Optional. Lets the model look up questions about your own work. Off unless you switch it on: see [Work IQ](#work-iq-questions-about-your-own-work). |
 
 What happens when you ask a question:
 
@@ -233,8 +233,8 @@ microphone, for trying speech without the real glasses.
 | --- | --- |
 | Where the answers come from | LM Studio on this computer (private), ChatGPT, or Claude |
 | Model | Any chat model downloaded in LM Studio. Choosing one loads it. |
-| LM Studio API token | Only if **Require Authentication** is on in LM Studio, which Work IQ needs |
-| Work IQ | Lets questions use your own work information in Microsoft 365, through LM Studio. Off unless you switch it on. |
+| LM Studio API token | Only if **Require Authentication** is on in LM Studio, which Work IQ through LM Studio needs |
+| Work IQ | Lets questions use your own work information in Microsoft 365, through Microsoft's Work IQ program or through LM Studio. Off unless you switch it on. |
 | The questions are spoken in | English or Mandarin, English only, Mandarin only |
 | Write Chinese in | Simplified or Traditional characters |
 | Show the model's thinking | Shows a thinking model's reasoning on the glasses while it works, then wipes it and leaves only the answer |
@@ -369,45 +369,64 @@ mail, calendar, meetings, files and chats. With it switched on, "When is my next
 meeting?" asked on the glasses can be looked up there. It is **off** unless you switch
 it on, and it needs your company's go-ahead first.
 
-> **Built, but not tried against real Work IQ.** That needs a company's Microsoft 365,
-> an administrator's consent and a sign-in. The switch and its rules were tested against
-> stand-ins. The setup steps, and what IT has to do, are in
+> **Built, but no real work question has been answered through it yet.** That needs a
+> company's Microsoft 365 and a sign-in. It was tested against Microsoft's real Work IQ
+> program up to the sign-in, and against stand-ins beyond that. The full steps are in
 > [docs/work-iq.md](docs/work-iq.md).
 
-How it works: Work IQ is added to **LM Studio** as a connected server, and you sign in
-to Microsoft there. CanUEven only tells LM Studio, for each question, that the model may
-use it. CanUEven never talks to Microsoft and never holds a Microsoft password or token.
+There are two ways to reach it, chosen in Settings. In both, the model runs on your
+computer and CanUEven never holds a Microsoft password or token.
 
-In short, once IT has enabled Work IQ:
+**The quick way: Microsoft's Work IQ program.** This is the program Microsoft publishes
+for GitHub Copilot and other AI apps. If Work IQ already answers you in GitHub Copilot,
+your company has it switched on, and this will most likely work without anyone setting
+anything up. The second line below tells you within a minute:
 
-1. In LM Studio, add Work IQ to `mcp.json`, sign in, and check that it answers in LM
-   Studio's own chat.
-2. In LM Studio's **Server Settings**, switch on **Require Authentication** and
-   **Allow calling servers from mcp.json**, and create an API token.
-3. Set up the encrypted connection for the phone: [From anywhere](#from-anywhere).
-4. In CanUEven's **Settings**, paste the token, tick **Let questions use Work IQ**,
-   confirm, and save. CanUEven asks LM Studio whether it is allowed and says what is
-   missing if not.
+1. In a terminal on the computer, run these two lines. The first accepts Microsoft's
+   licence terms for the program; the second signs you in the first time and prints an
+   answer.
+
+   ```
+   npx -y @microsoft/workiq accept-eula
+   npx -y @microsoft/workiq ask -q "When is my next meeting?"
+   ```
+
+2. In CanUEven's **Settings**, tick **Let questions use Work IQ**, confirm, leave
+   **Microsoft's Work IQ program on this computer** chosen, and save. CanUEven starts
+   the program and says what is missing if it cannot be used.
+3. Open **Try it** and ask "When is my next meeting?". This check stays on the computer:
+   no phone or glasses are needed.
+4. For the glasses, set up the encrypted connection ([From anywhere](#from-anywhere))
+   and scan the code on Home again.
 
 ![The Work IQ box in Settings, with what switching it on means](docs/app-workiq.png)
+
+**The other way: through LM Studio.** Work IQ is added to LM Studio's `mcp.json` and you
+sign in to Microsoft there. It needs an app registration from IT, two switches in LM
+Studio's Server Settings and an LM Studio API token:
+[docs/work-iq.md](docs/work-iq.md#the-other-way-through-lm-studio).
 
 What CanUEven enforces while it is on:
 
 - **Only with the model on your computer.** Never together with ChatGPT or Claude:
   choosing one switches Work IQ off.
 - **Read-only.** The model gets one tool, for asking. The tools that send mail or change
-  files cannot be offered.
+  files cannot be offered. With Microsoft's program, only the question is passed on, at
+  most two look-ups are made for one question, and the program's licence terms are never
+  accepted for you.
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
   saying why. Home offers only the encrypted ways in.
-- **Marked.** An answer that came from Work IQ ends with `(from Work IQ)`. Anything
-  without that line is the model's own words.
+- **Marked.** While Work IQ is on, every answer ends with `(from Work IQ)` if it was
+  looked up, or `(not from Work IQ)` if the model answered on its own. Only CanUEven
+  writes that line.
 - **Not kept by CanUEven**, and never printed in its output. Apps the AI builds never
   use it.
 
 What it cannot control: LM Studio writes the requests it receives to its own log files
-on the computer, so questions, and possibly what Work IQ returned, are kept there.
-Answers still pass through the Even app on the phone. And a model can misreport what
-Work IQ returned: check anything that matters in Outlook or Teams.
+on the computer. In testing, both the questions and what the look-up returned were found
+there in plain text. Answers still pass through the Even app on the phone. Microsoft's
+program is Microsoft's software and keeps its own sign-in. And a model can misreport
+what Work IQ returned: check anything that matters in Outlook or Teams.
 
 ## Where everything is kept
 
@@ -463,9 +482,12 @@ Outside the folder, and not under CanUEven's control:
 | A cloud key is refused | Paste it again in Settings. Check that the account has billing set up. |
 | Saving Work IQ: `LM Studio did not let CanUEven use Work IQ` | In LM Studio's Server Settings, switch on **Require Authentication** and **Allow calling servers from mcp.json**, and use a token that may use them. |
 | Saving Work IQ: `LM Studio asks for an API token` | Create a token in LM Studio (**Manage Tokens**) and paste it in Settings. |
+| Saving Work IQ: `Work IQ's licence terms have not been accepted on this computer` | In a terminal, run `npx -y @microsoft/workiq accept-eula`, then save again. |
+| Saving Work IQ: `Could not start the Work IQ program` | It needs Node.js: install the LTS version from nodejs.org and start CanUEven again. The first start also needs the internet, to download the program. |
+| A work question gets `Work IQ could not answer. It said: ...` | The words after "It said" are Microsoft's. For a sign-in problem, run `npx -y @microsoft/workiq auth login` in a terminal. |
 | Glasses: `Work IQ is on, so this computer only answers over an encrypted connection` | Set up [From anywhere](#from-anywhere), then scan the code on Home again. |
-| A work question is answered without `(from Work IQ)` | The model did not look it up. Choose a model that LM Studio marks as trained for tool use, and check that Work IQ answers in LM Studio's own chat. |
-| Glasses: `The model tried to use Work IQ but wrote the request out as text` | That model does not handle tools well. Choose another one in Settings. |
+| A work question ends with `(not from Work IQ)` | The model did not look it up, so the answer is a guess. Ask again in other words, or choose a model that handles tools well (Qwen3 did in testing). |
+| Glasses: `The model tried to use Work IQ but wrote the request out as text` | Through LM Studio, that model does not handle tools well: choose another one in Settings, or use Microsoft's Work IQ program, where CanUEven reads such a request back. |
 | Answers are slow | Use a smaller model. The first question after a model loads is the slowest. |
 | Mandarin is heard as English, or the other way round | Choose a single language in Settings. |
 
@@ -542,10 +564,16 @@ Tested on Dec 11 and 14, 2026, on Linux, with LM Studio's real server, three rea
   controls text it was asked for but broke the score display, which is why there is an
   Undo. Each build took 10 to 14 minutes on this computer, which has no graphics chip.
   Gemma 3 1B returned a page that was not a game. Cloud models were not tried.
-- **86 automated checks** (`npm test` in `bridge`): access needs the key, settings and
+- **104 automated checks** (`npm test` in `bridge`): access needs the key, settings and
   apps are reachable only from the computer itself, nothing is logged, internet
   addresses are refused, the cloud option never reveals the API key, a built app is
-  served locked down and never with the bridge key, and the Work IQ rules hold.
+  served locked down and never with the bridge key, and the Work IQ rules hold on both
+  routes (34 of the checks).
+- **Microsoft's real Work IQ program, up to the sign-in.** CanUEven started the real
+  program (version 1.0.1), listed its tools and offered the model only the one that
+  asks. The computer was not signed in to Microsoft and the licence terms had not been
+  accepted, so the program refused; CanUEven passed that on with the line to run,
+  saved nothing, and did not accept the terms itself.
 
 Checked only with stand-ins:
 
@@ -558,20 +586,25 @@ Checked only with stand-ins:
   the computer at all, the app still started, said what was missing, and answered
   questions once OpenAI was chosen in Settings (again with a stand-in).
 
-- **Work IQ.** Its rules were checked against a stand-in that answers the way LM
-  Studio's documentation describes. A real LM Studio that had not been set up for it
-  refused the switch at once, with the message naming the two settings to turn on, and
-  nothing was saved. Two real models were also given a stand-in look-up tool: Qwen3
-  1.7B looked up the work questions and left the general one alone, four out of four;
-  Qwen2.5 Coder 7B wrote the look-up out as text, which CanUEven now answers with a
-  message to choose another model.
+- **Work IQ beyond the sign-in.** A stand-in that repeats the real program's start-up
+  answer, tool list and licence refusal returned made-up work information. Through a
+  real bridge and a real LM Studio, Qwen3 1.7B looked up two English work questions and
+  a Mandarin one, answered from what came back (the Mandarin one in Mandarin), and left
+  "What is the capital of France?" alone: four out of four. Qwen2.5 Coder 7B looked up
+  the first work question correctly, then answered "Do I have any unread mail?" from
+  imagination without a look-up, which is why every answer now says whether it was
+  looked up. The LM Studio way was checked against a stand-in that answers the way LM
+  Studio's documentation describes; a real LM Studio that had not been set up for it
+  refused the switch at once, naming the two settings to turn on, and nothing was
+  saved.
 
 Not tested, because it needs things that weren't available:
 
 - Real G2 glasses and the real Even app on a phone.
-- Real Work IQ: it needs a company's Microsoft 365, an administrator's consent and a
-  sign-in. LM Studio's permission for connected servers can only be switched on in its
-  desktop app, so that side was not tried either.
+- A Microsoft sign-in and a real work question answered by the real Work IQ: that
+  takes an account in a company that has Work IQ. Microsoft's program was run on Linux,
+  not on a real Mac or Windows PC. LM Studio's permission for connected servers can
+  only be switched on in its desktop app, so that side was not tried either.
 - LM Studio's desktop app on a Mac or Windows (the test used the same server without
   its window).
 - A real Tailscale network.
@@ -587,8 +620,10 @@ Not tested, because it needs things that weren't available:
    small set of commands an app can use to put text on the glasses and react to the
    touchpad, so that a built timer, checklist or quiz works on the glasses themselves.
    That needs real glasses to test against.
-4. **Work IQ against a real Microsoft 365.** The switch is built; the first real try
-   has to happen with IT: [docs/work-iq.md](docs/work-iq.md).
+4. **Work IQ against a real Microsoft 365.** The switch is built; the first real work
+   question still has to be asked by someone whose company has Work IQ. The quick way
+   takes two lines in a terminal and a tick in Settings:
+   [Work IQ](#work-iq-questions-about-your-own-work).
 5. **A shared, hosted computer.** One machine that runs LM Studio, CanUEven and Work IQ
    for several people needs a sign-in for each person first. The conditions are in
    [docs/security.md](docs/security.md).

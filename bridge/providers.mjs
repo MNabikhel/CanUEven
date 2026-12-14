@@ -7,16 +7,18 @@
 // Each provider offers:
 //   name, cloud                     for the status lines
 //   model()                         -> { id, loaded, note }, or throws a message a person can act on
-//   ask({ system, history, onProgress, cancel, most, timeoutMs, effort, workIq })
+//   ask({ system, history, onProgress, cancel, most, timeoutMs, effort, workIq, lookUp })
 //                                   most: the longest reply in tokens, for this request only
-//                                   workIq: { server, tools } lets the model look things up in Work IQ
-//                                   for this question (LM Studio only; see workiq.mjs)
+//                                   workIq: lets the model look things up in Work IQ for this
+//                                   question (LM Studio only; see workiq.mjs). With
+//                                   workIq.via "program", lookUp does the looking up.
 //                                   -> { message: { content, reasoning_content }, model, tools }
 //   checkWorkIq(workIq)             does LM Studio let this bridge use Work IQ? (LM Studio only)
 //   load()                          get the model into memory (local only)
 //   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
-import { pickModel, chatModels, readChatStream, isLocalUrl } from './lib.mjs';
-import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, WROTE_IT_OUT } from './workiq.mjs';
+import { pickModel, chatModels, readChatStream, splitReply, isLocalUrl } from './lib.mjs';
+import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
+  WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS } from './workiq.mjs';
 
 const MINUTE = 60000;
 
@@ -114,10 +116,15 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // this bridge started, and a 5xx from the local server is tried once more after a moment.
   let loadingNow = null;
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null }) {
     if (loadingNow) await loadingNow.catch(() => {});
     const { id } = await model();
-    if (workIq && !cloud) return askWithWorkIq({ id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq });
+    if (workIq && !cloud) {
+      const more = { id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq };
+      if (workIq.via !== 'program') return askWithWorkIq(more);
+      if (!lookUp) throw new Error('Work IQ is on, but its program is not available.');
+      return askWithLookUps({ ...more, lookUp });
+    }
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most)),
@@ -172,6 +179,61 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (e.lmStudio) throw new Error(workIqProblem(200, JSON.stringify({ error: e.lmStudio }), workIq));
       throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : 'The model server stopped in the middle of its reply.');
     }
+  }
+
+  // ---- Work IQ through Microsoft's own program (see workiq.mjs) ----
+  // The model is told about the look-up tool in the ordinary chat request. When it asks for a
+  // look-up, this bridge has the program do it and gives the model what came back. The model
+  // never reaches the program itself: every request passes lookUp.call, which holds the rules.
+  async function askWithLookUps({ id, system, history, onProgress, cancel, most, timeoutMs, lookUp }) {
+    const tools = (await lookUp.offered()).map((fn) => ({ type: 'function', function: fn }));
+    const messages = [{ role: 'system', content: `${system} ${WORK_IQ_SYSTEM}` }, ...history];
+    const used = [];
+    let thought = '';
+    const show = (p) => onProgress?.({
+      thinking: [thought, p.thinking].filter(Boolean).join('\n'),
+      answer: /^\W{0,12}(?:(?:tool_call|json)\W{0,6})?\{/.test(p.answer.trim()) ? '' : p.answer,   // a request being written out is not an answer
+    });
+    for (let round = 0; round < MOST_LOOKUPS + 2; round++) {
+      const mayLookUp = used.length < MOST_LOOKUPS;
+      const data = { ...body(id, messages, true, most), ...(mayLookUp ? { tools } : {}) };
+      const send = () => call(`${url}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }, timeoutMs, cancel);
+      let r = await send();
+      if (r.status >= 500) {                                             // the model was being swapped: once more, as above
+        await r.arrayBuffer().catch(() => {});
+        await new Promise((done) => setTimeout(done, retryMs));
+        r = await send();
+      }
+      if (!r.ok) throw new Error(await problem(r));
+      let got;
+      try {
+        got = (r.headers.get('content-type') || '').includes('text/event-stream')
+          ? await readChatStream(r.body, show) : (await r.json()).choices?.[0]?.message ?? {};
+      } catch (e) {
+        throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : 'The model server stopped in the middle of its reply.');
+      }
+      const said = splitReply(got.content ?? '', got.reasoning_content ?? '');
+      thought = [thought, said.thinking].filter(Boolean).join('\n');
+      let asked = (got.tool_calls ?? []).map((c) => ({ id: c.id, name: c.function?.name ?? c.name, text: c.function?.arguments ?? c.arguments ?? '' }));
+      const written = !asked.length && mayLookUp ? readWrittenCall(said.answer) : null;   // some models write the request out as text
+      if (written) asked = [{ id: '', name: written.name, text: JSON.stringify(written.args) }];
+      if (!asked.length) {
+        if (writtenToolCall(said.answer)) throw new Error(WROTE_IT_OUT);
+        return { message: { content: said.answer, reasoning_content: thought }, model: id, tools: { used, failed: [] } };
+      }
+      const now = asked.slice(0, MOST_LOOKUPS - used.length).map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
+      messages.push({ role: 'assistant', content: written ? '' : said.answer,
+        tool_calls: now.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.text || '{}' } })) });
+      for (const c of now) {
+        let args = null;
+        try { args = JSON.parse(c.text || '{}'); } catch { /* told to the model below */ }
+        onProgress?.({ thinking: [thought, 'Asking Work IQ...'].filter(Boolean).join('\n'), answer: '' });
+        const found = args ? await lookUp.call(c.name, args, { signal: cancel }) : 'Nothing was looked up: the request could not be read.';
+        if (args) used.push(c.name);
+        messages.push({ role: 'tool', tool_call_id: c.id, content: found });
+      }
+    }
+    throw new Error('The model kept asking Work IQ without answering. Try the question again, or choose another model in Settings.');
   }
 
   /** Ask LM Studio for one word with Work IQ allowed. Throws what to do if LM Studio refuses. */

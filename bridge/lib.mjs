@@ -208,6 +208,7 @@ export function cleanReply(message) {
 export async function readChatStream(body, onProgress) {
   const decoder = new TextDecoder();
   let buffer = '', content = '', reasoning = '';
+  const calls = [];                          // tool requests, which arrive in pieces: [{ id, name, arguments }]
   const line = (l) => {
     if (!l.startsWith('data:')) return;
     const data = l.slice(5).trim();
@@ -215,6 +216,12 @@ export async function readChatStream(body, onProgress) {
     let delta;
     try { delta = JSON.parse(data).choices?.[0]?.delta; } catch { return; }
     if (!delta) return;
+    for (const piece of Array.isArray(delta.tool_calls) ? delta.tool_calls : []) {
+      const call = calls[piece.index ?? 0] ??= { id: '', name: '', arguments: '' };
+      call.id ||= piece.id ?? '';
+      call.name += piece.function?.name ?? '';
+      call.arguments += piece.function?.arguments ?? '';
+    }
     const before = content.length + reasoning.length;
     content += delta.content ?? '';
     reasoning += delta.reasoning_content ?? delta.reasoning ?? '';
@@ -227,7 +234,8 @@ export async function readChatStream(body, onProgress) {
     lines.forEach((l) => line(l.trimEnd()));
   }
   line(buffer.trimEnd());
-  return { content, reasoning_content: reasoning };
+  const asked = calls.filter((c) => c?.name);
+  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}) };
 }
 
 /** This PC's addresses on its networks, with the name of each connection. */

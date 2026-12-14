@@ -20,10 +20,12 @@ using your API key. Audio still never leaves the computer.
 
 With Work IQ (off unless switched on in Settings, and never together with the cloud
 option), step 4 gains a side trip: when the model decides a question is about the
-wearer's work, LM Studio sends a look-up to Microsoft's Work IQ service, using the
-Microsoft sign-in that LM Studio holds, and the model writes its answer from what comes
-back. Step 5 then carries company information, so CanUEven sends it to another device
-only over an encrypted connection. Details and setup: [work-iq.md](work-iq.md).
+wearer's work, a look-up goes to Microsoft's Work IQ service, and the model writes its
+answer from what comes back. The look-up is sent either by Microsoft's own Work IQ
+program, which CanUEven starts on the computer, or by LM Studio; whichever sends it
+holds the Microsoft sign-in. Step 5 then carries company information, so CanUEven sends
+it to another device only over an encrypted connection. Details and setup:
+[work-iq.md](work-iq.md).
 
 ## What CanUEven guarantees
 
@@ -73,12 +75,15 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
 - **Work IQ stays inside its rules.** It is off unless switched on with a tick that
   says the company allows it. It cannot be on together with a cloud service, or with an
   LM Studio on another computer. The model is offered only the tool that asks; the Work
-  IQ tools that create, change, delete or send cannot be offered, and a question is
-  stopped if LM Studio reports the use of any tool that is not on the list. While it is
-  on, a device on plain Wi-Fi gets no answers, Home offers only the encrypted ways in,
-  questions and answers are never printed (even with `LOG_TEXT=1`), LM Studio is told
-  not to store the conversation, and apps the AI builds never use it. CanUEven holds no
-  Microsoft password, token or ID at any point.
+  IQ tools that create, change, delete or send cannot be offered, and neither can the
+  one that accepts Microsoft's licence terms. A request for any tool that is not on the
+  list is refused (with Microsoft's program) or stops the question (through LM Studio).
+  With Microsoft's program, only the question is handed over, at most two look-ups are
+  made for one question, and the program is started without CanUEven's own keys. While
+  Work IQ is on, a device on plain Wi-Fi gets no answers, Home offers only the encrypted
+  ways in, questions and answers are never printed (even with `LOG_TEXT=1`), and apps
+  the AI builds never use it. Through LM Studio, LM Studio is also told not to store
+  the conversation. CanUEven holds no Microsoft password, token or ID at any point.
 - **Limits.** Recordings stop after 30 seconds, uploads over 2 MB are refused, and a
   question whose phone has gone away is cancelled at the model.
 
@@ -118,10 +123,19 @@ faces the network, to build the phone's address. That lookup sends nothing.)
   `.lmstudio` folder): during testing, questions were found there in plain text, and
   some answers. Nothing in them leaves the computer, but they are kept until someone
   deletes them, so "nothing is kept" above is true of CanUEven and not of LM Studio.
-  With Work IQ on, what Work IQ returned may be in those files too.
+  With Work IQ on, what Work IQ returned is in those files too: in a test with made-up
+  answers, both the questions and the look-up results were found there in plain text.
+- **Microsoft's Work IQ program**, if that way is chosen. It is Microsoft's software,
+  fetched from the npm registry by `npx` each time a newer version is out, so this
+  project does not fix which version runs. It holds the Microsoft sign-in, talks to
+  Microsoft's service, and keeps its own files in a `.work-iq-cli` folder in your user
+  folder. What it stores and sends is covered by Microsoft's terms, not by this
+  project. CanUEven hands it the question and reads back the answer.
 - **What a model makes of Work IQ.** A model can answer a work question without looking
-  it up, or misreport what came back. An answer that used Work IQ ends with
-  `(from Work IQ)`; that line says a look-up happened, not that the summary is right.
+  it up, or misreport what came back. While Work IQ is on, every answer ends with
+  `(from Work IQ)` or `(not from Work IQ)`. The first says a look-up happened, not that
+  the summary is right; the second says the answer is the model's own and, for a work
+  question, a guess.
 
 ## Before any company data is involved
 
@@ -139,18 +153,22 @@ Enforced by the app while Work IQ is on:
 
 To arrange before switching it on:
 
-1. **IT approval** of Work IQ for this use, and the tenant setup in
-   [work-iq.md](work-iq.md). Ask for the permission to ask questions only
-   (`WorkIQAgent.Ask`), not the permission to act (`WorkIQ.Act`), so that sending mail
-   or changing files is impossible even if every other safeguard failed.
+1. **Your company's agreement** to Work IQ for this use. If Work IQ already answers you
+   in another app, Microsoft's program will most likely work here without anyone
+   setting anything up. That shows it is possible, not that it is allowed: here the
+   answers pass through a local model, LM Studio's log files and the Even app. For the
+   LM Studio way, IT also has to do the tenant setup in [work-iq.md](work-iq.md); ask
+   for the permission to ask questions only (`WorkIQAgent.Ask`), not the permission to
+   act (`WorkIQ.Act`), so that sending mail or changing files is impossible even if
+   every other safeguard failed.
 2. **IT approval of the Even app and glasses** for company information, or use of
    Even's enterprise offering if it has one that fits. This is the one part of the
    path this project cannot inspect.
-3. **LM Studio locked down.** "Serve on Local Network" off and "Require Authentication"
-   on, with the token saved in CanUEven's Settings. Decide what to do about LM Studio's
-   log files (see above).
+3. **LM Studio locked down.** "Serve on Local Network" off. For the LM Studio way,
+   "Require Authentication" on as well, with the token saved in CanUEven's Settings.
+   Decide what to do about LM Studio's log files (see above).
 4. **One person, one bridge.** Work IQ acts with the permissions of the person who
-   signed in to LM Studio. A shared computer signed in as one person would let everyone
+   signed in to Microsoft on that computer. A shared computer signed in as one person would let everyone
    who reaches that bridge ask about that person's mail, files and meetings. Until the
    bridge has its own sign-in for each person, run a separate bridge per person, each
    with its own bridge key and its own Microsoft sign-in.

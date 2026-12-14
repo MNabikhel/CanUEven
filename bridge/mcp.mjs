@@ -1,0 +1,124 @@
+// Starts a program that offers tools over standard input and output (an "MCP server", the
+// way GitHub Copilot and other AI apps start Microsoft's Work IQ program) and talks to it.
+//
+// Only what Work IQ needs: start it, ask which tools it has, call one, stop it. The program
+// is started without a shell wherever that is possible, and nothing a person or a model
+// said is ever put on its command line: questions go to it as data, on standard input.
+import { spawn } from 'node:child_process';
+import readline from 'node:readline';
+
+// CanUEven's own secrets are not handed to the program it starts.
+const KEPT_BACK = /^(BRIDGE_TOKEN|LLM_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|STT_API_KEY)$/;
+
+/** command: [program, ...arguments]. Nothing is started until the first use.
+ *  Returns { tools(), call(name, args, { timeoutMs, signal, onNote }), stop(), running() }. */
+export function toolProgram(command, { startMs = 300000, env = process.env } = {}) {
+  let child = null, starting = null, listed = null, nextId = 1, lastWords = '';
+  const waiting = new Map();                 // request id -> { resolve, reject, onNote }
+  const shown = command.join(' ');
+
+  const failAll = (error) => { for (const w of waiting.values()) w.reject(error); waiting.clear(); };
+  const write = (message) => { try { child?.stdin.write(JSON.stringify(message) + '\n'); } catch { /* it has gone; the exit is reported */ } };
+
+  function incoming(line) {
+    let m;
+    try { m = JSON.parse(line); } catch { return; }                       // not for us: a program may print other lines
+    if (m.id !== undefined && m.method) {                                 // the program asks us for something: we offer nothing
+      return write({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'not supported' } });
+    }
+    if (m.id !== undefined && waiting.has(m.id)) {
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      return m.error ? w.reject(new Error(String(m.error.message ?? 'the program reported an error'))) : w.resolve(m.result);
+    }
+    if (m.method === 'notifications/progress') {                          // "searching mail...", while a call runs
+      const w = [...waiting.values()].find((x) => x.token === m.params?.progressToken);
+      if (m.params?.message) w?.onNote?.(String(m.params.message));
+    }
+  }
+
+  function request(method, params, { timeoutMs = 60000, signal = null, onNote = null } = {}) {
+    return new Promise((resolve, reject) => {
+      if (!child) return reject(new Error('The Work IQ program is not running.'));
+      const id = nextId++, token = `p${id}`;
+      const done = (settle) => (value) => { clearTimeout(timer); signal?.removeEventListener('abort', gone); waiting.delete(id); settle(value); };
+      const gone = () => { write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: id } }); done(reject)(new Error('The question was cancelled.')); };
+      const timer = setTimeout(() => done(reject)(Object.assign(new Error('The Work IQ program took too long to answer.'), { slow: true })), timeoutMs);
+      if (signal?.aborted) return gone();
+      signal?.addEventListener('abort', gone, { once: true });
+      waiting.set(id, { resolve: done(resolve), reject: done(reject), onNote, token });
+      write({ jsonrpc: '2.0', id, method, params: onNote ? { ...params, _meta: { progressToken: token } } : params });
+    });
+  }
+
+  function start() {
+    if (child) return Promise.resolve();
+    if (starting) return starting;
+    starting = (async () => {
+      const [program, ...args] = command;
+      const clean = Object.fromEntries(Object.entries(env).filter(([name]) => !KEPT_BACK.test(name)));
+      // Windows starts "npx" and other .cmd files only through its command shell. The line is fixed text from the settings.
+      const viaShell = process.platform === 'win32' && !/\.exe$/i.test(program);
+      let proc;
+      try {
+        proc = viaShell
+          ? spawn(command.join(' '), { shell: true, windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] })
+          : spawn(program, args, { windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] });
+      } catch (e) { throw new Error(`Could not start the Work IQ program (${shown}): ${e.message}`); }
+      lastWords = '';
+      proc.stderr.on('data', (c) => { lastWords = (lastWords + c).slice(-600); });
+      proc.stdin.on('error', () => {});
+      readline.createInterface({ input: proc.stdout }).on('line', incoming);
+      const ended = new Promise((_, reject) => {
+        proc.once('error', (e) => reject(new Error(e.code === 'ENOENT'
+          ? `Could not start the Work IQ program: "${program}" was not found on this computer. It needs Node.js (nodejs.org).`
+          : `Could not start the Work IQ program (${shown}): ${e.message}`)));
+        proc.once('exit', (code) => reject(new Error(`The Work IQ program stopped${code ? ` (code ${code})` : ''}. ${said()}`.trim())));
+      });
+      ended.catch((e) => { if (child === proc) { child = null; listed = null; } failAll(e); });
+      child = proc;
+      try {
+        await Promise.race([ended, request('initialize', {
+          protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'CanUEven', version: '1' },
+        }, { timeoutMs: startMs })]);
+        write({ jsonrpc: '2.0', method: 'notifications/initialized' });
+      } catch (e) {
+        stopNow(proc);
+        throw e.slow ? new Error('The Work IQ program did not start in time. The first start downloads it, which needs the internet and can take a few minutes. Try again.') : e;
+      }
+    })().finally(() => { starting = null; });
+    return starting;
+  }
+
+  /** The last thing the program printed as an error, in one line, for a message a person reads. */
+  function said() {
+    const text = lastWords.replace(/\s+/g, ' ').trim();
+    return text ? `It said: ${text.slice(-300)}` : '';
+  }
+
+  function stopNow(proc = child) {
+    if (!proc) return;
+    if (proc === child) { child = null; listed = null; }
+    try { proc.stdin.end(); } catch { /* gone already */ }
+    setTimeout(() => { try { proc.kill(); } catch { /* gone already */ } }, 500).unref();
+  }
+
+  return {
+    /** The tools the program offers: [{ name, description, inputSchema, annotations }]. */
+    async tools() {
+      await start();
+      listed ??= (await request('tools/list', {}, { timeoutMs: 60000 })).tools ?? [];
+      return listed;
+    },
+    /** Call one tool. Resolves to { text, failed }: what it answered, and whether it reported a failure. */
+    async call(name, args, { timeoutMs = 180000, signal = null, onNote = null } = {}) {
+      await start();
+      const r = await request('tools/call', { name, arguments: args }, { timeoutMs, signal, onNote });
+      const text = (r?.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n').trim();
+      return { text, failed: r?.isError === true };
+    },
+    stop: () => { failAll(new Error('The Work IQ program was stopped.')); stopNow(); },
+    running: () => Boolean(child),
+    shown,
+  };
+}

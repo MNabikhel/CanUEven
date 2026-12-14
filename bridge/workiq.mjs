@@ -1,10 +1,15 @@
 // Work IQ: questions about the wearer's own work (their mail, calendar, meetings, files and
 // chats in Microsoft 365), looked up through Microsoft's Work IQ server.
 //
-// CanUEven does not talk to Microsoft. LM Studio does: Work IQ is added to LM Studio's
-// mcp.json and the person signs in to Microsoft there. For each question this bridge only
-// tells LM Studio that the model may use that one server, and which of its tools. No
-// Microsoft password, token or ID is ever held, seen or saved by this bridge.
+// CanUEven does not talk to Microsoft, and never holds, sees or saves a Microsoft password,
+// token or ID. There are two ways to reach Work IQ (WORK_IQ_VIA):
+//   program   CanUEven starts Microsoft's own Work IQ program on this computer, the same one
+//             GitHub Copilot starts ("npx -y @microsoft/workiq mcp"). That program signs in
+//             to Microsoft and keeps the sign-in. CanUEven hands it the question the model
+//             wants looked up and gives the model what comes back.
+//   lmstudio  Work IQ is in LM Studio's mcp.json and the person signs in to Microsoft there.
+//             For each question this bridge only tells LM Studio that the model may use that
+//             one server, and which of its tools.
 //
 // The rules. Each is enforced in code, here or in server.mjs, and has a test:
 //   - Off unless it is switched on in the settings (WORK_IQ=1).
@@ -12,16 +17,25 @@
 //     on this same computer.
 //   - Read-only: the model is offered only the tools on a short list (default: "ask").
 //     The Work IQ tools that change things cannot be put on that list, and a question is
-//     stopped if LM Studio reports the use of any tool that is not on it.
+//     stopped if the model uses, or LM Studio reports the use of, any tool that is not on it.
+//   - With the program: only the question is passed on (no file addresses, no other agent),
+//     at most two look-ups per question, and the licence terms are never accepted for you.
 //   - LM Studio is told not to keep the conversation ("store": false).
 //   - Apps the AI builds never use it.
 //   - With it on, answers go to another device only over an encrypted connection, and
 //     questions and answers are never printed in the bridge's output (server.mjs).
-import { splitReply, isLoopbackAddress } from './lib.mjs';
+import { splitReply, isLoopbackAddress, parseCommand } from './lib.mjs';
 
-/** Work IQ's own tools that create, change, delete or send. CanUEven never offers them. */
-export const WRITE_TOOLS = ['create_entity', 'update_entity', 'delete_entity', 'do_action'];
+/** Work IQ's own tools that create, change, delete or send, under the names its online server
+ *  and its program give them, and the one that accepts licence terms. CanUEven never offers them. */
+export const WRITE_TOOLS = ['create_entity', 'update_entity', 'delete_entity', 'do_action',
+  'create', 'update', 'delete', 'do-action', 'accept_eula'];
 const NAME = /^[A-Za-z0-9][\w.-]{0,59}$/;
+
+/** How Microsoft documents starting its Work IQ program for an AI app. */
+export const WORK_IQ_PROGRAM = ['npx', '-y', '@microsoft/workiq', 'mcp'];
+/** The most look-ups one question may make. Each one is billed to the company. */
+export const MOST_LOOKUPS = 2;
 
 /** Added to the model's instructions when Work IQ may be used. */
 export const WORK_IQ_SYSTEM = "You can look up the user's own work information (their mail, calendar, meetings, files and chats) "
@@ -32,7 +46,8 @@ export const WORK_IQ_SYSTEM = "You can look up the user's own work information (
 export const NEEDS_ENCRYPTION = 'Work IQ is on, so this computer only answers over an encrypted connection. '
   + 'In CanUEven on the computer, open Home and scan the code again.';
 
-/** The Work IQ settings, checked. Returns null when it is off, or { server, tools }.
+/** The Work IQ settings, checked. Returns null when it is off, or
+ *  { via: 'lmstudio', server, tools } or { via: 'program', command, tools }.
  *  Throws a sentence a person can act on. */
 export function workIqConfig(env, { cloud, llmUrl }) {
   if (env.WORK_IQ !== '1') return null;
@@ -46,15 +61,93 @@ export function workIqConfig(env, { cloud, llmUrl }) {
     throw new Error(`WORK_IQ=1 needs LM Studio on this same computer, and LLM_URL is ${llmUrl}.\n`
       + 'Company information would cross the network unencrypted on its way to the model.');
   }
-  const server = (env.WORK_IQ_SERVER || 'workiq').trim();
-  if (!NAME.test(server)) throw new Error(`WORK_IQ_SERVER is "${server}". Use the name Work IQ has in LM Studio's mcp.json, for example workiq.`);
+  const via = (env.WORK_IQ_VIA || 'lmstudio').trim().toLowerCase();
+  if (via !== 'lmstudio' && via !== 'program') throw new Error(`WORK_IQ_VIA is "${env.WORK_IQ_VIA}". Use "program" or "lmstudio".`);
   const tools = [...new Set((env.WORK_IQ_TOOLS || 'ask').split(/[\s,]+/).filter(Boolean))];
   if (!tools.length) throw new Error('WORK_IQ_TOOLS is empty. Leave it out to use the usual tool, "ask".');
   for (const tool of tools) {
     if (!NAME.test(tool)) throw new Error(`WORK_IQ_TOOLS has "${tool}", which is not a tool name.`);
     if (WRITE_TOOLS.includes(tool)) throw new Error(`WORK_IQ_TOOLS has "${tool}", a tool that changes things in Microsoft 365. CanUEven only reads.`);
   }
-  return { server, tools };
+  if (via === 'program') {
+    const command = env.WORK_IQ_CMD ? parseCommand(env.WORK_IQ_CMD) : WORK_IQ_PROGRAM;
+    if (!command.length) throw new Error('WORK_IQ_CMD is empty. Leave it out to use Microsoft\'s usual command.');
+    return { via, command, tools };
+  }
+  const server = (env.WORK_IQ_SERVER || 'workiq').trim();
+  if (!NAME.test(server)) throw new Error(`WORK_IQ_SERVER is "${server}". Use the name Work IQ has in LM Studio's mcp.json, for example workiq.`);
+  return { via, server, tools };
+}
+
+// ---- with Microsoft's Work IQ program (WORK_IQ_VIA=program) ---------------------------
+// What the real program (@microsoft/workiq 1.0.1) answered on Dec 14, 2026 on a computer
+// where its licence terms had not been accepted: an error whose text asks for "accept_eula".
+const NO_LICENCE = /accept the EULA|accept_eula/i;
+const LICENCE_NOTE = /\n*-{3,}\s*\*{0,2}Important:?\*{0,2}:? Continued usage of this tool constitutes acceptance[^\n]*\n*/gi;
+export const LICENCE_FIRST = "Work IQ's licence terms have not been accepted on this computer. Open a terminal there and run: "
+  + 'npx -y @microsoft/workiq accept-eula';
+/** The longest look-up result handed to the model, in characters. Small models have little room. */
+const MOST_RESULT = 6000;
+
+/** What the model is told about a tool. For "ask", only the question: the real tool also takes
+ *  file addresses, a conversation and another agent, and none of those is the model's to choose. */
+function described(tool) {
+  if (tool.name === 'ask') {
+    return { name: 'ask', description: "Look something up in the user's own work information in Microsoft 365: their mail, calendar, meetings, files and chats. Returns the answer as text.",
+      parameters: { type: 'object', properties: { question: { type: 'string', description: 'The question, in plain words' } }, required: ['question'] } };
+  }
+  return { name: tool.name, description: String(tool.description ?? '').slice(0, 600), parameters: tool.inputSchema ?? { type: 'object', properties: {} } };
+}
+
+/** The look-ups a question may make through the program. program: from mcp.mjs.
+ *  offered()  -> the tools to tell the model about; only those on the list, and none marked as destructive
+ *  call(name, args, { signal, onNote }) -> the text that came back; throws what to do if it failed
+ *  check()    -> throws what to do if the program cannot be used as it is */
+export function programLookUp(program, workIq) {
+  const allowed = (name) => workIq.tools.includes(name) && !WRITE_TOOLS.includes(name);
+  async function offered() {
+    const all = await program.tools();
+    const mine = all.filter((t) => allowed(t.name) && t.annotations?.destructiveHint !== true);
+    if (!mine.length) {
+      throw new Error(`The Work IQ program has no tool called "${workIq.tools.join('" or "')}". It offers: ${all.map((t) => t.name).join(', ') || 'nothing'}.`);
+    }
+    return mine.map(described);
+  }
+  async function call(name, args, options = {}) {
+    if (!allowed(name)) throw Object.assign(new Error(`The question was stopped: the model asked for "${name}", which is not on the list of Work IQ tools it may use.`), { stopped: true });
+    const sent = name === 'ask' ? { question: String(args?.question ?? '').slice(0, 2000) } : (args ?? {});
+    if (name === 'ask' && !sent.question.trim()) return 'Nothing was looked up: the question was empty.';
+    const { text, failed } = await program.call(name, sent, options);
+    if (failed) {
+      if (NO_LICENCE.test(text)) throw Object.assign(new Error(LICENCE_FIRST), { stopped: true });
+      throw Object.assign(new Error(`Work IQ could not answer. It said: ${text.replace(LICENCE_NOTE, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'nothing'}`), { stopped: true });
+    }
+    const clean = text.replace(LICENCE_NOTE, '\n').trim();
+    return clean.length > MOST_RESULT ? `${clean.slice(0, MOST_RESULT)}\n[The rest was cut off.]` : clean || 'Work IQ found nothing.';
+  }
+  /** Before Work IQ is switched on: does the program start, does it have the tool, are its terms accepted?
+   *  Asks Work IQ nothing about the person's work. */
+  async function check() {
+    await offered();
+    const all = await program.tools();
+    if (!all.some((t) => t.name === 'list_agents')) return;
+    const probe = await program.call('list_agents', {}, { timeoutMs: 120000 }).catch(() => null);   // a sign-in window may open; that is not a refusal
+    if (probe?.failed && NO_LICENCE.test(probe.text)) throw new Error(LICENCE_FIRST);
+  }
+  return { offered, call, check };
+}
+
+/** A tool request the model wrote out as text, read back: { name, args }, or null. */
+export function readWrittenCall(text) {
+  const body = String(text ?? '').match(/\{[\s\S]*\}/)?.[0];
+  if (!body || !writtenToolCall(text)) return null;
+  for (const candidate of [body, body.slice(0, body.lastIndexOf('}', body.length - 2) + 1)]) {
+    try {
+      const o = JSON.parse(candidate);
+      if (typeof o?.name === 'string') return { name: o.name, args: (typeof o.arguments === 'string' ? JSON.parse(o.arguments) : o.arguments ?? o.parameters) ?? {} };
+    } catch { /* try the next reading */ }
+  }
+  return null;
 }
 
 /** The conversation as one piece of text. LM Studio's own chat address takes the question
@@ -193,8 +286,13 @@ export function writtenToolCall(text) {
 export const WROTE_IT_OUT = 'The model tried to use Work IQ but wrote the request out as text instead of making it. '
   + 'Choose another model in Settings: this one does not handle tools well.';
 
-/** The line under an answer that came from Work IQ, so the wearer can tell it from the model's own words. */
-export function withSource(reply, tools) {
-  if (!tools?.used?.length) return reply;
-  return `${reply}\n${/[㐀-鿿]/.test(reply) ? '（来自 Work IQ）' : '(from Work IQ)'}`;
+/** The last line of every answer while Work IQ is on: whether it was looked up, or is the model's own
+ *  words. Only CanUEven writes that line; one the model wrote itself is taken out first. */
+const OWN_MARK = /[（(]\s*(?:(?:not\s+)?from|来自|未使用)\s*Work\s*IQ\s*[)）]/gi;
+export function withSource(reply, tools, on = Boolean(tools)) {
+  if (!on) return reply;
+  const own = reply.replace(OWN_MARK, '').trim() || '(empty reply)';
+  const chinese = /[㐀-鿿]/.test(own);
+  if (tools?.used?.length) return `${own}\n${chinese ? '（来自 Work IQ）' : '(from Work IQ)'}`;
+  return `${own}\n${chinese ? '（未使用 Work IQ）' : '(not from Work IQ)'}`;
 }
