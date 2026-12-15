@@ -10,11 +10,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { appRequest, extractHtml, appName, withReporter, BUILDER } from '../apps.mjs';
+import { appRequest, extractHtml, appName, withReporter, codeProblem, BUILDER } from '../apps.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
 const PONG = fs.readFileSync(path.join(here, 'pong.fixture.html'), 'utf8').trim();
+const SLIP = PONG.replace('<script>', '<script>\nfunction score(points {\n  return points + 1;\n}');   // a missing bracket
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-apps-test-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +37,8 @@ const fakeLm = http.createServer((req, res) => {
     if (asked.messages[0].content === BUILDER) {
       if (/broken/.test(said)) reply = 'Sure! You could use a canvas and move two paddles with the keyboard.';
       else if (/cut off/.test(said)) reply = '<!doctype html><html><body><script>let a = 1;';
+      else if (/with a slip/.test(said) && !said.startsWith('Here is an app:')) reply = SLIP.replace('<title>Pong</title>', /slip twice/.test(said) ? '<title>Twice</title>' : '<title>Once</title>');
+      else if (said.startsWith('Here is an app:') && said.includes('<title>Twice</title>')) reply = SLIP;
       else if (said.startsWith('Here is an app:')) reply = `\`\`\`html\n${PONG.replace('<title>Pong</title>', '<title>Faster pong</title>')}\n\`\`\``;
       else reply = `<think>They want pong.</think>Here is your game:\n\n\`\`\`html\n${PONG}\n\`\`\`\n\nEnjoy!`;
     }
@@ -239,6 +242,37 @@ test('a build that fails says why, and leaves nothing behind', async () => {
   assert.match(fs.readFileSync(path.join(dataDir, 'apps', `${pong}.html`), 'utf8'), /Faster pong/);
   for (const id of [broken.id, cut.id]) assert.equal((await post(port, `apps/${id}/delete`)).status, 200);
   assert.ok(!(await list(port)).some((a) => a.state === 'failed'));
+});
+
+test('a slip in the code is found without running it', () => {
+  assert.equal(codeProblem(PONG), '');
+  assert.match(codeProblem(SLIP), /in this line: function score\(points \{/);
+  const page = (js, attributes = '') => `<!doctype html><html><body><script${attributes}>${js}</script></body></html>`;
+  assert.equal(codeProblem(page('globalThis.wasRun = true;')), '');
+  assert.equal(globalThis.wasRun, undefined, 'the code is read, not run');
+  assert.equal(codeProblem(page('import a from "b"; let', ' type="module"')), '', 'modules are left alone');
+  assert.equal(codeProblem(page('{ "a": ', ' type="application/json"')), '', 'and so is data');
+  assert.match(codeProblem(page('let a = 1;') + page('if (a {')), /in this line: if \(a \{/, 'every script in the page is read');
+});
+
+test('the model corrects a slip in its own code once; if that does not work, the first version is kept', async () => {
+  const count = filesOnDisk().length;
+  lm.requests.length = 0;
+  const fixed = await settled(port, (await post(port, 'apps', { request: 'a game with a slip' })).json.id);
+  assert.equal(fixed.state, 'ready', fixed.error);
+  assert.equal(lm.requests.length, 2, 'asked once to build and once to correct');
+  assert.match(lm.requests[1].messages[1].content, /^Here is an app:[\s\S]*Fix this mistake in the code\. It stops the app from starting: .*in this line: function score\(points \{/);
+  assert.equal(codeProblem(fs.readFileSync(path.join(dataDir, 'apps', `${fixed.id}.html`), 'utf8')), '', 'the kept app is the corrected one');
+  assert.equal(fixed.request, 'a game with a slip', 'and it is still described by what was asked for');
+  assert.equal((await post(port, `apps/${fixed.id}/delete`)).status, 200);
+
+  lm.requests.length = 0;
+  const twice = await settled(port, (await post(port, 'apps', { request: 'a game with a slip twice' })).json.id);
+  assert.equal(twice.state, 'ready', 'the build is not thrown away');
+  assert.equal(lm.requests.length, 2, 'one correction was tried, not more');
+  assert.match(codeProblem(fs.readFileSync(path.join(dataDir, 'apps', `${twice.id}.html`), 'utf8')), /function score/, 'the first version is the one kept; its screen reports the error and offers the fix');
+  assert.equal((await post(port, `apps/${twice.id}/delete`)).status, 200);
+  assert.equal(filesOnDisk().length, count);
 });
 
 test('deleting an app removes its files and closes its address', async () => {

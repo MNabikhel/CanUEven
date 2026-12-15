@@ -36,7 +36,7 @@ import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, chineseOf } from './settings.mjs';
 import { startLmStudio } from './lmstudio.mjs';
 import {
-  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, withReporter, makeStore, newAppId,
+  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -182,12 +182,26 @@ function startBuild(request, id = '') {
     const t0 = Date.now();
     try {
       const current = before ? appStore.html(job.id) : '';
-      const { message, model } = await cfg.provider.ask({
-        system: BUILDER, history: buildMessages({ request: want, current }),
+      const write = (messages) => cfg.provider.ask({
+        system: BUILDER, history: messages,
         onProgress: ({ answer }) => { job.written = answer.length; },      // streamed, so a long build doesn't look stuck
         most: cfg.provider.cloud ? 16000 : 8000, timeoutMs: 15 * 60000, effort: 'medium',
       });
-      const html = extractHtml(message?.content);
+      const { message, model } = await write(buildMessages({ request: want, current }));
+      let html = extractHtml(message?.content);
+      const slip = codeProblem(html);
+      if (slip) {
+        // E.g. a missing bracket. The model gets one go at correcting its own slip. If that does not
+        // work out, the first version is kept: opening it shows the error and offers the fix.
+        job.fixing = true; job.written = 0;
+        log('the app\'s code would not start; the model is asked to correct it');
+        try {
+          const again = await write(buildMessages({ request: `Fix this mistake in the code. It stops the app from starting: ${slip}`, current: html }));
+          const corrected = extractHtml(again.message?.content);
+          if (!codeProblem(corrected)) html = corrected;
+          else log('the correction has a mistake in it too; the first version is kept');
+        } catch (e) { log(`the correction did not work out (${e.message}); the first version is kept`); }
+      }
       const now = Date.now();
       appStore.save(job.id, {
         name: appName(html, before?.name || want), request: before?.request || want,
@@ -212,11 +226,11 @@ function appList() {
     const job = jobs.get(id);
     return {
       id, name, request, model, created, updated, canUndo, state: job?.state === 'building' ? 'changing' : 'ready',
-      ...(job?.state === 'building' ? { written: job.written } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
+      ...(job?.state === 'building' ? { written: job.written, ...(job.fixing ? { fixing: true } : {}) } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
     };
   });
   const fresh = [...jobs.values()].filter((j) => !j.change)
-    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, written: j.written, created: j.startedAt }));
+    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, written: j.written, created: j.startedAt, ...(j.fixing && j.state === 'building' ? { fixing: true } : {}) }));
   return [...fresh.reverse(), ...saved];
 }
 

@@ -224,6 +224,7 @@ function drawAppHelp() {
 }
 
 function appStatus(a) {
+  if (a.fixing) return `The model made a slip in the code and is correcting it${a.written ? `: ${count(a.written)} characters written so far` : ''}.`;
   if (a.state === 'building') return a.written ? `Being built: ${count(a.written)} characters written so far.` : 'Being built. The model is working on it.';
   if (a.state === 'changing') return a.written ? `Being changed: ${count(a.written)} characters written so far.` : 'Being changed. The model is working on it.';
   if (a.state === 'failed') return `Could not be built. ${a.error}`;

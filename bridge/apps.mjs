@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 import { splitReply } from './lib.mjs';
 
 /** The rules the browser enforces on a built app: scripts and styles from its own file
@@ -89,6 +90,26 @@ export function appRequest(text) {
   }
   const zh = s.match(ZH);
   return zh ? zh[1].trim() : null;
+}
+
+/** A slip in the app's own code that stops it from starting, such as a missing bracket, with the
+ *  line it is in; '' if there is none. The code is only read here, never run. Mistakes that only
+ *  show while the app runs are not found this way: the app's frame reports those (withReporter). */
+export function codeProblem(html) {
+  const scripts = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  for (let found; (found = scripts.exec(html));) {
+    const [, attributes, code] = found;
+    if (/\bsrc\s*=/i.test(attributes)) continue;
+    const type = (attributes.match(/\btype\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? '').toLowerCase();
+    if (type && !/^(text|application)\/(java|ecma)script$/.test(type)) continue;   // modules, JSON and templates are left alone
+    try { new vm.Script(code, { filename: 'app.js' }); } catch (e) {
+      if (e?.name !== 'SyntaxError') continue;
+      const line = Number(String(e.stack).match(/app\.js:(\d+)/)?.[1] || 0);
+      const text = line ? (code.split('\n')[line - 1] ?? '').trim().slice(0, 160) : '';
+      return `${e.message}${text ? `, in this line: ${text}` : ''}`;
+    }
+  }
+  return '';
 }
 
 /** The HTML file out of the model's reply. Throws a sentence a person can act on. */

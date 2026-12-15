@@ -9,6 +9,9 @@
 #   WINDOW_SHOT=/tmp/sim.png test/run-simulator-test.sh                        (also saves a picture of the simulator window)
 #   AUDIO_FILE=mandarin.wav EXPECT=法国 test/run-simulator-test.sh              (a recording instead of the built-in English voice;
 #                                                                               EXPECT must appear in what the glasses show)
+#   WORK_IQ=1 WORK_IQ_VIA=program WORK_IQ_CMD="node test/fixtures/fake-workiq.mjs" LLM_MODEL=<a model that uses tools> \
+#     AUDIO_FILE=meeting.wav EXPECT="(from Work IQ)" test/run-simulator-test.sh  (a work question, answered by a stand-in for
+#                                                                               Microsoft's Work IQ program with made-up information)
 #
 # Uses LM Studio if its server is on port 1234, otherwise a stand-in that echoes the question.
 # Needs: node 20.17+, python3, curl, ffmpeg, espeak-ng, xvfb, pulseaudio, pulseaudio-utils,

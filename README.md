@@ -275,7 +275,7 @@ this from a model of that size.*
 | Build one from the glasses | Say it: "create a ping pong game", or in Mandarin "做一个乒乓球游戏". Start with *create*, *make* or *build*, and name an *app*, *game* or *tool*. The glasses confirm, and the app turns up under **Apps** on the computer. |
 | Change one | Open it and type what should be different, for example "make the ball faster". |
 | Undo a change | **Undo the last change**, under the app, brings back the version from before the most recent change. |
-| Fix one | If an app's code fails, the screen says so and offers **Ask the AI to fix it**, which sends the error back to the model. |
+| Fix one | Before an app is shown, CanUEven reads its code for slips such as a missing bracket (it does not run it) and has the model correct them once. If an app still fails when it is opened, the screen says so and offers **Ask the AI to fix it**, which sends the error back to the model. |
 | Remove one | **Delete**, in the list. |
 
 What to expect:
@@ -545,7 +545,7 @@ The short version. The full description is in [docs/security.md](docs/security.m
 
 ## What was tested, and what was not
 
-Tested on Dec 11 and 14, 2026, on Linux, with LM Studio's real server, three real models
+Tested on Dec 11, 14 and 15, 2026, on Linux, with LM Studio's real server, three real models
 (google/gemma-3-1b, qwen/qwen3-1.7b and qwen2.5-coder-7b-instruct), Even's simulator
 0.9.5 and SDK 0.0.16:
 
@@ -569,6 +569,26 @@ Tested on Dec 11 and 14, 2026, on Linux, with LM Studio's real server, three rea
   faults: a question asked the moment the model was switched failed, an entry made
   quickly in Settings could be overwritten, and Home kept saying the phone was
   connected after it had gone.
+- **A second pass on the download, on Dec 15.** The ZIP from GitHub was unzipped into a
+  folder with a space in its name and started with its start file again. Fifteen checks
+  of the screens passed with real models: Home, the model list and saving in Settings,
+  an English question and a follow-up, a Mandarin question, thinking shown and then
+  wiped, thinking switched off. Six questions were spoken to the simulated glasses with
+  natural-sounding recordings, in English and in Mandarin, and all six were heard,
+  answered and drawn. Two of them were work questions with Work IQ on, answered through
+  the stand-in program and marked `(from Work IQ)` and `（来自 Work IQ）`. With Work IQ
+  on and the app behind a stand-in for Tailscale's encrypted address, ten checks passed:
+  the QR code led to the encrypted address, the phone page loaded there and answered a
+  work question, and the plain Wi-Fi address got only the message that the connection
+  is not encrypted. A phone-sized browser on the same Wi-Fi address passed six checks.
+  This pass found and fixed two faults. Gemma 3 1B answered a Mandarin question in
+  English when the questions before it were in English; CanUEven now asks for Chinese
+  with each Chinese question. And Qwen2.5 Coder 7B built a tip calculator with a typing
+  slip in its code, which was shown as ready and then reported its error; CanUEven now
+  reads an app's code before showing it (without running it) and has the model correct
+  a slip once. Checked with the same model: given a small app with a missing bracket,
+  it returned a working one in two minutes. If the correction does not work out, the
+  app is shown as before, with its error and the fix button.
 - **Apps.** In the real app window, with a stand-in for the model: build, play (the ball
   moves, the keys move a paddle), change, the error message with its fix button, delete.
   Undo was checked in the same screen opened in a browser. A test app that tried 13 ways
@@ -582,7 +602,7 @@ Tested on Dec 11 and 14, 2026, on Linux, with LM Studio's real server, three rea
   controls text it was asked for but broke the score display, which is why there is an
   Undo. Each build took 10 to 14 minutes on this computer, which has no graphics chip.
   Gemma 3 1B returned a page that was not a game. Cloud models were not tried.
-- **104 automated checks** (`npm test` in `bridge`): access needs the key, settings and
+- **108 automated checks** (`npm test` in `bridge`): access needs the key, settings and
   apps are reachable only from the computer itself, nothing is logged, internet
   addresses are refused, the cloud option never reveals the API key, a built app is
   served locked down and never with the bridge key, and the Work IQ rules hold on both
