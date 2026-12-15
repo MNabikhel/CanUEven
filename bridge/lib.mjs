@@ -193,6 +193,16 @@ export function splitReply(content, reasoning = '', { partial = false } = {}) {
   return { thinking: thinking.trim(), answer: text };
 }
 
+/** A note for the end of a question in Chinese, sent to the model only (never shown or kept).
+ *  The general rule in the instruction ("answer in the language of the question") is not enough
+ *  for small models once a conversation has run in English: Gemma 3 1B answered Mandarin
+ *  questions in English, and a note in the instruction did not change that; this note did.
+ *  The other direction needed nothing. script: 'simplified' or 'traditional'. */
+export function languageNote(question, script = 'simplified') {
+  if (!/[㐀-鿿]/.test(question || '')) return '';
+  return script === 'traditional' ? '（請用中文回答）' : '（请用中文回答）';
+}
+
 /** Turn a chat-completion message into the text to show: the answer without the thinking. */
 export function cleanReply(message) {
   const { answer, thinking } = splitReply(message?.content, message?.reasoning_content || message?.reasoning);

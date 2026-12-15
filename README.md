@@ -86,8 +86,9 @@ sequenceDiagram
 
 ## Set it up, step by step
 
-Steps 1 to 3 are on the computer and need no glasses. Steps 4 to 6 are for the person
-who owns the glasses.
+Steps 1 to 3 are on the computer and need no glasses, and so does the
+[ten-minute check](#check-it-before-the-glasses-ten-minutes) after them. Steps 4 to 6
+are for the person who owns the glasses.
 
 **You need**
 
@@ -173,6 +174,23 @@ try it straight away: open **Try it**, type a question, press **Ask**.
   phone can't reach the PC without this.
 
 </details>
+
+### Check it before the glasses (ten minutes)
+
+These four checks need no glasses and no Even app. Do them in this order on the
+computer that will be used; each one adds one part, so the first that fails tells you
+where the problem is.
+
+| Check | How | What it proves |
+| --- | --- | --- |
+| 1. The app | **Home** says **Ready for the glasses**, with a tick at Model and at Speech-to-text. | The download, LM Studio's server, a model and the speech model are in place. |
+| 2. The model | Open **Try it**, type `What is the capital of France?`, press **Ask**. | The model answers, and how long it takes on this computer. |
+| 3. The voice | On **Try it**, press **Open the simulator**. Press **Click**, ask out loud, press **Click** again. | The microphone, speech-to-text and the glasses display work together. If Mandarin will be used, ask once in Mandarin. |
+| 4. The phone | Put the phone on the same Wi-Fi. Scan the code on **Home** with the phone's **camera**, open the link, and type a question on the page. | The phone can reach the computer through the Wi-Fi and the firewall. **Home** shows the phone as connected. |
+
+If check 4 fails and the first three pass, the cause is the network, not the app: see
+the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi).
+When all four pass, what is left for the glasses is steps 4 to 6.
 
 ### Step 4. Prepare the phone (once)
 

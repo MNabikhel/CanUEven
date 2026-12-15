@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
-  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, splitReply, readChatStream,
+  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, splitReply, readChatStream, languageNote,
   qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress, phoneTargets,
   speechLanguages, likeliest, chatModels,
 } from '../lib.mjs';
@@ -85,6 +85,13 @@ test('a model chosen in the settings is used whether or not it is loaded, and th
   assert.deepEqual(pickModel({ native, wanted: 'not-in-the-list' }), { id: 'not-in-the-list', loaded: null, note: 'chosen in the settings' });
   assert.deepEqual(chatModels(native), [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'qwen/qwen3-1.7b', loaded: false }]);
   assert.deepEqual(chatModels(null), []);
+});
+
+test('languageNote: only a question in Chinese gets the note, in the chosen characters', () => {
+  assert.equal(languageNote('法国的首都是哪里？'), '（请用中文回答）');
+  assert.equal(languageNote('法國的首都是哪裡？', 'traditional'), '（請用中文回答）');
+  assert.equal(languageNote('What is the capital of France?'), '');
+  assert.equal(languageNote(''), '');
 });
 
 test('cleanReply shows the answer and hides the thinking', () => {

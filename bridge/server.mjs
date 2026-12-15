@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, phoneTargets, qrSvg, isLocalHost,
-  speechLanguages, likeliest, lanInterfaces, isVpnAddress,
+  speechLanguages, likeliest, lanInterfaces, isVpnAddress, languageNote,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram } from './mcp.mjs';
@@ -90,6 +90,7 @@ function readConfig(env) {
   return {
     provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
     system: env.SYSTEM || 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists. Answer in the language of the question.',
+    nameLanguage: !env.SYSTEM,                                           // with our own instruction, a Chinese question asks for a Chinese answer
     sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : 'Xenova/whisper-base'),
     sttApiKey: env.STT_API_KEY || '',
     languages: speechLanguages(env.STT_LANGUAGE),                        // what speech may be in; [] = any language
@@ -136,14 +137,16 @@ function chat(text, options = {}) {
 }
 async function answer(text, { onProgress = null, cancel = null }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
-  const { provider, system, forgetAfterMs, workIq } = cfg;                // the settings as they are when the question starts
+  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq } = cfg;   // the settings as they are when the question starts
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
   const talk = history;
   talk.push({ role: 'user', content: text });
   while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
   try {
-    const { message, model, tools } = await provider.ask({ system, history: talk, onProgress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : {}) });
+    const note = nameLanguage ? languageNote(text, chinese) : '';          // for the model only: not shown, not kept
+    const asked = note ? [...talk.slice(0, -1), { role: 'user', content: text + note }] : talk;
+    const { message, model, tools } = await provider.ask({ system, history: asked, onProgress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : {}) });
     const reply = cleanReply(message);
     talk.push({ role: 'assistant', content: reply });
     if (workIq) workIqError = '';

@@ -250,6 +250,23 @@ test('an over-long recording is refused', async () => {
   assert.equal(r.status, 413);
 });
 
+test('a question in Chinese asks the model for a Chinese answer; the note is not shown and not kept', async () => {
+  const ask = (text) => request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+  lm.requests.length = 0; lm.reply = { content: 'Paris.' };
+  await ask('What is the capital of France?');
+  assert.equal(lm.requests[0].messages.at(-1).content, 'What is the capital of France?', 'an English question goes as it is');
+  lm.reply = { content: '巴黎。' };
+  const zh = await ask('法国的首都是哪里？');
+  assert.equal(lm.requests[1].messages.at(-1).content, '法国的首都是哪里？（请用中文回答）');
+  assert.deepEqual(zh.json, { heard: '法国的首都是哪里？', reply: '巴黎。' }, 'the wearer sees the question as asked');
+  lm.reply = { content: 'Madrid.' };
+  await ask('And of Spain?');
+  assert.deepEqual(lm.requests[2].messages.slice(1).map((m) => m.content),
+    ['What is the capital of France?', 'Paris.', '法国的首都是哪里？', '巴黎。', 'And of Spain?'], 'the conversation is kept without the note');
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
 test('reset forgets the conversation', async () => {
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
   lm.requests.length = 0;
