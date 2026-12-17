@@ -107,6 +107,13 @@ const event = (res, obj) => res.write(`event: ${obj.type}\ndata: ${JSON.stringif
 const claudeKey = (r) => r.headers['x-api-key'] ?? String(r.headers.authorization ?? '').replace(/^Bearer /, '');   // the SDK chooses the header
 const fakeClaude = standIn((r, res) => {
   if (claudeKey(r) !== CLAUDE_KEY) return sendJson(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } });
+  if (r.method === 'GET' && r.url.split('?')[0] === '/v1/models') {       // the list, in the form Anthropic documents, in no useful order
+    const model = (id, display_name, created_at, lifecycle = 'active') => ({ type: 'model', id, display_name, created_at, lifecycle });
+    return sendJson(res, 200, {
+      data: [model('claude-older-1', 'Claude Older 1', '2025-01-01T00:00:00Z'), model('claude-newest-9', 'Claude Newest 9', '2026-10-01T00:00:00Z'), model('claude-gone-0', 'Claude Gone 0', '2024-01-01T00:00:00Z', 'retired')],
+      has_more: false, first_id: 'claude-older-1', last_id: 'claude-gone-0',
+    });
+  }
   if (r.method === 'GET' && r.url.startsWith('/v1/models/')) {
     const id = r.url.slice('/v1/models/'.length).split('?')[0];
     return id.startsWith('claude-') ? sendJson(res, 200, { type: 'model', id, display_name: id })
@@ -269,6 +276,29 @@ test('Anthropic: the question goes out through the official SDK with the key, an
 
   const page = (await request(b.port, 'GET', k(''))).text;
   for (const [where, text] of [['log', b.log], ['status', JSON.stringify(health)], ['page', page]]) assert.equal(text.includes('SECRETSECRET'), false, where);
+});
+
+test('Anthropic: the models a key can use are listed through the official SDK, newest first, and nothing is asked', async () => {
+  const fakePort = fakeClaude.server.address().port;
+  const b = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}` });
+  const models = (apiKey) => request(b.port, 'POST', k('settings/models'), { headers: { Host: `localhost:${b.port}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'anthropic', apiKey }) });
+  const questions = () => fakeClaude.seen.filter((r) => r.method === 'POST').length;
+  const before = questions();
+
+  const saved = await models('');                                         // nothing typed: the saved key is tried
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.json.models, [{ id: 'claude-newest-9', name: 'Claude Newest 9' }, { id: 'claude-older-1', name: 'Claude Older 1' }], 'retired models are left out');
+  const sent = fakeClaude.seen.findLast((r) => r.method === 'GET' && r.url.startsWith('/v1/models?'));
+  assert.equal(claudeKey(sent), CLAUDE_KEY);
+  assert.ok(sent.headers['anthropic-version'], "sent by Anthropic's own SDK");
+  assert.equal(saved.text.includes(CLAUDE_KEY), false, 'the key is not sent back');
+
+  const wrong = await models('sk-ant-wrong-SECRETSECRET');
+  assert.equal(wrong.status, 400);
+  assert.match(wrong.json.error, /Anthropic did not accept the API key/);
+  assert.equal(wrong.text.includes('SECRETSECRET'), false);
+  assert.equal(b.log.includes('SECRETSECRET'), false, 'not in the log either');
+  assert.equal(questions(), before, 'trying a key sends no question');
 });
 
 test('Anthropic: when the phone goes away mid-answer, Claude is told to stop', async () => {

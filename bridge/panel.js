@@ -360,12 +360,49 @@ async function removeApp(a) {
 
 // ---- Settings -----------------------------------------------------------------------
 const SERVICES = {
-  openai: { company: 'OpenAI', keysAt: 'https://platform.openai.com/api-keys', ideas: [] },
-  anthropic: { company: 'Anthropic', keysAt: 'https://platform.claude.com/keys/api-keys', ideas: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] },
+  openai: { company: 'OpenAI', keysAt: 'https://platform.openai.com/api-keys' },
+  anthropic: { company: 'Anthropic', keysAt: 'https://platform.claude.com/keys/api-keys' },
 };
 const form = $('form');
 const chosen = () => form.elements.provider.value;
 let dirty = false;
+
+// A cloud service: first the key, then a model from the list of the ones that key can use.
+const OTHER = '(another)';
+const cloudLists = {};                                         // service -> the models its key can use, once checked
+const autoChecked = new Set();                                 // a saved key is checked by itself once per service
+const modelWanted = () => ($('cloud-model').value === OTHER ? $('model-name').value.trim() : $('cloud-model').value);
+
+function drawCloudModels(keep = '') {
+  const p = chosen(), pick = $('cloud-model'), list = cloudLists[p];
+  const usual = settings?.usual?.[p] ?? '';
+  pick.innerHTML = '';
+  pick.add(new Option(usual ? `The usual one (${usual})` : 'The usual one', ''));
+  for (const m of list ?? []) pick.add(new Option(m.name && m.name !== m.id ? `${m.name} (${m.id})` : m.id, m.id));
+  if (keep && keep !== OTHER && ![...pick.options].some((o) => o.value === keep)) pick.add(new Option(keep, keep));   // e.g. the saved one, before the list is fetched
+  pick.add(new Option('Another model: type its name', OTHER));
+  pick.value = keep;
+  $('model-name').hidden = pick.value !== OTHER;
+  const company = SERVICES[p].company, saved = settings?.keys?.[p];
+  $('cloud-model-help').textContent = list ? `These are the models ${company} offers this key. The usual one is a good choice if you are unsure.`
+    : `Check the key to choose from the models it can use${saved ? '' : ', once you have pasted it'}. Until then the usual one is used.`;
+}
+
+async function checkKey() {
+  const p = chosen(), service = SERVICES[p];
+  if (!service || $('key-check').disabled) return;
+  $('key-check').disabled = true;
+  note('key-note', `Asking ${service.company} which models this key can use...`);
+  try {
+    const r = await post('settings/models', { provider: p, apiKey: $('api-key').value.trim() });
+    cloudLists[p] = r.models;
+    if (chosen() === p) {
+      drawCloudModels($('cloud-model').value);
+      note('key-note', r.models.length ? `The key works. Choose a model below, then save.` : `The key works, but ${service.company} listed no models for it.`, r.models.length ? 'good' : '');
+    }
+  } catch (e) { if (chosen() === p) note('key-note', e.message, 'bad'); }
+  $('key-check').disabled = false;
+}
 
 // Work IQ: only with LM Studio; switching it on asks for a tick first
 function drawWorkIqPart() {
@@ -399,10 +436,11 @@ function drawProviderPart() {
   $('key-help').innerHTML = '';
   const a = Object.assign(document.createElement('a'), { href: service.keysAt, target: '_blank', rel: 'noopener', textContent: service.keysAt.replace('https://', '') });
   $('key-help').append('The key is saved on this computer only and is never shown again. Create one at ', a, '.');
-  $('model-name').placeholder = `The usual one: ${settings?.usual?.[p] ?? ''}`;
-  $('model-name').value = switching ? '' : settings?.model ?? '';
-  $('model-ideas').innerHTML = '';
-  for (const id of service.ideas) $('model-ideas').append(new Option(id));
+  note('key-note', '');
+  $('model-name').value = '';
+  drawCloudModels(switching ? '' : settings?.model ?? '');
+  // The service in use, with a key already saved: fetch its list without being asked, once.
+  if (!switching && saved && !cloudLists[p] && !autoChecked.has(p)) { autoChecked.add(p); checkKey(); }
 }
 
 function drawModels() {
@@ -444,6 +482,17 @@ async function loadSettings() {
 }
 
 form.addEventListener('input', () => { dirty = true; note('saved', ''); });
+$('key-check').addEventListener('click', checkKey);
+$('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
+$('api-key').addEventListener('input', () => {                           // another key may see other models
+  delete cloudLists[chosen()];
+  note('key-note', '');
+  drawCloudModels($('cloud-model').value);
+});
+$('cloud-model').addEventListener('change', () => {
+  $('model-name').hidden = $('cloud-model').value !== OTHER;
+  if (!$('model-name').hidden) $('model-name').focus();
+});
 for (const r of form.elements.provider) r.addEventListener('change', drawProviderPart);
 $('workiq').addEventListener('change', drawWorkIqPart);
 for (const radio of form.elements.workiqVia) radio.addEventListener('change', drawWorkIqPart);
@@ -453,7 +502,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const p = chosen(), cloud = Boolean(SERVICES[p]);
   const data = {
-    provider: p, model: cloud ? $('model-name').value.trim() : $('model-pick').value,
+    provider: p, model: cloud ? modelWanted() : $('model-pick').value,
     language: $('language').value, chinese: $('chinese').value,
     showThinking: $('thinking').checked, remoteUrl: $('remote').value.trim(),
     ...(cloud ? { apiKey: $('api-key').value.trim(), cloudOk: $('cloud-ok').checked, workIq: false }

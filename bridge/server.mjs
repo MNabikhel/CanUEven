@@ -33,7 +33,7 @@ import {
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
-import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, chineseOf } from './settings.mjs';
+import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
 import { startLmStudio } from './lmstudio.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, withReporter, makeStore, newAppId,
@@ -431,6 +431,16 @@ async function applySettings(input) {
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
+/** For the Settings screen: try an API key and list the models it can use, so the model is
+ *  picked from a list. Nothing is saved, no question is sent, and the key is not logged. */
+async function cloudChoices(input) {
+  const { which, service, key } = keyToTry(input, env);
+  try {
+    const provider = makeProvider({ ...env, PROVIDER: which, [service.keyName]: key, LLM_MODEL: '' });
+    return { models: await provider.choices(), usual: service.usual };
+  } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
+}
+
 // Even's simulator: virtual glasses on this PC, for trying the app without the real ones.
 const require = createRequire(import.meta.url);
 let simulator = null;
@@ -537,7 +547,7 @@ async function pcOnly(req, res, route, query) {
     return false;
   }
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
-  if (req.method !== 'POST' || !(app || ['settings', 'simulator', 'start-lm-studio'].includes(route))) return false;
+  if (req.method !== 'POST' || !(app || ['settings', 'settings/models', 'simulator', 'start-lm-studio'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
@@ -560,6 +570,7 @@ async function pcOnly(req, res, route, query) {
     for (const [t, v] of tickets) if (v.id === id) tickets.delete(t);
     return json(res, 200, { ok: true });
   }
+  if (route === 'settings/models') return json(res, 200, { ok: true, ...(await cloudChoices(await readJson(req))) });
   if (route === 'settings') {
     await applySettings(await readJson(req));
     return json(res, 200, { ok: true, ...settingsView(env), models: await cfg.provider.list() });

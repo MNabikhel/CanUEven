@@ -80,6 +80,19 @@ const plain = (v, max, what) => {
   return s;
 };
 
+/** For "which models can this key use?": the cloud service, and the key to try (the one
+ *  typed just now, or else the one already saved). Nothing is changed by asking. */
+export function keyToTry(input, env) {
+  const which = String(input?.provider ?? '');
+  const service = SERVICES[which];
+  if (!service?.cloud) fail('Choose ChatGPT or Claude first.');
+  const typed = plain(input.apiKey, 400, 'The API key');
+  if (/\s/.test(typed)) fail('An API key has no spaces in it. Paste it again.');
+  const key = typed || env[service.keyName] || '';
+  if (!key) fail(`Paste your ${service.company} API key first.`);
+  return { which, service, key };
+}
+
 /** Turn what the Settings screen sent into changes for the settings file.
  *  Only the fields below can be changed this way, and each is checked.
  *  Returns { changes, cloud } or throws a message for the screen. */

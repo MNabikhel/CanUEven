@@ -78,9 +78,12 @@ curl -s "$API/screenshot/glasses" -o "$OUT/3-answer.png"
 # optional: a picture of the whole simulator window (phone page and glasses display)
 if [ -n "${WINDOW_SHOT:-}" ]; then sleep 1; import -display "$DISPLAY" -window root "$WINDOW_SHOT" || true; fi
 
-# 6. double tap exits (real glasses ask to confirm first; the simulator just closes the app)
-tap double_click; sleep 1
+# 6. double tap leaves the app. Real glasses ask to confirm and then close it. The simulator would go blank
+#    and deaf, so there the app says that it was closed, and one more tap opens it again.
+tap double_click; wait_for "logged -F 'display <- \"Closed with a double tap.'" 20; sleep 1
 curl -s "$API/screenshot/glasses" -o "$OUT/4-after-double-tap.png"
+tap click; wait_for "logged -F 'closed'" 20; sleep 2
+curl -s "$API/screenshot/glasses" -o "$OUT/5-open-again.png"
 
 echo "--- app log"; console
 echo "--- bridge log"; grep -E "^\[" "$OUT/bridge.log" || true
@@ -94,6 +97,9 @@ fi
 if [ -z "${AUDIO_FILE:-}" ] && [ -z "${EXPECT:-}" ] && [ "$QUESTION" = "what is the capital of France" ] && ! grep -F 'display <- "Q: ' "$WORK/console.txt" | grep -qi "France"; then
   echo "NOTE: the built-in robotic voice was misheard (see the app log above). Speech-to-text is tuned for real voices:"
   echo "      to check what is heard, pass a real recording with AUDIO_FILE=... and the word to look for with EXPECT=..."
+fi
+if ! grep -F 'display <- ' "$WORK/console.txt" | tail -n 1 | grep -qF 'Tap to talk.'; then
+  echo "FAIL: after a double tap and a tap, the glasses display did not come back."; exit 1
 fi
 if grep -q 'answered' "$WORK/console.txt" && grep -q 'display <- "Q: ' "$WORK/console.txt"; then
   echo "PASS: the spoken question was answered on the glasses display. Screenshots: $OUT/"

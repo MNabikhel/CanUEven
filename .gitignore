@@ -16,3 +16,4 @@ __pycache__/
 bridge/models/
 bridge/.local/
 bridge/apps/
+bridge/window-not-available.txt

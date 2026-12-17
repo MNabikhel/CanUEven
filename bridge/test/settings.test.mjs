@@ -48,7 +48,7 @@ const fakeLm = http.createServer((req, res) => {
 });
 
 // ---- stand-in for OpenAI: accepts one key ---------------------------------------------
-const cloud = { requests: [] };
+const cloud = { requests: [], listed: 0 };
 const fakeOpenAi = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
@@ -56,6 +56,13 @@ const fakeOpenAi = http.createServer((req, res) => {
     const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.headers.authorization !== `Bearer ${OPENAI_KEY}`) return out(401, { error: { message: 'Incorrect API key provided.' } });
     if (req.url.startsWith('/v1/models/')) return req.url.endsWith('no-such-model') ? out(404, { error: { message: 'no such model' } }) : out(200, { id: req.url.split('/').pop() });
+    if (req.url === '/v1/models') {                                       // every kind of model, as OpenAI lists them, in no useful order
+      cloud.listed += 1;
+      return out(200, { object: 'list', data: [
+        { id: 'text-embedding-9-large', created: 400 }, { id: 'gpt-older', created: 100 }, { id: 'whisper-9', created: 500 },
+        { id: 'gpt-newest', created: 300 }, { id: 'gpt-newest-realtime', created: 310 }, { id: 'o9-thinker', created: 200 }, { id: 'dall-e-9', created: 600 },
+      ] });
+    }
     if (req.url === '/v1/chat/completions') { cloud.requests.push(JSON.parse(Buffer.concat(body).toString())); return out(200, { choices: [{ message: { role: 'assistant', content: 'Answer from the cloud.' } }] }); }
     out(404, { error: { message: 'not found' } });
   });
@@ -252,6 +259,49 @@ test('a cloud service is only switched on with a clear yes and a key that works;
   assert.equal((await ask(port, 'local again')).json.reply, 'Answer from google/gemma-3-1b.');
   assert.equal(onDisk().PROVIDER, undefined);
   assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY, 'the key stays saved for next time');
+});
+
+test('a cloud key is tried first, and the model is then chosen from the ones that key can use', async () => {
+  const models = (data, headers = {}) => request(port, 'POST', 'settings/models', { headers: { ...json, ...headers }, body: JSON.stringify(data) });
+  const before = { disk: JSON.stringify(onDisk()), view: (await request(port, 'GET', 'settings')).text, questions: cloud.requests.length };
+
+  const good = await models({ provider: 'openai', apiKey: OPENAI_KEY });
+  assert.equal(good.status, 200);
+  assert.deepEqual(good.json.models, [{ id: 'gpt-newest', name: 'gpt-newest' }, { id: 'o9-thinker', name: 'o9-thinker' }, { id: 'gpt-older', name: 'gpt-older' }],
+    'only models that answer in text, newest first');
+  assert.equal(typeof good.json.usual, 'string');
+  assert.equal(good.text.includes(OPENAI_KEY), false, 'the key is not sent back');
+
+  const wrong = await models({ provider: 'openai', apiKey: 'sk-wrong-SECRETSECRET' });
+  assert.equal(wrong.status, 400);
+  assert.match(wrong.json.error, /OpenAI did not accept the API key/);
+  assert.equal(wrong.text.includes('SECRETSECRET'), false);
+
+  // with nothing typed, the key that is already saved is the one tried (it was saved by the check before this one)
+  assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY);
+  assert.equal((await models({ provider: 'openai', apiKey: '' })).json.models.length, 3);
+  // only for a cloud service, only as JSON from the app's own screen, and never from another device
+  assert.match((await models({ provider: 'lmstudio', apiKey: OPENAI_KEY })).json.error, /Choose ChatGPT or Claude first/);
+  assert.match((await models({ provider: 'openai', apiKey: 'two words' })).json.error, /no spaces/);
+  assert.equal((await models({ provider: 'openai', apiKey: OPENAI_KEY }, { Origin: 'https://evil.example' })).status, 403);
+  assert.equal((await models({ provider: 'openai', apiKey: OPENAI_KEY }, { Host: `192.168.1.20:${port}` })).status, 404, 'not for the phone or anything else on the network');
+
+  // trying a key changes nothing, sends no question, and leaves nothing in the log
+  assert.equal(JSON.stringify(onDisk()), before.disk);
+  assert.equal((await request(port, 'GET', 'settings')).text, before.view);
+  assert.equal(cloud.requests.length, before.questions);
+  assert.equal(log.includes('SECRETSECRET'), false);
+  assert.equal(log.includes(OPENAI_KEY), false);
+});
+
+test('a cloud key with no key at all is asked for, not guessed', async () => {
+  const empty = `${settingsFile}.none`;                                   // a computer where no key was ever saved
+  const fresh = await startBridge({ ...unset, SETTINGS_FILE: empty });
+  const listed = cloud.listed;
+  const r = await request(fresh, 'POST', 'settings/models', { headers: json, body: JSON.stringify({ provider: 'openai', apiKey: '' }) });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'Paste your OpenAI API key first.');
+  assert.equal(cloud.listed, listed, 'OpenAI was not contacted');
 });
 
 test('saved settings are used again after a restart', async () => {

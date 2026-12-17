@@ -83,6 +83,10 @@
   .help { font-size: 13px; color: var(--soft); margin: 4px 0 0; max-width: 64ch; }
   select, input[type=text], input[type=password] { font: inherit; color: var(--ink); width: 100%; max-width: 460px; padding: 8px 10px; border: 1px solid #9eaba5; border-radius: 8px; background: #fff; }
   .ask input[type=text] { max-width: none; }
+  .key-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .key-row input { flex: 1 1 260px; }
+  .key-row button { flex: none; white-space: nowrap; }
+  #model-name { margin-top: 8px; }
   .choices { display: grid; gap: 8px; }
   .choice { display: grid; grid-template-columns: 20px 1fr; gap: 2px 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
   .choice:has(input:checked) { border-color: var(--go); background: var(--go-tint); }
@@ -203,6 +207,8 @@
       <h2>Try talking, with virtual glasses</h2>
       <p class="help" style="margin:0">Even's simulator opens in its own window and shows the glasses display. Press <b>Click</b>,
         ask out loud into this computer's microphone, and press <b>Click</b> again.</p>
+      <p class="help"><b>Double Click</b> is the double tap that closes an app on the glasses. In the simulator the display then
+        says so, and one <b>Click</b> opens the app again.</p>
       <div class="buttons"><button class="plain" id="sim">Open the simulator</button></div>
       <p class="note" id="sim-note" hidden></p>
     </div>
@@ -279,13 +285,17 @@
             <span id="cloud-warn-text"></span>
             <label id="cloud-ok-row"><input type="checkbox" id="cloud-ok"> <span id="cloud-ok-text"></span></label>
           </div>
-          <label class="field" for="api-key">API key</label>
-          <input type="password" id="api-key" autocomplete="new-password" spellcheck="false">
+          <label class="field" for="api-key">1. API key</label>
+          <div class="key-row">
+            <input type="password" id="api-key" autocomplete="new-password" spellcheck="false">
+            <button class="plain" type="button" id="key-check">Check the key</button>
+          </div>
           <p class="help" id="key-help"></p>
-          <label class="field" for="model-name">Model</label>
-          <input type="text" id="model-name" list="model-ideas" spellcheck="false">
-          <datalist id="model-ideas"></datalist>
-          <p class="help">Leave empty for the usual one.</p>
+          <p class="note" id="key-note" role="status" hidden></p>
+          <label class="field" for="cloud-model">2. Model</label>
+          <select id="cloud-model"></select>
+          <input type="text" id="model-name" spellcheck="false" aria-label="The model's name" placeholder="The model's name, as the service writes it" hidden>
+          <p class="help" id="cloud-model-help"></p>
         </div>
       </div>
 

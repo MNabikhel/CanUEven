@@ -16,6 +16,7 @@
 //   checkWorkIq(workIq)             does LM Studio let this bridge use Work IQ? (LM Studio only)
 //   load()                          get the model into memory (local only)
 //   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
+//   choices()                       -> [{ id, name }], the models this API key can use (cloud only)
 import { pickModel, chatModels, readChatStream, splitReply, isLocalUrl } from './lib.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS } from './workiq.mjs';
@@ -31,6 +32,10 @@ function remembered(check) {
     return value;
   };
 }
+
+/** OpenAI lists every kind of model it has. Keep the ones that answer a question in text. */
+export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
+  && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id);
 
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500 }) {
@@ -101,6 +106,17 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   async function list() {
     if (cloud) return [];
     try { return chatModels(await nativeList()); } catch { return []; }
+  }
+
+  /** A cloud service: the chat models this API key can use, newest first. Tries the key; asks nothing. */
+  async function choices() {
+    const r = await call(`${url}/models`, {}, 20000);
+    if (!r.ok) throw new Error(await problem(r));
+    const found = (await r.json().catch(() => null))?.data;
+    if (!Array.isArray(found)) throw new Error(`${name} did not send a list of models.`);
+    return found.filter((m) => typeof m?.id === 'string' && isChatModel(m.id))
+      .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0))
+      .map((m) => ({ id: m.id, name: m.id }));
   }
 
   function body(id, messages, stream, most) {
@@ -263,7 +279,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     try { return await run; } finally { if (loadingNow === run) loadingNow = null; }
   }
 
-  return { name, cloud, model, ask, load, list, checkWorkIq };
+  return { name, cloud, model, ask, load, list, choices, checkWorkIq };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
@@ -300,6 +316,21 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
     try { await client.models.retrieve(id); } catch (e) { throw explain(e); }      // checks the key and the model; costs nothing
     return { id, loaded: null, note: 'cloud: Anthropic' };
   });
+
+  /** The Claude models this API key can use, newest first. Tries the key; asks nothing. */
+  async function choices() {
+    await start();
+    const found = [];
+    try {
+      for await (const m of client.models.list({ limit: 100 }, { timeout: 20000 })) {
+        found.push(m);
+        if (found.length >= 300) break;
+      }
+    } catch (e) { throw explain(e); }
+    return found.filter((m) => m.lifecycle !== 'retired')
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+      .map((m) => ({ id: m.id, name: m.display_name || m.id }));
+  }
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, effort = 'low' }) {
     await start();
@@ -339,7 +370,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
     return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking') }, model: reply.model || id };
   }
 
-  return { name, cloud: true, model, ask, load: async () => id, list: async () => [] };
+  return { name, cloud: true, model, ask, load: async () => id, list: async () => [], choices };
 }
 
 /** An API key must not cross the internet unencrypted. */

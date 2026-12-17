@@ -140,7 +140,7 @@ The first start takes a few minutes; later starts take a few seconds and downloa
 | --- | --- | --- |
 | Node.js, which runs the app | Looks for Node.js 20.17 or newer on the computer, then for a private copy in the project folder | Fetches a private copy into the project folder (35 to 50 MB) and checks it against Node.js's official checksum. Nothing is installed on the computer. |
 | The app's parts | Looks for them in `bridge/node_modules` | Downloads them once |
-| The app's window | Looks for it among the parts | Fetches it once (about 100 MB) |
+| The app's window | Looks for it among the parts | Fetches it once (about 100 MB). If the computer does not allow that program, CanUEven opens in your web browser instead: see [On a company computer](#on-a-company-computer). |
 | The speech model | Looks in `bridge/models` | Downloads it once (about 77 MB) |
 | LM Studio's server | Asks it | Starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
 | A model in LM Studio | Asks LM Studio | Loads the first one in LM Studio's list. Choose another in **Settings**. |
@@ -174,6 +174,24 @@ try it straight away: open **Try it**, type a question, press **Ask**.
   phone can't reach the PC without this.
 
 </details>
+
+### On a company computer
+
+Company computers often block programs that are downloaded from the internet. CanUEven
+does not try to get around a block. It says what was blocked and carries on with what
+is allowed.
+
+- **The app's own window is not needed.** It is drawn by a program called Electron. If
+  that program cannot be fetched or is not allowed to start, the start window says so
+  in one line and CanUEven opens in your web browser instead, with the same screens.
+  Leave the start window open while you use it; closing it stops CanUEven.
+- **It is not tried again.** CanUEven writes a note, `bridge/window-not-available.txt`,
+  and from then on goes straight to the browser without fetching anything for the
+  window. To let it try the window again, delete that note.
+- **Other parts can be blocked in the same way:** LM Studio itself, the speech model
+  (fetched at the first start) and Even's simulator. Home shows what is missing.
+- **Whether you may run it there is for your company's rules to say.** A blocked
+  download is usually recorded, and a private computer avoids the question.
 
 ### Check it before the glasses (ten minutes)
 
@@ -217,7 +235,7 @@ When all four pass, what is left for the glasses is steps 4 to 6.
 | Tap the touchpad | Starts listening |
 | Tap again | Sends the question. The answer appears. |
 | Swipe | Scrolls a long answer |
-| Double tap | Leaves the app |
+| Double tap | Leaves the app. The glasses ask first. In Even's simulator there is nothing to go back to, so the display says the app was closed, and one click opens it again. |
 
 ### Every day after that
 
@@ -371,10 +389,16 @@ with your own API key.
    for OpenAI, or [platform.claude.com/keys/api-keys](https://platform.claude.com/keys/api-keys)
    for Anthropic. A key is separate from a ChatGPT or Claude subscription, and usage is
    billed to the account that owns it.
-2. In **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)**, tick the box
-   that confirms you understand questions will leave the computer, paste the key, and save.
-   The key is checked with the company straight away.
-3. The app now shows **Cloud model in use**, and the glasses show `Cloud AI ready.`
+2. In **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)** and paste
+   the key. It is checked with the company straight away (or press **Check the key**),
+   and the **Model** list then shows the models that key can use. Leave it on **The
+   usual one** if you are unsure.
+3. Tick the box that confirms you understand questions will leave the computer, and
+   save.
+4. The app now shows **Cloud model in use**, and the glasses show `Cloud AI ready.`
+
+Checking a key only asks the company for its list of models. No question is sent, and
+nothing is saved until you press **Save settings**.
 
 The key is saved only in `bridge/.env` on this computer. The app never shows it again
 and never sends it to the phone. To go back, choose **LM Studio on this computer** in
@@ -459,6 +483,7 @@ CanUEven completely, delete that folder.
 | `bridge/.local/` | The private copy of Node.js (if one was needed), the window's own data, and temporary files |
 | `bridge/.env` | Your settings, and a cloud API key or LM Studio API token if you added one |
 | `bridge/.bridge-token` | The secret key that is part of the code the phone scans |
+| `bridge/window-not-available.txt` | Only on a computer that does not allow the app's own window: the note that makes CanUEven open in the browser |
 
 `bridge/.env` and `bridge/.bridge-token` are yours. They are never part of the project
 on GitHub. Don't share them.
@@ -487,7 +512,8 @@ Outside the folder, and not under CanUEven's control:
 | Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Start again with internet. |
 | `CanUEven couldn't start` | Another copy is already running. Close it, then press **Try again**. |
 | The start window says the download did not finish | Check the internet connection and double-click the start file again. It carries on with what is missing. |
-| The app opens in the web browser, not its own window | The window program could not be fetched or started. The browser version works the same; keep the start window open. |
+| The app opens in the web browser, not its own window | The program that draws the window could not be fetched or started; the start window says why. The browser works the same; keep the start window open. See [On a company computer](#on-a-company-computer). |
+| The simulator's display says `Closed with a double tap` | A double click is the double tap that closes an app on the glasses. Press **Click** once to open it again. |
 | The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi). |
 | The computer has several network addresses | Pick another one under the code on Home. |
 | No **Scan QR** button in the Even app | Do [Step 4](#step-4-prepare-the-phone-once). |
@@ -498,6 +524,7 @@ Outside the folder, and not under CanUEven's control:
 | An app "could not be built", or stops part-way | Use a larger model made for code, and raise the model's context length in LM Studio to 8192 or more. Then press **Try again**. |
 | An app opens but doesn't react to the keyboard | Click inside the app first. |
 | A cloud key is refused | Paste it again in Settings. Check that the account has billing set up. |
+| The cloud model you want is not in the list | Choose **Another model: type its name** at the end of the list. |
 | Saving Work IQ: `LM Studio did not let CanUEven use Work IQ` | In LM Studio's Server Settings, switch on **Require Authentication** and **Allow calling servers from mcp.json**, and use a token that may use them. |
 | Saving Work IQ: `LM Studio asks for an API token` | Create a token in LM Studio (**Manage Tokens**) and paste it in Settings. |
 | Saving Work IQ: `Work IQ's licence terms have not been accepted on this computer` | In a terminal, run `npx -y @microsoft/workiq accept-eula`, then save again. |
@@ -545,7 +572,7 @@ The short version. The full description is in [docs/security.md](docs/security.m
 
 ## What was tested, and what was not
 
-Tested on Dec 11, 14 and 15, 2026, on Linux, with LM Studio's real server, three real models
+Tested on Dec 11, 14, 15 and 17, 2026, on Linux, with LM Studio's real server, three real models
 (google/gemma-3-1b, qwen/qwen3-1.7b and qwen2.5-coder-7b-instruct), Even's simulator
 0.9.5 and SDK 0.0.16:
 
@@ -589,6 +616,15 @@ Tested on Dec 11, 14 and 15, 2026, on Linux, with LM Studio's real server, three
   a slip once. Checked with the same model: given a small app with a missing bracket,
   it returned a working one in two minutes. If the correction does not work out, the
   app is shown as before, with its error and the fix button.
+- **A computer that blocks the app's window, on Dec 17.** The first report from a real
+  company PC was that the window program (Electron) was blocked there. With a stand-in
+  for such a network, the download was refused, replaced by a page saying "blocked",
+  or accepted and never sent. Each time the start window gave one plain reason,
+  CanUEven opened in the browser, and the next start fetched nothing. With the block
+  gone and the note deleted, the window was fetched and opened as before.
+- **The double click in the simulator, on Dec 17.** In Even's simulator a double click
+  left the display blank and deaf to further clicks. The app now puts a screen back
+  there that says it was closed, and a click opened it again.
 - **Apps.** In the real app window, with a stand-in for the model: build, play (the ball
   moves, the keys move a paddle), change, the error message with its fix button, delete.
   Undo was checked in the same screen opened in a browser. A test app that tried 13 ways
@@ -602,7 +638,7 @@ Tested on Dec 11, 14 and 15, 2026, on Linux, with LM Studio's real server, three
   controls text it was asked for but broke the score display, which is why there is an
   Undo. Each build took 10 to 14 minutes on this computer, which has no graphics chip.
   Gemma 3 1B returned a page that was not a game. Cloud models were not tried.
-- **108 automated checks** (`npm test` in `bridge`): access needs the key, settings and
+- **119 automated checks** (`npm test` in `bridge`): access needs the key, settings and
   apps are reachable only from the computer itself, nothing is logged, internet
   addresses are refused, the cloud option never reveals the API key, a built app is
   served locked down and never with the bridge key, and the Work IQ rules hold on both
@@ -619,7 +655,8 @@ Checked only with stand-ins:
   (first start, later start, no Node.js, a failed or tampered download, and so on). It
   has not run on a real Windows PC.
 - **The Mac start file** ran on Linux, not on a real Mac.
-- **OpenAI and Anthropic.** Requests were checked against local stand-ins that follow
+- **OpenAI and Anthropic.** Requests, and since Dec 17 the list of models a key can
+  use (17 checks of the Settings screen in a browser), were checked against local stand-ins that follow
   the companies' published formats, not against the real services. With no LM Studio on
   the computer at all, the app still started, said what was missing, and answered
   questions once OpenAI was chosen in Settings (again with a stand-in).

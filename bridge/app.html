@@ -231,9 +231,28 @@ async function askText(text) {
   busy = false;
 }
 
+// A double tap leaves the app, as in any app for the glasses. The glasses ask "exit?" first
+// and close the app on yes. Even's simulator has no such question and no menu to go back
+// to: its display goes blank and it stops passing taps on, though the app is still running.
+// So in the simulator (a Tauri program, which the Even app on a phone is not) the app puts
+// a screen back that says what happened, and a tap opens it again.
+const inSimulator = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
+let closed = false;
 async function exitApp() {
   await stopMic();
-  if (glasses) await bridge.shutDownPageContainer(1).catch(() => false);   // 1 = the system's own exit dialog
+  if (!glasses) return;
+  const r = await bridge.shutDownPageContainer(1).catch(() => false);     // 1 = the system's own exit dialog
+  console.log('[app] double tap: asked to leave', r);
+  if (!inSimulator) return;
+  closed = true;
+  let ok = (await bridge.createStartUpPageContainer(PAGE).catch(() => null)) === StartUpPageCreateResult.success;
+  if (!ok) ok = await bridge.rebuildPageContainer(PAGE).catch(() => false);
+  await show('Closed with a double tap.\nOn real glasses the app would close here.\nTap to open it again.');
+  st('closed');
+}
+async function openAgain() {
+  closed = false;
+  await show(`${readyText()}\nTap to talk.`); st('ready');
 }
 
 $('b').onclick = toggle;
@@ -286,7 +305,7 @@ if (glasses) {
     if (!e) return;
     // a click has eventType 0, which the Even app may leave out entirely
     const type = e.eventType ?? OsEventTypeList.CLICK_EVENT;
-    if (type === OsEventTypeList.CLICK_EVENT) toggle();
+    if (type === OsEventTypeList.CLICK_EVENT) { if (closed) openAgain(); else toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) exitApp();
     else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) stopMic();
   });
