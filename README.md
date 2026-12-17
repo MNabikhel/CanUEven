@@ -740,6 +740,13 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   with the Mac start file still runnable and the Windows one with its Windows line ends.
   After 0.4.0 was published, the same was done with it: found, downloaded, compared and
   installed. The check saw the new version about five minutes after the push.
+- **From 0.4.0 to 0.5.0, against the real GitHub.** A 0.4.0 copy that held the window
+  program found 0.5.0 from its Settings screen, downloaded it, and installed it at the
+  next start without fetching any parts. It then ran for the browser, said nothing
+  about a window and left the program in the folder alone; Settings showed the box
+  unticked. Its files were the same as the project's. The same short question took 39
+  seconds before the update and under 2 after it, because 0.5.0 leaves out the model's
+  thinking.
 - **Apps.** In the real app window, with a stand-in for the model: build, play (the ball
   moves, the keys move a paddle), change, the error message with its fix button, delete.
   Undo was checked in the same screen opened in a browser. A test app that tried 13 ways
