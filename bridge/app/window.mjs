@@ -1,9 +1,14 @@
-// The app's own window is drawn by a program called Electron, fetched the first time.
+// CanUEven opens in the web browser. It can open in a window of its own instead, which is
+// drawn by a program called Electron. That program is not part of CanUEven until the owner
+// switches the window on in Settings: before that nothing of it is downloaded, nothing of it
+// is started (also where an earlier version left it in this folder), and nothing is said
+// about it.
+//
 // Some computers, company ones above all, do not allow that download or do not let the
-// program run. This file holds what the launcher needs to deal with that plainly:
-// fetch it with one clear line if it fails, notice a download that got stuck, and
-// remember that the window is not available here, so a blocked download is not tried
-// again at every start. Nothing here tries another way around a block.
+// program run. This file holds what the launcher needs to deal with that plainly: fetch
+// it with one clear line if it fails, notice a download that got stuck, and remember that
+// the window is not available here, so a blocked download is not tried again at every
+// start. Nothing here tries another way around a block.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -20,11 +25,32 @@ export function programPath(dir) {
 }
 export const programOnDisk = (dir) => Boolean(programPath(dir));
 
-/** What the launcher does, from what the owner chose and what is on this computer. */
+/** The parts that fetch the program (the "electron" package). They are left out of the app's
+ *  parts until the window is switched on. */
+export const partsHere = (dir) => fs.existsSync(path.join(dir, 'install.js'));
+
+/** What the owner chose: '1' the window, '0' the web browser, '' never chose.
+ *  OWN_WINDOW is what Settings writes. APP_WINDOW=0 is the earlier way to ask for the browser. */
+export function windowChoice({ OWN_WINDOW, APP_WINDOW }) {
+  if (OWN_WINDOW === '0' || APP_WINDOW === '0') return '0';
+  return OWN_WINDOW === '1' ? '1' : '';
+}
+
+/** What the launcher does, from what the owner chose and what is on this computer.
+ *    'browser'              the web browser: nothing is fetched, nothing of the window is started,
+ *                           and nothing is said about it. Also when the owner never chose.
+ *    'open'                 chosen, and the program is here
+ *    'fetch'                chosen, and the program is not here yet
+ *    'browser, remembered'  chosen, but it could not be used here: the web browser, with the reason */
 export function windowPlan({ choice, noted, onDisk }) {
-  if (choice === '0') return 'browser, chosen';
-  if (noted) return 'browser, remembered';
-  return onDisk ? 'open' : 'fetch';
+  if (choice !== '1') return 'browser';
+  return noted ? 'browser, remembered' : onDisk ? 'open' : 'fetch';
+}
+
+/** For the Settings screen: is the window in use from the next start, and if it could not be used, why. */
+export function windowView({ choice, noted, onDisk, why = '' }) {
+  const plan = windowPlan({ choice, noted, onDisk });
+  return { on: plan === 'open' || plan === 'fetch', here: onDisk, problem: noted && choice !== '0' ? why || 'it could not be used on this computer' : '' };
 }
 
 function sizeOf(folder) {
@@ -115,9 +141,22 @@ export function rememberNoWindow(file, why, when = new Date()) {
     'allow it. Nothing is missing without it: the browser shows the same screens.',
     '',
     'While this file exists, CanUEven does not try to fetch or open the window again.',
-    'To let it try again, delete this file and start CanUEven.',
+    'To let it try again, tick the box for the window in Settings and save, or delete',
+    'this file. Then start CanUEven again.',
     '',
   ].join('\n'));
 }
 
 export const noted = (file) => fs.existsSync(file);
+
+/** The reason the note gives, with its day: "the download was refused (403 Forbidden), on 2026-12-17". */
+export function noteReason(file) {
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    const day = text.match(/\((\d{4}-\d{2}-\d{2})\):/)?.[1], why = text.match(/\):\r?\n\s+(.+)/)?.[1]?.trim();
+    return why ? `${why}${day ? `, on ${day}` : ''}` : '';
+  } catch { return ''; }
+}
+
+/** The owner asked for the window again: the next start tries once more. */
+export function forgetNoWindow(file) { fs.rmSync(file, { force: true }); }

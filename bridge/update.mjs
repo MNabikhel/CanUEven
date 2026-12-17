@@ -267,8 +267,14 @@ function partsOnDisk(bridgeDir) {
   return sha256(JSON.stringify([sha256OfFile(path.join(dir, '.package-lock.json')), names]));
 }
 
-function npmInstall(bridgeDir) {
-  const r = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: bridgeDir, stdio: 'inherit', shell: process.platform === 'win32' });
+/** Fetch the app's parts with npm. The parts of the app's own window (Electron) are left out
+ *  unless they are here already, or the window was just switched on (withWindow). */
+export function npmInstall(bridgeDir, { withWindow = fs.existsSync(path.join(bridgeDir, 'node_modules', 'electron')) } = {}) {
+  const args = ['install', '--no-audit', '--no-fund', ...(withWindow ? [] : ['--omit=dev'])];
+  const r = spawnSync('npm', args, { cwd: bridgeDir, stdio: 'inherit', shell: process.platform === 'win32' });
+  if (!withWindow) {                                                      // npm leaves these two folders behind, empty
+    for (const scope of ['@electron', '@electron-internal']) try { fs.rmdirSync(path.join(bridgeDir, 'node_modules', scope)); } catch { /* not there, or in use */ }
+  }
   return r.status === 0;
 }
 

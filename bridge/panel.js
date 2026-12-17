@@ -24,19 +24,30 @@ function go(name) {
   if (location.hash.slice(1) !== name) history.replaceState(null, '', `#${name}`);
   document.querySelector('main').scrollTop = 0;
   if (name === 'try') $('q').focus();
-  if (name === 'settings') { loadSettings(); loadUpdate(); }
+  if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
   if (name === 'apps') { drawAppHelp(); refreshApps(); }
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go));
 
 // ---- Home: what is running ----------------------------------------------------------
 let health = null, pc = null, settings = null;
+let lm = null;                                                 // what LM Studio is doing: server, token, model, a download
 
 function check(id, state, detail) {
   const li = $(id);
-  li.className = state;                                        // 'ok', 'bad' or '' (waiting)
+  li.className = state;                                        // 'ok', 'bad', 'busy' or '' (waiting)
   li.querySelector('.detail').textContent = detail;
 }
+
+const gb = (bytes) => (bytes / 1e9).toFixed(1);
+/** "2.1 of 6.3 GB, about 3 minutes left" */
+function progress(d) {
+  if (!(d.total > 100e6)) return 'starting';                   // LM Studio first looks up what to fetch
+  const left = d.perSecond > 0 ? (d.total - d.got) / d.perSecond : 0;
+  const time = !left ? '' : left < 90 ? ', about a minute left' : `, about ${Math.round(left / 60)} minutes left`;
+  return `${gb(d.got)} of ${gb(d.total)} GB${time}`;
+}
+const fetching = () => lm?.download?.state === 'downloading' || lm?.download?.state === 'paused';
 
 const LANGUAGES = { en: 'English', zh: 'Mandarin' };
 const spoken = (codes) => (!codes?.length ? 'any language' : codes.map((c) => LANGUAGES[c] || c).join(' or '));
@@ -44,7 +55,9 @@ const spoken = (codes) => (!codes?.length ? 'any language' : codes.map((c) => LA
 function drawStatus() {
   const h = health, cloud = h?.llm.cloud ? h.llm.provider : '';
   // the model
+  const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
   if (!h) check('c-llm', 'bad', "The bridge isn't answering.");
+  else if (noModel && fetching()) check('c-llm', 'busy', `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.`);
   else if (!h.llm.ok) check('c-llm', 'bad', h.llm.error);
   else {
     const where = cloud ? `${cloud}, over the internet` : 'LM Studio on this computer';
@@ -53,6 +66,16 @@ function drawStatus() {
     check('c-llm', 'ok', `${h.llm.model}. ${where}.${state ? ` ${state}` : ''}`);
   }
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && /reach the model server/.test(h.llm.error || ''));
+  // LM Studio has no chat model: one that suits this computer is a button away
+  const offer = noModel && !fetching() ? lm.suggestion : null;
+  $('fix-model').hidden = !offer;
+  if (offer) {
+    $('get-model').textContent = `Download ${offer.name} (${offer.gb} GB)`;
+    $('get-model-help').textContent = lm.download?.error ? lm.download.error
+      : `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. `
+        + "Any other chat model works too: download it in LM Studio's Discover tab.";
+    $('get-model-help').className = lm.download?.error ? 'note bad' : 'help';
+  }
   // Work IQ, when it is switched on
   const work = Boolean(h?.workIq?.on);
   $('c-workiq').hidden = !work;
@@ -76,6 +99,7 @@ function drawStatus() {
   const head = $('headline'), lead = $('lead');
   head.className = '';
   if (!h) { head.textContent = "The bridge isn't answering"; head.className = 'bad'; lead.textContent = 'Close this app and start it again.'; }
+  else if (noModel && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'LM Studio is downloading one. Nothing else needs doing: it is loaded when it is here.'; }
   else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = h.llm.error; }
   else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
   else if (seen) { head.textContent = 'Ready. The phone is connected.'; lead.textContent = 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.'; }
@@ -98,8 +122,92 @@ function drawStatus() {
 
 async function refreshHealth() {
   try { health = await call('health'); } catch { health = null; }
-  drawStatus();
+  if (health && !health.llm.cloud && (!health.llm.ok || !$('settings').hidden)) await refreshLm(); else drawStatus();
 }
+
+// ---- LM Studio: what CanUEven looks after in it ------------------------------------------
+let lmTimer = 0, lmDoing = '', lmError = '';
+async function refreshLm() {
+  try { lm = await call('lmstudio'); } catch { lm = null; }
+  drawStatus();
+  drawLm();
+  clearTimeout(lmTimer);
+  if (fetching() || lm?.loading) lmTimer = setTimeout(async () => { const was = fetching(); await refreshLm(); if (was && !fetching()) { await refreshHealth(); loadSettings(); } }, 2000);
+}
+
+function drawLm() {
+  if (!settings) return;
+  const viaLm = $('workiq').checked && form.elements.workiqVia.value === 'lmstudio' && !SERVICES[chosen()];
+  $('lm-token-part').hidden = !(settings.keys?.lmstudio || viaLm || ['needed', 'refused', 'accepted'].includes(lm?.token));
+  if (!lm?.inUse) {                                            // a cloud service is in use: nothing is known about LM Studio until it is chosen and saved
+    $('lm-checks').hidden = $('lm-head').hidden = true;
+    return;
+  }
+  $('lm-checks').hidden = $('lm-head').hidden = false;
+  const busy = Boolean(lmDoing);
+  // its server
+  check('lm-server', lm.server ? 'ok' : lmDoing === 'start' ? 'busy' : 'bad', lm.server ? 'Running. CanUEven starts it by itself when it is off.'
+    : lmDoing === 'start' ? "Asking LM Studio to start it..." : lmError || 'Not running. Is LM Studio installed, and has it been opened once?');
+  $('lm-server-fix').hidden = lm.server;
+  $('lm-start').disabled = busy;
+  // the token: only when LM Studio asks for one
+  if (!lm.server) check('lm-key', '', 'Known once the server is running.');
+  else if (lm.token === 'none') check('lm-key', 'ok', viaLm ? 'LM Studio does not ask for one now. Work IQ through LM Studio needs Require Authentication switched on in LM Studio, and then a token from there.'
+    : 'Not needed: LM Studio does not ask for one. Nothing to fill in.');
+  else if (lm.token === 'accepted') check('lm-key', 'ok', 'LM Studio asks for one, and it accepts the saved token.');
+  else if (lm.token === 'refused') check('lm-key', 'bad', 'LM Studio does not accept the saved token. Create a new one in LM Studio and paste it below, or switch Require Authentication off there.');
+  else check('lm-key', 'bad', 'LM Studio asks for one, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), '
+    + 'or create a token there and paste it below. Only a person can create one, so CanUEven cannot do it for you.');
+  // the model
+  const m = lm.model, d = lm.download;
+  let state = '', text = '', button = '';
+  if (!lm.server) text = 'Known once the server is running.';
+  else if (lm.token === 'needed' || lm.token === 'refused') text = 'Known once LM Studio lets CanUEven in.';
+  else if (fetching()) { state = 'busy'; text = `LM Studio is downloading ${d.name}: ${d.state === 'paused' ? 'paused in LM Studio' : progress(d)}. It is loaded by itself when it is here.`; }
+  else if (lmDoing === 'load' || lm.loading) { state = 'busy'; text = `LM Studio is loading ${m?.name ?? 'it'}, which can take a minute...`; }
+  else if (lm.code === 'no model' && lm.suggestion) {
+    state = 'bad'; button = `Download ${lm.suggestion.name} (${lm.suggestion.gb} GB)`;
+    text = d?.error || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory. Any other chat model works too.`;
+  } else if (!m) { state = 'bad'; text = lm.problem; }
+  else if (m.loaded !== true) { text = `${m.name} is not in memory. CanUEven loads it at the next question, or now.`; button = 'Load it now'; }
+  else {
+    const room = m.context ? `with room for ${count(m.context)} tokens` : '';
+    const more = Math.min(lm.wantedContext, m.maxContext || lm.wantedContext);
+    if (m.context && m.context < more) {
+      text = `${m.name} is in memory ${room}. That is enough for questions; building an app on the Apps screen needs more.`;
+      button = `Load it again with room for ${count(more)}`;
+    } else { state = 'ok'; text = `${m.name} is in memory${room ? ` ${room}` : ''}.${m.context >= 12000 ? ' That is enough to build apps too.' : ''}`; }
+  }
+  if (lmError && lmDoing === '' && lm.server && text && state !== 'busy' && lmErrorFor === 'model') { state = 'bad'; text = lmError; }
+  check('lm-model', state, text);
+  $('lm-model-fix').hidden = !button;
+  $('lm-do').textContent = button;
+  $('lm-do').disabled = busy;
+}
+
+let lmErrorFor = '';
+async function lmStep(what, route, forRow) {
+  if (lmDoing) return;
+  lmDoing = what; lmError = ''; lmErrorFor = forRow;
+  drawLm();
+  try {
+    const r = await post(route);
+    if (r.running === false) lmError = r.why;                  // the server could not be started: why
+    else if (r.inUse !== undefined) lm = r;
+  } catch (e) { lmError = e.message; }
+  lmDoing = '';
+  await refreshLm();
+  await refreshHealth();
+  if (what !== 'start' || lm?.server) loadSettings();          // the list of models may have changed
+}
+$('lm-start').addEventListener('click', () => lmStep('start', 'start-lm-studio', 'server'));
+$('lm-do').addEventListener('click', () => (lm?.code === 'no model' ? lmStep('fetch', 'lmstudio/download', 'model') : lmStep('load', 'lmstudio/reload', 'model')));
+$('get-model').addEventListener('click', async () => {
+  $('get-model').disabled = true;
+  await lmStep('fetch', 'lmstudio/download', 'model');
+  $('get-model').disabled = false;
+  if (lmError) { $('get-model-help').textContent = lmError; $('get-model-help').className = 'note bad'; }
+});
 
 // ---- Home: the code for the phone ---------------------------------------------------
 let waysKey = '';
@@ -214,7 +322,7 @@ $('sim').onclick = async () => {
 // ---- Apps: small apps and games the AI builds ---------------------------------------
 let apps = [], openApp = null, frame = null, watching = '', lastError = '';
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? '' });
-const count = (n) => Number(n || 0).toLocaleString();
+const count = (n) => Number(n || 0).toLocaleString('en-US');
 
 function drawAppHelp() {
   const cloud = health?.llm.cloud ? health.llm.provider : '';
@@ -459,7 +567,7 @@ function drawSettings() {
   drawModels();
   const token = settings.keys?.lmstudio;
   $('lm-token').value = '';
-  $('lm-token').placeholder = token ? `A token is ${token}. Leave empty to keep it.` : 'Paste the token here, if LM Studio asks for one';
+  $('lm-token').placeholder = token ? `A token is ${token}. Leave empty to keep it.` : 'Paste the token here';
   $('workiq').checked = Boolean(settings.workIq?.on);
   form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
@@ -468,8 +576,30 @@ function drawSettings() {
   $('chinese').value = settings.chinese;
   $('chinese-part').hidden = $('language').value === 'en';
   $('thinking').checked = settings.showThinking;
+  thinkOwn = Boolean(settings.think);
+  drawThink();
+  $('own-window').checked = Boolean(settings.window?.on);
+  drawWindow();
   $('remote').value = settings.remoteUrl;
   dirty = false;
+  drawLm();
+}
+
+// Showing the thinking needs the thinking: while that box is ticked, this one is too.
+let thinkOwn = false;
+function drawThink() {
+  const shown = $('thinking').checked;
+  $('think').disabled = shown;
+  $('think').checked = shown || thinkOwn;
+}
+
+let windowSaved = '';                                          // said once, after the choice was changed and saved
+function drawWindow() {
+  const w = settings.window ?? {}, ticked = $('own-window').checked;
+  if (windowSaved) note('window-note', windowSaved, 'good');
+  else if (w.problem && !ticked) note('window-note', `It was tried on this computer and could not be used: ${w.problem}. Ticking the box and saving tries once more at the next start.`);
+  else if (w.here && !w.on && !w.problem) note('window-note', 'The program for the window is in this folder already, from an earlier version. It is not started unless you tick the box; ticking it downloads nothing.');
+  else note('window-note', '');
 }
 
 async function loadSettings() {
@@ -493,9 +623,12 @@ $('cloud-model').addEventListener('change', () => {
   $('model-name').hidden = $('cloud-model').value !== OTHER;
   if (!$('model-name').hidden) $('model-name').focus();
 });
-for (const r of form.elements.provider) r.addEventListener('change', drawProviderPart);
-$('workiq').addEventListener('change', drawWorkIqPart);
-for (const radio of form.elements.workiqVia) radio.addEventListener('change', drawWorkIqPart);
+for (const r of form.elements.provider) r.addEventListener('change', () => { drawProviderPart(); drawLm(); });
+$('workiq').addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
+for (const radio of form.elements.workiqVia) radio.addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
+$('think').addEventListener('change', () => { thinkOwn = $('think').checked; });
+$('thinking').addEventListener('change', drawThink);
+$('own-window').addEventListener('change', () => { windowSaved = ''; drawWindow(); });
 $('language').addEventListener('change', () => { $('chinese-part').hidden = $('language').value === 'en'; });
 
 form.addEventListener('submit', async (e) => {
@@ -504,7 +637,7 @@ form.addEventListener('submit', async (e) => {
   const data = {
     provider: p, model: cloud ? modelWanted() : $('model-pick').value,
     language: $('language').value, chinese: $('chinese').value,
-    showThinking: $('thinking').checked, remoteUrl: $('remote').value.trim(),
+    showThinking: $('thinking').checked, think: thinkOwn, ownWindow: $('own-window').checked, remoteUrl: $('remote').value.trim(),
     ...(cloud ? { apiKey: $('api-key').value.trim(), cloudOk: $('cloud-ok').checked, workIq: false }
       : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,
           ...($('workiq').checked ? { workIqVia: form.elements.workiqVia.value, workIqServer: $('workiq-server').value.trim() || 'workiq' } : {}) }),
@@ -514,11 +647,15 @@ form.addEventListener('submit', async (e) => {
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
+    const windowWas = Boolean(settings?.window?.on);
     settings = await post('settings', data);
+    windowSaved = Boolean(settings.window?.on) === windowWas ? '' : settings.window.on
+      ? `Saved. It opens in its own window from the next start: close CanUEven, then start it again.${settings.window.here ? '' : ' The first time, the window is downloaded.'}`
+      : 'Saved. It opens in the web browser from the next start.';
     drawSettings();
     note('saved', 'Saved. In use from the next question.', 'good');
     waysKey = '';
-    await Promise.all([refreshHealth(), refreshPc()]);
+    await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
   } catch (err) { note('saved', err.message, 'bad'); }
   $('save').disabled = false;
 });
@@ -580,5 +717,5 @@ lens('The answer appears here.');
 go(location.hash.slice(1) || 'home');
 await Promise.all([refreshPc(), refreshHealth()]);
 setInterval(refreshPc, 3000);                                  // has the phone connected? did the network change?
-setInterval(refreshHealth, 6000);                              // e.g. LM Studio was started after this screen opened
+setInterval(refreshHealth, 6000);                              // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
 setInterval(() => { if (!$('apps').hidden || watching) refreshApps(); }, 2500);   // builds finish in the background

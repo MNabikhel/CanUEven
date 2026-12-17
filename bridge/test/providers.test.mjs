@@ -1,5 +1,7 @@
-// The local model provider against a stand-in for LM Studio that misbehaves the way the
-// real one does while it swaps models: it answers 500 with an error page.
+// The local model provider against a stand-in for LM Studio. The stand-in answers the way
+// the real LM Studio (0.4) was seen to: it loads a model at its first use, with the context
+// length the request names; it refuses a load there is no memory for; it asks for an API
+// token only when told to; and while it swaps models it answers 500 with an error page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -7,50 +9,277 @@ import { openAiCompatible } from '../providers.mjs';
 
 const PAGE = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Internal Server Error</pre>\n</body>\n</html>\n';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const lm = { seen: [], fail: 0, loadMs: 0, loadDoneAt: 0 };
+const GB = 2 ** 30;
+const chat = (key, more = {}) => ({ type: 'llm', key, display_name: key.split('/').pop(), size_bytes: 2 * GB, max_context_length: 32768, loaded_instances: [], capabilities: {}, ...more });
+
+const lm = {};
+function reset(more = {}) {
+  Object.assign(lm, {
+    models: [chat('test/model')], seen: [], fail: 0, loadMs: 0, loadDoneAt: 0,
+    token: '',                       // with one set, every request must carry it
+    roomFor: Infinity,               // the longest context there is memory for
+    old: false,                      // an LM Studio from before its own chat address existed
+    own: 4096,                       // the context LM Studio picks when the request names none
+    job: null, catalogue: ['google/gemma-4-e4b'],
+  }, more);
+}
+reset();
+const find = (id) => lm.models.find((m) => m.key === id || m.loaded_instances.some((i) => i.id === id));
+function loadNow(m, room) {
+  if (room > lm.roomFor) return false;
+  for (const other of lm.models) if (other !== m) other.loaded_instances = [];      // one model loaded this way at a time
+  m.loaded_instances = [{ id: m.key, config: { context_length: room } }];
+  return true;
+}
+
 const server = http.createServer((req, res) => {
   let text = '';
   req.on('data', (c) => { text += c; });
   req.on('end', async () => {
-    const json = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
-    if (req.url === '/api/v1/models') return json({ models: [{ type: 'llm', key: 'test/model', loaded_instances: [] }] });        // on disk, not in memory yet
-    const asked = JSON.parse(text);
-    const said = asked.messages.at(-1).content;
-    lm.seen.push({ said, at: Date.now() });
-    if (said === 'Hi') { await sleep(lm.loadMs); lm.loadDoneAt = Date.now(); return json({ choices: [{ message: { role: 'assistant', content: '' } }] }); }
+    const json = (o, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    const asked = text ? JSON.parse(text) : {};
+    lm.seen.push({ url: req.url, asked, at: Date.now(), said: asked.messages?.at(-1).content ?? asked.input });
+    if (lm.token && req.headers.authorization !== `Bearer ${lm.token}`) return json({ error: { message: 'An LM Studio API token is required', type: 'unauthorized' } }, 401);
+    if (req.url === '/api/v1/models') return json({ models: lm.models });
+    if (req.url === '/api/v1/models/unload') {
+      const m = find(asked.instance_id);
+      if (!m?.loaded_instances.length) return json({ error: { type: 'model_not_found', message: 'not loaded' } }, 404);
+      m.loaded_instances = [];
+      return json({ instance_id: asked.instance_id });
+    }
+    if (req.url === '/api/v1/models/download') {
+      if (lm.old) return json({ error: 'Unexpected endpoint or method. (POST /api/v1/models/download)' }, 404);
+      if (find(asked.model)) return json({ status: 'already_downloaded' });
+      if (!lm.catalogue.includes(asked.model)) return json({ error: { type: 'model_not_found', message: `${asked.model} not found - it either does not exist or you do not have permission to read it` } }, 404);
+      lm.job = { job_id: 'job_1', status: 'downloading', total_size_bytes: 64457, model: asked.model };
+      return json({ job_id: 'job_1', status: 'downloading', total_size_bytes: 64457, started_at: '2026-12-17T19:42:48.116Z' });
+    }
+    if (req.url.startsWith('/api/v1/models/download/status/')) {
+      if (!lm.job || !req.url.endsWith(lm.job.job_id)) return json({ error: { type: 'job_not_found', message: 'no such job' } }, 404);
+      const { model, ...status } = lm.job;
+      return json(status);
+    }
+    if (req.url === '/api/v1/chat') {
+      if (lm.old) return json({ error: 'Unexpected endpoint or method. (POST /api/v1/chat)' }, 404);
+      const m = find(asked.model);
+      if (!m) return json({ error: { type: 'model_not_found', message: `Model ${asked.model} not found in downloaded models` } }, 404);
+      await sleep(lm.loadMs);
+      if (!m.loaded_instances.length && !loadNow(m, asked.context_length ?? lm.own)) {
+        return json({ error: { type: 'model_load_failed', message: `Failed to load LLM '${m.key}': Error: Model loading was stopped due to insufficient system resources.` } }, 500);
+      }
+      lm.loadDoneAt = Date.now();
+      return json({ model_instance_id: m.key, output: [], stats: {} });
+    }
+    // the OpenAI-style address: a model that is not in memory is loaded with LM Studio's own context
+    const m = find(asked.model);
+    if (m && !m.loaded_instances.length) { await sleep(lm.loadMs); loadNow(m, lm.own); lm.loadDoneAt = Date.now(); }
+    if (asked.messages.at(-1).content === 'Hi' && asked.max_tokens === 1) return json({ choices: [{ message: { role: 'assistant', content: '' } }] });
     if (lm.fail > 0) { lm.fail--; res.writeHead(500, { 'Content-Type': 'text/html' }); return res.end(PAGE); }
     json({ choices: [{ message: { role: 'assistant', content: 'Paris.' } }] });
   });
 });
 const port = await new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
 test.after(() => server.close());
-const provider = () => openAiCompatible({ name: 'LM Studio', cloud: false, url: `http://127.0.0.1:${port}/v1`, wanted: '', maxTokens: 100, retryMs: 30 });
+const provider = (more = {}) => openAiCompatible({ name: 'LM Studio', cloud: false, url: `http://127.0.0.1:${port}/v1`, wanted: '', maxTokens: 100, retryMs: 30, context: 16384, ...more });
 const question = { system: 'Be brief.', history: [{ role: 'user', content: 'Capital of France?' }] };
+const room = (key = 'test/model') => find(key).loaded_instances[0]?.config.context_length ?? 0;
+const sent = (url) => lm.seen.filter((s) => s.url === url);
 
 test('a question asked while the model is being loaded waits for the load to finish', async () => {
-  Object.assign(lm, { seen: [], fail: 0, loadMs: 300 });
+  reset({ loadMs: 300 });
   const p = provider();
   const loading = p.load();
   await sleep(30);
   const { message } = await p.ask(question);
   await loading;
   assert.equal(message.content, 'Paris.');
-  assert.deepEqual(lm.seen.map((s) => s.said), ['Hi', 'Capital of France?']);
-  assert.ok(lm.seen[1].at >= lm.loadDoneAt, 'the question reached the model server only after the load was done');
+  assert.deepEqual(lm.seen.filter((s) => s.said).map((s) => s.said), ['Hi', 'Capital of France?']);
+  assert.ok(sent('/v1/chat/completions')[0].at >= lm.loadDoneAt, 'the question reached the model server only after the load was done');
 });
 
 test('a 500 from the local model server is tried once more', async () => {
-  Object.assign(lm, { seen: [], fail: 1, loadMs: 0 });
+  reset({ fail: 1 });
   const { message } = await provider().ask(question);
   assert.equal(message.content, 'Paris.');
-  assert.equal(lm.seen.length, 2);
+  assert.equal(sent('/v1/chat/completions').length, 2);
 });
 
 test("an error page from the model server is reported in words, without its markup", async () => {
-  Object.assign(lm, { seen: [], fail: 2, loadMs: 0 });
+  reset({ fail: 2 });
   await assert.rejects(provider().ask(question), (e) => {
     assert.equal(e.message, 'The model server answered 500: Internal Server Error');
     return true;
   });
-  assert.equal(lm.seen.length, 2, 'tried twice, not more');
+  assert.equal(sent('/v1/chat/completions').length, 2, 'tried twice, not more');
+});
+
+// ---- loading with enough room -------------------------------------------------------------
+test('the model is loaded with room for a long request, through LM Studio\'s own chat address', async () => {
+  reset();
+  assert.equal(await provider().load(), 'test/model');
+  assert.equal(room(), 16384);
+  const [load] = sent('/api/v1/chat');
+  assert.deepEqual(load.asked, { model: 'test/model', input: 'Hi', max_output_tokens: 1, store: false, context_length: 16384 }, 'one word, nothing kept, and the room asked for');
+  assert.equal(sent('/v1/chat/completions').length, 0);
+});
+
+test('never more room than the model allows, and LM Studio\'s own choice when the settings say so', async () => {
+  reset({ models: [chat('test/model', { max_context_length: 4096 })] });
+  await provider().load();
+  assert.equal(room(), 4096);
+
+  reset();
+  await provider({ context: 0 }).load();
+  assert.equal(room(), 4096, "LM Studio's own setting");
+  assert.equal('context_length' in sent('/api/v1/chat')[0].asked, false, 'no context length is named at all');
+});
+
+test('a computer without the memory for that room gets a smaller one, not a failure', async () => {
+  reset({ roomFor: 8192 });
+  await provider().load();
+  assert.equal(room(), 8192);
+  assert.deepEqual(sent('/api/v1/chat').map((s) => s.asked.context_length), [16384, 8192]);
+
+  reset({ roomFor: 4096 });
+  await provider().load();
+  assert.equal(room(), 4096, "and LM Studio's own when even that does not fit");
+  assert.deepEqual(sent('/api/v1/chat').map((s) => s.asked.context_length), [16384, 8192, undefined]);
+});
+
+test('a model that cannot be loaded at all says why', async () => {
+  reset({ roomFor: 0 });
+  await assert.rejects(provider().load(), /The model server answered 500: Failed to load LLM 'test\/model'.*insufficient system resources/);
+});
+
+test('a model that is in memory already is left as it is', async () => {
+  reset();
+  loadNow(find('test/model'), 4096);                                     // loaded by the owner in LM Studio
+  lm.seen = [];
+  await provider().load();
+  assert.equal(room(), 4096);
+  assert.deepEqual(lm.seen.map((s) => s.url), ['/api/v1/models'], 'only looked at');
+});
+
+test('asked to, it is put away and loaded again with the room', async () => {
+  reset();
+  loadNow(find('test/model'), 4096);
+  await provider().load({ again: true });
+  assert.equal(room(), 16384);
+  assert.deepEqual(sent('/api/v1/models/unload').map((s) => s.asked), [{ instance_id: 'test/model' }]);
+  await provider().load({ again: true });                                 // not in memory: an ordinary load
+  reset();
+  await provider().load({ again: true });
+  assert.equal(sent('/api/v1/models/unload').length, 0, 'nothing to put away');
+  assert.equal(room(), 16384);
+});
+
+test('two loads asked for at once are one load', async () => {
+  reset({ loadMs: 100 });
+  const p = provider();
+  const [a, b] = await Promise.all([p.load(), p.load()]);
+  assert.equal(a, 'test/model'); assert.equal(b, 'test/model');
+  assert.equal(sent('/api/v1/chat').length, 1);
+});
+
+test('a question to a model that is not in memory loads it with the room first', async () => {
+  reset();                                                                // e.g. LM Studio put it away after an idle hour
+  const { message } = await provider().ask(question);
+  assert.equal(message.content, 'Paris.');
+  assert.equal(room(), 16384, "not LM Studio's own 4096, which asking would have given it");
+  assert.deepEqual(lm.seen.filter((s) => s.said).map((s) => s.url), ['/api/v1/chat', '/v1/chat/completions']);
+});
+
+test('an LM Studio from before its own chat address is asked the older way', async () => {
+  reset({ old: true });
+  assert.equal(await provider().load(), 'test/model');
+  assert.equal(room(), 4096);
+  assert.deepEqual(lm.seen.filter((s) => s.said).map((s) => s.url), ['/api/v1/chat', '/v1/chat/completions']);
+});
+
+test('with nothing chosen, a model too big for this computer is passed over', async () => {
+  reset({ models: [chat('big/one', { size_bytes: 20 * GB }), chat('fits/fine', { size_bytes: 5 * GB })] });
+  assert.equal((await provider({ memory: 16 * GB }).model()).id, 'fits/fine');
+  assert.equal((await provider().model()).id, 'big/one', 'memory unknown: the first, as before');
+  assert.equal((await provider({ memory: 16 * GB, wanted: 'big/one' }).model()).id, 'big/one', 'a model the owner chose is never second-guessed');
+});
+
+// ---- thinking -------------------------------------------------------------------------------
+test('a model that can think is asked to skip it only when the answer should come quickly', async () => {
+  const thinker = chat('test/model', { capabilities: { reasoning: { allowed_options: ['off', 'on'], default: 'on' } } });
+  reset({ models: [thinker] });
+  await provider().ask({ ...question, think: false });
+  assert.equal(sent('/v1/chat/completions')[0].asked.reasoning_effort, 'none');
+
+  reset({ models: [chat('test/model', { capabilities: thinker.capabilities })] });
+  await provider().ask(question);                                         // thinking wanted (the default for whoever does not say)
+  assert.equal('reasoning_effort' in sent('/v1/chat/completions')[0].asked, false);
+
+  reset();                                                                // a model that never thinks: nothing extra is sent
+  await provider().ask({ ...question, think: false });
+  assert.equal('reasoning_effort' in sent('/v1/chat/completions')[0].asked, false);
+});
+
+// ---- the API token ---------------------------------------------------------------------------
+test('LM Studio that asks for no token: none is needed, and the screens are told so', async () => {
+  reset();
+  const seen = await provider().look();
+  assert.equal(seen.server, true);
+  assert.equal(seen.token, 'none');
+  assert.equal(seen.models, 1);
+  assert.deepEqual(seen.model, { id: 'test/model', loaded: false, name: 'model', context: 0, maxContext: 32768, sizeBytes: 2 * GB, canThink: false });
+  assert.equal((await provider({ apiKey: 'left-over' }).look()).token, 'none', 'a saved token changes nothing when LM Studio does not ask');
+});
+
+test('LM Studio that asks for a token: needed, refused or accepted, with what to do', async () => {
+  reset({ token: 'sk-lm-right' });
+  let seen = await provider().look();
+  assert.equal(seen.token, 'needed');
+  assert.equal(seen.code, 'token');
+  assert.match(seen.problem, /asks for an API token, because Require Authentication is switched on.*Switch that off.*or create a token there \(Manage Tokens\) and paste it in Settings/);
+  await assert.rejects(provider().model(), (e) => e.code === 'token');
+
+  seen = await provider({ apiKey: 'sk-lm-wrong' }).look();
+  assert.equal(seen.token, 'refused');
+  assert.match(seen.problem, /did not accept the saved API token/);
+
+  seen = await provider({ apiKey: 'sk-lm-right' }).look();
+  assert.equal(seen.token, 'accepted');
+  assert.equal(seen.problem, '');
+  assert.equal(seen.model.id, 'test/model');
+});
+
+test('a server that is off, and an LM Studio with no chat model', async () => {
+  const off = openAiCompatible({ name: 'LM Studio', cloud: false, url: 'http://127.0.0.1:9/v1', wanted: '', maxTokens: 100 });
+  const seen = await off.look();
+  assert.equal(seen.server, false);
+  assert.match(seen.problem, /Can't reach the model server/);
+
+  reset({ models: [{ type: 'embedding', key: 'nomic-embed', loaded_instances: [] }] });
+  const none = await provider().look();
+  assert.equal(none.server, true);
+  assert.equal(none.code, 'no model');
+  assert.equal(none.models, 0);
+  assert.match(none.problem, /LM Studio has no chat model yet\. Home offers to download one/);
+});
+
+// ---- a first model ----------------------------------------------------------------------------
+test('LM Studio is asked to download a model, and how far it is', async () => {
+  reset({ models: [] });
+  const p = provider();
+  const begun = await p.fetchModel('google/gemma-4-e4b');
+  assert.deepEqual(begun, { jobId: 'job_1' });
+  assert.deepEqual(sent('/api/v1/models/download')[0].asked, { model: 'google/gemma-4-e4b' });
+  assert.deepEqual(await p.fetched('job_1'), { state: 'downloading', got: 0, total: 64457, perSecond: 0 }, 'at first LM Studio only knows the size of the list of files');
+  Object.assign(lm.job, { downloaded_bytes: 2.1e9, total_size_bytes: 6.33e9, bytes_per_second: 5e7 });
+  assert.deepEqual(await p.fetched('job_1'), { state: 'downloading', got: 2.1e9, total: 6.33e9, perSecond: 5e7 });
+  Object.assign(lm.job, { status: 'completed', downloaded_bytes: 6.33e9, bytes_per_second: undefined });
+  assert.equal((await p.fetched('job_1')).state, 'completed');
+});
+
+test('a model that is here already, one the catalogue has dropped, and an LM Studio too old to be asked', async () => {
+  reset();
+  assert.deepEqual(await provider().fetchModel('test/model'), { done: true });
+  await assert.rejects(provider().fetchModel('gone/model'), /LM Studio's catalogue has no "gone\/model" any more\. Download a chat model in LM Studio's Discover tab instead; any works\./);
+  reset({ old: true });
+  await assert.rejects(provider().fetchModel('google/gemma-4-e4b'), /too old to download a model when asked/);
 });

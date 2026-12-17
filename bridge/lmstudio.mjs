@@ -1,6 +1,10 @@
-// Starting LM Studio's server, so the owner doesn't have to find the switch.
-// LM Studio installs a command-line tool, "lms", that can do it. The command is fixed:
-// nothing a visitor sends ends up in it.
+// What CanUEven does in LM Studio for the owner, so that nobody has to find the switches:
+// start its server, and when it has no chat model at all, name one that suits this computer.
+// (Loading the model with enough room is in providers.mjs.)
+//
+// The server is started with the command-line tool LM Studio installs, "lms". The command is
+// fixed: nothing a visitor sends ends up in it. Everything else goes through LM Studio's own
+// API on this computer. CanUEven never reads or writes LM Studio's files.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +12,32 @@ import { spawn } from 'node:child_process';
 import { isLocalUrl } from './lib.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Room for a long request, in tokens. A spoken question needs little; building a small app
+ *  (the Apps screen) needs this much. LLM_CONTEXT in the settings file changes it; 0 leaves
+ *  the choice to LM Studio. */
+export const CONTEXT = 16384;
+export function wantedContext(env) {
+  const n = Number(env.LLM_CONTEXT);
+  return env.LLM_CONTEXT !== undefined && env.LLM_CONTEXT !== '' && Number.isInteger(n) && n >= 0 ? n : CONTEXT;
+}
+
+/** This computer's memory, in bytes. */
+export const memoryHere = () => os.totalmem();
+
+/** The chat model offered when LM Studio has none, by how much memory the computer has.
+ *  The ids are from LM Studio's own catalogue (lmstudio.ai/models) and LM Studio does the
+ *  download. gb is the size of the download. Any other chat model works just as well. */
+export const SUGGESTIONS = [
+  { id: 'google/gemma-4-e2b', name: 'Gemma 4 E2B', gb: 4.4, fromGb: 0 },
+  { id: 'google/gemma-4-e4b', name: 'Gemma 4 E4B', gb: 6.3, fromGb: 11 },     // a "12 GB" computer reports a little less
+  { id: 'google/gemma-4-12b', name: 'Gemma 4 12B', gb: 7.6, fromGb: 23 },
+];
+export function suggestModel(memory = memoryHere()) {
+  const gb = memory / 2 ** 30;
+  const { id, name, gb: size } = SUGGESTIONS.findLast((s) => gb >= s.fromGb) ?? SUGGESTIONS[0];
+  return { id, name, gb: size };
+}
 
 export async function serverAnswers(llmUrl) {
   try { await fetch(`${llmUrl}/models`, { signal: AbortSignal.timeout(2500) }); return true; } catch { return false; }

@@ -108,10 +108,12 @@ faces the network, to build the phone's address. That lookup sends nothing.)
   `bridge/.env` and `bridge/.bridge-token`, and can use LM Studio. Lock the computer,
   and use disk encryption.
 - **Downloads.** The first start downloads the app's parts from the npm registry (the
-  versions are pinned in `bridge/package-lock.json`), the program that draws the window
-  (Electron) from GitHub, a speech model from huggingface.co, and, if the computer has
-  no Node.js, a copy from nodejs.org that is checked against Node.js's official
-  checksum before it is used. All of it is kept inside the project folder.
+  versions are pinned in `bridge/package-lock.json`), a speech model from
+  huggingface.co, and, if the computer has no Node.js, a copy from nodejs.org that is
+  checked against Node.js's official checksum before it is used. All of it is kept
+  inside the project folder. Two more downloads happen only when their owner asks for
+  them in the app: the program that draws a window of its own (Electron, from GitHub),
+  and a first chat model, which LM Studio fetches from its own catalogue.
 - **Updates.** CanUEven looks for a new version only when its owner presses the button
   in Settings, never by itself. It then asks GitHub (`raw.githubusercontent.com` and
   `codeload.github.com`) for this project's public files and sends nothing else. A

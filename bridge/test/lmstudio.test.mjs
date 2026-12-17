@@ -1,0 +1,336 @@
+// What CanUEven looks after in LM Studio, so that the owner has nothing to set up there:
+// no API token unless LM Studio asks for one, a first chat model at the press of a button,
+// the model loaded with room for a long request, and answers without the model's thinking
+// unless that is wanted. Starts the real bridge against a stand-in for LM Studio that
+// answers the way the real one (0.4) was seen to.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { SUGGESTIONS, suggestModel, wantedContext, CONTEXT } from '../lmstudio.mjs';
+import { fitsMemory, modelFacts, contextsToTry, pickModel } from '../lib.mjs';
+import { NOTE_NAME, rememberNoWindow } from '../app/window.mjs';
+import { readSettings } from '../settings.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serverFile = path.join(here, '..', 'server.mjs');
+const KEY = 'test-key-0123456789abcdefghijklmn';
+const GB = 2 ** 30;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+
+// ---- the parts that need no bridge ---------------------------------------------------------
+test('the model offered when LM Studio has none follows the computer\'s memory', () => {
+  assert.equal(suggestModel(8 * GB).id, 'google/gemma-4-e2b');
+  assert.equal(suggestModel(11.7 * GB).id, 'google/gemma-4-e4b', 'a "12 GB" computer reports a little less');
+  assert.equal(suggestModel(15.4 * GB).id, 'google/gemma-4-e4b');
+  assert.equal(suggestModel(31 * GB).id, 'google/gemma-4-12b');
+  assert.equal(suggestModel(2 * GB).id, 'google/gemma-4-e2b', 'never nothing');
+  assert.deepEqual(Object.keys(suggestModel(16 * GB)), ['id', 'name', 'gb']);
+  for (const s of SUGGESTIONS) {
+    assert.match(s.id, /^[a-z0-9-]+\/[a-z0-9.-]+$/, 'a name from LM Studio\'s catalogue, not an address');
+    assert.ok(s.gb * 1e9 < s.fromGb * GB || s.fromGb === 0, `${s.id} is smaller than the memory it is offered for`);
+  }
+});
+
+test('the room a model is loaded with: 16,384 tokens unless the settings file says otherwise', () => {
+  assert.equal(CONTEXT, 16384);
+  assert.equal(wantedContext({}), 16384);
+  assert.equal(wantedContext({ LLM_CONTEXT: '32768' }), 32768);
+  assert.equal(wantedContext({ LLM_CONTEXT: '0' }), 0, "0 leaves it to LM Studio's own setting");
+  for (const odd of ['', 'lots', '-5', '8192.5']) assert.equal(wantedContext({ LLM_CONTEXT: odd }), 16384, odd);
+  assert.deepEqual(contextsToTry(131072, 16384), [16384, 8192, 0]);
+  assert.deepEqual(contextsToTry(8192, 16384), [8192, 0]);
+  assert.deepEqual(contextsToTry(4096, 16384), [4096, 0]);
+  assert.deepEqual(contextsToTry(0, 16384), [16384, 8192, 0], 'the model does not say how much it allows');
+  assert.deepEqual(contextsToTry(131072, 0), [0]);
+});
+
+test('what LM Studio\'s list says about a model, and whether it fits this computer', () => {
+  const native = { models: [
+    { type: 'embedding', key: 'nomic-embed', loaded_instances: [] },
+    { type: 'llm', key: 'google/gemma-4-e4b', display_name: 'Gemma 4 E4B', size_bytes: 6.33e9, max_context_length: 131072,
+      capabilities: { vision: true, trained_for_tool_use: true, reasoning: { allowed_options: ['off', 'on'], default: 'on' } },
+      loaded_instances: [{ id: 'google/gemma-4-e4b', config: { context_length: 8192 } }] },
+    { type: 'llm', key: 'google/gemma-3-1b', size_bytes: 7.2e8, max_context_length: 32768, capabilities: { vision: false }, loaded_instances: [] },
+  ] };
+  assert.deepEqual(modelFacts(native, 'google/gemma-4-e4b'), { key: 'google/gemma-4-e4b', name: 'Gemma 4 E4B', sizeBytes: 6.33e9, instance: 'google/gemma-4-e4b', context: 8192, maxContext: 131072, canThink: true });
+  assert.deepEqual(modelFacts(native, 'google/gemma-3-1b'), { key: 'google/gemma-3-1b', name: 'google/gemma-3-1b', sizeBytes: 7.2e8, instance: '', context: 0, maxContext: 32768, canThink: false });
+  assert.equal(modelFacts(native, 'nomic-embed'), null, 'not a chat model');
+  assert.equal(modelFacts(null, 'x'), null);
+  assert.equal(fitsMemory(6 * GB, 16 * GB), true);
+  assert.equal(fitsMemory(14 * GB, 16 * GB), false);
+  assert.equal(fitsMemory(0, 16 * GB), true, 'unknown size');
+  assert.equal(fitsMemory(14 * GB, 0), true, 'unknown memory');
+  const two = { models: [{ type: 'llm', key: 'huge', size_bytes: 40 * GB, loaded_instances: [] }, { type: 'llm', key: 'also-huge', size_bytes: 30 * GB, loaded_instances: [] }] };
+  assert.equal(pickModel({ native: two, memory: 16 * GB }).id, 'also-huge', 'when none fits, the smallest');
+  assert.throws(() => pickModel({ native: { models: [] } }), (e) => e.code === 'no model');
+});
+
+// ---- stand-in for LM Studio ------------------------------------------------------------------
+const THINKS = { reasoning: { allowed_options: ['off', 'on'], default: 'on' } };
+const PAGE = '<!doctype html><html><head><meta charset="utf-8"><title>Counter</title></head><body><button id="b">0</button><script>let n = 0; document.getElementById("b").onclick = (e) => { e.target.textContent = ++n; };</script></body></html>';
+const chat = (key, more = {}) => ({ type: 'llm', key, display_name: key.split('/').pop(), size_bytes: 2 * GB, max_context_length: 131072, loaded_instances: [], capabilities: {}, ...more });
+const lm = { models: [{ type: 'embedding', key: 'nomic-embed', loaded_instances: [] }], seen: [], token: '', job: null, own: 4096 };
+const find = (id) => lm.models.find((m) => m.type === 'llm' && (m.key === id || m.loaded_instances.some((i) => i.id === id)));
+const loadNow = (m, room) => { m.loaded_instances = [{ id: m.key, config: { context_length: room } }]; };
+const room = (key) => find(key)?.loaded_instances[0]?.config.context_length ?? 0;
+const fakeLm = http.createServer((req, res) => {
+  let text = '';
+  req.on('data', (c) => { text += c; });
+  req.on('end', () => {
+    const out = (o, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    const asked = text ? JSON.parse(text) : {};
+    if (req.url !== '/api/v1/models' && !req.url.includes('/status/')) lm.seen.push({ url: req.url, asked });
+    if (lm.token && req.headers.authorization !== `Bearer ${lm.token}`) return out({ error: { message: 'An LM Studio API token is required', type: 'unauthorized' } }, 401);
+    if (req.url === '/api/v1/models') return out({ models: lm.models });
+    if (req.url === '/api/v1/models/unload') { const m = find(asked.instance_id); if (!m) return out({ error: { type: 'model_not_found' } }, 404); m.loaded_instances = []; return out({ instance_id: asked.instance_id }); }
+    if (req.url === '/api/v1/models/download') {
+      if (find(asked.model)) return out({ status: 'already_downloaded' });
+      lm.job = { job_id: 'job_7', status: 'downloading', total_size_bytes: 64457, model: asked.model };
+      return out({ job_id: 'job_7', status: 'downloading', total_size_bytes: 64457 });
+    }
+    if (req.url === '/api/v1/models/download/status/job_7' && lm.job) { const { model, ...status } = lm.job; return out(status); }
+    if (req.url === '/api/v1/chat') {
+      const m = find(asked.model);
+      if (!m) return out({ error: { type: 'model_not_found', message: 'not found in downloaded models' } }, 404);
+      if (!m.loaded_instances.length) loadNow(m, asked.context_length ?? lm.own);
+      return out({ model_instance_id: m.key, output: [], stats: {} });
+    }
+    if (req.url === '/v1/chat/completions') {
+      const m = find(asked.model);
+      if (m && !m.loaded_instances.length) loadNow(m, lm.own);
+      if (asked.stream) {                                                 // an app being built: a small page, streamed
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        return res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: PAGE } }] })}\n\ndata: [DONE]\n\n`);
+      }
+      return out({ choices: [{ message: { role: 'assistant', content: 'Paris.' } }] });
+    }
+    out({ error: 'not found' }, 404);
+  });
+});
+const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fakeLm.address().port)));
+
+// ---- the bridge, with a folder of its own for what it saves ----------------------------------
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lmstudio-'));
+const port = await freePort();
+let log = '';
+const bridge = spawn(process.execPath, [serverFile], {
+  env: {
+    ...process.env, SETTINGS_FILE: '', DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LM_FETCH_EVERY_MS: '60',
+    PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: undefined, LLM_CONTEXT: '', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', SHOW_THINKING: undefined, THINK: undefined,
+    OWN_WINDOW: undefined, APP_WINDOW: undefined, WORK_IQ: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', MAX_TOKENS: '', SYSTEM: '',
+    LLM_URL: `http://127.0.0.1:${lmPort}/v1`, STT_URL: '', STT_CMD: 'x',
+  },
+});
+bridge.stdout.on('data', (d) => { log += d; });
+bridge.stderr.on('data', (d) => { log += d; });
+after(() => { bridge.kill(); fakeLm.close(); fs.rmSync(data, { recursive: true, force: true }); });
+
+function request(method, route, { headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: `localhost:${port}`, ...headers } }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => {
+        const said = Buffer.concat(parts).toString();
+        let json = null; try { json = JSON.parse(said); } catch { /* not JSON */ }
+        resolve({ status: res.statusCode, text: said, json });
+      });
+    });
+    r.on('error', reject);
+    r.end(body);
+  });
+}
+const json = { 'Content-Type': 'application/json' };
+const asPhone = { Host: `192.168.1.20:${port}` };
+const view = async () => (await request('GET', 'lmstudio')).json;
+const health = async (headers) => (await request('GET', 'health', { headers })).json;
+const save = (changes) => request('POST', 'settings', { headers: json, body: JSON.stringify(changes) });
+const ask = (text) => request('POST', 'ask-text', { headers: json, body: JSON.stringify({ text }) });
+const until = async (what, check, ms = 8000) => {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(40)) { const got = await check(); if (got) return got; }
+  assert.fail(`${what} did not happen.\n${log}`);
+};
+await until('the bridge starting', async () => { try { return (await request('GET', 'health')).status === 200; } catch { return false; } }, 15000);
+
+test('LM Studio has no chat model: the screens say so and name one that suits this computer', async () => {
+  const h = await health();
+  assert.equal(h.llm.ok, false);
+  assert.equal(h.llm.code, 'no model');
+  assert.match(h.llm.error, /LM Studio has no chat model yet\. Home offers to download one/);
+  const v = await view();
+  assert.equal(v.inUse, true);
+  assert.equal(v.server, true);
+  assert.equal(v.token, 'none', 'LM Studio asks for no API token, so the owner is asked for none');
+  assert.equal(v.models, 0);
+  assert.deepEqual(v.suggestion, suggestModel(), 'the one for this computer\'s memory');
+  assert.equal(v.memoryGb, Math.round(os.totalmem() / GB));
+  assert.equal(v.wantedContext, 16384);
+  assert.equal(v.download, null);
+});
+
+test('LM Studio\'s state and the download are for this computer\'s own screen only', async () => {
+  assert.equal((await request('GET', 'lmstudio', { headers: asPhone })).status, 404);
+  for (const route of ['lmstudio/download', 'lmstudio/reload']) {
+    assert.equal((await request('POST', route, { headers: asPhone })).status, 404, `${route} from another device`);
+    const other = await request('POST', route, { headers: { Origin: 'https://example.com' } });
+    assert.equal(other.status, 403, `${route} from another web page on this computer`);
+  }
+  assert.equal(lm.seen.filter((s) => s.url === '/api/v1/models/download').length, 0, 'nothing was downloaded');
+});
+
+test('one press has LM Studio download that model, shows how far it is, and loads it when it is here', async () => {
+  const pick = suggestModel();
+  const begun = await request('POST', 'lmstudio/download', { headers: json, body: JSON.stringify({ model: 'someone/elses-choice' }) });
+  assert.equal(begun.status, 200);
+  assert.deepEqual(lm.seen.filter((s) => s.url === '/api/v1/models/download').map((s) => s.asked), [{ model: pick.id }], 'the model is the one fixed in the code: nothing the page sends chooses it');
+  assert.deepEqual(begun.json.download, { name: pick.name, gb: pick.gb, state: 'downloading', got: 0, total: 0, perSecond: 0, error: '' });
+
+  Object.assign(lm.job, { downloaded_bytes: 2.1e9, total_size_bytes: 6.33e9, bytes_per_second: 5e7 });
+  const going = await until('the progress showing', async () => { const v = await view(); return v.download.got ? v : null; });
+  assert.deepEqual(going.download, { name: pick.name, gb: pick.gb, state: 'downloading', got: 2.1e9, total: 6.33e9, perSecond: 5e7, error: '' });
+  await request('POST', 'lmstudio/download', { headers: json });              // pressed again while it is going
+  assert.equal(lm.seen.filter((s) => s.url === '/api/v1/models/download').length, 1, 'still one download');
+
+  lm.models.push(chat(pick.id, { display_name: pick.name, capabilities: THINKS }));  // LM Studio has it now
+  Object.assign(lm.job, { status: 'completed', downloaded_bytes: 6.33e9 });
+  await until('the model being loaded by itself', async () => (await health()).llm.loaded === true);
+  assert.equal(room(pick.id), 16384, 'with room for a long request');
+  const v = await view();
+  assert.equal(v.download.state, 'completed');
+  assert.equal(v.suggestion, null);
+  assert.deepEqual(v.model, { id: pick.id, loaded: true, name: pick.name, context: 16384, maxContext: 131072, sizeBytes: 2 * GB, canThink: true });
+  assert.match(log, new RegExp(`LM Studio was asked to download ${pick.id}`));
+
+  const again = await request('POST', 'lmstudio/download', { headers: json });
+  assert.equal(again.status, 409, 'with a chat model there, nothing more is downloaded');
+  assert.match(again.json.error, /has a chat model already/);
+});
+
+test('a model the owner loaded with little room is left alone, and given the room when asked', async () => {
+  const id = suggestModel().id;
+  loadNow(find(id), 4096);                                               // as if loaded by hand in LM Studio
+  assert.equal((await view()).model.context, 4096);
+  await ask('Capital of France?');
+  assert.equal(room(id), 4096, 'asking a question does not reload it');
+  const r = await request('POST', 'lmstudio/reload', { headers: json });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.model.context, 16384);
+  assert.equal(room(id), 16384);
+});
+
+test('building an app gives the model the room by itself, once', async () => {
+  const id = suggestModel().id, apps = async () => (await request('GET', 'apps')).json.apps;
+  const build = async (what) => {
+    const r = await request('POST', 'apps', { headers: json, body: JSON.stringify({ request: what }) });
+    assert.equal(r.status, 200, r.text);
+    return until(`"${what}" being built`, async () => { const a = (await apps()).find((x) => x.id === r.json.id); assert.notEqual(a?.state, 'failed', a?.error); return a?.state === 'ready' && a; });
+  };
+  find(id).loaded_instances = []; loadNow(find(id), 4096);               // in memory with LM Studio's own, small room
+  lm.seen.length = 0;
+  assert.equal((await build('a counter')).name, 'Counter');
+  assert.deepEqual(lm.seen.map((s) => s.url), ['/api/v1/models/unload', '/api/v1/chat', '/v1/chat/completions'], 'loaded again first, then built');
+  assert.equal(lm.seen[1].asked.context_length, 16384);
+  assert.equal(room(id), 16384);
+  assert.match(log, /in memory with room for 4096 tokens; loading it again with room for 16384, for building an app/);
+
+  find(id).loaded_instances = []; loadNow(find(id), 4096);               // someone made it small again, on purpose
+  lm.seen.length = 0;
+  await build('another counter');
+  assert.deepEqual(lm.seen.map((s) => s.url), ['/v1/chat/completions'], 'tried once per model: after that it is left as it is');
+  loadNow(find(id), 16384);
+});
+
+test('an answer skips the model\'s thinking, unless thinking is wanted or shown', async () => {
+  const sent = () => lm.seen.filter((s) => s.url === '/v1/chat/completions').at(-1).asked;
+  await ask('Capital of France?');
+  assert.equal(sent().reasoning_effort, 'none', 'by default the two sentences come quickly');
+  assert.equal((await request('GET', 'settings')).json.think, false);
+
+  assert.equal((await save({ think: true })).status, 200);
+  assert.equal(readSettings(path.join(data, '.env')).THINK, '1');
+  await ask('And of Spain?');
+  assert.equal('reasoning_effort' in sent(), false, 'the owner wants the model to think');
+
+  await save({ think: false, showThinking: true });
+  await ask('And of Italy?');
+  assert.equal('reasoning_effort' in sent(), false, 'thinking that is shown has to happen');
+  await save({ showThinking: false });
+  assert.equal(readSettings(path.join(data, '.env')).THINK, undefined);
+  await ask('And of Peru?');
+  assert.equal(sent().reasoning_effort, 'none');
+});
+
+test('while the glasses are connected, a model LM Studio put away is brought back', async () => {
+  const id = suggestModel().id;
+  find(id).loaded_instances = [];                                        // LM Studio does this after an idle hour
+  assert.equal((await health()).llm.loaded, false);
+  await sleep(150);
+  assert.equal(room(id), 0, "this computer's own screen looking does not load anything");
+  const seenByPhone = await health(asPhone);                             // the phone's sign of life
+  assert.equal(seenByPhone.llm.loading, true);
+  await until('the model coming back', async () => (await health()).llm.loaded === true);
+  assert.equal(room(id), 16384);
+});
+
+test('LM Studio that asks for an API token: the screens say what to do, and a saved token is tried', async () => {
+  lm.token = 'sk-lm-right';
+  let h = await health();
+  assert.equal(h.llm.code, 'token');
+  assert.match(h.llm.error, /asks for an API token, because Require Authentication is switched on in it\. Switch that off in LM Studio/);
+  assert.equal((await view()).token, 'needed');
+
+  assert.equal((await save({ lmToken: 'sk-lm-wrong' })).status, 200);
+  const refused = await view();
+  assert.equal(refused.token, 'refused');
+  assert.match(refused.problem, /did not accept the saved API token/);
+
+  await save({ lmToken: 'sk-lm-right' });
+  const v = await view();
+  assert.equal(v.token, 'accepted');
+  assert.equal(v.model.id, suggestModel().id);
+  h = await health();
+  assert.equal(h.llm.ok, true);
+  assert.doesNotMatch(JSON.stringify([v, h, (await request('GET', 'settings')).json]), /sk-lm-right/, 'the token is never shown again');
+
+  lm.token = '';                                                         // Require Authentication switched off again
+  assert.equal((await view()).token, 'none', 'a token that is still saved is simply not needed');
+});
+
+test('the window of its own is a choice in Settings, and asking again clears the note that stopped it', async () => {
+  const note = path.join(data, NOTE_NAME), saved = () => readSettings(path.join(data, '.env'));
+  const before = (await request('GET', 'settings')).json.window;
+  assert.equal(before.on, false, 'nobody chose: off, also where the program is in the folder from an earlier version');
+  assert.equal(before.problem, '');
+  assert.equal(saved().OWN_WINDOW, undefined);
+
+  await save({ ownWindow: before.on });                                  // saved without touching the box
+  assert.equal(saved().OWN_WINDOW, undefined, 'nothing is written down for a choice nobody made');
+
+  let now = (await save({ ownWindow: !before.on })).json.window;
+  assert.equal(now.on, !before.on);
+  assert.equal(saved().OWN_WINDOW, before.on ? '0' : '1');
+  now = (await save({ ownWindow: true })).json.window;
+  assert.equal(now.on, true);
+  assert.equal(saved().OWN_WINDOW, '1');
+
+  rememberNoWindow(note, 'the download was refused (403 Forbidden)', new Date('2026-12-17T10:00:00Z'));   // what the launcher does when the program is blocked
+  now = (await request('GET', 'settings')).json.window;
+  assert.deepEqual({ on: now.on, problem: now.problem }, { on: false, problem: 'the download was refused (403 Forbidden), on 2026-12-17' });
+  await save({ ownWindow: false, think: false });                        // saving something else leaves the note: no new try at the next start
+  assert.equal(fs.existsSync(note), true);
+  assert.equal(saved().OWN_WINDOW, '1');
+  now = (await save({ ownWindow: true })).json.window;                   // ticked again: that is asking for another try
+  assert.equal(fs.existsSync(note), false);
+  assert.deepEqual({ on: now.on, problem: now.problem }, { on: true, problem: '' });
+
+  now = (await save({ ownWindow: false })).json.window;
+  assert.equal(now.on, false);
+  assert.equal(saved().OWN_WINDOW, '0');
+});

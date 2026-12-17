@@ -4,6 +4,28 @@ The version of your copy is shown at the bottom left of the app, and under
 **Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
 see [Updating CanUEven](README.md#updating-canueven).
 
+## 0.5.0
+
+- **Nothing of Electron unless you ask for it.** CanUEven opens in the web browser. The
+  program that draws a window of its own (Electron) is no longer fetched at the first
+  start, and it is not started either, also where an earlier version left it in the
+  folder. To use the window, tick the box under **Settings**, **Where CanUEven opens**.
+  If you used the window before this version: tick that box once; nothing is downloaded.
+- **LM Studio needs no setting up.** No API token is asked for; the field appears only
+  when LM Studio itself asks for one. Settings shows how LM Studio stands in three
+  lines: its server, the token and the model in memory.
+- **A first model at the press of a button.** When LM Studio has no chat model, Home
+  offers one that suits the computer's memory, LM Studio downloads it, and CanUEven
+  loads it. Any other chat model still works.
+- **The model is loaded with room for 16,384 tokens**, which building an app needs. A
+  model that is in memory with less is loaded again before an app is built, or from
+  Settings. While the glasses are connected, a model LM Studio put away is brought back.
+- **Faster answers.** A model that can think now answers straight away unless **Let the
+  model think before it answers** is ticked in Settings. In testing that was 8 seconds
+  in place of 54 for the same answer.
+- With several models downloaded and none in memory, CanUEven picks the first that fits
+  the computer's memory.
+
 ## 0.4.0
 
 - **Updates from inside the app.** Settings has an **Updates** box that shows the

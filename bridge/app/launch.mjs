@@ -1,11 +1,14 @@
-// Opens the app in its own window. This is what the start files in the project folder
-// and "npm start" run.
+// Starts CanUEven. This is what the start files in the project folder and "npm start" run.
 //
-// The window is drawn by Electron, which is fetched the first time (about 100 MB). If
-// this computer does not allow that program (many company computers don't), the same
-// screen opens in the normal web browser instead, and this window keeps the bridge
-// running. That is then remembered in a note in the bridge folder, so a blocked
+// CanUEven opens in the web browser, and this window keeps it running. Nothing more is
+// downloaded for that, and nothing is said about windows.
+//
+// With "a window of its own" switched on in Settings, it opens in that window instead. The
+// window is drawn by Electron, which is fetched the first time (about 100 MB). If this
+// computer does not allow that program (many company computers don't), the web browser is
+// used after all, and that is remembered in a note in the bridge folder, so a blocked
 // download is not tried again at every start. Nothing here tries a way around a block.
+// Where the window was in use before it became a choice, it stays in use.
 //
 // Before any of that: if a new version was downloaded from Settings, it is put in place
 // here, and the launcher then runs again from the new files.
@@ -41,7 +44,7 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
   }
 }
 const { dataPaths, readSettings } = await import('../settings.mjs');
-const { NOTE_NAME, programPath, programOnDisk, windowPlan, fetchProgram, rememberNoWindow, noted } = await import('./window.mjs');
+const { NOTE_NAME, programPath, programOnDisk, partsHere, windowChoice, windowPlan, fetchProgram, rememberNoWindow, noted } = await import('./window.mjs');
 const paths = dataPaths(base);
 const note = path.join(paths.dir, NOTE_NAME);
 const electronDir = path.join(base, 'node_modules', 'electron');
@@ -63,7 +66,7 @@ async function withoutWindow(headline, why, lasting = true) {
     ...(lasting ? [
       `${gap}Many company computers do not allow this program (Electron). Nothing is missing`,
       `${gap}without it: CanUEven opens in your web browser instead and works the same way.`,
-      `${gap}It will not be tried again here. To let it try, delete ${noteShown}.`,
+      `${gap}It will not be tried again here, unless you tick the box for it in Settings again.`,
     ] : [`${gap}CanUEven opens in your web browser this time. It works the same way.`]),
   ]);
 }
@@ -81,27 +84,37 @@ function openWindow(program) {
   });
 }
 
-// APP_WINDOW=0, typed before starting or kept in the settings file, means: always the browser.
-const choice = process.env.APP_WINDOW ?? readSettings(paths.settings).APP_WINDOW;
+// The owner's choice: typed before starting, or kept in the settings file by the Settings screen.
+const saved = readSettings(paths.settings);
+const choice = windowChoice({ OWN_WINDOW: process.env.OWN_WINDOW ?? saved.OWN_WINDOW, APP_WINDOW: process.env.APP_WINDOW ?? saved.APP_WINDOW });
 const plan = windowPlan({ choice, noted: noted(note), onDisk: programOnDisk(electronDir) });
 
-if (plan === 'browser, chosen') await inBrowser();
+if (plan === 'browser') await inBrowser();
 else if (plan === 'browser, remembered') {
   await inBrowser([
-    '  App window:  not available on this computer, so CanUEven opens in your web browser.',
-    `${gap}Nothing is fetched for it. To let it try the window again, delete ${noteShown}.`,
+    '  App window:  switched on in Settings, but it could not be used on this computer, so',
+    `${gap}CanUEven opens in your web browser. Nothing is fetched for it. Settings says why.`,
   ]);
 } else {
   let fetched = { ok: true };
   if (plan === 'fetch') {
-    console.log('  App window:  not here yet, fetching it into this folder (about 100 MB, one time)...');
-    const live = Boolean(process.stdout.isTTY);
-    fetched = await fetchProgram({
-      dir: electronDir, local: paths.local,
-      onProgress: (bytes) => { if (live) process.stdout.write(`\r${gap}${Math.round(bytes / 1e6)} MB so far `); },
-    });
-    if (live) process.stdout.write(`\r${' '.repeat(40)}\r`);
-  } else console.log('  App window:  already here, nothing to download');
+    // Switched on in Settings: first the parts that do the fetching, then the program itself.
+    if (!partsHere(electronDir)) {
+      console.log('  App window:  switched on in Settings. Fetching its parts into this folder (one time)...\n');
+      const { npmInstall } = await import('../update.mjs');
+      if (!npmInstall(base, { withWindow: true }) || !partsHere(electronDir)) fetched = { ok: false, why: 'its parts could not be downloaded', lasting: true };
+      console.log('');
+    }
+    if (fetched.ok) {
+      console.log('  App window:  fetching it into this folder (about 100 MB, one time)...');
+      const live = Boolean(process.stdout.isTTY);
+      fetched = await fetchProgram({
+        dir: electronDir, local: paths.local,
+        onProgress: (bytes) => { if (live) process.stdout.write(`\r${gap}${Math.round(bytes / 1e6)} MB so far `); },
+      });
+      if (live) process.stdout.write(`\r${' '.repeat(40)}\r`);
+    }
+  }
 
   if (!fetched.ok) await withoutWindow('could not be fetched', fetched.why, fetched.lasting);
   else {

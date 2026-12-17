@@ -13,11 +13,16 @@
 //                                   question (LM Studio only; see workiq.mjs). With
 //                                   workIq.via "program", lookUp does the looking up.
 //                                   -> { message: { content, reasoning_content }, model, tools }
+//                                   think: false asks a local model that can think to skip it
 //   checkWorkIq(workIq)             does LM Studio let this bridge use Work IQ? (LM Studio only)
-//   load()                          get the model into memory (local only)
+//   load({ again })                 get the model into memory, with room for a long request (local only);
+//                                   again: put it away first, to give it that room
 //   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
 //   choices()                       -> [{ id, name }], the models this API key can use (cloud only)
-import { pickModel, chatModels, readChatStream, splitReply, isLocalUrl } from './lib.mjs';
+//   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
+//   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
+import { pickModel, chatModels, modelFacts, contextsToTry, readChatStream, splitReply, isLocalUrl } from './lib.mjs';
+import { memoryHere, wantedContext } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS } from './workiq.mjs';
 
@@ -38,7 +43,9 @@ export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
   && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id);
 
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
-export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500 }) {
+//   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
+//   context: the room, in tokens, to load a model with (0: LM Studio's own setting)
+export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0 }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const nativeBase = url.replace(/\/v1$/, '');
   const says = cloud ? {
@@ -47,7 +54,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     slow: `${name} took too long to answer.`,
   } : {
     unreachable: `Can't reach the model server at ${url}. Is LM Studio's server started?`,
-    denied: 'LM Studio asks for an API token. Add it in Settings, under LM Studio (or as LLM_API_KEY in the settings file).',
+    denied: apiKey
+      ? 'LM Studio did not accept the saved API token. Create a new one in LM Studio (Developer tab, Server Settings, Manage Tokens) and paste it in Settings, or switch Require Authentication off there.'
+      : 'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.',
     slow: 'The model took too long to answer.',
   };
 
@@ -62,7 +71,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       throw new Error(says.unreachable);
     }
-    if (!plain && (r.status === 401 || r.status === 403)) throw new Error(says.denied);
+    if (!plain && (r.status === 401 || r.status === 403)) throw Object.assign(new Error(says.denied), { code: 'token' });
     return r;
   }
 
@@ -92,15 +101,18 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return Array.isArray(list?.models) ? list : null;
   }
 
-  async function model() {
-    if (cloud) return cloudModel();
+  /** The model to ask, with LM Studio's list it was picked from (null for another kind of server). */
+  async function chosen() {
     const native = await nativeList();
     let openai = null;
     if (!native && !wanted) {
       const r = await call(`${url}/models`);                            // any OpenAI-compatible server
       if (r.ok) openai = await r.json().catch(() => null);
     }
-    return pickModel({ native, openai, wanted });
+    return { native, picked: pickModel({ native, openai, wanted, memory }) };
+  }
+  async function model() {
+    return cloud ? cloudModel() : (await chosen()).picked;
   }
 
   async function list() {
@@ -119,12 +131,14 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       .map((m) => ({ id: m.id, name: m.id }));
   }
 
-  function body(id, messages, stream, most) {
+  function body(id, messages, stream, most, quick = false) {
     // OpenAI's own models take max_completion_tokens and may refuse a temperature; local servers take the older names.
     const limit = most || maxTokens;
     return cloud
       ? { model: id, messages, stream, ...(limit ? { max_completion_tokens: limit } : {}) }
-      : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024 };
+      // quick: a model that thinks before it answers is asked to skip that. On a laptop, thinking
+      // turns a few seconds into most of a minute, for the two sentences the glasses show.
+      : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024, ...(quick ? { reasoning_effort: 'none' } : {}) };
   }
 
   // LM Studio fails a question that arrives while it is swapping one model for another
@@ -132,9 +146,18 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // this bridge started, and a 5xx from the local server is tried once more after a moment.
   let loadingNow = null;
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true }) {
     if (loadingNow) await loadingNow.catch(() => {});
-    const { id } = await model();
+    let id, quick = false;
+    if (cloud) ({ id } = await model());
+    else {
+      const { native, picked } = await chosen();
+      id = picked.id;
+      // Not in memory (never loaded, or LM Studio put it away after an idle hour): load it the
+      // way load() does, so that it gets its room again. Asking would load it with less.
+      if (picked.loaded === false) await load();
+      quick = !think && Boolean(modelFacts(native, id)?.canThink);
+    }
     if (workIq && !cloud) {
       const more = { id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq };
       if (workIq.via !== 'program') return askWithWorkIq(more);
@@ -143,7 +166,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     }
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most)),
+      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, quick)),
     }, timeoutMs, cancel);
     let r = await send();
     if (!cloud && r.status >= 500) {
@@ -262,11 +285,40 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     await r.arrayBuffer();
   }
 
-  /** LM Studio loads a model on first use; a one-word request gets that out of the way. */
-  async function load() {
+  /** Get the model into memory now, so that the first question is not the slow one.
+   *
+   *  LM Studio loads a model the first time it is used. A one-word request to LM Studio's own
+   *  chat address gets that out of the way, and can say how much room (context) the model is
+   *  loaded with. LM Studio then looks after it as it does any model loaded this way: it puts
+   *  it away after an idle hour, and when another model is loaded like this.
+   *
+   *  A model that is in memory already is left as it is, unless again is set: then it is put
+   *  away first, so that it comes back with the room asked for here. */
+  function load({ again = false } = {}) {
+    if (loadingNow) return loadingNow;                                    // one load at a time; a second caller waits for the same one
     const run = (async () => {
-      const { id, loaded } = await model();
-      if (loaded === true) return id;                                    // in memory already
+      const { native, picked } = await chosen();
+      const id = picked.id, facts = modelFacts(native, id);
+      if (picked.loaded === true && !(again && facts?.instance)) return id;
+      if (picked.loaded === true) {
+        const r = await call(`${nativeBase}/api/v1/models/unload`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instance_id: facts.instance }),
+        }, 60000);
+        if (!r.ok) throw new Error(await problem(r));
+        await r.arrayBuffer();
+      }
+      for (const room of facts ? contextsToTry(facts.maxContext, context) : []) {
+        const r = await call(`${nativeBase}/api/v1/chat`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: facts.key, input: 'Hi', max_output_tokens: 1, store: false, ...(room ? { context_length: room } : {}) }),
+        }, 300000);
+        if (r.ok) { await r.arrayBuffer(); return id; }
+        const said = await r.clone().text().catch(() => '');
+        if (r.status === 404 && !/model_not_found/.test(said)) break;       // an LM Studio from before 0.4: the older way below
+        // No room on this computer for that much context: try the next, smaller one.
+        if (room && (r.status >= 500 || /resource|memory|context/i.test(said))) continue;
+        throw new Error(await problem(r));
+      }
       const r = await call(`${url}/chat/completions`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: id, messages: [{ role: 'user', content: 'Hi' }], max_tokens: 1, stream: false }),
@@ -276,10 +328,64 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       return id;
     })();
     loadingNow = run;
-    try { return await run; } finally { if (loadingNow === run) loadingNow = null; }
+    const clear = () => { if (loadingNow === run) loadingNow = null; };
+    run.then(clear, clear);
+    return run;
   }
 
-  return { name, cloud, model, ask, load, list, choices, checkWorkIq };
+  /** What LM Studio is doing, for the screens: is its server on, does it ask for an API token,
+   *  and which model would answer. Never throws. */
+  async function look() {
+    const out = { server: false, token: 'none', models: 0, model: null, problem: '', code: '' };
+    try {
+      // asked without a token first: LM Studio only wants one when Require Authentication is on
+      const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000) });
+      await bare.arrayBuffer().catch(() => {});
+      out.server = true;
+      if (bare.status === 401 || bare.status === 403) {
+        out.token = 'needed';
+        if (apiKey) {
+          const r = await call(`${nativeBase}/api/v1/models`, {}, 5000, null, true);
+          await r.arrayBuffer().catch(() => {});
+          out.token = r.status === 401 || r.status === 403 ? 'refused' : 'accepted';
+        }
+      }
+    } catch { out.problem = says.unreachable; return out; }
+    try {
+      const { native, picked } = await chosen();
+      out.models = chatModels(native).length;
+      const facts = modelFacts(native, picked.id);
+      out.model = { id: picked.id, loaded: picked.loaded, name: facts?.name ?? picked.id, context: facts?.context ?? 0, maxContext: facts?.maxContext ?? 0,
+        sizeBytes: facts?.sizeBytes ?? 0, canThink: facts?.canThink ?? false };
+    } catch (e) { out.problem = e.message; out.code = e.code || ''; }
+    return out;
+  }
+
+  /** Have LM Studio download a model from its own catalogue. -> { done: true } when it is on
+   *  this computer already, otherwise { jobId } for fetched(). */
+  async function fetchModel(id) {
+    const r = await call(`${nativeBase}/api/v1/models/download`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: id }),
+    }, 60000);
+    if (!r.ok) {
+      if (r.status === 404) throw new Error(/model_not_found/.test(await r.clone().text().catch(() => '')) ? `LM Studio's catalogue has no "${id}" any more. Download a chat model in LM Studio's Discover tab instead; any works.`
+        : 'This LM Studio is too old to download a model when asked. Update LM Studio, or download a chat model in its Discover tab.');
+      throw new Error(await problem(r));
+    }
+    const said = await r.json().catch(() => ({}));
+    if (said.status === 'already_downloaded' || said.status === 'completed') return { done: true };
+    if (said.status === 'failed' || !said.job_id) throw new Error('LM Studio could not start the download. Download a chat model in its Discover tab instead.');
+    return { jobId: String(said.job_id) };
+  }
+  /** How a download is going: { state: 'downloading' | 'paused' | 'completed' | 'failed', got, total, perSecond } (bytes). */
+  async function fetched(jobId) {
+    const r = await call(`${nativeBase}/api/v1/models/download/status/${encodeURIComponent(jobId)}`, {}, 10000);
+    if (!r.ok) throw new Error(await problem(r));
+    const said = await r.json().catch(() => ({}));
+    return { state: String(said.status || 'failed'), got: Number(said.downloaded_bytes) || 0, total: Number(said.total_size_bytes) || 0, perSecond: Number(said.bytes_per_second) || 0 };
+  }
+
+  return { name, cloud, model, ask, load, list, choices, checkWorkIq, look, fetchModel, fetched };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
@@ -398,5 +504,6 @@ export function makeProvider(env) {
   return openAiCompatible({
     name: 'LM Studio', cloud: false, url: (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, ''),
     apiKey: env.LLM_API_KEY || '', wanted: env.LLM_MODEL || '', maxTokens: maxTokens || 1024,
+    memory: memoryHere(), context: wantedContext(env),
   });
 }

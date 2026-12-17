@@ -1,13 +1,16 @@
-// The app's own window is drawn by a program that is fetched at the first start. These
-// checks cover what happens on a computer that does not allow it: one plain reason, no
-// endless wait, the browser instead, and no second try at the next start.
+// CanUEven opens in the web browser unless its own window is switched on in Settings. The
+// window is drawn by a program (Electron) that is fetched only then. These checks cover the
+// choice, and what happens on a computer that does not allow the program: one plain reason,
+// no endless wait, the browser instead, and no second try at the next start.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NOTE_NAME, programOnDisk, programPath, windowPlan, plainReason, fetchProgram, rememberNoWindow, noted } from '../app/window.mjs';
+import { spawnSync } from 'node:child_process';
+import { NOTE_NAME, programOnDisk, programPath, partsHere, windowChoice, windowPlan, windowView, plainReason, fetchProgram,
+  rememberNoWindow, noted, noteReason, forgetNoWindow } from '../app/window.mjs';
 
 const fixture = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-electron', 'install.js');
 
@@ -21,12 +24,40 @@ function folder() {
 }
 const fetchAs = (f, how, more = {}) => fetchProgram({ dir: f.dir, local: f.local, env: { ...process.env, FAKE_FETCH: how, FAKE_FETCH_INTO: f.dir }, ...more });
 
-test('what the launcher does follows the owner\'s choice, then the note, then what is on the computer', () => {
-  assert.equal(windowPlan({ choice: '0', noted: false, onDisk: true }), 'browser, chosen');
-  assert.equal(windowPlan({ choice: undefined, noted: true, onDisk: true }), 'browser, remembered', 'a note stops even a window that is on the disk');
-  assert.equal(windowPlan({ choice: undefined, noted: true, onDisk: false }), 'browser, remembered', 'and nothing is fetched');
-  assert.equal(windowPlan({ choice: undefined, noted: false, onDisk: true }), 'open');
+test('nobody chose: the web browser, and nothing is fetched or said about a window', () => {
+  assert.equal(windowPlan({ choice: '', noted: false, onDisk: false }), 'browser', 'a new copy never fetches the program by itself');
+  assert.equal(windowPlan({ choice: '', noted: true, onDisk: false }), 'browser', 'a computer where it was blocked before stays quiet');
+  assert.equal(windowPlan({ choice: '', noted: true, onDisk: true }), 'browser', 'here but not allowed to run: the browser, quietly');
+  assert.equal(windowPlan({ choice: '', noted: false, onDisk: true }), 'browser', 'left here by an earlier version: still not started until it is chosen');
+});
+
+test('the window is fetched only when the owner switched it on', () => {
   assert.equal(windowPlan({ choice: '1', noted: false, onDisk: false }), 'fetch');
+  assert.equal(windowPlan({ choice: '1', noted: false, onDisk: true }), 'open');
+  assert.equal(windowPlan({ choice: '1', noted: true, onDisk: false }), 'browser, remembered', 'it could not be used here: not tried at every start');
+  assert.equal(windowPlan({ choice: '1', noted: true, onDisk: true }), 'browser, remembered');
+  for (const onDisk of [true, false]) for (const isNoted of [true, false]) {
+    assert.equal(windowPlan({ choice: '0', noted: isNoted, onDisk }), 'browser', 'switched off: always the browser, even with the program here');
+  }
+});
+
+test('the choice is read from the setting Settings writes, and from the earlier one', () => {
+  assert.equal(windowChoice({}), '');
+  assert.equal(windowChoice({ OWN_WINDOW: '1' }), '1');
+  assert.equal(windowChoice({ OWN_WINDOW: '0' }), '0');
+  assert.equal(windowChoice({ APP_WINDOW: '0' }), '0', 'the earlier way to ask for the browser still counts');
+  assert.equal(windowChoice({ OWN_WINDOW: '1', APP_WINDOW: '0' }), '0');
+  assert.equal(windowChoice({ APP_WINDOW: '1' }), '', 'that one is how the window tells the bridge it was started by it: not a choice');
+  assert.equal(windowChoice({ OWN_WINDOW: 'yes' }), '');
+});
+
+test('what the Settings screen shows about the window', () => {
+  assert.deepEqual(windowView({ choice: '', noted: false, onDisk: false }), { on: false, here: false, problem: '' });
+  assert.deepEqual(windowView({ choice: '', noted: false, onDisk: true }), { on: false, here: true, problem: '' }, 'here from an earlier version, but not chosen: off');
+  assert.deepEqual(windowView({ choice: '1', noted: false, onDisk: false }), { on: true, here: false, problem: '' });
+  assert.deepEqual(windowView({ choice: '1', noted: true, onDisk: false, why: 'the download was refused (403 Forbidden), on 2026-12-17' }),
+    { on: false, here: false, problem: 'the download was refused (403 Forbidden), on 2026-12-17' }, 'not in use, and the box is not ticked: ticking it is asking again');
+  assert.deepEqual(windowView({ choice: '0', noted: true, onDisk: true, why: 'x' }), { on: false, here: true, problem: '' }, 'switched off: no complaint');
 });
 
 test('a failed download is told in one plain line, without the technical dump', () => {
@@ -90,8 +121,141 @@ test('the note says what happened and how to try again, and it is what stops fur
   const text = fs.readFileSync(f.note, 'utf8');
   assert.match(text, /opens in your web browser on this computer/);
   assert.match(text, /\(2026-12-17\):\n {2}the download was refused \(403 Forbidden\)/);
-  assert.match(text, /To let it try again, delete this file and start CanUEven\./);
-  assert.equal(windowPlan({ choice: undefined, noted: noted(f.note), onDisk: false }), 'browser, remembered');
-  fs.rmSync(f.note);
-  assert.equal(windowPlan({ choice: undefined, noted: noted(f.note), onDisk: false }), 'fetch', 'deleting the note lets it try again');
+  assert.match(text, /To let it try again, tick the box for the window in Settings and save, or delete\nthis file\./);
+  assert.equal(noteReason(f.note), 'the download was refused (403 Forbidden), on 2026-12-17', 'Settings can say why');
+  assert.equal(windowPlan({ choice: '1', noted: noted(f.note), onDisk: false }), 'browser, remembered');
+  forgetNoWindow(f.note);
+  assert.equal(noted(f.note), false);
+  assert.equal(noteReason(f.note), '');
+  assert.equal(windowPlan({ choice: '1', noted: noted(f.note), onDisk: false }), 'fetch', 'asking again lets it try once more');
+  forgetNoWindow(f.note);                                                 // nothing to forget is not a problem
+});
+
+test('the parts that fetch the program count as here only when they are', () => {
+  const f = folder();
+  assert.equal(partsHere(f.dir), true);
+  assert.equal(partsHere(path.join(f.root, 'node_modules', 'nothing')), false, 'left out of the app parts: the launcher fetches them when the window is switched on');
+});
+
+// ---- the real launcher ------------------------------------------------------------------------
+// A copy of the project with the real launcher, and a stand-in for the rest of the app, for
+// the program that draws the window, and for npm. What a start prints is what a person sees.
+const bridgeDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const unix = process.platform !== 'win32';
+function project({ parts = false, program = false, settings = '', npm = 'works' } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-launch-'));
+  const bridge = path.join(root, 'CanUEven', 'bridge'), electron = path.join(bridge, 'node_modules', 'electron'), bin = path.join(root, 'bin');
+  fs.mkdirSync(path.join(bridge, 'app'), { recursive: true });
+  for (const file of ['app/launch.mjs', 'app/window.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));
+  fs.writeFileSync(path.join(bridge, 'package.json'), '{ "name": "canueven", "version": "0.5.0", "type": "module" }\n');
+  fs.writeFileSync(path.join(bridge, 'start.mjs'), "console.log('THE APP STARTED, FOR THE WEB BROWSER');\n");
+  fs.cpSync(path.join(bridgeDir, 'node_modules', 'qrcode-generator'), path.join(bridge, 'node_modules', 'qrcode-generator'), { recursive: true });
+  if (settings) fs.writeFileSync(path.join(bridge, '.env'), settings);
+  if (parts || program) { fs.mkdirSync(electron, { recursive: true }); fs.copyFileSync(fixture, path.join(electron, 'install.js')); }
+  if (program) {                                                          // "another copy is open and came to the front": it ends at once, with 0
+    fs.mkdirSync(path.join(electron, 'dist'));
+    fs.writeFileSync(path.join(electron, 'dist', 'electron'), `#!/bin/sh\necho started >> "${root}/program-starts.txt"\nexit 0\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(electron, 'path.txt'), 'electron');
+  }
+  // npm: notes how it was called, and brings the parts of the window (or fails to)
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "$@" >> "${root}/npm-calls.txt"\n${npm === 'works'
+    ? `mkdir -p node_modules/electron && cp "${fixture}" node_modules/electron/install.js` : 'echo "npm error code E403" >&2; exit 1'}\n`, { mode: 0o755 });
+  const start = (how = 'refused') => {
+    const r = spawnSync(process.execPath, [path.join(bridge, 'app', 'launch.mjs')], {
+      encoding: 'utf8', timeout: 60000,
+      env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '', OWN_WINDOW: undefined, APP_WINDOW: undefined,
+        FAKE_FETCH: how, FAKE_FETCH_INTO: electron, FAKE_PROGRAM_RUNS: '1' },
+    });
+    return `${r.stdout}${r.stderr}`;
+  };
+  const npmCalls = () => { try { return fs.readFileSync(path.join(root, 'npm-calls.txt'), 'utf8').trim().split('\n'); } catch { return []; } };
+  const programStarts = () => { try { return fs.readFileSync(path.join(root, 'program-starts.txt'), 'utf8').trim().split('\n').length; } catch { return 0; } };
+  return { root, bridge, electron, note: path.join(bridge, NOTE_NAME), start, npmCalls, programStarts };
+}
+const leftBehind = (p) => fs.readdirSync(p.bridge).filter((n) => !['app', 'node_modules', 'package.json', 'start.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs', '.env'].includes(n));
+
+test('a new copy starts in the web browser: nothing is fetched for a window and nothing is said about one', { skip: !unix }, () => {
+  const p = project();
+  const said = p.start('works');
+  assert.match(said, /THE APP STARTED, FOR THE WEB BROWSER/);
+  assert.doesNotMatch(said, /window|Electron|fetch|download/i, said);
+  assert.deepEqual(p.npmCalls(), [], 'npm is not asked for anything');
+  assert.equal(fs.existsSync(p.electron), false, 'nothing of the program is on the disk');
+  assert.deepEqual(leftBehind(p), [], 'no note, no download folders');
+});
+
+test('a computer where the window was blocked by an earlier version stays quiet too', { skip: !unix }, () => {
+  const p = project({ parts: true });
+  rememberNoWindow(p.note, 'the download was refused (403 Forbidden)');     // written by version 0.4.0
+  const said = p.start('works');
+  assert.match(said, /THE APP STARTED, FOR THE WEB BROWSER/);
+  assert.doesNotMatch(said, /App window|Electron|fetch/i, said);
+  assert.equal(programOnDisk(p.electron), false, 'and it is not tried again');
+});
+
+test('the program left in the folder by an earlier version is not started until the window is chosen', { skip: !unix }, () => {
+  const p = project({ program: true });
+  const said = p.start();
+  assert.match(said, /THE APP STARTED, FOR THE WEB BROWSER/);
+  assert.doesNotMatch(said, /window|Electron|fetch|download/i, said);
+  assert.equal(p.programStarts(), 0, 'the program was not started');
+  assert.deepEqual(p.npmCalls(), []);
+  for (const settings of ['OWN_WINDOW=0\n', 'APP_WINDOW=0\n']) {         // switched off in Settings, or with the earlier setting
+    const off = project({ program: true, settings });
+    assert.match(off.start(), /THE APP STARTED, FOR THE WEB BROWSER/);
+    assert.equal(off.programStarts(), 0);
+  }
+});
+
+test('switched on in Settings, with the program here already: it opens, and nothing is downloaded', { skip: !unix }, () => {
+  const p = project({ program: true, settings: 'OWN_WINDOW=1\n' });
+  const said = p.start();
+  assert.match(said, /Opening CanUEven in its own window\.\.\.\nIt is open\./);
+  assert.doesNotMatch(said, /THE APP STARTED, FOR THE WEB BROWSER|fetch/i, said);
+  assert.equal(p.programStarts(), 1);
+  assert.deepEqual(p.npmCalls(), []);
+});
+
+test('switched on in Settings: its parts are fetched, then the program, and it opens', { skip: !unix }, () => {
+  const p = project({ settings: 'OWN_WINDOW=1\n' });
+  const said = p.start('works');
+  assert.match(said, /App window: {2}switched on in Settings\. Fetching its parts into this folder \(one time\)/);
+  assert.deepEqual(p.npmCalls(), ['install --no-audit --no-fund'], 'all the parts this time, the window\'s included');
+  assert.match(said, /App window: {2}fetching it into this folder \(about 100 MB, one time\)/);
+  assert.match(said, /It is open\./);
+  assert.doesNotMatch(said, /THE APP STARTED, FOR THE WEB BROWSER/);
+  assert.equal(fs.existsSync(p.note), false);
+  const again = p.start('refused');                                         // the next start: it is all here
+  assert.deepEqual(p.npmCalls().length, 1, 'nothing is fetched twice');
+  assert.match(again, /It is open\./);
+  assert.doesNotMatch(again, /fetching/i);
+});
+
+test('switched on, but this computer does not allow it: said once with the reason, then the browser without another try', { skip: !unix }, () => {
+  const p = project({ settings: 'OWN_WINDOW=1\n', parts: true });
+  const said = p.start('refused');
+  assert.match(said, /App window: {2}could not be fetched: the download was refused \(403 Forbidden\)\./);
+  assert.match(said, /Many company computers do not allow this program \(Electron\)\. Nothing is missing/);
+  assert.match(said, /It will not be tried again here, unless you tick the box for it in Settings again\./);
+  assert.match(said, /THE APP STARTED, FOR THE WEB BROWSER/);
+  assert.equal(noteReason(p.note).startsWith('the download was refused (403 Forbidden), on '), true);
+
+  const next = p.start('works');                                            // would succeed now, but is not tried
+  assert.match(next, /App window: {2}switched on in Settings, but it could not be used on this computer, so\n\s+CanUEven opens in your web browser\. Nothing is fetched for it\. Settings says why\./);
+  assert.match(next, /THE APP STARTED, FOR THE WEB BROWSER/);
+  assert.equal(programOnDisk(p.electron), false);
+
+  forgetNoWindow(p.note);                                                   // what ticking the box in Settings again does
+  assert.match(p.start('works'), /It is open\./);
+});
+
+test('switched on, but its parts cannot be downloaded: the browser, and no try at every start', { skip: !unix }, () => {
+  const p = project({ settings: 'OWN_WINDOW=1\n', npm: 'refused' });
+  const said = p.start('works');
+  assert.match(said, /App window: {2}could not be fetched: its parts could not be downloaded\./);
+  assert.match(said, /THE APP STARTED, FOR THE WEB BROWSER/);
+  assert.equal(p.npmCalls().length, 1);
+  p.start('works');
+  assert.equal(p.npmCalls().length, 1, 'not asked again');
 });

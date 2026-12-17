@@ -57,6 +57,10 @@ if errorlevel 1 (
 )
 
 rem The parts the app needs (node_modules). The marker is written only after a complete download.
+rem The app's own window (Electron) is not among them. It is fetched only when the window is
+rem switched on in Settings; where it is here already, it is kept.
+set "WINDOW_PARTS=--omit=dev"
+if exist "node_modules\electron" set "WINDOW_PARTS="
 set "PARTS_OK=1"
 if not exist ".local\deps-%DEPS%" set "PARTS_OK=0"
 if not exist "node_modules\.package-lock.json" set "PARTS_OK=0"
@@ -64,7 +68,7 @@ if "%PARTS_OK%"=="1" echo   App parts:   already here, nothing to download
 if "%PARTS_OK%"=="0" (
   echo   App parts:   not here yet, downloading them into this folder, one time, can take a few minutes...
   echo.
-  call npm install --no-audit --no-fund
+  call npm install --no-audit --no-fund %WINDOW_PARTS%
   if errorlevel 1 (
     echo.
     echo The download did not finish. Check the internet connection and double-click this file again.
@@ -72,6 +76,8 @@ if "%PARTS_OK%"=="0" (
     pause
     exit /b 1
   )
+  rem npm leaves these two folders behind, empty. rmdir without /s only removes an empty folder.
+  if "%WINDOW_PARTS%"=="--omit=dev" rmdir "node_modules\@electron" "node_modules\@electron-internal" 2>nul
   if exist ".local\npm-cache" rmdir /s /q ".local\npm-cache"
   if not exist ".local" mkdir ".local"
   echo done> ".local\deps-%DEPS%"

@@ -56,7 +56,12 @@ if [ -f ".local/deps-$DEPS" ] && [ -f "node_modules/.package-lock.json" ]; then
 else
   echo "  App parts:   not here yet, downloading them into this folder (one time, can take a few minutes)..."
   echo
-  npm install --no-audit --no-fund || stop "The download did not finish. Check the internet connection and double-click this file again."
+  # The app's own window (Electron) is not among them. It is fetched only when the window is
+  # switched on in Settings; where it is here already, it is kept.
+  window_parts="--omit=dev"
+  if [ -d node_modules/electron ]; then window_parts=""; fi
+  npm install --no-audit --no-fund $window_parts || stop "The download did not finish. Check the internet connection and double-click this file again."
+  rmdir "node_modules/@electron" "node_modules/@electron-internal" 2>/dev/null || true   # npm leaves these two folders behind, empty
   rm -rf .local/npm-cache
   mkdir -p .local && : > ".local/deps-$DEPS"
   echo

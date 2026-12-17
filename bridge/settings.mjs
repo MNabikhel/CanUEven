@@ -66,7 +66,7 @@ export function settingsView(env) {
   try { language = speechLanguages(env.STT_LANGUAGE).join(',') || 'auto'; } catch { /* shown as the default */ }
   return {
     provider: serviceOf(env), model: env.LLM_MODEL || '', language, chinese: chineseOf(env),
-    showThinking: env.SHOW_THINKING === '1', remoteUrl: env.REMOTE_URL || '',
+    showThinking: env.SHOW_THINKING === '1', think: env.THINK === '1', remoteUrl: env.REMOTE_URL || '',
     workIq: { on: env.WORK_IQ === '1', via: env.WORK_IQ_VIA === 'program' ? 'program' : 'lmstudio', server: env.WORK_IQ_SERVER || 'workiq' },
     keys: { openai: saved('OPENAI_API_KEY'), anthropic: saved('ANTHROPIC_API_KEY'), lmstudio: saved('LLM_API_KEY') },
     usual: { openai: SERVICES.openai.usual, anthropic: SERVICES.anthropic.usual },
@@ -150,6 +150,7 @@ export function settingsChanges(input, env) {
     changes.STT_CHINESE = input.chinese === 'traditional' ? 'traditional' : '';
   }
   if (input.showThinking !== undefined) changes.SHOW_THINKING = input.showThinking === true ? '1' : '';
+  if (input.think !== undefined) changes.THINK = input.think === true ? '1' : '';
 
   if (input.remoteUrl !== undefined) {
     let address = plain(input.remoteUrl, 300, 'The address');

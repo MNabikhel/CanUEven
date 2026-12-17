@@ -34,7 +34,8 @@ import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './wor
 import { toolProgram } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
-import { startLmStudio } from './lmstudio.mjs';
+import { startLmStudio, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
+import { NOTE_NAME, programOnDisk, windowChoice, windowView, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, withReporter, makeStore, newAppId,
@@ -49,6 +50,7 @@ const env = process.env;
 const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
 const MAX_BODY = 2 * 1024 * 1024;          // 2 MB is about 60 s of 16 kHz audio
+const LM_FETCH_EVERY_MS = Number(env.LM_FETCH_EVERY_MS) || 2000;   // how often a model download is looked at
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version;
 
@@ -98,6 +100,7 @@ function readConfig(env) {
     chinese: chineseOf(env),                                             // Simplified or Traditional characters
     logText: env.LOG_TEXT === '1' && !workIq,                              // company information is never printed
     showThinking: env.SHOW_THINKING === '1',
+    think: env.THINK === '1' || env.SHOW_THINKING === '1',                // otherwise a local model that can think is asked to skip it
     forgetAfterMs: Number(env.FORGET_AFTER_MIN || 10) * 60000,
   };
 }
@@ -138,7 +141,7 @@ function chat(text, options = {}) {
 }
 async function answer(text, { onProgress = null, cancel = null }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
-  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq } = cfg;   // the settings as they are when the question starts
+  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think } = cfg;   // the settings as they are when the question starts
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
   const talk = history;
@@ -147,7 +150,8 @@ async function answer(text, { onProgress = null, cancel = null }) {
   try {
     const note = nameLanguage ? languageNote(text, chinese) : '';          // for the model only: not shown, not kept
     const asked = note ? [...talk.slice(0, -1), { role: 'user', content: text + note }] : talk;
-    const { message, model, tools } = await provider.ask({ system, history: asked, onProgress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : {}) });
+    // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
+    const { message, model, tools } = await provider.ask({ system, history: asked, onProgress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     const reply = cleanReply(message);
     talk.push({ role: 'assistant', content: reply });
     if (workIq) workIqError = '';
@@ -182,6 +186,7 @@ function startBuild(request, id = '') {
   buildQueue = buildQueue.then(async () => {
     const t0 = Date.now();
     try {
+      await roomForBuilding();
       const current = before ? appStore.html(job.id) : '';
       const write = (messages) => cfg.provider.ask({
         system: BUILDER, history: messages,
@@ -247,16 +252,84 @@ function ticketFor(id) {
 }
 
 /** Have LM Studio load the chosen model now (it loads on first use), so that the first
- *  real question isn't the slow one. Sends a one-word request. Nothing to do for a cloud service. */
+ *  real question isn't the slow one, and with room for a long request (see providers.mjs).
+ *  again: also when it is in memory already, to give it that room. Nothing to do for a cloud service. */
 let loading = '';                          // the model LM Studio is loading for us right now
-export async function loadModel() {
+export async function loadModel({ again = false } = {}) {
   const { provider } = cfg;
   if (provider.cloud) return provider.load();
-  const pending = provider.load();                                        // started at once, so that a question waits for it
+  const pending = provider.load({ again });                               // started at once, so that a question waits for it
   pending.catch(() => {});
   const m = await provider.model().catch(() => null);
-  if (m && m.loaded !== true) loading = m.id;
+  if (m && (again || m.loaded !== true)) loading = m.id;
   try { return await pending; } finally { if (m && loading === m.id) loading = ''; }
+}
+
+/** Building an app is one long request. A model that is in memory with less room than
+ *  CanUEven asks for (LM Studio's own default, or what it was loaded with by hand) is loaded
+ *  again with that room first. Once per model: where the computer cannot give the room, apps
+ *  are built with what there is. LLM_CONTEXT=0 leaves the room to LM Studio altogether. */
+const roomTried = new Set();
+async function roomForBuilding() {
+  const { provider } = cfg, want = wantedContext(env);
+  if (provider.cloud || !provider.look || !want) return;
+  const m = (await provider.look().catch(() => null))?.model;
+  if (!m || m.loaded !== true || !m.context) return;
+  const more = Math.min(want, m.maxContext || want);
+  if (m.context >= more || roomTried.has(m.id)) return;
+  roomTried.add(m.id);
+  log(`"${m.id}" is in memory with room for ${m.context} tokens; loading it again with room for ${more}, for building an app`);
+  await loadModel({ again: true }).catch((e) => log(`it could not be loaded again (${e.message}); the app is built with the room there is`));
+}
+
+// ---- LM Studio, looked after from here --------------------------------------------------
+// What the screens show about LM Studio, and the one download CanUEven can ask it for: a
+// chat model, when it has none. Which model is fixed in lmstudio.mjs (by this computer's
+// memory); nothing a page sends chooses it. LM Studio downloads it from its own catalogue.
+let lmFetch = null;                        // { id, name, gb, jobId, state, got, total, perSecond, error }
+async function lmStudioView() {
+  const { provider } = cfg;
+  if (provider.cloud) return { inUse: false };
+  const seen = await provider.look();
+  const { name, gb, state, got, total, perSecond, error } = lmFetch ?? {};
+  return {
+    inUse: true, ...seen, loading: Boolean(seen.model && loading === seen.model.id),
+    memoryGb: Math.round(memoryHere() / 2 ** 30), wantedContext: wantedContext(env),
+    suggestion: seen.server && seen.code === 'no model' ? suggestModel() : null,
+    download: lmFetch ? { name, gb, state, got, total, perSecond, error } : null,
+  };
+}
+async function startLmFetch() {
+  const stop = (message, status) => { throw Object.assign(new Error(message), { status }); };
+  const { provider } = cfg;
+  if (provider.cloud) stop('LM Studio is not in use: a cloud service is chosen in Settings.', 400);
+  if (lmFetch?.state === 'downloading' || lmFetch?.state === 'paused') return;
+  const seen = await provider.look();
+  if (!seen.server) stop(seen.problem, 409);
+  if (seen.code !== 'no model') stop(seen.problem || 'LM Studio has a chat model already, so nothing is downloaded.', 409);
+  const pick = suggestModel();
+  let begun;
+  try { begun = await provider.fetchModel(pick.id); } catch (e) { stop(e.message, 400); }
+  const job = { ...pick, jobId: begun.jobId || '', state: begun.done ? 'completed' : 'downloading', got: 0, total: 0, perSecond: 0, error: '' };
+  lmFetch = job;
+  log(`LM Studio was asked to download ${pick.id}`);
+  if (begun.done) { loadModel().catch(() => {}); return; }
+  let missed = 0;
+  const timer = setInterval(async () => {
+    if (lmFetch !== job) return clearInterval(timer);
+    try {
+      Object.assign(job, await cfg.provider.fetched(job.jobId));
+      missed = 0;
+    } catch (e) {
+      if (++missed < 15) return;                                          // LM Studio was busy for a moment: ask again
+      Object.assign(job, { state: 'failed', error: e.message });
+    }
+    if (job.state === 'downloading' || job.state === 'paused') return;
+    clearInterval(timer);
+    if (job.state === 'completed') { log(`LM Studio has downloaded ${job.id}`); loadModel().catch(() => {}); }
+    else if (!job.error) { job.state = 'failed'; job.error = 'LM Studio could not finish the download. Check the internet connection and the free disk space, then try again.'; }
+  }, LM_FETCH_EVERY_MS);
+  timer.unref();
 }
 
 // ---- speech-to-text -----------------------------------------------------------------
@@ -367,7 +440,7 @@ async function health() {
   try {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
-  } catch (e) { out.llm.error = e.message; }
+  } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; }   // code: "token" or "no model", for the screen
   try {
     if (sttMode === 'built-in') await builtInAsr(sttModel);
     else if (sttMode === 'server') await fetch(sttUrl, { signal: AbortSignal.timeout(3000) });
@@ -398,9 +471,22 @@ function arrivedEncrypted(req) {
 const startPage = `http://localhost:${PORT}/k/${TOKEN}/panel`;           // the app's screen, for this PC only
 const appPage = `http://127.0.0.1:${PORT}/k/${TOKEN}/`;                  // the page the glasses app is made of
 
+/** CanUEven's own window: switched on or off in Settings, used from the next start (see app/window.mjs). */
+const windowNote = path.join(paths.dir, NOTE_NAME);
+const inOwnWindow = env.APP_WINDOW === '1';                              // the window started this bridge: then APP_WINDOW is not the owner's choice
+function windowNow() {
+  return windowView({
+    choice: windowChoice({ OWN_WINDOW: env.OWN_WINDOW, APP_WINDOW: inOwnWindow ? '' : env.APP_WINDOW }),
+    noted: noted(windowNote), onDisk: programOnDisk(path.join(here, 'node_modules', 'electron')), why: noteReason(windowNote),
+  });
+}
+
 /** Apply what the Settings screen sent: check it, save it, and use it from the next question on. */
 async function applySettings(input) {
   const { changes, cloud } = settingsChanges(input, env);
+  // the window: only a change is written down, so that "never chose" stays what it is
+  const wantsWindow = typeof input.ownWindow === 'boolean' && input.ownWindow !== windowNow().on ? input.ownWindow : null;
+  if (wantsWindow !== null) changes.OWN_WINDOW = wantsWindow ? '1' : '0';
   const next = { ...env };
   for (const [name, value] of Object.entries(changes)) { if (value) next[name] = value; else delete next[name]; }
   const bad = (e) => Object.assign(new Error(e.message), { status: 400 });
@@ -422,6 +508,7 @@ async function applySettings(input) {
   }
   saveSettings(paths.settings, changes);
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else delete env[name]; }
+  if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
   if (otherWorkIq) { history = []; workIqError = ''; }                    // answers from Work IQ are not carried over, either way
@@ -431,6 +518,8 @@ async function applySettings(input) {
   }
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
+
+const settingsNow = async () => ({ ...settingsView(env), window: windowNow(), models: await cfg.provider.list() });
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
  *  picked from a list. Nothing is saved, no question is sent, and the key is not logged. */
@@ -565,14 +654,15 @@ async function pcOnly(req, res, route, query) {
       const target = (await targets())[Number(query.get('t')) || 0];
       return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
     }
-    if (route === 'settings') return json(res, 200, { ...settingsView(env), models: await cfg.provider.list() });
+    if (route === 'settings') return json(res, 200, await settingsNow());
+    if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'update') return json(res, 200, updateView());
     return false;
   }
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
   const upd = route.match(/^update\/(check|download|forget)$/);
-  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'simulator', 'start-lm-studio'].includes(route))) return false;
+  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
@@ -599,10 +689,18 @@ async function pcOnly(req, res, route, query) {
   if (route === 'settings/models') return json(res, 200, { ok: true, ...(await cloudChoices(await readJson(req))) });
   if (route === 'settings') {
     await applySettings(await readJson(req));
-    return json(res, 200, { ok: true, ...settingsView(env), models: await cfg.provider.list() });
+    return json(res, 200, { ok: true, ...(await settingsNow()) });
   }
   if (route === 'simulator') return json(res, 200, { ok: true, ...openSimulator() });
-  return json(res, 200, await startLmStudio(cfg.llmUrl));
+  if (route === 'lmstudio/download') { await startLmFetch(); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
+  if (route === 'lmstudio/reload') {
+    if (cfg.provider.cloud) throw Object.assign(new Error('LM Studio is not in use: a cloud service is chosen in Settings.'), { status: 400 });
+    try { await loadModel({ again: true }); } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
+    return json(res, 200, { ok: true, ...(await lmStudioView()) });
+  }
+  const started = await startLmStudio(cfg.llmUrl);
+  if (started.running && !cfg.provider.cloud) loadModel().catch(() => {});   // the server is on now: get the model into memory too
+  return json(res, 200, started);
 }
 
 async function api(req, res, route, query) {
@@ -617,6 +715,9 @@ async function api(req, res, route, query) {
   if (req.method === 'GET' && route === 'health') {
     const h = await health();
     if (refused) h.workIq.needsEncryption = true;
+    // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
+    // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
+    if (!local && !refused && !h.llm.cloud && h.llm.ok && h.llm.loaded === false && !h.llm.loading) { h.llm.loading = true; loadModel().catch(() => {}); }
     return json(res, 200, h);
   }
   if (req.method === 'POST' && route === 'reset') { history = []; return json(res, 200, { ok: true }); }

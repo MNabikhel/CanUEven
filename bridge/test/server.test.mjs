@@ -285,7 +285,8 @@ test('an LM Studio that requires a token gives a clear message', async () => {
   const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'hi' }) });
   lm.authRequired = false;
   assert.equal(r.status, 500);
-  assert.match(r.json.error, /LLM_API_KEY/);
+  assert.match(r.json.error, /LM Studio asks for an API token, because Require Authentication is switched on in it/);
+  assert.match(r.json.error, /Switch that off in LM Studio.*or create a token there \(Manage Tokens\) and paste it in Settings/);
 });
 
 test('refuses to start when the model server is on the internet', () => {

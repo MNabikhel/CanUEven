@@ -27,6 +27,8 @@ if (how === 'refused') {
 
 function unpack() {
   fs.mkdirSync(path.join(into, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(into, 'dist', 'electron'), 'the program');
+  // FAKE_PROGRAM_RUNS: something the launcher can really start, which ends at once the way a second copy of the window does
+  if (process.env.FAKE_PROGRAM_RUNS === '1') fs.writeFileSync(path.join(into, 'dist', 'electron'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  else fs.writeFileSync(path.join(into, 'dist', 'electron'), 'the program');
   fs.writeFileSync(path.join(into, 'path.txt'), 'electron');
 }

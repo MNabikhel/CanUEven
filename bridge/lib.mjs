@@ -144,8 +144,10 @@ export function likeliest(codes, score) {
  *  native: the body of LM Studio's GET /api/v1/models (or null if unavailable)
  *  openai: the body of GET /v1/models (or null)
  *  wanted: the model chosen in the settings (LLM_MODEL), if any
+ *  memory: this computer's memory in bytes, if known. With nothing chosen and nothing loaded,
+ *          a model that cannot fit in it is passed over.
  *  Returns { id, loaded, note } or throws with a message a person can act on. */
-export function pickModel({ native, openai, wanted }) {
+export function pickModel({ native, openai, wanted, memory = 0 }) {
   const models = native?.models;
   if (Array.isArray(models)) {
     const llms = models.filter((m) => m.type === 'llm');
@@ -157,8 +159,12 @@ export function pickModel({ native, openai, wanted }) {
     }
     const loaded = llms.find((m) => m.loaded_instances?.length);
     if (loaded) return { id: loaded.loaded_instances[0].id || loaded.key, loaded: true, note: 'loaded in LM Studio' };
-    if (llms.length) return { id: llms[0].key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow' };
-    throw new Error('LM Studio has no chat model. Download one in LM Studio, then load it.');
+    if (llms.length) {
+      const first = llms.find((m) => fitsMemory(m.size_bytes, memory))
+        ?? llms.reduce((a, b) => ((b.size_bytes || Infinity) < (a.size_bytes || Infinity) ? b : a));   // none fits: the smallest
+      return { id: first.key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow' };
+    }
+    throw Object.assign(new Error('LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.'), { code: 'no model' });
   }
   if (wanted) return { id: wanted, loaded: null, note: 'chosen in the settings' };
   // Plain OpenAI-compatible server: the list has no type, so skip names that look like embedding models.
@@ -172,6 +178,32 @@ export function pickModel({ native, openai, wanted }) {
 export function chatModels(native) {
   return (native?.models ?? []).filter((m) => m.type === 'llm')
     .map((m) => ({ id: m.key, name: m.display_name || m.key, loaded: Boolean(m.loaded_instances?.length) }));
+}
+
+/** Can a model of this size be loaded on a computer with this much memory? Unknown sizes count
+ *  as fitting. A model takes about its file size, and the computer needs the rest for itself. */
+export const fitsMemory = (sizeBytes, memory) => !(sizeBytes > 0 && memory > 0) || sizeBytes <= memory * 0.8;
+
+/** What LM Studio's own list says about one model, by its key or by the id it is loaded under.
+ *  context: the room it is loaded with, in tokens (0 when it is not loaded). */
+export function modelFacts(native, id) {
+  const m = (native?.models ?? []).find((x) => x.type === 'llm' && (x.key === id || x.loaded_instances?.some((i) => i.id === id)));
+  if (!m) return null;
+  const instance = m.loaded_instances?.find((i) => i.id === id) ?? m.loaded_instances?.[0] ?? null;
+  return {
+    key: m.key, name: m.display_name || m.key, sizeBytes: Number(m.size_bytes) || 0,
+    instance: instance?.id || '', context: Number(instance?.config?.context_length) || 0, maxContext: Number(m.max_context_length) || 0,
+    canThink: Boolean(m.capabilities?.reasoning),
+  };
+}
+
+/** The context lengths to try when CanUEven has LM Studio load a model: the wanted one (never
+ *  more than the model allows), then half of that in case the computer has no room for it, and
+ *  last 0, which leaves it to LM Studio's own setting. */
+export function contextsToTry(max, wanted) {
+  if (!(wanted > 0)) return [0];
+  const top = max > 0 ? Math.min(wanted, max) : wanted;
+  return [...new Set([top, Math.min(top, 8192)]), 0];
 }
 
 /** Separate a model's thinking from its answer.

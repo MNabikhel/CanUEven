@@ -61,6 +61,7 @@
   .checks .detail { grid-column: 2; color: var(--soft); font-size: 13.5px; overflow-wrap: anywhere; }
   .checks .bad .detail { color: var(--stop); }
   .checks .fix { grid-column: 2; margin-top: 6px; }
+  .checks .busy .mark { background: none; border: 2px solid var(--go); border-right-color: transparent; animation: turn .9s linear infinite; }
 
   button.act, button.plain { font: inherit; cursor: pointer; border-radius: 8px; padding: 8px 14px; border: 1px solid var(--ink); }
   button.act { background: var(--ink); color: #fff; font-weight: 600; }
@@ -80,6 +81,7 @@
   .note.bad { color: var(--stop); }
   .note.good { color: var(--go); }
 
+  h3 { font-size: 15px; font-weight: 600; margin: 22px 0 10px; }
   label.field { display: block; font-weight: 600; margin: 18px 0 5px; }
   h2 + label.field { margin-top: 0; }
   .help { font-size: 13px; color: var(--soft); margin: 4px 0 0; max-width: 64ch; }
@@ -125,7 +127,8 @@
   .ask button { flex: none; white-space: nowrap; }
   .busy::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 2px solid var(--go); border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: turn .9s linear infinite; }
   @keyframes turn { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .busy::before { animation: none; } }
+  .checks .busy::before { content: none; }
+  @media (prefers-reduced-motion: reduce) { .busy::before, .checks .busy .mark { animation: none; } }
 
   @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
   @media (max-width: 620px) {
@@ -160,7 +163,9 @@
           <h2>What is running</h2>
           <ul class="checks">
             <li id="c-llm"><span class="mark"></span><span class="title">Model</span><span class="detail">Checking...</span>
-              <span class="fix" id="fix-llm" hidden><button class="plain" id="start-lm">Start LM Studio's server</button></span></li>
+              <span class="fix" id="fix-llm" hidden><button class="plain" id="start-lm">Start LM Studio's server</button></span>
+              <span class="fix" id="fix-model" hidden><button class="act" id="get-model"></button>
+                <span class="help" id="get-model-help" style="display:block; margin-top:8px"></span></span></li>
             <li id="c-stt"><span class="mark"></span><span class="title">Speech-to-text</span><span class="detail">Checking...</span></li>
             <li id="c-workiq" hidden><span class="mark"></span><span class="title">Work IQ</span><span class="detail"></span></li>
             <li id="c-phone"><span class="mark"></span><span class="title">Phone</span><span class="detail">Not connected yet. Scan the code with the Even app.</span></li>
@@ -276,10 +281,20 @@
           <label class="field" for="model-pick">Model</label>
           <select id="model-pick"></select>
           <p class="help" id="model-help">The list shows the chat models downloaded in LM Studio.</p>
-          <label class="field" for="lm-token">LM Studio API token</label>
-          <input type="password" id="lm-token" autocomplete="new-password" spellcheck="false">
-          <p class="help">Only needed when <b>Require Authentication</b> is switched on in LM Studio's Server Settings, which Work IQ through LM Studio needs.
-            The token is saved on this computer only and is never shown again.</p>
+          <h3 id="lm-head">CanUEven looks after LM Studio for you</h3>
+          <ul class="checks" id="lm-checks" aria-labelledby="lm-head">
+            <li id="lm-server"><span class="mark"></span><span class="title">Server</span><span class="detail">Checking...</span>
+              <span class="fix" id="lm-server-fix" hidden><button class="plain small" type="button" id="lm-start">Start LM Studio's server</button></span></li>
+            <li id="lm-key"><span class="mark"></span><span class="title">API token</span><span class="detail">Checking...</span></li>
+            <li id="lm-model"><span class="mark"></span><span class="title">Model in memory</span><span class="detail">Checking...</span>
+              <span class="fix" id="lm-model-fix" hidden><button class="plain small" type="button" id="lm-do"></button></span></li>
+          </ul>
+          <div id="lm-token-part" hidden>
+            <label class="field" for="lm-token">LM Studio API token</label>
+            <input type="password" id="lm-token" autocomplete="new-password" spellcheck="false">
+            <p class="help">Created in LM Studio: <b>Developer</b> tab, <b>Server Settings</b>, <b>Manage Tokens</b>. LM Studio shows it once.
+              It is saved on this computer only and is never shown again.</p>
+          </div>
         </div>
 
         <div id="cloud-part" hidden>
@@ -363,9 +378,13 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
 
       <div class="box">
         <h2>On the glasses</h2>
-        <label class="tick"><input type="checkbox" id="thinking">
+        <label class="tick"><input type="checkbox" id="think">
+          <span>Let the model think before it answers
+            <span class="help" style="display:block">Off, a model in LM Studio that thinks first is asked to skip that, so the two sentences on the glasses
+              come several times sooner. On can help with hard questions.</span></span></label>
+        <label class="tick" style="margin-top:12px"><input type="checkbox" id="thinking">
           <span>Show the model's thinking while it works, then wipe it and show only the answer
-            <span class="help" style="display:block">Only models that think before answering have something to show.</span></span></label>
+            <span class="help" style="display:block">Only models that think before answering have something to show. With this on, they think.</span></span></label>
       </div>
 
       <div class="box">
@@ -374,6 +393,16 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <input type="text" id="remote" placeholder="https://" spellcheck="false">
         <p class="help">Leave empty when the phone is on the same Wi-Fi. With an address here (for example from Tailscale), Home offers a
           second code that works from anywhere. The guide in README.md explains how to get one.</p>
+      </div>
+
+      <div class="box" id="window-box">
+        <h2>Where CanUEven opens</h2>
+        <label class="tick"><input type="checkbox" id="own-window">
+          <span>In a window of its own, instead of the web browser
+            <span class="help" style="display:block">The window is drawn by a program called Electron. It is not part of CanUEven until you tick this:
+              then about 100 MB are downloaded into this folder at the next start. Many company computers do not allow that program.
+              Nothing is missing without it: the web browser shows the same screens.</span></span></label>
+        <p class="note" id="window-note" role="status" hidden></p>
       </div>
 
       <div class="box" id="update-box">
