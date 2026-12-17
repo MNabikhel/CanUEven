@@ -35,6 +35,7 @@ import { toolProgram } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
 import { startLmStudio } from './lmstudio.mjs';
+import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
@@ -441,6 +442,28 @@ async function cloudChoices(input) {
   } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
 }
 
+// Updates. Nothing here runs by itself: GitHub is contacted only when the owner presses a
+// button on the Settings screen. A downloaded version is installed at the next start.
+const projectDir = path.join(here, '..');
+let fetchingUpdate = false;
+const updateView = () => ({ version: VERSION, checkout: isCheckout(projectDir), busy: fetchingUpdate, ...updateState(paths.local) });
+async function update(what) {
+  const fail = (e, status = 400) => Object.assign(new Error(e.message ?? e), { status });
+  if (fetchingUpdate) throw fail('A new version is being downloaded right now.', 409);
+  let source;
+  try { source = updateSource(env); } catch (e) { throw fail(e); }
+  if (what === 'check') {
+    try { return await checkForUpdate({ current: VERSION, source }); } catch (e) { throw fail(e); }
+  }
+  if (what === 'forget') { forgetUpdate(paths.local); log('update: the downloaded version was thrown away'); return {}; }
+  fetchingUpdate = true;
+  try {
+    const got = await downloadUpdate({ current: VERSION, projectDir, localDir: paths.local, source });
+    log(`update: version ${got.version} is downloaded and checked; it is installed at the next start`);
+    return {};
+  } catch (e) { log(`update: not downloaded (${e.message})`); throw fail(e); } finally { fetchingUpdate = false; }
+}
+
 // Even's simulator: virtual glasses on this PC, for trying the app without the real ones.
 const require = createRequire(import.meta.url);
 let simulator = null;
@@ -544,10 +567,12 @@ async function pcOnly(req, res, route, query) {
     }
     if (route === 'settings') return json(res, 200, { ...settingsView(env), models: await cfg.provider.list() });
     if (route === 'apps') return json(res, 200, { apps: appList() });
+    if (route === 'update') return json(res, 200, updateView());
     return false;
   }
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
-  if (req.method !== 'POST' || !(app || ['settings', 'settings/models', 'simulator', 'start-lm-studio'].includes(route))) return false;
+  const upd = route.match(/^update\/(check|download|forget)$/);
+  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'simulator', 'start-lm-studio'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
@@ -570,6 +595,7 @@ async function pcOnly(req, res, route, query) {
     for (const [t, v] of tickets) if (v.id === id) tickets.delete(t);
     return json(res, 200, { ok: true });
   }
+  if (upd) { const found = await update(upd[1]); return json(res, 200, { ok: true, ...found, ...updateView() }); }
   if (route === 'settings/models') return json(res, 200, { ok: true, ...(await cloudChoices(await readJson(req))) });
   if (route === 'settings') {
     await applySettings(await readJson(req));

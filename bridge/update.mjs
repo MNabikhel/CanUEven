@@ -1,0 +1,379 @@
+// Updating CanUEven from inside the app.
+//
+// How it works, and why:
+//   * Nothing happens by itself. The app looks for a new version only when its owner
+//     presses the button, and installs one only when they press the next button.
+//   * A new version comes from this project's own page on GitHub, over an encrypted
+//     connection, and from nowhere else: no address in a reply is followed.
+//   * "Newer" means a higher version number in bridge/package.json. A lower or equal
+//     number is never installed.
+//   * What is downloaded names the exact version it is. Every file in it is then compared
+//     with GitHub's own copy of that exact version, fetched separately. Anything that
+//     differs, or that GitHub does not have, stops the update. (This shows the download
+//     is whole and is what GitHub holds. It is the same trust as downloading the ZIP
+//     from the project page by hand; it is not a signature.)
+//   * Only two GitHub addresses are used, the ones that serve downloads and single
+//     files. GitHub's API is not: it turns away shared networks, company ones above all.
+//   * The checked files wait in ".local/update". They are put in place at the next start,
+//     before any of the app is loaded, by the launcher (app/launch.mjs).
+//   * Putting them in place never touches what belongs to this computer: the settings,
+//     keys, the speech model, the apps the AI built, the downloaded parts.
+//   * The files that are replaced are kept in ".local/previous". If anything fails
+//     half-way, they are put back and the app starts as it was.
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+
+export const REPO = 'MNabikhel/CanUEven';
+const GITHUB = { raw: 'https://raw.githubusercontent.com', files: 'https://codeload.github.com' };
+const MAX_DOWNLOAD = 40e6, MAX_UNPACKED = 200e6, MAX_FILES = 5000;
+
+/** Where a new version comes from. Always GitHub, except in the automated checks, which
+ *  may point it at a stand-in on this same computer and nowhere else. */
+export function updateSource(env = process.env) {
+  const standIn = env.UPDATE_TEST_SOURCE;
+  if (!standIn) return GITHUB;
+  const { hostname, protocol } = new URL(standIn);
+  if (protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(hostname)) throw new Error('UPDATE_TEST_SOURCE is only for the automated checks, on this computer.');
+  const base = standIn.replace(/\/$/, '');
+  return { raw: `${base}/raw`, files: `${base}/files` };
+}
+
+// ---- small pieces -------------------------------------------------------------------
+export const isVersion = (v) => typeof v === 'string' && /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(v);
+/** > 0 when a is newer than b. */
+export function compareVersions(a, b) {
+  const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+}
+
+const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+const sha256OfFile = (file) => { try { return sha256(fs.readFileSync(file)); } catch { return ''; } };
+const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+function writeJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(`${file}.new`, JSON.stringify(value, null, 1));
+  fs.renameSync(`${file}.new`, file);
+}
+
+/** A path inside the project, as GitHub writes it ("bridge/server.mjs"). Anything that
+ *  could point outside the folder, or that Windows would read differently, is refused. */
+export function safePath(p) {
+  const bad = typeof p !== 'string' || !p || p.length > 300 || /[\\\0:*?"<>|]/.test(p) || p.startsWith('/')
+    || p.split('/').some((part) => !part || part === '.' || part === '..' || /[. ]$/.test(part));
+  if (bad) throw new Error(`The new version holds a file name that is not safe to use (${JSON.stringify(String(p).slice(0, 80))}), so it was not used.`);
+  return p;
+}
+
+/** What belongs to this computer and is never written, replaced or removed by an update. */
+export function isProtected(p) {
+  const lower = p.toLowerCase();
+  return lower === '.git' || lower.startsWith('.git/')
+    || ['bridge/.local', 'bridge/node_modules', 'bridge/models', 'bridge/apps'].some((dir) => lower === dir || lower.startsWith(`${dir}/`))
+    || lower === 'bridge/.bridge-token' || lower === 'bridge/window-not-available.txt'
+    || (/^bridge\/\.env(\..*)?$/.test(lower) && lower !== 'bridge/.env.example');
+}
+
+/** A tar archive: { files: [{ path, data, exec }], commit }. "commit" is the exact version
+ *  the archive says it is (GitHub writes that into every archive it makes). Only plain
+ *  files and folders are accepted; a link, a device or anything else stops the reading. */
+export function readTar(tar) {
+  const files = [];
+  let commit = '', ended = false;
+  const text = (from, length) => { const end = tar.indexOf(0, from); return tar.toString('utf8', from, Math.min(end < 0 ? from + length : end, from + length)); };
+  let longName = '';
+  for (let at = 0; at + 512 <= tar.length;) {
+    const header = tar.subarray(at, at + 512);
+    if (header.every((byte) => byte === 0)) { ended = true; break; }       // the end of the archive
+    const size = parseInt(text(at + 124, 12).trim() || '0', 8);
+    const type = String.fromCharCode(header[156] || 48);
+    const body = at + 512;
+    if (!Number.isFinite(size) || size < 0 || body + size > tar.length) throw new Error('The download is cut short or damaged, so it was not used.');
+    const prefix = text(at + 345, 155), name = text(at, 100);
+    const full = longName || (prefix ? `${prefix}/${name}` : name);
+    if (type === 'x') {                                                    // a note for the next entry: its full name, when it is long
+      const note = tar.toString('utf8', body, body + size);
+      longName = note.match(/(?:^|\n)\d+ path=([^\n]*)\n/)?.[1] ?? '';
+    } else if (type === 'L') longName = tar.toString('utf8', body, body + size).replace(/\0+$/, '');
+    else if (type === 'g') commit ||= tar.toString('utf8', body, body + size).match(/(?:^|\n)\d+ comment=([0-9a-f]{40})\n/)?.[1] ?? '';
+    else {
+      if (type === '0') files.push({ path: full, data: tar.subarray(body, body + size), exec: Boolean(parseInt(text(at + 100, 8).trim() || '0', 8) & 0o111) });
+      else if (type !== '5') throw new Error('The new version holds a kind of file the updater does not handle (a link, for example), so it was not used.');
+      longName = '';
+    }
+    at = body + Math.ceil(size / 512) * 512;
+    if (files.length > MAX_FILES) throw new Error('The download holds far more files than CanUEven has, so it was not used.');
+  }
+  if (!ended) throw new Error('The download is cut short or damaged, so it was not used.');
+  return { files, commit };
+}
+
+// ---- asking GitHub ------------------------------------------------------------------
+async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
+  let r;
+  try {
+    // "redirect: error": a reply that points somewhere else is not followed
+    r = await fetch(url, { headers: { 'User-Agent': 'CanUEven-updater', ...(accept ? { Accept: accept } : {}) }, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) {
+    throw new Error(e.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again later.'
+      : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it.");
+  }
+  if (r.status === 403 || r.status === 429) throw new Error('GitHub is not answering this network right now: too many requests came from it, or the network blocks GitHub. Try again in an hour, or on another network.');
+  if (r.status === 404) throw new Error('GitHub does not have what was asked for. The project may have moved.');
+  if (!r.ok) throw new Error(`GitHub answered ${r.status}. Try again later.`);
+  const tooBig = () => new Error('The download is larger than a CanUEven version can be, so it was not used.');
+  if (Number(r.headers.get('content-length')) > max) throw tooBig();
+  const parts = [];
+  let size = 0;
+  try {
+    for await (const chunk of r.body) {
+      size += chunk.length;
+      if (size > max) throw tooBig();
+      parts.push(chunk);
+    }
+  } catch (e) { throw /larger than/.test(e.message) ? e : new Error('The download stopped part-way. Try again.'); }
+  return Buffer.concat(parts);
+}
+
+async function versionAt(source, ref) {
+  const text = await get(`${source.raw}/${REPO}/${ref}/bridge/package.json`, { max: 100000 });
+  let version = '';
+  try { version = JSON.parse(text.toString('utf8')).version; } catch { /* not what was expected */ }
+  if (!isVersion(version)) throw new Error('GitHub did not send a version number that can be read (a page saying that it is blocked, perhaps).');
+  return version;
+}
+
+/** Is there a newer version? Sends nothing about this computer but the request itself. */
+export async function checkForUpdate({ current, source = GITHUB }) {
+  const latest = await versionAt(source, 'HEAD');
+  return { current, latest, newer: compareVersions(latest, current) > 0 };
+}
+
+export const isCheckout = (projectDir) => fs.existsSync(path.join(projectDir, '.git'));
+const CHECKOUT = 'This copy of CanUEven is a Git checkout, so the app leaves its files alone. Update it with "git pull".';
+
+/** Download the newest version, check every file, and leave it ready for the next start.
+ *  Throws a message for the screen; on any doubt nothing is left behind. */
+export async function downloadUpdate({ current, projectDir, localDir, source = GITHUB }) {
+  if (isCheckout(projectDir)) throw new Error(CHECKOUT);
+  const dir = path.join(localDir, 'update');
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  // 1. the newest version, as one download
+  const packed = await get(`${source.files}/${REPO}/tar.gz/HEAD`, { max: MAX_DOWNLOAD, timeoutMs: 180000 });
+  let tar;
+  try { tar = zlib.gunzipSync(packed, { maxOutputLength: MAX_UNPACKED }); } catch {
+    throw new Error('What arrived was not the new version (a page saying that it is blocked, most likely), so it was not used.');
+  }
+  const { files: inArchive, commit: sha } = readTar(tar);
+  if (!sha) throw new Error('The download does not say which version it is, so it was not used.');
+  const wanted = new Map();
+  for (const { path: withTop, data, exec } of inArchive) {
+    const p = safePath(withTop.split('/').slice(1).join('/'));             // without the archive's own top folder
+    if (isProtected(p)) throw new Error(`The new version wants to replace "${p}", which belongs to this computer, so it was not used.`);
+    wanted.set(p, { data, exec });
+  }
+  if (!wanted.has('bridge/package.json') || !wanted.has('bridge/app/launch.mjs') || !wanted.has('bridge/server.mjs')) throw new Error('What arrived is not a version of CanUEven, so it was not used.');
+
+  // 2. is it newer than this one?
+  let version = '';
+  try { version = JSON.parse(wanted.get('bridge/package.json').data.toString('utf8')).version; } catch { /* refused below */ }
+  if (!isVersion(version)) throw new Error('The download does not carry a version number that can be read, so it was not used.');
+  if (compareVersions(version, current) <= 0) throw new Error(`There is nothing newer than version ${current}.`);
+
+  // 3. every file must be the one GitHub itself holds for exactly that version
+  // (Windows start files are kept with Unix line ends on GitHub and sent with Windows ones.)
+  const asKept = (p, data) => (/\.(bat|cmd)$/i.test(p) ? Buffer.from(data.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : data);
+  const todo = [...wanted];
+  const compare = async () => {
+    for (let next = todo.pop(); next; next = todo.pop()) {
+      const [p, { data }] = next;
+      let theirs;
+      try { theirs = await get(`${source.raw}/${REPO}/${sha}/${p.split('/').map(encodeURIComponent).join('/')}`, { max: MAX_DOWNLOAD, timeoutMs: 60000 }); } catch (e) {
+        throw new Error(/does not have/.test(e.message) ? `The download holds "${p}", which GitHub does not have in this version, so it was not used.` : e.message);
+      }
+      if (!theirs.equals(asKept(p, data))) throw new Error(`"${p}" in the download is not the file GitHub holds for this version, so it was not used.`);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, compare));
+
+  // 4. keep it for the next start. "ready.json" is written last: without it, nothing is installed.
+  const files = [];
+  for (const [p, { data, exec }] of wanted) {
+    const to = path.join(dir, 'staged', ...p.split('/'));
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, data);
+    files.push({ path: p, sha256: sha256(data), exec });
+  }
+  writeJson(path.join(dir, 'ready.json'), { version, sha, from: current, files });
+  fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+  return { version, sha };
+}
+
+/** For the screen: is a version waiting for the next start, and did the last one fail? */
+export function updateState(localDir) {
+  const ready = readJson(path.join(localDir, 'update', 'ready.json'));
+  const failed = readJson(path.join(localDir, 'update-failed.json'));
+  return {
+    ready: isVersion(ready?.version) ? ready.version : '',
+    failed: isVersion(failed?.version) ? { version: failed.version, why: String(failed.why ?? '').slice(0, 200) } : null,
+  };
+}
+
+/** Throw away a downloaded version that has not been installed yet. */
+export function forgetUpdate(localDir) {
+  fs.rmSync(path.join(localDir, 'update'), { recursive: true, force: true });
+  fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+}
+
+// ---- putting a downloaded version in place (at the start, by the launcher) -------------
+/** Put a file in the place of another. On Windows a file can be busy for a moment (a virus
+ *  scanner reading it): that is tried again a few times before giving up. */
+function replaceFile(from, to) {
+  for (let tries = 0; ; tries += 1) {
+    try { return fs.renameSync(from, to); } catch (e) {
+      if (tries >= 5 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);   // wait 0.2 s
+    }
+  }
+}
+
+/** A fingerprint of the parts a version needs (its package-lock.json), leaving out the
+ *  app's own version number, which changes with every version and needs no download. */
+function partsNeeded(lockFile) {
+  let text = '';
+  try { text = fs.readFileSync(lockFile, 'utf8'); } catch { return ''; }
+  try {
+    const lock = JSON.parse(text);
+    delete lock.version;
+    if (lock.packages?.['']) delete lock.packages[''].version;
+    return sha256(JSON.stringify(lock));
+  } catch { return sha256(text); }
+}
+
+/** A fingerprint of the parts that are on the disk: npm's own record of them, and the
+ *  names of their folders. It tells whether a download that failed left them as they were. */
+function partsOnDisk(bridgeDir) {
+  const dir = path.join(bridgeDir, 'node_modules');
+  const names = [];
+  try {
+    for (const name of fs.readdirSync(dir).sort()) {
+      names.push(name);
+      if (name.startsWith('@')) for (const inner of fs.readdirSync(path.join(dir, name)).sort()) names.push(`${name}/${inner}`);
+    }
+  } catch { /* no parts at all */ }
+  return sha256(JSON.stringify([sha256OfFile(path.join(dir, '.package-lock.json')), names]));
+}
+
+function npmInstall(bridgeDir) {
+  const r = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: bridgeDir, stdio: 'inherit', shell: process.platform === 'win32' });
+  return r.status === 0;
+}
+
+/**
+ * If a checked version is waiting, put it in place. Returns
+ *   { applied: false }                     nothing was waiting
+ *   { applied: true, version, from }       done: start again with the new files
+ *   { applied: false, error, version }     it could not be done; everything is as it was
+ */
+export function applyStaged({ projectDir, localDir, installParts = npmInstall, log = console.log }) {
+  const dir = path.join(localDir, 'update');
+  const ready = readJson(path.join(dir, 'ready.json'));
+  if (!ready) return { applied: false };
+  const version = isVersion(ready.version) ? ready.version : '?';
+  const giveUp = (why) => {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      writeJson(path.join(localDir, 'update-failed.json'), { version, why, at: new Date().toISOString() });
+    } catch { /* the reason is still shown at this start */ }
+    return { applied: false, error: why, version };
+  };
+  const live = (p) => path.join(projectDir, ...p.split('/'));
+  const staged = (p) => path.join(dir, 'staged', ...p.split('/'));
+
+  // 1. look at everything once more before touching anything
+  if (version === '?' || !Array.isArray(ready.files) || !ready.files.length) return giveUp('the downloaded version could not be read');
+  if (isCheckout(projectDir)) return giveUp('this copy is a Git checkout');
+  try {
+    for (const f of ready.files) {
+      safePath(f.path);
+      if (isProtected(f.path)) throw new Error('protected');
+      if (sha256OfFile(staged(f.path)) !== f.sha256) throw new Error('changed');
+    }
+  } catch { return giveUp('the downloaded version was changed or damaged after it was checked'); }
+
+  // 2. what changes: files with other content, and files the version before had that this one drops
+  const changed = ready.files.filter((f) => sha256OfFile(live(f.path)) !== f.sha256);
+  const now = new Set(ready.files.map((f) => f.path));
+  const before = readJson(path.join(localDir, 'installed.json'));           // left by the update before this one, if there was one
+  const dropped = (Array.isArray(before?.files) ? before.files : []).filter((p) => {
+    try { return !now.has(safePath(p)) && !isProtected(p) && fs.existsSync(live(p)); } catch { return false; }
+  });
+  const partsBefore = partsNeeded(live('bridge/package-lock.json'));
+
+  // 3. keep what is about to be replaced, then replace it
+  const previous = path.join(localDir, 'previous');
+  const kept = [], added = [];
+  const putBack = () => {
+    for (const p of kept) { try { fs.copyFileSync(path.join(previous, 'files', ...p.split('/')), live(p)); } catch { /* best effort */ } }
+    for (const p of added) { try { fs.rmSync(live(p), { force: true }); } catch { /* best effort */ } }
+    for (const f of changed) { try { fs.rmSync(`${live(f.path)}.updating`, { force: true }); } catch { /* best effort */ } }
+  };
+  try {
+    fs.rmSync(previous, { recursive: true, force: true });
+    for (const p of [...changed.map((f) => f.path), ...dropped]) {
+      if (!fs.existsSync(live(p))) { added.push(p); continue; }
+      const to = path.join(previous, 'files', ...p.split('/'));
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.copyFileSync(live(p), to);
+      kept.push(p);
+    }
+    writeJson(path.join(previous, 'previous.json'), { version: ready.from, replacedBy: version, files: kept });
+    for (const f of changed) {
+      const to = live(f.path);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.copyFileSync(staged(f.path), `${to}.updating`);
+      if (f.exec) fs.chmodSync(`${to}.updating`, 0o755);
+      replaceFile(`${to}.updating`, to);
+    }
+    for (const p of dropped) fs.rmSync(live(p), { force: true });
+    // a file that is started by a double click must be allowed to run, changed or not
+    if (process.platform !== 'win32') {
+      for (const f of ready.files) if (f.exec && !(fs.statSync(live(f.path)).mode & 0o100)) fs.chmodSync(live(f.path), 0o755);
+    }
+  } catch (e) {
+    putBack();
+    return giveUp(`a file could not be replaced (${e.code || e.message})`);
+  }
+
+  // 4. a version that needs other parts gets them now
+  if (partsNeeded(live('bridge/package-lock.json')) !== partsBefore) {
+    log('  Update:      this version needs other parts. Downloading them...');
+    const partsWere = partsOnDisk(path.join(projectDir, 'bridge'));
+    let ok = false;
+    try { ok = installParts(path.join(projectDir, 'bridge')); } catch { /* same as a failure */ }
+    if (!ok) {
+      putBack();
+      // npm undoes a download that fails. If the parts are not as they were all the same,
+      // the start file is told to fetch them again at the next start.
+      if (partsOnDisk(path.join(projectDir, 'bridge')) !== partsWere) {
+        try { for (const name of fs.readdirSync(localDir)) if (/^deps-\d+$/.test(name)) fs.rmSync(path.join(localDir, name), { force: true }); } catch { /* nothing to clear */ }
+      }
+      return giveUp('the parts the new version needs could not be downloaded');
+    }
+    // as the start files do after fetching parts: the download cache is not kept
+    try { fs.rmSync(path.join(localDir, 'npm-cache'), { recursive: true, force: true }); } catch { /* it only takes up room */ }
+    // tell the start file that the parts are the right ones, so it does not fetch them again
+    try {
+      const mark = fs.readFileSync(live('mac-start.command'), 'utf8').match(/^DEPS=(\d+)/m)?.[1];
+      if (mark) fs.writeFileSync(path.join(localDir, `deps-${mark}`), '');
+    } catch { /* then the start file checks them once more, which does no harm */ }
+  }
+
+  writeJson(path.join(localDir, 'installed.json'), { version, sha: ready.sha, files: [...now] });
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+  return { applied: true, version, from: ready.from };
+}

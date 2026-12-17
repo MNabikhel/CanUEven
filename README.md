@@ -19,6 +19,7 @@ appears on the display.
 - [English and Mandarin](#english-and-mandarin)
 - [Use ChatGPT or Claude instead (cloud)](#use-chatgpt-or-claude-instead-cloud)
 - [Work IQ: questions about your own work](#work-iq-questions-about-your-own-work)
+- [Updating CanUEven](#updating-canueven)
 - [Where everything is kept](#where-everything-is-kept)
 - [If something doesn't work](#if-something-doesnt-work)
 - [Privacy and security](#privacy-and-security)
@@ -275,6 +276,7 @@ microphone, for trying speech without the real glasses.
 | Write Chinese in | Simplified or Traditional characters |
 | Show the model's thinking | Shows a thinking model's reasoning on the glasses while it works, then wipes it and leaves only the answer |
 | Away from this Wi-Fi | An encrypted address for reaching the computer from anywhere |
+| Updates | Shows the version you have, and looks for a newer one when you press the button: see [Updating CanUEven](#updating-canueven) |
 
 ## Apps the AI builds
 
@@ -470,6 +472,61 @@ there in plain text. Answers still pass through the Even app on the phone. Micro
 program is Microsoft's software and keeps its own sign-in. And a model can misreport
 what Work IQ returned: check anything that matters in Outlook or Teams.
 
+## Updating CanUEven
+
+From version 0.4.0 on, CanUEven is updated from its own Settings screen. The version
+you have is shown at the bottom left of the app.
+
+1. Open **Settings** and scroll to **Updates**.
+2. Press **Check for a new version**. If there is one, press **Download version ...**.
+   It takes about a minute.
+3. Close CanUEven and start it again the way you always do. The start window says
+   `Update: version ... is installed`, and the app opens as usual.
+
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+
+How an update is handled:
+
+- **Only when you ask.** CanUEven never looks for a new version by itself. Pressing the
+  button asks GitHub, where this project is kept, for the project's public files.
+  Nothing about you, your settings or your questions is sent.
+- **Checked before it is used.** The download names the exact version it is, and every
+  file in it is compared with GitHub's own copy of that version. If anything differs,
+  nothing is installed. That shows the download is complete and is what the project
+  holds on GitHub: the same trust as downloading the ZIP from the project page yourself.
+- **Never older.** Only a version with a higher number is offered or installed.
+- **Your things stay.** Settings, keys, the phone's code, the apps the AI built, the
+  speech model and the downloaded parts are not touched.
+- **Put back if it fails.** The files an update replaces are first kept in
+  `bridge/.local/previous/`. If the update cannot be completed, they are put back,
+  CanUEven starts as it was, and Settings says why.
+- **You can change your mind.** Until the next start, **Don't install it** throws the
+  download away.
+- **On a company network** GitHub may be blocked. Settings then says so, and nothing is
+  changed. CanUEven does not look for a way around that. Use a network that allows it,
+  or download the ZIP as in [Step 2](#step-2-download-canueven-once).
+
+### Coming from a version before 0.4.0
+
+Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, once.
+
+1. Close CanUEven.
+2. Download the ZIP again, as in [Step 2](#step-2-download-canueven-once), and unzip it
+   next to the old folder.
+3. To keep what you had, copy these from the old `bridge` folder into the new `bridge`
+   folder. Skip this to start fresh: the new copy works without them.
+
+   | Copy | It keeps |
+   | --- | --- |
+   | `.env` | Your settings, and an API key or LM Studio token if you added one |
+   | `.bridge-token` | The code the phone already scanned |
+   | `apps` | The apps the AI built |
+   | `models` | The speech model, so that it is not downloaded again |
+
+   On a Mac the first two are hidden: press **Cmd + Shift + .** in Finder to see them.
+4. Start the new copy with its start file. It downloads its parts once, like the first
+   time. When it works, delete the old folder.
+
 ## Where everything is kept
 
 Everything CanUEven downloads or saves stays inside the project folder. To remove
@@ -480,7 +537,7 @@ CanUEven completely, delete that folder.
 | `bridge/node_modules/` | The app's parts and the program that draws its window |
 | `bridge/models/` | The speech model |
 | `bridge/apps/` | The apps the AI built for you |
-| `bridge/.local/` | The private copy of Node.js (if one was needed), the window's own data, and temporary files |
+| `bridge/.local/` | The private copy of Node.js (if one was needed), the window's own data, and temporary files. Also a downloaded update that waits for the next start (`update/`), and the files the last update replaced (`previous/`) |
 | `bridge/.env` | Your settings, and a cloud API key or LM Studio API token if you added one |
 | `bridge/.bridge-token` | The secret key that is part of the code the phone scans |
 | `bridge/window-not-available.txt` | Only on a computer that does not allow the app's own window: the note that makes CanUEven open in the browser |
@@ -513,6 +570,9 @@ Outside the folder, and not under CanUEven's control:
 | `CanUEven couldn't start` | Another copy is already running. Close it, then press **Try again**. |
 | The start window says the download did not finish | Check the internet connection and double-click the start file again. It carries on with what is missing. |
 | The app opens in the web browser, not its own window | The program that draws the window could not be fetched or started; the start window says why. The browser works the same; keep the start window open. See [On a company computer](#on-a-company-computer). |
+| Settings, Updates: `GitHub is not answering this network right now` | The network does not let GitHub through, or too many people on it asked at once. Nothing was changed. Try later or on another network. |
+| Settings, Updates: `... is not the file GitHub holds`, or another reason ending in `so it was not used` | The download did not match GitHub's own copy, so nothing was installed. Press **Check for a new version** and download again. If it keeps happening on a company network, the network is changing the download: use another one. |
+| The start window says `Update: the downloaded version was not installed` | Everything was put back and CanUEven started as it was. **Settings > Updates** says why; download it again there. |
 | The simulator's display says `Closed with a double tap` | A double click is the double tap that closes an app on the glasses. Press **Click** once to open it again. |
 | The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi). |
 | The computer has several network addresses | Pick another one under the code on Home. |
@@ -542,9 +602,10 @@ The short version. The full description is in [docs/security.md](docs/security.m
 
 - **Stays on the computer by default.** CanUEven only talks to LM Studio and
   speech-to-text on the same computer, and refuses to start if pointed at an internet
-  address. After the one-time downloads it makes no internet connections. The cloud
-  option is off until you choose it, confirm it and add a key, and the app says so
-  while it is on.
+  address. After the one-time downloads it makes no internet connections by itself.
+  The cloud option is off until you choose it, confirm it and add a key, and the app
+  says so while it is on. Looking for a new version contacts GitHub, and only when
+  you press that button in Settings: see [Updating CanUEven](#updating-canueven).
 - **Needs a key.** Every request must carry the bridge key, a long random value that is
   part of the code the phone scans. Without it the bridge answers "not found". To make a
   new key, delete `bridge/.bridge-token` and start again.
@@ -625,6 +686,23 @@ Tested on Dec 11, 14, 15 and 17, 2026, on Linux, with LM Studio's real server, t
 - **The double click in the simulator, on Dec 17.** In Even's simulator a double click
   left the display blank and deaf to further clicks. The app now puts a screen back
   there that says it was closed, and a click opened it again.
+- **Updating from inside the app, on Dec 17.** A copy downloaded on Dec 15 was moved to
+  0.4.0 by hand as the guide says, started with its start file, and then updated twice
+  from its Settings screen. GitHub was a stand-in on the same computer that served a
+  scratch copy of the project the way GitHub does. The check found 0.5.0, the download
+  fetched it and compared its 54 files, and the next start installed it, fetched the
+  changed parts with npm and opened as 0.5.0. The update to 0.6.0 also removed a file
+  that version no longer has. Settings, the phone's key, a built app, the speech model
+  and a note of the owner's were byte for byte the same afterwards. In the first attempt
+  npm could not reach its registry, which was not planned: the files were put back, the
+  app started as 0.4.0, Settings said why, and the next start downloaded nothing.
+  **Don't install it**, a network that refuses GitHub and one that cannot reach it each
+  gave their message and changed nothing. Before any button was pressed, the stand-in
+  had received no request.
+- **Updating, against the real GitHub.** An older scratch copy asked the real project
+  page, downloaded the version published there (50 files, each compared with GitHub's
+  own copy) and installed it. The result was identical to that version, file for file,
+  with the Mac start file still runnable and the Windows one with its Windows line ends.
 - **Apps.** In the real app window, with a stand-in for the model: build, play (the ball
   moves, the keys move a paddle), change, the error message with its fix button, delete.
   Undo was checked in the same screen opened in a browser. A test app that tried 13 ways
@@ -638,11 +716,15 @@ Tested on Dec 11, 14, 15 and 17, 2026, on Linux, with LM Studio's real server, t
   controls text it was asked for but broke the score display, which is why there is an
   Undo. Each build took 10 to 14 minutes on this computer, which has no graphics chip.
   Gemma 3 1B returned a page that was not a game. Cloud models were not tried.
-- **119 automated checks** (`npm test` in `bridge`): access needs the key, settings and
+- **153 automated checks** (`npm test` in `bridge`): access needs the key, settings and
   apps are reachable only from the computer itself, nothing is logged, internet
   addresses are refused, the cloud option never reveals the API key, a built app is
   served locked down and never with the bridge key, and the Work IQ rules hold on both
-  routes (34 of the checks).
+  routes (34 of the checks). Another 34 are about updates: only a higher version is
+  offered, a download is refused for each of 16 reasons (a file that differs from
+  GitHub's, a file that would replace the settings, a link, a blocked network, and so
+  on), settings, keys, apps and models are never touched, and a failed update is put
+  back.
 - **Microsoft's real Work IQ program, up to the sign-in.** CanUEven started the real
   program (version 1.0.1), listed its tools and offered the model only the one that
   asks. The computer was not signed in to Microsoft and the licence terms had not been
@@ -652,8 +734,12 @@ Tested on Dec 11, 14, 15 and 17, 2026, on Linux, with LM Studio's real server, t
 Checked only with stand-ins:
 
 - **The Windows start file** ran through ten situations in a Windows command emulator
-  (first start, later start, no Node.js, a failed or tampered download, and so on). It
-  has not run on a real Windows PC.
+  (first start, later start, no Node.js, a failed or tampered download, and so on), and
+  on Dec 17 through being replaced while the app runs, which is what an update does to
+  it. It has not run on a real Windows PC.
+- **An update on Windows or a Mac.** Updates were installed on Linux only. Replacing
+  files while a virus scanner looks at them, which Windows computers do, is tried
+  again a few times; that has not run on a real Windows PC.
 - **The Mac start file** ran on Linux, not on a real Mac.
 - **OpenAI and Anthropic.** Requests, and since Dec 17 the list of models a key can
   use (17 checks of the Settings screen in a browser), were checked against local stand-ins that follow
@@ -732,7 +818,18 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 | `bridge/apps.mjs` | Apps the AI builds: the instruction to the model, the saved apps, the locked frame's rules |
 | `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
 | `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio, helpers |
+| `bridge/update.mjs` | Updates from inside the app: the check, the download and its comparison with GitHub, and putting a version in place at the next start |
+| `CHANGELOG.md` | What changed in each version |
 | `bridge/test/` | The automated checks |
+
+To publish a new version: raise `version` in `bridge/package.json` and
+`bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
+branch. Copies with a lower number are offered it when their owner presses **Check for
+a new version**. If the parts in `package-lock.json` changed, also raise `DEPS` in both
+start files. An update never writes to `bridge/.env*`, `bridge/.bridge-token`,
+`bridge/apps/`, `bridge/models/`, `bridge/.local/` or `bridge/node_modules/` (the list
+is `isProtected` in `bridge/update.mjs`); a copy that is a Git checkout is left alone,
+and is updated with `git pull`.
 
 The Settings screen writes `bridge/.env`. Less common settings can be added to that
 file by hand; all of them are explained in `bridge/.env.example`.

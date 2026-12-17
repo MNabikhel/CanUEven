@@ -62,4 +62,6 @@ else
   echo
 fi
 
-node app/launch.mjs || stop "The app stopped with a problem; the lines above say what."
+# The last step is one block: the shell reads all of it before the app starts, so an update
+# that replaces this file while the app is running cannot confuse it.
+{ node app/launch.mjs || stop "The app stopped with a problem; the lines above say what."; exit 0; }

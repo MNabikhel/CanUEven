@@ -78,9 +78,14 @@ if "%PARTS_OK%"=="0" (
   echo.
 )
 
-call node app\launch.mjs
-if errorlevel 1 (
-  echo.
-  echo The app stopped with a problem; the lines above say what.
-  pause
+rem The last step is one block: it is read in full before the app starts, so an update
+rem that replaces this file while the app is running cannot confuse it.
+(
+  call node app\launch.mjs
+  if errorlevel 1 (
+    echo.
+    echo The app stopped with a problem; the lines above say what.
+    pause
+  )
+  exit /b
 )

@@ -6,8 +6,11 @@
 // screen opens in the normal web browser instead, and this window keeps the bridge
 // running. That is then remembered in a note in the bridge folder, so a blocked
 // download is not tried again at every start. Nothing here tries a way around a block.
+//
+// Before any of that: if a new version was downloaded from Settings, it is put in place
+// here, and the launcher then runs again from the new files.
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
@@ -18,6 +21,25 @@ if (major < 20 || (major === 20 && minor < 17)) {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const base = path.join(here, '..');
+
+// A version that was downloaded and checked in Settings is waiting: put it in place now,
+// while nothing of the app is loaded yet. If that fails, everything is put back.
+if (process.env.CANUEVEN_UPDATED !== '1') {
+  let done = { applied: false };
+  try {
+    const { applyStaged } = await import('../update.mjs');
+    done = applyStaged({ projectDir: path.join(base, '..'), localDir: path.join(process.env.DATA_DIR || base, '.local') });
+  } catch (e) { done = { applied: false, error: e.message }; }
+  if (done.applied) {
+    console.log(`  Update:      version ${done.version} is installed (this was ${done.from}). Settings, keys, apps and models are as they were.`);
+    const again = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { stdio: 'inherit', env: { ...process.env, CANUEVEN_UPDATED: '1' } });
+    process.exit(again.status ?? 1);
+  }
+  if (done.error) {
+    console.log(`  Update:      the downloaded version was not installed: ${done.error}.`);
+    console.log(`${' '.repeat(15)}Nothing was changed. CanUEven starts as it was; Settings can download it again.`);
+  }
+}
 const { dataPaths, readSettings } = await import('../settings.mjs');
 const { NOTE_NAME, programPath, programOnDisk, windowPlan, fetchProgram, rememberNoWindow, noted } = await import('./window.mjs');
 const paths = dataPaths(base);

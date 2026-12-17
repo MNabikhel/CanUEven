@@ -24,7 +24,7 @@ function go(name) {
   if (location.hash.slice(1) !== name) history.replaceState(null, '', `#${name}`);
   document.querySelector('main').scrollTop = 0;
   if (name === 'try') $('q').focus();
-  if (name === 'settings') loadSettings();
+  if (name === 'settings') { loadSettings(); loadUpdate(); }
   if (name === 'apps') { drawAppHelp(); refreshApps(); }
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go));
@@ -522,6 +522,58 @@ form.addEventListener('submit', async (e) => {
   } catch (err) { note('saved', err.message, 'bad'); }
   $('save').disabled = false;
 });
+
+// ---- Settings: updates ----------------------------------------------------------------
+// Nothing is asked of GitHub until a button is pressed. A downloaded version is installed
+// by the start file, the next time CanUEven starts.
+let upd = null;                                                // what the bridge knows: this version, one that is waiting, a failure
+let found = null;                                              // what the last check found
+let updDoing = '', updError = '';
+
+function drawUpdate() {
+  if (!upd) return;
+  $('update-now').textContent = `This is version ${upd.version}.`;
+  const newer = found?.newer && found.latest !== upd.ready ? found.latest : '';
+  const busy = Boolean(updDoing) || upd.busy;
+  let text = '', kind = '';
+  if (updDoing === 'forget') text = '';
+  else if (updDoing === 'download' || upd.busy) { text = `Downloading version ${newer || 'the new one'} and comparing every file with GitHub's copy. This can take a minute...`; kind = 'busy'; }
+  else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
+  else if (updError) { text = updError; kind = 'bad'; }
+  else if (newer) text = `Version ${newer} is available.${upd.checkout ? ' This copy is a Git checkout, so the app leaves its files alone: update it with "git pull".' : ''}`;
+  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. It is installed the next time CanUEven starts: close CanUEven, then start it again the way you always do.`; kind = 'good'; }
+  else if (upd.failed) { text = `Version ${upd.failed.version} was not installed at the last start: ${upd.failed.why}. Nothing was changed. You can download it again.`; kind = 'bad'; }
+  else if (found) { text = 'This is the newest version.'; kind = 'good'; }
+  note('update-note', text, kind);
+  $('update-check').disabled = busy;
+  $('update-get').hidden = !newer || upd.checkout;
+  $('update-get').disabled = busy;
+  $('update-get').textContent = `Download version ${newer}`;
+  $('update-forget').hidden = !upd.ready || busy;
+}
+
+async function loadUpdate() {
+  if (updDoing) return;
+  try { upd = await call('update'); } catch { return; }
+  drawUpdate();
+  if (upd.busy) setTimeout(loadUpdate, 2000);                  // a download started before this screen was opened again
+}
+
+async function updateStep(what) {
+  if (updDoing) return;
+  updDoing = what; updError = '';
+  drawUpdate();
+  try {
+    const r = await post(`update/${what}`);
+    upd = r;
+    if (what === 'check') found = { latest: r.latest, newer: r.newer };
+  } catch (e) { updError = e.message; }
+  updDoing = '';
+  drawUpdate();
+}
+$('update-check').addEventListener('click', () => updateStep('check'));
+$('update-get').addEventListener('click', () => updateStep('download'));
+$('update-forget').addEventListener('click', () => updateStep('forget'));
 
 // ---- start --------------------------------------------------------------------------
 lens('The answer appears here.');

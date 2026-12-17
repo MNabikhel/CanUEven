@@ -69,6 +69,8 @@
   button.plain:hover { background: #f0f4f2; }
   button:disabled { opacity: .55; cursor: default; }
   .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .now { margin: 0; }
+  .now + .note { margin-top: 6px; font-size: 14px; }
 
   ol.steps { margin: 0 0 14px; padding: 0; list-style: none; counter-reset: step; }
   ol.steps li { counter-increment: step; display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 5px 0; }
@@ -372,6 +374,20 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <input type="text" id="remote" placeholder="https://" spellcheck="false">
         <p class="help">Leave empty when the phone is on the same Wi-Fi. With an address here (for example from Tailscale), Home offers a
           second code that works from anywhere. The guide in README.md explains how to get one.</p>
+      </div>
+
+      <div class="box" id="update-box">
+        <h2>Updates</h2>
+        <p class="now" id="update-now"></p>
+        <p class="note" id="update-note" role="status" hidden></p>
+        <div class="buttons">
+          <button class="plain" type="button" id="update-check">Check for a new version</button>
+          <button class="act" type="button" id="update-get" hidden></button>
+          <button class="plain" type="button" id="update-forget" hidden>Don't install it</button>
+        </div>
+        <p class="help" style="margin-top:14px">CanUEven asks GitHub, where the project is kept, only when you press a button here. It never checks by itself.
+          An update keeps your settings, keys, apps and speech model.
+          <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/CHANGELOG.md" target="_blank" rel="noopener">What changed in each version</a></p>
       </div>
 
       <div class="save">

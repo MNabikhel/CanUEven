@@ -112,6 +112,17 @@ faces the network, to build the phone's address. That lookup sends nothing.)
   (Electron) from GitHub, a speech model from huggingface.co, and, if the computer has
   no Node.js, a copy from nodejs.org that is checked against Node.js's official
   checksum before it is used. All of it is kept inside the project folder.
+- **Updates.** CanUEven looks for a new version only when its owner presses the button
+  in Settings, never by itself. It then asks GitHub (`raw.githubusercontent.com` and
+  `codeload.github.com`) for this project's public files and sends nothing else. A
+  download is used only if it names the exact version it is, that version has a higher
+  number than the one installed, and every file in it is the same as GitHub's own copy
+  of that version, fetched separately. No address in a reply is followed. This is the
+  trust of downloading the ZIP from the project page by hand: it rests on GitHub and on
+  the project's account there, and it is not a signature. A downloaded version is put
+  in place at the next start, never over the settings, keys, built apps, models or
+  downloaded parts, and the replaced files are put back if anything fails. Only the
+  app's own screen on the computer itself can start a check or a download.
 - **What a built app does inside its box.** The box stops an app from reaching anything
   outside itself. It does not make the app correct: a model can write an app that
   miscalculates or misleads. Don't rely on a built app for anything that matters
