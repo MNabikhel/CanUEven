@@ -703,6 +703,8 @@ Tested on Dec 11, 14, 15 and 17, 2026, on Linux, with LM Studio's real server, t
   page, downloaded the version published there (50 files, each compared with GitHub's
   own copy) and installed it. The result was identical to that version, file for file,
   with the Mac start file still runnable and the Windows one with its Windows line ends.
+  After 0.4.0 was published, the same was done with it: found, downloaded, compared and
+  installed. The check saw the new version about five minutes after the push.
 - **Apps.** In the real app window, with a stand-in for the model: build, play (the ball
   moves, the keys move a paddle), change, the error message with its fix button, delete.
   Undo was checked in the same screen opened in a browser. A test app that tried 13 ways
@@ -825,8 +827,8 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 To publish a new version: raise `version` in `bridge/package.json` and
 `bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
 branch. Copies with a lower number are offered it when their owner presses **Check for
-a new version**. If the parts in `package-lock.json` changed, also raise `DEPS` in both
-start files. An update never writes to `bridge/.env*`, `bridge/.bridge-token`,
+a new version**; GitHub takes about five minutes after a push before the check sees
+it. If the parts in `package-lock.json` changed, also raise `DEPS` in both start files. An update never writes to `bridge/.env*`, `bridge/.bridge-token`,
 `bridge/apps/`, `bridge/models/`, `bridge/.local/` or `bridge/node_modules/` (the list
 is `isProtected` in `bridge/update.mjs`); a copy that is a Git checkout is left alone,
 and is updated with `git pull`.
