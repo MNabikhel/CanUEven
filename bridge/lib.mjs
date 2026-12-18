@@ -357,11 +357,13 @@ export function phoneAddresses(all, preferred) {
   return preferred && list.includes(preferred) ? [preferred, ...list.filter((a) => a !== preferred)] : list;
 }
 
-/** True for an address on a private VPN such as Tailscale (100.64.0.0/10) or a
- *  connection whose name says so. Such an address works from anywhere the VPN is on. */
+/** True for a connection whose name says it is a private VPN such as Tailscale
+ *  (tailscale0, utunN on a Mac, "Tailscale" on Windows), ZeroTier or WireGuard. Such an
+ *  address works from anywhere the VPN is on. The name decides, not the address: some
+ *  hotspots and guest networks hand out Tailscale's 100.64.0.0/10 range on plain Wi-Fi,
+ *  and that is not encrypted. */
 export function isVpnAddress(address, name = '') {
-  const [x, y] = String(address).split('.').map(Number);
-  return (x === 100 && y >= 64 && y <= 127) || /tailscale|zerotier|wireguard|^(wg|tun|utun|zt)\d*/i.test(name);
+  return /tailscale|zerotier|wireguard|^(wg|tun|utun|zt)\d*/i.test(name);
 }
 
 /** The ways the phone can reach this PC, best first. Each has a label for the start page,

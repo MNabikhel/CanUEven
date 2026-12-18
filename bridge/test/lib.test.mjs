@@ -287,7 +287,15 @@ test('phoneAddresses puts the default connection first', async () => {
 });
 
 test('phoneTargets lists the ways to reach this PC, with the key in each address', async () => {
-  assert.equal(isVpnAddress('100.101.102.103'), true);                   // Tailscale's range
+  assert.equal(isVpnAddress('100.101.102.103', 'Tailscale'), true);      // Tailscale on Windows
+  assert.equal(isVpnAddress('100.101.102.103', 'tailscale0'), true);     // on Linux
+  assert.equal(isVpnAddress('100.101.102.103', 'utun4'), true);          // on a Mac
+  // Some hotspots and guest networks hand out the same 100.64.0.0/10 range on plain
+  // Wi-Fi or Ethernet: the address alone does not make a connection encrypted.
+  assert.equal(isVpnAddress('100.72.10.5', 'en0'), false);
+  assert.equal(isVpnAddress('100.72.10.5', 'Wi-Fi'), false);
+  assert.equal(isVpnAddress('100.72.10.5', 'Ethernet'), false);
+  assert.equal(isVpnAddress('100.101.102.103'), false);
   assert.equal(isVpnAddress('100.63.0.1'), false);
   assert.equal(isVpnAddress('192.168.1.7', 'Wi-Fi'), false);
   assert.equal(isVpnAddress('10.147.17.5', 'ZeroTier One [abc]'), true);
