@@ -39,7 +39,7 @@ import { startLmStudio, suggestModel, memoryHere, wantedContext } from './lmstud
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
-  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, withReporter, makeStore, newAppId,
+  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -226,12 +226,14 @@ function startBuild(request, id = '') {
       const { message, model } = await write(buildMessages({ request: want, current }));
       if (message?.stopped === 'length') throw new Error(RAN_OUT);
       let html = extractHtml(message?.content, { local });
-      const slip = codeProblem(html);
+      const slip = codeProblem(html) || appProblem(html);
       if (slip) {
-        // E.g. a missing bracket. The model gets one go at correcting its own slip. If that does not
-        // work out, the first version is kept: opening it shows the error and offers the fix.
+        // E.g. a missing bracket, or a library from the internet. The model gets one go at correcting
+        // its own slip. If that does not work out, the first version is kept: opening it shows the
+        // error and offers the fix. Only a slip that stops the code from starting at all rejects the
+        // correction, so a correction is never thrown away for something smaller.
         job.fixing = true; job.written = 0;
-        log('the app\'s code would not start; the model is asked to correct it');
+        log('the app\'s code has a mistake; the model is asked to correct it');
         try {
           const again = await write(buildMessages({ request: `Fix this mistake in the code. It stops the app from starting: ${slip}`, current: html }));
           if (again.message?.stopped === 'length') throw new Error(RAN_OUT);

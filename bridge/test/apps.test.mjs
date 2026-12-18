@@ -11,12 +11,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { appRequest, extractHtml, appName, withReporter, codeProblem, BUILDER } from '../apps.mjs';
+import { appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, BUILDER } from '../apps.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
 const PONG = fs.readFileSync(path.join(here, 'pong.fixture.html'), 'utf8').trim();
 const SLIP = PONG.replace('<script>', '<script>\nfunction score(points {\n  return points + 1;\n}');   // a missing bracket
+const LIBRARY = PONG.replace('<script>', '<script src="https://cdn.jsdelivr.net/npm/phaser@3/dist/phaser.min.js"></script>\n<script>');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-apps-test-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,6 +43,8 @@ const fakeLm = http.createServer((req, res) => {
       else if (/with a slip/.test(said) && !said.startsWith('Here is an app:')) reply = SLIP.replace('<title>Pong</title>', /slip twice/.test(said) ? '<title>Twice</title>' : /cut short/.test(said) ? '<title>Short</title>' : '<title>Once</title>');
       else if (said.startsWith('Here is an app:') && said.includes('<title>Twice</title>')) reply = SLIP;
       else if (said.startsWith('Here is an app:') && said.includes('<title>Short</title>')) { reply = PONG; finish = 'length'; }   // a correction stopped by the length limit
+
+      else if (/from a library/.test(said) && !said.startsWith('Here is an app:')) reply = LIBRARY;
       else if (said.startsWith('Here is an app:')) reply = `\`\`\`html\n${PONG.replace('<title>Pong</title>', '<title>Faster pong</title>')}\n\`\`\``;
       else reply = `<think>They want pong.</think>Here is your game:\n\n\`\`\`html\n${PONG}\n\`\`\`\n\nEnjoy!`;
     }
@@ -409,6 +412,32 @@ test('a slip in the code is found without running it', () => {
   assert.match(codeProblem(page('let a = 1;') + page('if (a {')), /in this line: if \(a \{/, 'every script in the page is read');
 });
 
+test('an app that the locked frame would refuse is found too, with a sentence the model can act on', () => {
+  const page = (body, js = '') => `<!doctype html><html><head><title>A</title></head><body>${body}<script>${js}</script></body></html>`;
+  assert.equal(appProblem(PONG), '');
+  assert.equal(appProblem(SLIP), '', 'a slip in the code is left to codeProblem');
+  assert.equal(appProblem(LIBRARY), 'It loads https://cdn.jsdelivr.net/npm/phaser@3/dist/phaser.min.js from the internet, which the frame refuses. Put everything in the one file.');
+  assert.match(appProblem(page('<img src="//example.com/ball.png">')), /^It loads \/\/example\.com\/ball\.png from the internet/);
+  assert.equal(appProblem(page('', 'let best = localStorage.getItem("best") || 0;')),
+    'It uses localStorage, which the frame refuses and which stops the code. Keep the data in variables.');
+  assert.match(appProblem(page('', 'document.cookie = "a=1";')), /^It uses document\.cookie,/);
+  assert.equal(appProblem(page('<button onclick="startGame()">Start</button>', 'function start() {}')),
+    'A button calls startGame(), which the code never defines.');
+
+  // What works, or only falls back quietly, is not reported: each finding costs a whole second build.
+  assert.equal(appProblem(page('', 'let best = 0; try { best = localStorage.getItem("best"); } catch { /* the frame */ }')), '');
+  assert.equal(appProblem(page('', '// no localStorage: the frame refuses it\nlet best = 0;')), '');
+  assert.equal(appProblem(page('', 'let a = 1;').replace('<head>', '<head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">')), '');
+  assert.equal(appProblem(page('<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>')), '');
+  assert.equal(appProblem(page('<button onclick="location.reload()">Again</button><button onclick="window.start()">Go</button>')), '');
+  assert.equal(appProblem(page('<button onclick="alert(1)">Hi</button><button onclick="if (ok) go()">Go</button>')), '');
+  for (const defined of ['function go() {}', 'const go = () => {};', 'let go;', 'window.go = function () {};', 'var  go = 1;'])
+    assert.equal(appProblem(page('<button onclick="go()">Go</button>', defined)), '', defined);
+  assert.equal(appProblem(page("<button onclick='go(1)'>Go</button>", 'function go(n) {}')), '');
+  assert.equal(appProblem(page('<button onclick="go()">Go</button>', 'window.go = () => {};').replace('<script>', '<script type="module">')), '', 'a module can define it too');
+  assert.equal(appProblem(page('<button onclick="go()">Go</button>', "const path = 'a // b'; function go() {}")), '', 'a string with // in it is not a comment');
+});
+
 test('the model corrects a slip in its own code once; if that does not work, the first version is kept', async () => {
   const count = filesOnDisk().length;
   lm.requests.length = 0;
@@ -434,6 +463,20 @@ test('the model corrects a slip in its own code once; if that does not work, the
   assert.equal(lm.requests.length, 2, 'one correction was tried');
   assert.match(codeProblem(fs.readFileSync(path.join(dataDir, 'apps', `${short.id}.html`), 'utf8')), /function score/, 'the first version is the one kept');
   assert.equal((await post(port, `apps/${short.id}/delete`)).status, 200);
+  assert.equal(filesOnDisk().length, count);
+});
+
+test('an app that loads a library from the internet is corrected once, and the correction is kept', async () => {
+  const count = filesOnDisk().length;
+  lm.requests.length = 0;
+  const fixed = await settled(port, (await post(port, 'apps', { request: 'a game from a library' })).json.id);
+  assert.equal(fixed.state, 'ready', fixed.error);
+  assert.equal(lm.requests.length, 2, 'asked once to build and once to correct');
+  assert.match(lm.requests[1].messages[1].content, /^Here is an app:[\s\S]*Fix this mistake in the code\. .*It loads https:\/\/cdn\.jsdelivr\.net\/.* from the internet/);
+  const kept = fs.readFileSync(path.join(dataDir, 'apps', `${fixed.id}.html`), 'utf8');
+  assert.doesNotMatch(kept, /src\s*=\s*["']?(https?:)?\/\//, 'the kept app loads nothing from the internet');
+  assert.equal(appProblem(kept), '');
+  assert.equal((await post(port, `apps/${fixed.id}/delete`)).status, 200);
   assert.equal(filesOnDisk().length, count);
 });
 

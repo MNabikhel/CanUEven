@@ -129,6 +129,46 @@ export function codeProblem(html) {
   return '';
 }
 
+// Words an inline handler may start with that are not the app's own functions: JavaScript's own
+// words, browser functions, and methods of the element or page the handler runs on.
+const NOT_THE_APPS = new Set(('if return typeof new function void delete await while for switch catch with do else in of '
+  + 'instanceof yield super this import class alert confirm prompt print open close focus blur scrollTo setTimeout '
+  + 'setInterval clearTimeout clearInterval requestAnimationFrame cancelAnimationFrame parseInt parseFloat isNaN Number '
+  + 'String Boolean Math JSON Date Array Object console fetch queueMicrotask click remove select submit append prepend '
+  + 'before after replaceWith scrollIntoView requestFullscreen showModal getElementById querySelector setAttribute '
+  + 'removeAttribute toggleAttribute showPopover hidePopover togglePopover write').split(' '));
+
+/** Something in the app that the locked frame refuses, so the app comes up blank or a button does
+ *  nothing, told as one sentence the model can act on; '' if nothing was found. Kept narrow on
+ *  purpose: each finding costs a whole second build, so only what surely breaks the app counts.
+ *  A font or style sheet from the internet (<link>) only falls back to a plain one, so it is not
+ *  reported. */
+export function appProblem(html) {
+  const outside = String(html).match(/<(?:script|img|audio|video|source|iframe)\b[^<>]*?\ssrc\s*=\s*["']?((?:https?:)?\/\/[^"'\s>]+)/i);
+  if (outside) return `It loads ${outside[1].slice(0, 100)} from the internet, which the frame refuses. Put everything in the one file.`;
+  const scripts = [], inline = [];
+  for (const [, attributes, code] of String(html).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (/\bsrc\s*=/i.test(attributes)) continue;
+    inline.push(code);                    // a module can define a handler too, as window.go = ...
+    const type = (attributes.match(/\btype\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? '').toLowerCase();
+    if (type && !/^(text|application)\/(java|ecma)script$/.test(type)) continue;
+    scripts.push(code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1'));   // a comment that names localStorage uses nothing
+  }
+  for (const code of scripts) {
+    // Reading these throws in the frame and stops the script, unless the app is ready for that.
+    const stored = code.match(/\b(localStorage|sessionStorage|indexedDB|document\.cookie)\b/);
+    if (stored && !/\btry\b/.test(code)) return `It uses ${stored[1]}, which the frame refuses and which stops the code. Keep the data in variables.`;
+  }
+  const all = inline.join('\n');
+  for (const [, , name] of String(html).matchAll(/\son\w+\s*=\s*(["'])\s*([A-Za-z_$][\w$]*)\s*\(/g)) {
+    if (NOT_THE_APPS.has(name)) continue;
+    const it = name.replace(/\$/g, '\\$&');
+    if (new RegExp(`\\bfunction\\s*\\*?\\s*${it}(?![\\w$])|(?<![\\w$])${it}\\s*=(?!=)|\\b(?:const|let|var|class)\\s+${it}(?![\\w$])`).test(all)) continue;
+    return `A button calls ${name}(), which the code never defines.`;
+  }
+  return '';
+}
+
 /** The HTML file out of the model's reply. Throws a sentence a person can act on.
  *  local: the model runs in LM Studio, whose context length is then worth raising. */
 export function extractHtml(reply, { local = true } = {}) {
