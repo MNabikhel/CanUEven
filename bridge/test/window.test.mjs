@@ -204,6 +204,7 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-guards-'));
   const script = `
     const { seen } = require('electron');
+    const path = require('node:path'), { pathToFileURL } = require('node:url');
     require(${JSON.stringify(path.join(fixtures, '..', '..', 'app', 'main.cjs'))});
     setImmediate(() => {
       const win = seen.windows[0], wc = win.webContents;
@@ -212,10 +213,13 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
       const opens = tries.map((url) => win.openHandler({ url }));
       const openedFromLinks = seen.opened.splice(0);
       const prevented = {};
-      for (const url of ['https://evil.example/', 'http://127.0.0.1:9999/k/x/panel', 'http://127.0.0.1:8787/k/x/settings']) {
+      // app/... stands for that file of the window's own folder, as the file: address the window would get
+      const local = (name) => { const [file, rest] = name.slice(4).split('?'); return pathToFileURL(path.join(${JSON.stringify(path.join(fixtures, '..', '..', 'app'))}, file)).href + (rest ? '?' + rest : ''); };
+      for (const name of ['https://evil.example/', 'http://127.0.0.1:9999/k/x/panel', 'http://127.0.0.1:8787/k/x/settings',
+        'file:///etc/passwd', 'app/main.cjs', 'app/splash.html', 'app/splash.html?x=1#y']) {
         let stopped = false;
-        wc.emit('will-navigate', { preventDefault: () => { stopped = true; } }, url);
-        prevented[url] = stopped;
+        wc.emit('will-navigate', { preventDefault: () => { stopped = true; } }, name.startsWith('app/') ? local(name) : name);
+        prevented[name] = stopped;
       }
       const answers = ['media', 'geolocation', 'notifications'].map((p) => { let a; seen.permissionHandler(wc, p, (v) => { a = v; }); return a; });
       console.log(JSON.stringify({ webPreferences: win.options.webPreferences, opens, openedFromLinks, openedFromNavigation: seen.opened, prevented, answers, paths: seen.paths, loaded: seen.loaded }));
@@ -235,7 +239,11 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
     'https://evil.example/': true,
     'http://127.0.0.1:9999/k/x/panel': true,
     'http://127.0.0.1:8787/k/x/settings': false,
-  }, 'the window stays on the bridge it started');
+    'file:///etc/passwd': true,
+    'app/main.cjs': true,
+    'app/splash.html': false,
+    'app/splash.html?x=1#y': false,
+  }, 'the window stays on the bridge it started and on its own start page, and never shows other files of this computer');
   assert.deepEqual(facts.openedFromNavigation, ['https://evil.example/'], 'a web page it was steered to opens in the normal browser instead');
   assert.deepEqual(facts.answers, [false, false, false], 'camera, microphone, location and notifications are refused');
   assert.ok(facts.loaded.includes('http://127.0.0.1:8787/k/x/panel'), 'the bridge screen was shown once it was ready');
