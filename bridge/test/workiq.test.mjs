@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cleanEnv } from './helpers.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { workIqConfig, transcript, workIqProblem, fromOutput, withSource, WORK_IQ_SYSTEM, NEEDS_ENCRYPTION, writtenToolCall } from '../workiq.mjs';
 import { settingsChanges, settingsView, readSettings } from '../settings.mjs';
@@ -286,7 +287,7 @@ async function startBridge(extra = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-'));
   dataDirs.push(dataDir);
   const child = spawn(process.execPath, [serverFile], {
-    env: { ...process.env, ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', ...extra },
+    env: cleanEnv({ ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', ...extra }),
   });
   started.push(child);
   const b = { port, child, settingsFile, log: '' };
@@ -298,9 +299,13 @@ async function startBridge(extra = {}) {
   }
   throw new Error(`bridge did not start:\n${b.log}`);
 }
-const refusesToStart = (extra) => spawnSync(process.execPath, [serverFile], {
-  env: { ...process.env, ...unset, SETTINGS_FILE: path.join(os.tmpdir(), `g2-workiq-none-${process.pid}.env`), DATA_DIR: os.tmpdir(), PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, ...extra }, encoding: 'utf8', timeout: 20000,
-});
+const refusesToStart = (extra) => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-none-'));   // its own, even for a bridge that should not start
+  dataDirs.push(dataDir);
+  return spawnSync(process.execPath, [serverFile], {
+    env: cleanEnv({ ...unset, SETTINGS_FILE: path.join(os.tmpdir(), `g2-workiq-none-${process.pid}.env`), DATA_DIR: dataDir, PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, ...extra }), encoding: 'utf8', timeout: 20000,
+  });
+};
 
 test('the bridge refuses to start with Work IQ and a cloud service, a distant LM Studio, or a tool that writes', () => {
   const cloud = refusesToStart({ WORK_IQ: '1', PROVIDER: 'openai', OPENAI_API_KEY: 'k' });

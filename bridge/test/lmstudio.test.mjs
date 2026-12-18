@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cleanEnv } from './helpers.mjs';
 import { SUGGESTIONS, suggestModel, wantedContext, CONTEXT } from '../lmstudio.mjs';
 import { fitsMemory, modelFacts, contextsToTry, pickModel } from '../lib.mjs';
 import { NOTE_NAME, rememberNoWindow, programOnDisk, windowNodeProblem } from '../app/window.mjs';
@@ -130,12 +131,12 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lmstudio-'));
 const port = await freePort();
 let log = '';
 const bridge = spawn(process.execPath, [serverFile], {
-  env: {
-    ...process.env, SETTINGS_FILE: '', DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LM_FETCH_EVERY_MS: '60',
+  env: cleanEnv({
+    SETTINGS_FILE: '', DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LM_FETCH_EVERY_MS: '60',
     PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: undefined, LLM_CONTEXT: '', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', SHOW_THINKING: undefined, THINK: undefined,
     OWN_WINDOW: undefined, APP_WINDOW: undefined, WORK_IQ: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', MAX_TOKENS: '', SYSTEM: '',
     LLM_URL: `http://127.0.0.1:${lmPort}/v1`, STT_URL: '', STT_CMD: 'x',
-  },
+  }),
 });
 bridge.stdout.on('data', (d) => { log += d; });
 bridge.stderr.on('data', (d) => { log += d; });
@@ -590,13 +591,13 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
   const bridgePort = await freePort(), closed = await freePort();
   let said = '';
   const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], {
-    env: {
-      ...process.env, HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
+    env: cleanEnv({
+      HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
       PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '',
       PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: undefined, OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '',
       OWN_WINDOW: undefined, APP_WINDOW: undefined, WORK_IQ: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
       LLM_URL: `http://127.0.0.1:${closed}/v1`, STT_URL: '', STT_CMD: 'x',
-    },
+    }),
     detached: true,
   });
   child.stdout.on('data', (d) => { said += d; });
@@ -649,13 +650,13 @@ test("with START_LM_STUDIO=0 the window still says the model server is not ready
   const bridgePort = await freePort(), closed = await freePort();
   let said = '';
   const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], {
-    env: {
-      ...process.env, HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
+    env: cleanEnv({
+      HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
       PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '0',
       PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: undefined, OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '',
       OWN_WINDOW: undefined, APP_WINDOW: undefined, WORK_IQ: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
       LLM_URL: `http://127.0.0.1:${closed}/v1`, STT_URL: '', STT_CMD: 'x',
-    },
+    }),
     detached: true,
   });
   child.stdout.on('data', (d) => { said += d; });

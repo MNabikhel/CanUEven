@@ -12,6 +12,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cleanEnv } from './helpers.mjs';
 import {
   REPO, updateSource, isVersion, compareVersions, safePath, isProtected, readTar,
   checkForUpdate, downloadUpdate, updateState, forgetUpdate, applyStaged, isCheckout,
@@ -729,7 +730,7 @@ function copyWithLauncher() {
 }
 // PORT 0: any free port, so a CanUEven running on this computer does not hold back the install.
 const launch = (copy, more = {}) => spawnSync(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], {
-  encoding: 'utf8', timeout: 60000, env: { ...process.env, APP_WINDOW: '0', DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '', PORT: '0', HOST: '127.0.0.1', ...more },
+  encoding: 'utf8', timeout: 60000, env: cleanEnv({ APP_WINDOW: '0', DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '', PORT: '0', HOST: '127.0.0.1', ...more }),
 });
 
 test('at the next start, the launcher installs the waiting version and carries on with the new files', async () => {
@@ -814,11 +815,11 @@ test('the bridge checks and downloads only when its own screen asks', async () =
   const current = JSON.parse(fs.readFileSync(path.join(bridgeDir, 'package.json'), 'utf8')).version;
   let log = '';
   const bridge = spawn(process.execPath, [path.join(bridgeDir, 'server.mjs')], {
-    env: {
-      ...process.env, DATA_DIR: dataDir, SETTINGS_FILE: path.join(dataDir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+    env: cleanEnv({
+      DATA_DIR: dataDir, SETTINGS_FILE: path.join(dataDir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
       PROVIDER: '', LLM_URL: `http://127.0.0.1:${await freePort()}/v1`, LLM_MODEL: '', STT_URL: '', STT_CMD: 'x', REMOTE_URL: '', ALLOW_REMOTE: '',
       UPDATE_TEST_SOURCE: `http://127.0.0.1:${gitHub.address().port}`,
-    },
+    }),
   });
   bridge.stdout.on('data', (d) => { log += d; });
   bridge.stderr.on('data', (d) => { log += d; });

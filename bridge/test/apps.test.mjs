@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cleanEnv } from './helpers.mjs';
 import { appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, BUILDER } from '../apps.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -95,11 +96,11 @@ const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fa
 let log = '';
 const port = await freePort();
 const bridge = spawn(process.execPath, [serverFile], {
-  env: {
-    ...process.env, DATA_DIR: dataDir, SETTINGS_FILE: path.join(dataDir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+  env: cleanEnv({
+    DATA_DIR: dataDir, SETTINGS_FILE: path.join(dataDir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
     PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: '', SHOW_THINKING: '', STT_LANGUAGE: '', STT_CHINESE: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
     LOG_TEXT: '', MAX_TOKENS: '', SYSTEM: '', LLM_URL: `http://127.0.0.1:${lmPort}/v1`, STT_URL: '', STT_CMD: 'x',
-  },
+  }),
 });
 bridge.stdout.on('data', (d) => { log += d; });
 bridge.stderr.on('data', (d) => { log += d; });

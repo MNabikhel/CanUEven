@@ -11,12 +11,14 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM } from '../settings.mjs';
+import { cleanEnv, SETTING_NAMES } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const OPENAI_KEY = 'sk-test-openai-SECRETSECRET-wxyz';
 const settingsFile = path.join(os.tmpdir(), `g2-settings-test-${process.pid}.env`);
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-settings-'));   // a data folder of the checks' own, not the app's
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
@@ -122,12 +124,12 @@ let log = '';
 async function startBridge(extra = {}) {
   const port = await freePort();
   const child = spawn(process.execPath, [serverFile], {
-    env: {
-      ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+    env: cleanEnv({
+      SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
       PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: '', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
       SHOW_THINKING: '', STT_LANGUAGE: '', STT_CHINESE: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', MAX_TOKENS: '', SYSTEM: '',
       LLM_URL: `http://127.0.0.1:${lmPort}/v1`, OPENAI_BASE_URL: `http://127.0.0.1:${cloudPort}/v1`, STT_URL: '', STT_CMD: 'x', ...extra,
-    },
+    }),
   });
   started.push(child);
   child.stdout.on('data', (d) => { log += d; });
@@ -143,7 +145,7 @@ async function startBridge(extra = {}) {
 const unset = Object.fromEntries(['PROVIDER', 'LLM_MODEL', 'OPENAI_API_KEY', 'SHOW_THINKING', 'STT_LANGUAGE', 'STT_CHINESE', 'REMOTE_URL'].map((n) => [n, undefined]));
 fs.rmSync(settingsFile, { force: true });
 const port = await startBridge(unset);
-after(() => { started.forEach((c) => c.kill()); fakeLm.close(); fakeOpenAi.close(); fakeStt.close(); fakeElsewhere.close(); fs.rmSync(settingsFile, { force: true }); });
+after(() => { started.forEach((c) => c.kill()); fakeLm.close(); fakeOpenAi.close(); fakeStt.close(); fakeElsewhere.close(); fs.rmSync(settingsFile, { force: true }); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
 test('the Settings screen sees the choices and the models LM Studio has, and never a key', async () => {
   const r = await request(port, 'GET', 'settings');
@@ -549,14 +551,10 @@ test('the settings file: one that cannot be read is left alone, and a missing on
   fs.rmSync(f);
 });
 
-test('every setting the bridge reads is explained in .env.example, and nothing there is unused', () => {
+/** The names the bridge and its window read from the environment, each with the first file
+ *  that reads it. */
+function namesTheBridgeReads() {
   const bridge = path.join(here, '..');
-  // Read only from the environment, by the start files or the checks: not for a person to set in .env.
-  const INTERNAL = new Set([
-    'APP_WINDOW', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED',
-    'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
-    'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'UPDATE_TEST_SOURCE',
-  ]);
   const files = [
     ...fs.readdirSync(bridge).filter((f) => f.endsWith('.mjs')),
     ...fs.readdirSync(path.join(bridge, 'app')).filter((f) => /\.(mjs|cjs)$/.test(f)).map((f) => path.join('app', f)),
@@ -568,11 +566,43 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
       if (!readBy.has(name)) readBy.set(name, f);
     }
   }
+  return readBy;
+}
+
+test('every setting the bridge reads is explained in .env.example, and nothing there is unused', () => {
+  const bridge = path.join(here, '..');
+  // Read only from the environment, by the start files or the checks: not for a person to set in .env.
+  const INTERNAL = new Set([
+    'APP_WINDOW', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED',
+    'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
+    'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'UPDATE_TEST_SOURCE',
+  ]);
+  const readBy = namesTheBridgeReads();
   const documented = new Set([...fs.readFileSync(path.join(bridge, '.env.example'), 'utf8').matchAll(/^#?([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]));
   const missing = [...readBy].filter(([name]) => !documented.has(name) && !INTERNAL.has(name)).map(([name, f]) => `${name} (read in ${f})`);
   assert.deepEqual(missing, [], 'add these to .env.example, or to the internal list here if a person never sets them');
   const unused = [...documented].filter((name) => !readBy.has(name));
   assert.deepEqual(unused, [], '.env.example explains settings nothing reads');
+});
+
+// The checks start every bridge without these names, so a setting in the shell of the person
+// running them cannot change what is checked. A new setting that is not on the list would slip
+// through again.
+test('the checks start their bridges without any setting from the shell they run in', () => {
+  const notCleared = [...namesTheBridgeReads()].filter(([name]) => !SETTING_NAMES.includes(name)).map(([name, f]) => `${name} (read in ${f})`);
+  assert.deepEqual(notCleared, [], 'add these to SETTING_NAMES in test/helpers.mjs');
+  const saved = { ...process.env };
+  try {
+    for (const name of SETTING_NAMES) process.env[name] = 'from the shell';
+    process.env.ANTHROPIC_PROFILE = 'from the shell';
+    const env = cleanEnv({ PORT: '1', WORK_IQ: undefined });
+    assert.deepEqual(SETTING_NAMES.filter((name) => name in env), ['PORT']);
+    assert.ok(!('ANTHROPIC_PROFILE' in env), 'nor what the Anthropic library reads by itself');
+    assert.equal(env.PORT, '1');
+    assert.equal(env.PATH, saved.PATH, 'everything else is kept');
+  } finally {
+    for (const name of [...SETTING_NAMES, 'ANTHROPIC_PROFILE']) { if (name in saved) process.env[name] = saved[name]; else delete process.env[name]; }
+  }
 });
 
 // Someone who uncomments the example should get the instruction CanUEven uses, not one

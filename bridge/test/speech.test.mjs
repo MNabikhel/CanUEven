@@ -10,18 +10,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cleanEnv as withoutShellSettings } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
 const hook = pathToFileURL(path.join(here, 'fixtures', 'fake-transformers-hook.mjs')).href;
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-speech-test-'));
-const cleanEnv = {
-  ...process.env, SETTINGS_FILE: path.join(tmp, 'settings.env'), DATA_DIR: tmp, STT_CHINESE: '', STT_LANGUAGE: '', STT_MODEL: '', PROVIDER: '',
+const cleanEnv = withoutShellSettings({
+  SETTINGS_FILE: path.join(tmp, 'settings.env'), DATA_DIR: tmp, STT_CHINESE: '', STT_LANGUAGE: '', STT_MODEL: '', PROVIDER: '',
   OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '',
   SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', STT_URL: '', STT_CMD: '', HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
   FAKE_ASR_LANG: '', FAKE_ASR_FAIL: '', FAKE_ASR_DELAY_MS: '', FAKE_ASR_DOWNLOAD_MS: '',
-};
+});
 
 // ---- fake LM Studio: one loaded model that always says the same --------------------------
 const fake = http.createServer((req, res) => {

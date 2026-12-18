@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { stillRunning } from './helpers.mjs';
+import { stillRunning, cleanEnv as withoutShellSettings } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -19,7 +19,10 @@ const SECRET_QUESTION = 'what is the secret project codename';
 const settingsFile = path.join(os.tmpdir(), `g2-server-test-${process.pid}.env`);
 const sttEnvLog = path.join(os.tmpdir(), `g2-server-test-stt-env-${process.pid}.json`);   // what the speech command was given
 const internetLog = path.join(os.tmpdir(), `g2-server-test-internet-${process.pid}.txt`);  // connections the bridge tried to make off this computer
-const cleanEnv = { ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' };
+// A data folder of their own too: with none set, the bridge would keep its short-lived files in
+// this project's own folder, which on the owner's computer is the one the app uses.
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-server-test-'));
+const cleanEnv = withoutShellSettings({ SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, STT_CHINESE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' });
 
 // ---- fake LM Studio -----------------------------------------------------------------
 const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false, refuse: false, holdMs: 0, reasoning: null };
@@ -108,7 +111,7 @@ before(async () => {
   }
   throw new Error('bridge did not start:\n' + bridgeLog);
 });
-after(() => { bridge?.kill(); fake.close(); fs.rmSync(settingsFile, { force: true }); fs.rmSync(sttEnvLog, { force: true }); fs.rmSync(internetLog, { force: true }); });
+after(() => { bridge?.kill(); fake.close(); fs.rmSync(settingsFile, { force: true }); fs.rmSync(sttEnvLog, { force: true }); fs.rmSync(internetLog, { force: true }); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
 test('another device gets nothing without the bridge key', async () => {
   for (const p of ['/', '/health', '/sdk.js', '/ask-text', '/k/wrong-key/', '/k/wrong-key/health', `/k/${KEY.slice(0, -1)}/`]) {
@@ -817,7 +820,7 @@ test('started a second time, it asks the copy already running to show its screen
     c.stderr.on('data', (d) => { out += d; });
     c.on('exit', (code) => resolve({ code, out }));
   });
-  const ownRequest = path.join(here, '..', '.local', `started-again-${port}`);   // the running bridge's data folder (DATA_DIR not set)
+  const ownRequest = path.join(dataDir, '.local', `started-again-${port}`);      // the running bridge's data folder
   // the same CanUEven again: the running copy is asked, through its data folder, and shows its screen
   const seen = bridgeLog.length;
   const again = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '' });

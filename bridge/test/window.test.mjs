@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanEnv } from './helpers.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import http from 'node:http';
 import net from 'node:net';
@@ -326,8 +327,8 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
   const start = (how = 'refused') => {
     const r = spawnSync(process.execPath, [path.join(bridge, 'app', 'launch.mjs')], {
       encoding: 'utf8', timeout: 60000,
-      env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '', OWN_WINDOW: undefined, APP_WINDOW: undefined,
-        FAKE_FETCH: how, FAKE_FETCH_INTO: electron, FAKE_PROGRAM_RUNS: '1' },
+      env: cleanEnv({ PATH: `${bin}${path.delimiter}${process.env.PATH}`, DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '', OWN_WINDOW: undefined, APP_WINDOW: undefined,
+        FAKE_FETCH: how, FAKE_FETCH_INTO: electron, FAKE_PROGRAM_RUNS: '1' }),
     });
     return `${r.stdout}${r.stderr}`;
   };
@@ -469,9 +470,9 @@ test('Settings, from the real server: a Node.js too old to fetch the window is s
   needs('99.0.0');
   const KEY = 'test-key-0123456789abcdefghijklmn', settingsFile = path.join(root, 'settings.env');
   const free = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-  const child = spawn(process.execPath, [path.join(bridge, 'server.mjs')], { stdio: 'ignore', env: {
-    ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', PORT: String(free), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
-    OWN_WINDOW: undefined, APP_WINDOW: undefined, PROVIDER: '', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x' } });
+  const child = spawn(process.execPath, [path.join(bridge, 'server.mjs')], { stdio: 'ignore', env: cleanEnv({
+    SETTINGS_FILE: settingsFile, DATA_DIR: '', PORT: String(free), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+    OWN_WINDOW: undefined, APP_WINDOW: undefined, PROVIDER: '', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x' }) });
   const call = (method, body) => new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port: free, method, path: `/k/${KEY}/settings`,
       headers: { Host: `localhost:${free}`, 'Content-Type': 'application/json' } }, (res) => {

@@ -11,6 +11,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { anthropic, isChatModel } from '../providers.mjs';
+import { cleanEnv as withoutShellSettings } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -18,11 +19,12 @@ const KEY = 'test-key-0123456789abcdefghijklmn';
 const OPENAI_KEY = 'sk-test-openai-SECRETSECRET';
 const CLAUDE_KEY = 'sk-ant-test-SECRETSECRET';
 const settingsFile = path.join(os.tmpdir(), `g2-cloud-test-${process.pid}.env`);   // an empty one of the tests' own
-const cleanEnv = {
-  ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', STT_LANGUAGE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-cloud-test-'));            // a data folder of their own, not the app's
+const cleanEnv = withoutShellSettings({
+  SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, STT_CHINESE: '', STT_LANGUAGE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
   LLM_URL: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
   LOG_TEXT: '', STT_URL: '', STT_CMD: 'x', HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
-};
+});
 
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -174,7 +176,7 @@ const fakeClaude = standIn((r, res) => {
 
 await fakeOpenAi.listen();
 await fakeClaude.listen();
-after(() => { started.forEach((c) => c.kill()); fakeOpenAi.server.close(); fakeClaude.server.close(); fakeClaude.server.closeAllConnections(); fs.rmSync(settingsFile, { force: true }); });
+after(() => { started.forEach((c) => c.kill()); fakeOpenAi.server.close(); fakeClaude.server.close(); fakeClaude.server.closeAllConnections(); fs.rmSync(settingsFile, { force: true }); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
 test('OpenAI: the question goes out with the key, in the form OpenAI expects, and the answer comes back', async () => {
   const fakePort = fakeOpenAi.server.address().port;

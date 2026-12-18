@@ -17,7 +17,7 @@ import { toolProgram, stopAllNow, shellLine } from '../mcp.mjs';
 import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST, NOTHING_ASKED, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS, LOOKUPS_USED_UP } from '../workiq.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { settingsChanges, settingsView } from '../settings.mjs';
-import { stillRunning } from './helpers.mjs';
+import { stillRunning, cleanEnv } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -468,8 +468,8 @@ async function startBridge(extra = {}, mode = 'ok') {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-program-'));
   dataDirs.push(dataDir);
   const child = spawn(process.execPath, [serverFile], {
-    env: { ...process.env, ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1',
-      BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', WORK_IQ_CMD: `"${process.execPath}" "${fixture}"`, FAKE_WORKIQ_MODE: mode, FAKE_WORKIQ_LOG: log, ...extra },
+    env: cleanEnv({ ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1',
+      BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', WORK_IQ_CMD: `"${process.execPath}" "${fixture}"`, FAKE_WORKIQ_MODE: mode, FAKE_WORKIQ_LOG: log, ...extra }),
   });
   started.push(child);
   const b = { port, child, settingsFile, log: '', calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : []) };
@@ -728,8 +728,10 @@ test('a program told to stop a moment ago is killed at once when the bridge exit
 });
 
 test('the bridge refuses to start with the program route and a cloud service or a tool that writes', () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-program-none-'));   // its own, even for a bridge that should not start
+  dataDirs.push(dataDir);
   const run = (extra) => spawnSync(process.execPath, [serverFile], {
-    env: { ...process.env, ...unset, SETTINGS_FILE: path.join(os.tmpdir(), `g2-workiq-program-none-${process.pid}.env`), DATA_DIR: os.tmpdir(), PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, WORK_IQ: '1', WORK_IQ_VIA: 'program', ...extra },
+    env: cleanEnv({ ...unset, SETTINGS_FILE: path.join(os.tmpdir(), `g2-workiq-program-none-${process.pid}.env`), DATA_DIR: dataDir, PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, WORK_IQ: '1', WORK_IQ_VIA: 'program', ...extra }),
     encoding: 'utf8', timeout: 20000,
   });
   assert.match(run({ PROVIDER: 'openai', OPENAI_API_KEY: 'k' }).stderr, /Refusing to start.*only works with LM Studio/s);
