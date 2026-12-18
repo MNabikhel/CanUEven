@@ -252,6 +252,14 @@ test('a model that can think is asked to skip it only when the answer should com
   reset();                                                                // a model that never thinks: nothing extra is sent
   await provider().ask({ ...question, think: false });
   assert.equal('reasoning_effort' in sent('/v1/chat/completions')[0].asked, false);
+
+  reset({ models: [chat('test/model', { capabilities: { reasoning: { allowed_options: ['on'], default: 'on' } } })] });
+  await provider().ask({ ...question, think: false });                    // it always thinks: asking it not to could fail
+  assert.equal('reasoning_effort' in sent('/v1/chat/completions')[0].asked, false);
+
+  reset({ models: [chat('test/model', { capabilities: { reasoning: { allowed_options: ['low', 'medium', 'high'], default: 'medium' } } })] });
+  await provider().ask({ ...question, think: false });                    // it can only think less: the least it takes
+  assert.equal(sent('/v1/chat/completions')[0].asked.reasoning_effort, 'low');
 });
 
 // ---- the API token ---------------------------------------------------------------------------

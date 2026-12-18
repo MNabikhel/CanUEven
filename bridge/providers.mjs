@@ -148,14 +148,15 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       .map((m) => ({ id: m.id, name: m.id }));
   }
 
-  function body(id, messages, stream, most, quick = false) {
+  function body(id, messages, stream, most, effort = '') {
     // OpenAI's own models take max_completion_tokens and may refuse a temperature; local servers take the older names.
     const limit = most || maxTokens;
     return cloud
       ? { model: id, messages, stream, ...(limit ? { max_completion_tokens: limit } : {}) }
-      // quick: a model that thinks before it answers is asked to skip that. On a laptop, thinking
-      // turns a few seconds into most of a minute, for the two sentences the glasses show.
-      : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024, ...(quick ? { reasoning_effort: 'none' } : {}) };
+      // effort: a model that can skip its thinking is asked to, and one that can only think less is
+      // asked for the least. On a laptop, thinking turns a few seconds into most of a minute, for
+      // the two sentences the glasses show.
+      : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024, ...(effort ? { reasoning_effort: effort } : {}) };
   }
 
   // LM Studio fails a question that arrives while it is swapping one model for another
@@ -165,7 +166,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true }) {
     if (loadingNow) await loadingNow.catch(() => {});
-    let id, quick = false;
+    let id, effort = '';
     if (cloud) ({ id } = await model());
     else {
       const { native, picked } = await chosen();
@@ -173,7 +174,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       // Not in memory (never loaded, or LM Studio put it away after an idle hour): load it the
       // way load() does, so that it gets its room again. Asking would load it with less.
       if (picked.loaded === false) await load();
-      quick = !think && Boolean(modelFacts(native, id)?.canThink);
+      effort = think ? '' : (modelFacts(native, id)?.quickEffort || '');
     }
     if (workIq && !cloud) {
       const more = { id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq };
@@ -183,7 +184,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     }
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, quick)),
+      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, effort)),
     }, timeoutMs, cancel);
     let r = await send();
     if (!cloud && r.status >= 500) {

@@ -175,14 +175,20 @@ export function makeForgetting(forget) {
  *  wanted: the model chosen in the settings (LLM_MODEL), if any
  *  memory: this computer's memory in bytes, if known. With nothing chosen and nothing loaded,
  *          a model that cannot fit in it is passed over.
- *  Returns { id, loaded, note } or throws with a message a person can act on. */
+ *  Returns { id, loaded, note } or throws with a message a person can act on, also when LM
+ *  Studio no longer has the model chosen in the settings (code "model gone"). */
 export function pickModel({ native, openai, wanted, memory = 0 }) {
   const models = native?.models;
   if (Array.isArray(models)) {
     const llms = models.filter((m) => m.type === 'llm');
     if (wanted) {
-      const m = llms.find((x) => x.key === wanted || x.loaded_instances?.some((i) => i.id === wanted));
-      if (!m) return { id: wanted, loaded: null, note: 'chosen in the settings' };
+      // By its key, the id it is loaded under, or one of its variants ("key@q4_k_m").
+      const base = wanted.includes('@') ? wanted.slice(0, wanted.lastIndexOf('@')) : null;
+      const m = llms.find((x) => x.key === wanted || x.loaded_instances?.some((i) => i.id === wanted)
+        || x.key === base || (Array.isArray(x.variants) && x.variants.includes(wanted)));
+      // Deleted or renamed in LM Studio since it was chosen: say so now, rather than have every
+      // question fail with LM Studio's own words.
+      if (!m) throw Object.assign(new Error(`LM Studio no longer has the model chosen in Settings (${wanted}). Choose another one in Settings.`), { code: 'model gone' });
       return m.loaded_instances?.length ? { id: wanted, loaded: true, note: 'chosen in the settings; loaded in LM Studio' }
         : { id: wanted, loaded: false, note: 'chosen in the settings; not loaded yet, LM Studio will load it on first use, which can be slow' };
     }
@@ -223,7 +229,17 @@ export function modelFacts(native, id) {
     key: m.key, name: m.display_name || m.key, sizeBytes: Number(m.size_bytes) || 0,
     instance: instance?.id || '', context: Number(instance?.config?.context_length) || 0, maxContext: Number(m.max_context_length) || 0,
     canThink: Boolean(m.capabilities?.reasoning),
+    // The reasoning_effort that asks this model to think least, or '' when it cannot be asked:
+    // some models can only think less ('low'), some always think, and an option a model does
+    // not list could fail the question. An LM Studio that lists no options is asked as before.
+    quickEffort: quickEffort(m.capabilities?.reasoning),
   };
+}
+
+function quickEffort(r) {
+  if (!r) return '';
+  if (!Array.isArray(r.allowed_options)) return 'none';
+  return r.allowed_options.includes('off') ? 'none' : r.allowed_options.includes('low') ? 'low' : '';
 }
 
 /** The context lengths to try when CanUEven has LM Studio load a model: the wanted one (never

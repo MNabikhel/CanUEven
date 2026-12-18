@@ -82,7 +82,11 @@ test('a model chosen in the settings is used whether or not it is loaded, and th
   ] };
   assert.deepEqual(pickModel({ native, wanted: 'qwen/qwen3-1.7b' }).loaded, false);
   assert.deepEqual(pickModel({ native, wanted: 'google/gemma-3-1b' }).loaded, true);
-  assert.deepEqual(pickModel({ native, wanted: 'not-in-the-list' }), { id: 'not-in-the-list', loaded: null, note: 'chosen in the settings' });
+  assert.throws(() => pickModel({ native, wanted: 'not-in-the-list' }), (e) => e.code === 'model gone'
+    && e.message === 'LM Studio no longer has the model chosen in Settings (not-in-the-list). Choose another one in Settings.');
+  assert.deepEqual(pickModel({ native, wanted: 'qwen/qwen3-1.7b@q4_k_m' }).loaded, false, 'one variant of a model LM Studio has');
+  assert.equal(pickModel({ native, wanted: 'qwen/qwen3-1.7b@q4_k_m' }).id, 'qwen/qwen3-1.7b@q4_k_m');
+  assert.equal(pickModel({ native: { models: [{ type: 'llm', key: 'a/b', variants: ['a/b@q8_0'], loaded_instances: [] }] }, wanted: 'a/b@q8_0' }).id, 'a/b@q8_0');
   assert.deepEqual(chatModels(native), [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'qwen/qwen3-1.7b', loaded: false }]);
   assert.deepEqual(chatModels(null), []);
 });

@@ -59,10 +59,17 @@ test('what LM Studio\'s list says about a model, and whether it fits this comput
       loaded_instances: [{ id: 'google/gemma-4-e4b', config: { context_length: 8192 } }] },
     { type: 'llm', key: 'google/gemma-3-1b', size_bytes: 7.2e8, max_context_length: 32768, capabilities: { vision: false }, loaded_instances: [] },
   ] };
-  assert.deepEqual(modelFacts(native, 'google/gemma-4-e4b'), { key: 'google/gemma-4-e4b', name: 'Gemma 4 E4B', sizeBytes: 6.33e9, instance: 'google/gemma-4-e4b', context: 8192, maxContext: 131072, canThink: true });
-  assert.deepEqual(modelFacts(native, 'google/gemma-3-1b'), { key: 'google/gemma-3-1b', name: 'google/gemma-3-1b', sizeBytes: 7.2e8, instance: '', context: 0, maxContext: 32768, canThink: false });
+  assert.deepEqual(modelFacts(native, 'google/gemma-4-e4b'), { key: 'google/gemma-4-e4b', name: 'Gemma 4 E4B', sizeBytes: 6.33e9, instance: 'google/gemma-4-e4b', context: 8192, maxContext: 131072, canThink: true, quickEffort: 'none' });
+  assert.deepEqual(modelFacts(native, 'google/gemma-3-1b'), { key: 'google/gemma-3-1b', name: 'google/gemma-3-1b', sizeBytes: 7.2e8, instance: '', context: 0, maxContext: 32768, canThink: false, quickEffort: '' });
   assert.equal(modelFacts(native, 'nomic-embed'), null, 'not a chat model');
   assert.equal(modelFacts(null, 'x'), null);
+  // How a model is asked to think least depends on what LM Studio says it takes.
+  const effort = (reasoning) => modelFacts({ models: [{ type: 'llm', key: 'm', capabilities: { reasoning } }] }, 'm').quickEffort;
+  assert.equal(effort({ allowed_options: ['off', 'on'], default: 'on' }), 'none', 'thinking can be switched off');
+  assert.equal(effort({ allowed_options: ['on'], default: 'on' }), '', 'it always thinks: nothing to ask for');
+  assert.equal(effort({ allowed_options: ['low', 'medium', 'high'], default: 'medium' }), 'low', 'it can only think less');
+  assert.equal(effort(true), 'none', 'an LM Studio that does not list the options: asked as before');
+  assert.equal(effort(undefined), '', 'a model that does not think');
   assert.equal(fitsMemory(6 * GB, 16 * GB), true);
   assert.equal(fitsMemory(14 * GB, 16 * GB), false);
   assert.equal(fitsMemory(0, 16 * GB), true, 'unknown size');
@@ -266,6 +273,23 @@ test('an answer skips the model\'s thinking, unless thinking is wanted or shown'
   assert.equal(readSettings(path.join(data, '.env')).THINK, undefined);
   await ask('And of Peru?');
   assert.equal(sent().reasoning_effort, 'none');
+});
+
+test('a chosen model that LM Studio no longer has is named on Home, before a question fails', async () => {
+  assert.equal((await save({ model: 'someone/deleted-model' })).status, 200);
+  try {
+    const h = await health();
+    assert.equal(h.llm.ok, false);
+    assert.equal(h.llm.code, 'model gone');
+    assert.equal(h.llm.error, 'LM Studio no longer has the model chosen in Settings (someone/deleted-model). Choose another one in Settings.');
+    const before = lm.seen.length;
+    const r = await ask('Capital of France?');
+    assert.match(r.text, /LM Studio no longer has the model chosen in Settings \(someone\/deleted-model\)\. Choose another one in Settings\./);
+    assert.equal(lm.seen.slice(before).filter((s) => s.url === '/v1/chat/completions').length, 0, 'not asked');
+  } finally {
+    assert.equal((await save({ model: '' })).status, 200);                // later checks use the model LM Studio has
+  }
+  assert.equal((await health()).llm.ok, true);
 });
 
 test('while the glasses are connected, a model LM Studio put away is brought back', async () => {
