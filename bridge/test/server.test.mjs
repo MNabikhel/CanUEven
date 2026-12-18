@@ -22,7 +22,7 @@ const internetLog = path.join(os.tmpdir(), `g2-server-test-internet-${process.pi
 const cleanEnv = { ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' };
 
 // ---- fake LM Studio -----------------------------------------------------------------
-const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false, refuse: false, holdMs: 0 };
+const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false, refuse: false, holdMs: 0, reasoning: null };
 const fake = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
@@ -32,7 +32,7 @@ const fake = http.createServer((req, res) => {
     if (req.url === '/api/v1/models') return out(200, { models: [
       { type: 'embedding', key: 'text-embedding-nomic-embed-text-v1.5', loaded_instances: [] },
       { type: 'llm', key: 'not-loaded-model', loaded_instances: [] },
-      { type: 'llm', key: 'google/gemma-3-1b', loaded_instances: [{ id: 'google/gemma-3-1b' }] },
+      { type: 'llm', key: 'google/gemma-3-1b', loaded_instances: [{ id: 'google/gemma-3-1b' }], ...(lm.reasoning ? { capabilities: { reasoning: lm.reasoning } } : {}) },
     ] });
     if (req.url === '/v1/chat/completions') {
       const asked = JSON.parse(Buffer.concat(body).toString());
@@ -687,6 +687,32 @@ test('an empty answer is shown but not kept: the next question starts clean', as
   assert.deepEqual(lm.requests.at(-1).messages.map((m) => [m.role, m.role === 'system' ? '' : m.content]),
     [['system', ''], ['user', 'What is two plus two?']], 'neither the unanswered question nor the note goes back to the model');
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
+// Unticking a box helps only when LM Studio is asked by that box to think, and the model can be
+// asked to think less: otherwise the note says only what does help.
+test('when the model only thought, the note names a box only where unticking it would help', async () => {
+  const settings = (s) => request(port, 'POST', k('settings'), { headers: { ...onPc(port), 'Content-Type': 'application/json' }, body: JSON.stringify(s) });
+  const ask = async (text) => (await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json.reply;
+  const modelOnly = /in Settings, choose another model\.\)$/;
+  lm.reply = { content: '', reasoning_content: 'long thoughts' };
+  try {
+    assert.match(await ask('Explain relativity'), modelOnly, 'a model that cannot be asked to think less');
+    lm.reasoning = { allowed_options: ['off', 'on'], default: 'on' };
+    assert.match(await ask('Explain relativity'), modelOnly, 'the box is already off');
+    assert.equal((await settings({ think: true })).status, 200);
+    assert.match(await ask('Explain relativity'), /turn off "Let the model think", or choose another model/);
+    assert.match(await ask('请解释相对论'), /关闭“Let the model think”，或换一个模型/);
+    assert.equal((await settings({ showThinking: true })).status, 200);
+    const shown = await ask('Explain relativity');
+    assert.match(shown, /turn off "Show the model's thinking" and "Let the model think"/, 'the box that ticks the other one is named too');
+    lm.reasoning = { allowed_options: ['on'], default: 'on' };
+    assert.match(await ask('Explain relativity'), modelOnly, 'a model that always thinks');
+  } finally {
+    lm.reasoning = null; lm.reply = { content: 'Four.' };
+    await settings({ think: false, showThinking: false });
+    await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+  }
 });
 
 test('when a question fails, the asker gets the reason and the log does not get the question', async () => {

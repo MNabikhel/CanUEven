@@ -171,7 +171,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true }) {
     if (loadingNow) await loadingNow.catch(() => {});
-    let id, effort = '';
+    let id, effort = '', canThinkLess = false;
     if (cloud) ({ id } = await model({ retry: true }));
     else {
       const { native, picked } = await chosen();
@@ -179,7 +179,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       // Not in memory (never loaded, or LM Studio put it away after an idle hour): load it the
       // way load() does, so that it gets its room again. Asking would load it with less.
       if (picked.loaded === false) await load();
-      effort = think ? '' : (modelFacts(native, id)?.quickEffort || '');
+      const quick = modelFacts(native, id)?.quickEffort || '';
+      effort = think ? '' : quick;
+      canThinkLess = Boolean(quick);                                     // so a note can say whether unticking thinking would help
     }
     if (workIq && !cloud) {
       const more = { id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq };
@@ -214,7 +216,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
         const choice = (await r.json()).choices?.[0];
         message = choice?.finish_reason === 'length' && choice.message ? { ...choice.message, stopped: 'length' } : choice?.message;
       }
-      return { message, model: id };
+      return { message, model: id, canThinkLess };
     } catch (e) {
       throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : brokeOff(e));
     }

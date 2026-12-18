@@ -157,14 +157,29 @@ test('cleanReply shows the answer and hides the thinking', () => {
 // not a line in bridge/.env, and comes in Chinese when the question was asked in Chinese.
 test('cleanReply: the note in place of an answer says what to do, in the question\'s language', () => {
   const thinkingOnly = { content: '<think>still thinking when the tokens ran out' };
-  const note = cleanReply(thinkingOnly);
+  const note = cleanReply(thinkingOnly, { untick: 'think' });
   assert.doesNotMatch(note, /MAX_TOKENS/);
   assert.match(note, /Let the model think/);
-  assert.equal(cleanReply(thinkingOnly, { question: 'What is the capital of France?' }), note);
-  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？' }),
+  assert.equal(cleanReply(thinkingOnly, { question: 'What is the capital of France?', untick: 'think' }), note);
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？', untick: 'think' }),
     '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Let the model think”，或换一个模型。）');
-  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional' }),
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional', untick: 'think' }),
     '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Let the model think」，或換一個模型。）');
+  // a box is named only where unticking it would help: "Show the model's thinking" ticks the
+  // other box too, and where no box would help (a cloud service, Work IQ, a model that always
+  // thinks, the boxes already off), only another model is suggested
+  assert.equal(cleanReply(thinkingOnly, { untick: 'shown' }),
+    '(The model used all its room for thinking and gave no answer. On the computer, in Settings, turn off "Show the model\'s thinking" and "Let the model think", or choose another model.)');
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？', untick: 'shown' }),
+    '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Show the model\'s thinking”和“Let the model think”，或换一个模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional', untick: 'shown' }),
+    '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Show the model\'s thinking」和「Let the model think」，或換一個模型。）');
+  assert.equal(cleanReply(thinkingOnly),
+    '(The model used all its room for thinking and gave no answer. On the computer, in Settings, choose another model.)');
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？' }), '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里换一个模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡換一個模型。）');
+  assert.equal(cleanReply({ content: 'Paris.' }, { untick: 'think' }), 'Paris.', 'an answer is shown as it is');
+  assert.equal(cleanReply(undefined, { untick: 'think' }), '(The model gave no answer. Ask again.)', 'no thinking: no box to name');
   assert.equal(cleanReply({ content: '' }, { question: '法国的首都是哪里？' }), '（模型没有回答，请再问一次。）');
   assert.equal(cleanReply(undefined, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型沒有回答，請再問一次。）');
   // an English question that only names a Chinese word keeps the English note

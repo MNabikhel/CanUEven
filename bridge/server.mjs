@@ -166,7 +166,7 @@ function chat(text, options = {}) {
 }
 async function answer(text, { onProgress = null, cancel = null, encrypted = false }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
-  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think } = cfg;   // the settings as they are when the question starts
+  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think, showThinking } = cfg;   // the settings as they are when the question starts
   // Work IQ may have been switched on while this question waited its turn: the rule that
   // another device gets answers only over an encrypted connection holds now, too.
   // A caller that does not say how the question came in counts as not encrypted.
@@ -184,8 +184,11 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const progress = onProgress && ((p) => onProgress({ ...p, answer: p.answer ? scriptNow(p.answer, chinese) : p.answer }));
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
-    const { message, model, tools } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
-    let reply = scriptNow(cleanReply(message, { question: text, script: chinese }), chinese);
+    const { message, model, tools, canThinkLess } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    // a note about a model that only thought names a box only where unticking it would help:
+    // only LM Studio without Work IQ reads the box, and only for a model that can think less
+    const untick = canThinkLess && think ? (showThinking ? 'shown' : 'think') : '';
+    let reply = scriptNow(cleanReply(message, { question: text, script: chinese, untick }), chinese);
     // cut off by the length limit: shown as unfinished, not as the whole answer ("...", as the
     // glasses already mark text cut to fit their display)
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';

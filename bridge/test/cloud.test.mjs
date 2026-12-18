@@ -465,3 +465,15 @@ test('Anthropic: busy, broken, out of credit or refused each say what to do, wit
     }
   } finally { claude.breakOff = null; }
 });
+
+test('Anthropic: when Claude only thought, the note does not send the wearer to boxes that change nothing for Claude', async () => {
+  const fakePort = fakeClaude.server.address().port;
+  const b = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}`, THINK: '1', SHOW_THINKING: '1' });
+  claude.blocks = [{ type: 'thinking', thinking: 'The user asks about France.', signature: 'sig' }]; claude.stop = 'end_turn';
+  try {
+    const reply = (await ask(b.port, 'capital of France?')).json.reply;
+    assert.equal(reply, '(The model used all its room for thinking and gave no answer. On the computer, in Settings, choose another model.)');
+  } finally {
+    claude.blocks = [{ type: 'text', text: 'Paris.' }];
+  }
+});
