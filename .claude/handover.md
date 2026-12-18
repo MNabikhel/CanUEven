@@ -87,15 +87,16 @@ Checked from a session moved onto its network: a fresh clone from GitHub, the sc
 (exit 0 in 21 seconds), `npm test` (192 passing in 8 seconds), a read of the repository
 through `gh api`, and reaching the branch with `git ls-remote`. The npm registry,
 GitHub (clone, raw files, the archive the updater downloads, release downloads),
-nodejs.org and code.claude.com answered.
+nodejs.org and code.claude.com answered. Other sites are refused. After
+the move, two connectors that have nothing to do with this repository stopped
+connecting; nothing here uses a connector.
 
 Not checked: the script running at the start of a new session. That only happens when
 a session starts on the environment, so the first one should look for
 `bridge/node_modules` and run `npm ci` by hand if it is missing.
 
-Two sites were refused on that network when it was made: `huggingface.co` and
-`lmstudio.ai`. The owner was then asked, on a card, whether to allow them, so read the
-environment's allowed hosts before assuming either way. What they are for:
+Two more sites are allowed, and no others: `huggingface.co` and `lmstudio.ai`. The
+owner allowed them on a card on 2026-12-18. Both answered from a session on the environment afterwards. What they are for:
 
 - `huggingface.co`: `bridge/server.mjs` downloads the speech model from there the
   first time speech is turned into text, and `bridge/models/` is not in the
