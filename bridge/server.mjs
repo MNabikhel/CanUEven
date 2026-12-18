@@ -990,7 +990,7 @@ async function api(req, res, route, query) {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
-      if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(`${LM_STARTING} Ask again in a moment.`), { code: e.code });
+      if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
       return fromQuestion(e);
     });
     if (refusedLater) {                                                   // Work IQ was switched on while the question waited
@@ -1005,6 +1005,8 @@ async function api(req, res, route, query) {
 
 /** What the phone and the glasses say while CanUEven is starting LM Studio's server. */
 const LM_STARTING = 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.';
+/** The answer to a question asked meanwhile. It leaves out "nothing to press": the glasses put "Tap to try again." under it. */
+const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.';
 
 /** Marks an error from answering a question, so the window does not print what it says. */
 const fromQuestion = (e) => { throw Object.assign(e, { question: true }); };

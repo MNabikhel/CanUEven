@@ -391,7 +391,16 @@ test('glasses: when LM Studio comes on and Work IQ turns this connection away, t
   assert.equal(r.fetches.filter((f) => f.route === 'health').length, 2, 'it stops asking once the computer answers');
 });
 
-const askedTooSoon = `${STARTING_LM} Ask again in a moment.`;
+const askedTooSoon = 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.';
+test('the stand-in computer says what the real one says while LM Studio is starting, and the page knows the answer to a question by its start', () => {
+  const server = fs.readFileSync(path.join(here, '..', 'server.mjs'), 'utf8');
+  assert.ok(server.includes(`const LM_STARTING = '${STARTING_LM}';`), 'server.mjs no longer holds this sentence as LM_STARTING: update test/app.test.mjs');
+  assert.ok(server.includes(`const LM_STARTING_ASKED = '${askedTooSoon}';`), 'server.mjs no longer holds this sentence as LM_STARTING_ASKED: update test/app.test.mjs');
+  const known = html.match(/was\.startsWith\('([^']+)'\) && !now\?\.llm\?\.starting/);
+  assert.ok(known && askedTooSoon.startsWith(known[1]), 'app.html should know the answer to a question asked too soon by how it starts');
+  // the glasses put "Tap to try again." under it: it must not also say that there is nothing to press
+  assert.doesNotMatch(askedTooSoon, /nothing to press/);
+});
 const askWhileStarting = async (page) => {
   await page.until('not ready', () => page.drawn().length === 1);
   page.tap();
@@ -417,7 +426,7 @@ test('glasses: the re-check leaves any other problem from a question in view, an
   assert.equal(drawn(still).length, 4, 'nothing drawn again');
 });
 
-test('glasses: a question asked while LM Studio is starting, and the start then fails: the glasses say what to press, not "nothing to press"', async () => {
+test('glasses: a question asked while LM Studio is starting, and the start then fails: the glasses say what to press, not "ask again in a moment"', async () => {
   const press = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen.";
   const r = await runPage({
     startingUntilAsked: true, recheckMs: 20, askError: askedTooSoon, steps: askWhileStarting,

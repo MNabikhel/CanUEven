@@ -543,7 +543,7 @@ setInterval(async () => {
   const was = $('lens').textContent;
   // a question asked while LM Studio was starting got that as its answer: once LM Studio is no
   // longer starting, "ready" takes its place, or why it is not ready (the start can fail, and
-  // "there is nothing to press" would then be wrong)
+  // "Ask again in a moment" would then be the wrong thing to say)
   const askedTooSoon = was.startsWith('LM Studio is starting its server') && !now?.llm?.starting;
   if (!was.startsWith('Not ready: ') && !askedTooSoon) return;  // an answer or a problem from a question stays in view
   const why = !now ? "Can't reach the computer." : now.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'

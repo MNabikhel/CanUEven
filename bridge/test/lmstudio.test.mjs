@@ -649,6 +649,7 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
     });
     assert.match(asked.error, /LM Studio is starting its server.*Ask again in a moment\./);
     assert.doesNotMatch(asked.error, /Press Start/);
+    assert.doesNotMatch(asked.error, /nothing to press/, 'the glasses put "Tap to try again." under this answer');
   } finally {
     stopGroup(child);
     fs.rmSync(home, { recursive: true, force: true });
