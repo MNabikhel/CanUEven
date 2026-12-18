@@ -176,6 +176,20 @@ test('the stand-in for GitHub is accepted only on this computer', () => {
   }
 });
 
+// ---- what this copy would offer as a release ---------------------------------------------
+// A raised version on the default branch is offered to every copy, and the app links to
+// CHANGELOG.md for what changed, so the version comes with its entry and its lockfile.
+test('the version in package.json is also in package-lock.json and heads CHANGELOG.md', () => {
+  const { version: v } = JSON.parse(fs.readFileSync(path.join(bridgeDir, 'package.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(bridgeDir, 'package-lock.json'), 'utf8'));
+  const message = `Raise version in bridge/package-lock.json too (both places) to ${v}`;
+  assert.equal(lock.version, v, message);
+  assert.equal(lock.packages?.['']?.version, v, message);
+  const changelog = fs.readFileSync(path.join(bridgeDir, '..', 'CHANGELOG.md'), 'utf8').replace(/\r\n/g, '\n');
+  const heading = changelog.match(/^## (.+)$/m)?.[0] ?? '';
+  assert.equal(heading, `## ${v}`, `CHANGELOG.md must start its list with an entry headed '## ${v}' for the version in bridge/package.json (found '${heading}')`);
+});
+
 // ---- is there a newer version? --------------------------------------------------------
 test('checking: a higher number is newer; the same or a lower one never is', async () => {
   reset();

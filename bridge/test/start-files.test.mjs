@@ -63,6 +63,44 @@ test('Both start files ask for the same Node.js version and the same app parts, 
   for (const f of ['win-x64', 'win-arm64']) assert.ok(bat.includes(`node-%NODE_VERSION%-${f}`), `the Windows file fetches ${f}`);
 });
 
+// The oldest Node.js the app runs on is written by hand in package.json, both start files,
+// start.mjs, launch.mjs and README.md. A start file that lets an older one through starts an
+// app that then stops; one that asks for more fetches a private copy nobody needed.
+test('The oldest Node.js the app accepts is the same in package.json, both start files, both launchers and README.md', () => {
+  const [, a, b] = JSON.parse(read('bridge/package.json')).engines.node.match(/^>=(\d+)\.(\d+)$/) ?? [];
+  assert.ok(a, 'bridge/package.json "engines" names the oldest Node.js as ">=MAJOR.MINOR"');
+  const gate = `a>${a}||(a===${a}&&b>=${b})`;
+  assert.ok(read('mac-start.command').includes(gate), `mac-start.command must ask for Node.js ${a}.${b} or newer (${gate}), as bridge/package.json does`);
+  assert.equal(read('windows-start.bat').split(gate).length - 1, 2, `both checks in windows-start.bat must ask for Node.js ${a}.${b} or newer (${gate}), as bridge/package.json does`);
+  // Compare the numbers only: the wording of the messages may change.
+  const version = new RegExp(`\\b${a}\\.${b}\\b`);
+  for (const file of ['bridge/start.mjs', 'bridge/app/launch.mjs']) {
+    const text = read(file);
+    assert.ok(text.includes(`major < ${a} || (major === ${a} && minor < ${b})`), `${file} must stop below Node.js ${a}.${b}, as bridge/package.json says`);
+    assert.match(text, version, `${file} must name Node.js ${a}.${b} in its message`);
+  }
+  // Only "Node.js X.Y or newer" names the oldest one; README.md may name other versions too.
+  const readme = [...read('README.md').matchAll(/Node\.js (\d+(?:\.\d+)+) or newer/g)].map((m) => m[1]);
+  assert.ok(readme.length > 0, 'README.md names the oldest Node.js as "Node.js MAJOR.MINOR or newer"');
+  for (const v of readme) assert.equal(v, `${a}.${b}`, `README.md must say Node.js ${a}.${b}, as bridge/package.json does`);
+});
+
+// The start files download the app parts again only when DEPS is raised, so a change to the
+// parts in package-lock.json without a raised DEPS never reaches a computer that already has
+// parts. The fingerprint leaves out the app's own version, as partsNeeded in update.mjs does,
+// so raising the version alone changes nothing here.
+const PARTS = { deps: '3', lock: 'b4786666fd8db39e4cb67d4a969ace508bdfd8adb4da84046c5ab6e861c682bc' };
+test('A change to the app parts in package-lock.json comes with a raised DEPS', () => {
+  const deps = read('mac-start.command').match(/^DEPS=(\d+)/m)?.[1];
+  const lock = JSON.parse(read('bridge/package-lock.json'));
+  delete lock.version;
+  if (lock.packages?.['']) delete lock.packages[''].version;
+  const fingerprint = crypto.createHash('sha256').update(JSON.stringify(lock)).digest('hex');
+  const fix = `raise DEPS in mac-start.command and windows-start.bat, then put the new DEPS and this fingerprint (${fingerprint}) in PARTS in test/start-files.test.mjs`;
+  assert.equal(fingerprint, PARTS.lock, `The parts in package-lock.json changed: ${fix}.`);
+  assert.equal(deps, PARTS.deps, `DEPS changed in the start files but PARTS in test/start-files.test.mjs did not: ${fix}.`);
+});
+
 test('Windows start file: Windows line ends, and no folder or PATH value inside a ( ) block', () => {
   const raw = fs.readFileSync(path.join(root, 'windows-start.bat'), 'latin1');
   assert.ok(!/(^|[^\r])\n/.test(raw), 'every line ends in CRLF (cmd.exe misreads labels and blocks in a file with bare LF)');
