@@ -24,6 +24,7 @@ function go(name, fromPage = false) {
   }
   if (location.hash.slice(1) !== name) history.replaceState(null, '', `#${name}`);
   document.querySelector('main').scrollTop = 0;
+  window.scrollTo(0, 0); // in a narrow window the whole page scrolls instead of main
   if (name === 'try') $('q').focus();
   else if (fromPage) $(name).querySelector('h1')?.focus({ preventScroll: true });
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
@@ -526,6 +527,7 @@ async function showApp(id) {
   $('app-change').value = '';
   $('player').hidden = false;
   document.querySelector('main').scrollTop = 0;
+  window.scrollTo(0, 0); // in a narrow window the whole page scrolls instead of main
   drawApps();
 }
 
