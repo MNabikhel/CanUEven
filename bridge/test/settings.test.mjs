@@ -140,6 +140,10 @@ test('the Settings screen sees the choices and the models LM Studio has, and nev
 test('a change must come from the app screen itself, as JSON', async () => {
   const fromWebPage = await save(port, { showThinking: true }, { Origin: 'https://evil.example' });
   assert.equal(fromWebPage.status, 403);
+  const fromOtherPort = await save(port, { showThinking: true }, { Origin: `http://localhost:${port + 1}` });
+  assert.equal(fromOtherPort.status, 403, 'a page served by another program on this PC');
+  assert.equal((await request(port, 'GET', 'settings')).json.showThinking, false);
+  assert.equal((await request(port, 'POST', 'update/forget', { headers: { Origin: 'http://localhost:3000' } })).status, 403, 'also where no JSON is sent');
   const asForm = await request(port, 'POST', 'settings', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'showThinking=true' });
   assert.equal(asForm.status, 415);
   const fromScreen = await save(port, { showThinking: false }, { Origin: `http://localhost:${port}` });

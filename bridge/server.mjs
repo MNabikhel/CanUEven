@@ -667,11 +667,17 @@ function onThisPc(req) {
     && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(String(req.headers.host).toLowerCase())
     && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
 }
-/** A change must come from the app's own screen, not from another web page open on this PC. */
+/** A change must come from the page this bridge served, on this port: another web page open
+ *  on this PC, even one another program serves on localhost, is refused. Browsers drop the
+ *  default port from Origin and Host alike, so the two compare as they are. */
 function fromOwnScreen(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
-  try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname); } catch { return false; }
+  try {
+    const url = new URL(origin);
+    return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      && url.host === String(req.headers.host || '').toLowerCase();
+  } catch { return false; }
 }
 
 /** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
