@@ -1,11 +1,14 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import v8 from 'node:v8';
+import vm from 'node:vm';
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
   languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
-  speechModelProblem, retryLater,
+  speechModelProblem, retryLater, oneAtATime,
 } from '../lib.mjs';
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -242,6 +245,40 @@ test('retryLater remembers a failed download for a while, in memory only', () =>
   r.failed('m', e);
   r.clear('m');
   assert.equal(r.blocked('m'), null);
+});
+
+test('oneAtATime runs tasks strictly in order, and a failed one does not hold up the next', async () => {
+  const inTurn = oneAtATime();
+  const steps = [];
+  let releaseFirst;
+  const first = inTurn(() => new Promise((resolve) => { steps.push('first starts'); releaseFirst = resolve; }));
+  const second = inTurn(async () => { steps.push('second starts'); return 2; });
+  await sleep(10);
+  assert.deepEqual(steps, ['first starts'], 'the second waits for the first');
+  releaseFirst(1);
+  assert.equal(await first, 1);
+  assert.equal(await second, 2);
+  assert.deepEqual(steps, ['first starts', 'second starts']);
+
+  const failed = inTurn(async () => { throw new Error('no'); });
+  const after = inTurn(async () => 'next');
+  await assert.rejects(failed, /no/, 'the caller of a failed task hears of it');
+  assert.equal(await after, 'next');
+});
+
+test('oneAtATime does not keep the last answer in memory once it is handed over', async (t) => {
+  let gc;
+  try { v8.setFlagsFromString('--expose-gc'); gc = vm.runInNewContext('gc'); } catch { /* not available */ }
+  if (typeof gc !== 'function') { t.skip('garbage collection cannot be started here'); return; }
+  const inTurn = oneAtATime();
+  let ref;
+  await (async () => {
+    const reply = { reply: 'the last answer' };
+    ref = new WeakRef(reply);
+    assert.equal(await inTurn(async () => reply), reply);
+  })();
+  for (let i = 0; i < 5 && ref.deref() !== undefined; i++) { await sleep(10); gc(); }
+  assert.equal(ref.deref(), undefined, 'the queue let go of the answer');
 });
 
 test('hasSpeech tells speech from silence and steady noise', () => {

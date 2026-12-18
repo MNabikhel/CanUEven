@@ -29,7 +29,7 @@ import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
-  speechModelProblem, retryLater,
+  speechModelProblem, retryLater, oneAtATime,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -124,7 +124,8 @@ if (!TOKEN) {
 /** Ask the model. With onProgress, the reply is streamed and onProgress({ thinking, answer })
  *  is called as it arrives. cancel is an AbortSignal: the phone went away, stop the model.
  *  Questions are answered one at a time, so the conversation stays in order. */
-let history = [], lastUsed = 0, queue = Promise.resolve();
+let history = [], lastUsed = 0;
+const inTurn = oneAtATime();
 let workIqError = '';                      // why the last question could not use Work IQ, for the status
 // the conversation leaves memory when the idle time after the last answer runs out
 const forgetting = makeForgetting(() => { history = []; workIqError = ''; });
@@ -144,9 +145,7 @@ function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
 process.on('exit', () => { workIqProgram?.stop({ now: true }); workIqProgram = null; stopAllNow(); });
 
 function chat(text, options = {}) {
-  const run = queue.then(() => answer(text, options));
-  queue = run.catch(() => {});
-  return run;
+  return inTurn(() => answer(text, options));
 }
 async function answer(text, { onProgress = null, cancel = null, encrypted = false }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
@@ -454,11 +453,9 @@ async function inChosenScript(text, chinese) {
   return scriptNow(text, chinese);
 }
 
-let speechQueue = Promise.resolve();       // one recording at a time
+const oneRecording = oneAtATime();        // one recording at a time
 function transcribe(pcm) {
-  const run = speechQueue.then(() => transcribeNow(pcm, cfg));
-  speechQueue = run.catch(() => {});
-  return run;
+  return oneRecording(() => transcribeNow(pcm, cfg));
 }
 async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
   if (sttMode === 'built-in') {

@@ -208,6 +208,18 @@ export function retryLater({ waitMs, now = Date.now }) {
   };
 }
 
+/** Runs the tasks given to it one at a time, in the order they came. The value the queue
+ *  waits on holds nothing, so a finished question, answer or transcript is not kept in
+ *  memory after it has been handed to its caller. */
+export function oneAtATime() {
+  let tail = Promise.resolve();
+  return (fn) => {
+    const run = tail.then(fn);
+    tail = run.then(() => {}, () => {});
+    return run;
+  };
+}
+
 /** Choose which model to ask.
  *  native: the body of LM Studio's GET /api/v1/models (or null if unavailable)
  *  openai: the body of GET /v1/models (or null)
