@@ -535,7 +535,7 @@ async function cloudChoices(input) {
 // button on the Settings screen. A downloaded version is installed at the next start.
 const projectDir = path.join(here, '..');
 let fetchingUpdate = false;
-const updateView = () => ({ version: VERSION, checkout: isCheckout(projectDir), busy: fetchingUpdate, ...updateState(paths.local) });
+const updateView = () => ({ version: VERSION, checkout: isCheckout(projectDir), busy: fetchingUpdate, ...updateState(paths.local, VERSION) });
 async function update(what) {
   const fail = (e, status = 400) => Object.assign(new Error(e.message ?? e), { status });
   if (fetchingUpdate) throw fail('A new version is being downloaded right now.', 409);

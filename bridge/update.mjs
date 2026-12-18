@@ -212,13 +212,15 @@ export async function downloadUpdate({ current, projectDir, localDir, source = G
   return { version, sha };
 }
 
-/** For the screen: is a version waiting for the next start, and did the last one fail? */
-export function updateState(localDir) {
+/** For the screen: is a version waiting for the next start, and did the last one fail? With
+ *  the version running now (current), one that is not newer is not mentioned: it will not be installed. */
+export function updateState(localDir, current) {
   const ready = readJson(path.join(localDir, 'update', 'ready.json'));
   const failed = readJson(path.join(localDir, 'update-failed.json'));
+  const newer = (v) => isVersion(v) && (!isVersion(current) || compareVersions(v, current) > 0);
   return {
-    ready: isVersion(ready?.version) ? ready.version : '',
-    failed: isVersion(failed?.version) ? { version: failed.version, why: String(failed.why ?? '').slice(0, 200) } : null,
+    ready: newer(ready?.version) ? ready.version : '',
+    failed: newer(failed?.version) ? { version: failed.version, why: String(failed.why ?? '').slice(0, 200) } : null,
   };
 }
 
@@ -301,6 +303,21 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
 
   // 1. look at everything once more before touching anything
   if (version === '?' || !Array.isArray(ready.files) || !ready.files.length) return giveUp('the downloaded version could not be read');
+  // This copy may be newer already (a ZIP unpacked over the folder after the download, which
+  // keeps .local): a lower or equal number is never installed. An install of this very version
+  // that was cut off halfway, after bridge/package.json was replaced, is still finished (such a
+  // copy holds exactly this version; a higher one never comes from an install of this one).
+  const liveVersion = readJson(live('bridge/package.json'))?.version;
+  const prev = readJson(path.join(localDir, 'previous', 'previous.json'));
+  const cutOff = liveVersion === version && prev?.replacedBy === version && prev?.finished !== true;
+  if (isVersion(liveVersion) && compareVersions(version, liveVersion) <= 0 && !cutOff) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+    } catch { /* it is looked at again, and refused again, at the next start */ }
+    log(`  Update:      this copy is already version ${liveVersion}, so the downloaded version ${version} was not needed.`);
+    return { applied: false };
+  }
   if (isCheckout(projectDir)) return giveUp('this copy is a Git checkout');
   try {
     for (const f of ready.files) {

@@ -428,6 +428,58 @@ test('installing: a Git checkout is never changed', async () => {
   assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.4.0\n');
 });
 
+test('installing: a waiting version that is not newer than this copy is never installed', async () => {
+  // 0.5.0 downloaded in Settings, then a ZIP of the same or a later version unpacked over the folder
+  for (const now of ['0.6.0', '0.5.0']) {
+    reset();
+    const copy = installed();
+    const before = ownData(copy.dir);
+    await download(copy);
+    copy.write('bridge/package.json', JSON.stringify({ name: 'canueven', version: now }));
+    fs.writeFileSync(path.join(copy.local, 'update-failed.json'), JSON.stringify({ version: '0.5.0', why: 'an older try' }));
+    const lines = [];
+    const done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts, log: (l) => lines.push(l) });
+    assert.deepEqual(done, { applied: false }, now);
+    assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.4.0\n', now);
+    assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, now);
+    assert.equal(fs.existsSync(path.join(copy.local, 'update')), false, 'the download is not kept');
+    assert.equal(fs.existsSync(path.join(copy.local, 'update-failed.json')), false, 'and nothing says it failed');
+    assert.deepEqual(ownData(copy.dir), before);
+    assert.match(lines.join('\n'), new RegExp(`already version ${now.replace(/\./g, '\\.')}, so the downloaded version 0\\.5\\.0 was not needed`));
+  }
+
+  // an install of this very version that was cut off after bridge/package.json was replaced is finished
+  reset();
+  const copy = installed();
+  await download(copy);
+  copy.write('bridge/package.json', JSON.stringify({ name: 'canueven', version: '0.5.0' }));
+  copy.write('bridge/.local/previous/previous.json', JSON.stringify({ version: '0.4.0', replacedBy: '0.5.0', files: [] }));
+  assert.equal(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }).applied, true);
+  assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.5.0\n');
+
+  // but a note of that install does not let it put a copy that is newer still back to it
+  reset();
+  const newer = installed();
+  await download(newer);
+  newer.write('bridge/package.json', JSON.stringify({ name: 'canueven', version: '0.6.0' }));
+  newer.write('bridge/.local/previous/previous.json', JSON.stringify({ version: '0.4.0', replacedBy: '0.5.0', files: [] }));
+  assert.deepEqual(applyStaged({ projectDir: newer.dir, localDir: newer.local, installParts: noParts, log: () => {} }), { applied: false });
+  assert.equal(read(newer.dir, 'bridge/server.mjs'), '// the server of 0.4.0\n');
+  assert.equal(fs.existsSync(path.join(newer.local, 'update')), false);
+});
+
+test('the screen mentions a waiting or failed version only when it is newer than this copy', () => {
+  const local = path.join(tempDir('state'), '.local');
+  fs.mkdirSync(path.join(local, 'update'), { recursive: true });
+  fs.writeFileSync(path.join(local, 'update', 'ready.json'), JSON.stringify({ version: '0.5.0', files: [] }));
+  fs.writeFileSync(path.join(local, 'update-failed.json'), JSON.stringify({ version: '0.5.0', why: 'no internet' }));
+  const both = { ready: '0.5.0', failed: { version: '0.5.0', why: 'no internet' } };
+  assert.deepEqual(updateState(local, '0.6.0'), { ready: '', failed: null });
+  assert.deepEqual(updateState(local, '0.5.0'), { ready: '', failed: null });
+  assert.deepEqual(updateState(local, '0.4.0'), both);
+  assert.deepEqual(updateState(local), both);
+});
+
 // ---- the real launcher --------------------------------------------------------------------
 // A copy with the real launcher and updater, and a stand-in for the rest of the app.
 function copyWithLauncher() {
