@@ -27,8 +27,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
-  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost,
-  speechLanguages, likeliest, lanInterfaces, isVpnAddress, languageNote, isChinese, forgetAfterMs, makeForgetting,
+  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost, speechLanguages,
+  likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -490,9 +490,7 @@ async function targets() {
 function arrivedEncrypted(req) {
   const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
   if (cfg.remoteUrl.startsWith('https://') && host === new URL(cfg.remoteUrl).hostname && isLoopbackAddress(req.socket.remoteAddress)) return true;
-  const here = String(req.socket.localAddress || '').replace(/^::ffff:/, '');
-  const via = lanInterfaces().find((a) => a.address === here);
-  return Boolean(via && isVpnAddress(via.address, via.name));
+  return cameOverVpn({ local: req.socket.localAddress, remote: req.socket.remoteAddress, interfaces: lanInterfaces() });
 }
 const startPage = `http://localhost:${PORT}/k/${TOKEN}/panel`;           // the app's screen, for this PC only
 const appPage = `http://127.0.0.1:${PORT}/k/${TOKEN}/`;                  // the page the glasses app is made of

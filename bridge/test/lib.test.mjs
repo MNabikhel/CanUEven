@@ -2,9 +2,9 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
-  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream, languageNote, isChinese,
-  qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress, phoneTargets,
-  speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting,
+  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
+  languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
+  phoneTargets, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
 } from '../lib.mjs';
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -284,6 +284,37 @@ test('phoneAddresses puts the default connection first', async () => {
   assert.deepEqual(phoneAddresses(['10.0.0.5'], '192.168.9.9'), ['10.0.0.5']);
   const mine = await defaultRouteAddress();
   assert.ok(mine === null || lanAddresses().includes(mine));
+});
+
+test('cameOverVpn needs the phone itself on the VPN, not on the same Wi-Fi as this PC', () => {
+  const interfaces = [
+    { name: 'en0', address: '192.168.1.10', netmask: '255.255.255.0' },
+    { name: 'tailscale0', address: '100.101.1.2', netmask: '255.255.255.255' },
+    { name: 'wg0', address: '10.8.0.1', netmask: '255.255.255.255' },
+  ];
+  const came = (local, remote) => cameOverVpn({ local, remote, interfaces });
+  assert.equal(came('100.101.1.2', '100.90.3.4'), true);                  // a Tailscale phone
+  assert.equal(came('::ffff:100.101.1.2', '::ffff:100.90.3.4'), true);
+  // A device on the same Wi-Fi can send to the VPN address through the Wi-Fi card on a Mac
+  // or Linux computer: the address it was sent to is the VPN's, but the trip was not encrypted.
+  assert.equal(came('100.101.1.2', '192.168.1.50'), false);
+  assert.equal(came('100.101.1.2', '::ffff:192.168.1.50'), false);
+  assert.equal(came('100.101.1.2', '172.16.4.4'), false);                 // not a Tailscale address at all
+  assert.equal(came('10.8.0.1', '10.8.0.7'), true);                       // WireGuard with a /32 address
+  assert.equal(came('10.8.0.1', '192.168.1.77'), false);
+  assert.equal(came('192.168.1.10', '192.168.1.50'), false);              // plain Wi-Fi
+  assert.equal(came('100.101.1.2', 'fd7a:115c:a1e0::1'), false);
+  assert.equal(came('10.9.9.9', '10.8.0.7'), false);                      // not an address of this PC
+  assert.equal(cameOverVpn({ local: undefined, remote: undefined, interfaces }), false);
+  // A WireGuard network inside a wider home network: its own senders are answered through the
+  // VPN, the rest of the home network is not.
+  const wide = [{ name: 'eth0', address: '10.0.0.5', netmask: '255.0.0.0' }, { name: 'wg0', address: '10.8.0.1', netmask: '255.255.255.0' }];
+  assert.equal(cameOverVpn({ local: '10.8.0.1', remote: '10.8.0.9', interfaces: wide }), true);
+  assert.equal(cameOverVpn({ local: '10.8.0.1', remote: '10.9.0.9', interfaces: wide }), false);
+  // and the other way round: a home network inside a wider WireGuard network wins
+  const narrow = [{ name: 'eth0', address: '10.8.0.5', netmask: '255.255.255.0' }, { name: 'wg0', address: '10.0.0.1', netmask: '255.0.0.0' }];
+  assert.equal(cameOverVpn({ local: '10.0.0.1', remote: '10.8.0.9', interfaces: narrow }), false);
+  assert.equal(cameOverVpn({ local: '10.0.0.1', remote: '10.9.0.9', interfaces: narrow }), true);
 });
 
 test('phoneTargets lists the ways to reach this PC, with the key in each address', async () => {

@@ -333,7 +333,7 @@ export async function readChatStream(body, onProgress) {
 /** This PC's addresses on its networks, with the name of each connection. */
 export function lanInterfaces() {
   return Object.entries(os.networkInterfaces()).flatMap(([name, list]) => (list ?? [])
-    .filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address })));
+    .filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address, netmask: a.netmask })));
 }
 export const lanAddresses = () => lanInterfaces().map((a) => a.address);
 
@@ -364,6 +364,34 @@ export function phoneAddresses(all, preferred) {
  *  and that is not encrypted. */
 export function isVpnAddress(address, name = '') {
   return /tailscale|zerotier|wireguard|^(wg|tun|utun|zt)\d*/i.test(name);
+}
+
+/** An IPv4 address as a number, or null for anything else. */
+function ipv4Number(address) {
+  return net.isIPv4(address) ? address.split('.').reduce((n, part) => n * 256 + Number(part), 0) : null;
+}
+/** True when both IPv4 addresses lie in the same network, given that network's netmask. */
+function sameNetwork(a, b, netmask) {
+  const [x, y, m] = [a, b, netmask].map(ipv4Number);
+  return x !== null && y !== null && m !== null && ((x & m) >>> 0) === ((y & m) >>> 0);
+}
+const inTailscaleRange = (address) => sameNetwork(address, '100.64.0.0', '255.192.0.0');
+
+/** True when a request came to this PC through a private VPN, so it was encrypted on the
+ *  way. The address it was sent to (local) is not enough: a Mac or Linux computer also
+ *  accepts packets for its VPN address through its Wi-Fi card, so a device on the same
+ *  Wi-Fi could reach it unencrypted. The sender (remote) must not be on one of this PC's
+ *  ordinary networks either, and for Tailscale it must be a Tailscale address itself. */
+export function cameOverVpn({ local, remote, interfaces }) {
+  const plain = (a) => String(a || '').replace(/^::ffff:/i, '');
+  const [here, there] = [plain(local), plain(remote)];
+  const via = interfaces.find((a) => a.address === here);
+  if (!via || !isVpnAddress(via.address, via.name) || !net.isIPv4(there)) return false;
+  // A sender inside the VPN's own network, where that network is narrower than an ordinary
+  // one it overlaps, is answered through the VPN, so it is not a Wi-Fi sender.
+  const narrower = (a) => sameNetwork(via.address, there, via.netmask) && ipv4Number(via.netmask) > ipv4Number(a.netmask);
+  if (interfaces.some((a) => !isVpnAddress(a.address, a.name) && sameNetwork(a.address, there, a.netmask) && !narrower(a))) return false;
+  return inTailscaleRange(here) ? inTailscaleRange(there) : true;
 }
 
 /** The ways the phone can reach this PC, best first. Each has a label for the start page,
