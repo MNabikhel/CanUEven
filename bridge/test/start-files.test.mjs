@@ -116,6 +116,40 @@ test('Windows start file: Windows line ends, and no folder or PATH value inside 
   assert.equal(depth, 0, 'every block that opens also closes');
 });
 
+// macOS runs this file with its own bash 3.2 and BSD tools, not the bash 5 and GNU tools here,
+// so a line that works in the run below can still stop every start on a Mac. These are the
+// forms that do that; comment lines are left alone.
+const notOnMac = [
+  [/\bmapfile\b|\breadarray\b/, 'mapfile/readarray (bash 4)'],
+  [/\bdeclare\s+-A\b/, 'declare -A (bash 4)'],
+  [/\$\{[^}]*(,,|\^\^)[^}]*\}/, '${var,,} or ${var^^} (bash 4)'],
+  [/&>>|\|&/, '&>> or |& (bash 4)'],
+  [/\bcoproc\b/, 'coproc (bash 4)'],
+  [/\bshopt\s+-s\s+globstar\b/, 'shopt -s globstar (bash 4)'],
+  [/\breadlink\s+-f\b/, 'readlink -f (GNU)'],
+  [/\bsed\s+-i\b/, 'sed -i (differs between GNU and BSD)'],
+  [/\bgrep\s+-P\b/, 'grep -P (GNU)'],
+  [/\bdate\s+-d\b/, 'date -d (GNU)'],
+  [/\bstat\s+-c\b/, 'stat -c (GNU)'],
+];
+const macProblems = (text) => text.split('\n').flatMap((line, i) => /^\s*#/.test(line) ? []
+  : notOnMac.filter(([re]) => re.test(line)).map(([, what]) => `line ${i + 1} uses ${what}: ${line.trim()}`));
+
+test('Mac start file: a bash script that macOS\'s own bash 3.2 and BSD tools can run', () => {
+  const file = path.join(root, 'mac-start.command');
+  const mac = read('mac-start.command');
+  assert.ok(mac.startsWith('#!/bin/bash\n'), 'the first line is #!/bin/bash');
+  assert.deepEqual(macProblems(mac), [], 'mac-start.command must not use what macOS\'s bash 3.2 or BSD tools lack');
+  // The list catches what it is meant to catch.
+  assert.equal(macProblems('# mapfile is bash 4\necho ok\nmapfile -t x < /dev/null\n').length, 1);
+  assert.match(macProblems('a=1\nb=${a,,}\n')[0], /^line 2 /);
+  if (process.platform === 'win32') return;                               // no bash, and no file modes
+  assert.ok(fs.statSync(file).mode & 0o100, 'mac-start.command can be run (its owner execute bit is set)');
+  const syntax = spawnSync('bash', ['-n', file], { encoding: 'utf8' });
+  if (syntax.error) return;                                               // no bash on this computer
+  assert.equal(syntax.status, 0, `bash finds no syntax error in mac-start.command:\n${syntax.stderr}`);
+});
+
 // The Mac file can be run here: bash is the same, and its Linux x64 branch fetches Node.js
 // the way the Mac branches do. Stand-ins replace curl, npm and an old Node.js, so nothing is
 // downloaded. The Windows file has no cmd.exe here and is only checked as text above.

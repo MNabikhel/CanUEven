@@ -17,6 +17,19 @@ import {
   speechPartMessage, claudePartMessage, plainSaveError,
 } from '../lib.mjs';
 
+// "npm test" names every check file by hand (a pattern would also run the stand-ins in
+// test/fixtures, and Node.js 20 does not expand one), so a new file left out never runs.
+test('every check file is run by npm test', () => {
+  const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const script = JSON.parse(fs.readFileSync(path.join(bridge, 'package.json'), 'utf8')).scripts.test;
+  const listed = script.split(/\s+/).filter((w) => /^test\/[^\s]+\.test\.mjs$/.test(w)).sort();
+  const files = fs.readdirSync(path.join(bridge, 'test')).filter((n) => n.endsWith('.test.mjs')).map((n) => `test/${n}`).sort();
+  const missing = files.filter((f) => !listed.includes(f));
+  const gone = listed.filter((f) => !files.includes(f));
+  assert.deepEqual(listed, files,
+    `the "test" script in bridge/package.json must name every check file. Add: ${missing.join(' ') || 'nothing'}. Remove: ${gone.join(' ') || 'nothing'}.`);
+});
+
 test('parseCommand keeps quoted paths with spaces together', () => {
   assert.deepEqual(parseCommand('whisper-cli -nt -m model.bin -f'), ['whisper-cli', '-nt', '-m', 'model.bin', '-f']);
   assert.deepEqual(parseCommand('"C:\\Program Files\\w\\whisper-cli.exe" -m "D:\\my models\\base.bin" -f'),
