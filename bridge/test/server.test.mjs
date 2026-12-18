@@ -130,6 +130,57 @@ test('with the key, the phone gets the app page, the SDK and the status', async 
   assert.equal(h.stt.mode, 'command');
   const bare = await request(port, 'GET', `/k/${KEY}`, { headers: asPhone(port) });
   assert.equal(bare.status, 302);
+  // a page on another website that knows the key still may not read the answers or ask
+  const foreign = { ...asPhone(port), Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' };
+  for (const [method, route] of [['GET', 'health'], ['OPTIONS', 'ask-text']]) {
+    const r = await request(port, method, k(route), { headers: foreign });
+    assert.deepEqual(Object.keys(r.headers).filter((h) => h.startsWith('access-control-')), [], `${method} ${route}`);
+  }
+});
+
+test('the bridge key is made on first start, readable only by this user, and kept', async () => {
+  // Every other bridge here is given its key. This one makes its own, in a folder of its own,
+  // so the real bridge/.bridge-token is never read or written.
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-key-test-'));
+  assert.ok(dataDir.startsWith(os.tmpdir()), dataDir);
+  const keyFile = path.join(dataDir, '.bridge-token');
+  let child;
+  const start = async () => {
+    const p = await freePort();
+    child = spawn(process.execPath, [serverFile], { env: {
+      ...cleanEnv, DATA_DIR: dataDir, SETTINGS_FILE: path.join(dataDir, 'settings.env'), BRIDGE_TOKEN: '', PORT: String(p), HOST: '127.0.0.1',
+      LOG_TEXT: '', ALLOW_REMOTE: '', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: '', LLM_API_KEY: '', STT_URL: '', STT_CMD: 'x',
+    } });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { out += d; });
+    const exited = new Promise((r) => child.on('exit', r));
+    for (let i = 0; i < 100; i++) {
+      const key = fs.existsSync(keyFile) ? fs.readFileSync(keyFile, 'utf8').trim() : '';
+      try { if (key && (await request(p, 'GET', `/k/${key}/health`, { headers: onPc(p) })).status === 200) return { port: p, exited }; } catch { /* not up yet */ }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error('bridge did not start:\n' + out);
+  };
+  try {
+    const first = await start();
+    const saved = fs.readFileSync(keyFile, 'utf8');
+    const key = saved.trim();
+    assert.match(key, /^[A-Za-z0-9_-]{32}$/);
+    if (process.platform !== 'win32') assert.equal(fs.statSync(keyFile).mode & 0o777, 0o600, 'only this user may read the key');
+    assert.equal((await request(first.port, 'GET', `/k/${key}/health`, { headers: onPc(first.port) })).status, 200);
+    const other = (key[0] === 'A' ? 'B' : 'A') + key.slice(1);
+    assert.equal((await request(first.port, 'GET', `/k/${other}/health`, { headers: onPc(first.port) })).status, 404);
+    child.kill(); await first.exited; child = null;
+
+    const second = await start();
+    assert.equal(fs.readFileSync(keyFile, 'utf8'), saved, 'a restart keeps the same key, so the phone keeps working');
+    assert.equal((await request(second.port, 'GET', `/k/${key}/health`, { headers: onPc(second.port) })).status, 200);
+    child.kill(); await second.exited; child = null;
+  } finally {
+    child?.kill();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
 });
 
 test('a look-alike domain name is refused (DNS rebinding)', async () => {
