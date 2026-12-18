@@ -7,7 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { stillRunning } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +18,7 @@ const SECRET_QUESTION = 'what is the secret project codename';
 // tester's own settings can't change what is tested and the tests can't change theirs.
 const settingsFile = path.join(os.tmpdir(), `g2-server-test-${process.pid}.env`);
 const sttEnvLog = path.join(os.tmpdir(), `g2-server-test-stt-env-${process.pid}.json`);   // what the speech command was given
+const internetLog = path.join(os.tmpdir(), `g2-server-test-internet-${process.pid}.txt`);  // connections the bridge tried to make off this computer
 const cleanEnv = { ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' };
 
 // ---- fake LM Studio -----------------------------------------------------------------
@@ -84,9 +85,10 @@ const lines = (text) => text.trim().split('\n').map((l) => JSON.parse(l));
 before(async () => {
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
   port = await freePort();
-  bridge = spawn(process.execPath, [serverFile], {
+  // --import takes a URL: a bare Windows path (C:\...) would be read as a URL scheme
+  bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'no-internet.mjs')).href, serverFile], {
     env: {
-      ...cleanEnv, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '', ALLOW_REMOTE: '',
+      ...cleanEnv, NO_INTERNET_LOG: internetLog, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '', ALLOW_REMOTE: '',
       LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: '', LLM_API_KEY: '', STT_URL: '',
       STT_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-stt.mjs')}"`,
       FAKE_STT_ENV_LOG: sttEnvLog, STT_API_KEY: 'made-up-stt-key-1234',
@@ -100,7 +102,7 @@ before(async () => {
   }
   throw new Error('bridge did not start:\n' + bridgeLog);
 });
-after(() => { bridge?.kill(); fake.close(); fs.rmSync(settingsFile, { force: true }); fs.rmSync(sttEnvLog, { force: true }); });
+after(() => { bridge?.kill(); fake.close(); fs.rmSync(settingsFile, { force: true }); fs.rmSync(sttEnvLog, { force: true }); fs.rmSync(internetLog, { force: true }); });
 
 test('another device gets nothing without the bridge key', async () => {
   for (const p of ['/', '/health', '/sdk.js', '/ask-text', '/k/wrong-key/', '/k/wrong-key/health', `/k/${KEY.slice(0, -1)}/`]) {
@@ -474,6 +476,14 @@ test('questions and replies are not written to the log', () => {
   assert.doesNotMatch(bridgeLog, new RegExp(SECRET_QUESTION));
   assert.doesNotMatch(bridgeLog, /Four\./);
   assert.match(bridgeLog, /typed \d+ chars/);
+});
+
+test('while it answers, the bridge connects to nothing outside this computer', async () => {
+  // Typed, streamed and spoken questions have been answered above; the screens a person opens come on top.
+  assert.equal((await request(port, 'GET', k('health'), { headers: asPhone(port) })).status, 200);
+  for (const route of ['', 'health', 'settings', 'pc']) assert.equal((await request(port, 'GET', k(route), { headers: onPc(port) })).status, 200, route);
+  const tried = fs.existsSync(internetLog) ? fs.readFileSync(internetLog, 'utf8').trim() : '';
+  assert.equal(tried, '', `the bridge tried to reach: ${tried.split('\n').join(', ')}`);
 });
 
 test('an LM Studio that requires a token gives a clear message', async () => {
