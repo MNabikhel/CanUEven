@@ -40,6 +40,11 @@ const NAME = /^[A-Za-z0-9][\w.-]{0,59}$/;
 export const WORK_IQ_PROGRAM = ['npx', '-y', '@microsoft/workiq', 'mcp'];
 /** The most look-ups one question may make. Each one is billed to the company. */
 export const MOST_LOOKUPS = 2;
+/** Told to the model once the look-ups are used up, so that it answers from what was found.
+ *  It goes in as the person's words: some local chat templates refuse a system line mid-conversation. */
+export const LOOKUPS_USED_UP = 'No more Work IQ look-ups are allowed for this question. Answer now from what was found.';
+/** What the wearer is told when the model still wants another look-up after that. */
+export const TOO_MANY_LOOKUPS = 'The model wanted more Work IQ look-ups than one question may use. Ask a narrower question.';
 
 /** Added to the model's instructions when Work IQ may be used. */
 export const WORK_IQ_SYSTEM = "You can look up the user's own work information (their mail, calendar, meetings, files and chats) "

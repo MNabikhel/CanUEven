@@ -14,7 +14,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { toolProgram, stopAllNow } from '../mcp.mjs';
-import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST, NOTHING_ASKED, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS } from '../workiq.mjs';
+import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST, NOTHING_ASKED, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS, LOOKUPS_USED_UP } from '../workiq.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { settingsChanges, settingsView } from '../settings.mjs';
 
@@ -41,6 +41,8 @@ const onlyAsk = { via: 'program', command: WORK_IQ_PROGRAM, tools: ['ask'] };
 // mode: 'ok' | 'forbidden' (asks for a tool that writes) | 'written' (writes the request out as text)
 //       | 'greedy' (asks again and again) | 'thinks' (thinks aloud first)
 //       | 'wrongkey' (puts the question under "query", then answers anyway)
+//       | 'limit-written' / 'limit-native' (keep asking, written out or made, until told the look-ups are used up)
+//       | 'never-written' / 'never-native' (keep asking whatever they are told)
 const lm = { mode: 'ok', asked: [] };
 const WRITTEN = (q) => `<tool_call>\n{"name": "ask", "arguments": {"question": ${JSON.stringify(q)}}}\n</tool_call>`;
 const fakeLm = http.createServer((req, res) => {
@@ -67,6 +69,10 @@ const fakeLm = http.createServer((req, res) => {
     if (lm.mode === 'forbidden' && asked.tools) callFor('do-action', { url: 'me/sendMail', body: '{}' });
     else if (lm.mode === 'greedy' && asked.tools) callFor('ask', { question });
     else if (lm.mode === 'greedy') deltas.push({ content: 'Done after two look-ups.' });
+    else if (/^(limit|never)-/.test(lm.mode) && asked.tools) callFor('ask', { question });
+    else if (lm.mode.startsWith('limit-') && asked.messages.at(-1).content === LOOKUPS_USED_UP) deltas.push({ content: 'Answered from two look-ups.' });
+    else if (lm.mode.endsWith('-written')) deltas.push({ content: WRITTEN(question) });
+    else if (lm.mode.endsWith('-native')) callFor('ask', { question });
     else if (lm.mode === 'wrongkey' && results.length) deltas.push({ content: 'Your next meeting is at 10am.' });   // made up: nothing was found
     else if (lm.mode === 'wrongkey' && asked.tools) callFor('ask', { query: question });
     else if (results.length) answer();
@@ -299,6 +305,30 @@ test(`one question makes at most ${MOST_LOOKUPS} look-ups`, async () => {
   assert.equal(calls().length, MOST_LOOKUPS);
   assert.equal(lm.asked.at(-1).tools, undefined, 'after that the model is not offered the tool again');
 });
+
+for (const how of ['written', 'native']) {
+  test(`at the limit the model is told to answer from what was found, and does (request ${how === 'written' ? 'written out' : 'made'})`, async () => {
+    reset(`limit-${how}`);
+    const { program, calls } = standIn();
+    const r = await provider().ask({ ...question('When is my next meeting?'), workIq: onlyAsk, lookUp: programLookUp(program, onlyAsk) });
+    assert.equal(r.message.content, 'Answered from two look-ups.');
+    assert.equal(r.tools.used.length, MOST_LOOKUPS);
+    assert.equal(calls().length, MOST_LOOKUPS);
+    const last = lm.asked.at(-1);
+    assert.equal(last.tools, undefined);
+    assert.deepEqual(last.messages.at(-1), { role: 'user', content: LOOKUPS_USED_UP });
+    assert.ok(lm.asked.every((a) => a.messages.every((m) => !m.tool_calls || m.tool_calls.length)), 'no request was sent with an empty list of tool calls');
+  });
+
+  test(`a model that asks again past the limit is told so, not to choose another model (request ${how === 'written' ? 'written out' : 'made'})`, async () => {
+    reset(`never-${how}`);
+    const { program, calls } = standIn();
+    await assert.rejects(provider().ask({ ...question('When is my next meeting?'), workIq: onlyAsk, lookUp: programLookUp(program, onlyAsk) }),
+      (e) => /more Work IQ look-ups than one question may use/.test(e.message) && !/does not handle tools well/.test(e.message));
+    assert.equal(calls().length, MOST_LOOKUPS);
+    assert.equal(lm.asked.length, MOST_LOOKUPS + 1, 'nothing more was asked of the model after that');
+  });
+}
 
 test('Work IQ without its program is refused, not answered some other way', async () => {
   reset();

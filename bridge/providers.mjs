@@ -24,7 +24,7 @@
 import { pickModel, chatModels, modelFacts, contextsToTry, readChatStream, splitReply, isLocalUrl } from './lib.mjs';
 import { memoryHere, wantedContext } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
-  WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED } from './workiq.mjs';
+  WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
 
 const MINUTE = 60000;
 
@@ -256,6 +256,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       let asked = (got.tool_calls ?? []).map((c) => ({ id: c.id, name: c.function?.name ?? c.name, text: c.function?.arguments ?? c.arguments ?? '' }));
       const written = !asked.length && mayLookUp ? readWrittenCall(said.answer) : null;   // some models write the request out as text
       if (written) asked = [{ id: '', name: written.name, text: JSON.stringify(written.args) }];
+      // Past the limit, a request is not the model handling tools badly: it wanted more than one
+      // question may use. Nothing more is sent to it.
+      if (!mayLookUp && (asked.length || writtenToolCall(said.answer))) throw new Error(TOO_MANY_LOOKUPS);
       if (!asked.length) {
         if (writtenToolCall(said.answer)) throw new Error(WROTE_IT_OUT);
         return { message: { content: said.answer, reasoning_content: thought }, model: id, tools: { used, failed: [] } };
@@ -271,6 +274,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
         if (args && found !== NOTHING_ASKED) used.push(c.name);       // only a look-up that reached Work IQ marks the answer "(from Work IQ)"
         messages.push({ role: 'tool', tool_call_id: c.id, content: found });
       }
+      // The tool is not offered again; without a word about it, many models still ask for it.
+      if (used.length >= MOST_LOOKUPS) messages.push({ role: 'user', content: LOOKUPS_USED_UP });
     }
     throw new Error('The model kept asking Work IQ without answering. Try the question again, or choose another model in Settings.');
   }
