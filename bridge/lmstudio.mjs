@@ -57,8 +57,19 @@ function run(file, args, timeoutMs) {
 }
 
 /** Ask LM Studio to start its server on this PC. Resolves to
- *  { running: true } or { running: false, why } with a sentence for the owner. */
-export async function startLmStudio(llmUrl) {
+ *  { running: true } or { running: false, why } with a sentence for the owner.
+ *  The bridge asks while it starts, and the Settings button can ask at the same time: a second
+ *  request for the same server waits for the start already under way instead of running lms twice. */
+let starting = null;                                                      // { llmUrl, promise } while lms is being asked
+export function startLmStudio(llmUrl) {
+  if (starting?.llmUrl === llmUrl) return starting.promise;
+  const promise = startOnce(llmUrl).finally(() => { if (starting?.promise === promise) starting = null; });
+  starting = { llmUrl, promise };
+  return promise;
+}
+/** Whether LM Studio is being asked to start the server at llmUrl right now. */
+export const lmStudioStarting = (llmUrl) => starting?.llmUrl === llmUrl;
+async function startOnce(llmUrl) {
   if (await serverAnswers(llmUrl)) return { running: true };
   const u = new URL(llmUrl);
   if (!['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) || !isLocalUrl(llmUrl)) {

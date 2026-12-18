@@ -62,7 +62,7 @@ function drawStatus() {
   const llmError = h && !h.llm.ok && !cloud && lm?.startWhy ? lm.startWhy : h?.llm.error;
   if (!h) check('c-llm', 'bad', 'CanUEven has stopped.');
   else if (noModel && fetching()) check('c-llm', 'busy', `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.`);
-  else if (!h.llm.ok) check('c-llm', 'bad', llmError);
+  else if (!h.llm.ok) check('c-llm', lm?.starting && !cloud ? 'busy' : 'bad', llmError);
   else {
     const where = cloud ? `${cloud}, over the internet` : 'LM Studio on this computer';
     const state = h.llm.loading ? 'LM Studio is loading it now, which can take a minute.'
@@ -160,7 +160,7 @@ function drawLm() {
   $('lm-checks').hidden = $('lm-head').hidden = false;
   const busy = Boolean(lmDoing);
   // its server
-  check('lm-server', lm.server ? 'ok' : lmDoing === 'start' ? 'busy' : 'bad', lm.server ? 'Running. CanUEven starts it by itself when it is off.'
+  check('lm-server', lm.server ? 'ok' : lmDoing === 'start' || lm.starting ? 'busy' : 'bad', lm.server ? 'Running. CanUEven starts it by itself when it is off.'
     : lmDoing === 'start' ? "Asking LM Studio to start it..." : lmError || lm.startWhy || 'Not running. Is LM Studio installed, and has it been opened once?');
   $('lm-server-fix').hidden = lm.server;
   $('lm-start').disabled = busy;

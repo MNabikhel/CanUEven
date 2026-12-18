@@ -36,7 +36,7 @@ import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './wor
 import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf, DEFAULT_SYSTEM } from './settings.mjs';
-import { startLmStudio, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
+import { startLmStudio, lmStudioStarting, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
@@ -350,7 +350,10 @@ async function lmStudioView() {
     memoryGb: Math.round(memoryHere() / 2 ** 30), wantedContext: wantedContext(env),
     suggestion: seen.server && seen.code === 'no model' ? suggestModel() : null,
     download: lmFetch ? { name, gb, state, got, total, perSecond, error } : null,
-    startWhy: seen.server ? '' : lmStartWhy,
+    // asked to start its server (when CanUEven started, or by the button) and not done yet
+    starting: !seen.server && lmStudioStarting(cfg.llmUrl),
+    startWhy: seen.server ? '' : lmStudioStarting(cfg.llmUrl)
+      ? 'LM Studio is starting its server. This can take a minute; this screen notices by itself when it is on.' : lmStartWhy,
   };
 }
 async function startLmFetch() {

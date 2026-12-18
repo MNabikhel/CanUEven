@@ -1,9 +1,11 @@
 // Gets everything running. The app's window runs this; "npm run browser" runs it in a
 // terminal and shows the same screen in the web browser.
 //
-//   1. If LM Studio's server isn't running, ask LM Studio to start it.
+//   1. If LM Studio's server isn't running, ask LM Studio to start it. That can take a minute
+//      or more, so the bridge and the screen do not wait for it.
 //   2. Start the bridge.
-//   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow.
+//   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow
+//      (when LM Studio had to be started, once it has started).
 //   4. Show the app's screen (and, in a terminal, the QR code for the phone).
 // With a cloud service chosen in the settings, steps 1 and 3 are skipped.
 //
@@ -32,13 +34,14 @@ const usesLmStudio = serviceOf(env) === 'lmstudio';
 process.parentPort?.on('message', (e) => { if (e.data?.type === 'quit') process.exit(0); });
 
 // ---- 1. LM Studio's server ----------------------------------------------------------
-let lmWhy = '';                                                           // why it could not be started, for the app's screen
+let lmStarting = null;                                                    // the start under way, finished in step 3
 if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
   if (env.START_LM_STUDIO !== '0') {
     console.log("LM Studio's server isn't running. Asking LM Studio to start it...");
-    const r = await startLmStudio(LLM_URL);
-    console.log(r.running ? "LM Studio's server is running." : `${r.why}\nThe app will notice by itself when the server is on.`);
-    if (!r.running) lmWhy = r.why;
+    // Not awaited: lms can take a minute and a half, and meanwhile the person could not even
+    // reach Settings to choose a cloud service instead.
+    lmStarting = startLmStudio(LLM_URL);
+    lmStarting.catch(() => {});
   } else {
     console.log(`The model server at ${LLM_URL} isn't answering yet. Start it; the app will notice by itself.`);
   }
@@ -47,7 +50,6 @@ if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
 // ---- 2. the bridge ------------------------------------------------------------------
 console.log('Starting the bridge and speech-to-text...');
 const { ready, loadModel, noteLmStart } = await import('./server.mjs');
-if (lmWhy) noteLmStart(lmWhy);
 const { health, startPage, targets } = await ready;
 
 // ---- 4. the screen (before the model has loaded: the screen shows that it is loading) ----
@@ -70,7 +72,17 @@ else {
 }
 
 // ---- 3. a loaded model --------------------------------------------------------------
-if (usesLmStudio && health.llm.ok && health.llm.loaded !== true) {
+if (lmStarting) {
+  // When LM Studio has started its server, get the model into memory (nothing happens if it is there already).
+  lmStarting.then(async (r) => {
+    console.log(r.running ? "LM Studio's server is running." : `${r.why}\nThe app will notice by itself when the server is on.`);
+    if (!r.running) return noteLmStart(r.why);                            // for the app's screen
+    if (serviceOf(env) !== 'lmstudio') return;                            // a cloud service was chosen meanwhile
+    console.log('Getting LM Studio to load the model. This can take a minute...');
+    try { await loadModel(); console.log('The model is loaded.\n'); }
+    catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }
+  }).catch(() => {});
+} else if (usesLmStudio && health.llm.ok && health.llm.loaded !== true) {
   console.log(`Getting LM Studio to load "${health.llm.model}". This can take a minute...`);
   try { await loadModel(); console.log('The model is loaded.\n'); }
   catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }

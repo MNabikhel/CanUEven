@@ -490,6 +490,84 @@ test("the button that starts LM Studio's server: each answer, and the lms it ask
   }
 });
 
+// ---- an lms that takes its time --------------------------------------------------------------
+/** A stand-in lms in `home` that writes a line into `starts` each time it is run, then takes
+ *  half a minute, as lms can when LM Studio is slow to open. */
+function slowLms(home, starts) {
+  fs.mkdirSync(path.join(home, '.lmstudio', 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.lmstudio', 'bin', 'lms'), `#!/bin/sh\necho "$@" >> "${starts}"\nexec sleep 30\n`, { mode: 0o755 });
+}
+/** Stop a node started with detached: true, and the stand-in lms it is waiting for. */
+const stopGroup = (child) => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone already */ } };
+
+test('two requests to start LM Studio at the same time run lms once', { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-twice-'));
+  const starts = path.join(home, 'starts');
+  slowLms(home, starts);
+  const url = `http://127.0.0.1:${await freePort()}/v1`;
+  const child = spawn(process.execPath, ['--input-type=module', '-e',
+    `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); startLmStudio(process.argv[1]); startLmStudio(process.argv[1]);`, url], {
+    env: { HOME: home, USERPROFILE: home, PATH: process.env.PATH }, detached: true, stdio: 'ignore',
+  });
+  try {
+    for (const t0 = Date.now(); !fs.existsSync(starts); await sleep(20)) assert.ok(Date.now() - t0 < 5000, 'lms was not run');
+    await sleep(1000);                                                     // time for a second lms, if there were one
+    assert.deepEqual(fs.readFileSync(starts, 'utf8').trim().split('\n'), [`server start --port ${new URL(url).port}`]);
+  } finally {
+    stopGroup(child);
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('the bridge starts at once while lms is still starting LM Studio', { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-slow-'));
+  const starts = path.join(home, 'starts');
+  slowLms(home, starts);
+  const bridgePort = await freePort(), closed = await freePort();
+  let said = '';
+  const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], {
+    env: {
+      ...process.env, HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
+      PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '',
+      PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: undefined, OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '',
+      OWN_WINDOW: undefined, APP_WINDOW: undefined, WORK_IQ: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
+      LLM_URL: `http://127.0.0.1:${closed}/v1`, STT_URL: '', STT_CMD: 'x',
+    },
+    detached: true,
+  });
+  child.stdout.on('data', (d) => { said += d; });
+  child.stderr.on('data', (d) => { said += d; });
+  const get = (route) => new Promise((resolve) => {
+    const r = http.get({ host: '127.0.0.1', port: bridgePort, path: `/k/${KEY}/${route}`, headers: { Host: `localhost:${bridgePort}` } }, (res) => {
+      let body = '';
+      res.on('data', (d) => { body += d; });
+      res.on('end', () => resolve({ status: res.statusCode, body }));
+    });
+    r.on('error', () => resolve({ status: 0, body: '' }));
+  });
+  const health = async () => (await get('health')).status;
+  try {
+    let status = 0;
+    for (const t0 = Date.now(); status !== 200; await sleep(100)) {
+      assert.ok(Date.now() - t0 < 10000, `the bridge did not answer within 10 seconds:\n${said}`);
+      status = await health();
+    }
+    assert.ok(fs.existsSync(starts), 'LM Studio was asked to start its server');
+    assert.match(said, /Asking LM Studio to start it\.\.\./);
+    assert.doesNotMatch(said, /LM Studio's server is running|LM Studio didn't start its server/, 'lms is still busy, and nothing waited for it');
+    // the screen says that LM Studio is starting, rather than that it is not running
+    const lm = await get('lmstudio');
+    assert.equal(lm.status, 200);
+    const view = JSON.parse(lm.body);
+    assert.equal(view.server, false);
+    assert.equal(view.starting, true);
+    assert.match(view.startWhy, /LM Studio is starting its server/);
+  } finally {
+    stopGroup(child);
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 // ---- lms, started without CanUEven's keys ----------------------------------------------------
 test("lms is started without CanUEven's keys or the bridge key", { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-'));
