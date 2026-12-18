@@ -202,14 +202,19 @@ async function fetchAndKeep({ current, localDir, source, dir, next }) {
   // (Windows start files are kept with Unix line ends on GitHub and sent with Windows ones.)
   const asKept = (p, data) => (/\.(bat|cmd)$/i.test(p) ? Buffer.from(data.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : data);
   const todo = [...wanted];
+  // Once one file is refused the download is refused, so the other comparisons stop rather
+  // than go on fetching every remaining file from GitHub in the background.
+  let stopped = false;
   const compare = async () => {
-    for (let next = todo.pop(); next; next = todo.pop()) {
-      const [p, { data }] = next;
-      let theirs;
-      try { theirs = await get(`${source.raw}/${REPO}/${sha}/${p.split('/').map(encodeURIComponent).join('/')}`, { max: MAX_DOWNLOAD, timeoutMs: 60000 }); } catch (e) {
-        throw new Error(/does not have/.test(e.message) ? `The download holds "${p}", which GitHub does not have in this version, so it was not used.` : e.message);
-      }
-      if (!theirs.equals(asKept(p, data))) throw new Error(`"${p}" in the download is not the file GitHub holds for this version, so it was not used.`);
+    for (let next = stopped ? undefined : todo.pop(); next; next = stopped ? undefined : todo.pop()) {
+      try {
+        const [p, { data }] = next;
+        let theirs;
+        try { theirs = await get(`${source.raw}/${REPO}/${sha}/${p.split('/').map(encodeURIComponent).join('/')}`, { max: MAX_DOWNLOAD, timeoutMs: 60000 }); } catch (e) {
+          throw new Error(/does not have/.test(e.message) ? `The download holds "${p}", which GitHub does not have in this version, so it was not used.` : e.message);
+        }
+        if (!theirs.equals(asKept(p, data))) throw new Error(`"${p}" in the download is not the file GitHub holds for this version, so it was not used.`);
+      } catch (e) { stopped = true; throw e; }
     }
   };
   await Promise.all(Array.from({ length: 6 }, compare));
@@ -281,6 +286,15 @@ function replaceFile(from, to) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);   // wait 0.2 s
     }
   }
+}
+
+/** Why a file could not be replaced, for someone who is not a developer. The start window
+ *  and Settings go on to say that nothing was changed and that it can be downloaded again, so
+ *  this is only the reason, without a full stop. The code stays at the end for support. */
+function notReplaced(e) {
+  if (['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) return `a file could not be replaced because another program had it open or this folder may not be changed (close other CanUEven windows first) [${e.code}]`;
+  if (e.code === 'ENOSPC') return 'the disk is full (free some space first) [ENOSPC]';
+  return `a file could not be replaced (${e.code || e.message})`;
 }
 
 /** A fingerprint of the parts a version needs (its package-lock.json), leaving out the
@@ -424,7 +438,7 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
     }
   } catch (e) {
     putBack();
-    return giveUp(`a file could not be replaced (${e.code || e.message})`);
+    return giveUp(notReplaced(e));
   }
 
   // 4. a version that needs other parts gets them now. What the version before needed is read

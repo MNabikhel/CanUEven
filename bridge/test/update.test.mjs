@@ -302,6 +302,19 @@ test('downloading: refused on any doubt, and then nothing is left waiting', asyn
   await refused('a copy that is a Git checkout', (copy) => { fs.mkdirSync(path.join(copy.dir, '.git')); }, /Git checkout.*git pull/);
 });
 
+test('downloading: once one file is refused, the others are no longer fetched', async () => {
+  const more = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`bridge/f${i}.mjs`, `// file ${i}\n`]));
+  reset(version('0.5.0', more));
+  // the file inserted last is the one compared first
+  repo.raw = new Map(repo.files); repo.raw.set('bridge/f99.mjs', Buffer.from('// not the same\n'));
+  const copy = installed();
+  await assert.rejects(download(copy), /"bridge\/f99\.mjs" in the download is not the file GitHub holds/);
+  const at = repo.asked.length;
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(at < 20, `${at} requests before the refusal`);
+  assert.ok(repo.asked.length - at <= 6, `${repo.asked.length - at} more requests after the refusal`);
+});
+
 test('downloading: a version already waiting is kept when a newer download fails', async (t) => {
   const waiting = async () => {
     reset();
@@ -496,6 +509,31 @@ test('installing: when a file cannot be replaced, everything is put back as it w
   assert.equal(updateState(copy.local).failed.version, '0.5.0');
   const left = fs.readdirSync(copy.dir, { recursive: true }).filter((n) => String(n).endsWith('.updating'));
   assert.deepEqual(left, [], 'no half-written file is left');
+});
+
+test('installing: a file that cannot be replaced is explained in plain words', async (t) => {
+  const failing = async (code, reason) => {
+    await t.test(code, async (t) => {
+      reset();
+      const copy = installed();
+      await download(copy);
+      const rename = fs.renameSync;
+      t.mock.method(fs, 'renameSync', (from, to) => {
+        if (String(from).endsWith('.updating')) throw Object.assign(new Error(`${code}: refused`), { code });
+        return rename(from, to);
+      });
+      const done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts });
+      t.mock.restoreAll();
+      assert.equal(done.applied, false);
+      assert.match(done.error, reason);
+      assert.ok(done.error.length < 200, done.error);
+      assert.doesNotMatch(done.error, /\.$|download it again/, 'the start window and Settings already say what to do next');
+      assert.equal(updateState(copy.local).failed.why, done.error);
+      for (const [p, data] of version('0.4.0')) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), `${p} is back`);
+    });
+  };
+  await failing('ENOSPC', /the disk is full \(free some space first\)/);
+  await failing('EBUSY', /another program had it open .*close other CanUEven windows first.*\[EBUSY\]/);
 });
 
 test('installing: other parts are fetched only when the version needs other parts', async () => {
