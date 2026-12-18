@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { withSource } from '../workiq.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appFile = path.join(here, '..', 'app.html');
@@ -110,6 +111,7 @@ globalThis.fetch = async (route, init = {}) => {
     return new Response(body, { headers: { 'content-type': plain ? 'application/json' : 'application/x-ndjson' } });
   }
   if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.' });
+  if (route.startsWith('ask-text')) return json({ reply: opts.reply ?? 'Four.' });
   return new Response('{}', { status: 404 });
 };
 const log = console.log;
@@ -481,6 +483,43 @@ test('glasses: a long answer is cut to what the glasses take (999 bytes)', async
   assert.ok(Buffer.byteLength(answer) <= 999, `drawn ${Buffer.byteLength(answer)} bytes`);
   assert.ok(answer.startsWith('Q: what is two plus two\n\né') && answer.endsWith('...'), 'the start of the answer, and a sign that there is more');
   assert.ok(!answer.includes('\ufffd'), 'no character cut in half');
+});
+
+// A typed question, as from the box on the phone; the steps run in the page's own process.
+const typed = (question) => `async (page) => {
+  window.askText(${JSON.stringify(question)});
+  await page.until('the answer', () => document.getElementById('st').textContent === 'answered');
+}`;
+
+test('glasses: a long Work IQ answer is cut before the line that says whether it came from Work IQ', async () => {
+  const chinese = withSource('会议讨论了第三季度的路线图。'.repeat(25), { used: ['ask'] }, true);
+  const english = withSource('The meeting went over the plan for the third quarter. '.repeat(20), { used: [] }, true);
+  for (const [reply, mark] of [[chinese, '（来自 Work IQ）'], [english, '(not from Work IQ)']]) {
+    const question = 'what did the meeting decide';
+    const r = await runPage({ reply, steps: typed(question) });
+    const answer = drawn(r).at(-1);
+    assert.ok(Buffer.byteLength(`Q: ${question}\n\n${reply}`) > 999, 'the whole text is too long for the glasses');
+    assert.ok(Buffer.byteLength(answer) <= 999, `drawn ${Buffer.byteLength(answer)} bytes`);
+    assert.ok(answer.startsWith(`Q: ${question}\n\n${reply.slice(0, 20)}`), 'the question and the start of the answer');
+    assert.ok(answer.endsWith(`...\n${mark}`), `ends with ${mark}: ${JSON.stringify(answer.slice(-40))}`);
+    assert.ok(!answer.includes('\ufffd'), 'no character cut in half');
+    assert.equal(r.elements.lens.textContent, `Q: ${question}\n\n${reply}`, 'the phone shows all of it');
+  }
+});
+
+test('glasses: a long typed question is shortened so that the answer still shows', async () => {
+  const question = 'x'.repeat(1200);
+  const r = await runPage({ reply: 'Paris.', steps: typed(question) });
+  const answer = drawn(r).at(-1);
+  assert.ok(Buffer.byteLength(answer) <= 999);
+  assert.equal(answer, `Q: ${'x'.repeat(117)}...\n\nParis.`);
+  assert.equal(r.elements.lens.textContent, `Q: ${question}\n\nParis.`, 'the phone shows the whole question');
+});
+
+test('glasses: a question and answer that fit are drawn as they are', async () => {
+  const reply = withSource('At three.', { used: ['ask'] }, true);
+  const r = await runPage({ reply, steps: typed('x'.repeat(200)) });
+  assert.equal(drawn(r).at(-1), `Q: ${'x'.repeat(200)}\n\nAt three.\n(from Work IQ)`);
 });
 
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';

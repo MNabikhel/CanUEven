@@ -127,6 +127,39 @@ const fit = (s) => {
   return out + '...';
 };
 
+// What the glasses show when the text is too long for them. The answer is cut, not the line
+// that ends it while Work IQ is on (whether the answer came from company data), and a long
+// question is shortened so that it cannot push the answer off the display. Text that fits is
+// left as it is.
+const QUESTION_WIDTH = 120;                // a Chinese character counts as two Latin letters
+const WORK_IQ_MARK = /^[（(](?:not from|from|来自|未使用) Work IQ[)）]$/;
+const byteLength = (s) => utf8.encode(s).length;
+function glassesText(content) {
+  if (byteLength(content) <= MAX_TEXT_BYTES) return content;
+  let head = '', body = content, mark = '';
+  const gap = content.indexOf('\n\n');
+  if (content.startsWith('Q: ') && gap !== -1) {
+    const question = [...content.slice(3, gap)];
+    const widthOf = (ch) => (wide.test(ch) ? 2 : 1);
+    let width = question.reduce((n, ch) => n + widthOf(ch), 0), end = question.length;
+    if (width > QUESTION_WIDTH) {
+      for (width = 0, end = 0; width + widthOf(question[end]) <= QUESTION_WIDTH - 3; end++) width += widthOf(question[end]);
+    }
+    head = `Q: ${question.slice(0, end).join('')}${end < question.length ? '...' : ''}\n\n`;
+    body = content.slice(gap + 2);
+  }
+  const last = body.lastIndexOf('\n');
+  if (last !== -1 && WORK_IQ_MARK.test(body.slice(last + 1))) { mark = body.slice(last); body = body.slice(0, last); }
+  if (byteLength(head + body + mark) <= MAX_TEXT_BYTES) return head + body + mark;
+  let room = MAX_TEXT_BYTES - byteLength(head) - 3 - byteLength(mark), out = '';
+  for (const ch of body) {                 // whole code points, so nothing is cut in half
+    const b = byteLength(ch);
+    if (b > room) break;
+    out += ch; room -= b;
+  }
+  return `${head}${out}...${mark}`;
+}
+
 const TEXT = { containerID: 1, containerName: 'main' };
 const PAGE = {
   containerTotalNum: 1,
@@ -159,7 +192,7 @@ const inSimulator = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
 async function show(content) {
   $('lens').textContent = content;
   if (!glasses) return;
-  const ok = await bridge.textContainerUpgrade({ ...TEXT, content: fit(content) }).catch(() => false);
+  const ok = await bridge.textContainerUpgrade({ ...TEXT, content: fit(glassesText(content)) }).catch(() => false);
   // The display holds questions and answers: on a phone only their length goes to the console.
   // The simulator's console shows the text, which the simulator test reads.
   console.log('[app] display <-', inSimulator ? JSON.stringify(content) : `${content.length} chars`, ok);
