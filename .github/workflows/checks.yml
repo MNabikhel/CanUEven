@@ -13,9 +13,10 @@
 name: Checks
 
 on:
-  # A pull request is checked the way GitHub would merge it into the default branch. As
-  # long as the default branch has not moved on, those are exactly the files of the pull
-  # request's newest commit. A pull request with a merge conflict gets no run.
+  # A pull request is checked the way GitHub would merge it into the branch it asks to go
+  # into (for pull request 1, the default branch). As long as that branch has not moved
+  # on, those are exactly the files of the pull request's newest commit. A pull request
+  # with a merge conflict gets no run.
   pull_request:
   push:
     branches:
