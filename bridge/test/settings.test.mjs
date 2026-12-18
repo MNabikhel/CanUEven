@@ -314,6 +314,21 @@ test('saved settings are used again after a restart', async () => {
   assert.equal((await ask(again, 'hello')).json.reply, 'Answer from qwen/qwen3-1.7b.');
 });
 
+test("ticking the window box removes the earlier APP_WINDOW=0 line, which would otherwise undo it", async () => {
+  for (const started of [{}, { APP_WINDOW: '1' }]) {                    // opened in the web browser, or by the window itself
+    const file = path.join(os.tmpdir(), `g2-settings-window-${process.pid}.env`);
+    fs.writeFileSync(file, 'APP_WINDOW=0\n');
+    try {
+      const p = await startBridge({ ...unset, SETTINGS_FILE: file, OWN_WINDOW: undefined, APP_WINDOW: undefined, ...started });
+      assert.equal((await request(p, 'GET', 'settings')).json.window.on, false);
+      const r = await save(p, { ownWindow: true });
+      assert.equal(r.status, 200);
+      assert.equal(r.json.window.on, true, 'the box stays ticked');
+      assert.deepEqual(readSettings(file), { OWN_WINDOW: '1' }, 'the next start opens the window');
+    } finally { fs.rmSync(file, { force: true }); }
+  }
+});
+
 test('a speech server is told the language only when one is set, and Chinese comes back in the chosen characters', async () => {
   const tone = Buffer.alloc(64000);
   for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);

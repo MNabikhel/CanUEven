@@ -33,7 +33,7 @@ import {
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
-import { dataPaths, loadSettings, withoutSecrets, saveSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
+import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
 import { startLmStudio, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
@@ -506,8 +506,13 @@ async function applySettings(input) {
   // the window: only a change is written down, so that "never chose" stays what it is
   const wantsWindow = typeof input.ownWindow === 'boolean' && input.ownWindow !== windowNow().on ? input.ownWindow : null;
   if (wantsWindow !== null) changes.OWN_WINDOW = wantsWindow ? '1' : '0';
+  // APP_WINDOW=0 in the settings file is how earlier versions asked for the browser, and would
+  // undo the tick: the line goes. One set outside the file is left as it is.
+  if (wantsWindow && readSettings(paths.settings).APP_WINDOW === '0') changes.APP_WINDOW = '';
+  // APP_WINDOW=1 says the window started this bridge: that stays, whatever the file held
+  const unset = (vars, name) => { if (name !== 'APP_WINDOW' || vars.APP_WINDOW === '0') delete vars[name]; };
   const next = { ...env };
-  for (const [name, value] of Object.entries(changes)) { if (value) next[name] = value; else delete next[name]; }
+  for (const [name, value] of Object.entries(changes)) { if (value) next[name] = value; else unset(next, name); }
   const bad = (e) => Object.assign(new Error(e.message), { status: 400 });
   let fresh;
   try { fresh = readConfig(next); } catch (e) { throw bad(e); }
@@ -526,7 +531,7 @@ async function applySettings(input) {
     try { await fresh.provider.checkWorkIq(fresh.workIq); } catch (e) { throw bad(e); }
   }
   saveSettings(paths.settings, changes);
-  for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else delete env[name]; }
+  for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
