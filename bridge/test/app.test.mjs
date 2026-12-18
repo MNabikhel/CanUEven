@@ -321,6 +321,16 @@ test('glasses: questions and answers are not written to the console on the phone
   assert.ok(simulator.logs.some((l) => l[0] === '[app] display <-' && l[1].startsWith('"Q: what is two plus two')), 'the simulator test reads the text');
 });
 
+test('the page still writes the log lines the simulator test waits for', () => {
+  // test/run-simulator-test.sh runs rarely and only where the simulator is installed, so a
+  // reworded line here would otherwise go unnoticed until that script times out.
+  const why = 'test/run-simulator-test.sh waits for this; change both together';
+  assert.match(html, /const st = \([^)]*\) => \{[^}]*console\.log\('\[app\]', tag\)/, why);
+  for (const tag of ['ready', 'listening', 'answered', 'closed']) assert.match(html, new RegExp(`st\\('[^']*', '${tag}'\\)`), `${why} (${tag})`);
+  assert.match(html, /console\.log\('\[app\] display <-', inSimulator \? JSON\.stringify\(content\)/, why);
+  for (const text of ['Closed with a double tap.', 'Tap to talk.', 'Q: ${', 'Thinking...']) assert.ok(html.includes(text), `${why} (${text})`);
+});
+
 test('glasses: the microphone goes off and the question is sent by itself when the time is up', async () => {
   const r = await runPage({
     listenMs: 150,

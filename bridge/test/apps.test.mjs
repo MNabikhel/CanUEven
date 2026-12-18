@@ -397,6 +397,19 @@ test('an app is shown through a throwaway address, locked down, and never with t
   assert.equal((await request(port, 'GET', '/t/aaaaaaaaaaaaaaaaaaaaaaaa/')).status, 404, 'a made-up ticket');
 });
 
+test("the screen's frame keeps an app in its box", () => {
+  // The served app is locked down by its own rules too, but the frame is what stands between a
+  // model-written page and the screen: a loosened frame hands the app the screen's address and its key.
+  const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
+  assert.match(panel, /setAttribute\(\s*['"]sandbox['"]\s*,\s*['"]allow-scripts['"]\s*\)/, 'without the sandbox the app runs as the screen itself, with every part of the bridge');
+  assert.ok(!panel.includes('allow-same-origin'), 'allow-same-origin would give the app the screen\'s origin, its key and every part of the bridge');
+  assert.ok(!panel.includes('allow-top-navigation'), 'allow-top-navigation would let the app send the whole screen to another page');
+  assert.ok(!panel.includes('allow-popups'), 'allow-popups would let the app open windows outside its box');
+  assert.ok(!panel.includes('allow-forms'), 'allow-forms would let the app send forms');
+  assert.ok(!panel.includes('allow-modals'), 'allow-modals would let the app put up dialogs over the screen');
+  assert.match(panel, /referrerPolicy:\s*['"]no-referrer['"]/, 'without it the app\'s requests would carry the screen\'s address, with the bridge key in it');
+});
+
 test('apps can be seen, built and opened only from this computer, and only from its own screen', async () => {
   assert.equal((await request(port, 'GET', 'apps', { headers: phone })).status, 404);
   assert.equal((await post(port, 'apps', { request: 'a clock app' }, phone)).status, 404);
@@ -411,6 +424,8 @@ test('apps can be seen, built and opened only from this computer, and only from 
   assert.equal((await list(port)).length, 1, 'none of that built anything');
   const screen = await request(port, 'GET', 'panel');
   assert.ok(screen.headers['content-security-policy'].includes("frame-src 'self'"), 'the screen shows frames from the bridge only');
+  const frameSrc = screen.headers['content-security-policy'].split(';').map((d) => d.trim()).find((d) => d.startsWith('frame-src'));
+  assert.ok(!/\*|data:|blob:/.test(frameSrc), `the screen's ${frameSrc} would let an app's frame be sent to a page the bridge does not serve`);
   assert.match(screen.text, /id="apps"/);
 });
 
