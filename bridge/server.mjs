@@ -481,6 +481,11 @@ async function health() {
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
 let phoneRefusedAt = 0;                    // when another device was last turned away: Work IQ is on, and it came in over plain Wi-Fi
+// The phone's sign of life brings back a model LM Studio put away. When that load fails (no
+// room on this computer, LM Studio's own guard), it is not tried again on every sign of life,
+// only after a pause; a question, Reload and a change in Settings still try at once.
+const AUTO_LOAD_PAUSE_MS = 5 * 60 * 1000;
+let autoLoadFailedAt = 0;                  // when loading on the phone's sign of life last failed
 /** The ways the phone can reach this computer. With Work IQ on, only the encrypted ones.
  *  Listening to this computer only, just the address away from the Wi-Fi is left: a program on
  *  this computer that serves it (such as "tailscale serve") still reaches the bridge. */
@@ -542,6 +547,7 @@ async function applySettings(input) {
     try { await fresh.provider.checkWorkIq(fresh.workIq); } catch (e) { throw bad(e); }
   }
   saveSettings(paths.settings, changes);
+  autoLoadFailedAt = 0;                                                   // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
@@ -738,9 +744,11 @@ async function pcOnly(req, res, route, query) {
   if (route === 'lmstudio/reload') {
     if (cfg.provider.cloud) throw Object.assign(new Error('LM Studio is not in use: a cloud service is chosen in Settings.'), { status: 400 });
     try { await loadModel({ again: true }); } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
+    autoLoadFailedAt = 0;
     return json(res, 200, { ok: true, ...(await lmStudioView()) });
   }
   const started = await startLmStudio(cfg.llmUrl);
+  if (started.running) autoLoadFailedAt = 0;
   if (started.running && !cfg.provider.cloud) loadModel().catch(() => {});   // the server is on now: get the model into memory too
   return json(res, 200, started);
 }
@@ -762,7 +770,14 @@ async function api(req, res, route, query) {
     if (refused) h.workIq.needsEncryption = true;
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
-    if (!local && !refused && !h.llm.cloud && h.llm.ok && h.llm.loaded === false && !h.llm.loading) { h.llm.loading = true; loadModel().catch(() => {}); }
+    // A load that failed is not tried again on every sign of life: only after a pause.
+    if (!local && !refused && !h.llm.cloud && h.llm.ok && h.llm.loaded === false && !h.llm.loading && Date.now() - autoLoadFailedAt >= AUTO_LOAD_PAUSE_MS) {
+      h.llm.loading = true;
+      loadModel().then(() => { autoLoadFailedAt = 0; }, (e) => {
+        if (!autoLoadFailedAt) log(`LM Studio could not load the model (${e.message}); trying again in 5 minutes or at the next question`);
+        autoLoadFailedAt = Date.now();
+      });
+    }
     return json(res, 200, h);
   }
   if (req.method === 'POST' && route === 'reset') { history = []; forgetting.stop(); return json(res, 200, { ok: true }); }

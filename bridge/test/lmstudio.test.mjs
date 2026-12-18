@@ -76,7 +76,7 @@ test('what LM Studio\'s list says about a model, and whether it fits this comput
 const THINKS = { reasoning: { allowed_options: ['off', 'on'], default: 'on' } };
 const PAGE = '<!doctype html><html><head><meta charset="utf-8"><title>Counter</title></head><body><button id="b">0</button><script>let n = 0; document.getElementById("b").onclick = (e) => { e.target.textContent = ++n; };</script></body></html>';
 const chat = (key, more = {}) => ({ type: 'llm', key, display_name: key.split('/').pop(), size_bytes: 2 * GB, max_context_length: 131072, loaded_instances: [], capabilities: {}, ...more });
-const lm = { models: [{ type: 'embedding', key: 'nomic-embed', loaded_instances: [] }], seen: [], token: '', job: null, own: 4096 };
+const lm = { models: [{ type: 'embedding', key: 'nomic-embed', loaded_instances: [] }], seen: [], token: '', job: null, own: 4096, noRoom: false };
 const find = (id) => lm.models.find((m) => m.type === 'llm' && (m.key === id || m.loaded_instances.some((i) => i.id === id)));
 const loadNow = (m, room) => { m.loaded_instances = [{ id: m.key, config: { context_length: room } }]; };
 const room = (key) => find(key)?.loaded_instances[0]?.config.context_length ?? 0;
@@ -99,6 +99,7 @@ const fakeLm = http.createServer((req, res) => {
     if (req.url === '/api/v1/chat') {
       const m = find(asked.model);
       if (!m) return out({ error: { type: 'model_not_found', message: 'not found in downloaded models' } }, 404);
+      if (!m.loaded_instances.length && lm.noRoom) return out({ error: { type: 'model_load_failed', message: 'Failed to load model: insufficient memory' } }, 500);
       if (!m.loaded_instances.length) loadNow(m, asked.context_length ?? lm.own);
       return out({ model_instance_id: m.key, output: [], stats: {} });
     }
@@ -277,6 +278,33 @@ test('while the glasses are connected, a model LM Studio put away is brought bac
   assert.equal(seenByPhone.llm.loading, true);
   await until('the model coming back', async () => (await health()).llm.loaded === true);
   assert.equal(room(id), 16384);
+});
+
+test('a model this computer has no room for is not tried again at every sign of life from the glasses', async () => {
+  const id = suggestModel().id;
+  find(id).loaded_instances = [];
+  lm.noRoom = true;
+  lm.seen = [];
+  const loads = () => lm.seen.filter((s) => s.url === '/api/v1/chat').length;
+  try {
+    await health(asPhone);                                               // the phone's sign of life, every 30 seconds
+    await until('the load failing', async () => /LM Studio could not load the model \(.*insufficient memory.*\); trying again in 5 minutes or at the next question/.test(log));
+    const once = loads();
+    assert.ok(once >= 1 && once <= contextsToTry(131072, 16384).length, `one series of tries (${once} loads)`);
+    for (let i = 0; i < 2; i++) {
+      assert.equal((await health(asPhone)).llm.loading, false, 'not loading again');
+      await sleep(150);
+      await until('no load running', async () => (await health()).llm.loading === false);
+    }
+    assert.equal(loads(), once, 'not tried again at the next signs of life');
+    const before = loads();
+    assert.equal((await request('POST', 'lmstudio/reload')).status, 400, 'Reload still tries, and says why it failed');
+    assert.ok(loads() > before, 'Reload tried at once');
+  } finally {
+    lm.noRoom = false;
+  }
+  assert.equal((await request('POST', 'lmstudio/reload')).status, 200);
+  assert.equal(find(id).loaded_instances.length, 1, 'the model is in memory again for what follows');
 });
 
 test('LM Studio that asks for an API token: the screens say what to do, and a saved token is tried', async () => {
