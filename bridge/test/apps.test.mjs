@@ -286,7 +286,7 @@ test('a person using the keyboard can always leave an app: the game skeleton kee
   const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
   const handler = panel.slice(panel.indexOf("window.addEventListener('message'"), panel.indexOf('async function change('));
   assert.match(handler, /e\.source !== frame\.contentWindow/);
-  assert.match(handler, /canueven === 'leave'[^]*\$\('player-close'\)\.focus\(/);
+  assert.match(handler, /canueven === 'leave'\) \{ if \(document\.activeElement === frame\) \$\('player-close'\)\.focus\(/, 'only an Esc pressed in the app moves the keyboard');
   assert.match(handler, /canueven !== 'error'/);
   assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app with the keyboard/);
 });
