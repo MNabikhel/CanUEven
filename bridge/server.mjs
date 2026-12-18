@@ -1014,16 +1014,19 @@ const server = http.createServer(async (req, res) => {
 server.on('error', async (e) => {
   if (e.code !== 'EADDRINUSE') { console.error(e.message); process.exit(1); }
   // Someone started CanUEven again while it is running (closed the browser tab, then
-  // double-clicked the start file): bring its screen back instead of failing. The look goes
-  // to this computer only, with the same key, so it only answers if it is this CanUEven.
-  if (await ownBridgeAnswers()) {
+  // double-clicked the start file): bring its screen back instead of failing. The question
+  // goes through CanUEven's own data folder, not the network: whatever holds the port is sent
+  // nothing, so a program that is not CanUEven never sees the bridge key.
+  const wantsScreen = !inOwnWindow && env.OPEN_BROWSER !== '0';          // OPEN_BROWSER=0: the person chose no browser
+  if (await runningCopyAnswers(wantsScreen ? 'show' : 'here')) {
     if (inOwnWindow) {                                                     // the window's start screen recognises these words
       console.error(`CanUEven is already running, so port ${PORT} is already in use.`);
       process.exit(1);
     }
-    const opened = openInBrowser(startPage, env);
-    console.log(opened ? 'CanUEven is already running in another window. Its screen opens again in your web browser:'
-      : 'CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
+    if (wantsScreen) {
+      console.log('CanUEven is already running in another window. Its screen opens again in your web browser.');
+      console.log('If it does not, copy this address into a web browser on this computer:');
+    } else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
     console.log(`  ${startPage}\n`);
     process.exit(0);
   }
@@ -1031,28 +1034,44 @@ server.on('error', async (e) => {
   process.exit(1);
 });
 
-/** True when the CanUEven already listening on PORT answers with its screen. Another program
- *  that answers every address is not taken for it: the page has to be CanUEven's own. */
-function ownBridgeAnswers() {
-  return new Promise((resolve) => {
-    const req = http.get({ host: '127.0.0.1', port: PORT, path: `/k/${TOKEN}/panel`, headers: { Host: `localhost:${PORT}` }, timeout: 3000 }, (res) => {
-      if (res.statusCode !== 200) { res.resume(); return resolve(false); }
-      let body = '';
-      res.setEncoding('utf8');
-      res.on('data', (d) => { body += d; if (body.length > 1_000_000) req.destroy(); });
-      res.on('end', () => resolve(body.includes('<title>CanUEven</title>')));
-      res.on('error', () => resolve(false));
-      res.on('close', () => resolve(false));                                // cut off before the end: not taken for it
-    });
-    req.on('timeout', () => req.destroy());
-    req.on('error', () => resolve(false));
-  });
+// A second start asks the running copy through a note in the data folder, named after the
+// port. The note holds no secret, only what is asked: "show" (open the screen) or "here" (only
+// say you are running). The running copy answers by removing it.
+const againNote = path.join(paths.local, `started-again-${PORT}`);
+const AGAIN_WAIT_MS = 4000;                                              // the running copy looks every second
+const AGAIN_FRESH_MS = 10_000;                                           // older: left by a second start that was stopped
+
+/** True when a CanUEven running from this data folder on PORT took the note in time. */
+async function runningCopyAnswers(ask) {
+  try {
+    fs.mkdirSync(paths.local, { recursive: true });
+    fs.writeFileSync(againNote, ask + '\n');
+  } catch { return false; }                                               // cannot ask: not taken for CanUEven
+  for (let waited = 0; waited < AGAIN_WAIT_MS; waited += 200) {
+    await new Promise((r) => setTimeout(r, 200));
+    if (!fs.existsSync(againNote)) return true;
+  }
+  try { fs.unlinkSync(againNote); return false; }                        // taken back: nobody answered
+  catch (e) { return e.code === 'ENOENT'; }                               // taken at the last moment
+}
+
+/** In the running copy: answer a second start, and show the screen when asked and allowed
+ *  (the same rule as at start: in a start window, not in the app's own, not with OPEN_BROWSER=0). */
+function answerSecondStart() {
+  let ask, age;
+  try { age = Date.now() - fs.statSync(againNote).mtimeMs; ask = fs.readFileSync(againNote, 'utf8').trim(); } catch { return; }
+  try { fs.rmSync(againNote, { force: true }); } catch { return; }
+  if (age > AGAIN_FRESH_MS) return;                                        // nobody is waiting for it any more
+  const opened = ask === 'show' && !inOwnWindow && openInBrowser(startPage, env);
+  log(opened ? 'CanUEven was started again, so its screen opens again in the web browser.' : 'CanUEven was started again while it is running here.');
 }
 
 /** Resolves once the bridge is listening and has checked the model and speech-to-text. */
 export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
+    answerSecondStart();                // a note left behind by a stopped second start is cleared here
+    setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();
     const { provider, llmUrl, sttMode, sttModel, logText, workIq } = cfg;
     console.log('\nCanUEven is running.\n');

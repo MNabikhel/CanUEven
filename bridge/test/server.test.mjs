@@ -606,7 +606,7 @@ test('refuses to start when the model server is on the internet', () => {
   assert.match(s.stderr, /STT_URL/);
 });
 
-test('started a second time, it points to the copy already running; another program on the port is named as such', async () => {
+test('started a second time, it asks the copy already running to show its screen; another program on the port is named as such', async () => {
   const run = (env) => new Promise((resolve) => {
     const c = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', ...env } });
     let out = '';
@@ -614,38 +614,74 @@ test('started a second time, it points to the copy already running; another prog
     c.stderr.on('data', (d) => { out += d; });
     c.on('exit', (code) => resolve({ code, out }));
   });
-  // the same CanUEven again: its screen's address, and a quiet end
-  const again = await run({ PORT: String(port), BRIDGE_TOKEN: KEY });
+  const ownRequest = path.join(here, '..', '.local', `started-again-${port}`);   // the running bridge's data folder (DATA_DIR not set)
+  // the same CanUEven again: the running copy is asked, through its data folder, and shows its screen
+  const seen = bridgeLog.length;
+  const again = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '' });
   assert.equal(again.code, 0, again.out);
   assert.match(again.out, /CanUEven is already running/);
+  assert.match(again.out, /Its screen opens again in your web browser/);
   assert.ok(again.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
+  assert.match(bridgeLog.slice(seen), /CanUEven was started again/, 'the running copy was asked');
+  assert.equal(fs.existsSync(ownRequest), false);
+  // with OPEN_BROWSER=0 no browser is promised: only the address
+  const noBrowser = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0' });
+  assert.equal(noBrowser.code, 0, noBrowser.out);
+  assert.match(noBrowser.out, /CanUEven is already running in another window\. To see its screen, copy this address/);
+  assert.doesNotMatch(noBrowser.out, /opens again/);
+  assert.ok(noBrowser.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
   // started by the app's window: the window's start screen says another copy is running
   const inWindow = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, APP_WINDOW: '1' });
   assert.equal(inWindow.code, 1);
   assert.match(inWindow.out, /already in use/);
-  // the same port with another key is not this CanUEven
-  const otherKey = await run({ PORT: String(port), BRIDGE_TOKEN: 'another-key-0123456789abcdefghij' });
-  assert.equal(otherKey.code, 1);
-  assert.match(otherKey.out, /Another program on this computer is using the address CanUEven needs/);
-  // another program holds the port: said plainly, in words the app's window recognises (app/main.cjs)
-  const holder = net.createServer((sock) => sock.destroy());
-  await new Promise((r) => holder.listen(0, '127.0.0.1', r));
+  // Whatever else holds the port is sent nothing at all: above all not the bridge key, which
+  // the last version sent to find out whether it was CanUEven.
+  const heard = [];
+  const silent = net.createServer((sock) => { heard.push('connection'); sock.on('data', (d) => heard.push(String(d))); });
+  const answersAll = http.createServer((req, res) => { heard.push(req.url); res.end('<html><title>CanUEven</title></html>'); });
+  answersAll.on('connection', () => heard.push('connection'));
+  await Promise.all([silent, answersAll].map((s) => new Promise((r) => s.listen(0, '127.0.0.1', r))));
+  const otherFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-again-test-'));
   try {
-    const taken = await run({ PORT: String(holder.address().port), BRIDGE_TOKEN: KEY });
-    assert.equal(taken.code, 1);
-    assert.match(taken.out, /Another program on this computer is using the address CanUEven needs \(port \d+\)/);
-    assert.match(taken.out, /Close that program, or set PORT to another number in the settings file\./);
-    assert.ok(taken.out.split('\n').some((l) => /Refusing to start|already in use|needs Node/.test(l)));
-  } finally { await new Promise((r) => holder.close(r)); }
-  // another web server that answers every address is not taken for CanUEven
-  const answersAll = http.createServer((req, res) => res.end('<html><title>Something else</title></html>'));
-  await new Promise((r) => answersAll.listen(0, '127.0.0.1', r));
+    // three at once: each waits a few seconds for an answer that does not come
+    const [taken, other, elsewhere] = await Promise.all([
+      run({ PORT: String(silent.address().port), BRIDGE_TOKEN: KEY }),
+      run({ PORT: String(answersAll.address().port), BRIDGE_TOKEN: KEY }),
+      run({ PORT: String(port), BRIDGE_TOKEN: KEY, DATA_DIR: otherFolder }),     // the same port, a CanUEven in another folder
+    ]);
+    for (const r of [taken, other, elsewhere]) {
+      assert.equal(r.code, 1, r.out);
+      // said plainly, in words the app's window recognises (app/main.cjs)
+      assert.match(r.out, /Another program on this computer is using the address CanUEven needs \(port \d+\)/);
+      assert.match(r.out, /Close that program, or set PORT to another number in the settings file\./);
+      assert.ok(r.out.split('\n').some((l) => /Refusing to start|already in use|needs Node/.test(l)));
+      assert.doesNotMatch(r.out, /CanUEven is already running/);
+    }
+    assert.deepEqual(heard, [], 'nothing reached the other programs');
+    assert.deepEqual(fs.readdirSync(path.join(otherFolder, '.local')), [], 'the unanswered request is taken back');
+  } finally {
+    await Promise.all([silent, answersAll].map((s) => new Promise((r) => s.close(r))));
+    fs.rmSync(otherFolder, { recursive: true, force: true });
+  }
+});
+
+test('a request to show the screen that a stopped second start left behind is cleared without opening anything', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-left-request-'));
+  const p2 = await freePort();
+  const left = path.join(dataDir, '.local', `started-again-${p2}`);
+  fs.mkdirSync(path.dirname(left), { recursive: true });
+  fs.writeFileSync(left, 'show\n');
+  const old = new Date(Date.now() - 60_000);
+  fs.utimesSync(left, old, old);
+  let out = '';
+  const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, DATA_DIR: dataDir, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
+  b2.stdout.on('data', (d) => { out += d; });
+  b2.stderr.on('data', (d) => { out += d; });
   try {
-    const other = await run({ PORT: String(answersAll.address().port), BRIDGE_TOKEN: KEY });
-    assert.equal(other.code, 1, other.out);
-    assert.match(other.out, /Another program on this computer is using the address CanUEven needs/);
-    assert.doesNotMatch(other.out, /CanUEven is already running/);
-  } finally { await new Promise((r) => answersAll.close(r)); }
+    for (let i = 0; i < 100 && fs.existsSync(left); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(fs.existsSync(left), false, 'cleared once the bridge listens');
+    assert.doesNotMatch(out, /started again/, out);
+  } finally { b2.kill(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
 test('says so plainly when LM Studio is not running', async () => {
