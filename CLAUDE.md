@@ -8,7 +8,7 @@ the code and the README do not show.
 
     cd bridge && npm ci && npm test
 
-They take under a minute and use stand-ins for LM Studio, GitHub, the cloud services
+They take about a minute and use stand-ins for LM Studio, GitHub, the cloud services
 and the window program, so they need no keys and no network. Use plain `npm ci`: the
 start files install with `--omit=dev`, which leaves out a part the checks need.
 
