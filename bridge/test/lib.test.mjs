@@ -2,6 +2,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import v8 from 'node:v8';
 import vm from 'node:vm';
+import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
@@ -9,6 +10,7 @@ import {
   languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
+  speechPartMessage, claudePartMessage,
 } from '../lib.mjs';
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -260,6 +262,27 @@ test('speechModelProblem says in plain words why the speech model could not be d
     const out = say(m);
     assert.doesNotMatch(out, /fetch failed|Settings/);
     assert.match(out, /Typed questions on Try it still work\.$/);
+  }
+});
+
+test('a missing speech or Claude part is told with a step a person can take, and Intel Macs are told plainly', () => {
+  const intel = Object.assign(new Error("Cannot find module '../bin/napi-v6/darwin/x64/onnxruntime_binding.node'"), { code: 'MODULE_NOT_FOUND' });
+  const missing = Object.assign(new Error("Cannot find package '@huggingface/transformers' imported from /x/bridge/server.mjs"), { code: 'ERR_MODULE_NOT_FOUND' });
+  const onIntel = speechPartMessage(intel, 'darwin', 'x64');
+  assert.match(onIntel, /Intel/);
+  assert.match(onIntel, /Typed questions/);
+  assert.doesNotMatch(onIntel, /node_modules|STT_URL|STT_CMD/, 'fetching the part again cannot help on an Intel Mac');
+  for (const [platform, arch] of [['darwin', 'arm64'], ['win32', 'x64'], ['win32', 'arm64']]) {
+    const out = speechPartMessage(missing, platform, arch);
+    assert.doesNotMatch(out, /Intel/);
+    assert.match(out, /Typed questions on Try it still work\..*delete the folder node_modules inside the bridge folder/);
+  }
+  const claude = claudePartMessage();
+  assert.match(claude, /Choose another model service in Settings/);
+  for (const out of [onIntel, speechPartMessage(missing, 'darwin', 'arm64'), claude]) assert.doesNotMatch(out, /npm install/);
+  // No message thrown to the person tells them to run a command they may not know how to run.
+  for (const file of ['server.mjs', 'providers.mjs']) {
+    assert.doesNotMatch(fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /Run \\?"npm install/, file);
   }
 });
 

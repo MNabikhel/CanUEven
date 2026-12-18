@@ -21,7 +21,7 @@
 //   choices()                       -> [{ id, name }], the models this API key can use (cloud only)
 //   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
-import { pickModel, chatModels, modelFacts, contextsToTry, readChatStream, splitReply, isLocalUrl } from './lib.mjs';
+import { pickModel, chatModels, modelFacts, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage } from './lib.mjs';
 import { memoryHere, wantedContext } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
@@ -429,7 +429,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   async function start() {
     if (client) return;
     try { sdk = (await import('@anthropic-ai/sdk')).default; } catch {
-      throw new Error("Anthropic's software is not installed. Run \"npm install\" in the bridge folder.");
+      throw new Error(claudePartMessage());
     }
     // Signs in with the API key from the settings. Without one, the SDK looks for an
     // "ant auth login" sign-in on this PC.

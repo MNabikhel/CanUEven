@@ -139,6 +139,16 @@ test('built-in speech: with no internet, the screens say so in plain words, and 
   assert.equal(downloads(b).length, 2);
 });
 
+test('built-in speech: when the speech part is missing, the screens say how to fetch it again, not a command to run', async () => {
+  const b = await startBridge({ FAKE_ASR_FAIL: 'missing' });
+  await until('the start summary', () => b.log.includes('Speech-to-text: built-in'));
+  assert.match(b.log, /Speech-to-text: built-in \(Xenova\/whisper-base\): NOT READY\. The speech-to-text part of CanUEven is missing/);
+  const h = (await request(b.port, 'GET', k('health'))).json;
+  assert.equal(h.stt.ok, false);
+  assert.match(h.stt.error, /^The speech-to-text part of CanUEven is missing; .*Typed questions on Try it still work\. To fetch it again: close CanUEven, delete the folder node_modules inside the bridge folder/);
+  assert.doesNotMatch(h.stt.error + b.log, /npm install/);
+});
+
 test('built-in speech: the language heard is passed on, so Chinese is not read as English', async () => {
   for (const lang of ['zh', 'en']) {
     const b = await startBridge({ FAKE_ASR_LANG: lang });

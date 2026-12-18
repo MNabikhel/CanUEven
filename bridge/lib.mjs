@@ -190,6 +190,30 @@ export function speechModelProblem(message, model, { isDefault = false } = {}) {
     + `${next}Typed questions on Try it still work.`;
 }
 
+// Deleting bridge/node_modules makes the start files fetch the parts again on the next start:
+// they skip that step only while node_modules/.package-lock.json is there.
+const FETCH_AGAIN = 'close CanUEven, delete the folder node_modules inside the bridge folder, and start CanUEven again '
+  + 'while connected to the internet (this takes a few minutes).';
+
+/** What to tell a person when the built-in speech library could not be loaded. Its runtime
+ *  ships no part for Intel Macs, so there the library installs but can never load, and
+ *  fetching it again would not help. Elsewhere the part is missing, most likely because an
+ *  optional download was skipped or blocked when CanUEven was set up. */
+export function speechPartMessage(error, platform = process.platform, arch = process.arch) {
+  if (platform === 'darwin' && arch === 'x64') {
+    return "Spoken questions can't be turned into text on a Mac with an Intel chip: the speech part CanUEven uses "
+      + 'works only on Macs with Apple silicon. Typed questions on Try it still work.';
+  }
+  return 'The speech-to-text part of CanUEven is missing; its download may have been blocked when CanUEven was set up. '
+    + `Typed questions on Try it still work. To fetch it again: ${FETCH_AGAIN} On a company computer, ask IT if it is blocked again.`;
+}
+
+/** What to tell a person when the part for Claude (Anthropic's software) could not be loaded. */
+export function claudePartMessage() {
+  return 'The part CanUEven needs to talk to Claude is missing; its download may have been blocked when CanUEven was set up. '
+    + `Choose another model service in Settings, or fetch it again: ${FETCH_AGAIN}`;
+}
+
 /** One plain sentence for a speech-to-text server (STT_URL) that could not be asked.
  *  e: what fetch threw. A server that is up but slow ends in a TimeoutError, which is not the
  *  same as one that cannot be reached at all. */

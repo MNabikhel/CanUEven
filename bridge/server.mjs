@@ -29,7 +29,7 @@ import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
-  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile,
+  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -387,8 +387,8 @@ function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   downloadStarts.set(name, new Promise((r) => { started = r; }));
   const ready = (async () => {
     let tf;
-    try { tf = await import('@huggingface/transformers'); } catch {
-      throw new Error('Built-in speech-to-text is not installed. Run "npm install" in the bridge folder, or set STT_URL or STT_CMD.');
+    try { tf = await import('@huggingface/transformers'); } catch (e) {
+      throw new Error(speechPartMessage(e));
     }
     tf.env.cacheDir = paths.models;
     const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });

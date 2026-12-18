@@ -7,10 +7,15 @@
 //   FAKE_ASR_LANG      the language the stand-in "hears" most likely (default en)
 //   FAKE_ASR_FAIL      "always": loading the model fails; "offline": it fails while downloads
 //                      are not allowed (as when no copy is on disk yet); "no-internet": no copy on
-//                      disk, and the download fails as it does with no connection ("fetch failed")
+//                      disk, and the download fails as it does with no connection ("fetch failed");
+//                      "missing": the library cannot be loaded at all, as when it was not installed
 //   FAKE_ASR_DELAY_MS  loading the model takes this long
 //   FAKE_ASR_DOWNLOAD_MS  a download (a load while downloads are allowed) takes this long
 import fs from 'node:fs';
+
+if (process.env.FAKE_ASR_FAIL === 'missing') {
+  throw Object.assign(new Error("Cannot find package '@huggingface/transformers'"), { code: 'ERR_MODULE_NOT_FOUND' });
+}
 
 const LANGS = { '<|en|>': 1, '<|zh|>': 2, '<|de|>': 3 };
 
