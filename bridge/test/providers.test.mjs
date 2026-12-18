@@ -248,6 +248,13 @@ test('LM Studio that asks for a token: needed, refused or accepted, with what to
   assert.equal(seen.model.id, 'test/model');
 });
 
+test('a cloud service that refuses the key is asked once, not at every status poll', async () => {
+  reset({ token: 'the-right-key' });
+  const cloud = openAiCompatible({ name: 'OpenAI', cloud: true, url: `http://127.0.0.1:${port}/v1`, apiKey: 'sk-wrong', wanted: 'gpt-x', maxTokens: 100 });
+  for (let i = 0; i < 3; i++) await assert.rejects(cloud.model(), /OpenAI did not accept the API key/);
+  assert.equal(lm.seen.length, 1);
+});
+
 test('a server that is off, and an LM Studio with no chat model', async () => {
   const off = openAiCompatible({ name: 'LM Studio', cloud: false, url: 'http://127.0.0.1:9/v1', wanted: '', maxTokens: 100 });
   const seen = await off.look();

@@ -103,7 +103,8 @@ const fakeOpenAi = standIn((r, res) => {
 });
 
 // ---- stand-in for Anthropic (Claude) -------------------------------------------------
-// hang: 'silent' takes the question and never answers; 'stall' starts the answer, then goes quiet.
+// hang: 'silent' takes the question and never answers; 'stall' starts the answer, then goes quiet;
+//   'check' takes the status check (the look-up of one model) and never answers.
 // fail: [status, type, message] is the answer to every question, retries included.
 // breakOff: [type, message] ends a streamed answer with an error, as Anthropic does when it is busy mid-answer.
 const claude = { blocks: [{ type: 'text', text: 'Paris.' }], stop: 'end_turn', rejectExtras: false, slow: 0, hang: '', fail: null, breakOff: null };
@@ -119,8 +120,10 @@ const fakeClaude = standIn((r, res) => {
     });
   }
   if (r.method === 'GET' && r.url.startsWith('/v1/models/')) {
+    if (claude.hang === 'check') return;
     const id = r.url.slice('/v1/models/'.length).split('?')[0];
-    return id.startsWith('claude-') ? sendJson(res, 200, { type: 'model', id, display_name: id })
+    const lifecycle = { 'claude-gone-0': 'retired', 'claude-old-2': 'deprecated' }[id] ?? 'active';
+    return id.startsWith('claude-') ? sendJson(res, 200, { type: 'model', id, display_name: id, lifecycle })
       : sendJson(res, 404, { type: 'error', error: { type: 'not_found_error', message: `model: ${id}` } });
   }
   if (r.method === 'POST' && r.url.startsWith('/v1/messages')) {
@@ -356,6 +359,17 @@ test('Anthropic: a wrong key, a wrong model name and a missing key each give a m
   assert.match((await request(noKey.port, 'GET', k('health'))).json.llm.error, /No Anthropic API key is saved/);
 });
 
+test('Anthropic: a retired model is reported at the status check, and one being retired is ready with a note', async () => {
+  const fakePort = fakeClaude.server.address().port;
+  const base = { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}` };
+  const gone = (await request((await startBridge({ ...base, LLM_MODEL: 'claude-gone-0' })).port, 'GET', k('health'))).json.llm;
+  assert.equal(gone.ok, false);
+  assert.equal(gone.error, 'Anthropic has retired "claude-gone-0". Choose another Claude model in Settings.');
+  const old = (await request((await startBridge({ ...base, LLM_MODEL: 'claude-old-2' })).port, 'GET', k('health'))).json.llm;
+  assert.equal(old.ok, true);
+  assert.match(old.note, /being retired/);
+});
+
 // These ask through the bridge's Anthropic code directly, to use a short wait.
 const claudeHere = () => anthropic({ wanted: 'claude-x', maxTokens: 100, apiKey: CLAUDE_KEY, baseURL: `http://127.0.0.1:${fakeClaude.server.address().port}` });
 const posts = () => fakeClaude.seen.filter((x) => x.method === 'POST').length;
@@ -383,6 +397,21 @@ test('Anthropic: an answer that does not come is given up on after the wait, and
       setTimeout(() => cancel.abort(), 300);
       assert.equal(await failure(c.ask({ ...question, timeoutMs: 5000, onProgress, cancel: cancel.signal })), 'The question was cancelled.');
     }
+  } finally { claude.hang = ''; }
+});
+
+test('Anthropic: a status check that gets no answer gives up after its wait, and checks at the same time share one request', { timeout: 20000 }, async () => {
+  const c = anthropic({ wanted: 'claude-x', maxTokens: 100, apiKey: CLAUDE_KEY, baseURL: `http://127.0.0.1:${fakeClaude.server.address().port}`, checkMs: 500 });
+  const checks = () => fakeClaude.seen.filter((x) => x.method === 'GET' && x.url.startsWith('/v1/models/claude-x')).length;
+  claude.hang = 'check';
+  try {
+    const before = checks(), t0 = Date.now();
+    const said = await Promise.all([1, 2, 3].map(() => failure(c.model())));
+    assert.deepEqual(said, Array(3).fill('Anthropic took too long to answer.'));
+    assert.ok(Date.now() - t0 < 1500, `gave up after ${Date.now() - t0} ms`);
+    assert.equal(checks() - before, 1, 'one request for the three, and not tried again');
+    assert.equal(await failure(c.model()), 'Anthropic took too long to answer.', 'the next poll right after');
+    assert.equal(checks() - before, 1, 'is told the same without a new request');
   } finally { claude.hang = ''; }
 });
 

@@ -28,13 +28,21 @@ import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, 
 
 const MINUTE = 60000;
 
-/** Remember a successful check for a minute, so a cloud service isn't asked on every status poll. */
-function remembered(check) {
-  let value = null, at = 0;
+/** Remember a check, so a cloud service isn't asked on every status poll: a success for a
+ *  minute, a failure for half that (a wrong key or a blocked network would otherwise be tried
+ *  again every few seconds; a fixed key is checked at once, as saving the settings starts
+ *  afresh). Callers who ask while a check is under way wait for that one, not a new one. */
+function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
+  let value = null, error = null, at = 0, pending = null;
   return async () => {
-    if (value && Date.now() - at < MINUTE) return value;
-    value = await check(); at = Date.now();
-    return value;
+    if (value && Date.now() - at < okMs) return value;
+    if (error && Date.now() - at < failMs) throw error;
+    pending ??= (async () => {
+      try { value = await check(); error = null; return value; }
+      catch (e) { value = null; error = e; throw e; }
+      finally { at = Date.now(); pending = null; }
+    })();
+    return pending;
   };
 }
 
@@ -394,7 +402,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
-export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
+//   checkMs: the longest wait for the status check (the model is there, the key is accepted)
+export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkMs = 15000 }) {
   const name = 'Anthropic';
   const id = wanted || 'claude-opus-5-5';
   let sdk = null, client = null;
@@ -438,7 +447,14 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
 
   const model = remembered(async () => {
     await start();
-    try { await client.models.retrieve(id); } catch (e) { throw explain(e); }      // checks the key and the model; costs nothing
+    // Checks the key and the model; costs nothing. Bounded and tried once, like OpenAI's check:
+    // the screens ask every few seconds, and a network that swallows the request would
+    // otherwise keep each check open for minutes, with the SDK's retries on top.
+    let m;
+    try { m = await client.models.retrieve(id, {}, { timeout: checkMs, maxRetries: 0 }); } catch (e) { throw explain(e); }
+    // A retired model is still listed, but every question naming it fails.
+    if (m?.lifecycle === 'retired') throw new Error(`Anthropic has retired "${id}". Choose another Claude model in Settings.`);
+    if (m?.lifecycle === 'deprecated') return { id, loaded: null, note: 'cloud: Anthropic; this model is being retired, choose another in Settings soon' };
     return { id, loaded: null, note: 'cloud: Anthropic' };
   });
 
@@ -447,7 +463,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
     await start();
     const found = [];
     try {
-      for await (const m of client.models.list({ limit: 100 }, { timeout: 20000 })) {
+      for await (const m of client.models.list({ limit: 100 }, { timeout: 20000, maxRetries: 0 })) {
         found.push(m);
         if (found.length >= 300) break;
       }
