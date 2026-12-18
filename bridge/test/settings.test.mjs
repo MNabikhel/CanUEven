@@ -8,9 +8,9 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settingsChanges, settingsView, saveSettings, readSettings, withoutSecrets } from '../settings.mjs';
+import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets } from '../settings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -393,6 +393,55 @@ test('the settings file: other lines are kept, a setting can be removed, values 
   saveSettings(f, { LLM_MODEL: 'new model', SHOW_THINKING: '1', PORT: '' });
   assert.equal(fs.readFileSync(f, 'utf8'), "# my notes\nLLM_MODEL='new model'\nSHOW_THINKING=1\n");
   assert.deepEqual(readSettings(f), { LLM_MODEL: 'new model', SHOW_THINKING: '1' });
+  fs.rmSync(f);
+});
+
+test('the settings file: a value with quote marks or backslashes reads back exactly, or is refused', () => {
+  // Node's reader has no escapes inside quote marks: a value it would read back as something
+  // else must not be saved, or Settings would say a key works while the file holds another.
+  const f = path.join(os.tmpdir(), `g2-settings-quotes-${process.pid}.env`);
+  const values = ['plain', "it's", 'say "hi"', `it's "x"`, "o'k\\", 'a#b', 'back`tick', 'a\\nb', "it's \\n", '$HOME', `all ' " and \``];
+  let refused = 0;
+  for (const value of values) {
+    const before = 'PROVIDER=openai\n';
+    fs.writeFileSync(f, before);
+    try { saveSettings(f, { LLM_MODEL: value }); } catch (e) {
+      assert.equal(e.status, 400, value);
+      assert.match(e.message, /can't be saved in the settings file/);
+      assert.equal(fs.readFileSync(f, 'utf8'), before, `${value}: the file is left as it was`);
+      refused++;
+      continue;
+    }
+    assert.deepEqual(readSettings(f), { PROVIDER: 'openai', LLM_MODEL: value }, value);
+  }
+  assert.equal(refused, 1, 'only the value holding all three quote marks is refused');
+  // the bridge itself loads the file with Node's own reader at start
+  for (const value of [`it's "x"`, "o'k\\"]) {
+    saveSettings(f, { LLM_MODEL: value });
+    const read = spawnSync(process.execPath, ['-e', 'process.loadEnvFile(process.argv[1]); process.stdout.write(process.env.LLM_MODEL)', f], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+    assert.equal(read.stdout, value);
+  }
+  fs.rmSync(f);
+});
+
+test('the settings file: one saved with a byte-order mark (Windows Notepad) loses no setting', () => {
+  const f = path.join(os.tmpdir(), `g2-settings-bom-${process.pid}.env`);
+  const name = `CANUEVEN_TEST_BOM_${process.pid}`;
+  fs.writeFileSync(f, `\uFEFF${name}=from-file\r\nPROVIDER=openai\r\nOWN_WINDOW=1\r\n`);
+  assert.deepEqual(readSettings(f), { [name]: 'from-file', PROVIDER: 'openai', OWN_WINDOW: '1' });
+  try {
+    delete process.env[name];
+    loadSettings(f);
+    assert.equal(process.env[name], 'from-file', 'the first line is read');
+    process.env[name] = 'set before';
+    loadSettings(f);
+    assert.equal(process.env[name], 'set before', 'what is already set wins');
+    loadSettings(`${f}.none`);                                            // no file yet: nothing happens
+  } finally { delete process.env[name]; }
+  saveSettings(f, { LLM_MODEL: 'x' });
+  const text = fs.readFileSync(f, 'utf8');
+  assert.equal(text.startsWith('\uFEFF'), false, 'the next save writes a clean file');
+  assert.deepEqual(readSettings(f), { [name]: 'from-file', PROVIDER: 'openai', OWN_WINDOW: '1', LLM_MODEL: 'x' });
   fs.rmSync(f);
 });
 

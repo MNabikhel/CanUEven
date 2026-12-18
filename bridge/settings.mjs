@@ -31,18 +31,41 @@ export function withoutSecrets(env = process.env) {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !KEPT_BACK.test(name)));
 }
 
+// The file as text. Windows Notepad and PowerShell can save it with a byte-order mark in
+// front, which Node's reader would take as part of the first setting's name.
+const readText = (file) => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+
 /** Load the settings file into the environment, without replacing what is already set there. */
 export function loadSettings(file) {
-  try { process.loadEnvFile(file); } catch { /* no settings saved yet: use the defaults */ }
+  let text;
+  try { text = readText(file); } catch { return; /* no settings saved yet: use the defaults */ }
+  for (const [name, value] of Object.entries(parseEnv(text))) if (!(name in process.env)) process.env[name] = value;
 }
 
-const quote = (v) => (/^[\w.:/@+=,-]*$/.test(v) ? v : v.includes("'") ? JSON.stringify(v) : `'${v}'`);
+// How a value is written so that it reads back exactly: Node's reader takes text between
+// quote marks as it is, with no escapes, so the quote mark used must not be in the value.
+// Inside double quotes it would also turn \n into a line break. null: it cannot be written.
+const quote = (v) => {
+  if (/^[\w.:/@+=,-]*$/.test(v)) return v;
+  if (!v.includes("'")) return `'${v}'`;
+  if (!/["\\]/.test(v)) return `"${v}"`;
+  if (!v.includes('`')) return `\`${v}\``;
+  return null;
+};
+const line = (name, value) => {
+  const text = `${name}=${quote(value)}`;
+  // A value that would read back as something else is refused, and the file is left as it was.
+  if (quote(value) === null || parseEnv(text)[name] !== value) {
+    throw Object.assign(new Error("That value has characters that can't be saved in the settings file. Check it and type or paste it again."), { status: 400 });
+  }
+  return text;
+};
 
 /** Change single settings in the file and leave every other line as it is.
  *  changes: { NAME: 'value' }; an empty value removes the line. Only this user may read the file. */
 export function saveSettings(file, changes) {
   let lines = [];
-  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch (e) {
+  try { lines = readText(file).split(/\r?\n/); } catch (e) {
     // Only a missing file is a first save: writing over a file that is there but could not be
     // read would throw away every key and setting in it.
     if (e.code !== 'ENOENT') throw Object.assign(new Error('The settings file could not be read, so nothing was changed. Check that this computer user may open it, then try again.'), { status: 500 });
@@ -53,9 +76,9 @@ export function saveSettings(file, changes) {
     // the first one takes the new value and the others go.
     const match = new RegExp(`^\\s*(export\\s+)?${name}\\s*=`);
     const at = lines.findIndex((l) => match.test(l));
-    if (value && at >= 0) lines[at] = `${name}=${quote(value)}`;
+    if (value && at >= 0) lines[at] = line(name, value);
     lines = lines.filter((l, i) => (value && i === at) || !match.test(l));
-    if (value && at < 0) lines.push(`${name}=${quote(value)}`);
+    if (value && at < 0) lines.push(line(name, value));
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.new`;
@@ -66,7 +89,7 @@ export function saveSettings(file, changes) {
 
 /** What the file holds now (for tests and tools). */
 export function readSettings(file) {
-  try { return parseEnv(fs.readFileSync(file, 'utf8')); } catch { return {}; }
+  try { return parseEnv(readText(file)); } catch { return {}; }
 }
 
 // ---- the choices on the Settings screen ---------------------------------------------
