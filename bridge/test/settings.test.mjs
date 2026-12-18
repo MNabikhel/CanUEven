@@ -364,6 +364,32 @@ test('the settings file: one that cannot be read is left alone, and a missing on
   fs.rmSync(f);
 });
 
+test('every setting the bridge reads is explained in .env.example, and nothing there is unused', () => {
+  const bridge = path.join(here, '..');
+  // Read only from the environment, by the start files or the checks: not for a person to set in .env.
+  const INTERNAL = new Set([
+    'APP_WINDOW', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED',
+    'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
+    'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'UPDATE_TEST_SOURCE',
+  ]);
+  const files = [
+    ...fs.readdirSync(bridge).filter((f) => f.endsWith('.mjs')),
+    ...fs.readdirSync(path.join(bridge, 'app')).filter((f) => /\.(mjs|cjs)$/.test(f)).map((f) => path.join('app', f)),
+  ];
+  const readBy = new Map();
+  for (const f of files) {
+    for (const m of fs.readFileSync(path.join(bridge, f), 'utf8').matchAll(/\benv(?:\.([A-Z][A-Z0-9_]*)|\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\])/g)) {
+      const name = m[1] || m[2];
+      if (!readBy.has(name)) readBy.set(name, f);
+    }
+  }
+  const documented = new Set([...fs.readFileSync(path.join(bridge, '.env.example'), 'utf8').matchAll(/^#?([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]));
+  const missing = [...readBy].filter(([name]) => !documented.has(name) && !INTERNAL.has(name)).map(([name, f]) => `${name} (read in ${f})`);
+  assert.deepEqual(missing, [], 'add these to .env.example, or to the internal list here if a person never sets them');
+  const unused = [...documented].filter((name) => !readBy.has(name));
+  assert.deepEqual(unused, [], '.env.example explains settings nothing reads');
+});
+
 test('what the screen may change is a short, checked list', () => {
   const { changes } = settingsChanges({ provider: 'lmstudio', model: 'm', PORT: '1', LLM_URL: 'https://evil.example/v1', ALLOW_REMOTE: '1', BRIDGE_TOKEN: 'x', SYSTEM: 'x' }, {});
   assert.deepEqual(Object.keys(changes).sort(), ['LLM_MODEL', 'PROVIDER'], 'where the model server is, the bridge key and the safety switches are not on the list');
