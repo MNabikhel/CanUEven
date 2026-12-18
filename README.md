@@ -7,6 +7,12 @@ unless you switch that on yourself.
 Tap the touchpad on the glasses, ask in English or Mandarin, tap again. The answer
 appears on the display.
 
+You need a Mac or Windows PC that can run LM Studio, Even Realities G2 glasses, and a
+phone with the Even app. **Not yet tried on real glasses:** it was tested with Even's
+simulator on Linux; see [What was tested, and what was not](#what-was-tested-and-what-was-not).
+The Even app on the phone carries the questions and answers, and what it sends to Even
+Realities is not documented: see [Privacy and security](#privacy-and-security).
+
 ![The CanUEven app on the computer: what is running, and the code the phone scans](docs/app-home.png)
 
 ## Contents
