@@ -144,8 +144,11 @@ let workIqError = '';                      // why the last question could not us
 const forgetting = makeForgetting(forgetAll);
 // Reset, the idle time, switching Work IQ and choosing another model all forget the same
 // things: the conversation, and Work IQ's last error, which can quote the question and what
-// Work IQ found
-function forgetAll() { history = []; workIqError = ''; forgetting.stop(); }
+// Work IQ found. forgotten counts how often that happened, so that a question that was already
+// running does not write Work IQ's error back afterwards (the conversation it writes to is
+// the old list already, and the idle timer it starts again only forgets once more).
+let forgotten = 0;
+function forgetAll() { history = []; workIqError = ''; forgotten++; forgetting.stop(); }
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -173,6 +176,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   // Refused before the timer is touched, so the one set by the last answer still runs.
   if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', usedWorkIq: false, refused: true };
   forgetting.busy();                                                      // no timer forgets the conversation while it is in use
+  const era = forgotten;
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
   const talk = history;
@@ -201,7 +205,10 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length) };
   } catch (e) {
     talk.pop();                                                           // don't keep a question that got no answer
-    if (workIq && !cancel?.aborted) workIqError = e.message;
+    // Not after Reset, the Work IQ switch or another model: what they forgot stays forgotten.
+    // A question under way when Work IQ was switched off ends here too, with a plain sentence
+    // for the wearer from mcp.mjs and no answer from Work IQ, and leaves no note on Home.
+    if (workIq && !cancel?.aborted && era === forgotten) workIqError = e.message;
     throw e;
   } finally {
     lastUsed = Date.now();                                                // the idle time counts from the end of the answer

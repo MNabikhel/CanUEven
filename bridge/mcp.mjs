@@ -10,6 +10,9 @@ import { withoutSecrets } from './settings.mjs';
 
 const viaShells = new WeakMap();             // started process -> whether it runs under the Windows shell
 const stopping = new Set();                  // programs told to stop, still within their half second
+// What a question that was still running is told when its program was stopped: Work IQ was
+// switched off, or another program was chosen, in Settings.
+const STOPPED = 'Work IQ was switched off or changed in Settings while this question was being answered. Ask the question again.';
 
 // On Windows a program started through the shell runs under cmd.exe, and killing cmd.exe
 // leaves npx and Work IQ itself running: there the whole tree of our own child is ended.
@@ -45,7 +48,7 @@ export function shellLine(command) {
 /** command: [program, ...arguments]. Nothing is started until the first use.
  *  Returns { tools({ signal }), call(name, args, { timeoutMs, signal, onNote }), stop({ now }), running() }. */
 export function toolProgram(command, { startMs = 300000, env = process.env } = {}) {
-  let child = null, starting = null, listed = null, nextId = 1, lastWords = '';
+  let child = null, starting = null, listed = null, nextId = 1, lastWords = '', closed = false;
   const waiting = new Map();                 // request id -> { resolve, reject, onNote }
   const shown = command.join(' ');
 
@@ -71,7 +74,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
 
   function request(method, params, { timeoutMs = 60000, signal = null, onNote = null } = {}) {
     return new Promise((resolve, reject) => {
-      if (!child) return reject(new Error('The Work IQ program is not running.'));
+      if (!child) return reject(new Error(closed ? STOPPED : 'The Work IQ program is not running.'));
       const id = nextId++, token = `p${id}`;
       const done = (settle) => (value) => { clearTimeout(timer); signal?.removeEventListener('abort', gone); waiting.delete(id); settle(value); };
       const gone = () => { write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: id } }); done(reject)(new Error('The question was cancelled.')); };
@@ -90,6 +93,10 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
   }
 
   function start() {
+    // Once stopped, never started again. A question that was waiting for the model when Work IQ
+    // was switched off still holds this object: starting a new program for it would ask
+    // Microsoft 365 after all, and nobody would ever stop that program.
+    if (closed) return Promise.reject(new Error(STOPPED));
     if (child) return Promise.resolve();
     if (starting) return starting;
     starting = (async () => {
@@ -174,7 +181,9 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
       const text = (r?.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n').trim();
       return { text, failed: r?.isError === true };
     },
-    stop: ({ now = false } = {}) => { failAll(new Error('The Work IQ program was stopped.')); stopNow(child, { now }); },
+    /** For good: a later call or start fails at once. A start under way is stopped too (its
+     *  process is already this object's child). A new toolProgram is made when one is needed again. */
+    stop: ({ now = false } = {}) => { closed = true; failAll(new Error(STOPPED)); stopNow(child, { now }); },
     running: () => Boolean(child),
     shown,
   };

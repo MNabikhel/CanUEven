@@ -220,6 +220,36 @@ test('a start that took too long is not cancelled: the program is stopped instea
   assert.equal(program.running(), false);
 });
 
+test('a stopped program is never started again, not even for a question that was under way', async () => {
+  const { program, calls } = standIn('stubborn');
+  await program.tools();
+  program.stop();
+  await assert.rejects(program.call('ask', { question: 'x' }), /switched off or changed in Settings.*Ask the question again/);
+  await assert.rejects(program.tools(), /switched off/);
+  assert.equal(program.running(), false);
+  // and a stop while it is still starting does not leave that process behind
+  const starting = standIn('stubborn');
+  const listing = starting.program.tools();
+  starting.program.stop();
+  await assert.rejects(listing, /switched off/);
+  await assert.rejects(starting.program.call('ask', { question: 'x' }), /switched off/);
+  let pids = [];
+  for (let i = 0; i < 40; i++) {
+    pids = [...calls(), ...starting.calls()].filter((l) => l.startsWith('PID ')).map((l) => Number(l.slice(4)));
+    if (pids.length === 2 && !pids.some((pid) => stillRunning(pid))) break;
+    await sleep(50);
+  }
+  try {
+    // The one stopped while starting may be ended before it writes its line on a busy computer.
+    assert.equal(calls().filter((l) => l.startsWith('PID ')).length, 1, 'the first program was started once, and never again');
+    assert.ok(starting.calls().filter((l) => l.startsWith('PID ')).length <= 1, 'the second program was never started again');
+    assert.deepEqual(pids.filter((pid) => stillRunning(pid)), [], 'neither is left running');
+    assert.ok([...calls(), ...starting.calls()].every((l) => !l.startsWith('CALL')), 'Work IQ was asked nothing');
+  } finally {
+    for (const pid of pids) try { process.kill(pid); } catch { /* gone, as it should be */ }
+  }
+});
+
 // ---- the rules, between the model and the program ------------------------------------------
 test('the model is told about "ask" only, with only a question to fill in', async () => {
   const { program } = standIn();
@@ -577,6 +607,35 @@ test('the bridge: what Work IQ said when it failed is shown only on this compute
   assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /Work IQ could not answer/);
 });
 
+// A question the model holds until the test lets it go; it starts once the model has it.
+async function held(b, question) {
+  let letGo;
+  lm.hold = new Promise((resolve) => { letGo = resolve; });
+  const asking = ask(b.port, question);
+  for (let i = 0; i < 100 && !lm.asked.length; i++) await sleep(20);
+  assert.ok(lm.asked.length, 'the model has the question');
+  return { asking, letGo: () => { letGo(); lm.hold = null; } };
+}
+
+for (const [what, forget] of [
+  ['Reset', (b) => request(b.port, 'POST', 'reset')],
+  ['choosing another model', (b) => request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', model: 'qwen/qwen3-1.7b', workIq: true, workIqOk: true, workIqVia: 'program' }) })],
+]) {
+  test(`the bridge: a Work IQ question that fails after ${what} does not bring what Work IQ said back to Home`, async () => {
+    reset();
+    const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
+    const q = await held(b, 'slow: when is my next meeting?');
+    try {
+      const done = await forget(b);
+      assert.equal(done.status, 200, done.text);
+    } finally { q.letGo(); }
+    assert.notEqual((await q.asking).status, 200, 'Work IQ failed, and quoted the question');
+    const h = await request(b.port, 'GET', 'health');
+    assert.equal(h.json.workIq.error, undefined);
+    assert.doesNotMatch(h.text, /next meeting|Falcon/i);
+  });
+}
+
 test('Settings: the program is tried before anything is saved, and switching off stops it', async () => {
   reset();
   const refused = await startBridge({}, 'eula');
@@ -600,6 +659,38 @@ test('Settings: the program is tried before anything is saved, and switching off
   assert.equal(off.status, 200);
   assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, 'Paris.', 'with it off, the model answers alone and is offered no tool');
   assert.equal(lm.asked.at(-1).tools, undefined);
+});
+
+test('Settings: switching off also stops Work IQ for a question that is already under way', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'stubborn');
+  const q = await held(b, 'slow: when is my next meeting?');
+  try {
+    const off = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: false }) });
+    assert.equal(off.status, 200, off.text);
+  } finally { q.letGo(); }
+  const r = await q.asking;
+  assert.doesNotMatch(r.text, /from Work IQ|Budget review|Dana/, 'no answer from Work IQ');
+  assert.match(r.text, /Work IQ was switched off or changed in Settings while this question was being answered\. Ask the question again\./);
+  assert.deepEqual(b.calls().filter((l) => l.startsWith('CALL')), [], 'Work IQ was asked nothing');
+  assert.equal(b.calls().filter((l) => l.startsWith('PID ')).length, 1, 'and it was not started again');
+  assert.deepEqual((await request(b.port, 'GET', 'health')).json.workIq, { on: false });
+
+  // switched on again, the next question is answered through Work IQ
+  const on = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }) });
+  assert.equal(on.status, 200, on.text);
+  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
+  const pids = b.calls().filter((l) => l.startsWith('PID ')).map((l) => Number(l.slice(4)));
+  assert.equal(pids.length, 2, 'a new program was started for it');
+  try {
+    if (process.platform !== 'win32') {                                  // see "quitting the bridge" below
+      b.child.kill('SIGTERM');
+      for (let i = 0; i < 100 && pids.some((pid) => stillRunning(pid)); i++) await sleep(100);
+      assert.deepEqual(pids.filter((pid) => stillRunning(pid)), [], 'no program is left running after the bridge');
+    }
+  } finally {
+    for (const pid of pids) try { process.kill(pid); } catch { /* gone, as it should be */ }
+  }
 });
 
 test('quitting the bridge stops the program, even one that does not stop by itself', { skip: process.platform === 'win32' && 'Windows ends a process without running its exit handlers, so this way of stopping it says nothing there' }, async () => {
