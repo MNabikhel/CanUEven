@@ -12,6 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+// The bash that mac-start.command's first line names, where this computer has it. On a Mac
+// that is macOS's own bash 3.2, also when a newer bash comes first on the PATH.
+const bash = fs.existsSync('/bin/bash') ? '/bin/bash' : 'bash';
 
 test('Windows: a Node.js that is still too old after a failed fetch stops the start before the app parts are downloaded', () => {
   const lines = read('windows-start.bat').split(/\r?\n/);
@@ -145,18 +148,20 @@ test('Mac start file: a bash script that macOS\'s own bash 3.2 and BSD tools can
   assert.match(macProblems('a=1\nb=${a,,}\n')[0], /^line 2 /);
   if (process.platform === 'win32') return;                               // no bash, and no file modes
   assert.ok(fs.statSync(file).mode & 0o100, 'mac-start.command can be run (its owner execute bit is set)');
-  const syntax = spawnSync('bash', ['-n', file], { encoding: 'utf8' });
+  const syntax = spawnSync(bash, ['-n', file], { encoding: 'utf8' });
   if (syntax.error) return;                                               // no bash on this computer
   assert.equal(syntax.status, 0, `bash finds no syntax error in mac-start.command:\n${syntax.stderr}`);
 });
 
-// The Mac file can be run here: bash is the same, and its Linux x64 branch fetches Node.js
-// the way the Mac branches do. Stand-ins replace curl, npm and an old Node.js, so nothing is
+// The Mac file is run here, by this computer's own bash and tools, through the branch of the
+// file that fits this computer: a Mac's, or the Linux x64 one, which fetches Node.js the way
+// the Mac branches do. Stand-ins replace curl, npm and an old Node.js, so nothing is
 // downloaded. The Windows file has no cmd.exe here and is only checked as text above.
-const canRunMac = process.platform === 'linux' && process.arch === 'x64' && spawnSync('bash', ['--version']).status === 0;
+const macBranch = { 'darwin-arm64': 'Darwin-arm64', 'darwin-x64': 'Darwin-x86_64', 'linux-x64': 'Linux-x86_64' }[`${process.platform}-${process.arch}`];
+const canRunMac = Boolean(macBranch) && spawnSync(bash, ['--version']).status === 0;
 test(canRunMac
   ? 'Mac start file run with stand-ins (Windows file only checked as text): fetches once, fetches again after a broken or wrong download, stops when offline'
-  : 'Mac start file run with stand-ins: Linux x64 only', { skip: !canRunMac }, async () => {
+  : 'Mac start file run with stand-ins: only on a Mac or on Linux x64, with bash', { skip: !canRunMac }, async () => {
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'canueven-start-'));
   try {
     // A folder name with a space, brackets, an accent, an ampersand, a quote and a "!".
@@ -173,18 +178,19 @@ test(canRunMac
     const mac = read('mac-start.command');
     const version = mac.match(/^NODE_VERSION=(v\S+)$/m)[1];
     const deps = mac.match(/^DEPS=(\d+)/m)[1];
-    const pack = path.join(tmp, 'pack', `node-${version}-linux-x64`);
+    const pack = path.join(tmp, 'pack', `node-${version}-${process.platform}-${process.arch}`);
     fs.mkdirSync(path.join(pack, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(pack, 'bin', 'node'),
       `#!/bin/sh\necho "node $*" >> "$STUB_LOG"\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
     const tarball = path.join(tmp, 'node.tar.gz');
-    execFileSync('tar', ['-czf', tarball, '-C', path.dirname(pack), path.basename(pack)]);
+    // COPYFILE_DISABLE: a Mac's tar otherwise packs a second "._" entry beside a file that has extra attributes
+    execFileSync('tar', ['-czf', tarball, '-C', path.dirname(pack), path.basename(pack)], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
     const sum = crypto.createHash('sha256').update(fs.readFileSync(tarball)).digest('hex');
 
-    // Only the Linux x64 checksum is changed in the copy; if that line changes shape, say so.
-    const linuxSum = /^(\s*Linux-x86_64\)[^\n]*\bsum=)[0-9a-f]{64}/gm;
-    assert.equal(mac.match(linuxSum)?.length, 1, 'the Linux x64 line of mac-start.command is where this check expects it');
-    fs.writeFileSync(path.join(dir, 'mac-start.command'), mac.replace(linuxSum, `$1${sum}`));
+    // Only this computer's checksum is changed in the copy; if that line changes shape, say so.
+    const ownSum = new RegExp(`^(\\s*${macBranch}\\)[^\\n]*\\bsum=)[0-9a-f]{64}`, 'gm');
+    assert.equal(mac.match(ownSum)?.length, 1, `the ${macBranch} line of mac-start.command is where this check expects it`);
+    fs.writeFileSync(path.join(dir, 'mac-start.command'), mac.replace(ownSum, `$1${sum}`));
 
     // An old Node.js comes first on the PATH, whatever this machine has.
     sh('node', 'echo "old-node $*" >> "$STUB_LOG"\n[ "$1" = --version ] && { echo v18.19.0; exit 0; }\nexit 1');
@@ -200,7 +206,7 @@ test(canRunMac
 
     const run = (extra = {}) => {
       fs.writeFileSync(log, '');
-      const r = spawnSync('bash', ['mac-start.command'], {
+      const r = spawnSync(bash, ['mac-start.command'], {
         cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], timeout: 20000, encoding: 'utf8',
         env: { ...process.env, PATH: `${stubs}${path.delimiter}${process.env.PATH}`, HOME: tmp, STUB_LOG: log, TARBALL: tarball, ...extra },
       });
