@@ -31,8 +31,8 @@
 <p id="cloud" hidden></p>
 
 <p id="st">Starting...</p>
-<div class="row"><input type="text" id="q" placeholder="Type a question" autocomplete="off"><button id="s">Ask</button></div>
-<div class="row" id="talk-row"><button id="b">Talk (tap again to send)</button></div>
+<div class="row"><input type="text" id="q" placeholder="Type a question" aria-label="Your question" enterkeyhint="send" autocomplete="off"><button id="s">Ask</button></div>
+<div class="row" id="talk-row"><button id="b" aria-pressed="false">Talk (tap again to send)</button></div>
 <small id="hint">On the glasses: tap the touchpad to talk, tap again to send, double tap to exit. This box mirrors the glasses display:</small>
 <pre id="lens"></pre>
 <p id="say" role="status" aria-live="polite" class="sr-only"></p>
@@ -44,7 +44,17 @@ const $ = (id) => document.getElementById(id);
 const st = (text, tag = text) => { $('st').textContent = text; console.log('[app]', tag); };
 // Read out by a screen reader. Written only when a turn has ended, never while an answer streams
 // in (that would be read out every half second). Emptied first, so the same answer twice is read twice.
-const say = (text) => { const el = $('say'); el.textContent = ''; el.textContent = text; };
+const say = (text) => { const el = $('say'); el.textContent = ''; el.textContent = text; markChinese(el, text); };
+// The page is in English. Text that is mostly Chinese is marked as Chinese, so that a screen
+// reader uses a Chinese voice and the phone draws Chinese, not Japanese, forms of the characters.
+// Mostly, not any: an English answer that names one Chinese place stays English. Japanese and
+// Korean also use these characters, so text with kana or Hangul in it is not marked.
+const markChinese = (el, text) => {
+  const han = (text.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length;
+  const latin = (text.match(/[A-Za-z]/g) || []).length;
+  if (han > latin && !/[\u3040-\u30ff\uac00-\ud7a3]/.test(text)) el.setAttribute('lang', 'zh');
+  else el.removeAttribute('lang');
+};
 // The answer box is marked busy while an answer streams into it, so it is not read out half-done.
 const lensBusy = (on) => (on ? $('lens').setAttribute('aria-busy', 'true') : $('lens').removeAttribute('aria-busy'));
 const check = (id, ok, text) => { const el = $(id); el.className = ok ? 'ok' : 'bad'; el.textContent = text; };
@@ -199,6 +209,7 @@ async function startGlasses() {
 const inSimulator = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
 async function show(content) {
   $('lens').textContent = content;
+  markChinese($('lens'), content);
   if (!glasses) return;
   const ok = await bridge.textContainerUpgrade({ ...TEXT, content: fit(glassesText(content)) }).catch(() => false);
   // The display holds questions and answers: on a phone only their length goes to the console.
@@ -252,11 +263,18 @@ let listening = false, busy = false, chunks = [], bytes = 0, listenTimer = null;
 // moment (a double tap, the app closing or leaving the foreground) calls the start off.
 let starting = false, micGen = 0;
 let touched = false;                       // the person has tapped or asked since the page opened
+// While a question is on its way, the Ask button is greyed out: a second press would do nothing.
+const working = (on) => { busy = on; lensBusy(on); $('s').disabled = on; };
+// The Talk button says whether the microphone is on, also to a screen reader.
+const talkButton = (on) => {
+  $('b').setAttribute('aria-pressed', String(on));
+  $('b').textContent = on ? 'Listening. Tap to send' : 'Talk (tap again to send)';
+};
 
 async function stopMic() {
   micGen++;
   clearTimeout(listenTimer);
-  listening = false;
+  listening = false; talkButton(false);
   if (glasses) await bridge.audioControl(false).catch(() => false);
 }
 
@@ -291,39 +309,40 @@ async function toggle() {
       await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again.");
       say(why); return st(why, 'microphone did not start');
     }
-    listening = true;
+    listening = true; talkButton(true);
     clearTimeout(listenTimer);
     listenTimer = setTimeout(timeUp, MAX_LISTEN_MS);
     st('Listening. Tap again to send.', 'listening'); await show('Listening...\nTap to send.');
     return;
   }
-  busy = true; lensBusy(true);
-  await stopMic();
-  const pcm = new Uint8Array(bytes); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
-  chunks = [];
-  st('Sending your question...', `sending ${(bytes / 32000).toFixed(1)} s of audio`); await show('Thinking...');
+  working(true);
   try {
+    await stopMic();
+    const pcm = new Uint8Array(bytes); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
+    chunks = [];
+    st('Sending your question...', `sending ${(bytes / 32000).toFixed(1)} s of audio`); await show('Thinking...');
     const r = await ask('ask-audio', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
     // in the simulator, after a double tap, the "closed" screen stays until a tap opens the app again
     const text = r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`;
     if (!closed) { await show(text); say(text); }
     st('Answered.', 'answered');
   } catch (e) { if (!closed) { await show(`${e.message}\nTap to try again.`); say(e.message); } st(e.message, 'error: ' + e.message); }
-  busy = false; lensBusy(false);
+  finally { working(false); }              // never left greyed out, whatever went wrong
 }
 
 async function askText(text) {
   touched = true;
   text = String(text || '').trim();
   if (!text || busy) return;
-  busy = true; lensBusy(true); st('Asking the model...', 'asking'); await show('Thinking...');
+  working(true); st('Asking the model...', 'asking');
   try {
+    await show('Thinking...');
     const r = await ask('ask-text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }, text);
     // the person typed the question: only the answer is read out
     if (!closed) { await show(`Q: ${text}\n\n${r.reply}`); say(r.reply); }
     st('Answered.', 'answered');
   } catch (e) { if (!closed) { await show(e.message); say(e.message); } st(e.message, 'error: ' + e.message); }
-  busy = false; lensBusy(false);
+  finally { working(false); }
 }
 
 // A double tap leaves the app, as in any app for the glasses. The glasses ask "exit?" first

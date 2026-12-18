@@ -584,6 +584,91 @@ test('phone: while an answer streams in, the answer box is busy and nothing is r
   assert.equal(r.elements.lens.attributes['aria-busy'], undefined);
 });
 
+test('phone: the question box has a name for a screen reader and a Send key on the phone keyboard', () => {
+  const box = html.match(/<input [^>]*id="q"[^>]*>/)?.[0] ?? '';
+  assert.match(box, /aria-label="Your question"/);
+  assert.match(box, /enterkeyhint="send"/);
+  assert.match(box, /placeholder="Type a question"/, 'the hint in the box stays');
+  assert.match(html.match(/<button id="b"[^>]*>/)?.[0] ?? '', /aria-pressed="false"/, 'the Talk button starts as not listening');
+});
+
+test('phone: the Talk button says when it is listening, and stops saying so however the listening ends', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      const b = document.getElementById('b');
+      const expect = (pressed, text, when) => {
+        if (b.attributes['aria-pressed'] !== pressed || b.textContent !== text) throw new Error(`${when}: ${b.attributes['aria-pressed']} ${JSON.stringify(b.textContent)}`);
+      };
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      expect('true', 'Listening. Tap to send', 'listening');
+      page.audio([1, 2, 3]);
+      page.tap();                                           // sent
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+      expect('false', 'Talk (tap again to send)', 'after sending');
+      page.tap();
+      await page.until('listening again', () => page.drawn().filter((t) => t.startsWith('Listening')).length === 2);
+      expect('true', 'Listening. Tap to send', 'listening again');
+      page.doubleTap();                                     // thrown away
+      await page.until('asked to close', () => page.calls('shutDownPageContainer').length > 0);
+      expect('false', 'Talk (tap again to send)', 'after a double tap');
+    },
+  });
+  assert.equal(r.elements.b.attributes['aria-pressed'], 'false');
+});
+
+test('phone: the Ask button is greyed out while a question is on its way, and comes back after an answer or a problem', async () => {
+  const whileAsking = `async (page) => {
+    const s = document.getElementById('s');
+    window.askText('what is two plus two');
+    await page.wait(50);
+    if (s.disabled !== true) throw new Error('Ask can still be pressed while the question is on its way');
+    await page.until('the end', () => !document.getElementById('st').textContent.startsWith('Asking'));
+  }`;
+  const answered = await runPage({ evenApp: false, askDelayMs: 300, steps: whileAsking });
+  assert.equal(answered.elements.st.textContent, 'Answered.');
+  assert.equal(answered.elements.s.disabled, false);
+  const failed = await runPage({ evenApp: false, ask: 'hang', askMs: 300, steps: whileAsking });
+  assert.equal(failed.elements.st.textContent, TOO_SLOW);
+  assert.equal(failed.elements.s.disabled, false);
+  // a spoken question greys it out too
+  const spoken = await runPage({
+    askDelayMs: 300,
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.tap();
+      await page.until('thinking', () => page.drawn().includes('Thinking...'));
+      if (document.getElementById('s').disabled !== true) throw new Error('Ask can still be pressed while a spoken question is on its way');
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.equal(spoken.elements.s.disabled, false);
+});
+
+test('phone: an answer mostly in Chinese is marked as Chinese, so a screen reader reads it with a Chinese voice', async () => {
+  const lang = (r) => [r.elements.lens.attributes.lang, r.elements.say.attributes.lang];
+  const chinese = await runPage({ evenApp: false, reply: '北京是中国的首都。', steps: typed('中国的首都是哪里') });
+  assert.deepEqual(lang(chinese), ['zh', 'zh']);
+  // an English answer that names one Chinese place stays English
+  const english = await runPage({ evenApp: false, reply: 'Beijing (北京) is the capital.', steps: typed('what is the capital of China') });
+  assert.deepEqual(lang(english), [undefined, undefined]);
+  // Japanese shares the characters, but is not Chinese
+  const japanese = await runPage({ evenApp: false, reply: '東京は日本の首都です。', steps: typed('日本の首都は') });
+  assert.deepEqual(lang(japanese), [undefined, undefined]);
+  // an English answer after a Chinese one is no longer marked
+  const after = await runPage({
+    evenApp: false,
+    steps: `async (page) => {
+      await window.askText('中国的首都是哪里');
+      if (document.getElementById('lens').attributes.lang !== 'zh') throw new Error('not marked as Chinese');
+      await window.askText('what is two plus two');
+    }`,
+  });
+  assert.equal(after.elements.lens.textContent, 'Q: what is two plus two\n\nFour.');
+  assert.deepEqual(lang(after), [undefined, undefined]);
+});
+
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
 const CANT_REACH = "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?";
 const voiceQuestion = async (page) => {
