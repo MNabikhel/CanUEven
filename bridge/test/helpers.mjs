@@ -1,6 +1,6 @@
 // Small helpers shared by the check files.
 //
-// A note on time: the 60-second limit in the "test" script of package.json (--test-timeout)
+// A note on time: the 180-second limit in the "test" script of package.json (--test-timeout)
 // holds for each check file as a whole as well as for each check in it. A file that comes
 // close to it fails on a slower or busier computer although nothing is wrong, and then the
 // whole file is reported as cancelled. Keep every file far below it: pages or programs that
