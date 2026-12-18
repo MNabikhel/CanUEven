@@ -684,11 +684,16 @@ test('glasses: a clock set back while the microphone starts does not stretch the
       page.tap();
       await page.until('the microphone asked to start', () => page.calls('audioControl').length > 0);
       Date.now = () => clock() - 60000;                     // the phone's clock is put back a minute
+      await page.wait(600);                                 // and the start takes most of the time limit
       page.releaseMic();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
       Date.now = clock;
-      // about a second; a page that believed the clock would keep the microphone on a minute longer
+      const on = performance.now();
+      // About 400 ms are left of the second. A page that believed the clock would keep the microphone on a
+      // minute longer; one that only refused to count backwards would give it a whole second from here.
       await page.until('the microphone off by itself', () => page.calls('audioControl').some((c) => !c.data.isOpen));
+      const offAfterMs = performance.now() - on;
+      if (offAfterMs > 800) throw new Error(`the microphone went off ${Math.round(offAfterMs)} ms after it said it was on: the time its start took was not counted`);
       await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
     },
   });
