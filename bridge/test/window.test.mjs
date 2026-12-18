@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { NOTE_NAME, programOnDisk, programPath, partsHere, windowChoice, windowPlan, windowView, plainReason, fetchProgram,
-  rememberNoWindow, noted, noteReason, forgetNoWindow } from '../app/window.mjs';
+  rememberNoWindow, noted, noteReason, forgetNoWindow, windowNodeProblem } from '../app/window.mjs';
 
 const fixture = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-electron', 'install.js');
 
@@ -71,9 +71,34 @@ test('a failed download is told in one plain line, without the technical dump', 
   assert.equal(plainReason('Error: ENOSPC: no space left on device, write'), 'the disk is full');
   assert.equal(plainReason('RangeError: Something nobody expected\n    at somewhere (x.js:1:1)'), 'Something nobody expected');
   assert.equal(plainReason(''), 'no reason was given');
+  assert.equal(plainReason('TypeError [ERR_INVALID_ARG_TYPE]: bad'), 'bad', 'the error code in brackets goes too');
   for (const said of ['HTTPError: Response code 403 (Forbidden) for https://example.invalid/e.zip\n    at x (y.js:1:1)', 'RangeError: Odd\n    at somewhere (x.js:1:1)']) {
     assert.doesNotMatch(plainReason(said), /\n|\bat \w|https?:/, 'no stack and no address');
   }
+});
+
+test('an older Node.js that cannot run the fetching parts is named as the reason, not a folder path', () => {
+  const said = plainReason('Error [ERR_REQUIRE_ESM]: require() of ES Module /x/y/index.js from /x/install.js not supported.\n    at Object.<anonymous> (/x/install.js:3:1)');
+  assert.equal(said, "this computer's Node.js is too old for it");
+  assert.doesNotMatch(said, /\/x\//);
+});
+
+test('the window needs the Node.js its fetching parts ask for, read from package-lock.json', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-node-'));
+  fs.writeFileSync(path.join(base, 'package-lock.json'), JSON.stringify({ packages: {
+    'node_modules/electron': { engines: { node: '>= 22.12.0' } }, 'node_modules/@electron/get': { engines: { node: '>=22.12.0' } } } }));
+  for (const version of ['20.17.0', '20.19.0', '22.11.0']) {
+    assert.equal(windowNodeProblem({ base, version }), `it needs Node.js 22.12 or newer, and this computer has ${version}`);
+  }
+  for (const version of ['22.12.0', '22.23.5', '24.0.0']) assert.equal(windowNodeProblem({ base, version }), '', version);
+  fs.writeFileSync(path.join(base, 'package-lock.json'), JSON.stringify({ packages: {
+    'node_modules/electron': { engines: { node: '>= 22.12.0' } }, 'node_modules/@electron/get': { engines: { node: '>=24.1.0' } } } }));
+  assert.equal(windowNodeProblem({ base, version: '24.0.0' }), 'it needs Node.js 24.1 or newer, and this computer has 24.0.0', 'the stricter of the two');
+  const none = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-node-'));
+  assert.equal(windowNodeProblem({ base: none, version: '22.11.0' }), 'it needs Node.js 22.12 or newer, and this computer has 22.11.0', 'no lockfile: 22.12');
+  assert.equal(windowNodeProblem({ base: none, version: '22.12.0' }), '');
+  // and the lockfile of this project says what the check expects
+  assert.equal(windowNodeProblem({ base: bridgeDir, version: '22.11.9' }), 'it needs Node.js 22.12 or newer, and this computer has 22.11.9');
 });
 
 test('a refused download: no window, a plain reason, and nothing left behind', async () => {
@@ -111,6 +136,12 @@ test('a full disk is not remembered as "this computer does not allow it"', async
   const f = folder();
   fs.writeFileSync(path.join(f.dir, 'install.js'), "console.error('Error: ENOSPC: no space left on device, write'); process.exit(1);");
   assert.deepEqual(await fetchAs(f, 'works'), { ok: false, why: 'the disk is full', lasting: false });
+});
+
+test('a Node.js too old for the fetching parts is not remembered either: after an update it is tried again', async () => {
+  const f = folder();
+  fs.writeFileSync(path.join(f.dir, 'install.js'), "console.error('Error [ERR_REQUIRE_ESM]: require() of ES Module /x/index.js from /x/install.js not supported.'); process.exit(1);");
+  assert.deepEqual(await fetchAs(f, 'works'), { ok: false, why: "this computer's Node.js is too old for it", lasting: false });
 });
 
 test('the note says what happened and how to try again, and it is what stops further tries', () => {
@@ -191,12 +222,15 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
 // the program that draws the window, and for npm. What a start prints is what a person sees.
 const bridgeDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const unix = process.platform !== 'win32';
-function project({ parts = false, program = false, settings = '', npm = 'works' } = {}) {
+function project({ parts = false, program = false, settings = '', npm = 'works', needsNode = '0.0.0' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-launch-'));
   const bridge = path.join(root, 'CanUEven', 'bridge'), electron = path.join(bridge, 'node_modules', 'electron'), bin = path.join(root, 'bin');
   fs.mkdirSync(path.join(bridge, 'app'), { recursive: true });
   for (const file of ['app/launch.mjs', 'app/window.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));
   fs.writeFileSync(path.join(bridge, 'package.json'), '{ "name": "canueven", "version": "0.5.0", "type": "module" }\n');
+  // what the fetching parts ask of Node.js: any version, unless a check says otherwise
+  fs.writeFileSync(path.join(bridge, 'package-lock.json'), JSON.stringify({ packages: {
+    'node_modules/electron': { engines: { node: `>= ${needsNode}` } }, 'node_modules/@electron/get': { engines: { node: `>=${needsNode}` } } } }));
   fs.writeFileSync(path.join(bridge, 'start.mjs'), "console.log('THE APP STARTED, FOR THE WEB BROWSER');\n");
   fs.cpSync(path.join(bridgeDir, 'node_modules', 'qrcode-generator'), path.join(bridge, 'node_modules', 'qrcode-generator'), { recursive: true });
   if (settings) fs.writeFileSync(path.join(bridge, '.env'), settings);
@@ -222,7 +256,7 @@ function project({ parts = false, program = false, settings = '', npm = 'works' 
   const programStarts = () => { try { return fs.readFileSync(path.join(root, 'program-starts.txt'), 'utf8').trim().split('\n').length; } catch { return 0; } };
   return { root, bridge, electron, note: path.join(bridge, NOTE_NAME), start, npmCalls, programStarts };
 }
-const leftBehind = (p) => fs.readdirSync(p.bridge).filter((n) => !['app', 'node_modules', 'package.json', 'start.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs', '.env'].includes(n));
+const leftBehind = (p) => fs.readdirSync(p.bridge).filter((n) => !['app', 'node_modules', 'package.json', 'package-lock.json', 'start.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs', '.env'].includes(n));
 
 test('a new copy starts in the web browser: nothing is fetched for a window and nothing is said about one', { skip: !unix }, () => {
   const p = project();
@@ -297,6 +331,20 @@ test('switched on, but this computer does not allow it: said once with the reaso
 
   forgetNoWindow(p.note);                                                   // what ticking the box in Settings again does
   assert.match(p.start('works'), /It is open\./);
+});
+
+test('switched on, but this Node.js is too old to fetch it: said plainly with what to install, nothing downloaded, tried again next time', { skip: !unix }, () => {
+  const p = project({ settings: 'OWN_WINDOW=1\n', needsNode: '99.0.0' });
+  for (const said of [p.start('works'), p.start('works')]) {
+    assert.match(said, new RegExp(`App window: {2}could not be fetched: it needs Node\\.js 99\\.0 or newer, and this computer has ${process.versions.node.replace(/\./g, '\\.')}\\.`));
+    assert.match(said, /install the current LTS version of Node\.js from https:\/\/nodejs\.org,\n\s+then start CanUEven again\./);
+    assert.match(said, /CanUEven opens in your web browser this time\./);
+    assert.doesNotMatch(said, /company computers|switched on in Settings, but it could not be used|Fetching its parts/, said);
+    assert.match(said, /THE APP STARTED, FOR THE WEB BROWSER/);
+  }
+  assert.deepEqual(p.npmCalls(), [], 'nothing is downloaded');
+  assert.equal(p.programStarts(), 0);
+  assert.equal(fs.existsSync(p.note), false, 'not remembered: once Node.js is updated, the next start tries again');
 });
 
 test('switched on, but its parts cannot be downloaded: the browser, and no try at every start', { skip: !unix }, () => {

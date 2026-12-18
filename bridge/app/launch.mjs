@@ -44,7 +44,7 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
   }
 }
 const { dataPaths, readSettings } = await import('../settings.mjs');
-const { NOTE_NAME, programPath, programOnDisk, partsHere, windowChoice, windowPlan, fetchProgram, rememberNoWindow, noted } = await import('./window.mjs');
+const { NOTE_NAME, programPath, programOnDisk, partsHere, windowChoice, windowPlan, windowNodeProblem, OLD_NODE, fetchProgram, rememberNoWindow, noted } = await import('./window.mjs');
 const paths = dataPaths(base);
 const note = path.join(paths.dir, NOTE_NAME);
 const electronDir = path.join(base, 'node_modules', 'electron');
@@ -59,10 +59,11 @@ async function inBrowser(lines = []) {
 }
 
 /** The window is not available here: say so once, remember it, and carry on in the browser. */
-async function withoutWindow(headline, why, lasting = true) {
+async function withoutWindow(headline, why, lasting = true, advice = []) {
   if (lasting) { try { rememberNoWindow(note, why); } catch { lasting = false; } }
   await inBrowser([
     `  App window:  ${headline}: ${why}.`,
+    ...advice,
     ...(lasting ? [
       `${gap}Many company computers do not allow this program (Electron). Nothing is missing`,
       `${gap}without it: CanUEven opens in your web browser instead and works the same way.`,
@@ -97,7 +98,12 @@ else if (plan === 'browser, remembered') {
   ]);
 } else {
   let fetched = { ok: true };
-  if (plan === 'fetch') {
+  // The parts that fetch the window need a newer Node.js than the rest of CanUEven. Say so
+  // before downloading anything, and do not remember it: after an update of Node.js the
+  // next start tries again.
+  const tooOld = plan === 'fetch' ? windowNodeProblem({ base }) : '';
+  if (tooOld) fetched = { ok: false, why: tooOld, lasting: false };
+  else if (plan === 'fetch') {
     // Switched on in Settings: first the parts that do the fetching, then the program itself.
     if (!partsHere(electronDir)) {
       console.log('  App window:  switched on in Settings. Fetching its parts into this folder (one time)...\n');
@@ -116,8 +122,11 @@ else if (plan === 'browser, remembered') {
     }
   }
 
-  if (!fetched.ok) await withoutWindow('could not be fetched', fetched.why, fetched.lasting);
-  else {
+  if (!fetched.ok) {
+    const newerNode = tooOld || fetched.why === OLD_NODE
+      ? [`${gap}For the window, install the current LTS version of Node.js from https://nodejs.org,`, `${gap}then start CanUEven again.`] : [];
+    await withoutWindow('could not be fetched', fetched.why, fetched.lasting, newerNode);
+  } else {
     const program = programPath(electronDir);
     console.log('\nOpening CanUEven in its own window...');
     if (program && await openWindow(program)) {
