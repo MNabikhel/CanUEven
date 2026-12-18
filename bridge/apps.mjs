@@ -32,6 +32,7 @@ export const BUILDER = [
   '- These do not work in the frame, so do not use them: localStorage, sessionStorage, cookies, alert, prompt, confirm, pop-ups, downloads, forms that submit, links to other pages.',
   '- It must fill the whole window, whatever its size (often about 840 by 520 pixels), and adapt when the window is resized. Nothing may overlap.',
   '- It must work with the keyboard and with the mouse. For a game: keep score, show the controls, and let the player start again without reloading the page.',
+  '- Never block the Tab or Escape keys: the person must be able to leave the app with the keyboard.',
   '- Give it a short <title>: the name of the app.',
   '- Keep it small and complete: working code only, no placeholders.',
   "- Write the app's words in the language of the request.",
@@ -53,7 +54,7 @@ export const BUILDER = [
   "addEventListener('resize', resize);",
   'resize();',
   'const keys = {};',
-  "addEventListener('keydown', (e) => { keys[e.key] = true; e.preventDefault(); });",
+  "addEventListener('keydown', (e) => { keys[e.key] = true; if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });",
   "addEventListener('keyup', (e) => { keys[e.key] = false; });",
   'function update() { /* move things */ }',
   'function draw() { /* clear the canvas, then draw everything */ }',
@@ -162,6 +163,11 @@ export function appName(html, request) {
 //     the browser functions it uses, so an app that replaces those cannot switch it off.
 //     Apps are one file without frames, so none of this is something an app needs.
 //   - it tells the screen around it when the app's code fails, so the AI can be asked to fix it.
+//   - Esc tells the screen around it to move the keyboard to Close, so a person who uses the
+//     keyboard can always leave, even an app that keeps every other key to itself. It listens
+//     before the app does and leaves the key to the app as well. It holds on to the screen
+//     around it from the start, so an app that uses the name "parent" for its own things
+//     does not cut it off.
 const REPORTER = '<script>'
   + '["RTCPeerConnection","webkitRTCPeerConnection","RTCDataChannel","RTCSessionDescription","RTCIceCandidate"].forEach(function(k){try{Object.defineProperty(window,k,{value:undefined,writable:false,configurable:false})}catch(e){}});'
   + '(function(){try{var P=Reflect.apply,MO=MutationObserver,OB=MO.prototype.observe,QD=Document.prototype.querySelectorAll,QF=DocumentFragment.prototype.querySelectorAll,'
@@ -174,7 +180,8 @@ const REPORTER = '<script>'
   + 'L(Element.prototype,"setHTML",N);L(S,"setHTML",N);L(Document,"parseHTML",N);L(Document.prototype,"write",N);L(Document.prototype,"writeln",N)}catch(e){}})();'
   + '(function(){var s=function(t){try{parent.postMessage({canueven:"error",text:String(t).slice(0,400)},"*")}catch(e){}};'
   + 'addEventListener("error",function(e){s(e.message+(e.lineno?" (line "+e.lineno+")":""))});'
-  + 'addEventListener("unhandledrejection",function(e){s(e.reason&&e.reason.message||e.reason)})})();</script>';
+  + 'addEventListener("unhandledrejection",function(e){s(e.reason&&e.reason.message||e.reason)})})();'
+  + '(function(p){addEventListener("keydown",function(e){if(e.key==="Escape")try{p.postMessage({canueven:"leave"},"*")}catch(_){}},true)})(parent);</script>';
 
 // A page that starts with a doctype has to keep it first, or the browser draws it the old,
 // "quirks" way. Comments and blank space may come before it. A comment ends where the

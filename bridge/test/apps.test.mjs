@@ -216,6 +216,42 @@ test('an app cannot use WebRTC, or hide a frame that would give it a fresh copy'
   assert.notEqual(new Element().attachShadow({}), 'free', 'the watch cannot be replaced');
 });
 
+test('a person using the keyboard can always leave an app: the game skeleton keeps Tab, and Esc moves to Close', () => {
+  // The skeleton the model starts from must not swallow every key, Tab and Esc included.
+  const keydown = BUILDER.split('\n').find((l) => l.includes("addEventListener('keydown'"));
+  assert.ok(keydown, 'the skeleton has a keydown line');
+  assert.doesNotMatch(keydown, /=>\s*\{[^}]*;\s*e\.preventDefault\(\);\s*\}\)/, 'the skeleton does not block every key');
+  assert.match(BUILDER, /Never block the Tab or Escape keys/);
+
+  // Whatever the app does with keys, Esc in the frame asks the screen around it to move on.
+  const shown = withReporter(PONG);
+  const ours = shown.indexOf('canueven:"leave"');
+  assert.ok(ours > 0 && ours < shown.indexOf('<script>', shown.indexOf('</script>')), "before the app's own script");
+  assert.equal(shown.split('\n').length, PONG.split('\n').length, "the app's line numbers stay as they were");
+  const script = withReporter('').match(/^<script>([^]*)<\/script>$/)[1];
+  const listeners = [], posted = [];
+  const page = { addEventListener: (type, f, capture) => listeners.push({ type, f, capture }), parent: { postMessage: (m) => posted.push(m) } };
+  page.window = page;
+  vm.createContext(page);
+  vm.runInContext(script, page);
+  vm.runInContext('let parent = { name: "a tree node" };', page); // an app's own "parent"
+  const keys = listeners.filter((l) => l.type === 'keydown');
+  assert.equal(keys.length, 1);
+  assert.equal(keys[0].capture, true, 'heard before the app can stop the key');
+  let blocked = false;
+  for (const key of ['a', 'Tab', 'ArrowUp', 'Escape']) keys[0].f({ key, preventDefault: () => { blocked = true; } });
+  assert.equal(JSON.stringify(posted), '[{"canueven":"leave"}]', 'only Esc asks to leave');
+  assert.equal(blocked, false, 'the app still gets the key');
+
+  // The screen answers only its own frame, and the error report keeps working.
+  const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
+  const handler = panel.slice(panel.indexOf("window.addEventListener('message'"), panel.indexOf('async function change('));
+  assert.match(handler, /e\.source !== frame\.contentWindow/);
+  assert.match(handler, /canueven === 'leave'[^]*\$\('player-close'\)\.focus\(/);
+  assert.match(handler, /canueven !== 'error'/);
+  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app with the keyboard/);
+});
+
 let pong = '';
 test('a description becomes an app, kept in the data folder', async () => {
   const r = await post(port, 'apps', { request: '  a ping pong game  ' });

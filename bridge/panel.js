@@ -431,9 +431,12 @@ async function showApp(id) {
   drawApps();
 }
 
-// the app's own code failed: say so, and offer to have it fixed
+// Esc in the app: move the keyboard to Close, so nobody is stuck inside the frame.
+// The app's own code failed: say so, and offer to have it fixed.
 window.addEventListener('message', (e) => {
-  if (!frame || e.source !== frame.contentWindow || e.data?.canueven !== 'error') return;
+  if (!frame || e.source !== frame.contentWindow) return;
+  if (e.data?.canueven === 'leave') { $('player-close').focus(); return; }
+  if (e.data?.canueven !== 'error') return;
   lastError = String(e.data.text || 'unknown error').slice(0, 400);
   note('player-note', `The app hit a problem: ${lastError}`, 'bad');
   $('player-fix-row').hidden = false;
