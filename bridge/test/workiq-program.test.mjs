@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { toolProgram } from '../mcp.mjs';
+import { toolProgram, stopAllNow } from '../mcp.mjs';
 import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST, NOTHING_ASKED, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS } from '../workiq.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { settingsChanges, settingsView } from '../settings.mjs';
@@ -402,6 +402,40 @@ test('Settings: the program is tried before anything is saved, and switching off
   assert.equal(off.status, 200);
   assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, 'Paris.', 'with it off, the model answers alone and is offered no tool');
   assert.equal(lm.asked.at(-1).tools, undefined);
+});
+
+test('quitting the bridge stops the program, even one that does not stop by itself', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'stubborn');
+  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
+  const pid = Number(b.calls().find((l) => l.startsWith('PID '))?.slice(4));
+  assert.ok(pid > 0, 'the program wrote its process id');
+  const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; } };
+  try {
+    assert.ok(alive());
+    b.child.kill('SIGTERM');
+    for (let i = 0; i < 100 && alive(); i++) await sleep(100);             // at once as a rule; a busy computer gets ten seconds
+    assert.equal(alive(), false, 'the program was stopped together with the bridge');
+  } finally {
+    try { process.kill(pid); } catch { /* gone, as it should be */ }
+  }
+});
+
+test('a program told to stop a moment ago is killed at once when the bridge exits', async () => {
+  const { program, calls } = standIn('stubborn');
+  await program.tools();
+  const pid = Number(calls().find((l) => l.startsWith('PID '))?.slice(4));
+  assert.ok(pid > 0, 'the program wrote its process id');
+  const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; } };
+  try {
+    const t0 = Date.now();
+    program.stop();                                    // the ordinary stop: half a second to stop by itself
+    stopAllNow();                                      // what the bridge does as it exits
+    while (alive() && Date.now() - t0 < 400) await sleep(20);
+    assert.equal(alive(), false, 'the program was killed before its half second was up');
+  } finally {
+    try { process.kill(pid); } catch { /* gone, as it should be */ }
+  }
 });
 
 test('the bridge refuses to start with the program route and a cloud service or a tool that writes', () => {

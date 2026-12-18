@@ -31,7 +31,7 @@ import {
   speechLanguages, likeliest, lanInterfaces, isVpnAddress, languageNote, isChinese, forgetAfterMs, makeForgetting,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
-import { toolProgram } from './mcp.mjs';
+import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
 import { startLmStudio, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
@@ -134,7 +134,9 @@ function lookUpFor(workIq) {
   return programLookUp(workIqProgram, workIq);
 }
 function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
-process.on('exit', stopWorkIqProgram);
+// The bridge is exiting: timers no longer run, so the program is killed at once, and so is
+// one that was told to stop a moment ago (Settings, a failed start) and is still running.
+process.on('exit', () => { workIqProgram?.stop({ now: true }); workIqProgram = null; stopAllNow(); });
 
 function chat(text, options = {}) {
   const run = queue.then(() => answer(text, options));

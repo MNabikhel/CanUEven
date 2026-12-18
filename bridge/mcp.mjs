@@ -4,12 +4,38 @@
 // Only what Work IQ needs: start it, ask which tools it has, call one, stop it. The program
 // is started without a shell wherever that is possible, and nothing a person or a model
 // said is ever put on its command line: questions go to it as data, on standard input.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import readline from 'node:readline';
 import { withoutSecrets } from './settings.mjs';
 
+const viaShells = new WeakMap();             // started process -> whether it runs under the Windows shell
+const stopping = new Set();                  // programs told to stop, still within their half second
+
+// On Windows a program started through the shell runs under cmd.exe, and killing cmd.exe
+// leaves npx and Work IQ itself running: there the whole tree of our own child is ended.
+// cmd.exe is killed only after taskkill has finished, because taskkill finds the tree from it.
+function kill(proc, now) {
+  let done = false;
+  const end = () => { if (done) return; done = true; try { proc.kill(); } catch { /* gone already */ } };
+  if (viaShells.get(proc) && proc.pid && proc.exitCode === null && proc.signalCode === null) {
+    const args = ['/pid', String(proc.pid), '/T', '/F'], options = { windowsHide: true, stdio: 'ignore' };
+    try {
+      if (now) spawnSync('taskkill', args, options);
+      else { spawn('taskkill', args, options).once('error', end).once('exit', end); return; }
+    } catch { /* it may be gone already; nothing more can be done */ }
+  }
+  end();
+}
+
+/** For when the bridge itself is exiting (timers no longer run then): kills at once every
+ *  program that was told to stop and is still within its half second. */
+export function stopAllNow() {
+  for (const proc of stopping) kill(proc, true);
+  stopping.clear();
+}
+
 /** command: [program, ...arguments]. Nothing is started until the first use.
- *  Returns { tools(), call(name, args, { timeoutMs, signal, onNote }), stop(), running() }. */
+ *  Returns { tools(), call(name, args, { timeoutMs, signal, onNote }), stop({ now }), running() }. */
 export function toolProgram(command, { startMs = 300000, env = process.env } = {}) {
   let child = null, starting = null, listed = null, nextId = 1, lastWords = '';
   const waiting = new Map();                 // request id -> { resolve, reject, onNote }
@@ -63,6 +89,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
           ? spawn(command.join(' '), { shell: true, windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] })
           : spawn(program, args, { windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] });
       } catch (e) { throw new Error(`Could not start the Work IQ program (${shown}): ${e.message}`); }
+      viaShells.set(proc, viaShell);
       lastWords = '';
       proc.stderr.on('data', (c) => { lastWords = (lastWords + c).slice(-600); });
       proc.stdin.on('error', () => {});
@@ -94,11 +121,17 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
     return text ? `It said: ${text.slice(-300)}` : '';
   }
 
-  function stopNow(proc = child) {
+  /** now: kill it at once, for when the bridge itself is exiting (timers no longer run then).
+   *  Otherwise it is given half a second to stop by itself once its input ends. */
+  function stopNow(proc = child, { now = false } = {}) {
     if (!proc) return;
     if (proc === child) { child = null; listed = null; }
     try { proc.stdin.end(); } catch { /* gone already */ }
-    setTimeout(() => { try { proc.kill(); } catch { /* gone already */ } }, 500).unref();
+    if (now) kill(proc, true);
+    else {
+      stopping.add(proc);
+      setTimeout(() => { stopping.delete(proc); kill(proc, false); }, 500).unref();
+    }
   }
 
   return {
@@ -115,7 +148,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
       const text = (r?.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n').trim();
       return { text, failed: r?.isError === true };
     },
-    stop: () => { failAll(new Error('The Work IQ program was stopped.')); stopNow(); },
+    stop: ({ now = false } = {}) => { failAll(new Error('The Work IQ program was stopped.')); stopNow(child, { now }); },
     running: () => Boolean(child),
     shown,
   };
