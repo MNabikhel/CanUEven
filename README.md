@@ -867,7 +867,9 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   They check that the window's safety settings stay in place, that both start files ask
   for the same Node.js and parts, that every file of the project is one the updater
   accepts, and that the file which has GitHub run these checks can only read the
-  repository, is given no secret and tries the Node.js the start files fetch.
+  repository, is handed none of the owner's keys and tries the Node.js the start files
+  fetch. Since Dec 18 GitHub runs them on Linux, on Windows and on a Mac of its own:
+  see **The checks on GitHub's machines** below.
 - **Microsoft's real Work IQ program, up to the sign-in.** CanUEven started the real
   program (version 1.0.1), listed its tools and offered the model only the one that
   asks. The computer was not signed in to Microsoft and the licence terms had not been
@@ -882,12 +884,19 @@ Checked only with stand-ins:
   it. For 0.5.0 it ran through three more there: a new copy (the parts are asked for
   without the window's), a later start (nothing is asked for), and a copy that holds
   the window's parts from an earlier version (they are kept). It has not run on a real
-  Windows PC. On Dec 18 it was changed to stop at once when Node.js is still too old
-  after a failed fetch; that change was only read and checked as text, not run.
-- **An update on Windows or a Mac.** Updates were installed on Linux only. Replacing
+  Windows PC, and not on GitHub's Windows machine either: that runs the automated
+  checks, which only read this file. On Dec 18 it was changed to stop at once when
+  Node.js is still too old after a failed fetch; that change was only read and checked
+  as text, not run.
+- **An update on Windows or a Mac.** A real update was installed on Linux only. The
+  automated checks of the updater, which install made-up updates from a stand-in for
+  GitHub, have also run on GitHub's Windows and Mac machines since Dec 18. Replacing
   files while a virus scanner looks at them, which Windows computers do, is tried
   again a few times; that has not run on a real Windows PC.
-- **The Mac start file** ran on Linux, not on a real Mac.
+- **The Mac start file.** Its steps ran on Linux and, since Dec 18, on a Mac of
+  GitHub's with Apple silicon, under the bash that comes with macOS and with stand-ins
+  for what it downloads. Nobody has double-clicked it on a Mac, it has not fetched the
+  real Node.js there, and its part for Intel Macs has not run on one.
 - **LM Studio that asks for a token.** Only a person can switch **Require
   Authentication** on in LM Studio's own window, which this test computer does not
   have. What CanUEven says when a token is needed, refused or accepted was checked
@@ -943,11 +952,16 @@ Checked only with stand-ins:
   change settings. Updating and starting: an older download is never installed, a failed
   or cut-off update leaves the copy whole and says why, a second start opens the running
   copy and leaves a waiting update alone, and the Windows start file stops at once when
-  Node.js is still too old after a failed fetch.
-- **How the changes of Dec 18 were checked.** On Linux only, with the automated checks,
-  which use stand-ins for LM Studio, OpenAI, Anthropic, GitHub, Microsoft's Work IQ
-  program, the speech part, the Even app and the window program. The whole set, 432
-  checks, was run with Node.js 22 and with Node.js 20.17.0, the oldest the app accepts,
+  Node.js is still too old after a failed fetch. Three more came later that day, while
+  the checks were set up on GitHub's machines (see **Found and mended that day** below):
+  on Windows, where the app used to say that it had stopped, a Work IQ program that is
+  not on the computer is now said to be missing, as on a Mac; a question asked while the
+  Work IQ program is still starting waits for that start; and a start that failed no
+  longer makes the next one fail.
+- **How the changes of Dec 18 were checked.** At first on Linux only, with the automated
+  checks, which use stand-ins for LM Studio, OpenAI, Anthropic, GitHub, Microsoft's Work
+  IQ program, the speech part, the Even app and the window program. The whole set, then
+  432 checks, ran with Node.js 22 and with Node.js 20.17.0, the oldest the app accepts,
   and passed with both. For most changes the new check was shown to fail on the code
   from before. Home, Try it, Apps, Settings, the "couldn't start" screen and a built app
   were also driven in a headless Chromium browser, the page for the glasses ran with the
@@ -967,9 +981,11 @@ Checked only with stand-ins:
 - **What that does not show, for Dec 18.** No real model answered a question. No LM
   Studio, real OpenAI or Anthropic service, Microsoft sign-in, glasses, phone, Even app,
   Even's simulator, Mac or Windows PC was used, and the Windows start file was not run
-  at all, not even in the Windows command emulator. No screen reader, phone keyboard,
-  Chinese input method or browser other than Chromium was used either. What matters only
-  on Windows or a Mac (a Work IQ program in a folder with a space in its name, file
+  at all, not even in the Windows command emulator. (Later that day the automated
+  checks, and only those, ran on Windows and on a Mac at GitHub: see the next three
+  points.) No screen reader, phone keyboard, Chinese input method or browser other than
+  Chromium was used either. What matters only on Windows or a Mac (a Work IQ program in
+  a folder with a space in its name, which a stand-in has since tried at GitHub, file
   names that differ only in capitals, whether the firewall asks about Node.js when an
   update is installed) was judged from the code, and so was where the start files keep
   Microsoft's Work IQ program (`bridge/.local/npm-cache`). A known limit: a Windows path
@@ -995,6 +1011,49 @@ Checked only with stand-ins:
   `[2+3](a/b)` looks the same. The checks show that CanUEven does what was meant with
   the stand-ins; whether the real programs, glasses and computers answer the way the
   stand-ins do is still open.
+- **The checks on GitHub's machines (Dec 18).** Until that day the automated checks had
+  run on Linux only. Since then GitHub runs them on machines of its own when changes are
+  proposed for the project (a "pull request"); so far there has been one, the one that
+  brings these changes in. On Dec 18 the machines were Linux (Ubuntu 26.04) with Node.js
+  20.17.0, 22.24.0 and 26.15.1, and Windows Server 2025 and a Mac with Apple silicon
+  (macOS 26), each with Node.js 22.24.0, which the start files fetch, and with 26.15.1,
+  the current LTS version that day. GitHub moves on to newer systems and to the newest
+  LTS version by itself, so later runs may name others. On Linux and on the Mac all 436
+  checks ran and passed, the Mac start file's steps among them. On Windows 417 ran and
+  passed. The other 19 are left out there, and the report of a run gives the reason for
+  each: fifteen have a stand-in that is a small script only Linux and a Mac can run (for
+  LM Studio's `lms` command, for the program that opens the browser, for npm and for the
+  window program), two stop the app in a way that Windows does not let it notice, one is
+  the run of the Mac start file, and one puts a stand-in in the place of Windows' own
+  Command Prompt, which Windows has for real. GitHub does not always have a Mac free:
+  more than once that day it gave up after waiting 15 minutes for one, and such a run
+  shows as failed although no check failed. It then has to be run again, and twice that
+  day the second try found no Mac either.
+- **Found and mended that day.** The first run on Windows found two faults, both mended.
+  One was in the app: for a Work IQ program that is not on the computer, it said
+  "stopped (code 1)" and a sentence from Windows itself, where a Mac says that the
+  program was not found and needs Node.js. The other was a check that allowed too little
+  time on a slow machine. Since then a check on Windows also starts a stand-in for the
+  Work IQ program, kept in a folder with a space in its name, through the real Command
+  Prompt, the way the real program is started there, and gets its answers. Trying
+  Node.js 26 beforehand had shown five checks of the settings file failing. What the app
+  does was not affected; the settings now come back in the same form with every Node.js.
+  Reading the changes again turned up two older faults in the app as well, which no run
+  had shown. When the Work IQ program failed to start, a question asked right after
+  could fail too, because the app took the end of the first program for the end of the
+  second. And a question asked while the program was still starting was sent to it at
+  once, before the program had answered its start. Now it waits for the start, and if
+  the start fails it is told why at once. A check with a stand-in covers both, on all
+  three systems.
+- **What those runs do not show.** They use the same stand-ins as on Linux, so no LM
+  Studio, model, glasses, phone, Microsoft sign-in or window program took part, and
+  nothing was double-clicked. The Windows start file was not run, and the Mac one only
+  with stand-ins for its downloads. GitHub's machines are fresh ones in a data centre,
+  not a company laptop: no security tool, firewall question or locked-down account stood
+  in the way. And what 17 of the 19 left-out checks cover has still not run on Windows:
+  starting LM Studio through `lms`, opening the browser, the start with and without the
+  window program, and stopping a speech command and the Work IQ program when CanUEven is
+  closed.
 
 Not tested, because it needs things that weren't available:
 
@@ -1063,7 +1122,7 @@ into it (`test/feeder.py`).
 | `CHANGELOG.md` | What changed in each version |
 | `docs/` | `security.md`, `work-iq.md` and the pictures of the screens |
 | `bridge/test/` | The automated checks |
-| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines: for every pull request, a draft one too, and for every push to the default branch. Those runs can only read the repository and are given no key or secret. Their results are on the repository's **Actions** page |
+| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
 `bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
