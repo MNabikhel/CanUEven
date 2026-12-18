@@ -66,6 +66,7 @@ const CANT_REACH = "Can't reach the computer. Is the app running there, and is t
 const KEY_WRONG = 'The bridge key is wrong or old. Scan the QR code again.';
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
+const LOST = 'The connection to the computer was lost. Try again.';
 
 async function send(route, init, timeoutMs, read) {
   const ctl = new AbortController();
@@ -118,13 +119,13 @@ function callAsk(route, init, onEvent, timeoutMs = 330000) {
       const decoder = new TextDecoder();
       for (;;) {
         let part;
-        try { part = await reader.read(); } catch { throw new Error('The connection to the computer was lost. Try again.'); }
+        try { part = await reader.read(); } catch { throw new Error(LOST); }
         if (part.done) break;
         take(decoder.decode(part.value, { stream: true }));
       }
     } else take(await r.text());                 // no live reading here: everything arrives at the end
     take('\n');
-    if (!done) throw new Error('The connection to the computer was lost. Try again.');
+    if (!done) throw new Error(LOST);
     return done;
   });
 }
@@ -207,6 +208,14 @@ async function startGlasses() {
 
 // Even's simulator is a Tauri program, which the Even app on a phone is not.
 const inSimulator = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
+// A failed question's message comes from the computer and can repeat the question or what
+// Work IQ found: on a phone only its length goes to the console. The page's own messages hold
+// neither and stay word for word, as do all messages in the simulator, whose test reads them.
+const errorNote = (message) => {
+  message = String(message ?? '');
+  const own = [CANT_REACH, KEY_WRONG, TOO_SLOW, LOST].includes(message) || /^The bridge answered \d+\.$/.test(message);
+  return 'error: ' + (inSimulator || own ? message : `${message.length} chars`);
+};
 async function show(content) {
   $('lens').textContent = content;
   markChinese($('lens'), content);
@@ -326,7 +335,7 @@ async function toggle() {
     const text = r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`;
     if (!closed) { await show(text); say(text); }
     st('Answered.', 'answered');
-  } catch (e) { if (!closed) { await show(`${e.message}\nTap to try again.`); say(e.message); } st(e.message, 'error: ' + e.message); }
+  } catch (e) { if (!closed) { await show(`${e.message}\nTap to try again.`); say(e.message); } st(e.message, errorNote(e.message)); }
   finally { working(false); }              // never left greyed out, whatever went wrong
 }
 
@@ -341,7 +350,7 @@ async function askText(text) {
     // the person typed the question: only the answer is read out
     if (!closed) { await show(`Q: ${text}\n\n${r.reply}`); say(r.reply); }
     st('Answered.', 'answered');
-  } catch (e) { if (!closed) { await show(e.message); say(e.message); } st(e.message, 'error: ' + e.message); }
+  } catch (e) { if (!closed) { await show(e.message); say(e.message); } st(e.message, errorNote(e.message)); }
   finally { working(false); }
 }
 

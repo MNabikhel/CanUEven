@@ -119,6 +119,8 @@ globalThis.fetch = async (route, init = {}) => {
     });
     return new Response(body, { headers: { 'content-type': plain ? 'application/json' : 'application/x-ndjson' } });
   }
+  // the computer could not answer, and its reason repeats the question
+  if (opts.askError !== undefined) return new Response(JSON.stringify({ error: opts.askError }), { status: 500, headers: { 'content-type': 'application/json' } });
   if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.' });
   if (route.startsWith('ask-text')) return json({ reply: opts.reply ?? 'Four.' });
   return new Response('{}', { status: 404 });
@@ -328,6 +330,39 @@ test('glasses: questions and answers are not written to the console on the phone
 
   const simulator = await runPage({ simulator: true, steps });
   assert.ok(simulator.logs.some((l) => l[0] === '[app] display <-' && l[1].startsWith('"Q: what is two plus two')), 'the simulator test reads the text');
+
+  // a question that fails with a reason that repeats it, or what Work IQ found
+  const askError = 'Work IQ could not answer "what is the secret plan": timed out.';
+  const failing = async (page) => {
+    page.tap();
+    await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2, 3]);
+    page.tap();
+    await page.until('the error', () => page.drawn().some((t) => t.startsWith('Work IQ could not')) && !document.getElementById('s').disabled);
+    window.askText('what is the secret plan');
+    await page.until('the second error', () => document.getElementById('st').textContent.startsWith('Work IQ could not') && !document.getElementById('s').disabled);
+  };
+  const phoneError = await runPage({ askError, steps: failing });
+  const phoneNotes = phoneError.logs.flat().join('\n');
+  assert.ok(!phoneNotes.includes('secret plan'), `logged: ${phoneNotes}`);
+  assert.equal(phoneError.logs.filter((l) => l[0] === '[app]' && l[1] === `error: ${askError.length} chars`).length, 2, 'both ways of asking log the length');
+  assert.equal(phoneError.elements.st.textContent, askError, 'the phone page still shows the reason');
+  assert.ok(drawn(phoneError).some((t) => t === `${askError}\nTap to try again.`), 'the glasses still show the reason');
+  const simulatorError = await runPage({ simulator: true, askError, steps: failing });
+  assert.equal(simulatorError.logs.filter((l) => l[0] === '[app]' && l[1] === `error: ${askError}`).length, 2, 'the simulator test reads the reason');
+
+  // the page's own messages hold no question, and stay word for word on a phone
+  const typed = async (page) => {
+    window.askText('what is the secret plan');
+    await page.until('the error', () => !document.getElementById('s').disabled && document.getElementById('st').textContent !== 'Asking the model...');
+  };
+  for (const [opts, message] of [
+    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?"],
+    [{ askError: '' }, 'The bridge answered 500.'],
+  ]) {
+    const own = await runPage({ ...opts, steps: typed });
+    assert.ok(own.logs.some((l) => l[0] === '[app]' && l[1] === `error: ${message}`), `logged: ${own.logs.flat().join('\n')}`);
+  }
 });
 
 test('the page still writes the log lines the simulator test waits for', () => {
