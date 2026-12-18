@@ -457,12 +457,40 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
   fs.mkdirSync(paths.temp, { recursive: true });                          // inside the project folder, like everything else
   const f = path.join(paths.temp, `g2-${crypto.randomBytes(8).toString('hex')}.wav`);
   fs.writeFileSync(f, wav, { mode: 0o600 });
+  recordings.set(f, null);
   const [cmd, ...args] = parseCommand(sttCmd);
-  const heard = await new Promise((res, rej) => execFile(cmd, [...args, f], { timeout: 60000, env: withoutSecrets(process.env) }, (e, out) => {
-    fs.rmSync(f, { force: true });                                        // the recording never stays on disk
-    e ? rej(new Error(`The speech-to-text command failed: ${e.message.split('\n')[0]}`)) : res(out);
-  }));
+  const failed = (e) => new Error(`The speech-to-text command failed: ${e.message.split('\n')[0]}`);
+  let heard;
+  try {
+    heard = await new Promise((res, rej) => {
+      // execFile can also throw at once (an empty command; on Windows a .bat or .cmd file)
+      try { recordings.set(f, execFile(cmd, [...args, f], { timeout: 60000, env: withoutSecrets(process.env) }, (e, out) => (e ? rej(failed(e)) : res(out)))); }
+      catch (e) { rej(failed(e)); }
+    });
+  } finally {
+    try {
+      fs.rmSync(f, { force: true });                                      // the recording never stays on disk
+      recordings.delete(f);
+    } catch { /* still held open (Windows): removed when the bridge stops, or at its next start */ }
+  }
   return inChosenScript(heard, chinese);
+}
+// Recordings handed to the speech-to-text command right now, with the command reading each.
+// If the bridge is stopped meanwhile, both go with it.
+const recordings = new Map();
+process.on('exit', () => {
+  for (const [file, child] of recordings) {
+    try { child?.kill(); } catch { /* already gone */ }
+    try { fs.rmSync(file, { force: true }); } catch { /* nothing more can be done on the way out */ }
+  }
+});
+/** A recording left by a bridge that could not tidy up (killed, or the computer lost power). */
+function removeLeftRecordings() {
+  let names = [];
+  try { names = fs.readdirSync(paths.temp); } catch { return; }           // no folder: nothing was left
+  for (const name of names) {
+    if (/^g2-[0-9a-f]{16}\.wav$/.test(name)) try { fs.rmSync(path.join(paths.temp, name), { force: true }); } catch { /* in use: next time */ }
+  }
 }
 
 // ---- status -------------------------------------------------------------------------
@@ -873,6 +901,7 @@ server.on('error', (e) => {
 /** Resolves once the bridge is listening and has checked the model and speech-to-text. */
 export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
+    removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
     const ways = await targets();
     const { provider, llmUrl, sttMode, sttModel, logText, workIq } = cfg;
     console.log('\nCanUEven is running.\n');

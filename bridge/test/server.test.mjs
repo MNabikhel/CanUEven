@@ -277,6 +277,80 @@ test("speech: the speech command is started without CanUEven's keys or the bridg
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
+// A bridge of its own, with its own data folder, for the checks that the recording never stays on disk.
+async function ownBridge(sttCmd, before = () => {}, extraEnv = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-speech-'));
+  const temp = path.join(dir, '.local', 'tmp');
+  before(temp);
+  const p = await freePort();
+  const child = spawn(process.execPath, [serverFile], { env: {
+    ...cleanEnv, ...extraEnv, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), PORT: String(p), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+    LOG_TEXT: '', ALLOW_REMOTE: '', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: '', LLM_API_KEY: '', STT_URL: '', STT_CMD: sttCmd,
+  } });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  const exited = new Promise((r) => child.on('exit', r));
+  const wavs = () => { try { return fs.readdirSync(temp).filter((n) => n.endsWith('.wav')); } catch { return []; } };
+  const done = async () => { child.kill(); await exited; fs.rmSync(dir, { recursive: true, force: true }); };
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(p, 'GET', k('health'), { headers: onPc(p) })).status === 200) return { dir, temp, port: p, child, exited, wavs, done }; } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await done();
+  throw new Error('bridge did not start:\n' + out);
+}
+const testTone = () => {
+  const tone = Buffer.alloc(64000);
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  return tone;
+};
+
+test('speech: a recording left behind by a stopped bridge is removed at the next start, and nothing else', async () => {
+  const b = await ownBridge('x', (temp) => {
+    fs.mkdirSync(temp, { recursive: true });
+    fs.writeFileSync(path.join(temp, 'g2-0000000000000000.wav'), 'RIFF');
+    fs.writeFileSync(path.join(temp, 'keep.txt'), 'not a recording');
+  });
+  try {
+    assert.deepEqual(fs.readdirSync(b.temp), ['keep.txt']);
+  } finally { await b.done(); }
+});
+
+test('speech: when the bridge is stopped while the command is still listening, the recording and the command go too', async () => {
+  const fixture = `"${process.execPath}" "${path.join(here, 'fixtures', 'slow-stt.mjs')}"`;
+  const pidFile = path.join(os.tmpdir(), `g2-slow-stt-${process.pid}.pid`);
+  const b = await ownBridge(fixture, () => {}, { SLOW_STT_PID: pidFile });
+  try {
+    request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() }).catch(() => { /* the bridge goes away */ });
+    for (let i = 0; i < 60 && !(b.wavs().length && fs.existsSync(pidFile)); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(b.wavs().length, 1, 'the recording is on disk while the command reads it');
+    await new Promise((r) => setTimeout(r, 200));                         // the command has started
+    b.child.kill('SIGTERM');
+    await b.exited;
+    assert.deepEqual(b.wavs(), []);
+    const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    let alive = true;
+    for (let i = 0; i < 40 && alive; i++) {
+      try { process.kill(pid, 0); await new Promise((r) => setTimeout(r, 50)); } catch { alive = false; }
+    }
+    assert.equal(alive, false, 'the speech-to-text command was stopped with the bridge');
+  } finally {
+    try { process.kill(Number(fs.readFileSync(pidFile, 'utf8'))); } catch { /* gone, as it should be */ }
+    fs.rmSync(pidFile, { force: true }); await b.done();
+  }
+});
+
+test('speech: a command that cannot even be started gives a message, and the recording is removed', async () => {
+  const b = await ownBridge('""');
+  try {
+    const r = await request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() });
+    assert.equal(r.status, 500);
+    assert.match(r.json.error, /^The speech-to-text command failed: /);
+    assert.deepEqual(b.wavs(), []);
+  } finally { await b.done(); }
+});
+
 test('an over-long recording is refused', async () => {
   const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: Buffer.alloc(3 * 1024 * 1024, 1) }).catch((e) => ({ status: 413, err: e.code }));
   assert.equal(r.status, 413);
