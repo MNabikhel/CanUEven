@@ -43,7 +43,9 @@
   function showProblem(text) {
     $('title').textContent = "CanUEven couldn't start";
     $('title').className = 'bad';
-    $('what').textContent = /already in use/.test(text)
+    // Only a running CanUEven is "another copy": another program on the port gets the
+    // bridge's own words, which say to close that program or choose another port.
+    $('what').textContent = /CanUEven is already running/.test(text)
       ? 'Another copy seems to be running already, perhaps in a terminal window. Close it, then try again.'
       : text.replace(/^Refusing to start: /, '');
     $('bar').hidden = true;

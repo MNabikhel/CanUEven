@@ -788,7 +788,8 @@ test('started a second time, it asks the copy already running to show its screen
   const again = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '' });
   assert.equal(again.code, 0, again.out);
   assert.match(again.out, /CanUEven is already running/);
-  assert.match(again.out, /Its screen opens again in your web browser/);
+  assert.match(again.out, /If its screen does not come back by itself, copy this address/);
+  assert.doesNotMatch(again.out, /opens again/, 'the running copy may be in its own window, which opens no browser');
   assert.ok(again.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
   assert.match(bridgeLog.slice(seen), /CanUEven was started again/, 'the running copy was asked');
   assert.equal(fs.existsSync(ownRequest), false);

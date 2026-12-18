@@ -270,6 +270,32 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
   assert.deepEqual(fs.readdirSync(dataDir), [], 'loading the window code writes nothing');
 });
 
+// The start screen's own script, run with a stand-in page: what it shows for the line the bridge
+// ended with (app/main.cjs hands it over as the problem).
+async function splashSays(problem) {
+  const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'splash.html'), 'utf8');
+  const code = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const els = {};
+  const document = { getElementById: (id) => (els[id] ??= { textContent: '', setAttribute() {}, focus() {} }) };
+  const window = { app: { onLine() {}, state: async () => ({ lines: [], problem }), retry() {}, quit() {} } };
+  new Function('document', 'window', code)(document, window);
+  await new Promise((r) => setImmediate(r));
+  return { title: els.title.textContent, what: els.what.textContent };
+}
+
+test("the couldn't-start screen tells another copy of CanUEven apart from another program on the port", async () => {
+  const copy = await splashSays('CanUEven is already running, so port 8787 is already in use.');
+  assert.equal(copy.title, "CanUEven couldn't start");
+  assert.match(copy.what, /Another copy seems to be running already/);
+  const other = await splashSays('Another program on this computer is using the address CanUEven needs (port 8787), so it is already in use. Close that program, or set PORT to another number in the settings file.');
+  assert.equal(other.title, "CanUEven couldn't start");
+  assert.match(other.what, /Another program on this computer is using the address CanUEven needs \(port 8787\)/);
+  assert.match(other.what, /Close that program, or set PORT to another number/);
+  assert.doesNotMatch(other.what, /Another copy/, 'no copy of CanUEven is running, so none is to be closed');
+  const refused = await splashSays('Refusing to start: LLM_URL is on the internet.');
+  assert.equal(refused.what, 'LLM_URL is on the internet.');
+});
+
 // ---- the real launcher ------------------------------------------------------------------------
 // A copy of the project with the real launcher, and a stand-in for the rest of the app, for
 // the program that draws the window, and for npm. What a start prints is what a person sees.

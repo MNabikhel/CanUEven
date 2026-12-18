@@ -1038,10 +1038,10 @@ server.on('error', async (e) => {
       console.error('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.');
       process.exit(1);
     }
-    if (wantsScreen) {
-      console.log('CanUEven is already running in another window. Its screen opens again in your web browser.');
-      console.log('If it does not, copy this address into a web browser on this computer:');
-    } else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
+    // The running copy may be in the app's own window, which opens no browser, and this
+    // start cannot tell: so promise nothing, only give the way in.
+    if (wantsScreen) console.log('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:');
+    else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
     console.log(`  ${startPage}\n`);
     process.exit(0);
   }
