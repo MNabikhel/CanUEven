@@ -17,10 +17,11 @@ Windows and macOS (`.github/workflows/checks.yml`). Those runs may only read the
 repository and are handed none of the owner's keys or secrets. Keep it so: the checks
 need neither. A pull request is checked as GitHub would merge it into the branch it
 asks to go into, and gets no run while the two are in conflict. A pull request can
-change `checks.yml` too, so a green run counts only after that pull request's changes
-to `checks.yml` have been read. The file's lines are written down in
-`bridge/test/start-files.test.mjs`, and a check compares the two: change both in the
-same commit.
+change `checks.yml`, the checks, and what `npm test` starts (`bridge/package.json`, an
+`.npmrc`), so a green run counts only after the pull request's changes have been read.
+The lines of `checks.yml` are written down in `bridge/test/start-files.test.mjs`, and a
+check compares the two: change both in the same commit. The same check keeps
+`checks.yml` the only file of its kind in `.github/workflows`.
 
 ## Rules, and why
 
@@ -65,8 +66,8 @@ the development branch is `claude/peaceful-gates-7kx47g`, and draft pull request
 to put it into the default branch, `claude/modest-clarke-qdslbb`. A session that was
 given another branch to work on asks the owner which one holds before it pushes.
 
-- **Claude Code** (a session like this one) is the main developer, and the only one who
-  pushes to the development branch.
+- **Claude Code** (a session like this one) is the main developer, and makes the final
+  push to the development branch.
 - **Codex** reviews every batch on its own. It also does work the owner gives it, and
   hands that over as a tested patch in the pull request. Its notes are posted through
   the owner's GitHub account and begin with "Codex review" and a commit.
@@ -83,9 +84,9 @@ For each batch:
    with what changed and what the checks showed. Wait for GitHub's runs on that commit
    first, so that the comment gives their results too. If a check failed there, fix it
    before posting; only a run that GitHub never started (see below) may be missing from
-   the comment. (The owner asked for the comment; waiting for GitHub's runs is this
-   file's own habit.) Then tell the owner in the session, so that they can start the
-   review.
+   the comment. (The owner asked for the comment; waiting for GitHub's runs, and
+   mending a failure there first, are this file's own habits.) Then tell the owner in
+   the session, so that they can start the review.
 3. Codex answers in the pull request: with findings, with a patch, or with "Ready to
    push" for that exact commit.
 4. Confirm a finding yourself before fixing it, and read and test a patch before putting
