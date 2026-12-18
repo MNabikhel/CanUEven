@@ -3,6 +3,15 @@
 Written on 2026-12-17 by the session that published version 0.5.0. The audit below is
 done; no fix has been made yet. Delete this file when the setup is finished.
 
+Changed since, on 2026-12-18, because the owner asked for it in a session: GitHub now
+runs the checks for every pull request and every push to the default branch, on Linux,
+Windows and macOS (`.github/workflows/checks.yml`; row 8 and gap 3 below). It runs
+`npm ci` and `npm test`, not a `check.sh`, which still does not exist. The checks are
+433 now and take about a minute, not 192 in 8 seconds. Pull request 1 is open, and the
+owner set a review routine with Codex, which is in `CLAUDE.md`. Still open: the check
+script, the Stop hook, the deny rules, CODEOWNERS, `REVIEW.md`, and rules on the default
+branch, which are the owner's to set.
+
 ## What the owner asked for
 
 To hand a big task to a cloud session, leave it running, and trust the pull request that
