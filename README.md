@@ -103,6 +103,7 @@ are for the person who owns the glasses.
 - About 1.5 GB of free disk space for CanUEven, plus room for a model in LM Studio.
 - An internet connection for the first start. After that it works without one.
 - For steps 4 to 6: G2 glasses, and a phone with the Even app.
+- On a company computer: read [On a company computer](#on-a-company-computer) before Step 3.
 
 ### Step 1. Install LM Studio (once)
 
@@ -197,6 +198,13 @@ is allowed.
 - **What the first start downloads:** Node.js if the computer has none, the app's
   parts from the npm registry, and the speech model. No other program is fetched or
   started unless you ask for it in the app.
+- **Where the downloads come from**, for IT: the npm registry (the app's parts),
+  huggingface.co (the speech model) and nodejs.org (only if the computer has no
+  Node.js). Only when you ask for them in the app: GitHub (the window of its own, and
+  updates), LM Studio's own catalogue (a first model) and the npm registry again
+  (Microsoft's Work IQ program, if you switch Work IQ on). These sites can hand a
+  download on to their own download servers, so this list is a starting point for IT,
+  not a complete firewall list.
 - **The window program (Electron) is not among them.** Earlier versions fetched it at
   the first start, and company computers often blocked it. From 0.5.0 it is fetched
   only if you switch it on: see [A window of its own](#a-window-of-its-own-optional).
