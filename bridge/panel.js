@@ -171,7 +171,7 @@ function drawLm() {
   $('lm-checks').hidden = $('lm-head').hidden = false;
   const busy = Boolean(lmDoing);
   // its server
-  check('lm-server', lm.server ? 'ok' : lmDoing === 'start' || lm.starting ? 'busy' : 'bad', lm.server ? 'Running. CanUEven starts it by itself when it is off.'
+  check('lm-server', lm.server ? 'ok' : lmDoing === 'start' || lm.starting ? 'busy' : 'bad', lm.server ? 'Running.'
     : lmDoing === 'start' ? "Asking LM Studio to start it..." : lmError || lm.startWhy || 'Not running. Is LM Studio installed, and has it been opened once?');
   $('lm-server-fix').hidden = lm.server;
   $('lm-start').disabled = busy;
@@ -488,7 +488,7 @@ async function build(request, failedId = '') {
     watching = (await post('apps', { request: text })).id;
     watchTurn++;
     $('app-want').value = '';
-    note('app-note', 'The model is building it. It opens here when it is done; you can keep using the app meanwhile.');
+    note('app-note', 'The model is building it. It opens here when it is done. Meanwhile you can keep using CanUEven and the glasses.');
   } catch (e) { note('app-note', e.message, 'bad'); }
   $('app-build').disabled = false;
   await refreshApps();
@@ -746,7 +746,7 @@ function drawWindow() {
   if (windowSaved) note('window-note', windowSaved, 'good');
   else if (w.problem && !w.on && !ticked) note('window-note', `It was tried on this computer and could not be used: ${w.problem}. Ticking the box and saving tries once more at the next start.`);
   else if (w.problem && w.on && ticked) note('window-note', `The window cannot be fetched yet: ${w.problem}. Until then CanUEven opens in the web browser.`);
-  else if (w.here && !w.on && !w.problem) note('window-note', 'The program for the window is in this folder already, from an earlier version. It is not started unless you tick the box; ticking it downloads nothing.');
+  else if (w.here && !w.on && !w.problem) note('window-note', 'The program for the window is in the project folder already, from an earlier version. It is not started unless you tick the box; ticking it downloads nothing.');
   else note('window-note', '');
 }
 

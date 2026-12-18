@@ -190,7 +190,7 @@
           Try it and the simulator still work. To use the glasses, use another computer, or ask IT whether a firewall rule for CanUEven can be added.</p>
         <p class="note bad" id="no-net" hidden><b>This computer has no network connection.</b> Connect it to Wi-Fi; the code appears by itself.</p>
         <p class="note bad" id="no-safe-way" hidden><b>Work IQ is on, so the phone needs an encrypted connection, and none is set up.</b>
-          Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. README.md explains both under
+          Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">README.md</a> explains both under
           <q>From anywhere</q>. The code appears by itself.</p>
         <div id="way-row" hidden>
           <label class="field" for="way">How the phone reaches this computer</label>
@@ -269,7 +269,7 @@
   <!-- ================= Settings ================= -->
   <section class="screen" id="settings" hidden>
     <h1 tabindex="-1">Settings</h1>
-    <p class="lead">Changes are used from the next question on. Nothing needs to be restarted.</p>
+    <p class="lead">Changes are used from the next question on. Only <b>Where CanUEven opens</b> waits for the next start.</p>
     <form id="form" autocomplete="off">
       <div class="box">
         <h2>Where the answers come from</h2>
@@ -327,7 +327,7 @@
           <span>Let questions use Work IQ
             <span class="help" style="display:block">Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
               The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.
-              <b>docs/work-iq.md</b> has the steps.</span></span></label>
+              <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">docs/work-iq.md</a> has the steps.</span></span></label>
         <p class="note" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic.
           Choose LM Studio above to use Work IQ.</p>
         <div id="workiq-part" hidden>
@@ -385,8 +385,8 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <h2>On the glasses</h2>
         <label class="tick"><input type="checkbox" id="think">
           <span>Let the model think before it answers
-            <span class="help" style="display:block">Off, a model in LM Studio that thinks first is asked to skip that, so the two sentences on the glasses
-              come several times sooner. On can help with hard questions.</span></span></label>
+            <span class="help" style="display:block">When this is off, a model in LM Studio that thinks first is asked to skip that, so the two sentences on the glasses
+              come several times sooner. Turn it on for hard questions.</span></span></label>
         <label class="tick" style="margin-top:12px"><input type="checkbox" id="thinking">
           <span>Show the model's thinking while it works, then wipe it and show only the answer
             <span class="help" style="display:block">Only models that think before answering have something to show. With this on, they think.</span></span></label>
@@ -397,7 +397,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <label class="field" for="remote">An encrypted address for this computer</label>
         <input type="text" id="remote" placeholder="https://" spellcheck="false">
         <p class="help">Leave empty when the phone is on the same Wi-Fi. With an address here (for example from Tailscale), Home offers a
-          second code that works from anywhere. The guide in README.md explains how to get one.</p>
+          second code that works from anywhere. The guide in <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">README.md</a> explains how to get one.</p>
       </div>
 
       <div class="box" id="window-box">
@@ -405,7 +405,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <label class="tick"><input type="checkbox" id="own-window">
           <span>In a window of its own, instead of the web browser
             <span class="help" style="display:block">The window is drawn by a program called Electron. It is not part of CanUEven until you tick this:
-              then about 100 MB are downloaded into this folder at the next start. Many company computers do not allow that program.
+              then about 100 MB are downloaded into the project folder at the next start. Many company computers do not allow that program.
               Nothing is missing without it: the web browser shows the same screens.</span></span></label>
         <p class="note" id="window-note" role="status" hidden></p>
       </div>

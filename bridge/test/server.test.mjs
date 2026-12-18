@@ -280,6 +280,24 @@ test("a screen reader hears the screen's notes once, when they change", () => {
   assert.match(panel, /setAttribute\('aria-busy', 'true'\)[^]*finally \{ \$\('lens'\)\.setAttribute\('aria-busy', 'false'\)/);
 });
 
+test('the screen links to the guides it names and promises only what CanUEven does', () => {
+  const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
+  // A guide is opened with one click, not hunted for by its file name.
+  const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+  for (const h of hrefs) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com)/, h);
+  assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere'));
+  assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md'));
+  assert.match(fs.readFileSync(path.join(here, '..', '..', 'README.md'), 'utf8'), /^### From anywhere$/m, 'the link lands on a heading');
+  // The screen is in a browser, where "this folder" points at nothing.
+  assert.doesNotMatch(html + js, /this folder/);
+  // LM Studio's server is started once, at start, or by the button: never again by itself.
+  assert.doesNotMatch(js, /starts it by itself/);
+  assert.match(html, /Only <b>Where CanUEven opens<\/b> waits for the next start\./);
+  // On the Apps screen "the app" is the one being built, so say what can be used meanwhile.
+  assert.match(js, /Meanwhile you can keep using CanUEven and the glasses\./);
+});
+
 test('a typed question goes to the loaded chat model, not the embedding model', async () => {
   lm.requests.length = 0; lm.reply = { content: 'Four.' };
   const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: SECRET_QUESTION }) });
