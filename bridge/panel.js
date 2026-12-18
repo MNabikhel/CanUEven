@@ -15,7 +15,8 @@ const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-
 
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'settings'];
-function go(name) {
+// fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
+function go(name, fromPage = false) {
   if (!screens.includes(name)) name = 'home';
   for (const s of screens) $(s).hidden = s !== name;
   for (const b of document.querySelectorAll('.rail [data-go]')) {
@@ -24,10 +25,11 @@ function go(name) {
   if (location.hash.slice(1) !== name) history.replaceState(null, '', `#${name}`);
   document.querySelector('main').scrollTop = 0;
   if (name === 'try') $('q').focus();
+  else if (fromPage) $(name).querySelector('h1')?.focus({ preventScroll: true });
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
   if (name === 'apps') { drawAppHelp(); refreshApps(); }
 }
-for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go));
+for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go, b.closest('main') !== null));
 
 // ---- Home: what is running ----------------------------------------------------------
 let health = null, pc = null, settings = null;
@@ -373,25 +375,60 @@ function appStatus(a) {
   return a.name.toLowerCase() === a.request.toLowerCase() ? `Built by ${a.model}.` : `"${a.request}". Built by ${a.model}.`;
 }
 
+// The list is polled every few seconds. Rebuilding it takes the keyboard (and a screen reader)
+// out of it and can swallow a click, so it is redrawn only when something shown has changed,
+// and then the button that had the keyboard gets it back.
+let appsKey = '', askingDelete = '';           // askingDelete: the app whose Delete waits for a yes
+// A button held down in the list is not swapped for a new one before it is let go, or the click is lost.
+let appsPressed = 0;
+$('app-list').addEventListener('pointerdown', () => { appsPressed = Date.now(); });
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, () => { if (appsPressed) { appsPressed = 0; setTimeout(drawApps); } }, true);
+}
+
+// The list's button for this app and action ('open', 'retry', 'delete', 'delete-yes', 'keep').
+const appButton = (id, act) => [...$('app-list').querySelectorAll('button')].find((b) => b.dataset.app === id && b.dataset.act === act);
+
 function drawApps() {
   const list = $('app-list');
-  list.innerHTML = '';
   $('app-none').hidden = apps.length > 0;
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
   // one change at a time: the next one can be asked for when this one is done
   $('app-change-go').disabled = $('player-fix').disabled = open?.state === 'changing';
+  if (askingDelete && !apps.some((a) => a.id === askingDelete && a.state === 'ready')) askingDelete = '';
+  // the status lines are part of it: the minutes in them move on by themselves
+  const key = JSON.stringify([apps, apps.map(appStatus), openApp?.id ?? '', askingDelete]);
+  if (key === appsKey || Date.now() - appsPressed < 2000) return;
+  appsKey = key;
+  const had = list.contains(document.activeElement) ? document.activeElement : null;
+  const keep = had && { app: had.dataset.app, act: had.dataset.act, row: [...list.children].indexOf(had.closest('li')) };
+  list.innerHTML = '';
   for (const a of apps) {
     const li = el('li', a.state);
-    const detail = el('span', `detail${a.error ? ' bad' : ''}${a.state === 'building' || a.state === 'changing' ? ' busy' : ''}`, appStatus(a));
+    const asking = askingDelete === a.id;
+    const detail = el('span', `detail${a.error ? ' bad' : ''}${a.state === 'building' || a.state === 'changing' ? ' busy' : ''}`, asking ? "Delete it for good? It can't be brought back." : appStatus(a));
     const buttons = el('div', 'row-buttons');
-    const button = (label, kind, run) => { const b = el('button', `${kind} small`, label); b.type = 'button'; b.onclick = run; buttons.append(b); };
-    if (a.state === 'ready' || a.state === 'changing') button(openApp?.id === a.id ? 'Open again' : 'Open', 'act', () => showApp(a.id));
-    if (a.state === 'failed') button('Try again', 'act', () => build(a.request, a.id));
-    if (a.state !== 'building' && a.state !== 'changing') button(a.state === 'failed' ? 'Remove' : 'Delete', 'plain', () => removeApp(a));
+    const button = (label, kind, act, run) => {
+      const b = el('button', `${kind} small`, label);
+      b.type = 'button'; b.dataset.app = a.id; b.dataset.act = act; b.onclick = run; buttons.append(b);
+    };
+    if (asking) {
+      // a screen reader hears the question when the keyboard lands on "Keep it"
+      buttons.setAttribute('role', 'group'); buttons.setAttribute('aria-label', `Delete "${a.name}" for good? It can't be brought back.`);
+      button('Delete', 'plain', 'delete-yes', () => removeApp(a));
+      button('Keep it', 'act', 'keep', () => { askingDelete = ''; drawApps(); appButton(a.id, 'delete')?.focus(); });
+    } else {
+      if (a.state === 'ready' || a.state === 'changing') button(openApp?.id === a.id ? 'Open again' : 'Open', 'act', 'open', () => showApp(a.id));
+      if (a.state === 'failed') button('Try again', 'act', 'retry', () => build(a.request, a.id));
+      // an app that took minutes to build is deleted only after a yes; a failed one goes at once
+      if (a.state === 'failed') button('Remove', 'plain', 'delete', () => removeApp(a));
+      else if (a.state === 'ready') button('Delete', 'plain', 'delete', () => { askingDelete = a.id; drawApps(); appButton(a.id, 'keep')?.focus(); });
+    }
     li.append(el('span', 'title', a.name), buttons, detail);
     list.append(li);
   }
+  if (keep) (appButton(keep.app, keep.act) ?? list.children[keep.row]?.querySelector('button') ?? $('app-want')).focus({ preventScroll: true });
 }
 
 async function refreshApps() {
@@ -425,10 +462,13 @@ $('app-build').onclick = () => build($('app-want').value);
 $('app-want').onkeydown = (e) => { if (typedEnter(e)) build($('app-want').value); };
 
 function closeApp() {
+  const id = openApp?.id;
   frame?.remove();
   frame = null; openApp = null; lastError = '';
   $('player').hidden = true;
   drawApps();
+  // the Close button has just been hidden: give the keyboard to the app's own Open button
+  (appButton(id, 'open') ?? $('app-want')).focus();
 }
 $('player-close').onclick = closeApp;
 
@@ -497,11 +537,16 @@ $('player-undo').onclick = async () => {
 };
 
 async function removeApp(a) {
+  let gone = false;
   try {
     await post(`apps/${a.id}/delete`);
+    gone = true;
     if (openApp?.id === a.id) closeApp();
   } catch (e) { note('app-note', e.message, 'bad'); }
+  askingDelete = '';
   await refreshApps();
+  drawApps();                                     // the question goes away, also when the delete was refused
+  if (gone) { note('app-note', `"${a.name}" is deleted.`, 'good'); $('app-want').focus(); }
 }
 
 // ---- Settings -----------------------------------------------------------------------
