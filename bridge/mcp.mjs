@@ -68,7 +68,7 @@ export function onWindowsPath(program, env = process.env, { cwd, exists = fs.exi
 /** command: [program, ...arguments]. Nothing is started until the first use.
  *  Returns { tools({ signal }), call(name, args, { timeoutMs, signal, onNote }), stop({ now }), running() }. */
 export function toolProgram(command, { startMs = 300000, env = process.env } = {}) {
-  let child = null, starting = null, listed = null, nextId = 1, lastWords = '', closed = false;
+  let child = null, starting = null, listed = null, nextId = 1, closed = false;
   const waiting = new Map();                 // request id -> { resolve, reject, onNote }
   const shown = command.join(' ');
 
@@ -134,10 +134,17 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
           : spawn(program, args, { windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] });
       } catch (e) { throw new Error(`Could not start the Work IQ program (${shown}): ${e.message}`); }
       viaShells.set(proc, viaShell);
-      lastWords = '';
-      proc.stderr.on('data', (c) => { lastWords = (lastWords + c).slice(-600); });
+      // A program that is no longer the one in use can still print and send for a moment. One
+      // whose start failed is stopped and given half a second to end by itself, and one that
+      // ended by itself may have left something running that still writes to its output. A
+      // question asked in that time starts the next program. So each program has its last words
+      // to itself, and its lines are still read but passed on only while it is the one in use:
+      // an answer or a note from an old one is not taken for the new one's, and what an old one
+      // asks for gets no reply.
+      let words = '';
+      proc.stderr.on('data', (c) => { words = (words + c).slice(-600); });
       proc.stdin.on('error', () => {});
-      readline.createInterface({ input: proc.stdout }).on('line', incoming);
+      readline.createInterface({ input: proc.stdout }).on('line', (line) => { if (child === proc) incoming(line); });
       const missing = `Could not start the Work IQ program: "${program}" was not found on this computer. It needs Node.js (nodejs.org).`;
       let answered = false;                                               // once it has answered it was there: it can only have stopped
       const ended = new Promise((_, reject) => {
@@ -147,7 +154,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
         // system does. Only for a program that ended by itself before it ever answered: one that
         // answered was there, and one the app stopped (it is no longer "child" then) was not missing.
         proc.once('exit', (code) => reject(new Error(viaShell && code && !answered && child === proc && !onWindowsPath(program, clean) ? missing
-          : `The Work IQ program stopped${code ? ` (code ${code})` : ''}. ${said()}`.trim())));
+          : `The Work IQ program stopped${code ? ` (code ${code})` : ''}. ${said(words)}`.trim())));
       });
       // Only the program in use takes the waiting questions down with it. One the app has stopped
       // already (a start that failed, Work IQ switched off) has none left, and it may end only after
@@ -180,9 +187,9 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
     });
   }
 
-  /** The last thing the program printed as an error, in one line, for a message a person reads. */
-  function said() {
-    const text = lastWords.replace(/\s+/g, ' ').trim();
+  /** The last thing a program printed as an error, in one line, for a message a person reads. */
+  function said(words) {
+    const text = words.replace(/\s+/g, ' ').trim();
     return text ? `It said: ${text.slice(-300)}` : '';
   }
 

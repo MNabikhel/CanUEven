@@ -274,8 +274,9 @@ test('a start that failed is told at once to every question that waited for it, 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-twice-'));
   dataDirs.push(dir);
   // The first copy notes what it is sent, refuses to start after a moment, answers nothing else
-  // and does not end by itself. Every later copy takes more than a second over its start, so it
-  // is still starting when the first copy is stopped.
+  // and does not end by itself for twenty seconds (it is stopped long before; the limit is for a
+  // fault that leaves it running). Every later copy takes more than a second over its start, so
+  // it is still starting when the first copy is stopped.
   const file = path.join(dir, 'refuses-once.mjs'), mark = path.join(dir, 'started-once');
   fs.writeFileSync(file, `
     import fs from 'node:fs';
@@ -290,7 +291,7 @@ test('a start that failed is told at once to every question that waited for it, 
       else if (m.method === 'initialize') setTimeout(() => send({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-03-26', capabilities: {}, serverInfo: { name: 'stand-in', version: '1' } } }), 1200);
       else if (m.method === 'tools/list' && !first) send({ jsonrpc: '2.0', id: m.id, result: { tools: [{ name: 'ask' }] } });
     });
-    if (first) setInterval(() => {}, 1000);
+    if (first) setTimeout(() => process.exit(0), 20000);
   `);
   const program = toolProgram([process.execPath, file], { startMs: 20000, env: { ...process.env, STAND_IN_MARK: mark } });
   programs.push(program);
@@ -303,6 +304,88 @@ test('a start that failed is told at once to every question that waited for it, 
   for (const one of both) assert.match(String(one.reason?.message), /the first copy refuses/, 'each of the two questions is told why the start failed');
   assert.deepEqual(fs.readFileSync(mark, 'utf8').split('\n').filter(Boolean), ['initialize'], 'the program was sent its start and nothing else before it had answered');
   assert.deepEqual((await program.tools()).map((t) => t.name), ['ask'], 'the next start goes through, although the first copy is stopped while it is under way');
+});
+
+// A program whose start failed is stopped and given half a second to end by itself, and a question
+// asked in that time starts the next one. What the old one still prints, asks or answers then is
+// not the new one's: its last words do not go into the new one's failure, what it asks for gets
+// no reply (so none reaches the new one), and an answer under the number the new one's start
+// waits for is not taken for the new one's.
+// Not tried here: what the old one might send once the next start has finished, an answer or a
+// note for a question asked then. It is ended half a second after it was stopped, which a check
+// cannot stretch, and on a slow machine the next start alone takes longer. Those lines go through
+// the same gate as the ones tried here.
+test('a program stopped after a failed start has no say in the next start: its last words, its request and its answers are left out', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-late-'));
+  dataDirs.push(dir);
+  // The first copy refuses its start. Only when it is told to stop (its input ends) does it say a
+  // long goodbye as an error, ask for something itself, and answer with an error under the next
+  // numbers, the first of which the next start waits for; then it ends. (After twenty seconds it
+  // ends in any case, so that a fault that leaves it running cannot hold up the checks.) The
+  // second copy notes every line it is sent and prints a reason of its own. Once the first has
+  // had its say it answers its start, or ends with code 3.
+  const file = path.join(dir, 'two-copies.mjs');
+  fs.writeFileSync(file, `
+    import fs from 'node:fs';
+    import path from 'node:path';
+    import readline from 'node:readline';
+    const at = (name) => path.join(process.env.STAND_IN_DIR, name);
+    const first = !fs.existsSync(at('first-started'));
+    const text = (...messages) => messages.map((message) => JSON.stringify(message) + '\\n').join('');
+    const lines = readline.createInterface({ input: process.stdin });
+    if (first) {
+      fs.writeFileSync(at('first-started'), '');
+      setTimeout(() => process.exit(0), 20000).unref();
+      let start = 0;
+      lines.on('line', (line) => {
+        const m = JSON.parse(line);
+        if (m.method !== 'initialize') return;
+        start = m.id;
+        process.stdout.write(text({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'the first copy refuses' } }));
+      });
+      lines.on('close', () => {
+        const asks = { jsonrpc: '2.0', id: 'from-first', method: 'ping' };
+        const answers = [start + 1, start + 2, start + 3].map((id) => ({ jsonrpc: '2.0', id, error: { code: -32000, message: 'the first copy answers for the second' } }));
+        process.stderr.write('GOODBYE FROM THE FIRST COPY. ' + 'The first copy is shutting down. '.repeat(30) + '\\n', () => {
+          process.stdout.write(text(asks, ...answers), () => fs.writeFileSync(at('first-said'), ''));
+        });
+      });
+    } else {
+      // "A moment more" below: so that the app has read all of what the first copy said. Ten seconds
+      // at most, for a first copy that was ended before it could speak: the check then says so.
+      const onceTheFirstHasSpoken = (then, since = Date.now()) => setTimeout(() => {
+        if (fs.existsSync(at('first-said')) || Date.now() - since > 10000) setTimeout(then, 200);
+        else onceTheFirstHasSpoken(then, since);
+      }, 10);
+      lines.on('line', (line) => {
+        fs.appendFileSync(at('second-was-sent'), line + '\\n');
+        const m = JSON.parse(line);
+        if (m.method === 'initialize') {
+          process.stderr.write('the second copy cannot sign in\\n');
+          onceTheFirstHasSpoken(() => {
+            if (process.env.STAND_IN_MODE === 'ends') process.exit(3);
+            process.stdout.write(text({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-03-26', capabilities: {}, serverInfo: { name: 'stand-in', version: '1' } } }));
+          });
+        } else if (m.method === 'tools/list') process.stdout.write(text({ jsonrpc: '2.0', id: m.id, result: { tools: [{ name: 'ask' }] } }));
+      });
+    }
+  `);
+  for (const mode of ['answers', 'ends']) {
+    const own = path.join(dir, mode);
+    fs.mkdirSync(own);
+    const program = toolProgram([process.execPath, file], { startMs: 20000, env: { ...process.env, STAND_IN_DIR: own, STAND_IN_MODE: mode } });
+    programs.push(program);
+    await assert.rejects(program.tools(), /the first copy refuses/);
+    // Asked again at once: the first copy has only just been told to stop, and speaks after that.
+    const second = await program.tools().then((tools) => tools.map((tool) => tool.name), (e) => e.message);
+    if (mode === 'answers') assert.deepEqual(second, ['ask'], 'the second start goes through and lists its tools, whatever the first copy answered in its place');
+    else assert.equal(second, 'The Work IQ program stopped (code 3). It said: the second copy cannot sign in', 'the second copy is reported with its own last words, and only those');
+    assert.ok(fs.existsSync(path.join(own, 'first-said')), 'the first copy had its say after it was stopped (if not, this check has tried nothing: the first copy was not told to stop, or was ended before it could speak)');
+    const noted = path.join(own, 'second-was-sent');
+    const sent = (fs.existsSync(noted) ? fs.readFileSync(noted, 'utf8') : '').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    assert.deepEqual(sent.map((m) => m.method ?? `an answer to "${m.id}"`), mode === 'answers' ? ['initialize', 'notifications/initialized', 'tools/list'] : ['initialize'],
+      'the second copy is sent only what the app asks of it: no reply to what the first copy asked');
+  }
 });
 
 test('a cancelled question stops waiting for a slow start, and the start goes on for the next question', async () => {

@@ -848,7 +848,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **436 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
+- **437 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
   settings and apps are reachable only from the computer itself, nothing is logged,
   internet addresses are refused, with LM Studio the bridge connects to nothing outside
   the computer while it answers, the cloud option never reveals the API key, a built
@@ -952,12 +952,14 @@ Checked only with stand-ins:
   change settings. Updating and starting: an older download is never installed, a failed
   or cut-off update leaves the copy whole and says why, a second start opens the running
   copy and leaves a waiting update alone, and the Windows start file stops at once when
-  Node.js is still too old after a failed fetch. Three more came later that day, while
-  the checks were set up on GitHub's machines (see **Found and mended that day** below):
-  on Windows, where the app used to say that it had stopped, a Work IQ program that is
-  not on the computer is now said to be missing, as on a Mac; a question asked while the
-  Work IQ program is still starting waits for that start; and a start that failed no
-  longer makes the next one fail.
+  Node.js is still too old after a failed fetch. Four more came later that day, while
+  the checks were set up on GitHub's machines and the changes were reviewed (see **Found
+  and mended that day** below): on Windows, where the app used to say that it had
+  stopped, a Work IQ program that is not on the computer is now said to be missing, as
+  on a Mac; a question asked while the Work IQ program is still starting waits for that
+  start; a start that failed no longer makes the next one fail; and a Work IQ program
+  that was stopped after a failed start can no longer be mistaken for the one started
+  after it.
 - **How the changes of Dec 18 were checked.** At first on Linux only, with the automated
   checks, which use stand-ins for LM Studio, OpenAI, Anthropic, GitHub, Microsoft's Work
   IQ program, the speech part, the Even app and the window program. The whole set, then
@@ -1018,17 +1020,17 @@ Checked only with stand-ins:
   20.17.0, 22.24.0 and 26.15.1, and Windows Server 2025 and a Mac with Apple silicon
   (macOS 26), each with Node.js 22.24.0, which the start files fetch, and with 26.15.1,
   the current LTS version that day. GitHub moves on to newer systems and to the newest
-  LTS version by itself, so later runs may name others. On Linux and on the Mac all 436
-  checks ran and passed, the Mac start file's steps among them. On Windows 417 ran and
-  passed. The other 19 are left out there, and the report of a run gives the reason for
-  each: fifteen have a stand-in that is a small script only Linux and a Mac can run (for
-  LM Studio's `lms` command, for the program that opens the browser, for npm and for the
-  window program), two stop the app in a way that Windows does not let it notice, one is
-  the run of the Mac start file, and one puts a stand-in in the place of Windows' own
-  Command Prompt, which Windows has for real. GitHub does not always have a Mac free:
-  more than once that day it gave up after waiting 15 minutes for one, and such a run
-  shows as failed although no check failed. It then has to be run again, and twice that
-  day the second try found no Mac either.
+  LTS version by itself, so later runs may name others. At the end of that day, on Linux
+  and on the Mac all 437 checks ran and passed, the Mac start file's steps among them.
+  On Windows 418 ran and passed. The other 19 are left out there, and the report of a
+  run gives the reason for each: fifteen have a stand-in that is a small script only
+  Linux and a Mac can run (for LM Studio's `lms` command, for the program that opens the
+  browser, for npm and for the window program), two stop the app in a way that Windows
+  does not let it notice, one is the run of the Mac start file, and one puts a stand-in
+  in the place of Windows' own Command Prompt, which Windows has for real. GitHub does
+  not always have a Mac free: more than once that day it gave up after waiting 15
+  minutes for one, and such a run shows as failed although no check failed. It then has
+  to be run again, and twice that day the second try found no Mac either.
 - **Found and mended that day.** The first run on Windows found two faults, both mended.
   One was in the app: for a Work IQ program that is not on the computer, it said
   "stopped (code 1)" and a sentence from Windows itself, where a Mac says that the
@@ -1043,8 +1045,14 @@ Checked only with stand-ins:
   could fail too, because the app took the end of the first program for the end of the
   second. And a question asked while the program was still starting was sent to it at
   once, before the program had answered its start. Now it waits for the start, and if
-  the start fails it is told why at once. A check with a stand-in covers both, on all
-  three systems.
+  the start fails it is told why at once. A review of these changes then found a third
+  older fault, close to the first: when a start failed, the app stopped that program,
+  but for half a second it could still be taken for the next one. Its last error words
+  showed up in the next one's error message, an error it sent could make the next start
+  fail, and when it asked the app something, the answer went to the next program. Now
+  the app ignores what a stopped program still sends, and an error message holds only
+  the words of the program it is about. Checks with stand-ins cover these three older
+  faults, on all three systems.
 - **What those runs do not show.** They use the same stand-ins as on Linux, so no LM
   Studio, model, glasses, phone, Microsoft sign-in or window program took part, and
   nothing was double-clicked. The Windows start file was not run, and the Mac one only
