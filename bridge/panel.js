@@ -324,7 +324,10 @@ async function askTyped() {
   refreshHealth();
 }
 $('ask').onclick = askTyped;
-$('q').onkeydown = (e) => { if (e.key === 'Enter') askTyped(); };
+// The Enter that picks characters in a Chinese (or other) input method is not a send:
+// browsers mark it isComposing, and Safari sends it with keyCode 229 just after.
+const typedEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
+$('q').onkeydown = (e) => { if (typedEnter(e)) askTyped(); };
 
 $('sim').onclick = async () => {
   $('sim').disabled = true;
@@ -404,7 +407,7 @@ async function build(request, failedId = '') {
   await refreshApps();
 }
 $('app-build').onclick = () => build($('app-want').value);
-$('app-want').onkeydown = (e) => { if (e.key === 'Enter') build($('app-want').value); };
+$('app-want').onkeydown = (e) => { if (typedEnter(e)) build($('app-want').value); };
 
 function closeApp() {
   frame?.remove();
@@ -461,7 +464,7 @@ async function change(request) {
   await refreshApps();
 }
 $('app-change-go').onclick = () => change($('app-change').value);
-$('app-change').onkeydown = (e) => { if (e.key === 'Enter') change($('app-change').value); };
+$('app-change').onkeydown = (e) => { if (typedEnter(e)) change($('app-change').value); };
 $('player-fix').onclick = () => change(`Fix this error, which happens when the app runs: ${lastError}`);
 
 // a change made it worse: go back to the version before it
