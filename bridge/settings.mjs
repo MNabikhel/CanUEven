@@ -87,9 +87,10 @@ export function saveSettings(file, changes) {
   fs.chmodSync(file, 0o600);
 }
 
-/** What the file holds now (for tests and tools). */
+/** What the file holds now (for tests and tools). Copied into a plain object: from Node.js 26
+ *  on, the reader hands back one that is not, and the two do not compare as equal. */
 export function readSettings(file) {
-  try { return parseEnv(readText(file)); } catch { return {}; }
+  try { return { ...parseEnv(readText(file)) }; } catch { return {}; }
 }
 
 // ---- the choices on the Settings screen ---------------------------------------------
