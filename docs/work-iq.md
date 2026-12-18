@@ -88,11 +88,17 @@ sequenceDiagram
    with `(not from Work IQ)` is a guess: don't rely on it. This check stays on the
    computer: no phone, no glasses and no Even app are involved.
 5. **For the glasses**, set up the encrypted connection ([From anywhere](../README.md#from-anywhere))
-   and scan the code on **Home** again. With Work IQ on, Home offers only the encrypted
-   ways in, and a phone on plain Wi-Fi gets no answers.
+   and scan the code on **Home** again. With Work IQ on, Home (and `npm run qr` and
+   `npm run url` in a terminal) offers only the encrypted ways in, and a phone on plain
+   Wi-Fi gets no answers. When no encrypted way is set up, they and the start window say
+   so and point to [From anywhere](../README.md#from-anywhere).
 
 To switch it off, untick the box in Settings and save. CanUEven stops the program,
-questions go to the model alone again, and the conversation so far is forgotten.
+questions go to the model alone again, and the conversation so far is forgotten. A
+question that was being answered at that moment makes no more look-ups: it ends with
+`Work IQ was switched off or changed in Settings while this question was being answered.
+Ask the question again.` The same happens when Settings is changed to reach Work IQ
+through LM Studio instead.
 
 ### What the program keeps
 
@@ -209,8 +215,8 @@ Only for the LM Studio way.
    on its own (`（来自 Work IQ）` and `（未使用 Work IQ）` under a Chinese answer;
    `（來自 Work IQ）` in place of the first when Traditional characters are chosen in
    Settings).
-8. On **Home**, scan the code again with the Even app. With Work IQ on, Home offers
-   only the encrypted ways in.
+8. On **Home**, scan the code again with the Even app. With Work IQ on, Home (and
+   `npm run qr` and `npm run url` in a terminal) offers only the encrypted ways in.
 
 To switch it off, untick the box in Settings and save. Questions then go to the model
 alone again, and the conversation so far is forgotten.
@@ -224,7 +230,8 @@ and `bridge/server.mjs`) and has an automated test (`bridge/test/workiq.test.mjs
 - **Off unless you switch it on**, with a tick that says your company allows it.
 - **Only with the model on your computer.** It cannot be on together with ChatGPT or
   Claude: company information is never sent to a cloud AI service. Choosing one switches
-  Work IQ off. LM Studio must be on the same computer as CanUEven.
+  Work IQ off. LM Studio must be on the same computer as CanUEven: `LLM_URL` has to use
+  `localhost` or an address such as 127.0.0.1, not a name that only looks like one.
 - **Read-only.** The model is offered one tool, `ask`. The Work IQ tools that create,
   change, delete or send cannot be put on the list, under any of the names Microsoft
   gives them (`create_entity`, `update_entity`, `delete_entity`, `do_action`, `create`,
@@ -238,11 +245,15 @@ and `bridge/server.mjs`) and has an automated test (`bridge/test/workiq.test.mjs
   on, only a line saying why. Answers go out only through the `https://` address or over
   a private VPN such as Tailscale. A VPN counts only when its connection's name shows it
   is one (Tailscale, ZeroTier or WireGuard, for example), whatever its address, and only
-  when the phone's own address is on the VPN too. With a VPN that does not count, use
-  the `https://` address.
+  when the phone's own address is not on one of the computer's ordinary networks (with
+  Tailscale, it must be a Tailscale address). With a VPN that does not count, use the
+  `https://` address.
 - **Not kept by CanUEven.** As always, questions and answers are held in memory only and
   forgotten after 10 idle minutes, even if no other question comes. With Work IQ on they
-  are never printed in CanUEven's output, even if `LOG_TEXT=1` is set.
+  are never printed in CanUEven's output, even if `LOG_TEXT=1` is set. When Work IQ could
+  not answer, the reason goes back only to where the question was asked; the note about
+  it on Home is shown on this computer only, and is forgotten with the conversation:
+  after the idle time, and when Work IQ or the model is changed in Settings.
 - **Apps the AI builds never use it.**
 - **No Microsoft sign-in in CanUEven.** There is nothing to steal from its files.
 
@@ -256,7 +267,9 @@ With Microsoft's program, also:
   drops them.
 - **At most two look-ups for one question.** Each one is billed to your company. After
   the second, the model is told to answer from what it found. If it still asks for more,
-  you are told to ask a narrower question.
+  you are told to ask a narrower question. When a look-up is cancelled, or runs past its
+  time limit, the program is told to drop it, so that it does not go on working (and
+  billing) for nobody.
 - **The licence terms are never accepted for you.** The program has a tool for
   accepting them. It is never offered to the model, and CanUEven refuses to pass it on.
 - **The Settings screen cannot change which program is started.** That is fixed to
@@ -278,7 +291,8 @@ secret CanUEven saves is LM Studio's own API token, in `bridge/.env`.
 - **Microsoft's program.** It is Microsoft's software and talks to Microsoft. What it
   sends besides the look-up, and what it keeps in its own folder, is not CanUEven's to
   see or limit. It is downloaded from the npm registry when first needed, in whatever
-  version is current.
+  version is current, unless `WORK_IQ_CMD` names a version (see
+  [Settings by hand](#settings-by-hand)).
 - **The Even app and the glasses.** As in [security.md](security.md).
 - **What the model makes of it.** A model can skip the look-up and answer from
   imagination: in testing, one model answered "Do I have any unread mail?" with "Yes,
@@ -302,7 +316,7 @@ These go in `bridge/.env`. The Settings screen writes the first three.
 | `WORK_IQ=1` | Work IQ is on. The app refuses to start if a cloud service is chosen as well. |
 | `WORK_IQ_VIA` | `program` for Microsoft's Work IQ program, `lmstudio` (the default) for LM Studio's mcp.json. |
 | `WORK_IQ_SERVER` | With `lmstudio`: the server's name in LM Studio's mcp.json. Default `workiq`. |
-| `WORK_IQ_CMD` | With `program`: the command that starts the program, if not Microsoft's usual `npx -y @microsoft/workiq mcp`. For example `workiq mcp` after `npm install -g @microsoft/workiq`. |
+| `WORK_IQ_CMD` | With `program`: the command that starts the program, if not Microsoft's usual `npx -y @microsoft/workiq mcp`. For example `workiq mcp` after `npm install -g @microsoft/workiq`, or `npx -y @microsoft/workiq@1.0.1 mcp`, which runs that exact version instead of the newest, so IT can approve one version. Write an exact version number, not a range (no `^`, `~`, `<` or `>`). |
 | `WORK_IQ_TOOLS` | The tools the model may use, separated by commas. Default `ask`. Tools that change things are refused, however their name is written (for example `acceptEula` or `Do_Action`). With Microsoft's program, so is any tool the program marks as changing things. |
 | `LLM_API_KEY` | With `lmstudio`: LM Studio's API token. |
 
