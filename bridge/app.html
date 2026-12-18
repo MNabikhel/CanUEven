@@ -272,8 +272,10 @@ let listening = false, busy = false, chunks = [], bytes = 0, listenTimer = null;
 // moment (a double tap, the app closing or leaving the foreground) calls the start off.
 let starting = false, micGen = 0;
 let touched = false;                       // the person has tapped or asked since the page opened
-// While a question is on its way, the Ask button is greyed out: a second press would do nothing.
-const working = (on) => { busy = on; lensBusy(on); $('s').disabled = on; };
+// The Ask button is greyed out whenever a typed question can't go out: while a question is
+// on its way, and while the microphone is starting or on (see askText).
+const askState = () => { $('s').disabled = busy || starting || listening; };
+const working = (on) => { busy = on; lensBusy(on); askState(); };
 // The Talk button says whether the microphone is on, also to a screen reader.
 const talkButton = (on) => {
   $('b').setAttribute('aria-pressed', String(on));
@@ -283,7 +285,7 @@ const talkButton = (on) => {
 async function stopMic() {
   micGen++;
   clearTimeout(listenTimer);
-  listening = false; talkButton(false);
+  listening = false; talkButton(false); askState();
   if (glasses) await bridge.audioControl(false).catch(() => false);
 }
 
@@ -296,8 +298,15 @@ async function dropRecording() {
 }
 
 // When the time is up, what is being recorded is sent. It never starts a recording: a timer
-// left over from an earlier recording must not turn the microphone on by itself.
-const timeUp = () => { if (listening && !busy) toggle(); };
+// left over from an earlier recording must not turn the microphone on by itself. If the page
+// is busy with something else right then, the microphone still goes off: it is never on
+// longer than MAX_LISTEN_MS. What it heard is then thrown away, not sent later.
+const timeUp = async () => {
+  if (!listening) return;
+  if (!busy) return toggle();
+  await dropRecording();
+  st("The microphone went off because the time for speaking was up. What it heard was not sent. Tap to talk again.", 'microphone time up');
+};
 
 async function toggle() {
   touched = true;
@@ -306,9 +315,9 @@ async function toggle() {
   if (!listening) {
     chunks = []; bytes = 0;
     const gen = micGen;
-    starting = true;
+    starting = true; askState();
     let on;
-    try { on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false); } finally { starting = false; }
+    try { on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false); } finally { starting = false; askState(); }
     if (gen !== micGen) {                  // stopped while it was starting: it stays off
       if (on) await bridge.audioControl(false).catch(() => false);
       return;
@@ -318,7 +327,7 @@ async function toggle() {
       await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again.");
       say(why); return st(why, 'microphone did not start');
     }
-    listening = true; talkButton(true);
+    listening = true; talkButton(true); askState();
     clearTimeout(listenTimer);
     listenTimer = setTimeout(timeUp, MAX_LISTEN_MS);
     st('Listening. Tap again to send.', 'listening'); await show('Listening...\nTap to send.');
@@ -343,6 +352,9 @@ async function askText(text) {
   touched = true;
   text = String(text || '').trim();
   if (!text || busy) return;
+  // A typed question while the microphone is on would keep the page busy past the time limit,
+  // and two questions would cross. It stays in the box until the spoken one is done.
+  if (listening || starting) return st('The microphone is on. Tap Talk or the glasses to send what you said first, then ask your typed question.');
   working(true); st('Asking the model...', 'asking');
   try {
     await show('Thinking...');
@@ -383,7 +395,10 @@ async function openAgain() {
 
 $('b').onclick = toggle;
 $('s').onclick = () => askText($('q').value);
-$('q').onkeydown = (e) => { if (e.key === 'Enter') askText($('q').value); };
+// The Enter that picks characters in a Chinese (or other) input method is not a send:
+// browsers mark it isComposing, and Safari sends it with keyCode 229 just after.
+const typedEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
+$('q').onkeydown = (e) => { if (typedEnter(e)) askText($('q').value); };
 window.askText = askText; window.toggleMic = toggle;
 
 // ---- status -------------------------------------------------------------------------

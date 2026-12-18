@@ -444,6 +444,85 @@ test('glasses: taps while the microphone is starting are ignored, and it never t
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'one question');
 });
 
+test('phone: a typed question is not sent while the microphone is starting or on, Ask is greyed out, and the text stays in the box', async () => {
+  const r = await runPage({
+    holdMic: true,
+    steps: async (page) => {
+      const q = document.getElementById('q'), s = document.getElementById('s');
+      const tryTyped = (when) => {
+        q.value = 'what is the capital of France';
+        q.onkeydown({ key: 'Enter' });
+        s.onclick();
+        if (page.asked().length || q.value !== 'what is the capital of France') throw new Error(`${when}: the typed question went out or the box was emptied`);
+        if (s.disabled !== true) throw new Error(`${when}: Ask can still be pressed`);
+        if (!document.getElementById('st').textContent.startsWith('The microphone is on.')) throw new Error(`${when}: the status line does not say why`);
+      };
+      page.tap();
+      await page.until('the microphone asked to start', () => page.calls('audioControl').length > 0);
+      tryTyped('while the microphone is starting');
+      page.releaseMic();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      tryTyped('while the microphone is on');
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-text')).length, 0, 'no typed question was sent');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'the spoken question was sent once');
+  assert.equal(r.elements.q.value, 'what is the capital of France', 'the typed text is still there to send next');
+  assert.equal(r.elements.s.disabled, false, 'Ask comes back after the answer');
+});
+
+// docs/security.md promises the microphone is on 30 seconds at most, whatever else the page is doing.
+test('glasses: a typed question tried just before the time is up does not keep the microphone on', async () => {
+  const r = await runPage({
+    listenMs: 200, askDelayMs: 400,                         // the answer comes after the time is up
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      const q = document.getElementById('q');
+      q.value = 'what is two plus two';
+      q.onkeydown({ key: 'Enter' });
+      await page.until('the microphone off by itself', () => page.calls('audioControl').some((c) => !c.data.isOpen));
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+      await page.wait(200);                                 // anything sent late
+    },
+  });
+  assert.deepEqual(mic(r), [true, false], 'the microphone went off once, at the time limit');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'the spoken question was sent once');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-text')).length, 0, 'the typed one was not');
+  assert.equal(r.elements.b.attributes['aria-pressed'], 'false', 'Talk no longer says it is listening');
+  assert.equal(r.elements.s.disabled, false, 'Ask comes back after the answer');
+});
+
+test('glasses: when the page is busy at the time limit, the microphone goes off all the same and what it heard is not sent', async () => {
+  // A page in which a typed question can still go out while the microphone is on, as an
+  // earlier version allowed: the time limit must hold by itself, not only because of that rule.
+  const file = path.join(dir, 'page-busy-while-listening.mjs');
+  fs.writeFileSync(file, replaceOnce(pageScript(), 'if (listening || starting) return st(', 'if (false) return st('));
+  const r = await runPage({
+    pageUrl: pathToFileURL(file).href,
+    listenMs: 200, askDelayMs: 500,                         // still busy with the typed question when the time is up
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      window.askText('what is two plus two');
+      await page.until('the microphone off by itself', () => page.calls('audioControl').some((c) => !c.data.isOpen));
+      if (!page.drawn().every((t) => !t.includes('Four.'))) throw new Error('the microphone went off only after the answer');
+      await page.until('the typed answer', () => page.drawn().some((t) => t.includes('Four.')));
+      await page.wait(200);                                 // anything sent late
+    },
+  });
+  assert.deepEqual(mic(r), [true, false], 'the microphone went off once');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0, 'what it heard was not sent, not even late');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-text')).length, 1);
+  assert.equal(r.elements.b.attributes['aria-pressed'], 'false', 'Talk no longer says it is listening');
+  assert.equal(r.elements.s.disabled, false, 'Ask comes back after the answer');
+});
+
 test('glasses: a double tap while the microphone is starting leaves it off', async () => {
   const r = await runPage({
     holdMic: true,
@@ -727,6 +806,27 @@ test('phone: the Ask button is greyed out while a question is on its way, and co
   assert.equal(failed.elements.st.textContent, TOO_SLOW);
   assert.equal(failed.elements.s.disabled, false);
   assert.equal(spoken.elements.s.disabled, false);
+});
+
+test('phone: the Enter that picks Chinese characters sends nothing, and the next Enter sends the finished question once', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      const q = document.getElementById('q');
+      q.value = '中国的';
+      q.onkeydown({ key: 'Enter', isComposing: true });                 // picks characters: the browser marks it composing
+      if (document.getElementById('st').textContent.startsWith('Asking')) throw new Error('a composing Enter sent the question');
+      q.value = '中国的首都';
+      q.onkeydown({ key: 'Enter', isComposing: false, keyCode: 229 });  // Safari sends it like this just after
+      await page.wait(50);
+      if (document.getElementById('st').textContent.startsWith('Asking')) throw new Error('a question went out while characters were being picked');
+      q.value = '中国的首都是哪里';
+      q.onkeydown({ key: 'Enter', isComposing: false, keyCode: 13 });
+      await page.until('the answer', () => document.getElementById('st').textContent === 'Answered.');
+    },
+  });
+  const asked = r.fetches.filter((f) => f.route.startsWith('ask-text'));
+  assert.equal(asked.length, 1, 'one question');
+  assert.deepEqual(JSON.parse(asked[0].body), { text: '中国的首都是哪里' }, 'the finished text');
 });
 
 test('phone: an answer mostly in Chinese is marked as Chinese, so a screen reader reads it with a Chinese voice', async () => {
