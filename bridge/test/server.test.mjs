@@ -360,6 +360,15 @@ test("Home's standing notes are shown without being read out each time the scree
   assert.match(win['fw-note'].textContent, /When Windows asks about Node\.js or Electron/);
 });
 
+test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
+  const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  const rules = [...html.matchAll(/([^{}]*)\{[^}]*scroll-padding[\w-]*\s*:/g)].map((m) => m[1].trim().split(/\s*,\s*/));
+  assert.match(html, /scroll-padding-bottom:\s*[1-9]\d*px/, 'Settings keeps a field reached with Tab clear of its Save bar');
+  for (const selectors of rules) {
+    for (const s of selectors) assert.match(s, /^(main|html):has\(#settings:not\(\[hidden\]\)\)$/, s);
+  }
+});
+
 test('the screen links to the guides it names and promises only what CanUEven does', () => {
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');

@@ -43,9 +43,10 @@
   .rail .version { font-size: 11.5px; color: #8fa39b; padding: 8px 12px 0; }
 
   /* ---- the screens ---- */
-  /* Keep a field reached with Tab clear of the sticky Save bar at the bottom of Settings. */
-  main { padding: 26px 30px 34px; overflow: auto; min-width: 0; scroll-padding-bottom: 112px; }
-  html { scroll-padding-bottom: 112px; }
+  main { padding: 26px 30px 34px; overflow: auto; min-width: 0; }
+  /* Keep a field reached with Tab clear of the sticky Save bar at the bottom of Settings. Only
+     there: on Try it the same room would scroll the heading out of a short window as it opens. */
+  main:has(#settings:not([hidden])), html:has(#settings:not([hidden])) { scroll-padding-bottom: 112px; }
   .screen { max-width: 880px; }
   h1 { font-size: 25px; line-height: 1.2; font-weight: 650; margin: 0 0 6px; letter-spacing: -0.01em; }
   h1.bad { color: var(--stop); }
