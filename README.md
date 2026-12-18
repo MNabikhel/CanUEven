@@ -848,7 +848,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **435 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
+- **436 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
   settings and apps are reachable only from the computer itself, nothing is logged,
   internet addresses are refused, with LM Studio the bridge connects to nothing outside
   the computer while it answers, the cloud option never reveals the API key, a built

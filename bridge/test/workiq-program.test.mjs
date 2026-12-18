@@ -177,9 +177,10 @@ test('a program that is missing, or that stops, is reported in plain words, and 
     env.PATH = `${dir};${process.env.PATH}`;
     await assert.rejects(toolProgram(['stops-for-canueven'], { env }).tools(), /The Work IQ program stopped \(code 3\)/);
     // And one that the command shell starts answers through it, the way "npx" starts the real
-    // program there. When it ends later, it has stopped.
-    fs.writeFileSync(path.join(dir, 'answers-for-canueven.cmd'), `@"${process.execPath}" "${fixture}"\r\n`);
-    const throughShell = toolProgram(['answers-for-canueven'], { env: { ...env, FAKE_WORKIQ_MODE: 'crash' } });
+    // program there. When it ends later, it has stopped. The two paths reach the file as values:
+    // written into it, a "%" or a letter outside the shell's own code page would be misread.
+    fs.writeFileSync(path.join(dir, 'answers-for-canueven.cmd'), '@"%STAND_IN_NODE%" "%STAND_IN_PROGRAM%"\r\n');
+    const throughShell = toolProgram(['answers-for-canueven'], { env: { ...env, STAND_IN_NODE: process.execPath, STAND_IN_PROGRAM: fixture, FAKE_WORKIQ_MODE: 'crash' } });
     programs.push(throughShell);
     assert.equal((await throughShell.tools()).length, 4, 'a program that the command shell starts answers through it');
     await assert.rejects(throughShell.call('ask', { question: 'x' }), /The Work IQ program stopped \(code 3\)/);
@@ -254,11 +255,41 @@ test('started the Windows way, with a stand-in for its command shell: a missing 
       env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, STAND_IN_ASKED: asked, STAND_IN_NODE: process.execPath, STAND_IN_PROGRAM: fixture, FAKE_WORKIQ_MODE: 'crash' },
     });
     const said = run.stdout + run.stderr;
-    assert.deepEqual(fs.readFileSync(asked, 'utf8').trim().split('\n'), ['no-such-program-for-canueven', 'answers-then-stops'], `both went through the stand-in shell:\n${said}`);
+    const lines = fs.existsSync(asked) ? fs.readFileSync(asked, 'utf8').split('\n').filter(Boolean) : [];
+    assert.deepEqual(lines, ['no-such-program-for-canueven', 'answers-then-stops'], `both went through the stand-in shell:\n${said}`);
     assert.match(run.stdout, /^missing: Could not start the Work IQ program: "no-such-program-for-canueven" was not found on this computer/m, said);
     assert.match(run.stdout, /^started: no error$/m, said);
     assert.match(run.stdout, /^ended: The Work IQ program stopped \(code 3\)/m, said);
   });
+
+// A start that failed leaves its program half a second to end, and on Windows stopping it takes
+// longer still. A question asked in that time starts the program again, and the end of the old
+// one must not be taken for the end of the new one.
+test('a start that failed does not fail the next start when its program ends later', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-twice-'));
+  dataDirs.push(dir);
+  // The first copy refuses to start and does not end by itself. Every later copy takes more than
+  // a second over its start, so it is still starting when the first copy is stopped.
+  const file = path.join(dir, 'refuses-once.mjs');
+  fs.writeFileSync(file, `
+    import fs from 'node:fs';
+    import readline from 'node:readline';
+    const first = !fs.existsSync(process.env.STAND_IN_MARK);
+    if (first) fs.writeFileSync(process.env.STAND_IN_MARK, '');
+    const send = (message) => process.stdout.write(JSON.stringify(message) + '\\n');
+    readline.createInterface({ input: process.stdin }).on('line', (line) => {
+      const m = JSON.parse(line);
+      if (m.method === 'initialize' && first) send({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'the first copy refuses' } });
+      else if (m.method === 'initialize') setTimeout(() => send({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-03-26', capabilities: {}, serverInfo: { name: 'stand-in', version: '1' } } }), 1200);
+      else if (m.method === 'tools/list') send({ jsonrpc: '2.0', id: m.id, result: { tools: [{ name: 'ask' }] } });
+    });
+    if (first) setInterval(() => {}, 1000);
+  `);
+  const program = toolProgram([process.execPath, file], { startMs: 20000, env: { ...process.env, STAND_IN_MARK: path.join(dir, 'started-once') } });
+  programs.push(program);
+  await assert.rejects(program.tools(), /the first copy refuses/);
+  assert.deepEqual((await program.tools()).map((t) => t.name), ['ask'], 'the second start goes through, although the first copy is stopped while it is under way');
+});
 
 test('a cancelled question stops waiting for a slow start, and the start goes on for the next question', async () => {
   const program = toolProgram([process.execPath, '-e', 'process.stdin.resume()'], { startMs: 5000 });   // never answers

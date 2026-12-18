@@ -146,7 +146,10 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
         proc.once('exit', (code) => reject(new Error(viaShell && code && !answered && child === proc && !onWindowsPath(program, clean) ? missing
           : `The Work IQ program stopped${code ? ` (code ${code})` : ''}. ${said()}`.trim())));
       });
-      ended.catch((e) => { if (child === proc) { child = null; listed = null; } failAll(e); });
+      // Only the program in use takes the waiting questions down with it. One the app has stopped
+      // already (a start that failed, Work IQ switched off) has none left, and it may end only after
+      // the next start has begun: what is waiting then belongs to that start.
+      ended.catch((e) => { if (child === proc) { child = null; listed = null; failAll(e); } });
       child = proc;
       try {
         await Promise.race([ended, request('initialize', {
