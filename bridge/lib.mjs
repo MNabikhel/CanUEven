@@ -540,7 +540,11 @@ function plainFraction(whole, top, bottom, offset, text) {
   const rateOfChange = /^d[a-zA-Z]?$/.test(top) && /^d[a-zA-Z]$/.test(bottom);
   const fraction = `${fracTop.test(top) || oneBracket(top) ? top : `(${top})`}/${
     rateOfChange || fracBottom.test(bottom) || oneBracket(bottom, true) ? bottom : `(${bottom})`}`;
-  if (/(?:[/÷]|(?<!\\)\\div)\s*$/.test(text.slice(0, offset))) return `(${fraction})`;
+  // (looked for only in the few characters before the fraction and the blanks between: a search
+  // through everything before it, for every fraction, took seconds on a long run of fractions)
+  let before = offset;
+  while (before > 0 && /\s/.test(text[before - 1])) before--;
+  if (/(?:[/÷]|(?<!\\)\\div)$/.test(text.slice(Math.max(0, before - 5), before))) return `(${fraction})`;
   // What stands right next to it would otherwise be glued on: 2\frac{1}{2} is not 21/2, and
   // \frac{1}{2}x is not 1/2x. Braces around it are only grouping, and \cdot and the like
   // already stand between.

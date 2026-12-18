@@ -225,6 +225,12 @@ test('the glasses get plain text: markdown and formula markup are taken out, rea
   assert.ok(Date.now() - blank < 1000, `the clean-up of long blank runs took ${Date.now() - blank} ms`);
   assert.equal(tidyForGlasses('3' + ' '.repeat(50) + '\\times' + ' '.repeat(50) + '4'), '3 x 4', 'and the spaces around a times sign still become one each side');
   assert.doesNotMatch(tidyForGlasses('a \\times \\times b and 2\\times\\times 3'), /times/, 'two times signs in a row are both shown as x');
+  // one fraction after another, which such a model writes too: these took seconds with a rule that searched
+  // everything before each fraction for a division sign
+  const fractionRun = Date.now();
+  for (const text of ['\\frac{1}{2}'.repeat(20000), '\\frac{1}{2} + '.repeat(20000), '3/' + ' '.repeat(50000) + '\\frac{1}{2}']) tidyForGlasses(text);
+  assert.ok(Date.now() - fractionRun < 1000, `the clean-up of long runs of fractions took ${Date.now() - fractionRun} ms`);
+  assert.equal(tidyForGlasses('3 /      \\frac{1}{2} and 3 \\div \\frac{1}{2}'), '3 /      (1/2) and 3 \\div (1/2)', 'and a fraction after a division sign and blanks is still divided by as a whole');
 });
 
 // A wrong number on the glasses is worse than markup: the wearer cannot see that anything changed.
