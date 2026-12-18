@@ -513,20 +513,31 @@ function drawCloudModels(keep = '') {
     : `Check the key to choose from the models it can use${saved ? '' : ', once you have pasted it'}. Until then the usual one is used.`;
 }
 
+let keyAgain = false;                                           // a key pasted or checked while a check was running
 async function checkKey() {
   const p = chosen(), service = SERVICES[p];
-  if (!service || $('key-check').disabled) return;
+  if (!service) return;
+  if ($('key-check').disabled) {                               // check it once the running check is done
+    keyAgain = true;
+    note('key-note', `Asking ${service.company} which models this key can use...`);
+    return;
+  }
   $('key-check').disabled = true;
   note('key-note', `Asking ${service.company} which models this key can use...`);
+  // The reply counts only for the key it was about: by the time it comes, another key may be in the field.
+  const sent = $('api-key').value.trim(), current = () => chosen() === p && $('api-key').value.trim() === sent;
   try {
-    const r = await post('settings/models', { provider: p, apiKey: $('api-key').value.trim() });
-    cloudLists[p] = r.models;
-    if (chosen() === p) {
+    const r = await post('settings/models', { provider: p, apiKey: sent });
+    // With another service chosen, a list for the saved key (an empty field) still holds when it is chosen again.
+    if (current() || (chosen() !== p && !sent)) cloudLists[p] = r.models;
+    if (current()) {
       drawCloudModels($('cloud-model').value);
       note('key-note', r.models.length ? `The key works. Choose a model below, then save.` : `The key works, but ${service.company} listed no models for it.`, r.models.length ? 'good' : '');
     }
-  } catch (e) { if (chosen() === p) note('key-note', e.message, 'bad'); }
+  } catch (e) { if (current()) note('key-note', e.message, 'bad'); }
   $('key-check').disabled = false;
+  // A key that came in meanwhile is checked now, also after a switch of service; an empty field is not.
+  if (keyAgain) { keyAgain = false; if (!current() && $('api-key').value.trim()) checkKey(); }
 }
 
 // Work IQ: only with LM Studio; switching it on asks for a tick first
