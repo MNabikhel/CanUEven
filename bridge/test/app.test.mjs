@@ -521,7 +521,9 @@ const typed = (question) => `async (page) => {
 test('glasses: a long Work IQ answer is cut before the line that says whether it came from Work IQ', async () => {
   const chinese = withSource('会议讨论了第三季度的路线图。'.repeat(25), { used: ['ask'] }, true);
   const english = withSource('The meeting went over the plan for the third quarter. '.repeat(20), { used: [] }, true);
-  for (const [reply, mark] of [[chinese, '（来自 Work IQ）'], [english, '(not from Work IQ)']]) {
+  // With Traditional characters chosen in Settings, the bridge turns the whole reply, its last line included, into Traditional.
+  const traditional = chinese.replace('（来自 Work IQ）', '（來自 Work IQ）').replace(/会议讨论了第三季度的路线图。/g, '會議討論了第三季度的路線圖。');
+  for (const [reply, mark] of [[chinese, '（来自 Work IQ）'], [english, '(not from Work IQ)'], [traditional, '（來自 Work IQ）']]) {
     const question = 'what did the meeting decide';
     const r = await runPage({ reply, steps: typed(question) });
     const answer = drawn(r).at(-1);
