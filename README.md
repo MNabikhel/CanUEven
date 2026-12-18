@@ -100,6 +100,9 @@ are for the person who owns the glasses.
 **You need**
 
 - A Mac or a Windows PC that can run LM Studio.
+- For spoken questions: a Mac with Apple silicon, or a Windows PC. On a Mac with an
+  Intel chip typed questions work, but spoken ones need a speech-to-text program of
+  your own on the same computer (`STT_URL` or `STT_CMD` in `bridge/.env.example`).
 - About 1.5 GB of free disk space for CanUEven, plus room for a model in LM Studio.
 - An internet connection for the first start. After that it works without one.
 - For steps 4 to 6: G2 glasses, and a phone with the Even app.
@@ -117,7 +120,7 @@ looks after it.
 | An API token | Not needed, and there is nothing to fill in. LM Studio asks for one only when **Require Authentication** was switched on in it; Settings then says so and shows where the token goes. |
 | A chat model | If LM Studio has one, it is used. If it has none, Home offers one that suits the computer's memory: press the button and LM Studio downloads it from its own catalogue (4 to 8 GB). |
 | Loading the model | CanUEven, with room for 16,384 tokens. If LM Studio puts the model away while the glasses are connected, CanUEven brings it back. |
-| The model's thinking | Left out, so answers come several times sooner. **Settings** switches it on. |
+| The model's thinking | Left out where the model allows it, so answers come several times sooner. **Settings** switches it on. |
 
 **Any chat model in LM Studio works.** CanUEven contains no model. The one it offers
 when LM Studio is empty is Gemma 4, in the size that fits the computer; you can just as
@@ -162,7 +165,9 @@ The first start takes a few minutes; later starts take a few seconds and downloa
 | A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
 
 When the Home screen says **Ready for the glasses**, the computer side is done. You can
-try it straight away: open **Try it**, type a question, press **Ask**.
+try it straight away: open **Try it**, type a question, press **Ask**. At the first
+start Home may say **Getting the speech model** for a few minutes; typed questions
+already work, and the start window says when the speech model is ready.
 
 <details>
 <summary><b>First start on a Mac</b></summary>
@@ -238,6 +243,11 @@ the reason, CanUEven opens in the browser as before, and the download is not tri
 again at every start. The reason is kept in `bridge/window-not-available.txt` and shown
 in Settings; ticking the box and saving again is how to ask for another try.
 
+The window needs at least version 22.12 of Node.js, newer than the rest of CanUEven. If
+the computer's own Node.js is older, the start window says so and to install the
+current LTS version from nodejs.org, CanUEven opens in the browser, and the next start
+tries again.
+
 Updating from 0.4.0 or earlier, where the window opened by itself? From 0.5.0 it opens
 only when the box is ticked. The program is still in the folder, so ticking the box
 downloads nothing.
@@ -284,7 +294,7 @@ When all four pass, what is left for the glasses is steps 4 to 6.
 | Tap the touchpad | Starts listening |
 | Tap again | Sends the question. The answer appears. |
 | Swipe | Scrolls a long answer |
-| Double tap | Leaves the app. The glasses ask first. In Even's simulator there is nothing to go back to, so the display says the app was closed, and one click opens it again. |
+| Double tap | Leaves the app. The glasses ask first. A recording under way is stopped and not sent. In Even's simulator there is nothing to go back to, so the display says the app was closed, and one click opens it again. |
 
 ### Every day after that
 
@@ -293,7 +303,8 @@ first: CanUEven starts its server and loads the model. Leave the start window op
 while the glasses are in use; closing it stops the answers.
 
 The code uses Even's developer mode, so the app on the glasses stops when the phone
-locks or the Even app goes to the background. Scan the code again to bring it back.
+locks or the Even app goes to the background. Scan the code again to bring it back. A
+question you were still speaking then is stopped and not sent.
 
 ## The app's screens
 
@@ -322,8 +333,8 @@ microphone, for trying speech without the real glasses.
 | What CanUEven looks after in LM Studio | Three lines that say how things stand: the server, the API token and the model in memory, each with a button when something can be done. The field for an API token appears only when LM Studio asks for one (**Require Authentication** is on in it, which Work IQ through LM Studio needs). |
 | Work IQ | Lets questions use your own work information in Microsoft 365, through Microsoft's Work IQ program or through LM Studio. Off unless you switch it on. |
 | The questions are spoken in | English or Mandarin, English only, Mandarin only |
-| Write Chinese in | Simplified or Traditional characters |
-| Let the model think before it answers | Off: a model that can think answers straight away, several times sooner. On: it reasons first, which can help with hard questions. |
+| Write Chinese in | Simplified or Traditional characters, for what was heard and for the answer. Shown when Mandarin may be heard. |
+| Let the model think before it answers | Off: a model that can think answers straight away, several times sooner, unless the model cannot switch its thinking off. On: it reasons first, which can help with hard questions. |
 | Show the model's thinking | Shows a thinking model's reasoning on the glasses while it works, then wipes it and leaves only the answer |
 | Away from this Wi-Fi | An encrypted address for reaching the computer from anywhere |
 | Where CanUEven opens | The web browser, or a window of its own: see [A window of its own](#a-window-of-its-own-optional) |
@@ -343,10 +354,10 @@ this from a model of that size.*
 | To | Do this |
 | --- | --- |
 | Build one on the computer | Open **Apps**, type what you want, press **Build it**. It opens by itself when it is done. |
-| Build one from the glasses | Say it: "create a ping pong game", or in Mandarin "做一个乒乓球游戏". Start with *create*, *make* or *build*, and name an *app*, *game* or *tool*. The glasses confirm, and the app turns up under **Apps** on the computer. |
+| Build one from the glasses | Say it: "create a ping pong game", or in Mandarin "做一个乒乓球游戏". Start with *create*, *make* or *build*, and name an *app*, *game* or *tool*. The glasses confirm, and the app turns up under **Apps** on the computer. A sentence that only mentions one, such as "make a list of good games", gets an answer instead. |
 | Change one | Open it and type what should be different, for example "make the ball faster". |
 | Undo a change | **Undo the last change**, under the app, brings back the version from before the most recent change. |
-| Fix one | Before an app is shown, CanUEven reads its code for slips such as a missing bracket (it does not run it) and has the model correct them once. If an app still fails when it is opened, the screen says so and offers **Ask the AI to fix it**, which sends the error back to the model. |
+| Fix one | Before an app is shown, CanUEven reads its code for slips such as a missing bracket, something loaded from the internet or a button that does nothing (it does not run it) and has the model correct them once. If an app still fails when it is opened, the screen says so and offers **Ask the AI to fix it**, which sends the error back to the model. |
 | Remove one | **Delete**, in the list. |
 
 What to expect:
@@ -423,7 +434,8 @@ On a company computer or phone, ask IT before installing a VPN.
 By default CanUEven listens for English or Mandarin and works out which one each
 question is in. The answer comes back in the language of the question.
 
-- Chinese is written in Simplified characters unless you choose Traditional in Settings.
+- Chinese is written in Simplified characters unless you choose Traditional in Settings,
+  both what was heard and the model's answer.
 - If only one language is ever spoken, choose it in Settings; recognition is a little
   more reliable.
 - The quality of Chinese answers depends on the model in LM Studio. Qwen models handle
@@ -518,7 +530,8 @@ What CanUEven enforces while it is on:
   most two look-ups are made for one question, and the program's licence terms are never
   accepted for you.
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
-  saying why. Home offers only the encrypted ways in.
+  saying why. Home offers only the encrypted ways in, and says so when a phone came in
+  over plain Wi-Fi.
 - **Marked.** While Work IQ is on, every answer ends with `(from Work IQ)` if it was
   looked up, or `(not from Work IQ)` if the model answered on its own. Only CanUEven
   writes that line.
@@ -553,12 +566,14 @@ How an update is handled:
   file in it is compared with GitHub's own copy of that version. If anything differs,
   nothing is installed. That shows the download is complete and is what the project
   holds on GitHub: the same trust as downloading the ZIP from the project page yourself.
-- **Never older.** Only a version with a higher number is offered or installed.
+- **Never older.** Only a version with a higher number is offered or installed, also
+  when a newer ZIP was unzipped over the folder after the download.
 - **Your things stay.** Settings, keys, the phone's code, the apps the AI built, the
   speech model and the downloaded parts are not touched.
 - **Put back if it fails.** The files an update replaces are first kept in
   `bridge/.local/previous/`. If the update cannot be completed, they are put back,
-  CanUEven starts as it was, and Settings says why.
+  CanUEven starts as it was, and Settings says why. If the start window is closed
+  while the update is put in place, the next start finishes it or puts everything back.
 - **You can change your mind.** Until the next start, **Don't install it** throws the
   download away.
 - **On a company network** GitHub may be blocked. Settings then says so, and nothing is
@@ -627,7 +642,7 @@ Outside the folder, and not under CanUEven's control:
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. Switch it off there (Developer tab, Server Settings), or create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
-| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Start again with internet. |
+| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on **Try it** work meanwhile. |
 | `CanUEven couldn't start` | Another copy is already running. Close it, then press **Try again**. |
 | The start window says the download did not finish | Check the internet connection and double-click the start file again. It carries on with what is missing. |
 | A security prompt or a block that names **Electron** | That is the program for the window of its own. From 0.5.0 it is fetched and started only when the box in **Settings**, **Where CanUEven opens** is ticked. Untick it, save and start again. |
@@ -642,10 +657,13 @@ Outside the folder, and not under CanUEven's control:
 | Glasses: `The bridge key is wrong or old` | Scan the code on Home again. |
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings. |
 | Glasses: `I didn't hear anything` | Speak after `Listening...` appears, then tap. The microphone stops by itself after 30 seconds. |
+| Glasses: `The computer took too long to answer` | It may still be loading the model, or the model is slow on this computer. Ask again in a moment. If it keeps happening, see **Answers are slow** below. |
+| Glasses: an answer ends with `...` | It was longer than the model may write, or than the glasses can show; the Even app on the phone shows all that the model wrote. Ask for a shorter answer. |
 | The answer says the model used up its answer length while thinking | Use a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
 | An app "could not be built", or stops part-way | Use a larger model made for code, then press **Try again**. If Settings shows the model in memory with less room than 16,384 tokens, the computer could not give more; a smaller model leaves more room. |
 | An app opens but doesn't react to the keyboard | Click inside the app first. |
 | A cloud key is refused | Paste it again in Settings. Check that the account has billing set up. |
+| Settings: `The settings file could not be read, so nothing was changed` | Your computer user may not open `bridge/.env`, for example because another user owns it. Give your own user the right to read and change it, then save again. Nothing in it was lost. |
 | The cloud model you want is not in the list | Choose **Another model: type its name** at the end of the list. |
 | Saving Work IQ: `LM Studio did not let CanUEven use Work IQ` | In LM Studio's Server Settings, switch on **Require Authentication** and **Allow calling servers from mcp.json**, and use a token that may use them. |
 | Saving Work IQ: `LM Studio asks for an API token` | Create a token in LM Studio (**Manage Tokens**) and paste it in Settings. |
@@ -929,19 +947,26 @@ To publish a new version: raise `version` in `bridge/package.json` and
 `bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
 branch. Copies with a lower number are offered it when their owner presses **Check for
 a new version**; GitHub takes about five minutes after a push before the check sees
-it. If the parts in `package-lock.json` changed, also raise `DEPS` in both start files. An update never writes to `bridge/.env*`, `bridge/.bridge-token`,
-`bridge/apps/`, `bridge/models/`, `bridge/.local/` or `bridge/node_modules/` (the list
-is `isProtected` in `bridge/update.mjs`); a copy that is a Git checkout is left alone,
-and is updated with `git pull`.
+it. `npm test` checks that the version in `package.json`, both places in
+`package-lock.json` and the first heading of `CHANGELOG.md` (`## <version>`) agree. If
+the parts in `package-lock.json` changed, also raise `DEPS` in both start files, then
+put the new `DEPS` and the fingerprint that `npm test` prints in `PARTS` in
+`bridge/test/start-files.test.mjs`; `npm test` fails until you do. An update never
+writes to `bridge/.env*`, `bridge/.bridge-token`, `bridge/apps/`, `bridge/models/`,
+`bridge/.local/` or `bridge/node_modules/` (the list is `isProtected` in
+`bridge/update.mjs`); a copy that is a Git checkout is left alone, and is updated with
+`git pull`.
 
 The Settings screen writes `bridge/.env`. Less common settings can be added to that
-file by hand; all of them are explained in `bridge/.env.example`.
+file by hand; all of them are explained in `bridge/.env.example`. A setting written
+twice is read from its last line; saving it in Settings changes every copy (the first
+takes the new value, the others are removed).
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `PROVIDER` | `lmstudio` | `lmstudio`, `openai` or `anthropic` |
 | `LLM_MODEL` | the model loaded in LM Studio | Which model to ask |
-| `STT_LANGUAGE` | `en,zh` | Languages to listen for; `auto` for any language Whisper knows |
+| `STT_LANGUAGE` | `en,zh` | Languages to listen for; `auto` for any language Whisper knows. Settings shows and keeps a value its list does not offer. |
 | `STT_CHINESE` | `simplified` | `simplified` or `traditional` |
 | `STT_MODEL` | `Xenova/whisper-base` | The speech model; `Xenova/whisper-small` is more accurate and slower |
 | `THINK` | `0` | `1` lets a model that can think do so before it answers |
