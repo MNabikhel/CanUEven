@@ -132,13 +132,24 @@ test('a question that only mentions apps, games or tools does not start a build'
   assert.equal(appRequest('做一个关于太空的游戏'), '关于太空的游戏');
   assert.equal(appRequest('做一个乒乓球游戏，两个人玩'), '乒乓球游戏，两个人玩');
   assert.equal(appRequest('做一个记账应用程序'), '记账应用程序');
+  assert.equal(appRequest('make a timer app with a big button'), 'timer app with a big button');
+  assert.equal(appRequest('make a step by step cooking app'), 'step by step cooking app');
+  assert.equal(appRequest('make a side by side comparison tool'), 'side by side comparison tool');
+  assert.equal(appRequest('make a time off tracker app'), 'time off tracker app');
+  for (const yes of ['make a words with friends game', 'make a paint by numbers app', 'make a race against the clock game',
+    'make an escape from the island game', 'make a journey through space game', 'make a learning by doing app',
+    'make a cooking with kids app']) assert.equal(appRequest(yes), yes.replace(/^make an? /, ''), yes);
   for (const no of ['Can you make apps?', 'Can you build games?', 'Make a list of good games to play',
     'Can you make a list of tools for woodworking?', 'Create a comparison of project management tools',
     'Build a case for using AI tools in our team', 'make a decision about which tools to buy', 'code review tools for python',
     '写一篇关于游戏的文章', '可以做游戏开发吗', '写一个关于工具的作文', '做游戏有什么技巧', '做一个应用需要多少钱',
     '开发一个应用需要多少钱', '生成工作流的最佳实践是什么', '写游戏用什么语言好', '可以写一个应用吗？我想学编程',
     '做好时间管理有哪些工具', '写一个关于游戏的总结', '做游戏开发需要学什么', '可以做什么游戏', '写游戏攻略',
-    '帮我写一个工具推荐清单', '制作工作流需要哪些步骤']) assert.equal(appRequest(no), null, no);
+    '帮我写一个工具推荐清单', '制作工作流需要哪些步骤', 'can you make money with an app?',
+    'can you make a living from games?', 'can you make friends through a game?', 'can you make a website without a tool?',
+    'can you generate income from an app?', 'can you build a business around an app?',
+    'can you build muscle with a fitness app?', 'can you make money by building an app?',
+    'can you make money with my app?']) assert.equal(appRequest(no), null, no);
 });
 
 test("the app is taken out of the model's reply, and a reply that is not an app is refused", () => {

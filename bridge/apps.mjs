@@ -85,6 +85,11 @@ const ZH_QUESTION = /什么|什麼|甚麼|怎么|怎麼|怎样|怎樣|如何|多
 // "can you make apps" or "code review tools" is a question.
 const COUNT = /^(an?|the|some|\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/i;
 const NOT_THE_THING = new Set(['of', 'about', 'for', 'to', 'in', 'on', 'which', 'what', 'how']);
+// A word like "with" or "from" right before "an app" (or before the noun itself) means the app is
+// only mentioned: "can you make money with an app?", "a living from games", "money by building an app".
+// With other words in between it is part of the name: "a words with friends game", "a paint by numbers app".
+const ONLY_MENTIONED = new Set(['with', 'from', 'through', 'without', 'around', 'using', 'by', 'into', 'between', 'against']);
+const MENTION = /^(an?|my|your|our|this|that)$/;
 
 /** If a question asks for an app to be built ("create a ping pong game", "做一个乒乓球游戏"),
  *  what to build; otherwise null. Deliberately narrow: "make a game plan" is a question. */
@@ -101,6 +106,8 @@ export function appRequest(text) {
       .trim().toLowerCase().split(/\s+/).filter(Boolean)
       .map((word) => word.replace(/^[^\w]+|[^\w]+$/g, ''));
     if (before.some((word) => NOT_THE_THING.has(word))) return null;
+    if (before.some((word, i) => ONLY_MENTIONED.has(word) && (i === before.length - 1 || MENTION.test(before[i + 1])
+      || (/ing$/.test(before[i + 1]) && MENTION.test(before[i + 2] ?? ''))))) return null;
     if (/s$/i.test(noun[1]) && !COUNT.test(before[0] ?? '')) return null;
     return en[1].replace(/^(an?|the|some)\s+/i, '').trim();
   }
