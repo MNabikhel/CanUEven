@@ -190,6 +190,34 @@ test('the version in package.json is also in package-lock.json and heads CHANGEL
   assert.equal(heading, `## ${v}`, `CHANGELOG.md must start its list with an entry headed '## ${v}' for the version in bridge/package.json (found '${heading}')`);
 });
 
+// The updater refuses a whole version when one file in it has a name it will not use, a
+// name of this computer's own, or is a link, so one such file on the default branch would
+// stop "Download version..." for everyone. Git's own list is what GitHub packs; a copy
+// without Git (a ZIP) has nothing to check here.
+test('every file of this project is one the updater accepts', (t) => {
+  const root = path.join(bridgeDir, '..');
+  if (!fs.existsSync(path.join(root, '.git'))) return t.skip('not a Git checkout');
+  const r = spawnSync('git', ['ls-files', '-s', '-z'], { cwd: root, encoding: 'utf8' });
+  if (r.error || r.status !== 0) return t.skip('git is not available');
+  const seen = new Map();
+  const problems = [];
+  for (const row of r.stdout.split('\0').filter(Boolean)) {
+    const tab = row.indexOf('\t');
+    const [mode] = row.slice(0, tab).split(' ');
+    const p = row.slice(tab + 1);
+    if (seen.get(p.toLowerCase()) === p) continue;                       // the same file again, in the middle of a merge
+    try { safePath(p); } catch { problems.push(`${p}: a name the updater will not use`); }
+    if (isProtected(p)) problems.push(`${p}: a name that belongs to each computer`);
+    if (mode !== '100644' && mode !== '100755') problems.push(`${p}: not a plain file (a link or another repository)`);
+    if (p.split('/').some((part) => /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i.test(part))) problems.push(`${p}: a name Windows keeps for a device`);
+    const lower = p.toLowerCase();
+    if (seen.has(lower)) problems.push(`${p}: the same name as ${seen.get(lower)} on Windows and macOS`);
+    else seen.set(lower, p);
+  }
+  for (const p of ['bridge/package.json', 'bridge/app/launch.mjs', 'bridge/server.mjs']) if (!seen.has(p)) problems.push(`${p}: missing`);
+  assert.deepEqual(problems, [], `Files the updater would refuse, so every update would fail: ${problems.join('; ')}`);
+});
+
 // ---- is there a newer version? --------------------------------------------------------
 test('checking: a higher number is newer; the same or a lower one never is', async () => {
   reset();
