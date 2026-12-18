@@ -410,17 +410,31 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
   }
 
   /** A message a person can act on, from the SDK's error classes. */
-  function explain(e, cancel) {
+  function explain(e, cancel, deadline) {
+    // Before the cancel line: when our own deadline aborts the request, the SDK reports it as
+    // a user abort. A time-out is a connection error to the SDK, but nothing is wrong with
+    // the internet connection, so it is not called one.
+    if (deadline?.aborted || e instanceof sdk.APIConnectionTimeoutError) return new Error('Anthropic took too long to answer.');
     if (cancel?.aborted || e instanceof sdk.APIUserAbortError) return new Error('The question was cancelled.');
     if (e instanceof sdk.AuthenticationError) return new Error('Anthropic did not accept the API key. Check it in the settings.');
-    if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${e.message}`.slice(0, 300));
+    // Only the service's own sentence is shown: the SDK's message adds the status, request id
+    // and address, which mean nothing on the glasses.
+    const reason = String(e?.error?.error?.message || 'no reason given').slice(0, 200);
+    if (outOfCredit(e)) return new Error('The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.');
+    // A streamed answer that breaks off reports the trouble without a status, only its type.
+    if (e instanceof sdk.OverloadedError || (e instanceof sdk.APIError && e.type === 'overloaded_error')) return new Error('Anthropic is busy right now. Try again in a minute.');
+    if (e instanceof sdk.InternalServerError || (e instanceof sdk.APIError && e.type === 'api_error')) return new Error('Anthropic had a problem answering. Try again in a minute.');
+    if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${reason}`.slice(0, 300));
     if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check the model name in the settings.`);
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
     if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
-    if (e instanceof sdk.APIError) return new Error(`Anthropic answered ${e.status}: ${e.message}`.slice(0, 300));
+    if (e instanceof sdk.APIError) return new Error(`Anthropic could not answer: ${reason}`.slice(0, 300));
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
     return e;
   }
+  /** Anthropic says no credit with a 402, or with a 400 that names the credit balance. */
+  const outOfCredit = (e) => e instanceof sdk.PaymentRequiredError
+    || (e instanceof sdk.BadRequestError && /credit balance|billing/i.test(String(e?.error?.error?.message ?? '')));
 
   const model = remembered(async () => {
     await start();
@@ -449,7 +463,11 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
     // The short answers wanted here need little effort (building an app asks for more). If the
     // model declines a question for safety reasons, Anthropic re-runs it on another Claude
     // model ("fallbacks").
-    const how = { signal: cancel ?? undefined, timeout: timeoutMs };
+    // One deadline for the whole answer. The SDK's own timeout covers each try only until the
+    // answer starts, and it tries three times, so a stream that goes quiet would wait forever
+    // and a silent service would take three times as long.
+    const deadline = AbortSignal.timeout(timeoutMs);
+    const how = { signal: cancel ? AbortSignal.any([cancel, deadline]) : deadline, timeout: timeoutMs };
     const full = {
       ...base, output_config: { effort },
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
@@ -472,10 +490,10 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
     try {
       try { reply = await run(full); } catch (e) {
         // An older Claude model can reject the extras above; ask again without them.
-        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted) throw e;
+        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e)) throw e;
         reply = await run(base);
       }
-    } catch (e) { throw explain(e, cancel); }
+    } catch (e) { throw explain(e, cancel, deadline); }
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
     if (reply.stop_reason === 'refusal') return { message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };
     return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking') }, model: reply.model || id };

@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { anthropic } from '../providers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -102,7 +103,10 @@ const fakeOpenAi = standIn((r, res) => {
 });
 
 // ---- stand-in for Anthropic (Claude) -------------------------------------------------
-const claude = { blocks: [{ type: 'text', text: 'Paris.' }], stop: 'end_turn', rejectExtras: false, slow: 0 };
+// hang: 'silent' takes the question and never answers; 'stall' starts the answer, then goes quiet.
+// fail: [status, type, message] is the answer to every question, retries included.
+// breakOff: [type, message] ends a streamed answer with an error, as Anthropic does when it is busy mid-answer.
+const claude = { blocks: [{ type: 'text', text: 'Paris.' }], stop: 'end_turn', rejectExtras: false, slow: 0, hang: '', fail: null, breakOff: null };
 const event = (res, obj) => res.write(`event: ${obj.type}\ndata: ${JSON.stringify(obj)}\n\n`);
 const claudeKey = (r) => r.headers['x-api-key'] ?? String(r.headers.authorization ?? '').replace(/^Bearer /, '');   // the SDK chooses the header
 const fakeClaude = standIn((r, res) => {
@@ -120,12 +124,29 @@ const fakeClaude = standIn((r, res) => {
       : sendJson(res, 404, { type: 'error', error: { type: 'not_found_error', message: `model: ${id}` } });
   }
   if (r.method === 'POST' && r.url.startsWith('/v1/messages')) {
+    if (claude.hang === 'silent') return;
+    if (claude.fail) {
+      const [status, type, message] = claude.fail;
+      res.writeHead(status, { 'Content-Type': 'application/json', 'request-id': 'req_test123' });
+      return res.end(JSON.stringify({ type: 'error', error: { type, message } }));
+    }
     if (claude.rejectExtras && (r.body.fallbacks || r.body.output_config)) return sendJson(res, 400, { type: 'error', error: { type: 'invalid_request_error', message: 'fallbacks: Extra inputs are not permitted' } });
     const message = { id: 'msg_test', type: 'message', role: 'assistant', model: r.body.model, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } };
     if (!r.body.stream) return sendJson(res, 200, { ...message, content: claude.blocks, stop_reason: claude.stop });
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     (async () => {
       event(res, { type: 'message_start', message: { ...message, content: [], stop_reason: null } });
+      if (claude.breakOff) {
+        const [type, message] = claude.breakOff;
+        event(res, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+        event(res, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'The answer is' } });
+        event(res, { type: 'error', error: { type, message } });
+        return res.end();
+      }
+      if (claude.hang === 'stall') {
+        event(res, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+        return event(res, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'The answer is' } });
+      }
       for (const [index, block] of claude.blocks.entries()) {
         const field = block.type === 'thinking' ? 'thinking' : 'text';
         event(res, { type: 'content_block_start', index, content_block: block.type === 'thinking' ? { type: 'thinking', thinking: '', signature: '' } : { type: 'text', text: '' } });
@@ -148,7 +169,7 @@ const fakeClaude = standIn((r, res) => {
 
 await fakeOpenAi.listen();
 await fakeClaude.listen();
-after(() => { started.forEach((c) => c.kill()); fakeOpenAi.server.close(); fakeClaude.server.close(); fs.rmSync(settingsFile, { force: true }); });
+after(() => { started.forEach((c) => c.kill()); fakeOpenAi.server.close(); fakeClaude.server.close(); fakeClaude.server.closeAllConnections(); fs.rmSync(settingsFile, { force: true }); });
 
 test('OpenAI: the question goes out with the key, in the form OpenAI expects, and the answer comes back', async () => {
   const fakePort = fakeOpenAi.server.address().port;
@@ -333,4 +354,65 @@ test('Anthropic: a wrong key, a wrong model name and a missing key each give a m
   assert.match((await request(wrongModel.port, 'GET', k('health'))).json.llm.error, /no model called "no-such-model"/);
   const noKey = await startBridge(base);
   assert.match((await request(noKey.port, 'GET', k('health'))).json.llm.error, /No Anthropic API key is saved/);
+});
+
+// These ask through the bridge's Anthropic code directly, to use a short wait.
+const claudeHere = () => anthropic({ wanted: 'claude-x', maxTokens: 100, apiKey: CLAUDE_KEY, baseURL: `http://127.0.0.1:${fakeClaude.server.address().port}` });
+const posts = () => fakeClaude.seen.filter((x) => x.method === 'POST').length;
+async function failure(promise) {
+  try { await promise; } catch (e) { return e.message; }
+  assert.fail('the question was answered');
+}
+
+test('Anthropic: an answer that does not come is given up on after the wait, and called too slow, not a broken connection', { timeout: 20000 }, async () => {
+  const c = claudeHere();
+  const question = { system: 's', history: [{ role: 'user', content: 'hi' }], timeoutMs: 1000 };
+  try {
+    for (const [hang, onProgress] of [['silent', null], ['stall', () => {}]]) {
+      claude.hang = hang;
+      const before = posts(), t0 = Date.now();
+      const said = await failure(c.ask({ ...question, onProgress }));
+      assert.equal(said, 'Anthropic took too long to answer.', hang);
+      assert.ok(Date.now() - t0 < 3000, `${hang}: gave up after ${Date.now() - t0} ms`);
+      assert.equal(posts() - before, 1, `${hang}: not asked again after the wait`);
+    }
+    // the phone going away is still called a cancel, streamed or not
+    for (const [hang, onProgress] of [['silent', null], ['stall', () => {}]]) {
+      claude.hang = hang;
+      const cancel = new AbortController();
+      setTimeout(() => cancel.abort(), 300);
+      assert.equal(await failure(c.ask({ ...question, timeoutMs: 5000, onProgress, cancel: cancel.signal })), 'The question was cancelled.');
+    }
+  } finally { claude.hang = ''; }
+});
+
+test('Anthropic: busy, broken, out of credit or refused each say what to do, without codes or addresses', { timeout: 60000 }, async () => {
+  const c = claudeHere();
+  const question = { system: 's', history: [{ role: 'user', content: 'hi' }], timeoutMs: 10000 };   // room for the SDK's own retries
+  const credit = 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.';
+  const cases = [
+    [[529, 'overloaded_error', 'Overloaded'], 'Anthropic is busy right now. Try again in a minute.'],
+    [[500, 'api_error', 'Internal server error'], 'Anthropic had a problem answering. Try again in a minute.'],
+    [[400, 'invalid_request_error', credit], 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.', 1],
+    [[402, 'billing_error', 'Payment required'], 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.', 1],
+    [[403, 'permission_error', 'Your API key does not have permission to use the specified resource.'], 'This Anthropic account may not use "claude-x". Your API key does not have permission to use the specified resource.'],
+    [[400, 'invalid_request_error', 'messages: something is not right'], 'Anthropic could not answer: messages: something is not right'],
+  ];
+  try {
+    for (const [fail, sentence, tries] of cases) {
+      claude.fail = fail;
+      const before = posts();
+      const said = await failure(c.ask(question));
+      assert.equal(said, sentence, String(fail[0]));
+      for (const code of ['request_id', 'req_test123', 'path:', '/v1/messages', fail[1], String(fail[0])]) assert.equal(said.includes(code), false, `${fail[0]}: ${code}`);
+      if (tries) assert.equal(posts() - before, tries, `${fail[0]}: asked once`);
+    }
+  } finally { claude.fail = null; }
+  // the same when a streamed answer breaks off part way
+  try {
+    for (const [breakOff, sentence] of [[['overloaded_error', 'Overloaded'], 'Anthropic is busy right now. Try again in a minute.'], [['api_error', 'Internal server error'], 'Anthropic had a problem answering. Try again in a minute.']]) {
+      claude.breakOff = breakOff;
+      assert.equal(await failure(c.ask({ ...question, onProgress: () => {} })), sentence, breakOff[0]);
+    }
+  } finally { claude.breakOff = null; }
 });
