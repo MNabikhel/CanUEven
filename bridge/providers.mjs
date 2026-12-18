@@ -24,7 +24,7 @@
 import { pickModel, chatModels, modelFacts, contextsToTry, readChatStream, splitReply, isLocalUrl } from './lib.mjs';
 import { memoryHere, wantedContext } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
-  WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS } from './workiq.mjs';
+  WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED } from './workiq.mjs';
 
 const MINUTE = 60000;
 
@@ -268,7 +268,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
         try { args = JSON.parse(c.text || '{}'); } catch { /* told to the model below */ }
         onProgress?.({ thinking: [thought, 'Asking Work IQ...'].filter(Boolean).join('\n'), answer: '' });
         const found = args ? await lookUp.call(c.name, args, { signal: cancel }) : 'Nothing was looked up: the request could not be read.';
-        if (args) used.push(c.name);
+        if (args && found !== NOTHING_ASKED) used.push(c.name);       // only a look-up that reached Work IQ marks the answer "(from Work IQ)"
         messages.push({ role: 'tool', tool_call_id: c.id, content: found });
       }
     }

@@ -14,7 +14,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { toolProgram } from '../mcp.mjs';
-import { workIqConfig, programLookUp, readWrittenCall, LICENCE_FIRST, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS } from '../workiq.mjs';
+import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST, NOTHING_ASKED, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS } from '../workiq.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { settingsChanges, settingsView } from '../settings.mjs';
 
@@ -40,6 +40,7 @@ const onlyAsk = { via: 'program', command: WORK_IQ_PROGRAM, tools: ['ask'] };
 // ---- stand-in for LM Studio's ordinary chat address --------------------------------------
 // mode: 'ok' | 'forbidden' (asks for a tool that writes) | 'written' (writes the request out as text)
 //       | 'greedy' (asks again and again) | 'thinks' (thinks aloud first)
+//       | 'wrongkey' (puts the question under "query", then answers anyway)
 const lm = { mode: 'ok', asked: [] };
 const WRITTEN = (q) => `<tool_call>\n{"name": "ask", "arguments": {"question": ${JSON.stringify(q)}}}\n</tool_call>`;
 const fakeLm = http.createServer((req, res) => {
@@ -66,6 +67,8 @@ const fakeLm = http.createServer((req, res) => {
     if (lm.mode === 'forbidden' && asked.tools) callFor('do-action', { url: 'me/sendMail', body: '{}' });
     else if (lm.mode === 'greedy' && asked.tools) callFor('ask', { question });
     else if (lm.mode === 'greedy') deltas.push({ content: 'Done after two look-ups.' });
+    else if (lm.mode === 'wrongkey' && results.length) deltas.push({ content: 'Your next meeting is at 10am.' });   // made up: nothing was found
+    else if (lm.mode === 'wrongkey' && asked.tools) callFor('ask', { query: question });
     else if (results.length) answer();
     else if (!work || !asked.tools) deltas.push({ content: 'Paris.' });
     else if (lm.mode === 'written') deltas.push({ content: WRITTEN(question) });
@@ -181,6 +184,22 @@ test('only the question is passed on; a tool that is not on the list never reach
   assert.equal(await lookUp.call('ask', { question: '   ' }), 'Nothing was looked up: the question was empty.');
 });
 
+test('a tool the model was not told about is not run, whatever the list says', async () => {
+  const sent = [];
+  const program = {
+    tools: async () => [{ name: 'ask' }, { name: 'send_mail', annotations: { destructiveHint: true } }, { name: 'accept-eula' }],
+    call: async (name, args) => { sent.push(name); return { text: `asked: ${args.question}`, failed: false }; },
+  };
+  const lookUp = programLookUp(program, { ...onlyAsk, tools: ['ask', 'send_mail', 'accept-eula'] });
+  assert.deepEqual((await lookUp.offered()).map((t) => t.name), ['ask']);
+  for (const tool of ['send_mail', 'accept-eula', 'not-there']) {
+    await assert.rejects(lookUp.call(tool, {}), (e) => e.stopped === true && /not on the list/.test(e.message));
+  }
+  assert.deepEqual(sent, [], 'the program was asked nothing');
+  assert.equal(await lookUp.call('ask', { question: 'x' }), 'asked: x');
+  assert.deepEqual(sent, ['ask']);
+});
+
 test('licence terms are never accepted for the person: they are told what to run instead', async () => {
   const { program, calls } = standIn('eula');
   const lookUp = programLookUp(program, onlyAsk);
@@ -259,6 +278,17 @@ test('a model that writes its request out as text still gets its look-up', async
   assert.deepEqual(r.tools.used, ['ask']);
   assert.deepEqual(calls(), ['CALL ask {"question":"When is my next meeting?"}']);
   assert.ok(seen.every((p) => !p.answer.includes('"name"')), 'the written-out request never showed on the display');
+});
+
+test('a request with no question in it asks Work IQ nothing, and the answer is not marked as from Work IQ', async () => {
+  reset('wrongkey');
+  const { program, calls } = standIn();
+  const r = await provider().ask({ ...question('When is my next meeting?'), workIq: onlyAsk, lookUp: programLookUp(program, onlyAsk) });
+  assert.equal(r.message.content, 'Your next meeting is at 10am.');
+  assert.deepEqual(r.tools, { used: [], failed: [] });
+  assert.equal(lm.asked[1].messages.at(-1).content, NOTHING_ASKED, 'the model was told nothing was looked up');
+  assert.deepEqual(calls(), []);
+  assert.equal(withSource(r.message.content, r.tools, true), 'Your next meeting is at 10am.\n(not from Work IQ)');
 });
 
 test(`one question makes at most ${MOST_LOOKUPS} look-ups`, async () => {

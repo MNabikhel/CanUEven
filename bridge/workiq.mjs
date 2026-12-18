@@ -30,6 +30,10 @@ import { splitReply, isLoopbackAddress, parseCommand } from './lib.mjs';
  *  and its program give them, and the one that accepts licence terms. CanUEven never offers them. */
 export const WRITE_TOOLS = ['create_entity', 'update_entity', 'delete_entity', 'do_action',
   'create', 'update', 'delete', 'do-action', 'accept_eula'];
+/** A tool name without case, "-", "_" or ".", so that accept-eula, acceptEula and Do_Action
+ *  count as the write tools they are. */
+const plain = (name) => String(name).toLowerCase().replace(/[-_.]/g, '');
+const WRITES = new Set(WRITE_TOOLS.map(plain));
 const NAME = /^[A-Za-z0-9][\w.-]{0,59}$/;
 
 /** How Microsoft documents starting its Work IQ program for an AI app. */
@@ -67,7 +71,7 @@ export function workIqConfig(env, { cloud, llmUrl }) {
   if (!tools.length) throw new Error('WORK_IQ_TOOLS is empty. Leave it out to use the usual tool, "ask".');
   for (const tool of tools) {
     if (!NAME.test(tool)) throw new Error(`WORK_IQ_TOOLS has "${tool}", which is not a tool name.`);
-    if (WRITE_TOOLS.includes(tool)) throw new Error(`WORK_IQ_TOOLS has "${tool}", a tool that changes things in Microsoft 365. CanUEven only reads.`);
+    if (WRITES.has(plain(tool))) throw new Error(`WORK_IQ_TOOLS has "${tool}", a tool that changes things in Microsoft 365. CanUEven only reads.`);
   }
   if (via === 'program') {
     const command = env.WORK_IQ_CMD ? parseCommand(env.WORK_IQ_CMD) : WORK_IQ_PROGRAM;
@@ -88,6 +92,9 @@ export const LICENCE_FIRST = "Work IQ's licence terms have not been accepted on 
   + 'npx -y @microsoft/workiq accept-eula';
 /** The longest look-up result handed to the model, in characters. Small models have little room. */
 const MOST_RESULT = 6000;
+/** What the model is told when its request had no question in it. Nothing was asked of the
+ *  program, so the answer must not be marked as coming from Work IQ (providers.mjs). */
+export const NOTHING_ASKED = 'Nothing was looked up: the question was empty.';
 
 /** What the model is told about a tool. For "ask", only the question: the real tool also takes
  *  file addresses, a conversation and another agent, and none of those is the model's to choose. */
@@ -104,7 +111,7 @@ function described(tool) {
  *  call(name, args, { signal, onNote }) -> the text that came back; throws what to do if it failed
  *  check()    -> throws what to do if the program cannot be used as it is */
 export function programLookUp(program, workIq) {
-  const allowed = (name) => workIq.tools.includes(name) && !WRITE_TOOLS.includes(name);
+  const allowed = (name) => workIq.tools.includes(name) && !WRITES.has(plain(name));
   async function offered() {
     const all = await program.tools();
     const mine = all.filter((t) => allowed(t.name) && t.annotations?.destructiveHint !== true);
@@ -114,9 +121,15 @@ export function programLookUp(program, workIq) {
     return mine.map(described);
   }
   async function call(name, args, options = {}) {
-    if (!allowed(name)) throw Object.assign(new Error(`The question was stopped: the model asked for "${name}", which is not on the list of Work IQ tools it may use.`), { stopped: true });
+    // The same rule as offered(): a tool the model was not told about is never run, even when
+    // it is named in a request written out as text, perhaps prompted by a mail a look-up found.
+    // program.tools() is kept after its first use, so this asks the program nothing new.
+    const tool = allowed(name) ? (await program.tools()).find((t) => t.name === name) : null;
+    if (!tool || tool.annotations?.destructiveHint === true) {
+      throw Object.assign(new Error(`The question was stopped: the model asked for "${name}", which is not on the list of Work IQ tools it may use.`), { stopped: true });
+    }
     const sent = name === 'ask' ? { question: String(args?.question ?? '').slice(0, 2000) } : (args ?? {});
-    if (name === 'ask' && !sent.question.trim()) return 'Nothing was looked up: the question was empty.';
+    if (name === 'ask' && !sent.question.trim()) return NOTHING_ASKED;
     const { text, failed } = await program.call(name, sent, options);
     if (failed) {
       if (NO_LICENCE.test(text)) throw Object.assign(new Error(LICENCE_FIRST), { stopped: true });

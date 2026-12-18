@@ -127,6 +127,9 @@ test('the tools that change things in Microsoft 365 cannot be offered', () => {
   for (const tool of ['create_entity', 'update_entity', 'delete_entity', 'do_action']) {
     assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_TOOLS: `ask,${tool}` }, local), /only reads/);
   }
+  for (const tool of ['acceptEula', 'accept-eula', 'Do_Action', 'delete-entity', 'Update.Entity']) {   // the same tools, written another way
+    assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_TOOLS: `ask ${tool}` }, local), /changes things in Microsoft 365/);
+  }
   assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_TOOLS: 'ask;rm -rf' }, local), /not a tool name/);
   assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_SERVER: '../x' }, local), /WORK_IQ_SERVER/);
 });
