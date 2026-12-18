@@ -231,6 +231,11 @@ test('the glasses get plain text: markdown and formula markup are taken out, rea
   for (const text of ['\\frac{1}{2}'.repeat(20000), '\\frac{1}{2} + '.repeat(20000), '3/' + ' '.repeat(50000) + '\\frac{1}{2}']) tidyForGlasses(text);
   assert.ok(Date.now() - fractionRun < 1000, `the clean-up of long runs of fractions took ${Date.now() - fractionRun} ms`);
   assert.equal(tidyForGlasses('3 /      \\frac{1}{2} and 3 \\div \\frac{1}{2}'), '3 /      (1/2) and 3 \\div (1/2)', 'and a fraction after a division sign and blanks is still divided by as a whole');
+  // nothing but formula marks, which such a model writes too: the reading for paths remembers where the next
+  // mark stands, and without that these take seconds
+  const marks = Date.now();
+  for (const text of ['\\('.repeat(50000), '\\( \n'.repeat(30000), '\\[ \\( '.repeat(25000)]) tidyForGlasses(text);
+  assert.ok(Date.now() - marks < 1000, `the clean-up of long runs of formula marks took ${Date.now() - marks} ms`);
 });
 
 // A wrong number on the glasses is worse than markup: the wearer cannot see that anything changed.
@@ -397,6 +402,78 @@ test('the formula rules keep a Windows path as written from its drive letter or 
   // and it has a price: one letter and a colon right before a formula is taken for a drive, so the marks stay
   assert.equal(tidyForGlasses('x:\\(a+b\\)'), 'x:\\(a+b\\)');
   assert.equal(tidyForGlasses('x: \\(a+b\\)'), 'x: a+b');
+});
+
+// A formula is read from its opening mark to its closing one before anything in it can be taken for a path:
+// f:\mathbb{R} looks like a drive, and read as one it kept the closing mark of its formula, or both dollar signs.
+test('a letter, a colon and a backslash inside a formula are no drive: the marks around the formula go as a pair', () => {
+  const formulas = [
+    ['The map \\(f:\\mathbb{R}\\to\\mathbb{R}\\) is onto.', 'The map f:\\mathbb{R}\\to\\mathbb{R} is onto.'],
+    ['Then \\(g\\circ f:\\mathbb{R}\\to\\mathbb{R}\\) too, and \\(f:\\mathbb{R}\\)\\(g\\).', 'Then g\\circ f:\\mathbb{R}\\to\\mathbb{R} too, and f:\\mathbb{R}g.'],
+    ['Set \\(A=\\{x:\\,x>0\\}\\) ok', 'Set A=\\{x:\\,x>0\\} ok'],
+    ['\\[T:\\mathbb{R}^n\\to\\mathbb{R}^m\\]', 'T:\\mathbb{R}^n\\to\\mathbb{R}^m'],
+    ['Here $f:\\mathbb{R} \\to \\mathbb{R}$ maps.', 'Here f:\\mathbb{R} \\to \\mathbb{R} maps.'],
+    ['$$f:\\mathbb{R}\\to\\mathbb{R}$$', 'f:\\mathbb{R}\\to\\mathbb{R}'],
+    ['函数$f:\\mathbb{R}\\to\\mathbb{R}$是连续的。', '函数f:\\mathbb{R}\\to\\mathbb{R}是连续的。'],
+    ['Both $f:\\mathbb{R}\\to\\mathbb{R}$ and $g:\\mathbb{R}\\to\\mathbb{R}$ are onto.', 'Both f:\\mathbb{R}\\to\\mathbb{R} and g:\\mathbb{R}\\to\\mathbb{R} are onto.'],
+    // between dollar signs only with the letter and the colon right after the first sign: further on it could
+    // as well be a file between two prices, so it is left as it was written, dollar signs included
+    ['With $g\\circ f:\\mathbb{R}\\to\\mathbb{R}$.', 'With $g\\circ f:\\mathbb{R}\\to\\mathbb{R}$.'],
+    ['With $(f:\\mathbb{R}\\to\\mathbb{R})$.', 'With $(f:\\mathbb{R}\\to\\mathbb{R})$.'],
+    // the marks go; the formula signs after the letter and the colon then read like a path and stay as the
+    // model wrote them, up to the next space
+    ['Ratio \\(a:\\frac{1}{2}\\) here', 'Ratio a:\\frac{1}{2} here'],
+    ['Time $t:\\pi$', 'Time t:\\pi'],
+    // in Chinese written without spaces that is the rest of the line; marks there still go, those of a later
+    // formula and ** alike
+    ['设\\(a:\\frac{1}{2}\\)，则\\(x\\times y\\)，**重要**。', '设a:\\frac{1}{2}，则x\\times y，重要。'],
+    ['函数$f:\\mathbb{R}\\to\\mathbb{R}$，且$\\frac{1}{3}$。', '函数f:\\mathbb{R}\\to\\mathbb{R}，且\\frac{1}{3}。'],
+  ];
+  for (const [before, after] of formulas) {
+    assert.equal(tidyForGlasses(before), after, before);
+    assert.equal(tidyForGlasses(tidyForGlasses(before)), after, `tidying twice changes nothing: ${before}`);
+  }
+  // a path that starts before a formula, or after one, on the same line is still kept
+  assert.equal(tidyForGlasses('C:\\scans\\(1).pdf holds \\(f:\\mathbb{R}\\to\\mathbb{R}\\) and \\\\pc1\\C$\\pi'),
+    'C:\\scans\\(1).pdf holds f:\\mathbb{R}\\to\\mathbb{R} and \\\\pc1\\C$\\pi');
+  // two dollar signs are no formula where the second belongs to a path: a price before a share, or before a
+  // name that starts with a dollar sign, also with the first sign right before the drive letter, with a
+  // backslash right after the second, or with a word and a colon that are no drive right after the first
+  for (const text of ['It costs $5 to copy \\\\nas\\D$\\photos', 'It costs $5 to open \\\\nas\\D$ today', 'Pay $5, then look in C:\\Users\\$Recycle.Bin',
+    'Look in $C:\\Users\\$Recycle.Bin', 'Look in $C:\\Users\\$\\foo', 'Pay $ab:\\x for C:\\Tools\\a.txt, 5$']) {
+    assert.equal(tidyForGlasses(text), text, text);
+  }
+  // nor where they are two prices, or a name and a price, around a file: both keep their dollar signs, and a
+  // share at the end of the path keeps its own
+  for (const text of ['Costs $5 per user (see C:\\Tools\\price.txt) or 50 US$.', 'Costs $5 per seat (see C:\\Setup\\app.exe); prices in US$ excl. tax.',
+    'Plan: 5$/month, the log is in C:\\Temp\\app.log, total 60$.', 'Set $env:Path to C:\\Tools\\bin and pay 5$.', 'Pay $5 for D:\\backup\\C$ today',
+    // also with a folder named like a formula sign in the path
+    'Pay $5 for C:\\ge\\q3.xlsx, not 60$.',
+    // and with no space before the path: in Chinese, or in a bracket
+    '费用为$5，详见C:\\Tools\\price.txt，合计60$。', '每月5$，日志在C:\\Temp\\app.log，总计60$。', 'Costs $5/user(C:\\Tools\\price.txt) or 50 US$.',
+    // or with the path right after a price, whether the price ends in a digit or in letters
+    'It is 5$C:\\Temp\\app.log, total 60$.', 'Pay US$C:\\Temp\\a.log, then 60$.']) {
+    assert.equal(tidyForGlasses(text), text, text);
+  }
+  // two prices around a file close nothing after them: a formula later on the line still loses its marks
+  assert.equal(tidyForGlasses('Pay $5, see C:\\Tools\\a.txt, 60$. Then $f:\\mathbb{R}\\to\\mathbb{R}$ is onto.'),
+    'Pay $5, see C:\\Tools\\a.txt, 60$. Then f:\\mathbb{R}\\to\\mathbb{R} is onto.');
+  // a dollar sign that opens nothing is passed by, and the next one is read from where it stands: the price
+  // keeps its sign, the path its bracket, and the formula after them loses its marks
+  assert.equal(tidyForGlasses('It costs $5 (see C:\\a\\(1).txt), and $f:\\mathbb{R}\\to\\mathbb{R}$ is the map.'),
+    'It costs $5 (see C:\\a\\(1).txt), and f:\\mathbb{R}\\to\\mathbb{R} is the map.');
+  assert.equal(tidyForGlasses('It is 60$. Half is $\\frac{1}{2}$, see C:\\times\\new for 5$/month'), 'It is 60$. Half is 1/2, see C:\\times\\new for 5$/month');
+  // a path right after a formula, and a share's dollar sign later on the line: the formula's second sign opens
+  // no pair of its own, and the bracket in the path is kept
+  assert.equal(tidyForGlasses('Half is $\\frac{1}{2}$C:\\a\\(1).txt, see D:\\backup\\C$.'), 'Half is (1/2)C:\\a\\(1).txt, see D:\\backup\\C$.');
+  // a formula that opens with a digit is still one, beside a path
+  assert.equal(tidyForGlasses('$2\\pi r$ is in C:\\calc\\pi.txt'), '2pi r is in C:\\calc\\pi.txt');
+  // an opening mark with nothing to close it on its line goes alone, and a path after it is kept
+  assert.equal(tidyForGlasses('\\(a+b is in C:\\pi\\notes'), 'a+b is in C:\\pi\\notes');
+  // an opening mark whose closing mark comes only after another opening mark of its kind, or on a later line,
+  // has none: the path after it is kept, and a later pair still goes
+  assert.equal(tidyForGlasses('\\(a+b is in C:\\scans\\(1).pdf, and \\(c\\)'), 'a+b is in C:\\scans\\(1).pdf, and c');
+  assert.equal(tidyForGlasses('\\(n\nC:\\Music\\[Live] and \\)'), 'n\nC:\\Music\\[Live] and ');
 });
 
 test('the glasses keep the value of a fraction after a division sign, space out the times sign and show dy/dx plainly', () => {

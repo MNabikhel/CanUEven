@@ -443,11 +443,10 @@ function tidyOnce(text) {
     // No formula rule, from here on, touches a Windows drive path (C:\photos\left.jpg,
     // C:\pi\notes, C:\Music\[Live]) or network path (\\srv\share\text{a}, \\srv\C$\pi), from its
     // start up to the first space: a path and a formula cannot be told apart by the backslash
-    // itself, so these are found first and left as they are. A path with a space in a folder
-    // name is only looked after up to that space.
+    // itself, so these are found first and left as they are (windowsPaths, below, says which
+    // count). A path with a space in a folder name is only looked after up to that space.
     .replace(/(?<!\\)\\[()[\]]/g, besidePaths(() => ''))                   // formula marks \( \) \[ \]
-    .replace(/\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g,
-      besidePaths((_, formula) => formula))                                // $...$ only around a formula, not prices
+    .replace(DOLLAR_FORMULA, besidePaths((_, formula) => formula))         // $...$ only around a formula, not prices
     // The wrappers around words and brackets go before fractions, so \frac{\text{km}}{\text{h}}
     // has plain parts.
     // - a small space (\, \; \: \! and backslash-space) right before one of the formula
@@ -495,9 +494,73 @@ function tidyOnce(text) {
 // (nas:8080) like 3:4, so a link to one of those is left as it was written.
 const LINK_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:\/\/|(?:mailto|tel|sms|sip|callto|skype|msteams|onenote|outlook|ms-[a-z-]+|file):|data:[\w.+-]+\/[\w.+-]+[;,]|www\.|\.{0,2}\/|#|[a-z]:[\\/]|\\\\|(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:[/?#]|$))|\.[a-z][a-z0-9]+(?:[/?#]|$)/i;
 
-// A Windows drive path (C:\...) or network path (\\server\...) up to the first space, found
-// from left to right in one pass.
-const WINDOWS_PATH = /(?<![\w\\])(?:[A-Za-z]:|\\\\[^\\\s]+)(?:\\[^\\\s]*)+/g;
+// A formula between dollar signs, $...$ or $$...$$ on one line. It has a backslash command in
+// it, so that prices ($5 and $6) are not taken for one.
+const DOLLAR_FORMULA = /\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g;
+const DOLLAR_FORMULA_HERE = new RegExp(DOLLAR_FORMULA.source, 'y');
+
+// What windowsPaths reads a text for: a Windows drive path (C:\...) or network path
+// (\\server\...) up to the first space, the mark that opens a formula (\( or \[), or a dollar
+// sign that could open one.
+const PATH_OR_FORMULA = /(?<![\w\\])(?:[A-Za-z]:|\\\\[^\\\s]+)(?:\\[^\\\s]*)+|(?<!\\)\\([([])|\$\$?(?=[^\s$])/g;
+const FORMULA_MARK = { '(': /(?<!\\)\\\(/g, ')': /(?<!\\)\\\)/g, '[': /(?<!\\)\\\[/g, ']': /(?<!\\)\\\]/g };
+const NETWORK_PATH = /(?<![\w\\])\\\\[^\\\s]+\\/;
+// Where a drive path starts, and the same right after the first sign of a $...$ span.
+const DRIVE_PATH = /(?<![\w\\])[A-Za-z]:\\/;
+const DRIVE_PATH_FIRST = /^\$\$?[A-Za-z]:\\/;
+
+// The Windows paths in a text, found from left to right in one pass. Whichever starts first
+// is taken whole:
+// - a path, up to its first space: the bracket in C:\Music\[Live] opens no formula, and
+//   x:\(a+b\) is read as a path too;
+// - a formula between its two marks on one line, \( \), \[ \] or $ $: the f:\mathbb{R} in
+//   \(f:\mathbb{R}\to\mathbb{R}\) is no drive, and the closing mark no part of a path.
+// An opening mark has its closing mark only when no other opening mark of its kind comes
+// first: in '\(a+b is in C:\scans\(1).pdf, and \(c\)' the first mark has none, and the path is
+// kept. Two dollar signs are not read as a formula where the second belongs to a path: with a
+// network path between them ($5 for \\srv\C$), or with a letter, a digit, a _ or a backslash
+// right after the second ($C:\Users\$Recycle.Bin). Nor with a drive path between them, as in
+// '$5, see C:\Tools\price.txt, or 50 US$': those are two prices around a file, in Chinese
+// often with no space anywhere on the line, and read as a formula both would lose their
+// dollar signs. The one exception is a letter and a colon right after the first sign, as in
+// $f:\mathbb{R}$, unless that sign ends a price (5$C:\Temp\a.log). So '$g\circ f:\mathbb{R}$'
+// is left as it was written, dollar signs included. The second sign of two that are no
+// formula is not read as the first of a new pair: the dollar rule reads the same two as one
+// match and goes on after it, so it does not do that either.
+function windowsPaths(text) {
+  const paths = [], seen = { '(': -1, ')': -1, '[': -1, ']': -1, '\n': -1 };
+  // Where the line ends, or where the next formula mark of one kind stands, at or after
+  // `from`. What was found is remembered until the reading has passed it, so that a long line
+  // of marks is not read again from each of them.
+  const next = (what, from) => {
+    if (seen[what] < from) {
+      let at;
+      if (what === '\n') at = text.indexOf('\n', from);
+      else { FORMULA_MARK[what].lastIndex = from; at = FORMULA_MARK[what].exec(text)?.index ?? -1; }
+      seen[what] = at === -1 ? Infinity : at;
+    }
+    return seen[what];
+  };
+  let closed = 0;                                                          // where a $...$ span that is no formula ends
+  PATH_OR_FORMULA.lastIndex = 0;
+  for (let m; (m = PATH_OR_FORMULA.exec(text));) {
+    const from = m.index + m[0].length;
+    if (m[1]) {                                                            // \( or \[
+      const end = next(m[1] === '(' ? ')' : ']', from);
+      if (end < next('\n', from) && end < next(m[1], from)) PATH_OR_FORMULA.lastIndex = end + 2;
+    } else if (m[0][0] === '$') {
+      if (m.index < closed) continue;                                      // its closing sign opens no span of its own
+      DOLLAR_FORMULA_HERE.lastIndex = m.index;
+      const formula = DOLLAR_FORMULA_HERE.exec(text)?.[0];
+      if (!formula) continue;
+      const end = m.index + formula.length;
+      const opens = DRIVE_PATH_FIRST.test(formula) && !/\w/.test(text[m.index - 1] ?? '');
+      if (!/[\w\\]/.test(text[end] ?? '') && !NETWORK_PATH.test(formula) && (opens || !DRIVE_PATH.test(formula))) PATH_OR_FORMULA.lastIndex = end;
+      else closed = end;
+    } else paths.push(m);
+  }
+  return paths;
+}
 
 // A replace callback that leaves a match alone where it touches such a path. A new one is made
 // for each replace, so the paths are looked for once, in the text that replace works on, and
@@ -506,7 +569,7 @@ function besidePaths(tidy) {
   let paths, i = 0;
   return (...args) => {
     const match = args[0], at = args[args.length - 2], text = args[args.length - 1];
-    paths ??= [...text.matchAll(WINDOWS_PATH)];
+    paths ??= windowsPaths(text);
     while (i < paths.length && paths[i].index + paths[i][0].length <= at) i++;
     return i < paths.length && paths[i].index < at + match.length ? match : tidy(...args);
   };

@@ -848,7 +848,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **431 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
+- **432 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
   settings and apps are reachable only from the computer itself, nothing is logged,
   internet addresses are refused, with LM Studio the bridge connects to nothing outside
   the computer while it answers, the cloud option never reveals the API key, a built
@@ -945,7 +945,7 @@ Checked only with stand-ins:
   Node.js is still too old after a failed fetch.
 - **How the changes of Dec 18 were checked.** On Linux only, with the automated checks,
   which use stand-ins for LM Studio, OpenAI, Anthropic, GitHub, Microsoft's Work IQ
-  program, the speech part, the Even app and the window program. The whole set, 431
+  program, the speech part, the Even app and the window program. The whole set, 432
   checks, was run with Node.js 22 and with Node.js 20.17.0, the oldest the app accepts,
   and passed with both. For most changes the new check was shown to fail on the code
   from before. Home, Try it, Apps, Settings, the "couldn't start" screen and a built app
@@ -959,8 +959,10 @@ Checked only with stand-ins:
   hides the menu. Try it still moves down to its question box when it opens, and in a
   narrow, short window that puts the menu and the heading above the top edge. The
   tidying of answers was compared on generated text: in 300,000 sentences that mix
-  formulas with Windows paths that have no space in them (folders named like formula
-  signs or starting with a bracket, and shares such as `C$`), no path was changed.
+  formulas (also ones with a letter, a colon and a backslash in them, such as
+  `f:\mathbb{R}`) and prices in dollars with Windows paths that have no space in them
+  (folders named like formula signs or starting with a bracket, and shares such as
+  `C$`), no path was changed.
 - **What that does not show, for Dec 18.** No real model answered a question. No LM
   Studio, real OpenAI or Anthropic service, Microsoft sign-in, glasses, phone, Even app,
   Even's simulator, Mac or Windows PC was used, and the Windows start file was not run
@@ -973,11 +975,21 @@ Checked only with stand-ins:
   in an answer is looked after only from its drive letter or `\\server` up to its first
   space, and only against the formula rules. After a folder such as `Program Files`, or
   in a path that starts with neither, a folder named like a formula sign (`pi`, `ge`,
-  `times`) or starting with a bracket is still shown changed. Markdown marks such as
-  `~~` are taken out of a path like anywhere else. And a formula written right after one
-  letter and a colon (`x:\(a+b\)`) is taken for a path and keeps its marks. A link is
-  shown as its words only where its address reads like an address: one to a folder with
-  no file ending (`docs/readme`), to a name with a colon that is no usual kind of address
+  `times`) or starting with a bracket is still shown changed, and so may a path written
+  between the two marks of a formula or between two dollar signs. Markdown marks such as
+  `~~` are taken out of a path like anywhere else. And one letter, a colon and a
+  backslash look like a drive: a formula written right after them (`x:\(a+b\)`) keeps
+  its marks, and inside a formula (`\(a:\frac{1}{2}\)`) the marks are taken out but
+  the fraction stays as the model wrote it, and so do other formula signs such as
+  `\times` up to the next space (in Chinese written without spaces, the rest of the
+  line), while the marks around later formulas there may still be taken out. With
+  dollar signs for marks, the dollar signs stay too unless the letter and the colon come
+  right after the first one: `$g\circ f:\mathbb{R}\to\mathbb{R}$` is left as it was
+  written. Two prices on one line can lose their dollar signs when a formula stands
+  between them: `$5, so \(3\times5\) is ($15)` is shown as `5, so 3 x 5 is (15)`, and in
+  Chinese `每个$5，所以\(3\times5\)是$15。` loses both as well. A link is shown as
+  its words only where its address reads like an address: one to a folder with no file
+  ending (`docs/readme`), to a name with a colon that is no usual kind of address
   (`nas:8080`) or to one bare word is left as it was written, because a sum such as
   `[2+3](a/b)` looks the same. The checks show that CanUEven does what was meant with
   the stand-ins; whether the real programs, glasses and computers answer the way the
