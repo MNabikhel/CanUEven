@@ -90,28 +90,54 @@ test('The oldest Node.js the app accepts is the same in package.json, both start
 
 // GitHub runs these checks for every pull request, as .github/workflows/checks.yml tells it.
 // That file keeps promises a later change could quietly break: a run can only read the
-// repository and is given no secret, the steps it borrows are GitHub's own and named by a
-// commit id (a tag can be moved to other code, an id cannot), draft pull requests are not
-// left out, and the Node.js versions it tries follow the start files and package.json.
-test('The checks on GitHub can only read the repository, are given no secret, and try the start files\' Node.js on Linux, Windows and macOS', () => {
-  // Comment lines are left out: they may name what the file must not do.
-  const lines = read('.github/workflows/checks.yml').split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
+// repository and is handed no key or secret of the owner's (GitHub lends each run a pass of
+// its own, and the file limits that pass to reading), the steps it borrows are GitHub's own
+// and named by a commit id (a tag can be moved to other code, an id cannot), draft pull
+// requests are not left out, a check that fails fails the run, and the Node.js versions it
+// tries follow the start files and package.json. The file is read here line by line, not the
+// way GitHub reads it, so it also has to stay plainly written: see the first two checks.
+test('The checks on GitHub can only read the repository, are handed none of the owner\'s keys, and try the start files\' Node.js on Linux, Windows and macOS', () => {
+  const raw = read('.github/workflows/checks.yml');
+  // Comment lines and empty lines are left out: a comment may name what the file must not do.
+  const lines = raw.split(/\r?\n/).filter((l) => l.trim() && !/^\s*#/.test(l));
   const text = lines.join('\n');
+  // The lines under a heading: those that stand further right than it, up to the next that does not.
+  const under = (heading) => {
+    const at = lines.indexOf(heading), left = heading.search(/\S/);
+    assert.ok(at >= 0, `the file has the line "${heading.trim()}"`);
+    const rest = lines.slice(at + 1), stop = rest.findIndex((l) => l.search(/\S/) <= left);
+    return rest.slice(0, stop < 0 ? rest.length : stop);
+  };
 
-  const at = lines.indexOf('permissions:');
-  assert.ok(at >= 0, 'the file sets its permissions once, for all its runs');
-  assert.equal(lines[at + 1], '  contents: read', 'the one permission is to read the repository');
-  assert.doesNotMatch(lines[at + 2] ?? '', /^\s+\S/, 'and there is no second permission');
+  assert.doesNotMatch(raw, /\\/, 'no "\\" anywhere: inside quotes it could spell a word this check looks for without showing it');
+  assert.doesNotMatch(text, /^\s*(- )?["'][^"'\n]*["']\s*:|^\s*(- )?[\w-]+[ \t]+:/m, 'every name stands plainly before its colon, not in quotes and with no space between');
+
+  assert.deepEqual(under('permissions:'), ['  contents: read'], 'the one permission, for every run, is to read the repository');
   assert.equal(lines.filter((l) => /permissions/.test(l)).length, 1, 'no run gives itself other permissions');
-  assert.doesNotMatch(text, /secrets|GITHUB_TOKEN|github\.token|pull_request_target|workflow_run/i,
-    'no secret and no token is used, and no event that would hand a run more than reading');
-  assert.match(text, /^  pull_request:$/m, 'every pull request is checked');
-  assert.doesNotMatch(text, /draft/i, 'and a draft one is not left out');
+  assert.doesNotMatch(text, /secret|token/i, 'no secret and no sign-in is named');
+  // What GitHub fills in, also on a comment line inside a script: only these.
+  const filledIn = ['github.event.pull_request.number || github.run_id', 'matrix.system', 'matrix.called', 'matrix.machine', 'matrix.node', 'always()', 'needs.checks.result'];
+  for (const [, asked] of raw.matchAll(/\$\{\{([^]*?)\}\}/g)) assert.ok(filledIn.includes(asked.trim()), `"\${{ ${asked.trim()} }}" is not among the values this file may ask GitHub for`);
+  assert.ok(lines.some((l) => l.trim() === 'persist-credentials: false'), 'the pass GitHub lends the run is not left in the folder');
 
-  const borrowed = lines.filter((l) => /\buses:/.test(l)).map((l) => l.replace(/^.*\buses:\s*/, '').replace(/\s+#.*$/, ''));
-  assert.ok(borrowed.length > 0, 'the file names the steps it borrows');
-  for (const step of borrowed) assert.match(step, /^actions\/[\w.-]+@[0-9a-f]{40}$/, `${step} must be one of GitHub's own steps, named by its full commit id`);
-  for (const run of ['run: npm ci', 'run: npm test']) assert.ok(text.includes(run), `the file still runs "${run.slice(5)}"`);
+  const when = under('on:');
+  assert.equal(when.length, 5, 'the runs start for three reasons, and only one branch is named');
+  assert.deepEqual([when[0], when[1], when[2], when[4]], ['  pull_request:', '  push:', '    branches:', '  workflow_dispatch:'],
+    'for every pull request (nothing under it narrows that down, so a draft one too), for a push, and by hand: nothing else, and nothing that would hand a run more than reading');
+  assert.match(when[3], /^      - \S+$/, 'a push starts a run on one branch only');
+  assert.doesNotMatch(text, /draft/i, 'a draft pull request is not left out further down either');
+
+  const borrowed = lines.filter((l) => /uses/.test(l));
+  assert.equal(borrowed.length, 2, 'two steps are borrowed: the one that gets the code and the one that gets Node.js');
+  for (const step of borrowed) assert.match(step, /^\s+uses: actions\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, `"${step.trim()}" must be one of GitHub's own steps, named by its full commit id, with the version beside it`);
+  assert.doesNotMatch(text, /^\s+(container|services):|docker:/m, 'and no other program is fetched to run the checks in');
+
+  assert.deepEqual(lines.filter((l) => /^\s+run:/.test(l)).map((l) => l.trim()), ['run: npm ci', 'run: npm test', 'run: |'],
+    'the commands are "npm ci", "npm test" and the few lines that say whether every run passed');
+  assert.doesNotMatch(text, /continue-on-error/, 'a step that fails is not passed over');
+  const summing = under('        run: |').map((l) => l.trim());
+  for (const line of summing) assert.match(line, /^(if \[ "\$RESULT" != "success" \]; then|echo "[^"$`]*"|exit 1|fi)$/, `the lines that sum up only compare, say and stop: "${line}"`);
+  assert.ok(summing.indexOf('exit 1') > summing.indexOf('if [ "$RESULT" != "success" ]; then') && summing.indexOf('if [ "$RESULT" != "success" ]; then') >= 0, 'and they stop with an error unless every run passed');
 
   const fetched = read('mac-start.command').match(/^NODE_VERSION=v(\d+\.\d+\.\d+)$/m)[1];
   const oldest = `${JSON.parse(read('bridge/package.json')).engines.node.match(/^>=(\d+\.\d+)$/)[1]}.0`;
