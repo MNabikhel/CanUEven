@@ -330,6 +330,17 @@ test('the glasses show words, brackets and small spaces in a formula without the
   assert.equal(tidyForGlasses('In C:\\pi\\area.txt: \\pi r^2 is about 3\\times r^2, and \\frac{1}{2} \\le 1'), 'In C:\\pi\\area.txt: pi r^2 is about 3 x r^2, and 1/2 <= 1');
 });
 
+// How far the care for paths goes, which README ("What was tested, and what was not") says in words: from a
+// drive letter or \\server up to the first space. A change that makes one of these lines fail changes what
+// the README has to say.
+test('a Windows path is kept as written from its drive letter or network name up to its first space, and no further', () => {
+  for (const kept of ['C:\\Users\\Jane\\pi\\notes.txt', '\\\\server\\share\\ge\\q3.xlsx']) assert.equal(tidyForGlasses(kept), kept);
+  // after a space in a folder name, and in a path that starts with neither, a folder named like a sign is still changed
+  assert.equal(tidyForGlasses('C:\\Users\\Jane Doe\\pi\\notes.txt'), 'C:\\Users\\Jane Doepi\\notes.txt');
+  assert.equal(tidyForGlasses('C:\\Program Files\\times\\new'), 'C:\\Program Files x \\new');
+  assert.equal(tidyForGlasses('docs\\pi\\notes.txt'), 'docspi\\notes.txt');
+});
+
 test('the glasses keep the value of a fraction after a division sign, space out the times sign and show dy/dx plainly', () => {
   const cases = [
     // a fraction on the right of a division is divided by as a whole
