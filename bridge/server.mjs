@@ -143,10 +143,14 @@ function chat(text, options = {}) {
   queue = run.catch(() => {});
   return run;
 }
-async function answer(text, { onProgress = null, cancel = null }) {
+async function answer(text, { onProgress = null, cancel = null, encrypted = false }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
   forgetting.busy();                                                      // no timer forgets the conversation while it is in use
   const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think } = cfg;   // the settings as they are when the question starts
+  // Work IQ may have been switched on while this question waited its turn: the rule that
+  // another device gets answers only over an encrypted connection holds now, too.
+  // A caller that does not say how the question came in counts as not encrypted.
+  if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', usedWorkIq: false, refused: true };
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
   const talk = history;
@@ -473,6 +477,7 @@ async function health() {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
+let phoneRefusedAt = 0;                    // when another device was last turned away: Work IQ is on, and it came in over plain Wi-Fi
 /** The ways the phone can reach this computer. With Work IQ on, only the encrypted ones. */
 async function targets() {
   const all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
@@ -672,7 +677,7 @@ async function pcOnly(req, res, route, query) {
     if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
     if (route === 'pc') {
       return json(res, 200, {
-        targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt,
+        targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt, phoneRefusedAt,
         encryptedOnly: Boolean(cfg.workIq),
         simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
       });
@@ -733,14 +738,17 @@ async function pcOnly(req, res, route, query) {
 async function api(req, res, route, query) {
   const t0 = Date.now();
   const local = onThisPc(req);
-  if (!local) phoneSeenAt = Date.now();
+  const encrypted = local || arrivedEncrypted(req);
+  // Work IQ is on and this device came in over a connection that is not encrypted: it gets no answers
+  const refused = Boolean(cfg.workIq) && !encrypted;
+  // a device that is turned away is not "connected": Home says why instead
+  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); }
   else if (await pcOnly(req, res, route, query) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(res, 'app.html');
   if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
-  // Work IQ is on and this device came in over a connection that is not encrypted: it gets no answers
-  const refused = Boolean(cfg.workIq) && !local && !arrivedEncrypted(req);
   if (req.method === 'GET' && route === 'health') {
     const h = await health();
+    if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
     if (refused) h.workIq.needsEncryption = true;
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
@@ -787,7 +795,11 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const { reply, model, usedWorkIq } = await chat(text, { onProgress: live?.progress, cancel: gone.signal }).catch(fromQuestion);
+    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted }).catch(fromQuestion);
+    if (refusedLater) {                                                   // Work IQ was switched on while the question waited
+      log('a question was not answered: Work IQ is on, and it did not arrive over an encrypted connection');
+      return finish({ heard: text, reply: NEEDS_ENCRYPTION });
+    }
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`);
     return finish({ heard: text, reply, ...(usedWorkIq ? { workIq: true } : {}) });
   }

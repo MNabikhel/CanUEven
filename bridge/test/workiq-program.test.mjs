@@ -43,7 +43,8 @@ const onlyAsk = { via: 'program', command: WORK_IQ_PROGRAM, tools: ['ask'] };
 //       | 'wrongkey' (puts the question under "query", then answers anyway)
 //       | 'limit-written' / 'limit-native' (keep asking, written out or made, until told the look-ups are used up)
 //       | 'never-written' / 'never-native' (keep asking whatever they are told)
-const lm = { mode: 'ok', asked: [] };
+// A question with "slow" in it is answered only when the test lets it go (lm.hold), in any mode.
+const lm = { mode: 'ok', asked: [], hold: null };
 const WRITTEN = (q) => `<tool_call>\n{"name": "ask", "arguments": {"question": ${JSON.stringify(q)}}}\n</tool_call>`;
 const fakeLm = http.createServer((req, res) => {
   const body = [];
@@ -55,6 +56,7 @@ const fakeLm = http.createServer((req, res) => {
     const asked = JSON.parse(Buffer.concat(body).toString() || '{}');
     if (asked.max_tokens === 1) return out(200, { choices: [{ message: { role: 'assistant', content: '' } }] });   // the one-word request that loads a model
     lm.asked.push(asked);
+    if (/slow/.test(asked.messages?.findLast((m) => m.role === 'user')?.content ?? '')) await lm.hold;
     if (!asked.stream) return out(200, { choices: [{ message: { role: 'assistant', content: 'Paris.' } }] });      // an ordinary question, with Work IQ off
     const question = asked.messages.findLast((m) => m.role === 'user')?.content ?? '';
     const results = asked.messages.filter((m) => m.role === 'tool');
@@ -425,6 +427,9 @@ test('the bridge, with the program: a work question is marked "(from Work IQ)", 
   assert.match(wifi.json.reply, /only answers over an encrypted connection/);
   assert.equal(lm.asked.length, before, 'the model was not asked');
   assert.equal(b.calls().filter((l) => l.startsWith('CALL')).length, 1, 'and neither was Work IQ');
+  const pc = (await request(b.port, 'GET', 'pc')).json;
+  assert.equal(pc.phoneSeenAt, 0, 'Home does not say a phone that is turned away is connected');
+  assert.ok(pc.phoneRefusedAt > 0, 'it says why it gets no answers instead');
 
   await sleep(100);
   assert.doesNotMatch(b.log, /Budget review|Dana|next meeting/i, 'neither the question nor the answer is in the output, even with LOG_TEXT=1');
@@ -439,6 +444,43 @@ test('the bridge, with the program: when Work IQ fails, the reason goes to the a
   await sleep(100);
   assert.match(b.log, /error: a question could not be answered/);
   assert.doesNotMatch(b.log, /next meeting|Falcon/i, 'neither the question nor what Work IQ said is in the output, even with LOG_TEXT=1');
+});
+
+test('the bridge: a phone question on plain Wi-Fi that waited while Work IQ was switched on is refused, not answered', async () => {
+  reset();
+  const b = await startBridge({});
+  let letGo;
+  lm.hold = new Promise((resolve) => { letGo = resolve; });
+  const slow = ask(b.port, 'a slow question');                          // keeps the next question waiting its turn
+  try {
+    await sleep(200);
+    const phone = ask(b.port, 'When is my next meeting?', { Host: `192.168.1.20:${b.port}` });
+    await sleep(200);
+    const on = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }) });
+    assert.equal(on.status, 200, on.text);
+    letGo();                                                            // Work IQ is on now: the waiting question gets its turn
+    assert.equal((await slow).status, 200);
+    const wifi = await phone;
+    assert.equal(wifi.status, 200);
+    assert.equal(wifi.json.heard, 'When is my next meeting?', 'it was turned away when its turn came, not when it arrived');
+    assert.match(wifi.json.reply, /only answers over an encrypted connection/);
+    assert.equal(wifi.json.workIq, undefined);
+    assert.deepEqual(b.calls().filter((l) => l.startsWith('CALL ask')), [], 'Work IQ was not asked');
+  } finally { letGo(); lm.hold = null; }
+  await sleep(100);
+  assert.doesNotMatch(b.log, /next meeting|Budget review/i);
+});
+
+test('the bridge: what Work IQ said when it failed is shown only on this computer', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
+  const failed = await ask(b.port, 'When is my next meeting?');
+  assert.notEqual(failed.status, 200);
+  const phone = await request(b.port, 'GET', 'health', { headers: { Host: `192.168.1.20:${b.port}` } });
+  assert.equal(phone.json.workIq.error, undefined);
+  assert.equal(phone.json.workIq.needsEncryption, true);
+  assert.doesNotMatch(phone.text, /next meeting|Falcon/i);
+  assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /Work IQ could not answer/);
 });
 
 test('Settings: the program is tried before anything is saved, and switching off stops it', async () => {

@@ -91,7 +91,13 @@ function drawStatus() {
   // the page on the phone gives a sign of life every 30 seconds while it is open
   const last = pc?.phoneSeenAt, seen = Boolean(last) && Date.now() - last < 75000;
   const at = last ? new Date(last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
-  check('c-phone', seen ? 'ok' : '', seen ? 'Connected.'
+  // with Work IQ on, a phone on plain Wi-Fi reaches this computer but gets no answers
+  const turnedAway = pc?.phoneRefusedAt;
+  const refused = Boolean(pc?.encryptedOnly && turnedAway) && Date.now() - turnedAway < 75000 && turnedAway > (last || 0);
+  const plainWifi = `The phone reached this computer over plain Wi-Fi. With Work IQ on, it needs an encrypted connection: ${
+    pc?.targets?.length ? 'scan the code below again.' : 'none is set up yet. See below.'}`;
+  if (refused) check('c-phone', 'bad', plainWifi);
+  else check('c-phone', seen ? 'ok' : '', seen ? 'Connected.'
     : last ? `Not connected now. It last reached this computer at ${at}. If the app on the glasses has stopped, scan the code again.`
       : 'Not connected yet. Scan the code with the Even app.');
 
@@ -102,6 +108,7 @@ function drawStatus() {
   else if (noModel && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'LM Studio is downloading one. Nothing else needs doing: it is loaded when it is here.'; }
   else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = h.llm.error; }
   else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
+  else if (refused) { head.textContent = 'Not ready: the phone is on plain Wi-Fi'; head.className = 'bad'; lead.textContent = plainWifi; }
   else if (seen) { head.textContent = 'Ready. The phone is connected.'; lead.textContent = 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.'; }
   else if (pc?.encryptedOnly && !pc.targets.length) { head.textContent = 'Ready, but the phone has no encrypted way in'; lead.textContent = 'Work IQ is on, so the phone must reach this computer over an encrypted connection. See below.'; }
   else { head.textContent = 'Ready for the glasses'; lead.textContent = 'Scan the code below with the Even app to put the app on the glasses.'; }
