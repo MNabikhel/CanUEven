@@ -112,6 +112,26 @@ test('only a clear request for an app counts as one', () => {
     'who made the game of chess', 'tell me about tools', '今天天气怎么样', '什么游戏最好玩']) assert.equal(appRequest(no), null, no);
 });
 
+test('a question that only mentions apps, games or tools does not start a build', () => {
+  assert.equal(appRequest('make a space shooter game with three lives'), 'space shooter game with three lives');
+  assert.equal(appRequest('make a simple two player ping pong game'), 'simple two player ping pong game');
+  assert.equal(appRequest('create a to-do list app'), 'to-do list app');
+  assert.equal(appRequest('create a to do list app'), 'to do list app');
+  assert.equal(appRequest('make some mini games for my kids'), 'mini games for my kids');
+  assert.equal(appRequest('你能帮我做一个游戏吗'), '游戏');
+  assert.equal(appRequest('写一个井字棋游戏吧'), '井字棋游戏');
+  assert.equal(appRequest('做一个关于太空的游戏'), '关于太空的游戏');
+  assert.equal(appRequest('做一个乒乓球游戏，两个人玩'), '乒乓球游戏，两个人玩');
+  assert.equal(appRequest('做一个记账应用程序'), '记账应用程序');
+  for (const no of ['Can you make apps?', 'Can you build games?', 'Make a list of good games to play',
+    'Can you make a list of tools for woodworking?', 'Create a comparison of project management tools',
+    'Build a case for using AI tools in our team', 'make a decision about which tools to buy', 'code review tools for python',
+    '写一篇关于游戏的文章', '可以做游戏开发吗', '写一个关于工具的作文', '做游戏有什么技巧', '做一个应用需要多少钱',
+    '开发一个应用需要多少钱', '生成工作流的最佳实践是什么', '写游戏用什么语言好', '可以写一个应用吗？我想学编程',
+    '做好时间管理有哪些工具', '写一个关于游戏的总结', '做游戏开发需要学什么', '可以做什么游戏', '写游戏攻略',
+    '帮我写一个工具推荐清单', '制作工作流需要哪些步骤']) assert.equal(appRequest(no), null, no);
+});
+
 test("the app is taken out of the model's reply, and a reply that is not an app is refused", () => {
   assert.equal(extractHtml(`Here you go:\n\`\`\`html\n${PONG}\n\`\`\`\nHave fun!`), PONG);
   assert.equal(extractHtml(`<think>hmm</think>\n${PONG}\n\nThat is the game.`), PONG);

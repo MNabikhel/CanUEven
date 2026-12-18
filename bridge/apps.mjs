@@ -77,7 +77,14 @@ export function buildMessages({ request, current = '' }) {
 
 const NOUN = /\b(apps?|applications?|games?|tools?|widgets?|workflows?)\b(?:\s+([\w']+))?/i;
 const AFTER_NOUN = /^(that|which|where|with|for|to|about|called|named|like|and|so|in|on|i|we|you|it|please|where)$/i;
-const ZH = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|帮忙|幫忙|你能|能不能|可以|可不可以)*\s*(?:做出|做|创建|創建|生成|写|寫|制作|製作|开发|開發|编写|編寫)(?:一下)?(?:一个|一個|一款|个|個)?(.*?(?:游戏|遊戲|应用|應用|小程序|小程式|工具|工作流).*)$/u;
+// The request has to end with the thing to build (a closing 吗 or 吧 is dropped), with at most one
+// clause of detail after a comma, so "写一篇关于游戏的文章" or "做游戏有什么技巧" stay questions.
+const ZH = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|帮忙|幫忙|你能|能不能|可以|可不可以)*\s*(?:做出|做(?!好)|创建|創建|生成|写|寫|制作|製作|开发|開發|编写|編寫)(?:一下)?(?:一个|一個|一款|个|個)?([^，,？?。！!]{0,24}?(?:游戏|遊戲|应用程序|應用程式|应用|應用|小程序|小程式|工具|工作流))(?:吗|嗎|吧|呢|啊|呀|好吗|好嗎|好不好)?(?:[，,]([^？?。]{1,80}))?$/u;
+const ZH_QUESTION = /什么|什麼|甚麼|怎么|怎麼|怎样|怎樣|如何|多少|为什么|為什麼|哪些|哪个|哪個|哪种|哪種|哪里|哪裡|哪儿|哪兒/u;
+// Before a plural noun, only a word like these makes it a thing to build ("make some games");
+// "can you make apps" or "code review tools" is a question.
+const COUNT = /^(an?|the|some|\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/i;
+const NOT_THE_THING = new Set(['of', 'about', 'for', 'to', 'in', 'on', 'which', 'what', 'how']);
 
 /** If a question asks for an app to be built ("create a ping pong game", "做一个乒乓球游戏"),
  *  what to build; otherwise null. Deliberately narrow: "make a game plan" is a question. */
@@ -88,10 +95,18 @@ export function appRequest(text) {
   if (en) {
     const noun = en[1].match(NOUN);
     if (!noun || (noun[2] && !AFTER_NOUN.test(noun[2]))) return null;
+    // The noun has to be the thing asked for: in "a list of games" or "a case for AI tools" it is not.
+    // Spoken "to do" ("a to do list app") counts as one word, as "to-do" does.
+    const before = en[1].slice(0, noun.index).replace(/\bto\s+do\b/gi, 'to-do')
+      .trim().toLowerCase().split(/\s+/).filter(Boolean)
+      .map((word) => word.replace(/^[^\w]+|[^\w]+$/g, ''));
+    if (before.some((word) => NOT_THE_THING.has(word))) return null;
+    if (/s$/i.test(noun[1]) && !COUNT.test(before[0] ?? '')) return null;
     return en[1].replace(/^(an?|the|some)\s+/i, '').trim();
   }
+  if (ZH_QUESTION.test(s)) return null;
   const zh = s.match(ZH);
-  return zh ? zh[1].trim() : null;
+  return zh ? (zh[2] ? `${zh[1]}，${zh[2].trim()}` : zh[1]).trim() : null;
 }
 
 /** A slip in the app's own code that stops it from starting, such as a missing bracket, with the
