@@ -8,7 +8,7 @@ import {
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
   languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
-  speechModelProblem, retryLater, oneAtATime,
+  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile,
 } from '../lib.mjs';
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -228,6 +228,33 @@ test('speechModelProblem says in plain words why the speech model could not be d
     assert.doesNotMatch(out, /fetch failed|Settings/);
     assert.match(out, /Typed questions on Try it still work\.$/);
   }
+});
+
+test('speech-to-text failures are told in plain words, never with the recording\'s path', () => {
+  const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  assert.match(sttServerError(timeout, 'http://127.0.0.1:9000/v1'), /^The speech-to-text server took more than a minute\. Try a shorter question/);
+  assert.equal(sttServerError(new TypeError('fetch failed'), 'http://127.0.0.1:9000/v1'), "Can't reach the speech-to-text server at http://127.0.0.1:9000/v1.");
+  const path = '/home/me/CanUEven/bridge/.local/tmp/g2-0123456789abcdef.wav';
+  const errors = {
+    missing: Object.assign(new Error(`spawn nosuchwhisper ENOENT`), { code: 'ENOENT', path: 'nosuchwhisper', spawnargs: [path] }),
+    slow: Object.assign(new Error(`Command failed: sleep 5 ${path}`), { killed: true, signal: 'SIGTERM', code: null }),
+    failing: Object.assign(new Error(`Command failed: false ${path}`), { code: 1, killed: false, signal: null }),
+    stopped: Object.assign(new Error(`Command failed: whisper ${path}`), { code: null, killed: false, signal: 'SIGKILL' }),
+    unstartable: Object.assign(new Error(`spawn ${path} EACCES`), { code: 'EACCES' }),
+    talkative: Object.assign(new Error('stdout maxBuffer length exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', cmd: `whisper ${path}` }),
+  };
+  assert.match(sttCommandError(errors.missing), /^The speech-to-text command in STT_CMD was not found on this computer\./);
+  assert.equal(sttCommandError(errors.slow), 'The speech-to-text command took longer than a minute.');
+  assert.equal(sttCommandError(errors.failing), 'The speech-to-text command failed (exit code 1).');
+  assert.equal(sttCommandError(errors.stopped), 'The speech-to-text command stopped before it finished.');
+  assert.match(sttCommandError(errors.unstartable), /could not be started\. Check STT_CMD/);
+  assert.match(sttCommandError(errors.talkative), /^The speech-to-text command printed far more than a transcript\./);
+  for (const e of Object.values(errors)) assert.doesNotMatch(sttCommandError(e), /g2-|\.wav|\.local|Command failed|spawn/);
+  assert.equal(isBatchFile('C:\\tools\\whisper.bat', 'win32'), true);
+  assert.equal(isBatchFile('C:\\tools\\Whisper.CMD', 'win32'), true);
+  assert.equal(isBatchFile('C:\\tools\\whisper-cli.exe', 'win32'), false);
+  assert.equal(isBatchFile('/opt/tools/whisper.bat', 'darwin'), false, 'only Windows needs its command window for these');
+  assert.equal(isBatchFile('', 'win32'), false);
 });
 
 test('retryLater remembers a failed download for a while, in memory only', () => {

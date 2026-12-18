@@ -190,6 +190,32 @@ export function speechModelProblem(message, model, { isDefault = false } = {}) {
     + `${next}Typed questions on Try it still work.`;
 }
 
+/** One plain sentence for a speech-to-text server (STT_URL) that could not be asked.
+ *  e: what fetch threw. A server that is up but slow ends in a TimeoutError, which is not the
+ *  same as one that cannot be reached at all. */
+export function sttServerError(e, url) {
+  return e?.name === 'TimeoutError'
+    ? 'The speech-to-text server took more than a minute. Try a shorter question or a smaller speech model.'
+    : `Can't reach the speech-to-text server at ${url}.`;
+}
+
+/** One plain sentence for a speech-to-text command (STT_CMD) that did not give a transcript.
+ *  e: the error from execFile. Its own message holds the whole command line, with the path of
+ *  the recording, so it is never shown. */
+export function sttCommandError(e) {
+  if (e?.code === 'ENOENT') return 'The speech-to-text command in STT_CMD was not found on this computer. Check STT_CMD in bridge/.env.';
+  if (e?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return 'The speech-to-text command printed far more than a transcript. Check that STT_CMD prints only the text it heard.';
+  if (e?.killed) return 'The speech-to-text command took longer than a minute.';
+  if (typeof e?.code === 'number') return `The speech-to-text command failed (exit code ${e.code}).`;
+  if (e?.signal) return 'The speech-to-text command stopped before it finished.';
+  return 'The speech-to-text command in STT_CMD could not be started. Check STT_CMD in bridge/.env.';
+}
+
+/** Windows starts a .bat or .cmd file only through its command window, which a program
+ *  started without a shell cannot do (and a shell is not used, so nothing in the command
+ *  line is ever run as a command of its own). */
+export const isBatchFile = (program, platform = process.platform) => platform === 'win32' && /\.(bat|cmd)$/i.test(String(program ?? '').trim());
+
 /** Remembers, in memory only, a download that failed, so it is not tried again on every
  *  status check (the screens ask every few seconds; on a company network each try can be
  *  recorded as a blocked download). blocked(name) gives the remembered error until waitMs

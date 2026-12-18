@@ -346,7 +346,18 @@ test('speech: a command that cannot even be started gives a message, and the rec
   try {
     const r = await request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() });
     assert.equal(r.status, 500);
-    assert.match(r.json.error, /^The speech-to-text command failed: /);
+    assert.equal(r.json.error, 'The speech-to-text command in STT_CMD could not be started. Check STT_CMD in bridge/.env.');
+    assert.deepEqual(b.wavs(), []);
+  } finally { await b.done(); }
+});
+
+test('speech: a command that is not on this computer is told in plain words, without the recording\'s path', async () => {
+  const b = await ownBridge('nosuchwhisper -f');
+  try {
+    const r = await request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() });
+    assert.equal(r.status, 500);
+    assert.match(r.json.error, /^The speech-to-text command in STT_CMD was not found on this computer\./);
+    assert.doesNotMatch(r.json.error, /g2-|\.wav|spawn|ENOENT/);
     assert.deepEqual(b.wavs(), []);
   } finally { await b.done(); }
 });

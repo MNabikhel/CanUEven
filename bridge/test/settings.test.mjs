@@ -73,7 +73,12 @@ const stt = { bodies: [] };
 const fakeStt = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
-  req.on('end', () => { stt.bodies.push(Buffer.concat(body).toString('latin1')); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: '月亮離地球有多遠' })); });
+  req.on('end', () => {
+    // under /denied it refuses the key; under /page it answers with a web page, as a wrong address can
+    if (req.url.startsWith('/denied/')) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"error":"bad key"}'); }
+    if (req.url.startsWith('/page/')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Router</title>'); }
+    stt.bodies.push(Buffer.concat(body).toString('latin1')); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: '月亮離地球有多遠' }));
+  });
 });
 
 function request(port, method, route, { headers = {}, body } = {}) {
@@ -353,6 +358,18 @@ test("the programs CanUEven starts get its environment without its keys and the 
   const copy = { ...env };
   assert.deepEqual(withoutSecrets(env), { PATH: '/usr/bin', HOME: '/home/someone', LMS_HOME: 'x', MY_STT_API_KEY_NOTE: 'kept' });
   assert.deepEqual(env, copy, 'what it is given is not changed');
+});
+
+test('a speech server that refuses the key or answers with a web page is told in plain words', async () => {
+  const tone = Buffer.alloc(64000);
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  const speak = (p) => request(p, 'POST', 'ask-audio', { body: tone });
+  const denied = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/denied/v1`, STT_CMD: '', STT_API_KEY: 'made-up' });
+  assert.equal((await speak(denied)).json.error, 'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.');
+  const noKey = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/denied/v1`, STT_CMD: '', STT_API_KEY: '' });
+  assert.equal((await speak(noKey)).json.error, 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.');
+  const page = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/page/v1`, STT_CMD: '' });
+  assert.equal((await speak(page)).json.error, 'The speech-to-text server sent something that is not a transcript. Check STT_URL.');
 });
 
 test('the settings file: other lines are kept, a setting can be removed, values with spaces survive', () => {

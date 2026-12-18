@@ -29,7 +29,7 @@ import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
-  speechModelProblem, retryLater, oneAtATime,
+  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -477,16 +477,29 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
         method: 'POST', body: fd, signal: AbortSignal.timeout(60000),
         headers: sttApiKey ? { Authorization: `Bearer ${sttApiKey}` } : {},
       });
-    } catch { throw new Error(`Can't reach the speech-to-text server at ${sttUrl}.`); }
-    if (!r.ok) throw new Error(`The speech-to-text server answered ${r.status}.`);
-    return inChosenScript((await r.json()).text ?? '', chinese);
+    } catch (e) { throw new Error(sttServerError(e, sttUrl)); }
+    if (r.status === 401 || r.status === 403) {
+      throw new Error(sttApiKey ? 'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.'
+        : 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.');
+    }
+    if (!r.ok) throw new Error(`The speech-to-text server could not turn the recording into text (it answered ${r.status}).`);
+    let heard;
+    try { heard = await r.json(); } catch (e) {
+      if (e?.name === 'TimeoutError') throw new Error(sttServerError(e, sttUrl));   // the minute ran out while it answered
+      heard = null;
+    }
+    if (!heard || typeof heard !== 'object') throw new Error('The speech-to-text server sent something that is not a transcript. Check STT_URL.');
+    return inChosenScript(heard.text ?? '', chinese);
+  }
+  const [cmd, ...args] = parseCommand(sttCmd);
+  if (isBatchFile(cmd)) {                                                  // refused before the recording is written
+    throw new Error('STT_CMD points at a .bat or .cmd file, which Windows starts only through its command window. Point STT_CMD at the program itself (the .exe).');
   }
   fs.mkdirSync(paths.temp, { recursive: true });                          // inside the project folder, like everything else
   const f = path.join(paths.temp, `g2-${crypto.randomBytes(8).toString('hex')}.wav`);
   fs.writeFileSync(f, wav, { mode: 0o600 });
   recordings.set(f, null);
-  const [cmd, ...args] = parseCommand(sttCmd);
-  const failed = (e) => new Error(`The speech-to-text command failed: ${e.message.split('\n')[0]}`);
+  const failed = (e) => new Error(sttCommandError(e));                    // never its own message: that holds the recording's path
   let heard;
   try {
     heard = await new Promise((res, rej) => {
