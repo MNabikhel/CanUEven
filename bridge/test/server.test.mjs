@@ -19,7 +19,7 @@ const settingsFile = path.join(os.tmpdir(), `g2-server-test-${process.pid}.env`)
 const cleanEnv = { ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' };
 
 // ---- fake LM Studio -----------------------------------------------------------------
-const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false };
+const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false, refuse: false };
 const fake = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
@@ -34,6 +34,8 @@ const fake = http.createServer((req, res) => {
     if (req.url === '/v1/chat/completions') {
       const asked = JSON.parse(Buffer.concat(body).toString());
       lm.requests.push(asked);
+      // a model server whose error repeats the question, as a broken prompt template can
+      if (lm.refuse) return out(400, { error: `Error rendering prompt near "${asked.messages.at(-1).content}"` });
       if (asked.stream && lm.stream && !lm.ignoreStream) {                // [delta, pause in ms] pairs, sent as server-sent events
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         res.on('close', () => { if (!res.writableEnded) lm.aborted = true; });
@@ -272,6 +274,17 @@ test('reset forgets the conversation', async () => {
   lm.requests.length = 0;
   await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'first' }) });
   assert.equal(lm.requests[0].messages.length, 2);        // system + this question only
+});
+
+test('when a question fails, the asker gets the reason and the log does not get the question', async () => {
+  lm.refuse = true;
+  const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `${SECRET_QUESTION} about the merger` }) });
+  lm.refuse = false;
+  assert.equal(r.status, 500);
+  assert.match(r.json.error, /400/);
+  await new Promise((res) => setTimeout(res, 100));
+  assert.match(bridgeLog, /error: a question could not be answered/);
+  assert.doesNotMatch(bridgeLog, /about the merger/);
 });
 
 test('questions and replies are not written to the log', () => {

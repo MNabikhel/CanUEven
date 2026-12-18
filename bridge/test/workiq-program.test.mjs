@@ -339,6 +339,16 @@ test('the bridge, with the program: a work question is marked "(from Work IQ)", 
   assert.match(b.log, /with Work IQ/);
 });
 
+test('the bridge, with the program: when Work IQ fails, the reason goes to the asker and nothing of it is printed', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program', LOG_TEXT: '1' }, 'echo');
+  const r = await ask(b.port, 'When is my next meeting?');
+  assert.match(r.text, /Work IQ could not answer/, 'the asker is told why');
+  await sleep(100);
+  assert.match(b.log, /error: a question could not be answered/);
+  assert.doesNotMatch(b.log, /next meeting|Falcon/i, 'neither the question nor what Work IQ said is in the output, even with LOG_TEXT=1');
+});
+
 test('Settings: the program is tried before anything is saved, and switching off stops it', async () => {
   reset();
   const refused = await startBridge({}, 'eula');

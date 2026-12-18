@@ -744,7 +744,7 @@ async function api(req, res, route, query) {
       how = `audio ${seconds.toFixed(1)}s, level ${peak.toFixed(3)}`;
       const heardNothing = (why) => { log(`${how}: ${why}`); return finish({ heard: '', reply: "I didn't hear anything." }); };
       if (!speech) return heardNothing('no speech');
-      text = cleanTranscript(await transcribe(body));
+      text = cleanTranscript(await transcribe(body).catch(fromQuestion));
       if (!text) return heardNothing('no words recognised');
     }
     live?.write({ heard: text });
@@ -760,12 +760,15 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const { reply, model, usedWorkIq } = await chat(text, { onProgress: live?.progress, cancel: gone.signal });
+    const { reply, model, usedWorkIq } = await chat(text, { onProgress: live?.progress, cancel: gone.signal }).catch(fromQuestion);
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`);
     return finish({ heard: text, reply, ...(usedWorkIq ? { workIq: true } : {}) });
   }
   notFound(res);
 }
+
+/** Marks an error from answering a question, so the window does not print what it says. */
+const fromQuestion = (e) => { throw Object.assign(e, { question: true }); };
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -780,7 +783,10 @@ const server = http.createServer(async (req, res) => {
     if (ticket && ticket.until > Date.now()) return send(res, 200, 'text/html; charset=utf-8', withReporter(appStore.html(ticket.id)), APP_RULES);
     notFound(res);
   } catch (e) {
-    log(`error: ${e.message}`);
+    // Why a question failed can repeat the question, or what Work IQ found: the asker gets the
+    // reason, the window only says that it happened (the details need LOG_TEXT=1, Work IQ off).
+    if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, `| ${e.message}`);
+    else log(`error: ${e.message}`);
     if (!res.headersSent) json(res, e.status || 500, { error: e.message });
     else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message }) + '\n');   // a live reply that failed part-way
   }

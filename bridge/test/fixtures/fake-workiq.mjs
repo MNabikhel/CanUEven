@@ -5,7 +5,7 @@
 //
 //   FAKE_WORKIQ_MODE   ok (default) | eula: licence terms not accepted | fail: Work IQ reports a failure
 //                      | asks: it asks the caller a question of its own first | crash: it stops when asked
-//                      | long: a very long answer
+//                      | long: a very long answer | echo: a failure that repeats the question
 //   FAKE_WORKIQ_LOG    a file that gets one line per call it receives, and a KEYS line if it was
 //                      handed any of CanUEven's own keys
 import fs from 'node:fs';
@@ -54,6 +54,7 @@ function call(name, args) {
   if (MODE === 'crash') process.exit(3);
   if (MODE === 'eula' && name !== 'accept_eula') return text(EULA, true);
   if (name === 'ask') {
+    if (MODE === 'echo') return text('No results for "' + args?.question + '". Closest: Project Falcon memo (confidential).', true);
     if (MODE === 'fail') return text('Authentication failed: no account is signed in. Run "workiq auth login".', true);
     if (MODE === 'long') return text('Line about the budget review. '.repeat(600));
     return { ...text(found(args?.question)), structuredContent: { conversationId: 'c-1' } };
