@@ -17,7 +17,7 @@
   body { margin: 0; font: 15px/1.45 var(--ui); color: var(--ink); background: var(--paper); display: grid; grid-template-columns: 216px 1fr; }
   [hidden] { display: none !important; }
   a { color: var(--go); }
-  :focus-visible { outline: 3px solid #2f9a7a; outline-offset: 2px; border-radius: 4px; }
+  :focus-visible { outline: 3px solid #1f7d62; outline-offset: 2px; border-radius: 4px; }
 
   /* ---- the menu on the left ---- */
   .rail { background: var(--ink); color: #fff; padding: 22px 14px 16px; display: flex; flex-direction: column; gap: 4px; min-height: 100%; }
@@ -29,7 +29,11 @@
   .rail button.go:focus-visible { outline: 3px solid #7fd6b9; outline-offset: 1px; }
   .rail .dot { width: 9px; height: 9px; border-radius: 50%; background: #7d8f88; flex: none; margin-left: auto; }
   .rail .dot.ok { background: #48d08f; }
-  .rail .dot.bad { background: #ff8a7d; }
+  /* "not ready" is an empty ring, so it differs by shape and not only by colour */
+  .rail .dot.bad { background: none; border: 2px solid #ff8a7d; }
+  /* the chosen item is light, where the bright dots fade: darker ones there */
+  .rail button.go[aria-current="page"] .dot.ok { background: #0f6a50; }
+  .rail button.go[aria-current="page"] .dot.bad { border-color: #a8281f; }
   .rail .privacy { margin-top: auto; font-size: 12.5px; line-height: 1.4; padding: 11px 12px; border-radius: 8px; background: #263832; color: #d4e2dc; }
   .rail .privacy b { display: block; color: #fff; font-size: 13px; margin-bottom: 2px; }
   .rail .privacy.cloud { background: var(--care-tint); color: #4a3000; }
@@ -87,7 +91,7 @@
   label.field { display: block; font-weight: 600; margin: 18px 0 5px; }
   h2 + label.field { margin-top: 0; }
   .help { font-size: 13px; color: var(--soft); margin: 4px 0 0; max-width: 64ch; }
-  select, input[type=text], input[type=password] { font: inherit; color: var(--ink); width: 100%; max-width: 460px; padding: 8px 10px; border: 1px solid #9eaba5; border-radius: 8px; background: #fff; }
+  select, input[type=text], input[type=password] { font: inherit; color: var(--ink); width: 100%; max-width: 460px; padding: 8px 10px; border: 1px solid #738079; border-radius: 8px; background: #fff; }
   .ask input[type=text] { max-width: none; }
   .key-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .key-row input { flex: 1 1 260px; }
