@@ -28,6 +28,9 @@ test('every check file is run by npm test', () => {
   const gone = listed.filter((f) => !files.includes(f));
   assert.deepEqual(listed, files,
     `the "test" script in bridge/package.json must name every check file. Add: ${missing.join(' ') || 'nothing'}. Remove: ${gone.join(' ') || 'nothing'}.`);
+  // And nothing else stands in it: an "|| exit 0" at its end would make every failed check count as passed.
+  assert.match(script, /^node --test --test-timeout=\d+( test\/[\w.-]+\.test\.mjs)+$/,
+    'the "test" script is "node --test", the time allowed, and the check files: nothing before, between or after');
 });
 
 test('parseCommand keeps quoted paths with spaces together', () => {

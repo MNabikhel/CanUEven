@@ -94,26 +94,115 @@ test('The oldest Node.js the app accepts is the same in package.json, both start
 // its own, and the file limits that pass to reading), the steps it borrows are GitHub's own
 // and named by a commit id (a tag can be moved to other code, an id cannot), draft pull
 // requests are not left out, a check that fails fails the run, and the Node.js versions it
-// tries follow the start files and package.json. The file is read here line by line, not the
-// way GitHub reads it, so it also has to stay plainly written: see the first two checks.
+// tries follow the start files and package.json.
+//
+// There are many ways of writing a line that breaks one of these and that no rule here would
+// recognise: a command that goes on over a second line, a step written inside { }, a condition
+// that skips a step, a shell of one's own. So the file's lines are written down here, comments
+// and empty lines aside, and the file has to match them one for one. Whoever changes the file on
+// purpose changes these lines in the same commit, where a reviewer sees both. The rules after
+// that say what has to hold even then.
+const CHECKS_FILE = [
+  'name: Checks',
+  'on:',
+  '  pull_request:',
+  '  push:',
+  '    branches:',
+  '      - claude/modest-clarke-qdslbb',
+  '  workflow_dispatch:',
+  'permissions:',
+  '  contents: read',
+  'concurrency:',
+  '  group: checks-${{ github.event.pull_request.number || github.run_id }}',
+  '  cancel-in-progress: true',
+  'jobs:',
+  '  checks:',
+  '    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}',
+  '    runs-on: ${{ matrix.machine }}',
+  '    timeout-minutes: 30',
+  '    strategy:',
+  '      fail-fast: false',
+  '      matrix:',
+  '        include:',
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version' }",
+  "          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)' }",
+  "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version' }",
+  "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)' }",
+  "          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version' }",
+  '    steps:',
+  '      - name: Get the code',
+  '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+  '        with:',
+  '          persist-credentials: false',
+  '      - name: Get Node.js',
+  '        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0',
+  '        with:',
+  '          node-version: ${{ matrix.node }}',
+  '          check-latest: true',
+  '          package-manager-cache: false',
+  '      - name: Install the parts (npm ci)',
+  '        working-directory: bridge',
+  '        env:',
+  '          ONNXRUNTIME_NODE_INSTALL: skip',
+  '        run: npm ci',
+  '      - name: Run the checks (npm test)',
+  '        working-directory: bridge',
+  '        run: npm test',
+  '  all:',
+  '    name: All checks passed',
+  '    if: ${{ always() }}',
+  '    needs: checks',
+  '    runs-on: ubuntu-latest',
+  '    timeout-minutes: 5',
+  '    steps:',
+  '      - name: Every system passed',
+  '        env:',
+  '          RESULT: ${{ needs.checks.result }}',
+  '        run: |',
+  '          if [ "$RESULT" != "success" ]; then',
+  '            echo "At least one of the runs above failed or was stopped. Open it to see which check."',
+  '            exit 1',
+  '          fi',
+  '          echo "Every run above passed."',
+];
+
 test('The checks on GitHub can only read the repository, are handed none of the owner\'s keys, and try the start files\' Node.js on Linux, Windows and macOS', () => {
   const raw = read('.github/workflows/checks.yml');
+  // A character that is not a plain one, or a line end that is neither Unix's nor Windows', could
+  // hide a line from this check that GitHub would still read.
+  assert.doesNotMatch(raw, /[^\x20-\x7e\r\n]|\r(?!\n)/, 'the file is written in plain letters, digits and signs only, without tabs, and with ordinary line ends');
   // Comment lines and empty lines are left out: a comment may name what the file must not do.
-  const lines = raw.split(/\r?\n/).filter((l) => l.trim() && !/^\s*#/.test(l));
+  const lines = raw.split(/\r?\n/).map((l) => l.replace(/ +$/, '')).filter((l) => l && !/^ *#/.test(l));
   const text = lines.join('\n');
+
+  // First, line for line.
+  const longest = Math.max(lines.length, CHECKS_FILE.length);
+  const at = Array.from({ length: longest }, (_, i) => i).find((i) => lines[i] !== CHECKS_FILE[i]);
+  const shown = (line) => (line === undefined ? '(no line: the end)' : `"${line}"`);
+  assert.equal(at, undefined, at === undefined ? '' : [
+    '.github/workflows/checks.yml no longer matches the lines written down for it in bridge/test/start-files.test.mjs (CHECKS_FILE).',
+    'The first difference, comments and empty lines aside:',
+    `  the file has:  ${shown(lines[at])}`,
+    `  written down:  ${shown(CHECKS_FILE[at])}`,
+    'If the change is meant, change the written-down lines to match in the same commit, so that a reviewer sees both.',
+    'The rules further down in that check still have to hold: reading only, none of the owner\'s keys, every pull request, GitHub\'s own steps by their ids, "npm ci" and "npm test".',
+  ].join('\n'));
+
+  // Then the rules, which hold even when the written-down lines are changed along with the file.
   // The lines under a heading: those that stand further right than it, up to the next that does not.
   const under = (heading) => {
-    const at = lines.indexOf(heading), left = heading.search(/\S/);
-    assert.ok(at >= 0, `the file has the line "${heading.trim()}"`);
-    const rest = lines.slice(at + 1), stop = rest.findIndex((l) => l.search(/\S/) <= left);
+    const from = lines.indexOf(heading), left = heading.search(/\S/);
+    assert.ok(from >= 0, `the file has the line "${heading.trim()}"`);
+    const rest = lines.slice(from + 1), stop = rest.findIndex((l) => l.search(/\S/) <= left);
     return rest.slice(0, stop < 0 ? rest.length : stop);
   };
 
-  assert.doesNotMatch(raw, /\\/, 'no "\\" anywhere: inside quotes it could spell a word this check looks for without showing it');
+  assert.doesNotMatch(text, /\\/, 'no "\\" outside a comment: inside quotes it could spell a word these rules look for without showing it');
   assert.doesNotMatch(text, /^\s*(- )?["'][^"'\n]*["']\s*:|^\s*(- )?[\w-]+[ \t]+:/m, 'every name stands plainly before its colon, not in quotes and with no space between');
-
   assert.deepEqual(under('permissions:'), ['  contents: read'], 'the one permission, for every run, is to read the repository');
-  assert.equal(lines.filter((l) => /permissions/.test(l)).length, 1, 'no run gives itself other permissions');
+  assert.equal(lines.filter((l) => /permissions/i.test(l)).length, 1, 'no run gives itself other permissions');
   assert.doesNotMatch(text, /secret|token/i, 'no secret and no sign-in is named');
   // What GitHub fills in, also on a comment line inside a script: only these.
   const filledIn = ['github.event.pull_request.number || github.run_id', 'matrix.system', 'matrix.called', 'matrix.machine', 'matrix.node', 'always()', 'needs.checks.result'];
@@ -132,9 +221,10 @@ test('The checks on GitHub can only read the repository, are handed none of the 
   for (const step of borrowed) assert.match(step, /^\s+uses: actions\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, `"${step.trim()}" must be one of GitHub's own steps, named by its full commit id, with the version beside it`);
   assert.doesNotMatch(text, /^\s+(container|services):|docker:/m, 'and no other program is fetched to run the checks in');
 
-  assert.deepEqual(lines.filter((l) => /^\s+run:/.test(l)).map((l) => l.trim()), ['run: npm ci', 'run: npm test', 'run: |'],
+  assert.deepEqual(lines.filter((l) => /\brun:/.test(l)).map((l) => l.trim()), ['run: npm ci', 'run: npm test', 'run: |'],
     'the commands are "npm ci", "npm test" and the few lines that say whether every run passed');
-  assert.doesNotMatch(text, /continue-on-error/, 'a step that fails is not passed over');
+  assert.doesNotMatch(text, /continue-on-error|\bshell:|\bdefaults:/, 'a step that fails is not passed over, and every command runs in the shell GitHub gives it');
+  assert.deepEqual(lines.filter((l) => /\bif:/.test(l)), ['    if: ${{ always() }}'], 'no step is left out on a condition; only the job that sums up has one, and it always runs');
   const summing = under('        run: |').map((l) => l.trim());
   for (const line of summing) assert.match(line, /^(if \[ "\$RESULT" != "success" \]; then|echo "[^"$`]*"|exit 1|fi)$/, `the lines that sum up only compare, say and stop: "${line}"`);
   assert.ok(summing.indexOf('exit 1') > summing.indexOf('if [ "$RESULT" != "success" ]; then') && summing.indexOf('if [ "$RESULT" != "success" ]; then') >= 0, 'and they stop with an error unless every run passed');
@@ -222,7 +312,7 @@ const macBranch = { 'darwin-arm64': 'Darwin-arm64', 'darwin-x64': 'Darwin-x86_64
 const canRunMac = Boolean(macBranch) && spawnSync(bash, ['--version']).status === 0;
 test(canRunMac
   ? 'Mac start file run with stand-ins (Windows file only checked as text): fetches once, fetches again after a broken or wrong download, stops when offline'
-  : 'Mac start file run with stand-ins: only on a Mac or on Linux x64, with bash', { skip: !canRunMac }, async () => {
+  : 'Mac start file run with stand-ins: only on a Mac or on Linux x64, with bash', { skip: !canRunMac && 'this computer is neither a Mac nor Linux x64, or it has no bash' }, async () => {
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'canueven-start-'));
   try {
     // A folder name with a space, brackets, an accent, an ampersand, a quote and a "!".
