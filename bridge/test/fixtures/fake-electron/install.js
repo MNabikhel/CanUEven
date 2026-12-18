@@ -23,6 +23,18 @@ if (how === 'refused') {
     clearInterval(timer);
     unpack();
   }, 120);
+} else if (how === 'slow unpacking') {
+  // arrives in pieces, then is unpacked in pieces several times its size, the way the real program is
+  const part = path.join(process.env.TMPDIR, 'electron.part');
+  const dist = path.join(into, 'dist');
+  let pieces = 0;
+  const timer = setInterval(() => {
+    if (pieces < 4) fs.appendFileSync(part, 'x'.repeat(1000));
+    else { fs.mkdirSync(dist, { recursive: true }); fs.writeFileSync(path.join(dist, `piece-${pieces}`), 'y'.repeat(5000)); }
+    if (++pieces < 10) return;
+    clearInterval(timer);
+    unpack();
+  }, 120);
 } else unpack();
 
 function unpack() {

@@ -66,8 +66,10 @@ else {
   } else {
     console.log('This computer has no network connection, so the phone cannot reach it. Connect to Wi-Fi; the app screen will show the code.\n');
   }
-  openInBrowser(startPage, env);
-  console.log(`The app screen (opens by itself; otherwise copy it into a browser on this computer):\n  ${startPage}\n`);
+  // Say it opens by itself only when the browser was really asked to (not with OPEN_BROWSER=0, or with no window to show it).
+  console.log(openInBrowser(startPage, env)
+    ? `The app screen opens in your web browser now. If it does not, copy this into a browser on this computer:\n  ${startPage}\n`
+    : `Open the app screen by copying this into a browser on this computer:\n  ${startPage}\n`);
   console.log('Leave this window open while you use the glasses. Close it, or press Ctrl+C, to stop.\n');
 }
 

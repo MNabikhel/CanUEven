@@ -116,7 +116,11 @@ else if (plan === 'browser, remembered') {
       const live = Boolean(process.stdout.isTTY);
       fetched = await fetchProgram({
         dir: electronDir, local: paths.local,
-        onProgress: (bytes) => { if (live) process.stdout.write(`\r${gap}${Math.round(bytes / 1e6)} MB so far `); },
+        onProgress: (bytes, stage) => {
+          if (!live) return;
+          // padded so it covers the longer "MB so far" line it replaces
+          process.stdout.write(stage === 'unpacking' ? `\r${gap}unpacking...       ` : `\r${gap}${Math.round(bytes / 1e6)} MB so far `);
+        },
       });
       if (live) process.stdout.write(`\r${' '.repeat(40)}\r`);
     }

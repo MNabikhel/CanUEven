@@ -151,11 +151,21 @@ export function fetchProgram({ dir, local, stuckMs = 60000, env = process.env, o
     child.stdout.on('data', take);
     child.stderr.on('data', take);
 
-    const arrived = () => sizeOf(cache) + sizeOf(temp) + sizeOf(path.join(dir, 'dist'));
-    let last = arrived(), quietSince = Date.now();
+    // The count shown is the download alone: unpacking it into "dist" afterwards takes several
+    // times its size, and would run far past the size the person was told. Both count as
+    // arriving, so a slow unpacking does not look stuck. A "dist" left from an earlier try is
+    // where unpacking starts from.
+    const dist = path.join(dir, 'dist');
+    const fetched = () => sizeOf(cache) + sizeOf(temp);
+    const unpackedAtStart = sizeOf(dist);
+    let last = fetched() + unpackedAtStart, quietSince = Date.now();
     watch = setInterval(() => {
-      const now = arrived();
-      if (now !== last) { last = now; quietSince = Date.now(); onProgress(now); }
+      const got = fetched(), unpacked = sizeOf(dist), now = got + unpacked;
+      if (now !== last) {
+        last = now; quietSince = Date.now();
+        if (unpacked === unpackedAtStart) onProgress(got);
+        else onProgress(got, 'unpacking');
+      }
       else if (Date.now() - quietSince > stuckMs) { stuck = true; child.kill(); }
     }, Math.min(2000, Math.max(50, stuckMs / 4)));
 

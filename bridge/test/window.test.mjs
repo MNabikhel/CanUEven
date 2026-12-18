@@ -145,10 +145,23 @@ test('a download that never arrives is given up on, not waited for forever', asy
 test('a slow download that keeps arriving is waited for, and its progress is reported', async () => {
   const f = folder();
   const seen = [];
-  const got = await fetchAs(f, 'slow', { stuckMs: 400, onProgress: (bytes) => seen.push(bytes) });
+  const got = await fetchAs(f, 'slow', { stuckMs: 400, onProgress: (bytes, stage) => { if (!stage) seen.push(bytes); } });
   assert.deepEqual(got, { ok: true });
   assert.equal(programPath(f.dir), path.join(f.dir, 'dist', 'electron'));
   assert.ok(seen.length >= 2 && seen.every((bytes, i) => i === 0 || bytes > seen[i - 1]), `progress grows: ${seen}`);
+});
+
+test('the count shown is the download alone, and a slow unpacking afterwards says so and is waited for', async () => {
+  const f = folder();
+  const seen = [];
+  const got = await fetchAs(f, 'slow unpacking', { stuckMs: 400, onProgress: (bytes, stage) => seen.push(stage || bytes) });
+  assert.deepEqual(got, { ok: true }, 'the unpacking does not look stuck');
+  const first = seen.indexOf('unpacking');
+  assert.ok(first > 0, `the unpacking is reported after the download: ${seen}`);
+  const counted = seen.slice(0, first);
+  assert.ok(counted.every((bytes, i) => i === 0 || bytes >= counted[i - 1]), `the count does not go back: ${seen}`);
+  assert.ok(counted.every((bytes) => bytes <= 4000), `the count is only what was downloaded (4000 bytes): ${seen}`);
+  assert.ok(seen.slice(first).every((x) => x === 'unpacking'), `no count while unpacking: ${seen}`);
 });
 
 test('a download folder that cannot be removed yet (a virus scanner still reading it) does not stop the window', async () => {
