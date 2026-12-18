@@ -335,6 +335,35 @@ test('the settings file: other lines are kept, a setting can be removed, values 
   fs.rmSync(f);
 });
 
+test('the settings file: a setting written twice by hand is changed or removed everywhere', () => {
+  // The last copy is the one read at start, so leaving it would undo the change after a restart.
+  const f = path.join(os.tmpdir(), `g2-settings-twice-${process.pid}.env`);
+  fs.writeFileSync(f, 'A=keep\nLLM_MODEL=one\nWORK_IQ=1\n# note\nLLM_MODEL=two\nexport WORK_IQ=1\n');
+  saveSettings(f, { WORK_IQ: '', LLM_MODEL: 'x' });
+  assert.deepEqual(readSettings(f), { A: 'keep', LLM_MODEL: 'x' });
+  assert.equal(fs.readFileSync(f, 'utf8'), 'A=keep\nLLM_MODEL=x\n# note\n');
+  fs.rmSync(f);
+});
+
+test('the settings file: one that cannot be read is left alone, and a missing one is made', (t) => {
+  const f = path.join(os.tmpdir(), `g2-settings-unreadable-${process.pid}.env`);
+  const before = 'PROVIDER=anthropic\nANTHROPIC_API_KEY=made-up-key-1234\nREMOTE_URL=https://example.test\n';
+  fs.writeFileSync(f, before);
+  const read = fs.readFileSync;
+  const m = t.mock.method(fs, 'readFileSync', function (p, ...rest) {
+    if (p === f) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+    return read.call(this, p, ...rest);
+  });
+  assert.throws(() => saveSettings(f, { SHOW_THINKING: '1' }), (e) => e.status === 500 && /could not be read, so nothing was changed/.test(e.message));
+  m.mock.restore();
+  assert.equal(fs.readFileSync(f, 'utf8'), before, 'the saved key and the other settings are still there');
+  assert.equal(fs.existsSync(`${f}.new`), false);
+  fs.rmSync(f);
+  saveSettings(f, { SHOW_THINKING: '1' });
+  assert.equal(fs.readFileSync(f, 'utf8'), 'SHOW_THINKING=1\n');
+  fs.rmSync(f);
+});
+
 test('what the screen may change is a short, checked list', () => {
   const { changes } = settingsChanges({ provider: 'lmstudio', model: 'm', PORT: '1', LLM_URL: 'https://evil.example/v1', ALLOW_REMOTE: '1', BRIDGE_TOKEN: 'x', SYSTEM: 'x' }, {});
   assert.deepEqual(Object.keys(changes).sort(), ['LLM_MODEL', 'PROVIDER'], 'where the model server is, the bridge key and the safety switches are not on the list');

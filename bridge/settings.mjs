@@ -32,11 +32,20 @@ const quote = (v) => (/^[\w.:/@+=,-]*$/.test(v) ? v : v.includes("'") ? JSON.str
  *  changes: { NAME: 'value' }; an empty value removes the line. Only this user may read the file. */
 export function saveSettings(file, changes) {
   let lines = [];
-  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch { /* first save */ }
+  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch (e) {
+    // Only a missing file is a first save: writing over a file that is there but could not be
+    // read would throw away every key and setting in it.
+    if (e.code !== 'ENOENT') throw Object.assign(new Error('The settings file could not be read, so nothing was changed. Check that this computer user may open it, then try again.'), { status: 500 });
+  }
   if (lines.at(-1) === '') lines.pop();
   for (const [name, value] of Object.entries(changes)) {
-    const at = lines.findIndex((l) => new RegExp(`^\\s*(export\\s+)?${name}\\s*=`).test(l));
-    if (!value) { if (at >= 0) lines.splice(at, 1); } else if (at >= 0) lines[at] = `${name}=${quote(value)}`; else lines.push(`${name}=${quote(value)}`);
+    // A setting written twice by hand is read from its last line, so every copy is changed:
+    // the first one takes the new value and the others go.
+    const match = new RegExp(`^\\s*(export\\s+)?${name}\\s*=`);
+    const at = lines.findIndex((l) => match.test(l));
+    if (value && at >= 0) lines[at] = `${name}=${quote(value)}`;
+    lines = lines.filter((l, i) => (value && i === at) || !match.test(l));
+    if (value && at < 0) lines.push(`${name}=${quote(value)}`);
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.new`;
