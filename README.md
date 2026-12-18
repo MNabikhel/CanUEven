@@ -167,9 +167,17 @@ try it straight away: open **Try it**, type a question, press **Ask**.
 <details>
 <summary><b>First start on a Mac</b></summary>
 
-- macOS may refuse to open `mac-start.command` because it was downloaded. Right-click
-  the file and choose **Open**. If that isn't offered, open **System Settings**,
-  **Privacy & Security**, and choose **Open Anyway** next to the file's name.
+- macOS may refuse to open `mac-start.command` because it was downloaded. Press
+  **Done** (or **OK**), then open **System Settings**, **Privacy & Security**, scroll
+  down and choose **Open Anyway** next to `mac-start.command`, then double-click the
+  file again. On macOS 14 and earlier you can instead right-click the file and choose
+  **Open**. On a work computer **Open Anyway** may be missing or switched off; then ask
+  whoever looks after the computer, and do not try another way round it.
+- If macOS asks whether **Terminal** may access files in your **Downloads** folder,
+  choose **Allow**: the start file runs from that folder. If you chose **Don't Allow**,
+  open **System Settings**, **Privacy & Security**, **Files and Folders**, and under
+  **Terminal** switch on **Downloads Folder**. Or move the CanUEven folder somewhere
+  else, such as your home folder, and start it from there.
 - If double-clicking opens the file in a text editor, open Terminal, type `bash ` (with
   the space), drag the file into the Terminal window, and press Return.
 - If macOS asks whether **node** may accept incoming connections, allow it. Node.js is
