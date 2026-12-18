@@ -152,6 +152,14 @@ test("the app is taken out of the model's reply, and a reply that is not an app 
   });
   assert.equal(appName(PONG, 'ping pong game'), 'Pong');
   assert.equal(appName('<body><script>1</script></body>', 'ping pong game'), 'Ping pong game');
+  assert.equal(appName('<title>Snake &amp; Ladders</title>', 'snake'), 'Snake & Ladders', 'entities are decoded');
+  assert.equal(appName('<title>&quot;Hi&quot; &#39;x&#39; &lt;3 &#x1F40D; &#65;</title>', 'x'), '"Hi" \'x\' <3 \u{1F40D} A');
+  assert.equal(appName('<title>Bad &#xD800; &#99999999;</title>', 'x'), 'Bad &#xD800; &#99999999;', 'a code point that does not exist stays as written');
+  assert.equal(appName('<title> name of the GAME </title>', 'snake game'), 'Snake game', "the skeleton's placeholder title is not a name");
+  const emoji = appName(`<title>${'\u{1F40D}'.repeat(70)}</title>`, 'x');
+  assert.equal([...emoji].length, 60, 'cut to 60 characters');
+  assert.ok(!/[\ud800-\udbff]\.\.\.$/.test(emoji), 'no emoji is cut in half');
+  assert.equal(appName(`<title>${'a'.repeat(70)}</title>`, 'x'), `A${'a'.repeat(56)}...`);
   const shown = withReporter(PONG);
   assert.match(shown, /^<!doctype html><script>.*canueven.*<\/script>\n<html/i, 'the error reporter comes straight after the doctype');
   assert.equal(shown.split('\n').length, PONG.split('\n').length, "the app's line numbers stay as they were");

@@ -199,11 +199,26 @@ export function extractHtml(reply, { local = true } = {}) {
   return text;
 }
 
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
 /** A name for the list: the app's own title, or else the request. */
 export function appName(html, request) {
-  const title = html.match(/<title[^>]*>([^<]{1,200})<\/title>/i)?.[1].replace(/\s+/g, ' ').trim();
+  // The list shows the name as plain text, so entities such as &amp; are turned back into
+  // the characters they stand for. A code point that does not exist is left as written.
+  let title = html.match(/<title[^>]*>([^<]{1,200})<\/title>/i)?.[1]
+    .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos));/gi, (whole, dec, hex, word) => {
+      if (word) return ENTITIES[word.toLowerCase()];
+      const code = dec ? Number(dec) : parseInt(hex, 16);
+      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : whole;
+    })
+    .replace(/\s+/g, ' ').trim();
+  // A model that keeps the placeholder title of the skeleton in BUILDER has not named the
+  // app, so the request names it instead.
+  if (title?.toLowerCase() === 'name of the game') title = '';
   const name = title || String(request).replace(/\s+/g, ' ').trim();
-  const short = name.length > 60 ? `${name.slice(0, 57)}...` : name;
+  // Cut by characters, not UTF-16 units, so an emoji is never split in half.
+  const chars = [...name];
+  const short = chars.length > 60 ? `${chars.slice(0, 57).join('')}...` : name;
   return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
