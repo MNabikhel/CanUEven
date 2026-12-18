@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { phoneTargets, qrTerminal } from './lib.mjs';
+import { phoneTargets, onlyEncrypted, qrTerminal } from './lib.mjs';
 import { dataPaths, loadSettings } from './settings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -30,7 +30,14 @@ function token() {
 async function targets() {
   let remoteUrl = '';
   try { remoteUrl = process.env.REMOTE_URL ? new URL(process.env.REMOTE_URL).origin : ''; } catch { /* the bridge reports a bad REMOTE_URL */ }
-  const list = await phoneTargets({ port, token: token(), remoteUrl });
+  // The bridge runs with Work IQ on only when WORK_IQ is 1 (any other value leaves it off, and a
+  // setting that does not work stops the bridge), and then it refuses the unencrypted ways.
+  const workIqOn = process.env.WORK_IQ === '1';
+  const list = onlyEncrypted(await phoneTargets({ port, token: token(), remoteUrl }), workIqOn);
+  if (!list.length && workIqOn) {
+    console.error('Work IQ is on, so the phone can only use an encrypted connection, and none is set up on this computer. See "From anywhere" in README.md.');
+    process.exit(1);
+  }
   if (!list.length) { console.error('This PC has no network connection. Connect it to Wi-Fi first.'); process.exit(1); }
   return list;
 }

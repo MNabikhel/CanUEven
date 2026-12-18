@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
   languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
-  phoneTargets, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
+  phoneTargets, onlyEncrypted, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
   speechPartMessage, claudePartMessage,
 } from '../lib.mjs';
@@ -514,4 +518,35 @@ test('phoneTargets lists the ways to reach this PC, with the key in each address
   assert.deepEqual(list[0], { kind: 'remote', label: 'From anywhere: pc.tail1234.ts.net', url: 'https://pc.tail1234.ts.net/k/KEY/', step: list[0].step });
   for (const t of list.slice(1)) { assert.match(t.url, /^http:\/\/\d+\.\d+\.\d+\.\d+:8787\/k\/KEY\/$/); assert.ok(['wifi', 'vpn'].includes(t.kind)); }
   assert.equal(list.length - 1, lanAddresses().length);
+});
+
+test('with Work IQ on, only the encrypted ways are offered: the VPN and an https address', () => {
+  const list = [
+    { kind: 'remote', url: 'https://pc.tail1234.ts.net/k/KEY/' }, { kind: 'remote', url: 'http://pc.example:8787/k/KEY/' },
+    { kind: 'wifi', url: 'http://192.168.1.7:8787/k/KEY/' }, { kind: 'vpn', url: 'http://100.101.102.103:8787/k/KEY/' },
+  ];
+  assert.deepEqual(onlyEncrypted(list, true).map((t) => t.url), ['https://pc.tail1234.ts.net/k/KEY/', 'http://100.101.102.103:8787/k/KEY/']);
+  assert.deepEqual(onlyEncrypted(list, false), list);
+});
+
+test('"npm run url" with Work IQ on lists no Wi-Fi address, and says why when nothing is left', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-tools-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const run = (env) => spawnSync(process.execPath, [fileURLToPath(new URL('../tools.mjs', import.meta.url)), 'url'], {
+    encoding: 'utf8', env: { ...process.env, WORK_IQ: '', REMOTE_URL: '', DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: 'MADEUPKEY', PORT: '18999', ...env },
+  });
+  const wifi = lanInterfaces().filter((a) => !isVpnAddress(a.address, a.name)).map((a) => `http://${a.address}:18999/`);
+  const on = run({ WORK_IQ: '1' });
+  for (const w of wifi) assert.ok(!on.stdout.includes(w), `with Work IQ on, ${w} is not offered`);
+  if (!on.stdout.trim()) { assert.equal(on.status, 1); assert.match(on.stderr, /Work IQ is on, so the phone can only use an encrypted connection/); }
+  const withHttps = run({ WORK_IQ: '1', REMOTE_URL: 'https://pc.tail1234.ts.net' });
+  assert.equal(withHttps.status, 0);
+  assert.match(withHttps.stdout, /^1\. From anywhere: pc\.tail1234\.ts\.net\n {3}https:\/\/pc\.tail1234\.ts\.net\/k\/MADEUPKEY\/$/m);
+  for (const w of wifi) assert.ok(!withHttps.stdout.includes(w));
+  const plain = run({ WORK_IQ: '1', REMOTE_URL: 'http://pc.example:8787' });
+  assert.ok(!plain.stdout.includes('http://pc.example'), 'an http address is not offered with Work IQ on');
+  const off = run({ REMOTE_URL: 'http://pc.example:8787' });
+  assert.equal(off.status, 0);
+  assert.match(off.stdout, /http:\/\/pc\.example:8787\/k\/MADEUPKEY\//);
+  for (const w of wifi) assert.ok(off.stdout.includes(w), `with Work IQ off, ${w} is offered`);
 });

@@ -27,7 +27,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
-  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost, speechLanguages,
+  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
   openInBrowser,
@@ -589,7 +589,7 @@ let autoLoadFailedAt = 0;                  // when loading on the phone's sign o
 async function targets() {
   let all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
   if (LOCAL_ONLY) all = all.filter((t) => t.kind === 'remote');
-  return cfg.workIq ? all.filter((t) => t.kind === 'vpn' || (t.kind === 'remote' && t.url.startsWith('https://'))) : all;
+  return onlyEncrypted(all, Boolean(cfg.workIq));
 }
 /** With Work IQ on, answers can hold company information, so another device gets them only
  *  over an encrypted connection: through the https address (served by a program on this

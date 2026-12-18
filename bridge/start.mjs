@@ -58,6 +58,9 @@ else {
     console.log(`It is for: ${targets[0].label}.${targets.length > 1 ? ' The app screen offers the other ways too.' : ''}\n`);
     console.log(qrTerminal(targets[0].url, { color: Boolean(process.stdout.isTTY) }));
     console.log('');
+  } else if (health.workIq?.on) {
+    // With Work IQ on, only an encrypted connection counts: Wi-Fi alone would not help.
+    console.log('The phone needs an encrypted connection while Work IQ is on, and none is set up. See "From anywhere" in README.md; the app screen will show the code once there is one.\n');
   } else {
     console.log('This computer has no network connection, so the phone cannot reach it. Connect to Wi-Fi; the app screen will show the code.\n');
   }

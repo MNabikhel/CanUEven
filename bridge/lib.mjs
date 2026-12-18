@@ -588,6 +588,13 @@ export async function phoneTargets({ port, token, remoteUrl = '' }) {
   return out;
 }
 
+/** With Work IQ on, answers can hold company information, so the bridge answers another device
+ *  only over an encrypted connection: the VPN, or an https address. The other ways are left out,
+ *  so no one is handed a code the bridge would then refuse. */
+export function onlyEncrypted(list, workIqOn) {
+  return workIqOn ? list.filter((t) => t.kind === 'vpn' || (t.kind === 'remote' && t.url.startsWith('https://'))) : list;
+}
+
 // ---- QR code --------------------------------------------------------------------------
 function qrModules(text) {
   const qr = qrcode(0, 'M');
