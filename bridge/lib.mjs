@@ -1,5 +1,6 @@
 // Pure helpers for the bridge, kept apart from server.mjs so they can be unit-tested.
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
 import net from 'node:net';
 import os from 'node:os';
@@ -629,4 +630,18 @@ export function qrTerminal(text, { color = true } = {}) {
     lines.push(on + line + off);
   }
   return lines.join('\n');
+}
+
+/** Opens an address in the computer's web browser, only for a person at a terminal window and
+ *  unless OPEN_BROWSER=0. Says whether it tried; with no browser to open, the caller prints the address. */
+export function openInBrowser(url, env = process.env) {
+  if (env.OPEN_BROWSER === '0' || !process.stdout.isTTY) return false;
+  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  try {
+    const p = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true });
+    p.on('error', () => {});                                              // no browser to open: the address is printed
+    p.unref();
+  } catch { /* same */ }
+  return true;
 }

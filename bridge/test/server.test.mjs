@@ -504,6 +504,48 @@ test('refuses to start when the model server is on the internet', () => {
   assert.match(s.stderr, /STT_URL/);
 });
 
+test('started a second time, it points to the copy already running; another program on the port is named as such', async () => {
+  const run = (env) => new Promise((resolve) => {
+    const c = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', ...env } });
+    let out = '';
+    c.stdout.on('data', (d) => { out += d; });
+    c.stderr.on('data', (d) => { out += d; });
+    c.on('exit', (code) => resolve({ code, out }));
+  });
+  // the same CanUEven again: its screen's address, and a quiet end
+  const again = await run({ PORT: String(port), BRIDGE_TOKEN: KEY });
+  assert.equal(again.code, 0, again.out);
+  assert.match(again.out, /CanUEven is already running/);
+  assert.ok(again.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
+  // started by the app's window: the window's start screen says another copy is running
+  const inWindow = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, APP_WINDOW: '1' });
+  assert.equal(inWindow.code, 1);
+  assert.match(inWindow.out, /already in use/);
+  // the same port with another key is not this CanUEven
+  const otherKey = await run({ PORT: String(port), BRIDGE_TOKEN: 'another-key-0123456789abcdefghij' });
+  assert.equal(otherKey.code, 1);
+  assert.match(otherKey.out, /Another program on this computer is using the address CanUEven needs/);
+  // another program holds the port: said plainly, in words the app's window recognises (app/main.cjs)
+  const holder = net.createServer((sock) => sock.destroy());
+  await new Promise((r) => holder.listen(0, '127.0.0.1', r));
+  try {
+    const taken = await run({ PORT: String(holder.address().port), BRIDGE_TOKEN: KEY });
+    assert.equal(taken.code, 1);
+    assert.match(taken.out, /Another program on this computer is using the address CanUEven needs \(port \d+\)/);
+    assert.match(taken.out, /Close that program, or set PORT to another number in the settings file\./);
+    assert.ok(taken.out.split('\n').some((l) => /Refusing to start|already in use|needs Node/.test(l)));
+  } finally { await new Promise((r) => holder.close(r)); }
+  // another web server that answers every address is not taken for CanUEven
+  const answersAll = http.createServer((req, res) => res.end('<html><title>Something else</title></html>'));
+  await new Promise((r) => answersAll.listen(0, '127.0.0.1', r));
+  try {
+    const other = await run({ PORT: String(answersAll.address().port), BRIDGE_TOKEN: KEY });
+    assert.equal(other.code, 1, other.out);
+    assert.match(other.out, /Another program on this computer is using the address CanUEven needs/);
+    assert.doesNotMatch(other.out, /CanUEven is already running/);
+  } finally { await new Promise((r) => answersAll.close(r)); }
+});
+
 test('says so plainly when LM Studio is not running', async () => {
   const deadPort = await freePort(), p2 = await freePort();
   const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });

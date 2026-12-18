@@ -30,6 +30,7 @@ import {
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
+  openInBrowser,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -961,10 +962,43 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.on('error', (e) => {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Is the bridge already running? Otherwise set PORT to another number.` : e.message);
+server.on('error', async (e) => {
+  if (e.code !== 'EADDRINUSE') { console.error(e.message); process.exit(1); }
+  // Someone started CanUEven again while it is running (closed the browser tab, then
+  // double-clicked the start file): bring its screen back instead of failing. The look goes
+  // to this computer only, with the same key, so it only answers if it is this CanUEven.
+  if (await ownBridgeAnswers()) {
+    if (inOwnWindow) {                                                     // the window's start screen recognises these words
+      console.error(`CanUEven is already running, so port ${PORT} is already in use.`);
+      process.exit(1);
+    }
+    const opened = openInBrowser(startPage, env);
+    console.log(opened ? 'CanUEven is already running in another window. Its screen opens again in your web browser:'
+      : 'CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
+    console.log(`  ${startPage}\n`);
+    process.exit(0);
+  }
+  console.error(`Another program on this computer is using the address CanUEven needs (port ${PORT}), so it is already in use. Close that program, or set PORT to another number in the settings file.`);
   process.exit(1);
 });
+
+/** True when the CanUEven already listening on PORT answers with its screen. Another program
+ *  that answers every address is not taken for it: the page has to be CanUEven's own. */
+function ownBridgeAnswers() {
+  return new Promise((resolve) => {
+    const req = http.get({ host: '127.0.0.1', port: PORT, path: `/k/${TOKEN}/panel`, headers: { Host: `localhost:${PORT}` }, timeout: 3000 }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); return resolve(false); }
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (d) => { body += d; if (body.length > 1_000_000) req.destroy(); });
+      res.on('end', () => resolve(body.includes('<title>CanUEven</title>')));
+      res.on('error', () => resolve(false));
+      res.on('close', () => resolve(false));                                // cut off before the end: not taken for it
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(false));
+  });
+}
 
 /** Resolves once the bridge is listening and has checked the model and speech-to-text. */
 export const ready = new Promise((resolve) => {

@@ -9,7 +9,6 @@
 //
 // Settings (in ".env", all optional): START_LM_STUDIO=0 skips step 1, OPEN_BROWSER=0 skips the browser.
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
@@ -21,7 +20,7 @@ if (major < 20 || (major === 20 && minor < 17)) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { dataPaths, loadSettings, serviceOf } = await import('./settings.mjs');
 loadSettings(dataPaths(here).settings);
-const { isLocalUrl, qrTerminal } = await import('./lib.mjs');
+const { isLocalUrl, qrTerminal, openInBrowser } = await import('./lib.mjs');
 const { serverAnswers, startLmStudio } = await import('./lmstudio.mjs');
 
 const env = process.env;
@@ -62,15 +61,7 @@ else {
   } else {
     console.log('This computer has no network connection, so the phone cannot reach it. Connect to Wi-Fi; the app screen will show the code.\n');
   }
-  if (env.OPEN_BROWSER !== '0' && process.stdout.isTTY) {
-    const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', startPage]]
-      : process.platform === 'darwin' ? ['open', [startPage]] : ['xdg-open', [startPage]];
-    try {
-      const p = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true });
-      p.on('error', () => {});                                            // no browser to open: the address is printed below
-      p.unref();
-    } catch { /* same */ }
-  }
+  openInBrowser(startPage, env);
   console.log(`The app screen (opens by itself; otherwise copy it into a browser on this computer):\n  ${startPage}\n`);
   console.log('Leave this window open while you use the glasses. Close it, or press Ctrl+C, to stop.\n');
 }
