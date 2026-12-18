@@ -343,6 +343,9 @@ $('sim').onclick = async () => {
 
 // ---- Apps: small apps and games the AI builds ---------------------------------------
 let apps = [], openApp = null, frame = null, watching = '', lastError = '';
+// Counts the builds and changes asked for here. A list asked for before the latest one began
+// shows how things were before it (an earlier change's error, say), so it is not used.
+let watchTurn = 0;
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? '' });
 const count = (n) => Number(n || 0).toLocaleString('en-US');
 
@@ -433,16 +436,26 @@ function drawApps() {
 
 async function refreshApps() {
   let next;
+  const turn = watchTurn;
   try { next = (await call('apps')).apps; } catch { return; }
+  if (turn !== watchTurn) return;                 // a newer list is on its way
   const was = apps.find((a) => a.id === watching), now = next.find((a) => a.id === watching);
   apps = next;
   drawApps();
-  // the app this screen asked for has just been finished: open it
-  if (watching && now && was && (was.state === 'building' || was.state === 'changing') && now.state === 'ready') {
+  if (!watching) return;
+  if (now?.state === 'failed') { watching = ''; note('app-note', ''); }
+  // a change that did not work: the saved app is listed as ready, with the error. Stop waiting
+  // and say so beside the app, also when the change failed before this screen saw it begin.
+  else if (now?.state === 'ready' && now.error) {
     watching = '';
-    if (now.error) note('app-note', '');
-    else { note('app-note', `"${now.name}" is ready.`, 'good'); showApp(now.id); }
-  } else if (watching && now?.state === 'failed') { watching = ''; note('app-note', ''); }
+    note('app-note', '');
+    if (openApp?.id === now.id) note('player-note', `The change did not work, so the app is as it was. ${now.error}`, 'bad');
+  }
+  // the app this screen asked for has just been finished: open it
+  else if (now?.state === 'ready' && (was?.state === 'building' || was?.state === 'changing')) {
+    watching = '';
+    note('app-note', `"${now.name}" is ready.`, 'good'); showApp(now.id);
+  }
 }
 
 async function build(request, failedId = '') {
@@ -452,6 +465,7 @@ async function build(request, failedId = '') {
   try {
     if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
     watching = (await post('apps', { request: text })).id;
+    watchTurn++;
     $('app-want').value = '';
     note('app-note', 'The model is building it. It opens here when it is done; you can keep using the app meanwhile.');
   } catch (e) { note('app-note', e.message, 'bad'); }
@@ -511,6 +525,7 @@ async function change(request) {
   $('app-change-go').disabled = true; $('player-fix').disabled = true;
   try {
     watching = (await post(`apps/${openApp.id}/change`, { request: text })).id;
+    watchTurn++;
     $('app-change').value = '';
     $('player-fix-row').hidden = true;
     note('player-note', 'The model is changing it. The new version opens here when it is done.');
