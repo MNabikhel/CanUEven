@@ -5,6 +5,12 @@ const path = require('node:path');
 
 const into = process.env.FAKE_FETCH_INTO;                                  // the "electron" folder of this test
 const how = process.env.FAKE_FETCH || 'works';
+// Between two pieces of a slow download: 0.8 seconds. The checks give 2 seconds of patience and
+// then look at the folders every half second, so some looks find nothing new (that is what
+// shows the waiting starts again with each piece), and no pause comes near the patience. The
+// first piece comes at once: the patience also has to cover the start of this program, and
+// how long that takes differs from one machine to the next.
+const pause = 800;
 if (how === 'refused') {
   console.error('HTTPError: Response code 403 (Forbidden) for https://example.invalid/electron.zip\n    at FetchDownloader.download (file:///somewhere/FetchDownloader.js:48:23)');
   process.exit(1);
@@ -17,24 +23,28 @@ if (how === 'refused') {
   // arrives in pieces, with pauses shorter than the patience of the caller
   const part = path.join(process.env.TMPDIR, 'electron.part');
   let pieces = 0;
-  const timer = setInterval(() => {
+  const piece = () => {
     fs.appendFileSync(part, 'x'.repeat(1000));
     if (++pieces < 6) return;
     clearInterval(timer);
     unpack();
-  }, 120);
+  };
+  const timer = setInterval(piece, pause);
+  piece();
 } else if (how === 'slow unpacking') {
   // arrives in pieces, then is unpacked in pieces several times its size, the way the real program is
   const part = path.join(process.env.TMPDIR, 'electron.part');
   const dist = path.join(into, 'dist');
   let pieces = 0;
-  const timer = setInterval(() => {
+  const piece = () => {
     if (pieces < 4) fs.appendFileSync(part, 'x'.repeat(1000));
     else { fs.mkdirSync(dist, { recursive: true }); fs.writeFileSync(path.join(dist, `piece-${pieces}`), 'y'.repeat(5000)); }
-    if (++pieces < 10) return;
+    if (++pieces < 7) return;
     clearInterval(timer);
     unpack();
-  }, 120);
+  };
+  const timer = setInterval(piece, pause);
+  piece();
 } else unpack();
 
 function unpack() {

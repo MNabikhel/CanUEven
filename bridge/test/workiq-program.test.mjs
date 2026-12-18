@@ -248,11 +248,15 @@ test('a start that took too long is not cancelled: the program is stopped instea
   logs.push(log);
   // Never answers; writes down every line it is sent.
   const listen = `require('readline').createInterface({ input: process.stdin }).on('line', (l) => require('fs').appendFileSync(${JSON.stringify(log)}, l + '\\n'))`;
-  const program = toolProgram([process.execPath, '-e', listen], { startMs: 200 });
+  // The program is stopped half a second after its time ran out. It has to be up by then, or it never
+  // writes down what it was sent: so it gets 1.5 seconds, for a machine that starts programs slowly.
+  const program = toolProgram([process.execPath, '-e', listen], { startMs: 1500 });
   programs.push(program);
   await assert.rejects(program.tools(), /did not start in time/);
-  await sleep(200);
-  const sent = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+  const read = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
+  for (let i = 0; i < 20 && !/"initialize"/.test(read()); i++) await sleep(50);
+  await sleep(200);                                                       // a line sent when the time ran out would be written by now
+  const sent = read();
   assert.match(sent, /"initialize"/, 'the start was asked for');
   assert.doesNotMatch(sent, /notifications\/cancelled/);
   assert.equal(program.running(), false);

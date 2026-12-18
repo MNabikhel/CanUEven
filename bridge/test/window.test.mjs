@@ -143,11 +143,15 @@ test('a download that never arrives is given up on, not waited for forever', asy
   assert.ok(Date.now() - t0 < 5000, 'within moments of the patience given');
 });
 
+// The two slow ones take 4 to 5 seconds, in pieces 0.8 seconds apart, and the patience is 2 seconds:
+// longer than any pause, shorter than the whole. With 0.4 seconds of patience and pieces 0.12
+// seconds apart, one of them failed on a Windows machine of GitHub's: a slow start of the stand-in
+// program or a slow write to the disk is enough for that. If one fails again, it says how far it got.
 test('a slow download that keeps arriving is waited for, and its progress is reported', async () => {
   const f = folder();
   const seen = [];
-  const got = await fetchAs(f, 'slow', { stuckMs: 400, onProgress: (bytes, stage) => { if (!stage) seen.push(bytes); } });
-  assert.deepEqual(got, { ok: true });
+  const got = await fetchAs(f, 'slow', { stuckMs: 2000, onProgress: (bytes, stage) => { if (!stage) seen.push(bytes); } });
+  assert.deepEqual(got, { ok: true }, `the download does not look stuck (it got as far as: ${seen})`);
   assert.equal(programPath(f.dir), path.join(f.dir, 'dist', 'electron'));
   assert.ok(seen.length >= 2 && seen.every((bytes, i) => i === 0 || bytes > seen[i - 1]), `progress grows: ${seen}`);
 });
@@ -155,8 +159,8 @@ test('a slow download that keeps arriving is waited for, and its progress is rep
 test('the count shown is the download alone, and a slow unpacking afterwards says so and is waited for', async () => {
   const f = folder();
   const seen = [];
-  const got = await fetchAs(f, 'slow unpacking', { stuckMs: 400, onProgress: (bytes, stage) => seen.push(stage || bytes) });
-  assert.deepEqual(got, { ok: true }, 'the unpacking does not look stuck');
+  const got = await fetchAs(f, 'slow unpacking', { stuckMs: 2000, onProgress: (bytes, stage) => seen.push(stage || bytes) });
+  assert.deepEqual(got, { ok: true }, `the unpacking does not look stuck (it got as far as: ${seen})`);
   const first = seen.indexOf('unpacking');
   assert.ok(first > 0, `the unpacking is reported after the download: ${seen}`);
   const counted = seen.slice(0, first);
@@ -301,7 +305,8 @@ test("the couldn't-start screen tells another copy of CanUEven apart from anothe
 // A copy of the project with the real launcher, and a stand-in for the rest of the app, for
 // the program that draws the window, and for npm. What a start prints is what a person sees.
 const bridgeDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const unix = process.platform !== 'win32';
+// The checks of the launcher are left out on Windows, and the report of a run there says why.
+const notOnWindows = process.platform === 'win32' && 'the stand-ins for npm and the window program are shell scripts';
 function project({ parts = false, program = false, settings = '', npm = 'works', needsNode = '0.0.0' } = {}) {
   const root = tempDir('launch');
   const bridge = path.join(root, 'CanUEven', 'bridge'), electron = path.join(bridge, 'node_modules', 'electron'), bin = path.join(root, 'bin');
@@ -338,7 +343,7 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
 }
 const leftBehind = (p) => fs.readdirSync(p.bridge).filter((n) => !['app', 'node_modules', 'package.json', 'package-lock.json', 'start.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs', '.env'].includes(n));
 
-test('a new copy starts in the web browser: nothing is fetched for a window and nothing is said about one', { skip: !unix }, () => {
+test('a new copy starts in the web browser: nothing is fetched for a window and nothing is said about one', { skip: notOnWindows }, () => {
   const p = project();
   const said = p.start('works');
   assert.match(said, /THE APP STARTED, FOR THE WEB BROWSER/);
@@ -348,7 +353,7 @@ test('a new copy starts in the web browser: nothing is fetched for a window and 
   assert.deepEqual(leftBehind(p), [], 'no note, no download folders');
 });
 
-test('a computer where the window was blocked by an earlier version stays quiet too', { skip: !unix }, () => {
+test('a computer where the window was blocked by an earlier version stays quiet too', { skip: notOnWindows }, () => {
   const p = project({ parts: true });
   rememberNoWindow(p.note, 'the download was refused (403 Forbidden)');     // written by version 0.4.0
   const said = p.start('works');
@@ -357,7 +362,7 @@ test('a computer where the window was blocked by an earlier version stays quiet 
   assert.equal(programOnDisk(p.electron), false, 'and it is not tried again');
 });
 
-test('the program left in the folder by an earlier version is not started until the window is chosen', { skip: !unix }, () => {
+test('the program left in the folder by an earlier version is not started until the window is chosen', { skip: notOnWindows }, () => {
   const p = project({ program: true });
   const said = p.start();
   assert.match(said, /THE APP STARTED, FOR THE WEB BROWSER/);
@@ -371,7 +376,7 @@ test('the program left in the folder by an earlier version is not started until 
   }
 });
 
-test('switched on in Settings, with the program here already: it opens, and nothing is downloaded', { skip: !unix }, () => {
+test('switched on in Settings, with the program here already: it opens, and nothing is downloaded', { skip: notOnWindows }, () => {
   const p = project({ program: true, settings: 'OWN_WINDOW=1\n' });
   const said = p.start();
   assert.match(said, /Opening CanUEven in its own window\.\.\.\nIt is open\./);
@@ -380,7 +385,7 @@ test('switched on in Settings, with the program here already: it opens, and noth
   assert.deepEqual(p.npmCalls(), []);
 });
 
-test('switched on, with the program here, but this computer does not let it start: said once, then the browser without another try', { skip: !unix }, () => {
+test('switched on, with the program here, but this computer does not let it start: said once, then the browser without another try', { skip: notOnWindows }, () => {
   const p = project({ program: 'fails', settings: 'OWN_WINDOW=1\n' });
   const said = p.start();
   assert.match(said, /Opening CanUEven in its own window\.\.\./);
@@ -398,7 +403,7 @@ test('switched on, with the program here, but this computer does not let it star
   assert.deepEqual(p.npmCalls(), []);
 });
 
-test('switched on in Settings: its parts are fetched, then the program, and it opens', { skip: !unix }, () => {
+test('switched on in Settings: its parts are fetched, then the program, and it opens', { skip: notOnWindows }, () => {
   const p = project({ settings: 'OWN_WINDOW=1\n' });
   const said = p.start('works');
   assert.match(said, /App window: {2}switched on in Settings\. Fetching its parts into this folder \(one time\)/);
@@ -413,7 +418,7 @@ test('switched on in Settings: its parts are fetched, then the program, and it o
   assert.doesNotMatch(again, /fetching/i);
 });
 
-test('switched on, but this computer does not allow it: said once with the reason, then the browser without another try', { skip: !unix }, () => {
+test('switched on, but this computer does not allow it: said once with the reason, then the browser without another try', { skip: notOnWindows }, () => {
   const p = project({ settings: 'OWN_WINDOW=1\n', parts: true });
   const said = p.start('refused');
   assert.match(said, /App window: {2}could not be fetched: the download was refused \(403 Forbidden\)\./);
@@ -431,7 +436,7 @@ test('switched on, but this computer does not allow it: said once with the reaso
   assert.match(p.start('works'), /It is open\./);
 });
 
-test('switched on, but this Node.js is too old to fetch it: said plainly with what to install, nothing downloaded, tried again next time', { skip: !unix }, () => {
+test('switched on, but this Node.js is too old to fetch it: said plainly with what to install, nothing downloaded, tried again next time', { skip: notOnWindows }, () => {
   const p = project({ settings: 'OWN_WINDOW=1\n', needsNode: '99.0.0' });
   for (const said of [p.start('works'), p.start('works')]) {
     assert.match(said, new RegExp(`App window: {2}could not be fetched: it needs Node\\.js 99\\.0 or newer, and this computer has ${process.versions.node.replace(/\./g, '\\.')}\\.`));
@@ -445,7 +450,7 @@ test('switched on, but this Node.js is too old to fetch it: said plainly with wh
   assert.equal(fs.existsSync(p.note), false, 'not remembered: once Node.js is updated, the next start tries again');
 });
 
-test('switched on, but its parts cannot be downloaded: the browser, and no try at every start', { skip: !unix }, () => {
+test('switched on, but its parts cannot be downloaded: the browser, and no try at every start', { skip: notOnWindows }, () => {
   const p = project({ settings: 'OWN_WINDOW=1\n', npm: 'refused' });
   const said = p.start('works');
   assert.match(said, /App window: {2}could not be fetched: its parts could not be downloaded\./);
