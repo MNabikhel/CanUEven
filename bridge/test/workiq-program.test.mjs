@@ -17,6 +17,7 @@ import { toolProgram, stopAllNow } from '../mcp.mjs';
 import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST, NOTHING_ASKED, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS, LOOKUPS_USED_UP } from '../workiq.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { settingsChanges, settingsView } from '../settings.mjs';
+import { stillRunning } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -514,7 +515,7 @@ test('quitting the bridge stops the program, even one that does not stop by itse
   assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
   const pid = Number(b.calls().find((l) => l.startsWith('PID '))?.slice(4));
   assert.ok(pid > 0, 'the program wrote its process id');
-  const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; } };
+  const alive = () => stillRunning(pid);
   try {
     assert.ok(alive());
     b.child.kill('SIGTERM');
@@ -530,7 +531,7 @@ test('a program told to stop a moment ago is killed at once when the bridge exit
   await program.tools();
   const pid = Number(calls().find((l) => l.startsWith('PID '))?.slice(4));
   assert.ok(pid > 0, 'the program wrote its process id');
-  const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; } };
+  const alive = () => stillRunning(pid);
   try {
     const t0 = Date.now();
     program.stop();                                    // the ordinary stop: half a second to stop by itself

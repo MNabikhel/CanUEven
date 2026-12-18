@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { stillRunning } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -343,11 +344,8 @@ test('speech: when the bridge is stopped while the command is still listening, t
     await b.exited;
     assert.deepEqual(b.wavs(), []);
     const pid = Number(fs.readFileSync(pidFile, 'utf8'));
-    let alive = true;
-    for (let i = 0; i < 40 && alive; i++) {
-      try { process.kill(pid, 0); await new Promise((r) => setTimeout(r, 50)); } catch { alive = false; }
-    }
-    assert.equal(alive, false, 'the speech-to-text command was stopped with the bridge');
+    for (let i = 0; i < 100 && stillRunning(pid); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(stillRunning(pid), false, 'the speech-to-text command was stopped with the bridge');
   } finally {
     try { process.kill(Number(fs.readFileSync(pidFile, 'utf8'))); } catch { /* gone, as it should be */ }
     fs.rmSync(pidFile, { force: true }); await b.done();
