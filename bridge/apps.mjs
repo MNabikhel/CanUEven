@@ -32,7 +32,7 @@ export const BUILDER = [
   '- These do not work in the frame, so do not use them: localStorage, sessionStorage, cookies, alert, prompt, confirm, pop-ups, downloads, forms that submit, links to other pages.',
   '- It must fill the whole window, whatever its size (often about 840 by 520 pixels), and adapt when the window is resized. Nothing may overlap.',
   '- It must work with the keyboard and with the mouse. For a game: keep score, show the controls, and let the player start again without reloading the page.',
-  '- Never block the Tab or Escape keys: the person must be able to leave the app with the keyboard.',
+  '- The Escape key leaves the app, so do not use it inside the app (use P to pause). Never block the Tab key.',
   '- Give it a short <title>: the name of the app.',
   '- Keep it small and complete: working code only, no placeholders.',
   "- Write the app's words in the language of the request.",

@@ -250,7 +250,9 @@ test('a person using the keyboard can always leave an app: the game skeleton kee
   const keydown = BUILDER.split('\n').find((l) => l.includes("addEventListener('keydown'"));
   assert.ok(keydown, 'the skeleton has a keydown line');
   assert.doesNotMatch(keydown, /=>\s*\{[^}]*;\s*e\.preventDefault\(\);\s*\}\)/, 'the skeleton does not block every key');
-  assert.match(BUILDER, /Never block the Tab or Escape keys/);
+  // Esc leaves the app, so the model is told not to use it there (a game that paused on Esc would lose the keyboard).
+  assert.match(BUILDER, /Escape key leaves the app, so do not use it/);
+  assert.match(BUILDER, /Never block the Tab key/);
 
   // Whatever the app does with keys, Esc in the frame asks the screen around it to move on.
   const shown = withReporter(PONG);
