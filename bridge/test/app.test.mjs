@@ -417,6 +417,18 @@ test('glasses: the re-check leaves any other problem from a question in view, an
   assert.equal(drawn(still).length, 4, 'nothing drawn again');
 });
 
+test('glasses: a question asked while LM Studio is starting, and the start then fails: the glasses say what to press, not "nothing to press"', async () => {
+  const press = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen.";
+  const r = await runPage({
+    startingUntilAsked: true, recheckMs: 20, askError: askedTooSoon, steps: askWhileStarting,
+    healthAfterStarting: { ok: false, llm: { ok: false, code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
+  });
+  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, 'Listening...\nTap to send.', 'Thinking...', `${askedTooSoon}\nTap to try again.`,
+    `Not ready: ${press}`], 'drawn once each, nothing drawn again');
+  assert.equal(r.elements.st.textContent, press);
+  assert.equal(r.elements.say.textContent, press);
+});
+
 test('glasses: tap, speak, tap sends what was heard once and shows the answer, with the microphone on and then off', async () => {
   const r = await runPage({
     steps: async (page) => {
