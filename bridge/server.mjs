@@ -35,7 +35,7 @@ import {
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
-import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
+import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf, DEFAULT_SYSTEM } from './settings.mjs';
 import { startLmStudio, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
@@ -100,7 +100,7 @@ function readConfig(env) {
 
   return {
     provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
-    system: env.SYSTEM || 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists. Answer in the language of the question.',
+    system: env.SYSTEM || DEFAULT_SYSTEM,
     nameLanguage: !env.SYSTEM,                                           // with our own instruction, a Chinese question asks for a Chinese answer
     sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : DEFAULT_SPEECH_MODEL),
     sttApiKey: env.STT_API_KEY || '',
@@ -170,7 +170,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const progress = onProgress && ((p) => onProgress({ ...p, answer: p.answer ? scriptNow(p.answer, chinese) : p.answer }));
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message, model, tools } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
-    let reply = scriptNow(cleanReply(message), chinese);
+    let reply = scriptNow(cleanReply(message, { question: text, script: chinese }), chinese);
     // cut off by the length limit: shown as unfinished, not as the whole answer ("...", as the
     // glasses already mark text cut to fit their display)
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';

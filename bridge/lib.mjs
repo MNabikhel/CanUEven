@@ -451,13 +451,32 @@ export function noAnswer(message) {
   return !replyParts(message).answer;
 }
 
-/** Turn a chat-completion message into the text to show: the answer without the thinking. */
-export function cleanReply(message) {
+// Shown in place of an answer that did not come. They name what the wearer can change in
+// Settings on the computer (the box is only labelled in English there, so the Chinese notes
+// name it in English too), and come in Chinese when the question was asked in Chinese.
+const NO_ANSWER = {
+  english: {
+    thought: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, turn off "Let the model think", or choose another model.)',
+    empty: '(The model gave no answer. Ask again.)',
+  },
+  simplified: {
+    thought: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Let the model think”，或换一个模型。）',
+    empty: '（模型没有回答，请再问一次。）',
+  },
+  traditional: {
+    thought: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Let the model think」，或換一個模型。）',
+    empty: '（模型沒有回答，請再問一次。）',
+  },
+};
+
+/** Turn a chat-completion message into the text to show: the answer without the thinking.
+ *  question and script ('simplified' or 'traditional') choose the language of the note shown
+ *  when no answer came. */
+export function cleanReply(message, { question = '', script = 'simplified' } = {}) {
   const { answer, thinking } = replyParts(message);
   if (answer) return answer;
-  return thinking
-    ? '(The model used up its answer length while thinking. Ask again, or raise MAX_TOKENS.)'
-    : '(empty reply)';
+  const notes = NO_ANSWER[isChinese(question) ? (script === 'traditional' ? 'traditional' : 'simplified') : 'english'];
+  return thinking ? notes.thought : notes.empty;
 }
 
 /** Read a streamed chat completion (server-sent events) and report progress.

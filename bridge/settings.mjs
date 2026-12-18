@@ -100,6 +100,8 @@ export const SERVICES = {
 };
 export const serviceOf = (env) => ({ '': 'lmstudio', local: 'lmstudio', chatgpt: 'openai', claude: 'anthropic' }[(env.PROVIDER || '').toLowerCase()] ?? (env.PROVIDER || '').toLowerCase());
 export const chineseOf = (env) => (/^trad/i.test(env.STT_CHINESE || '') ? 'traditional' : 'simplified');
+// The instruction given to the model when SYSTEM is not set (also shown in .env.example).
+export const DEFAULT_SYSTEM = 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists. Answer in the language of the question.';
 
 /** What the Settings screen shows. Never includes an API key, only whether one is saved. */
 export function settingsView(env) {

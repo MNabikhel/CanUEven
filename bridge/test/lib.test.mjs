@@ -130,14 +130,33 @@ test('cleanReply shows the answer and hides the thinking', () => {
   assert.equal(cleanReply({ content: '<think>\nThe user asks...\n</think>\n\nParis.' }), 'Paris.');
   assert.equal(cleanReply({ content: 'user asks about France...</think>Paris.' }), 'Paris.');
   assert.equal(cleanReply({ content: '**Paris** is the `capital`.' }), 'Paris is the capital.');
-  assert.match(cleanReply({ content: '<think>still thinking when the tokens ran out' }), /while thinking/);
-  assert.match(cleanReply({ content: '', reasoning_content: 'long thoughts' }), /while thinking/);
-  assert.match(cleanReply({ content: '', reasoning: 'long thoughts' }), /while thinking/);
-  assert.equal(cleanReply(undefined), '(empty reply)');
+  assert.match(cleanReply({ content: '<think>still thinking when the tokens ran out' }), /room for thinking/);
+  assert.match(cleanReply({ content: '', reasoning_content: 'long thoughts' }), /room for thinking/);
+  assert.match(cleanReply({ content: '', reasoning: 'long thoughts' }), /room for thinking/);
+  assert.equal(cleanReply(undefined), '(The model gave no answer. Ask again.)');
   assert.equal(noAnswer({ content: 'Paris.' }), false);
   assert.equal(noAnswer({ content: '', reasoning_content: 'long thoughts' }), true);
   assert.equal(noAnswer({ content: '<think>still thinking' }), true);
   assert.equal(noAnswer(undefined), true);
+});
+
+// The note in place of an answer names something the wearer can do in the app's Settings,
+// not a line in bridge/.env, and comes in Chinese when the question was asked in Chinese.
+test('cleanReply: the note in place of an answer says what to do, in the question\'s language', () => {
+  const thinkingOnly = { content: '<think>still thinking when the tokens ran out' };
+  const note = cleanReply(thinkingOnly);
+  assert.doesNotMatch(note, /MAX_TOKENS/);
+  assert.match(note, /Let the model think/);
+  assert.equal(cleanReply(thinkingOnly, { question: 'What is the capital of France?' }), note);
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？' }),
+    '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Let the model think”，或换一个模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional' }),
+    '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Let the model think」，或換一個模型。）');
+  assert.equal(cleanReply({ content: '' }, { question: '法国的首都是哪里？' }), '（模型没有回答，请再问一次。）');
+  assert.equal(cleanReply(undefined, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型沒有回答，請再問一次。）');
+  // an English question that only names a Chinese word keeps the English note
+  assert.equal(cleanReply(undefined, { question: 'What does 你好 mean?' }), '(The model gave no answer. Ask again.)');
+  assert.equal(cleanReply({ content: 'Paris.' }, { question: '法国的首都是哪里？' }), 'Paris.');
 });
 
 test('the glasses get plain text: markdown and formula markup are taken out, real text is not', () => {

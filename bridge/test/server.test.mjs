@@ -504,10 +504,11 @@ test('an empty answer is shown but not kept: the next question starts clean', as
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
   lm.requests.length = 0; lm.reply = { content: '', reasoning_content: 'long thoughts' };
   const empty = await ask('Explain relativity');
-  assert.match(empty.json.reply, /while thinking/, 'the wearer is still told what happened');
+  assert.match(empty.json.reply, /room for thinking/, 'the wearer is still told what happened');
+  assert.match((await ask('请解释相对论')).json.reply, /^（模型把篇幅都用在思考上/, 'a question in Chinese gets the note in Chinese');
   lm.reply = { content: 'Four.' };
   await ask('What is two plus two?');
-  assert.deepEqual(lm.requests[1].messages.map((m) => [m.role, m.role === 'system' ? '' : m.content]),
+  assert.deepEqual(lm.requests.at(-1).messages.map((m) => [m.role, m.role === 'system' ? '' : m.content]),
     [['system', ''], ['user', 'What is two plus two?']], 'neither the unanswered question nor the note goes back to the model');
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });

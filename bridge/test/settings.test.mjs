@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets } from '../settings.mjs';
+import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM } from '../settings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -498,6 +498,13 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
   assert.deepEqual(missing, [], 'add these to .env.example, or to the internal list here if a person never sets them');
   const unused = [...documented].filter((name) => !readBy.has(name));
   assert.deepEqual(unused, [], '.env.example explains settings nothing reads');
+});
+
+// Someone who uncomments the example should get the instruction CanUEven uses, not one
+// without its language rule.
+test('the SYSTEM example in .env.example is the instruction used when none is set', () => {
+  const example = fs.readFileSync(path.join(here, '..', '.env.example'), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(example.match(/^#SYSTEM=(.*)$/m)?.[1], DEFAULT_SYSTEM);
 });
 
 test('what the screen may change is a short, checked list', () => {
