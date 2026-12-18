@@ -186,6 +186,11 @@ test('the bridge key is made on first start, readable only by this user, and kep
 test('a look-alike domain name is refused (DNS rebinding)', async () => {
   const r = await request(port, 'GET', k('health'), { headers: { Host: 'evil.example' } });
   assert.equal(r.status, 421);
+  // Someone who typed the computer's name is told which address to use, in plain words
+  assert.match(r.text, /number address/);
+  assert.match(r.text, /Away from this Wi-Fi/);
+  assert.ok(!r.text.includes(KEY), 'the refusal never shows the key');
+  assert.ok(!r.text.includes('evil.example'), 'nor the name it was sent');
 });
 
 test('this PC gets nothing without the key either', async () => {
@@ -574,6 +579,22 @@ test('an LM Studio that requires a token gives a clear message', async () => {
   assert.equal(r.status, 500);
   assert.match(r.json.error, /LM Studio asks for an API token, because Require Authentication is switched on in it/);
   assert.match(r.json.error, /Switch that off in LM Studio.*or create a token there \(Manage Tokens\) and paste it in Settings/);
+});
+
+test('a folder that cannot be used for the bridge key is told in plain words, not as a program error', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-nofolder-test-'));
+  try {
+    const taken = path.join(dir, 'not-a-folder');
+    fs.writeFileSync(taken, 'x');                                        // a file where the data folder should be
+    const r = spawnSync(process.execPath, [serverFile], { env: {
+      ...cleanEnv, DATA_DIR: taken, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: '', PORT: '0', HOST: '127.0.0.1',
+      LLM_URL: 'http://127.0.0.1:1234/v1', STT_URL: '', STT_CMD: 'x', ALLOW_REMOTE: '',
+    }, encoding: 'utf8', timeout: 20000 });
+    assert.equal(r.status, 1);
+    const out = r.stdout + r.stderr;
+    assert.match(out, /Refusing to start: CanUEven cannot use .*not-a-folder as its folder, because a file is in the way\. Move or rename that file/);
+    assert.doesNotMatch(out, /at file:\/\//);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('refuses to start when the model server is on the internet', () => {

@@ -11,10 +11,12 @@
 //   - A cloud service (PROVIDER=openai or anthropic) is used only if the owner chooses it.
 //     Then the question's text goes to that service; audio never leaves this computer.
 //   - Every request must carry the bridge key (part of the address in the code the phone scans).
-//   - Questions, replies and audio are held in memory only and are not logged.
-//   - Work IQ (company information from Microsoft 365, through LM Studio) is off unless the
-//     owner switches it on, and then only with the local model. With it on, answers go to
-//     another device only over an encrypted connection. The rules are in workiq.mjs.
+//   - Questions, replies and audio are held in memory only. They are not logged unless
+//     LOG_TEXT=1, and never while Work IQ is on.
+//   - Work IQ (company information from Microsoft 365, through Microsoft's Work IQ program or
+//     through LM Studio) is off unless the owner switches it on, and then only with the local
+//     model. With it on, answers go to another device only over an encrypted connection. The
+//     rules are in workiq.mjs.
 //
 // Settings come from the environment or from a ".env" file in this folder, which the
 // Settings screen writes (see .env.example). All are optional.
@@ -30,7 +32,7 @@ import {
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
-  openInBrowser,
+  openInBrowser, plainSaveError,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -120,8 +122,16 @@ try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e
 let TOKEN = env.BRIDGE_TOKEN || '';
 if (!TOKEN) {
   try { TOKEN = fs.readFileSync(paths.token, 'utf8').trim(); } catch { /* first run */ }
-  if (!TOKEN) { TOKEN = newToken(); fs.mkdirSync(paths.dir, { recursive: true }); fs.writeFileSync(paths.token, TOKEN + '\n', { mode: 0o600 }); }
+  if (!TOKEN) {
+    TOKEN = newToken();
+    // A folder that cannot be written (or a full disk) is said in plain words, with the
+    // "Refusing to start" the start windows look for, rather than as a program error.
+    try { fs.mkdirSync(paths.dir, { recursive: true }); fs.writeFileSync(paths.token, TOKEN + '\n', { mode: 0o600 }); }
+    catch (e) { console.error(`Refusing to start: ${plainSaveError(e, paths.dir)}`); process.exit(1); }
+  }
 }
+// The errors from saving a file (Settings, a built app) that plainSaveError puts in plain words
+const SAVE_FAILED = new Set(['ENOSPC', 'EACCES', 'EPERM', 'EROFS']);
 
 // ---- asking the model ----------------------------------------------------------------
 /** Ask the model. With onProgress, the reply is streamed and onProgress({ thinking, answer })
@@ -266,8 +276,9 @@ function startBuild(request, id = '') {
       log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, `| "${want}"`);
     } catch (e) {
       job.state = 'failed';
-      job.error = /context|token/i.test(e.message) && !cfg.provider.cloud
-        ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
+      job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
+        : /context|token/i.test(e.message) && !cfg.provider.cloud
+          ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
       log(`app not built: ${e.message}`);
     }
   });
@@ -664,7 +675,8 @@ async function applySettings(input) {
   } else if (fresh.workIq && (otherWorkIq || otherModel || 'LLM_API_KEY' in changes)) {
     try { await fresh.provider.checkWorkIq(fresh.workIq); } catch (e) { throw bad(e); }
   }
-  saveSettings(paths.settings, changes);
+  try { saveSettings(paths.settings, changes); }
+  catch (e) { throw SAVE_FAILED.has(e.code) ? Object.assign(new Error(plainSaveError(e, path.dirname(paths.settings))), { status: 500 }) : e; }
   autoLoadFailedAt = 0;                                                   // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
@@ -961,9 +973,15 @@ async function api(req, res, route, query) {
 /** Marks an error from answering a question, so the window does not print what it says. */
 const fromQuestion = (e) => { throw Object.assign(e, { question: true }); };
 
+// Someone who opened the bridge by the computer's name (my-mac.local) or a name not added in
+// Settings sees this in the browser. Names are refused so that web pages cannot reach the bridge.
+const WRONG_HOST = 'This address uses a name, and the bridge answers only at a number address (such as 192.168.1.20:8787), '
+  + 'so that web pages cannot reach it. Open the CanUEven window on the computer and use the address shown under the code on Home. '
+  + 'To use a name, such as a Tailscale https:// address, add it in Settings under Away from this Wi-Fi.';
+
 const server = http.createServer(async (req, res) => {
   try {
-    if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', 'wrong host');
+    if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', WRONG_HOST);
     const { pathname, searchParams } = new URL(req.url, 'http://bridge');
     const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/);
     if (m) return tokenOk(m[1], TOKEN) ? await api(req, res, m[2], searchParams) : notFound(res);

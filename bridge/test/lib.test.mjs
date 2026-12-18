@@ -14,7 +14,7 @@ import {
   languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, onlyEncrypted, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
-  speechPartMessage, claudePartMessage,
+  speechPartMessage, claudePartMessage, plainSaveError,
 } from '../lib.mjs';
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -297,6 +297,18 @@ test('speechModelProblem says in plain words why the speech model could not be d
     assert.doesNotMatch(out, /fetch failed|Settings/);
     assert.match(out, /Typed questions on Try it still work\.$/);
   }
+});
+
+test('a file that could not be saved is told in plain words: a full disk, a locked folder, a name taken by a file', () => {
+  const folder = '/Users/me/CanUEven/bridge';
+  assert.equal(plainSaveError({ code: 'ENOSPC', message: 'ENOSPC: no space left on device, write' }, folder), 'The disk is full. Free some space, then try again.');
+  for (const code of ['EACCES', 'EPERM', 'EROFS']) {
+    const out = plainSaveError({ code, message: `${code}: operation not permitted, open` }, folder);
+    assert.match(out, /did not let CanUEven save in its folder \(\/Users\/me\/CanUEven\/bridge\)\. Move the CanUEven folder somewhere you can save files/);
+    assert.doesNotMatch(out, new RegExp(code));
+  }
+  assert.equal(plainSaveError({ code: 'EEXIST', message: 'EEXIST: file already exists, mkdir' }, folder), `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`);
+  assert.equal(plainSaveError(new Error('something else'), folder), 'something else');
 });
 
 test('a missing speech or Claude part is told with a step a person can take, and Intel Macs are told plainly', () => {

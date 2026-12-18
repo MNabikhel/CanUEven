@@ -225,6 +225,20 @@ export function claudePartMessage() {
     + `Choose another model service in Settings, or fetch it again: ${FETCH_AGAIN}`;
 }
 
+/** One plain sentence for a file CanUEven could not save in its folder: a full disk, a folder
+ *  this computer user may not write to, or a folder name that is taken by a file. Any other
+ *  error keeps its own message. */
+export function plainSaveError(e, folder) {
+  if (e?.code === 'ENOSPC') return 'The disk is full. Free some space, then try again.';
+  if (['EACCES', 'EPERM', 'EROFS'].includes(e?.code)) {
+    return `This computer did not let CanUEven save in its folder (${folder}). Move the CanUEven folder somewhere you can save files, such as Documents.`;
+  }
+  if (['EEXIST', 'ENOTDIR'].includes(e?.code)) {
+    return `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`;
+  }
+  return e?.message;
+}
+
 /** One plain sentence for a speech-to-text server (STT_URL) that could not be asked.
  *  e: what fetch threw. A server that is up but slow ends in a TimeoutError, which is not the
  *  same as one that cannot be reached at all. */
