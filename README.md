@@ -732,9 +732,11 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   the simulated glasses' microphone, were turned into text, answered by the model in
   LM Studio, and drawn on the simulated glasses, Chinese characters included. Seven
   recordings (three English, four Mandarin) were all heard in the right language.
+  What counts as room noise changed on Dec 18 and was checked on written text only.
 - **The app window.** Started for real: Home, a typed question, changing the model,
   language and script, the cloud warning and key check, opening the simulator, the
-  "couldn't start" screen and its **Try again**.
+  "couldn't start" screen and its **Try again**. The screens changed on Dec 18 and
+  have since been seen only in Chromium or the checks, not in the app's own window.
 - **A fresh copy** in a folder named `Downloads/CanUEven main`, on a machine with no
   Node.js: the start file fetched its private copy, the parts and the window, and the
   app opened. A second start downloaded nothing. Nothing was written outside the folder
@@ -747,7 +749,8 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   bringing it back with the button on Home worked. This pass found and fixed three
   faults: a question asked the moment the model was switched failed, an entry made
   quickly in Settings could be overwritten, and Home kept saying the phone was
-  connected after it had gone.
+  connected after it had gone. Since Dec 18 the app opens before LM Studio's server is
+  on; that was checked only with a stand-in for LM Studio's `lms` command.
 - **A second pass on the download, on Dec 15.** The ZIP from GitHub was unzipped into a
   folder with a space in its name and started with its start file again. Fifteen checks
   of the screens passed with real models: Home, the model list and saving in Settings,
@@ -813,7 +816,8 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   Undo was checked in the same screen opened in a browser. A test app that tried 13 ways
   out of its box (the bridge, the internet, the rest of the window, saved data, pop-ups)
   was stopped every time. Saying "create a ping pong game" to the simulated glasses
-  started a build, and the glasses showed the confirmation.
+  started a build, and the glasses showed the confirmation. Since Dec 18 Delete asks
+  first and an app takes one change at a time; that was seen only in Chromium.
 - **Apps with real models in LM Studio.** Qwen2.5 Coder 7B built a two-player ping pong
   game twice. Both play (ball, paddles and keys work) and both have a flaw: the first
   did not fill the window, which led to a better instruction for the model, and the
@@ -843,12 +847,13 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **324 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
+- **417 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
   settings and apps are reachable only from the computer itself, nothing is logged,
-  internet addresses are refused, the cloud option never reveals the API key, a built
+  internet addresses are refused, with LM Studio the bridge connects to nothing outside
+  the computer while it answers, the cloud option never reveals the API key, a built
   app is served locked down and never with the bridge key, and the Work IQ rules hold
   on both routes. Others are about updates: only a higher version is offered, a
-  download is refused for each of 16 reasons (a file that differs from GitHub's, a file
+  download is refused for each of 17 reasons (a file that differs from GitHub's, a file
   that would replace the settings, a link, a blocked network, and so on), settings,
   keys, apps and models are never touched, and a failed update is put back. Others are
   about LM Studio and the window: a token is used only when LM Studio asks for one and
@@ -887,9 +892,11 @@ Checked only with stand-ins:
   against a stand-in that answers the way LM Studio's documentation describes.
 - **OpenAI and Anthropic.** Requests, and since Dec 17 the list of models a key can
   use (17 checks of the Settings screen in a browser), were checked against local stand-ins that follow
-  the companies' published formats, not against the real services. With no LM Studio on
-  the computer at all, the app still started, said what was missing, and answered
-  questions once OpenAI was chosen in Settings (again with a stand-in).
+  the companies' published formats, not against the real services. Since Dec 18 the
+  OpenAI list leaves out models that cannot answer here; only that filter was checked.
+  With no LM Studio on the computer at all, the app still started, said what was
+  missing, and answered questions once OpenAI was chosen in Settings (again with a
+  stand-in).
 
 - **Work IQ beyond the sign-in.** A stand-in that repeats the real program's start-up
   answer, tool list and licence refusal returned made-up work information. Through a
@@ -903,40 +910,54 @@ Checked only with stand-ins:
   refused the switch at once, naming the two settings to turn on, and nothing was
   saved. The Work IQ changes of Dec 18 were not tried with a real LM Studio.
 - **What changed on Dec 18, 2026.** Many small fixes. On the glasses and the phone page:
-  the microphone no longer turns on by itself, a slow answer is no longer called a
-  Wi-Fi problem, a long answer keeps its Work IQ line, an answer cut off by the length
-  limit ends in "...", answers come in the Chinese characters chosen in Settings, and a
-  screen reader reads the answer out. Speech: plain words when the speech model, a
-  speech server or a speech command fails, recordings over 30 seconds are refused, and
-  a recording no longer stays on the disk when CanUEven is closed while it is being
-  turned into text. The app's screens: Home says plainly when LM Studio cannot be
+  the microphone no longer turns on by itself and always goes off 30 seconds after it is
+  asked for, a slow answer is no longer called a Wi-Fi problem, a long answer keeps its
+  Work IQ line, an answer cut off by the length limit ends in "...", formulas keep their
+  meaning (6/(2+1), 2 x 3), answers come in the Chinese characters chosen in Settings,
+  the Enter that picks Chinese characters no longer sends the question, the glasses say
+  what to do when no answer comes and when LM Studio is still starting, and a screen
+  reader reads the answer out. Speech: plain words when the speech model, a speech
+  server or a speech command fails, recordings over 30 seconds are refused, room noise
+  is less often taken for a question, and a recording no longer stays on the disk when
+  CanUEven is closed while it is being turned into text. The app's screens: the app
+  opens while LM Studio is still starting, Home says plainly when LM Studio cannot be
   started, when the chosen model is gone from it and when CanUEven has stopped, and
-  Settings keeps a speech language chosen in the settings file. LM Studio and the
-  cloud: a stalled or blocked service gives up in time and says what to do, and a
-  model that will not load is not retried every half minute. Apps the AI builds:
-  no way out through WebRTC, code kept as the model wrote it, Esc always reaches the
-  Close button, and a question that only mentions a game gets an answer, not a build.
-  Work IQ and the encrypted-only rule: "(from Work IQ)" only when Work IQ was really
-  asked, and a phone on plain Wi-Fi, or a device posing as one on the VPN, gets no
-  company text. Privacy: the conversation is forgotten after the idle time and after
-  Reset, a failed question is kept out of the start window, and only the app's own
-  screen can change settings. Updating and starting: an older download is never
-  installed, a failed or cut-off update leaves the copy whole, and the Windows start
-  file stops at once when Node.js is still too old after a failed fetch.
+  names the port a firewall may block; Settings keeps a speech language chosen in the
+  settings file and the first line of one saved by Notepad; the screens are easier to
+  see, fit narrow windows and tell a screen reader what happened. LM Studio and the
+  cloud: a stalled or blocked service gives up in time and says what to do, a model that
+  will not load is not retried every half minute, and a server that tries to pass a
+  question or a recording on to another address is refused. Apps the AI builds: no way
+  out through WebRTC, code kept as the model wrote it, Esc always reaches the Close
+  button, Delete asks first, a failed change says so beside the app, and a question that
+  only mentions a game or an app gets an answer, not a build. Work IQ and the
+  encrypted-only rule: "(from Work IQ)" only when Work IQ was really asked, switching it
+  off also stops a question under way, and a phone on plain Wi-Fi, or a device posing as
+  one on the VPN, gets no company text. Privacy: the conversation and Work IQ's last
+  error are forgotten after the idle time and after Reset, a failed question is kept out
+  of the start window and the Even app's console, and only the app's own screen can
+  change settings. Updating and starting: an older download is never installed, a failed
+  or cut-off update leaves the copy whole and says why, a second start opens the running
+  copy and leaves a waiting update alone, and the Windows start file stops at once when
+  Node.js is still too old after a failed fetch.
 - **How the changes of Dec 18 were checked.** On Linux only, with the automated checks,
   which use stand-ins for LM Studio, OpenAI, Anthropic, GitHub, Microsoft's Work IQ
-  program, the speech part, the Even app and the window program. The full set passes
-  with Node.js 22 and with Node.js 20.17.0, the oldest the app accepts. For most
-  changes the new check was shown to fail on the code from before. Home, Settings and
-  a built app were also driven in a headless Chromium browser, the page for the
-  glasses ran with the real Even SDK 0.0.16, and the Mac start file's steps ran under
-  bash.
+  program, the speech part, the Even app and the window program. The whole set, 417
+  checks, was run with Node.js 22 and with Node.js 20.17.0, the oldest the app accepts,
+  and passed with both. For most changes the new check was shown to fail on the code
+  from before. Home, Try it, Apps, Settings, the "couldn't start" screen and a built app
+  were also driven in a headless Chromium browser, the page for the glasses ran with the
+  real Even SDK 0.0.16, and the Mac start file's steps ran under bash.
 - **What that does not show, for Dec 18.** No real model answered a question. No LM
-  Studio, real OpenAI or Anthropic service, Microsoft sign-in, glasses, Even app, Even's
-  simulator, Mac or Windows PC was used, and the Windows start file was not run at all,
-  not even in the Windows command emulator. The checks show that CanUEven does what was
-  meant with the stand-ins; whether the real programs, glasses and computers answer the
-  way the stand-ins do is still open.
+  Studio, real OpenAI or Anthropic service, Microsoft sign-in, glasses, phone, Even app,
+  Even's simulator, Mac or Windows PC was used, and the Windows start file was not run
+  at all, not even in the Windows command emulator. No screen reader, phone keyboard,
+  Chinese input method or browser other than Chromium was used either. What matters only
+  on Windows or a Mac (a Work IQ program in a folder with a space in its name, file
+  names that differ only in capitals) was judged from the code, and so was where the
+  start files keep Microsoft's Work IQ program (`bridge/.local/npm-cache`). The checks
+  show that CanUEven does what was meant with the stand-ins; whether the real programs,
+  glasses and computers answer the way the stand-ins do is still open.
 
 Not tested, because it needs things that weren't available:
 
