@@ -370,26 +370,38 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   const dropped = (Array.isArray(before?.files) ? before.files : []).filter((p) => {
     try { return !now.has(safePath(p)) && !isProtected(p) && fs.existsSync(live(p)); } catch { return false; }
   });
-  const partsBefore = partsNeeded(live('bridge/package-lock.json'));
 
   // 3. keep what is about to be replaced, then replace it
   const previous = path.join(localDir, 'previous');
   const kept = [], added = [];
+  // An install of this very version that was cut off part-way (the window closed, the power
+  // went) left its record unfinished. It is carried on from there: the files it kept are the
+  // true ones of the version before, and some live files are new already, so they are neither
+  // kept again nor forgotten. (This holds for installs done by a copy that already has this code.)
+  const resumed = prev?.replacedBy === version && prev?.version === ready.from && prev.finished !== true && Array.isArray(prev.files);
+  const record = { version: ready.from, replacedBy: version, files: kept, added, finished: false };
+  const markFinished = () => { try { writeJson(path.join(previous, 'previous.json'), { ...record, finished: true }); } catch { /* best effort */ } };
   const putBack = () => {
     for (const p of kept) { try { fs.copyFileSync(path.join(previous, 'files', ...p.split('/')), live(p)); } catch { /* best effort */ } }
     for (const p of added) { try { fs.rmSync(live(p), { force: true }); } catch { /* best effort */ } }
     for (const f of changed) { try { fs.rmSync(`${live(f.path)}.updating`, { force: true }); } catch { /* best effort */ } }
+    markFinished();
   };
   try {
-    fs.rmSync(previous, { recursive: true, force: true });
+    if (resumed) {
+      const usable = (list) => (Array.isArray(list) ? list : []).filter((p) => { try { return typeof p === 'string' && !isProtected(safePath(p)); } catch { return false; } });
+      kept.push(...usable(prev.files));
+      added.push(...usable(prev.added));
+    } else fs.rmSync(previous, { recursive: true, force: true });
     for (const p of [...changed.map((f) => f.path), ...dropped]) {
+      if (kept.includes(p) || added.includes(p)) continue;
       if (!fs.existsSync(live(p))) { added.push(p); continue; }
       const to = path.join(previous, 'files', ...p.split('/'));
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.copyFileSync(live(p), to);
       kept.push(p);
     }
-    writeJson(path.join(previous, 'previous.json'), { version: ready.from, replacedBy: version, files: kept });
+    writeJson(path.join(previous, 'previous.json'), record);
     for (const f of changed) {
       const to = live(f.path);
       fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -407,7 +419,9 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
     return giveUp(`a file could not be replaced (${e.code || e.message})`);
   }
 
-  // 4. a version that needs other parts gets them now
+  // 4. a version that needs other parts gets them now. What the version before needed is read
+  // from its own kept lock file: after an install that was cut off, the live one may be new already.
+  const partsBefore = partsNeeded(kept.includes('bridge/package-lock.json') ? path.join(previous, 'files', 'bridge', 'package-lock.json') : live('bridge/package-lock.json'));
   if (partsNeeded(live('bridge/package-lock.json')) !== partsBefore) {
     log('  Update:      this version needs other parts. Downloading them...');
     const partsWere = partsOnDisk(path.join(projectDir, 'bridge'));
@@ -432,6 +446,7 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   }
 
   writeJson(path.join(localDir, 'installed.json'), { version, sha: ready.sha, files: [...now] });
+  markFinished();                                       // after installed.json: cut off in between, it is carried on once more
   // The new version is in place now, so tidying up may not fail it. ready.json goes first: a folder a
   // virus scanner still holds stays behind, but is no longer a version waiting to be installed.
   try { fs.rmSync(path.join(dir, 'ready.json'), { force: true }); } catch { /* the folder below goes with it */ }

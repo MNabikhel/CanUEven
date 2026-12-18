@@ -482,6 +482,79 @@ test('installing: other parts are fetched only when the version needs other part
   }
 });
 
+/** Start installing in another process that stops part-way, as when the start window is closed:
+ *  inside the download of the parts, at the third file put in place, or while the list of
+ *  installed files is written at the very end. */
+function cutOffInstall(copy, where) {
+  const script = `
+    import fs from 'node:fs';
+    import { applyStaged } from ${JSON.stringify(new URL('../update.mjs', import.meta.url).href)};
+    let renames = 0;
+    const rename = fs.renameSync, write = fs.writeFileSync;
+    if (${JSON.stringify(where)} === 'replacing') fs.renameSync = (from, to) => { if (String(from).endsWith('.updating') && ++renames === 3) process.exit(9); return rename(from, to); };
+    if (${JSON.stringify(where)} === 'ending') fs.writeFileSync = (file, ...rest) => { if (String(file).endsWith('installed.json.new')) process.exit(7); return write(file, ...rest); };
+    applyStaged({ projectDir: ${JSON.stringify(copy.dir)}, localDir: ${JSON.stringify(copy.local)}, log: () => {}, installParts: () => process.exit(8) });
+    process.exit(0);`;
+  return spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' }).status;
+}
+
+test('installing: an install that was cut off is carried on at the next start, or put back whole', async () => {
+  const lock = (v, part) => JSON.stringify({ name: 'canueven', version: v, packages: { '': { name: 'canueven', version: v }, 'node_modules/part': { version: part } } });
+  const next = () => version('0.5.0', { 'bridge/package-lock.json': lock('0.5.0', '2.0.0') });
+
+  // cut off while the parts were being downloaded: every file is new already, the parts are not
+  reset(next());
+  let copy = installed();
+  await download(copy);
+  assert.equal(cutOffInstall(copy, 'parts'), 8);
+  assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.5.0\n', 'the files were put in place before it stopped');
+  const calls = [];
+  let done = applyStaged({ projectDir: copy.dir, localDir: copy.local, log: () => {}, installParts: (dir) => { calls.push(dir); return true; } });
+  assert.deepEqual(done, { applied: true, version: '0.5.0', from: '0.4.0' });
+  assert.deepEqual(calls, [path.join(copy.dir, 'bridge')], 'the parts are fetched at the next start');
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+  assert.equal(read(copy.local, 'previous/files/bridge/server.mjs'), '// the server of 0.4.0\n', 'the version before is still the one kept');
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, true);
+
+  // cut off after some files were replaced, and the parts cannot be fetched at the next start
+  reset(next());
+  copy = installed();
+  const before = ownData(copy.dir);
+  await download(copy);
+  assert.equal(cutOffInstall(copy, 'replacing'), 9);
+  assert.equal(read(copy.dir, 'README.md'), 'CanUEven 0.5.0\n', 'some files were new when it stopped');
+  assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.4.0\n', 'and some were not');
+  done = applyStaged({ projectDir: copy.dir, localDir: copy.local, log: () => {}, installParts: () => false });
+  assert.equal(done.applied, false);
+  assert.match(done.error, /parts the new version needs could not be downloaded/);
+  for (const [p, data] of version('0.4.0')) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), `${p} is back`);
+  assert.deepEqual(ownData(copy.dir), before);
+  assert.equal(updateState(copy.local).failed.version, '0.5.0');
+  assert.deepEqual(fs.readdirSync(copy.dir, { recursive: true }).filter((n) => String(n).endsWith('.updating')), [], 'no half-written file is left');
+
+  // that attempt is over: the same version downloaded again is installed as a new one
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, true);
+  await download(copy);
+  copy.write('bridge/.local/previous/files/bridge/server.mjs', '// not the one to keep\n');
+  done = applyStaged({ projectDir: copy.dir, localDir: copy.local, log: () => {}, installParts: () => true });
+  assert.equal(done.applied, true);
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+  assert.equal(read(copy.local, 'previous/files/bridge/server.mjs'), '// the server of 0.4.0\n', 'what is kept comes from this install');
+});
+
+test('installing: an install cut off at its very end is finished at the next start', async () => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  assert.equal(cutOffInstall(copy, 'ending'), 7);
+  assert.equal(read(copy.local, 'installed.json'), null);
+  const done = applyStaged({ projectDir: copy.dir, localDir: copy.local, log: () => {}, installParts: noParts });
+  assert.deepEqual(done, { applied: true, version: '0.5.0', from: '0.4.0' });
+  assert.equal(JSON.parse(read(copy.local, 'installed.json')).version, '0.5.0', 'the list of installed files is there for the next update');
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, true);
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+});
+
 test('installing: a Git checkout is never changed', async () => {
   reset();
   const copy = installed();
