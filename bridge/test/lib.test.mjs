@@ -330,6 +330,33 @@ test('the glasses show words, brackets and small spaces in a formula without the
   assert.equal(tidyForGlasses('In C:\\pi\\area.txt: \\pi r^2 is about 3\\times r^2, and \\frac{1}{2} \\le 1'), 'In C:\\pi\\area.txt: pi r^2 is about 3 x r^2, and 1/2 <= 1');
 });
 
+// A link is shown as its words only where the round brackets hold an address. Sized brackets side by side
+// become [2+3](4+5), which is a product: taken for a link, it lost its second factor at the next tidying.
+test('square and round brackets side by side keep both factors, and a real link is still shown as its words', () => {
+  const sums = [
+    ['\\left[2+3\\right]\\left(4+5\\right) = 45', '[2+3](4+5) = 45'],
+    ['\\left[a\\right]\\left(b\\right)', '[a](b)'],
+    ['\\left[0,1\\right]\\left(x\\right)', '[0,1](x)'],
+    ['[2+3](4+5) = 45', '[2+3](4+5) = 45'],
+    ['f[x](y) and a[i](j) = 3', 'f[x](y) and a[i](j) = 3'],
+    ['[2+3](a/b), [k](4.5), [x](a:b), [1](2)', '[2+3](a/b), [k](4.5), [x](a:b), [1](2)'],
+    // a fraction right after a square bracket gets round brackets of its own, and stays
+    ['[2+3]\\frac{1}{2} = 2.5', '[2+3](1/2) = 2.5'],
+  ];
+  const links = [
+    ['[label](https://example.com)', 'label'],
+    ['[mail me](mailto:someone@example.com), [top](#top), [call](tel:+15550100)', 'mail me, top, call'],
+    ['[readme](docs/readme.md), [here](./docs/readme), [up](../notes), [root](/home)', 'readme, here, up, root'],
+    ['[site](www.example.com), [site](example.com), [page](example.com/page?x=1)', 'site, site, page'],
+    ['![a cat](cat.png) in [the folder](C:\\Users\\Jane) on [the share](\\\\server\\share)', 'a cat in the folder on the share'],
+  ];
+  for (const [before, after] of [...sums, ...links]) {
+    assert.equal(tidyForGlasses(before), after, before);
+    assert.equal(tidyForGlasses(tidyForGlasses(before)), after, `tidying twice changes nothing: ${before}`);
+    assert.equal(cleanReply({ content: before }), after, before);
+  }
+});
+
 // How far the care for paths goes, which README ("What was tested, and what was not") says in words: the
 // formula rules leave a path alone from a drive letter or \\server up to the first space. A change that makes
 // one of these lines fail changes what the README has to say.

@@ -431,7 +431,9 @@ function tidyOnce(text) {
     .replace(/^#+\s*/gm, '')                                               // headings
     .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\r?$\n?/gm, '')           // dividing lines
     .replace(/^\|?[ \t:]*---[-| \t:]*\r?$\n?/gm, '')                        // the line under a table's headings
-    .replace(/!?\[([^[\]\n]*)\]\((?:[^()\s]|\([^()\s]*\))+\)/g, '$1')       // links and pictures: their words, not the address
+    // links and pictures: their words, not the address. Only where the round brackets hold an
+    // address: [2+3](4+5) and f[x](y) are sums, and taken for a link they would lose a factor.
+    .replace(/!?\[([^[\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (all, words, address) => (LINK_ADDRESS.test(address) ? words : all))
     .replace(/\*\*\*([^*\n]+)\*\*\*/g, '$1')
     .replace(/\*\*((?:[^*\n]|\*(?!\*))+(?:\n(?:[^*\n]|\*(?!\*))+)?)\*\*/g, '$1')    // bold, also across one line break
     // *italic* only where the stars hug a word at both ends, so '2*3*4' and '* item' stay
@@ -483,6 +485,11 @@ function tidyOnce(text) {
     .replace(/(?<!\\)\\(cdot|pi|approx|leq?|geq?)(?![a-zA-Z])/g,
       besidePaths((_, c) => ({ cdot: '*', pi: 'pi', approx: '~=', le: '<=', leq: '<=', ge: '>=', geq: '>=' })[c]));
 }
+
+// What a link or a picture points to: a web or mail address, a place on the page, or a file. It
+// starts like one (https://, mailto:, www., /, ./, ../, #, C:\, \\server) or has a file or site
+// ending in it (cat.png, example.com/page). A sum in round brackets has neither.
+const LINK_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|tel:|www\.|\.{0,2}\/|#|[a-z]:[\\/]|\\\\)|\.[a-z][a-z0-9]+(?:[/?#]|$)/i;
 
 // A Windows drive path (C:\...) or network path (\\server\...) up to the first space, found
 // from left to right in one pass.
