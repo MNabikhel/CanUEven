@@ -137,6 +137,55 @@ test('the parts that fetch the program count as here only when they are', () => 
   assert.equal(partsHere(path.join(f.root, 'node_modules', 'nothing')), false, 'left out of the app parts: the launcher fetches them when the window is switched on');
 });
 
+// ---- the window's guards ----------------------------------------------------------------------
+// The window's own code (app/main.cjs) runs in a separate node with a stand-in for Electron
+// (fixtures/electron-stub.cjs), so its state never mixes with these checks. That node starts
+// the window, lets the bridge say it is ready, tries the window's doors and prints what it saw.
+test('the window gives pages no access to this computer, keeps to the bridge, and opens only web links outside', () => {
+  const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-guards-'));
+  const script = `
+    const { seen } = require('electron');
+    require(${JSON.stringify(path.join(fixtures, '..', '..', 'app', 'main.cjs'))});
+    setImmediate(() => {
+      const win = seen.windows[0], wc = win.webContents;
+      seen.forks[0].emit('message', { type: 'ready', screen: 'http://127.0.0.1:8787/k/x/panel' });
+      const tries = ['https://a.example/', 'http://a.example/', 'file:///etc/passwd', 'javascript:alert(1)'];
+      const opens = tries.map((url) => win.openHandler({ url }));
+      const openedFromLinks = seen.opened.splice(0);
+      const prevented = {};
+      for (const url of ['https://evil.example/', 'http://127.0.0.1:9999/k/x/panel', 'http://127.0.0.1:8787/k/x/settings']) {
+        let stopped = false;
+        wc.emit('will-navigate', { preventDefault: () => { stopped = true; } }, url);
+        prevented[url] = stopped;
+      }
+      const answers = ['media', 'geolocation', 'notifications'].map((p) => { let a; seen.permissionHandler(wc, p, (v) => { a = v; }); return a; });
+      console.log(JSON.stringify({ webPreferences: win.options.webPreferences, opens, openedFromLinks, openedFromNavigation: seen.opened, prevented, answers, paths: seen.paths, loaded: seen.loaded }));
+    });`;
+  const r = spawnSync(process.execPath, ['-r', path.join(fixtures, 'electron-preload.cjs'), '-e', script], {
+    encoding: 'utf8', timeout: 30000, env: { ...process.env, DATA_DIR: dataDir },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const facts = JSON.parse(r.stdout.trim().split('\n').at(-1));
+
+  const { contextIsolation, nodeIntegration, sandbox } = facts.webPreferences;
+  assert.deepEqual({ contextIsolation, nodeIntegration, sandbox }, { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    'pages in the window get no file or program access');
+  for (const answer of facts.opens) assert.deepEqual(answer, { action: 'deny' }, 'no page opens a second window');
+  assert.deepEqual(facts.openedFromLinks, ['https://a.example/'], 'only https links go to the normal browser: not http, files or scripts');
+  assert.deepEqual(facts.prevented, {
+    'https://evil.example/': true,
+    'http://127.0.0.1:9999/k/x/panel': true,
+    'http://127.0.0.1:8787/k/x/settings': false,
+  }, 'the window stays on the bridge it started');
+  assert.deepEqual(facts.openedFromNavigation, ['https://evil.example/'], 'a web page it was steered to opens in the normal browser instead');
+  assert.deepEqual(facts.answers, [false, false, false], 'camera, microphone, location and notifications are refused');
+  assert.ok(facts.loaded.includes('http://127.0.0.1:8787/k/x/panel'), 'the bridge screen was shown once it was ready');
+  assert.ok(facts.paths.length > 0, 'the window was told where to keep its data');
+  for (const p of facts.paths) assert.ok(p.startsWith(dataDir + path.sep), `the window keeps its data inside the data folder, not ${p}`);
+  assert.deepEqual(fs.readdirSync(dataDir), [], 'loading the window code writes nothing');
+});
+
 // ---- the real launcher ------------------------------------------------------------------------
 // A copy of the project with the real launcher, and a stand-in for the rest of the app, for
 // the program that draws the window, and for npm. What a start prints is what a person sees.
