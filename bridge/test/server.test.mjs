@@ -360,6 +360,32 @@ test("Home's standing notes are shown without being read out each time the scree
   assert.match(win['fw-note'].textContent, /When Windows asks about Node\.js or Electron/);
 });
 
+test('the line a screen reader hears from cannot stretch the screen into an empty page', () => {
+  // It is taken out of the flow of the page. Left to the whole window, it sits as far down as the end of the
+  // longest screen (Settings), and the window can then be scrolled past the whole app to an empty page. The
+  // part of the screen that scrolls has to hold it. Seen in Chromium; no browser runs in these checks, so
+  // this reads the rule itself.
+  const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  const main = html.match(/\n\s*main \{([^}]*)\}/);
+  assert.ok(main, 'the rule for the part of the screen that scrolls');
+  assert.match(main[1], /overflow:\s*auto/);
+  assert.match(main[1], /position:\s*relative/, 'the scrolling part holds the lines that are taken out of the flow');
+  const inMain = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+  assert.match(inMain, /class="sr-only"/, 'the line is inside the part that scrolls');
+});
+
+test('opening or reloading a screen by its name in the address leaves the menu in sight', () => {
+  // The address ends in the screen's name (#settings), and a browser scrolls to the part of the page with
+  // that name: the screen, which in a narrow window sits below the whole menu. The room asked for above
+  // each screen makes that scroll end at the very top. Seen in Chromium; this reads the rule itself.
+  const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  const screen = html.match(/\n\s*\.screen \{([^}]*)\}/);
+  assert.ok(screen, 'the rule for every screen');
+  assert.match(screen[1], /scroll-margin-top:\s*100vh/);
+  const names = [...html.matchAll(/<section class="screen" id="([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(names, ['home', 'try', 'apps', 'settings'], 'the names the address can end in are the screens themselves');
+});
+
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
   const rules = [...html.matchAll(/([^{}]*)\{[^}]*scroll-padding[\w-]*\s*:/g)].map((m) => m[1].trim().split(/\s*,\s*/));

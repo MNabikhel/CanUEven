@@ -43,11 +43,18 @@
   .rail .version { font-size: 11.5px; color: #8fa39b; padding: 8px 12px 0; }
 
   /* ---- the screens ---- */
-  main { padding: 26px 30px 34px; overflow: auto; min-width: 0; }
+  /* position: the line a screen reader hears from (#say) is taken out of the flow, and without this it is
+     placed against the whole window: far below its edge on a long screen such as Settings, so the window
+     itself could be scrolled down, past the whole app, to an empty page. */
+  main { padding: 26px 30px 34px; overflow: auto; min-width: 0; position: relative; }
   /* Keep a field reached with Tab clear of the sticky Save bar at the bottom of Settings. Only
      there: on Try it the same room would scroll the heading out of a short window as it opens. */
   main:has(#settings:not([hidden])), html:has(#settings:not([hidden])) { scroll-padding-bottom: 112px; }
-  .screen { max-width: 880px; }
+  /* scroll-margin: the address ends in the screen's name (#home), and a browser scrolls to what is named
+     there when the page is opened or loaded again. That is the screen itself: just below the top of the
+     part that scrolls, and in a narrow window below the whole menu, which was then out of sight. With
+     this much room asked for above it, the scroll ends at the very top. */
+  .screen { max-width: 880px; scroll-margin-top: 100vh; }
   h1 { font-size: 25px; line-height: 1.2; font-weight: 650; margin: 0 0 6px; letter-spacing: -0.01em; }
   h1.bad { color: var(--stop); }
   .lead { color: var(--soft); margin: 0 0 20px; max-width: 62ch; }
