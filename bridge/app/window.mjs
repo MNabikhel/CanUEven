@@ -128,7 +128,10 @@ export function fetchProgram({ dir, local, stuckMs = 60000, env = process.env, o
       if (settled) return;
       settled = true;
       clearInterval(watch);
-      for (const folder of [cache, temp]) fs.rmSync(folder, { recursive: true, force: true });
+      // A virus scanner can still be reading what just arrived: a folder left behind only takes up room.
+      for (const folder of [cache, temp]) {
+        try { fs.rmSync(folder, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch { /* removed next time */ }
+      }
       resolve(why ? { ok: false, why, lasting: !passing.has(why) } : { ok: true });
     };
     try {

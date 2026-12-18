@@ -287,6 +287,31 @@ test('installing: the new files are put in place, and what belongs to this compu
   assert.deepEqual(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }), { applied: false }, 'and it is not installed twice');
 });
 
+test('installing: a waiting folder that cannot be removed yet does not turn an installed version into "nothing was changed"', async () => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  const waiting = path.join(copy.local, 'update');
+  const rmSync = fs.rmSync;
+  fs.rmSync = (target, ...rest) => {
+    if (path.resolve(String(target)) === path.resolve(waiting)) throw Object.assign(new Error(`EBUSY: resource busy or locked, rmdir '${target}'`), { code: 'EBUSY' });
+    return rmSync(target, ...rest);
+  };
+  let done;
+  try {
+    done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts });
+  } finally { fs.rmSync = rmSync; }
+  assert.deepEqual(done, { applied: true, version: '0.5.0', from: '0.4.0' });
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+  assert.equal(JSON.parse(read(copy.local, 'installed.json')).version, '0.5.0');
+  // the folder is still there, but it no longer counts as a version waiting to be installed
+  assert.equal(fs.existsSync(path.join(waiting, 'ready.json')), false);
+  assert.deepEqual(updateState(copy.local), { ready: '', failed: null });
+  const kept = read(copy.local, 'previous/previous.json');
+  assert.deepEqual(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }), { applied: false }, 'not installed again at the next start');
+  assert.equal(read(copy.local, 'previous/previous.json'), kept, 'and the copy kept for putting things back is untouched');
+});
+
 test('installing: a file a later version no longer has is removed; a file of the owner never is', async () => {
   // 0.4.0 -> 0.5.0: no list of what 0.4.0 was made of, so nothing is removed
   reset(version('0.5.0', { 'bridge/server.mjs': null, 'bridge/server-new.mjs': '// renamed\n', 'bridge/tool.mjs': '// a tool\n' }));

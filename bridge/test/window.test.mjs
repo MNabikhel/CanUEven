@@ -132,6 +132,19 @@ test('a slow download that keeps arriving is waited for, and its progress is rep
   assert.ok(seen.length >= 2 && seen.every((bytes, i) => i === 0 || bytes > seen[i - 1]), `progress grows: ${seen}`);
 });
 
+test('a download folder that cannot be removed yet (a virus scanner still reading it) does not stop the window', async () => {
+  const f = folder();
+  const rmSync = fs.rmSync;
+  fs.rmSync = (target, ...rest) => {
+    if (String(target).endsWith('electron-cache')) throw Object.assign(new Error(`EBUSY: resource busy or locked, rmdir '${target}'`), { code: 'EBUSY' });
+    return rmSync(target, ...rest);
+  };
+  try {
+    assert.deepEqual(await fetchAs(f, 'works'), { ok: true });
+  } finally { fs.rmSync = rmSync; }
+  assert.equal(programPath(f.dir), path.join(f.dir, 'dist', 'electron'));
+});
+
 test('a full disk is not remembered as "this computer does not allow it"', async () => {
   const f = folder();
   fs.writeFileSync(path.join(f.dir, 'install.js'), "console.error('Error: ENOSPC: no space left on device, write'); process.exit(1);");

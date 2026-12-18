@@ -379,7 +379,10 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   }
 
   writeJson(path.join(localDir, 'installed.json'), { version, sha: ready.sha, files: [...now] });
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+  // The new version is in place now, so tidying up may not fail it. ready.json goes first: a folder a
+  // virus scanner still holds stays behind, but is no longer a version waiting to be installed.
+  try { fs.rmSync(path.join(dir, 'ready.json'), { force: true }); } catch { /* the folder below goes with it */ }
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch { /* it only takes up room */ }
+  try { fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true }); } catch { /* replaced at the next failure */ }
   return { applied: true, version, from: ready.from };
 }
