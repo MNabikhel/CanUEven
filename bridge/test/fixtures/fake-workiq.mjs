@@ -7,8 +7,11 @@
 //                      | asks: it asks the caller a question of its own first | crash: it stops when asked
 //                      | long: a very long answer | echo: a failure that repeats the question
 //                      | long: a very long answer | stubborn: answers, but does not stop when its input ends
+//                      | eula-rpc: the licence refusal sent as a protocol error instead (made up: version 1.0.1
+//                        does not do this, a later one might) | slow: a call is never answered
 //   FAKE_WORKIQ_LOG    a file that gets one line per call it receives, and a KEYS line if it was
-//                      handed any of CanUEven's own keys (and, in stubborn mode, a PID line at the start)
+//                      handed any of CanUEven's own keys (and, in stubborn mode, a PID line at the start),
+//                      and a CANCELLED line for each call it is told was given up
 import fs from 'node:fs';
 import readline from 'node:readline';
 
@@ -76,10 +79,16 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   }
   if (m.method === 'tools/list') return send({ jsonrpc: '2.0', id: m.id, result: { tools: TOOLS } });
   if (m.method === 'tools/call') {
+    if (MODE === 'slow') return note(`CALL ${m.params?.name} ${JSON.stringify(m.params?.arguments)}`);
+    if (MODE === 'eula-rpc' && m.params?.name !== 'accept_eula') {
+      note(`CALL ${m.params?.name} ${JSON.stringify(m.params?.arguments)}`);
+      return send({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'You must accept the EULA before using this tool. Please use the accept_eula tool to continue.' } });
+    }
     if (MODE === 'asks') send({ jsonrpc: '2.0', id: asked++, method: 'elicitation/create', params: { message: 'Share a debug link?' } });
     if (m.params?._meta?.progressToken) send({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken: m.params._meta.progressToken, progress: 1, message: 'Searching...' } });
     return send({ jsonrpc: '2.0', id: m.id, result: call(m.params?.name, m.params?.arguments) });
   }
+  if (m.method === 'notifications/cancelled') return note(`CANCELLED ${m.params?.requestId}`);
   if (m.id !== undefined && m.method) send({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: `no such method: ${m.method}` } });
   else if (m.id !== undefined && m.error) note(`REFUSED ${m.error.code}`);   // our own question was turned down, as it should be
 });

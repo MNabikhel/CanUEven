@@ -67,7 +67,13 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
       const id = nextId++, token = `p${id}`;
       const done = (settle) => (value) => { clearTimeout(timer); signal?.removeEventListener('abort', gone); waiting.delete(id); settle(value); };
       const gone = () => { write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: id } }); done(reject)(new Error('The question was cancelled.')); };
-      const timer = setTimeout(() => done(reject)(Object.assign(new Error('The Work IQ program took too long to answer.'), { slow: true })), timeoutMs);
+      // A look-up nobody waits for any more is still work (and billed to the company), so the
+      // program is told to drop it. Not the start itself: the protocol forbids cancelling that,
+      // and a program that did not start in time is stopped anyway.
+      const timer = setTimeout(() => {
+        if (method !== 'initialize') write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: id, reason: 'timed out' } });
+        done(reject)(Object.assign(new Error('The Work IQ program took too long to answer.'), { slow: true }));
+      }, timeoutMs);
       if (signal?.aborted) return gone();
       signal?.addEventListener('abort', gone, { once: true });
       waiting.set(id, { resolve: done(resolve), reject: done(reject), onNote, token });

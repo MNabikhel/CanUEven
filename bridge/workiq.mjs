@@ -135,7 +135,10 @@ export function programLookUp(program, workIq) {
     }
     const sent = name === 'ask' ? { question: String(args?.question ?? '').slice(0, 2000) } : (args ?? {});
     if (name === 'ask' && !sent.question.trim()) return NOTHING_ASKED;
-    const { text, failed } = await program.call(name, sent, options);
+    // Version 1.0.1 refuses with a failed result; a refusal sent as a protocol error is read the same way.
+    const { text, failed } = await program.call(name, sent, options).catch((e) => {
+      throw NO_LICENCE.test(e.message) ? Object.assign(new Error(LICENCE_FIRST), { stopped: true }) : e;
+    });
     if (failed) {
       if (NO_LICENCE.test(text)) throw Object.assign(new Error(LICENCE_FIRST), { stopped: true });
       throw Object.assign(new Error(`Work IQ could not answer. It said: ${text.replace(LICENCE_NOTE, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'nothing'}`), { stopped: true });
@@ -149,7 +152,10 @@ export function programLookUp(program, workIq) {
     await offered();
     const all = await program.tools();
     if (!all.some((t) => t.name === 'list_agents')) return;
-    const probe = await program.call('list_agents', {}, { timeoutMs: 120000 }).catch(() => null);   // a sign-in window may open; that is not a refusal
+    const probe = await program.call('list_agents', {}, { timeoutMs: 120000 }).catch((e) => {
+      if (NO_LICENCE.test(e.message)) throw new Error(LICENCE_FIRST);                 // the refusal, sent as a protocol error
+      return null;                                                                     // a sign-in window may open; that is not a refusal
+    });
     if (probe?.failed && NO_LICENCE.test(probe.text)) throw new Error(LICENCE_FIRST);
   }
   return { offered, call, check };

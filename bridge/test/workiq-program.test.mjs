@@ -185,6 +185,32 @@ test('a cancelled question stops waiting for a slow start, and the start goes on
   assert.equal(program.running(), false);
 });
 
+test('a call that took too long is given up, and the program is told so', async () => {
+  const { program, calls } = standIn('slow');
+  await assert.rejects(program.call('ask', { question: 'x' }, { timeoutMs: 200 }), /took too long/);
+  for (let i = 0; i < 40 && !calls().some((line) => line.startsWith('CANCELLED ')); i++) await sleep(50);
+  const cancelled = calls().filter((line) => line.startsWith('CANCELLED '));
+  assert.equal(cancelled.length, 1, calls().join('\n'));
+  assert.ok(calls().some((line) => line.startsWith('CALL ask')));
+  assert.equal(cancelled[0], 'CANCELLED 2', 'the call (after initialize, 1) is the one given up, not the start');
+  program.stop();
+});
+
+test('a start that took too long is not cancelled: the program is stopped instead', async () => {
+  const log = path.join(os.tmpdir(), `g2-fake-workiq-${process.pid}-start.log`);
+  logs.push(log);
+  // Never answers; writes down every line it is sent.
+  const listen = `require('readline').createInterface({ input: process.stdin }).on('line', (l) => require('fs').appendFileSync(${JSON.stringify(log)}, l + '\\n'))`;
+  const program = toolProgram([process.execPath, '-e', listen], { startMs: 200 });
+  programs.push(program);
+  await assert.rejects(program.tools(), /did not start in time/);
+  await sleep(200);
+  const sent = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+  assert.match(sent, /"initialize"/, 'the start was asked for');
+  assert.doesNotMatch(sent, /notifications\/cancelled/);
+  assert.equal(program.running(), false);
+});
+
 // ---- the rules, between the model and the program ------------------------------------------
 test('the model is told about "ask" only, with only a question to fill in', async () => {
   const { program } = standIn();
@@ -233,6 +259,15 @@ test('licence terms are never accepted for the person: they are told what to run
   await assert.rejects(lookUp.call('ask', { question: 'When is my next meeting?' }), (e) => e.message === LICENCE_FIRST && e.stopped === true);
   await assert.rejects(lookUp.check(), (e) => e.message === LICENCE_FIRST);
   assert.match(LICENCE_FIRST, /npx -y @microsoft\/workiq accept-eula/);
+  assert.ok(calls().every((line) => !line.includes('accept_eula')), 'accept_eula was never called');
+});
+
+test('a licence refusal sent as a protocol error is recognised the same way', async () => {
+  const { program, calls } = standIn('eula-rpc');
+  const lookUp = programLookUp(program, onlyAsk);
+  await assert.rejects(lookUp.call('ask', { question: 'When is my next meeting?' }), (e) => e.message === LICENCE_FIRST && e.stopped === true);
+  await assert.rejects(lookUp.check(), (e) => e.message === LICENCE_FIRST);
+  assert.ok(calls().some((line) => line.startsWith('CALL list_agents')), 'check() asked the program');
   assert.ok(calls().every((line) => !line.includes('accept_eula')), 'accept_eula was never called');
 });
 
