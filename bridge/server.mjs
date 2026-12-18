@@ -131,7 +131,11 @@ let history = [], lastUsed = 0;
 const inTurn = oneAtATime();
 let workIqError = '';                      // why the last question could not use Work IQ, for the status
 // the conversation leaves memory when the idle time after the last answer runs out
-const forgetting = makeForgetting(() => { history = []; workIqError = ''; });
+const forgetting = makeForgetting(forgetAll);
+// Reset, the idle time, switching Work IQ and choosing another model all forget the same
+// things: the conversation, and Work IQ's last error, which can quote the question and what
+// Work IQ found
+function forgetAll() { history = []; workIqError = ''; forgetting.stop(); }
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -152,12 +156,13 @@ function chat(text, options = {}) {
 }
 async function answer(text, { onProgress = null, cancel = null, encrypted = false }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
-  forgetting.busy();                                                      // no timer forgets the conversation while it is in use
   const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think } = cfg;   // the settings as they are when the question starts
   // Work IQ may have been switched on while this question waited its turn: the rule that
   // another device gets answers only over an encrypted connection holds now, too.
   // A caller that does not say how the question came in counts as not encrypted.
+  // Refused before the timer is touched, so the one set by the last answer still runs.
   if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', usedWorkIq: false, refused: true };
+  forgetting.busy();                                                      // no timer forgets the conversation while it is in use
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
   const talk = history;
@@ -664,9 +669,9 @@ async function applySettings(input) {
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
-  if (otherWorkIq) { history = []; workIqError = ''; forgetting.stop(); } // answers from Work IQ are not carried over, either way
+  if (otherWorkIq) forgetAll();                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
-    history = []; forgetting.stop();                                      // a new model starts a new conversation
+    forgetAll();                                                          // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
   }
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
@@ -898,7 +903,7 @@ async function api(req, res, route, query) {
     }
     return json(res, 200, h);
   }
-  if (req.method === 'POST' && route === 'reset') { history = []; forgetting.stop(); return json(res, 200, { ok: true }); }
+  if (req.method === 'POST' && route === 'reset') { forgetAll(); return json(res, 200, { ok: true }); }
   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text')) {
     // The page stops recording at 30 seconds; the bridge holds to that too, whatever page sent it.
     const body = route === 'ask-audio'

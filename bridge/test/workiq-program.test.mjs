@@ -514,6 +514,53 @@ test('the bridge: a phone question on plain Wi-Fi that waited while Work IQ was 
   assert.doesNotMatch(b.log, /next meeting|Budget review/i);
 });
 
+test('the bridge: a question refused when its turn comes does not stop the idle time from forgetting what came before', async () => {
+  reset();
+  const b = await startBridge({ FORGET_AFTER_MIN: '0.02' }, 'echo');   // 1.2 seconds
+  let letGo;
+  lm.hold = new Promise((resolve) => { letGo = resolve; });
+  const slow = ask(b.port, 'a slow question');
+  try {
+    await sleep(200);
+    const here = ask(b.port, 'When is my next meeting?');               // from this computer: answered with Work IQ
+    await sleep(100);
+    const phone = ask(b.port, 'hello', { Host: `192.168.1.20:${b.port}` });   // plain Wi-Fi: refused when its turn comes
+    await sleep(200);
+    const on = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }) });
+    assert.equal(on.status, 200, on.text);
+    letGo();
+    await slow;
+    assert.notEqual((await here).status, 200, 'Work IQ failed, and quoted the question');
+    assert.match((await phone).json.reply, /only answers over an encrypted connection/);
+  } finally { letGo(); lm.hold = null; }
+  assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /Work IQ could not answer/);
+  await sleep(2000);
+  assert.equal((await request(b.port, 'GET', 'health')).json.workIq.error, undefined, 'the idle time ran out and it was forgotten');
+});
+
+test('the bridge: Reset also forgets what Work IQ said when it failed', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
+  assert.notEqual((await ask(b.port, 'When is my next meeting?')).status, 200);
+  assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /Work IQ could not answer/);
+  assert.equal((await request(b.port, 'POST', 'reset')).status, 200);
+  const h = await request(b.port, 'GET', 'health');
+  assert.equal(h.json.workIq.error, undefined);
+  assert.doesNotMatch(h.text, /next meeting|Falcon/i);
+});
+
+test('the bridge: choosing another model also forgets what Work IQ said when it failed', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
+  assert.notEqual((await ask(b.port, 'When is my next meeting?')).status, 200);
+  assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /Work IQ could not answer/);
+  const other = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', model: 'qwen/qwen3-1.7b', workIq: true, workIqOk: true, workIqVia: 'program' }) });
+  assert.equal(other.status, 200, other.text);
+  const h = await request(b.port, 'GET', 'health');
+  assert.equal(h.json.workIq.error, undefined);
+  assert.doesNotMatch(h.text, /next meeting|Falcon/i);
+});
+
 test('the bridge: what Work IQ said when it failed is shown only on this computer', async () => {
   reset();
   const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
