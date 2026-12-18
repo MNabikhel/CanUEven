@@ -975,9 +975,13 @@ Checked only with stand-ins:
   in a path that starts with neither, a folder named like a formula sign (`pi`, `ge`,
   `times`) or starting with a bracket is still shown changed. Markdown marks such as
   `~~` are taken out of a path like anywhere else. And a formula written right after one
-  letter and a colon (`x:\(a+b\)`) is taken for a path and keeps its marks. The checks
-  show that CanUEven does what was meant with the stand-ins; whether the real programs,
-  glasses and computers answer the way the stand-ins do is still open.
+  letter and a colon (`x:\(a+b\)`) is taken for a path and keeps its marks. A link is
+  shown as its words only where its address reads like an address: one to a folder with
+  no file ending (`docs/readme`), to a name with a colon that is no usual kind of address
+  (`nas:8080`) or to one bare word is left as it was written, because a sum such as
+  `[2+3](a/b)` looks the same. The checks show that CanUEven does what was meant with
+  the stand-ins; whether the real programs, glasses and computers answer the way the
+  stand-ins do is still open.
 
 Not tested, because it needs things that weren't available:
 

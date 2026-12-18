@@ -340,6 +340,8 @@ test('square and round brackets side by side keep both factors, and a real link 
     ['[2+3](4+5) = 45', '[2+3](4+5) = 45'],
     ['f[x](y) and a[i](j) = 3', 'f[x](y) and a[i](j) = 3'],
     ['[2+3](a/b), [k](4.5), [x](a:b), [1](2)', '[2+3](a/b), [k](4.5), [x](a:b), [1](2)'],
+    // a ratio, a time or a name and a colon is no address
+    ['[r](3:4), [t](12:30), [k](abc:2), [n](data:5), [s](max:min)', '[r](3:4), [t](12:30), [k](abc:2), [n](data:5), [s](max:min)'],
     // a fraction right after a square bracket gets round brackets of its own, and stays
     ['[2+3]\\frac{1}{2} = 2.5', '[2+3](1/2) = 2.5'],
   ];
@@ -349,8 +351,20 @@ test('square and round brackets side by side keep both factors, and a real link 
     ['[readme](docs/readme.md), [here](./docs/readme), [up](../notes), [root](/home)', 'readme, here, up, root'],
     ['[site](www.example.com), [site](example.com), [page](example.com/page?x=1)', 'site, site, page'],
     ['![a cat](cat.png) in [the folder](C:\\Users\\Jane) on [the share](\\\\server\\share)', 'a cat in the folder on the share'],
+    // what a phone, a mail program or Microsoft 365 opens, written without //
+    ['[chat](msteams:/l/chat/0/0?users=a), [notes](onenote:https://example.com/n), [doc](ms-word:ofe|u|https://example.com/d)', 'chat, notes, doc'],
+    ['[mail](outlook:inbox), [text me](sms:+15550100), [call](sip:someone@example.com), [file](file:C:/notes.txt)', 'mail, text me, call, file'],
+    ['![chart](data:image/png;base64,iVBORw0KGgo=)', 'chart'],
+    // the same kinds with no file or site ending in the address, so each is known by its kind alone
+    ['[notes](onenote:#Section1), [call](sip:4711), [doc](ms-word:ofe|u|/sites/team/d), [file](file:C:/notes)', 'notes, call, doc, file'],
+    ['[ring](callto:+15550100), [chat](skype:someone?call)', 'ring, chat'],
+    // a computer by its number or as localhost, with or without a port
+    ['[router](192.168.1.1), [server](192.168.1.5:8080), [app](localhost:1234/v1), [here](localhost)', 'router, server, app, here'],
   ];
-  for (const [before, after] of [...sums, ...links]) {
+  // The price of telling a sum from a link: an address that reads like one stays as it was written.
+  // A folder with no ending reads like a/b, a name with a port like 3:4, one bare word like (y).
+  const kept = ['[readme](docs/README)', '[nas](nas:8080)', '[page](page)', '[app](myapp:open)'];
+  for (const [before, after] of [...sums, ...links, ...kept.map((k) => [k, k])]) {
     assert.equal(tidyForGlasses(before), after, before);
     assert.equal(tidyForGlasses(tidyForGlasses(before)), after, `tidying twice changes nothing: ${before}`);
     assert.equal(cleanReply({ content: before }), after, before);

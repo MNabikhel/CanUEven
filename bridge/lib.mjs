@@ -487,9 +487,13 @@ function tidyOnce(text) {
 }
 
 // What a link or a picture points to: a web or mail address, a place on the page, or a file. It
-// starts like one (https://, mailto:, www., /, ./, ../, #, C:\, \\server) or has a file or site
-// ending in it (cat.png, example.com/page). A sum in round brackets has neither.
-const LINK_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|tel:|www\.|\.{0,2}\/|#|[a-z]:[\\/]|\\\\)|\.[a-z][a-z0-9]+(?:[/?#]|$)/i;
+// starts like one (https://, mailto:, msteams:, www., /, ./, ../, #, C:\, \\server, localhost,
+// 192.168.1.5) or has a file or site ending in it (cat.png, example.com/page). A sum in round
+// brackets has neither. Without // only the kinds named here count, the ones a phone, a mail
+// program or Microsoft 365 opens: any word and a colon would take the ratio in [k](a:b) for an
+// address. A folder with no ending (docs/readme) reads like a/b and a name with a port
+// (nas:8080) like 3:4, so a link to one of those is left as it was written.
+const LINK_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:\/\/|(?:mailto|tel|sms|sip|callto|skype|msteams|onenote|outlook|ms-[a-z-]+|file):|data:[\w.+-]+\/[\w.+-]+[;,]|www\.|\.{0,2}\/|#|[a-z]:[\\/]|\\\\|(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:[/?#]|$))|\.[a-z][a-z0-9]+(?:[/?#]|$)/i;
 
 // A Windows drive path (C:\...) or network path (\\server\...) up to the first space, found
 // from left to right in one pass.
