@@ -287,8 +287,10 @@ export const WROTE_IT_OUT = 'The model tried to use Work IQ but wrote the reques
   + 'Choose another model in Settings: this one does not handle tools well.';
 
 /** The last line of every answer while Work IQ is on: whether it was looked up, or is the model's own
- *  words. Only CanUEven writes that line; one the model wrote itself is taken out first. */
-const OWN_MARK = /[（(]\s*(?:(?:not\s+)?from|来自|未使用)\s*Work\s*IQ\s*[)）]/gi;
+ *  words. Only CanUEven writes that line; one the model wrote itself is taken out first, also in
+ *  Traditional characters (the answer is already in the chosen characters here), with a full stop
+ *  or in square brackets. Only a bracketed mark is taken: words about Work IQ in a sentence stay. */
+const OWN_MARK = /[（(\[［]\s*(?:(?:not\s+)?from|来自|來自|未使用|未從|未从|没有使用|沒有使用)\s*Work\s*IQ\s*[.。]?\s*[)）\]］]/gi;
 export function withSource(reply, tools, on = Boolean(tools)) {
   if (!on) return reply;
   const own = reply.replace(OWN_MARK, '').trim() || '(empty reply)';

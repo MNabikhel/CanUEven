@@ -22,6 +22,8 @@ const serverFile = path.join(here, '..', 'server.mjs');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const LM_TOKEN = 'sk-lm-test-TOKENTOKEN-9876';
 const MEETING = 'Your next meeting is Budget review at 3:30 PM in room Maple.';
+const ZH_MEETING = '下午三点开会。';
+const ZH_OWN = '台北是首都。（来自 Work IQ）';                               // the model's own words, falsely marked as looked up
 const SECRET_QUESTION = 'when is my next meeting about the secret merger';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -32,7 +34,7 @@ const WRITTEN = '{"name": "ask", "arguments": {"question": "What\'s the date and
 const NOT_REACHED = { error: { message: "Unable to connect to remote MCP server 'workiq' at url 'http://127.0.0.1:18111/mcp'. URL resolves to a non-public address. We only allow public addresses for dynamic remote MCP connections.", type: 'mcp_connection_error', param: 'integrations' } };
 
 // ---- stand-in for LM Studio ------------------------------------------------------------
-// mode: 'ok' | 'denied' | 'token' | 'write-tool' | 'broken' | 'old' | 'written'
+// mode: 'ok' | 'denied' | 'token' | 'write-tool' | 'broken' | 'old' | 'written' | 'zh' (looks up, answers in Chinese) | 'zh-own' (answers in Chinese from its own knowledge, with a made-up mark)
 const lm = { mode: 'ok', chats: [], completions: [], auth: [], cutOff: false };
 const plugin = { type: 'plugin', plugin_id: 'mcp/workiq' };
 const fakeLm = http.createServer((req, res) => {
@@ -63,6 +65,15 @@ const fakeLm = http.createServer((req, res) => {
       : lm.mode === 'written'                                               // what a real 7B coding model did (Dec 14, 2026): the request, as text
         ? [{ type: 'chat.start', model_instance_id: asked.model }, { type: 'message.delta', content: WRITTEN },
           { type: 'chat.end', result: { model_instance_id: asked.model, output: [{ type: 'message', content: WRITTEN }], stats: {} } }]
+        : lm.mode === 'zh-own'
+          ? [{ type: 'chat.start', model_instance_id: asked.model }, { type: 'message.delta', content: ZH_OWN },
+            { type: 'chat.end', result: { model_instance_id: asked.model, output: [{ type: 'message', content: ZH_OWN }], stats: {} } }]
+          : lm.mode === 'zh'
+            ? [{ type: 'chat.start', model_instance_id: asked.model },
+              { type: 'tool_call.success', tool, arguments: args, output: found, provider_info: plugin },
+              { type: 'chat.end', result: { model_instance_id: asked.model, output: [
+                { type: 'tool_call', tool, arguments: args, output: found, provider_info: plugin }, { type: 'message', content: ZH_MEETING },
+              ], stats: {} } }]
         : [
         { type: 'chat.start', model_instance_id: asked.model },
         { type: 'reasoning.delta', content: 'This is about their calendar.' },
@@ -145,6 +156,12 @@ test('the conversation is sent as text, and only the words after a look-up count
   assert.equal(withSource('You have 2 unread emails.\n(from Work IQ)', { used: [] }), 'You have 2 unread emails.\n(not from Work IQ)', 'a line the model wrote itself does not count');
   assert.equal(withSource('（来自 Work IQ）下午三点。', { used: [] }), '下午三点。\n（未使用 Work IQ）');
   assert.equal(withSource('(from Work IQ)', { used: ['ask'] }), '(empty reply)\n(from Work IQ)');
+  // a mark the model wrote in Traditional characters, or with a full stop or square brackets, is taken out too
+  assert.equal(withSource('台北。（來自 Work IQ）', { used: [] }, true), '台北。\n（未使用 Work IQ）');
+  assert.equal(withSource('台北。（沒有使用 Work IQ）', { used: ['ask'] }, true), '台北。\n（来自 Work IQ）');
+  assert.equal(withSource('Meeting at 3. (From Work IQ.)', { used: [] }, true), 'Meeting at 3.\n(not from Work IQ)');
+  assert.equal(withSource('Meeting at 3. [from Work IQ]', { used: [] }, true), 'Meeting at 3.\n(not from Work IQ)');
+  assert.equal(withSource('I used Work IQ before.', { used: [] }, true), 'I used Work IQ before.\n(not from Work IQ)', 'words about Work IQ outside brackets stay');
 });
 
 // ---- the question, as LM Studio receives it --------------------------------------------
@@ -322,6 +339,14 @@ test('with Work IQ on: answered on this computer and over the encrypted address,
   assert.match(b.log, /WORK IQ:\s+on/);
   assert.match(b.log, /with Work IQ -> \d+ chars/);
   assert.match(b.log, /not answered: Work IQ is on/);
+});
+
+test('with Traditional characters chosen, the mark is written in them, and a made-up mark from the model is taken out', async () => {
+  const b = await startBridge({ WORK_IQ: '1', STT_CHINESE: 'traditional' });
+  reset('zh');
+  assert.equal((await ask(b.port, '下午幾點開會')).json.reply, '下午三點開會。\n（來自 Work IQ）');
+  reset('zh-own');
+  assert.equal((await ask(b.port, '台灣的首都是哪裡')).json.reply, '臺北是首都。\n（未使用 Work IQ）');
 });
 
 test('with Work IQ on and no encrypted address, Home has no code to offer and says why', async () => {
