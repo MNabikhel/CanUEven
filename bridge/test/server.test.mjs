@@ -260,6 +260,50 @@ test('when CanUEven has stopped, its screen says how to start it again', async (
   assert.doesNotMatch(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /key to this bridge/);
 });
 
+test("the screen asks again for its status only once the last answer is in, so a slow LM Studio isn't asked over and over", async () => {
+  // The screen's start section, run with a pretend clock and stand-ins that answer slowly:
+  // a health check that waits on a busy LM Studio takes about 10 s against a 6 s gap.
+  const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
+  const start = panel.slice(panel.indexOf('// ---- start'));
+  let now = 0;
+  const timers = [];
+  const later = (fn, ms) => { timers.push({ at: now + ms, fn }); };
+  const repeat = (fn, ms) => { const tick = () => { Promise.resolve().then(fn).catch(() => {}); later(tick, ms); }; later(tick, ms); };
+  const runs = { pc: 0, health: 0, apps: 0 }, busy = { pc: 0, health: 0, apps: 0 }, most = { pc: 0, health: 0, apps: 0 };
+  const slow = (name, ms, failEvery) => async () => {
+    const n = ++runs[name];
+    most[name] = Math.max(most[name], ++busy[name]);
+    await new Promise((r) => later(r, ms));
+    busy[name]--;
+    if (failEvery && n % failEvery === 0) throw new Error('drawing went wrong');   // a fault must not stop the next refresh
+  };
+  const page = { apps: { hidden: false } };
+  const AsyncFunction = (async () => {}).constructor;
+  new AsyncFunction('lens', 'go', 'location', 'refreshPc', 'refreshHealth', 'refreshApps', '$', 'watching', 'setTimeout', 'setInterval', start)(
+    () => {}, () => {}, { hash: '' }, slow('pc', 4000, 2), slow('health', 10000), slow('apps', 3000), (id) => page[id], '', later, repeat);
+  const runUntil = async (end) => {
+    for (;;) {
+      await new Promise((r) => setImmediate(r));
+      timers.sort((a, b) => a.at - b.at);
+      if (!timers.length || timers[0].at > end) break;
+      const t = timers.shift();
+      now = t.at;
+      t.fn();
+    }
+    now = end;
+  };
+  await runUntil(60000);
+  assert.deepEqual(most, { pc: 1, health: 1, apps: 1 }, 'never two of the same refresh at once');
+  assert.ok(runs.health >= 3, `health asked ${runs.health} times in a minute`);
+  assert.ok(runs.pc >= 6, `the PC's status, which failed every other time, asked ${runs.pc} times in a minute`);
+  // the Apps list is asked for only while that screen is open (or an app is being built)
+  page.apps.hidden = true;
+  await runUntil(66000);
+  const apps = runs.apps;
+  await runUntil(90000);
+  assert.equal(runs.apps, apps);
+});
+
 test("a screen reader hears the screen's notes once, when they change", () => {
   // the place they are read out from is always on the page, outside every screen that can be hidden
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');

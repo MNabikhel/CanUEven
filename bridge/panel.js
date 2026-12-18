@@ -873,6 +873,10 @@ $('update-forget').addEventListener('click', () => updateStep('forget'));
 lens('The answer appears here.');
 go(location.hash.slice(1) || 'home');
 await Promise.all([refreshPc(), refreshHealth()]);
-setInterval(refreshPc, 3000);                                  // has the phone connected? did the network change?
-setInterval(refreshHealth, 6000);                              // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
-setInterval(() => { if (!$('apps').hidden || watching) refreshApps(); }, 2500);   // builds finish in the background
+// Each refresh waits for the last one to finish: while LM Studio is busy loading a model,
+// one health check can take about 10 s, and overlapping ones would pile onto it and could
+// draw an older status over a newer one. The next one is set up even if this one failed.
+const every = (ms, fn) => { const run = async () => { try { await fn(); } catch {} finally { setTimeout(run, ms); } }; setTimeout(run, ms); };
+every(3000, refreshPc);                                        // has the phone connected? did the network change?
+every(6000, refreshHealth);                                    // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
+every(2500, async () => { if (!$('apps').hidden || watching) await refreshApps(); });   // builds finish in the background
