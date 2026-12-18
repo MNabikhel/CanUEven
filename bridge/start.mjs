@@ -33,11 +33,13 @@ const usesLmStudio = serviceOf(env) === 'lmstudio';
 process.parentPort?.on('message', (e) => { if (e.data?.type === 'quit') process.exit(0); });
 
 // ---- 1. LM Studio's server ----------------------------------------------------------
+let lmWhy = '';                                                           // why it could not be started, for the app's screen
 if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
   if (env.START_LM_STUDIO !== '0') {
     console.log("LM Studio's server isn't running. Asking LM Studio to start it...");
     const r = await startLmStudio(LLM_URL);
     console.log(r.running ? "LM Studio's server is running." : `${r.why}\nThe app will notice by itself when the server is on.`);
+    if (!r.running) lmWhy = r.why;
   } else {
     console.log(`The model server at ${LLM_URL} isn't answering yet. Start it; the app will notice by itself.`);
   }
@@ -45,7 +47,8 @@ if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
 
 // ---- 2. the bridge ------------------------------------------------------------------
 console.log('Starting the bridge and speech-to-text...');
-const { ready, loadModel } = await import('./server.mjs');
+const { ready, loadModel, noteLmStart } = await import('./server.mjs');
+if (lmWhy) noteLmStart(lmWhy);
 const { health, startPage, targets } = await ready;
 
 // ---- 4. the screen (before the model has loaded: the screen shows that it is loading) ----

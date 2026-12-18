@@ -319,16 +319,23 @@ async function roomForBuilding() {
 // chat model, when it has none. Which model is fixed in lmstudio.mjs (by this computer's
 // memory); nothing a page sends chooses it. LM Studio downloads it from its own catalogue.
 let lmFetch = null;                        // { id, name, gb, jobId, state, got, total, perSecond, error }
+// Why LM Studio's server could not be started, the last time that was tried (at start or by a
+// button), so the screen can keep saying it instead of asking again whether it is running. Kept
+// out of /health, which the phone reads too: it can quote what LM Studio's own program said.
+let lmStartWhy = '';
+export function noteLmStart(why) { lmStartWhy = why || ''; }
 async function lmStudioView() {
   const { provider } = cfg;
   if (provider.cloud) return { inUse: false };
   const seen = await provider.look();
+  if (seen.server) lmStartWhy = '';                // it is running now: the reason is out of date
   const { name, gb, state, got, total, perSecond, error } = lmFetch ?? {};
   return {
     inUse: true, ...seen, loading: Boolean(seen.model && loading === seen.model.id),
     memoryGb: Math.round(memoryHere() / 2 ** 30), wantedContext: wantedContext(env),
     suggestion: seen.server && seen.code === 'no model' ? suggestModel() : null,
     download: lmFetch ? { name, gb, state, got, total, perSecond, error } : null,
+    startWhy: seen.server ? '' : lmStartWhy,
   };
 }
 async function startLmFetch() {
@@ -548,6 +555,7 @@ async function health() {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; }   // code: "token", "no model", "model gone" or "unreachable", for the screen
+  if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) lmStartWhy = '';   // its server answered: why it could not be started is out of date
   try {
     if (sttMode === 'built-in') {
       const speech = builtInAsr(sttModel);
@@ -840,6 +848,7 @@ async function pcOnly(req, res, route, query) {
   }
   const started = await startLmStudio(cfg.llmUrl);
   if (started.running) autoLoadFailedAt = 0;
+  noteLmStart(started.running ? '' : started.why);
   if (started.running && !cfg.provider.cloud) loadModel().catch(() => {});   // the server is on now: get the model into memory too
   return json(res, 200, started);
 }

@@ -496,6 +496,34 @@ test('says so plainly when LM Studio is not running', async () => {
   } finally { b2.kill(); }
 });
 
+test("why LM Studio's server could not be started is kept for this PC's screen, not for the phone", async () => {
+  const deadPort = await freePort(), p2 = await freePort();
+  // an empty home and PATH: no LM Studio here, and a developer's own lms is never run
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-no-lms-'));
+  const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PATH: empty, HOME: empty, USERPROFILE: empty, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
+  try {
+    for (let i = 0; i < 100; i++) {
+      try { if ((await request(p2, 'GET', k('health'), { headers: onPc(p2) })).status === 200) break; } catch { /* not up yet */ }
+      await new Promise((res) => setTimeout(res, 100));
+    }
+    assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, '');
+    const started = (await request(p2, 'POST', k('start-lm-studio'), { headers: onPc(p2) })).json;
+    assert.equal(started.running, false);
+    assert.match(started.why, /Couldn't find LM Studio/);
+    // the next look still says why, so the screen does not fall back to asking whether it is running
+    assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, started.why);
+    // the reason can quote LM Studio's own program: it stays off the status the phone reads
+    const health = (await request(p2, 'GET', k('health'), { headers: asPhone(p2) })).json;
+    assert.ok(!JSON.stringify(health).includes("Couldn't find LM Studio"));
+    assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: asPhone(p2) })).status, 404);
+    // the server comes on (Home then only asks for the status), and goes off again: the old reason does not come back
+    const up = http.createServer((q, s) => { s.setHeader('Content-Type', 'application/json'); s.end(JSON.stringify({ object: 'list', data: [{ id: 'm', type: 'llm', state: 'loaded' }] })); });
+    await new Promise((res) => up.listen(deadPort, '127.0.0.1', res));
+    try { assert.equal((await request(p2, 'GET', k('health'), { headers: onPc(p2) })).json.llm.ok, true); } finally { up.closeAllConnections(); await new Promise((res) => up.close(res)); }
+    assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, '');
+  } finally { b2.kill(); fs.rmSync(empty, { recursive: true, force: true }); }
+});
+
 test('REMOTE_URL: an encrypted address for use away from the Wi-Fi is offered first; an unencrypted one is refused', async () => {
   const bad = spawnSync(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: '0', BRIDGE_TOKEN: KEY, REMOTE_URL: 'http://glasses.example.com', STT_URL: '' }, encoding: 'utf8', timeout: 20000 });
   assert.equal(bad.status, 1);

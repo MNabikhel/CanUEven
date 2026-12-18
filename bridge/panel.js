@@ -56,9 +56,11 @@ function drawStatus() {
   const h = health, cloud = h?.llm.cloud ? h.llm.provider : '';
   // the model
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
+  // LM Studio's server could not be started: say why, rather than ask again whether it is running
+  const llmError = h && !h.llm.ok && !cloud && lm?.startWhy ? lm.startWhy : h?.llm.error;
   if (!h) check('c-llm', 'bad', "The bridge isn't answering.");
   else if (noModel && fetching()) check('c-llm', 'busy', `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.`);
-  else if (!h.llm.ok) check('c-llm', 'bad', h.llm.error);
+  else if (!h.llm.ok) check('c-llm', 'bad', llmError);
   else {
     const where = cloud ? `${cloud}, over the internet` : 'LM Studio on this computer';
     const state = h.llm.loading ? 'LM Studio is loading it now, which can take a minute.'
@@ -107,7 +109,7 @@ function drawStatus() {
   head.className = '';
   if (!h) { head.textContent = "The bridge isn't answering"; head.className = 'bad'; lead.textContent = 'Close this app and start it again.'; }
   else if (noModel && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'LM Studio is downloading one. Nothing else needs doing: it is loaded when it is here.'; }
-  else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = h.llm.error; }
+  else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = llmError; }
   else if (!h.stt.ok && h.stt.loading) { head.textContent = 'Getting the speech model'; lead.textContent = h.stt.error; }
   else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
   else if (refused) { head.textContent = 'Not ready: the phone is on plain Wi-Fi'; head.className = 'bad'; lead.textContent = plainWifi; }
@@ -157,7 +159,7 @@ function drawLm() {
   const busy = Boolean(lmDoing);
   // its server
   check('lm-server', lm.server ? 'ok' : lmDoing === 'start' ? 'busy' : 'bad', lm.server ? 'Running. CanUEven starts it by itself when it is off.'
-    : lmDoing === 'start' ? "Asking LM Studio to start it..." : lmError || 'Not running. Is LM Studio installed, and has it been opened once?');
+    : lmDoing === 'start' ? "Asking LM Studio to start it..." : lmError || lm.startWhy || 'Not running. Is LM Studio installed, and has it been opened once?');
   $('lm-server-fix').hidden = lm.server;
   $('lm-start').disabled = busy;
   // the token: only when LM Studio asks for one
@@ -259,7 +261,7 @@ $('start-lm').onclick = async () => {
   b.disabled = true; b.textContent = 'Starting...';
   try {
     const r = await post('start-lm-studio');
-    if (!r.running) check('c-llm', 'bad', r.why);
+    if (!r.running) { check('c-llm', 'bad', r.why); await refreshLm(); }   // the bridge keeps the reason: the row and the lead go on showing it
     else await refreshHealth();
   } catch (e) { check('c-llm', 'bad', e.message); }
   b.disabled = false; b.textContent = "Start LM Studio's server";
