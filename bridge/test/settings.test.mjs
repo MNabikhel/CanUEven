@@ -48,12 +48,13 @@ const fakeLm = http.createServer((req, res) => {
 });
 
 // ---- stand-in for OpenAI: accepts one key ---------------------------------------------
-const cloud = { requests: [], listed: 0 };
+const cloud = { requests: [], listed: 0, down: false };
 const fakeOpenAi = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
   req.on('end', () => {
     const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (cloud.down) return out(500, { error: { message: 'The server had an error.' } });
     if (req.headers.authorization !== `Bearer ${OPENAI_KEY}`) return out(401, { error: { message: 'Incorrect API key provided.' } });
     if (req.url.startsWith('/v1/models/')) return req.url.endsWith('no-such-model') ? out(404, { error: { message: 'no such model' } }) : out(200, { id: req.url.split('/').pop() });
     if (req.url === '/v1/models') {                                       // every kind of model, as OpenAI lists them, in no useful order
@@ -293,6 +294,25 @@ test('a cloud service is only switched on with a clear yes and a key that works;
 
   // changing another setting keeps the service and the key; going back to LM Studio needs no yes
   assert.equal((await save(port, { provider: 'openai', model: '', showThinking: false })).status, 200);
+  // while OpenAI cannot be reached, a change that leaves service, key and model alone is still saved;
+  // a new model is still tried first, and refused
+  cloud.down = true;
+  try {
+    const language = await save(port, { provider: 'openai', model: '', language: 'zh' });
+    assert.equal(language.status, 200, language.text);
+    assert.equal(onDisk().STT_LANGUAGE, 'zh');
+    const newModel = await save(port, { provider: 'openai', model: 'gpt-newest' });
+    assert.equal(newModel.status, 400);
+    assert.match(newModel.json.error, /OpenAI/);
+    assert.equal(onDisk().LLM_MODEL, undefined, 'the refused model was not saved');
+    const newKey = await save(port, { provider: 'openai', model: '', apiKey: 'sk-another-key', language: 'en' });
+    assert.equal(newKey.status, 400, 'a newly typed key is still tried first');
+    assert.match(newKey.json.error, /OpenAI/);
+    assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY, 'the refused key was not saved');
+    assert.equal(onDisk().STT_LANGUAGE, 'zh');
+  } finally { cloud.down = false; }
+  assert.equal((await save(port, { provider: 'openai', model: '', language: 'en,zh' })).status, 200);
+  assert.equal(onDisk().STT_LANGUAGE, undefined);
   assert.equal((await save(port, { provider: 'lmstudio', model: '' })).json.provider, 'lmstudio');
   assert.equal((await ask(port, 'local again')).json.reply, 'Answer from google/gemma-3-1b.');
   assert.equal(onDisk().PROVIDER, undefined);

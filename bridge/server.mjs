@@ -671,9 +671,11 @@ async function applySettings(input) {
   const bad = (e) => Object.assign(new Error(e.message), { status: 400 });
   let fresh;
   try { fresh = readConfig(next); } catch (e) { throw bad(e); }
-  // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
-  if (cloud) { try { await fresh.provider.model(); } catch (e) { throw bad(e); } }
   const otherModel = fresh.provider.name !== cfg.provider.name || (next.LLM_MODEL || '') !== (env.LLM_MODEL || '');
+  // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
+  // Only when the service, its key or the model changes: a new language is saved even while the
+  // service cannot be reached.
+  if (cloud && (otherModel || cloud.keyName in changes)) { try { await fresh.provider.model(); } catch (e) { throw bad(e); } }
   // So is Work IQ, when it is switched on or something it depends on changes: does Microsoft's
   // program start and have the tool, or does LM Studio allow it?
   const otherWorkIq = JSON.stringify(fresh.workIq) !== JSON.stringify(cfg.workIq);
