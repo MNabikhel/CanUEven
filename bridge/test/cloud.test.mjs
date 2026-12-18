@@ -19,6 +19,8 @@ const KEY = 'test-key-0123456789abcdefghijklmn';
 const OPENAI_KEY = 'sk-test-openai-SECRETSECRET';
 const CLAUDE_KEY = 'sk-ant-test-SECRETSECRET';
 const settingsFile = path.join(os.tmpdir(), `g2-cloud-test-${process.pid}.env`);   // an empty one of the tests' own
+// A run that was stopped leaves its file behind, and process numbers come round again: it starts empty.
+fs.rmSync(settingsFile, { force: true });
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-cloud-test-'));            // a data folder of their own, not the app's
 const cleanEnv = withoutShellSettings({
   SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, STT_CHINESE: '', STT_LANGUAGE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',

@@ -19,6 +19,8 @@ const SECRET_QUESTION = 'what is the secret project codename';
 const settingsFile = path.join(os.tmpdir(), `g2-server-test-${process.pid}.env`);
 const sttEnvLog = path.join(os.tmpdir(), `g2-server-test-stt-env-${process.pid}.json`);   // what the speech command was given
 const internetLog = path.join(os.tmpdir(), `g2-server-test-internet-${process.pid}.txt`);  // connections the bridge tried to make off this computer
+// A run that was stopped leaves these behind, and process numbers come round again: each starts empty.
+for (const file of [settingsFile, sttEnvLog, internetLog]) fs.rmSync(file, { force: true });
 // A data folder of their own too: with none set, the bridge would keep its short-lived files in
 // this project's own folder, which on the owner's computer is the one the app uses.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-server-test-'));
@@ -603,6 +605,7 @@ test('speech: a recording left behind by a stopped bridge is removed at the next
 test('speech: when the bridge is stopped while the command is still listening, the recording and the command go too', { skip: process.platform === 'win32' && 'Windows ends a process without running its exit handlers, so this way of stopping it says nothing there' }, async () => {
   const fixture = `"${process.execPath}" "${path.join(here, 'fixtures', 'slow-stt.mjs')}"`;
   const pidFile = path.join(os.tmpdir(), `g2-slow-stt-${process.pid}.pid`);
+  fs.rmSync(pidFile, { force: true });                                    // one left by a stopped run would name another program
   const b = await ownBridge(fixture, () => {}, { SLOW_STT_PID: pidFile });
   try {
     request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() }).catch(() => { /* the bridge goes away */ });

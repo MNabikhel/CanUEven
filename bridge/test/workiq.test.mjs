@@ -283,6 +283,7 @@ const unset = { PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC
 async function startBridge(extra = {}) {
   const port = await freePort();
   const settingsFile = path.join(os.tmpdir(), `g2-workiq-test-${process.pid}-${port}.env`);
+  fs.rmSync(settingsFile, { force: true });                               // one left by a stopped run: it starts empty
   settingsFiles.push(settingsFile);
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-'));
   dataDirs.push(dataDir);

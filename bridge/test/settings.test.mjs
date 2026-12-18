@@ -534,6 +534,7 @@ test('the settings file: a setting written twice by hand is changed or removed e
 
 test('the settings file: one that cannot be read is left alone, and a missing one is made', (t) => {
   const f = path.join(os.tmpdir(), `g2-settings-unreadable-${process.pid}.env`);
+  fs.rmSync(`${f}.new`, { force: true });                                 // what a save stopped half-way in an earlier run would have left
   const before = 'PROVIDER=anthropic\nANTHROPIC_API_KEY=made-up-key-1234\nREMOTE_URL=https://example.test\n';
   fs.writeFileSync(f, before);
   const read = fs.readFileSync;
