@@ -637,6 +637,18 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
     for (const t0 = Date.now(); !/Model server: /.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 10000, `no line about the model server:\n${said}`);
     assert.match(said, /Model server: .*LM Studio is starting its server\. This can take a minute/);
     assert.doesNotMatch(said, /Model server: .*NOT READY/);
+    // a question asked meanwhile is told the same, not to press a button
+    const asked = await new Promise((resolve, reject) => {
+      const r = http.request({ host: '127.0.0.1', port: bridgePort, path: `/k/${KEY}/ask-text`, method: 'POST', headers: { Host: `localhost:${bridgePort}`, 'Content-Type': 'application/json' } }, (res) => {
+        let body = '';
+        res.on('data', (d) => { body += d; });
+        res.on('end', () => resolve(JSON.parse(body)));
+      });
+      r.on('error', reject);
+      r.end(JSON.stringify({ text: 'hello' }));
+    });
+    assert.match(asked.error, /LM Studio is starting its server.*Ask again in a moment\./);
+    assert.doesNotMatch(asked.error, /Press Start/);
   } finally {
     stopGroup(child);
     fs.rmSync(home, { recursive: true, force: true });

@@ -515,7 +515,10 @@ setInterval(async () => {
   const ready = now?.ok && !now.workIq?.needsEncryption;
   if (ready) st('Ready.', 'ready');
   const was = $('lens').textContent;
-  if (!was.startsWith('Not ready: ')) return;  // an answer or a problem from a question stays in view
+  // a question asked while LM Studio was starting got that as its answer: "ready" may take its
+  // place once LM Studio is on, and nothing else does
+  const askedTooSoon = ready && was.startsWith('LM Studio is starting its server');
+  if (!was.startsWith('Not ready: ') && !askedTooSoon) return;  // an answer or a problem from a question stays in view
   const why = !now ? "Can't reach the computer." : now.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
     : !now.llm.ok ? now.llm.error : now.stt.error;
   const text = ready ? (glasses ? `${readyText()}\nTap to talk.` : readyText()) : now?.ok ? why : `Not ready: ${why}`;

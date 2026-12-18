@@ -926,7 +926,7 @@ async function api(req, res, route, query) {
     // CanUEven is starting LM Studio's server (the bridge answers before it is done): the
     // phone and the glasses say so, rather than ask for a button the computer says not to press
     if (!h.llm.cloud && h.llm.code === 'unreachable' && lmStudioStarting(cfg.llmUrl)) {
-      h.llm.error = 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.';
+      h.llm.error = LM_STARTING;
       h.llm.starting = true;
     }
     if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
@@ -986,7 +986,13 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted }).catch(fromQuestion);
+    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted }).catch((e) => {
+      // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
+      // does, rather than ask for a button the computer's screen says not to press (a new error:
+      // a model load that failed the same way can share this one, and keeps its own words)
+      if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(`${LM_STARTING} Ask again in a moment.`), { code: e.code });
+      return fromQuestion(e);
+    });
     if (refusedLater) {                                                   // Work IQ was switched on while the question waited
       log('a question was not answered: Work IQ is on, and it did not arrive over an encrypted connection');
       return finish({ heard: text, reply: NEEDS_ENCRYPTION });
@@ -996,6 +1002,9 @@ async function api(req, res, route, query) {
   }
   notFound(res);
 }
+
+/** What the phone and the glasses say while CanUEven is starting LM Studio's server. */
+const LM_STARTING = 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.';
 
 /** Marks an error from answering a question, so the window does not print what it says. */
 const fromQuestion = (e) => { throw Object.assign(e, { question: true }); };

@@ -106,7 +106,10 @@ globalThis.fetch = async (route, init = {}) => {
     else if (opts.healthDelayMs) await wait(opts.healthDelayMs);
     if (opts.healthBroken) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
     // the computer is still starting LM Studio for the first few asks, and ready after them
-    if (record.fetches.filter((f) => f.route === 'health').length <= (opts.healthStartingFor ?? 0)) {
+    // (or, with startingUntilAsked, until a question has been sent)
+    const starting = opts.startingUntilAsked ? !record.fetches.some((f) => f.route.startsWith('ask'))
+      : record.fetches.filter((f) => f.route === 'health').length <= (opts.healthStartingFor ?? 0);
+    if (starting) {
       return json({ ok: false, llm: { ok: false, code: 'unreachable', starting: true, error: STARTING_LM }, stt: { ok: true }, workIq: { on: false } });
     }
     // or the start did not work out: the computer then says something else
@@ -375,6 +378,32 @@ test('glasses: when LM Studio comes on and Work IQ turns this connection away, t
   assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, why]);
   assert.equal(r.elements.st.textContent, why);
   assert.equal(r.fetches.filter((f) => f.route === 'health').length, 2, 'it stops asking once the computer answers');
+});
+
+const askedTooSoon = `${STARTING_LM} Ask again in a moment.`;
+const askWhileStarting = async (page) => {
+  await page.until('not ready', () => page.drawn().length === 1);
+  page.tap();
+  await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+  page.audio([1, 2, 3]);
+  page.tap();
+  await page.until('the problem', () => page.drawn().some((t) => t.endsWith('Tap to try again.')));
+  await page.wait(150);                                     // several more turns of the re-check
+};
+
+test('glasses: a question asked while LM Studio is starting says so, and "ready" takes its place by itself once LM Studio is on', async () => {
+  const r = await runPage({ startingUntilAsked: true, recheckMs: 20, askError: askedTooSoon, steps: askWhileStarting });
+  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, 'Listening...\nTap to send.', 'Thinking...', `${askedTooSoon}\nTap to try again.`,
+    'Local AI ready.\nTap to talk.'], 'drawn once each, nothing drawn again');
+  assert.equal(r.elements.st.textContent, 'Ready.');
+});
+
+test('glasses: the re-check leaves any other problem from a question in view, and draws nothing over "starting" while LM Studio is still starting', async () => {
+  const other = await runPage({ startingUntilAsked: true, recheckMs: 20, askError: 'The model server stopped in the middle of its reply.', steps: askWhileStarting });
+  assert.equal(drawn(other).at(-1), 'The model server stopped in the middle of its reply.\nTap to try again.');
+  const still = await runPage({ healthStartingFor: 1000, recheckMs: 20, askError: askedTooSoon, steps: askWhileStarting });
+  assert.equal(drawn(still).at(-1), `${askedTooSoon}\nTap to try again.`);
+  assert.equal(drawn(still).length, 4, 'nothing drawn again');
 });
 
 test('glasses: tap, speak, tap sends what was heard once and shows the answer, with the microphone on and then off', async () => {
