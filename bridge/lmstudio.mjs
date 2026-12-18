@@ -48,11 +48,15 @@ function run(file, args, timeoutMs) {
   return new Promise((resolve) => {
     let out = '', child;
     // lms needs none of CanUEven's keys or the bridge key
-    try { child = spawn(file, args, { windowsHide: true, timeout: timeoutMs, env: withoutSecrets(process.env) }); } catch (e) { return resolve({ missing: e.code === 'ENOENT', out: e.message }); }
+    // A spawn error is kept as a kind, not as its message: that holds a file path and an error code.
+    // EACCES or EPERM is this computer refusing to run lms, for example a security setting.
+    const failed = (e) => resolve({ missing: e.code === 'ENOENT', spawnFailed: true, blocked: e.code === 'EACCES' || e.code === 'EPERM', out: '' });
+    try { child = spawn(file, args, { windowsHide: true, timeout: timeoutMs, env: withoutSecrets(process.env) }); } catch (e) { return failed(e); }
     child.stdout?.on('data', (d) => { out += d; });
     child.stderr?.on('data', (d) => { out += d; });
-    child.on('error', (e) => resolve({ missing: e.code === 'ENOENT', out: e.message }));
-    child.on('close', (code) => resolve({ ok: code === 0, out }));
+    child.on('error', failed);
+    // no exit code but a signal: the time ran out and Node stopped lms
+    child.on('close', (code, signal) => resolve({ ok: code === 0, timedOut: code === null && Boolean(signal), out }));
   });
 }
 
@@ -61,15 +65,15 @@ function run(file, args, timeoutMs) {
  *  The bridge asks while it starts, and the Settings button can ask at the same time: a second
  *  request for the same server waits for the start already under way instead of running lms twice. */
 let starting = null;                                                      // { llmUrl, promise } while lms is being asked
-export function startLmStudio(llmUrl) {
+export function startLmStudio(llmUrl, { waitMs = 90000 } = {}) {
   if (starting?.llmUrl === llmUrl) return starting.promise;
-  const promise = startOnce(llmUrl).finally(() => { if (starting?.promise === promise) starting = null; });
+  const promise = startOnce(llmUrl, waitMs).finally(() => { if (starting?.promise === promise) starting = null; });
   starting = { llmUrl, promise };
   return promise;
 }
 /** Whether LM Studio is being asked to start the server at llmUrl right now. */
 export const lmStudioStarting = (llmUrl) => starting?.llmUrl === llmUrl;
-async function startOnce(llmUrl) {
+async function startOnce(llmUrl, waitMs) {
   if (await serverAnswers(llmUrl)) return { running: true };
   const u = new URL(llmUrl);
   if (!['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) || !isLocalUrl(llmUrl)) {
@@ -79,13 +83,17 @@ async function startOnce(llmUrl) {
   let result = { missing: true };
   for (const lms of [path.join(os.homedir(), '.lmstudio', 'bin', exe), exe]) {
     if (path.isAbsolute(lms) && !fs.existsSync(lms)) continue;
-    result = await run(lms, ['server', 'start', '--port', String(u.port || 80)], 90000);
+    result = await run(lms, ['server', 'start', '--port', String(u.port || 80)], waitMs);
     if (!result.missing) break;                                           // not installed there: try the next place
   }
   for (let i = 0; result.ok && i < 20 && !(await serverAnswers(llmUrl)); i++) await sleep(500);
   if (await serverAnswers(llmUrl)) return { running: true };
   const how = 'Open LM Studio, go to the Developer tab and switch the server on.';
   if (result.missing) return { running: false, why: `Couldn't find LM Studio on this computer. Install it from lmstudio.ai and open it once. ${how} Or use OpenAI or Anthropic with your own key: choose it in Settings.` };
-  const said = String(result.out || '').trim().split('\n').pop().slice(0, 200);
+  // lms launches LM Studio on its own, so LM Studio can still be starting after lms was stopped
+  if (result.timedOut) return { running: false, why: 'LM Studio is taking a long time to start its server, and may still be starting. Wait a minute. If it does not start, open LM Studio, go to the Developer tab and switch the server on.' };
+  if (result.blocked) return { running: false, why: "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on." };
+  if (result.spawnFailed) return { running: false, why: "CanUEven could not run LM Studio's command-line tool. Open LM Studio yourself, go to the Developer tab and switch the server on." };
+  const said = String(result.out || '').trim().split('\n').pop().slice(0, 200).replace(/\.$/, '');   // no "found.)."
   return { running: false, why: `LM Studio didn't start its server${said ? ` (it said: ${said})` : ''}. ${how}` };
 }

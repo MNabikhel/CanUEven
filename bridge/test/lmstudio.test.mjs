@@ -400,9 +400,9 @@ function lmsStandIn(file, argsFile, { said = '', code = 0 } = {}) {
 /** startLmStudio(url) in a node of its own, with `home` as the home folder and only `pathDirs`
  *  on PATH. It exits as soon as it has the answer: a failed start can leave lms's 90-second
  *  timer behind, which would otherwise keep that node alive. */
-function startInChild(url, home, pathDirs) {
+function startInChild(url, home, pathDirs, waitMs) {
   const child = spawn(process.execPath, ['--input-type=module', '-e',
-    `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = JSON.stringify(await startLmStudio(process.argv[1])); process.stdout.write(r + '\\n', () => process.exit(0));`, url], {
+    `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = JSON.stringify(await startLmStudio(process.argv[1]${waitMs ? `, { waitMs: ${waitMs} }` : ''})); process.stdout.write(r + '\\n', () => process.exit(0));`, url], {
     env: { HOME: home, PATH: pathDirs.join(path.delimiter) },
   });
   let out = '';
@@ -484,6 +484,38 @@ test("the button that starts LM Studio's server: each answer, and the lms it ask
     got = await startInChild(`http://127.0.0.1:${closed}/v1`, folder('home6'), [emptyPath, onPath]);
     assert.equal(fs.readFileSync(args, 'utf8').trim(), `server start --port ${closed}`);
     assert.match(got.why, /it said: Error: LM Studio is not running/);
+
+    // 7. lms is still busy when its time is up: say that LM Studio may still be starting,
+    //    not lms's progress line as if it were a complaint. ("exec" so that stopping the stand-in
+    //    also ends the sleep that holds its output open; its full path, as PATH is empty here.)
+    home = folder('home7');
+    fs.mkdirSync(path.join(home, '.lmstudio', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.lmstudio', 'bin', 'lms'), '#!/bin/sh\necho "Starting local model service..."\nexec /bin/sleep 30\n', { mode: 0o755 });
+    got = await startInChild(`http://127.0.0.1:${await freePort()}/v1`, home, [emptyPath], 500);
+    assert.equal(got.running, false);
+    assert.match(got.why, /taking a long time to start its server/);
+    assert.ok(!got.why.includes('Starting local model service'), got.why);
+
+    // 8. A last line that ends in a full stop is quoted without it.
+    home = folder('home8');
+    lmsStandIn(path.join(home, '.lmstudio', 'bin', 'lms'), path.join(top, 'args8'), { said: 'Error: not found.', code: 1 });
+    got = await startInChild(`http://127.0.0.1:${await freePort()}/v1`, home, [emptyPath]);
+    assert.ok(got.why.includes('(it said: Error: not found)'), got.why);
+    assert.ok(!got.why.includes('.).'), got.why);
+
+    // 9. This computer will not run lms (here: a file that may not be run): say so in plain
+    //    words, without its path or error code, and try no other lms.
+    home = folder('home9');
+    fs.mkdirSync(path.join(home, '.lmstudio', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.lmstudio', 'bin', 'lms'), '#!/bin/sh\nexit 0\n', { mode: 0o644 });
+    const otherLms = folder('other-lms');
+    args = path.join(top, 'args9');
+    lmsStandIn(path.join(otherLms, 'lms'), args);
+    got = await startInChild(`http://127.0.0.1:${await freePort()}/v1`, home, [emptyPath, otherLms]);
+    assert.equal(got.running, false);
+    assert.match(got.why, /did not let CanUEven run LM Studio's command-line tool/);
+    assert.ok(!got.why.includes(home) && !got.why.includes('EACCES'), got.why);
+    assert.equal(fs.existsSync(args), false, 'no other lms is tried');
   } finally {
     for (const s of servers) s.close();
     fs.rmSync(top, { recursive: true, force: true });
@@ -562,6 +594,39 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
     assert.equal(view.server, false);
     assert.equal(view.starting, true);
     assert.match(view.startWhy, /LM Studio is starting its server/);
+    // and so does this window, rather than "NOT READY" and a button to press
+    for (const t0 = Date.now(); !/Model server: /.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 10000, `no line about the model server:\n${said}`);
+    assert.match(said, /Model server: .*LM Studio is starting its server\. This can take a minute/);
+    assert.doesNotMatch(said, /Model server: .*NOT READY/);
+  } finally {
+    stopGroup(child);
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("with START_LM_STUDIO=0 the window still says the model server is not ready", { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-off-'));
+  const starts = path.join(home, 'starts');
+  slowLms(home, starts);
+  const bridgePort = await freePort(), closed = await freePort();
+  let said = '';
+  const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], {
+    env: {
+      ...process.env, HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
+      PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '0',
+      PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: undefined, OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '',
+      OWN_WINDOW: undefined, APP_WINDOW: undefined, WORK_IQ: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
+      LLM_URL: `http://127.0.0.1:${closed}/v1`, STT_URL: '', STT_CMD: 'x',
+    },
+    detached: true,
+  });
+  child.stdout.on('data', (d) => { said += d; });
+  child.stderr.on('data', (d) => { said += d; });
+  try {
+    for (const t0 = Date.now(); !/Model server: /.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 10000, `no line about the model server:\n${said}`);
+    assert.match(said, /Model server: .*NOT READY/);
+    assert.doesNotMatch(said, /LM Studio is starting its server/);
+    assert.equal(fs.existsSync(starts), false, 'lms is not run');
   } finally {
     stopGroup(child);
     fs.rmSync(home, { recursive: true, force: true });
