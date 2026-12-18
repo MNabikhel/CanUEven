@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settingsChanges, settingsView, saveSettings, readSettings } from '../settings.mjs';
+import { settingsChanges, settingsView, saveSettings, readSettings, withoutSecrets } from '../settings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -324,6 +324,16 @@ test('a speech server is told the language only when one is set, and Chinese com
   const zh = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/v1`, STT_CMD: '', STT_LANGUAGE: 'zh', STT_CHINESE: 'traditional' });
   assert.equal((await speak(zh)).json.heard, '月亮離地球有多遠');
   assert.match(stt.bodies.at(-1), /name="language"\r\n\r\nzh/);
+});
+
+test("the programs CanUEven starts get its environment without its keys and the bridge key", () => {
+  const env = {
+    PATH: '/usr/bin', HOME: '/home/someone', LMS_HOME: 'x', BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1',
+    OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', MY_STT_API_KEY_NOTE: 'kept',
+  };
+  const copy = { ...env };
+  assert.deepEqual(withoutSecrets(env), { PATH: '/usr/bin', HOME: '/home/someone', LMS_HOME: 'x', MY_STT_API_KEY_NOTE: 'kept' });
+  assert.deepEqual(env, copy, 'what it is given is not changed');
 });
 
 test('the settings file: other lines are kept, a setting can be removed, values with spaces survive', () => {

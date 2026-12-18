@@ -33,7 +33,7 @@ import {
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
-import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
+import { dataPaths, loadSettings, withoutSecrets, saveSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
 import { startLmStudio, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
@@ -440,7 +440,7 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
   const f = path.join(paths.temp, `g2-${crypto.randomBytes(8).toString('hex')}.wav`);
   fs.writeFileSync(f, wav, { mode: 0o600 });
   const [cmd, ...args] = parseCommand(sttCmd);
-  const heard = await new Promise((res, rej) => execFile(cmd, [...args, f], { timeout: 60000 }, (e, out) => {
+  const heard = await new Promise((res, rej) => execFile(cmd, [...args, f], { timeout: 60000, env: withoutSecrets(process.env) }, (e, out) => {
     fs.rmSync(f, { force: true });                                        // the recording never stays on disk
     e ? rej(new Error(`The speech-to-text command failed: ${e.message.split('\n')[0]}`)) : res(out);
   }));
@@ -586,8 +586,9 @@ function openSimulator() {
   if (simulator) return { already: true };
   const program = simulatorProgram();
   if (!program) throw Object.assign(new Error('The simulator is not installed for this kind of computer.'), { status: 400 });
-  // a fixed command: the simulator, pointed at this bridge (SIMULATOR_ARGS is for the automated tests)
-  const child = spawn(program, [appPage, ...parseCommand(env.SIMULATOR_ARGS || '')], { stdio: 'ignore' });
+  // a fixed command: the simulator, pointed at this bridge (SIMULATOR_ARGS is for the automated tests),
+  // started without the cloud keys and the bridge key in its environment
+  const child = spawn(program, [appPage, ...parseCommand(env.SIMULATOR_ARGS || '')], { stdio: 'ignore', env: withoutSecrets(process.env) });
   child.on('error', () => { if (simulator === child) simulator = null; });
   child.on('exit', () => { if (simulator === child) simulator = null; });
   simulator = child;

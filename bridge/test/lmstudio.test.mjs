@@ -11,7 +11,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SUGGESTIONS, suggestModel, wantedContext, CONTEXT } from '../lmstudio.mjs';
 import { fitsMemory, modelFacts, contextsToTry, pickModel } from '../lib.mjs';
 import { NOTE_NAME, rememberNoWindow } from '../app/window.mjs';
@@ -333,4 +333,28 @@ test('the window of its own is a choice in Settings, and asking again clears the
   now = (await save({ ownWindow: false })).json.window;
   assert.equal(now.on, false);
   assert.equal(saved().OWN_WINDOW, '0');
+});
+
+// ---- lms, started without CanUEven's keys ----------------------------------------------------
+test("lms is started without CanUEven's keys or the bridge key", { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-'));
+  try {
+    const log = path.join(home, 'env.json');
+    fs.mkdirSync(path.join(home, '.lmstudio', 'bin'), { recursive: true });
+    const lms = path.join(home, '.lmstudio', 'bin', 'lms');                 // writes down the names it was given, then fails
+    fs.writeFileSync(lms, `#!/bin/sh\n"${process.execPath}" -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify(Object.keys(process.env)))' "${log}"\nexit 1\n`, { mode: 0o755 });
+    const closed = await freePort();                                         // nothing answers there, so lms is tried
+    const child = spawn(process.execPath, ['--input-type=module', '-e',
+      `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); console.log(JSON.stringify(await startLmStudio('http://127.0.0.1:${closed}/v1')));`], {
+      env: { ...process.env, HOME: home, BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', LMS_TEST_NOTE: 'kept' },
+    });
+    let said = '';
+    child.stdout.on('data', (d) => { said += d; });
+    child.stderr.on('data', (d) => { said += d; });
+    await new Promise((r) => child.on('close', r));
+    assert.match(said, /LM Studio didn't start its server/, said);
+    const names = JSON.parse(fs.readFileSync(log, 'utf8'));
+    assert.ok(names.includes('LMS_TEST_NOTE'), 'the rest of the environment is still passed on');
+    for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });

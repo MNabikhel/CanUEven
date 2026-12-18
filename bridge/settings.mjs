@@ -21,6 +21,16 @@ export function dataPaths(here, env = process.env) {
   };
 }
 
+// CanUEven's own secrets: the keys and the bridge key are loaded into its environment, and
+// would otherwise reach every program it starts.
+const KEPT_BACK = /^(BRIDGE_TOKEN|LLM_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|STT_API_KEY)$/;
+
+/** A copy of the environment without CanUEven's own secrets, for the programs it starts
+ *  (the Work IQ program, the simulator, a speech command, LM Studio's lms). */
+export function withoutSecrets(env = process.env) {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !KEPT_BACK.test(name)));
+}
+
 /** Load the settings file into the environment, without replacing what is already set there. */
 export function loadSettings(file) {
   try { process.loadEnvFile(file); } catch { /* no settings saved yet: use the defaults */ }

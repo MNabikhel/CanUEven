@@ -6,9 +6,7 @@
 // said is ever put on its command line: questions go to it as data, on standard input.
 import { spawn } from 'node:child_process';
 import readline from 'node:readline';
-
-// CanUEven's own secrets are not handed to the program it starts.
-const KEPT_BACK = /^(BRIDGE_TOKEN|LLM_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|STT_API_KEY)$/;
+import { withoutSecrets } from './settings.mjs';
 
 /** command: [program, ...arguments]. Nothing is started until the first use.
  *  Returns { tools(), call(name, args, { timeoutMs, signal, onNote }), stop(), running() }. */
@@ -56,7 +54,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
     if (starting) return starting;
     starting = (async () => {
       const [program, ...args] = command;
-      const clean = Object.fromEntries(Object.entries(env).filter(([name]) => !KEPT_BACK.test(name)));
+      const clean = withoutSecrets(env);                                  // CanUEven's own secrets are not handed to it
       // Windows starts "npx" and other .cmd files only through its command shell. The line is fixed text from the settings.
       const viaShell = process.platform === 'win32' && !/\.exe$/i.test(program);
       let proc;

@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { isLocalUrl } from './lib.mjs';
+import { withoutSecrets } from './settings.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -46,7 +47,8 @@ export async function serverAnswers(llmUrl) {
 function run(file, args, timeoutMs) {
   return new Promise((resolve) => {
     let out = '', child;
-    try { child = spawn(file, args, { windowsHide: true, timeout: timeoutMs }); } catch (e) { return resolve({ missing: e.code === 'ENOENT', out: e.message }); }
+    // lms needs none of CanUEven's keys or the bridge key
+    try { child = spawn(file, args, { windowsHide: true, timeout: timeoutMs, env: withoutSecrets(process.env) }); } catch (e) { return resolve({ missing: e.code === 'ENOENT', out: e.message }); }
     child.stdout?.on('data', (d) => { out += d; });
     child.stderr?.on('data', (d) => { out += d; });
     child.on('error', (e) => resolve({ missing: e.code === 'ENOENT', out: e.message }));

@@ -16,6 +16,7 @@ const SECRET_QUESTION = 'what is the secret project codename';
 // The bridge also reads a settings file. The tests give it an empty one of their own, so a
 // tester's own settings can't change what is tested and the tests can't change theirs.
 const settingsFile = path.join(os.tmpdir(), `g2-server-test-${process.pid}.env`);
+const sttEnvLog = path.join(os.tmpdir(), `g2-server-test-stt-env-${process.pid}.json`);   // what the speech command was given
 const cleanEnv = { ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' };
 
 // ---- fake LM Studio -----------------------------------------------------------------
@@ -87,6 +88,7 @@ before(async () => {
       ...cleanEnv, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '', ALLOW_REMOTE: '',
       LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: '', LLM_API_KEY: '', STT_URL: '',
       STT_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-stt.mjs')}"`,
+      FAKE_STT_ENV_LOG: sttEnvLog, STT_API_KEY: 'made-up-stt-key-1234',
     },
   });
   bridge.stdout.on('data', (d) => { bridgeLog += d; });
@@ -97,7 +99,7 @@ before(async () => {
   }
   throw new Error('bridge did not start:\n' + bridgeLog);
 });
-after(() => { bridge?.kill(); fake.close(); fs.rmSync(settingsFile, { force: true }); });
+after(() => { bridge?.kill(); fake.close(); fs.rmSync(settingsFile, { force: true }); fs.rmSync(sttEnvLog, { force: true }); });
 
 test('another device gets nothing without the bridge key', async () => {
   for (const p of ['/', '/health', '/sdk.js', '/ask-text', '/k/wrong-key/', '/k/wrong-key/health', `/k/${KEY.slice(0, -1)}/`]) {
@@ -245,6 +247,18 @@ test('speech: silence is not sent to the model; speech is transcribed and answer
   const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: tone });
   assert.deepEqual(r.json, { heard: 'what is two plus two', reply: 'Four.' });
   assert.equal(lm.requests.at(-1).messages.at(-1).content, 'what is two plus two');
+});
+
+test("speech: the speech command is started without CanUEven's keys or the bridge key", async () => {
+  fs.rmSync(sttEnvLog, { force: true });
+  const tone = Buffer.alloc(64000);
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: tone });
+  assert.equal(r.json.heard, 'what is two plus two');
+  const names = JSON.parse(fs.readFileSync(sttEnvLog, 'utf8'));
+  assert.ok(names.includes('FAKE_STT_ENV_LOG'), 'the rest of the environment is still passed on');
+  for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
 test('an over-long recording is refused', async () => {
