@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SUGGESTIONS, suggestModel, wantedContext, CONTEXT } from '../lmstudio.mjs';
 import { fitsMemory, modelFacts, contextsToTry, pickModel } from '../lib.mjs';
-import { NOTE_NAME, rememberNoWindow } from '../app/window.mjs';
+import { NOTE_NAME, rememberNoWindow, programOnDisk, windowNodeProblem } from '../app/window.mjs';
 import { readSettings } from '../settings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -405,7 +405,14 @@ test('the window of its own is a choice in Settings, and asking again clears the
   assert.equal(saved().OWN_WINDOW, '1');
   now = (await save({ ownWindow: true })).json.window;                   // ticked again: that is asking for another try
   assert.equal(fs.existsSync(note), false);
-  assert.deepEqual({ on: now.on, problem: now.problem }, { on: true, problem: '' });
+  assert.equal(now.on, true);
+  // The old note is gone. On a Node.js too old to fetch the window (CanUEven itself accepts older
+  // ones), the bridge says that instead, worked out here the way the bridge does it.
+  const bridgeDir = path.join(here, '..');
+  const tooOld = programOnDisk(path.join(bridgeDir, 'node_modules', 'electron')) ? '' : windowNodeProblem({ base: bridgeDir });
+  if (tooOld) assert.ok(now.problem.startsWith(`${tooOld}. `), now.problem);
+  else assert.equal(now.problem, '');
+  assert.doesNotMatch(now.problem, /403|2026-12-17/, 'not the reason that was noted before');
 
   now = (await save({ ownWindow: false })).json.window;
   assert.equal(now.on, false);
