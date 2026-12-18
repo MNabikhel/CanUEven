@@ -438,14 +438,16 @@ function tidyOnce(text) {
     .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,;:!?]|$)/gm, '$1$2')
     .replace(/~~([^~\n]+)~~/g, '$1')
     .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => row.split('|').map((c) => c.trim()).filter(Boolean).join(', '))
-    .replace(/(?<!\\)\\[()[\]]/g, '')                                      // formula marks \( \) \[ \]
-    .replace(/\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g, '$1')    // $...$ only around a formula, not prices
+    // No formula rule, from here on, touches a Windows drive path (C:\photos\left.jpg,
+    // C:\pi\notes, C:\Music\[Live]) or network path (\\srv\share\text{a}, \\srv\C$\pi), from its
+    // start up to the first space: a path and a formula cannot be told apart by the backslash
+    // itself, so these are found first and left as they are. A path with a space in a folder
+    // name is only looked after up to that space.
+    .replace(/(?<!\\)\\[()[\]]/g, besidePaths(() => ''))                   // formula marks \( \) \[ \]
+    .replace(/\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g,
+      besidePaths((_, formula) => formula))                                // $...$ only around a formula, not prices
     // The wrappers around words and brackets go before fractions, so \frac{\text{km}}{\text{h}}
-    // has plain parts. No rule from here on touches a Windows drive path (C:\photos\left.jpg,
-    // C:\pi\notes) or network path (\\srv\share\text{a}), from its start up to the first space:
-    // a path and a formula cannot be told apart by the backslash itself, so these are found first
-    // and left as they are. A path with a space in a folder name is only looked after up to that
-    // space.
+    // has plain parts.
     // - a small space (\, \; \: \! and backslash-space) right before one of the formula
     //   commands tidied here (\text{, \frac{, \times, \pi and the like), as in 5\,\text{m}.
     //   Several in a row give one space; \! alone gives none. A path can have a backslash

@@ -914,12 +914,12 @@ Checked only with stand-ins:
   the microphone no longer turns on by itself and always goes off 30 seconds after it is
   asked for, a slow answer is no longer called a Wi-Fi problem, a long answer keeps its
   Work IQ line, an answer cut off by the length limit ends in "...", formulas keep their
-  meaning (6/(2+1), 2 x 3) while a Windows file path (`C:\...` or `\\server\...`) stays
-  as it was written up to its first space, answers come in the Chinese characters chosen
-  in Settings, the Enter that picks Chinese characters no longer sends the question, a
-  typed question waits while the microphone is starting or on, the glasses say what to
-  do when no answer comes and when LM Studio is still starting, and a screen reader
-  reads the answer out. Speech: plain words when the speech model, a speech
+  meaning (6/(2+1), 2 x 3) while the formula rules leave a Windows file path (`C:\...` or
+  `\\server\...`) as it was written up to its first space, answers come in the Chinese
+  characters chosen in Settings, the Enter that picks Chinese characters no longer sends
+  the question, a typed question waits while the microphone is starting or on, the
+  glasses say what to do when no answer comes and when LM Studio is still starting, and
+  a screen reader reads the answer out. Speech: plain words when the speech model, a speech
   server or a speech command fails, recordings over 30 seconds are refused, room noise
   is less often taken for a question, and a recording no longer stays on the disk when
   CanUEven is closed while it is being turned into text. The app's screens: the app
@@ -959,7 +959,8 @@ Checked only with stand-ins:
   hides the menu. Try it still moves down to its question box when it opens, and in a
   narrow, short window that puts the menu and the heading above the top edge. The
   tidying of answers was compared on generated text: in 300,000 sentences that mix
-  formulas with Windows paths that have no space in them, no path was changed.
+  formulas with Windows paths that have no space in them (folders named like formula
+  signs or starting with a bracket, and shares such as `C$`), no path was changed.
 - **What that does not show, for Dec 18.** No real model answered a question. No LM
   Studio, real OpenAI or Anthropic service, Microsoft sign-in, glasses, phone, Even app,
   Even's simulator, Mac or Windows PC was used, and the Windows start file was not run
@@ -970,11 +971,13 @@ Checked only with stand-ins:
   update is installed) was judged from the code, and so was where the start files keep
   Microsoft's Work IQ program (`bridge/.local/npm-cache`). A known limit: a Windows path
   in an answer is looked after only from its drive letter or `\\server` up to its first
-  space. After a folder such as `Program Files`, or in a path that starts with neither,
-  a folder named like a formula sign (`pi`, `ge`, `times`) is still shown changed. The
-  checks show that CanUEven
-  does what was meant with the stand-ins; whether the real programs, glasses and
-  computers answer the way the stand-ins do is still open.
+  space, and only against the formula rules. After a folder such as `Program Files`, or
+  in a path that starts with neither, a folder named like a formula sign (`pi`, `ge`,
+  `times`) or starting with a bracket is still shown changed. Markdown marks such as
+  `~~` are taken out of a path like anywhere else. And a formula written right after one
+  letter and a colon (`x:\(a+b\)`) is taken for a path and keeps its marks. The checks
+  show that CanUEven does what was meant with the stand-ins; whether the real programs,
+  glasses and computers answer the way the stand-ins do is still open.
 
 Not tested, because it needs things that weren't available:
 

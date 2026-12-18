@@ -330,15 +330,32 @@ test('the glasses show words, brackets and small spaces in a formula without the
   assert.equal(tidyForGlasses('In C:\\pi\\area.txt: \\pi r^2 is about 3\\times r^2, and \\frac{1}{2} \\le 1'), 'In C:\\pi\\area.txt: pi r^2 is about 3 x r^2, and 1/2 <= 1');
 });
 
-// How far the care for paths goes, which README ("What was tested, and what was not") says in words: from a
-// drive letter or \\server up to the first space. A change that makes one of these lines fail changes what
-// the README has to say.
-test('a Windows path is kept as written from its drive letter or network name up to its first space, and no further', () => {
-  for (const kept of ['C:\\Users\\Jane\\pi\\notes.txt', '\\\\server\\share\\ge\\q3.xlsx']) assert.equal(tidyForGlasses(kept), kept);
-  // after a space in a folder name, and in a path that starts with neither, a folder named like a sign is still changed
+// How far the care for paths goes, which README ("What was tested, and what was not") says in words: the
+// formula rules leave a path alone from a drive letter or \\server up to the first space. A change that makes
+// one of these lines fail changes what the README has to say.
+test('the formula rules keep a Windows path as written from its drive letter or network name up to its first space, and no further', () => {
+  const kept = ['C:\\Users\\Jane\\pi\\notes.txt', '\\\\server\\share\\ge\\q3.xlsx',
+    // a folder or file whose name starts with a bracket, and shares named with a dollar sign
+    'C:\\Music\\[Live]\\song.mp3', 'C:\\Users\\Jane\\(old)\\notes.txt', '\\\\server\\share\\[2024]\\q3.xlsx', 'C:\\scans\\(1).pdf',
+    'Copy \\\\pc1\\C$\\Users\\pi to \\\\pc2\\D$\\Backup'];
+  for (const text of kept) {
+    assert.equal(tidyForGlasses(text), text, text);
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), text, text);
+  }
+  // formula marks on the same line as such a path still go
+  assert.equal(tidyForGlasses('In C:\\Music\\[Live] there are \\(2\\times3\\) files, $\\frac{1}{2}$ of \\\\pc1\\C$\\all'),
+    'In C:\\Music\\[Live] there are 2 x 3 files, 1/2 of \\\\pc1\\C$\\all');
+  // after a space in a folder name, and in a path that starts with neither, a folder named like a sign or
+  // starting with a bracket is still changed
   assert.equal(tidyForGlasses('C:\\Users\\Jane Doe\\pi\\notes.txt'), 'C:\\Users\\Jane Doepi\\notes.txt');
   assert.equal(tidyForGlasses('C:\\Program Files\\times\\new'), 'C:\\Program Files x \\new');
+  assert.equal(tidyForGlasses('C:\\Program Files\\(old)\\notes.txt'), 'C:\\Program Filesold)\\notes.txt');
   assert.equal(tidyForGlasses('docs\\pi\\notes.txt'), 'docspi\\notes.txt');
+  // the care is for formula signs: markdown marks are taken out of a path like anywhere else
+  assert.equal(tidyForGlasses('C:\\a\\~~b~~\\c'), 'C:\\a\\b\\c');
+  // and it has a price: one letter and a colon right before a formula is taken for a drive, so the marks stay
+  assert.equal(tidyForGlasses('x:\\(a+b\\)'), 'x:\\(a+b\\)');
+  assert.equal(tidyForGlasses('x: \\(a+b\\)'), 'x: a+b');
 });
 
 test('the glasses keep the value of a fraction after a division sign, space out the times sign and show dy/dx plainly', () => {
