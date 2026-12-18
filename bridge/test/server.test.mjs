@@ -799,6 +799,20 @@ test('a request to show the screen that a stopped second start left behind is cl
   } finally { b2.kill(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
+test('started again just after a new version was installed, while the old copy still runs: it says to close that copy', async () => {
+  const c = spawn(process.execPath, [serverFile], { env: {
+    ...cleanEnv, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`,
+    STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', CANUEVEN_UPDATED: '1',
+  } });
+  let out = '';
+  c.stdout.on('data', (d) => { out += d; });
+  c.stderr.on('data', (d) => { out += d; });
+  const code = await new Promise((resolve) => c.on('exit', resolve));
+  assert.equal(code, 1, out);
+  assert.match(out, /The new version is installed, but the copy that is running is still the old one\. Close CanUEven \(its start window too\), then start it again\./);
+  assert.doesNotMatch(out, /To see its screen/);
+});
+
 test('says so plainly when LM Studio is not running', async () => {
   const deadPort = await freePort(), p2 = await freePort();
   const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });

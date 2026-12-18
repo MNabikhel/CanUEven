@@ -726,8 +726,9 @@ function copyWithLauncher() {
   fs.cpSync(path.join(bridgeDir, 'node_modules', 'qrcode-generator'), path.join(copy.dir, 'bridge', 'node_modules', 'qrcode-generator'), { recursive: true });
   return copy;
 }
-const launch = (copy) => spawnSync(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], {
-  encoding: 'utf8', timeout: 60000, env: { ...process.env, APP_WINDOW: '0', DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '' },
+// PORT 0: any free port, so a CanUEven running on this computer does not hold back the install.
+const launch = (copy, more = {}) => spawnSync(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], {
+  encoding: 'utf8', timeout: 60000, env: { ...process.env, APP_WINDOW: '0', DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '', PORT: '0', HOST: '127.0.0.1', ...more },
 });
 
 test('at the next start, the launcher installs the waiting version and carries on with the new files', async () => {
@@ -761,6 +762,48 @@ test('at the next start, a version that cannot be installed is said in one line,
   const again = launch(copy);
   assert.doesNotMatch(again.stdout, /Update:/, 'it is said once, not at every start');
   assert.match(again.stdout, /THE APP OF 0\.4\.0 STARTED/);
+});
+
+test('a start while CanUEven is still running leaves the waiting version for the next start', async () => {
+  const copy = copyWithLauncher();
+  reset(version('0.5.0', { 'bridge/app/launch.mjs': "console.log('THE LAUNCHER OF 0.5.0 RUNS');\n" }));
+  await download(copy);
+  const port = await freePort();
+  const running = net.createServer();                                  // stands in for the copy that is running
+  await new Promise((r) => running.listen(port, '127.0.0.1', r));
+  let r;
+  try { r = launch(copy, { PORT: String(port) }); } finally { await new Promise((res) => running.close(res)); }
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Update: +a new version is waiting\. It is installed when CanUEven is closed \(its start window too\) and started again\./);
+  assert.doesNotMatch(r.stdout, /is installed \(this was/);
+  assert.doesNotMatch(r.stdout, /THE LAUNCHER OF 0\.5\.0 RUNS/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.4.0', 'the running copy\'s files are left alone');
+  assert.ok(fs.existsSync(path.join(copy.local, 'update', 'ready.json')), 'still waiting');
+  // the port is also read from the settings file, as the bridge reads it
+  const held = net.createServer();
+  await new Promise((res) => held.listen(port, '127.0.0.1', res));
+  const settings = path.join(copy.dir, 'bridge', '.env'), saved = fs.readFileSync(settings, 'utf8');
+  fs.appendFileSync(settings, `PORT=${port}\nHOST=127.0.0.1\n`);
+  try { r = launch(copy, { PORT: undefined, HOST: undefined }); } finally { await new Promise((res) => held.close(res)); fs.writeFileSync(settings, saved); }
+  assert.match(r.stdout, /a new version is waiting/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.4.0');
+  // closed, then started again: now it is installed, on the same port
+  r = launch(copy, { PORT: String(port) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Update: +version 0\.5\.0 is installed \(this was 0\.4\.0\)/);
+  assert.match(r.stdout, /THE LAUNCHER OF 0\.5\.0 RUNS/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.5.0');
+});
+
+test('a port that is not a number does not stop the waiting version from being installed', async () => {
+  const copy = copyWithLauncher();
+  reset(version('0.5.0', { 'bridge/app/launch.mjs': "console.log('THE LAUNCHER OF 0.5.0 RUNS');\n" }));
+  await download(copy);
+  const r = launch(copy, { PORT: 'abc' });                              // the bridge says what is wrong with it itself
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /was not installed/);
+  assert.match(r.stdout, /Update: +version 0\.5\.0 is installed \(this was 0\.4\.0\)/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.5.0');
 });
 
 // ---- the bridge: only the app's own screen may ask ----------------------------------------

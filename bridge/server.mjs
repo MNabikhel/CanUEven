@@ -1024,6 +1024,10 @@ server.on('error', async (e) => {
       console.error(`CanUEven is already running, so port ${PORT} is already in use.`);
       process.exit(1);
     }
+    if (env.CANUEVEN_UPDATED === '1') {                                   // installed at this start, but the copy that answered was started before
+      console.error('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.');
+      process.exit(1);
+    }
     if (wantsScreen) {
       console.log('CanUEven is already running in another window. Its screen opens again in your web browser.');
       console.log('If it does not, copy this address into a web browser on this computer:');

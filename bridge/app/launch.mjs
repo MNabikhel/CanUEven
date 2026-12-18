@@ -12,6 +12,7 @@
 //
 // Before any of that: if a new version was downloaded from Settings, it is put in place
 // here, and the launcher then runs again from the new files.
+import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -25,13 +26,37 @@ if (major < 20 || (major === 20 && minor < 17)) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const base = path.join(here, '..');
 
+/** True when the port the bridge is about to use is taken on this computer. The port and
+ *  address are read the way the bridge reads them: typed before starting, else the settings file. */
+async function portTaken() {
+  const { dataPaths, readSettings } = await import('../settings.mjs');
+  const file = readSettings(dataPaths(base).settings);
+  const port = Number((process.env.PORT ?? file.PORT) || 8787);
+  const host = (process.env.HOST ?? file.HOST) || '0.0.0.0';
+  const net = await import('node:net');
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', (e) => resolve(e.code === 'EADDRINUSE'));   // any other reason: the bridge says it itself
+    try { probe.listen(port, host, () => probe.close(() => resolve(false))); } catch { resolve(false); }   // a PORT that is not a port number
+  });
+}
+
 // A version that was downloaded and checked in Settings is waiting: put it in place now,
 // while nothing of the app is loaded yet. If that fails, everything is put back.
 if (process.env.CANUEVEN_UPDATED !== '1') {
   let done = { applied: false };
+  const localDir = path.join(process.env.DATA_DIR || base, '.local');
   try {
-    const { applyStaged } = await import('../update.mjs');
-    done = applyStaged({ projectDir: path.join(base, '..'), localDir: path.join(process.env.DATA_DIR || base, '.local') });
+    // Not while CanUEven is still running (closed only its browser tab, then started again):
+    // its files would be replaced under it, and it would carry on as the old version. Whether
+    // its port is taken is asked of this computer only, by listening for a moment; nothing is
+    // sent to whatever holds it. The waiting version stays for the next start.
+    if (fs.existsSync(path.join(localDir, 'update', 'ready.json')) && await portTaken()) {
+      console.log('  Update:      a new version is waiting. It is installed when CanUEven is closed (its start window too) and started again.');
+    } else {
+      const { applyStaged } = await import('../update.mjs');
+      done = applyStaged({ projectDir: path.join(base, '..'), localDir });
+    }
   } catch (e) { done = { applied: false, error: e.message }; }
   if (done.applied) {
     console.log(`  Update:      version ${done.version} is installed (this was ${done.from}). Settings, keys, apps and models are as they were.`);
