@@ -209,6 +209,21 @@ test('speech language and Chinese characters are chosen in the app; anything els
   assert.doesNotMatch(fs.readFileSync(settingsFile, 'utf8'), /rm -rf|klingon|somewhere-else/);
 });
 
+test('a speech language set in the settings file but not offered in the list is kept when something else is saved', async () => {
+  for (const [language, languages] of [['auto', []], ['en,ja', ['en', 'ja']]]) {
+    const file = `${settingsFile}.${language.replace(',', '-')}`;
+    fs.writeFileSync(file, `STT_LANGUAGE=${language}\n`);
+    try {
+      const own = await startBridge({ ...unset, SETTINGS_FILE: file });
+      assert.equal((await request(own, 'GET', 'settings')).json.language, language);
+      // The screen sends the language with every save, also when only another box was changed.
+      assert.equal((await save(own, { language, showThinking: true })).status, 200);
+      assert.equal(readSettings(file).STT_LANGUAGE, language);
+      assert.deepEqual((await request(own, 'GET', 'health')).json.stt.languages, languages);
+    } finally { fs.rmSync(file, { force: true }); }
+  }
+});
+
 test('the address for use away from the Wi-Fi must be encrypted, and works as soon as it is saved', async () => {
   const plain = await save(port, { remoteUrl: 'http://glasses.example.com' });
   assert.equal(plain.status, 400);

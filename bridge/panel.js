@@ -587,9 +587,8 @@ function drawSettings() {
   form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
   drawProviderPart();
-  $('language').value = ['en,zh', 'en', 'zh'].includes(settings.language) ? settings.language : 'en,zh';
+  drawLanguage();
   $('chinese').value = settings.chinese;
-  $('chinese-part').hidden = $('language').value === 'en';
   $('thinking').checked = settings.showThinking;
   thinkOwn = Boolean(settings.think);
   drawThink();
@@ -598,6 +597,24 @@ function drawSettings() {
   $('remote').value = settings.remoteUrl;
   dirty = false;
   drawLm();
+}
+
+// A language set in the settings file that the list does not offer (any language, or Japanese)
+// is shown as it is, so that saving another setting keeps it rather than putting back the default.
+function drawLanguage() {
+  const pick = $('language'), language = settings.language;
+  pick.querySelector('option.extra')?.remove();
+  if (!['en,zh', 'en', 'zh'].includes(language)) {
+    const label = language === 'auto' ? 'Any language (set in the settings file)' : `As set in the settings file (${language.split(',').join(', ')})`;
+    pick.add(Object.assign(new Option(label, language), { className: 'extra' }));
+  }
+  pick.value = language;
+  drawChinesePart();
+}
+// How to write Chinese matters only when Chinese may be heard.
+function drawChinesePart() {
+  const v = $('language').value;
+  $('chinese-part').hidden = !(v === 'auto' || v.split(',').includes('zh'));
 }
 
 // Showing the thinking needs the thinking: while that box is ticked, this one is too.
@@ -644,7 +661,7 @@ for (const radio of form.elements.workiqVia) radio.addEventListener('change', ()
 $('think').addEventListener('change', () => { thinkOwn = $('think').checked; });
 $('thinking').addEventListener('change', drawThink);
 $('own-window').addEventListener('change', () => { windowSaved = ''; drawWindow(); });
-$('language').addEventListener('change', () => { $('chinese-part').hidden = $('language').value === 'en'; });
+$('language').addEventListener('change', drawChinesePart);
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
