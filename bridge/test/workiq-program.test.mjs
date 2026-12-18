@@ -29,8 +29,11 @@ const freePort = () => new Promise((res) => { const s = net.createServer(); s.li
 
 // ---- the stand-in program, started the way the bridge starts the real one ---------------
 const logs = [], programs = [];
+// The stand-ins add to their records. A record left in the temp folder by a run that was stopped
+// would be added to as well, once a later run gets the same process number: so each starts empty.
+const fresh = (file) => { fs.rmSync(file, { force: true }); return file; };
 function standIn(mode = 'ok') {
-  const log = path.join(os.tmpdir(), `g2-fake-workiq-${process.pid}-${logs.length}.log`);
+  const log = fresh(path.join(os.tmpdir(), `g2-fake-workiq-${process.pid}-${logs.length}.log`));
   logs.push(log);
   const program = toolProgram([process.execPath, fixture], { env: { ...process.env, FAKE_WORKIQ_MODE: mode, FAKE_WORKIQ_LOG: log, BRIDGE_TOKEN: 'must-not-be-passed-on' } });
   programs.push(program);
@@ -152,7 +155,7 @@ test('the program is started, lists its tools and answers a call; its own reques
 });
 
 test('CanUEven\'s own keys are not handed to the program', async () => {
-  const log = path.join(os.tmpdir(), `g2-fake-workiq-keys-${process.pid}.log`);
+  const log = fresh(path.join(os.tmpdir(), `g2-fake-workiq-keys-${process.pid}.log`));
   logs.push(log);
   const secrets = { BRIDGE_TOKEN: 'k1', LLM_API_KEY: 'k2', OPENAI_API_KEY: 'k3', ANTHROPIC_API_KEY: 'k4', STT_API_KEY: 'k5' };
   const program = toolProgram([process.execPath, fixture], { env: { ...process.env, ...secrets, FAKE_WORKIQ_LOG: log } });
@@ -332,7 +335,7 @@ test('a call that took too long is given up, and the program is told so', async 
 });
 
 test('a start that took too long is not cancelled: the program is stopped instead', async () => {
-  const log = path.join(os.tmpdir(), `g2-fake-workiq-${process.pid}-start.log`);
+  const log = fresh(path.join(os.tmpdir(), `g2-fake-workiq-${process.pid}-start.log`));
   logs.push(log);
   // Never answers; writes down every line it is sent.
   const listen = `require('readline').createInterface({ input: process.stdin }).on('line', (l) => require('fs').appendFileSync(${JSON.stringify(log)}, l + '\\n'))`;
@@ -592,8 +595,8 @@ const ask = (port, text, headers = {}) => request(port, 'POST', 'ask-text', { he
 const unset = { PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', STT_URL: '', STT_MODEL: '', STT_LANGUAGE: '', STT_CHINESE: '', FORGET_AFTER_MIN: '', WORK_IQ: '', WORK_IQ_VIA: '', WORK_IQ_CMD: '', WORK_IQ_SERVER: '', WORK_IQ_TOOLS: '' };
 async function startBridge(extra = {}, mode = 'ok') {
   const port = await freePort();
-  const settingsFile = path.join(os.tmpdir(), `g2-workiq-program-test-${process.pid}-${port}.env`);
-  const log = path.join(os.tmpdir(), `g2-fake-workiq-bridge-${process.pid}-${port}.log`);
+  const settingsFile = fresh(path.join(os.tmpdir(), `g2-workiq-program-test-${process.pid}-${port}.env`));
+  const log = fresh(path.join(os.tmpdir(), `g2-fake-workiq-bridge-${process.pid}-${port}.log`));
   settingsFiles.push(settingsFile, log);
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-program-'));
   dataDirs.push(dataDir);
