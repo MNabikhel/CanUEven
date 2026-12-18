@@ -331,8 +331,10 @@ export function contextsToTry(max, wanted) {
 /** Separate a model's thinking from its answer.
  *  Reasoning models put their thinking in <think> tags inside the content, or in a
  *  separate field (LM Studio: reasoning_content). Works on a finished reply and on a
- *  reply that is still arriving (partial: true), where a tag may be cut in half. */
-export function splitReply(content, reasoning = '', { partial = false } = {}) {
+ *  reply that is still arriving (partial: true), where a tag may be cut in half.
+ *  tidy: false gives the answer back exactly as the model wrote it, only trimmed: in the code
+ *  of an app a backtick, a '#' at a line start, '**' or a blank line is part of the program. */
+export function splitReply(content, reasoning = '', { partial = false, tidy = true } = {}) {
   let text = String(content ?? ''), thinking = String(reasoning ?? '');
   const think = (t) => { thinking += (thinking && t ? '\n' : '') + t; };
   text = text.replace(/<think>([\s\S]*?)<\/think>/gi, (_, t) => { think(t); return ''; });
@@ -341,9 +343,8 @@ export function splitReply(content, reasoning = '', { partial = false } = {}) {
   const open = text.search(/<think>/i);                 // opening tag only: still thinking, or ran out of tokens
   if (open !== -1) { think(text.slice(open + 7)); text = text.slice(0, open); }
   if (partial) { text = text.replace(/<\/?[a-z]{0,5}$/i, ''); thinking = thinking.replace(/<\/?[a-z]{0,5}$/i, ''); }
-  // light markdown clean-up; the glasses show plain text only
-  text = text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').replace(/`/g, '');
-  text = text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (!tidy) return { thinking: thinking.trim(), answer: text.trim() };
+  text = tidyForGlasses(text).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   return { thinking: thinking.trim(), answer: text };
 }
 
@@ -356,6 +357,43 @@ export function isChinese(text) {
   const han = (t.match(/[\u3400-\u9fff]/g) || []).length;
   if (han === 0) return false;
   return han >= (t.match(/[A-Za-z]+/g) || []).length;
+}
+
+/** Take out the markdown and formula markup models write although the glasses show plain text
+ *  only: small models and Work IQ answers use it whatever the instruction says. Careful rather
+ *  than thorough, so real text survives: '2*3*4', '$5', snake_case and __init__ stay as they are,
+ *  and '- ' lists are left alone. Running it twice gives the same text as running it once (a
+ *  Work IQ look-up answer is tidied, then tidied again as the reply). */
+export function tidyForGlasses(text) {
+  // Taking one mark out can uncover another ('#> x', '*`a`*'), so tidy until nothing changes.
+  let now = String(text ?? '');
+  for (let i = 0; i < 8; i++) { const next = tidyOnce(now); if (next === now) break; now = next; }
+  return now;
+}
+
+function tidyOnce(text) {
+  // Line breaks, fences, backticks and line-start marks go first, so what they uncover is seen.
+  return text
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/^[ \t]*```[\w+#.-]*[ \t]*\r?$\n?/gm, '')                    // code fence lines, language tag too
+    .replace(/`/g, '')
+    .replace(/^[ \t]*(?:>(?:[ \t]+|$))+/gm, '')                            // quote marks
+    .replace(/^#+\s*/gm, '')                                               // headings
+    .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\r?$\n?/gm, '')           // dividing lines
+    .replace(/^\|?[ \t:]*---[-| \t:]*\r?$\n?/gm, '')                        // the line under a table's headings
+    .replace(/!?\[([^[\]\n]*)\]\((?:[^()\s]|\([^()\s]*\))+\)/g, '$1')       // links and pictures: their words, not the address
+    .replace(/\*\*\*([^*\n]+)\*\*\*/g, '$1')
+    .replace(/\*\*((?:[^*\n]|\*(?!\*))+(?:\n(?:[^*\n]|\*(?!\*))+)?)\*\*/g, '$1')    // bold, also across one line break
+    // *italic* only where the stars hug a word at both ends, so '2*3*4' and '* item' stay
+    .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,;:!?]|$)/gm, '$1$2')
+    .replace(/~~([^~\n]+)~~/g, '$1')
+    .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => row.split('|').map((c) => c.trim()).filter(Boolean).join(', '))
+    .replace(/(?<!\\)\\[()[\]]/g, '')                                      // formula marks \( \) \[ \]
+    .replace(/\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g, '$1')    // $...$ only around a formula, not prices
+    .replace(/(?<!\\)\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1/$2')
+    .replace(/(?<!\\)\\sqrt\{([^{}]*)\}/g, 'sqrt($1)')
+    .replace(/(?<!\\)\\(times|cdot|pi|approx|leq?|geq?)(?![a-zA-Z])/g,
+      (_, c) => ({ times: 'x', cdot: '*', pi: 'pi', approx: '~=', le: '<=', leq: '<=', ge: '>=', geq: '>=' })[c]);
 }
 
 /** A note for the end of a question in Chinese, sent to the model only (never shown or kept).

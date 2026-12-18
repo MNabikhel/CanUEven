@@ -8,7 +8,7 @@ import {
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
   languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
-  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile,
+  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
 } from '../lib.mjs';
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -129,6 +129,39 @@ test('cleanReply shows the answer and hides the thinking', () => {
   assert.equal(noAnswer({ content: '', reasoning_content: 'long thoughts' }), true);
   assert.equal(noAnswer({ content: '<think>still thinking' }), true);
   assert.equal(noAnswer(undefined), true);
+});
+
+test('the glasses get plain text: markdown and formula markup are taken out, real text is not', () => {
+  const tidied = [
+    ['```python\nprint(1)\n```', 'print(1)'],
+    ['See [the docs](https://example.com/a/very/long/path) and ![a cat](cat.png).', 'See the docs and a cat.'],
+    ['Read [this](https://en.wikipedia.org/wiki/Pi_(number)) now.', 'Read this now.'],
+    ['***Note:*** done', 'Note: done'],
+    ['**bold\nacross** lines', 'bold\nacross lines'],
+    ['That is *really* good, (*very*) good.', 'That is really good, (very) good.'],
+    ['It was ~~old~~ new.', 'It was old new.'],
+    ['> quoted\n> > twice', 'quoted\ntwice'],
+    ['Above\n---\nBelow\n***\nEnd\n___', 'Above\nBelow\nEnd'],
+    ['| a | b |\n|---|:---:|\n| 1 | 2 |', 'a, b\n1, 2'],
+    ['one<br>two<br/>three<br />four', 'one\ntwo\nthree\nfour'],
+    ['$A = \\pi r^2$', 'A = pi r^2'],
+    ['\\(3.14 \\times 4\\) and \\[ E = mc^2 \\]', '3.14 x 4 and  E = mc^2'],
+    ['$\\frac{1}{2} \\cdot \\sqrt{9} \\approx 1.5$, $x \\le 2$, $y \\ge 3$', '1/2 * sqrt(9) ~= 1.5, x <= 2, y >= 3'],
+  ];
+  const kept = ['2*3*4 = 24', '5 * 6 * 7', 'It costs $5 and $10.', 'snake_case and __init__ and file_name_here',
+    'C# and F#', 'a - b', '- Apples\n- Pears', '* Plums', 'Paris.'];
+  for (const [before, after] of tidied) assert.equal(cleanReply({ content: before }), after, before);
+  for (const text of kept) assert.equal(cleanReply({ content: text }), text);
+  for (const text of [...tidied.map(([before]) => before), ...kept]) {
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), tidyForGlasses(text), `tidying twice changes nothing: ${text}`);
+  }
+  assert.equal(splitReply('<think>*plan* [x](y)</think>Ok', '').thinking, '*plan* [x](y)', 'the thinking is left as it is');
+  assert.equal(splitReply('See [the docs](https://exa', '', { partial: true }).answer, 'See [the docs](https://exa');
+  assert.equal(splitReply('a `b`  \n\n\n\n**c**', '', { tidy: false }).answer, 'a `b`  \n\n\n\n**c**');
+  // a model stuck in a loop can write very long lines; the clean-up runs on every piece as it arrives, so it must stay quick
+  const started = Date.now();
+  for (const text of ['|' + '-'.repeat(30000) + 'x', '$' + 'a\\b '.repeat(8000), '[['.repeat(8000)]) tidyForGlasses(text);
+  assert.ok(Date.now() - started < 1000, `the clean-up took ${Date.now() - started} ms`);
 });
 
 test('cleanTranscript drops non-speech markers', () => {

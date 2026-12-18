@@ -116,12 +116,14 @@ export function codeProblem(html) {
 /** The HTML file out of the model's reply. Throws a sentence a person can act on.
  *  local: the model runs in LM Studio, whose context length is then worth raising. */
 export function extractHtml(reply, { local = true } = {}) {
-  let text = splitReply(reply).answer || String(reply ?? '');             // without a thinking model's notes
+  let text = splitReply(reply, '', { tidy: false }).answer || String(reply ?? '');    // without a thinking model's notes, code untouched
   const open = text.search(/```(?:html)?[ \t]*\r?\n/i);                   // inside a code block
-  if (open !== -1) {
+  // A ``` inside the app's own code (after the page has begun, with no page after it) is not a code block.
+  const page = /<!doctype html|<html\b/i;
+  if (open !== -1 && (!page.test(text) || page.test(text.slice(open)))) {
     text = text.slice(open).replace(/^```(?:html)?[ \t]*\r?\n/i, '');
     const close = text.lastIndexOf('```');
-    if (close !== -1) text = text.slice(0, close);
+    if (close !== -1 && close > text.toLowerCase().lastIndexOf('</html>')) text = text.slice(0, close);
   }
   const start = text.search(/<!doctype html|<html\b/i);
   if (start > 0) text = text.slice(start);

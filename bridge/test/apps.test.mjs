@@ -128,6 +128,24 @@ test("the app is taken out of the model's reply, and a reply that is not an app 
   assert.equal(shown.split('\n').length, PONG.split('\n').length, "the app's line numbers stay as they were");
 });
 
+test("the app's code comes out of the reply exactly as the model wrote it, with no clean-up meant for the glasses", () => {
+  // CSS id rules at a line start, '**', template literals and the spaces and blank lines inside
+  // them are all part of a program; the glasses' markdown clean-up would break each of them.
+  const page = '<!doctype html><html><head><style>\n#game { color: red; }\n#board { width: 300px; }\n</style></head>'
+    + '<body><pre>a  \n\n\n\nb</pre><script>\nlet s = 1, a = 3, b = 4;\nconst t = `Score: ${s}   \n\n\n\nend`;\n'
+    + 'const c = Math.sqrt(a**2 + b**2), d = 3 ** 2, e = 2 ** 3 ** 2;\n// **not bold**\n</script></body></html>';
+  assert.equal(extractHtml(page), page);
+  assert.equal(extractHtml(`Here it is:\n\`\`\`html\n${page}\n\`\`\`\nEnjoy!`), page);
+  assert.equal(extractHtml(`<think>x</think>${page}`), page);
+  assert.equal(extractHtml(`<think>plan</think>\`\`\`html\n${page}\n\`\`\``), page);
+  assert.equal(codeProblem(page), '');
+  // an app whose own code holds a ``` (a notes app, say) is not cut at it, with or without a code block around it
+  const notes = '<!doctype html><html><body><script>\nconst md = `\n```html\n<b>x</b>\n```\n`;\n</script></body></html>';
+  for (const reply of [notes, `Here:\n${notes}\nBye`, `Here:\n\`\`\`html\n${notes}\n\`\`\`\nBye`, `One \`<html>\` file:\n\`\`\`html\n${notes}\n\`\`\``]) {
+    assert.equal(extractHtml(reply), notes, reply);
+  }
+});
+
 test("the script added to an app comes before any of the app's own code, and no comment can hide it", () => {
   for (const html of [
     '<!doctype html><html><head><title>a</title></head><body><script>1</script></body></html>',
