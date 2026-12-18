@@ -24,11 +24,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 // ---- stand-in for LM Studio: answers a build request with a small game ---------------
-const lm = { requests: [] };
+// A build asked "slowly" thinks out loud first, then waits until the check calls lm.release().
+const lm = { requests: [], gate: null, release: null };
+const holdBuilds = () => { lm.gate = new Promise((r) => { lm.release = r; }); };
 const fakeLm = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
-  req.on('end', () => {
+  req.on('end', async () => {
     const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.url === '/api/v1/models') return out(200, { models: [{ type: 'llm', key: 'test/coder', display_name: 'Test Coder', loaded_instances: [{ id: 'test/coder' }] }] });
     if (req.url !== '/v1/chat/completions') return out(404, { error: 'not found' });
@@ -50,6 +52,10 @@ const fakeLm = http.createServer((req, res) => {
     }
     if (!asked.stream) return out(200, { choices: [{ message: { role: 'assistant', content: reply } }] });
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    if (asked.messages[0].content === BUILDER && /slowly/.test(said)) {
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: 'First the paddles, then the ball.' } }] })}\n\n`);
+      await lm.gate;
+    }
     for (let i = 0; i < reply.length; i += 700) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: reply.slice(i, i + 700) } }] })}\n\n`);
     res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: finish }] })}\n\n`);
     res.end('data: [DONE]\n\n');
@@ -399,6 +405,45 @@ test('a build that fails says why, and leaves nothing behind', async () => {
   assert.match(fs.readFileSync(path.join(dataDir, 'apps', `${pong}.html`), 'utf8'), /Faster pong/);
   for (const id of [broken.id, cut.id, long.id]) assert.equal((await post(port, `apps/${id}/delete`)).status, 200);
   assert.ok(!(await list(port)).some((a) => a.state === 'failed'));
+});
+
+test('an app gets one change at a time: a second one is refused until the first is done, and none is lost', async () => {
+  // the change that failed just before this does not count: the app can be changed again
+  holdBuilds();
+  assert.equal((await post(port, `apps/${pong}/change`, { request: 'make it slowly red' })).status, 200);
+  const second = await post(port, `apps/${pong}/change`, { request: 'make the paddles blue' });
+  assert.equal(second.status, 409);
+  assert.match(second.json.error, /being changed right now/);
+  assert.equal((await list(port)).find((a) => a.id === pong).state, 'changing');
+  assert.equal((await post(port, `apps/${pong}/undo`)).status, 409, 'nothing to undo while it is being changed');
+  assert.equal((await post(port, `apps/${pong}/delete`)).status, 409);
+  lm.release();
+  const done = await settled(port, pong);
+  assert.equal(done.state, 'ready', done.error);
+  assert.equal(done.error, undefined);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dataDir, 'apps', `${pong}.json`), 'utf8')).changes.at(-1), 'make it slowly red');
+});
+
+test('a build that waits for another one says so, and the one being made says the model is thinking', async () => {
+  holdBuilds();
+  const first = (await post(port, 'apps', { request: 'a clock, built slowly' })).json.id;
+  const second = (await post(port, 'apps', { request: 'a dice app' })).json.id;
+  let shown;
+  for (let i = 0; i < 100 && !(shown = (await list(port)).find((a) => a.id === first))?.thinking; i++) await sleep(50);
+  assert.ok(shown.thinking > 0, 'the model is thinking before it writes');
+  assert.equal(shown.written, 0);
+  assert.equal(shown.waiting, undefined);
+  assert.ok(shown.began > 0, 'its turn has started');
+  const waiting = (await list(port)).find((a) => a.id === second);
+  assert.equal(waiting.waiting, true);
+  assert.equal(waiting.began, undefined);
+  lm.release();
+  for (const id of [first, second]) {
+    const a = await settled(port, id);
+    assert.equal(a.state, 'ready', a.error);
+    assert.equal(a.waiting, undefined);
+    assert.equal((await post(port, `apps/${id}/delete`)).status, 200);
+  }
 });
 
 test('a slip in the code is found without running it', () => {

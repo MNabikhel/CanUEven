@@ -348,13 +348,26 @@ function drawAppHelp() {
   const cloud = health?.llm.cloud ? health.llm.provider : '';
   $('app-help').textContent = cloud
     ? `Building takes a minute or two. The description is sent to ${cloud}, like every question.`
-    : 'Building takes the model a minute or two. A model that is good at writing code works best; very small models often get it wrong.';
+    : 'Building takes the model a minute or two on a recent Mac or a PC with a graphics chip, and can take ten minutes or more without one. A model that is good at writing code works best; very small models often get it wrong.';
+}
+
+// How long the model has been at it, once that is a minute or more: a build can take ten.
+function minutesSoFar(a) {
+  const n = a.began ? Math.floor((Date.now() - a.began) / 60000) : 0;
+  return n >= 1 ? `, ${n} minute${n === 1 ? '' : 's'} so far` : '';
 }
 
 function appStatus(a) {
-  if (a.fixing) return `The model made a slip in the code and is correcting it${a.written ? `: ${count(a.written)} characters written so far` : ''}.`;
-  if (a.state === 'building') return a.written ? `Being built: ${count(a.written)} characters written so far.` : 'Being built. The model is working on it.';
-  if (a.state === 'changing') return a.written ? `Being changed: ${count(a.written)} characters written so far.` : 'Being changed. The model is working on it.';
+  // a build waits while another one is made: only one at a time
+  if (a.waiting) return 'Waiting its turn: another app is being built first.';
+  if (a.fixing) return `The model made a slip in the code and is correcting it${a.written ? `: ${count(a.written)} characters written so far` : ''}${minutesSoFar(a)}.`;
+  if (a.state === 'building' || a.state === 'changing') {
+    const doing = a.state === 'building' ? 'built' : 'changed';
+    if (a.written) return `Being ${doing}: ${count(a.written)} characters written${minutesSoFar(a) || ' so far'}.`;
+    // a model that thinks first writes no code for a while: show that it is thinking, not stuck
+    if (a.thinking) return `Being ${doing}. The model is planning it${minutesSoFar(a)}.`;
+    return `Being ${doing}. The model is working on it${minutesSoFar(a)}.`;
+  }
   if (a.state === 'failed') return `Could not be built. ${a.error}`;
   if (a.error) return `The change did not work, so the app is as it was. ${a.error}`;
   return a.name.toLowerCase() === a.request.toLowerCase() ? `Built by ${a.model}.` : `"${a.request}". Built by ${a.model}.`;
@@ -366,6 +379,8 @@ function drawApps() {
   $('app-none').hidden = apps.length > 0;
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
+  // one change at a time: the next one can be asked for when this one is done
+  $('app-change-go').disabled = $('player-fix').disabled = open?.state === 'changing';
   for (const a of apps) {
     const li = el('li', a.state);
     const detail = el('span', `detail${a.error ? ' bad' : ''}${a.state === 'building' || a.state === 'changing' ? ' busy' : ''}`, appStatus(a));
@@ -460,8 +475,8 @@ async function change(request) {
     $('player-fix-row').hidden = true;
     note('player-note', 'The model is changing it. The new version opens here when it is done.');
   } catch (e) { note('player-note', e.message, 'bad'); }
-  $('app-change-go').disabled = false; $('player-fix').disabled = false;
   await refreshApps();
+  drawApps();                                     // gives the buttons back, unless the change is still being made
 }
 $('app-change-go').onclick = () => change($('app-change').value);
 $('app-change').onkeydown = (e) => { if (typedEnter(e)) change($('app-change').value); };

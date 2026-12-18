@@ -196,7 +196,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
 // a locked frame on this computer's screen (see apps.mjs). Builds run one at a time, in
 // the background: a description comes in, and the app turns up in the list when it is done.
 const appStore = makeStore(paths.apps);
-const jobs = new Map();                    // id -> { id, request, state: 'building' | 'failed', error, written, startedAt, change }
+const jobs = new Map();                    // id -> { id, request, state: 'building' | 'failed', error, written, thinking, waiting, began, startedAt, change }
 let buildQueue = Promise.resolve();
 // The reply hit the length a build may have, so the app in it is unfinished. Room in LM Studio
 // (its context length) would not help with that, and a cloud service has no such setting.
@@ -207,20 +207,28 @@ function startBuild(request, id = '') {
   const want = String(request ?? '').replace(/\s+/g, ' ').trim();
   if (!want) throw Object.assign(new Error('Describe what to build first.'), { status: 400 });
   if (want.length > MAX_REQUEST) throw Object.assign(new Error(`Keep the description under ${MAX_REQUEST} characters.`), { status: 400 });
+  // One change at a time: a second one would take the first one's place in the list, and the
+  // first one, when done, would leave the app looking finished (so Undo and Delete would work)
+  // while the second was still being made, and the second would save without the first.
+  if (id && jobs.get(id)?.state === 'building') {
+    throw Object.assign(new Error('It is being changed right now. Wait for that to finish, then ask for the next change.'), { status: 409 });
+  }
   const before = id ? appStore.get(id) : null;                            // "not here any more" if it was deleted
   if ([...jobs.values()].filter((j) => j.state === 'building').length >= 3) {
     throw Object.assign(new Error('Three apps are being built already. Wait for one to finish.'), { status: 429 });
   }
-  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, startedAt: Date.now(), change: Boolean(id) };
+  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id) };
   jobs.set(job.id, job);
   buildQueue = buildQueue.then(async () => {
+    job.waiting = false; job.began = Date.now();                          // its turn: until now it waited for the builds before it
     const t0 = Date.now();
     try {
       await roomForBuilding();
       const current = before ? appStore.html(job.id) : '';
       const write = (messages) => cfg.provider.ask({
         system: BUILDER, history: messages,
-        onProgress: ({ answer }) => { job.written = answer.length; },      // streamed, so a long build doesn't look stuck
+        // streamed, so a long build doesn't look stuck; a model that thinks first writes no code for a while
+        onProgress: ({ thinking, answer }) => { job.thinking = thinking?.length || 0; job.written = answer?.length || 0; },
         most: cfg.provider.cloud ? 16000 : 8000, timeoutMs: 15 * 60000, effort: 'medium',
       });
       const local = !cfg.provider.cloud;
@@ -233,7 +241,7 @@ function startBuild(request, id = '') {
         // its own slip. If that does not work out, the first version is kept: opening it shows the
         // error and offers the fix. Only a slip that stops the code from starting at all rejects the
         // correction, so a correction is never thrown away for something smaller.
-        job.fixing = true; job.written = 0;
+        job.fixing = true; job.written = 0; job.thinking = 0;
         log('the app\'s code has a mistake; the model is asked to correct it');
         try {
           const again = await write(buildMessages({ request: `Fix this mistake in the code. It stops the app from starting: ${slip}`, current: html }));
@@ -249,7 +257,7 @@ function startBuild(request, id = '') {
         changes: [...(before?.changes || []), ...(before ? [want] : [])].slice(-20),
         model, created: before?.created || now, updated: now,
       }, html, Boolean(before));                                          // a change keeps the earlier version, for Undo
-      jobs.delete(job.id);
+      if (jobs.get(job.id) === job) jobs.delete(job.id);
       log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, `| "${want}"`);
     } catch (e) {
       job.state = 'failed';
@@ -261,17 +269,21 @@ function startBuild(request, id = '') {
   return job;
 }
 
+/** How far a build is: waiting for its turn, thinking, or writing; and since when it has been worked on. */
+const progressOf = (job) => ({ written: job.written, thinking: job.thinking, ...(job.waiting ? { waiting: true } : {}), ...(job.began ? { began: job.began } : {}) });
+
 /** The apps for the screen: those being built first, then the saved ones, newest first. */
 function appList() {
   const saved = appStore.list().map(({ id, name, request, model, created, updated, canUndo }) => {
     const job = jobs.get(id);
     return {
       id, name, request, model, created, updated, canUndo, state: job?.state === 'building' ? 'changing' : 'ready',
-      ...(job?.state === 'building' ? { written: job.written, ...(job.fixing ? { fixing: true } : {}) } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
+      ...(job?.state === 'building' ? { ...progressOf(job), ...(job.fixing ? { fixing: true } : {}) } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
     };
   });
   const fresh = [...jobs.values()].filter((j) => !j.change)
-    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, written: j.written, created: j.startedAt, ...(j.fixing && j.state === 'building' ? { fixing: true } : {}) }));
+    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, written: j.written, created: j.startedAt,
+      ...(j.state === 'building' ? progressOf(j) : {}), ...(j.fixing && j.state === 'building' ? { fixing: true } : {}) }));
   return [...fresh.reverse(), ...saved];
 }
 
@@ -920,8 +932,8 @@ async function api(req, res, route, query) {
       try {
         startBuild(want);
         reply = isChinese(text)
-          ? await inChosenScript('好的，正在制作。一两分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
-          : `Building it now. In a minute or two it will be under Apps in CanUEven on the computer.`;
+          ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
+          : `Building it now. In a few minutes it will be under Apps in CanUEven on the computer.`;
       } catch (e) { reply = e.message; }
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
