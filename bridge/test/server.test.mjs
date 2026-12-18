@@ -246,6 +246,35 @@ test('when CanUEven has stopped, its screen says how to start it again', async (
   assert.doesNotMatch(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /key to this bridge/);
 });
 
+test("a screen reader hears the screen's notes once, when they change", () => {
+  // the place they are read out from is always on the page, outside every screen that can be hidden
+  const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
+  const end = html.slice(html.lastIndexOf('</section>'), html.indexOf('</main>'));
+  assert.match(end, /<p id="say" class="sr-only" role="status"><\/p>/);
+  assert.match(html, /\.sr-only \{[^}]*position: absolute/);
+  // note() run against a small stand-in for the page
+  const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
+  const part = panel.slice(panel.indexOf('function note('), panel.indexOf('const lens ='));
+  const el = (role) => ({ hidden: true, textContent: '', className: '', hasAttribute: (n) => n === 'role' && Boolean(role) });
+  const page = { say: el(), 'app-note': el(), 'sim-note': el(), saved: el('status') };
+  const note = new Function('$', `${part}; return note;`)((id) => page[id]);
+  note('app-note', 'The model is building it.');
+  assert.equal(page.say.textContent, 'The model is building it.');
+  note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad');
+  assert.equal(page.say.textContent, 'The simulator is not installed for this kind of computer.');
+  page.say.textContent = '';
+  note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad');
+  assert.equal(page.say.textContent, '', 'the same words written again stay quiet');
+  note('saved', 'Saved.', 'good');
+  assert.equal(page.say.textContent, '', 'a note that is a live region itself is not read twice');
+  note('app-note', '');
+  assert.equal(page.say.textContent, '');
+  assert.equal(page['app-note'].hidden, true);
+  // the headline is a live region: it is written only when its words change
+  assert.match(panel, /if \(el\[k\] !== \(now\[k\] \?\? ''\)\) el\[k\] = now\[k\] \?\? ''/);
+  assert.match(panel, /setAttribute\('aria-busy', 'true'\)[^]*finally \{ \$\('lens'\)\.setAttribute\('aria-busy', 'false'\)/);
+});
+
 test('a typed question goes to the loaded chat model, not the embedding model', async () => {
   lm.requests.length = 0; lm.reply = { content: 'Four.' };
   const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: SECRET_QUESTION }) });

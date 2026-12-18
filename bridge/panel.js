@@ -54,6 +54,13 @@ const fetching = () => lm?.download?.state === 'downloading' || lm?.download?.st
 const LANGUAGES = { en: 'English', zh: 'Mandarin' };
 const spoken = (codes) => (!codes?.length ? 'any language' : codes.map((c) => LANGUAGES[c] || c).join(' or '));
 
+// The help under the download button; a problem written there is also read out, once.
+function modelHelp(text, bad) {
+  const el = $('get-model-help');
+  if (bad && el.textContent !== text) $('say').textContent = text;
+  el.textContent = text; el.className = bad ? 'note bad' : 'help';
+}
+
 function drawStatus() {
   const h = health, cloud = h?.llm.cloud ? h.llm.provider : '';
   // the model
@@ -75,10 +82,10 @@ function drawStatus() {
   $('fix-model').hidden = !offer;
   if (offer) {
     $('get-model').textContent = `Download ${offer.name} (${offer.gb} GB)`;
-    $('get-model-help').textContent = lm.download?.error ? lm.download.error
+    const help = lm.download?.error ? lm.download.error
       : `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. `
         + "Any other chat model works too: download it in LM Studio's Discover tab.";
-    $('get-model-help').className = lm.download?.error ? 'note bad' : 'help';
+    modelHelp(help, Boolean(lm.download?.error));
   }
   // Work IQ, when it is switched on
   const work = Boolean(h?.workIq?.on);
@@ -107,8 +114,9 @@ function drawStatus() {
         : 'Not connected yet. Scan the code with the Even app.');
 
   // one sentence that says where things stand
-  const head = $('headline'), lead = $('lead');
-  head.className = '';
+  // worked out first and written only when it changes: the headline is a live region, and this
+  // runs every few seconds, so rewriting the same words would have a screen reader repeat them
+  const head = { textContent: '', className: '' }, lead = { textContent: '' };
   if (!h) { head.textContent = 'CanUEven has stopped'; head.className = 'bad'; lead.textContent = 'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows) and leave its window open. This screen notices by itself when it is back.'; }
   else if (noModel && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'LM Studio is downloading one. Nothing else needs doing: it is loaded when it is here.'; }
   else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = llmError; }
@@ -119,6 +127,9 @@ function drawStatus() {
   else if (pc?.localOnly && !pc.targets.length) { head.textContent = 'Ready on this computer only'; lead.textContent = "The phone can't reach this computer. See below."; }
   else if (pc?.encryptedOnly && !pc.targets.length) { head.textContent = 'Ready, but the phone has no encrypted way in'; lead.textContent = 'Work IQ is on, so the phone must reach this computer over an encrypted connection. See below.'; }
   else { head.textContent = 'Ready for the glasses'; lead.textContent = 'Scan the code below with the Even app to put the app on the glasses.'; }
+  for (const [el, now] of [[$('headline'), head], [$('lead'), lead]]) {
+    for (const k of Object.keys(now)) if (el[k] !== (now[k] ?? '')) el[k] = now[k] ?? '';
+  }
   $('dot-home').className = `dot ${h?.ok ? 'ok' : 'bad'}`;
   $('dot-home').setAttribute('aria-label', h?.ok ? 'ready' : 'not ready');
 
@@ -223,7 +234,7 @@ $('get-model').addEventListener('click', async () => {
   $('get-model').disabled = true;
   await lmStep('fetch', 'lmstudio/download', 'model');
   $('get-model').disabled = false;
-  if (lmError) { $('get-model-help').textContent = lmError; $('get-model-help').className = 'note bad'; }
+  if (lmError) modelHelp(lmError, true);
 });
 
 // ---- Home: the code for the phone ---------------------------------------------------
@@ -273,7 +284,13 @@ $('start-lm').onclick = async () => {
 };
 
 // ---- Try it -------------------------------------------------------------------------
-function note(id, text, kind = '') { const el = $(id); el.hidden = !text; el.textContent = text; el.className = `note ${kind}`.trim(); }
+// A note is also read out by a screen reader, once, when it changes: notes polled again with
+// the same words stay quiet, and notes that are a live region of their own are not read twice.
+function note(id, text, kind = '') {
+  const el = $(id), changed = el.textContent !== text || el.hidden !== !text;
+  el.hidden = !text; el.textContent = text; el.className = `note ${kind}`.trim();
+  if (text && changed && !el.hasAttribute('role')) $('say').textContent = text;
+}
 const lens = (text) => { $('lens').textContent = text; };
 
 // A question is answered in one piece, or piece by piece when "show thinking" is on.
@@ -311,6 +328,8 @@ async function askTyped() {
   if (!text || busy) return;
   busy = true; $('ask').disabled = true;
   note('try-note', '');
+  // a screen reader waits for the whole answer rather than reading every streamed piece
+  $('lens').setAttribute('aria-busy', 'true');
   lens('Thinking...');
   const t0 = Date.now();
   try {
@@ -322,6 +341,7 @@ async function askTyped() {
     note('try-note', `Answered in ${((Date.now() - t0) / 1000).toFixed(1)} seconds${r.workIq ? ', with Work IQ' : ''}.`);
     $('q').select();
   } catch (e) { lens(e.message); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); }
+  finally { $('lens').setAttribute('aria-busy', 'false'); }
   busy = false; $('ask').disabled = false;
   refreshHealth();
 }
@@ -443,7 +463,8 @@ async function refreshApps() {
   apps = next;
   drawApps();
   if (!watching) return;
-  if (now?.state === 'failed') { watching = ''; note('app-note', ''); }
+  // the list says why it failed; a screen reader hears it from here
+  if (now?.state === 'failed') { watching = ''; note('app-note', ''); $('say').textContent = `"${now.name}" could not be built. ${now.error || ''}`.trim(); }
   // a change that did not work: the saved app is listed as ready, with the error. Stop waiting
   // and say so beside the app, also when the change failed before this screen saw it begin.
   else if (now?.state === 'ready' && now.error) {
