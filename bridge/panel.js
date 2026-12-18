@@ -410,6 +410,7 @@ function appStatus(a) {
 // out of it and can swallow a click, so it is redrawn only when something shown has changed,
 // and then the button that had the keyboard gets it back.
 let appsKey = '', askingDelete = '';           // askingDelete: the app whose Delete waits for a yes
+let appDetails = [];                           // each row's status line, in the order of apps
 // A button held down in the list is not swapped for a new one before it is let go, or the click is lost.
 let appsPressed = 0;
 $('app-list').addEventListener('pointerdown', () => { appsPressed = Date.now(); });
@@ -428,17 +429,23 @@ function drawApps() {
   // one change at a time: the next one can be asked for when this one is done
   $('app-change-go').disabled = $('player-fix').disabled = open?.state === 'changing';
   if (askingDelete && !apps.some((a) => a.id === askingDelete && a.state === 'ready')) askingDelete = '';
-  // the status lines are part of it: the minutes in them move on by themselves
-  const key = JSON.stringify([apps, apps.map(appStatus), openApp?.id ?? '', askingDelete]);
-  if (key === appsKey || Date.now() - appsPressed < 2000) return;
-  appsKey = key;
+  // The rows and their buttons are rebuilt only when these change. The counters the bridge sends
+  // move on every few seconds while a build runs, so they are not part of it.
+  const key = JSON.stringify([apps.map((a) => [a.id, a.name, a.state, Boolean(a.error)]), openApp?.id ?? '', askingDelete]);
+  const texts = apps.map((a) => askingDelete === a.id ? "Delete it for good? It can't be brought back." : appStatus(a));
+  // only the status lines moved on (characters written, minutes): change their words in place,
+  // so the buttons and the keyboard stay where they are and a screen reader is not interrupted
+  if (key === appsKey) { appDetails.forEach((d, i) => { if (d.textContent !== texts[i]) d.textContent = texts[i]; }); return; }
+  if (Date.now() - appsPressed < 2000) return;
+  appsKey = key; appDetails = [];
   const had = list.contains(document.activeElement) ? document.activeElement : null;
   const keep = had && { app: had.dataset.app, act: had.dataset.act, row: [...list.children].indexOf(had.closest('li')) };
   list.innerHTML = '';
-  for (const a of apps) {
+  for (const [i, a] of apps.entries()) {
     const li = el('li', a.state);
     const asking = askingDelete === a.id;
-    const detail = el('span', `detail${a.error ? ' bad' : ''}${a.state === 'building' || a.state === 'changing' ? ' busy' : ''}`, asking ? "Delete it for good? It can't be brought back." : appStatus(a));
+    const detail = el('span', `detail${a.error ? ' bad' : ''}${a.state === 'building' || a.state === 'changing' ? ' busy' : ''}`, texts[i]);
+    appDetails.push(detail);
     const buttons = el('div', 'row-buttons');
     const button = (label, kind, act, run) => {
       const b = el('button', `${kind} small`, label);
@@ -483,7 +490,7 @@ async function refreshApps() {
   // the app this screen asked for has just been finished: open it
   else if (now?.state === 'ready' && (was?.state === 'building' || was?.state === 'changing')) {
     watching = '';
-    note('app-note', `"${now.name}" is ready.`, 'good'); showApp(now.id);
+    note('app-note', was?.state === 'changing' ? `"${now.name}" is changed.` : `"${now.name}" is ready.`, 'good'); showApp(now.id);
   }
 }
 
@@ -558,6 +565,7 @@ async function change(request) {
   try {
     watching = (await post(`apps/${openApp.id}/change`, { request: text })).id;
     watchTurn++;
+    note('app-note', '');                         // so that the words said when it is done are heard, also a second time
     $('app-change').value = '';
     $('player-fix-row').hidden = true;
     note('player-note', 'The model is changing it. The new version opens here when it is done.');

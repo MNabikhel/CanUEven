@@ -331,7 +331,7 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
   const list = page.$('app-list');
   const button = (id, act) => list.querySelectorAll('button').find((b) => b.dataset.app === id && b.dataset.act === act);
   const pong = { id: 'aaa', name: 'Pong', request: 'pong', model: 'T', state: 'ready', canUndo: false };
-  const show = (written) => { page.list = [{ id: 'bbb', name: 'snake', request: 'snake', state: 'building', written }, pong]; vm.runInContext('apps = list; drawApps()', page); };
+  const show = (written, state = 'building') => { page.list = [{ id: 'bbb', name: 'snake', request: 'snake', model: 'T', state, written }, pong]; vm.runInContext('apps = list; drawApps()', page); };
 
   show(100);
   const open = button('aaa', 'open');
@@ -341,19 +341,21 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
   assert.equal(list.children[1], row, 'nothing changed: the list is not rebuilt');
   assert.equal(page.document.activeElement, open);
   show(350);
-  assert.notEqual(list.children[1], row, 'a build moved on: the list is redrawn');
+  assert.equal(list.children[1], row, 'a build moved on: only its status line changes, the buttons stay');
   assert.match(list.children[0].text(), /350 characters/);
-  assert.equal(page.document.activeElement, button('aaa', 'open'), 'and the keyboard is back on the same button');
+  assert.equal(page.document.activeElement, open, 'and the keyboard stays on the same button');
 
   // a mouse button held down on Open: the list waits until it is let go, so the click is not lost
   const held = list.children[1];
   list.on?.pointerdown?.();
-  show(400);
+  show(400, 'ready');
   assert.equal(list.children[1], held, 'not redrawn while the button is held down');
   page.document.on.pointerup?.();
   await new Promise((r) => setTimeout(r, 10));
   assert.notEqual(list.children[1], held, 'redrawn once it is let go');
-  assert.match(list.children[0].text(), /400 characters/);
+  assert.match(list.children[0].text(), /Built by T\./);
+  assert.equal(page.document.activeElement, button('aaa', 'open'), 'and the keyboard is back on the same button');
+  show(400);
 
   button('aaa', 'delete').onclick();
   assert.deepEqual(removed, [], 'Delete only asks');
@@ -368,6 +370,65 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
   button('aaa', 'delete-yes').onclick();
   assert.deepEqual(removed, ['aaa'], 'Delete, then Delete again, deletes it');
   assert.doesNotMatch(panel, /\bconfirm\(/, 'no pop-up question');
+});
+
+test('while an app is built or changed the Apps list stays put, and a finished change is heard', async () => {
+  // The Apps part of the screen and its notes, run against a very small stand-in for the page.
+  const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
+  const part = panel.slice(panel.indexOf('function note('), panel.indexOf('const lens'))
+    + panel.slice(panel.indexOf('// ---- Apps:'), panel.indexOf('function closeApp('))
+    + panel.slice(panel.indexOf('async function change('), panel.indexOf("$('app-change-go').onclick"));
+  class Node {
+    constructor(tag) { Object.assign(this, { tag, children: [], parent: null, dataset: {}, attrs: {}, className: '', textContent: '', hidden: false, disabled: false, value: '' }); }
+    append(...kids) { for (const k of kids) { k.parent = this; this.children.push(k); } }
+    set innerHTML(v) { for (const k of this.children) k.parent = null; this.children = []; }
+    setAttribute(n, v) { this.attrs[n] = v; }
+    hasAttribute(n) { return n in this.attrs; }
+    contains(n) { for (; n; n = n.parent) if (n === this) return true; return false; }
+    closest(tag) { let n = this; while (n && n.tag !== tag) n = n.parent; return n; }
+    querySelectorAll(tag) { return this.children.flatMap((k) => [...(k.tag === tag ? [k] : []), ...k.querySelectorAll(tag)]); }
+    querySelector(tag) { return this.querySelectorAll(tag)[0] ?? null; }
+    focus() { page.document.activeElement = this; page.moves++; }
+    addEventListener(type, run) { (this.on ??= {})[type] = run; }
+    text() { return this.textContent + this.children.map((k) => k.text()).join(' '); }
+  }
+  const ids = {};
+  const page = vm.createContext({
+    document: { activeElement: null, createElement: (tag) => new Node(tag), addEventListener() {} },
+    setTimeout, moves: 0, said: [], served: [],
+    $: (id) => (ids[id] ??= new Node(id === 'app-list' ? 'ul' : 'div')),
+    call: async () => ({ apps: page.served }),
+    post: async (url) => ({ id: url.split('/')[1] }),
+    showApp() {}, typedEnter: () => false, health: null,
+  });
+  vm.runInContext(part, page);
+  const list = page.$('app-list');
+  const pong = { id: 'aaa', name: 'Pong', request: 'pong', model: 'T', state: 'ready' };
+  const poll = async (...apps) => { page.served = apps; await vm.runInContext('refreshApps()', page); };
+
+  // a model that thinks first: its counter moves on every poll, but nothing shown changes
+  await poll({ id: 'bbb', name: 'snake', request: 'snake', state: 'building', thinking: 10 }, pong);
+  const row = list.children[1], open = row.querySelector('button');
+  open.focus(); page.moves = 0;
+  for (const thinking of [20, 30, 40]) await poll({ id: 'bbb', name: 'snake', request: 'snake', state: 'building', thinking }, pong);
+  assert.equal(list.children[1], row, 'the list is not rebuilt while the model plans');
+  assert.equal(page.document.activeElement, open);
+  assert.equal(page.moves, 0, 'the keyboard is not moved, so a screen reader is not interrupted');
+  // the code is being written: only the count in the status line changes
+  for (const written of [100, 900]) await poll({ id: 'bbb', name: 'snake', request: 'snake', state: 'building', written }, pong);
+  assert.equal(list.children[1], row);
+  assert.match(list.children[0].text(), /900 characters written/);
+  assert.equal(page.moves, 0);
+
+  // a change asked for twice in a row: each time it is done, a screen reader hears it
+  const say = page.$('say');
+  for (const turn of [1, 2]) {
+    page.served = [{ ...pong, state: 'changing', thinking: turn }];
+    await vm.runInContext("openApp = apps.find((a) => a.id === 'aaa') ?? { id: 'aaa' }; change('make the ball faster')", page);
+    say.textContent = '';
+    await poll({ ...pong, canUndo: true });
+    assert.equal(say.textContent, '"Pong" is changed.', `change ${turn} is announced`);
+  }
 });
 
 let pong = '';
