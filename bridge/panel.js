@@ -187,9 +187,12 @@ function drawLm() {
     const more = Math.min(lm.wantedContext, m.maxContext || lm.wantedContext);
     if (m.context && m.context < more) {
       text = `${m.name} is in memory ${room}. That is enough for questions; building an app on the Apps screen needs more.`;
-      button = `Load it again with room for ${count(more)}`;
+      button = `Load it again with room for ${count(more)} tokens`;
     } else { state = 'ok'; text = `${m.name} is in memory${room ? ` ${room}` : ''}.${m.context >= 12000 ? ' That is enough to build apps too.' : ''}`; }
   }
+  // An error from an earlier press stops mattering once the model is fine or LM Studio is busy with it again
+  // (not while a press is still waiting for its answer, which would forget where its error belongs)
+  if (lmErrorFor === 'model' && lmDoing === '' && (state === 'ok' || state === 'busy')) lmError = lmErrorFor = '';
   if (lmError && lmDoing === '' && lm.server && text && state !== 'busy' && lmErrorFor === 'model') { state = 'bad'; text = lmError; }
   check('lm-model', state, text);
   $('lm-model-fix').hidden = !button;
