@@ -29,7 +29,7 @@
 <div class="card">
   <h1 id="title">Starting CanUEven</h1>
   <p id="what">Getting the model and speech-to-text ready. The first start downloads a speech model, which can take a minute.</p>
-  <div class="bar" id="bar"></div>
+  <div class="bar" id="bar" role="progressbar" aria-label="Starting"></div>
   <pre id="log" aria-live="polite"></pre>
   <div class="buttons" id="buttons" hidden>
     <button class="act" id="retry">Try again</button>
@@ -48,6 +48,10 @@
       : text.replace(/^Refusing to start: /, '');
     $('bar').hidden = true;
     $('buttons').hidden = false;
+    // Put focus on Try again, described by the heading and the reason, so a keyboard
+    // or screen-reader user hears why it did not start and can press Enter at once.
+    $('retry').setAttribute('aria-describedby', 'title what');
+    $('retry').focus();
   }
   window.app.onLine(add);
   window.app.state().then(({ lines, problem }) => { log.textContent = ''; lines.forEach(add); if (problem) showProblem(problem); });
