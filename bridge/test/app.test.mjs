@@ -561,6 +561,25 @@ test('glasses: the time limit counts from when the microphone was asked for, not
   assert.deepEqual(mic(r), [true, false]);
 });
 
+test('glasses: a clock set back while the microphone starts does not stretch the time limit', async () => {
+  const r = await runPage({
+    holdMic: true, listenMs: 1000,
+    steps: async (page) => {
+      const clock = Date.now;
+      page.tap();
+      await page.until('the microphone asked to start', () => page.calls('audioControl').length > 0);
+      Date.now = () => clock() - 60000;                     // the phone's clock is put back a minute
+      page.releaseMic();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      Date.now = clock;
+      // about a second; a page that believed the clock would keep the microphone on a minute longer
+      await page.until('the microphone off by itself', () => page.calls('audioControl').some((c) => !c.data.isOpen));
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.deepEqual(mic(r), [true, false]);
+});
+
 test('glasses: a start that never answers is called off at the time limit; a typed question and a new tap then work', async () => {
   const r = await runPage({
     holdMic: 'first', listenMs: 600,                        // the first start never answers, a later one at once

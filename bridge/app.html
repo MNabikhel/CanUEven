@@ -314,7 +314,7 @@ async function toggle() {
   if (!glasses) return st('Voice needs the glasses or the simulator. Type a question instead.');
   if (!listening) {
     chunks = []; bytes = 0;
-    const gen = micGen, askedAt = Date.now();
+    const gen = micGen, askedAt = Date.now(), askedTick = performance.now();
     starting = true; askState();
     // The time limit counts from now, not from when the Even app says the microphone is on: it
     // may already be on before that answer comes. A start that has not answered by the time
@@ -340,7 +340,11 @@ async function toggle() {
     }
     listening = true; talkButton(true); askState();
     clearTimeout(listenTimer);
-    listenTimer = setTimeout(timeUp, Math.max(0, MAX_LISTEN_MS - (Date.now() - askedAt)));
+    // What is left of the time, by whichever clock says more of it has gone: the ordinary clock
+    // can be set back while the microphone starts, and the other one can stand still while the
+    // phone sleeps. Neither may stretch the time.
+    const gone = Math.max(0, Date.now() - askedAt, performance.now() - askedTick);
+    listenTimer = setTimeout(timeUp, Math.max(0, MAX_LISTEN_MS - gone));
     st('Listening. Tap again to send.', 'listening'); await show('Listening...\nTap to send.');
     return;
   }
