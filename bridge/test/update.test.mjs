@@ -462,7 +462,8 @@ test('installing: a file renamed only in its capitals is not removed', async () 
   await download(copy);
   assert.equal(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }).applied, true);
   assert.equal(read(copy.dir, 'bridge/foo.mjs'), '// new\n');
-  assert.equal(read(copy.dir, 'bridge/Foo.mjs'), '// old\n', 'the old name is left, not removed');
+  const oneFile = fs.existsSync(path.join(copy.dir, 'bridge', 'FOO.MJS'));   // a Mac or Windows disk: both names are the new file
+  assert.equal(read(copy.dir, 'bridge/Foo.mjs'), oneFile ? '// new\n' : '// old\n', 'the old name is left, not removed');
 });
 
 test('installing: a download that was changed after it was checked is not installed', async () => {
