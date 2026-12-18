@@ -98,10 +98,11 @@ test('The oldest Node.js the app accepts is the same in package.json, both start
 //
 // There are many ways of writing a line that breaks one of these and that no rule here would
 // recognise: a command that goes on over a second line, a step written inside { }, a condition
-// that skips a step, a shell of one's own. So the file's lines are written down here, comments
-// and empty lines aside, and the file has to match them one for one. Whoever changes the file on
-// purpose changes these lines in the same commit, where a reviewer sees both. The rules after
-// that say what has to hold even then.
+// that skips a step, a shell of one's own. So the file's lines are written down here, comment
+// lines and empty lines aside, and the file has to match them one for one. Whoever changes the
+// file on purpose changes these lines in the same commit, where a reviewer sees both. The rules
+// after that say what has to hold even then. And the file is the only one in its folder: GitHub
+// runs every file there, and this check reads this one.
 const CHECKS_FILE = [
   'name: Checks',
   'on:',
@@ -169,26 +170,38 @@ const CHECKS_FILE = [
 ];
 
 test('The checks on GitHub can only read the repository, are handed none of the owner\'s keys, and try the start files\' Node.js on Linux, Windows and macOS', () => {
+  // GitHub runs every .yml and .yaml file in this folder, with whatever that file asks for, and
+  // this check reads one of them. So there is only the one.
+  assert.deepEqual(fs.readdirSync(path.join(root, '.github', 'workflows')).filter((name) => /\.ya?ml$/i.test(name)), ['checks.yml'],
+    'checks.yml is the only .yml or .yaml file in .github/workflows: GitHub would run another one too, and no check looks at it. Put what it should do into checks.yml');
   const raw = read('.github/workflows/checks.yml');
   // A character that is not a plain one, or a line end that is neither Unix's nor Windows', could
   // hide a line from this check that GitHub would still read.
   assert.doesNotMatch(raw, /[^\x20-\x7e\r\n]|\r(?!\n)/, 'the file is written in plain letters, digits and signs only, without tabs, and with ordinary line ends');
   // Comment lines and empty lines are left out: a comment may name what the file must not do.
-  const lines = raw.split(/\r?\n/).map((l) => l.replace(/ +$/, '')).filter((l) => l && !/^ *#/.test(l));
+  const all = raw.split(/\r?\n/).map((line, i) => ({ line: line.replace(/ +$/, ''), number: i + 1 }));
+  const kept = all.filter(({ line }) => line && !/^ *#/.test(line));
+  const lines = kept.map(({ line }) => line);
   const text = lines.join('\n');
 
   // First, line for line.
   const longest = Math.max(lines.length, CHECKS_FILE.length);
   const at = Array.from({ length: longest }, (_, i) => i).find((i) => lines[i] !== CHECKS_FILE[i]);
   const shown = (line) => (line === undefined ? '(no line: the end)' : `"${line}"`);
-  assert.equal(at, undefined, at === undefined ? '' : [
+  if (at !== undefined) assert.fail([
     '.github/workflows/checks.yml no longer matches the lines written down for it in bridge/test/start-files.test.mjs (CHECKS_FILE).',
-    'The first difference, comments and empty lines aside:',
+    `The first difference, comment lines and empty lines aside${kept[at] ? `, is at line ${kept[at].number} of the file` : ''}:`,
     `  the file has:  ${shown(lines[at])}`,
     `  written down:  ${shown(CHECKS_FILE[at])}`,
     'If the change is meant, change the written-down lines to match in the same commit, so that a reviewer sees both.',
     'The rules further down in that check still have to hold: reading only, none of the owner\'s keys, every pull request, GitHub\'s own steps by their ids, "npm ci" and "npm test".',
   ].join('\n'));
+  // From "run: |" to its end the file is a script, and there GitHub has no comment lines: it hands
+  // a "#" line or a line of spaces to the shell as part of the script, or cannot read the file.
+  // So that part is the written-down lines and nothing else, to the letter.
+  const script = CHECKS_FILE.slice(CHECKS_FILE.indexOf('        run: |'));
+  const ending = raw.replace(/(\r?\n)+$/, '').split(/\r?\n/).slice(-script.length);
+  assert.deepEqual(ending, script, 'from "run: |" to the end, the file is a script: no comment line, no empty line and no space at a line\'s end there. GitHub would take such a line for part of the script, or could not read the file. Put a comment above "run: |"');
 
   // Then the rules, which hold even when the written-down lines are changed along with the file.
   // The lines under a heading: those that stand further right than it, up to the next that does not.
