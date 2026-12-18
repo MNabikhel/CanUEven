@@ -289,8 +289,8 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
   if (settings) fs.writeFileSync(path.join(bridge, '.env'), settings);
   if (parts || program) { fs.mkdirSync(electron, { recursive: true }); fs.copyFileSync(fixture, path.join(electron, 'install.js')); }
   if (program) {                                                          // "another copy is open and came to the front": it ends at once, with 0
-    fs.mkdirSync(path.join(electron, 'dist'));
-    fs.writeFileSync(path.join(electron, 'dist', 'electron'), `#!/bin/sh\necho started >> "${root}/program-starts.txt"\nexit 0\n`, { mode: 0o755 });
+    fs.mkdirSync(path.join(electron, 'dist'));                            // 'fails': it ends at once with an error, as when a security tool stops it
+    fs.writeFileSync(path.join(electron, 'dist', 'electron'), `#!/bin/sh\necho started >> "${root}/program-starts.txt"\nexit ${program === 'fails' ? 1 : 0}\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(electron, 'path.txt'), 'electron');
   }
   // npm: notes how it was called, and brings the parts of the window (or fails to)
@@ -349,6 +349,24 @@ test('switched on in Settings, with the program here already: it opens, and noth
   const said = p.start();
   assert.match(said, /Opening CanUEven in its own window\.\.\.\nIt is open\./);
   assert.doesNotMatch(said, /THE APP STARTED, FOR THE WEB BROWSER|fetch/i, said);
+  assert.equal(p.programStarts(), 1);
+  assert.deepEqual(p.npmCalls(), []);
+});
+
+test('switched on, with the program here, but this computer does not let it start: said once, then the browser without another try', { skip: !unix }, () => {
+  const p = project({ program: 'fails', settings: 'OWN_WINDOW=1\n' });
+  const said = p.start();
+  assert.match(said, /Opening CanUEven in its own window\.\.\./);
+  assert.match(said, /App window: {2}could not be opened: the program is here, but this computer did not let it start\./);
+  assert.match(said, /Many company computers do not allow this program \(Electron\)/);
+  assert.match(said, /THE APP STARTED, FOR THE WEB BROWSER/);
+  assert.doesNotMatch(said, /It is open\./, said);
+  assert.equal(noteReason(p.note).startsWith('the program is here, but this computer did not let it start, on '), true);
+  assert.equal(p.programStarts(), 1);
+
+  const next = p.start();                                                   // remembered: the program is not started again
+  assert.match(next, /switched on in Settings, but it could not be used on this computer/);
+  assert.match(next, /THE APP STARTED, FOR THE WEB BROWSER/);
   assert.equal(p.programStarts(), 1);
   assert.deepEqual(p.npmCalls(), []);
 });

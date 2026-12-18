@@ -22,7 +22,7 @@ const internetLog = path.join(os.tmpdir(), `g2-server-test-internet-${process.pi
 const cleanEnv = { ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', STT_MODEL: '', STT_LANGUAGE: '', FORGET_AFTER_MIN: '' };
 
 // ---- fake LM Studio -----------------------------------------------------------------
-const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false, refuse: false };
+const lm = { requests: [], reply: { content: 'Four.' }, authRequired: false, stream: null, ignoreStream: false, aborted: false, refuse: false, holdMs: 0 };
 const fake = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
@@ -52,7 +52,13 @@ const fake = http.createServer((req, res) => {
         })();
         return;
       }
-      return out(200, { choices: [{ message: { role: 'assistant', ...lm.reply } }] });
+      const answer = () => out(200, { choices: [{ message: { role: 'assistant', ...lm.reply } }] });
+      if (lm.holdMs) {                                                    // a slow plain answer: notes a hang-up, and lets no timer keep the checks waiting
+        const t = setTimeout(answer, lm.holdMs);
+        res.on('close', () => { clearTimeout(t); if (!res.writableEnded) lm.aborted = true; });
+        return;
+      }
+      return answer();
     }
     out(404, { error: 'not found' });
   });
@@ -399,6 +405,24 @@ test('when the phone goes away mid-answer, the model is told to stop', async () 
   for (let i = 0; i < 30 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 100));
   lm.stream = null;
   assert.equal(lm.aborted, true);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
+test("the glasses' plain (not streamed) question is also stopped at the model when the phone goes away", async () => {
+  lm.aborted = false;
+  const n = lm.requests.length;
+  lm.holdMs = 5000;
+  try {
+    const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: k('ask-text?stream=auto'), headers: { ...asPhone(port), 'Content-Type': 'application/json' } });
+    r.on('error', () => {});                                              // the hang-up below is the point
+    r.end(JSON.stringify({ text: 'never mind' }));
+    for (let i = 0; i < 30 && lm.requests.length <= n; i++) await new Promise((res) => setTimeout(res, 100));
+    assert.ok(lm.requests.length > n, 'the question reached the model');
+    r.destroy();                                                          // hang up while the model is working on it
+    for (let i = 0; i < 30 && !lm.aborted; i++) await new Promise((res) => setTimeout(res, 100));
+  } finally { lm.holdMs = 0; }
+  assert.equal(lm.aborted, true);
+  assert.notEqual(lm.requests.at(-1).stream, true, 'the plain path the glasses use when thinking is not shown');
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 

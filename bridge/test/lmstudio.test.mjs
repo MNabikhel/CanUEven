@@ -83,7 +83,7 @@ test('what LM Studio\'s list says about a model, and whether it fits this comput
 const THINKS = { reasoning: { allowed_options: ['off', 'on'], default: 'on' } };
 const PAGE = '<!doctype html><html><head><meta charset="utf-8"><title>Counter</title></head><body><button id="b">0</button><script>let n = 0; document.getElementById("b").onclick = (e) => { e.target.textContent = ++n; };</script></body></html>';
 const chat = (key, more = {}) => ({ type: 'llm', key, display_name: key.split('/').pop(), size_bytes: 2 * GB, max_context_length: 131072, loaded_instances: [], capabilities: {}, ...more });
-const lm = { models: [{ type: 'embedding', key: 'nomic-embed', loaded_instances: [] }], seen: [], token: '', job: null, own: 4096, noRoom: false };
+const lm = { models: [{ type: 'embedding', key: 'nomic-embed', loaded_instances: [] }], seen: [], token: '', job: null, statusFails: false, own: 4096, noRoom: false };
 const find = (id) => lm.models.find((m) => m.type === 'llm' && (m.key === id || m.loaded_instances.some((i) => i.id === id)));
 const loadNow = (m, room) => { m.loaded_instances = [{ id: m.key, config: { context_length: room } }]; };
 const room = (key) => find(key)?.loaded_instances[0]?.config.context_length ?? 0;
@@ -102,6 +102,7 @@ const fakeLm = http.createServer((req, res) => {
       lm.job = { job_id: 'job_7', status: 'downloading', total_size_bytes: 64457, model: asked.model };
       return out({ job_id: 'job_7', status: 'downloading', total_size_bytes: 64457 });
     }
+    if (req.url === '/api/v1/models/download/status/job_7' && lm.statusFails) return out({ error: { message: 'busy' } }, 500);
     if (req.url === '/api/v1/models/download/status/job_7' && lm.job) { const { model, ...status } = lm.job; return out(status); }
     if (req.url === '/api/v1/chat') {
       const m = find(asked.model);
@@ -191,6 +192,30 @@ test('LM Studio\'s state and the download are for this computer\'s own screen on
     assert.equal(other.status, 403, `${route} from another web page on this computer`);
   }
   assert.equal(lm.seen.filter((s) => s.url === '/api/v1/models/download').length, 0, 'nothing was downloaded');
+});
+
+test('a download that fails, or loses LM Studio, says so plainly, and the button can start it again', async () => {
+  const downloads = () => lm.seen.filter((s) => s.url === '/api/v1/models/download').length;
+  try {
+    assert.equal((await request('POST', 'lmstudio/download', { headers: json })).status, 200);
+    Object.assign(lm.job, { status: 'failed' });                          // LM Studio gave up on it
+    const failed = await until('the download showing as failed', async () => { const v = await view(); return v.download?.state === 'failed' && v; });
+    assert.match(failed.download.error, /could not finish the download\. Check the internet connection and the free disk space/);
+
+    const again = await request('POST', 'lmstudio/download', { headers: json });   // pressed again: a new try
+    assert.equal(again.status, 200);
+    assert.equal(downloads(), 2, 'LM Studio was asked a second time');
+    assert.equal(again.json.download.state, 'downloading');
+
+    lm.statusFails = true;                                                // LM Studio stops answering about it
+    const lost = await until('the download showing as failed after LM Studio stopped answering', async () => { const v = await view(); return v.download?.state === 'failed' && v; });
+    assert.match(lost.download.error, /answered 500/);
+  } finally {
+    // The next check starts with no download behind it, so it can count its own.
+    lm.statusFails = false;
+    lm.job = null;
+    lm.seen = lm.seen.filter((s) => s.url !== '/api/v1/models/download');
+  }
 });
 
 test('one press has LM Studio download that model, shows how far it is, and loads it when it is here', async () => {
