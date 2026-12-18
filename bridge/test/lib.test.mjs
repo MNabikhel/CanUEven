@@ -141,6 +141,14 @@ test('cleanTranscript keeps Chinese questions and drops what Whisper invents in 
   for (const t of ['谢谢观看', '謝謝觀看!', '字幕由Amara.org社区提供', '请不吝点赞 订阅 转发 打赏支持明镜与点点栏目', '(音乐)', '（字幕君）', '嗯。']) assert.equal(cleanTranscript(t), '', t);
 });
 
+test('cleanTranscript drops subtitle credit lines but keeps questions about subscribing, subtitles or likes', () => {
+  for (const t of ['字幕由Amara.org社区提供', '小编字幕由Amara.org社区提供', '请不吝点赞 订阅 转发 打赏支持明镜与点点栏目', '中文字幕志愿者 李宗盛',
+    '明镜需要您的支持 欢迎订阅明镜', '字幕by索兰娅', '點贊、訂閱、轉發', 'Subtitles by the Amara.org community']) assert.equal(cleanTranscript(t), '', t);
+  for (const t of ['怎么取消订阅？', '怎么取消订阅Netflix？', '如何给视频加字幕', '點贊是什麼意思', '抖音点赞多少钱', '订阅号和服务号有什么区别',
+    '订阅和点赞有什么区别', '明镜高悬是什么意思', '这部电影有中文字幕吗', '字幕组是什么',
+    'Which streaming services have subtitles by default?', 'How do I unsubscribe?']) assert.equal(cleanTranscript(t), t, t);
+});
+
 test('speechLanguages reads the language setting: English and Mandarin unless told otherwise', () => {
   assert.deepEqual(speechLanguages(''), ['en', 'zh']);
   assert.deepEqual(speechLanguages(undefined), ['en', 'zh']);

@@ -119,8 +119,10 @@ export function cleanTranscript(text) {
 }
 const NOT_A_QUESTION = new Set(['', 'you', 'and', 'the', 'so', 'uh', 'um', 'oh', 'i', 'a', 'bye', 'thank you', 'thanks for watching', 'thank you for watching',
   '谢谢观看', '謝謝觀看', '谢谢大家', '謝謝大家', '谢谢收看', '謝謝收看', '谢谢', '謝謝', '嗯', '呃', '啊']);
-// video subtitle credits, which Whisper learned from its training videos
-const SUBTITLE_CREDIT = /字幕|订阅|訂閱|点赞|點贊|amaraorg|subtitles by/;
+// video subtitle credit lines, which Whisper learned from its training videos. Match whole
+// credit phrasings, not single words: "how do I cancel a subscription" (怎么取消订阅) or
+// "how do I add subtitles" (如何给视频加字幕) are real questions.
+const SUBTITLE_CREDIT = /字幕(由|提供|制作|製作|志愿者|志願者|by)|(点赞|點贊|點讚) ?(订阅|訂閱)|(订阅|訂閱) ?(转发|轉發)|不吝(点赞|點贊|點讚)|(明镜|明鏡)(需要您的支持|与点点|與點點)|(欢迎|歡迎)(订阅|訂閱)(明镜|明鏡)|amaraorg|subtitles by the amara/;
 
 /** The languages speech may be in, from the STT_LANGUAGE setting: "en,zh" (the default),
  *  one code such as "en", or "auto" for any language. Returns a list of codes; an empty
