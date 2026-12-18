@@ -103,8 +103,12 @@ const lmUrl = `http://127.0.0.1:${lmPort}/v1`;
 const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false });
 
 const started = [];
-const settingsFiles = [];
-after(() => { started.forEach((c) => c.kill()); fakeLm.close(); settingsFiles.forEach((f) => fs.rmSync(f, { force: true })); });
+const settingsFiles = [], dataDirs = [];
+after(() => {
+  started.forEach((c) => c.kill()); fakeLm.close(); settingsFiles.forEach((f) => fs.rmSync(f, { force: true }));
+  // retried: a bridge just stopped can hold it a moment on Windows; one still held is left rather than failing the checks
+  dataDirs.forEach((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); } catch {} });
+});
 
 // ---- the rules, on their own ------------------------------------------------------------
 const local = { cloud: false, llmUrl: 'http://127.0.0.1:1234/v1' };
@@ -279,8 +283,10 @@ async function startBridge(extra = {}) {
   const port = await freePort();
   const settingsFile = path.join(os.tmpdir(), `g2-workiq-test-${process.pid}-${port}.env`);
   settingsFiles.push(settingsFile);
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-'));
+  dataDirs.push(dataDir);
   const child = spawn(process.execPath, [serverFile], {
-    env: { ...process.env, ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-')), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', ...extra },
+    env: { ...process.env, ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', ...extra },
   });
   started.push(child);
   const b = { port, child, settingsFile, log: '' };

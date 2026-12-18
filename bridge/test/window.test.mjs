@@ -2,7 +2,7 @@
 // window is drawn by a program (Electron) that is fetched only then. These checks cover the
 // choice, and what happens on a computer that does not allow the program: one plain reason,
 // no endless wait, the browser instead, and no second try at the next start.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,10 +15,15 @@ import { NOTE_NAME, programOnDisk, programPath, partsHere, windowChoice, windowP
   rememberNoWindow, noted, noteReason, forgetNoWindow, windowNodeProblem } from '../app/window.mjs';
 
 const fixture = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-electron', 'install.js');
+// Every folder these checks make in the temp folder is removed at the end, so runs do not pile up there.
+const temps = [];
+const tempDir = (name) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), `canueven-${name}-`)); temps.push(d); return d; };
+// A folder a program still holds (Windows does not let it go at once) is left rather than failing the checks.
+after(() => { for (const d of temps) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); } catch {} } });
 
 /** A project folder of its own, with a stand-in for the fetching program among its parts. */
 function folder() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-window-'));
+  const root = tempDir('window');
   const dir = path.join(root, 'node_modules', 'electron');
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(fixture, path.join(dir, 'install.js'));
@@ -98,7 +103,7 @@ test('an older Node.js that cannot run the fetching parts is named as the reason
 });
 
 test('the window needs the Node.js its fetching parts ask for, read from package-lock.json', () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-node-'));
+  const base = tempDir('node');
   fs.writeFileSync(path.join(base, 'package-lock.json'), JSON.stringify({ packages: {
     'node_modules/electron': { engines: { node: '>= 22.12.0' } }, 'node_modules/@electron/get': { engines: { node: '>=22.12.0' } } } }));
   for (const version of ['20.17.0', '20.19.0', '22.11.0']) {
@@ -108,7 +113,7 @@ test('the window needs the Node.js its fetching parts ask for, read from package
   fs.writeFileSync(path.join(base, 'package-lock.json'), JSON.stringify({ packages: {
     'node_modules/electron': { engines: { node: '>= 22.12.0' } }, 'node_modules/@electron/get': { engines: { node: '>=24.1.0' } } } }));
   assert.equal(windowNodeProblem({ base, version: '24.0.0' }), 'it needs Node.js 24.1 or newer, and this computer has 24.0.0', 'the stricter of the two');
-  const none = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-node-'));
+  const none = tempDir('node');
   assert.equal(windowNodeProblem({ base: none, version: '22.11.0' }), 'it needs Node.js 22.12 or newer, and this computer has 22.11.0', 'no lockfile: 22.12');
   assert.equal(windowNodeProblem({ base: none, version: '22.12.0' }), '');
   // and the lockfile of this project says what the check expects
@@ -201,7 +206,7 @@ test('the parts that fetch the program count as here only when they are', () => 
 // the window, lets the bridge say it is ready, tries the window's doors and prints what it saw.
 test('the window gives pages no access to this computer, keeps to the bridge, and opens only web links outside', () => {
   const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-guards-'));
+  const dataDir = tempDir('guards');
   const script = `
     const { seen } = require('electron');
     const path = require('node:path'), { pathToFileURL } = require('node:url');
@@ -258,7 +263,7 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
 const bridgeDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const unix = process.platform !== 'win32';
 function project({ parts = false, program = false, settings = '', npm = 'works', needsNode = '0.0.0' } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-launch-'));
+  const root = tempDir('launch');
   const bridge = path.join(root, 'CanUEven', 'bridge'), electron = path.join(bridge, 'node_modules', 'electron'), bin = path.join(root, 'bin');
   fs.mkdirSync(path.join(bridge, 'app'), { recursive: true });
   for (const file of ['app/launch.mjs', 'app/window.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));

@@ -420,7 +420,7 @@ test('speech: a recording left behind by a stopped bridge is removed at the next
   } finally { await b.done(); }
 });
 
-test('speech: when the bridge is stopped while the command is still listening, the recording and the command go too', async () => {
+test('speech: when the bridge is stopped while the command is still listening, the recording and the command go too', { skip: process.platform === 'win32' && 'Windows ends a process without running its exit handlers, so this way of stopping it says nothing there' }, async () => {
   const fixture = `"${process.execPath}" "${path.join(here, 'fixtures', 'slow-stt.mjs')}"`;
   const pidFile = path.join(os.tmpdir(), `g2-slow-stt-${process.pid}.pid`);
   const b = await ownBridge(fixture, () => {}, { SLOW_STT_PID: pidFile });

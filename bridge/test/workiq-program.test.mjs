@@ -94,12 +94,14 @@ const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fa
 const lmUrl = `http://127.0.0.1:${lmPort}/v1`;
 const reset = (mode = 'ok') => Object.assign(lm, { mode, asked: [] });
 
-const started = [], settingsFiles = [];
+const started = [], settingsFiles = [], dataDirs = [];
 after(() => {
   programs.forEach((p) => p.stop());
   started.forEach((c) => c.kill());
   fakeLm.close();
   [...logs, ...settingsFiles].forEach((f) => fs.rmSync(f, { force: true }));
+  // retried: a bridge just stopped can hold it a moment on Windows; one still held is left rather than failing the checks
+  dataDirs.forEach((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); } catch {} });
 });
 
 // ---- the settings ------------------------------------------------------------------------
@@ -433,8 +435,10 @@ async function startBridge(extra = {}, mode = 'ok') {
   const settingsFile = path.join(os.tmpdir(), `g2-workiq-program-test-${process.pid}-${port}.env`);
   const log = path.join(os.tmpdir(), `g2-fake-workiq-bridge-${process.pid}-${port}.log`);
   settingsFiles.push(settingsFile, log);
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-program-'));
+  dataDirs.push(dataDir);
   const child = spawn(process.execPath, [serverFile], {
-    env: { ...process.env, ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-program-')), PORT: String(port), HOST: '127.0.0.1',
+    env: { ...process.env, ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1',
       BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', WORK_IQ_CMD: `"${process.execPath}" "${fixture}"`, FAKE_WORKIQ_MODE: mode, FAKE_WORKIQ_LOG: log, ...extra },
   });
   started.push(child);
@@ -598,7 +602,7 @@ test('Settings: the program is tried before anything is saved, and switching off
   assert.equal(lm.asked.at(-1).tools, undefined);
 });
 
-test('quitting the bridge stops the program, even one that does not stop by itself', async () => {
+test('quitting the bridge stops the program, even one that does not stop by itself', { skip: process.platform === 'win32' && 'Windows ends a process without running its exit handlers, so this way of stopping it says nothing there' }, async () => {
   reset();
   const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'stubborn');
   assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);

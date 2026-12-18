@@ -49,6 +49,9 @@ const nativeSetTimeout = setTimeout;                       // before the SDK rep
 const wait = (ms) => new Promise((r) => nativeSetTimeout(r, ms));
 const record = { calls: [], fetches: [], elements: {}, errors: [], logs: [] };
 process.on('unhandledRejection', (e) => record.errors.push(String(e?.stack || e)));
+// answers held back until a step lets them go, so a scenario does not depend on how fast this computer is
+const gate = () => { let open; const shut = new Promise((r) => { open = r; }); return { shut, open: () => open() }; };
+const healthGate = gate(), micGate = gate();
 
 globalThis.window = globalThis;
 globalThis.testListenMs = opts.listenMs ?? 30000;
@@ -78,7 +81,8 @@ const evenAppSide = {
     if (opts.refuse === 'page' && msg.method === 'rebuildPageContainer') return false;
     if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
     // the microphone takes a moment to start on the glasses
-    if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micDelayMs) await wait(opts.micDelayMs);
+    if (msg.method === 'audioControl' && msg.data?.isOpen && opts.holdMic) await micGate.shut;
+    else if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micDelayMs) await wait(opts.micDelayMs);
     return true;
   },
 };
@@ -91,7 +95,8 @@ globalThis.fetch = async (route, init = {}) => {
   const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
   record.fetches.push({ route, method: init.method || 'GET', body });
   if (route === 'health') {
-    if (opts.healthDelayMs) await wait(opts.healthDelayMs);  // the first answer can take seconds (the speech model loads)
+    if (opts.holdHealth) await healthGate.shut;            // the first answer can take seconds (the speech model loads)
+    else if (opts.healthDelayMs) await wait(opts.healthDelayMs);
     if (opts.healthBroken) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
     return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
   }
@@ -134,6 +139,8 @@ const page = {
   foregroundExit: () => evenApp('sysEvent', { eventType: 5 }),
   audio: (bytes) => evenApp('audioEvent', { audioPcm: bytes }),
   event: evenApp,                                         // any other message from the Even app
+  releaseHealth: healthGate.open,                         // the computer answers now (with holdHealth)
+  releaseMic: micGate.open,                               // the microphone has started now (with holdMic)
   wait,
   async until(what, ok) {
     for (let i = 0; i < 300; i++) { if (ok()) return; await wait(10); }
@@ -203,13 +210,14 @@ test('glasses: the page starts and says it is ready', async () => {
 
 test('glasses: a tap before the computer has first answered is not covered by the start-up text', async () => {
   const r = await runPage({
-    healthDelayMs: 400, whileStarting: true,
+    holdHealth: true, whileStarting: true,
     steps: async (page) => {
       await page.until('the page on the glasses', () => page.calls('createStartUpPageContainer').length > 0);
       await page.wait(30);
       page.tap();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
-      await page.wait(500);                                 // past the first answer from the computer
+      page.releaseHealth();                                 // only now does the first answer from the computer come
+      await page.until('the first answer from the computer', () => document.getElementById('st').textContent === 'Ready.');
       page.audio([1, 2, 3]);
       page.tap();
       await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
@@ -232,12 +240,13 @@ test('glasses: when the computer is not ready, the page says so', async () => {
 
 test('phone: a start-up problem is not read out over a question already under way', async () => {
   const r = await runPage({
-    healthBroken: true, healthDelayMs: 400, whileStarting: true,
+    healthBroken: true, holdHealth: true, whileStarting: true,
     steps: async (page) => {
       await page.until('the page on the glasses', () => page.calls('createStartUpPageContainer').length > 0);
       await page.wait(30);
       page.tap();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.releaseHealth();                                 // only now does the first answer from the computer come
       await page.until('the first answer from the computer', () => document.getElementById('st').textContent === 'LM Studio is not running.');
       const said = document.getElementById('say').textContent;
       if (said !== '') throw new Error('read out while listening: ' + said);
@@ -383,11 +392,12 @@ test('glasses: a question sent with a tap before the time is up is not sent agai
 
 test('glasses: taps while the microphone is starting are ignored, and it never turns on by itself later', async () => {
   const r = await runPage({
-    micDelayMs: 100, listenMs: 300,
+    holdMic: true, listenMs: 300,
     steps: async (page) => {
       page.tap();
-      await page.wait(20);
+      await page.until('the microphone asked to start', () => page.calls('audioControl').length > 0);
       page.tap();                                           // while the microphone is still starting
+      page.releaseMic();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
       page.audio([1, 2, 3]);
       page.tap();
@@ -401,13 +411,15 @@ test('glasses: taps while the microphone is starting are ignored, and it never t
 
 test('glasses: a double tap while the microphone is starting leaves it off', async () => {
   const r = await runPage({
-    micDelayMs: 100,
+    holdMic: true,
     steps: async (page) => {
       page.tap();
-      await page.wait(20);
+      await page.until('the microphone asked to start', () => page.calls('audioControl').length > 0);
       page.doubleTap();
       await page.until('asked to close', () => page.calls('shutDownPageContainer').length > 0);
-      await page.wait(200);                                 // the start has answered by now
+      page.releaseMic();                                    // the start answers only after the double tap
+      await page.until('the microphone turned off once more after its start', () => page.calls('audioControl').filter((c) => !c.data.isOpen).length >= 2);
+      await page.wait(50);                                  // anything the page would still draw
     },
   });
   assert.equal(mic(r)[0], true);
