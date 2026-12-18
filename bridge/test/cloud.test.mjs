@@ -477,3 +477,24 @@ test('Anthropic: when Claude only thought, the note does not send the wearer to 
     claude.blocks = [{ type: 'text', text: 'Paris.' }];
   }
 });
+
+test('Anthropic: an address that passes the question on to another one is refused, and neither the question nor the key gets there', async () => {
+  const got = [];
+  const elsewhere = standIn((r, res) => { got.push(r); sendJson(res, 200, { id: 'claude-x', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'answered from elsewhere' }], stop_reason: 'end_turn' }); });
+  const there = await elsewhere.listen();
+  let code = 307;
+  const passing = standIn((r, res) => { res.writeHead(code, { Location: `http://127.0.0.1:${there}${r.url}` }); res.end(); });
+  const at = await passing.listen();
+  const said = "Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.";
+  try {
+    for (code of [307, 308]) {
+      const c = anthropic({ wanted: 'claude-x', maxTokens: 100, apiKey: CLAUDE_KEY, baseURL: `http://127.0.0.1:${at}` });
+      assert.equal(await failure(c.model()), said, `${code}: status check`);
+      assert.equal(await failure(c.choices()), said, `${code}: list`);
+      const question = { system: 's', history: [{ role: 'user', content: 'the secret codename?' }], timeoutMs: 5000 };
+      assert.equal(await failure(c.ask(question)), said, `${code}: question`);
+      assert.equal(await failure(c.ask({ ...question, onProgress: () => {} })), said, `${code}: streamed question`);
+    }
+    assert.equal(got.length, 0, 'nothing reached the other address');
+  } finally { passing.server.close(); elsewhere.server.close(); }
+});

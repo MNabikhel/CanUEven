@@ -443,6 +443,25 @@ test("the status check does not leave connections to the speech server open", as
   assert.ok(stt.open - before <= 3, `${stt.open - before} more connections still open`);
 });
 
+test('a model server that sends the question on to another address does not get it there, and the phone is told', async () => {
+  // a model server whose list is its own, but which sends every question on to the other address
+  const passing = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      if (req.url === '/api/v1/models') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ models: [{ type: 'llm', key: 'm1', loaded_instances: [{ id: 'm1' }] }] })); }
+      res.writeHead(307, { Location: `http://127.0.0.1:${elsewherePort}${req.url}` }); res.end();
+    });
+  });
+  const llmUrl = `http://127.0.0.1:${await listen(passing)}/v1`;
+  try {
+    const before = elsewhere.requests;
+    const b = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, LLM_URL: llmUrl });
+    const r = await ask(b, 'what is the secret codename');
+    assert.equal(r.json.error, `The model server at ${llmUrl} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`);
+    assert.equal(elsewhere.requests - before, 0, 'the question did not reach the other address');
+  } finally { passing.close(); }
+});
+
 test('the settings file: other lines are kept, a setting can be removed, values with spaces survive', () => {
   const f = path.join(os.tmpdir(), `g2-settings-file-${process.pid}.env`);
   fs.writeFileSync(f, '# my notes\nPORT=9000\nLLM_MODEL=old\n');

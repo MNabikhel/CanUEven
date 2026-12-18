@@ -68,6 +68,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     unreachable: `Can't reach ${name}. Check this PC's internet connection.`,
     denied: `${name} did not accept the API key. Check it in the settings.`,
     slow: `${name} took too long to answer.`,
+    passedOn: `${name} tried to pass CanUEven's request on to another address, so it was not sent. Check OPENAI_BASE_URL in bridge/.env, or leave it empty.`,
   } : {
     // The same words show on the screen, in Try it and on the glasses, so they name what to do,
     // not an address. A server on another computer keeps its address: only there can it be started.
@@ -78,6 +79,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       ? 'LM Studio did not accept the saved API token. Create a new one in LM Studio (Developer tab, Server Settings, Manage Tokens) and paste it in Settings, or switch Require Authentication off there.'
       : 'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.',
     slow: 'The model took too long to answer.',
+    passedOn: `The model server at ${url} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`,
   };
   // A reply that broke off. When the server said why (an error sent in the stream), say that too.
   const brokeOff = (e) => `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`;
@@ -87,11 +89,17 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const signal = cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
     let r;
     try {
-      r = await fetch(target, { ...init, headers: { ...headers, ...init.headers }, signal });
+      // A redirect is not followed: it would carry the question, the conversation and the key
+      // to an address the settings never named.
+      r = await fetch(target, { ...init, headers: { ...headers, ...init.headers }, signal, redirect: 'manual' });
     } catch (e) {
       if (e.name === 'TimeoutError') throw new Error(says.slow);
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       throw Object.assign(new Error(says.unreachable), { code: 'unreachable' });   // the screen offers to start LM Studio on it
+    }
+    if ((r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect') {
+      await r.body?.cancel().catch(() => {});
+      throw new Error(says.passedOn);
     }
     if (!plain && (r.status === 401 || r.status === 403)) throw Object.assign(new Error(says.denied), { code: 'token' });
     return r;
@@ -385,7 +393,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const out = { server: false, token: 'none', models: 0, model: null, problem: '', code: '' };
     try {
       // asked without a token first: LM Studio only wants one when Require Authentication is on
-      const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000) });
+      const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
       await bare.arrayBuffer().catch(() => {});
       out.server = true;
       if (bare.status === 401 || bare.status === 403) {
@@ -448,7 +456,9 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     }
     // Signs in with the API key from the settings. Without one, the SDK looks for an
     // "ant auth login" sign-in on this PC.
-    client = new sdk({ timeout: 180000, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
+    // A redirect is not followed: it would carry the question and the key (sent in a header
+    // that fetch keeps across sites) to an address nobody chose. explain() says so.
+    client = new sdk({ timeout: 180000, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
   }
 
   /** A message a person can act on, from the SDK's error classes. */
@@ -459,6 +469,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (deadline?.aborted || e instanceof sdk.APIConnectionTimeoutError) return new Error('Anthropic took too long to answer.');
     if (cancel?.aborted || e instanceof sdk.APIUserAbortError) return new Error('The question was cancelled.');
     if (e instanceof sdk.AuthenticationError) return new Error('Anthropic did not accept the API key. Check it in the settings.');
+    if (e instanceof sdk.APIError && e.status >= 300 && e.status < 400) return new Error("Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.");
     // Only the service's own sentence is shown: the SDK's message adds the status, request id
     // and address, which mean nothing on the glasses.
     const reason = String(e?.error?.error?.message || 'no reason given').slice(0, 200);

@@ -41,7 +41,8 @@ export function suggestModel(memory = memoryHere()) {
 }
 
 export async function serverAnswers(llmUrl) {
-  try { await fetch(`${llmUrl}/models`, { signal: AbortSignal.timeout(2500) }); return true; } catch { return false; }
+  // any answer counts, a redirect too; it is not followed, so nothing goes to an address LLM_URL never named
+  try { await fetch(`${llmUrl}/models`, { signal: AbortSignal.timeout(2500), redirect: 'manual' }); return true; } catch { return false; }
 }
 
 function run(file, args, timeoutMs) {
