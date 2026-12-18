@@ -1052,7 +1052,10 @@ Checked only with stand-ins:
   fail, and when it asked the app something, the answer went to the next program. Now
   the app ignores what a stopped program still sends, and an error message holds only
   the words of the program it is about. Checks with stand-ins cover these three older
-  faults, on all three systems.
+  faults, on all three systems. One more run then failed on one Linux machine, again
+  because of a check: it gave the glasses page a time limit of 600 ms and expected the
+  limit to last no less than that, to the fraction of a millisecond. The page may end
+  it up to three milliseconds early. The check now allows for that.
 - **What those runs do not show.** They use the same stand-ins as on Linux, so no LM
   Studio, model, glasses, phone, Microsoft sign-in or window program took part, and
   nothing was double-clicked. The Windows start file was not run, and the Mac one only

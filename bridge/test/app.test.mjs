@@ -883,7 +883,12 @@ test('glasses: an old start that says yes while a new one is under way: when the
       if (sent(false) !== 1) throw new Error('the recording was cut off before its time was up');
       await page.until('the microphone off by itself', () => sent(false) === 2);
       const offAfterMs = performance.now() - asked;
-      if (offAfterMs < 600) throw new Error('the microphone went off ' + Math.round(offAfterMs) + ' ms after the second tap: before its own 600 ms were over');
+      // "Its own 600 ms", less a few. The page takes the time gone from whichever of two clocks says
+      // more, and one of them counts whole milliseconds; a timer waits whole milliseconds too,
+      // counted from the last full one. Together that can end the time up to 3 ms early on the fine
+      // clock used here, and in about one run in four it does, by a millisecond or so. A recording
+      // cut short by an older start's time would be off far sooner than the 590 asked for here.
+      if (offAfterMs < 590) throw new Error('the microphone went off ' + Math.round(offAfterMs) + ' ms after the second tap: before its own 600 ms were over');
       await page.until('the answer', () => page.asked().length === 1 && page.drawn().some((t) => t.includes('Four.')));
       await page.wait(100);                                 // anything sent late
     },
