@@ -6,9 +6,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function call(route, init = {}) {
   let r;
-  try { r = await fetch(route, init); } catch { throw new Error("The bridge isn't answering. Close this app and start it again."); }
+  try { r = await fetch(route, init); } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok || body.error) throw new Error(body.error || `The bridge answered ${r.status}.`);
+  if (!r.ok || body.error) throw new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`);
   return body;
 }
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
@@ -58,7 +58,7 @@ function drawStatus() {
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
   // LM Studio's server could not be started: say why, rather than ask again whether it is running
   const llmError = h && !h.llm.ok && !cloud && lm?.startWhy ? lm.startWhy : h?.llm.error;
-  if (!h) check('c-llm', 'bad', "The bridge isn't answering.");
+  if (!h) check('c-llm', 'bad', 'CanUEven has stopped.');
   else if (noModel && fetching()) check('c-llm', 'busy', `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.`);
   else if (!h.llm.ok) check('c-llm', 'bad', llmError);
   else {
@@ -107,7 +107,7 @@ function drawStatus() {
   // one sentence that says where things stand
   const head = $('headline'), lead = $('lead');
   head.className = '';
-  if (!h) { head.textContent = "The bridge isn't answering"; head.className = 'bad'; lead.textContent = 'Close this app and start it again.'; }
+  if (!h) { head.textContent = 'CanUEven has stopped'; head.className = 'bad'; lead.textContent = 'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows) and leave its window open. This screen notices by itself when it is back.'; }
   else if (noModel && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'LM Studio is downloading one. Nothing else needs doing: it is loaded when it is here.'; }
   else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = llmError; }
   else if (!h.stt.ok && h.stt.loading) { head.textContent = 'Getting the speech model'; lead.textContent = h.stt.error; }
@@ -279,10 +279,10 @@ async function ask(text, onEvent) {
   let r;
   try {
     r = await fetch('ask-text?stream=auto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
-  } catch { throw new Error("The bridge isn't answering."); }
+  } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
     const body = await r.json().catch(() => ({}));
-    if (!r.ok || body.error) throw new Error(body.error || `The bridge answered ${r.status}.`);
+    if (!r.ok || body.error) throw new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`);
     return body;
   }
   const reader = r.body.getReader(), decoder = new TextDecoder();

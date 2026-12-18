@@ -179,6 +179,19 @@ test("the app's own screen, the QR code and the settings are only for a browser 
   }
 });
 
+test('when CanUEven has stopped, its screen says how to start it again', async () => {
+  const js = (await request(port, 'GET', k('panel.js'), { headers: onPc(port) })).text;
+  assert.doesNotMatch(js, /The bridge answered|bridge isn't answering/, 'no inner part names or bare status numbers');
+  assert.match(js, /CanUEven has stopped\. Double-click the start file again and leave its window open\./);
+  assert.match(js, /Something went wrong \(code \$\{r\.status\}\)\. Close this page and use the one the start file opens\./);
+  // the start files the screen names are the ones a person has
+  for (const name of ['mac-start.command', 'windows-start.bat']) {
+    assert.match(js, new RegExp(name.replace('.', '\\.')));
+    assert.ok(fs.existsSync(path.join(here, '..', '..', name)), name);
+  }
+  assert.doesNotMatch(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /key to this bridge/);
+});
+
 test('a typed question goes to the loaded chat model, not the embedding model', async () => {
   lm.requests.length = 0; lm.reply = { content: 'Four.' };
   const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: SECRET_QUESTION }) });
