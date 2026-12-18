@@ -54,6 +54,8 @@ const HOST = env.HOST || '0.0.0.0';
 // answered): the bridge takes no connection from another device, so no Wi-Fi code is offered.
 const LOCAL_ONLY = isLoopbackAddress(HOST.replace(/^\[|\]$/g, '')) || HOST.toLowerCase() === 'localhost';
 const MAX_BODY = 2 * 1024 * 1024;          // 2 MB is about 60 s of 16 kHz audio
+const MAX_AUDIO_BODY = 32000 * 31;         // 30 s of 16 kHz 16-bit sound, the page's limit, and a second
+                                           // to spare: the page's last chunk can run a little past it
 const LM_FETCH_EVERY_MS = Number(env.LM_FETCH_EVERY_MS) || 2000;   // how often a model download is looked at
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version;
@@ -712,14 +714,19 @@ const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8
 // The app's own screen loads nothing from anywhere but this bridge.
 const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 
-function readBody(req) {
+function readBody(req, max = MAX_BODY, tooLong = 'That recording is too long.') {
   return new Promise((resolve, reject) => {
     const parts = []; let size = 0;
+    const refuse = () => reject(Object.assign(new Error(tooLong), { status: 413 }));
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) { reject(Object.assign(new Error('That recording is too long.'), { status: 413 })); req.destroy(); } else parts.push(c);
+      if (size <= max) { parts.push(c); return; }
+      parts.length = 0;                                    // over the limit: nothing is kept
+      if (size > MAX_BODY) { refuse(); req.destroy(); }
     });
-    req.on('end', () => resolve(Buffer.concat(parts)));
+    // Up to MAX_BODY the rest is read to the end and dropped, so that the refusal and its
+    // reason reach the phone instead of a cut connection.
+    req.on('end', () => (size > max ? refuse() : resolve(Buffer.concat(parts))));
     req.on('error', reject);
   });
 }
@@ -866,7 +873,10 @@ async function api(req, res, route, query) {
   }
   if (req.method === 'POST' && route === 'reset') { history = []; forgetting.stop(); return json(res, 200, { ok: true }); }
   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text')) {
-    const body = await readBody(req);
+    // The page stops recording at 30 seconds; the bridge holds to that too, whatever page sent it.
+    const body = route === 'ask-audio'
+      ? await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')
+      : await readBody(req);
     let text = '', how = 'typed';
     if (route === 'ask-text') {
       try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }

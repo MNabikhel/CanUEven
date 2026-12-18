@@ -367,6 +367,22 @@ test('an over-long recording is refused', async () => {
   assert.equal(r.status, 413);
 });
 
+test('a recording longer than 30 seconds is refused by the bridge too; one that stops at 30 seconds is answered', async () => {
+  lm.reply = { content: 'Four.' };
+  const before = lm.requests.length;
+  const long = Buffer.concat(Array(16).fill(testTone()));                   // 32 s
+  const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: long });
+  assert.equal(r.status, 413);
+  assert.deepEqual(r.json, { error: 'That recording is longer than 30 seconds. Ask a shorter question.' }, 'the phone is told why');
+  assert.equal(lm.requests.length, before, 'the model was not asked');
+  assert.doesNotMatch(bridgeLog, /audio 32\.0s/, 'it was not transcribed');
+  // The page stops at 30 s, but its last chunk of sound can run a little past.
+  const thirty = Buffer.concat([...Array(15).fill(testTone()), Buffer.alloc(4096)]);
+  const ok = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: thirty });
+  assert.deepEqual(ok.json, { heard: 'what is two plus two', reply: 'Four.' });
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
 test('a question in Chinese asks the model for a Chinese answer; the note is not shown and not kept', async () => {
   const ask = (text) => request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
