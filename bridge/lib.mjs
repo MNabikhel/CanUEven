@@ -441,10 +441,11 @@ function tidyOnce(text) {
     .replace(/(?<!\\)\\[()[\]]/g, '')                                      // formula marks \( \) \[ \]
     .replace(/\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g, '$1')    // $...$ only around a formula, not prices
     // The wrappers around words and brackets go before fractions, so \frac{\text{km}}{\text{h}}
-    // has plain parts. None of them touches a Windows drive path (C:\photos\left.jpg) or network
-    // path (\\srv\share\text{a}), from its start up to the first space: a path and a formula
-    // cannot be told apart by the backslash itself, so these are found first and left as they are.
-    // A path with a space in a folder name is only looked after up to that space.
+    // has plain parts. No rule from here on touches a Windows drive path (C:\photos\left.jpg,
+    // C:\pi\notes) or network path (\\srv\share\text{a}), from its start up to the first space:
+    // a path and a formula cannot be told apart by the backslash itself, so these are found first
+    // and left as they are. A path with a space in a folder name is only looked after up to that
+    // space.
     // - a small space (\, \; \: \! and backslash-space) right before one of the formula
     //   commands tidied here (\text{, \frac{, \times, \pi and the like), as in 5\,\text{m}.
     //   Several in a row give one space; \! alone gives none. A path can have a backslash
@@ -467,14 +468,18 @@ function tidyOnce(text) {
     //   inside: \text{speed} is speed, but \text{a{b}} is left as it is. Not with a bar inside
     //   either: \text{|x|} alone on a line would be taken for a table row and lose its bars.
     .replace(/(?<!\\)\\(?:text|textbf|textit|mathrm|mathbf|mathit|operatorname)\{([^{}|\n]*)\}/g, besidePaths((_, words) => words))
-    .replace(/(?<!\\)\\frac\{([^{}]*)\}\{([^{}]*)\}/g, plainFraction)
-    .replace(/(?<!\\)\\sqrt\{([^{}]*)\}/g, 'sqrt($1)')
+    .replace(/(?<!\\)\\frac\{([^{}]*)\}\{([^{}]*)\}/g, besidePaths(plainFraction))
+    .replace(/(?<!\\)\\sqrt\{([^{}]*)\}/g, besidePaths((_, inside) => `sqrt(${inside})`))
     // \times is shown as the letter x, so it gets a space on each side: 2\times3 is 2 x 3, not
-    // 2x3, and a\times b is not the name 'ax b'. None at the start or end of a line.
-    .replace(/[ \t]*(?<!\\)\\times(?![a-zA-Z])[ \t]*/g, (m, offset, all) =>
-      `${offset === 0 || all[offset - 1] === '\n' ? '' : ' '}x${/^(?:\r?\n|$)/.test(all.slice(offset + m.length)) ? '' : ' '}`)
+    // 2x3, and a\times b is not the name 'ax b'. None at the start or end of a line. The spaces
+    // before it are taken as a whole run from where the run begins, or not at all: looked for
+    // from every space of a long run, this took seconds on the kind of line a model stuck in a
+    // loop writes.
+    .replace(/(?:(?<![ \t])[ \t]+)?(?<!\\)\\times(?![a-zA-Z])[ \t]*/g, besidePaths((m, offset, all) =>
+      `${offset === 0 || all[offset - 1] === '\n' ? '' : ' '}x${/^(?:\r?\n|$)/.test(all.slice(offset + m.length)) ? '' : ' '}`))
+    // a folder can be called pi, ge, le or times too: D:\ge\reports is not D:>=\reports
     .replace(/(?<!\\)\\(cdot|pi|approx|leq?|geq?)(?![a-zA-Z])/g,
-      (_, c) => ({ cdot: '*', pi: 'pi', approx: '~=', le: '<=', leq: '<=', ge: '>=', geq: '>=' })[c]);
+      besidePaths((_, c) => ({ cdot: '*', pi: 'pi', approx: '~=', le: '<=', leq: '<=', ge: '>=', geq: '>=' })[c]));
 }
 
 // A Windows drive path (C:\...) or network path (\\server\...) up to the first space, found

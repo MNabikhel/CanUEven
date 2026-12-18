@@ -218,6 +218,13 @@ test('the glasses get plain text: markdown and formula markup are taken out, rea
   const started = Date.now();
   for (const text of ['|' + '-'.repeat(30000) + 'x', '$' + 'a\\b '.repeat(8000), '[['.repeat(8000)]) tidyForGlasses(text);
   assert.ok(Date.now() - started < 1000, `the clean-up took ${Date.now() - started} ms`);
+  // nothing but spaces or tabs, which such a model writes too: each of these took seconds with a rule that looked
+  // for the spaces in front of a times sign from every one of them
+  const blank = Date.now();
+  for (const text of [' '.repeat(100000), 'a' + '\t'.repeat(60000) + 'b', '3 \\times' + ' '.repeat(60000) + '4', ' \t'.repeat(30000) + '\\times 2']) tidyForGlasses(text);
+  assert.ok(Date.now() - blank < 1000, `the clean-up of long blank runs took ${Date.now() - blank} ms`);
+  assert.equal(tidyForGlasses('3' + ' '.repeat(50) + '\\times' + ' '.repeat(50) + '4'), '3 x 4', 'and the spaces around a times sign still become one each side');
+  assert.doesNotMatch(tidyForGlasses('a \\times \\times b and 2\\times\\times 3'), /times/, 'two times signs in a row are both shown as x');
 });
 
 // A wrong number on the glasses is worse than markup: the wearer cannot see that anything changed.
@@ -300,7 +307,10 @@ test('the glasses show words, brackets and small spaces in a formula without the
     'Compare C:\\scans\\left(1).jpg with C:\\scans\\right(1).jpg', 'Open D:\\audio\\left[mic].wav and D:\\audio\\right[mic].wav',
     '\\\\srv\\share\\left(1).txt and \\\\srv\\share\\right(1).txt', 'Copy to \\\\server\\share\\left(1)\\right).txt',
     '\\\\fs01\\share\\left(2024)\\right(old)\\a.txt', 'C:\\Users\\me\\left(1)\\x.txt', 'C:\\Users\\me\\text{old}\\a.txt',
-    'Path C:\\data\\,5\\x'];
+    'Path C:\\data\\,5\\x',
+    // folders named like the signs a formula uses
+    'C:\\pi\\project', 'D:\\ge\\reports\\q3.xlsx', 'C:\\le\\notes.txt', 'C:\\times\\new', 'C:\\cdot\\a and C:\\approx\\b',
+    '\\\\server\\pi\\share', 'Open C:\\Users\\me\\times\\table.xlsx now', 'C:\\frac{1}{2}\\x', 'C:\\sqrt{2}\\x'];
   for (const text of kept) {
     assert.equal(tidyForGlasses(text), text, text);
     assert.equal(tidyForGlasses(tidyForGlasses(text)), text, text);
@@ -311,6 +321,7 @@ test('the glasses show words, brackets and small spaces in a formula without the
   assert.equal(tidyForGlasses('x = 2\\left(a+b\\right)'), 'x = 2(a+b)');
   assert.equal(tidyForGlasses('x = 2\\left(a+b\\right) and \\left[0,1\\right]'), 'x = 2(a+b) and [0,1]');
   assert.equal(tidyForGlasses('\\left.\\frac{dy}{dx}\\right.'), 'dy/dx');
+  assert.equal(tidyForGlasses('In C:\\pi\\area.txt: \\pi r^2 is about 3\\times r^2, and \\frac{1}{2} \\le 1'), 'In C:\\pi\\area.txt: pi r^2 is about 3 x r^2, and 1/2 <= 1');
 });
 
 test('the glasses keep the value of a fraction after a division sign, space out the times sign and show dy/dx plainly', () => {
