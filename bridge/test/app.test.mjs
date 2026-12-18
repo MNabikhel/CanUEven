@@ -33,6 +33,8 @@ function pageScript() {
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
+  // how often the page asks again until the computer is ready, shortened in the same way
+  src = replaceOnce(src, 'const RECHECK_MS = 9000', 'const RECHECK_MS = globalThis.testRecheckMs');
   // how long the page waits for an answer, shortened by the scenarios that wait for it
   const limits = /^(function (?:call|callAsk)\([^)]*timeoutMs = )(\d+)\)/gm;
   askLimits = [...src.matchAll(limits)].map((m) => Number(m[2]));
@@ -41,11 +43,13 @@ function pageScript() {
   return src;
 }
 
+const STARTING_LM = 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.';
 // The stand-in for the phone: a page with the few elements app.html uses, the Even app's
 // side of the SDK's bridge (window.flutter_inappwebview), and the computer's answers (fetch).
 const RUNNER = String.raw`
 const opts = JSON.parse(process.argv[2]);
 const nativeSetTimeout = setTimeout;                       // before the SDK replaces it
+const STARTING_LM = ${JSON.stringify(STARTING_LM)};
 const wait = (ms) => new Promise((r) => nativeSetTimeout(r, ms));
 const record = { calls: [], fetches: [], elements: {}, errors: [], logs: [] };
 process.on('unhandledRejection', (e) => record.errors.push(String(e?.stack || e)));
@@ -56,6 +60,7 @@ const healthGate = gate(), micGate = gate();
 globalThis.window = globalThis;
 globalThis.testListenMs = opts.listenMs ?? 30000;
 globalThis.testAskMs = opts.askMs ?? 330000;
+globalThis.testRecheckMs = opts.recheckMs ?? 9000;
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
 const els = record.elements;
 globalThis.document = {
@@ -100,6 +105,12 @@ globalThis.fetch = async (route, init = {}) => {
     if (opts.holdHealth) await healthGate.shut;            // the first answer can take seconds (the speech model loads)
     else if (opts.healthDelayMs) await wait(opts.healthDelayMs);
     if (opts.healthBroken) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
+    // the computer is still starting LM Studio for the first few asks, and ready after them
+    if (record.fetches.filter((f) => f.route === 'health').length <= (opts.healthStartingFor ?? 0)) {
+      return json({ ok: false, llm: { ok: false, code: 'unreachable', starting: true, error: STARTING_LM }, stt: { ok: true }, workIq: { on: false } });
+    }
+    // or the start did not work out: the computer then says something else
+    if (opts.healthAfterStarting) return json(opts.healthAfterStarting);
     return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
   }
   if (opts.askDelayMs) await wait(opts.askDelayMs);
@@ -260,6 +271,110 @@ test('phone: a start-up problem is not read out over a question already under wa
     },
   });
   assert.equal(r.elements.say.textContent, 'Q: what is two plus two\n\nFour.');
+});
+
+test('glasses: while LM Studio is starting, the glasses say so, and say "ready" by themselves once it is on', async () => {
+  const r = await runPage({
+    healthStartingFor: 2, recheckMs: 20,
+    steps: async (page) => {
+      await page.until('ready', () => page.drawn().includes('Local AI ready.\nTap to talk.'));
+      await page.wait(150);                                 // several more turns of the re-check
+    },
+  });
+  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, 'Local AI ready.\nTap to talk.'], 'drawn once each, nothing drawn again');
+  assert.equal(r.elements.st.textContent, 'Ready.');
+  assert.equal(r.elements.say.textContent, 'Local AI ready.');
+  assert.equal(r.elements['c-llm'].textContent, 'Model: stand-in');
+  assert.equal(r.fetches.filter((f) => f.route === 'health').length, 3, 'once ready, the page stops asking');
+});
+
+test('phone without the glasses: while LM Studio is starting, the answer box says so, and says "ready" by itself once it is on', async () => {
+  const r = await runPage({
+    refuse: 'page', healthStartingFor: 1, recheckMs: 20,   // the glasses took no page: quicker than waiting for no Even app
+    steps: async (page) => { await page.until('ready', () => document.getElementById('st').textContent === 'Ready.'); await page.wait(100); },
+  });
+  assert.equal(r.elements.lens.textContent, 'Local AI ready.');
+  assert.equal(r.elements.say.textContent, 'Local AI ready.');
+  assert.equal(r.elements['c-llm'].textContent, 'Model: stand-in');
+  assert.equal(r.fetches.filter((f) => f.route === 'health').length, 2);
+});
+
+test('glasses: when LM Studio comes on while the microphone is on, "ready" is not drawn over it', async () => {
+  const r = await runPage({
+    healthStartingFor: 1, recheckMs: 20,
+    steps: async (page) => {
+      await page.until('not ready', () => page.drawn().length === 1);
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      await page.until('the computer is ready', () => document.getElementById('c-llm').textContent === 'Model: stand-in');
+      await page.wait(60);
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, 'Listening...\nTap to send.', 'Thinking...', 'Q: what is two plus two\n\nFour.']);
+  assert.equal(r.elements.st.textContent, 'Answered.');
+});
+
+test('glasses: while a question is on its way, the page does not ask whether the computer is ready', async () => {
+  const r = await runPage({
+    healthStartingFor: 1000, recheckMs: 20, askDelayMs: 200,
+    steps: async (page) => {
+      await page.until('not ready', () => page.drawn().length === 1);
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      await page.wait(60);                                  // the page asks again while it listens
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  const routes = r.fetches.map((f) => (f.route.startsWith('ask-audio') ? 'ask' : f.route));
+  assert.ok(routes.filter((f) => f === 'health').length > 1, 'it asked again before the question');
+  // the answer took 200 ms, ten turns of the re-check: at most the one under way at the end follows
+  assert.ok(routes.slice(routes.indexOf('ask')).filter((f) => f === 'health').length <= 1, routes.join(' '));
+  assert.ok(drawn(r).at(-1).includes('Four.'), 'the answer stays in view');
+});
+
+test('glasses: when LM Studio could not be started after all, the glasses say the new reason once, not "starting" for good', async () => {
+  const press = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen.";
+  const r = await runPage({
+    healthStartingFor: 2, recheckMs: 20,
+    healthAfterStarting: { ok: false, llm: { ok: false, code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
+    steps: async (page) => {
+      await page.until('the new reason', () => page.drawn().some((t) => t.includes('Press Start')));
+      await page.wait(150);                                 // several more turns of the re-check
+    },
+  });
+  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, `Not ready: ${press}`], 'drawn once each, nothing drawn again');
+  assert.equal(r.elements.st.textContent, press);
+  assert.equal(r.elements.say.textContent, press);
+});
+
+test('phone without the glasses: a press of Talk while LM Studio is starting does not keep "Not ready" in the answer box once it is on', async () => {
+  const r = await runPage({
+    refuse: 'page', healthStartingFor: 1, recheckMs: 20,
+    steps: async (page) => {
+      await page.until('not ready', () => document.getElementById('lens').textContent.startsWith('Not ready: '));
+      window.toggleMic();                                   // without glasses this only says to type instead
+      await page.until('ready', () => document.getElementById('lens').textContent === 'Local AI ready.');
+    },
+  });
+  assert.equal(r.elements.st.textContent, 'Ready.');
+  assert.equal(r.elements.say.textContent, 'Local AI ready.');
+});
+
+test('glasses: when LM Studio comes on and Work IQ turns this connection away, the glasses say to scan again, not "ready"', async () => {
+  const r = await runPage({
+    healthStartingFor: 1, recheckMs: 20,
+    healthAfterStarting: { ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: true, needsEncryption: true } },
+    steps: async (page) => { await page.until('scan again', () => page.drawn().some((t) => t.includes('scan the code again'))); await page.wait(100); },
+  });
+  const why = 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.';
+  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, why]);
+  assert.equal(r.elements.st.textContent, why);
+  assert.equal(r.fetches.filter((f) => f.route === 'health').length, 2, 'it stops asking once the computer answers');
 });
 
 test('glasses: tap, speak, tap sends what was heard once and shows the answer, with the microphone on and then off', async () => {

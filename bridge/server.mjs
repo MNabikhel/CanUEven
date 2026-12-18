@@ -923,6 +923,12 @@ async function api(req, res, route, query) {
   if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
   if (req.method === 'GET' && route === 'health') {
     const h = await health();
+    // CanUEven is starting LM Studio's server (the bridge answers before it is done): the
+    // phone and the glasses say so, rather than ask for a button the computer says not to press
+    if (!h.llm.cloud && h.llm.code === 'unreachable' && lmStudioStarting(cfg.llmUrl)) {
+      h.llm.error = 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.';
+      h.llm.starting = true;
+    }
     if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
     if (refused) h.workIq.needsEncryption = true;
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has

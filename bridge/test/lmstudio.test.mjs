@@ -626,6 +626,12 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
     assert.equal(view.server, false);
     assert.equal(view.starting, true);
     assert.match(view.startWhy, /LM Studio is starting its server/);
+    // the phone and the glasses say so too, rather than ask for a button nobody has to press
+    const phone = JSON.parse((await get('health')).body);
+    assert.equal(phone.llm.ok, false);
+    assert.equal(phone.llm.starting, true);
+    assert.match(phone.llm.error, /LM Studio is starting its server/);
+    assert.doesNotMatch(phone.llm.error, /Press Start/);
     // and so does this window, rather than "NOT READY" and a button to press
     for (const t0 = Date.now(); !/Model server: /.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 10000, `no line about the model server:\n${said}`);
     assert.match(said, /Model server: .*LM Studio is starting its server\. This can take a minute/);

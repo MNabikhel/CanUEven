@@ -447,7 +447,6 @@ else {
   $('hint').textContent = 'The answer appears here, as it would on the glasses:';
   if (state === 'refused') check('c-glasses', false, 'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.');
   else $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.';
-  setInterval(() => { if (!health?.ok && !busy) checkHealth(); }, 9000);   // e.g. LM Studio was started after this page opened
 }
 
 let dropped = false;                       // a recording was thrown away while the app was in the background
@@ -500,6 +499,30 @@ else {
   if (!quiet) { await show(`Not ready: ${why}`); say(why); }
   st(why, 'not ready: ' + why);
 }
+
+// Until the computer is ready (LM Studio can still be starting its server when the code is
+// scanned), ask again now and then, and say "ready" once it is, on the glasses too. Nothing is
+// asked while a question is on its way. Only the start-up "Not ready" text is drawn over, and
+// only with something new: "ready", or why it is still not ready when that has changed (for
+// example, LM Studio could not be started after all).
+const RECHECK_MS = 9000;
+let rechecking = false;
+setInterval(async () => {
+  if (health?.ok || busy || rechecking) return;
+  rechecking = true;
+  const now = await checkHealth().finally(() => { rechecking = false; });
+  if (listening || starting || busy || closed) return;   // what the page says now is not covered
+  const ready = now?.ok && !now.workIq?.needsEncryption;
+  if (ready) st('Ready.', 'ready');
+  const was = $('lens').textContent;
+  if (!was.startsWith('Not ready: ')) return;  // an answer or a problem from a question stays in view
+  const why = !now ? "Can't reach the computer." : now.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
+    : !now.llm.ok ? now.llm.error : now.stt.error;
+  const text = ready ? (glasses ? `${readyText()}\nTap to talk.` : readyText()) : now?.ok ? why : `Not ready: ${why}`;
+  if (text === was) return;                // nothing has changed: the glasses are not drawn again
+  if (!ready) st(why, 'not ready: ' + why);
+  await show(text); say(ready ? readyText() : why);
+}, RECHECK_MS);
 </script>
 </body>
 </html>
