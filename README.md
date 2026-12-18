@@ -558,8 +558,9 @@ you have is shown at the bottom left of the app.
    It takes about a minute.
 3. Close CanUEven and start it again the way you always do. The start window says
    `Update: version ... is installed`, and the app opens as usual. If it says
-   `Update: a new version is waiting` instead, CanUEven was still running: close it, its
-   start window too, and start it again.
+   `Update: a new version is waiting` instead, CanUEven was still running, or another
+   program is using its port (the start window then says so): close it, CanUEven's start
+   window too, and start CanUEven again.
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
@@ -847,7 +848,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **417 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
+- **424 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
   settings and apps are reachable only from the computer itself, nothing is logged,
   internet addresses are refused, with LM Studio the bridge connects to nothing outside
   the computer while it answers, the cloud option never reveals the API key, a built
@@ -913,8 +914,10 @@ Checked only with stand-ins:
   the microphone no longer turns on by itself and always goes off 30 seconds after it is
   asked for, a slow answer is no longer called a Wi-Fi problem, a long answer keeps its
   Work IQ line, an answer cut off by the length limit ends in "...", formulas keep their
-  meaning (6/(2+1), 2 x 3), answers come in the Chinese characters chosen in Settings,
-  the Enter that picks Chinese characters no longer sends the question, the glasses say
+  meaning (6/(2+1), 2 x 3) while a Windows file path stays as it was written, answers
+  come in the Chinese characters chosen in Settings, the Enter that picks Chinese
+  characters no longer sends the question, a typed question waits while the microphone
+  is starting or on, the glasses say
   what to do when no answer comes and when LM Studio is still starting, and a screen
   reader reads the answer out. Speech: plain words when the speech model, a speech
   server or a speech command fails, recordings over 30 seconds are refused, room noise
@@ -942,22 +945,30 @@ Checked only with stand-ins:
   Node.js is still too old after a failed fetch.
 - **How the changes of Dec 18 were checked.** On Linux only, with the automated checks,
   which use stand-ins for LM Studio, OpenAI, Anthropic, GitHub, Microsoft's Work IQ
-  program, the speech part, the Even app and the window program. The whole set, 417
+  program, the speech part, the Even app and the window program. The whole set, 424
   checks, was run with Node.js 22 and with Node.js 20.17.0, the oldest the app accepts,
   and passed with both. For most changes the new check was shown to fail on the code
   from before. Home, Try it, Apps, Settings, the "couldn't start" screen and a built app
   were also driven in a headless Chromium browser, the page for the glasses ran with the
-  real Even SDK 0.0.16, and the Mac start file's steps ran under bash.
+  real Even SDK 0.0.16, and the Mac start file's steps ran under bash. At the end, the
+  app's screen and the phone page were opened once more in that browser against a
+  stand-in for LM Studio: a typed question was answered on both, an app was built and
+  opened, and the log and the data folder held no question and no answer. The screens
+  were measured there at window sizes from 320x480 to 1440x900: none can be scrolled
+  past its end into an empty page, and a reload no longer hides the menu. The tidying of
+  answers was compared on generated text: in 300,000 sentences that mix formulas and
+  Windows paths, no path was changed.
 - **What that does not show, for Dec 18.** No real model answered a question. No LM
   Studio, real OpenAI or Anthropic service, Microsoft sign-in, glasses, phone, Even app,
   Even's simulator, Mac or Windows PC was used, and the Windows start file was not run
   at all, not even in the Windows command emulator. No screen reader, phone keyboard,
   Chinese input method or browser other than Chromium was used either. What matters only
   on Windows or a Mac (a Work IQ program in a folder with a space in its name, file
-  names that differ only in capitals) was judged from the code, and so was where the
-  start files keep Microsoft's Work IQ program (`bridge/.local/npm-cache`). The checks
-  show that CanUEven does what was meant with the stand-ins; whether the real programs,
-  glasses and computers answer the way the stand-ins do is still open.
+  names that differ only in capitals, whether the firewall asks about Node.js when an
+  update is installed) was judged from the code, and so was where the start files keep
+  Microsoft's Work IQ program (`bridge/.local/npm-cache`). The checks show that CanUEven
+  does what was meant with the stand-ins; whether the real programs, glasses and
+  computers answer the way the stand-ins do is still open.
 
 Not tested, because it needs things that weren't available:
 
