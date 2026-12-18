@@ -33,11 +33,18 @@ async function portTaken() {
   const file = readSettings(dataPaths(base).settings);
   const port = Number((process.env.PORT ?? file.PORT) || 8787);
   const host = (process.env.HOST ?? file.HOST) || '0.0.0.0';
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return false;   // not a port number: the bridge says what is wrong itself
   const net = await import('node:net');
+  // Asked by connecting, never by listening: a listen on all addresses would make the
+  // firewall ask about Node.js, which the window never needs. Bound to all addresses, the
+  // bridge also answers on this computer's own address.
+  const target = (host === '0.0.0.0' || host === '::') ? '127.0.0.1' : host;
   return new Promise((resolve) => {
-    const probe = net.createServer();
-    probe.once('error', (e) => resolve(e.code === 'EADDRINUSE'));   // any other reason: the bridge says it itself
-    try { probe.listen(port, host, () => probe.close(() => resolve(false))); } catch { resolve(false); }   // a PORT that is not a port number
+    const s = net.connect({ port, host: target });
+    const done = (taken) => { s.destroy(); resolve(taken); };
+    s.setTimeout(1000, () => done(false));   // no answer in time (a refusal can be slow on Windows): taken as free
+    s.once('connect', () => done(true));
+    s.once('error', () => done(false));      // refused, or an address that is not here: the bridge says it itself
   });
 }
 
@@ -49,10 +56,10 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
   try {
     // Not while CanUEven is still running (closed only its browser tab, then started again):
     // its files would be replaced under it, and it would carry on as the old version. Whether
-    // its port is taken is asked of this computer only, by listening for a moment; nothing is
-    // sent to whatever holds it. The waiting version stays for the next start.
+    // its port is taken is asked of this computer only, by trying to connect to it for a moment;
+    // nothing is sent to whatever holds it. The waiting version stays for the next start.
     if (fs.existsSync(path.join(localDir, 'update', 'ready.json')) && await portTaken()) {
-      console.log('  Update:      a new version is waiting. It is installed when CanUEven is closed (its start window too) and started again.');
+      console.log('  Update:      a new version is waiting. It is installed at the next start when CanUEven\'s port is free: close CanUEven if it is running (its start window too), then start it again.');
     } else {
       const { applyStaged } = await import('../update.mjs');
       done = applyStaged({ projectDir: path.join(base, '..'), localDir });

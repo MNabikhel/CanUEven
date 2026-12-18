@@ -776,7 +776,8 @@ test('a start while CanUEven is still running leaves the waiting version for the
   let r;
   try { r = launch(copy, { PORT: String(port) }); } finally { await new Promise((res) => running.close(res)); }
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /Update: +a new version is waiting\. It is installed when CanUEven is closed \(its start window too\) and started again\./);
+  assert.match(r.stdout, /Update: +a new version is waiting\. It is installed at the next start when CanUEven's port is free: close CanUEven if it is running \(its start window too\), then start it again\./);
+  assert.doesNotMatch(r.stdout, /installed when CanUEven is closed/, 'the port may be held by another program, not CanUEven');
   assert.doesNotMatch(r.stdout, /is installed \(this was/);
   assert.doesNotMatch(r.stdout, /THE LAUNCHER OF 0\.5\.0 RUNS/);
   assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.4.0', 'the running copy\'s files are left alone');
@@ -806,6 +807,22 @@ test('a port that is not a number does not stop the waiting version from being i
   assert.doesNotMatch(r.stdout, /was not installed/);
   assert.match(r.stdout, /Update: +version 0\.5\.0 is installed \(this was 0\.4\.0\)/);
   assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.5.0');
+});
+
+test('a copy started without HOST is seen too, and the launcher never listens itself', async () => {
+  const copy = copyWithLauncher();
+  reset(version('0.5.0', { 'bridge/app/launch.mjs': "console.log('THE LAUNCHER OF 0.5.0 RUNS');\n" }));
+  await download(copy);
+  const port = await freePort();
+  const running = net.createServer();                                  // it listens on all addresses; here only on this computer,
+  await new Promise((r) => running.listen(port, '127.0.0.1', r));     // so the check itself raises no firewall question
+  let r;
+  try { r = launch(copy, { PORT: String(port), HOST: undefined }); } finally { await new Promise((res) => running.close(res)); }
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /a new version is waiting/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.4.0');
+  // a listen on all addresses would make the firewall ask about Node.js at an update
+  assert.doesNotMatch(fs.readFileSync(path.join(bridgeDir, 'app', 'launch.mjs'), 'utf8'), /\.listen\(/);
 });
 
 // ---- the bridge: only the app's own screen may ask ----------------------------------------
