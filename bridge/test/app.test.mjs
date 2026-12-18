@@ -40,7 +40,7 @@ const RUNNER = String.raw`
 const opts = JSON.parse(process.argv[2]);
 const nativeSetTimeout = setTimeout;                       // before the SDK replaces it
 const wait = (ms) => new Promise((r) => nativeSetTimeout(r, ms));
-const record = { calls: [], fetches: [], elements: {}, errors: [] };
+const record = { calls: [], fetches: [], elements: {}, errors: [], logs: [] };
 process.on('unhandledRejection', (e) => record.errors.push(String(e?.stack || e)));
 
 globalThis.window = globalThis;
@@ -83,7 +83,8 @@ globalThis.fetch = async (route, init = {}) => {
   return new Response('{}', { status: 404 });
 };
 const log = console.log;
-console.log = () => {};                                    // the page's and the SDK's own notes
+// the page's own notes are kept, to see what a console on the phone would show; the SDK's are not
+console.log = (...args) => { if (args[0] === '[app]' || String(args[0]).startsWith('[app] ')) record.logs.push(args.map(String)); };
 
 const evenApp = (type, jsonData) => window._listenEvenAppMessage({ type: 'listen_even_app_data', method: 'evenHubEvent', data: { type, jsonData } });
 const page = {
@@ -96,6 +97,7 @@ const page = {
   foregroundEnter: () => evenApp('sysEvent', { eventType: 4 }),
   foregroundExit: () => evenApp('sysEvent', { eventType: 5 }),
   audio: (bytes) => evenApp('audioEvent', { audioPcm: bytes }),
+  event: evenApp,                                         // any other message from the Even app
   wait,
   async until(what, ok) {
     for (let i = 0; i < 300; i++) { if (ok()) return; await wait(10); }
@@ -205,6 +207,58 @@ test('glasses: tap, speak, tap sends what was heard once and shows the answer, w
   assert.deepEqual(asked[0].body, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'the sound as it came from the glasses');
   assert.deepEqual(mic(r), [true, false]);
   assert.deepEqual(drawn(r).slice(1), ['Listening...\nTap to send.', 'Thinking...', 'Q: what is two plus two\n\nFour.']);
+});
+
+test('glasses: an event of a type the page does not know is not taken for a tap', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      page.event('sysEvent', { eventType: 11 });            // newer than the SDK installed
+      page.event('sysEvent', { eventType: 'CONTEXT_MENU_EVENT' });
+      page.event('textEvent', { containerID: 1, eventType: 12 });
+      await page.wait(100);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+      await page.wait(100);
+    },
+  });
+  const asked = r.fetches.filter((f) => f.route.startsWith('ask-audio'));
+  assert.equal(asked.length, 1, 'one question');
+  assert.deepEqual(asked[0].body, [1, 2, 3]);
+  assert.deepEqual(mic(r), [true, false], 'the microphone is not turned on again');
+  assert.equal(drawn(r).at(-1), 'Q: what is two plus two\n\nFour.');
+});
+
+test('glasses: a tap still counts when the Even app sends its type as text or empty', async () => {
+  for (const jsonData of [{ eventType: '0' }, { eventType: 0 }, { eventType: '' }, { Event_Type: 'CLICK_EVENT' }]) {
+    // the steps run in the page's own process, so the event is written into them
+    const steps = `async (page) => {
+      page.event('sysEvent', ${JSON.stringify(jsonData)});
+      await page.until('listening', () => page.drawn().includes('Listening...\\nTap to send.'));
+    }`;
+    const r = await runPage({ steps });
+    assert.deepEqual(mic(r), [true], `a tap sent as ${JSON.stringify(jsonData)}`);
+  }
+});
+
+test('glasses: questions and answers are not written to the console on the phone, only in the simulator', async () => {
+  const steps = async (page) => {
+    page.tap();
+    await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2, 3]);
+    page.tap();
+    await page.until('the answer', () => page.drawn().some((t) => t.startsWith('Q: ')));
+    await page.wait(50);
+  };
+  const phone = await runPage({ reply: 'The secret answer.', steps });
+  const said = phone.logs.flat().join('\n');
+  assert.ok(phone.logs.some((l) => l[0] === '[app] display <-' && /^\d+ chars$/.test(l[1])), 'the length is logged');
+  assert.ok(!said.includes('two plus two') && !said.includes('secret answer'), `logged: ${said}`);
+
+  const simulator = await runPage({ simulator: true, steps });
+  assert.ok(simulator.logs.some((l) => l[0] === '[app] display <-' && l[1].startsWith('"Q: what is two plus two')), 'the simulator test reads the text');
 });
 
 test('glasses: the microphone goes off and the question is sent by itself when the time is up', async () => {

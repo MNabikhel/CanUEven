@@ -35,7 +35,7 @@
 <small id="hint">On the glasses: tap the touchpad to talk, tap again to send, double tap to exit. This box mirrors the glasses display:</small>
 <pre id="lens"></pre>
 <script type="module">
-import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult } from './sdk.js';
+import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
 
 const $ = (id) => document.getElementById(id);
 const st = (t) => { $('st').textContent = t; console.log('[app]', t); };
@@ -140,11 +140,15 @@ async function startGlasses() {
   return false;                            // an ordinary browser: no Even app, no glasses
 }
 
+// Even's simulator is a Tauri program, which the Even app on a phone is not.
+const inSimulator = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
 async function show(content) {
   $('lens').textContent = content;
   if (!glasses) return;
   const ok = await bridge.textContainerUpgrade({ ...TEXT, content: fit(content) }).catch(() => false);
-  console.log('[app] display <-', JSON.stringify(content), ok);
+  // The display holds questions and answers: on a phone only their length goes to the console.
+  // The simulator's console shows the text, which the simulator test reads.
+  console.log('[app] display <-', inSimulator ? JSON.stringify(content) : `${content.length} chars`, ok);
 }
 
 // Text that changes while the model works. Only the newest text is drawn, never two
@@ -264,9 +268,8 @@ async function askText(text) {
 // A double tap leaves the app, as in any app for the glasses. The glasses ask "exit?" first
 // and close the app on yes. Even's simulator has no such question and no menu to go back
 // to: its display goes blank and it stops passing taps on, though the app is still running.
-// So in the simulator (a Tauri program, which the Even app on a phone is not) the app puts
-// a screen back that says what happened, and a tap opens it again.
-const inSimulator = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
+// So in the simulator the app puts a screen back that says what happened, and a tap opens
+// it again.
 let closed = false;
 async function exitApp() {
   touched = true;
@@ -339,7 +342,14 @@ if (glasses) {
     const e = ev.sysEvent ?? ev.textEvent;
     if (!e) return;
     // a click has eventType 0, which the Even app may leave out entirely
-    const type = e.eventType ?? OsEventTypeList.CLICK_EVENT;
+    let type = e.eventType;
+    if (type === undefined) {
+      // The SDK also leaves eventType out when it does not know the value: an event type this
+      // page does not know is ignored, not taken for a tap. A number may come as text ("0").
+      const raw = pickLoose(ev.jsonData, 'eventType');
+      type = raw == null || raw === '' ? OsEventTypeList.CLICK_EVENT : OsEventTypeList.fromJson(/^\d+$/.test(String(raw)) ? Number(raw) : raw);
+    }
+    if (type === undefined) return;
     if (type === OsEventTypeList.CLICK_EVENT) { if (closed) openAgain(); else toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) exitApp();
     else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) dropRecording();
