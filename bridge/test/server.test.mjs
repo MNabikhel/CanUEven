@@ -333,6 +333,33 @@ test("a screen reader hears the screen's notes once, when they change", () => {
   assert.match(panel, /setAttribute\('aria-busy', 'true'\)[^]*finally \{ \$\('lens'\)\.setAttribute\('aria-busy', 'false'\)/);
 });
 
+test("Home's standing notes are shown without being read out each time the screen opens", async () => {
+  // drawCode, refreshPc and note() run against a small stand-in for the page, as the screen opens
+  const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
+  const part = (from, to) => panel.slice(panel.indexOf(from), panel.indexOf(to));
+  const code = part('function drawCode(', "$('way').onchange") + part('async function refreshPc(', "$('start-lm').onclick")
+    + part('function note(', 'const lens =');
+  const el = () => ({ hidden: true, textContent: '', className: '', value: '0', disabled: false, hasAttribute: () => false });
+  const open = async (data) => {
+    const page = { say: el(), 'fw-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el() };
+    const run = new Function('$', 'call', 'drawStatus', `let pc; const drawWays = () => drawCode(); ${code}; return refreshPc;`)(
+      (id) => page[id], async () => data, () => {});
+    await run();
+    return page;
+  };
+  const wifi = { label: 'Same Wi-Fi', step: 'Scan the code.', kind: 'wifi' };
+  for (const platform of ['win32', 'darwin']) {
+    const page = await open({ version: '1', port: 45217, platform, targets: [wifi], simulator: { available: false } });
+    assert.match(page['fw-note'].textContent, /firewall may be stopping it\. CanUEven listens on port 45217\./);
+    assert.equal(page['fw-note'].hidden, false);
+    assert.equal(page['sim-note'].textContent, 'The simulator is not installed for this kind of computer.');
+    assert.equal(page.say.textContent, '', 'nothing is read out before anything is pressed');
+  }
+  // the program Windows asks about is Node.js with the browser, Electron with CanUEven's own window
+  const win = await open({ version: '1', port: 45217, platform: 'win32', targets: [wifi], simulator: { available: true } });
+  assert.match(win['fw-note'].textContent, /When Windows asks about Node\.js or Electron/);
+});
+
 test('the screen links to the guides it names and promises only what CanUEven does', () => {
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');

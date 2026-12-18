@@ -261,8 +261,9 @@ function drawCode() {
   // a firewall is the usual reason a phone on the Wi-Fi or the VPN gets nowhere; IT needs the port to allow it.
   // An address from anywhere comes in another way, so the note is left out for it.
   const fw = `Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port ${pc?.port}.${
-    pc?.platform === 'win32' ? ' When Windows asks about Node.js, allow it for Private networks, and set the Wi-Fi to Private. On a company computer, IT may need to allow it.' : ''}`;
-  note('fw-note', (way?.kind === 'wifi' || way?.kind === 'vpn') && !pc?.localOnly && pc?.port ? fw : '');
+    pc?.platform === 'win32' ? ' When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. On a company computer, IT may need to allow it.' : ''}`;
+  // help that is always there, not news: shown without being read out each time the screen opens
+  note('fw-note', (way?.kind === 'wifi' || way?.kind === 'vpn') && !pc?.localOnly && pc?.port ? fw : '', '', true);
   if (!way) return;
   $('qr').src = `qr.svg?t=${$('way').value}&v=${encodeURIComponent(way.label)}`;
   $('step1').textContent = way.step;
@@ -273,7 +274,7 @@ async function refreshPc() {
   try { pc = await call('pc'); } catch { return; }
   $('version').textContent = `Version ${pc.version}`;
   $('sim').disabled = !pc.simulator.available;
-  if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad');
+  if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
   drawWays();
   drawStatus();
 }
@@ -292,10 +293,11 @@ $('start-lm').onclick = async () => {
 // ---- Try it -------------------------------------------------------------------------
 // A note is also read out by a screen reader, once, when it changes: notes polled again with
 // the same words stay quiet, and notes that are a live region of their own are not read twice.
-function note(id, text, kind = '') {
+// A quiet note is standing help shown with the screen, not news: it is never read out by itself.
+function note(id, text, kind = '', quiet = false) {
   const el = $(id), changed = el.textContent !== text || el.hidden !== !text;
   el.hidden = !text; el.textContent = text; el.className = `note ${kind}`.trim();
-  if (text && changed && !el.hasAttribute('role')) $('say').textContent = text;
+  if (text && changed && !quiet && !el.hasAttribute('role')) $('say').textContent = text;
 }
 const lens = (text) => { $('lens').textContent = text; };
 
