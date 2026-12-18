@@ -51,6 +51,9 @@ test('isLoopbackAddress', () => {
   assert.equal(isLoopbackAddress('::1'), true);
   assert.equal(isLoopbackAddress('192.168.1.5'), false);
   assert.equal(isLoopbackAddress(undefined), false);
+  // names that only look like an address can point to any computer
+  assert.equal(isLoopbackAddress('127.evil.com'), false);
+  assert.equal(isLoopbackAddress('127.0.0.1.nip.io'), false);
 });
 
 test('tokens are long, random and compared exactly', () => {
@@ -179,6 +182,14 @@ test('cleanTranscript drops non-speech markers', () => {
 test('cleanTranscript drops what Whisper invents for silence', () => {
   for (const t of [' you', 'You.', ' And', 'Thank you.', ' Thanks for watching!']) assert.equal(cleanTranscript(t), '', t);
   assert.equal(cleanTranscript('And you are?'), 'And you are?');
+});
+
+test('cleanTranscript drops more stock phrases from noise, and filler said over and over', () => {
+  for (const t of ['you you you you', 'Thank you. Thank you.', 'Thank you very much.', 'Thank you so much for watching!', 'Please subscribe to my channel.',
+    "I'll see you next time.", 'Bye bye.', '多谢收看', '感谢观看', '谢谢谢谢', '优优独播剧场——YoYo Television Series Exclusive']) assert.equal(cleanTranscript(t), '', t);
+  for (const t of ['Thank you, what time is it?', 'See you next time in Paris, how far is it?', 'And you are?', 'How do I unsubscribe?', 'Thank you you']) {
+    assert.equal(cleanTranscript(t), t, t);
+  }
 });
 
 test('cleanTranscript keeps Chinese questions and drops what Whisper invents in Chinese', () => {

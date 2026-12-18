@@ -121,6 +121,8 @@ test('it never goes together with a cloud AI service, or with an LM Studio on an
   assert.throws(() => workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://192.168.1.50:1234/v1' }), /same computer/);
   assert.ok(workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://localhost:1234/v1' }));
   assert.ok(workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://[::1]:1234/v1' }));
+  // a name that starts like this computer's address can point anywhere
+  assert.throws(() => workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://127.0.0.1.nip.io:1234/v1' }), /same computer/);
 });
 
 test('the tools that change things in Microsoft 365 cannot be offered', () => {

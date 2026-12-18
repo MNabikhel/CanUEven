@@ -55,7 +55,8 @@ export function hostAllowed(hostHeader, extraNames = []) {
 
 export function isLoopbackAddress(addr) {
   const a = String(addr || '').replace(/^::ffff:/, '');
-  return a === '::1' || a.startsWith('127.');
+  // an address, never a name: "127.example.com" is a name that can point anywhere
+  return a === '::1' || (net.isIPv4(a) && a.startsWith('127.'));
 }
 
 export function newToken() {
@@ -116,14 +117,23 @@ export function cleanTranscript(text) {
   // compare without punctuation, in any script (Chinese has no a-z to compare)
   const bare = t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
   if (NOT_A_QUESTION.has(bare) || SUBTITLE_CREDIT.test(bare)) return '';
+  // noise often comes out as one of those said over and over: "you you you", "谢谢谢谢"
+  if (REPEATED_FILLER.some((r) => r.test(bare))) return '';
   return t;
 }
 const NOT_A_QUESTION = new Set(['', 'you', 'and', 'the', 'so', 'uh', 'um', 'oh', 'i', 'a', 'bye', 'thank you', 'thanks for watching', 'thank you for watching',
-  '谢谢观看', '謝謝觀看', '谢谢大家', '謝謝大家', '谢谢收看', '謝謝收看', '谢谢', '謝謝', '嗯', '呃', '啊']);
+  '谢谢观看', '謝謝觀看', '谢谢大家', '謝謝大家', '谢谢收看', '謝謝收看', '谢谢', '謝謝', '嗯', '呃', '啊',
+  'thank you very much', 'thank you so much', 'thank you so much for watching', 'thanks for watching and see you next time', 'bye bye',
+  'see you next time', 'ill see you next time', 'see you in the next video', 'please subscribe', 'please subscribe to my channel',
+  '感谢观看', '感謝觀看', '多谢收看', '多謝收看']);
+const REPEATED_FILLER = [...NOT_A_QUESTION].filter(Boolean).map((e) => {
+  const x = e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^(?:${x})(?: ?(?:${x}))+$`);
+});
 // video subtitle credit lines, which Whisper learned from its training videos. Match whole
 // credit phrasings, not single words: "how do I cancel a subscription" (怎么取消订阅) or
 // "how do I add subtitles" (如何给视频加字幕) are real questions.
-const SUBTITLE_CREDIT = /字幕(由|提供|制作|製作|志愿者|志願者|by)|(点赞|點贊|點讚) ?(订阅|訂閱)|(订阅|訂閱) ?(转发|轉發)|不吝(点赞|點贊|點讚)|(明镜|明鏡)(需要您的支持|与点点|與點點)|(欢迎|歡迎)(订阅|訂閱)(明镜|明鏡)|amaraorg|subtitles by the amara/;
+const SUBTITLE_CREDIT = /字幕(由|提供|制作|製作|志愿者|志願者|by)|(点赞|點贊|點讚) ?(订阅|訂閱)|(订阅|訂閱) ?(转发|轉發)|不吝(点赞|點贊|點讚)|(明镜|明鏡)(需要您的支持|与点点|與點點)|(欢迎|歡迎)(订阅|訂閱)(明镜|明鏡)|amaraorg|subtitles by the amara|yoyo television series exclusive|(优优|優優)(独播剧场|獨播劇場)/;
 
 /** The languages speech may be in, from the STT_LANGUAGE setting: "en,zh" (the default),
  *  one code such as "en", or "auto" for any language. Returns a list of codes; an empty
