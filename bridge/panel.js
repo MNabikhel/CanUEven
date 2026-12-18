@@ -65,7 +65,7 @@ function drawStatus() {
       : h.llm.loaded === false ? 'Not loaded yet: the first question will be slow while LM Studio loads it.' : '';
     check('c-llm', 'ok', `${h.llm.model}. ${where}.${state ? ` ${state}` : ''}`);
   }
-  $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && /reach the model server/.test(h.llm.error || ''));
+  $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
   // LM Studio has no chat model: one that suits this computer is a button away
   const offer = noModel && !fetching() ? lm.suggestion : null;
   $('fix-model').hidden = !offer;

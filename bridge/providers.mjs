@@ -50,6 +50,9 @@ function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
 export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
   && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id);
 
+/** This very computer, not just one on the same network: the only place the bridge can start LM Studio. */
+const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
+
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
 //   context: the room, in tokens, to load a model with (0: LM Studio's own setting)
@@ -61,7 +64,11 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     denied: `${name} did not accept the API key. Check it in the settings.`,
     slow: `${name} took too long to answer.`,
   } : {
-    unreachable: `Can't reach the model server at ${url}. Is LM Studio's server started?`,
+    // The same words show on the screen, in Try it and on the glasses, so they name what to do,
+    // not an address. A server on another computer keeps its address: only there can it be started.
+    unreachable: onThisComputer(url)
+      ? "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab."
+      : `Can't reach the model server at ${url}. Check that it is running on that computer.`,
     denied: apiKey
       ? 'LM Studio did not accept the saved API token. Create a new one in LM Studio (Developer tab, Server Settings, Manage Tokens) and paste it in Settings, or switch Require Authentication off there.'
       : 'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.',
@@ -79,7 +86,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     } catch (e) {
       if (e.name === 'TimeoutError') throw new Error(says.slow);
       if (cancel?.aborted) throw new Error('The question was cancelled.');
-      throw new Error(says.unreachable);
+      throw Object.assign(new Error(says.unreachable), { code: 'unreachable' });   // the screen offers to start LM Studio on it
     }
     if (!plain && (r.status === 401 || r.status === 403)) throw Object.assign(new Error(says.denied), { code: 'token' });
     return r;
@@ -373,7 +380,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
           out.token = r.status === 401 || r.status === 403 ? 'refused' : 'accepted';
         }
       }
-    } catch { out.problem = says.unreachable; return out; }
+    } catch { out.problem = says.unreachable; out.code = 'unreachable'; return out; }
     try {
       const { native, picked } = await chosen();
       out.models = chatModels(native).length;

@@ -294,7 +294,14 @@ test('a server that is off, and an LM Studio with no chat model', async () => {
   const off = openAiCompatible({ name: 'LM Studio', cloud: false, url: 'http://127.0.0.1:9/v1', wanted: '', maxTokens: 100 });
   const seen = await off.look();
   assert.equal(seen.server, false);
-  assert.match(seen.problem, /Can't reach the model server/);
+  assert.match(seen.problem, /LM Studio's server isn't answering on the computer/);
+  assert.doesNotMatch(seen.problem, /127\.0\.0\.1/);                     // what to do, not an address
+  assert.equal(seen.code, 'unreachable');                                // the screen offers its Start button on this
+  await assert.rejects(off.model(), (e) => e.code === 'unreachable' && /Developer tab/.test(e.message));
+  // anywhere the bridge cannot start it (another computer), the address is what helps;
+  // 0.0.0.0 stands in for one, as it fails at once and is not a name the Start button accepts
+  const far = openAiCompatible({ name: 'LM Studio', cloud: false, url: 'http://0.0.0.0:9/v1', wanted: '', maxTokens: 100 });
+  assert.match((await far.look()).problem, /Can't reach the model server at http:\/\/0\.0\.0\.0:9\/v1\. Check that it is running on that computer/);
 
   reset({ models: [{ type: 'embedding', key: 'nomic-embed', loaded_instances: [] }] });
   const none = await provider().look();

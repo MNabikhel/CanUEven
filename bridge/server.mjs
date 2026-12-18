@@ -477,7 +477,7 @@ async function health() {
   try {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
-  } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; }   // code: "token" or "no model", for the screen
+  } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; }   // code: "token", "no model" or "unreachable", for the screen
   try {
     if (sttMode === 'built-in') await builtInAsr(sttModel);
     else if (sttMode === 'server') await fetch(sttUrl, { signal: AbortSignal.timeout(3000) });

@@ -389,7 +389,9 @@ test('says so plainly when LM Studio is not running', async () => {
       try { r = await request(p2, 'POST', k('ask-text'), { headers: { ...asPhone(p2), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'hi' }) }); break; } catch { await new Promise((res) => setTimeout(res, 100)); }
     }
     assert.equal(r.status, 500);
-    assert.match(r.json.error, /Can't reach the model server.*LM Studio/);
+    assert.match(r.json.error, /LM Studio's server isn't answering on the computer/);
+    const h = (await request(p2, 'GET', k('health'), { headers: onPc(p2) })).json;
+    assert.equal(h.llm.code, 'unreachable');                             // shows the Start LM Studio's server button
   } finally { b2.kill(); }
 });
 
