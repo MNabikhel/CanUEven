@@ -44,7 +44,8 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
   phone, the settings, and the buttons that start LM Studio's server or the simulator
   are served only to the computer CanUEven runs on. A phone or another computer that
   has the key still gets "not found" for them. Changes are accepted only from the
-  app's own screen: a request sent by another web page is refused.
+  app's own screen: a request sent by another web page is refused, including a page
+  that another program serves on this computer.
 - **The app's screen can't be turned against you.** It may load scripts and pictures
   only from the bridge itself, nothing from the internet. In the app's window, pages
   get no access to files or programs on the computer, the window can't be steered to
@@ -58,20 +59,25 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
 - **Nothing is kept.** Questions, answers and sound live in memory only. They are not
   written to disk or to the log. (An app you ask the AI to build is the exception: the
   app and its description are saved in `bridge/apps/` until you delete it.) The log line for a question holds its length and
-  timing, not its words. The conversation is forgotten after 10 idle minutes, and when
-  the app closes.
+  timing, not its words; when a question fails, the line says only that, with a code.
+  The conversation is forgotten after 10 idle minutes, even if no other question comes,
+  and when the app closes.
 - **API keys stay put.** A cloud API key is saved only in `bridge/.env` on the computer
   (on a Mac or Linux, readable only by your user account). The app never shows it
   again, only its last four characters. It is never sent to the phone and never written
-  to the log. Git ignores the file.
+  to the log. Microsoft's Work IQ program, the simulator, a speech command and LM
+  Studio's `lms` are started without it. Git ignores the file.
 - **Apps the AI builds are boxed in.** An app is code the model wrote, so it is treated
   as untrusted. It is shown only on the computer CanUEven runs on, inside a frame that
   may run scripts and nothing else. The browser enforces that it cannot open any
   connection (no web requests, no pictures or scripts from elsewhere, no pop-ups, no
   leaving for another website), cannot read files, cookies or saved data, and cannot see
-  or touch the screen around it. Its address is a throwaway ticket, not the bridge key,
-  so the key is never within its reach. Apps cannot be listed, built, opened or deleted
-  from the phone or the network.
+  or touch the screen around it. Before any of the app's own code runs, a script that
+  CanUEven adds also takes WebRTC (a way for pages to connect directly to other
+  machines) away from it and removes any frame it adds; the app cannot switch that
+  script off. Its address is a throwaway ticket, not the bridge key, so the key is never
+  within its reach. Apps cannot be listed, built, opened or deleted from the phone or
+  the network.
 - **Work IQ stays inside its rules.** It is off unless switched on with a tick that
   says the company allows it. It cannot be on together with a cloud service, or with an
   LM Studio on another computer. The model is offered only the tool that asks; the Work
@@ -84,8 +90,9 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
   ways in, questions and answers are never printed (even with `LOG_TEXT=1`), and apps
   the AI builds never use it. Through LM Studio, LM Studio is also told not to store
   the conversation. CanUEven holds no Microsoft password, token or ID at any point.
-- **Limits.** Recordings stop after 30 seconds, uploads over 2 MB are refused, and a
-  question whose phone has gone away is cancelled at the model.
+- **Limits.** Recordings stop after 30 seconds (the bridge refuses longer ones), uploads
+  over 2 MB are refused, and a question whose phone has gone away is cancelled at the
+  model.
 
 Also checked, by tracing every network connection the bridge opened while it answered
 typed and spoken questions with LM Studio: it connected only to LM Studio on the same
@@ -143,7 +150,8 @@ faces the network, to build the phone's address. That lookup sends nothing.)
   project does not fix which version runs. It holds the Microsoft sign-in, talks to
   Microsoft's service, and keeps its own files in a `.work-iq-cli` folder in your user
   folder. What it stores and sends is covered by Microsoft's terms, not by this
-  project. CanUEven hands it the question and reads back the answer.
+  project. CanUEven hands it the question, reads back the answer, and stops it when
+  CanUEven itself quits.
 - **What a model makes of Work IQ.** A model can answer a work question without looking
   it up, or misreport what came back. While Work IQ is on, every answer ends with
   `(from Work IQ)` or `(not from Work IQ)`. The first says a look-up happened, not that
@@ -159,7 +167,9 @@ enforces some of the conditions for that itself; the rest have to be arranged.
 Enforced by the app while Work IQ is on:
 
 1. **Encryption between computer and phone.** Answers go out only through the
-   `https://` address or a private VPN such as Tailscale. No plain Wi-Fi.
+   `https://` address or a private VPN such as Tailscale. No plain Wi-Fi. A VPN is
+   recognised by the name of its connection, not by its address, and the phone's own
+   address must not be on one of the computer's ordinary networks.
 2. **A local model only.** The cloud option and Work IQ cannot be on together.
 3. **Read-only.** Only the tool that asks is offered to the model.
 4. **No logging by CanUEven**, whatever `LOG_TEXT` says.

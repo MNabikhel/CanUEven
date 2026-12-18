@@ -83,9 +83,10 @@ sequenceDiagram
 4. **Open Try it and ask "When is my next meeting?".** While Work IQ is on, every
    answer ends with a line that says where it came from: `(from Work IQ)` if it was
    looked up, `(not from Work IQ)` if the model answered on its own (`（来自 Work IQ）`
-   and `（未使用 Work IQ）` under a Chinese answer). A work answer that ends with
-   `(not from Work IQ)` is a guess: don't rely on it. This check stays on the computer:
-   no phone, no glasses and no Even app are involved.
+   and `（未使用 Work IQ）` under a Chinese answer; `（來自 Work IQ）` in place of the
+   first when Traditional characters are chosen in Settings). A work answer that ends
+   with `(not from Work IQ)` is a guess: don't rely on it. This check stays on the
+   computer: no phone, no glasses and no Even app are involved.
 5. **For the glasses**, set up the encrypted connection ([From anywhere](../README.md#from-anywhere))
    and scan the code on **Home** again. With Work IQ on, Home offers only the encrypted
    ways in, and a phone on plain Wi-Fi gets no answers.
@@ -205,7 +206,9 @@ Only for the LM Studio way.
    missing and saves nothing.
 7. Open **Try it** and ask "When is my next meeting?". Every answer ends with
    `(from Work IQ)` if it was looked up, or `(not from Work IQ)` if the model answered
-   on its own (`（来自 Work IQ）` and `（未使用 Work IQ）` under a Chinese answer).
+   on its own (`（来自 Work IQ）` and `（未使用 Work IQ）` under a Chinese answer;
+   `（來自 Work IQ）` in place of the first when Traditional characters are chosen in
+   Settings).
 8. On **Home**, scan the code again with the Even app. With Work IQ on, Home offers
    only the encrypted ways in.
 
@@ -233,10 +236,13 @@ and `bridge/server.mjs`) and has an automated test (`bridge/test/workiq.test.mjs
   itself, it is taken out.
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers while Work IQ is
   on, only a line saying why. Answers go out only through the `https://` address or over
-  a private VPN such as Tailscale.
+  a private VPN such as Tailscale. A VPN counts only when its connection's name shows it
+  is one (Tailscale, ZeroTier or WireGuard, for example), whatever its address, and only
+  when the phone's own address is on the VPN too. With a VPN that does not count, use
+  the `https://` address.
 - **Not kept by CanUEven.** As always, questions and answers are held in memory only and
-  forgotten after 10 idle minutes. With Work IQ on they are never printed in CanUEven's
-  output, even if `LOG_TEXT=1` is set.
+  forgotten after 10 idle minutes, even if no other question comes. With Work IQ on they
+  are never printed in CanUEven's output, even if `LOG_TEXT=1` is set.
 - **Apps the AI builds never use it.**
 - **No Microsoft sign-in in CanUEven.** There is nothing to steal from its files.
 
@@ -248,7 +254,9 @@ With Microsoft's program, also:
 - **Only the question is passed on.** The program's `ask` tool also accepts file
   addresses and the ID of another agent. A model does not get to choose those: CanUEven
   drops them.
-- **At most two look-ups for one question.** Each one is billed to your company.
+- **At most two look-ups for one question.** Each one is billed to your company. After
+  the second, the model is told to answer from what it found. If it still asks for more,
+  you are told to ask a narrower question.
 - **The licence terms are never accepted for you.** The program has a tool for
   accepting them. It is never offered to the model, and CanUEven refuses to pass it on.
 - **The Settings screen cannot change which program is started.** That is fixed to
@@ -295,7 +303,7 @@ These go in `bridge/.env`. The Settings screen writes the first three.
 | `WORK_IQ_VIA` | `program` for Microsoft's Work IQ program, `lmstudio` (the default) for LM Studio's mcp.json. |
 | `WORK_IQ_SERVER` | With `lmstudio`: the server's name in LM Studio's mcp.json. Default `workiq`. |
 | `WORK_IQ_CMD` | With `program`: the command that starts the program, if not Microsoft's usual `npx -y @microsoft/workiq mcp`. For example `workiq mcp` after `npm install -g @microsoft/workiq`. |
-| `WORK_IQ_TOOLS` | The tools the model may use, separated by commas. Default `ask`. Tools that change things are refused. |
+| `WORK_IQ_TOOLS` | The tools the model may use, separated by commas. Default `ask`. Tools that change things are refused, however their name is written (for example `acceptEula` or `Do_Action`). With Microsoft's program, so is any tool the program marks as changing things. |
 | `LLM_API_KEY` | With `lmstudio`: LM Studio's API token. |
 
 ## What was tested
