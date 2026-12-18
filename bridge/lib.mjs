@@ -5,6 +5,7 @@ import dgram from 'node:dgram';
 import net from 'node:net';
 import os from 'node:os';
 import qrcode from 'qrcode-generator';
+import { withoutSecrets } from './settings.mjs';            // settings.mjs uses this file too; both only call each other later
 
 /** Split a command line into arguments, honouring "double" and 'single' quotes,
  *  so paths with spaces work: "C:\Program Files\whisper\whisper-cli.exe" -m model.bin -f */
@@ -631,6 +632,19 @@ export async function phoneTargets({ port, token, remoteUrl = '' }) {
   return out;
 }
 
+/** Whether a HOST setting makes CanUEven listen to this computer only: a loopback address
+ *  (brackets allowed, as in [::1]) or the name localhost. Then no phone reaches it over Wi-Fi. */
+export function isLocalOnlyHost(host) {
+  const h = String(host || '');
+  return isLoopbackAddress(h.replace(/^\[|\]$/g, '')) || h.toLowerCase() === 'localhost';
+}
+
+/** Listening to this computer only, just the address away from the Wi-Fi is left: a program on
+ *  this computer that serves it (such as "tailscale serve") still reaches the bridge. */
+export function onlyFromAnywhere(list, localOnly) {
+  return localOnly ? list.filter((t) => t.kind === 'remote') : list;
+}
+
 /** With Work IQ on, answers can hold company information, so the bridge answers another device
  *  only over an encrypted connection: the VPN, or an https address. The other ways are left out,
  *  so no one is handed a code the bridge would then refuse. */
@@ -689,7 +703,8 @@ export function openInBrowser(url, env = process.env) {
   const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   try {
-    const p = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true });
+    // The browser gets the environment without CanUEven's keys, like every program it starts.
+    const p = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true, env: withoutSecrets(process.env) });
     p.on('error', () => {});                                              // no browser to open: the address is printed
     p.unref();
   } catch { /* same */ }

@@ -22,7 +22,7 @@ if (major < 20 || (major === 20 && minor < 17)) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { dataPaths, loadSettings, serviceOf } = await import('./settings.mjs');
 loadSettings(dataPaths(here).settings);
-const { isLocalUrl, qrTerminal, openInBrowser } = await import('./lib.mjs');
+const { isLocalUrl, qrTerminal, openInBrowser, isLocalOnlyHost } = await import('./lib.mjs');
 const { serverAnswers, startLmStudio } = await import('./lmstudio.mjs');
 
 const env = process.env;
@@ -60,6 +60,9 @@ else {
     console.log(`It is for: ${targets[0].label}.${targets.length > 1 ? ' The app screen offers the other ways too.' : ''}\n`);
     console.log(qrTerminal(targets[0].url, { color: Boolean(process.stdout.isTTY) }));
     console.log('');
+  } else if (isLocalOnlyHost(env.HOST || '0.0.0.0')) {
+    // The bridge's own rule: listening to this computer only, no phone reaches it over Wi-Fi.
+    console.log('CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it over Wi-Fi. To use the phone, take the HOST line out of the settings file and start CanUEven again, or set up a way in from anywhere (see "From anywhere" in README.md).\n');
   } else if (health.workIq?.on) {
     // With Work IQ on, only an encrypted connection counts: Wi-Fi alone would not help.
     console.log('The phone needs an encrypted connection while Work IQ is on, and none is set up. See "From anywhere" in README.md; the app screen will show the code once there is one.\n');

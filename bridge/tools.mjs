@@ -9,8 +9,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { phoneTargets, onlyEncrypted, qrTerminal } from './lib.mjs';
-import { dataPaths, loadSettings } from './settings.mjs';
+import { phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrTerminal } from './lib.mjs';
+import { dataPaths, loadSettings, withoutSecrets } from './settings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -33,7 +33,17 @@ async function targets() {
   // The bridge runs with Work IQ on only when WORK_IQ is 1 (any other value leaves it off, and a
   // setting that does not work stops the bridge), and then it refuses the unencrypted ways.
   const workIqOn = process.env.WORK_IQ === '1';
-  const list = onlyEncrypted(await phoneTargets({ port, token: token(), remoteUrl }), workIqOn);
+  // HOST set to this computer's own address: the bridge takes no connection from another device,
+  // so only the address away from the Wi-Fi is left (the same rule and default as the bridge's).
+  const localOnly = isLocalOnlyHost(process.env.HOST || '0.0.0.0');
+  const reachable = onlyFromAnywhere(await phoneTargets({ port, token: token(), remoteUrl }), localOnly);
+  if (!reachable.length && localOnly) {
+    console.error('CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it over Wi-Fi.\n'
+      + 'To use the phone, take the HOST line out of the settings file and start CanUEven again,\n'
+      + 'or set up a way in from anywhere (see "From anywhere" in README.md).');
+    process.exit(1);
+  }
+  const list = onlyEncrypted(reachable, workIqOn);
   if (!list.length && workIqOn) {
     console.error('Work IQ is on, so the phone can only use an encrypted connection, and none is set up on this computer. See "From anywhere" in README.md.');
     process.exit(1);
@@ -42,7 +52,8 @@ async function targets() {
   return list;
 }
 
-const runNode = (script, args) => process.exit(spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' }).status ?? 1);
+// The simulator is not CanUEven's own program, so it gets the environment without CanUEven's keys.
+const runNode = (script, args) => process.exit(spawnSync(process.execPath, [script, ...args], { stdio: 'inherit', env: withoutSecrets(process.env) }).status ?? 1);
 
 if (cmd === 'url') {
   (await targets()).forEach((t, i) => console.log(`${i + 1}. ${t.label}\n   ${t.url}`));

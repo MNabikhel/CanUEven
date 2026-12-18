@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
   languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
-  phoneTargets, onlyEncrypted, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
+  phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
   speechPartMessage, claudePartMessage, plainSaveError,
 } from '../lib.mjs';
@@ -517,6 +517,29 @@ test('the QR code reads back as exactly the address it was given', async (t) => 
   assert.match(qrTerminal(url), /\x1b\[30;107m/, 'drawn black on white whatever the window colours are');
 });
 
+test("the web browser is opened without CanUEven's keys or the bridge key", { skip: process.platform === 'win32' && 'the stand-in for the browser opener is a shell script' }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-open-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const log = path.join(dir, 'env.json');
+  for (const name of ['xdg-open', 'open']) {                               // write down the names it was given
+    fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n"${process.execPath}" -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify(Object.keys(process.env)))' "${log}"\n`, { mode: 0o755 });
+  }
+  // As in a start window: openInBrowser only opens the browser for a person at a terminal.
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e',
+    `process.stdout.isTTY = true; const { openInBrowser } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL('../lib.mjs', import.meta.url))).href)}); openInBrowser('http://localhost:18998/k/x/panel');`], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, OPEN_BROWSER: '', BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', OPEN_TEST_NOTE: 'kept' },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  let names = null;                                                        // the opener runs on its own
+  for (let i = 0; i < 100 && !names; i++) {
+    try { names = JSON.parse(fs.readFileSync(log, 'utf8')); } catch { await sleep(50); }
+  }
+  assert.ok(names, 'the stand-in for the browser opener was started');
+  assert.ok(names.includes('OPEN_TEST_NOTE'), 'the rest of the environment is still passed on');
+  for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
+});
+
 test('phoneAddresses puts the default connection first', async () => {
   assert.deepEqual(phoneAddresses(['172.20.0.1', '192.168.1.7', '192.168.1.7'], '192.168.1.7'), ['192.168.1.7', '172.20.0.1']);
   assert.deepEqual(phoneAddresses(['10.0.0.5'], null), ['10.0.0.5']);
@@ -584,6 +607,17 @@ test('with Work IQ on, only the encrypted ways are offered: the VPN and an https
   assert.deepEqual(onlyEncrypted(list, false), list);
 });
 
+test('HOST set to this computer only leaves just the address away from the Wi-Fi', () => {
+  for (const h of ['127.0.0.1', '127.0.0.2', '::1', '[::1]', 'localhost', 'LOCALHOST', 'LocalHost']) assert.equal(isLocalOnlyHost(h), true, h);
+  for (const h of ['0.0.0.0', '::', '192.168.1.7', '100.101.102.103', 'my-pc', '127.example.com', '', undefined]) assert.equal(isLocalOnlyHost(h), false, String(h));
+  const list = [
+    { kind: 'remote', url: 'https://pc.tail1234.ts.net/k/KEY/' }, { kind: 'wifi', url: 'http://192.168.1.7:8787/k/KEY/' },
+    { kind: 'vpn', url: 'http://100.101.102.103:8787/k/KEY/' },
+  ];
+  assert.deepEqual(onlyFromAnywhere(list, true).map((t) => t.url), ['https://pc.tail1234.ts.net/k/KEY/']);
+  assert.deepEqual(onlyFromAnywhere(list, false), list);
+});
+
 test('"npm run url" with Work IQ on lists no Wi-Fi address, and says why when nothing is left', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-tools-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -604,4 +638,28 @@ test('"npm run url" with Work IQ on lists no Wi-Fi address, and says why when no
   assert.equal(off.status, 0);
   assert.match(off.stdout, /http:\/\/pc\.example:8787\/k\/MADEUPKEY\//);
   for (const w of wifi) assert.ok(off.stdout.includes(w), `with Work IQ off, ${w} is offered`);
+});
+
+test('"npm run url" with HOST set to this computer only lists no Wi-Fi address, and says why', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-tools-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const run = (env) => spawnSync(process.execPath, [fileURLToPath(new URL('../tools.mjs', import.meta.url)), 'url'], {
+    encoding: 'utf8', env: { ...process.env, WORK_IQ: '', REMOTE_URL: '', HOST: '', DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: 'MADEUPKEY', PORT: '18999', ...env },
+  });
+  const local = run({ HOST: '127.0.0.1' });
+  assert.equal(local.status, 1);
+  assert.equal(local.stdout, '', 'no address is offered');
+  assert.match(local.stderr, /CanUEven listens only to this computer \(HOST in the settings file\), so the phone cannot reach it over Wi-Fi/);
+  assert.match(local.stderr, /take the HOST line out of the settings file/);
+  assert.doesNotMatch(local.stderr, /no network connection/);
+  const withRemote = run({ HOST: 'localhost', REMOTE_URL: 'https://pc.tail1234.ts.net' });
+  assert.equal(withRemote.status, 0);
+  assert.equal(withRemote.stdout, '1. From anywhere: pc.tail1234.ts.net\n   https://pc.tail1234.ts.net/k/MADEUPKEY/\n', 'only the address away from the Wi-Fi');
+  // The setting is read from the settings file, as the bridge reads it.
+  fs.writeFileSync(path.join(dir, 'settings.env'), 'HOST=[::1]\n');
+  const fromFile = spawnSync(process.execPath, [fileURLToPath(new URL('../tools.mjs', import.meta.url)), 'url'], {
+    encoding: 'utf8', env: Object.fromEntries(Object.entries({ ...process.env, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: 'MADEUPKEY', PORT: '18999' }).filter(([k]) => !['HOST', 'WORK_IQ', 'REMOTE_URL'].includes(k))),
+  });
+  assert.equal(fromFile.status, 1);
+  assert.match(fromFile.stderr, /CanUEven listens only to this computer/);
 });

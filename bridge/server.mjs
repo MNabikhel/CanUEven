@@ -29,7 +29,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
-  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, qrSvg, isLocalHost, speechLanguages,
+  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
   openInBrowser, plainSaveError,
@@ -55,7 +55,7 @@ const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
 // HOST set to this computer's own address (a company laptop whose firewall question cannot be
 // answered): the bridge takes no connection from another device, so no Wi-Fi code is offered.
-const LOCAL_ONLY = isLoopbackAddress(HOST.replace(/^\[|\]$/g, '')) || HOST.toLowerCase() === 'localhost';
+const LOCAL_ONLY = isLocalOnlyHost(HOST);
 const MAX_BODY = 2 * 1024 * 1024;          // 2 MB is about 60 s of 16 kHz audio
 const MAX_AUDIO_BODY = 32000 * 31;         // 30 s of 16 kHz 16-bit sound, the page's limit, and a second
                                            // to spare: the page's last chunk can run a little past it
@@ -628,9 +628,8 @@ let autoLoadFailedAt = 0;                  // when loading on the phone's sign o
  *  Listening to this computer only, just the address away from the Wi-Fi is left: a program on
  *  this computer that serves it (such as "tailscale serve") still reaches the bridge. */
 async function targets() {
-  let all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
-  if (LOCAL_ONLY) all = all.filter((t) => t.kind === 'remote');
-  return onlyEncrypted(all, Boolean(cfg.workIq));
+  const all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
+  return onlyEncrypted(onlyFromAnywhere(all, LOCAL_ONLY), Boolean(cfg.workIq));
 }
 /** With Work IQ on, answers can hold company information, so another device gets them only
  *  over an encrypted connection: through the https address (served by a program on this
