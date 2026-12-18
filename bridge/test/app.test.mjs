@@ -56,6 +56,8 @@ process.on('unhandledRejection', (e) => record.errors.push(String(e?.stack || e)
 // answers held back until a step lets them go, so a scenario does not depend on how fast this computer is
 const gate = () => { let open; const shut = new Promise((r) => { open = r; }); return { shut, open: () => open() }; };
 const healthGate = gate(), micGate = gate();
+const startGates = [];                                     // one for each start of the microphone (with micStarts)
+const startGate = (n) => (startGates[n] ??= gate());
 
 globalThis.window = globalThis;
 globalThis.testListenMs = opts.listenMs ?? 30000;
@@ -86,8 +88,15 @@ const evenAppSide = {
     if (opts.refuse === 'page' && msg.method === 'rebuildPageContainer') return false;
     if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
     // the microphone takes a moment to start on the glasses
+    // (micStarts: what each start does, in order: it can wait until a step lets it go, and can then say no)
+    const starts = record.calls.filter((c) => c.method === 'audioControl' && c.data?.isOpen).length;
+    if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micStarts) {
+      const plan = opts.micStarts[starts - 1] || {};
+      if (plan.hold) await startGate(starts - 1).shut;
+      return plan.answer ?? true;
+    }
     // (holdMic 'first': only the first start waits, a later one answers at once)
-    const firstStart = record.calls.filter((c) => c.method === 'audioControl' && c.data?.isOpen).length === 1;
+    const firstStart = starts === 1;
     if (msg.method === 'audioControl' && msg.data?.isOpen && opts.holdMic && (opts.holdMic !== 'first' || firstStart)) await micGate.shut;
     else if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micDelayMs) await wait(opts.micDelayMs);
     return true;
@@ -159,6 +168,8 @@ const page = {
   event: evenApp,                                         // any other message from the Even app
   releaseHealth: healthGate.open,                         // the computer answers now (with holdHealth)
   releaseMic: micGate.open,                               // the microphone has started now (with holdMic)
+  releaseStart: (n) => startGate(n).open(),               // start number n (0 is the first) answers now (with micStarts)
+  opts,                                                   // what the scenario was started with
   wait,
   async until(what, ok) {
     for (let i = 0; i < 300; i++) { if (ok()) return; await wait(10); }
@@ -800,6 +811,93 @@ test('glasses: a start that answers after it was called off leaves the microphon
   assert.deepEqual(mic(r), [true, false, false], 'the microphone ends off');
   assert.ok(!drawn(r).some((t) => t.startsWith('Listening')), 'the glasses never say they are listening');
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+});
+
+// The Even app can answer two starts out of order: the first one, given up on at the time limit, says yes
+// only while the second is under way. That yes is kept until the second has answered.
+test('glasses: an old start that says yes while a new one is under way: when the new one is refused, the microphone is switched off', async () => {
+  const r = await runPage({
+    listenMs: 600, micStarts: [{ hold: true }, { hold: true, answer: false }],
+    steps: async (page) => {
+      const sent = (open) => page.calls('audioControl').filter((c) => c.data.isOpen === open).length;
+      page.tap();
+      await page.until('the first start called off', () => sent(false) === 1);
+      await page.until('told that it did not start', () => document.getElementById('st').textContent.startsWith("The microphone didn't start."));
+      page.tap();
+      await page.until('the second start asked for', () => sent(true) === 2);
+      page.releaseStart(0);                                 // the first start says yes now, late
+      await page.wait(120);
+      if (sent(false) !== 1) throw new Error('the late yes cut off the start that is under way');
+      page.releaseStart(1);                                 // the second start says no
+      await page.until('the microphone switched off', () => sent(false) === 2);
+      page.audio([1, 2, 3]);                                // sound that still comes in is not kept
+      await page.wait(150);
+      if (document.getElementById('s').disabled) throw new Error('Ask is still greyed out');
+      if (document.getElementById('b').attributes['aria-pressed'] === 'true') throw new Error('Talk says it is listening');
+    },
+  });
+  assert.deepEqual(mic(r), [true, false, true, false], 'the last thing the Even app is asked is to switch the microphone off');
+  assert.ok(!drawn(r).some((t) => t.startsWith('Listening')), 'the glasses never say they are listening');
+  assert.ok(r.elements.st.textContent.startsWith("The microphone didn't start."), r.elements.st.textContent);
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0, 'nothing was sent as a question');
+});
+
+test('glasses: an old start that says yes while a new one is under way: when the new one is accepted, it records for its own time and is sent once', async () => {
+  const r = await runPage({
+    listenMs: 600, micStarts: [{ hold: true }, { hold: true }],
+    steps: async (page) => {
+      const sent = (open) => page.calls('audioControl').filter((c) => c.data.isOpen === open).length;
+      page.tap();
+      await page.until('the first start called off', () => sent(false) === 1);
+      await page.until('told that it did not start', () => document.getElementById('st').textContent.startsWith("The microphone didn't start."));
+      const asked = performance.now();
+      page.tap();
+      await page.until('the second start asked for', () => sent(true) === 2);
+      page.releaseStart(0);                                 // the first start says yes now, late
+      await page.wait(120);
+      page.releaseStart(1);                                 // the second start says yes
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      await page.wait(100);
+      if (sent(false) !== 1) throw new Error('the recording was cut off before its time was up');
+      await page.until('the microphone off by itself', () => sent(false) === 2);
+      const offAfterMs = performance.now() - asked;
+      if (offAfterMs < 600) throw new Error('the microphone went off ' + Math.round(offAfterMs) + ' ms after the second tap: before its own 600 ms were over');
+      await page.until('the answer', () => page.asked().length === 1 && page.drawn().some((t) => t.includes('Four.')));
+      await page.wait(100);                                 // anything sent late
+    },
+  });
+  assert.deepEqual(mic(r), [true, false, true, false], 'off at the first limit, then the new recording on and off');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'the recording was sent once');
+  assert.deepEqual(r.fetches.find((f) => f.route.startsWith('ask-audio')).body, [1, 2, 3]);
+});
+
+test('glasses: an old start that says yes after a double tap stopped the new one: the microphone is switched off once the new start has answered no, or has run out of time', async () => {
+  const run = (secondAnswers) => runPage({
+    listenMs: 600, micStarts: [{ hold: true }, { hold: true, answer: false }], secondAnswers,
+    steps: async (page) => {
+      const sent = (open) => page.calls('audioControl').filter((c) => c.data.isOpen === open).length;
+      page.tap();
+      await page.until('the first start called off', () => sent(false) === 1);
+      await page.until('told that it did not start', () => document.getElementById('st').textContent.startsWith("The microphone didn't start."));
+      page.tap();
+      await page.until('the second start asked for', () => sent(true) === 2);
+      page.doubleTap();                                     // the second start is called off while it is under way
+      await page.until('the microphone switched off for the double tap', () => sent(false) === 2);
+      page.releaseStart(0);                                 // only now does the first start say yes
+      await page.wait(120);
+      if (sent(false) !== 2) throw new Error('the microphone was switched off before the second start had answered');
+      if (page.opts.secondAnswers) page.releaseStart(1);    // the second start says no; or it never answers
+      await page.until('the microphone switched off after the late yes', () => sent(false) === 3);
+      await page.wait(150);
+    },
+  });
+  const [no, never] = await Promise.all([run(true), run(false)]);
+  for (const [r, how] of [[no, 'said no'], [never, 'never answered']]) {
+    assert.deepEqual(mic(r), [true, false, true, false, false], `the second start ${how}: one more microphone-off after the late yes`);
+    assert.ok(!drawn(r).some((t) => t.startsWith('Listening')), 'the glasses never say they are listening');
+    assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+  }
 });
 
 test('glasses: a double tap asks the system to close the app and turns the microphone off', async () => {

@@ -275,6 +275,12 @@ let starting = false, micGen = 0;
 // true until it does or the time limit), but the microphone is no longer wanted.
 let startGen = -1;
 const micWanted = () => listening || (starting && startGen === micGen);
+// A start that was given up on at the time limit can still answer yes later, and the Even app can
+// answer two starts out of order. A late yes that comes while a newer start is under way is kept
+// here until that start has answered: if it does not end in a recording, the microphone is
+// switched off then. Any microphone-off sent after the late yes settles it.
+let lateOn = false;
+const micOff = () => { lateOn = false; return bridge.audioControl(false).catch(() => false); };
 let touched = false;                       // the person has tapped or asked since the page opened
 // The Ask button is greyed out whenever a typed question can't go out: while a question is
 // on its way, and while the microphone is starting or on (see askText).
@@ -292,7 +298,7 @@ async function stopMic() {
   listening = false; talkButton(false); askState();
   // a typed question turned away while the microphone was wanted can go out now
   if ($('st').textContent.startsWith('The microphone is ')) st('You can ask your typed question now.', 'microphone off');
-  if (glasses) await bridge.audioControl(false).catch(() => false);
+  if (glasses) await micOff();
 }
 
 // Stops the microphone and throws away what it heard. Answers whether a recording was on.
@@ -330,20 +336,30 @@ async function toggle() {
     const tooLate = new Promise((r) => { giveUp = setTimeout(() => r('late'), MAX_LISTEN_MS); });
     try { on = await Promise.race([start, tooLate]); } finally { clearTimeout(giveUp); starting = false; askState(); }
     if (on === 'late') {
-      // If its answer still comes, the microphone goes off again, unless a newer recording is
-      // starting or on by then: that one is not cut off.
-      start.then((late) => { if (late && !listening && !starting) bridge.audioControl(false).catch(() => false); });
-      if (gen !== micGen) return;          // already stopped while it was starting
+      // If its answer still comes and is yes, the microphone goes off again, unless a newer
+      // recording is on by then: that one is not cut off. While a newer start is under way the
+      // yes is kept (lateOn), and that start switches the microphone off if it ends without a
+      // recording.
+      start.then((late) => {
+        if (!late || listening) return;
+        if (starting) lateOn = true; else micOff();
+      });
+      if (gen !== micGen) {                // already stopped while it was starting
+        if (lateOn) await micOff();
+        return;
+      }
       await stopMic(); on = false;         // the person is told it didn't start, as below
     } else if (gen !== micGen) {           // stopped while it was starting: it stays off
-      if (on) await bridge.audioControl(false).catch(() => false);
+      if (on || lateOn) await micOff();
       return;
     }
     if (!on) {
+      if (lateOn) await micOff();          // an older start said yes while this one was under way
       const why = "The microphone didn't start. Check the microphone permission in the Even app, then tap to try again.";
       await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again.");
       say(why); return st(why, 'microphone did not start');
     }
+    lateOn = false;                        // the microphone is on because this recording wants it on
     listening = true; talkButton(true); askState();
     clearTimeout(listenTimer);
     // What is left of the time, by whichever clock says more of it has gone: the ordinary clock
