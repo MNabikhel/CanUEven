@@ -88,6 +88,41 @@ test('The oldest Node.js the app accepts is the same in package.json, both start
   for (const v of readme) assert.equal(v, `${a}.${b}`, `README.md must say Node.js ${a}.${b}, as bridge/package.json does`);
 });
 
+// GitHub runs these checks for every pull request, as .github/workflows/checks.yml tells it.
+// That file keeps promises a later change could quietly break: a run can only read the
+// repository and is given no secret, the steps it borrows are GitHub's own and named by a
+// commit id (a tag can be moved to other code, an id cannot), draft pull requests are not
+// left out, and the Node.js versions it tries follow the start files and package.json.
+test('The checks on GitHub can only read the repository, are given no secret, and try the start files\' Node.js on Linux, Windows and macOS', () => {
+  // Comment lines are left out: they may name what the file must not do.
+  const lines = read('.github/workflows/checks.yml').split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
+  const text = lines.join('\n');
+
+  const at = lines.indexOf('permissions:');
+  assert.ok(at >= 0, 'the file sets its permissions once, for all its runs');
+  assert.equal(lines[at + 1], '  contents: read', 'the one permission is to read the repository');
+  assert.doesNotMatch(lines[at + 2] ?? '', /^\s+\S/, 'and there is no second permission');
+  assert.equal(lines.filter((l) => /permissions/.test(l)).length, 1, 'no run gives itself other permissions');
+  assert.doesNotMatch(text, /secrets|GITHUB_TOKEN|github\.token|pull_request_target|workflow_run/i,
+    'no secret and no token is used, and no event that would hand a run more than reading');
+  assert.match(text, /^  pull_request:$/m, 'every pull request is checked');
+  assert.doesNotMatch(text, /draft/i, 'and a draft one is not left out');
+
+  const borrowed = lines.filter((l) => /\buses:/.test(l)).map((l) => l.replace(/^.*\buses:\s*/, '').replace(/\s+#.*$/, ''));
+  assert.ok(borrowed.length > 0, 'the file names the steps it borrows');
+  for (const step of borrowed) assert.match(step, /^actions\/[\w.-]+@[0-9a-f]{40}$/, `${step} must be one of GitHub's own steps, named by its full commit id`);
+  for (const run of ['run: npm ci', 'run: npm test']) assert.ok(text.includes(run), `the file still runs "${run.slice(5)}"`);
+
+  const fetched = read('mac-start.command').match(/^NODE_VERSION=v(\d+\.\d+\.\d+)$/m)[1];
+  const oldest = `${JSON.parse(read('bridge/package.json')).engines.node.match(/^>=(\d+\.\d+)$/)[1]}.0`;
+  const tries = (machine, node) => lines.some((l) => l.includes(`machine: ${machine},`) && l.includes(`node: '${node}',`));
+  for (const machine of ['ubuntu-latest', 'windows-latest', 'macos-latest']) {
+    assert.ok(tries(machine, fetched), `${machine} must try Node.js ${fetched}, which the start files fetch`);
+    assert.ok(tries(machine, 'lts/*'), `${machine} must try the newest long-term Node.js, which README.md tells people to install`);
+  }
+  assert.ok(tries('ubuntu-latest', oldest), `Node.js ${oldest}, the oldest that bridge/package.json accepts, must be tried`);
+});
+
 // The start files download the app parts again only when DEPS is raised, so a change to the
 // parts in package-lock.json without a raised DEPS never reaches a computer that already has
 // parts. The fingerprint leaves out the app's own version, as partsNeeded in update.mjs does,

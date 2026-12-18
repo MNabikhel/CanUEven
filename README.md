@@ -848,7 +848,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **432 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
+- **433 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
   settings and apps are reachable only from the computer itself, nothing is logged,
   internet addresses are refused, with LM Studio the bridge connects to nothing outside
   the computer while it answers, the cloud option never reveals the API key, a built
@@ -865,8 +865,9 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   a stand-in for the Even app, the built-in speech-to-text with a stand-in for its
   library, and the Mac start file's steps under bash with stand-ins for its downloads.
   They check that the window's safety settings stay in place, that both start files ask
-  for the same Node.js and parts, and that every file of the project is one the
-  updater accepts.
+  for the same Node.js and parts, that every file of the project is one the updater
+  accepts, and that the file which has GitHub run these checks can only read the
+  repository, is given no secret and tries the Node.js the start files fetch.
 - **Microsoft's real Work IQ program, up to the sign-in.** CanUEven started the real
   program (version 1.0.1), listed its tools and offered the model only the one that
   asks. The computer was not signed in to Microsoft and the licence terms had not been
@@ -1062,6 +1063,7 @@ into it (`test/feeder.py`).
 | `CHANGELOG.md` | What changed in each version |
 | `docs/` | `security.md`, `work-iq.md` and the pictures of the screens |
 | `bridge/test/` | The automated checks |
+| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines: for every pull request, a draft one too, and for every push to the default branch. Those runs can only read the repository and are given no key or secret. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
 `bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
