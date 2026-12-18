@@ -252,6 +252,55 @@ test('the glasses get fractions with their grouping kept, so the value does not 
   }
 });
 
+test('the glasses show words, brackets and small spaces in a formula without their markup', () => {
+  const cases = [
+    ['\\text{speed} = \\frac{\\text{distance}}{\\text{time}}', 'speed = distance/(time)'],
+    ['\\left(\\frac{1}{2}\\right)^2', '(1/2)^2'],
+    ['5\\,\\text{m}', '5 m'],
+    ['\\frac{\\text{km}}{\\text{h}}', 'km/h'],
+    ['$5\\,\\text{m}$', '5 m'],
+    ['2\\frac{1}{2}\\text{ cups}', '2 1/2 cups'],
+    // one of each word wrapper
+    ['\\text{a b}', 'a b'],
+    ['\\textbf{x}', 'x'],
+    ['\\textit{x}', 'x'],
+    ['\\mathrm{d}x', 'dx'],
+    ['\\mathbf{v}', 'v'],
+    ['\\mathit{v}', 'v'],
+    ['\\operatorname{sin} x', 'sin x'],
+    ['\\frac{\\mathrm{d}y}{\\mathrm{d}x}', 'dy/dx'],
+    ['\\text{\\text{a}}', 'a'],
+    // round and square brackets, and the dot that stands for no bracket
+    ['\\left[0, 1\\right)', '[0, 1)'],
+    ['\\left.\\frac{1}{x}\\right]_1^2', '1/x]_1^2'],
+    ['\\left(\\left(a+b\\right)c\\right)', '((a+b)c)'],
+    // small spaces: one space at most, and \! none
+    ['5\\,000', '5 000'],
+    ['5 \\, \\; \\text{m}', '5 m'],
+    ['5\\;\\text{kg}', '5 kg'],
+    ['5\\:\\text{kg}', '5 kg'],
+    ['5\\ \\text{kg}', '5 kg'],
+    ['5\\!\\text{kg}', '5kg'],
+    ['2\\,\\cdot\\,3', '2 * 3'],
+  ];
+  for (const [before, after] of cases) {
+    assert.equal(tidyForGlasses(before), after, before);
+    assert.equal(tidyForGlasses(tidyForGlasses(before)), after, `tidying twice changes nothing: ${before}`);
+  }
+  // left as they are: a wrapper with braces inside, a \left without its \right, and ordinary
+  // text, paths among it, where a backslash comes before these names or signs
+  const kept = ['\\text{a{b}c}', '\\left( x', '\\left|x\\right|', 'It costs $5.', 'and/or', '1/2/2026', 'https://example.com/a/b',
+    'C:\\Users\\name\\notes', '\\\\server\\share\\notes', 'C:\\text\\left\\notes.txt', 'C:\\Users\\left(copy)\\notes',
+    'Put it in C:\\Temp\\ and run it.', 'PATH=C:\\Python312\\;C:\\tools\\bin', 'C:\\Temp\\;D:\\Temp\\',
+    // a backslash before a space, a semicolon or a '!' in a path, with a digit or a name after it
+    'Save it in C:\\Backup\\ 3 times.', '\\\\server\\share\\ 2', 'PATH=C:\\bin\\;\\tools', 'C:\\Games\\!2024',
+    'cd ~/Documents/Taxes\\ 2024', '\\text{|x|}'];
+  for (const text of kept) {
+    assert.equal(tidyForGlasses(text), text, text);
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), text, text);
+  }
+});
+
 test('the glasses keep the value of a fraction after a division sign, space out the times sign and show dy/dx plainly', () => {
   const cases = [
     // a fraction on the right of a division is divided by as a whole

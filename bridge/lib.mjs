@@ -440,6 +440,29 @@ function tidyOnce(text) {
     .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => row.split('|').map((c) => c.trim()).filter(Boolean).join(', '))
     .replace(/(?<!\\)\\[()[\]]/g, '')                                      // formula marks \( \) \[ \]
     .replace(/\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g, '$1')    // $...$ only around a formula, not prices
+    // The wrappers around words and brackets go before fractions, so \frac{\text{km}}{\text{h}}
+    // has plain parts. None of them can hit a Windows or network path:
+    // - a small space (\, \; \: \! and backslash-space) right before one of the formula
+    //   commands tidied here (\text{, \frac{, \times, \pi and the like), as in 5\,\text{m}.
+    //   Several in a row give one space; \! alone gives none. A path can have a backslash
+    //   before a space, a semicolon or a '!' (C:\Temp\ and, C:\bin\;C:\tools, C:\Games\!2024,
+    //   or Taxes\ 2024 typed for a Mac terminal), so these are left alone before anything else.
+    // - \, and \: also right before a digit, as in 5\,000: a folder name hardly ever starts
+    //   with a comma, and Windows does not allow a colon in one.
+    //   A run of them starts only after something that is not a space or one of them, so a long
+    //   run of spaces is looked at once, not again from every space.
+    .replace(/(?<![ \t\\]|\\[,;: !])(?:[ \t]*\\[,;: !])+[ \t]*(?=\\(?:(?:text|textbf|textit|mathrm|mathbf|mathit|operatorname|frac|sqrt)\{|(?:times|cdot|pi|approx|leq?|geq?)(?![a-zA-Z])))/g,
+      (m) => (/\\[,;: ]/.test(m) ? ' ' : ''))
+    .replace(/(?<![ \t\\]|\\[,:])(?:[ \t]*\\[,:])+[ \t]*(?=\d)/g, ' ')
+    // - \left and \right only in a pair on one line, each right before a bracket or a dot:
+    //   a folder named left(copy) has no \right) after it. The innermost pair goes first. Not
+    //   with a bar: |x| alone on a line would then be taken for a table row and lose its bars.
+    .replace(/(?<!\\)\\left([()[\].])((?:(?!\\(?:left|right)[()[\].])[^\n])*?)\\right([()[\].])/g,
+      (_, open, inside, close) => `${open === '.' ? '' : open}${inside}${close === '.' ? '' : close}`)
+    // - a word wrapper only with an opening brace right after its name, and nothing in braces
+    //   inside: \text{speed} is speed, but \text{a{b}} is left as it is. Not with a bar inside
+    //   either: \text{|x|} alone on a line would be taken for a table row and lose its bars.
+    .replace(/(?<!\\)\\(?:text|textbf|textit|mathrm|mathbf|mathit|operatorname)\{([^{}|\n]*)\}/g, '$1')
     .replace(/(?<!\\)\\frac\{([^{}]*)\}\{([^{}]*)\}/g, plainFraction)
     .replace(/(?<!\\)\\sqrt\{([^{}]*)\}/g, 'sqrt($1)')
     // \times is shown as the letter x, so it gets a space on each side: 2\times3 is 2 x 3, not
