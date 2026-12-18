@@ -259,6 +259,72 @@ test('downloading: refused on any doubt, and then nothing is left waiting', asyn
   await refused('a copy that is a Git checkout', (copy) => { fs.mkdirSync(path.join(copy.dir, '.git')); }, /Git checkout.*git pull/);
 });
 
+test('downloading: a version already waiting is kept when a newer download fails', async (t) => {
+  const waiting = async () => {
+    reset();
+    const copy = installed();
+    await download(copy);
+    assert.deepEqual(updateState(copy.local), { ready: '0.5.0', failed: null });
+    reset(version('0.6.0'));
+    return copy;
+  };
+  const stillWaiting = (copy) => {
+    assert.deepEqual(updateState(copy.local), { ready: '0.5.0', failed: null });
+    assert.equal(read(copy.local, 'update/staged/bridge/server.mjs'), '// the server of 0.5.0\n');
+    assert.equal(fs.existsSync(path.join(copy.local, 'update.new')), false);
+  };
+  await t.test('a blocked network', async () => {
+    const copy = await waiting();
+    repo.status = 403;
+    await assert.rejects(download(copy), /GitHub is not answering/);
+    stillWaiting(copy);
+  });
+  await t.test('a file that is not the one GitHub holds', async () => {
+    const copy = await waiting();
+    repo.raw = new Map(repo.files); repo.raw.set('bridge/server.mjs', Buffer.from('// something else\n'));
+    await assert.rejects(download(copy), /is not the file GitHub holds/);
+    stillWaiting(copy);
+  });
+  await t.test('a newer download that succeeds takes its place', async () => {
+    const copy = await waiting();
+    assert.deepEqual(await download(copy), { version: '0.6.0', sha: SHA });
+    assert.deepEqual(updateState(copy.local), { ready: '0.6.0', failed: null });
+    assert.equal(read(copy.local, 'update/staged/bridge/server.mjs'), '// the server of 0.6.0\n');
+    assert.equal(JSON.parse(read(copy.local, 'update/ready.json')).version, '0.6.0');
+    assert.equal(fs.existsSync(path.join(copy.local, 'update.new')), false);
+  });
+  await t.test('a folder that cannot be renamed (a virus scanner reading it) is copied instead', async (tt) => {
+    const copy = await waiting();
+    const real = fs.renameSync;
+    tt.mock.method(fs, 'renameSync', function (from, to) {
+      if (String(from).endsWith(`${path.sep}update.new`)) throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
+      return real.call(fs, from, to);
+    });
+    assert.deepEqual(await download(copy), { version: '0.6.0', sha: SHA });
+    assert.deepEqual(updateState(copy.local), { ready: '0.6.0', failed: null });
+    assert.equal(read(copy.local, 'update/staged/bridge/server.mjs'), '// the server of 0.6.0\n');
+    assert.equal(fs.existsSync(path.join(copy.local, 'update.new')), false);
+  });
+});
+
+test('downloading: a full disk gives a plain reason and leaves nothing half-kept', async (t) => {
+  for (const [code, reason] of [['ENOSPC', /not enough room on this computer.*Nothing was changed/], ['EACCES', /could not be kept in CanUEven's folder \(EACCES\)/]]) {
+    await t.test(code, async (tt) => {
+      reset();
+      const copy = installed();                        // made before writing is bent: it writes files too
+      const real = fs.writeFileSync;
+      tt.mock.method(fs, 'writeFileSync', function (f, ...a) {
+        if (String(f).includes(`${path.sep}staged${path.sep}`)) throw Object.assign(new Error(`${code}: the disk said no, write`), { code });
+        return real.call(fs, f, ...a);
+      });
+      await assert.rejects(download(copy), reason);
+      assert.equal(fs.existsSync(path.join(copy.local, 'update.new')), false);
+      assert.equal(fs.existsSync(path.join(copy.local, 'update')), false);
+      assert.deepEqual(updateState(copy.local), { ready: '', failed: null });
+    });
+  }
+});
+
 // ---- putting it in place, at the next start ---------------------------------------------
 test('installing: the new files are put in place, and what belongs to this computer is not touched', async () => {
   reset(version('0.5.0', { 'bridge/new-part.mjs': '// new in 0.5.0\n', 'docs/new/guide.md': 'new guide\n' }));

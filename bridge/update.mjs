@@ -158,9 +158,19 @@ const CHECKOUT = 'This copy of CanUEven is a Git checkout, so the app leaves its
  *  Throws a message for the screen; on any doubt nothing is left behind. */
 export async function downloadUpdate({ current, projectDir, localDir, source = GITHUB }) {
   if (isCheckout(projectDir)) throw new Error(CHECKOUT);
-  const dir = path.join(localDir, 'update');
-  fs.rmSync(dir, { recursive: true, force: true });
+  // It is put together in "update.new" and takes the place of "update" only when whole, so
+  // a version already waiting is kept when this download fails.
+  const dir = path.join(localDir, 'update'), next = path.join(localDir, 'update.new');
+  fs.rmSync(next, { recursive: true, force: true });
+  try {
+    return await fetchAndKeep({ current, localDir, source, dir, next });
+  } catch (e) {
+    try { fs.rmSync(next, { recursive: true, force: true }); } catch { /* best effort */ }
+    throw e;
+  }
+}
 
+async function fetchAndKeep({ current, localDir, source, dir, next }) {
   // 1. the newest version, as one download
   const packed = await get(`${source.files}/${REPO}/tar.gz/HEAD`, { max: MAX_DOWNLOAD, timeoutMs: 180000 });
   let tar;
@@ -200,14 +210,39 @@ export async function downloadUpdate({ current, projectDir, localDir, source = G
   await Promise.all(Array.from({ length: 6 }, compare));
 
   // 4. keep it for the next start. "ready.json" is written last: without it, nothing is installed.
-  const files = [];
-  for (const [p, { data, exec }] of wanted) {
-    const to = path.join(dir, 'staged', ...p.split('/'));
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, data);
-    files.push({ path: p, sha256: sha256(data), exec });
+  try {
+    const files = [];
+    for (const [p, { data, exec }] of wanted) {
+      const to = path.join(next, 'staged', ...p.split('/'));
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.writeFileSync(to, data);
+      files.push({ path: p, sha256: sha256(data), exec });
+    }
+    writeJson(path.join(next, 'ready.json'), { version, sha, from: current, files });
+    fs.rmSync(dir, { recursive: true, force: true });
+    try { replaceFile(next, dir); } catch (e) {
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      // Windows does not rename a folder while a virus scanner still reads the new files in
+      // it: they are copied instead, and "ready.json" again comes last.
+      const inside = (...p) => [path.join(next, ...p), path.join(dir, ...p)];
+      for (const f of files) {
+        const [from, to] = inside('staged', ...f.path.split('/'));
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(from, to);
+      }
+      const [from, to] = inside('ready.json');
+      fs.copyFileSync(from, `${to}.new`);
+      replaceFile(`${to}.new`, to);
+      try { fs.rmSync(next, { recursive: true, force: true }); } catch { /* removed at the next download */ }
+    }
+  } catch (e) {
+    // a copy cut off half-way, without its "ready.json", is not left behind
+    if (!fs.existsSync(path.join(dir, 'ready.json'))) try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+    // a full disk, or a folder the app may not write: said plainly, not as a system code
+    throw new Error(['ENOSPC', 'EDQUOT'].includes(e.code)
+      ? 'There is not enough room on this computer to keep the new version. Free some space, then download it again. Nothing was changed.'
+      : `The new version could not be kept in CanUEven's folder (${e.code || e.message}). Nothing was changed. Download it again.`);
   }
-  writeJson(path.join(dir, 'ready.json'), { version, sha, from: current, files });
   fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
   return { version, sha };
 }
@@ -227,6 +262,7 @@ export function updateState(localDir, current) {
 /** Throw away a downloaded version that has not been installed yet. */
 export function forgetUpdate(localDir) {
   fs.rmSync(path.join(localDir, 'update'), { recursive: true, force: true });
+  fs.rmSync(path.join(localDir, 'update.new'), { recursive: true, force: true });
   fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
 }
 
