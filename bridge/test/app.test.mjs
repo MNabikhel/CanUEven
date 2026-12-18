@@ -703,46 +703,55 @@ test('phone: the Ask button is greyed out while a question is on its way, and co
     if (s.disabled !== true) throw new Error('Ask can still be pressed while the question is on its way');
     await page.until('the end', () => !document.getElementById('st').textContent.startsWith('Asking'));
   }`;
-  const answered = await runPage({ evenApp: false, askDelayMs: 300, steps: whileAsking });
+  // The three pages do not depend on each other: they run side by side, to keep this file quick.
+  // The typed questions go through the Even app stand-in: the Ask button is the same on the
+  // phone with or without glasses, and an ordinary browser costs three seconds of waiting.
+  const [answered, failed, spoken] = await Promise.all([
+    runPage({ askDelayMs: 300, steps: whileAsking }),
+    runPage({ ask: 'hang', askMs: 300, steps: whileAsking }),
+    // a spoken question greys it out too
+    runPage({
+      askDelayMs: 300,
+      steps: async (page) => {
+        page.tap();
+        await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+        page.tap();
+        await page.until('thinking', () => page.drawn().includes('Thinking...'));
+        if (document.getElementById('s').disabled !== true) throw new Error('Ask can still be pressed while a spoken question is on its way');
+        await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+      },
+    }),
+  ]);
   assert.equal(answered.elements.st.textContent, 'Answered.');
   assert.equal(answered.elements.s.disabled, false);
-  const failed = await runPage({ evenApp: false, ask: 'hang', askMs: 300, steps: whileAsking });
   assert.equal(failed.elements.st.textContent, TOO_SLOW);
   assert.equal(failed.elements.s.disabled, false);
-  // a spoken question greys it out too
-  const spoken = await runPage({
-    askDelayMs: 300,
-    steps: async (page) => {
-      page.tap();
-      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
-      page.tap();
-      await page.until('thinking', () => page.drawn().includes('Thinking...'));
-      if (document.getElementById('s').disabled !== true) throw new Error('Ask can still be pressed while a spoken question is on its way');
-      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
-    },
-  });
   assert.equal(spoken.elements.s.disabled, false);
 });
 
 test('phone: an answer mostly in Chinese is marked as Chinese, so a screen reader reads it with a Chinese voice', async () => {
   const lang = (r) => [r.elements.lens.attributes.lang, r.elements.say.attributes.lang];
-  const chinese = await runPage({ evenApp: false, reply: '北京是中国的首都。', steps: typed('中国的首都是哪里') });
+  // The four pages do not depend on each other: they run side by side, to keep this file quick.
+  // They go through the Even app stand-in: the answer box on the phone is marked the same with
+  // or without glasses, and an ordinary browser costs three seconds of waiting.
+  const [chinese, english, japanese, after] = await Promise.all([
+    runPage({ reply: '北京是中国的首都。', steps: typed('中国的首都是哪里') }),
+    // an English answer that names one Chinese place stays English
+    runPage({ reply: 'Beijing (北京) is the capital.', steps: typed('what is the capital of China') }),
+    // Japanese shares the characters, but is not Chinese
+    runPage({ reply: '東京は日本の首都です。', steps: typed('日本の首都は') }),
+    // an English answer after a Chinese one is no longer marked
+    runPage({
+      steps: `async (page) => {
+        await window.askText('中国的首都是哪里');
+        if (document.getElementById('lens').attributes.lang !== 'zh') throw new Error('not marked as Chinese');
+        await window.askText('what is two plus two');
+      }`,
+    }),
+  ]);
   assert.deepEqual(lang(chinese), ['zh', 'zh']);
-  // an English answer that names one Chinese place stays English
-  const english = await runPage({ evenApp: false, reply: 'Beijing (北京) is the capital.', steps: typed('what is the capital of China') });
   assert.deepEqual(lang(english), [undefined, undefined]);
-  // Japanese shares the characters, but is not Chinese
-  const japanese = await runPage({ evenApp: false, reply: '東京は日本の首都です。', steps: typed('日本の首都は') });
   assert.deepEqual(lang(japanese), [undefined, undefined]);
-  // an English answer after a Chinese one is no longer marked
-  const after = await runPage({
-    evenApp: false,
-    steps: `async (page) => {
-      await window.askText('中国的首都是哪里');
-      if (document.getElementById('lens').attributes.lang !== 'zh') throw new Error('not marked as Chinese');
-      await window.askText('what is two plus two');
-    }`,
-  });
   assert.equal(after.elements.lens.textContent, 'Q: what is two plus two\n\nFour.');
   assert.deepEqual(lang(after), [undefined, undefined]);
 });
@@ -786,7 +795,9 @@ test('glasses: a connection that breaks while the answer comes in is still repor
 
 test('a computer that cannot be reached at all is still reported as that', async () => {
   const r = await runPage({
-    evenApp: false, ask: 'refuse',
+    // through the Even app stand-in: a typed question is reported the same on the phone with or
+    // without glasses, and an ordinary browser costs three seconds of waiting
+    ask: 'refuse',
     steps: async (page) => {
       window.askText('what is two plus two');
       await page.until('an error', () => document.getElementById('st').textContent.startsWith("Can't reach"));
