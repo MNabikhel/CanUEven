@@ -763,10 +763,13 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   or accepted and never sent. Each time the start window gave one plain reason,
   CanUEven opened in the browser, and the next start fetched nothing. With the block
   gone and the note deleted, the window was fetched and opened as before. From 0.5.0
-  the window is fetched only when it is switched on in Settings.
+  the window is fetched only when it is switched on in Settings. What happens when
+  Node.js is too old for the window, or a virus scanner still holds its download folder,
+  changed on Dec 18 and was checked only with stand-ins.
 - **The double click in the simulator, on Dec 17.** In Even's simulator a double click
   left the display blank and deaf to further clicks. The app now puts a screen back
-  there that says it was closed, and a click opened it again.
+  there that says it was closed, and a click opened it again. What a double tap does to
+  a recording changed on Dec 18, and that was not tried in the simulator.
 - **Updating from inside the app, on Dec 17.** A copy downloaded on Dec 15 was moved to
   0.4.0 by hand as the guide says, started with its start file, and then updated twice
   from its Settings screen. GitHub was a stand-in on the same computer that served a
@@ -779,7 +782,8 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   app started as 0.4.0, Settings said why, and the next start downloaded nothing.
   **Don't install it**, a network that refuses GitHub and one that cannot reach it each
   gave their message and changed nothing. Before any button was pressed, the stand-in
-  had received no request.
+  had received no request. The changes to updating of Dec 18 have not been through this
+  test, nor against the real GitHub.
 - **Updating, against the real GitHub.** An older scratch copy asked the real project
   page, downloaded the version published there (50 files, each compared with GitHub's
   own copy) and installed it. The result was identical to that version, file for file,
@@ -819,6 +823,8 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   that cannot think the setting changed nothing. LM Studio's download route fetched a
   6 GB model with the progress CanUEven shows. Not staged with the real LM Studio: the
   download button on a computer with no chat model at all, because this one had models.
+  On Dec 18 the way thinking is left out changed for models that cannot switch it off;
+  that was not tried with the real LM Studio.
 - **A start with no window program (0.5.0).** In a fresh copy, in a folder with a space
   in its name, the start file fetched the parts without the window's (npm was watched:
   61 requests, none for Electron), said nothing about a window, and the app ran for
@@ -826,19 +832,24 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **192 automated checks** (`npm test` in `bridge`): access needs the key, settings and
-  apps are reachable only from the computer itself, nothing is logged, internet
-  addresses are refused, the cloud option never reveals the API key, a built app is
-  served locked down and never with the bridge key, and the Work IQ rules hold on both
-  routes (34 of the checks). Another 34 are about updates: only a higher version is
-  offered, a download is refused for each of 16 reasons (a file that differs from
-  GitHub's, a file that would replace the settings, a link, a blocked network, and so
-  on), settings, keys, apps and models are never touched, and a failed update is put
-  back. Another 31 are about LM Studio and the window: a token is used only when LM
-  Studio asks for one and is never shown, the model on offer follows the computer's
-  memory, the room and the thinking are set as described above, and the window program
-  is neither fetched nor started unless it was chosen, also where an earlier version
-  left it in the folder.
+- **324 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
+  settings and apps are reachable only from the computer itself, nothing is logged,
+  internet addresses are refused, the cloud option never reveals the API key, a built
+  app is served locked down and never with the bridge key, and the Work IQ rules hold
+  on both routes. Others are about updates: only a higher version is offered, a
+  download is refused for each of 16 reasons (a file that differs from GitHub's, a file
+  that would replace the settings, a link, a blocked network, and so on), settings,
+  keys, apps and models are never touched, and a failed update is put back. Others are
+  about LM Studio and the window: a token is used only when LM Studio asks for one and
+  is never shown, the model on offer follows the computer's memory, the room and the
+  thinking are set as described above, and the window program is neither fetched nor
+  started unless it was chosen, also where an earlier version left it in the folder.
+  Since Dec 18 the checks also run the page for the glasses with the real Even SDK and
+  a stand-in for the Even app, the built-in speech-to-text with a stand-in for its
+  library, and the Mac start file's steps under bash with stand-ins for its downloads.
+  They check that the window's safety settings stay in place, that both start files ask
+  for the same Node.js and parts, and that every file of the project is one the
+  updater accepts.
 - **Microsoft's real Work IQ program, up to the sign-in.** CanUEven started the real
   program (version 1.0.1), listed its tools and offered the model only the one that
   asks. The computer was not signed in to Microsoft and the licence terms had not been
@@ -853,7 +864,8 @@ Checked only with stand-ins:
   it. For 0.5.0 it ran through three more there: a new copy (the parts are asked for
   without the window's), a later start (nothing is asked for), and a copy that holds
   the window's parts from an earlier version (they are kept). It has not run on a real
-  Windows PC.
+  Windows PC. On Dec 18 it was changed to stop at once when Node.js is still too old
+  after a failed fetch; that change was only read and checked as text, not run.
 - **An update on Windows or a Mac.** Updates were installed on Linux only. Replacing
   files while a virus scanner looks at them, which Windows computers do, is tried
   again a few times; that has not run on a real Windows PC.
@@ -878,7 +890,42 @@ Checked only with stand-ins:
   looked up. The LM Studio way was checked against a stand-in that answers the way LM
   Studio's documentation describes; a real LM Studio that had not been set up for it
   refused the switch at once, naming the two settings to turn on, and nothing was
-  saved.
+  saved. The Work IQ changes of Dec 18 were not tried with a real LM Studio.
+- **What changed on Dec 18, 2026.** Many small fixes. On the glasses and the phone page:
+  the microphone no longer turns on by itself, a slow answer is no longer called a
+  Wi-Fi problem, a long answer keeps its Work IQ line, an answer cut off by the length
+  limit ends in "...", answers come in the Chinese characters chosen in Settings, and a
+  screen reader reads the answer out. Speech: plain words when the speech model, a
+  speech server or a speech command fails, recordings over 30 seconds are refused, and
+  a recording no longer stays on the disk when CanUEven is closed while it is being
+  turned into text. The app's screens: Home says plainly when LM Studio cannot be
+  started, when the chosen model is gone from it and when CanUEven has stopped, and
+  Settings keeps a speech language chosen in the settings file. LM Studio and the
+  cloud: a stalled or blocked service gives up in time and says what to do, and a
+  model that will not load is not retried every half minute. Apps the AI builds:
+  no way out through WebRTC, code kept as the model wrote it, Esc always reaches the
+  Close button, and a question that only mentions a game gets an answer, not a build.
+  Work IQ and the encrypted-only rule: "(from Work IQ)" only when Work IQ was really
+  asked, and a phone on plain Wi-Fi, or a device posing as one on the VPN, gets no
+  company text. Privacy: the conversation is forgotten after the idle time and after
+  Reset, a failed question is kept out of the start window, and only the app's own
+  screen can change settings. Updating and starting: an older download is never
+  installed, a failed or cut-off update leaves the copy whole, and the Windows start
+  file stops at once when Node.js is still too old after a failed fetch.
+- **How the changes of Dec 18 were checked.** On Linux only, with the automated checks,
+  which use stand-ins for LM Studio, OpenAI, Anthropic, GitHub, Microsoft's Work IQ
+  program, the speech part, the Even app and the window program. The full set passes
+  with Node.js 22 and with Node.js 20.17.0, the oldest the app accepts. For most
+  changes the new check was shown to fail on the code from before. Home, Settings and
+  a built app were also driven in a headless Chromium browser, the page for the
+  glasses ran with the real Even SDK 0.0.16, and the Mac start file's steps ran under
+  bash.
+- **What that does not show, for Dec 18.** No real model answered a question. No LM
+  Studio, real OpenAI or Anthropic service, Microsoft sign-in, glasses, Even app, Even's
+  simulator, Mac or Windows PC was used, and the Windows start file was not run at all,
+  not even in the Windows command emulator. The checks show that CanUEven does what was
+  meant with the stand-ins; whether the real programs, glasses and computers answer the
+  way the stand-ins do is still open.
 
 Not tested, because it needs things that weren't available:
 
