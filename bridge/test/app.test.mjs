@@ -57,7 +57,11 @@ if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator i
 const els = record.elements;
 globalThis.document = {
   readyState: 'complete', title: '', addEventListener() {},
-  getElementById: (id) => (els[id] ??= { textContent: '', className: '', hidden: false }),
+  getElementById: (id) => (els[id] ??= {
+    textContent: '', className: '', hidden: false, attributes: {},
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    removeAttribute(name) { delete this.attributes[name]; },
+  }),
 };
 const handlers = {};
 window.addEventListener = (name, f) => { (handlers[name] ??= []).push(f); };
@@ -213,12 +217,35 @@ test('glasses: a tap before the computer has first answered is not covered by th
   assert.deepEqual(drawn(r), ['Listening...\nTap to send.', 'Thinking...', 'Q: what is two plus two\n\nFour.'], 'no "Tap to talk" while listening');
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'the second tap sends');
   assert.deepEqual(mic(r), [true, false]);
-  assert.equal(r.elements.st.textContent, 'answered');
+  assert.equal(r.elements.st.textContent, 'Answered.');
 });
 
 test('glasses: when the computer is not ready, the page says so', async () => {
   const r = await runPage({ healthBroken: true });
   assert.deepEqual(drawn(r), ['Not ready: LM Studio is not running.']);
+  // the phone's status line and a screen reader say the reason in plain words; the console keeps its note
+  assert.equal(r.elements.st.textContent, 'LM Studio is not running.');
+  assert.equal(r.elements.say.textContent, 'LM Studio is not running.');
+  assert.ok(r.logs.some((l) => l[0] === '[app]' && l[1] === 'not ready: LM Studio is not running.'));
+});
+
+test('phone: a start-up problem is not read out over a question already under way', async () => {
+  const r = await runPage({
+    healthBroken: true, healthDelayMs: 400, whileStarting: true,
+    steps: async (page) => {
+      await page.until('the page on the glasses', () => page.calls('createStartUpPageContainer').length > 0);
+      await page.wait(30);
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      await page.until('the first answer from the computer', () => document.getElementById('st').textContent === 'LM Studio is not running.');
+      const said = document.getElementById('say').textContent;
+      if (said !== '') throw new Error('read out while listening: ' + said);
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.equal(r.elements.say.textContent, 'Q: what is two plus two\n\nFour.');
 });
 
 test('glasses: tap, speak, tap sends what was heard once and shows the answer, with the microphone on and then off', async () => {
@@ -488,7 +515,7 @@ test('glasses: a long answer is cut to what the glasses take (999 bytes)', async
 // A typed question, as from the box on the phone; the steps run in the page's own process.
 const typed = (question) => `async (page) => {
   window.askText(${JSON.stringify(question)});
-  await page.until('the answer', () => document.getElementById('st').textContent === 'answered');
+  await page.until('the answer', () => document.getElementById('st').textContent === 'Answered.');
 }`;
 
 test('glasses: a long Work IQ answer is cut before the line that says whether it came from Work IQ', async () => {
@@ -520,6 +547,39 @@ test('glasses: a question and answer that fit are drawn as they are', async () =
   const reply = withSource('At three.', { used: ['ask'] }, true);
   const r = await runPage({ reply, steps: typed('x'.repeat(200)) });
   assert.equal(drawn(r).at(-1), `Q: ${'x'.repeat(200)}\n\nAt three.\n(from Work IQ)`);
+});
+
+test('phone: a screen reader reads out the answer once it is complete, and the status line is in plain words', async () => {
+  const say = html.match(/<p id="say"[^>]*>/)?.[0] ?? '';
+  assert.match(say, /role="status"/);
+  assert.match(say, /aria-live="polite"/);
+  const r = await runPage({ reply: 'Paris.', steps: typed('what is the capital of France') });
+  assert.equal(r.elements.say.textContent, 'Paris.');
+  assert.equal(r.elements.st.textContent, 'Answered.');
+  assert.equal(r.elements.lens.attributes['aria-busy'], undefined, 'the answer box is no longer busy');
+  // the console keeps the short notes the simulator test reads, and no question or answer
+  const notes = r.logs.filter((l) => l[0] === '[app]').map((l) => l[1]);
+  assert.deepEqual(notes, ['ready', 'asking', 'answered']);
+});
+
+test('phone: while an answer streams in, the answer box is busy and nothing is read out; then the problem is', async () => {
+  const r = await runPage({
+    ask: 'stall', askMs: 300,
+    steps: async (page) => {
+      const lens = document.getElementById('lens'), say = document.getElementById('say');
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('the first line', () => page.drawn().includes('Q: what is two plus two\n\nThinking...'));
+      if (lens.attributes['aria-busy'] !== 'true') throw new Error('the answer box is not marked busy');
+      if (say.textContent !== 'Local AI ready.') throw new Error('read out while streaming: ' + say.textContent);
+      await page.until('an error', () => page.drawn().at(-1).endsWith('Tap to try again.'));
+    },
+  });
+  assert.equal(r.elements.say.textContent, TOO_SLOW);
+  assert.equal(r.elements.st.textContent, TOO_SLOW);
+  assert.equal(r.elements.lens.attributes['aria-busy'], undefined);
 });
 
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
@@ -564,10 +624,14 @@ test('a computer that cannot be reached at all is still reported as that', async
     evenApp: false, ask: 'refuse',
     steps: async (page) => {
       window.askText('what is two plus two');
-      await page.until('an error', () => document.getElementById('st').textContent.startsWith('error'));
+      await page.until('an error', () => document.getElementById('st').textContent.startsWith("Can't reach"));
     },
   });
   assert.equal(r.elements.lens.textContent, CANT_REACH);
+  // a screen reader says the problem, in the same words, without "error:" in front
+  assert.equal(r.elements.say.textContent, CANT_REACH);
+  assert.equal(r.elements.lens.attributes['aria-busy'], undefined, 'the answer box is no longer busy');
+  assert.ok(r.logs.some((l) => l[0] === '[app]' && l[1] === `error: ${CANT_REACH}`), 'the console keeps its note');
 });
 
 test('an ordinary browser (no Even app): no Talk button, and the answer box says it shows what the glasses would', async () => {

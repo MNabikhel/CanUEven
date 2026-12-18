@@ -18,6 +18,7 @@
   #cloud { border: 1px solid #b26a00; background: #fff6e5; border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
   small { color: #555; }
   [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -34,11 +35,18 @@
 <div class="row" id="talk-row"><button id="b">Talk (tap again to send)</button></div>
 <small id="hint">On the glasses: tap the touchpad to talk, tap again to send, double tap to exit. This box mirrors the glasses display:</small>
 <pre id="lens"></pre>
+<p id="say" role="status" aria-live="polite" class="sr-only"></p>
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
 
 const $ = (id) => document.getElementById(id);
-const st = (t) => { $('st').textContent = t; console.log('[app]', t); };
+// The status line shows plain words; the console keeps its short notes, which the simulator test reads.
+const st = (text, tag = text) => { $('st').textContent = text; console.log('[app]', tag); };
+// Read out by a screen reader. Written only when a turn has ended, never while an answer streams
+// in (that would be read out every half second). Emptied first, so the same answer twice is read twice.
+const say = (text) => { const el = $('say'); el.textContent = ''; el.textContent = text; };
+// The answer box is marked busy while an answer streams into it, so it is not read out half-done.
+const lensBusy = (on) => (on ? $('lens').setAttribute('aria-busy', 'true') : $('lens').removeAttribute('aria-busy'));
 const check = (id, ok, text) => { const el = $(id); el.className = ok ? 'ok' : 'bad'; el.textContent = text; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -278,38 +286,44 @@ async function toggle() {
       if (on) await bridge.audioControl(false).catch(() => false);
       return;
     }
-    if (!on) { await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again."); return st('microphone did not start'); }
+    if (!on) {
+      const why = "The microphone didn't start. Check the microphone permission in the Even app, then tap to try again.";
+      await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again.");
+      say(why); return st(why, 'microphone did not start');
+    }
     listening = true;
     clearTimeout(listenTimer);
     listenTimer = setTimeout(timeUp, MAX_LISTEN_MS);
-    st('listening'); await show('Listening...\nTap to send.');
+    st('Listening. Tap again to send.', 'listening'); await show('Listening...\nTap to send.');
     return;
   }
-  busy = true;
+  busy = true; lensBusy(true);
   await stopMic();
   const pcm = new Uint8Array(bytes); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
   chunks = [];
-  st(`sending ${(bytes / 32000).toFixed(1)} s of audio`); await show('Thinking...');
+  st('Sending your question...', `sending ${(bytes / 32000).toFixed(1)} s of audio`); await show('Thinking...');
   try {
     const r = await ask('ask-audio', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
     // in the simulator, after a double tap, the "closed" screen stays until a tap opens the app again
-    if (!closed) await show(r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`);
-    st('answered');
-  } catch (e) { if (!closed) await show(`${e.message}\nTap to try again.`); st('error: ' + e.message); }
-  busy = false;
+    const text = r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`;
+    if (!closed) { await show(text); say(text); }
+    st('Answered.', 'answered');
+  } catch (e) { if (!closed) { await show(`${e.message}\nTap to try again.`); say(e.message); } st(e.message, 'error: ' + e.message); }
+  busy = false; lensBusy(false);
 }
 
 async function askText(text) {
   touched = true;
   text = String(text || '').trim();
   if (!text || busy) return;
-  busy = true; st('asking'); await show('Thinking...');
+  busy = true; lensBusy(true); st('Asking the model...', 'asking'); await show('Thinking...');
   try {
     const r = await ask('ask-text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }, text);
-    if (!closed) await show(`Q: ${text}\n\n${r.reply}`);
-    st('answered');
-  } catch (e) { if (!closed) await show(e.message); st('error: ' + e.message); }
-  busy = false;
+    // the person typed the question: only the answer is read out
+    if (!closed) { await show(`Q: ${text}\n\n${r.reply}`); say(r.reply); }
+    st('Answered.', 'answered');
+  } catch (e) { if (!closed) { await show(e.message); say(e.message); } st(e.message, 'error: ' + e.message); }
+  busy = false; lensBusy(false);
 }
 
 // A double tap leaves the app, as in any app for the glasses. The glasses ask "exit?" first
@@ -332,11 +346,11 @@ async function exitApp() {
   let ok = (await bridge.createStartUpPageContainer(PAGE).catch(() => null)) === StartUpPageCreateResult.success;
   if (!ok) ok = await bridge.rebuildPageContainer(PAGE).catch(() => false);
   await show('Closed with a double tap.\nOn real glasses the app would close here.\nTap to open it again.');
-  st('closed');
+  st('Closed.', 'closed');
 }
 async function openAgain() {
   closed = false;
-  await show(`${readyText()}\nTap to talk.`); st('ready');
+  await show(`${readyText()}\nTap to talk.`); st('Ready.', 'ready');
 }
 
 $('b').onclick = toggle;
@@ -420,13 +434,13 @@ const quiet = touched || listening || busy;
 if (h?.ok && h.workIq?.needsEncryption) {
   // Work IQ is on and this connection is not encrypted: the computer will not answer over it
   const why = 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.';
-  if (!quiet) await show(why);
-  st('not ready: ' + why);
-} else if (h?.ok) { if (!quiet) await show(glasses ? `${readyText()}\nTap to talk.` : readyText()); st('ready'); }
+  if (!quiet) { await show(why); say(why); }
+  st(why, 'not ready: ' + why);
+} else if (h?.ok) { if (!quiet) { await show(glasses ? `${readyText()}\nTap to talk.` : readyText()); say(readyText()); } st('Ready.', 'ready'); }
 else {
   const why = !h ? "Can't reach the computer." : !h.llm.ok ? h.llm.error : h.stt.error;
-  if (!quiet) await show(`Not ready: ${why}`);
-  st('not ready: ' + why);
+  if (!quiet) { await show(`Not ready: ${why}`); say(why); }
+  st(why, 'not ready: ' + why);
 }
 </script>
 </body>
