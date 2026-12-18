@@ -595,20 +595,22 @@ test('phone: a typed question is not sent while the microphone is starting or on
     holdMic: true,
     steps: async (page) => {
       const q = document.getElementById('q'), s = document.getElementById('s');
-      const tryTyped = (when) => {
+      const tryTyped = (when, expected) => {
         q.value = 'what is the capital of France';
         q.onkeydown({ key: 'Enter' });
         s.onclick();
         if (page.asked().length || q.value !== 'what is the capital of France') throw new Error(`${when}: the typed question went out or the box was emptied`);
         if (s.disabled !== true) throw new Error(`${when}: Ask can still be pressed`);
-        if (!document.getElementById('st').textContent.startsWith('The microphone is on.')) throw new Error(`${when}: the status line does not say why`);
+        if (!document.getElementById('st').textContent.startsWith(expected)) throw new Error(`${when}: the status line does not say why`);
       };
       page.tap();
       await page.until('the microphone asked to start', () => page.calls('audioControl').length > 0);
-      tryTyped('while the microphone is starting');
+      tryTyped('while the microphone is starting', 'The microphone is starting.');
       page.releaseMic();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
-      tryTyped('while the microphone is on');
+      tryTyped('while the microphone is on', 'The microphone is on. Tap "Listening. Tap to send"');
+      // the sentence names the button by what it really says now
+      if (!document.getElementById('st').textContent.includes(`"${document.getElementById('b').textContent}"`)) throw new Error('the status line names a button that is not there');
       page.audio([1, 2, 3]);
       page.tap();
       await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
@@ -647,7 +649,7 @@ test('glasses: when the page is busy at the time limit, the microphone goes off 
   // A page in which a typed question can still go out while the microphone is on, as an
   // earlier version allowed: the time limit must hold by itself, not only because of that rule.
   const file = path.join(dir, 'page-busy-while-listening.mjs');
-  fs.writeFileSync(file, replaceOnce(pageScript(), 'if (listening || starting) return st(', 'if (false) return st('));
+  fs.writeFileSync(file, replaceOnce(pageScript(), 'if (micWanted()) {', 'if (false) {'));
   const r = await runPage({
     pageUrl: pathToFileURL(file).href,
     listenMs: 200, askDelayMs: 500,                         // still busy with the typed question when the time is up
@@ -685,6 +687,29 @@ test('glasses: a double tap while the microphone is starting leaves it off', asy
   assert.equal(mic(r)[0], true);
   assert.equal(mic(r).at(-1), false, 'the microphone ends off');
   assert.ok(!drawn(r).some((t) => t.startsWith('Listening')), 'the glasses never say they are listening');
+});
+
+test('glasses: after a double tap while the microphone is starting, a typed question goes out even if the start never answers', async () => {
+  const r = await runPage({
+    holdMic: 'first', listenMs: 300,                        // the start never answers; the page gives up on it at the limit
+    steps: async (page) => {
+      const status = () => document.getElementById('st').textContent;
+      page.tap();
+      await page.until('the microphone asked to start', () => page.calls('audioControl').length > 0);
+      window.askText('what is the capital of France');      // refused: the microphone is starting
+      if (!status().startsWith('The microphone is starting.')) throw new Error('the typed question was not refused while the microphone was starting');
+      page.doubleTap();
+      await page.until('asked to close', () => page.calls('shutDownPageContainer').length > 0);
+      if (status().startsWith('The microphone is')) throw new Error(`the status line still says: ${status()}`);
+      if (document.getElementById('s').disabled) throw new Error('Ask is still greyed out');
+      window.askText('what is two plus two');
+      await page.until('the typed answer', () => page.drawn().some((t) => t.includes('Four.')));
+      await page.wait(400);                                 // past the time the page gives up on the start
+    },
+  });
+  assert.deepEqual(mic(r), [true, false], 'the microphone was turned on once, and is off');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-text')).length, 1, 'the typed question went out');
+  assert.equal(r.elements.st.textContent, 'Answered.', 'no sentence about the microphone is left on the phone');
 });
 
 // The microphone may already be on before the Even app says so: the time limit counts from the ask.

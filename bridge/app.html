@@ -271,10 +271,14 @@ let listening = false, busy = false, chunks = [], bytes = 0, listenTimer = null;
 // The microphone takes a moment to start. Taps in that moment are ignored, and a stop in that
 // moment (a double tap, the app closing or leaving the foreground) calls the start off.
 let starting = false, micGen = 0;
+// Which start is under way. After a stop, the start may still not have answered (starting stays
+// true until it does or the time limit), but the microphone is no longer wanted.
+let startGen = -1;
+const micWanted = () => listening || (starting && startGen === micGen);
 let touched = false;                       // the person has tapped or asked since the page opened
 // The Ask button is greyed out whenever a typed question can't go out: while a question is
 // on its way, and while the microphone is starting or on (see askText).
-const askState = () => { $('s').disabled = busy || starting || listening; };
+const askState = () => { $('s').disabled = busy || micWanted(); };
 const working = (on) => { busy = on; lensBusy(on); askState(); };
 // The Talk button says whether the microphone is on, also to a screen reader.
 const talkButton = (on) => {
@@ -286,6 +290,8 @@ async function stopMic() {
   micGen++;
   clearTimeout(listenTimer);
   listening = false; talkButton(false); askState();
+  // a typed question turned away while the microphone was wanted can go out now
+  if ($('st').textContent.startsWith('The microphone is ')) st('You can ask your typed question now.', 'microphone off');
   if (glasses) await bridge.audioControl(false).catch(() => false);
 }
 
@@ -315,7 +321,7 @@ async function toggle() {
   if (!listening) {
     chunks = []; bytes = 0;
     const gen = micGen, askedAt = Date.now(), askedTick = performance.now();
-    starting = true; askState();
+    startGen = gen; starting = true; askState();
     // The time limit counts from now, not from when the Even app says the microphone is on: it
     // may already be on before that answer comes. A start that has not answered by the time
     // limit is called off, so the page is not left waiting for it for good.
@@ -369,7 +375,10 @@ async function askText(text) {
   if (!text || busy) return;
   // A typed question while the microphone is on would keep the page busy past the time limit,
   // and two questions would cross. It stays in the box until the spoken one is done.
-  if (listening || starting) return st('The microphone is on. Tap Talk or the glasses to send what you said first, then ask your typed question.');
+  if (micWanted()) {
+    return st(listening ? 'The microphone is on. Tap "Listening. Tap to send" or the glasses to send what you said first, then ask your typed question.'
+      : 'The microphone is starting. Wait until the button says Listening, speak, then tap it to send; ask your typed question after that.');
+  }
   working(true); st('Asking the model...', 'asking');
   try {
     await show('Thinking...');
