@@ -77,8 +77,22 @@ const fakeStt = http.createServer((req, res) => {
     // under /denied it refuses the key; under /page it answers with a web page, as a wrong address can
     if (req.url.startsWith('/denied/')) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"error":"bad key"}'); }
     if (req.url.startsWith('/page/')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Router</title>'); }
+    // under /moved it sends everything on to another address, as a misbehaving server could
+    if (req.url.startsWith('/moved/')) { res.writeHead(307, { Location: `http://127.0.0.1:${elsewherePort}/v1/audio/transcriptions` }); return res.end(); }
+    // under /big its pages are large, as a speech server with a web page of its own can be
+    if (req.url.startsWith('/big/')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('x'.repeat(200000)); }
     stt.bodies.push(Buffer.concat(body).toString('latin1')); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: '月亮離地球有多遠' }));
   });
+});
+// the connections to it still open, to see that the status check lets them go
+stt.open = 0;
+fakeStt.on('connection', (socket) => { stt.open++; socket.on('close', () => { stt.open--; }); });
+// where the stand-in under /moved sends a recording: it counts what reaches it
+const elsewhere = { bytes: 0, requests: 0 };
+const fakeElsewhere = http.createServer((req, res) => {
+  elsewhere.requests++;
+  req.on('data', (c) => { elsewhere.bytes += c.length; });
+  req.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"text":"heard elsewhere"}'); });
 });
 
 function request(port, method, route, { headers = {}, body } = {}) {
@@ -101,7 +115,7 @@ const save = (port, data, headers = {}) => request(port, 'POST', 'settings', { h
 const ask = (port, text, query = '') => request(port, 'POST', `ask-text${query}`, { headers: json, body: JSON.stringify({ text }) });
 const onDisk = () => readSettings(settingsFile);
 
-const lmPort = await listen(fakeLm), cloudPort = await listen(fakeOpenAi), sttPort = await listen(fakeStt);
+const lmPort = await listen(fakeLm), cloudPort = await listen(fakeOpenAi), sttPort = await listen(fakeStt), elsewherePort = await listen(fakeElsewhere);
 const started = [];
 let log = '';
 async function startBridge(extra = {}) {
@@ -128,7 +142,7 @@ async function startBridge(extra = {}) {
 const unset = Object.fromEntries(['PROVIDER', 'LLM_MODEL', 'OPENAI_API_KEY', 'SHOW_THINKING', 'STT_LANGUAGE', 'STT_CHINESE', 'REMOTE_URL'].map((n) => [n, undefined]));
 fs.rmSync(settingsFile, { force: true });
 const port = await startBridge(unset);
-after(() => { started.forEach((c) => c.kill()); fakeLm.close(); fakeOpenAi.close(); fakeStt.close(); fs.rmSync(settingsFile, { force: true }); });
+after(() => { started.forEach((c) => c.kill()); fakeLm.close(); fakeOpenAi.close(); fakeStt.close(); fakeElsewhere.close(); fs.rmSync(settingsFile, { force: true }); });
 
 test('the Settings screen sees the choices and the models LM Studio has, and never a key', async () => {
   const r = await request(port, 'GET', 'settings');
@@ -385,6 +399,28 @@ test('a speech server that refuses the key or answers with a web page is told in
   assert.equal((await speak(noKey)).json.error, 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.');
   const page = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/page/v1`, STT_CMD: '' });
   assert.equal((await speak(page)).json.error, 'The speech-to-text server sent something that is not a transcript. Check STT_URL.');
+});
+
+test('a speech server that sends the recording on to another address does not get it there, and still shows as ready', async () => {
+  const tone = Buffer.alloc(64000);
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  const sttUrl = `http://127.0.0.1:${sttPort}/moved/v1`;
+  const moved = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: sttUrl, STT_CMD: '' });
+  const r = await request(moved, 'POST', 'ask-audio', { body: tone });
+  assert.equal(r.json.error, `The speech-to-text server at ${sttUrl} tried to pass the recording on to another address, so it was not sent. Set STT_URL to the speech server's own address.`);
+  assert.equal(elsewhere.bytes, 0, 'nothing of the recording reached the other address');
+  // its own address answers by sending the status check on too: that is still a server that answers
+  assert.equal((await request(moved, 'GET', 'health')).json.stt.ok, true);
+  assert.equal(elsewhere.requests, 0, 'neither the recording nor the status check went to the other address');
+});
+
+test("the status check does not leave connections to the speech server open", async () => {
+  const big = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/big/v1`, STT_CMD: '' });
+  await sleep(200);
+  const before = stt.open;                                               // other bridges' connections, kept for reuse
+  for (let i = 0; i < 30; i++) assert.equal((await request(big, 'GET', 'health')).json.stt.ok, true);
+  await sleep(200);
+  assert.ok(stt.open - before <= 3, `${stt.open - before} more connections still open`);
 });
 
 test('the settings file: other lines are kept, a setting can be removed, values with spaces survive', () => {

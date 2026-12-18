@@ -517,10 +517,15 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
     let r;
     try {
       r = await fetch(`${sttUrl}/audio/transcriptions`, {
-        method: 'POST', body: fd, signal: AbortSignal.timeout(60000),
+        // a redirect is not followed: it would carry the recording to an address STT_URL never named
+        method: 'POST', body: fd, signal: AbortSignal.timeout(60000), redirect: 'manual',
         headers: sttApiKey ? { Authorization: `Bearer ${sttApiKey}` } : {},
       });
     } catch (e) { throw new Error(sttServerError(e, sttUrl)); }
+    if ((r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect') {
+      await r.body?.cancel().catch(() => {});
+      throw new Error(`The speech-to-text server at ${sttUrl} tried to pass the recording on to another address, so it was not sent. Set STT_URL to the speech server's own address.`);
+    }
     if (r.status === 401 || r.status === 403) {
       throw new Error(sttApiKey ? 'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.'
         : 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.');
@@ -599,7 +604,12 @@ async function health() {
         throw new Error(`Getting the speech model ready (a one-time download${sttModel === DEFAULT_SPEECH_MODEL ? ' of about 77 MB' : ''}). Typed questions already work.`);
       }
       await speech;
-    } else if (sttMode === 'server') await fetch(sttUrl, { signal: AbortSignal.timeout(3000) });
+    } else if (sttMode === 'server') {
+      // any answer counts, a redirect too (a root page that sends on to /docs); its page is not
+      // wanted, and left unread it would hold the connection open until it is cleaned away
+      const r = await fetch(sttUrl, { redirect: 'manual', signal: AbortSignal.timeout(3000) });
+      await r.body?.cancel().catch(() => {});
+    }
     out.stt.ok = true;
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   out.ok = out.llm.ok && out.stt.ok;
