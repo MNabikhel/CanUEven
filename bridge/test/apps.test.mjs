@@ -4,6 +4,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
@@ -123,8 +124,78 @@ test("the app is taken out of the model's reply, and a reply that is not an app 
   assert.equal(appName(PONG, 'ping pong game'), 'Pong');
   assert.equal(appName('<body><script>1</script></body>', 'ping pong game'), 'Ping pong game');
   const shown = withReporter(PONG);
-  assert.match(shown, /<head><script>.*canueven.*<\/script>\n<meta/, 'the error reporter goes first in the head');
+  assert.match(shown, /^<!doctype html><script>.*canueven.*<\/script>\n<html/i, 'the error reporter comes straight after the doctype');
   assert.equal(shown.split('\n').length, PONG.split('\n').length, "the app's line numbers stay as they were");
+});
+
+test("the script added to an app comes before any of the app's own code, and no comment can hide it", () => {
+  for (const html of [
+    '<!doctype html><html><head><title>a</title></head><body><script>1</script></body></html>',
+    '<!doctype html><html><script>x()</script><head></head>',
+    '<!doctype html><!-- <head> --><html><head></head><body><script>1</script></body></html>',
+    '<!-- note -->\n<!doctype html><html><body><script>1</script></body></html>',
+    '<body><script>1</script></body>',
+    '<script>1</script>',
+    // what the browser closes as a comment earlier than it looks
+    '<!-- --!><script>1</script><!-- --><!doctype html><html><body></body></html>',
+    '<!--><script>1</script><!-- --><!doctype html><html><body></body></html>',
+    '<!---><script>1</script><!-- --><!doctype html><html><body></body></html>',
+  ]) {
+    const shown = withReporter(html);
+    const ours = shown.indexOf('canueven');
+    const theirs = [...shown.matchAll(/<script/g)].map((m) => m.index).filter((i) => i !== shown.lastIndexOf('<script', ours));
+    assert.ok(ours > 0 && theirs.length === 1 && theirs[0] > ours, `the added script runs first: ${html}`);
+    assert.equal(shown.lastIndexOf('<!--', ours) <= shown.lastIndexOf('-->', ours), true, `not inside a comment: ${html}`);
+    assert.equal(shown.split('\n').length, html.split('\n').length, html);
+    if (/^(<!-- [^-]* -->\s*)?<!doctype/i.test(html)) assert.match(shown, /^(<!--[^]*?-->\s*)?<!doctype html><script>/, 'the doctype stays first');
+  }
+  // A file that starts with a great many comments is answered at once.
+  const t = Date.now();
+  withReporter(`${'<!--a-->'.repeat(5000)}<p>`);
+  assert.ok(Date.now() - t < 500);
+});
+
+test('an app cannot use WebRTC, or hide a frame that would give it a fresh copy', () => {
+  const html = '<!doctype html><body><div><template shadowrootmode="closed"><p>x</p></template></div>\n<template/SHADOWROOTMODE=open></template><script>1</script></body>';
+  const shown = withReporter(html);
+  assert.doesNotMatch(shown, /<template[^>]*?[\s/]shadowroot(mode)?\s*=/i, 'no declarative shadow root is left');
+  assert.equal(shown.split('\n').length, html.split('\n').length);
+  const script = withReporter('').match(/^<script>([^]*)<\/script>$/)[1];
+  for (const word of ['MutationObserver', 'attachShadow', 'setHTMLUnsafe']) assert.ok(script.includes(word), word);
+  const own = 'class A extends HTMLElement { constructor() { super(); const shadowRoot = this.attachShadow({ mode: "open" }); this.shadowRoot.innerHTML = "<b>hi</b>"; } }';
+  assert.ok(withReporter(`<script>${own}</script>`).endsWith(`<script>${own}</script>`), 'an app with its own elements keeps working');
+
+  // Run the added script the way a frame would, with stand-ins for the browser's parts.
+  const frames = [];      // what the stand-in page holds: frames are taken out by remove()
+  class NodeList { constructor(a) { this.a = a; } get length() { return this.a.length; } item(i) { return this.a[i]; } }
+  const find = () => new NodeList(frames.slice());
+  class Element { attachShadow() { return new DocumentFragment(); } setHTMLUnsafe() { return 'parsed'; } remove() { frames.splice(frames.indexOf(this), 1); } }
+  class Document { write() { return 'written'; } writeln() { return 'written'; } querySelectorAll() { return find(); } }
+  class DocumentFragment { querySelectorAll() { return find(); } }
+  const observed = [], watchers = [];
+  const page = {
+    RTCPeerConnection: class {}, webkitRTCPeerConnection: class {}, RTCDataChannel: class {},
+    Element, Document, DocumentFragment, NodeList, ShadowRoot: class { setHTMLUnsafe() {} }, document: new Document(),
+    MutationObserver: class { constructor(f) { watchers.push(f); } observe(root) { observed.push(root); } },
+    addEventListener: () => {}, parent: { postMessage() {} },
+  };
+  page.window = page;
+  vm.createContext(page);
+  vm.runInContext(script, page);
+  // An app that replaces the browser's own functions cannot keep a frame in the page.
+  vm.runInContext('Element.prototype.remove = function () {}; Document.prototype.querySelectorAll = function () { return { length: 0 }; };'
+    + 'Object.defineProperty(NodeList.prototype, "length", { get() { return 0; } }); Function.prototype.apply = Function.prototype.call = function () {};', page);
+  frames.push(new Element(), new Element());
+  watchers[0]();
+  assert.equal(frames.length, 0, 'every frame the app adds is taken out again');
+  vm.runInContext('RTCPeerConnection = class {}; webkitRTCPeerConnection = class {}; delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection; delete window.RTCDataChannel', page);
+  for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel']) assert.equal(page[name], undefined, name);
+  assert.equal(new Element().setHTMLUnsafe('<p>'), undefined, 'setHTMLUnsafe does nothing');
+  assert.equal(page.document.write('<p>'), undefined, 'document.write does nothing');
+  const root = new Element().attachShadow({ mode: 'closed' });
+  assert.deepEqual(observed, [page.document, root], 'the page and each new shadow root are watched for frames');
+  vm.runInContext('Element.prototype.attachShadow = function () { return "free"; }', page);
+  assert.notEqual(new Element().attachShadow({}), 'free', 'the watch cannot be replaced');
 });
 
 let pong = '';

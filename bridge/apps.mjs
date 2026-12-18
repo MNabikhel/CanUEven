@@ -2,7 +2,8 @@
 //
 // An app is one HTML file, written by the model and kept in the "apps" folder inside the
 // project. It is only ever shown in a locked frame on this computer's own screen:
-//   - it cannot load or send anything over the network (APP_RULES below),
+//   - it cannot load or send anything over the network (APP_RULES below, and the script
+//     withReporter adds for what those rules do not cover),
 //   - it cannot see the bridge key, the settings or any other page: the frame has no
 //     origin of its own, and its address is a throwaway ticket, not the bridge key,
 //   - it gets no files, camera, microphone, pop-ups or downloads.
@@ -148,19 +149,52 @@ export function appName(html, request) {
   return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
-// Added to an app as it is shown, on one line so its own line numbers stay right:
-// tells the screen around it when the app's code fails, so the AI can be asked to fix it.
-const REPORTER = '<script>(function(){var s=function(t){try{parent.postMessage({canueven:"error",text:String(t).slice(0,400)},"*")}catch(e){}};'
+// Added to an app as it is shown, before any of the app's own code and on one line so its
+// own line numbers stay right. It does two things, each its own statement:
+//   - it takes WebRTC away from the app. The browser's connection rules (APP_RULES) do not
+//     cover WebRTC, so without this an app could still send what is typed into it off the
+//     computer. A frame inside the app would get a fresh copy of WebRTC, so frames, and the
+//     ways to hide one where the page cannot see it, are taken away too: every frame,
+//     object or embed the app adds is removed, also inside shadow roots, and the calls that
+//     can write a hidden (declarative) shadow root do nothing. It keeps its own copies of
+//     the browser functions it uses, so an app that replaces those cannot switch it off.
+//     Apps are one file without frames, so none of this is something an app needs.
+//   - it tells the screen around it when the app's code fails, so the AI can be asked to fix it.
+const REPORTER = '<script>'
+  + '["RTCPeerConnection","webkitRTCPeerConnection","RTCDataChannel","RTCSessionDescription","RTCIceCandidate"].forEach(function(k){try{Object.defineProperty(window,k,{value:undefined,writable:false,configurable:false})}catch(e){}});'
+  + '(function(){try{var P=Reflect.apply,MO=MutationObserver,OB=MO.prototype.observe,QD=Document.prototype.querySelectorAll,QF=DocumentFragment.prototype.querySelectorAll,'
+  + 'NL=Object.getOwnPropertyDescriptor(NodeList.prototype,"length").get,NI=NodeList.prototype.item,RM=Element.prototype.remove,O={__proto__:null,childList:true,subtree:true};'
+  + 'var C=function(r,q){var l=P(q,r,["iframe,frame,object,embed"]);for(var i=P(NL,l,[]);i--;)P(RM,P(NI,l,[i]),[])};'
+  + 'var W=function(r,q){C(r,q);P(OB,new MO(function(){C(r,q)}),[r,O])};W(document,QD);'
+  + 'var L=function(o,k,v){try{if(o)Object.defineProperty(o,k,{value:v,writable:false,configurable:false})}catch(e){}},N=function(){};'
+  + 'var A=Element.prototype.attachShadow;L(Element.prototype,"attachShadow",function(){var r=P(A,this,arguments);W(r,QF);return r});'
+  + 'var S=window.ShadowRoot&&ShadowRoot.prototype;L(Element.prototype,"setHTMLUnsafe",N);L(S,"setHTMLUnsafe",N);L(Document,"parseHTMLUnsafe",N);'
+  + 'L(Element.prototype,"setHTML",N);L(S,"setHTML",N);L(Document,"parseHTML",N);L(Document.prototype,"write",N);L(Document.prototype,"writeln",N)}catch(e){}})();'
+  + '(function(){var s=function(t){try{parent.postMessage({canueven:"error",text:String(t).slice(0,400)},"*")}catch(e){}};'
   + 'addEventListener("error",function(e){s(e.message+(e.lineno?" (line "+e.lineno+")":""))});'
   + 'addEventListener("unhandledrejection",function(e){s(e.reason&&e.reason.message||e.reason)})})();</script>';
 
-/** The app as it is sent to the frame. */
+// A page that starts with a doctype has to keep it first, or the browser draws it the old,
+// "quirks" way. Comments and blank space may come before it. A comment ends where the
+// browser ends it ("<!-->", "<!--->", "-->" or "--!>"), so no code can hide in what looks
+// like a comment here but is not one to the browser. Anything else before the doctype, and
+// the script goes at the very start.
+const DOCTYPE = /^\uFEFF?(?:[\t\n\f\r ]|<!--(?:-?>|(?!-?>)(?:(?!--!?>)[^])*--!?>))*<!doctype[^>]*>/i;
+
+/** The app as it is sent to the frame: the script above goes before anything of the app's
+ *  own (straight after its doctype, or else at the very start), so no code of the app runs
+ *  first and no comment or stray tag in the app can hide it. Declarative shadow roots are
+ *  turned into plain templates here, because a frame inside one is out of the script's
+ *  reach. Only the copy that is shown changes; the stored file stays as it is. */
 export function withReporter(html) {
-  for (const tag of [/<head\b[^>]*>/i, /<html\b[^>]*>/i, /<!doctype[^>]*>/i]) {
-    const m = html.match(tag);
-    if (m) return html.slice(0, m.index + m[0].length) + REPORTER + html.slice(m.index + m[0].length);
-  }
-  return REPORTER + html;
+  // Renamed wherever the word stands, not only in tags that look like templates: the
+  // browser reads tags more loosely than a pattern can (a "/" between attributes, a ">"
+  // inside a quoted value), and no app has a reason to use the word. ("shadowRoot" on its
+  // own, which apps with their own elements do use, is left alone.)
+  html = html.replace(/shadowrootmode/gi, 'data-off-$&');
+  const m = html.match(DOCTYPE);
+  const at = m ? m[0].length : 0;
+  return html.slice(0, at) + REPORTER + html.slice(at);
 }
 
 export const newAppId = () => crypto.randomBytes(6).toString('hex');
