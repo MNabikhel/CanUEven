@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { toolProgram, stopAllNow, shellLine } from '../mcp.mjs';
+import { toolProgram, stopAllNow, shellLine, onWindowsPath } from '../mcp.mjs';
 import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST, NOTHING_ASKED, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS, LOOKUPS_USED_UP } from '../workiq.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { settingsChanges, settingsView } from '../settings.mjs';
@@ -165,6 +165,18 @@ test('CanUEven\'s own keys are not handed to the program', async () => {
 
 test('a program that is missing, or that stops, is reported in plain words, and started again next time', async () => {
   await assert.rejects(toolProgram(['no-such-program-for-canueven']).tools(), /"no-such-program-for-canueven" was not found on this computer/);
+  if (process.platform === 'win32') {
+    // There a program whose name does not end in .exe is started through the command shell, which
+    // gives no error for a missing one. One that is there and stops must still be said to have
+    // stopped: named with its folder (one with a space), and by a bare name found on the PATH.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven stand-in '));
+    dataDirs.push(dir);
+    fs.writeFileSync(path.join(dir, 'stops-for-canueven.cmd'), '@exit /b 3\r\n');
+    await assert.rejects(toolProgram([path.join(dir, 'stops-for-canueven.cmd')]).tools(), /The Work IQ program stopped \(code 3\)/);
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PATH'));
+    env.PATH = `${dir};${process.env.PATH}`;
+    await assert.rejects(toolProgram(['stops-for-canueven'], { env }).tools(), /The Work IQ program stopped \(code 3\)/);
+  }
   const { program } = standIn('crash');
   await program.tools();
   await assert.rejects(program.call('ask', { question: 'x' }), /The Work IQ program stopped \(code 3\)/);
@@ -174,6 +186,32 @@ test('a program that is missing, or that stops, is reported in plain words, and 
   const waiting = standIn('ok').program.call('ask', { question: 'x' }, { signal: gone.signal });
   gone.abort();
   await assert.rejects(waiting, /cancelled/);
+});
+
+// On Windows the program is started through the command shell, and a missing program then
+// ends as "stopped (code 1)" with the shell's own sentence. The check above runs that for
+// real on Windows; this one checks the look-up that tells the two apart, on every system.
+test('Windows: a program its command shell cannot find is told apart from one that stopped', () => {
+  // Windows takes no notice of capitals in a file name, so neither does this stand-in for its disk.
+  const files = new Set(['c:\\program files\\nodejs\\npx.cmd', 'c:\\tools\\workiq.exe', 'c:\\app\\bridge\\local.bat', 'c:\\app\\bridge\\bin\\helper.cmd', 'c:\\a b\\workiq.cmd']);
+  const at = { cwd: 'C:\\app\\bridge', exists: (file) => files.has(file.toLowerCase()) };
+  const env = { Path: 'C:\\;bin;"C:\\Program Files\\nodejs";;C:\\tools', PATHEXT: '.COM;.EXE;.BAT;.CMD' };
+  assert.equal(onWindowsPath('npx', env, at), true, 'found with the ending Windows adds, in a folder the PATH names in quotes');
+  assert.equal(onWindowsPath('workiq', env, at), true);
+  assert.equal(onWindowsPath('npx.cmd', env, at), true, 'a name that already has its ending');
+  assert.equal(onWindowsPath('local', env, at), true, 'the folder the app runs in is looked in too');
+  assert.equal(onWindowsPath('C:\\A B\\workiq.cmd', env, at), true, 'a name with its folder is looked up there');
+  assert.equal(onWindowsPath('C:\\A B\\workiq', env, at), true);
+  assert.equal(onWindowsPath('..\\..\\A B\\workiq', env, at), true, 'also when the folder is given from where the app runs');
+  assert.equal(onWindowsPath('no-such-program-for-canueven', env, at), false);
+  assert.equal(onWindowsPath('C:\\A B\\other.cmd', env, at), false);
+  assert.equal(onWindowsPath('tools\\workiq', env, at), false, 'a name with a folder is not searched for on the PATH');
+  assert.equal(onWindowsPath('helper', env, at), true, 'a folder the PATH gives from where the app runs');
+  assert.equal(onWindowsPath('tools/no-such-program', env, at), true, 'the shell may read a "/" as the start of an option: not sure, so yes');
+  assert.equal(onWindowsPath('%APPDATA%\\npm\\no-such-program', env, at), true, 'and it fills in a %NAME% by itself: not sure, so yes');
+  assert.equal(onWindowsPath('npx', { PATH: 'C:\\tools' }, at), false, 'not in a folder of this PATH');
+  assert.equal(onWindowsPath('workiq', { PATH: 'C:\\tools' }, at), true, 'with no PATHEXT, the usual endings are tried');
+  assert.equal(onWindowsPath('npx', {}, at), false, 'with no PATH at all, only the folder the app runs in');
 });
 
 test('a cancelled question stops waiting for a slow start, and the start goes on for the next question', async () => {

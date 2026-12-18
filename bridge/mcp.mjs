@@ -5,6 +5,8 @@
 // is started without a shell wherever that is possible, and nothing a person or a model
 // said is ever put on its command line: questions go to it as data, on standard input.
 import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline';
 import { withoutSecrets } from './settings.mjs';
 
@@ -43,6 +45,20 @@ export function stopAllNow() {
  *  is quoted again. */
 export function shellLine(command) {
   return command.map((a) => (a === '' || /[\s&|<>^()%!"]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a)).join(' ');
+}
+
+/** Whether the Windows shell would find a program by this name: under the name itself or with
+ *  one of the endings Windows adds (.exe, .cmd, ...), in the folder the app runs in or in a
+ *  folder of the PATH. It only chooses the words for a start that failed, so where it is not
+ *  sure it says yes: the shell can take a "/" for the start of an option, and it fills in a
+ *  %NAME% by itself. */
+export function onWindowsPath(program, env = process.env, { cwd = process.cwd(), exists = fs.existsSync } = {}) {
+  if (/[/%]/.test(program)) return true;
+  const values = (name) => Object.entries(env).filter(([key]) => key.toUpperCase() === name).map(([, value]) => String(value ?? ''));
+  const endings = ['', ...(values('PATHEXT')[0] || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)];
+  const folders = program.includes('\\') ? [cwd]                           // a name with its folder is looked up only there
+    : [cwd, ...values('PATH').flatMap((list) => list.split(';')).map((folder) => folder.trim().replace(/^"|"$/g, '')).filter(Boolean)];
+  return folders.some((folder) => endings.some((ending) => exists(path.win32.resolve(cwd, folder, program + ending))));
 }
 
 /** command: [program, ...arguments]. Nothing is started until the first use.
@@ -115,11 +131,13 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
       proc.stderr.on('data', (c) => { lastWords = (lastWords + c).slice(-600); });
       proc.stdin.on('error', () => {});
       readline.createInterface({ input: proc.stdout }).on('line', incoming);
+      const missing = `Could not start the Work IQ program: "${program}" was not found on this computer. It needs Node.js (nodejs.org).`;
       const ended = new Promise((_, reject) => {
-        proc.once('error', (e) => reject(new Error(e.code === 'ENOENT'
-          ? `Could not start the Work IQ program: "${program}" was not found on this computer. It needs Node.js (nodejs.org).`
-          : `Could not start the Work IQ program (${shown}): ${e.message}`)));
-        proc.once('exit', (code) => reject(new Error(`The Work IQ program stopped${code ? ` (code ${code})` : ''}. ${said()}`.trim())));
+        proc.once('error', (e) => reject(new Error(e.code === 'ENOENT' ? missing : `Could not start the Work IQ program (${shown}): ${e.message}`)));
+        // Started through the Windows shell, a missing program is no error: the shell itself ends with a
+        // code and a sentence of its own, in the language of that Windows. Say it the way every other system does.
+        proc.once('exit', (code) => reject(new Error(viaShell && code && !onWindowsPath(program, clean) ? missing
+          : `The Work IQ program stopped${code ? ` (code ${code})` : ''}. ${said()}`.trim())));
       });
       ended.catch((e) => { if (child === proc) { child = null; listed = null; } failAll(e); });
       child = proc;
