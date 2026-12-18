@@ -46,20 +46,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // The page lives at /k/<bridge key>/ on the computer, so relative addresses carry the key.
 const CANT_REACH = "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?";
 const KEY_WRONG = 'The bridge key is wrong or old. Scan the QR code again.';
+// The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
+const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
 
 async function send(route, init, timeoutMs, read) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let r;
-    try { r = await fetch(route, { ...init, signal: ctl.signal }); } catch { throw new Error(CANT_REACH); }
+    try { r = await fetch(route, { ...init, signal: ctl.signal }); } catch { throw new Error(ctl.signal.aborted ? TOO_SLOW : CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `The bridge answered ${r.status}.`);
-    return await read(r);
+    // The time limit can also run out while the answer is coming in: then the reply was cut off.
+    let out;
+    try { out = await read(r); } catch (e) { throw ctl.signal.aborted ? new Error(TOO_SLOW) : e; }
+    if (ctl.signal.aborted) throw new Error(TOO_SLOW);
+    return out;
   } finally { clearTimeout(timer); }
 }
 
-function call(route, init = {}, timeoutMs = 200000) {
+// The page waits longer than the computer itself may take for a question (60 s to turn speech
+// into text, then up to 240 s for Work IQ), so that the computer's own message gets through.
+function call(route, init = {}, timeoutMs = 330000) {
   return send(route, init, timeoutMs, async (r) => {
     const body = await r.json().catch(() => ({}));
     if (body.error) throw new Error(body.error);
@@ -69,7 +77,7 @@ function call(route, init = {}, timeoutMs = 200000) {
 
 // A question. If "show thinking" is on in the app on the computer, the bridge answers piece by
 // piece, one JSON object per line while the model works; otherwise with one plain reply.
-function callAsk(route, init, onEvent, timeoutMs = 200000) {
+function callAsk(route, init, onEvent, timeoutMs = 330000) {
   return send(`${route}?stream=auto`, init, timeoutMs, async (r) => {
     if (!(r.headers.get('content-type') || '').includes('ndjson')) {
       const body = await r.json().catch(() => ({}));
@@ -126,18 +134,24 @@ const PAGE = {
 };
 let bridge = null, glasses = false;
 
+// Answers 'glasses', 'refused' (inside the Even app, but the glasses did not take the page) or
+// 'browser' (an ordinary browser: no Even app, no glasses).
 async function startGlasses() {
   bridge = await waitForEvenAppBridge();
+  const inEvenApp = () => Boolean(window.flutter_inappwebview?.callHandler);
   for (let i = 0; i < 6; i++) {            // the Even app's side of the bridge can take a moment to appear
     try {
       let r = await bridge.createStartUpPageContainer(PAGE);
       // After a reload the glasses still hold the old page and refuse a second create: rebuild instead.
       if (r !== StartUpPageCreateResult.success && await bridge.rebuildPageContainer(PAGE)) r = StartUpPageCreateResult.success;
       console.log('[app] startup page result', r);
-      return r === StartUpPageCreateResult.success;
-    } catch { await sleep(500); }
+      if (r === StartUpPageCreateResult.success) return 'glasses';
+      // Without the Even app's side the SDK answers "refused" rather than failing: wait for it.
+      if (inEvenApp()) return 'refused';
+    } catch {}
+    await sleep(500);
   }
-  return false;                            // an ordinary browser: no Even app, no glasses
+  return inEvenApp() ? 'refused' : 'browser';
 }
 
 // Even's simulator is a Tauri program, which the Even app on a phone is not.
@@ -320,12 +334,14 @@ async function checkHealth() {
 const healthCheck = checkHealth();
 // A quiet sign of life, so the app on the computer can tell whether this page is still open.
 setInterval(() => { fetch('health').catch(() => {}); }, 30000);
-glasses = await startGlasses();
+const state = await startGlasses();
+glasses = state === 'glasses';
 if (glasses) check('c-glasses', true, 'Glasses: connected');
 else {
   $('talk-row').hidden = true;
   $('hint').textContent = 'The answer appears here, as it would on the glasses:';
-  $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.';
+  if (state === 'refused') check('c-glasses', false, 'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.');
+  else $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.';
   setInterval(() => { if (!health?.ok && !busy) checkHealth(); }, 9000);   // e.g. LM Studio was started after this page opened
 }
 

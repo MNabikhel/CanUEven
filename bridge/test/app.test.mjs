@@ -24,6 +24,7 @@ function replaceOnce(src, from, to) {
   return src.replace(from, () => to);
 }
 
+let askLimits = [];                                         // how long call() and callAsk() wait, in app.html
 function pageScript() {
   const scripts = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)];
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
@@ -31,6 +32,11 @@ function pageScript() {
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
+  // how long the page waits for an answer, shortened by the scenarios that wait for it
+  const limits = /^(function (?:call|callAsk)\([^)]*timeoutMs = )(\d+)\)/gm;
+  askLimits = [...src.matchAll(limits)].map((m) => Number(m[2]));
+  assert.equal(askLimits.length, 2, 'app.html should have call() and callAsk() with a time limit: update test/app.test.mjs');
+  src = src.replace(limits, '$1globalThis.testAskMs)');
   return src;
 }
 
@@ -45,6 +51,7 @@ process.on('unhandledRejection', (e) => record.errors.push(String(e?.stack || e)
 
 globalThis.window = globalThis;
 globalThis.testListenMs = opts.listenMs ?? 30000;
+globalThis.testAskMs = opts.askMs ?? 330000;
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
 const els = record.elements;
 globalThis.document = {
@@ -56,18 +63,23 @@ window.addEventListener = (name, f) => { (handlers[name] ??= []).push(f); };
 window.removeEventListener = (name, f) => { handlers[name] = (handlers[name] || []).filter((g) => g !== f); };
 window.dispatchEvent = (e) => { for (const f of handlers[e.type] || []) f(e); return true; };
 window.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
-if (opts.evenApp) {
-  window.flutter_inappwebview = {
-    callHandler: async (name, raw) => {
-      const msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      record.calls.push({ method: msg.method, data: msg.data });
-      if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
-      // the microphone takes a moment to start on the glasses
-      if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micDelayMs) await wait(opts.micDelayMs);
-      return true;
-    },
-  };
-}
+const evenAppSide = {
+  callHandler: async (name, raw) => {
+    const msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    record.calls.push({ method: msg.method, data: msg.data });
+    // glasses that refuse a new page (create answers StartUpPageCreateResult.invalid): after a
+    // reload they still hold the old one and take a rebuild ('create'), or they take neither ('page')
+    if (opts.refuse && msg.method === 'createStartUpPageContainer') return 1;
+    if (opts.refuse === 'page' && msg.method === 'rebuildPageContainer') return false;
+    if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
+    // the microphone takes a moment to start on the glasses
+    if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micDelayMs) await wait(opts.micDelayMs);
+    return true;
+  },
+};
+// the Even app's side of the bridge can appear a moment after the page has started
+if (opts.evenApp && opts.evenAppLateMs) nativeSetTimeout(() => { window.flutter_inappwebview = evenAppSide; }, opts.evenAppLateMs);
+else if (opts.evenApp) window.flutter_inappwebview = evenAppSide;
 const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 globalThis.fetch = async (route, init = {}) => {
   route = String(route);
@@ -79,6 +91,24 @@ globalThis.fetch = async (route, init = {}) => {
     return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
   }
   if (opts.askDelayMs) await wait(opts.askDelayMs);
+  if (opts.ask) {
+    const aborted = () => new DOMException('This operation was aborted', 'AbortError');
+    // the computer can't be reached at all: fetch fails at once
+    if (opts.ask === 'refuse') throw new TypeError('Failed to fetch');
+    // the computer takes the question and does not answer in time: only the page's own limit ends it
+    if (opts.ask === 'hang') return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(aborted())));
+    // "show thinking": a line arrives, then nothing more ('stall'), or the connection breaks ('drop');
+    // without it, one plain reply starts and then stops coming ('stall-plain')
+    const plain = opts.ask === 'stall-plain';
+    const body = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(plain ? '{"heard":' : JSON.stringify({ heard: 'what is two plus two' }) + '\n'));
+        init.signal.addEventListener('abort', () => c.error(aborted()));   // as a real fetch does
+        if (opts.ask === 'drop') nativeSetTimeout(() => c.error(new TypeError('network error')), 50);
+      },
+    });
+    return new Response(body, { headers: { 'content-type': plain ? 'application/json' : 'application/x-ndjson' } });
+  }
   if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.' });
   return new Response('{}', { status: 404 });
 };
@@ -453,10 +483,81 @@ test('glasses: a long answer is cut to what the glasses take (999 bytes)', async
   assert.ok(!answer.includes('\ufffd'), 'no character cut in half');
 });
 
+const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
+const CANT_REACH = "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?";
+const voiceQuestion = async (page) => {
+  page.tap();
+  await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+  page.audio([1, 2, 3]);
+  page.tap();
+  await page.until('an error', () => page.drawn().at(-1).endsWith('Tap to try again.'));
+};
+
+test('the page waits for an answer longer than the computer itself may take (speech 60 s, then Work IQ 240 s)', () => {
+  pageScript();
+  assert.equal(askLimits.length, 2);
+  for (const ms of askLimits) assert.ok(ms > 300000, `call() or callAsk() gives up after ${ms} ms`);
+});
+
+test('glasses: an answer that takes too long is reported as slow, not as a Wi-Fi problem', async () => {
+  const r = await runPage({ ask: 'hang', askMs: 200, steps: voiceQuestion });
+  assert.equal(drawn(r).at(-1), `${TOO_SLOW}\nTap to try again.`);
+});
+
+test('glasses: when "show thinking" is on and the answer stops coming in time, it is reported as slow', async () => {
+  const r = await runPage({ ask: 'stall', askMs: 300, steps: voiceQuestion });
+  assert.ok(drawn(r).includes('Q: what is two plus two\n\nThinking...'), 'the first line arrived');
+  assert.equal(drawn(r).at(-1), `${TOO_SLOW}\nTap to try again.`);
+});
+
+test('glasses: a plain reply that stops coming in time is reported as slow', async () => {
+  const r = await runPage({ ask: 'stall-plain', askMs: 300, steps: voiceQuestion });
+  assert.equal(drawn(r).at(-1), `${TOO_SLOW}\nTap to try again.`);
+});
+
+test('glasses: a connection that breaks while the answer comes in is still reported as lost', async () => {
+  const r = await runPage({ ask: 'drop', steps: voiceQuestion });
+  assert.equal(drawn(r).at(-1), 'The connection to the computer was lost. Try again.\nTap to try again.');
+});
+
+test('a computer that cannot be reached at all is still reported as that', async () => {
+  const r = await runPage({
+    evenApp: false, ask: 'refuse',
+    steps: async (page) => {
+      window.askText('what is two plus two');
+      await page.until('an error', () => document.getElementById('st').textContent.startsWith('error'));
+    },
+  });
+  assert.equal(r.elements.lens.textContent, CANT_REACH);
+});
+
 test('an ordinary browser (no Even app): no Talk button, and the answer box says it shows what the glasses would', async () => {
   const r = await runPage({ evenApp: false });
   assert.equal(r.elements['talk-row'].hidden, true);
   assert.equal(r.elements.hint.textContent, 'The answer appears here, as it would on the glasses:');
   assert.equal(r.elements.lens.textContent, 'Local AI ready.');
+  assert.ok(r.elements['c-glasses'].textContent.includes('This is an ordinary browser'));
   assert.equal(r.calls.length, 0);
+});
+
+test('glasses that refuse the page: the phone says so, and does not call the Even app an ordinary browser', async () => {
+  const r = await runPage({ refuse: 'page' });
+  const line = r.elements['c-glasses'];
+  assert.equal(line.textContent, 'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.');
+  assert.equal(line.className, 'bad');
+  assert.equal(r.elements['talk-row'].hidden, true);
+  assert.equal(r.elements.lens.textContent, 'Local AI ready.');
+  assert.deepEqual(drawn(r), [], 'nothing is drawn on glasses that did not take the page');
+});
+
+test('glasses after a reload: a refused new page is rebuilt, and the glasses are connected', async () => {
+  const r = await runPage({ refuse: 'create' });
+  assert.equal(r.elements['c-glasses'].textContent, 'Glasses: connected');
+  assert.deepEqual(drawn(r), ['Local AI ready.\nTap to talk.']);
+});
+
+test("glasses: when the Even app's side of the bridge appears a moment late, the page still reaches the glasses", async () => {
+  const r = await runPage({ evenAppLateMs: 1000 });
+  assert.equal(r.elements['c-glasses'].textContent, 'Glasses: connected');
+  assert.deepEqual(drawn(r), ['Local AI ready.\nTap to talk.']);
 });
