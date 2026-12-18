@@ -314,11 +314,22 @@ async function toggle() {
   if (!glasses) return st('Voice needs the glasses or the simulator. Type a question instead.');
   if (!listening) {
     chunks = []; bytes = 0;
-    const gen = micGen;
+    const gen = micGen, askedAt = Date.now();
     starting = true; askState();
-    let on;
-    try { on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false); } finally { starting = false; askState(); }
-    if (gen !== micGen) {                  // stopped while it was starting: it stays off
+    // The time limit counts from now, not from when the Even app says the microphone is on: it
+    // may already be on before that answer comes. A start that has not answered by the time
+    // limit is called off, so the page is not left waiting for it for good.
+    const start = bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
+    let giveUp, on;
+    const tooLate = new Promise((r) => { giveUp = setTimeout(() => r('late'), MAX_LISTEN_MS); });
+    try { on = await Promise.race([start, tooLate]); } finally { clearTimeout(giveUp); starting = false; askState(); }
+    if (on === 'late') {
+      // If its answer still comes, the microphone goes off again, unless a newer recording is
+      // starting or on by then: that one is not cut off.
+      start.then((late) => { if (late && !listening && !starting) bridge.audioControl(false).catch(() => false); });
+      if (gen !== micGen) return;          // already stopped while it was starting
+      await stopMic(); on = false;         // the person is told it didn't start, as below
+    } else if (gen !== micGen) {           // stopped while it was starting: it stays off
       if (on) await bridge.audioControl(false).catch(() => false);
       return;
     }
@@ -329,7 +340,7 @@ async function toggle() {
     }
     listening = true; talkButton(true); askState();
     clearTimeout(listenTimer);
-    listenTimer = setTimeout(timeUp, MAX_LISTEN_MS);
+    listenTimer = setTimeout(timeUp, Math.max(0, MAX_LISTEN_MS - (Date.now() - askedAt)));
     st('Listening. Tap again to send.', 'listening'); await show('Listening...\nTap to send.');
     return;
   }

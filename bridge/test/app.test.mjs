@@ -81,7 +81,9 @@ const evenAppSide = {
     if (opts.refuse === 'page' && msg.method === 'rebuildPageContainer') return false;
     if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
     // the microphone takes a moment to start on the glasses
-    if (msg.method === 'audioControl' && msg.data?.isOpen && opts.holdMic) await micGate.shut;
+    // (holdMic 'first': only the first start waits, a later one answers at once)
+    const firstStart = record.calls.filter((c) => c.method === 'audioControl' && c.data?.isOpen).length === 1;
+    if (msg.method === 'audioControl' && msg.data?.isOpen && opts.holdMic && (opts.holdMic !== 'first' || firstStart)) await micGate.shut;
     else if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micDelayMs) await wait(opts.micDelayMs);
     return true;
   },
@@ -539,6 +541,72 @@ test('glasses: a double tap while the microphone is starting leaves it off', asy
   assert.equal(mic(r)[0], true);
   assert.equal(mic(r).at(-1), false, 'the microphone ends off');
   assert.ok(!drawn(r).some((t) => t.startsWith('Listening')), 'the glasses never say they are listening');
+});
+
+// The microphone may already be on before the Even app says so: the time limit counts from the ask.
+test('glasses: the time limit counts from when the microphone was asked for, not from when it said it was on', async () => {
+  const r = await runPage({
+    listenMs: 1200, micDelayMs: 700,                        // the start is confirmed 700 ms after it was asked for
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      const confirmed = Date.now();
+      await page.until('the microphone off by itself', () => page.calls('audioControl').some((c) => !c.data.isOpen));
+      const offAfterMs = Date.now() - confirmed;
+      // about 500 ms when the limit counts from the ask, 1200 ms when it counts from the answer
+      if (offAfterMs > 850) throw new Error(`the microphone went off ${offAfterMs} ms after it said it was on`);
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.deepEqual(mic(r), [true, false]);
+});
+
+test('glasses: a start that never answers is called off at the time limit; a typed question and a new tap then work', async () => {
+  const r = await runPage({
+    holdMic: 'first', listenMs: 600,                        // the first start never answers, a later one at once
+    steps: async (page) => {
+      const off = () => page.calls('audioControl').filter((c) => !c.data.isOpen).length;
+      page.tap();
+      await page.until('the microphone asked to start', () => page.calls('audioControl').length > 0);
+      await page.until('the start called off', () => off() === 1);
+      await page.wait(50);
+      if (document.getElementById('s').disabled) throw new Error('Ask is still greyed out');
+      if (!document.getElementById('st').textContent.startsWith("The microphone didn't start.")) throw new Error('the status line does not say the microphone did not start');
+      if (document.getElementById('b').attributes['aria-pressed'] === 'true') throw new Error('Talk says it is listening');
+      window.askText('what is two plus two');
+      await page.until('the typed answer', () => page.drawn().some((t) => t.includes('Four.')));
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.releaseMic();                                    // the first start answers now, late
+      await page.wait(100);
+      if (off() !== 1) throw new Error('the late answer turned off the new recording');
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('the spoken answer', () => page.asked().length === 1 && page.drawn().filter((t) => t.includes('Four.')).length === 2);
+      await page.wait(100);                                 // anything sent late
+    },
+  });
+  assert.deepEqual(mic(r), [true, false, true, false], 'off once at the limit, then the new recording on and off');
+  assert.ok(drawn(r).includes("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again."));
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-text')).length, 1, 'the typed question went out');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'the new recording was sent once');
+  assert.deepEqual(r.fetches.find((f) => f.route.startsWith('ask-audio')).body, [1, 2, 3]);
+});
+
+test('glasses: a start that answers after it was called off leaves the microphone off', async () => {
+  const r = await runPage({
+    holdMic: true, listenMs: 300,
+    steps: async (page) => {
+      page.tap();
+      await page.until('the start called off', () => page.calls('audioControl').some((c) => !c.data.isOpen));
+      page.releaseMic();                                    // the start answers now, late
+      await page.until('the microphone off again', () => page.calls('audioControl').filter((c) => !c.data.isOpen).length === 2);
+      await page.wait(50);
+    },
+  });
+  assert.deepEqual(mic(r), [true, false, false], 'the microphone ends off');
+  assert.ok(!drawn(r).some((t) => t.startsWith('Listening')), 'the glasses never say they are listening');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
 });
 
 test('glasses: a double tap asks the system to close the app and turns the microphone off', async () => {
