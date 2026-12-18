@@ -99,7 +99,8 @@ function drawStatus() {
   if (refused) check('c-phone', 'bad', plainWifi);
   else check('c-phone', seen ? 'ok' : '', seen ? 'Connected.'
     : last ? `Not connected now. It last reached this computer at ${at}. If the app on the glasses has stopped, scan the code again.`
-      : 'Not connected yet. Scan the code with the Even app.');
+      : pc?.localOnly && !pc.targets?.length ? "Can't connect: CanUEven listens only to this computer. See below."
+        : 'Not connected yet. Scan the code with the Even app.');
 
   // one sentence that says where things stand
   const head = $('headline'), lead = $('lead');
@@ -110,6 +111,7 @@ function drawStatus() {
   else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
   else if (refused) { head.textContent = 'Not ready: the phone is on plain Wi-Fi'; head.className = 'bad'; lead.textContent = plainWifi; }
   else if (seen) { head.textContent = 'Ready. The phone is connected.'; lead.textContent = 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.'; }
+  else if (pc?.localOnly && !pc.targets.length) { head.textContent = 'Ready on this computer only'; lead.textContent = "The phone can't reach this computer. See below."; }
   else if (pc?.encryptedOnly && !pc.targets.length) { head.textContent = 'Ready, but the phone has no encrypted way in'; lead.textContent = 'Work IQ is on, so the phone must reach this computer over an encrypted connection. See below.'; }
   else { head.textContent = 'Ready for the glasses'; lead.textContent = 'Scan the code below with the Even app to put the app on the glasses.'; }
   $('dot-home').className = `dot ${h?.ok ? 'ok' : 'bad'}`;
@@ -227,8 +229,10 @@ function drawWays() {
   ways.forEach((w, i) => pick.add(new Option(w.label, i)));
   if (before && before < ways.length) pick.value = before;
   $('qr').hidden = !ways.length;
-  $('no-net').hidden = ways.length > 0 || Boolean(pc?.encryptedOnly);
-  $('no-safe-way').hidden = ways.length > 0 || !pc?.encryptedOnly;
+  // listening to this computer only is the reason there is no code, whatever else is set
+  $('local-only').hidden = ways.length > 0 || !pc?.localOnly;
+  $('no-net').hidden = ways.length > 0 || Boolean(pc?.encryptedOnly) || Boolean(pc?.localOnly);
+  $('no-safe-way').hidden = ways.length > 0 || !pc?.encryptedOnly || Boolean(pc?.localOnly);
   $('way-row').hidden = ways.length < 2;
   drawCode();
 }

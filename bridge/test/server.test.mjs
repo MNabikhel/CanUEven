@@ -164,6 +164,11 @@ test("the app's own screen, the QR code and the settings are only for a browser 
   assert.ok(Array.isArray(info.json.targets));
   for (const t of info.json.targets) { assert.ok(t.label && t.step); assert.equal(t.url, undefined, 'the page gets labels, the QR image carries the address'); }
   assert.ok(info.json.phoneSeenAt > 0, 'earlier requests from another device were noticed');
+  // this bridge listens to 127.0.0.1 only: no Wi-Fi code that could never work, and the start window says why
+  assert.equal(info.json.localOnly, true);
+  assert.deepEqual(info.json.targets.filter((t) => t.kind === 'wifi' || t.kind === 'vpn'), []);
+  assert.match(bridgeLog, /For the phone: {2}none\. CanUEven listens only to this computer/);
+  assert.doesNotMatch(bridgeLog, /Same Wi-Fi/);
   const qr = await request(port, 'GET', k('qr.svg'), { headers: onPc(port) });
   if (info.json.targets.length) { assert.equal(qr.status, 200); assert.match(qr.headers['content-type'], /svg/); assert.match(qr.text, /^<svg /); }
   assert.equal((await request(port, 'GET', k('qr.svg?t=99'), { headers: onPc(port) })).status, 404);
@@ -391,6 +396,8 @@ test('REMOTE_URL: an encrypted address for use away from the Wi-Fi is offered fi
     }
     assert.equal(info.json.targets[0].kind, 'remote');
     assert.match(info.json.targets[0].label, /glasses\.tail1234\.ts\.net/);
+    assert.equal(info.json.localOnly, true, 'the encrypted address is still offered when the bridge listens to this computer only');
+    assert.equal(info.json.targets.length, 1);
     // the phone arrives through the encrypted address: allowed with the key, nothing without
     const viaRemote = { Host: 'glasses.tail1234.ts.net', 'X-Forwarded-For': '100.101.102.103' };
     assert.equal((await request(p3, 'GET', k('health'), { headers: viaRemote })).status, 200);

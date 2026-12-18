@@ -49,6 +49,9 @@ const env = process.env;
 // ---- fixed while the bridge runs ------------------------------------------------------
 const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
+// HOST set to this computer's own address (a company laptop whose firewall question cannot be
+// answered): the bridge takes no connection from another device, so no Wi-Fi code is offered.
+const LOCAL_ONLY = isLoopbackAddress(HOST.replace(/^\[|\]$/g, '')) || HOST.toLowerCase() === 'localhost';
 const MAX_BODY = 2 * 1024 * 1024;          // 2 MB is about 60 s of 16 kHz audio
 const LM_FETCH_EVERY_MS = Number(env.LM_FETCH_EVERY_MS) || 2000;   // how often a model download is looked at
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
@@ -478,9 +481,12 @@ async function health() {
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
 let phoneRefusedAt = 0;                    // when another device was last turned away: Work IQ is on, and it came in over plain Wi-Fi
-/** The ways the phone can reach this computer. With Work IQ on, only the encrypted ones. */
+/** The ways the phone can reach this computer. With Work IQ on, only the encrypted ones.
+ *  Listening to this computer only, just the address away from the Wi-Fi is left: a program on
+ *  this computer that serves it (such as "tailscale serve") still reaches the bridge. */
 async function targets() {
-  const all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
+  let all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
+  if (LOCAL_ONLY) all = all.filter((t) => t.kind === 'remote');
   return cfg.workIq ? all.filter((t) => t.kind === 'vpn' || (t.kind === 'remote' && t.url.startsWith('https://'))) : all;
 }
 /** With Work IQ on, answers can hold company information, so another device gets them only
@@ -676,7 +682,7 @@ async function pcOnly(req, res, route, query) {
     if (route === 'pc') {
       return json(res, 200, {
         targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt, phoneRefusedAt,
-        encryptedOnly: Boolean(cfg.workIq),
+        encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY,
         simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
       });
     }
@@ -843,7 +849,8 @@ export const ready = new Promise((resolve) => {
     console.log(`  App screen:     ${startPage}`);
     console.log('                  (on this computer only; it shows the QR code for the phone and the settings)');
     ways.forEach((w, i) => console.log(`  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`));
-    if (!ways.length) console.log(workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC');
+    if (!ways.length) console.log(LOCAL_ONLY ? '  For the phone:  none. CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it.'
+      : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC');
     const h = await health();
     console.log(`\n  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})` : `NOT READY. ${h.llm.error}`}`);
     console.log(`  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : `NOT READY. ${h.stt.error}`}`);
