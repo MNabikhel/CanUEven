@@ -2,7 +2,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
-  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream, languageNote,
+  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream, languageNote, isChinese,
   qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress, phoneTargets,
   speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting,
 } from '../lib.mjs';
@@ -92,6 +92,20 @@ test('languageNote: only a question in Chinese gets the note, in the chosen char
   assert.equal(languageNote('法國的首都是哪裡？', 'traditional'), '（請用繁體中文回答）');
   assert.equal(languageNote('What is the capital of France?'), '');
   assert.equal(languageNote(''), '');
+  // an English question about a Chinese word, Japanese or Korean is not a question in Chinese
+  assert.equal(languageNote('What does 你好 mean?'), '');
+  assert.equal(languageNote('Is 北京 bigger than Shanghai?'), '');
+  assert.equal(languageNote('東京の天気はどうですか'), '');
+  assert.equal(languageNote('서울 날씨 어때?'), '');
+  // Chinese with an English word or two still is
+  assert.equal(languageNote('今天天气怎么样'), '（请用中文回答）');
+  assert.equal(languageNote('帮我解释一下 machine learning'), '（请用中文回答）');
+  assert.equal(languageNote('用 Python 写一个 hello world'), '（请用中文回答）');
+});
+
+test('isChinese: mostly Chinese characters, and no Japanese kana or Korean letters', () => {
+  for (const t of ['你好', '北京', 'OK 好的', '苹果 iPhone 17 Pro Max 多少钱', '做一个乒乓球游戏', '達・芬奇是誰']) assert.equal(isChinese(t), true, t);
+  for (const t of ['', null, undefined, 'Hello', 'How do you write 谢谢 in Chinese?', '東京の天気はどうですか', '한국어 漢字']) assert.equal(isChinese(t), false, String(t));
 });
 
 test('cleanReply shows the answer and hides the thinking', () => {

@@ -252,13 +252,25 @@ export function splitReply(content, reasoning = '', { partial = false } = {}) {
   return { thinking: thinking.trim(), answer: text };
 }
 
+/** A text counts as Chinese when it has no Japanese kana or Korean letters and at least as many
+ *  Chinese characters as English words. One Chinese word in an English question does not count.
+ *  The dot between parts of a foreign name (・) is left out of the kana: Chinese uses it too. */
+export function isChinese(text) {
+  const t = String(text ?? '');
+  if (/[\u3040-\u30fa\u30fc-\u30ff\u31f0-\u31ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/.test(t)) return false;
+  const han = (t.match(/[\u3400-\u9fff]/g) || []).length;
+  if (han === 0) return false;
+  return han >= (t.match(/[A-Za-z]+/g) || []).length;
+}
+
 /** A note for the end of a question in Chinese, sent to the model only (never shown or kept).
  *  The general rule in the instruction ("answer in the language of the question") is not enough
  *  for small models once a conversation has run in English: Gemma 3 1B answered Mandarin
  *  questions in English, and a note in the instruction did not change that; this note did.
- *  The other direction needed nothing. script: 'simplified' or 'traditional'. */
+ *  The other direction needed nothing, so an English or Japanese question that only names a
+ *  Chinese word gets no note (see isChinese). script: 'simplified' or 'traditional'. */
 export function languageNote(question, script = 'simplified') {
-  if (!/[㐀-鿿]/.test(question || '')) return '';
+  if (!isChinese(question)) return '';
   return script === 'traditional' ? '（請用繁體中文回答）' : '（请用中文回答）';
 }
 

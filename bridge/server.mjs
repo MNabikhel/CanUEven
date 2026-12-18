@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost,
-  speechLanguages, likeliest, lanInterfaces, isVpnAddress, languageNote, forgetAfterMs, makeForgetting,
+  speechLanguages, likeliest, lanInterfaces, isVpnAddress, languageNote, isChinese, forgetAfterMs, makeForgetting,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram } from './mcp.mjs';
@@ -772,7 +772,7 @@ async function api(req, res, route, query) {
       let reply;
       try {
         startBuild(want);
-        reply = /[\u3400-\u9fff]/.test(text)
+        reply = isChinese(text)
           ? await inChosenScript('好的，正在制作。一两分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
           : `Building it now. In a minute or two it will be under Apps in CanUEven on the computer.`;
       } catch (e) { reply = e.message; }
