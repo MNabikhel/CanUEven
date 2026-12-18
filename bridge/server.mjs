@@ -37,7 +37,7 @@ import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf, DEFAULT_SYSTEM } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
-import { NOTE_NAME, programOnDisk, windowChoice, windowView, noted, noteReason, forgetNoWindow } from './app/window.mjs';
+import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
@@ -630,6 +630,7 @@ function windowNow() {
   return windowView({
     choice: windowChoice({ OWN_WINDOW: env.OWN_WINDOW, APP_WINDOW: inOwnWindow ? '' : env.APP_WINDOW }),
     noted: noted(windowNote), onDisk: programOnDisk(path.join(here, 'node_modules', 'electron')), why: noteReason(windowNote),
+    tooOld: windowNodeProblem({ base: here }),                           // the same check the start file makes before fetching it
   });
 }
 

@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import http from 'node:http';
+import net from 'node:net';
 import { NOTE_NAME, programOnDisk, programPath, partsHere, windowChoice, windowPlan, windowView, plainReason, fetchProgram,
   rememberNoWindow, noted, noteReason, forgetNoWindow, windowNodeProblem } from '../app/window.mjs';
 
@@ -58,6 +60,18 @@ test('what the Settings screen shows about the window', () => {
   assert.deepEqual(windowView({ choice: '1', noted: true, onDisk: false, why: 'the download was refused (403 Forbidden), on 2026-12-17' }),
     { on: false, here: false, problem: 'the download was refused (403 Forbidden), on 2026-12-17' }, 'not in use, and the box is not ticked: ticking it is asking again');
   assert.deepEqual(windowView({ choice: '0', noted: true, onDisk: true, why: 'x' }), { on: false, here: true, problem: '' }, 'switched off: no complaint');
+});
+
+test("Settings says why the window is not fetched on a Node.js that is too old for it, while the box stays ticked", () => {
+  const tooOld = windowNodeProblem({ base: bridgeDir, version: '20.17.0' });
+  const view = windowView({ choice: '1', noted: false, onDisk: false, tooOld });
+  assert.equal(view.on, true, 'still chosen: the start file tries again once Node.js is updated');
+  assert.match(view.problem, /^it needs Node\.js 22\.12 or newer, and this computer has 20\.17\.0\. Install the current LTS version of Node\.js from https:\/\/nodejs\.org, then start CanUEven again$/);
+  assert.deepEqual(windowView({ choice: '1', noted: false, onDisk: false, tooOld: windowNodeProblem({ base: bridgeDir, version: '22.12.0' }) }),
+    { on: true, here: false, problem: '' }, 'new enough: nothing to say');
+  assert.equal(windowView({ choice: '1', noted: false, onDisk: true, tooOld }).problem, '', 'already here: nothing is fetched, so the version does not matter');
+  assert.equal(windowView({ choice: '', noted: false, onDisk: false, tooOld }).problem, '', 'not chosen: no complaint');
+  assert.equal(windowView({ choice: '1', noted: true, onDisk: false, why: 'the disk is full', tooOld }).problem, 'the disk is full', 'a remembered reason comes first');
 });
 
 test('a failed download is told in one plain line, without the technical dump', () => {
@@ -368,4 +382,48 @@ test('switched on, but its parts cannot be downloaded: the browser, and no try a
   assert.equal(p.npmCalls().length, 1);
   p.start('works');
   assert.equal(p.npmCalls().length, 1, 'not asked again');
+});
+
+test('Settings, from the real server: a Node.js too old to fetch the window is said while the box stays ticked', async () => {
+  // A copy of the bridge whose package-lock.json says the fetching parts need Node.js 99, so
+  // that the Node.js running this check is "too old", as 20.17 is on a real computer.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-old-node-'));
+  const bridge = path.join(root, 'bridge');
+  fs.mkdirSync(bridge);
+  for (const name of fs.readdirSync(bridgeDir)) {
+    if (!['node_modules', 'test', '.local', '.env', '.bridge-token', 'package-lock.json', NOTE_NAME].includes(name)) fs.cpSync(path.join(bridgeDir, name), path.join(bridge, name), { recursive: true });
+  }
+  fs.symlinkSync(path.join(bridgeDir, 'node_modules'), path.join(bridge, 'node_modules'), 'junction');
+  const needs = (version) => fs.writeFileSync(path.join(bridge, 'package-lock.json'), JSON.stringify({ packages: {
+    'node_modules/electron': { engines: { node: `>= ${version}` } }, 'node_modules/@electron/get': { engines: { node: `>=${version}` } } } }));
+  needs('99.0.0');
+  const KEY = 'test-key-0123456789abcdefghijklmn', settingsFile = path.join(root, 'settings.env');
+  const free = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const child = spawn(process.execPath, [path.join(bridge, 'server.mjs')], { stdio: 'ignore', env: {
+    ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', PORT: String(free), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+    OWN_WINDOW: undefined, APP_WINDOW: undefined, PROVIDER: '', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x' } });
+  const call = (method, body) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: free, method, path: `/k/${KEY}/settings`,
+      headers: { Host: `localhost:${free}`, 'Content-Type': 'application/json' } }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(parts).toString())); } catch (e) { reject(e); } });
+    });
+    r.on('error', reject);
+    r.end(body ? JSON.stringify(body) : undefined);
+  });
+  try {
+    let before;
+    for (let i = 0; i < 100 && !before; i++) { try { before = await call('GET'); } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    assert.deepEqual(before?.window, { on: false, here: false, problem: '' }, 'not chosen: nothing is said');
+    const saved = await call('POST', { ownWindow: true });
+    assert.equal(saved.window.on, true, 'the box stays ticked: the start file tries again once Node.js is updated');
+    assert.equal(saved.window.problem, `it needs Node.js 99.0 or newer, and this computer has ${process.versions.node}. Install the current LTS version of Node.js from https://nodejs.org, then start CanUEven again`);
+    assert.equal((await call('GET')).window.problem, saved.window.problem, 'and it is said again each time Settings is opened');
+    needs('0.0.0');
+    assert.deepEqual((await call('GET')).window, { on: true, here: false, problem: '' }, 'new enough: nothing to say');
+  } finally {
+    child.kill();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

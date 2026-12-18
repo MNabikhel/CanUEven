@@ -723,7 +723,8 @@ let windowSaved = '';                                          // said once, aft
 function drawWindow() {
   const w = settings.window ?? {}, ticked = $('own-window').checked;
   if (windowSaved) note('window-note', windowSaved, 'good');
-  else if (w.problem && !ticked) note('window-note', `It was tried on this computer and could not be used: ${w.problem}. Ticking the box and saving tries once more at the next start.`);
+  else if (w.problem && !w.on && !ticked) note('window-note', `It was tried on this computer and could not be used: ${w.problem}. Ticking the box and saving tries once more at the next start.`);
+  else if (w.problem && w.on && ticked) note('window-note', `The window cannot be fetched yet: ${w.problem}. Until then CanUEven opens in the web browser.`);
   else if (w.here && !w.on && !w.problem) note('window-note', 'The program for the window is in this folder already, from an earlier version. It is not started unless you tick the box; ticking it downloads nothing.');
   else note('window-note', '');
 }
@@ -776,7 +777,9 @@ form.addEventListener('submit', async (e) => {
     const windowWas = Boolean(settings?.window?.on);
     settings = await post('settings', data);
     windowSaved = Boolean(settings.window?.on) === windowWas ? '' : settings.window.on
-      ? `Saved. It opens in its own window from the next start: close CanUEven, then start it again.${settings.window.here ? '' : ' The first time, the window is downloaded.'}`
+      ? settings.window.problem
+        ? `Saved, but the window cannot be fetched yet: ${settings.window.problem}. Until then CanUEven opens in the web browser.`
+        : `Saved. It opens in its own window from the next start: close CanUEven, then start it again.${settings.window.here ? '' : ' The first time, the window is downloaded.'}`
       : 'Saved. It opens in the web browser from the next start.';
     drawSettings();
     note('saved', 'Saved. In use from the next question.', 'good');

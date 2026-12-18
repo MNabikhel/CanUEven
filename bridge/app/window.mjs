@@ -47,10 +47,16 @@ export function windowPlan({ choice, noted, onDisk }) {
   return noted ? 'browser, remembered' : onDisk ? 'open' : 'fetch';
 }
 
-/** For the Settings screen: is the window in use from the next start, and if it could not be used, why. */
-export function windowView({ choice, noted, onDisk, why = '' }) {
+/**
+ * For the Settings screen: is the window in use from the next start, and if it could not be used, why.
+ * tooOld is windowNodeProblem's answer: the start file then does not fetch the window and writes
+ * no note (an update of Node.js is enough to try again), so it is said here while the box stays ticked.
+ */
+export function windowView({ choice, noted, onDisk, why = '', tooOld = '' }) {
   const plan = windowPlan({ choice, noted, onDisk });
-  return { on: plan === 'open' || plan === 'fetch', here: onDisk, problem: noted && choice !== '0' ? why || 'it could not be used on this computer' : '' };
+  const problem = noted && choice !== '0' ? why || 'it could not be used on this computer'
+    : plan === 'fetch' && tooOld ? `${tooOld}. Install the current LTS version of Node.js from https://nodejs.org, then start CanUEven again` : '';
+  return { on: plan === 'open' || plan === 'fetch', here: onDisk, problem };
 }
 
 function sizeOf(folder) {
