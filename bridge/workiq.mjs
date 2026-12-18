@@ -112,13 +112,13 @@ function described(tool) {
 }
 
 /** The look-ups a question may make through the program. program: from mcp.mjs.
- *  offered()  -> the tools to tell the model about; only those on the list, and none marked as destructive
+ *  offered({ signal }) -> the tools to tell the model about; only those on the list, and none marked as destructive
  *  call(name, args, { signal, onNote }) -> the text that came back; throws what to do if it failed
  *  check()    -> throws what to do if the program cannot be used as it is */
 export function programLookUp(program, workIq) {
   const allowed = (name) => workIq.tools.includes(name) && !WRITES.has(plain(name));
-  async function offered() {
-    const all = await program.tools();
+  async function offered({ signal } = {}) {
+    const all = await program.tools({ signal });
     const mine = all.filter((t) => allowed(t.name) && t.annotations?.destructiveHint !== true);
     if (!mine.length) {
       throw new Error(`The Work IQ program has no tool called "${workIq.tools.join('" or "')}". It offers: ${all.map((t) => t.name).join(', ') || 'nothing'}.`);
@@ -129,7 +129,7 @@ export function programLookUp(program, workIq) {
     // The same rule as offered(): a tool the model was not told about is never run, even when
     // it is named in a request written out as text, perhaps prompted by a mail a look-up found.
     // program.tools() is kept after its first use, so this asks the program nothing new.
-    const tool = allowed(name) ? (await program.tools()).find((t) => t.name === name) : null;
+    const tool = allowed(name) ? (await program.tools({ signal: options.signal })).find((t) => t.name === name) : null;
     if (!tool || tool.annotations?.destructiveHint === true) {
       throw Object.assign(new Error(`The question was stopped: the model asked for "${name}", which is not on the list of Work IQ tools it may use.`), { stopped: true });
     }

@@ -164,6 +164,24 @@ test('a program that is missing, or that stops, is reported in plain words, and 
   await assert.rejects(waiting, /cancelled/);
 });
 
+test('a cancelled question stops waiting for a slow start, and the start goes on for the next question', async () => {
+  const program = toolProgram([process.execPath, '-e', 'process.stdin.resume()'], { startMs: 5000 });   // never answers
+  programs.push(program);
+  const gone = new AbortController();
+  const began = Date.now();
+  const listing = program.tools({ signal: gone.signal });
+  const asking = program.call('ask', { question: 'x' }, { signal: gone.signal });
+  setTimeout(() => gone.abort(), 100);
+  await assert.rejects(listing, /The question was cancelled/);
+  await assert.rejects(asking, /The question was cancelled/);
+  assert.ok(Date.now() - began < 1000, 'both gave up as soon as the question was cancelled');
+  assert.equal(program.running(), true, 'the program is still starting');
+  await assert.rejects(program.tools({ signal: gone.signal }), /The question was cancelled/, 'an already cancelled question does not wait at all');
+  await assert.rejects(programLookUp(program, { tools: ['ask'] }).offered({ signal: gone.signal }), /The question was cancelled/);
+  program.stop({ now: true });
+  assert.equal(program.running(), false);
+});
+
 // ---- the rules, between the model and the program ------------------------------------------
 test('the model is told about "ask" only, with only a question to fill in', async () => {
   const { program } = standIn();
@@ -264,6 +282,20 @@ test('a general question is answered without a look-up', async () => {
   assert.equal(r.message.content, 'Paris.');
   assert.deepEqual(r.tools.used, []);
   assert.deepEqual(calls(), []);
+});
+
+test('a question cancelled while the program is still starting gives up at once', async () => {
+  reset();
+  const program = toolProgram([process.execPath, '-e', 'process.stdin.resume()'], { startMs: 5000 });   // never answers
+  programs.push(program);
+  const gone = new AbortController();
+  const began = Date.now();
+  setTimeout(() => gone.abort(), 100);
+  await assert.rejects(provider().ask({ ...question('When is my next meeting?'), workIq: onlyAsk, lookUp: programLookUp(program, onlyAsk), cancel: gone.signal }),
+    /The question was cancelled/);
+  assert.ok(Date.now() - began < 1000, 'the question did not wait for the start');
+  assert.equal(program.running(), true, 'the program is still starting');
+  program.stop({ now: true });
 });
 
 test('a model that asks for a tool that writes is stopped, and the program never hears of it', async () => {

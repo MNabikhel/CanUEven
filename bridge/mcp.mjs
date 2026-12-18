@@ -35,7 +35,7 @@ export function stopAllNow() {
 }
 
 /** command: [program, ...arguments]. Nothing is started until the first use.
- *  Returns { tools(), call(name, args, { timeoutMs, signal, onNote }), stop({ now }), running() }. */
+ *  Returns { tools({ signal }), call(name, args, { timeoutMs, signal, onNote }), stop({ now }), running() }. */
 export function toolProgram(command, { startMs = 300000, env = process.env } = {}) {
   let child = null, starting = null, listed = null, nextId = 1, lastWords = '';
   const waiting = new Map();                 // request id -> { resolve, reject, onNote }
@@ -115,6 +115,18 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
     return starting;
   }
 
+  /** Waits for the start, but a cancelled question stops waiting at once. The start itself goes
+   *  on: the first start can take minutes, and the next question needs the program too. */
+  function untilCancelled(promise, signal) {
+    if (!signal) return promise;
+    if (signal.aborted) { promise.catch(() => {}); return Promise.reject(new Error('The question was cancelled.')); }
+    return new Promise((resolve, reject) => {
+      const gone = () => reject(new Error('The question was cancelled.'));
+      signal.addEventListener('abort', gone, { once: true });
+      promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', gone));
+    });
+  }
+
   /** The last thing the program printed as an error, in one line, for a message a person reads. */
   function said() {
     const text = lastWords.replace(/\s+/g, ' ').trim();
@@ -136,14 +148,14 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
 
   return {
     /** The tools the program offers: [{ name, description, inputSchema, annotations }]. */
-    async tools() {
-      await start();
-      listed ??= (await request('tools/list', {}, { timeoutMs: 60000 })).tools ?? [];
+    async tools({ signal = null } = {}) {
+      await untilCancelled(start(), signal);
+      listed ??= (await request('tools/list', {}, { timeoutMs: 60000, signal })).tools ?? [];
       return listed;
     },
     /** Call one tool. Resolves to { text, failed }: what it answered, and whether it reported a failure. */
     async call(name, args, { timeoutMs = 180000, signal = null, onNote = null } = {}) {
-      await start();
+      await untilCancelled(start(), signal);
       const r = await request('tools/call', { name, arguments: args }, { timeoutMs, signal, onNote });
       const text = (r?.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n').trim();
       return { text, failed: r?.isError === true };

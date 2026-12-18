@@ -225,7 +225,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // look-up, this bridge has the program do it and gives the model what came back. The model
   // never reaches the program itself: every request passes lookUp.call, which holds the rules.
   async function askWithLookUps({ id, system, history, onProgress, cancel, most, timeoutMs, lookUp }) {
-    const tools = (await lookUp.offered()).map((fn) => ({ type: 'function', function: fn }));
+    const tools = (await lookUp.offered({ signal: cancel })).map((fn) => ({ type: 'function', function: fn }));
     const messages = [{ role: 'system', content: `${system} ${WORK_IQ_SYSTEM}` }, ...history];
     const used = [];
     let thought = '';
