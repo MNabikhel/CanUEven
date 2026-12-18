@@ -255,7 +255,9 @@ test('when the phone goes away mid-answer, the model is told to stop', async () 
   lm.stream = [[{ reasoning_content: 'thinking for a long time' }, 5000], [{ content: 'late' }, 0]];
   await new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: k('ask-text?stream=1'), headers: { ...asPhone(port), 'Content-Type': 'application/json' } }, (res) => {
-      res.on('data', (d) => { if (String(d).includes('thinking')) { res.destroy(); resolve(); } });   // hang up while the model is thinking
+      let got = '';
+      res.on('data', (d) => { got += d; if (got.includes('thinking')) { res.destroy(); resolve(); } });   // hang up while the model is thinking
+      res.on('end', () => reject(new Error('the reply ended before any thinking arrived: ' + got)));   // fail rather than wait forever
     });
     r.on('error', reject);
     r.end(JSON.stringify({ text: 'never mind' }));

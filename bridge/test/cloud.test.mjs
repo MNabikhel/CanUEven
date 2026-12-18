@@ -338,7 +338,9 @@ test('Anthropic: when the phone goes away mid-answer, Claude is told to stop', a
   claude.slow = 200;
   await new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: k('ask-text?stream=1'), headers: { Host: `192.168.1.20:${b.port}`, 'Content-Type': 'application/json' } }, (res) => {
-      res.on('data', (c) => { if (c.toString().includes('"thinking"')) { r.destroy(); resolve(); } });
+      let got = '';
+      res.on('data', (c) => { got += c.toString(); if (got.includes('"thinking"')) { r.destroy(); resolve(); } });
+      res.on('end', () => reject(new Error('the reply ended before any thinking arrived: ' + got)));   // fail rather than wait forever
       res.on('error', () => {});
     });
     r.on('error', (e) => (e.code === 'ECONNRESET' ? resolve() : reject(e)));
