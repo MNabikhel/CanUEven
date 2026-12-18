@@ -117,8 +117,11 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
     // was switched off still holds this object: starting a new program for it would ask
     // Microsoft 365 after all, and nobody would ever stop that program.
     if (closed) return Promise.reject(new Error(STOPPED));
-    if (child) return Promise.resolve();
+    // A start that is under way is waited for, by every question asked in the meantime: nothing
+    // else is sent to a program that has not yet answered its start, and when the start fails
+    // each of them is told why at once. (The program is "child" from the moment it is started.)
     if (starting) return starting;
+    if (child) return Promise.resolve();
     starting = (async () => {
       const [program, ...args] = command;
       const clean = withoutSecrets(env);                                  // CanUEven's own secrets are not handed to it
