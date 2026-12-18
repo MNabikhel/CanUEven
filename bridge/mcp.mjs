@@ -50,15 +50,19 @@ export function shellLine(command) {
 /** Whether the Windows shell would find a program by this name: under the name itself or with
  *  one of the endings Windows adds (.exe, .cmd, ...), in the folder the app runs in or in a
  *  folder of the PATH. It only chooses the words for a start that failed, so where it is not
- *  sure it says yes: the shell can take a "/" for the start of an option, and it fills in a
- *  %NAME% by itself. */
-export function onWindowsPath(program, env = process.env, { cwd = process.cwd(), exists = fs.existsSync } = {}) {
-  if (/[/%]/.test(program)) return true;
-  const values = (name) => Object.entries(env).filter(([key]) => key.toUpperCase() === name).map(([, value]) => String(value ?? ''));
-  const endings = ['', ...(values('PATHEXT')[0] || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)];
-  const folders = program.includes('\\') ? [cwd]                           // a name with its folder is looked up only there
-    : [cwd, ...values('PATH').flatMap((list) => list.split(';')).map((folder) => folder.trim().replace(/^"|"$/g, '')).filter(Boolean)];
-  return folders.some((folder) => endings.some((ending) => exists(path.win32.resolve(cwd, folder, program + ending))));
+ *  sure it says yes: the shell can take a "/" for the start of an option, it fills in a
+ *  %NAME% by itself, and a name such as C:npx is looked for where that drive was last used. */
+export function onWindowsPath(program, env = process.env, { cwd, exists = fs.existsSync } = {}) {
+  try {
+    if (/[/%]|^[a-z]:(?!\\)/i.test(program)) return true;
+    const from = cwd ?? process.cwd();
+    const values = (name) => Object.entries(env).filter(([key]) => key.toUpperCase() === name).map(([, value]) => String(value ?? ''));
+    const endings = ['', ...(values('PATHEXT')[0] || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)];
+    // The folders of the PATH stand between ";", and one in quotes may have a ";" in its own name.
+    const folders = program.includes('\\') ? [from]                        // a name with its folder is looked up only there
+      : [from, ...values('PATH').flatMap((list) => list.match(/"[^"]*"|[^;]+/g) ?? []).map((folder) => folder.trim().replace(/^"|"$/g, '')).filter(Boolean)];
+    return folders.some((folder) => endings.some((ending) => exists(path.win32.resolve(from, folder, program + ending))));
+  } catch { return true; }                                                 // not sure
 }
 
 /** command: [program, ...arguments]. Nothing is started until the first use.
@@ -132,11 +136,14 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
       proc.stdin.on('error', () => {});
       readline.createInterface({ input: proc.stdout }).on('line', incoming);
       const missing = `Could not start the Work IQ program: "${program}" was not found on this computer. It needs Node.js (nodejs.org).`;
+      let answered = false;                                               // once it has answered it was there: it can only have stopped
       const ended = new Promise((_, reject) => {
         proc.once('error', (e) => reject(new Error(e.code === 'ENOENT' ? missing : `Could not start the Work IQ program (${shown}): ${e.message}`)));
         // Started through the Windows shell, a missing program is no error: the shell itself ends with a
-        // code and a sentence of its own, in the language of that Windows. Say it the way every other system does.
-        proc.once('exit', (code) => reject(new Error(viaShell && code && !onWindowsPath(program, clean) ? missing
+        // code and a sentence of its own, in the language of that Windows. Say it the way every other
+        // system does. Only for a program that ended by itself before it ever answered: one that
+        // answered was there, and one the app stopped (it is no longer "child" then) was not missing.
+        proc.once('exit', (code) => reject(new Error(viaShell && code && !answered && child === proc && !onWindowsPath(program, clean) ? missing
           : `The Work IQ program stopped${code ? ` (code ${code})` : ''}. ${said()}`.trim())));
       });
       ended.catch((e) => { if (child === proc) { child = null; listed = null; } failAll(e); });
@@ -145,6 +152,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
         await Promise.race([ended, request('initialize', {
           protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'CanUEven', version: '1' },
         }, { timeoutMs: startMs })]);
+        answered = true;
         write({ jsonrpc: '2.0', method: 'notifications/initialized' });
       } catch (e) {
         stopNow(proc);

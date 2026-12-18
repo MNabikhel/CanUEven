@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { toolProgram, stopAllNow, shellLine, onWindowsPath } from '../mcp.mjs';
 import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST, NOTHING_ASKED, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS, LOOKUPS_USED_UP } from '../workiq.mjs';
 import { openAiCompatible } from '../providers.mjs';
@@ -176,6 +176,13 @@ test('a program that is missing, or that stops, is reported in plain words, and 
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PATH'));
     env.PATH = `${dir};${process.env.PATH}`;
     await assert.rejects(toolProgram(['stops-for-canueven'], { env }).tools(), /The Work IQ program stopped \(code 3\)/);
+    // And one that the command shell starts answers through it, the way "npx" starts the real
+    // program there. When it ends later, it has stopped.
+    fs.writeFileSync(path.join(dir, 'answers-for-canueven.cmd'), `@"${process.execPath}" "${fixture}"\r\n`);
+    const throughShell = toolProgram(['answers-for-canueven'], { env: { ...env, FAKE_WORKIQ_MODE: 'crash' } });
+    programs.push(throughShell);
+    assert.equal((await throughShell.tools()).length, 4, 'a program that the command shell starts answers through it');
+    await assert.rejects(throughShell.call('ask', { question: 'x' }), /The Work IQ program stopped \(code 3\)/);
   }
   const { program } = standIn('crash');
   await program.tools();
@@ -193,9 +200,9 @@ test('a program that is missing, or that stops, is reported in plain words, and 
 // real on Windows; this one checks the look-up that tells the two apart, on every system.
 test('Windows: a program its command shell cannot find is told apart from one that stopped', () => {
   // Windows takes no notice of capitals in a file name, so neither does this stand-in for its disk.
-  const files = new Set(['c:\\program files\\nodejs\\npx.cmd', 'c:\\tools\\workiq.exe', 'c:\\app\\bridge\\local.bat', 'c:\\app\\bridge\\bin\\helper.cmd', 'c:\\a b\\workiq.cmd']);
+  const files = new Set(['c:\\program files\\nodejs\\npx.cmd', 'c:\\tools\\workiq.exe', 'c:\\app\\bridge\\local.bat', 'c:\\app\\bridge\\bin\\helper.cmd', 'c:\\a b\\workiq.cmd', 'c:\\r;d\\lab.cmd']);
   const at = { cwd: 'C:\\app\\bridge', exists: (file) => files.has(file.toLowerCase()) };
-  const env = { Path: 'C:\\;bin;"C:\\Program Files\\nodejs";;C:\\tools', PATHEXT: '.COM;.EXE;.BAT;.CMD' };
+  const env = { Path: 'C:\\;bin;"C:\\Program Files\\nodejs";;C:\\tools;"C:\\R;D"', PATHEXT: '.COM;.EXE;.BAT;.CMD' };
   assert.equal(onWindowsPath('npx', env, at), true, 'found with the ending Windows adds, in a folder the PATH names in quotes');
   assert.equal(onWindowsPath('workiq', env, at), true);
   assert.equal(onWindowsPath('npx.cmd', env, at), true, 'a name that already has its ending');
@@ -207,12 +214,51 @@ test('Windows: a program its command shell cannot find is told apart from one th
   assert.equal(onWindowsPath('C:\\A B\\other.cmd', env, at), false);
   assert.equal(onWindowsPath('tools\\workiq', env, at), false, 'a name with a folder is not searched for on the PATH');
   assert.equal(onWindowsPath('helper', env, at), true, 'a folder the PATH gives from where the app runs');
+  assert.equal(onWindowsPath('lab', env, at), true, 'a folder the PATH names in quotes may have a ";" in its name');
+  assert.equal(onWindowsPath('d', env, at), false, 'and the part after that ";" is no folder of its own');
   assert.equal(onWindowsPath('tools/no-such-program', env, at), true, 'the shell may read a "/" as the start of an option: not sure, so yes');
   assert.equal(onWindowsPath('%APPDATA%\\npm\\no-such-program', env, at), true, 'and it fills in a %NAME% by itself: not sure, so yes');
+  assert.equal(onWindowsPath('C:no-such-program', env, at), true, 'a drive with no folder means wherever that drive was last used: not sure, so yes');
+  assert.equal(onWindowsPath('npx', env, { ...at, exists: () => { throw new Error('the disk did not answer'); } }), true, 'a look-up that fails is not sure either');
   assert.equal(onWindowsPath('npx', { PATH: 'C:\\tools' }, at), false, 'not in a folder of this PATH');
   assert.equal(onWindowsPath('workiq', { PATH: 'C:\\tools' }, at), true, 'with no PATHEXT, the usual endings are tried');
   assert.equal(onWindowsPath('npx', {}, at), false, 'with no PATH at all, only the folder the app runs in');
 });
+
+// The part of the app that chooses those words runs only on Windows. So that it also runs here,
+// a second Node.js is told that it is on Windows, and a small script stands in for the Windows
+// command shell: it runs the line it is handed and, like the real one, gives no error for a
+// program it cannot find. The look-up finds nothing on a disk that is not a Windows one, which
+// is what this needs: a program that answered must be said to have stopped all the same.
+test('started the Windows way, with a stand-in for its command shell: a missing program is "not found", one that answered and then ended has "stopped"',
+  { skip: process.platform === 'win32' && 'Windows has the real command shell, and the check of a program that is missing or stops uses it there' }, () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-shell-'));
+    dataDirs.push(dir);
+    const asked = path.join(dir, 'asked.log');
+    // Node.js finds it on the PATH under the real one's name and hands it: /d /s /c "the line".
+    // It writes the line down and runs it.
+    fs.writeFileSync(path.join(dir, 'cmd.exe'), '#!/bin/sh\n[ "$1 $2 $3" = "/d /s /c" ] || exit 64\nline=${4#?}\nline=${line%?}\necho "$line" >> "$STAND_IN_ASKED"\nexec /bin/sh -c "$line"\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(dir, 'answers-then-stops'), '#!/bin/sh\nexec "$STAND_IN_NODE" "$STAND_IN_PROGRAM"\n', { mode: 0o755 });
+    const steps = `
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      delete process.env.comspec;
+      const { toolProgram } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'mcp.mjs')).href)});
+      const say = async (what, work) => { try { await work(); console.log(what + ': no error'); } catch (e) { console.log(what + ': ' + e.message); } };
+      await say('missing', () => toolProgram(['no-such-program-for-canueven']).tools());
+      const program = toolProgram(['answers-then-stops']);
+      await say('started', () => program.tools());
+      await say('ended', () => program.call('ask', { question: 'x' }));
+      process.exit(0);`;
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', steps], {
+      encoding: 'utf8', timeout: 60000,
+      env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, STAND_IN_ASKED: asked, STAND_IN_NODE: process.execPath, STAND_IN_PROGRAM: fixture, FAKE_WORKIQ_MODE: 'crash' },
+    });
+    const said = run.stdout + run.stderr;
+    assert.deepEqual(fs.readFileSync(asked, 'utf8').trim().split('\n'), ['no-such-program-for-canueven', 'answers-then-stops'], `both went through the stand-in shell:\n${said}`);
+    assert.match(run.stdout, /^missing: Could not start the Work IQ program: "no-such-program-for-canueven" was not found on this computer/m, said);
+    assert.match(run.stdout, /^started: no error$/m, said);
+    assert.match(run.stdout, /^ended: The Work IQ program stopped \(code 3\)/m, said);
+  });
 
 test('a cancelled question stops waiting for a slow start, and the start goes on for the next question', async () => {
   const program = toolProgram([process.execPath, '-e', 'process.stdin.resume()'], { startMs: 5000 });   // never answers
