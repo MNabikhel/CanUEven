@@ -34,6 +34,14 @@ export function stopAllNow() {
   stopping.clear();
 }
 
+/** The line cmd.exe runs for a program started through the Windows shell. The settings file
+ *  has already lost its quotes, so a part with a space (a profile folder such as
+ *  C:\Users\Jane Doe), with a character cmd.exe treats specially, or an empty part ("")
+ *  is quoted again. */
+export function shellLine(command) {
+  return command.map((a) => (a === '' || /[\s&|<>^()%!"]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a)).join(' ');
+}
+
 /** command: [program, ...arguments]. Nothing is started until the first use.
  *  Returns { tools({ signal }), call(name, args, { timeoutMs, signal, onNote }), stop({ now }), running() }. */
 export function toolProgram(command, { startMs = 300000, env = process.env } = {}) {
@@ -92,7 +100,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
       let proc;
       try {
         proc = viaShell
-          ? spawn(command.join(' '), { shell: true, windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] })
+          ? spawn(shellLine(command), { shell: true, windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] })
           : spawn(program, args, { windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] });
       } catch (e) { throw new Error(`Could not start the Work IQ program (${shown}): ${e.message}`); }
       viaShells.set(proc, viaShell);

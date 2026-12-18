@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { toolProgram, stopAllNow } from '../mcp.mjs';
+import { toolProgram, stopAllNow, shellLine } from '../mcp.mjs';
 import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST, NOTHING_ASKED, WORK_IQ_PROGRAM, WORK_IQ_SYSTEM, MOST_LOOKUPS, LOOKUPS_USED_UP } from '../workiq.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { settingsChanges, settingsView } from '../settings.mjs';
@@ -123,6 +123,13 @@ test('the program route is chosen in the settings, with Microsoft\'s documented 
   assert.throws(() => settingsChanges({ provider: 'lmstudio', workIqVia: 'sh -c x' }, {}), /Choose how/);
   assert.equal(settingsChanges({ provider: 'lmstudio', workIqCmd: 'evil', workIqCommand: 'evil' }, {}).changes.WORK_IQ_CMD, undefined);
   assert.equal(settingsView({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }).workIq.via, 'program');
+});
+
+test('a program started through the Windows shell keeps a folder name with a space in one piece', () => {
+  assert.equal(shellLine(['C:\\A B\\workiq.cmd', 'mcp']), '"C:\\A B\\workiq.cmd" mcp');
+  assert.equal(shellLine(['node', 'C:\\Users\\Jane Doe\\x.js', 'mcp']), 'node "C:\\Users\\Jane Doe\\x.js" mcp');
+  assert.equal(shellLine(WORK_IQ_PROGRAM), 'npx -y @microsoft/workiq mcp', 'Microsoft\'s own command is unchanged');
+  assert.equal(shellLine(['C:\\R&D\\workiq.cmd', '', 'mcp']), '"C:\\R&D\\workiq.cmd" "" mcp', 'a shell character and an empty part are kept as they are');
 });
 
 // ---- talking to the program ----------------------------------------------------------------
