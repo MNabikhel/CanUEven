@@ -140,6 +140,33 @@ export function likeliest(codes, score) {
   return best;
 }
 
+/** How long the conversation is kept after the last answer, from the FORGET_AFTER_MIN
+ *  setting (minutes), in ms. Anything that is not a number of minutes means the default
+ *  10: a setting such as "ten" must not mean "never forget". */
+export function forgetAfterMs(setting) {
+  const n = Number(String(setting ?? '').trim() || NaN);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 60000) : 600000;
+}
+
+/** Calls forget once the bridge has been idle for the given time, so a conversation leaves
+ *  memory when the time runs out, not only when the next question comes.
+ *  busy(): a question has started, so no earlier timer cuts it. idle(ms): it has ended.
+ *  stop(): the conversation was cleared some other way. */
+export function makeForgetting(forget) {
+  let timer = null;
+  const stop = () => { if (timer) clearTimeout(timer); timer = null; };
+  return {
+    busy: stop,
+    stop,
+    idle(ms) {
+      stop();
+      // setTimeout fires at once for more than about 24 days, so a long setting is capped there
+      timer = setTimeout(() => { timer = null; forget(); }, Math.min(Math.max(ms, 0), 2 ** 31 - 1));
+      timer.unref?.();                                                    // the bridge can still quit while it waits
+    },
+  };
+}
+
 /** Choose which model to ask.
  *  native: the body of LM Studio's GET /api/v1/models (or null if unavailable)
  *  openai: the body of GET /v1/models (or null)

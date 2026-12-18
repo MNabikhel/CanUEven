@@ -1,10 +1,10 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, splitReply, readChatStream, languageNote,
   qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress, phoneTargets,
-  speechLanguages, likeliest, chatModels,
+  speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting,
 } from '../lib.mjs';
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -137,6 +137,42 @@ test('likeliest takes the best-scoring of the allowed languages only', () => {
   assert.equal(likeliest(['en', 'zh'], (c) => scores[c]), 'zh', 'Japanese scores higher but is not allowed');
   assert.equal(likeliest(['en'], (c) => scores[c]), 'en');
   assert.equal(likeliest([], (c) => scores[c]), null);
+});
+
+test('forgetAfterMs reads FORGET_AFTER_MIN, and anything that is not minutes means 10', () => {
+  assert.equal(forgetAfterMs(''), 600000);
+  assert.equal(forgetAfterMs(undefined), 600000);
+  assert.equal(forgetAfterMs('ten'), 600000, 'not "never forget"');
+  assert.equal(forgetAfterMs('-1'), 600000);
+  assert.equal(forgetAfterMs('0.5'), 30000);
+  assert.equal(forgetAfterMs('0'), 0);
+});
+
+test('the conversation is forgotten when the idle time runs out, not when the next question comes', (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  let forgotten = 0;
+  const forgetting = makeForgetting(() => { forgotten += 1; });
+  forgetting.idle(600000);                                                // an answer has ended
+  mock.timers.tick(599999);
+  assert.equal(forgotten, 0, 'not before the time');
+  mock.timers.tick(1);
+  assert.equal(forgotten, 1, 'with no next question');
+
+  forgetting.idle(600000);
+  mock.timers.tick(300000);
+  forgetting.busy();                                                      // a slow question is being answered
+  mock.timers.tick(600000);
+  assert.equal(forgotten, 1, 'a question in progress is not cut by an earlier timer');
+  forgetting.idle(600000);
+  forgetting.stop();                                                      // cleared some other way
+  mock.timers.tick(600000);
+  assert.equal(forgotten, 1);
+
+  forgetting.idle(1e12);                                                  // a very long setting does not fire at once
+  mock.timers.tick(10);
+  assert.equal(forgotten, 1);
+  forgetting.stop();
 });
 
 test('hasSpeech tells speech from silence and steady noise', () => {

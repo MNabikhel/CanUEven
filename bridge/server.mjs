@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, phoneTargets, qrSvg, isLocalHost,
-  speechLanguages, likeliest, lanInterfaces, isVpnAddress, languageNote,
+  speechLanguages, likeliest, lanInterfaces, isVpnAddress, languageNote, forgetAfterMs, makeForgetting,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram } from './mcp.mjs';
@@ -101,7 +101,7 @@ function readConfig(env) {
     logText: env.LOG_TEXT === '1' && !workIq,                              // company information is never printed
     showThinking: env.SHOW_THINKING === '1',
     think: env.THINK === '1' || env.SHOW_THINKING === '1',                // otherwise a local model that can think is asked to skip it
-    forgetAfterMs: Number(env.FORGET_AFTER_MIN || 10) * 60000,
+    forgetAfterMs: forgetAfterMs(env.FORGET_AFTER_MIN),
   };
 }
 
@@ -121,6 +121,8 @@ if (!TOKEN) {
  *  Questions are answered one at a time, so the conversation stays in order. */
 let history = [], lastUsed = 0, queue = Promise.resolve();
 let workIqError = '';                      // why the last question could not use Work IQ, for the status
+// the conversation leaves memory when the idle time after the last answer runs out
+const forgetting = makeForgetting(() => { history = []; workIqError = ''; });
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -141,6 +143,7 @@ function chat(text, options = {}) {
 }
 async function answer(text, { onProgress = null, cancel = null }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
+  forgetting.busy();                                                      // no timer forgets the conversation while it is in use
   const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think } = cfg;   // the settings as they are when the question starts
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
@@ -161,6 +164,9 @@ async function answer(text, { onProgress = null, cancel = null }) {
     talk.pop();                                                           // don't keep a question that got no answer
     if (workIq && !cancel?.aborted) workIqError = e.message;
     throw e;
+  } finally {
+    lastUsed = Date.now();                                                // the idle time counts from the end of the answer
+    forgetting.idle(forgetAfterMs);
   }
 }
 
@@ -511,9 +517,9 @@ async function applySettings(input) {
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
-  if (otherWorkIq) { history = []; workIqError = ''; }                    // answers from Work IQ are not carried over, either way
+  if (otherWorkIq) { history = []; workIqError = ''; forgetting.stop(); } // answers from Work IQ are not carried over, either way
   if (otherModel) {
-    history = [];                                                         // a new model starts a new conversation
+    history = []; forgetting.stop();                                      // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
   }
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
@@ -720,7 +726,7 @@ async function api(req, res, route, query) {
     if (!local && !refused && !h.llm.cloud && h.llm.ok && h.llm.loaded === false && !h.llm.loading) { h.llm.loading = true; loadModel().catch(() => {}); }
     return json(res, 200, h);
   }
-  if (req.method === 'POST' && route === 'reset') { history = []; return json(res, 200, { ok: true }); }
+  if (req.method === 'POST' && route === 'reset') { history = []; forgetting.stop(); return json(res, 200, { ok: true }); }
   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text')) {
     const body = await readBody(req);
     let text = '', how = 'typed';
