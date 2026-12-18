@@ -17,8 +17,10 @@ Windows and macOS (`.github/workflows/checks.yml`). Those runs may only read the
 repository and are handed none of the owner's keys or secrets. Keep it so: the checks
 need neither. A pull request is checked as GitHub would merge it into the branch it
 asks to go into, and gets no run while the two are in conflict. A pull request can
-change that file too, so a green run counts only when its changes to that file were
-read.
+change `checks.yml` too, so a green run counts only after that pull request's changes
+to `checks.yml` have been read. The file's lines are written down in
+`bridge/test/start-files.test.mjs`, and a check compares the two: change both in the
+same commit.
 
 ## Rules, and why
 
@@ -26,7 +28,8 @@ read.
   whatever version `bridge/package.json` holds on the default branch, on every copy whose
   owner presses the button. So the default branch always has to start and pass the
   checks, and the version is raised (with a CHANGELOG.md entry) only when the owner wants
-  a release. README.md, "For developers", has the steps.
+  a release. README.md, "For developers", has the steps; the push to the default branch
+  is the owner's to make.
 - **The repository is public, and a push cannot be taken back.** Keep out of every file
   and commit message: keys, tokens, `.env` values, and anything about the owner's
   employer (internal hostnames, addresses or IPs, Microsoft 365 or Entra tenant and
@@ -67,18 +70,22 @@ given another branch to work on asks the owner which one holds before it pushes.
 - **Codex** reviews every batch on its own. It also does work the owner gives it, and
   hands that over as a tested patch in the pull request. Its notes are posted through
   the owner's GitHub account and begin with "Codex review" and a commit.
-- **The owner** starts Codex's review by hand, and alone decides about merging,
-  releasing, branch protection and the default branch.
+- **The owner** starts Codex's review by hand, keeps the sign-off on real glasses and
+  computers, and alone decides about merging, releasing, branch protection and the
+  default branch.
 
 For each batch:
 
 1. Build on the development branch. When the checks pass here, push the candidate to
-   that branch, so that Codex reviews what is on GitHub. Never push to the default branch.
+   that branch, so that Codex reviews what is on GitHub. Never push to the default
+   branch.
 2. Post "Ready for Codex" and the commit's full id as a comment on the pull request,
    with what changed and what the checks showed. Wait for GitHub's runs on that commit
-   first, so that the comment gives their results too. (The owner asked for the
-   comment; the waiting is this file's own habit.) Then tell the owner in the session,
-   so that they can start the review.
+   first, so that the comment gives their results too. If a check failed there, fix it
+   before posting; only a run that GitHub never started (see below) may be missing from
+   the comment. (The owner asked for the comment; waiting for GitHub's runs is this
+   file's own habit.) Then tell the owner in the session, so that they can start the
+   review.
 3. Codex answers in the pull request: with findings, with a patch, or with "Ready to
    push" for that exact commit.
 4. Confirm a finding yourself before fixing it, and read and test a patch before putting
