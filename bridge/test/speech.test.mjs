@@ -20,7 +20,7 @@ const cleanEnv = {
   ...process.env, SETTINGS_FILE: path.join(tmp, 'settings.env'), DATA_DIR: tmp, STT_CHINESE: '', STT_LANGUAGE: '', STT_MODEL: '', PROVIDER: '',
   OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '',
   SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', STT_URL: '', STT_CMD: '', HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
-  FAKE_ASR_LANG: '', FAKE_ASR_FAIL: '', FAKE_ASR_DELAY_MS: '',
+  FAKE_ASR_LANG: '', FAKE_ASR_FAIL: '', FAKE_ASR_DELAY_MS: '', FAKE_ASR_DOWNLOAD_MS: '',
 };
 
 // ---- fake LM Studio: one loaded model that always says the same --------------------------
@@ -91,6 +91,52 @@ test('built-in speech: the model on disk is used without the internet, and the s
   assert.equal(loads[0].allowRemoteModels, false, 'the first try never downloads');
   assert.equal(loads[0].name, 'Xenova/whisper-base');
   assert.equal(loads[0].cacheDir, path.join(tmp, 'models'));
+});
+
+async function until(what, ok, ms = 5000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await ok()) return;
+  throw new Error(`waited in vain for ${what}`);
+}
+const downloads = (b) => b.calls().filter((c) => c.call === 'pipeline' && c.allowRemoteModels);
+
+test('built-in speech: while the speech model downloads, the status answers at once and the start window says so', async () => {
+  const b = await startBridge({ FAKE_ASR_FAIL: 'offline', FAKE_ASR_DOWNLOAD_MS: '1500' });
+  await until('the start summary', () => b.log.includes('Speech-to-text: built-in'));
+  assert.match(b.log, /CanUEven is running/);
+  assert.match(b.log, /Speech-to-text: built-in \(Xenova\/whisper-base\): being downloaded, this window says when it is ready\./);
+  assert.match(b.log, /Downloading the speech model Xenova\/whisper-base from huggingface\.co \(one time, about 77 MB\)/);
+  const t0 = Date.now();
+  const h = (await request(b.port, 'GET', k('health'))).json;
+  assert.ok(Date.now() - t0 < 1000, 'the status did not wait for the download');
+  assert.equal(h.stt.ok, false);
+  assert.equal(h.stt.loading, true);
+  assert.match(h.stt.error, /Getting the speech model ready \(a one-time download of about 77 MB\)\. Typed questions already work\./);
+  await until('the download', () => b.log.includes('Speech-to-text: ready.'));
+  const done = (await request(b.port, 'GET', k('health'))).json;
+  assert.equal(done.stt.ok, true, done.stt.error);
+  assert.equal(done.stt.loading, undefined);
+  assert.equal(downloads(b).length, 1);
+});
+
+test('built-in speech: with no internet, the screens say so in plain words, and the download is not tried at every check', async () => {
+  const b = await startBridge({ FAKE_ASR_FAIL: 'no-internet', FAKE_ASR_DOWNLOAD_MS: '300' });
+  await until('the failed download', () => b.log.includes('Speech-to-text: NOT READY'));
+  assert.match(b.log, /The speech model download failed: fetch failed/, 'the library\'s own words stay in the start window');
+  const errors = [];
+  for (let i = 0; i < 3; i++) {
+    const h = (await request(b.port, 'GET', k('health'))).json;
+    assert.equal(h.stt.ok, false);
+    assert.equal(h.stt.loading, undefined);
+    errors.push(h.stt.error);
+  }
+  assert.match(errors[0], /^The speech model \(about 77 MB\) is downloaded once from huggingface\.co, and that did not work: huggingface\.co could not be reached from this computer\./);
+  assert.doesNotMatch(errors[0], /fetch failed/);
+  assert.deepEqual(errors, [errors[0], errors[0], errors[0]]);
+  assert.equal(downloads(b).length, 1, 'one download attempt, not one per status check');
+  assert.equal(b.log.match(/Downloading the speech model/g).length, 1);
+  // a spoken question tries again at once
+  await request(b.port, 'POST', k('ask-audio'), { body: tone });
+  assert.equal(downloads(b).length, 2);
 });
 
 test('built-in speech: the language heard is passed on, so Chinese is not read as English', async () => {

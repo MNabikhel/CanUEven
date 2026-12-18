@@ -29,6 +29,7 @@ import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
+  speechModelProblem, retryLater,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -56,6 +57,7 @@ const MAX_BODY = 2 * 1024 * 1024;          // 2 MB is about 60 s of 16 kHz audio
 const LM_FETCH_EVERY_MS = Number(env.LM_FETCH_EVERY_MS) || 2000;   // how often a model download is looked at
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version;
+const DEFAULT_SPEECH_MODEL = 'Xenova/whisper-base';                       // the built-in one when STT_MODEL is not set
 
 // ---- everything the Settings screen can change while the bridge runs -------------------
 /** Work out the configuration from the settings. Throws a sentence a person can act on,
@@ -97,7 +99,7 @@ function readConfig(env) {
     provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
     system: env.SYSTEM || 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists. Answer in the language of the question.',
     nameLanguage: !env.SYSTEM,                                           // with our own instruction, a Chinese question asks for a Chinese answer
-    sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : 'Xenova/whisper-base'),
+    sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : DEFAULT_SPEECH_MODEL),
     sttApiKey: env.STT_API_KEY || '',
     languages: speechLanguages(env.STT_LANGUAGE),                        // what speech may be in; [] = any language
     chinese: chineseOf(env),                                             // Simplified or Traditional characters
@@ -363,8 +365,16 @@ async function startLmFetch() {
 
 // ---- speech-to-text -----------------------------------------------------------------
 const speechModels = new Map();            // model name -> promise of { tf, asr }
-function builtInAsr(name = cfg.sttModel) {
+// A failed download is not tried again for a while: the screens check the status every few
+// seconds, and a blocked download on a company network can be recorded each time. Memory only.
+const speechRetry = retryLater({ waitMs: 5 * 60 * 1000 });
+const downloadStarts = new Map();          // model name -> promise that resolves if its download begins
+const downloading = new Set();             // models being downloaded right now
+/** force: a spoken question tries the download at once, even within the wait. */
+function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   if (speechModels.has(name)) return speechModels.get(name);
+  let started;
+  downloadStarts.set(name, new Promise((r) => { started = r; }));
   const ready = (async () => {
     let tf;
     try { tf = await import('@huggingface/transformers'); } catch {
@@ -374,15 +384,35 @@ function builtInAsr(name = cfg.sttModel) {
     const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
     tf.env.allowRemoteModels = false;                                     // use the copy on disk: no network at all
     let asr;
+    let fetched = false;
     try { asr = await load(); } catch {
-      console.log(`Downloading the speech model ${name} from huggingface.co (one time, about 80 MB)...`);
+      const before = force ? null : speechRetry.blocked(name);
+      if (before) throw before;                                           // it failed a moment ago: not again on every status check
+      const isDefault = name === DEFAULT_SPEECH_MODEL;
+      console.log(`Downloading the speech model ${name} from huggingface.co (one time${isDefault ? ', about 77 MB' : ''})...`);
+      downloading.add(name);
+      started();
       tf.env.allowRemoteModels = true;
-      try { asr = await load(); } finally { tf.env.allowRemoteModels = false; }
+      try { asr = await load(); } catch (e) {
+        downloading.delete(name);
+        // the library's own words ("fetch failed") say nothing to a person: they go to this window only
+        console.log(`The speech model download failed: ${String(e?.message ?? e).split('\n')[0]}`);
+        const plain = new Error(speechModelProblem(e?.message, name, { isDefault }));
+        speechRetry.failed(name, plain);
+        console.log(`Speech-to-text: NOT READY. ${plain.message}`);
+        throw plain;
+      } finally { tf.env.allowRemoteModels = false; }
+      fetched = true;
     }
+    speechRetry.clear(name);
     // warm up so the first question is not slow (a model for many languages is told which, or it says it assumes English)
-    await asr(new Float32Array(16000), asr.model.generation_config?.lang_to_id ? { language: 'en' } : {});
+    try { await asr(new Float32Array(16000), asr.model.generation_config?.lang_to_id ? { language: 'en' } : {}); } catch (e) {
+      if (fetched) console.log(`Speech-to-text: NOT READY. ${e?.message ?? e}`);   // this window said it would tell
+      throw e;
+    }
+    if (fetched) console.log('Speech-to-text: ready.');
     return { tf, asr };
-  })();
+  })().finally(() => downloading.delete(name));
   speechModels.set(name, ready);
   ready.catch(() => speechModels.delete(name));                           // try again next time
   return ready;
@@ -432,7 +462,7 @@ function transcribe(pcm) {
 }
 async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
   if (sttMode === 'built-in') {
-    const speech = await builtInAsr(sttModel);
+    const speech = await builtInAsr(sttModel, { force: true });           // a question may try a failed download again at once
     const audio = pcmToFloat32(pcm);
     const language = await spokenLanguage(speech, audio, languages);
     const out = await speech.asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
@@ -507,8 +537,15 @@ async function health() {
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; }   // code: "token", "no model", "model gone" or "unreachable", for the screen
   try {
-    if (sttMode === 'built-in') await builtInAsr(sttModel);
-    else if (sttMode === 'server') await fetch(sttUrl, { signal: AbortSignal.timeout(3000) });
+    if (sttMode === 'built-in') {
+      const speech = builtInAsr(sttModel);
+      await Promise.race([speech, downloadStarts.get(sttModel)]);         // a load from disk is waited for; a download is not
+      if (downloading.has(sttModel)) {
+        out.stt.loading = true;
+        throw new Error(`Getting the speech model ready (a one-time download${sttModel === DEFAULT_SPEECH_MODEL ? ' of about 77 MB' : ''}). Typed questions already work.`);
+      }
+      await speech;
+    } else if (sttMode === 'server') await fetch(sttUrl, { signal: AbortSignal.timeout(3000) });
     out.stt.ok = true;
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   out.ok = out.llm.ok && out.stt.ok;
@@ -912,7 +949,7 @@ export const ready = new Promise((resolve) => {
       : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC');
     const h = await health();
     console.log(`\n  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})` : `NOT READY. ${h.llm.error}`}`);
-    console.log(`  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : `NOT READY. ${h.stt.error}`}`);
+    console.log(`  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : h.stt.loading ? 'being downloaded, this window says when it is ready.' : `NOT READY. ${h.stt.error}`}`);
     if (provider.cloud) {
       console.log(`  CLOUD:          every question and answer is sent to ${provider.name} over the internet.`);
       console.log('                  Do not use it for company or confidential information unless that is approved.');

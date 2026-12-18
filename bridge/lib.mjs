@@ -169,6 +169,45 @@ export function makeForgetting(forget) {
   };
 }
 
+/** One plain sentence, with what to do next, for a speech model that could not be downloaded.
+ *  message: the speech library's own error, such as "fetch failed", which says nothing to a
+ *  person. Anything not recognised is kept (on one line), so nothing is lost. */
+export function speechModelProblem(message, model, { isDefault = false } = {}) {
+  const text = String(message ?? '');
+  const full = /ENOSPC/.test(text);
+  const reason = full ? 'the disk is full'
+    : /Forbidden access|Unauthorized access|\b40[13]\b/.test(text) ? 'the download was refused (a company network may block it)'
+      : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
+        : /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text)
+          ? 'huggingface.co could not be reached from this computer'
+          : (text.split(/\r?\n/).map((l) => l.trim()).find(Boolean) || 'no reason was given').replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
+  const wrongName = !isDefault && /Could not locate file/.test(text) && !full;
+  const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
+    : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
+      : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
+        + 'On a company computer, ask IT whether huggingface.co is allowed. ';
+  return `The speech model${isDefault ? ' (about 77 MB)' : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. `
+    + `${next}Typed questions on Try it still work.`;
+}
+
+/** Remembers, in memory only, a download that failed, so it is not tried again on every
+ *  status check (the screens ask every few seconds; on a company network each try can be
+ *  recorded as a blocked download). blocked(name) gives the remembered error until waitMs
+ *  has passed, then null. */
+export function retryLater({ waitMs, now = Date.now }) {
+  const failures = new Map();              // name -> { error, until }
+  return {
+    failed(name, error) { failures.set(name, { error, until: now() + waitMs }); },
+    blocked(name) {
+      const f = failures.get(name);
+      if (f && now() < f.until) return f.error;
+      failures.delete(name);
+      return null;
+    },
+    clear(name) { failures.delete(name); },
+  };
+}
+
 /** Choose which model to ask.
  *  native: the body of LM Studio's GET /api/v1/models (or null if unavailable)
  *  openai: the body of GET /v1/models (or null)

@@ -85,7 +85,7 @@ function drawStatus() {
   }
   // speech
   if (!h) check('c-stt', '', 'Unknown.');
-  else if (!h.stt.ok) check('c-stt', 'bad', h.stt.error);
+  else if (!h.stt.ok) check('c-stt', h.stt.loading ? 'busy' : 'bad', h.stt.error);
   else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. Runs on this computer.`);
   // the phone
   // the page on the phone gives a sign of life every 30 seconds while it is open
@@ -108,6 +108,7 @@ function drawStatus() {
   if (!h) { head.textContent = "The bridge isn't answering"; head.className = 'bad'; lead.textContent = 'Close this app and start it again.'; }
   else if (noModel && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'LM Studio is downloading one. Nothing else needs doing: it is loaded when it is here.'; }
   else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = h.llm.error; }
+  else if (!h.stt.ok && h.stt.loading) { head.textContent = 'Getting the speech model'; lead.textContent = h.stt.error; }
   else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
   else if (refused) { head.textContent = 'Not ready: the phone is on plain Wi-Fi'; head.className = 'bad'; lead.textContent = plainWifi; }
   else if (seen) { head.textContent = 'Ready. The phone is connected.'; lead.textContent = 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.'; }

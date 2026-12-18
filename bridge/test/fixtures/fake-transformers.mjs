@@ -6,8 +6,10 @@
 //   FAKE_ASR_LOG       file that gets one JSON line per call (what was asked, never the sound)
 //   FAKE_ASR_LANG      the language the stand-in "hears" most likely (default en)
 //   FAKE_ASR_FAIL      "always": loading the model fails; "offline": it fails while downloads
-//                      are not allowed (as when no copy is on disk yet)
+//                      are not allowed (as when no copy is on disk yet); "no-internet": no copy on
+//                      disk, and the download fails as it does with no connection ("fetch failed")
 //   FAKE_ASR_DELAY_MS  loading the model takes this long
+//   FAKE_ASR_DOWNLOAD_MS  a download (a load while downloads are allowed) takes this long
 import fs from 'node:fs';
 
 const LANGS = { '<|en|>': 1, '<|zh|>': 2, '<|de|>': 3 };
@@ -26,8 +28,11 @@ export async function pipeline(task, name, opts) {
   record({ call: 'pipeline', task, name, opts, allowRemoteModels: env.allowRemoteModels, cacheDir: env.cacheDir });
   const wait = Number(process.env.FAKE_ASR_DELAY_MS || 0);
   if (wait) await new Promise((r) => setTimeout(r, wait));
+  const fetching = Number(process.env.FAKE_ASR_DOWNLOAD_MS || 0);
+  if (fetching && env.allowRemoteModels) await new Promise((r) => setTimeout(r, fetching));
   const fail = process.env.FAKE_ASR_FAIL;
-  if (fail === 'always' || (fail === 'offline' && !env.allowRemoteModels)) throw new Error(`could not load ${name}`);
+  if (fail === 'always' || ((fail === 'offline' || fail === 'no-internet') && !env.allowRemoteModels)) throw new Error(`could not load ${name}`);
+  if (fail === 'no-internet') throw new TypeError('fetch failed');
 
   const asr = async (audio, options) => {
     record({ call: 'asr', samples: audio.length, options });

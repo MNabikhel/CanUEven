@@ -5,6 +5,7 @@ import {
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
   languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
+  speechModelProblem, retryLater,
 } from '../lib.mjs';
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -203,6 +204,44 @@ test('the conversation is forgotten when the idle time runs out, not when the ne
   mock.timers.tick(10);
   assert.equal(forgotten, 1);
   forgetting.stop();
+});
+
+test('speechModelProblem says in plain words why the speech model could not be downloaded, and what to do', () => {
+  const say = (message, model = 'Xenova/whisper-base') => speechModelProblem(message, model, { isDefault: model === 'Xenova/whisper-base' });
+  assert.match(say('fetch failed'), /that did not work: huggingface\.co could not be reached from this computer\. Connect to the internet/);
+  assert.match(say('getaddrinfo ENOTFOUND huggingface.co'), /could not be reached/);
+  assert.match(say('Forbidden access to file: "http://x/Xenova/whisper-base/resolve/main/config.json".'), /the download was refused \(a company network may block it\)/);
+  assert.match(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /the speech model named in STT_MODEL \(Xenova\/whisper-tiny\) was not found there\. Check the name in STT_MODEL/);
+  assert.doesNotMatch(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /Connect to the internet/, 'a wrong name is not fixed by the internet');
+  assert.match(say('ENOSPC: no space left on device, write'), /the disk is full\. Free some space on the disk/);
+  assert.match(say('Internal server error error occurred while trying to load file: "x"'), /did not work: Internal server error error occurred while trying to load file: "x"\./, 'an unknown reason is kept');
+  const long = say('x'.repeat(300) + '\nsecond line');
+  assert.ok(long.includes('x'.repeat(160)) && !long.includes('x'.repeat(161)) && !long.includes('second line'), 'kept to one short line');
+  assert.match(say('fetch failed'), /\(about 77 MB\)/);
+  assert.doesNotMatch(say('fetch failed', 'Xenova/whisper-tiny'), /77 MB/);
+  for (const m of ['fetch failed', 'Forbidden access to file: "x"', 'Could not locate file: "x"', 'ENOSPC: no space left',
+    '`local_files_only=true` or `env.allowRemoteModels=false` and file was not found locally at "x/config.json".']) {
+    const out = say(m);
+    assert.doesNotMatch(out, /fetch failed|Settings/);
+    assert.match(out, /Typed questions on Try it still work\.$/);
+  }
+});
+
+test('retryLater remembers a failed download for a while, in memory only', () => {
+  let t = 1000;
+  const r = retryLater({ waitMs: 300000, now: () => t });
+  const e = new Error('no');
+  assert.equal(r.blocked('m'), null);
+  r.failed('m', e);
+  assert.equal(r.blocked('m'), e);
+  assert.equal(r.blocked('other'), null, 'another model is not held back');
+  t += 299999;
+  assert.equal(r.blocked('m'), e);
+  t += 1;
+  assert.equal(r.blocked('m'), null, 'after the wait it may be tried again');
+  r.failed('m', e);
+  r.clear('m');
+  assert.equal(r.blocked('m'), null);
 });
 
 test('hasSpeech tells speech from silence and steady noise', () => {
