@@ -252,6 +252,46 @@ test('the glasses get fractions with their grouping kept, so the value does not 
   }
 });
 
+test('the glasses keep the value of a fraction after a division sign, space out the times sign and show dy/dx plainly', () => {
+  const cases = [
+    // a fraction on the right of a division is divided by as a whole
+    ['3/\\frac{1}{2}', '3/(1/2)'],
+    ['3 \\div \\frac{1}{2}', '3 \\div (1/2)'],
+    ['3÷\\frac{1}{2}', '3÷(1/2)'],
+    ['\\frac{2}{3}/\\frac{1}{6}', '2/3/(1/6)'],
+    ['\\frac{2}{3}÷\\frac{1}{6}', '2/3÷(1/6)'],
+    ['1/\\frac{a+b}{c}', '1/((a+b)/c)'],
+    ['\\frac{1}{\\frac{1}{2}}/\\frac{1}{4}', '1/(1/2)/(1/4)'],
+    // on the left of a division it needs nothing: a row of divisions is read from left to right
+    ['\\frac{1}{2}/3', '1/2/3'],
+    // the x for \times stands apart, so it is not read as the letter x
+    ['\\frac{1}{2}\\times 3', '1/2 x 3'],
+    ['2\\times\\frac{1}{2}', '2 x 1/2'],
+    ['2\\times3', '2 x 3'],
+    ['a\\times b', 'a x b'],
+    ['2 \\times 3', '2 x 3'],
+    ['\\times 3\n4 \\times', 'x 3\n4 x'],
+    // a rate of change is written the usual way
+    ['\\frac{dy}{dx}', 'dy/dx'],
+    ['\\frac{d}{dx}', 'd/dx'],
+    ['\\frac{du}{dt}', 'du/dt'],
+    ['\\frac{1}{dx}', '1/(dx)'],
+    ['\\frac{dy}{dxy}', 'dy/(dxy)'],
+    ['\\frac{ab}{cd}', 'ab/(cd)'],
+    ['\\frac{1}{xy}', '1/(xy)'],
+  ];
+  for (const [before, after] of cases) {
+    assert.equal(tidyForGlasses(before), after, before);
+    assert.equal(tidyForGlasses(tidyForGlasses(before)), after, `tidying twice changes nothing: ${before}`);
+  }
+  const kept = ['It costs $5.', 'and/or', '1/2/2026', 'a/b/c', 'https://example.com/a/b', 'C:\\Users\\name\\notes',
+    '\\\\server\\share\\notes', 'Solve 2x = 3, then x = 1.5 fits in the box, at most max.'];
+  for (const text of kept) {
+    assert.equal(tidyForGlasses(text), text);
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), text);
+  }
+});
+
 test('cleanTranscript drops non-speech markers', () => {
   assert.equal(cleanTranscript(' What is the capital of France?'), 'What is the capital of France?');
   assert.equal(cleanTranscript('[BLANK_AUDIO]'), '');

@@ -442,8 +442,12 @@ function tidyOnce(text) {
     .replace(/\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g, '$1')    // $...$ only around a formula, not prices
     .replace(/(?<!\\)\\frac\{([^{}]*)\}\{([^{}]*)\}/g, plainFraction)
     .replace(/(?<!\\)\\sqrt\{([^{}]*)\}/g, 'sqrt($1)')
-    .replace(/(?<!\\)\\(times|cdot|pi|approx|leq?|geq?)(?![a-zA-Z])/g,
-      (_, c) => ({ times: 'x', cdot: '*', pi: 'pi', approx: '~=', le: '<=', leq: '<=', ge: '>=', geq: '>=' })[c]);
+    // \times is shown as the letter x, so it gets a space on each side: 2\times3 is 2 x 3, not
+    // 2x3, and a\times b is not the name 'ax b'. None at the start or end of a line.
+    .replace(/[ \t]*(?<!\\)\\times(?![a-zA-Z])[ \t]*/g, (m, offset, all) =>
+      `${offset === 0 || all[offset - 1] === '\n' ? '' : ' '}x${/^(?:\r?\n|$)/.test(all.slice(offset + m.length)) ? '' : ' '}`)
+    .replace(/(?<!\\)\\(cdot|pi|approx|leq?|geq?)(?![a-zA-Z])/g,
+      (_, c) => ({ cdot: '*', pi: 'pi', approx: '~=', le: '<=', leq: '<=', ge: '>=', geq: '>=' })[c]);
 }
 
 // \frac{a}{b} written as a/b, without changing its value: once the fraction bar is gone,
@@ -455,6 +459,13 @@ function tidyOnce(text) {
 // - a bottom part can stay bare only when it is one number, one letter or one named symbol
 //   (1/2, x/y, 1/\pi), or one whole bracket with at most a function name in front (1/sqrt(2));
 //   everything else gets brackets: 1/(2x), a/(b/c), 1/(x^2), 1/(n(n+1)).
+// - dy/dx, d/dx and du/dt stay bare: the one case where two letters below are not bracketed,
+//   because that is how everybody writes a rate of change and nobody reads it as d times x.
+//   Only d alone or with one letter over d with one letter; d^2y/dx^2 keeps its brackets.
+// A fraction right after a division sign (/, ÷ or \div) is divided by as a whole: 3/\frac{1}{2}
+// is 3/(1/2), since 3/1/2 reads from left to right as 1.5, not 6. Before a division, a times
+// sign, a plus or a minus a bare fraction needs nothing: reading from left to right already
+// takes 1/2/3 as (1/2)/3 and 1/2 x 3 as (1/2) x 3, and a plus or a minus comes after both.
 // A fraction inside another comes out first (its braces stop the outer one matching), so the
 // outer one then sees a part with a slash and brackets it. A part that still holds braces
 // (\frac{x^{2}}{y}) is not matched and stays as it is.
@@ -477,8 +488,10 @@ function oneBracket(text, functionsOnly = false) {
 
 function plainFraction(whole, top, bottom, offset, text) {
   top = top.trim(); bottom = bottom.trim();
+  const rateOfChange = /^d[a-zA-Z]?$/.test(top) && /^d[a-zA-Z]$/.test(bottom);
   const fraction = `${fracTop.test(top) || oneBracket(top) ? top : `(${top})`}/${
-    fracBottom.test(bottom) || oneBracket(bottom, true) ? bottom : `(${bottom})`}`;
+    rateOfChange || fracBottom.test(bottom) || oneBracket(bottom, true) ? bottom : `(${bottom})`}`;
+  if (/(?:[/÷]|(?<!\\)\\div)\s*$/.test(text.slice(0, offset))) return `(${fraction})`;
   // What stands right next to it would otherwise be glued on: 2\frac{1}{2} is not 21/2, and
   // \frac{1}{2}x is not 1/2x. Braces around it are only grouping, and \cdot and the like
   // already stand between.
