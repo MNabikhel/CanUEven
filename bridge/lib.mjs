@@ -299,14 +299,31 @@ export function cleanReply(message) {
  *  called as text arrives. Resolves to a message object like a non-streamed reply. */
 export async function readChatStream(body, onProgress) {
   const decoder = new TextDecoder();
-  let buffer = '', content = '', reasoning = '';
+  let buffer = '', content = '', reasoning = '', finish = '', errorNext = false;
   const calls = [];                          // tool requests, which arrive in pieces: [{ id, name, arguments }]
+  // An error the server sends in place of the rest of the reply: thrown, so that half an
+  // answer is not shown as if it were the whole of it. said is the server's own words.
+  const failed = (said) => {
+    const msg = String(said || 'an error').replace(/\s+/g, ' ').trim();
+    return Object.assign(new Error(msg), { said: msg });
+  };
   const line = (l) => {
+    if (/^event:\s*error\s*$/.test(l)) { errorNext = true; return; }
     if (!l.startsWith('data:')) return;
     const data = l.slice(5).trim();
     if (!data || data === '[DONE]') return;
-    let delta;
-    try { delta = JSON.parse(data).choices?.[0]?.delta; } catch { return; }
+    let parsed;
+    try { parsed = JSON.parse(data); } catch {
+      if (errorNext) throw failed(data);
+      return;
+    }
+    const error = parsed?.error;
+    if (errorNext || (!parsed?.choices && error)) {
+      throw failed(typeof error === 'string' ? error : error?.message ?? parsed?.message ?? data);
+    }
+    // "length": the reply was cut off by the length limit. It can come on a chunk with no text.
+    finish = parsed?.choices?.[0]?.finish_reason || finish;
+    const delta = parsed?.choices?.[0]?.delta;
     if (!delta) return;
     for (const piece of Array.isArray(delta.tool_calls) ? delta.tool_calls : []) {
       const call = calls[piece.index ?? 0] ??= { id: '', name: '', arguments: '' };
@@ -327,7 +344,7 @@ export async function readChatStream(body, onProgress) {
   }
   line(buffer.trimEnd());
   const asked = calls.filter((c) => c?.name);
-  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}) };
+  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}) };
 }
 
 /** This PC's addresses on its networks, with the name of each connection. */

@@ -37,13 +37,13 @@ const fake = http.createServer((req, res) => {
       lm.requests.push(asked);
       // a model server whose error repeats the question, as a broken prompt template can
       if (lm.refuse) return out(400, { error: `Error rendering prompt near "${asked.messages.at(-1).content}"` });
-      if (asked.stream && lm.stream && !lm.ignoreStream) {                // [delta, pause in ms] pairs, sent as server-sent events
+      if (asked.stream && lm.stream && !lm.ignoreStream) {                // [delta, pause in ms, finish_reason?], sent as server-sent events
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         res.on('close', () => { if (!res.writableEnded) lm.aborted = true; });
         (async () => {
-          for (const [delta, pause] of lm.stream) {
+          for (const [delta, pause, finish] of lm.stream) {
             if (res.destroyed) return;
-            res.write(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`);
+            res.write(`data: ${JSON.stringify({ choices: [{ delta, ...(finish ? { finish_reason: finish } : {}) }] })}\n\n`);
             await new Promise((r) => setTimeout(r, pause));
           }
           res.end('data: [DONE]\n\n');
@@ -214,6 +214,17 @@ test('show thinking: the reply arrives live, thinking first, and the final answe
   lm.reply = { content: 'ok' };
   await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'next' }) });
   assert.doesNotMatch(JSON.stringify(lm.requests.at(-1).messages), /The user asks about France/);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
+test('an answer cut off by the length limit ends with "...", so it is not taken for the whole answer', async () => {
+  lm.stream = [[{ content: 'The capital of France is' }, 0], [{}, 0, 'length']];
+  const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'capital of France?' }) });
+  lm.stream = [[{ reasoning_content: 'Still thinking about France' }, 0], [{}, 0, 'length']];
+  const thoughtOnly = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'and of Spain?' }) });
+  lm.stream = null;
+  assert.equal(lines(r.text).at(-1).reply, 'The capital of France is...');
+  assert.doesNotMatch(lines(thoughtOnly.text).at(-1).reply, /\.\.\./, 'a note about the thinking is not an answer to mark');
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 

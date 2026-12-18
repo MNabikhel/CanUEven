@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost, speechLanguages,
-  likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn,
+  likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -166,7 +166,10 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const progress = onProgress && ((p) => onProgress({ ...p, answer: p.answer ? scriptNow(p.answer, chinese) : p.answer }));
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message, model, tools } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
-    const reply = scriptNow(cleanReply(message), chinese);
+    let reply = scriptNow(cleanReply(message), chinese);
+    // cut off by the length limit: shown as unfinished, not as the whole answer ("...", as the
+    // glasses already mark text cut to fit their display)
+    if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
     // no answer came, only a note for the wearer: keep neither it nor the question, so the
     // model does not see the note as its own words and copy it next time
     if (noAnswer(message)) talk.pop();
@@ -191,6 +194,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
 const appStore = makeStore(paths.apps);
 const jobs = new Map();                    // id -> { id, request, state: 'building' | 'failed', error, written, startedAt, change }
 let buildQueue = Promise.resolve();
+// The reply hit the length a build may have, so the app in it is unfinished. Room in LM Studio
+// (its context length) would not help with that, and a cloud service has no such setting.
+const RAN_OUT = 'The model ran out of room before the app was finished. Ask for something simpler, or choose a model that thinks less before it answers.';
 
 /** Start building an app, or changing the app with this id. Returns at once. */
 function startBuild(request, id = '') {
@@ -213,8 +219,10 @@ function startBuild(request, id = '') {
         onProgress: ({ answer }) => { job.written = answer.length; },      // streamed, so a long build doesn't look stuck
         most: cfg.provider.cloud ? 16000 : 8000, timeoutMs: 15 * 60000, effort: 'medium',
       });
+      const local = !cfg.provider.cloud;
       const { message, model } = await write(buildMessages({ request: want, current }));
-      let html = extractHtml(message?.content);
+      if (message?.stopped === 'length') throw new Error(RAN_OUT);
+      let html = extractHtml(message?.content, { local });
       const slip = codeProblem(html);
       if (slip) {
         // E.g. a missing bracket. The model gets one go at correcting its own slip. If that does not
@@ -223,7 +231,8 @@ function startBuild(request, id = '') {
         log('the app\'s code would not start; the model is asked to correct it');
         try {
           const again = await write(buildMessages({ request: `Fix this mistake in the code. It stops the app from starting: ${slip}`, current: html }));
-          const corrected = extractHtml(again.message?.content);
+          if (again.message?.stopped === 'length') throw new Error(RAN_OUT);
+          const corrected = extractHtml(again.message?.content, { local });
           if (!codeProblem(corrected)) html = corrected;
           else log('the correction has a mistake in it too; the first version is kept');
         } catch (e) { log(`the correction did not work out (${e.message}); the first version is kept`); }

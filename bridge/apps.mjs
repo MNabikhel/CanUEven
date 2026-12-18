@@ -112,8 +112,9 @@ export function codeProblem(html) {
   return '';
 }
 
-/** The HTML file out of the model's reply. Throws a sentence a person can act on. */
-export function extractHtml(reply) {
+/** The HTML file out of the model's reply. Throws a sentence a person can act on.
+ *  local: the model runs in LM Studio, whose context length is then worth raising. */
+export function extractHtml(reply, { local = true } = {}) {
   let text = splitReply(reply).answer || String(reply ?? '');             // without a thinking model's notes
   const open = text.search(/```(?:html)?[ \t]*\r?\n/i);                   // inside a code block
   if (open !== -1) {
@@ -131,7 +132,9 @@ export function extractHtml(reply) {
   }
   const opened = (text.match(/<script\b/gi) || []).length, closed = (text.match(/<\/script>/gi) || []).length;
   if (opened !== closed) {
-    throw new Error("The model stopped before the app was finished. Ask for something simpler, or give the model more room: raise its context length in LM Studio.");
+    throw new Error(local
+      ? 'The model stopped before the app was finished. Ask for something simpler, or give the model more room: raise its context length in LM Studio.'
+      : 'The model stopped before the app was finished. Ask for something simpler.');
   }
   if (Buffer.byteLength(text) > MAX_APP) throw new Error('The app the model wrote is too big to keep.');
   return text;

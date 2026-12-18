@@ -33,18 +33,21 @@ const fakeLm = http.createServer((req, res) => {
     const asked = JSON.parse(Buffer.concat(body).toString());
     lm.requests.push(asked);
     const said = asked.messages.at(-1).content;
-    let reply = 'Paris.';
+    let reply = 'Paris.', finish = 'stop';
     if (asked.messages[0].content === BUILDER) {
-      if (/broken/.test(said)) reply = 'Sure! You could use a canvas and move two paddles with the keyboard.';
+      if (/too long/.test(said)) { reply = '<!doctype html><html><body><script>let a = 1;'; finish = 'length'; }   // stopped by the length limit
+      else if (/broken/.test(said)) reply = 'Sure! You could use a canvas and move two paddles with the keyboard.';
       else if (/cut off/.test(said)) reply = '<!doctype html><html><body><script>let a = 1;';
-      else if (/with a slip/.test(said) && !said.startsWith('Here is an app:')) reply = SLIP.replace('<title>Pong</title>', /slip twice/.test(said) ? '<title>Twice</title>' : '<title>Once</title>');
+      else if (/with a slip/.test(said) && !said.startsWith('Here is an app:')) reply = SLIP.replace('<title>Pong</title>', /slip twice/.test(said) ? '<title>Twice</title>' : /cut short/.test(said) ? '<title>Short</title>' : '<title>Once</title>');
       else if (said.startsWith('Here is an app:') && said.includes('<title>Twice</title>')) reply = SLIP;
+      else if (said.startsWith('Here is an app:') && said.includes('<title>Short</title>')) { reply = PONG; finish = 'length'; }   // a correction stopped by the length limit
       else if (said.startsWith('Here is an app:')) reply = `\`\`\`html\n${PONG.replace('<title>Pong</title>', '<title>Faster pong</title>')}\n\`\`\``;
       else reply = `<think>They want pong.</think>Here is your game:\n\n\`\`\`html\n${PONG}\n\`\`\`\n\nEnjoy!`;
     }
     if (!asked.stream) return out(200, { choices: [{ message: { role: 'assistant', content: reply } }] });
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     for (let i = 0; i < reply.length; i += 700) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: reply.slice(i, i + 700) } }] })}\n\n`);
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: finish }] })}\n\n`);
     res.end('data: [DONE]\n\n');
   });
 });
@@ -112,7 +115,11 @@ test("the app is taken out of the model's reply, and a reply that is not an app 
   assert.equal(extractHtml(`Here you go:\n\`\`\`html\n${PONG}\n\`\`\`\nHave fun!`), PONG);
   assert.equal(extractHtml(`<think>hmm</think>\n${PONG}\n\nThat is the game.`), PONG);
   assert.throws(() => extractHtml('You could use a canvas.'), /was not an app/);
-  assert.throws(() => extractHtml('<!doctype html><html><body><script>let a = 1;'), /stopped before the app was finished/);
+  assert.throws(() => extractHtml('<!doctype html><html><body><script>let a = 1;'), /stopped before the app was finished.*context length in LM Studio/);
+  assert.throws(() => extractHtml('<!doctype html><html><body><script>let a = 1;', { local: false }), (e) => {
+    assert.equal(e.message, 'The model stopped before the app was finished. Ask for something simpler.', 'no LM Studio advice for a cloud service');
+    return true;
+  });
   assert.equal(appName(PONG, 'ping pong game'), 'Pong');
   assert.equal(appName('<body><script>1</script></body>', 'ping pong game'), 'Ping pong game');
   const shown = withReporter(PONG);
@@ -233,6 +240,8 @@ test('a build that fails says why, and leaves nothing behind', async () => {
   assert.match(broken.error, /was not an app/);
   const cut = await settled(port, (await post(port, 'apps', { request: 'a cut off app' })).json.id);
   assert.match(cut.error, /stopped before the app was finished/);
+  const long = await settled(port, (await post(port, 'apps', { request: 'an app that is too long' })).json.id);
+  assert.equal(long.error, 'The model ran out of room before the app was finished. Ask for something simpler, or choose a model that thinks less before it answers.');
   assert.equal((await post(port, `apps/${broken.id}/open`)).status, 404, 'nothing to open');
   assert.equal(filesOnDisk().length, count);
   // a change that fails keeps the app as it was
@@ -240,7 +249,7 @@ test('a build that fails says why, and leaves nothing behind', async () => {
   assert.equal(kept.state, 'ready');
   assert.match(kept.error, /was not an app/);
   assert.match(fs.readFileSync(path.join(dataDir, 'apps', `${pong}.html`), 'utf8'), /Faster pong/);
-  for (const id of [broken.id, cut.id]) assert.equal((await post(port, `apps/${id}/delete`)).status, 200);
+  for (const id of [broken.id, cut.id, long.id]) assert.equal((await post(port, `apps/${id}/delete`)).status, 200);
   assert.ok(!(await list(port)).some((a) => a.state === 'failed'));
 });
 
@@ -272,6 +281,14 @@ test('the model corrects a slip in its own code once; if that does not work, the
   assert.equal(lm.requests.length, 2, 'one correction was tried, not more');
   assert.match(codeProblem(fs.readFileSync(path.join(dataDir, 'apps', `${twice.id}.html`), 'utf8')), /function score/, 'the first version is the one kept; its screen reports the error and offers the fix');
   assert.equal((await post(port, `apps/${twice.id}/delete`)).status, 200);
+
+  // a correction cut off by the length limit is not used: the first version is kept
+  lm.requests.length = 0;
+  const short = await settled(port, (await post(port, 'apps', { request: 'a game with a slip, cut short' })).json.id);
+  assert.equal(short.state, 'ready', 'the build is not thrown away');
+  assert.equal(lm.requests.length, 2, 'one correction was tried');
+  assert.match(codeProblem(fs.readFileSync(path.join(dataDir, 'apps', `${short.id}.html`), 'utf8')), /function score/, 'the first version is the one kept');
+  assert.equal((await post(port, `apps/${short.id}/delete`)).status, 200);
   assert.equal(filesOnDisk().length, count);
 });
 

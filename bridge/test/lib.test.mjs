@@ -251,6 +251,23 @@ test('readChatStream follows a streamed reply: thinking first, then the answer',
     { thinking: 'The user asks.', answer: 'Par' }, { thinking: 'The user asks.', answer: 'Paris.' },
   ]);
   assert.equal(cleanReply(message), 'Paris.');
+  assert.equal('stopped' in message, false, 'a reply that ended by itself is not marked as cut off');
+});
+
+test('readChatStream marks a reply cut off by the length limit, and throws an error sent in the middle', async () => {
+  const sse = (obj) => `data: ${JSON.stringify(obj)}\n\n`;
+  async function* body(text) { yield Buffer.from(text); }
+  const cut = await readChatStream(body(sse({ choices: [{ delta: { content: 'The capital of France is' } }] })
+    + sse({ choices: [{ delta: {}, finish_reason: 'length' }] }) + 'data: [DONE]\n\n'));
+  assert.equal(cut.content, 'The capital of France is');
+  assert.equal(cut.stopped, 'length');
+  const ended = await readChatStream(body(sse({ choices: [{ delta: { content: 'Paris.' }, finish_reason: 'stop' }] })));
+  assert.equal('stopped' in ended, false);
+
+  const broken = sse({ choices: [{ delta: { content: 'The cap' } }] }) + sse({ error: { message: 'out of\n memory' } });
+  await assert.rejects(readChatStream(body(broken)), (e) => { assert.equal(e.said, 'out of memory'); return true; });
+  await assert.rejects(readChatStream(body(sse({ error: 'Model crashed' }))), /Model crashed/);
+  await assert.rejects(readChatStream(body(`event: error\ndata: ${JSON.stringify({ message: 'overloaded' })}\n\n`)), /overloaded/);
 });
 
 test('the QR code reads back as exactly the address it was given', async (t) => {

@@ -67,6 +67,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       : 'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.',
     slow: 'The model took too long to answer.',
   };
+  // A reply that broke off. When the server said why (an error sent in the stream), say that too.
+  const brokeOff = (e) => `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`;
 
   /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself. */
   async function call(target, init = {}, timeoutMs = 5000, cancel = null, plain = false) {
@@ -185,10 +187,15 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     if (!r.ok) throw new Error(await problem(r));
     const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
     try {
-      const message = streamed ? await readChatStream(r.body, onProgress) : (await r.json()).choices?.[0]?.message;
+      let message;
+      if (streamed) message = await readChatStream(r.body, onProgress);
+      else {
+        const choice = (await r.json()).choices?.[0];
+        message = choice?.finish_reason === 'length' && choice.message ? { ...choice.message, stopped: 'length' } : choice?.message;
+      }
       return { message, model: id };
     } catch (e) {
-      throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : `${cloud ? name : 'The model server'} stopped in the middle of its reply.`);
+      throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : brokeOff(e));
     }
   }
 
@@ -254,10 +261,13 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (!r.ok) throw new Error(await problem(r));
       let got;
       try {
-        got = (r.headers.get('content-type') || '').includes('text/event-stream')
-          ? await readChatStream(r.body, show) : (await r.json()).choices?.[0]?.message ?? {};
+        if ((r.headers.get('content-type') || '').includes('text/event-stream')) got = await readChatStream(r.body, show);
+        else {
+          const choice = (await r.json()).choices?.[0];
+          got = { ...(choice?.message ?? {}), ...(choice?.finish_reason === 'length' ? { stopped: 'length' } : {}) };
+        }
       } catch (e) {
-        throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : 'The model server stopped in the middle of its reply.');
+        throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : brokeOff(e));
       }
       const said = splitReply(got.content ?? '', got.reasoning_content ?? '');
       thought = [thought, said.thinking].filter(Boolean).join('\n');
@@ -269,7 +279,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (!mayLookUp && (asked.length || writtenToolCall(said.answer))) throw new Error(TOO_MANY_LOOKUPS);
       if (!asked.length) {
         if (writtenToolCall(said.answer)) throw new Error(WROTE_IT_OUT);
-        return { message: { content: said.answer, reasoning_content: thought }, model: id, tools: { used, failed: [] } };
+        return { message: { content: said.answer, reasoning_content: thought, ...(got.stopped ? { stopped: got.stopped } : {}) }, model: id, tools: { used, failed: [] } };
       }
       const now = asked.slice(0, MOST_LOOKUPS - used.length).map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
       messages.push({ role: 'assistant', content: written ? '' : said.answer,
@@ -512,7 +522,9 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     } catch (e) { throw explain(e, cancel, deadline); }
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
     if (reply.stop_reason === 'refusal') return { message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };
-    return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking') }, model: reply.model || id };
+    // max_tokens: the answer was cut off by the length limit, marked the way the other services' are
+    const stopped = reply.stop_reason === 'max_tokens' ? { stopped: 'length' } : {};
+    return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking'), ...stopped }, model: reply.model || id };
   }
 
   return { name, cloud: true, model, ask, load: async () => id, list: async () => [], choices };

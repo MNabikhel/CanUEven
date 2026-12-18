@@ -287,7 +287,13 @@ test('Anthropic: the question goes out through the official SDK with the key, an
 
   claude.blocks = []; claude.stop = 'refusal';
   assert.equal((await ask(b.port, 'something it will not answer')).json.reply, '(Claude declined to answer that.)');
+  // an answer cut off by the length limit is shown as unfinished
+  claude.blocks = [{ type: 'text', text: 'The capital of France is' }]; claude.stop = 'max_tokens';
+  assert.equal((await ask(b.port, 'capital of France, at length?')).json.reply, 'The capital of France is...');
+  const cut = await claudeHere().ask({ system: 's', history: [{ role: 'user', content: 'hi' }], onProgress: () => {} });
+  assert.equal(cut.message.stopped, 'length', 'streamed too');
   claude.blocks = [{ type: 'text', text: 'Fine.' }]; claude.stop = 'end_turn';
+  assert.equal('stopped' in (await claudeHere().ask({ system: 's', history: [{ role: 'user', content: 'hi' }] })).message, false);
 
   // a model that rejects the extra settings is asked again without them
   claude.rejectExtras = true;

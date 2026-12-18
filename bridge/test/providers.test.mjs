@@ -21,6 +21,8 @@ function reset(more = {}) {
     old: false,                      // an LM Studio from before its own chat address existed
     own: 4096,                       // the context LM Studio picks when the request names none
     job: null, catalogue: ['google/gemma-4-e4b'],
+    finish: '',                      // the finish_reason of an answer ('length': cut off by the length limit)
+    events: null,                    // server-sent events to answer a streamed question with
   }, more);
 }
 reset();
@@ -75,7 +77,11 @@ const server = http.createServer((req, res) => {
     if (m && !m.loaded_instances.length) { await sleep(lm.loadMs); loadNow(m, lm.own); lm.loadDoneAt = Date.now(); }
     if (asked.messages.at(-1).content === 'Hi' && asked.max_tokens === 1) return json({ choices: [{ message: { role: 'assistant', content: '' } }] });
     if (lm.fail > 0) { lm.fail--; res.writeHead(500, { 'Content-Type': 'text/html' }); return res.end(PAGE); }
-    json({ choices: [{ message: { role: 'assistant', content: 'Paris.' } }] });
+    if (asked.stream && lm.events) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      return res.end(lm.events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
+    }
+    json({ choices: [{ message: { role: 'assistant', content: 'Paris.' }, ...(lm.finish ? { finish_reason: lm.finish } : {}) }] });
   });
 });
 const port = await new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
@@ -111,6 +117,35 @@ test("an error page from the model server is reported in words, without its mark
     return true;
   });
   assert.equal(sent('/v1/chat/completions').length, 2, 'tried twice, not more');
+});
+
+test('an answer cut off by the length limit is marked as cut off, streamed or not', async () => {
+  reset({ finish: 'length' });
+  assert.equal((await provider().ask(question)).message.stopped, 'length');
+  reset({ finish: 'stop' });
+  assert.equal('stopped' in (await provider().ask(question)).message, false);
+  reset({ events: [{ choices: [{ delta: { content: 'The capital of France is' } }] }, { choices: [{ delta: {}, finish_reason: 'length' }] }] });
+  const { message } = await provider().ask({ ...question, onProgress: () => {} });
+  assert.equal(message.content, 'The capital of France is');
+  assert.equal(message.stopped, 'length');
+});
+
+test('an error the model server sends in the middle of its reply is reported, not shown as the answer', async () => {
+  reset({ events: [{ choices: [{ delta: { content: 'The cap' } }] }, { error: { message: 'out of memory' } }] });
+  await assert.rejects(provider().ask({ ...question, onProgress: () => {} }), /^Error: The model server stopped in the middle of its reply: out of memory$/);
+});
+
+test('with Work IQ through its program, a cut-off answer is marked and an error in the middle is reported', async () => {
+  const lookUp = { offered: async () => [], call: async () => '' };      // offers no look-ups: the model answers by itself
+  const viaProgram = { ...question, workIq: { via: 'program' }, lookUp };
+  reset({ finish: 'length' });
+  assert.equal((await provider().ask(viaProgram)).message.stopped, 'length');
+  reset({ finish: 'stop' });
+  assert.equal('stopped' in (await provider().ask(viaProgram)).message, false);
+  reset({ events: [{ choices: [{ delta: { content: 'The capital of France is' } }] }, { choices: [{ delta: {}, finish_reason: 'length' }] }] });
+  assert.equal((await provider().ask({ ...viaProgram, onProgress: () => {} })).message.stopped, 'length');
+  reset({ events: [{ choices: [{ delta: { content: 'The cap' } }] }, { error: { message: 'out of memory' } }] });
+  await assert.rejects(provider().ask({ ...viaProgram, onProgress: () => {} }), /^Error: The model server stopped in the middle of its reply: out of memory$/);
 });
 
 // ---- loading with enough room -------------------------------------------------------------
