@@ -1,0 +1,255 @@
+// The page the Even app shows on the phone, and that draws on the glasses (app.html), runs
+// here with the real Even SDK and a stand-in for the Even app. Glasses and the Even app
+// itself can't be used in these checks: what the stand-in answers is what the SDK expects
+// from the Even app as of the SDK version installed. Each scenario runs in a process of its
+// own, because the SDK replaces the timers of the page it runs in and the page keeps
+// repeating ones going: the process is ended when the scenario is done.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const appFile = path.join(here, '..', 'app.html');
+const sdkFile = path.join(here, '..', 'node_modules', '@evenrealities', 'even_hub_sdk', 'dist', 'index.js');
+const html = fs.readFileSync(appFile, 'utf8');
+
+/** One change to the page's script; a check that no longer finds its place fails instead of testing something else. */
+function replaceOnce(src, from, to) {
+  const found = src.split(from).length - 1;
+  assert.equal(found, 1, `app.html should hold ${JSON.stringify(from)} exactly once, found ${found} times: update test/app.test.mjs`);
+  return src.replace(from, () => to);
+}
+
+function pageScript() {
+  const scripts = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
+  let src = scripts[0][1];
+  src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
+  // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
+  src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
+  return src;
+}
+
+// The stand-in for the phone: a page with the few elements app.html uses, the Even app's
+// side of the SDK's bridge (window.flutter_inappwebview), and the computer's answers (fetch).
+const RUNNER = String.raw`
+const opts = JSON.parse(process.argv[2]);
+const nativeSetTimeout = setTimeout;                       // before the SDK replaces it
+const wait = (ms) => new Promise((r) => nativeSetTimeout(r, ms));
+const record = { calls: [], fetches: [], elements: {}, errors: [] };
+process.on('unhandledRejection', (e) => record.errors.push(String(e?.stack || e)));
+
+globalThis.window = globalThis;
+globalThis.testListenMs = opts.listenMs ?? 30000;
+const els = record.elements;
+globalThis.document = {
+  readyState: 'complete', title: '', addEventListener() {},
+  getElementById: (id) => (els[id] ??= { textContent: '', className: '', hidden: false }),
+};
+const handlers = {};
+window.addEventListener = (name, f) => { (handlers[name] ??= []).push(f); };
+window.removeEventListener = (name, f) => { handlers[name] = (handlers[name] || []).filter((g) => g !== f); };
+window.dispatchEvent = (e) => { for (const f of handlers[e.type] || []) f(e); return true; };
+window.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
+if (opts.evenApp) {
+  window.flutter_inappwebview = {
+    callHandler: async (name, raw) => {
+      const msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      record.calls.push({ method: msg.method, data: msg.data });
+      if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
+      return true;
+    },
+  };
+}
+const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+globalThis.fetch = async (route, init = {}) => {
+  route = String(route);
+  const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
+  record.fetches.push({ route, method: init.method || 'GET', body });
+  if (route === 'health') return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
+  if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.' });
+  return new Response('{}', { status: 404 });
+};
+const log = console.log;
+console.log = () => {};                                    // the page's and the SDK's own notes
+
+const evenApp = (type, jsonData) => window._listenEvenAppMessage({ type: 'listen_even_app_data', method: 'evenHubEvent', data: { type, jsonData } });
+const page = {
+  calls: (method) => record.calls.filter((c) => c.method === method),
+  drawn: () => record.calls.filter((c) => c.method === 'textContainerUpgrade').map((c) => c.data.content),
+  asked: () => record.fetches.filter((f) => f.route.startsWith('ask-audio')),
+  tap: () => evenApp('sysEvent', {}),                     // a click: the Even app may leave eventType out
+  doubleTap: () => evenApp('sysEvent', { eventType: 3 }),
+  systemExit: () => evenApp('sysEvent', { eventType: 7 }),
+  audio: (bytes) => evenApp('audioEvent', { audioPcm: bytes }),
+  wait,
+  async until(what, ok) {
+    for (let i = 0; i < 300; i++) { if (ok()) return; await wait(10); }
+    throw new Error('the page did not get to: ' + what);
+  },
+};
+let failed = null;
+try {
+  await import(opts.pageUrl);                              // returns when the page has started
+  await (0, eval)('(' + opts.steps + ')')(page);
+} catch (e) { failed = String(e?.stack || e); }
+console.log = log;
+// end only when the line is out: on some systems a pipe takes the text later
+process.stdout.write('RESULT ' + JSON.stringify({ ...record, failed }) + '\n', () => process.exit(0));
+`;
+
+let dir, pageUrl, runner;
+before(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-app-test-'));
+  const pageFile = path.join(dir, 'page.mjs');
+  fs.writeFileSync(pageFile, pageScript());
+  pageUrl = pathToFileURL(pageFile).href;
+  runner = path.join(dir, 'runner.mjs');
+  fs.writeFileSync(runner, RUNNER);
+});
+after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+/** Runs the page with the stand-ins, then `steps(page)`; answers what the page did. */
+function runPage({ evenApp = true, steps = async () => {}, ...more } = {}) {
+  const opts = JSON.stringify({ evenApp, steps: steps.toString(), pageUrl, ...more });
+  return new Promise((resolve, reject) => {
+    execFile(process.execPath, [runner, opts], { timeout: 15000 }, (err, stdout, stderr) => {
+      const line = stdout.split('\n').find((l) => l.startsWith('RESULT '));
+      if (!line) return reject(new Error(`the page did not finish: ${err?.message || ''}\n${stderr}`));
+      const result = JSON.parse(line.slice(7));
+      if (result.failed) return reject(new Error(`${result.failed}\nDrawn on the glasses: ${JSON.stringify(result.calls.filter((c) => c.method === 'textContainerUpgrade').map((c) => c.data.content))}`));
+      assert.deepEqual(result.errors, [], 'the page had no errors nobody caught');
+      resolve(result);
+    });
+  });
+}
+const drawn = (r) => r.calls.filter((c) => c.method === 'textContainerUpgrade').map((c) => c.data.content);
+const mic = (r) => r.calls.filter((c) => c.method === 'audioControl').map((c) => c.data.isOpen);
+
+test('every name the page takes from the SDK is in the installed SDK', async () => {
+  const names = html.match(/import \{([^}]*)\} from '\.\/sdk\.js'/)?.[1].split(',').map((s) => s.trim()).filter(Boolean);
+  assert.ok(names?.length, 'app.html imports from ./sdk.js');
+  // the SDK expects a page around it, and keeps its own timers going: a process of its own
+  const load = `globalThis.window = globalThis; globalThis.document = { readyState: 'complete', addEventListener() {} };
+    window.addEventListener = () => {}; const log = console.log; console.log = () => {};
+    const sdk = await import(${JSON.stringify(pathToFileURL(sdkFile).href)}); log(JSON.stringify(Object.keys(sdk))); process.exit(0);`;
+  const exported = await new Promise((resolve, reject) => execFile(process.execPath, ['--input-type=module', '-e', load], { timeout: 15000 },
+    (err, stdout, stderr) => (err ? reject(new Error(`the SDK did not load: ${stderr}`)) : resolve(JSON.parse(stdout)))));
+  for (const name of names) assert.ok(exported.includes(name), `the installed SDK no longer has ${name}, which app.html uses`);
+});
+
+test('glasses: the page starts and says it is ready', async () => {
+  const r = await runPage();
+  assert.equal(r.calls[0]?.method, 'createStartUpPageContainer', 'the page is put on the glasses first');
+  assert.deepEqual(drawn(r), ['Local AI ready.\nTap to talk.']);
+  assert.equal(r.elements['c-glasses'].textContent, 'Glasses: connected');
+  assert.notEqual(r.elements['talk-row']?.hidden, true, 'the Talk button stays');
+});
+
+test('glasses: tap, speak, tap sends what was heard once and shows the answer, with the microphone on and then off', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3, 4]);
+      page.audio([5, 6, 7, 8, 9, 10]);
+      await page.wait(20);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  const asked = r.fetches.filter((f) => f.route.startsWith('ask-audio'));
+  assert.equal(asked.length, 1, 'one question');
+  assert.equal(asked[0].method, 'POST');
+  assert.deepEqual(asked[0].body, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'the sound as it came from the glasses');
+  assert.deepEqual(mic(r), [true, false]);
+  assert.deepEqual(drawn(r).slice(1), ['Listening...\nTap to send.', 'Thinking...', 'Q: what is two plus two\n\nFour.']);
+});
+
+test('glasses: the microphone goes off and the question is sent by itself when the time is up', async () => {
+  const r = await runPage({
+    listenMs: 150,
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      await page.until('the answer, without a second tap', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
+  assert.deepEqual(mic(r), [true, false]);
+});
+
+test('glasses: a question sent with a tap before the time is up is not sent again when the time is up', async () => {
+  const r = await runPage({
+    listenMs: 1000,
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+      await page.wait(1300);                                // past the time the microphone may stay on
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'one question');
+  assert.deepEqual(mic(r), [true, false], 'the microphone is not turned on again by itself');
+});
+
+test('glasses: a double tap asks the system to close the app and turns the microphone off', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.doubleTap();
+      await page.until('asked to close', () => page.calls('shutDownPageContainer').length > 0);
+    },
+  });
+  const shut = r.calls.filter((c) => c.method === 'shutDownPageContainer');
+  assert.equal(shut.length, 1);
+  assert.equal(shut[0].data.exitMode, 1, "the system's own question whether to leave");
+  assert.equal(mic(r).at(-1), false, 'the microphone ends off');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0, 'nothing is sent');
+});
+
+test('glasses: when the system closes the app, the microphone is turned off', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.systemExit();
+      await page.until('microphone off', () => page.calls('audioControl').length === 2);
+    },
+  });
+  assert.deepEqual(mic(r), [true, false]);
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+});
+
+test('glasses: a long answer is cut to what the glasses take (999 bytes)', async () => {
+  const reply = 'é'.repeat(800);                                // 1,600 bytes
+  const r = await runPage({
+    reply,
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('éé')));
+    },
+  });
+  const answer = drawn(r).at(-1);
+  assert.ok(Buffer.byteLength(answer) <= 999, `drawn ${Buffer.byteLength(answer)} bytes`);
+  assert.ok(answer.startsWith('Q: what is two plus two\n\né') && answer.endsWith('...'), 'the start of the answer, and a sign that there is more');
+  assert.ok(!answer.includes('\ufffd'), 'no character cut in half');
+});
+
+test('an ordinary browser (no Even app): no Talk button, and the answer box says it shows what the glasses would', async () => {
+  const r = await runPage({ evenApp: false });
+  assert.equal(r.elements['talk-row'].hidden, true);
+  assert.equal(r.elements.hint.textContent, 'The answer appears here, as it would on the glasses:');
+  assert.equal(r.elements.lens.textContent, 'Local AI ready.');
+  assert.equal(r.calls.length, 0);
+});
