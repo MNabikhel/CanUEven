@@ -45,6 +45,7 @@ process.on('unhandledRejection', (e) => record.errors.push(String(e?.stack || e)
 
 globalThis.window = globalThis;
 globalThis.testListenMs = opts.listenMs ?? 30000;
+if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
 const els = record.elements;
 globalThis.document = {
   readyState: 'complete', title: '', addEventListener() {},
@@ -61,6 +62,8 @@ if (opts.evenApp) {
       const msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
       record.calls.push({ method: msg.method, data: msg.data });
       if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
+      // the microphone takes a moment to start on the glasses
+      if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micDelayMs) await wait(opts.micDelayMs);
       return true;
     },
   };
@@ -70,7 +73,12 @@ globalThis.fetch = async (route, init = {}) => {
   route = String(route);
   const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
   record.fetches.push({ route, method: init.method || 'GET', body });
-  if (route === 'health') return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
+  if (route === 'health') {
+    if (opts.healthDelayMs) await wait(opts.healthDelayMs);  // the first answer can take seconds (the speech model loads)
+    if (opts.healthBroken) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
+    return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
+  }
+  if (opts.askDelayMs) await wait(opts.askDelayMs);
   if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.' });
   return new Response('{}', { status: 404 });
 };
@@ -85,6 +93,8 @@ const page = {
   tap: () => evenApp('sysEvent', {}),                     // a click: the Even app may leave eventType out
   doubleTap: () => evenApp('sysEvent', { eventType: 3 }),
   systemExit: () => evenApp('sysEvent', { eventType: 7 }),
+  foregroundEnter: () => evenApp('sysEvent', { eventType: 4 }),
+  foregroundExit: () => evenApp('sysEvent', { eventType: 5 }),
   audio: (bytes) => evenApp('audioEvent', { audioPcm: bytes }),
   wait,
   async until(what, ok) {
@@ -94,8 +104,10 @@ const page = {
 };
 let failed = null;
 try {
-  await import(opts.pageUrl);                              // returns when the page has started
+  const started = import(opts.pageUrl);                    // returns when the page has started
+  if (!opts.whileStarting) await started;                  // or the steps begin while it is still starting
   await (0, eval)('(' + opts.steps + ')')(page);
+  await started;
 } catch (e) { failed = String(e?.stack || e); }
 console.log = log;
 // end only when the line is out: on some systems a pipe takes the text later
@@ -150,6 +162,31 @@ test('glasses: the page starts and says it is ready', async () => {
   assert.notEqual(r.elements['talk-row']?.hidden, true, 'the Talk button stays');
 });
 
+test('glasses: a tap before the computer has first answered is not covered by the start-up text', async () => {
+  const r = await runPage({
+    healthDelayMs: 400, whileStarting: true,
+    steps: async (page) => {
+      await page.until('the page on the glasses', () => page.calls('createStartUpPageContainer').length > 0);
+      await page.wait(30);
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      await page.wait(500);                                 // past the first answer from the computer
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.deepEqual(drawn(r), ['Listening...\nTap to send.', 'Thinking...', 'Q: what is two plus two\n\nFour.'], 'no "Tap to talk" while listening');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'the second tap sends');
+  assert.deepEqual(mic(r), [true, false]);
+  assert.equal(r.elements.st.textContent, 'answered');
+});
+
+test('glasses: when the computer is not ready, the page says so', async () => {
+  const r = await runPage({ healthBroken: true });
+  assert.deepEqual(drawn(r), ['Not ready: LM Studio is not running.']);
+});
+
 test('glasses: tap, speak, tap sends what was heard once and shows the answer, with the microphone on and then off', async () => {
   const r = await runPage({
     steps: async (page) => {
@@ -200,6 +237,40 @@ test('glasses: a question sent with a tap before the time is up is not sent agai
   assert.deepEqual(mic(r), [true, false], 'the microphone is not turned on again by itself');
 });
 
+test('glasses: taps while the microphone is starting are ignored, and it never turns on by itself later', async () => {
+  const r = await runPage({
+    micDelayMs: 100, listenMs: 300,
+    steps: async (page) => {
+      page.tap();
+      await page.wait(20);
+      page.tap();                                           // while the microphone is still starting
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+      await page.wait(600);                                 // well past the time the microphone may stay on
+    },
+  });
+  assert.deepEqual(mic(r), [true, false], 'the microphone was turned on once, and not again without a tap');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'one question');
+});
+
+test('glasses: a double tap while the microphone is starting leaves it off', async () => {
+  const r = await runPage({
+    micDelayMs: 100,
+    steps: async (page) => {
+      page.tap();
+      await page.wait(20);
+      page.doubleTap();
+      await page.until('asked to close', () => page.calls('shutDownPageContainer').length > 0);
+      await page.wait(200);                                 // the start has answered by now
+    },
+  });
+  assert.equal(mic(r)[0], true);
+  assert.equal(mic(r).at(-1), false, 'the microphone ends off');
+  assert.ok(!drawn(r).some((t) => t.startsWith('Listening')), 'the glasses never say they are listening');
+});
+
 test('glasses: a double tap asks the system to close the app and turns the microphone off', async () => {
   const r = await runPage({
     steps: async (page) => {
@@ -216,6 +287,55 @@ test('glasses: a double tap asks the system to close the app and turns the micro
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0, 'nothing is sent');
 });
 
+test('glasses: after a double tap that stops a recording, the glasses say what the next tap does before the system asks to leave', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      page.doubleTap();
+      await page.until('asked to close', () => page.calls('shutDownPageContainer').length > 0);
+      await page.wait(50);
+      page.tap();                                           // the person stayed: this starts a new recording
+      await page.until('listening again', () => page.drawn().filter((t) => t.startsWith('Listening')).length === 2);
+      page.audio([7, 8]);
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  const order = r.calls.filter((c) => c.method === 'textContainerUpgrade' || c.method === 'shutDownPageContainer')
+    .map((c) => (c.method === 'shutDownPageContainer' ? 'exit?' : c.data.content));
+  assert.deepEqual(order.slice(1, 4), ['Listening...\nTap to send.', 'Recording stopped.\nTap to talk.', 'exit?'], 'drawn before the question, nothing drawn over it');
+  const asked = r.fetches.filter((f) => f.route.startsWith('ask-audio'));
+  assert.equal(asked.length, 1);
+  assert.deepEqual(asked[0].body, [7, 8], 'only the new recording is sent');
+  assert.deepEqual(mic(r), [true, false, true, false]);
+});
+
+test('simulator: a double tap while an answer is on its way keeps the "closed" screen, and a tap opens the app again', async () => {
+  const r = await runPage({
+    simulator: true, askDelayMs: 200,
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      page.tap();
+      await page.until('thinking', () => page.drawn().includes('Thinking...'));
+      page.doubleTap();
+      await page.until('closed', () => page.drawn().some((t) => t.startsWith('Closed with a double tap')));
+      await page.wait(400);                                 // the answer has arrived by now
+      page.tap();
+      await page.until('open again', () => page.drawn().at(-1) === 'Local AI ready.\nTap to talk.');
+      page.tap();
+      await page.until('listening again', () => page.drawn().filter((t) => t.startsWith('Listening')).length === 2);
+    },
+  });
+  const shown = drawn(r);
+  const closedAt = shown.findIndex((t) => t.startsWith('Closed with a double tap'));
+  assert.deepEqual(shown.slice(closedAt + 1), ['Local AI ready.\nTap to talk.', 'Listening...\nTap to send.'], 'the answer is not drawn over the "closed" screen');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
+});
+
 test('glasses: when the system closes the app, the microphone is turned off', async () => {
   const r = await runPage({
     steps: async (page) => {
@@ -227,6 +347,39 @@ test('glasses: when the system closes the app, the microphone is turned off', as
   });
   assert.deepEqual(mic(r), [true, false]);
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+});
+
+test('glasses: leaving the app stops the recording and throws it away; coming back says what the next tap does', async () => {
+  const r = await runPage({
+    listenMs: 200,
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.audio([1, 2, 3]);
+      page.foregroundExit();
+      page.audio([4, 5, 6]);                                // heard in the background
+      await page.wait(400);                                 // past the time the microphone may stay on
+      page.foregroundEnter();
+      await page.until('back', () => page.drawn().length === 3);
+      page.tap();
+      await page.until('listening again', () => page.drawn().filter((t) => t.startsWith('Listening')).length === 2);
+    },
+  });
+  assert.deepEqual(mic(r), [true, false, true]);
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0, 'nothing is sent');
+  assert.deepEqual(drawn(r).slice(1), ['Listening...\nTap to send.', 'Recording stopped.\nTap to talk.', 'Listening...\nTap to send.']);
+});
+
+test('glasses: leaving and coming back with no recording on changes nothing', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.foregroundExit();
+      page.foregroundEnter();
+      await page.wait(100);
+    },
+  });
+  assert.deepEqual(drawn(r), ['Local AI ready.\nTap to talk.']);
+  assert.deepEqual(mic(r), []);
 });
 
 test('glasses: a long answer is cut to what the glasses take (999 bytes)', async () => {

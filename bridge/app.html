@@ -152,9 +152,10 @@ async function show(content) {
 const LIVE_GAP_MS = 500;
 let liveText = null, liveLoop = null;
 function showLive(content) {
+  if (closed) return;                      // the simulator's "closed" screen stays until a tap opens the app again
   liveText = content;
   liveLoop ??= (async () => {
-    while (liveText !== null) { const c = liveText; liveText = null; await show(c); await sleep(LIVE_GAP_MS); }
+    while (liveText !== null) { const c = liveText; liveText = null; if (!closed) await show(c); await sleep(LIVE_GAP_MS); }
     liveLoop = null;
   })();
 }
@@ -188,22 +189,48 @@ async function ask(route, init, question = '') {
 const MAX_LISTEN_MS = 30000;               // the microphone never stays on longer than this
 const MAX_AUDIO_BYTES = 32000 * 30;        // 16 kHz, 16-bit, mono
 let listening = false, busy = false, chunks = [], bytes = 0, listenTimer = null;
+// The microphone takes a moment to start. Taps in that moment are ignored, and a stop in that
+// moment (a double tap, the app closing or leaving the foreground) calls the start off.
+let starting = false, micGen = 0;
+let touched = false;                       // the person has tapped or asked since the page opened
 
 async function stopMic() {
+  micGen++;
   clearTimeout(listenTimer);
   listening = false;
   if (glasses) await bridge.audioControl(false).catch(() => false);
 }
 
+// Stops the microphone and throws away what it heard. Answers whether a recording was on.
+async function dropRecording() {
+  const was = listening || starting;
+  await stopMic();
+  chunks = []; bytes = 0;
+  return was;
+}
+
+// When the time is up, what is being recorded is sent. It never starts a recording: a timer
+// left over from an earlier recording must not turn the microphone on by itself.
+const timeUp = () => { if (listening && !busy) toggle(); };
+
 async function toggle() {
-  if (busy) return;
+  touched = true;
+  if (busy || starting) return;
   if (!glasses) return st('Voice needs the glasses or the simulator. Type a question instead.');
   if (!listening) {
     chunks = []; bytes = 0;
-    const on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
+    const gen = micGen;
+    starting = true;
+    let on;
+    try { on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false); } finally { starting = false; }
+    if (gen !== micGen) {                  // stopped while it was starting: it stays off
+      if (on) await bridge.audioControl(false).catch(() => false);
+      return;
+    }
     if (!on) { await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again."); return st('microphone did not start'); }
     listening = true;
-    listenTimer = setTimeout(toggle, MAX_LISTEN_MS);
+    clearTimeout(listenTimer);
+    listenTimer = setTimeout(timeUp, MAX_LISTEN_MS);
     st('listening'); await show('Listening...\nTap to send.');
     return;
   }
@@ -214,20 +241,23 @@ async function toggle() {
   st(`sending ${(bytes / 32000).toFixed(1)} s of audio`); await show('Thinking...');
   try {
     const r = await ask('ask-audio', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
-    await show(r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`);
+    // in the simulator, after a double tap, the "closed" screen stays until a tap opens the app again
+    if (!closed) await show(r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`);
     st('answered');
-  } catch (e) { await show(`${e.message}\nTap to try again.`); st('error: ' + e.message); }
+  } catch (e) { if (!closed) await show(`${e.message}\nTap to try again.`); st('error: ' + e.message); }
   busy = false;
 }
 
 async function askText(text) {
+  touched = true;
   text = String(text || '').trim();
   if (!text || busy) return;
   busy = true; st('asking'); await show('Thinking...');
   try {
     const r = await ask('ask-text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }, text);
-    await show(`Q: ${text}\n\n${r.reply}`); st('answered');
-  } catch (e) { await show(e.message); st('error: ' + e.message); }
+    if (!closed) await show(`Q: ${text}\n\n${r.reply}`);
+    st('answered');
+  } catch (e) { if (!closed) await show(e.message); st('error: ' + e.message); }
   busy = false;
 }
 
@@ -239,8 +269,12 @@ async function askText(text) {
 const inSimulator = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
 let closed = false;
 async function exitApp() {
-  await stopMic();
+  touched = true;
+  const was = await dropRecording();
   if (!glasses) return;
+  // Said before the system asks "exit?", and not drawn over that question: if the person
+  // stays, the glasses say what the next tap does instead of still saying "Listening...".
+  if (was) await show('Recording stopped.\nTap to talk.');
   const r = await bridge.shutDownPageContainer(1).catch(() => false);     // 1 = the system's own exit dialog
   console.log('[app] double tap: asked to leave', r);
   if (!inSimulator) return;
@@ -292,6 +326,7 @@ else {
   setInterval(() => { if (!health?.ok && !busy) checkHealth(); }, 9000);   // e.g. LM Studio was started after this page opened
 }
 
+let dropped = false;                       // a recording was thrown away while the app was in the background
 if (glasses) {
   bridge.onEvenHubEvent((ev) => {
     if (ev.audioEvent) {
@@ -307,19 +342,32 @@ if (glasses) {
     const type = e.eventType ?? OsEventTypeList.CLICK_EVENT;
     if (type === OsEventTypeList.CLICK_EVENT) { if (closed) openAgain(); else toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) exitApp();
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) stopMic();
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) dropRecording();
+    // Away from the app (the phone locked, another app on the glasses), the page keeps running:
+    // a recording is stopped and thrown away rather than sent when the time is up.
+    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (listening || starting) { dropped = true; dropRecording(); } }
+    else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
+      const say = dropped && !listening && !starting && !busy;
+      dropped = false;
+      if (say) show('Recording stopped.\nTap to talk.');
+    }
   });
 }
 
 const h = await healthCheck;
+// A tap while the first answer from the computer was on its way already changed the display
+// (for example to "Listening..."): the start-up text is not drawn over it.
+const quiet = touched || listening || busy;
 if (h?.ok && h.workIq?.needsEncryption) {
   // Work IQ is on and this connection is not encrypted: the computer will not answer over it
   const why = 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.';
-  await show(why); st('not ready: ' + why);
-} else if (h?.ok) { await show(glasses ? `${readyText()}\nTap to talk.` : readyText()); st('ready'); }
+  if (!quiet) await show(why);
+  st('not ready: ' + why);
+} else if (h?.ok) { if (!quiet) await show(glasses ? `${readyText()}\nTap to talk.` : readyText()); st('ready'); }
 else {
   const why = !h ? "Can't reach the computer." : !h.llm.ok ? h.llm.error : h.stt.error;
-  await show(`Not ready: ${why}`); st('not ready: ' + why);
+  if (!quiet) await show(`Not ready: ${why}`);
+  st('not ready: ' + why);
 }
 </script>
 </body>
