@@ -62,7 +62,9 @@ function writeJson(file, value) {
  *  could point outside the folder, or that Windows would read differently, is refused. */
 export function safePath(p) {
   const bad = typeof p !== 'string' || !p || p.length > 300 || /[\\\0:*?"<>|]/.test(p) || p.startsWith('/')
-    || p.split('/').some((part) => !part || part === '.' || part === '..' || /[. ]$/.test(part));
+    || p.split('/').some((part) => !part || part === '.' || part === '..' || /[. ]$/.test(part)
+      // Windows treats these names as devices, not files, even with an ending ("nul.txt")
+      || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i.test(part));
   if (bad) throw new Error(`The new version holds a file name that is not safe to use (${JSON.stringify(String(p).slice(0, 80))}), so it was not used.`);
   return p;
 }
@@ -180,9 +182,12 @@ async function fetchAndKeep({ current, localDir, source, dir, next }) {
   const { files: inArchive, commit: sha } = readTar(tar);
   if (!sha) throw new Error('The download does not say which version it is, so it was not used.');
   const wanted = new Map();
+  const seen = new Set();                                                 // names in small letters: Mac and Windows disks see no difference
   for (const { path: withTop, data, exec } of inArchive) {
     const p = safePath(withTop.split('/').slice(1).join('/'));             // without the archive's own top folder
     if (isProtected(p)) throw new Error(`The new version wants to replace "${p}", which belongs to this computer, so it was not used.`);
+    if (seen.has(p.toLowerCase())) throw new Error(`The new version holds two files whose names differ only in capital letters ("${p}"). Windows and Mac computers cannot keep both, so it was not used.`);
+    seen.add(p.toLowerCase());
     wanted.set(p, { data, exec });
   }
   if (!wanted.has('bridge/package.json') || !wanted.has('bridge/app/launch.mjs') || !wanted.has('bridge/server.mjs')) throw new Error('What arrived is not a version of CanUEven, so it was not used.');
@@ -366,9 +371,12 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   // 2. what changes: files with other content, and files the version before had that this one drops
   const changed = ready.files.filter((f) => sha256OfFile(live(f.path)) !== f.sha256);
   const now = new Set(ready.files.map((f) => f.path));
+  // A file renamed only in its capitals ("Foo.mjs" -> "foo.mjs") is the same file on Mac and
+  // Windows disks, so removing the old name would remove the new file. It is never removed.
+  const nowLower = new Set([...now].map((p) => p.toLowerCase()));
   const before = readJson(path.join(localDir, 'installed.json'));           // left by the update before this one, if there was one
   const dropped = (Array.isArray(before?.files) ? before.files : []).filter((p) => {
-    try { return !now.has(safePath(p)) && !isProtected(p) && fs.existsSync(live(p)); } catch { return false; }
+    try { return !now.has(safePath(p)) && !nowLower.has(p.toLowerCase()) && !isProtected(p) && fs.existsSync(live(p)); } catch { return false; }
   });
 
   // 3. keep what is about to be replaced, then replace it

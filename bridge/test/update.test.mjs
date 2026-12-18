@@ -139,8 +139,8 @@ test('version numbers: only plain ones count, and they are compared as numbers',
 });
 
 test('a file name that could leave the folder, or that Windows reads differently, is refused', () => {
-  for (const p of ['bridge/server.mjs', 'README.md', 'docs/work-iq.md', 'bridge/test/fixtures/fake-electron/install.js']) assert.equal(safePath(p), p);
-  for (const p of ['../outside.txt', 'bridge/../../x', '/etc/passwd', 'C:/Windows/x', 'bridge\\server.mjs', 'bridge//x', 'bridge/./x', 'bridge/x.', 'bridge/x ', 'a:b', '', 'x\0y', 'x'.repeat(301), null]) {
+  for (const p of ['bridge/server.mjs', 'README.md', 'docs/work-iq.md', 'bridge/test/fixtures/fake-electron/install.js', 'bridge/console.mjs', 'bridge/null.js']) assert.equal(safePath(p), p);
+  for (const p of ['bridge/nul', 'bridge/CON.js', 'aux', 'bridge/com1.txt', 'LPT9', '../outside.txt', 'bridge/../../x', '/etc/passwd', 'C:/Windows/x', 'bridge\\server.mjs', 'bridge//x', 'bridge/./x', 'bridge/x.', 'bridge/x ', 'a:b', '', 'x\0y', 'x'.repeat(301), null]) {
     assert.throws(() => safePath(p), /not safe to use/, String(p));
   }
 });
@@ -290,6 +290,7 @@ test('downloading: refused on any doubt, and then nothing is left waiting', asyn
   await refused('a file that would replace the settings and keys', withEntry({ path: 'bridge/.env', data: Buffer.from('PROVIDER=openai\n') }), /wants to replace "bridge\/\.env", which belongs to this computer/);
   await refused('a file that would replace an app the AI built', withEntry({ path: 'bridge/apps/0123456789ab/index.html', data: Buffer.from('x') }), /belongs to this computer/);
   await refused('a file name that leaves the folder', withEntry({ path: '../../outside.txt', data: Buffer.from('x') }), /not safe to use/);
+  await refused('two files whose names differ only in capital letters', withEntry({ path: 'readme.md', data: Buffer.from('x') }), /differ only in capital letters/);
   await refused('a link', withEntry({ path: 'bridge/link', link: '../../outside' }), /does not handle/);
   await refused('a download that does not say which version it is', () => { repo.commit = ''; }, /does not say which version it is/);
   await refused('a page instead of the download', () => { repo.packed = Buffer.from('<html>This download is blocked by your administrator</html>'); }, /What arrived was not the new version/);
@@ -437,6 +438,18 @@ test('installing: a file a later version no longer has is removed; a file of the
   assert.equal(read(copy.dir, 'bridge/old-leftover.mjs'), '// from 0.4.0\n');
   assert.equal(read(copy.dir, 'my-notes.txt'), OWN['my-notes.txt']);
   assert.equal(read(copy.dir, 'bridge/.env'), OWN['bridge/.env']);
+});
+
+test('installing: a file renamed only in its capitals is not removed', async () => {
+  // On Mac and Windows disks "Foo.mjs" and "foo.mjs" are one file: removing the old name would remove the new one.
+  reset(version('0.5.0', { 'bridge/foo.mjs': '// new\n' }));
+  const old = version('0.4.0', { 'bridge/Foo.mjs': '// old\n' });
+  const copy = installed(old);
+  copy.write('bridge/.local/installed.json', JSON.stringify({ version: '0.4.0', sha: SHA, files: [...old.keys()] }));
+  await download(copy);
+  assert.equal(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }).applied, true);
+  assert.equal(read(copy.dir, 'bridge/foo.mjs'), '// new\n');
+  assert.equal(read(copy.dir, 'bridge/Foo.mjs'), '// old\n', 'the old name is left, not removed');
 });
 
 test('installing: a download that was changed after it was checked is not installed', async () => {
