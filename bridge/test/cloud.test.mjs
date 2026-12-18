@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { anthropic } from '../providers.mjs';
+import { anthropic, isChatModel } from '../providers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -88,6 +88,8 @@ const fakeOpenAi = standIn((r, res) => {
     return id.startsWith('gpt-') ? sendJson(res, 200, { id, object: 'model' }) : sendJson(res, 404, { error: { message: 'The model does not exist.' } });
   }
   if (r.method === 'POST' && r.url === '/v1/chat/completions') {
+    // OpenAI's answer for a model it serves only through its other address
+    if (r.body.model === 'gpt-5-pro') return sendJson(res, 404, { error: { message: 'This model is only supported in v1/responses and not in v1/chat/completions.' } });
     if (openai.status !== 200) return sendJson(res, openai.status, { error: { message: 'You exceeded your current quota.' } });
     if (r.body.stream && openai.stream) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -222,6 +224,16 @@ test('OpenAI: a wrong key and a wrong model name each give a message a person ca
 
   const wrongModel = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakePort}/v1`, LLM_MODEL: 'no-such-model' });
   assert.match((await request(wrongModel.port, 'GET', k('health'))).json.llm.error, /no model called "no-such-model"/);
+});
+
+test('OpenAI: a model that only answers through v1/responses is left out of the list, and picked by name it says what to do', async () => {
+  for (const id of ['gpt-5-pro', 'o3-pro', 'gpt-5-codex', 'gpt-5.1-codex-mini']) assert.equal(isChatModel(id), false, id);
+  for (const id of ['gpt-4.1', 'o4-mini', 'gpt-6.3-astra', 'gpt-x-promo']) assert.equal(isChatModel(id), true, id);
+
+  const fakePort = fakeOpenAi.server.address().port;
+  const b = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakePort}/v1`, LLM_MODEL: 'gpt-5-pro' });
+  const answer = await ask(b.port, 'hi');
+  assert.equal(answer.json.error, 'This OpenAI model cannot be used here. Choose another in Settings.');
 });
 
 test('the cloud is never used by accident: it needs PROVIDER and a key, over an encrypted address', () => {

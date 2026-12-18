@@ -50,7 +50,10 @@ function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
 
 /** OpenAI lists every kind of model it has. Keep the ones that answer a question in text. */
 export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
-  && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id);
+  && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id)
+  // "pro" and "codex" models answer only through OpenAI's other address (v1/responses), never
+  // here. Whole words only, so a name that merely contains "pro" stays. Any model can still be typed.
+  && !/(^|-)(pro|codex)(-|$)/i.test(id);
 
 /** This very computer, not just one on the same network: the only place the bridge can start LM Studio. */
 const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
@@ -193,6 +196,14 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       await r.arrayBuffer().catch(() => {});
       await new Promise((done) => setTimeout(done, retryMs));
       r = await send();
+    }
+    // A model OpenAI serves only through v1/responses: say so plainly instead of a raw error.
+    // The wording is matched loosely, as OpenAI words it differently from model to model.
+    if (cloud && (r.status === 400 || r.status === 404)) {
+      const said = await r.clone().text().catch(() => '');
+      if (/v1\/responses|not a chat model|not supported in (the )?v1\/chat\/completions/i.test(said)) {
+        throw new Error(`This ${name} model cannot be used here. Choose another in Settings.`);
+      }
     }
     if (!r.ok) throw new Error(await problem(r));
     const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
