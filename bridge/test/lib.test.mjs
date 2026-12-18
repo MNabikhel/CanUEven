@@ -294,11 +294,23 @@ test('the glasses show words, brackets and small spaces in a formula without the
     'Put it in C:\\Temp\\ and run it.', 'PATH=C:\\Python312\\;C:\\tools\\bin', 'C:\\Temp\\;D:\\Temp\\',
     // a backslash before a space, a semicolon or a '!' in a path, with a digit or a name after it
     'Save it in C:\\Backup\\ 3 times.', '\\\\server\\share\\ 2', 'PATH=C:\\bin\\;\\tools', 'C:\\Games\\!2024',
-    'cd ~/Documents/Taxes\\ 2024', '\\text{|x|}'];
+    'cd ~/Documents/Taxes\\ 2024', '\\text{|x|}',
+    // folders and files named left, right or text, or starting with a comma and a digit
+    'Copy C:\\photos\\left.jpg and C:\\photos\\right.jpg', 'Copy photos\\left.jpg and photos\\right.jpg',
+    'Compare C:\\scans\\left(1).jpg with C:\\scans\\right(1).jpg', 'Open D:\\audio\\left[mic].wav and D:\\audio\\right[mic].wav',
+    '\\\\srv\\share\\left(1).txt and \\\\srv\\share\\right(1).txt', 'Copy to \\\\server\\share\\left(1)\\right).txt',
+    '\\\\fs01\\share\\left(2024)\\right(old)\\a.txt', 'C:\\Users\\me\\left(1)\\x.txt', 'C:\\Users\\me\\text{old}\\a.txt',
+    'Path C:\\data\\,5\\x'];
   for (const text of kept) {
     assert.equal(tidyForGlasses(text), text, text);
     assert.equal(tidyForGlasses(tidyForGlasses(text)), text, text);
   }
+  // a formula on the same line as a path is still tidied, and one written the usual way too
+  assert.equal(tidyForGlasses('Path C:\\a\\left.x then 3\\left(4\\right)'), 'Path C:\\a\\left.x then 3(4)');
+  assert.equal(tidyForGlasses('Save C:\\a\\text{b}.txt, 5\\,\\text{m} and 5\\,000'), 'Save C:\\a\\text{b}.txt, 5 m and 5 000');
+  assert.equal(tidyForGlasses('x = 2\\left(a+b\\right)'), 'x = 2(a+b)');
+  assert.equal(tidyForGlasses('x = 2\\left(a+b\\right) and \\left[0,1\\right]'), 'x = 2(a+b) and [0,1]');
+  assert.equal(tidyForGlasses('\\left.\\frac{dy}{dx}\\right.'), 'dy/dx');
 });
 
 test('the glasses keep the value of a fraction after a division sign, space out the times sign and show dy/dx plainly', () => {

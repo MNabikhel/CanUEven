@@ -441,7 +441,10 @@ function tidyOnce(text) {
     .replace(/(?<!\\)\\[()[\]]/g, '')                                      // formula marks \( \) \[ \]
     .replace(/\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g, '$1')    // $...$ only around a formula, not prices
     // The wrappers around words and brackets go before fractions, so \frac{\text{km}}{\text{h}}
-    // has plain parts. None of them can hit a Windows or network path:
+    // has plain parts. None of them touches a Windows drive path (C:\photos\left.jpg) or network
+    // path (\\srv\share\text{a}), from its start up to the first space: a path and a formula
+    // cannot be told apart by the backslash itself, so these are found first and left as they are.
+    // A path with a space in a folder name is only looked after up to that space.
     // - a small space (\, \; \: \! and backslash-space) right before one of the formula
     //   commands tidied here (\text{, \frac{, \times, \pi and the like), as in 5\,\text{m}.
     //   Several in a row give one space; \! alone gives none. A path can have a backslash
@@ -452,17 +455,18 @@ function tidyOnce(text) {
     //   A run of them starts only after something that is not a space or one of them, so a long
     //   run of spaces is looked at once, not again from every space.
     .replace(/(?<![ \t\\]|\\[,;: !])(?:[ \t]*\\[,;: !])+[ \t]*(?=\\(?:(?:text|textbf|textit|mathrm|mathbf|mathit|operatorname|frac|sqrt)\{|(?:times|cdot|pi|approx|leq?|geq?)(?![a-zA-Z])))/g,
-      (m) => (/\\[,;: ]/.test(m) ? ' ' : ''))
-    .replace(/(?<![ \t\\]|\\[,:])(?:[ \t]*\\[,:])+[ \t]*(?=\d)/g, ' ')
+      besidePaths((m) => (/\\[,;: ]/.test(m) ? ' ' : '')))
+    .replace(/(?<![ \t\\]|\\[,:])(?:[ \t]*\\[,:])+[ \t]*(?=\d)/g, besidePaths(() => ' '))
     // - \left and \right only in a pair on one line, each right before a bracket or a dot:
     //   a folder named left(copy) has no \right) after it. The innermost pair goes first. Not
     //   with a bar: |x| alone on a line would then be taken for a table row and lose its bars.
-    .replace(/(?<!\\)\\left([()[\].])((?:(?!\\(?:left|right)[()[\].])[^\n])*?)\\right([()[\].])/g,
-      (_, open, inside, close) => `${open === '.' ? '' : open}${inside}${close === '.' ? '' : close}`)
+    //   A dot counts only with no letter, digit or _ after it: left.jpg is a file's name.
+    .replace(/(?<!\\)\\left([()[\]]|\.(?!\w))((?:(?!\\(?:left|right)(?:[()[\]]|\.(?!\w)))[^\n])*?)\\right([()[\]]|\.(?!\w))/g,
+      besidePaths((_, open, inside, close) => `${open === '.' ? '' : open}${inside}${close === '.' ? '' : close}`))
     // - a word wrapper only with an opening brace right after its name, and nothing in braces
     //   inside: \text{speed} is speed, but \text{a{b}} is left as it is. Not with a bar inside
     //   either: \text{|x|} alone on a line would be taken for a table row and lose its bars.
-    .replace(/(?<!\\)\\(?:text|textbf|textit|mathrm|mathbf|mathit|operatorname)\{([^{}|\n]*)\}/g, '$1')
+    .replace(/(?<!\\)\\(?:text|textbf|textit|mathrm|mathbf|mathit|operatorname)\{([^{}|\n]*)\}/g, besidePaths((_, words) => words))
     .replace(/(?<!\\)\\frac\{([^{}]*)\}\{([^{}]*)\}/g, plainFraction)
     .replace(/(?<!\\)\\sqrt\{([^{}]*)\}/g, 'sqrt($1)')
     // \times is shown as the letter x, so it gets a space on each side: 2\times3 is 2 x 3, not
@@ -471,6 +475,23 @@ function tidyOnce(text) {
       `${offset === 0 || all[offset - 1] === '\n' ? '' : ' '}x${/^(?:\r?\n|$)/.test(all.slice(offset + m.length)) ? '' : ' '}`)
     .replace(/(?<!\\)\\(cdot|pi|approx|leq?|geq?)(?![a-zA-Z])/g,
       (_, c) => ({ cdot: '*', pi: 'pi', approx: '~=', le: '<=', leq: '<=', ge: '>=', geq: '>=' })[c]);
+}
+
+// A Windows drive path (C:\...) or network path (\\server\...) up to the first space, found
+// from left to right in one pass.
+const WINDOWS_PATH = /(?<![\w\\])(?:[A-Za-z]:|\\\\[^\\\s]+)(?:\\[^\\\s]*)+/g;
+
+// A replace callback that leaves a match alone where it touches such a path. A new one is made
+// for each replace, so the paths are looked for once, in the text that replace works on, and
+// only when the rule found something at all.
+function besidePaths(tidy) {
+  let paths, i = 0;
+  return (...args) => {
+    const match = args[0], at = args[args.length - 2], text = args[args.length - 1];
+    paths ??= [...text.matchAll(WINDOWS_PATH)];
+    while (i < paths.length && paths[i].index + paths[i][0].length <= at) i++;
+    return i < paths.length && paths[i].index < at + match.length ? match : tidy(...args);
+  };
 }
 
 // \frac{a}{b} written as a/b, without changing its value: once the fraction bar is gone,
