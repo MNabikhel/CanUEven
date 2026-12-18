@@ -205,6 +205,38 @@ test('the glasses get plain text: markdown and formula markup are taken out, rea
   assert.ok(Date.now() - started < 1000, `the clean-up took ${Date.now() - started} ms`);
 });
 
+// A wrong number on the glasses is worse than markup: the wearer cannot see that anything changed.
+test('the glasses get fractions with their grouping kept, so the value does not change', () => {
+  const fractions = [
+    ['\\frac{6}{2+1}', '6/(2+1)'],
+    ['\\frac{2+4}{2}', '(2+4)/2'],
+    ['\\frac{a}{\\frac{b}{c}}', 'a/(b/c)'],
+    ['\\frac{\\frac{a}{b}}{c}', '(a/b)/c'],
+    ['\\frac{1}{2x}', '1/(2x)'],
+    ['\\frac{1}{n(n+1)}', '1/(n(n+1))'],
+    ['2\\frac{1}{2}', '2 1/2'],
+    ['\\frac{1}{2}x', '(1/2)x'],
+    ['x\\frac{1}{2}', 'x(1/2)'],
+    ['10^2\\frac{1}{2}', '10^2(1/2)'],
+    ['$\\frac{6}{2+1}$', '6/(2+1)'],
+    ['\\(\\frac{2+4}{2}\\)', '(2+4)/2'],
+    ['So the answer is $\\frac{6}{2+1} = 2$, as expected.', 'So the answer is 6/(2+1) = 2, as expected.'],
+    // these stay compact, as they were: brackets only where they are needed
+    ['\\frac{1}{2}', '1/2'],
+    ['\\frac{2x}{3}', '2x/3'],
+    ['\\frac{-1}{2}', '-1/2'],
+    ['\\frac{x^2}{y}', 'x^2/y'],
+    ['\\sqrt{\\frac{1}{4}}', 'sqrt(1/4)'],
+    ['\\frac{\\sqrt{2}}{2}', 'sqrt(2)/2'],
+  ];
+  for (const [before, after] of fractions) assert.equal(tidyForGlasses(before), after, before);
+  const kept = ['It costs $5.', 'and/or', '1/2', 'a/b/c'];
+  for (const text of kept) assert.equal(tidyForGlasses(text), text);
+  for (const text of [...fractions.map(([before]) => before), ...kept]) {
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), tidyForGlasses(text), `tidying twice changes nothing: ${text}`);
+  }
+});
+
 test('cleanTranscript drops non-speech markers', () => {
   assert.equal(cleanTranscript(' What is the capital of France?'), 'What is the capital of France?');
   assert.equal(cleanTranscript('[BLANK_AUDIO]'), '');

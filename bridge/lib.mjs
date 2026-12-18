@@ -440,10 +440,61 @@ function tidyOnce(text) {
     .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => row.split('|').map((c) => c.trim()).filter(Boolean).join(', '))
     .replace(/(?<!\\)\\[()[\]]/g, '')                                      // formula marks \( \) \[ \]
     .replace(/\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g, '$1')    // $...$ only around a formula, not prices
-    .replace(/(?<!\\)\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1/$2')
+    .replace(/(?<!\\)\\frac\{([^{}]*)\}\{([^{}]*)\}/g, plainFraction)
     .replace(/(?<!\\)\\sqrt\{([^{}]*)\}/g, 'sqrt($1)')
     .replace(/(?<!\\)\\(times|cdot|pi|approx|leq?|geq?)(?![a-zA-Z])/g,
       (_, c) => ({ times: 'x', cdot: '*', pi: 'pi', approx: '~=', le: '<=', leq: '<=', ge: '>=', geq: '>=' })[c]);
+}
+
+// \frac{a}{b} written as a/b, without changing its value: once the fraction bar is gone,
+// \frac{6}{2+1} must read 6/(2+1), not 6/2+1. A part gets brackets unless it cannot be misread:
+// - a top part can stay bare when it is one number or name, a number times a name, with a
+//   minus in front or a simple power after (1/2, -1/2, 3.5/2, 2x/3, x^2/y, \pi/2), or one whole
+//   bracket such as sqrt(2)/2. A sum, a difference, another fraction or a space gets brackets:
+//   (2+4)/2, (a/b)/c, (2 x 3)/4.
+// - a bottom part can stay bare only when it is one number, one letter or one named symbol
+//   (1/2, x/y, 1/\pi), or one whole bracket with at most a function name in front (1/sqrt(2));
+//   everything else gets brackets: 1/(2x), a/(b/c), 1/(x^2), 1/(n(n+1)).
+// A fraction inside another comes out first (its braces stop the outer one matching), so the
+// outer one then sees a part with a slash and brackets it. A part that still holds braces
+// (\frac{x^{2}}{y}) is not matched and stays as it is.
+const fracTop = /^-?(?=[\d\\a-zA-Z])(?:\d+(?:\.\d+)?)?(?:[a-zA-Z]+|\\[a-zA-Z]+)?(?:\^(?:\d+|[a-zA-Z]))?$/;
+const fracBottom = /^(?:\d+(?:\.\d+)?|[a-zA-Z]|\\[a-zA-Z]+)$/;
+
+/** True when the whole text is one bracket, perhaps with a name in front: sqrt(2), (a+b), but not
+ *  (a)(b). With functionsOnly, the name must be a function's (sqrt(2), not n(n+1)): under the bar,
+ *  1/n(n+1) would read as (1/n)(n+1). */
+function oneBracket(text, functionsOnly = false) {
+  const open = (functionsOnly ? /^(?:sqrt|sin|cos|tan|log|ln|exp)?\(/ : /^-?[a-zA-Z]*\(/).exec(text);
+  if (!open) return false;
+  let depth = 0;
+  for (let i = open[0].length - 1; i < text.length; i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')' && --depth === 0) return i === text.length - 1;
+  }
+  return false;
+}
+
+function plainFraction(whole, top, bottom, offset, text) {
+  top = top.trim(); bottom = bottom.trim();
+  const fraction = `${fracTop.test(top) || oneBracket(top) ? top : `(${top})`}/${
+    fracBottom.test(bottom) || oneBracket(bottom, true) ? bottom : `(${bottom})`}`;
+  // What stands right next to it would otherwise be glued on: 2\frac{1}{2} is not 21/2, and
+  // \frac{1}{2}x is not 1/2x. Braces around it are only grouping, and \cdot and the like
+  // already stand between.
+  const end = offset + whole.length;
+  const touchesBefore = /[\w)\]}^]/.test(text[offset - 1] ?? '') &&
+    !/\\(?:times|cdot|approx|leq?|geq?)$/.test(text.slice(Math.max(0, offset - 8), offset));
+  const touchesAfter = /[\w([{^]/.test(text[end] ?? '') || /^\\(?:frac|sqrt|pi)(?![a-zA-Z])/.test(text.slice(end, end + 6));
+  if (!touchesBefore && !touchesAfter) return fraction;
+  // A whole number right before a number over a number is a mixed number: 2 1/2. Not when the
+  // digits belong to something else: a power (10^2), a decimal (1.5) or another fraction.
+  let start = offset;
+  while (/\d/.test(text[start - 1] ?? '')) start--;
+  if (start < offset && !/[\w.^/]/.test(text[start - 1] ?? '') && /^\d+$/.test(top) && /^\d+$/.test(bottom)) {
+    return ` ${fraction}${touchesAfter ? ' ' : ''}`;
+  }
+  return `(${fraction})`;
 }
 
 /** A note for the end of a question in Chinese, sent to the model only (never shown or kept).
