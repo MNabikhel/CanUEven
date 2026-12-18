@@ -167,7 +167,8 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 function runPage({ evenApp = true, steps = async () => {}, ...more } = {}) {
   const opts = JSON.stringify({ evenApp, steps: steps.toString(), pageUrl, ...more });
   return new Promise((resolve, reject) => {
-    execFile(process.execPath, [runner, opts], { timeout: 15000 }, (err, stdout, stderr) => {
+    // room for what the page sent: 30 seconds of sound is about 3 MB of text here
+    execFile(process.execPath, [runner, opts], { timeout: 15000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
       const line = stdout.split('\n').find((l) => l.startsWith('RESULT '));
       if (!line) return reject(new Error(`the page did not finish: ${err?.message || ''}\n${stderr}`));
       const result = JSON.parse(line.slice(7));
@@ -332,6 +333,26 @@ test('glasses: the microphone goes off and the question is sent by itself when t
   });
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
   assert.deepEqual(mic(r), [true, false]);
+});
+
+// docs/security.md promises that recordings stop after 30 seconds: the timer above is checked
+// with a shorter time, so the 30 seconds themselves, and the cap on the sound kept, are checked here.
+test('glasses: the microphone stays on 30 seconds at most, and no more than 30 seconds of sound is sent', async () => {
+  assert.match(html, /const MAX_LISTEN_MS\s*=\s*30000\s*;/, 'the microphone goes off by itself after 30 seconds');
+  const second = 32000;                                     // 16 kHz, 16-bit, mono
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap();
+      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      for (let i = 0; i < 32; i++) page.audio(new Array(32000).fill(i % 256));   // the glasses send 32 seconds
+      page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  const asked = r.fetches.filter((f) => f.route.startsWith('ask-audio'));
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].body.length, 30 * second, 'the sound past 30 seconds is not kept');
+  assert.equal(asked[0].body.at(-1), 29, 'what is kept is the first 30 seconds');
 });
 
 test('glasses: a question sent with a tap before the time is up is not sent again when the time is up', async () => {
