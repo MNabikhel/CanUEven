@@ -39,7 +39,7 @@ How the owner wants the work done:
 | 2 | Auto mode | No allow rules in the repo | Nothing in the repo. The owner's own settings were not visible, and cloud sessions do not read them |
 | 3 | Deny rules | `.gitignore` covers `bridge/.env*` and `bridge/.bridge-token` | `.claude/settings.json`: Read rules for those two, Bash rules for what cannot be undone |
 | 4 | Sandbox | The checks already run on made-up values, so no env file is needed | Lives in the owner's own settings; not on native Windows; not read in the cloud |
-| 5 | Cloud environment | Nothing made for this repo | An environment of its own (values below) |
+| 5 | Cloud environment | "CanUEven", made on 2026-12-18 (see below) | Only that new sessions are started on it |
 | 6 | Checks | `npm test` in `bridge`: 192 checks, 8 seconds. `test/run-simulator-test.sh`: slow, end to end | `scripts/check.sh`, `.claude/skills/verify/SKILL.md`, acceptance tests for the first task |
 | 7 | Stop hook | None | The hook entry, the script (below), Edit deny rules for the files that decide a pass |
 | 8 | CI | GitHub secret scanning and push protection are on | A workflow that runs `check.sh` on every pull request, CODEOWNERS, rules on the default branch |
@@ -52,7 +52,7 @@ The three riskiest gaps, in the order to fix them:
    `claude/modest-clarke-qdslbb`, the branch a session pushed to directly; it has no
    protection, no ruleset, and no pull request has ever been opened on the repository.
 2. A session should run in a cloud environment made for this repository, with limited
-   network and no keys from other work.
+   network and no keys from other work. Done on 2026-12-18: see "The cloud environment".
 3. Nothing proves a pull request is good: the checks run only when the agent chooses to.
 
 ## Measured
@@ -67,11 +67,13 @@ The three riskiest gaps, in the order to fix them:
 - Claude Code in the cloud session was 2.1.352.
 - Ubuntu 24.04 in the cloud session, so the fresh-clone demonstration can run there.
 
-## Values for a cloud environment
+## The cloud environment
 
-Name it after the repository. Network access: Limited, with "Allow package managers"
-ticked and no other domain. No environment variables, no network secrets. Setup script
-(run in a fresh clone: 17 seconds, and it exits 0 where the repository is absent):
+The owner's account has a cloud environment named "CanUEven", made on 2026-12-18 for
+this repository alone. Start every session for this repository on it: it is in the
+environment menu when a new session is started. Network access is Limited with package
+managers allowed, there are no environment variables and no network secrets, and this
+is its setup script:
 
     #!/bin/bash
     # CanUEven: the app's parts, so a new session can run the checks at once.
@@ -81,9 +83,28 @@ ticked and no other domain. No environment variables, no network secrets. Setup 
     fi
     exit 0
 
-Hosts a particular task may need later, to add only then: `huggingface.co` (the speech
-model, for the simulator test), GitHub's release downloads (the window program), and
-LM Studio's download hosts (checks against a real LM Studio).
+Checked from a session moved onto its network: a fresh clone from GitHub, the script
+(exit 0 in 21 seconds), `npm test` (192 passing in 8 seconds), a read of the repository
+through `gh api`, and reaching the branch with `git ls-remote`. The npm registry,
+GitHub (clone, raw files, the archive the updater downloads, release downloads),
+nodejs.org and code.claude.com answered.
+
+Not checked: the script running at the start of a new session. That only happens when
+a session starts on the environment, so the first one should look for
+`bridge/node_modules` and run `npm ci` by hand if it is missing.
+
+Two sites were refused on that network when it was made: `huggingface.co` and
+`lmstudio.ai`. The owner was then asked, on a card, whether to allow them, so read the
+environment's allowed hosts before assuming either way. What they are for:
+
+- `huggingface.co`: `bridge/server.mjs` downloads the speech model from there the
+  first time speech is turned into text, and `bridge/models/` is not in the
+  repository. `test/run-simulator-test.sh` needs it; the 192 checks do not. The
+  download may be passed on to a second Hugging Face host.
+- `lmstudio.ai`: checks against a real LM Studio. Installing it and downloading a
+  model used more hosts than this one in the session that did it (its installer host
+  and Hugging Face's download hosts), so expect to ask for those when that work
+  comes up.
 
 ## What the docs said on 2026-12-17 (check again; they change)
 
