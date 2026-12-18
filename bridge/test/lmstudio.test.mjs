@@ -387,6 +387,109 @@ test('the window of its own is a choice in Settings, and asking again clears the
   assert.equal(saved().OWN_WINDOW, '0');
 });
 
+// ---- the "Start LM Studio's server" button, with stand-ins for lms ---------------------------
+// Never a real lms: every run gets an empty home folder and a PATH of its own.
+
+/** A stand-in lms at `file` that writes down what it was asked into `argsFile`, says `said`
+ *  and ends with `code`. */
+function lmsStandIn(file, argsFile, { said = '', code = 0 } = {}) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `#!/bin/sh\necho "$@" > "${argsFile}"\n${said ? `echo "${said}"\n` : ''}exit ${code}\n`, { mode: 0o755 });
+}
+
+/** startLmStudio(url) in a node of its own, with `home` as the home folder and only `pathDirs`
+ *  on PATH. It exits as soon as it has the answer: a failed start can leave lms's 90-second
+ *  timer behind, which would otherwise keep that node alive. */
+function startInChild(url, home, pathDirs) {
+  const child = spawn(process.execPath, ['--input-type=module', '-e',
+    `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = JSON.stringify(await startLmStudio(process.argv[1])); process.stdout.write(r + '\\n', () => process.exit(0));`, url], {
+    env: { HOME: home, PATH: pathDirs.join(path.delimiter) },
+  });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  return new Promise((resolve, reject) => child.on('close', () => {
+    try { resolve(JSON.parse(out.trim().split('\n').pop())); } catch { reject(new Error(`no answer from startLmStudio:\n${out}`)); }
+  }));
+}
+
+/** A stand-in LM Studio server that answers its list of models. */
+async function answeringServer(port = 0) {
+  const s = http.createServer((req, res) => { res.writeHead(req.url === '/v1/models' ? 200 : 404, json); res.end('{"data":[]}'); });
+  await new Promise((r) => s.listen(port, '127.0.0.1', r));
+  return s;
+}
+
+test("the button that starts LM Studio's server: each answer, and the lms it asks", { skip: process.platform === 'win32' && 'the stand-ins for lms are shell scripts' }, async () => {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-start-'));
+  const servers = [];
+  const folder = (name) => { const d = path.join(top, name); fs.mkdirSync(d, { recursive: true }); return d; };
+  try {
+    const emptyPath = folder('empty-path');
+
+    // 1. The server already answers: nothing is started.
+    let home = folder('home1');
+    let args = path.join(top, 'args1');
+    lmsStandIn(path.join(home, '.lmstudio', 'bin', 'lms'), args);
+    const up = await answeringServer();
+    servers.push(up);
+    assert.deepEqual(await startInChild(`http://127.0.0.1:${up.address().port}/v1`, home, [emptyPath]), { running: true });
+    assert.equal(fs.existsSync(args), false, 'lms is not run when the server answers');
+
+    // 2. The server is on another computer: say so, and start nothing here. 127.0.0.2 stands
+    //    for it, because it is not one of the names for this computer the button accepts, and
+    //    asking it whether a server answers never leaves this computer.
+    home = folder('home2');
+    args = path.join(top, 'args2');
+    lmsStandIn(path.join(home, '.lmstudio', 'bin', 'lms'), args);
+    let got = await startInChild(`http://127.0.0.2:${await freePort()}/v1`, home, [emptyPath]);
+    assert.equal(got.running, false);
+    assert.match(got.why, /on another computer\. Start it there\./);
+    assert.equal(fs.existsSync(args), false, 'lms is not run for a server on another computer');
+
+    // 3. No lms anywhere: say where to get LM Studio.
+    let closed = await freePort();
+    got = await startInChild(`http://127.0.0.1:${closed}/v1`, folder('home3'), [emptyPath]);
+    assert.equal(got.running, false);
+    assert.match(got.why, /Couldn't find LM Studio on this computer/);
+
+    // 4. lms in LM Studio's own folder refuses: it is asked for this port, and its last line is passed on.
+    home = folder('home4');
+    args = path.join(top, 'args4');
+    lmsStandIn(path.join(home, '.lmstudio', 'bin', 'lms'), args, { said: 'Error: LM Studio is not running', code: 1 });
+    closed = await freePort();
+    got = await startInChild(`http://127.0.0.1:${closed}/v1`, home, [emptyPath]);
+    assert.equal(fs.readFileSync(args, 'utf8').trim(), `server start --port ${closed}`);
+    assert.equal(got.running, false);
+    assert.ok(got.why.includes("LM Studio didn't start its server (it said: Error: LM Studio is not running)."), got.why);
+
+    // 5. lms starts the server, which answers a little later: the button waits for it.
+    home = folder('home5');
+    args = path.join(top, 'args5');
+    lmsStandIn(path.join(home, '.lmstudio', 'bin', 'lms'), args);
+    const later = await freePort();
+    const answer = startInChild(`http://127.0.0.1:${later}/v1`, home, [emptyPath]);
+    answer.catch(() => {});      // awaited below; this only stops a second report when a check before that fails
+    for (const t0 = Date.now(); !fs.existsSync(args); await sleep(20)) assert.ok(Date.now() - t0 < 5000, 'lms was not run');
+    await sleep(700);
+    servers.push(await answeringServer(later));
+    assert.deepEqual(await answer, { running: true });
+    assert.equal(fs.readFileSync(args, 'utf8').trim(), `server start --port ${later}`);
+
+    // 6. No lms in LM Studio's own folder: the one on PATH is used.
+    const onPath = folder('on-path');
+    args = path.join(top, 'args6');
+    lmsStandIn(path.join(onPath, 'lms'), args, { said: 'Error: LM Studio is not running', code: 1 });
+    closed = await freePort();
+    got = await startInChild(`http://127.0.0.1:${closed}/v1`, folder('home6'), [emptyPath, onPath]);
+    assert.equal(fs.readFileSync(args, 'utf8').trim(), `server start --port ${closed}`);
+    assert.match(got.why, /it said: Error: LM Studio is not running/);
+  } finally {
+    for (const s of servers) s.close();
+    fs.rmSync(top, { recursive: true, force: true });
+  }
+});
+
 // ---- lms, started without CanUEven's keys ----------------------------------------------------
 test("lms is started without CanUEven's keys or the bridge key", { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-'));
