@@ -276,6 +276,19 @@ test('reset forgets the conversation', async () => {
   assert.equal(lm.requests[0].messages.length, 2);        // system + this question only
 });
 
+test('an empty answer is shown but not kept: the next question starts clean', async () => {
+  const ask = (text) => request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+  lm.requests.length = 0; lm.reply = { content: '', reasoning_content: 'long thoughts' };
+  const empty = await ask('Explain relativity');
+  assert.match(empty.json.reply, /while thinking/, 'the wearer is still told what happened');
+  lm.reply = { content: 'Four.' };
+  await ask('What is two plus two?');
+  assert.deepEqual(lm.requests[1].messages.map((m) => [m.role, m.role === 'system' ? '' : m.content]),
+    [['system', ''], ['user', 'What is two plus two?']], 'neither the unanswered question nor the note goes back to the model');
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
 test('when a question fails, the asker gets the reason and the log does not get the question', async () => {
   lm.refuse = true;
   const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `${SECRET_QUESTION} about the merger` }) });

@@ -2,7 +2,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
-  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, splitReply, readChatStream, languageNote,
+  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream, languageNote,
   qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress, phoneTargets,
   speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting,
 } from '../lib.mjs';
@@ -103,6 +103,10 @@ test('cleanReply shows the answer and hides the thinking', () => {
   assert.match(cleanReply({ content: '', reasoning_content: 'long thoughts' }), /while thinking/);
   assert.match(cleanReply({ content: '', reasoning: 'long thoughts' }), /while thinking/);
   assert.equal(cleanReply(undefined), '(empty reply)');
+  assert.equal(noAnswer({ content: 'Paris.' }), false);
+  assert.equal(noAnswer({ content: '', reasoning_content: 'long thoughts' }), true);
+  assert.equal(noAnswer({ content: '<think>still thinking' }), true);
+  assert.equal(noAnswer(undefined), true);
 });
 
 test('cleanTranscript drops non-speech markers', () => {

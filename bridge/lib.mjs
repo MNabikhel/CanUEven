@@ -262,9 +262,18 @@ export function languageNote(question, script = 'simplified') {
   return script === 'traditional' ? '（請用中文回答）' : '（请用中文回答）';
 }
 
+const replyParts = (message) => splitReply(message?.content, message?.reasoning_content || message?.reasoning);
+
+/** True when a chat-completion message holds no answer, only thinking or nothing at all.
+ *  cleanReply then shows a note instead, and that note must not go back to the model as
+ *  something it said. */
+export function noAnswer(message) {
+  return !replyParts(message).answer;
+}
+
 /** Turn a chat-completion message into the text to show: the answer without the thinking. */
 export function cleanReply(message) {
-  const { answer, thinking } = splitReply(message?.content, message?.reasoning_content || message?.reasoning);
+  const { answer, thinking } = replyParts(message);
   if (answer) return answer;
   return thinking
     ? '(The model used up its answer length while thinking. Ask again, or raise MAX_TOKENS.)'

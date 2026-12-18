@@ -27,7 +27,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
-  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, phoneTargets, qrSvg, isLocalHost,
+  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, qrSvg, isLocalHost,
   speechLanguages, likeliest, lanInterfaces, isVpnAddress, languageNote, forgetAfterMs, makeForgetting,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
@@ -156,7 +156,10 @@ async function answer(text, { onProgress = null, cancel = null }) {
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message, model, tools } = await provider.ask({ system, history: asked, onProgress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     const reply = cleanReply(message);
-    talk.push({ role: 'assistant', content: reply });
+    // no answer came, only a note for the wearer: keep neither it nor the question, so the
+    // model does not see the note as its own words and copy it next time
+    if (noAnswer(message)) talk.pop();
+    else talk.push({ role: 'assistant', content: reply });
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
     return { reply: withSource(reply, tools, Boolean(workIq)), model, usedWorkIq: Boolean(tools?.used?.length) };
