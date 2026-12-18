@@ -472,13 +472,19 @@ your company has it switched on, and this will most likely work without anyone s
 anything up. The second line below tells you within a minute:
 
 1. In a terminal on the computer, run these two lines. The first accepts Microsoft's
-   licence terms for the program; the second signs you in the first time and prints an
-   answer.
+   licence terms for the program: read them first at https://github.com/microsoft/work-iq;
+   accepting them is your decision, or your company's, and CanUEven never does it for
+   you. The second signs you in the first time and prints an answer.
 
    ```
    npx -y @microsoft/workiq accept-eula
    npx -y @microsoft/workiq ask -q "When is my next meeting?"
    ```
+
+   A terminal is the Terminal app on a Mac, and Command Prompt on Windows. If it does
+   not know `npx`, the computer has no Node.js of its own (the copy CanUEven fetched
+   works only inside its start window): install the LTS version from nodejs.org. On a
+   company computer that may be IT's to do.
 
 2. In CanUEven's **Settings**, tick **Let questions use Work IQ**, confirm, leave
    **Microsoft's Work IQ program on this computer** chosen, and save. CanUEven starts
