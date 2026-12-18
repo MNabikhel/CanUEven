@@ -223,6 +223,9 @@ test("the app's own screen, the QR code and the settings are only for a browser 
   assert.ok(Array.isArray(info.json.targets));
   for (const t of info.json.targets) { assert.ok(t.label && t.step); assert.equal(t.url, undefined, 'the page gets labels, the QR image carries the address'); }
   assert.ok(info.json.phoneSeenAt > 0, 'earlier requests from another device were noticed');
+  // Home names the port and the kind of computer, for the firewall note people can show IT
+  assert.equal(info.json.port, port);
+  assert.equal(info.json.platform, process.platform);
   // this bridge listens to 127.0.0.1 only: no Wi-Fi code that could never work, and the start window says why
   assert.equal(info.json.localOnly, true);
   assert.deepEqual(info.json.targets.filter((t) => t.kind === 'wifi' || t.kind === 'vpn'), []);

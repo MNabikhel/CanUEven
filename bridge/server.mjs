@@ -841,7 +841,7 @@ async function pcOnly(req, res, route, query) {
     if (route === 'pc') {
       return json(res, 200, {
         targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt, phoneRefusedAt,
-        encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY,
+        encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
         simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
       });
     }

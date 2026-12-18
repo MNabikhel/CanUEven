@@ -258,6 +258,11 @@ function drawWays() {
 }
 function drawCode() {
   const way = pc?.targets?.[$('way').value];
+  // a firewall is the usual reason a phone on the Wi-Fi or the VPN gets nowhere; IT needs the port to allow it.
+  // An address from anywhere comes in another way, so the note is left out for it.
+  const fw = `Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port ${pc?.port}.${
+    pc?.platform === 'win32' ? ' When Windows asks about Node.js, allow it for Private networks, and set the Wi-Fi to Private. On a company computer, IT may need to allow it.' : ''}`;
+  note('fw-note', (way?.kind === 'wifi' || way?.kind === 'vpn') && !pc?.localOnly && pc?.port ? fw : '');
   if (!way) return;
   $('qr').src = `qr.svg?t=${$('way').value}&v=${encodeURIComponent(way.label)}`;
   $('step1').textContent = way.step;
