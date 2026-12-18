@@ -153,16 +153,18 @@ async function answer(text, { onProgress = null, cancel = null }) {
   try {
     const note = nameLanguage ? languageNote(text, chinese) : '';          // for the model only: not shown, not kept
     const asked = note ? [...talk.slice(0, -1), { role: 'user', content: text + note }] : talk;
+    await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
+    const progress = onProgress && ((p) => onProgress({ ...p, answer: p.answer ? scriptNow(p.answer, chinese) : p.answer }));
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
-    const { message, model, tools } = await provider.ask({ system, history: asked, onProgress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
-    const reply = cleanReply(message);
+    const { message, model, tools } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    const reply = scriptNow(cleanReply(message), chinese);
     // no answer came, only a note for the wearer: keep neither it nor the question, so the
     // model does not see the note as its own words and copy it next time
     if (noAnswer(message)) talk.pop();
     else talk.push({ role: 'assistant', content: reply });
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
-    return { reply: withSource(reply, tools, Boolean(workIq)), model, usedWorkIq: Boolean(tools?.used?.length) };
+    return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length) };
   } catch (e) {
     talk.pop();                                                           // don't keep a question that got no answer
     if (workIq && !cancel?.aborted) workIqError = e.message;
@@ -383,17 +385,25 @@ async function spokenLanguage({ tf, asr }, audio, allowed) {
   return likeliest(known, (c) => scores[marks[`<|${c}|>`]]);
 }
 
-/** Write Chinese in the characters chosen in the settings. Whisper mixes Simplified and
- *  Traditional as it pleases. Other text is returned unchanged. */
+/** Write Chinese in the characters chosen in the settings. Whisper and the model mix
+ *  Simplified and Traditional as they please. Other text is returned unchanged, and so is
+ *  Japanese (kana next to the kanji): converting it would change its kanji into Chinese ones. */
 let scripts = null;
-async function inChosenScript(text, chinese) {
-  if (!/[㐀-鿿]/.test(text)) return text;
+async function loadScripts() {
   try {
     scripts ??= await import('opencc-js').then((o) => ({
       simplified: o.Converter({ from: 'tw', to: 'cn' }), traditional: o.Converter({ from: 'cn', to: 'tw' }),
     }));
-    return scripts[chinese](text);
-  } catch { return text; }                                                // the converter is missing: show it as heard
+  } catch {}                                                              // the converter is missing: text stays as it is
+}
+// the converter is loaded once, so a streamed answer can be converted piece by piece without waiting
+function scriptNow(text, chinese) {
+  if (!scripts || !/[㐀-鿿]/.test(text) || /[\u3040-\u30ff]/.test(text)) return text;
+  try { return scripts[chinese](text); } catch { return text; }
+}
+async function inChosenScript(text, chinese) {
+  await loadScripts();
+  return scriptNow(text, chinese);
 }
 
 let speechQueue = Promise.resolve();       // one recording at a time

@@ -269,6 +269,32 @@ test('a question in Chinese asks the model for a Chinese answer; the note is not
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
+test("the model's Chinese answer is written in the characters chosen in Settings, also while it streams", async () => {
+  const choose = (chinese) => request(port, 'POST', k('settings'), { headers: { ...onPc(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ chinese }) });
+  const ask = (text, how = '') => request(port, 'POST', k(`ask-text${how}`), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  try {
+    assert.equal((await choose('traditional')).status, 200);
+    lm.reply = { content: '今天天气很好。' };
+    assert.equal((await ask('今天天气怎么样？')).json.reply, '今天天氣很好。');
+    lm.stream = [[{ content: '今天天气' }, 350], [{ content: '很好。' }, 0]];
+    const streamed = lines((await ask('今天天气怎么样？', '?stream=1')).text);
+    lm.stream = null;
+    assert.deepEqual(streamed.filter((e) => e.answer).map((e) => e.answer), ['今天天氣', '今天天氣很好。']);
+    assert.equal(streamed.at(-1).reply, '今天天氣很好。');
+    lm.reply = { content: 'これは東京です。' };
+    assert.equal((await ask('ここはどこ？')).json.reply, 'これは東京です。', 'Japanese is left as it is');
+    assert.equal((await choose('simplified')).status, 200);
+    lm.reply = { content: '今天天氣很好。' };
+    assert.equal((await ask('今天天气怎么样？')).json.reply, '今天天气很好。');
+    lm.reply = { content: '東京の天気は晴れです。' };
+    assert.equal((await ask('東京の天気は？')).json.reply, '東京の天気は晴れです。', 'Japanese kanji are not made Simplified');
+  } finally {
+    lm.stream = null; lm.reply = { content: 'Four.' };
+    await choose('simplified');
+    await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+  }
+});
+
 test('reset forgets the conversation', async () => {
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
   lm.requests.length = 0;

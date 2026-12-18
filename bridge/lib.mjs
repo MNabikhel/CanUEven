@@ -259,7 +259,7 @@ export function splitReply(content, reasoning = '', { partial = false } = {}) {
  *  The other direction needed nothing. script: 'simplified' or 'traditional'. */
 export function languageNote(question, script = 'simplified') {
   if (!/[㐀-鿿]/.test(question || '')) return '';
-  return script === 'traditional' ? '（請用中文回答）' : '（请用中文回答）';
+  return script === 'traditional' ? '（請用繁體中文回答）' : '（请用中文回答）';
 }
 
 const replyParts = (message) => splitReply(message?.content, message?.reasoning_content || message?.reasoning);

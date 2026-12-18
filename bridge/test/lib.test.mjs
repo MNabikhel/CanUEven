@@ -89,7 +89,7 @@ test('a model chosen in the settings is used whether or not it is loaded, and th
 
 test('languageNote: only a question in Chinese gets the note, in the chosen characters', () => {
   assert.equal(languageNote('法国的首都是哪里？'), '（请用中文回答）');
-  assert.equal(languageNote('法國的首都是哪裡？', 'traditional'), '（請用中文回答）');
+  assert.equal(languageNote('法國的首都是哪裡？', 'traditional'), '（請用繁體中文回答）');
   assert.equal(languageNote('What is the capital of France?'), '');
   assert.equal(languageNote(''), '');
 });
