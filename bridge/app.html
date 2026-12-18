@@ -276,9 +276,10 @@ let starting = false, micGen = 0;
 let startGen = -1;
 const micWanted = () => listening || (starting && startGen === micGen);
 // A start that was given up on at the time limit can still answer yes later, and the Even app can
-// answer two starts out of order. A late yes that comes while a newer start is under way is kept
-// here until that start has answered: if it does not end in a recording, the microphone is
-// switched off then. Any microphone-off sent after the late yes settles it.
+// answer two starts out of order. A late yes that comes while a newer start is under way and
+// still wanted is kept here until that start has answered: if it does not end in a recording,
+// the microphone is switched off then. (Switching it off at once could cut off the recording
+// the newer start is about to begin.) Any microphone-off sent after the late yes settles it.
 let lateOn = false;
 const micOff = () => { lateOn = false; return bridge.audioControl(false).catch(() => false); };
 let touched = false;                       // the person has tapped or asked since the page opened
@@ -337,12 +338,13 @@ async function toggle() {
     try { on = await Promise.race([start, tooLate]); } finally { clearTimeout(giveUp); starting = false; askState(); }
     if (on === 'late') {
       // If its answer still comes and is yes, the microphone goes off again, unless a newer
-      // recording is on by then: that one is not cut off. While a newer start is under way the
-      // yes is kept (lateOn), and that start switches the microphone off if it ends without a
-      // recording.
+      // recording is on by then: that one is not cut off. While a newer start is under way and
+      // still wanted, the yes is kept (lateOn), and that start switches the microphone off if it
+      // ends without a recording. A newer start that was already called off wants nothing, so
+      // the microphone goes off at once and does not wait for that start's answer.
       start.then((late) => {
         if (!late || listening) return;
-        if (starting) lateOn = true; else micOff();
+        if (starting && startGen === micGen) lateOn = true; else micOff();
       });
       if (gen !== micGen) {                // already stopped while it was starting
         if (lateOn) await micOff();

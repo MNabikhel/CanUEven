@@ -893,29 +893,38 @@ test('glasses: an old start that says yes while a new one is under way: when the
   assert.deepEqual(r.fetches.find((f) => f.route.startsWith('ask-audio')).body, [1, 2, 3]);
 });
 
-test('glasses: an old start that says yes after a double tap stopped the new one: the microphone is switched off once the new start has answered no, or has run out of time', async () => {
-  const run = (secondAnswers) => runPage({
-    listenMs: 600, micStarts: [{ hold: true }, { hold: true, answer: false }], secondAnswers,
+test('glasses: an old start that says yes after a double tap stopped the new one: the microphone is switched off at once, and once more only if the stopped start then says yes', async () => {
+  const listenMs = 1500;
+  const run = (second) => runPage({
+    listenMs, micStarts: [{ hold: true }, { hold: true, answer: second === 'yes' }], second,
     steps: async (page) => {
       const sent = (open) => page.calls('audioControl').filter((c) => c.data.isOpen === open).length;
       page.tap();
       await page.until('the first start called off', () => sent(false) === 1);
       await page.until('told that it did not start', () => document.getElementById('st').textContent.startsWith("The microphone didn't start."));
       page.tap();
+      const tapped = Date.now();
       await page.until('the second start asked for', () => sent(true) === 2);
       page.doubleTap();                                     // the second start is called off while it is under way
       await page.until('the microphone switched off for the double tap', () => sent(false) === 2);
       page.releaseStart(0);                                 // only now does the first start say yes
-      await page.wait(120);
-      if (sent(false) !== 2) throw new Error('the microphone was switched off before the second start had answered');
-      if (page.opts.secondAnswers) page.releaseStart(1);    // the second start says no; or it never answers
       await page.until('the microphone switched off after the late yes', () => sent(false) === 3);
+      // the second start has not answered and its time is not up: nothing but the late yes can have sent this
+      if (Date.now() - tapped >= page.opts.listenMs - 100) throw new Error('the microphone stayed on until the time of the stopped start was up');
+      if (page.opts.second === 'never') {                   // its time runs out: nothing is left to switch off
+        await page.wait(page.opts.listenMs - (Date.now() - tapped) + 250);
+        return;
+      }
+      page.releaseStart(1);                                 // the stopped start answers after all
+      if (page.opts.second === 'yes') await page.until('the microphone switched off after the stopped start said yes', () => sent(false) === 4);
       await page.wait(150);
     },
   });
-  const [no, never] = await Promise.all([run(true), run(false)]);
-  for (const [r, how] of [[no, 'said no'], [never, 'never answered']]) {
-    assert.deepEqual(mic(r), [true, false, true, false, false], `the second start ${how}: one more microphone-off after the late yes`);
+  const [no, yes, never] = await Promise.all([run('no'), run('yes'), run('never')]);
+  assert.deepEqual(mic(no), [true, false, true, false, false], 'the stopped start said no: nothing more to switch off');
+  assert.deepEqual(mic(yes), [true, false, true, false, false, false], 'the stopped start said yes: switched off once more');
+  assert.deepEqual(mic(never), [true, false, true, false, false], 'the stopped start never answered: nothing more to switch off');
+  for (const r of [no, yes, never]) {
     assert.ok(!drawn(r).some((t) => t.startsWith('Listening')), 'the glasses never say they are listening');
     assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
   }
