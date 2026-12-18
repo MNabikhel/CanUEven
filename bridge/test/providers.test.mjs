@@ -298,6 +298,28 @@ test('a cloud service that refuses the key is asked once, not at every status po
   assert.equal(lm.seen.length, 1);
 });
 
+test('a passing failure seen by the status screens does not refuse the next question', async () => {
+  // A stand-in OpenAI that is busy at the first check and fine after it.
+  let checks = 0;
+  const openai = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.writeHead(req.url.startsWith('/v1/models/') && checks++ === 0 ? 503 : 200, { 'Content-Type': 'application/json' });
+      res.end(req.url.startsWith('/v1/models/') ? (checks === 1 ? 'busy' : JSON.stringify({ id: 'gpt-x' }))
+        : JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'hi' }, finish_reason: 'stop' }] }));
+    });
+  });
+  const at = await new Promise((r) => openai.listen(0, '127.0.0.1', () => r(openai.address().port)));
+  try {
+    const cloud = openAiCompatible({ name: 'OpenAI', cloud: true, url: `http://127.0.0.1:${at}/v1`, apiKey: 'k', wanted: 'gpt-x', maxTokens: 100 });
+    await assert.rejects(cloud.model(), /503/);
+    await assert.rejects(cloud.model(), /503/);                 // the status screens still keep the failure
+    assert.equal(checks, 1);
+    assert.equal((await cloud.ask({ system: 's', history: [{ role: 'user', content: 'q' }] })).message.content, 'hi');
+    assert.equal(checks, 2);                                     // a question checks again
+  } finally { openai.close(); }
+});
+
 test('a server that is off, and an LM Studio with no chat model', async () => {
   const off = openAiCompatible({ name: 'LM Studio', cloud: false, url: 'http://127.0.0.1:9/v1', wanted: '', maxTokens: 100 });
   const seen = await off.look();

@@ -31,12 +31,14 @@ const MINUTE = 60000;
 /** Remember a check, so a cloud service isn't asked on every status poll: a success for a
  *  minute, a failure for half that (a wrong key or a blocked network would otherwise be tried
  *  again every few seconds; a fixed key is checked at once, as saving the settings starts
- *  afresh). Callers who ask while a check is under way wait for that one, not a new one. */
+ *  afresh). Callers who ask while a check is under way wait for that one, not a new one.
+ *  retry: skip a remembered failure. A question checks again, as the blip the status poll
+ *  saw may be over, and a question should never fail with an old error. */
 function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
   let value = null, error = null, at = 0, pending = null;
-  return async () => {
+  return async ({ retry = false } = {}) => {
     if (value && Date.now() - at < okMs) return value;
-    if (error && Date.now() - at < failMs) throw error;
+    if (!retry && error && Date.now() - at < failMs) throw error;
     pending ??= (async () => {
       try { value = await check(); error = null; return value; }
       catch (e) { value = null; error = e; throw e; }
@@ -128,8 +130,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     }
     return { native, picked: pickModel({ native, openai, wanted, memory }) };
   }
-  async function model() {
-    return cloud ? cloudModel() : (await chosen()).picked;
+  async function model(opts) {
+    return cloud ? cloudModel(opts) : (await chosen()).picked;
   }
 
   async function list() {
@@ -167,7 +169,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true }) {
     if (loadingNow) await loadingNow.catch(() => {});
     let id, effort = '';
-    if (cloud) ({ id } = await model());
+    if (cloud) ({ id } = await model({ retry: true }));
     else {
       const { native, picked } = await chosen();
       id = picked.id;
