@@ -61,19 +61,23 @@ check compares the two: change both in the same commit. The same check keeps
 
 ## Who does what: Claude Code builds, Codex reviews, the owner decides
 
-The owner set this routine on 2026-12-18. It holds until the owner changes it. For now
+The owner set this routine on 2026-12-18 and changed it on 2026-12-19: Claude Code now
+starts Codex's review itself, and goes on without asking when Codex finds nothing and
+Claude Code agrees. It holds until the owner changes it. For now
 the development branch is `claude/peaceful-gates-7kx47g`, and draft pull request 1 asks
 to put it into the default branch, `claude/modest-clarke-qdslbb`. A session that was
 given another branch to work on asks the owner which one holds before it pushes.
 
 - **Claude Code** (a session like this one) is the main developer, and makes the final
   push to the development branch.
-- **Codex** reviews every batch on its own. It also does work the owner gives it, and
-  hands that over as a tested patch in the pull request. Its notes are posted through
-  the owner's GitHub account and begin with "Codex review" and a commit.
-- **The owner** starts Codex's review by hand, keeps the sign-off on real glasses and
-  computers, and alone decides about merging, releasing, branch protection and the
-  default branch.
+- **Codex** reviews every batch on its own. Its reviewer on GitHub
+  (`chatgpt-codex-connector`) starts when a comment on the pull request says
+  `@codex review`, and answers with findings or with "Didn't find any major issues". The
+  owner also runs Codex by hand, for a deeper review or for work of its own, which it
+  hands over as a tested patch in the pull request. Those notes are posted through the
+  owner's GitHub account and begin with "Codex review" and a commit.
+- **The owner** keeps the sign-off on real glasses and computers, and alone decides
+  about merging, releasing, branch protection and the default branch.
 
 For each batch:
 
@@ -85,17 +89,20 @@ For each batch:
    first, so that the comment gives their results too. If a check failed there, fix it
    before posting; only a run that GitHub never started (see below) may be missing from
    the comment. (The owner asked for the comment; waiting for GitHub's runs, and
-   mending a failure there first, are this file's own habits.) Then tell the owner in
-   the session, so that they can start the review.
-3. Codex answers in the pull request: with findings, with a patch, or with "Ready to
-   push" for that exact commit.
+   mending a failure there first, are this file's own habits.) End the comment with
+   `@codex review`, which starts the review, and tell the owner in the session.
+3. Codex answers in the pull request: with findings, with a patch, or for that exact
+   commit with "Didn't find any major issues" or "Ready to push".
 4. Confirm a finding yourself before fixing it, and read and test a patch before putting
    it in. Run the checks again, push, and post "Ready for Codex" for the new commit.
    Code from anyone else, a patch or a pull request from outside, is read before
    `npm ci` or `npm test` is run on it: both run what that code says, here and on the
    owner's computer.
-5. A batch is finished when Codex has said "Ready to push" for the commit at the head
-   of the branch. Any change to the code after that needs a new review.
+5. A batch is finished when Codex has found nothing, or has said "Ready to push", for
+   the commit at the head of the branch, and Claude Code agrees that it is ready. Any
+   change to the code after that needs a new review. Then say so to the owner and go on
+   with the next thing a review has asked for, without waiting to be told. Merging and
+   releasing stay the owner's.
 
 A run on GitHub can fail without any check failing: GitHub does not always have a Mac
 free, gives up after 15 minutes and shows that run as cancelled, with a note that says
