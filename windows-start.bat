@@ -47,7 +47,8 @@ if "%NODE_OK%"=="0" if exist ".local\%NODE_DIR%.zip" (
 )
 if exist ".local\node\node.exe" set "PATH=%CD%\.local\node;%PATH%"
 
-call node --version >nul 2>nul
+rem Check the version again: a fetch that failed can leave a Node.js here that is too old.
+call node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>20||(a===20&&b>=17)?0:1)" >nul 2>nul
 if errorlevel 1 (
   echo Could not fetch Node.js. Check the internet connection and try again,
   echo or install the LTS version from https://nodejs.org.

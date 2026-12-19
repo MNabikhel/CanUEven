@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cleanEnv } from './helpers.mjs';
 import { openAiCompatible } from '../providers.mjs';
 import { workIqConfig, transcript, workIqProblem, fromOutput, withSource, WORK_IQ_SYSTEM, NEEDS_ENCRYPTION, writtenToolCall } from '../workiq.mjs';
 import { settingsChanges, settingsView, readSettings } from '../settings.mjs';
@@ -22,6 +23,8 @@ const serverFile = path.join(here, '..', 'server.mjs');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const LM_TOKEN = 'sk-lm-test-TOKENTOKEN-9876';
 const MEETING = 'Your next meeting is Budget review at 3:30 PM in room Maple.';
+const ZH_MEETING = '下午三点开会。';
+const ZH_OWN = '台北是首都。（来自 Work IQ）';                               // the model's own words, falsely marked as looked up
 const SECRET_QUESTION = 'when is my next meeting about the secret merger';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -32,8 +35,10 @@ const WRITTEN = '{"name": "ask", "arguments": {"question": "What\'s the date and
 const NOT_REACHED = { error: { message: "Unable to connect to remote MCP server 'workiq' at url 'http://127.0.0.1:18111/mcp'. URL resolves to a non-public address. We only allow public addresses for dynamic remote MCP connections.", type: 'mcp_connection_error', param: 'integrations' } };
 
 // ---- stand-in for LM Studio ------------------------------------------------------------
-// mode: 'ok' | 'denied' | 'token' | 'write-tool' | 'broken' | 'old' | 'written'
-const lm = { mode: 'ok', chats: [], completions: [], auth: [], cutOff: false };
+// mode: 'ok' | 'denied' | 'token' | 'write-tool' | 'broken' | 'old' | 'written' | 'zh' (looks up, answers in Chinese) | 'zh-own' (answers in Chinese from its own knowledge, with a made-up mark)
+// hold: a promise the next one-word check waits for before it answers (one check only); held and
+// dropped count the checks that waited, and those whose request was given up before the answer
+const lm = { mode: 'ok', chats: [], completions: [], auth: [], cutOff: false, hold: null, held: 0, dropped: 0 };
 const plugin = { type: 'plugin', plugin_id: 'mcp/workiq' };
 const fakeLm = http.createServer((req, res) => {
   const body = [];
@@ -53,6 +58,13 @@ const fakeLm = http.createServer((req, res) => {
     if (lm.mode === 'token' && req.headers.authorization !== `Bearer ${LM_TOKEN}`) return out(401, { error: { message: 'An API token is required.', type: 'invalid_request' } });
     if (lm.mode === 'denied') return out(403, DENIED);
     if (!asked.stream) {                                                    // the one-word check before Work IQ is switched on
+      if (lm.hold) {
+        const hold = lm.hold;
+        lm.hold = null; lm.held += 1;
+        res.on('close', () => { if (!res.writableEnded) lm.dropped += 1; });
+        await hold;
+        if (res.destroyed) return;
+      }
       return out(200, { model_instance_id: asked.model, output: [{ type: 'message', content: 'Hi' }], stats: {} });
     }
     const tool = lm.mode === 'write-tool' ? 'do_action' : 'ask';
@@ -63,6 +75,15 @@ const fakeLm = http.createServer((req, res) => {
       : lm.mode === 'written'                                               // what a real 7B coding model did (Dec 14, 2026): the request, as text
         ? [{ type: 'chat.start', model_instance_id: asked.model }, { type: 'message.delta', content: WRITTEN },
           { type: 'chat.end', result: { model_instance_id: asked.model, output: [{ type: 'message', content: WRITTEN }], stats: {} } }]
+        : lm.mode === 'zh-own'
+          ? [{ type: 'chat.start', model_instance_id: asked.model }, { type: 'message.delta', content: ZH_OWN },
+            { type: 'chat.end', result: { model_instance_id: asked.model, output: [{ type: 'message', content: ZH_OWN }], stats: {} } }]
+          : lm.mode === 'zh'
+            ? [{ type: 'chat.start', model_instance_id: asked.model },
+              { type: 'tool_call.success', tool, arguments: args, output: found, provider_info: plugin },
+              { type: 'chat.end', result: { model_instance_id: asked.model, output: [
+                { type: 'tool_call', tool, arguments: args, output: found, provider_info: plugin }, { type: 'message', content: ZH_MEETING },
+              ], stats: {} } }]
         : [
         { type: 'chat.start', model_instance_id: asked.model },
         { type: 'reasoning.delta', content: 'This is about their calendar.' },
@@ -89,11 +110,15 @@ const fakeLm = http.createServer((req, res) => {
 });
 const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fakeLm.address().port)));
 const lmUrl = `http://127.0.0.1:${lmPort}/v1`;
-const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false });
+const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false, hold: null, held: 0, dropped: 0 });
 
 const started = [];
-const settingsFiles = [];
-after(() => { started.forEach((c) => c.kill()); fakeLm.close(); settingsFiles.forEach((f) => fs.rmSync(f, { force: true })); });
+const settingsFiles = [], dataDirs = [];
+after(() => {
+  started.forEach((c) => c.kill()); fakeLm.close(); settingsFiles.forEach((f) => fs.rmSync(f, { force: true }));
+  // retried: a bridge just stopped can hold it a moment on Windows; one still held is left rather than failing the checks
+  dataDirs.forEach((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); } catch {} });
+});
 
 // ---- the rules, on their own ------------------------------------------------------------
 const local = { cloud: false, llmUrl: 'http://127.0.0.1:1234/v1' };
@@ -110,11 +135,16 @@ test('it never goes together with a cloud AI service, or with an LM Studio on an
   assert.throws(() => workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://192.168.1.50:1234/v1' }), /same computer/);
   assert.ok(workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://localhost:1234/v1' }));
   assert.ok(workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://[::1]:1234/v1' }));
+  // a name that starts like this computer's address can point anywhere
+  assert.throws(() => workIqConfig({ WORK_IQ: '1' }, { cloud: false, llmUrl: 'http://127.0.0.1.nip.io:1234/v1' }), /same computer/);
 });
 
 test('the tools that change things in Microsoft 365 cannot be offered', () => {
   for (const tool of ['create_entity', 'update_entity', 'delete_entity', 'do_action']) {
     assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_TOOLS: `ask,${tool}` }, local), /only reads/);
+  }
+  for (const tool of ['acceptEula', 'accept-eula', 'Do_Action', 'delete-entity', 'Update.Entity']) {   // the same tools, written another way
+    assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_TOOLS: `ask ${tool}` }, local), /changes things in Microsoft 365/);
   }
   assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_TOOLS: 'ask;rm -rf' }, local), /not a tool name/);
   assert.throws(() => workIqConfig({ WORK_IQ: '1', WORK_IQ_SERVER: '../x' }, local), /WORK_IQ_SERVER/);
@@ -145,6 +175,12 @@ test('the conversation is sent as text, and only the words after a look-up count
   assert.equal(withSource('You have 2 unread emails.\n(from Work IQ)', { used: [] }), 'You have 2 unread emails.\n(not from Work IQ)', 'a line the model wrote itself does not count');
   assert.equal(withSource('（来自 Work IQ）下午三点。', { used: [] }), '下午三点。\n（未使用 Work IQ）');
   assert.equal(withSource('(from Work IQ)', { used: ['ask'] }), '(empty reply)\n(from Work IQ)');
+  // a mark the model wrote in Traditional characters, or with a full stop or square brackets, is taken out too
+  assert.equal(withSource('台北。（來自 Work IQ）', { used: [] }, true), '台北。\n（未使用 Work IQ）');
+  assert.equal(withSource('台北。（沒有使用 Work IQ）', { used: ['ask'] }, true), '台北。\n（来自 Work IQ）');
+  assert.equal(withSource('Meeting at 3. (From Work IQ.)', { used: [] }, true), 'Meeting at 3.\n(not from Work IQ)');
+  assert.equal(withSource('Meeting at 3. [from Work IQ]', { used: [] }, true), 'Meeting at 3.\n(not from Work IQ)');
+  assert.equal(withSource('I used Work IQ before.', { used: [] }, true), 'I used Work IQ before.\n(not from Work IQ)', 'words about Work IQ outside brackets stay');
 });
 
 // ---- the question, as LM Studio receives it --------------------------------------------
@@ -256,9 +292,12 @@ const unset = { PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC
 async function startBridge(extra = {}) {
   const port = await freePort();
   const settingsFile = path.join(os.tmpdir(), `g2-workiq-test-${process.pid}-${port}.env`);
+  fs.rmSync(settingsFile, { force: true });                               // one left by a stopped run: it starts empty
   settingsFiles.push(settingsFile);
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-'));
+  dataDirs.push(dataDir);
   const child = spawn(process.execPath, [serverFile], {
-    env: { ...process.env, ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-')), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', ...extra },
+    env: cleanEnv({ ...unset, SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, STT_CMD: 'x', ...extra }),
   });
   started.push(child);
   const b = { port, child, settingsFile, log: '' };
@@ -270,9 +309,13 @@ async function startBridge(extra = {}) {
   }
   throw new Error(`bridge did not start:\n${b.log}`);
 }
-const refusesToStart = (extra) => spawnSync(process.execPath, [serverFile], {
-  env: { ...process.env, ...unset, SETTINGS_FILE: path.join(os.tmpdir(), `g2-workiq-none-${process.pid}.env`), DATA_DIR: os.tmpdir(), PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, ...extra }, encoding: 'utf8', timeout: 20000,
-});
+const refusesToStart = (extra) => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-workiq-none-'));   // its own, even for a bridge that should not start
+  dataDirs.push(dataDir);
+  return spawnSync(process.execPath, [serverFile], {
+    env: cleanEnv({ ...unset, SETTINGS_FILE: path.join(os.tmpdir(), `g2-workiq-none-${process.pid}.env`), DATA_DIR: dataDir, PORT: '0', BRIDGE_TOKEN: KEY, LLM_URL: lmUrl, ...extra }), encoding: 'utf8', timeout: 20000,
+  });
+};
 
 test('the bridge refuses to start with Work IQ and a cloud service, a distant LM Studio, or a tool that writes', () => {
   const cloud = refusesToStart({ WORK_IQ: '1', PROVIDER: 'openai', OPENAI_API_KEY: 'k' });
@@ -322,6 +365,14 @@ test('with Work IQ on: answered on this computer and over the encrypted address,
   assert.match(b.log, /WORK IQ:\s+on/);
   assert.match(b.log, /with Work IQ -> \d+ chars/);
   assert.match(b.log, /not answered: Work IQ is on/);
+});
+
+test('with Traditional characters chosen, the mark is written in them, and a made-up mark from the model is taken out', async () => {
+  const b = await startBridge({ WORK_IQ: '1', STT_CHINESE: 'traditional' });
+  reset('zh');
+  assert.equal((await ask(b.port, '下午幾點開會')).json.reply, '下午三點開會。\n（來自 Work IQ）');
+  reset('zh-own');
+  assert.equal((await ask(b.port, '台灣的首都是哪裡')).json.reply, '臺北是首都。\n（未使用 Work IQ）');
 });
 
 test('with Work IQ on and no encrypted address, Home has no code to offer and says why', async () => {
@@ -394,3 +445,110 @@ test('Settings: Work IQ is switched on only after LM Studio allows it, shows a f
   assert.equal(lm.completions.length, 1);
   assert.doesNotMatch(JSON.stringify(lm.completions[0].messages), /Budget review/, 'what Work IQ answered earlier is not carried over');
 });
+
+// Two saves at once. The first waits for LM Studio's check; the second comes in meanwhile, from
+// another window. Before, both went on side by side: the second was saved, and when the first
+// one's check came back it put its own, older choices into use, while the file and the Settings
+// screen went on showing the second one's. Work IQ could stay in use after it was switched off.
+// Now the save that came in last counts, and an earlier one that is not finished saves nothing.
+// A save "as the screen sends it" carries the whole form; a "part" only what changes.
+const until = async (what, ok) => { for (let i = 0; i < 500; i++) { if (ok()) return; await sleep(10); } throw new Error(`did not get to: ${what}`); };
+const settled = (promise, ms = 5000) => Promise.race([promise, sleep(ms).then(() => null)]);
+const wholeForm = (now, workIq) => ({
+  provider: 'lmstudio', model: '', language: now.language, chinese: now.chinese, showThinking: false, ownWindow: false, remoteUrl: '', lmToken: '',
+  ...workIq,
+});
+const NOT_SAVED = /saved again from another window.*this change was not saved.*Reload this page/;
+/** Everything a person or a question can see agrees: the screen, the file, the running app, and the next question.
+ *  Switching Work IQ off leaves the server's name as it was saved, for the next time it is switched on. */
+async function everywhere(b, { on, server = 'workiq' }, what) {
+  const file = readSettings(b.settingsFile);
+  assert.deepEqual((await request(b.port, 'GET', 'settings')).json.workIq, { on, via: 'lmstudio', server }, `${what}: the Settings screen`);
+  assert.equal(file.WORK_IQ, on ? '1' : undefined, `${what}: the settings file`);
+  assert.equal(file.WORK_IQ_SERVER, server === 'workiq' ? undefined : server, `${what}: the server name in the settings file`);
+  assert.equal((await request(b.port, 'GET', 'health')).json.workIq.on, on, `${what}: the running app`);
+  const chats = lm.chats.length, completions = lm.completions.length;
+  const r = await ask(b.port, 'when is my next meeting');
+  assert.equal(r.status, 200, `${what}: the next question is answered`);
+  if (on) {
+    assert.equal(lm.chats.length, chats + 1, `${what}: the next question goes to Work IQ`);
+    assert.deepEqual(lm.chats.at(-1).integrations.map((i) => i.id ?? i), [`mcp/${server}`], `${what}: and to the server that was saved`);
+    assert.match(r.json.reply, /\(from Work IQ\)$/, what);
+  } else {
+    assert.equal(lm.chats.length, chats, `${what}: the next question makes no Work IQ call`);
+    assert.equal(lm.completions.length, completions + 1, `${what}: it goes the ordinary way`);
+    assert.doesNotMatch(r.json.reply, /Work IQ/, what);
+  }
+}
+
+for (const form of ['part', 'whole']) {
+  test(`Settings, two saves at once (${form === 'part' ? 'each sends only what changes' : 'each sends the whole form, as the screen does'}): the later one counts everywhere, and the earlier one is told it was not saved`, async () => {
+    reset();
+    const b = await startBridge();
+    const save = (data) => request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify(data) });
+    const now = (await request(b.port, 'GET', 'settings')).json;
+    const sends = (workIq) => form === 'whole' ? wholeForm(now, workIq) : { provider: 'lmstudio', ...workIq };
+    const onWith = (server) => sends({ workIq: true, workIqOk: true, workIqVia: 'lmstudio', workIqServer: server });
+    const off = () => sends({ workIq: false });
+    // while Work IQ is on: another server name. As a part it does not mention Work IQ at all.
+    const otherServer = (server) => form === 'whole' ? onWith(server) : { provider: 'lmstudio', workIqServer: server };
+
+    // the control: one save after the other, each finished before the next
+    assert.equal((await save(onWith('workiq'))).status, 200);
+    await everywhere(b, { on: true }, 'switched on');
+    assert.equal((await save(otherServer('workiq2'))).status, 200);
+    await everywhere(b, { on: true, server: 'workiq2' }, 'one after the other, another server');
+    assert.equal((await save(off())).status, 200);
+    await everywhere(b, { on: false, server: 'workiq2' }, 'one after the other, switched off');
+    assert.equal((await save(onWith('workiq'))).status, 200);
+    await everywhere(b, { on: true }, 'switched on again');
+
+    // an earlier save waits for LM Studio; a later one switches Work IQ off
+    let release;
+    lm.hold = new Promise((r) => { release = r; });
+    try {
+      const earlier = save(otherServer('workiq2'));
+      await until('the earlier save waiting for LM Studio', () => lm.held === 1);
+      const later = await settled(save(off()));
+      assert.ok(later, 'the later save is not kept waiting by the earlier one');
+      assert.equal(later.status, 200);
+      assert.equal(later.json.workIq.on, false);
+      const first = await settled(earlier);
+      assert.ok(first, 'the earlier save is told at once, while LM Studio has still not answered its check');
+      assert.equal(first.status, 409);
+      assert.match(first.json.error, NOT_SAVED);
+      await until('the check given up', () => lm.dropped === 1);
+    } finally { release(); }
+    await sleep(300);                                                       // anything the earlier save might still do
+    await everywhere(b, { on: false }, 'an earlier save waiting, switched off meanwhile');   // "workiq": the earlier one's server name was not saved either
+
+    // an earlier save waits; a later one needs a check of its own and gets it
+    assert.equal((await save(onWith('workiq'))).status, 200);
+    lm.hold = new Promise((r) => { release = r; });
+    try {
+      const earlier = save(otherServer('workiq2'));
+      await until('the earlier save waiting for LM Studio', () => lm.held === 2);
+      const later = await settled(save(otherServer('workiq3')));
+      assert.equal(later?.status, 200, 'the later save is checked and saved without waiting for the earlier one');
+      assert.equal((await settled(earlier))?.status, 409);
+    } finally { release(); }
+    await sleep(300);
+    await everywhere(b, { on: true, server: 'workiq3' }, 'an earlier save waiting, another server meanwhile');
+
+    // three: the first waits, and two more come in one right after the other. The last one counts.
+    lm.hold = new Promise((r) => { release = r; });
+    try {
+      const first = save(otherServer('workiq2'));
+      await until('the first save waiting for LM Studio', () => lm.held === 3);
+      const second = save(otherServer('workiq4'));
+      const third = await settled(save(off()));
+      assert.equal(third?.status, 200);
+      assert.equal((await settled(first))?.status, 409);
+      const middle = (await settled(second))?.status;
+      assert.ok([200, 409].includes(middle), 'the middle one was saved before the last came in, or was told that it was not');
+      await sleep(300);
+      await everywhere(b, { on: false, server: middle === 200 ? 'workiq4' : 'workiq3' }, 'three saves, the last one switches off');
+    } finally { release(); }
+    assert.doesNotMatch(b.log, /Unhandled|unhandled|TypeError/, b.log);
+  });
+}

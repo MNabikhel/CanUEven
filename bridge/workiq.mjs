@@ -30,12 +30,21 @@ import { splitReply, isLoopbackAddress, parseCommand } from './lib.mjs';
  *  and its program give them, and the one that accepts licence terms. CanUEven never offers them. */
 export const WRITE_TOOLS = ['create_entity', 'update_entity', 'delete_entity', 'do_action',
   'create', 'update', 'delete', 'do-action', 'accept_eula'];
+/** A tool name without case, "-", "_" or ".", so that accept-eula, acceptEula and Do_Action
+ *  count as the write tools they are. */
+const plain = (name) => String(name).toLowerCase().replace(/[-_.]/g, '');
+const WRITES = new Set(WRITE_TOOLS.map(plain));
 const NAME = /^[A-Za-z0-9][\w.-]{0,59}$/;
 
 /** How Microsoft documents starting its Work IQ program for an AI app. */
 export const WORK_IQ_PROGRAM = ['npx', '-y', '@microsoft/workiq', 'mcp'];
 /** The most look-ups one question may make. Each one is billed to the company. */
 export const MOST_LOOKUPS = 2;
+/** Told to the model once the look-ups are used up, so that it answers from what was found.
+ *  It goes in as the person's words: some local chat templates refuse a system line mid-conversation. */
+export const LOOKUPS_USED_UP = 'No more Work IQ look-ups are allowed for this question. Answer now from what was found.';
+/** What the wearer is told when the model still wants another look-up after that. */
+export const TOO_MANY_LOOKUPS = 'The model wanted more Work IQ look-ups than one question may use. Ask a narrower question.';
 
 /** Added to the model's instructions when Work IQ may be used. */
 export const WORK_IQ_SYSTEM = "You can look up the user's own work information (their mail, calendar, meetings, files and chats) "
@@ -67,7 +76,7 @@ export function workIqConfig(env, { cloud, llmUrl }) {
   if (!tools.length) throw new Error('WORK_IQ_TOOLS is empty. Leave it out to use the usual tool, "ask".');
   for (const tool of tools) {
     if (!NAME.test(tool)) throw new Error(`WORK_IQ_TOOLS has "${tool}", which is not a tool name.`);
-    if (WRITE_TOOLS.includes(tool)) throw new Error(`WORK_IQ_TOOLS has "${tool}", a tool that changes things in Microsoft 365. CanUEven only reads.`);
+    if (WRITES.has(plain(tool))) throw new Error(`WORK_IQ_TOOLS has "${tool}", a tool that changes things in Microsoft 365. CanUEven only reads.`);
   }
   if (via === 'program') {
     const command = env.WORK_IQ_CMD ? parseCommand(env.WORK_IQ_CMD) : WORK_IQ_PROGRAM;
@@ -88,6 +97,9 @@ export const LICENCE_FIRST = "Work IQ's licence terms have not been accepted on 
   + 'npx -y @microsoft/workiq accept-eula';
 /** The longest look-up result handed to the model, in characters. Small models have little room. */
 const MOST_RESULT = 6000;
+/** What the model is told when its request had no question in it. Nothing was asked of the
+ *  program, so the answer must not be marked as coming from Work IQ (providers.mjs). */
+export const NOTHING_ASKED = 'Nothing was looked up: the question was empty.';
 
 /** What the model is told about a tool. For "ask", only the question: the real tool also takes
  *  file addresses, a conversation and another agent, and none of those is the model's to choose. */
@@ -100,13 +112,13 @@ function described(tool) {
 }
 
 /** The look-ups a question may make through the program. program: from mcp.mjs.
- *  offered()  -> the tools to tell the model about; only those on the list, and none marked as destructive
+ *  offered({ signal }) -> the tools to tell the model about; only those on the list, and none marked as destructive
  *  call(name, args, { signal, onNote }) -> the text that came back; throws what to do if it failed
  *  check()    -> throws what to do if the program cannot be used as it is */
 export function programLookUp(program, workIq) {
-  const allowed = (name) => workIq.tools.includes(name) && !WRITE_TOOLS.includes(name);
-  async function offered() {
-    const all = await program.tools();
+  const allowed = (name) => workIq.tools.includes(name) && !WRITES.has(plain(name));
+  async function offered({ signal } = {}) {
+    const all = await program.tools({ signal });
     const mine = all.filter((t) => allowed(t.name) && t.annotations?.destructiveHint !== true);
     if (!mine.length) {
       throw new Error(`The Work IQ program has no tool called "${workIq.tools.join('" or "')}". It offers: ${all.map((t) => t.name).join(', ') || 'nothing'}.`);
@@ -114,10 +126,19 @@ export function programLookUp(program, workIq) {
     return mine.map(described);
   }
   async function call(name, args, options = {}) {
-    if (!allowed(name)) throw Object.assign(new Error(`The question was stopped: the model asked for "${name}", which is not on the list of Work IQ tools it may use.`), { stopped: true });
+    // The same rule as offered(): a tool the model was not told about is never run, even when
+    // it is named in a request written out as text, perhaps prompted by a mail a look-up found.
+    // program.tools() is kept after its first use, so this asks the program nothing new.
+    const tool = allowed(name) ? (await program.tools({ signal: options.signal })).find((t) => t.name === name) : null;
+    if (!tool || tool.annotations?.destructiveHint === true) {
+      throw Object.assign(new Error(`The question was stopped: the model asked for "${name}", which is not on the list of Work IQ tools it may use.`), { stopped: true });
+    }
     const sent = name === 'ask' ? { question: String(args?.question ?? '').slice(0, 2000) } : (args ?? {});
-    if (name === 'ask' && !sent.question.trim()) return 'Nothing was looked up: the question was empty.';
-    const { text, failed } = await program.call(name, sent, options);
+    if (name === 'ask' && !sent.question.trim()) return NOTHING_ASKED;
+    // Version 1.0.1 refuses with a failed result; a refusal sent as a protocol error is read the same way.
+    const { text, failed } = await program.call(name, sent, options).catch((e) => {
+      throw NO_LICENCE.test(e.message) ? Object.assign(new Error(LICENCE_FIRST), { stopped: true }) : e;
+    });
     if (failed) {
       if (NO_LICENCE.test(text)) throw Object.assign(new Error(LICENCE_FIRST), { stopped: true });
       throw Object.assign(new Error(`Work IQ could not answer. It said: ${text.replace(LICENCE_NOTE, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'nothing'}`), { stopped: true });
@@ -131,7 +152,10 @@ export function programLookUp(program, workIq) {
     await offered();
     const all = await program.tools();
     if (!all.some((t) => t.name === 'list_agents')) return;
-    const probe = await program.call('list_agents', {}, { timeoutMs: 120000 }).catch(() => null);   // a sign-in window may open; that is not a refusal
+    const probe = await program.call('list_agents', {}, { timeoutMs: 120000 }).catch((e) => {
+      if (NO_LICENCE.test(e.message)) throw new Error(LICENCE_FIRST);                 // the refusal, sent as a protocol error
+      return null;                                                                     // a sign-in window may open; that is not a refusal
+    });
     if (probe?.failed && NO_LICENCE.test(probe.text)) throw new Error(LICENCE_FIRST);
   }
   return { offered, call, check };
@@ -287,8 +311,10 @@ export const WROTE_IT_OUT = 'The model tried to use Work IQ but wrote the reques
   + 'Choose another model in Settings: this one does not handle tools well.';
 
 /** The last line of every answer while Work IQ is on: whether it was looked up, or is the model's own
- *  words. Only CanUEven writes that line; one the model wrote itself is taken out first. */
-const OWN_MARK = /[（(]\s*(?:(?:not\s+)?from|来自|未使用)\s*Work\s*IQ\s*[)）]/gi;
+ *  words. Only CanUEven writes that line; one the model wrote itself is taken out first, also in
+ *  Traditional characters (the answer is already in the chosen characters here), with a full stop
+ *  or in square brackets. Only a bracketed mark is taken: words about Work IQ in a sentence stay. */
+const OWN_MARK = /[（(\[［]\s*(?:(?:not\s+)?from|来自|來自|未使用|未從|未从|没有使用|沒有使用)\s*Work\s*IQ\s*[.。]?\s*[)）\]］]/gi;
 export function withSource(reply, tools, on = Boolean(tools)) {
   if (!on) return reply;
   const own = reply.replace(OWN_MARK, '').trim() || '(empty reply)';

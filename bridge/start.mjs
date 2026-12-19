@@ -1,15 +1,16 @@
 // Gets everything running. The app's window runs this; "npm run browser" runs it in a
 // terminal and shows the same screen in the web browser.
 //
-//   1. If LM Studio's server isn't running, ask LM Studio to start it.
+//   1. If LM Studio's server isn't running, ask LM Studio to start it. That can take a minute
+//      or more, so the bridge and the screen do not wait for it.
 //   2. Start the bridge.
-//   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow.
+//   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow
+//      (when LM Studio had to be started, once it has started).
 //   4. Show the app's screen (and, in a terminal, the QR code for the phone).
 // With a cloud service chosen in the settings, steps 1 and 3 are skipped.
 //
 // Settings (in ".env", all optional): START_LM_STUDIO=0 skips step 1, OPEN_BROWSER=0 skips the browser.
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
@@ -21,7 +22,7 @@ if (major < 20 || (major === 20 && minor < 17)) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { dataPaths, loadSettings, serviceOf } = await import('./settings.mjs');
 loadSettings(dataPaths(here).settings);
-const { isLocalUrl, qrTerminal } = await import('./lib.mjs');
+const { isLocalUrl, qrTerminal, openInBrowser, isLocalOnlyHost } = await import('./lib.mjs');
 const { serverAnswers, startLmStudio } = await import('./lmstudio.mjs');
 
 const env = process.env;
@@ -33,11 +34,14 @@ const usesLmStudio = serviceOf(env) === 'lmstudio';
 process.parentPort?.on('message', (e) => { if (e.data?.type === 'quit') process.exit(0); });
 
 // ---- 1. LM Studio's server ----------------------------------------------------------
+let lmStarting = null;                                                    // the start under way, finished in step 3
 if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
   if (env.START_LM_STUDIO !== '0') {
     console.log("LM Studio's server isn't running. Asking LM Studio to start it...");
-    const r = await startLmStudio(LLM_URL);
-    console.log(r.running ? "LM Studio's server is running." : `${r.why}\nThe app will notice by itself when the server is on.`);
+    // Not awaited: lms can take a minute and a half, and meanwhile the person could not even
+    // reach Settings to choose a cloud service instead.
+    lmStarting = startLmStudio(LLM_URL);
+    lmStarting.catch(() => {});
   } else {
     console.log(`The model server at ${LLM_URL} isn't answering yet. Start it; the app will notice by itself.`);
   }
@@ -45,7 +49,7 @@ if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
 
 // ---- 2. the bridge ------------------------------------------------------------------
 console.log('Starting the bridge and speech-to-text...');
-const { ready, loadModel } = await import('./server.mjs');
+const { ready, loadModel, noteLmStart } = await import('./server.mjs');
 const { health, startPage, targets } = await ready;
 
 // ---- 4. the screen (before the model has loaded: the screen shows that it is loading) ----
@@ -56,24 +60,34 @@ else {
     console.log(`It is for: ${targets[0].label}.${targets.length > 1 ? ' The app screen offers the other ways too.' : ''}\n`);
     console.log(qrTerminal(targets[0].url, { color: Boolean(process.stdout.isTTY) }));
     console.log('');
+  } else if (isLocalOnlyHost(env.HOST || '0.0.0.0')) {
+    // The bridge's own rule: listening to this computer only, no phone reaches it over Wi-Fi.
+    console.log('CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it over Wi-Fi. To use the phone, take the HOST line out of the settings file and start CanUEven again, or set up a way in from anywhere (see "From anywhere" in README.md).\n');
+  } else if (health.workIq?.on) {
+    // With Work IQ on, only an encrypted connection counts: Wi-Fi alone would not help.
+    console.log('The phone needs an encrypted connection while Work IQ is on, and none is set up. See "From anywhere" in README.md; the app screen will show the code once there is one.\n');
   } else {
     console.log('This computer has no network connection, so the phone cannot reach it. Connect to Wi-Fi; the app screen will show the code.\n');
   }
-  if (env.OPEN_BROWSER !== '0' && process.stdout.isTTY) {
-    const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', startPage]]
-      : process.platform === 'darwin' ? ['open', [startPage]] : ['xdg-open', [startPage]];
-    try {
-      const p = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true });
-      p.on('error', () => {});                                            // no browser to open: the address is printed below
-      p.unref();
-    } catch { /* same */ }
-  }
-  console.log(`The app screen (opens by itself; otherwise copy it into a browser on this computer):\n  ${startPage}\n`);
+  // Say it opens by itself only when the browser was really asked to (not with OPEN_BROWSER=0, or with no window to show it).
+  console.log(openInBrowser(startPage, env)
+    ? `The app screen opens in your web browser now. If it does not, copy this into a browser on this computer:\n  ${startPage}\n`
+    : `Open the app screen by copying this into a browser on this computer:\n  ${startPage}\n`);
   console.log('Leave this window open while you use the glasses. Close it, or press Ctrl+C, to stop.\n');
 }
 
 // ---- 3. a loaded model --------------------------------------------------------------
-if (usesLmStudio && health.llm.ok && health.llm.loaded !== true) {
+if (lmStarting) {
+  // When LM Studio has started its server, get the model into memory (nothing happens if it is there already).
+  lmStarting.then(async (r) => {
+    console.log(r.running ? "LM Studio's server is running." : `${r.why}\nThe app will notice by itself when the server is on.`);
+    if (!r.running) return noteLmStart(r.why);                            // for the app's screen
+    if (serviceOf(env) !== 'lmstudio') return;                            // a cloud service was chosen meanwhile
+    console.log('Getting LM Studio to load the model. This can take a minute...');
+    try { await loadModel(); console.log('The model is loaded.\n'); }
+    catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }
+  }).catch(() => {});
+} else if (usesLmStudio && health.llm.ok && health.llm.loaded !== true) {
   console.log(`Getting LM Studio to load "${health.llm.model}". This can take a minute...`);
   try { await loadModel(); console.log('The model is loaded.\n'); }
   catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }

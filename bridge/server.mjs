@@ -11,10 +11,12 @@
 //   - A cloud service (PROVIDER=openai or anthropic) is used only if the owner chooses it.
 //     Then the question's text goes to that service; audio never leaves this computer.
 //   - Every request must carry the bridge key (part of the address in the code the phone scans).
-//   - Questions, replies and audio are held in memory only and are not logged.
-//   - Work IQ (company information from Microsoft 365, through LM Studio) is off unless the
-//     owner switches it on, and then only with the local model. With it on, answers go to
-//     another device only over an encrypted connection. The rules are in workiq.mjs.
+//   - Questions, replies and audio are held in memory only. They are not logged unless
+//     LOG_TEXT=1, and never while Work IQ is on.
+//   - Work IQ (company information from Microsoft 365, through Microsoft's Work IQ program or
+//     through LM Studio) is off unless the owner switches it on, and then only with the local
+//     model. With it on, answers go to another device only over an encrypted connection. The
+//     rules are in workiq.mjs.
 //
 // Settings come from the environment or from a ".env" file in this folder, which the
 // Settings screen writes (see .env.example). All are optional.
@@ -27,18 +29,20 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
-  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, phoneTargets, qrSvg, isLocalHost,
-  speechLanguages, likeliest, lanInterfaces, isVpnAddress, languageNote,
+  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
+  likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
+  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
+  openInBrowser, plainSaveError,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
-import { toolProgram } from './mcp.mjs';
+import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
-import { dataPaths, loadSettings, saveSettings, settingsView, settingsChanges, keyToTry, chineseOf } from './settings.mjs';
-import { startLmStudio, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
-import { NOTE_NAME, programOnDisk, windowChoice, windowView, noted, noteReason, forgetNoWindow } from './app/window.mjs';
+import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf, DEFAULT_SYSTEM } from './settings.mjs';
+import { startLmStudio, lmStudioStarting, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
+import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
-  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, withReporter, makeStore, newAppId,
+  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -49,10 +53,16 @@ const env = process.env;
 // ---- fixed while the bridge runs ------------------------------------------------------
 const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
+// HOST set to this computer's own address (a company laptop whose firewall question cannot be
+// answered): the bridge takes no connection from another device, so no Wi-Fi code is offered.
+const LOCAL_ONLY = isLocalOnlyHost(HOST);
 const MAX_BODY = 2 * 1024 * 1024;          // 2 MB is about 60 s of 16 kHz audio
+const MAX_AUDIO_BODY = 32000 * 31;         // 30 s of 16 kHz 16-bit sound, the page's limit, and a second
+                                           // to spare: the page's last chunk can run a little past it
 const LM_FETCH_EVERY_MS = Number(env.LM_FETCH_EVERY_MS) || 2000;   // how often a model download is looked at
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version;
+const DEFAULT_SPEECH_MODEL = 'Xenova/whisper-base';                       // the built-in one when STT_MODEL is not set
 
 // ---- everything the Settings screen can change while the bridge runs -------------------
 /** Work out the configuration from the settings. Throws a sentence a person can act on,
@@ -92,16 +102,16 @@ function readConfig(env) {
 
   return {
     provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
-    system: env.SYSTEM || 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists. Answer in the language of the question.',
+    system: env.SYSTEM || DEFAULT_SYSTEM,
     nameLanguage: !env.SYSTEM,                                           // with our own instruction, a Chinese question asks for a Chinese answer
-    sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : 'Xenova/whisper-base'),
+    sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : DEFAULT_SPEECH_MODEL),
     sttApiKey: env.STT_API_KEY || '',
     languages: speechLanguages(env.STT_LANGUAGE),                        // what speech may be in; [] = any language
     chinese: chineseOf(env),                                             // Simplified or Traditional characters
     logText: env.LOG_TEXT === '1' && !workIq,                              // company information is never printed
     showThinking: env.SHOW_THINKING === '1',
     think: env.THINK === '1' || env.SHOW_THINKING === '1',                // otherwise a local model that can think is asked to skip it
-    forgetAfterMs: Number(env.FORGET_AFTER_MIN || 10) * 60000,
+    forgetAfterMs: forgetAfterMs(env.FORGET_AFTER_MIN),
   };
 }
 
@@ -112,15 +122,33 @@ try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e
 let TOKEN = env.BRIDGE_TOKEN || '';
 if (!TOKEN) {
   try { TOKEN = fs.readFileSync(paths.token, 'utf8').trim(); } catch { /* first run */ }
-  if (!TOKEN) { TOKEN = newToken(); fs.mkdirSync(paths.dir, { recursive: true }); fs.writeFileSync(paths.token, TOKEN + '\n', { mode: 0o600 }); }
+  if (!TOKEN) {
+    TOKEN = newToken();
+    // A folder that cannot be written (or a full disk) is said in plain words, with the
+    // "Refusing to start" the start windows look for, rather than as a program error.
+    try { fs.mkdirSync(paths.dir, { recursive: true }); fs.writeFileSync(paths.token, TOKEN + '\n', { mode: 0o600 }); }
+    catch (e) { console.error(`Refusing to start: ${plainSaveError(e, paths.dir)}`); process.exit(1); }
+  }
 }
+// The errors from saving a file (Settings, a built app) that plainSaveError puts in plain words
+const SAVE_FAILED = new Set(['ENOSPC', 'EACCES', 'EPERM', 'EROFS']);
 
 // ---- asking the model ----------------------------------------------------------------
 /** Ask the model. With onProgress, the reply is streamed and onProgress({ thinking, answer })
  *  is called as it arrives. cancel is an AbortSignal: the phone went away, stop the model.
  *  Questions are answered one at a time, so the conversation stays in order. */
-let history = [], lastUsed = 0, queue = Promise.resolve();
+let history = [], lastUsed = 0;
+const inTurn = oneAtATime();
 let workIqError = '';                      // why the last question could not use Work IQ, for the status
+// the conversation leaves memory when the idle time after the last answer runs out
+const forgetting = makeForgetting(forgetAll);
+// Reset, the idle time, switching Work IQ and choosing another model all forget the same
+// things: the conversation, and Work IQ's last error, which can quote the question and what
+// Work IQ found. forgotten counts how often that happened, so that a question that was already
+// running does not write Work IQ's error back afterwards (the conversation it writes to is
+// the old list already, and the idle timer it starts again only forgets once more).
+let forgotten = 0;
+function forgetAll() { history = []; workIqError = ''; forgotten++; forgetting.stop(); }
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -132,16 +160,23 @@ function lookUpFor(workIq) {
   return programLookUp(workIqProgram, workIq);
 }
 function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
-process.on('exit', stopWorkIqProgram);
+// The bridge is exiting: timers no longer run, so the program is killed at once, and so is
+// one that was told to stop a moment ago (Settings, a failed start) and is still running.
+process.on('exit', () => { workIqProgram?.stop({ now: true }); workIqProgram = null; stopAllNow(); });
 
 function chat(text, options = {}) {
-  const run = queue.then(() => answer(text, options));
-  queue = run.catch(() => {});
-  return run;
+  return inTurn(() => answer(text, options));
 }
-async function answer(text, { onProgress = null, cancel = null }) {
+async function answer(text, { onProgress = null, cancel = null, encrypted = false }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
-  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think } = cfg;   // the settings as they are when the question starts
+  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think, showThinking } = cfg;   // the settings as they are when the question starts
+  // Work IQ may have been switched on while this question waited its turn: the rule that
+  // another device gets answers only over an encrypted connection holds now, too.
+  // A caller that does not say how the question came in counts as not encrypted.
+  // Refused before the timer is touched, so the one set by the last answer still runs.
+  if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', usedWorkIq: false, refused: true };
+  forgetting.busy();                                                      // no timer forgets the conversation while it is in use
+  const era = forgotten;
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
   const talk = history;
@@ -150,17 +185,34 @@ async function answer(text, { onProgress = null, cancel = null }) {
   try {
     const note = nameLanguage ? languageNote(text, chinese) : '';          // for the model only: not shown, not kept
     const asked = note ? [...talk.slice(0, -1), { role: 'user', content: text + note }] : talk;
+    await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
+    const progress = onProgress && ((p) => onProgress({ ...p, answer: p.answer ? scriptNow(p.answer, chinese) : p.answer }));
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
-    const { message, model, tools } = await provider.ask({ system, history: asked, onProgress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
-    const reply = cleanReply(message);
-    talk.push({ role: 'assistant', content: reply });
+    const { message, model, tools, canThinkLess } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    // a note about a model that only thought names a box only where unticking it would help:
+    // only LM Studio without Work IQ reads the box, and only for a model that can think less
+    const untick = canThinkLess && think ? (showThinking ? 'shown' : 'think') : '';
+    let reply = scriptNow(cleanReply(message, { question: text, script: chinese, untick }), chinese);
+    // cut off by the length limit: shown as unfinished, not as the whole answer ("...", as the
+    // glasses already mark text cut to fit their display)
+    if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
+    // no answer came, only a note for the wearer: keep neither it nor the question, so the
+    // model does not see the note as its own words and copy it next time
+    if (noAnswer(message)) talk.pop();
+    else talk.push({ role: 'assistant', content: reply });
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
-    return { reply: withSource(reply, tools, Boolean(workIq)), model, usedWorkIq: Boolean(tools?.used?.length) };
+    return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length) };
   } catch (e) {
     talk.pop();                                                           // don't keep a question that got no answer
-    if (workIq && !cancel?.aborted) workIqError = e.message;
+    // Not after Reset, the Work IQ switch or another model: what they forgot stays forgotten.
+    // A question under way when Work IQ was switched off ends here too, with a plain sentence
+    // for the wearer from mcp.mjs and no answer from Work IQ, and leaves no note on Home.
+    if (workIq && !cancel?.aborted && era === forgotten) workIqError = e.message;
     throw e;
+  } finally {
+    lastUsed = Date.now();                                                // the idle time counts from the end of the answer
+    forgetting.idle(forgetAfterMs);
   }
 }
 
@@ -169,41 +221,57 @@ async function answer(text, { onProgress = null, cancel = null }) {
 // a locked frame on this computer's screen (see apps.mjs). Builds run one at a time, in
 // the background: a description comes in, and the app turns up in the list when it is done.
 const appStore = makeStore(paths.apps);
-const jobs = new Map();                    // id -> { id, request, state: 'building' | 'failed', error, written, startedAt, change }
+const jobs = new Map();                    // id -> { id, request, state: 'building' | 'failed', error, written, thinking, waiting, began, startedAt, change }
 let buildQueue = Promise.resolve();
+// The reply hit the length a build may have, so the app in it is unfinished. Room in LM Studio
+// (its context length) would not help with that, and a cloud service has no such setting.
+const RAN_OUT = 'The model ran out of room before the app was finished. Ask for something simpler, or choose a model that thinks less before it answers.';
 
 /** Start building an app, or changing the app with this id. Returns at once. */
 function startBuild(request, id = '') {
   const want = String(request ?? '').replace(/\s+/g, ' ').trim();
   if (!want) throw Object.assign(new Error('Describe what to build first.'), { status: 400 });
   if (want.length > MAX_REQUEST) throw Object.assign(new Error(`Keep the description under ${MAX_REQUEST} characters.`), { status: 400 });
+  // One change at a time: a second one would take the first one's place in the list, and the
+  // first one, when done, would leave the app looking finished (so Undo and Delete would work)
+  // while the second was still being made, and the second would save without the first.
+  if (id && jobs.get(id)?.state === 'building') {
+    throw Object.assign(new Error('It is being changed right now. Wait for that to finish, then ask for the next change.'), { status: 409 });
+  }
   const before = id ? appStore.get(id) : null;                            // "not here any more" if it was deleted
   if ([...jobs.values()].filter((j) => j.state === 'building').length >= 3) {
     throw Object.assign(new Error('Three apps are being built already. Wait for one to finish.'), { status: 429 });
   }
-  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, startedAt: Date.now(), change: Boolean(id) };
+  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id) };
   jobs.set(job.id, job);
   buildQueue = buildQueue.then(async () => {
+    job.waiting = false; job.began = Date.now();                          // its turn: until now it waited for the builds before it
     const t0 = Date.now();
     try {
       await roomForBuilding();
       const current = before ? appStore.html(job.id) : '';
       const write = (messages) => cfg.provider.ask({
         system: BUILDER, history: messages,
-        onProgress: ({ answer }) => { job.written = answer.length; },      // streamed, so a long build doesn't look stuck
+        // streamed, so a long build doesn't look stuck; a model that thinks first writes no code for a while
+        onProgress: ({ thinking, answer }) => { job.thinking = thinking?.length || 0; job.written = answer?.length || 0; },
         most: cfg.provider.cloud ? 16000 : 8000, timeoutMs: 15 * 60000, effort: 'medium',
       });
+      const local = !cfg.provider.cloud;
       const { message, model } = await write(buildMessages({ request: want, current }));
-      let html = extractHtml(message?.content);
-      const slip = codeProblem(html);
+      if (message?.stopped === 'length') throw new Error(RAN_OUT);
+      let html = extractHtml(message?.content, { local });
+      const slip = codeProblem(html) || appProblem(html);
       if (slip) {
-        // E.g. a missing bracket. The model gets one go at correcting its own slip. If that does not
-        // work out, the first version is kept: opening it shows the error and offers the fix.
-        job.fixing = true; job.written = 0;
-        log('the app\'s code would not start; the model is asked to correct it');
+        // E.g. a missing bracket, or a library from the internet. The model gets one go at correcting
+        // its own slip. If that does not work out, the first version is kept: opening it shows the
+        // error and offers the fix. Only a slip that stops the code from starting at all rejects the
+        // correction, so a correction is never thrown away for something smaller.
+        job.fixing = true; job.written = 0; job.thinking = 0;
+        log('the app\'s code has a mistake; the model is asked to correct it');
         try {
           const again = await write(buildMessages({ request: `Fix this mistake in the code. It stops the app from starting: ${slip}`, current: html }));
-          const corrected = extractHtml(again.message?.content);
+          if (again.message?.stopped === 'length') throw new Error(RAN_OUT);
+          const corrected = extractHtml(again.message?.content, { local });
           if (!codeProblem(corrected)) html = corrected;
           else log('the correction has a mistake in it too; the first version is kept');
         } catch (e) { log(`the correction did not work out (${e.message}); the first version is kept`); }
@@ -214,17 +282,21 @@ function startBuild(request, id = '') {
         changes: [...(before?.changes || []), ...(before ? [want] : [])].slice(-20),
         model, created: before?.created || now, updated: now,
       }, html, Boolean(before));                                          // a change keeps the earlier version, for Undo
-      jobs.delete(job.id);
+      if (jobs.get(job.id) === job) jobs.delete(job.id);
       log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, `| "${want}"`);
     } catch (e) {
       job.state = 'failed';
-      job.error = /context|token/i.test(e.message) && !cfg.provider.cloud
-        ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
+      job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
+        : /context|token/i.test(e.message) && !cfg.provider.cloud
+          ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
       log(`app not built: ${e.message}`);
     }
   });
   return job;
 }
+
+/** How far a build is: waiting for its turn, thinking, or writing; and since when it has been worked on. */
+const progressOf = (job) => ({ written: job.written, thinking: job.thinking, ...(job.waiting ? { waiting: true } : {}), ...(job.began ? { began: job.began } : {}) });
 
 /** The apps for the screen: those being built first, then the saved ones, newest first. */
 function appList() {
@@ -232,11 +304,12 @@ function appList() {
     const job = jobs.get(id);
     return {
       id, name, request, model, created, updated, canUndo, state: job?.state === 'building' ? 'changing' : 'ready',
-      ...(job?.state === 'building' ? { written: job.written, ...(job.fixing ? { fixing: true } : {}) } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
+      ...(job?.state === 'building' ? { ...progressOf(job), ...(job.fixing ? { fixing: true } : {}) } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
     };
   });
   const fresh = [...jobs.values()].filter((j) => !j.change)
-    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, written: j.written, created: j.startedAt, ...(j.fixing && j.state === 'building' ? { fixing: true } : {}) }));
+    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, written: j.written, created: j.startedAt,
+      ...(j.state === 'building' ? progressOf(j) : {}), ...(j.fixing && j.state === 'building' ? { fixing: true } : {}) }));
   return [...fresh.reverse(), ...saved];
 }
 
@@ -287,16 +360,26 @@ async function roomForBuilding() {
 // chat model, when it has none. Which model is fixed in lmstudio.mjs (by this computer's
 // memory); nothing a page sends chooses it. LM Studio downloads it from its own catalogue.
 let lmFetch = null;                        // { id, name, gb, jobId, state, got, total, perSecond, error }
+// Why LM Studio's server could not be started, the last time that was tried (at start or by a
+// button), so the screen can keep saying it instead of asking again whether it is running. Kept
+// out of /health, which the phone reads too: it can quote what LM Studio's own program said.
+let lmStartWhy = '';
+export function noteLmStart(why) { lmStartWhy = why || ''; }
 async function lmStudioView() {
   const { provider } = cfg;
   if (provider.cloud) return { inUse: false };
   const seen = await provider.look();
+  if (seen.server) lmStartWhy = '';                // it is running now: the reason is out of date
   const { name, gb, state, got, total, perSecond, error } = lmFetch ?? {};
   return {
     inUse: true, ...seen, loading: Boolean(seen.model && loading === seen.model.id),
     memoryGb: Math.round(memoryHere() / 2 ** 30), wantedContext: wantedContext(env),
     suggestion: seen.server && seen.code === 'no model' ? suggestModel() : null,
     download: lmFetch ? { name, gb, state, got, total, perSecond, error } : null,
+    // asked to start its server (when CanUEven started, or by the button) and not done yet
+    starting: !seen.server && lmStudioStarting(cfg.llmUrl),
+    startWhy: seen.server ? '' : lmStudioStarting(cfg.llmUrl)
+      ? 'LM Studio is starting its server. This can take a minute; this screen notices by itself when it is on.' : lmStartWhy,
   };
 }
 async function startLmFetch() {
@@ -334,26 +417,54 @@ async function startLmFetch() {
 
 // ---- speech-to-text -----------------------------------------------------------------
 const speechModels = new Map();            // model name -> promise of { tf, asr }
-function builtInAsr(name = cfg.sttModel) {
+// A failed download is not tried again for a while: the screens check the status every few
+// seconds, and a blocked download on a company network can be recorded each time. Memory only.
+const speechRetry = retryLater({ waitMs: 5 * 60 * 1000 });
+const downloadStarts = new Map();          // model name -> promise that resolves if its download begins
+const downloading = new Set();             // models being downloaded right now
+/** force: a spoken question tries the download at once, even within the wait. */
+function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   if (speechModels.has(name)) return speechModels.get(name);
+  let started;
+  downloadStarts.set(name, new Promise((r) => { started = r; }));
   const ready = (async () => {
     let tf;
-    try { tf = await import('@huggingface/transformers'); } catch {
-      throw new Error('Built-in speech-to-text is not installed. Run "npm install" in the bridge folder, or set STT_URL or STT_CMD.');
+    try { tf = await import('@huggingface/transformers'); } catch (e) {
+      throw new Error(speechPartMessage(e));
     }
     tf.env.cacheDir = paths.models;
     const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
     tf.env.allowRemoteModels = false;                                     // use the copy on disk: no network at all
     let asr;
+    let fetched = false;
     try { asr = await load(); } catch {
-      console.log(`Downloading the speech model ${name} from huggingface.co (one time, about 80 MB)...`);
+      const before = force ? null : speechRetry.blocked(name);
+      if (before) throw before;                                           // it failed a moment ago: not again on every status check
+      const isDefault = name === DEFAULT_SPEECH_MODEL;
+      console.log(`Downloading the speech model ${name} from huggingface.co (one time${isDefault ? ', about 77 MB' : ''})...`);
+      downloading.add(name);
+      started();
       tf.env.allowRemoteModels = true;
-      try { asr = await load(); } finally { tf.env.allowRemoteModels = false; }
+      try { asr = await load(); } catch (e) {
+        downloading.delete(name);
+        // the library's own words ("fetch failed") say nothing to a person: they go to this window only
+        console.log(`The speech model download failed: ${String(e?.message ?? e).split('\n')[0]}`);
+        const plain = new Error(speechModelProblem(e?.message, name, { isDefault }));
+        speechRetry.failed(name, plain);
+        console.log(`Speech-to-text: NOT READY. ${plain.message}`);
+        throw plain;
+      } finally { tf.env.allowRemoteModels = false; }
+      fetched = true;
     }
+    speechRetry.clear(name);
     // warm up so the first question is not slow (a model for many languages is told which, or it says it assumes English)
-    await asr(new Float32Array(16000), asr.model.generation_config?.lang_to_id ? { language: 'en' } : {});
+    try { await asr(new Float32Array(16000), asr.model.generation_config?.lang_to_id ? { language: 'en' } : {}); } catch (e) {
+      if (fetched) console.log(`Speech-to-text: NOT READY. ${e?.message ?? e}`);   // this window said it would tell
+      throw e;
+    }
+    if (fetched) console.log('Speech-to-text: ready.');
     return { tf, asr };
-  })();
+  })().finally(() => downloading.delete(name));
   speechModels.set(name, ready);
   ready.catch(() => speechModels.delete(name));                           // try again next time
   return ready;
@@ -374,28 +485,34 @@ async function spokenLanguage({ tf, asr }, audio, allowed) {
   return likeliest(known, (c) => scores[marks[`<|${c}|>`]]);
 }
 
-/** Write Chinese in the characters chosen in the settings. Whisper mixes Simplified and
- *  Traditional as it pleases. Other text is returned unchanged. */
+/** Write Chinese in the characters chosen in the settings. Whisper and the model mix
+ *  Simplified and Traditional as they please. Other text is returned unchanged, and so is
+ *  Japanese (kana next to the kanji): converting it would change its kanji into Chinese ones. */
 let scripts = null;
-async function inChosenScript(text, chinese) {
-  if (!/[㐀-鿿]/.test(text)) return text;
+async function loadScripts() {
   try {
     scripts ??= await import('opencc-js').then((o) => ({
       simplified: o.Converter({ from: 'tw', to: 'cn' }), traditional: o.Converter({ from: 'cn', to: 'tw' }),
     }));
-    return scripts[chinese](text);
-  } catch { return text; }                                                // the converter is missing: show it as heard
+  } catch {}                                                              // the converter is missing: text stays as it is
+}
+// the converter is loaded once, so a streamed answer can be converted piece by piece without waiting
+function scriptNow(text, chinese) {
+  if (!scripts || !/[㐀-鿿]/.test(text) || /[\u3040-\u30ff]/.test(text)) return text;
+  try { return scripts[chinese](text); } catch { return text; }
+}
+async function inChosenScript(text, chinese) {
+  await loadScripts();
+  return scriptNow(text, chinese);
 }
 
-let speechQueue = Promise.resolve();       // one recording at a time
+const oneRecording = oneAtATime();        // one recording at a time
 function transcribe(pcm) {
-  const run = speechQueue.then(() => transcribeNow(pcm, cfg));
-  speechQueue = run.catch(() => {});
-  return run;
+  return oneRecording(() => transcribeNow(pcm, cfg));
 }
 async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
   if (sttMode === 'built-in') {
-    const speech = await builtInAsr(sttModel);
+    const speech = await builtInAsr(sttModel, { force: true });           // a question may try a failed download again at once
     const audio = pcmToFloat32(pcm);
     const language = await spokenLanguage(speech, audio, languages);
     const out = await speech.asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
@@ -410,22 +527,68 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
     let r;
     try {
       r = await fetch(`${sttUrl}/audio/transcriptions`, {
-        method: 'POST', body: fd, signal: AbortSignal.timeout(60000),
+        // a redirect is not followed: it would carry the recording to an address STT_URL never named
+        method: 'POST', body: fd, signal: AbortSignal.timeout(60000), redirect: 'manual',
         headers: sttApiKey ? { Authorization: `Bearer ${sttApiKey}` } : {},
       });
-    } catch { throw new Error(`Can't reach the speech-to-text server at ${sttUrl}.`); }
-    if (!r.ok) throw new Error(`The speech-to-text server answered ${r.status}.`);
-    return inChosenScript((await r.json()).text ?? '', chinese);
+    } catch (e) { throw new Error(sttServerError(e, sttUrl)); }
+    if ((r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect') {
+      await r.body?.cancel().catch(() => {});
+      throw new Error(`The speech-to-text server at ${sttUrl} tried to pass the recording on to another address, so it was not sent. Set STT_URL to the speech server's own address.`);
+    }
+    if (r.status === 401 || r.status === 403) {
+      throw new Error(sttApiKey ? 'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.'
+        : 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.');
+    }
+    if (!r.ok) throw new Error(`The speech-to-text server could not turn the recording into text (it answered ${r.status}).`);
+    let heard;
+    try { heard = await r.json(); } catch (e) {
+      if (e?.name === 'TimeoutError') throw new Error(sttServerError(e, sttUrl));   // the minute ran out while it answered
+      heard = null;
+    }
+    if (!heard || typeof heard !== 'object') throw new Error('The speech-to-text server sent something that is not a transcript. Check STT_URL.');
+    return inChosenScript(heard.text ?? '', chinese);
+  }
+  const [cmd, ...args] = parseCommand(sttCmd);
+  if (isBatchFile(cmd)) {                                                  // refused before the recording is written
+    throw new Error('STT_CMD points at a .bat or .cmd file, which Windows starts only through its command window. Point STT_CMD at the program itself (the .exe).');
   }
   fs.mkdirSync(paths.temp, { recursive: true });                          // inside the project folder, like everything else
   const f = path.join(paths.temp, `g2-${crypto.randomBytes(8).toString('hex')}.wav`);
   fs.writeFileSync(f, wav, { mode: 0o600 });
-  const [cmd, ...args] = parseCommand(sttCmd);
-  const heard = await new Promise((res, rej) => execFile(cmd, [...args, f], { timeout: 60000 }, (e, out) => {
-    fs.rmSync(f, { force: true });                                        // the recording never stays on disk
-    e ? rej(new Error(`The speech-to-text command failed: ${e.message.split('\n')[0]}`)) : res(out);
-  }));
+  recordings.set(f, null);
+  const failed = (e) => new Error(sttCommandError(e));                    // never its own message: that holds the recording's path
+  let heard;
+  try {
+    heard = await new Promise((res, rej) => {
+      // execFile can also throw at once (an empty command; on Windows a .bat or .cmd file)
+      try { recordings.set(f, execFile(cmd, [...args, f], { timeout: 60000, env: withoutSecrets(process.env) }, (e, out) => (e ? rej(failed(e)) : res(out)))); }
+      catch (e) { rej(failed(e)); }
+    });
+  } finally {
+    try {
+      fs.rmSync(f, { force: true });                                      // the recording never stays on disk
+      recordings.delete(f);
+    } catch { /* still held open (Windows): removed when the bridge stops, or at its next start */ }
+  }
   return inChosenScript(heard, chinese);
+}
+// Recordings handed to the speech-to-text command right now, with the command reading each.
+// If the bridge is stopped meanwhile, both go with it.
+const recordings = new Map();
+process.on('exit', () => {
+  for (const [file, child] of recordings) {
+    try { child?.kill(); } catch { /* already gone */ }
+    try { fs.rmSync(file, { force: true }); } catch { /* nothing more can be done on the way out */ }
+  }
+});
+/** A recording left by a bridge that could not tidy up (killed, or the computer lost power). */
+function removeLeftRecordings() {
+  let names = [];
+  try { names = fs.readdirSync(paths.temp); } catch { return; }           // no folder: nothing was left
+  for (const name of names) {
+    if (/^g2-[0-9a-f]{16}\.wav$/.test(name)) try { fs.rmSync(path.join(paths.temp, name), { force: true }); } catch { /* in use: next time */ }
+  }
 }
 
 // ---- status -------------------------------------------------------------------------
@@ -440,10 +603,23 @@ async function health() {
   try {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
-  } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; }   // code: "token" or "no model", for the screen
+  } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; }   // code: "token", "no model", "model gone" or "unreachable", for the screen
+  if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) lmStartWhy = '';   // its server answered: why it could not be started is out of date
   try {
-    if (sttMode === 'built-in') await builtInAsr(sttModel);
-    else if (sttMode === 'server') await fetch(sttUrl, { signal: AbortSignal.timeout(3000) });
+    if (sttMode === 'built-in') {
+      const speech = builtInAsr(sttModel);
+      await Promise.race([speech, downloadStarts.get(sttModel)]);         // a load from disk is waited for; a download is not
+      if (downloading.has(sttModel)) {
+        out.stt.loading = true;
+        throw new Error(`Getting the speech model ready (a one-time download${sttModel === DEFAULT_SPEECH_MODEL ? ' of about 77 MB' : ''}). Typed questions already work.`);
+      }
+      await speech;
+    } else if (sttMode === 'server') {
+      // any answer counts, a redirect too (a root page that sends on to /docs); its page is not
+      // wanted, and left unread it would hold the connection open until it is cleaned away
+      const r = await fetch(sttUrl, { redirect: 'manual', signal: AbortSignal.timeout(3000) });
+      await r.body?.cancel().catch(() => {});
+    }
     out.stt.ok = true;
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   out.ok = out.llm.ok && out.stt.ok;
@@ -452,10 +628,18 @@ async function health() {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
-/** The ways the phone can reach this computer. With Work IQ on, only the encrypted ones. */
+let phoneRefusedAt = 0;                    // when another device was last turned away: Work IQ is on, and it came in over plain Wi-Fi
+// The phone's sign of life brings back a model LM Studio put away. When that load fails (no
+// room on this computer, LM Studio's own guard), it is not tried again on every sign of life,
+// only after a pause; a question, Reload and a change in Settings still try at once.
+const AUTO_LOAD_PAUSE_MS = 5 * 60 * 1000;
+let autoLoadFailedAt = 0;                  // when loading on the phone's sign of life last failed
+/** The ways the phone can reach this computer. With Work IQ on, only the encrypted ones.
+ *  Listening to this computer only, just the address away from the Wi-Fi is left: a program on
+ *  this computer that serves it (such as "tailscale serve") still reaches the bridge. */
 async function targets() {
   const all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
-  return cfg.workIq ? all.filter((t) => t.kind === 'vpn' || (t.kind === 'remote' && t.url.startsWith('https://'))) : all;
+  return onlyEncrypted(onlyFromAnywhere(all, LOCAL_ONLY), Boolean(cfg.workIq));
 }
 /** With Work IQ on, answers can hold company information, so another device gets them only
  *  over an encrypted connection: through the https address (served by a program on this
@@ -464,9 +648,7 @@ async function targets() {
 function arrivedEncrypted(req) {
   const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
   if (cfg.remoteUrl.startsWith('https://') && host === new URL(cfg.remoteUrl).hostname && isLoopbackAddress(req.socket.remoteAddress)) return true;
-  const here = String(req.socket.localAddress || '').replace(/^::ffff:/, '');
-  const via = lanInterfaces().find((a) => a.address === here);
-  return Boolean(via && isVpnAddress(via.address, via.name));
+  return cameOverVpn({ local: req.socket.localAddress, remote: req.socket.remoteAddress, interfaces: lanInterfaces() });
 }
 const startPage = `http://localhost:${PORT}/k/${TOKEN}/panel`;           // the app's screen, for this PC only
 const appPage = `http://127.0.0.1:${PORT}/k/${TOKEN}/`;                  // the page the glasses app is made of
@@ -478,42 +660,78 @@ function windowNow() {
   return windowView({
     choice: windowChoice({ OWN_WINDOW: env.OWN_WINDOW, APP_WINDOW: inOwnWindow ? '' : env.APP_WINDOW }),
     noted: noted(windowNote), onDisk: programOnDisk(path.join(here, 'node_modules', 'electron')), why: noteReason(windowNote),
+    tooOld: windowNodeProblem({ base: here }),                           // the same check the start file makes before fetching it
   });
 }
 
-/** Apply what the Settings screen sent: check it, save it, and use it from the next question on. */
-async function applySettings(input) {
+/** Apply what the Settings screen sent: check it, save it, and use it from the next question on.
+ *
+ *  One save at a time, and the one that came in last is the one that counts. A save can wait
+ *  minutes for its check (a cloud service, LM Studio, the Work IQ program starting). If another
+ *  came in meanwhile and both went on side by side, the slower one would finish last and put
+ *  its older choices back into use, while the file and the Settings screen show the newer ones:
+ *  Work IQ could stay on after it was switched off. So a save that comes in calls off every
+ *  earlier one that is not finished. That one drops its check, saves nothing and says so, and
+ *  the new one does not wait for it: switching Work IQ off stays a matter of a moment. */
+const oneSave = oneAtATime();
+let newestSave = null;                                                    // calls off the save that came in last, when the next one comes
+const OVERTAKEN = 'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.';
+function applySettings(input) {
+  const mine = new AbortController();
+  newestSave?.abort();
+  newestSave = mine;
+  return oneSave(() => applySettingsNow(input, mine.signal));
+}
+async function applySettingsNow(input, overtaken) {
+  const tooLate = () => Object.assign(new Error(OVERTAKEN), { status: 409 });
+  if (overtaken.aborted) throw tooLate();
+  // A check is waited for only until a newer save comes in.
+  const called = new Promise((_, no) => overtaken.addEventListener('abort', () => no(tooLate()), { once: true }));
+  called.catch(() => {});
+  const unlessOvertaken = (check) => Promise.race([check, called]);
   const { changes, cloud } = settingsChanges(input, env);
   // the window: only a change is written down, so that "never chose" stays what it is
   const wantsWindow = typeof input.ownWindow === 'boolean' && input.ownWindow !== windowNow().on ? input.ownWindow : null;
   if (wantsWindow !== null) changes.OWN_WINDOW = wantsWindow ? '1' : '0';
+  // APP_WINDOW=0 in the settings file is how earlier versions asked for the browser, and would
+  // undo the tick: the line goes. One set outside the file is left as it is.
+  if (wantsWindow && readSettings(paths.settings).APP_WINDOW === '0') changes.APP_WINDOW = '';
+  // APP_WINDOW=1 says the window started this bridge: that stays, whatever the file held
+  const unset = (vars, name) => { if (name !== 'APP_WINDOW' || vars.APP_WINDOW === '0') delete vars[name]; };
   const next = { ...env };
-  for (const [name, value] of Object.entries(changes)) { if (value) next[name] = value; else delete next[name]; }
-  const bad = (e) => Object.assign(new Error(e.message), { status: 400 });
+  for (const [name, value] of Object.entries(changes)) { if (value) next[name] = value; else unset(next, name); }
+  // the Work IQ program that was tried goes, and the one in use so far (if any) is the one in use again
+  const programAsBefore = () => { if (cfg.workIq?.via === 'program') lookUpFor(cfg.workIq); else stopWorkIqProgram(); };
+  const bad = (e) => overtaken.aborted ? tooLate() : Object.assign(new Error(e.message), { status: 400 });
   let fresh;
   try { fresh = readConfig(next); } catch (e) { throw bad(e); }
-  // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
-  if (cloud) { try { await fresh.provider.model(); } catch (e) { throw bad(e); } }
   const otherModel = fresh.provider.name !== cfg.provider.name || (next.LLM_MODEL || '') !== (env.LLM_MODEL || '');
+  // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
+  // Only when the service, its key or the model changes: a new language is saved even while the
+  // service cannot be reached.
+  if (cloud && (otherModel || cloud.keyName in changes)) { try { await unlessOvertaken(fresh.provider.model()); } catch (e) { throw bad(e); } }
   // So is Work IQ, when it is switched on or something it depends on changes: does Microsoft's
   // program start and have the tool, or does LM Studio allow it?
   const otherWorkIq = JSON.stringify(fresh.workIq) !== JSON.stringify(cfg.workIq);
   if (fresh.workIq?.via === 'program') {
     if (otherWorkIq) {
-      try { await lookUpFor(fresh.workIq).check(); }
-      catch (e) { if (cfg.workIq?.via === 'program') lookUpFor(cfg.workIq); else stopWorkIqProgram(); throw bad(e); }
+      try { await unlessOvertaken(lookUpFor(fresh.workIq).check()); }
+      catch (e) { programAsBefore(); throw bad(e); }
     }
   } else if (fresh.workIq && (otherWorkIq || otherModel || 'LLM_API_KEY' in changes)) {
-    try { await fresh.provider.checkWorkIq(fresh.workIq); } catch (e) { throw bad(e); }
+    try { await unlessOvertaken(fresh.provider.checkWorkIq(fresh.workIq, { cancel: overtaken })); } catch (e) { throw bad(e); }
   }
-  saveSettings(paths.settings, changes);
-  for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else delete env[name]; }
+  if (overtaken.aborted) { if (fresh.workIq?.via === 'program') programAsBefore(); throw tooLate(); }   // the check passed, but too late
+  try { saveSettings(paths.settings, changes); }
+  catch (e) { throw SAVE_FAILED.has(e.code) ? Object.assign(new Error(plainSaveError(e, path.dirname(paths.settings))), { status: 500 }) : e; }
+  autoLoadFailedAt = 0;                                                   // something changed: the phone's sign of life may try again
+  for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
-  if (otherWorkIq) { history = []; workIqError = ''; }                    // answers from Work IQ are not carried over, either way
+  if (otherWorkIq) forgetAll();                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
-    history = [];                                                         // a new model starts a new conversation
+    forgetAll();                                                          // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
   }
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
@@ -535,7 +753,7 @@ async function cloudChoices(input) {
 // button on the Settings screen. A downloaded version is installed at the next start.
 const projectDir = path.join(here, '..');
 let fetchingUpdate = false;
-const updateView = () => ({ version: VERSION, checkout: isCheckout(projectDir), busy: fetchingUpdate, ...updateState(paths.local) });
+const updateView = () => ({ version: VERSION, checkout: isCheckout(projectDir), busy: fetchingUpdate, ...updateState(paths.local, VERSION) });
 async function update(what) {
   const fail = (e, status = 400) => Object.assign(new Error(e.message ?? e), { status });
   if (fetchingUpdate) throw fail('A new version is being downloaded right now.', 409);
@@ -567,8 +785,9 @@ function openSimulator() {
   if (simulator) return { already: true };
   const program = simulatorProgram();
   if (!program) throw Object.assign(new Error('The simulator is not installed for this kind of computer.'), { status: 400 });
-  // a fixed command: the simulator, pointed at this bridge (SIMULATOR_ARGS is for the automated tests)
-  const child = spawn(program, [appPage, ...parseCommand(env.SIMULATOR_ARGS || '')], { stdio: 'ignore' });
+  // a fixed command: the simulator, pointed at this bridge (SIMULATOR_ARGS is for the automated tests),
+  // started without the cloud keys and the bridge key in its environment
+  const child = spawn(program, [appPage, ...parseCommand(env.SIMULATOR_ARGS || '')], { stdio: 'ignore', env: withoutSecrets(process.env) });
   child.on('error', () => { if (simulator === child) simulator = null; });
   child.on('exit', () => { if (simulator === child) simulator = null; });
   simulator = child;
@@ -586,14 +805,19 @@ const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8
 // The app's own screen loads nothing from anywhere but this bridge.
 const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 
-function readBody(req) {
+function readBody(req, max = MAX_BODY, tooLong = 'That recording is too long.') {
   return new Promise((resolve, reject) => {
     const parts = []; let size = 0;
+    const refuse = () => reject(Object.assign(new Error(tooLong), { status: 413 }));
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) { reject(Object.assign(new Error('That recording is too long.'), { status: 413 })); req.destroy(); } else parts.push(c);
+      if (size <= max) { parts.push(c); return; }
+      parts.length = 0;                                    // over the limit: nothing is kept
+      if (size > MAX_BODY) { refuse(); req.destroy(); }
     });
-    req.on('end', () => resolve(Buffer.concat(parts)));
+    // Up to MAX_BODY the rest is read to the end and dropped, so that the refusal and its
+    // reason reach the phone instead of a cut connection.
+    req.on('end', () => (size > max ? refuse() : resolve(Buffer.concat(parts))));
     req.on('error', reject);
   });
 }
@@ -631,11 +855,17 @@ function onThisPc(req) {
     && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(String(req.headers.host).toLowerCase())
     && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
 }
-/** A change must come from the app's own screen, not from another web page open on this PC. */
+/** A change must come from the page this bridge served, on this port: another web page open
+ *  on this PC, even one another program serves on localhost, is refused. Browsers drop the
+ *  default port from Origin and Host alike, so the two compare as they are. */
 function fromOwnScreen(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
-  try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname); } catch { return false; }
+  try {
+    const url = new URL(origin);
+    return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      && url.host === String(req.headers.host || '').toLowerCase();
+  } catch { return false; }
 }
 
 /** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
@@ -645,8 +875,8 @@ async function pcOnly(req, res, route, query) {
     if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
     if (route === 'pc') {
       return json(res, 200, {
-        targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt,
-        encryptedOnly: Boolean(cfg.workIq),
+        targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt, phoneRefusedAt,
+        encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
         simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
       });
     }
@@ -696,9 +926,12 @@ async function pcOnly(req, res, route, query) {
   if (route === 'lmstudio/reload') {
     if (cfg.provider.cloud) throw Object.assign(new Error('LM Studio is not in use: a cloud service is chosen in Settings.'), { status: 400 });
     try { await loadModel({ again: true }); } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
+    autoLoadFailedAt = 0;
     return json(res, 200, { ok: true, ...(await lmStudioView()) });
   }
   const started = await startLmStudio(cfg.llmUrl);
+  if (started.running) autoLoadFailedAt = 0;
+  noteLmStart(started.running ? '' : started.why);
   if (started.running && !cfg.provider.cloud) loadModel().catch(() => {});   // the server is on now: get the model into memory too
   return json(res, 200, started);
 }
@@ -706,23 +939,42 @@ async function pcOnly(req, res, route, query) {
 async function api(req, res, route, query) {
   const t0 = Date.now();
   const local = onThisPc(req);
-  if (!local) phoneSeenAt = Date.now();
+  const encrypted = local || arrivedEncrypted(req);
+  // Work IQ is on and this device came in over a connection that is not encrypted: it gets no answers
+  const refused = Boolean(cfg.workIq) && !encrypted;
+  // a device that is turned away is not "connected": Home says why instead
+  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); }
   else if (await pcOnly(req, res, route, query) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(res, 'app.html');
   if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
-  // Work IQ is on and this device came in over a connection that is not encrypted: it gets no answers
-  const refused = Boolean(cfg.workIq) && !local && !arrivedEncrypted(req);
   if (req.method === 'GET' && route === 'health') {
     const h = await health();
+    // CanUEven is starting LM Studio's server (the bridge answers before it is done): the
+    // phone and the glasses say so, rather than ask for a button the computer says not to press
+    if (!h.llm.cloud && h.llm.code === 'unreachable' && lmStudioStarting(cfg.llmUrl)) {
+      h.llm.error = LM_STARTING;
+      h.llm.starting = true;
+    }
+    if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
     if (refused) h.workIq.needsEncryption = true;
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
-    if (!local && !refused && !h.llm.cloud && h.llm.ok && h.llm.loaded === false && !h.llm.loading) { h.llm.loading = true; loadModel().catch(() => {}); }
+    // A load that failed is not tried again on every sign of life: only after a pause.
+    if (!local && !refused && !h.llm.cloud && h.llm.ok && h.llm.loaded === false && !h.llm.loading && Date.now() - autoLoadFailedAt >= AUTO_LOAD_PAUSE_MS) {
+      h.llm.loading = true;
+      loadModel().then(() => { autoLoadFailedAt = 0; }, (e) => {
+        if (!autoLoadFailedAt) log(`LM Studio could not load the model (${e.message}); trying again in 5 minutes or at the next question`);
+        autoLoadFailedAt = Date.now();
+      });
+    }
     return json(res, 200, h);
   }
-  if (req.method === 'POST' && route === 'reset') { history = []; return json(res, 200, { ok: true }); }
+  if (req.method === 'POST' && route === 'reset') { forgetAll(); return json(res, 200, { ok: true }); }
   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text')) {
-    const body = await readBody(req);
+    // The page stops recording at 30 seconds; the bridge holds to that too, whatever page sent it.
+    const body = route === 'ask-audio'
+      ? await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')
+      : await readBody(req);
     let text = '', how = 'typed';
     if (route === 'ask-text') {
       try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }
@@ -744,7 +996,7 @@ async function api(req, res, route, query) {
       how = `audio ${seconds.toFixed(1)}s, level ${peak.toFixed(3)}`;
       const heardNothing = (why) => { log(`${how}: ${why}`); return finish({ heard: '', reply: "I didn't hear anything." }); };
       if (!speech) return heardNothing('no speech');
-      text = cleanTranscript(await transcribe(body));
+      text = cleanTranscript(await transcribe(body).catch(fromQuestion));
       if (!text) return heardNothing('no words recognised');
     }
     live?.write({ heard: text });
@@ -753,23 +1005,47 @@ async function api(req, res, route, query) {
       let reply;
       try {
         startBuild(want);
-        reply = /[\u3400-\u9fff]/.test(text)
-          ? await inChosenScript('好的，正在制作。一两分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
-          : `Building it now. In a minute or two it will be under Apps in CanUEven on the computer.`;
+        reply = isChinese(text)
+          ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开 Apps 页就能用。', cfg.chinese)
+          : `Building it now. In a few minutes it will be under Apps in CanUEven on the computer.`;
       } catch (e) { reply = e.message; }
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const { reply, model, usedWorkIq } = await chat(text, { onProgress: live?.progress, cancel: gone.signal });
+    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted }).catch((e) => {
+      // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
+      // does, rather than ask for a button the computer's screen says not to press (a new error:
+      // a model load that failed the same way can share this one, and keeps its own words)
+      if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
+      return fromQuestion(e);
+    });
+    if (refusedLater) {                                                   // Work IQ was switched on while the question waited
+      log('a question was not answered: Work IQ is on, and it did not arrive over an encrypted connection');
+      return finish({ heard: text, reply: NEEDS_ENCRYPTION });
+    }
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`);
     return finish({ heard: text, reply, ...(usedWorkIq ? { workIq: true } : {}) });
   }
   notFound(res);
 }
 
+/** What the phone and the glasses say while CanUEven is starting LM Studio's server. */
+const LM_STARTING = 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.';
+/** The answer to a question asked meanwhile. It leaves out "nothing to press": the glasses put "Tap to try again." under it. */
+const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.';
+
+/** Marks an error from answering a question, so the window does not print what it says. */
+const fromQuestion = (e) => { throw Object.assign(e, { question: true }); };
+
+// Someone who opened the bridge by the computer's name (my-mac.local) or a name not added in
+// Settings sees this in the browser. Names are refused so that web pages cannot reach the bridge.
+const WRONG_HOST = 'This address uses a name, and the bridge answers only at a number address (such as 192.168.1.20:8787), '
+  + 'so that web pages cannot reach it. Open the CanUEven window on the computer and use the address shown under the code on Home. '
+  + 'To use a name, such as a Tailscale https:// address, add it in Settings under Away from this Wi-Fi.';
+
 const server = http.createServer(async (req, res) => {
   try {
-    if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', 'wrong host');
+    if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', WRONG_HOST);
     const { pathname, searchParams } = new URL(req.url, 'http://bridge');
     const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/);
     if (m) return tokenOk(m[1], TOKEN) ? await api(req, res, m[2], searchParams) : notFound(res);
@@ -780,30 +1056,94 @@ const server = http.createServer(async (req, res) => {
     if (ticket && ticket.until > Date.now()) return send(res, 200, 'text/html; charset=utf-8', withReporter(appStore.html(ticket.id)), APP_RULES);
     notFound(res);
   } catch (e) {
-    log(`error: ${e.message}`);
+    // Why a question failed can repeat the question, or what Work IQ found: the asker gets the
+    // reason, the window only says that it happened (the details need LOG_TEXT=1, Work IQ off).
+    if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, `| ${e.message}`);
+    else log(`error: ${e.message}`);
     if (!res.headersSent) json(res, e.status || 500, { error: e.message });
     else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message }) + '\n');   // a live reply that failed part-way
   }
 });
 
-server.on('error', (e) => {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Is the bridge already running? Otherwise set PORT to another number.` : e.message);
+server.on('error', async (e) => {
+  if (e.code !== 'EADDRINUSE') { console.error(e.message); process.exit(1); }
+  // Someone started CanUEven again while it is running (closed the browser tab, then
+  // double-clicked the start file): bring its screen back instead of failing. The question
+  // goes through CanUEven's own data folder, not the network: whatever holds the port is sent
+  // nothing, so a program that is not CanUEven never sees the bridge key.
+  const wantsScreen = !inOwnWindow && env.OPEN_BROWSER !== '0';          // OPEN_BROWSER=0: the person chose no browser
+  if (await runningCopyAnswers(wantsScreen ? 'show' : 'here')) {
+    if (inOwnWindow) {                                                     // the window's start screen recognises these words
+      console.error(`CanUEven is already running, so port ${PORT} is already in use.`);
+      process.exit(1);
+    }
+    if (env.CANUEVEN_UPDATED === '1') {                                   // installed at this start, but the copy that answered was started before
+      console.error('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.');
+      process.exit(1);
+    }
+    // The running copy may be in the app's own window, which opens no browser, and this
+    // start cannot tell: so promise nothing, only give the way in.
+    if (wantsScreen) console.log('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:');
+    else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
+    console.log(`  ${startPage}\n`);
+    process.exit(0);
+  }
+  console.error(`Another program on this computer is using the address CanUEven needs (port ${PORT}), so it is already in use. Close that program, or set PORT to another number in the settings file.`);
   process.exit(1);
 });
+
+// A second start asks the running copy through a note in the data folder, named after the
+// port. The note holds no secret, only what is asked: "show" (open the screen) or "here" (only
+// say you are running). The running copy answers by removing it.
+const againNote = path.join(paths.local, `started-again-${PORT}`);
+const AGAIN_WAIT_MS = 4000;                                              // the running copy looks every second
+const AGAIN_FRESH_MS = 10_000;                                           // older: left by a second start that was stopped
+
+/** True when a CanUEven running from this data folder on PORT took the note in time. */
+async function runningCopyAnswers(ask) {
+  try {
+    fs.mkdirSync(paths.local, { recursive: true });
+    fs.writeFileSync(againNote, ask + '\n');
+  } catch { return false; }                                               // cannot ask: not taken for CanUEven
+  for (let waited = 0; waited < AGAIN_WAIT_MS; waited += 200) {
+    await new Promise((r) => setTimeout(r, 200));
+    if (!fs.existsSync(againNote)) return true;
+  }
+  try { fs.unlinkSync(againNote); return false; }                        // taken back: nobody answered
+  catch (e) { return e.code === 'ENOENT'; }                               // taken at the last moment
+}
+
+/** In the running copy: answer a second start, and show the screen when asked and allowed
+ *  (the same rule as at start: in a start window, not in the app's own, not with OPEN_BROWSER=0). */
+function answerSecondStart() {
+  let ask, age;
+  try { age = Date.now() - fs.statSync(againNote).mtimeMs; ask = fs.readFileSync(againNote, 'utf8').trim(); } catch { return; }
+  try { fs.rmSync(againNote, { force: true }); } catch { return; }
+  if (age > AGAIN_FRESH_MS) return;                                        // nobody is waiting for it any more
+  const opened = ask === 'show' && !inOwnWindow && openInBrowser(startPage, env);
+  log(opened ? 'CanUEven was started again, so its screen opens again in the web browser.' : 'CanUEven was started again while it is running here.');
+}
 
 /** Resolves once the bridge is listening and has checked the model and speech-to-text. */
 export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
+    removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
+    answerSecondStart();                // a note left behind by a stopped second start is cleared here
+    setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();
     const { provider, llmUrl, sttMode, sttModel, logText, workIq } = cfg;
     console.log('\nCanUEven is running.\n');
     console.log(`  App screen:     ${startPage}`);
     console.log('                  (on this computer only; it shows the QR code for the phone and the settings)');
     ways.forEach((w, i) => console.log(`  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`));
-    if (!ways.length) console.log(workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC');
+    if (!ways.length) console.log(LOCAL_ONLY ? '  For the phone:  none. CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it.'
+      : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC');
     const h = await health();
-    console.log(`\n  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})` : `NOT READY. ${h.llm.error}`}`);
-    console.log(`  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : `NOT READY. ${h.stt.error}`}`);
+    // LM Studio being asked to start its server just now (by start.mjs) is not something to press a button for
+    const lmComing = !provider.cloud && h.llm.code === 'unreachable' && lmStudioStarting(llmUrl);
+    console.log(`\n  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})`
+      : lmComing ? 'LM Studio is starting its server. This can take a minute, and there is nothing to press: the app notices by itself when it is on.' : `NOT READY. ${h.llm.error}`}`);
+    console.log(`  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : h.stt.loading ? 'being downloaded, this window says when it is ready.' : `NOT READY. ${h.stt.error}`}`);
     if (provider.cloud) {
       console.log(`  CLOUD:          every question and answer is sent to ${provider.name} over the internet.`);
       console.log('                  Do not use it for company or confidential information unless that is approved.');

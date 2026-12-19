@@ -7,6 +7,12 @@ unless you switch that on yourself.
 Tap the touchpad on the glasses, ask in English or Mandarin, tap again. The answer
 appears on the display.
 
+You need a Mac or Windows PC that can run LM Studio, Even Realities G2 glasses, and a
+phone with the Even app. **Not yet tried on real glasses:** it was tested with Even's
+simulator on Linux; see [What was tested, and what was not](#what-was-tested-and-what-was-not).
+The Even app on the phone carries the questions and answers, and what it sends to Even
+Realities is not documented: see [Privacy and security](#privacy-and-security).
+
 ![The CanUEven app on the computer: what is running, and the code the phone scans](docs/app-home.png)
 
 ## Contents
@@ -94,9 +100,13 @@ are for the person who owns the glasses.
 **You need**
 
 - A Mac or a Windows PC that can run LM Studio.
+- For spoken questions: a Mac with Apple silicon, or a Windows PC. On a Mac with an
+  Intel chip typed questions work, but spoken ones need a speech-to-text program of
+  your own on the same computer (`STT_URL` or `STT_CMD` in `bridge/.env.example`).
 - About 1.5 GB of free disk space for CanUEven, plus room for a model in LM Studio.
 - An internet connection for the first start. After that it works without one.
 - For steps 4 to 6: G2 glasses, and a phone with the Even app.
+- On a company computer: read [On a company computer](#on-a-company-computer) before Step 3.
 
 ### Step 1. Install LM Studio (once)
 
@@ -109,8 +119,8 @@ looks after it.
 | Starting its server | CanUEven, at every start |
 | An API token | Not needed, and there is nothing to fill in. LM Studio asks for one only when **Require Authentication** was switched on in it; Settings then says so and shows where the token goes. |
 | A chat model | If LM Studio has one, it is used. If it has none, Home offers one that suits the computer's memory: press the button and LM Studio downloads it from its own catalogue (4 to 8 GB). |
-| Loading the model | CanUEven, with room for 16,384 tokens. If LM Studio puts the model away while the glasses are connected, CanUEven brings it back. |
-| The model's thinking | Left out, so answers come several times sooner. **Settings** switches it on. |
+| Loading the model | CanUEven, with room for 16,384 tokens (pieces of words; enough for long answers and for the apps the AI builds). If LM Studio puts the model away while the glasses are connected, CanUEven brings it back. |
+| The model's thinking | Left out where the model allows it, so answers come several times sooner. **Settings** switches it on. |
 
 **Any chat model in LM Studio works.** CanUEven contains no model. The one it offers
 when LM Studio is empty is Gemma 4, in the size that fits the computer; you can just as
@@ -126,10 +136,10 @@ Step 3, open **Settings**, choose the service and paste the key. See
 
 ### Step 2. Download CanUEven (once)
 
-On this project's GitHub page choose **Code**, then **Download ZIP**, and unzip it where
-you want to keep it, for example in Downloads. The download is about 1 MB: it holds the
-app only, no model. Everything CanUEven downloads or saves
-later stays inside that folder.
+On [this project's GitHub page](https://github.com/MNabikhel/CanUEven) choose the green
+**Code** button, then **Download ZIP**, and unzip it where you want to keep it, for
+example in Downloads. The download is about 1.7 MB: it holds the app only, no model.
+Everything CanUEven downloads or saves later stays inside that folder.
 
 ### Step 3. Start CanUEven
 
@@ -155,18 +165,29 @@ The first start takes a few minutes; later starts take a few seconds and downloa
 | A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
 
 When the Home screen says **Ready for the glasses**, the computer side is done. You can
-try it straight away: open **Try it**, type a question, press **Ask**.
+try it straight away: open **Try it**, type a question, press **Ask**. At the first
+start Home may say **Getting the speech model** for a few minutes; typed questions
+already work, and the start window says when the speech model is ready.
 
 <details>
 <summary><b>First start on a Mac</b></summary>
 
-- macOS may refuse to open `mac-start.command` because it was downloaded. Right-click
-  the file and choose **Open**. If that isn't offered, open **System Settings**,
-  **Privacy & Security**, and choose **Open Anyway** next to the file's name.
+- macOS may refuse to open `mac-start.command` because it was downloaded. Press
+  **Done** (or **OK**), then open **System Settings**, **Privacy & Security**, scroll
+  down and choose **Open Anyway** next to `mac-start.command`, then double-click the
+  file again. On macOS 14 and earlier you can instead right-click the file and choose
+  **Open**. On a work computer **Open Anyway** may be missing or switched off; then ask
+  whoever looks after the computer, and do not try another way round it.
+- If macOS asks whether **Terminal** may access files in your **Downloads** folder,
+  choose **Allow**: the start file runs from that folder. If you chose **Don't Allow**,
+  open **System Settings**, **Privacy & Security**, **Files and Folders**, and under
+  **Terminal** switch on **Downloads Folder**. Or move the CanUEven folder somewhere
+  else, such as your home folder, and start it from there.
 - If double-clicking opens the file in a text editor, open Terminal, type `bash ` (with
   the space), drag the file into the Terminal window, and press Return.
-- If macOS asks whether **node** may accept incoming connections, allow it. Node.js is
-  the program that runs CanUEven; the phone can't reach the computer without this.
+- If macOS asks whether **node** (or, with the window of its own, perhaps **Electron**)
+  may accept incoming connections, allow it. That is the program that runs CanUEven; the
+  phone can't reach the computer without this.
 
 </details>
 
@@ -175,10 +196,11 @@ try it straight away: open **Try it**, type a question, press **Ask**.
 
 - Windows may show "Windows protected your PC" for `windows-start.bat`. Choose
   **More info**, then **Run anyway**.
-- Windows Firewall asks whether **Node.js** may accept connections. Allow it for
-  **Private** networks, and make sure your Wi-Fi is set to Private in Windows network
-  settings. Node.js is the program that runs CanUEven; the phone can't reach the PC
-  without this. The screens on the PC itself work either way.
+- Windows Firewall asks whether **Node.js** may accept connections (with the window of
+  its own, it may name **Electron** instead). Allow it for **Private** networks, and make
+  sure your Wi-Fi is set to Private in Windows network settings. That is the program
+  that runs CanUEven; the phone can't reach the PC without this. The screens on the PC
+  itself work either way.
 
 </details>
 
@@ -191,6 +213,13 @@ is allowed.
 - **What the first start downloads:** Node.js if the computer has none, the app's
   parts from the npm registry, and the speech model. No other program is fetched or
   started unless you ask for it in the app.
+- **Where the downloads come from**, for IT: the npm registry (the app's parts),
+  huggingface.co (the speech model) and nodejs.org (only if the computer has no
+  Node.js). Only when you ask for them in the app: GitHub (the window of its own, and
+  updates), LM Studio's own catalogue (a first model) and the npm registry again
+  (Microsoft's Work IQ program, if you switch Work IQ on). These sites can hand a
+  download on to their own download servers, so this list is a starting point for IT,
+  not a complete firewall list.
 - **The window program (Electron) is not among them.** Earlier versions fetched it at
   the first start, and company computers often blocked it. From 0.5.0 it is fetched
   only if you switch it on: see [A window of its own](#a-window-of-its-own-optional).
@@ -215,6 +244,11 @@ If the computer does not allow the program, the start window says so in one line
 the reason, CanUEven opens in the browser as before, and the download is not tried
 again at every start. The reason is kept in `bridge/window-not-available.txt` and shown
 in Settings; ticking the box and saving again is how to ask for another try.
+
+The window needs at least version 22.12 of Node.js, newer than the rest of CanUEven. If
+the computer's own Node.js is older, the start window and Settings say so and to install
+the current LTS version from nodejs.org, CanUEven opens in the browser, and the next
+start tries again.
 
 Updating from 0.4.0 or earlier, where the window opened by itself? From 0.5.0 it opens
 only when the box is ticked. The program is still in the folder, so ticking the box
@@ -262,7 +296,7 @@ When all four pass, what is left for the glasses is steps 4 to 6.
 | Tap the touchpad | Starts listening |
 | Tap again | Sends the question. The answer appears. |
 | Swipe | Scrolls a long answer |
-| Double tap | Leaves the app. The glasses ask first. In Even's simulator there is nothing to go back to, so the display says the app was closed, and one click opens it again. |
+| Double tap | Leaves the app. The glasses ask first. A recording under way is stopped and not sent. In Even's simulator there is nothing to go back to, so the display says the app was closed, and one click opens it again. |
 
 ### Every day after that
 
@@ -271,7 +305,8 @@ first: CanUEven starts its server and loads the model. Leave the start window op
 while the glasses are in use; closing it stops the answers.
 
 The code uses Even's developer mode, so the app on the glasses stops when the phone
-locks or the Even app goes to the background. Scan the code again to bring it back.
+locks or the Even app goes to the background. Scan the code again to bring it back. A
+question you were still speaking then is stopped and not sent.
 
 ## The app's screens
 
@@ -289,7 +324,8 @@ microphone, for trying speech without the real glasses.
 **Apps** is where the AI builds small apps and games for you: see
 [Apps the AI builds](#apps-the-ai-builds).
 
-**Settings** changes things while the app runs. Nothing needs restarting.
+**Settings** changes things while the app runs. Only **Where CanUEven opens** waits for
+the next start.
 
 ![The Settings screen](docs/app-settings.png)
 
@@ -300,8 +336,8 @@ microphone, for trying speech without the real glasses.
 | What CanUEven looks after in LM Studio | Three lines that say how things stand: the server, the API token and the model in memory, each with a button when something can be done. The field for an API token appears only when LM Studio asks for one (**Require Authentication** is on in it, which Work IQ through LM Studio needs). |
 | Work IQ | Lets questions use your own work information in Microsoft 365, through Microsoft's Work IQ program or through LM Studio. Off unless you switch it on. |
 | The questions are spoken in | English or Mandarin, English only, Mandarin only |
-| Write Chinese in | Simplified or Traditional characters |
-| Let the model think before it answers | Off: a model that can think answers straight away, several times sooner. On: it reasons first, which can help with hard questions. |
+| Write Chinese in | Simplified or Traditional characters, for what was heard and for the answer. Shown when Mandarin may be heard. |
+| Let the model think before it answers | Off: a model that can think answers straight away, several times sooner, unless the model cannot switch its thinking off. On: it reasons first, which can help with hard questions. |
 | Show the model's thinking | Shows a thinking model's reasoning on the glasses while it works, then wipes it and leaves only the answer |
 | Away from this Wi-Fi | An encrypted address for reaching the computer from anywhere |
 | Where CanUEven opens | The web browser, or a window of its own: see [A window of its own](#a-window-of-its-own-optional) |
@@ -321,11 +357,11 @@ this from a model of that size.*
 | To | Do this |
 | --- | --- |
 | Build one on the computer | Open **Apps**, type what you want, press **Build it**. It opens by itself when it is done. |
-| Build one from the glasses | Say it: "create a ping pong game", or in Mandarin "做一个乒乓球游戏". Start with *create*, *make* or *build*, and name an *app*, *game* or *tool*. The glasses confirm, and the app turns up under **Apps** on the computer. |
-| Change one | Open it and type what should be different, for example "make the ball faster". |
+| Build one from the glasses | Say it: "create a ping pong game", or in Mandarin "做一个乒乓球游戏". Start with *create*, *make* or *build*, and name an *app*, *game* or *tool*. The glasses confirm, and the app turns up under **Apps** on the computer. Most sentences that only mention one, such as "make a list of good games", get an answer instead. |
+| Change one | Open it and type what should be different, for example "make the ball faster". One change at a time: ask for the next one when it is done. |
 | Undo a change | **Undo the last change**, under the app, brings back the version from before the most recent change. |
-| Fix one | Before an app is shown, CanUEven reads its code for slips such as a missing bracket (it does not run it) and has the model correct them once. If an app still fails when it is opened, the screen says so and offers **Ask the AI to fix it**, which sends the error back to the model. |
-| Remove one | **Delete**, in the list. |
+| Fix one | Before an app is shown, CanUEven reads its code for slips such as a missing bracket, something loaded from the internet or a button that does nothing (it does not run it) and has the model correct them once. If an app still fails when it is opened, the screen says so and offers **Ask the AI to fix it**, which sends the error back to the model. |
+| Remove one | **Delete**, in the list, then **Delete** again to say yes (**Keep it** leaves the app as it is). An app that could not be built goes at once with **Remove**. |
 
 What to expect:
 
@@ -340,7 +376,8 @@ What to expect:
   app is built. `LLM_CONTEXT` in `bridge/.env` changes the number.
 - **It takes a minute or two** on a recent Mac or a PC with a graphics chip. On a
   computer without one it can take ten minutes or more. The Apps screen shows how far
-  the model is, and you can keep using the glasses meanwhile.
+  the model is, whether a build waits its turn behind another one, and after a minute how
+  long it has taken. You can keep using the glasses meanwhile.
 
 What an app can and cannot do:
 
@@ -401,7 +438,8 @@ On a company computer or phone, ask IT before installing a VPN.
 By default CanUEven listens for English or Mandarin and works out which one each
 question is in. The answer comes back in the language of the question.
 
-- Chinese is written in Simplified characters unless you choose Traditional in Settings.
+- Chinese is written in Simplified characters unless you choose Traditional in Settings,
+  both what was heard and the model's answer.
 - If only one language is ever spoken, choose it in Settings; recognition is a little
   more reliable.
 - The quality of Chinese answers depends on the model in LM Studio. Qwen models handle
@@ -458,13 +496,19 @@ your company has it switched on, and this will most likely work without anyone s
 anything up. The second line below tells you within a minute:
 
 1. In a terminal on the computer, run these two lines. The first accepts Microsoft's
-   licence terms for the program; the second signs you in the first time and prints an
-   answer.
+   licence terms for the program: read them first at https://github.com/microsoft/work-iq;
+   accepting them is your decision, or your company's, and CanUEven never does it for
+   you. The second signs you in the first time and prints an answer.
 
    ```
    npx -y @microsoft/workiq accept-eula
    npx -y @microsoft/workiq ask -q "When is my next meeting?"
    ```
+
+   A terminal is the Terminal app on a Mac, and Command Prompt on Windows. If it does
+   not know `npx`, the computer has no Node.js of its own (the copy CanUEven fetched
+   works only inside its start window): install the LTS version from nodejs.org. On a
+   company computer that may be IT's to do.
 
 2. In CanUEven's **Settings**, tick **Let questions use Work IQ**, confirm, leave
    **Microsoft's Work IQ program on this computer** chosen, and save. CanUEven starts
@@ -490,7 +534,8 @@ What CanUEven enforces while it is on:
   most two look-ups are made for one question, and the program's licence terms are never
   accepted for you.
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
-  saying why. Home offers only the encrypted ways in.
+  saying why. Home, `npm run qr` and `npm run url` offer only the encrypted ways in, and
+  Home says so when a phone came in over plain Wi-Fi.
 - **Marked.** While Work IQ is on, every answer ends with `(from Work IQ)` if it was
   looked up, or `(not from Work IQ)` if the model answered on its own. Only CanUEven
   writes that line.
@@ -512,7 +557,10 @@ you have is shown at the bottom left of the app.
 2. Press **Check for a new version**. If there is one, press **Download version ...**.
    It takes about a minute.
 3. Close CanUEven and start it again the way you always do. The start window says
-   `Update: version ... is installed`, and the app opens as usual.
+   `Update: version ... is installed`, and the app opens as usual. If it says
+   `Update: a new version is waiting` instead, CanUEven was still running, or another
+   program is using its port (the start window then says so): close it, CanUEven's start
+   window too, and start CanUEven again.
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
@@ -525,12 +573,14 @@ How an update is handled:
   file in it is compared with GitHub's own copy of that version. If anything differs,
   nothing is installed. That shows the download is complete and is what the project
   holds on GitHub: the same trust as downloading the ZIP from the project page yourself.
-- **Never older.** Only a version with a higher number is offered or installed.
+- **Never older.** Only a version with a higher number is offered or installed, also
+  when a newer ZIP was unzipped over the folder after the download.
 - **Your things stay.** Settings, keys, the phone's code, the apps the AI built, the
   speech model and the downloaded parts are not touched.
 - **Put back if it fails.** The files an update replaces are first kept in
   `bridge/.local/previous/`. If the update cannot be completed, they are put back,
-  CanUEven starts as it was, and Settings says why.
+  CanUEven starts as it was, and Settings says why. If the start window is closed
+  while the update is put in place, the next start finishes it or puts everything back.
 - **You can change your mind.** Until the next start, **Don't install it** throws the
   download away.
 - **On a company network** GitHub may be blocked. Settings then says so, and nothing is
@@ -568,7 +618,7 @@ CanUEven completely, delete that folder.
 | `bridge/node_modules/` | The app's parts, and the program that draws the window if you switched that on |
 | `bridge/models/` | The speech model |
 | `bridge/apps/` | The apps the AI built for you |
-| `bridge/.local/` | The private copy of Node.js (if one was needed), the window's own data, and temporary files. Also a downloaded update that waits for the next start (`update/`), and the files the last update replaced (`previous/`) |
+| `bridge/.local/` | The private copy of Node.js (if one was needed), the window's own data, and temporary files. Also a downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and Microsoft's Work IQ program if you chose it (`npm-cache/`; downloaded again after an update that brings new parts) |
 | `bridge/.env` | Your settings, and a cloud API key or LM Studio API token if you added one |
 | `bridge/.bridge-token` | The secret key that is part of the code the phone scans |
 | `bridge/window-not-available.txt` | Only where the window of its own was switched on and the computer did not allow it: the reason, and what stops another try at every start |
@@ -582,6 +632,9 @@ Outside the folder, and not under CanUEven's control:
   keeps its own log files there (in `server-logs`), and those hold the questions it was
   sent, in plain text. They stay on the computer. CanUEven cannot switch that off; look
   at the logging options in LM Studio's server settings if it matters to you.
+- **Microsoft's Work IQ program**, if you chose it, keeps its sign-in and its own files
+  in a `.work-iq-cli` folder in your user folder. To sign out, run
+  `npx -y @microsoft/workiq auth logout` in a terminal.
 - **Even's simulator**, if you open it from Try it, keeps a few small settings files of
   its own in your user account.
 - **The system's temporary folder.** With the window of its own switched on, the program
@@ -599,8 +652,10 @@ Outside the folder, and not under CanUEven's control:
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. Switch it off there (Developer tab, Server Settings), or create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
-| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Start again with internet. |
-| `CanUEven couldn't start` | Another copy is already running. Close it, then press **Try again**. |
+| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on **Try it** work meanwhile. |
+| `CanUEven couldn't start` | It says why. Another copy running: close it, then press **Try again**. Another program using the address CanUEven needs: close that program, or set `PORT` to another number in `bridge/.env`, then press **Try again**. |
+| The start window says `CanUEven is already running` | It was still running from before, and nothing is wrong. Its screen comes back by itself; if it does not, copy the address shown below that line into a web browser on this computer. |
+| The start window says `Another program on this computer is using the address CanUEven needs` | Close that program and start CanUEven again. Or add the line `PORT=8788` to `bridge/.env`, start again, and scan the new code on Home with the phone. |
 | The start window says the download did not finish | Check the internet connection and double-click the start file again. It carries on with what is missing. |
 | A security prompt or a block that names **Electron** | That is the program for the window of its own. From 0.5.0 it is fetched and started only when the box in **Settings**, **Where CanUEven opens** is ticked. Untick it, save and start again. |
 | The window of its own is switched on, but the app opens in the web browser | The program could not be fetched or started on this computer. Settings says why under **Where CanUEven opens**; tick the box and save to try once more. The browser shows the same screens. |
@@ -608,16 +663,19 @@ Outside the folder, and not under CanUEven's control:
 | Settings, Updates: `... is not the file GitHub holds`, or another reason ending in `so it was not used` | The download did not match GitHub's own copy, so nothing was installed. Press **Check for a new version** and download again. If it keeps happening on a company network, the network is changing the download: use another one. |
 | The start window says `Update: the downloaded version was not installed` | Everything was put back and CanUEven started as it was. **Settings > Updates** says why; download it again there. |
 | The simulator's display says `Closed with a double tap` | A double click is the double tap that closes an app on the glasses. Press **Click** once to open it again. |
-| The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi). |
+| The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi). Home names the port CanUEven listens on, under the code: on a company computer, that is the number IT needs. |
 | The computer has several network addresses | Pick another one under the code on Home. |
 | No **Scan QR** button in the Even app | Do [Step 4](#step-4-prepare-the-phone-once). |
 | Glasses: `The bridge key is wrong or old` | Scan the code on Home again. |
-| Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings. |
+| Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings, then tap to try again. It also shows when the microphone did not come on within 30 seconds. |
 | Glasses: `I didn't hear anything` | Speak after `Listening...` appears, then tap. The microphone stops by itself after 30 seconds. |
-| The answer says the model used up its answer length while thinking | Use a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
+| Glasses: `The computer took too long to answer` | It may still be loading the model, or the model is slow on this computer. Ask again in a moment. If it keeps happening, see **Answers are slow** below. |
+| Glasses: an answer ends with `...` | It was longer than the model may write, or than the glasses can show; the Even app on the phone shows all that the model wrote. Ask for a shorter answer. |
+| The answer says the model used all its room for thinking | Do what it says: it names a box in Settings only when unticking it would help. Otherwise choose a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
 | An app "could not be built", or stops part-way | Use a larger model made for code, then press **Try again**. If Settings shows the model in memory with less room than 16,384 tokens, the computer could not give more; a smaller model leaves more room. |
-| An app opens but doesn't react to the keyboard | Click inside the app first. |
+| An app opens but doesn't react to the keyboard | Click inside the app first, and again after Esc, which takes the keyboard out of the app to **Close**. |
 | A cloud key is refused | Paste it again in Settings. Check that the account has billing set up. |
+| Settings: `The settings file could not be read, so nothing was changed` | Your computer user may not open `bridge/.env`, for example because another user owns it. Give your own user the right to read and change it, then save again. Nothing in it was lost. |
 | The cloud model you want is not in the list | Choose **Another model: type its name** at the end of the list. |
 | Saving Work IQ: `LM Studio did not let CanUEven use Work IQ` | In LM Studio's Server Settings, switch on **Require Authentication** and **Allow calling servers from mcp.json**, and use a token that may use them. |
 | Saving Work IQ: `LM Studio asks for an API token` | Create a token in LM Studio (**Manage Tokens**) and paste it in Settings. |
@@ -675,9 +733,11 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   the simulated glasses' microphone, were turned into text, answered by the model in
   LM Studio, and drawn on the simulated glasses, Chinese characters included. Seven
   recordings (three English, four Mandarin) were all heard in the right language.
+  What counts as room noise changed on Dec 18 and was checked on written text only.
 - **The app window.** Started for real: Home, a typed question, changing the model,
   language and script, the cloud warning and key check, opening the simulator, the
-  "couldn't start" screen and its **Try again**.
+  "couldn't start" screen and its **Try again**. The screens changed on Dec 18 and
+  have since been seen only in Chromium or the checks, not in the app's own window.
 - **A fresh copy** in a folder named `Downloads/CanUEven main`, on a machine with no
   Node.js: the start file fetched its private copy, the parts and the window, and the
   app opened. A second start downloaded nothing. Nothing was written outside the folder
@@ -690,7 +750,8 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   bringing it back with the button on Home worked. This pass found and fixed three
   faults: a question asked the moment the model was switched failed, an entry made
   quickly in Settings could be overwritten, and Home kept saying the phone was
-  connected after it had gone.
+  connected after it had gone. Since Dec 18 the app opens before LM Studio's server is
+  on; that was checked only with a stand-in for LM Studio's `lms` command.
 - **A second pass on the download, on Dec 15.** The ZIP from GitHub was unzipped into a
   folder with a space in its name and started with its start file again. Fifteen checks
   of the screens passed with real models: Home, the model list and saving in Settings,
@@ -717,10 +778,13 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   or accepted and never sent. Each time the start window gave one plain reason,
   CanUEven opened in the browser, and the next start fetched nothing. With the block
   gone and the note deleted, the window was fetched and opened as before. From 0.5.0
-  the window is fetched only when it is switched on in Settings.
+  the window is fetched only when it is switched on in Settings. What happens when
+  Node.js is too old for the window, or a virus scanner still holds its download folder,
+  changed on Dec 18 and was checked only with stand-ins.
 - **The double click in the simulator, on Dec 17.** In Even's simulator a double click
   left the display blank and deaf to further clicks. The app now puts a screen back
-  there that says it was closed, and a click opened it again.
+  there that says it was closed, and a click opened it again. What a double tap does to
+  a recording changed on Dec 18, and that was not tried in the simulator.
 - **Updating from inside the app, on Dec 17.** A copy downloaded on Dec 15 was moved to
   0.4.0 by hand as the guide says, started with its start file, and then updated twice
   from its Settings screen. GitHub was a stand-in on the same computer that served a
@@ -733,7 +797,8 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   app started as 0.4.0, Settings said why, and the next start downloaded nothing.
   **Don't install it**, a network that refuses GitHub and one that cannot reach it each
   gave their message and changed nothing. Before any button was pressed, the stand-in
-  had received no request.
+  had received no request. The changes to updating of Dec 18 have not been through this
+  test, nor against the real GitHub.
 - **Updating, against the real GitHub.** An older scratch copy asked the real project
   page, downloaded the version published there (50 files, each compared with GitHub's
   own copy) and installed it. The result was identical to that version, file for file,
@@ -752,7 +817,8 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   Undo was checked in the same screen opened in a browser. A test app that tried 13 ways
   out of its box (the bridge, the internet, the rest of the window, saved data, pop-ups)
   was stopped every time. Saying "create a ping pong game" to the simulated glasses
-  started a build, and the glasses showed the confirmation.
+  started a build, and the glasses showed the confirmation. Since Dec 18 Delete asks
+  first and an app takes one change at a time; that was seen only in Chromium.
 - **Apps with real models in LM Studio.** Qwen2.5 Coder 7B built a two-player ping pong
   game twice. Both play (ball, paddles and keys work) and both have a flaw: the first
   did not fill the window, which led to a better instruction for the model, and the
@@ -773,6 +839,8 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   that cannot think the setting changed nothing. LM Studio's download route fetched a
   6 GB model with the progress CanUEven shows. Not staged with the real LM Studio: the
   download button on a computer with no chat model at all, because this one had models.
+  On Dec 18 the way thinking is left out changed for models that cannot switch it off;
+  that was not tried with the real LM Studio.
 - **A start with no window program (0.5.0).** In a fresh copy, in a folder with a space
   in its name, the start file fetched the parts without the window's (npm was watched:
   61 requests, none for Electron), said nothing about a window, and the app ran for
@@ -780,19 +848,28 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **192 automated checks** (`npm test` in `bridge`): access needs the key, settings and
-  apps are reachable only from the computer itself, nothing is logged, internet
-  addresses are refused, the cloud option never reveals the API key, a built app is
-  served locked down and never with the bridge key, and the Work IQ rules hold on both
-  routes (34 of the checks). Another 34 are about updates: only a higher version is
-  offered, a download is refused for each of 16 reasons (a file that differs from
-  GitHub's, a file that would replace the settings, a link, a blocked network, and so
-  on), settings, keys, apps and models are never touched, and a failed update is put
-  back. Another 31 are about LM Studio and the window: a token is used only when LM
-  Studio asks for one and is never shown, the model on offer follows the computer's
-  memory, the room and the thinking are set as described above, and the window program
-  is neither fetched nor started unless it was chosen, also where an earlier version
-  left it in the folder.
+- **440 automated checks** (`npm test` in `bridge`, as of Dec 19): access needs the key,
+  settings and apps are reachable only from the computer itself, nothing is logged,
+  internet addresses are refused, with LM Studio the bridge connects to nothing outside
+  the computer while it answers, the cloud option never reveals the API key, a built
+  app is served locked down and never with the bridge key, and the Work IQ rules hold
+  on both routes. Others are about updates: only a higher version is offered, a
+  download is refused for each of 17 reasons (a file that differs from GitHub's, a file
+  that would replace the settings, a link, a blocked network, and so on), settings,
+  keys, apps and models are never touched, and a failed update is put back. Others are
+  about LM Studio and the window: a token is used only when LM Studio asks for one and
+  is never shown, the model on offer follows the computer's memory, the room and the
+  thinking are set as described above, and the window program is neither fetched nor
+  started unless it was chosen, also where an earlier version left it in the folder.
+  Since Dec 18 the checks also run the page for the glasses with the real Even SDK and
+  a stand-in for the Even app, the built-in speech-to-text with a stand-in for its
+  library, and the Mac start file's steps under bash with stand-ins for its downloads.
+  They check that the window's safety settings stay in place, that both start files ask
+  for the same Node.js and parts, that every file of the project is one the updater
+  accepts, and that the file which has GitHub run these checks can only read the
+  repository, is handed none of the owner's keys and tries the Node.js the start files
+  fetch. Since Dec 18 GitHub runs them on Linux, on Windows and on a Mac of its own:
+  see **The checks on GitHub's machines** below.
 - **Microsoft's real Work IQ program, up to the sign-in.** CanUEven started the real
   program (version 1.0.1), listed its tools and offered the model only the one that
   asks. The computer was not signed in to Microsoft and the licence terms had not been
@@ -807,20 +884,30 @@ Checked only with stand-ins:
   it. For 0.5.0 it ran through three more there: a new copy (the parts are asked for
   without the window's), a later start (nothing is asked for), and a copy that holds
   the window's parts from an earlier version (they are kept). It has not run on a real
-  Windows PC.
-- **An update on Windows or a Mac.** Updates were installed on Linux only. Replacing
+  Windows PC, and not on GitHub's Windows machine either: that runs the automated
+  checks, which only read this file. On Dec 18 it was changed to stop at once when
+  Node.js is still too old after a failed fetch; that change was only read and checked
+  as text, not run.
+- **An update on Windows or a Mac.** A real update was installed on Linux only. The
+  automated checks of the updater, which install made-up updates from a stand-in for
+  GitHub, have also run on GitHub's Windows and Mac machines since Dec 18. Replacing
   files while a virus scanner looks at them, which Windows computers do, is tried
   again a few times; that has not run on a real Windows PC.
-- **The Mac start file** ran on Linux, not on a real Mac.
+- **The Mac start file.** Its steps ran on Linux and, since Dec 18, on a Mac of
+  GitHub's with Apple silicon, under the bash that comes with macOS and with stand-ins
+  for what it downloads. Nobody has double-clicked it on a Mac, it has not fetched the
+  real Node.js there, and its part for Intel Macs has not run on one.
 - **LM Studio that asks for a token.** Only a person can switch **Require
   Authentication** on in LM Studio's own window, which this test computer does not
   have. What CanUEven says when a token is needed, refused or accepted was checked
   against a stand-in that answers the way LM Studio's documentation describes.
 - **OpenAI and Anthropic.** Requests, and since Dec 17 the list of models a key can
   use (17 checks of the Settings screen in a browser), were checked against local stand-ins that follow
-  the companies' published formats, not against the real services. With no LM Studio on
-  the computer at all, the app still started, said what was missing, and answered
-  questions once OpenAI was chosen in Settings (again with a stand-in).
+  the companies' published formats, not against the real services. Since Dec 18 the
+  OpenAI list leaves out models that cannot answer here; only that filter was checked.
+  With no LM Studio on the computer at all, the app still started, said what was
+  missing, and answered questions once OpenAI was chosen in Settings (again with a
+  stand-in).
 
 - **Work IQ beyond the sign-in.** A stand-in that repeats the real program's start-up
   answer, tool list and licence refusal returned made-up work information. Through a
@@ -832,7 +919,161 @@ Checked only with stand-ins:
   looked up. The LM Studio way was checked against a stand-in that answers the way LM
   Studio's documentation describes; a real LM Studio that had not been set up for it
   refused the switch at once, naming the two settings to turn on, and nothing was
-  saved.
+  saved. The Work IQ changes of Dec 18 were not tried with a real LM Studio.
+- **What changed on Dec 18, 2026.** Many small fixes. On the glasses and the phone page:
+  the microphone no longer turns on by itself and always goes off 30 seconds after it is
+  asked for, a slow answer is no longer called a Wi-Fi problem, a long answer keeps its
+  Work IQ line, an answer cut off by the length limit ends in "...", formulas keep their
+  meaning (6/(2+1), 2 x 3) while the formula rules leave a Windows file path (`C:\...` or
+  `\\server\...`) as it was written up to its first space, answers come in the Chinese
+  characters chosen in Settings, the Enter that picks Chinese characters no longer sends
+  the question, a typed question waits while the microphone is starting or on, the
+  glasses say what to do when no answer comes and when LM Studio is still starting, and
+  a screen reader reads the answer out. Speech: plain words when the speech model, a speech
+  server or a speech command fails, recordings over 30 seconds are refused, room noise
+  is less often taken for a question, and a recording no longer stays on the disk when
+  CanUEven is closed while it is being turned into text. The app's screens: the app
+  opens while LM Studio is still starting, Home says plainly when LM Studio cannot be
+  started, when the chosen model is gone from it and when CanUEven has stopped, and
+  names the port a firewall may block; Settings keeps a speech language chosen in the
+  settings file and the first line of one saved by Notepad; the screens are easier to
+  see, fit narrow windows and tell a screen reader what happened. LM Studio and the
+  cloud: a stalled or blocked service gives up in time and says what to do, a model that
+  will not load is not retried every half minute, and a server that tries to pass a
+  question or a recording on to another address is refused. Apps the AI builds: no way
+  out through WebRTC, code kept as the model wrote it, Esc always reaches the Close
+  button, Delete asks first, a failed change says so beside the app, and a question that
+  only mentions a game or an app gets an answer, not a build. Work IQ and the
+  encrypted-only rule: "(from Work IQ)" only when Work IQ was really asked, switching it
+  off also stops a question under way, and a phone on plain Wi-Fi, or a device posing as
+  one on the VPN, gets no company text. Privacy: the conversation and Work IQ's last
+  error are forgotten after the idle time and after Reset, a failed question is kept out
+  of the start window and the Even app's console, and only the app's own screen can
+  change settings. Updating and starting: an older download is never installed, a failed
+  or cut-off update leaves the copy whole and says why, a second start opens the running
+  copy and leaves a waiting update alone, and the Windows start file stops at once when
+  Node.js is still too old after a failed fetch. Four more came later that day, while
+  the checks were set up on GitHub's machines and the changes were reviewed (see **Found
+  and mended that day** below): on Windows, where the app used to say that it had
+  stopped, a Work IQ program that is not on the computer is now said to be missing, as
+  on a Mac; a question asked while the Work IQ program is still starting waits for that
+  start; a start that failed no longer makes the next one fail; and a Work IQ program
+  that was stopped after a failed start can no longer be mistaken for the one started
+  after it.
+- **How the changes of Dec 18 were checked.** At first on Linux only, with the automated
+  checks, which use stand-ins for LM Studio, OpenAI, Anthropic, GitHub, Microsoft's Work
+  IQ program, the speech part, the Even app and the window program. The whole set, then
+  432 checks, ran with Node.js 22 and with Node.js 20.17.0, the oldest the app accepts,
+  and passed with both. For most changes the new check was shown to fail on the code
+  from before. Home, Try it, Apps, Settings, the "couldn't start" screen and a built app
+  were also driven in a headless Chromium browser, the page for the glasses ran with the
+  real Even SDK 0.0.16, and the Mac start file's steps ran under bash. At the end, the
+  app's screen and the phone page were opened once more in that browser against a
+  stand-in for LM Studio: a typed question was answered on both, an app was built and
+  opened, and the log and the data folder held no question and no answer. The screens
+  were measured there at window sizes from 320x480 to 1440x900: none can be scrolled
+  past its end into an empty page, and a reload of Home, Apps or Settings no longer
+  hides the menu. Try it still moves down to its question box when it opens, and in a
+  narrow, short window that puts the menu and the heading above the top edge. The
+  tidying of answers was compared on generated text: in 300,000 sentences that mix
+  formulas (also ones with a letter, a colon and a backslash in them, such as
+  `f:\mathbb{R}`) and prices in dollars with Windows paths that have no space in them
+  (folders named like formula signs or starting with a bracket, and shares such as
+  `C$`), no path was changed.
+- **What that does not show, for Dec 18.** No real model answered a question. No LM
+  Studio, real OpenAI or Anthropic service, Microsoft sign-in, glasses, phone, Even app,
+  Even's simulator, Mac or Windows PC was used, and the Windows start file was not run
+  at all, not even in the Windows command emulator. (Later that day the automated
+  checks, and only those, ran on Windows and on a Mac at GitHub: see the next three
+  points.) No screen reader, phone keyboard, Chinese input method or browser other than
+  Chromium was used either. What matters only on Windows or a Mac (a Work IQ program in
+  a folder with a space in its name, which a stand-in has since tried at GitHub, file
+  names that differ only in capitals, whether the firewall asks about Node.js when an
+  update is installed) was judged from the code, and so was where the start files keep
+  Microsoft's Work IQ program (`bridge/.local/npm-cache`). A known limit: a Windows path
+  in an answer is looked after only from its drive letter or `\\server` up to its first
+  space, and only against the formula rules. After a folder such as `Program Files`, or
+  in a path that starts with neither, a folder named like a formula sign (`pi`, `ge`,
+  `times`) or starting with a bracket is still shown changed, and so may a path written
+  between the two marks of a formula or between two dollar signs. Markdown marks such as
+  `~~` are taken out of a path like anywhere else. And one letter, a colon and a
+  backslash look like a drive: a formula written right after them (`x:\(a+b\)`) keeps
+  its marks, and inside a formula (`\(a:\frac{1}{2}\)`) the marks are taken out but
+  the fraction stays as the model wrote it, and so do other formula signs such as
+  `\times` up to the next space (in Chinese written without spaces, the rest of the
+  line), while the marks around later formulas there may still be taken out. With
+  dollar signs for marks, the dollar signs stay too unless the letter and the colon come
+  right after the first one: `$g\circ f:\mathbb{R}\to\mathbb{R}$` is left as it was
+  written. Two prices on one line can lose their dollar signs when a formula stands
+  between them: `$5, so \(3\times5\) is ($15)` is shown as `5, so 3 x 5 is (15)`, and in
+  Chinese `每个$5，所以\(3\times5\)是$15。` loses both as well. A link is shown as
+  its words only where its address reads like an address: one to a folder with no file
+  ending (`docs/readme`), to a name with a colon that is no usual kind of address
+  (`nas:8080`) or to one bare word is left as it was written, because a sum such as
+  `[2+3](a/b)` looks the same. The checks show that CanUEven does what was meant with
+  the stand-ins; whether the real programs, glasses and computers answer the way the
+  stand-ins do is still open.
+- **The checks on GitHub's machines (Dec 18).** Until that day the automated checks had
+  run on Linux only. Since then GitHub runs them on machines of its own when changes are
+  proposed for the project (a "pull request"); so far there has been one, the one that
+  brings these changes in. On Dec 18 the machines were Linux (Ubuntu 26.04) with Node.js
+  20.17.0, 22.24.0 and 26.15.1, and Windows Server 2025 and a Mac with Apple silicon
+  (macOS 26), each with Node.js 22.24.0, which the start files fetch, and with 26.15.1,
+  the current LTS version that day. GitHub moves on to newer systems and to the newest
+  LTS version by itself, so later runs may name others. At the end of that day, on Linux
+  and on the Mac all 437 checks ran and passed, the Mac start file's steps among them.
+  On Windows 418 ran and passed. The other 19 are left out there, and the report of a
+  run gives the reason for each: fifteen have a stand-in that is a small script only
+  Linux and a Mac can run (for LM Studio's `lms` command, for the program that opens the
+  browser, for npm and for the window program), two stop the app in a way that Windows
+  does not let it notice, one is the run of the Mac start file, and one puts a stand-in
+  in the place of Windows' own Command Prompt, which Windows has for real. GitHub does
+  not always have a Mac free: more than once that day it gave up after waiting 15
+  minutes for one, and such a run shows as failed although no check failed. It then has
+  to be run again, and twice that day the second try found no Mac either.
+- **Found and mended that day.** The first run on Windows found two faults, both mended.
+  One was in the app: for a Work IQ program that is not on the computer, it said
+  "stopped (code 1)" and a sentence from Windows itself, where a Mac says that the
+  program was not found and needs Node.js. The other was a check that allowed too little
+  time on a slow machine. Since then a check on Windows also starts a stand-in for the
+  Work IQ program, kept in a folder with a space in its name, through the real Command
+  Prompt, the way the real program is started there, and gets its answers. Trying
+  Node.js 26 beforehand had shown five checks of the settings file failing. What the app
+  does was not affected; the settings now come back in the same form with every Node.js.
+  Reading the changes again turned up two older faults in the app as well, which no run
+  had shown. When the Work IQ program failed to start, a question asked right after
+  could fail too, because the app took the end of the first program for the end of the
+  second. And a question asked while the program was still starting was sent to it at
+  once, before the program had answered its start. Now it waits for the start, and if
+  the start fails it is told why at once. A review of these changes then found a third
+  older fault, close to the first: when a start failed, the app stopped that program,
+  but for half a second it could still be taken for the next one. Its last error words
+  showed up in the next one's error message, an error it sent could make the next start
+  fail, and when it asked the app something, the answer went to the next program. Now
+  the app ignores what a stopped program still sends, and an error message holds only
+  the words of the program it is about. Checks with stand-ins cover these three older
+  faults, on all three systems. One more run then failed on one Linux machine, again
+  because of a check: it gave the glasses page a time limit of 600 ms and expected the
+  limit to last no less than that, to the fraction of a millisecond. The page may end
+  it up to three milliseconds early. The check now allows for that.
+- **Found and mended on Dec 19.** An older fault in Settings, found while the changes
+  above were reviewed. When a save was still being checked (by a cloud service, by LM
+  Studio or by the Work IQ program) and the settings were saved again from another
+  window, the first save could finish last and put its older choices back into use.
+  Settings and the settings file then showed the newer ones. Work IQ could stay in use
+  after it was switched off there, until the next save or the next start. Now the save
+  that comes in last is the one that counts. An earlier one that is not finished saves
+  nothing and says so, and the later one does not wait for it. Three checks with
+  stand-ins cover this, which makes 440 checks.
+- **What those runs do not show.** They use the same stand-ins as on Linux, so no LM
+  Studio, model, glasses, phone, Microsoft sign-in or window program took part, and
+  nothing was double-clicked. The Windows start file was not run, and the Mac one only
+  with stand-ins for its downloads. GitHub's machines are fresh ones in a data centre,
+  not a company laptop: no security tool, firewall question or locked-down account stood
+  in the way. And what 17 of the 19 left-out checks cover has still not run on Windows:
+  starting LM Studio through `lms`, opening the browser, the start with and without the
+  window program, and stopping a speech command and the Work IQ program when CanUEven is
+  closed.
 
 Not tested, because it needs things that weren't available:
 
@@ -873,54 +1114,67 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 
 | Command | What it does |
 | --- | --- |
-| `npm install` | Downloads the parts, with those for the checks and for the window. The start files use `npm install --omit=dev`, which leaves those out. |
+| `npm ci` | Downloads exactly the parts in `package-lock.json`, with those for the checks and for the window. The start files use `npm install --omit=dev`, which leaves those out. To add or change a part, use `npm install <part>`. |
 | `npm start` | What the start files run: the app in the web browser, or in its own window if that is switched on |
 | `npm run browser` | The same screens in the web browser, with the bridge in the terminal |
 | `npm run bridge` | Only the bridge |
 | `npm test` | The automated checks |
 | `npm run qr`, `npm run url`, `npm run sim` | The phone's code in the terminal, its address, Even's simulator |
 
-`test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux).
+`test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux),
+with a stand-in for LM Studio (`test/standin_lmstudio.py`) and one that plays recordings
+into it (`test/feeder.py`).
 
 | File | What it is |
 | --- | --- |
 | `mac-start.command`, `windows-start.bat` | The start files |
-| `bridge/app/` | `launch.mjs` opens the app in the browser or, when the window is switched on, finds or fetches Electron; `window.mjs` holds those rules; `main.cjs` is the window, `splash.html` its starting screen |
+| `bridge/app/` | `launch.mjs` opens the app in the browser or, when the window is switched on, finds or fetches Electron; `window.mjs` holds those rules; `main.cjs` is the window, `splash.html` its starting screen, and `preload.cjs` passes that starting screen its lines (and nothing to the bridge's own screens) |
 | `bridge/start.mjs` | Starts LM Studio's server and the bridge |
 | `bridge/server.mjs` | The bridge |
-| `bridge/panel.html`, `bridge/panel.js` | The app's screens (Home, Try it, Settings) |
+| `bridge/panel.html`, `bridge/panel.js` | The app's screens (Home, Try it, Apps, Settings) |
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
 | `bridge/apps.mjs` | Apps the AI builds: the instruction to the model, the saved apps, the locked frame's rules |
 | `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
+| `bridge/workiq.mjs`, `bridge/mcp.mjs` | Work IQ: its rules, and starting Microsoft's Work IQ program and talking to it |
+| `bridge/tools.mjs` | The terminal helpers behind `npm run qr`, `npm run url` and `npm run sim` |
 | `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio and the model offered for it, helpers |
 | `bridge/update.mjs` | Updates from inside the app: the check, the download and its comparison with GitHub, and putting a version in place at the next start |
 | `CHANGELOG.md` | What changed in each version |
+| `docs/` | `security.md`, `work-iq.md` and the pictures of the screens |
 | `bridge/test/` | The automated checks |
+| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
 `bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
 branch. Copies with a lower number are offered it when their owner presses **Check for
 a new version**; GitHub takes about five minutes after a push before the check sees
-it. If the parts in `package-lock.json` changed, also raise `DEPS` in both start files. An update never writes to `bridge/.env*`, `bridge/.bridge-token`,
-`bridge/apps/`, `bridge/models/`, `bridge/.local/` or `bridge/node_modules/` (the list
+it. `npm test` checks that the version in `package.json`, both places in
+`package-lock.json` and the first heading of `CHANGELOG.md` (`## <version>`) agree. If
+the parts in `package-lock.json` changed, also raise `DEPS` in both start files, then
+put the new `DEPS` and the fingerprint that `npm test` prints in `PARTS` in
+`bridge/test/start-files.test.mjs`; `npm test` fails until you do. An update never
+writes to `bridge/.env*`, `bridge/.bridge-token`, `bridge/apps/`, `bridge/models/`,
+`bridge/.local/`, `bridge/node_modules/` or `bridge/window-not-available.txt` (the list
 is `isProtected` in `bridge/update.mjs`); a copy that is a Git checkout is left alone,
 and is updated with `git pull`.
 
 The Settings screen writes `bridge/.env`. Less common settings can be added to that
-file by hand; all of them are explained in `bridge/.env.example`.
+file by hand; all of them are explained in `bridge/.env.example`. A setting written
+twice is read from its last line; saving it in Settings changes every copy (the first
+takes the new value, the others are removed).
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `PROVIDER` | `lmstudio` | `lmstudio`, `openai` or `anthropic` |
 | `LLM_MODEL` | the model loaded in LM Studio | Which model to ask |
-| `STT_LANGUAGE` | `en,zh` | Languages to listen for; `auto` for any language Whisper knows |
+| `STT_LANGUAGE` | `en,zh` | Languages to listen for; `auto` for any language Whisper knows. Settings shows and keeps a value its list does not offer. |
 | `STT_CHINESE` | `simplified` | `simplified` or `traditional` |
 | `STT_MODEL` | `Xenova/whisper-base` | The speech model; `Xenova/whisper-small` is more accurate and slower |
 | `THINK` | `0` | `1` lets a model that can think do so before it answers |
 | `SHOW_THINKING` | `0` | `1` shows the model's thinking, then only the answer |
 | `LLM_CONTEXT` | `16384` | The room, in tokens, a model in LM Studio is loaded with. `0` leaves it to LM Studio. |
 | `REMOTE_URL` | not set | An `https://` address for use away from the Wi-Fi |
-| `SYSTEM` | short plain answers | The instruction given to the model |
+| `SYSTEM` | short plain answers | The instruction given to the model. Your own replaces CanUEven's, and with it the reminder to answer Chinese questions in Chinese. |
 | `MAX_TOKENS` | `1024` with LM Studio | Longest answer |
 | `PORT` | `8787` | The bridge's port |
 | `OWN_WINDOW` | not set | `1` opens the app in a window of its own (Electron, fetched at the next start), `0` or not set in the web browser. Settings writes it. |

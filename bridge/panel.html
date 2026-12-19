@@ -17,7 +17,7 @@
   body { margin: 0; font: 15px/1.45 var(--ui); color: var(--ink); background: var(--paper); display: grid; grid-template-columns: 216px 1fr; }
   [hidden] { display: none !important; }
   a { color: var(--go); }
-  :focus-visible { outline: 3px solid #2f9a7a; outline-offset: 2px; border-radius: 4px; }
+  :focus-visible { outline: 3px solid #1f7d62; outline-offset: 2px; border-radius: 4px; }
 
   /* ---- the menu on the left ---- */
   .rail { background: var(--ink); color: #fff; padding: 22px 14px 16px; display: flex; flex-direction: column; gap: 4px; min-height: 100%; }
@@ -29,7 +29,11 @@
   .rail button.go:focus-visible { outline: 3px solid #7fd6b9; outline-offset: 1px; }
   .rail .dot { width: 9px; height: 9px; border-radius: 50%; background: #7d8f88; flex: none; margin-left: auto; }
   .rail .dot.ok { background: #48d08f; }
-  .rail .dot.bad { background: #ff8a7d; }
+  /* "not ready" is an empty ring, so it differs by shape and not only by colour */
+  .rail .dot.bad { background: none; border: 2px solid #ff8a7d; }
+  /* the chosen item is light, where the bright dots fade: darker ones there */
+  .rail button.go[aria-current="page"] .dot.ok { background: #0f6a50; }
+  .rail button.go[aria-current="page"] .dot.bad { border-color: #a8281f; }
   .rail .privacy { margin-top: auto; font-size: 12.5px; line-height: 1.4; padding: 11px 12px; border-radius: 8px; background: #263832; color: #d4e2dc; }
   .rail .privacy b { display: block; color: #fff; font-size: 13px; margin-bottom: 2px; }
   .rail .privacy.cloud { background: var(--care-tint); color: #4a3000; }
@@ -39,8 +43,18 @@
   .rail .version { font-size: 11.5px; color: #8fa39b; padding: 8px 12px 0; }
 
   /* ---- the screens ---- */
-  main { padding: 26px 30px 34px; overflow: auto; min-width: 0; }
-  .screen { max-width: 880px; }
+  /* position: the line a screen reader hears from (#say) is taken out of the flow, and without this it is
+     placed against the whole window: far below its edge on a long screen such as Settings, so the window
+     itself could be scrolled down, past the whole app, to an empty page. */
+  main { padding: 26px 30px 34px; overflow: auto; min-width: 0; position: relative; }
+  /* Keep a field reached with Tab clear of the sticky Save bar at the bottom of Settings. Only
+     there: on Try it the same room would scroll the heading out of a short window as it opens. */
+  main:has(#settings:not([hidden])), html:has(#settings:not([hidden])) { scroll-padding-bottom: 112px; }
+  /* scroll-margin: the address ends in the screen's name (#home), and a browser scrolls to what is named
+     there when the page is opened or loaded again. That is the screen itself: just below the top of the
+     part that scrolls, and in a narrow window below the whole menu, which was then out of sight. With
+     this much room asked for above it, the scroll ends at the very top. */
+  .screen { max-width: 880px; scroll-margin-top: 100vh; }
   h1 { font-size: 25px; line-height: 1.2; font-weight: 650; margin: 0 0 6px; letter-spacing: -0.01em; }
   h1.bad { color: var(--stop); }
   .lead { color: var(--soft); margin: 0 0 20px; max-width: 62ch; }
@@ -80,12 +94,14 @@
   .note { font-size: 13px; color: var(--soft); margin: 10px 0 0; }
   .note.bad { color: var(--stop); }
   .note.good { color: var(--go); }
+  /* read out by a screen reader, not shown */
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
   h3 { font-size: 15px; font-weight: 600; margin: 22px 0 10px; }
   label.field { display: block; font-weight: 600; margin: 18px 0 5px; }
   h2 + label.field { margin-top: 0; }
   .help { font-size: 13px; color: var(--soft); margin: 4px 0 0; max-width: 64ch; }
-  select, input[type=text], input[type=password] { font: inherit; color: var(--ink); width: 100%; max-width: 460px; padding: 8px 10px; border: 1px solid #9eaba5; border-radius: 8px; background: #fff; }
+  select, input[type=text], input[type=password] { font: inherit; color: var(--ink); width: 100%; max-width: 460px; padding: 8px 10px; border: 1px solid #738079; border-radius: 8px; background: #fff; }
   .ask input[type=text] { max-width: none; }
   .key-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .key-row input { flex: 1 1 260px; }
@@ -137,6 +153,10 @@
     .rail .what, .rail .version { display: none; }
     .rail .privacy { margin: 6px 0 0; width: 100%; }
     main { padding: 18px 16px 28px; }
+    /* The menu sits above the screen here: let the whole page scroll, so a short or zoomed-in
+       window does not squeeze the menu over the screen's heading. */
+    html, body { height: auto; }
+    main { overflow: visible; }
   }
 </style>
 </head>
@@ -184,9 +204,11 @@
           <li><span>Scan this code. The glasses show <b id="ready-text">Local AI ready. Tap to talk.</b></span></li>
         </ol>
         <img id="qr" alt="QR code with this computer's address, for the Even app to scan">
+        <p class="note bad" id="local-only" hidden><b>CanUEven listens only to this computer, so the phone can't reach it.</b>
+          Try it and the simulator still work. To use the glasses, use another computer, or ask IT whether a firewall rule for CanUEven can be added.</p>
         <p class="note bad" id="no-net" hidden><b>This computer has no network connection.</b> Connect it to Wi-Fi; the code appears by itself.</p>
         <p class="note bad" id="no-safe-way" hidden><b>Work IQ is on, so the phone needs an encrypted connection, and none is set up.</b>
-          Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. README.md explains both under
+          Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">README.md</a> explains both under
           <q>From anywhere</q>. The code appears by itself.</p>
         <div id="way-row" hidden>
           <label class="field" for="way">How the phone reaches this computer</label>
@@ -195,7 +217,8 @@
         <p class="note">No <b>Scan QR</b> button in the Even app? Sign in once at
           <a href="https://hub.evenrealities.com" target="_blank" rel="noopener">hub.evenrealities.com</a> with the Even app's account,
           then close the Even app fully and open it again.</p>
-        <p class="note">Keep this code to yourself: it holds the key to this bridge.</p>
+        <p class="note" id="fw-note" hidden></p>
+        <p class="note">Keep this code to yourself: anyone who scans it can ask questions through this computer.</p>
       </div>
     </div>
   </section>
@@ -223,7 +246,7 @@
 
   <!-- ================= Apps: small apps and games the AI builds ================= -->
   <section class="screen" id="apps" hidden>
-    <h1>Apps</h1>
+    <h1 tabindex="-1">Apps</h1>
     <p class="lead">Describe a small app or game and the AI builds it. You can also say it to the glasses, for example
       <q>create a ping pong game</q>, and find it here.</p>
 
@@ -233,6 +256,7 @@
         <button class="plain small" id="player-close">Close</button>
       </div>
       <div id="frame-holder"></div>
+      <p class="note">Press Esc to leave the app with the keyboard.</p>
       <p class="note" id="player-note" hidden></p>
       <div class="buttons" id="player-fix-row" hidden><button class="plain small" id="player-fix">Ask the AI to fix it</button></div>
       <div class="ask wide">
@@ -263,8 +287,8 @@
 
   <!-- ================= Settings ================= -->
   <section class="screen" id="settings" hidden>
-    <h1>Settings</h1>
-    <p class="lead">Changes are used from the next question on. Nothing needs to be restarted.</p>
+    <h1 tabindex="-1">Settings</h1>
+    <p class="lead">Changes are used from the next question on. Only <b>Where CanUEven opens</b> waits for the next start.</p>
     <form id="form" autocomplete="off">
       <div class="box">
         <h2>Where the answers come from</h2>
@@ -322,7 +346,7 @@
           <span>Let questions use Work IQ
             <span class="help" style="display:block">Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
               The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.
-              <b>docs/work-iq.md</b> has the steps.</span></span></label>
+              <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">docs/work-iq.md</a> has the steps.</span></span></label>
         <p class="note" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic.
           Choose LM Studio above to use Work IQ.</p>
         <div id="workiq-part" hidden>
@@ -380,8 +404,8 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <h2>On the glasses</h2>
         <label class="tick"><input type="checkbox" id="think">
           <span>Let the model think before it answers
-            <span class="help" style="display:block">Off, a model in LM Studio that thinks first is asked to skip that, so the two sentences on the glasses
-              come several times sooner. On can help with hard questions.</span></span></label>
+            <span class="help" style="display:block">When this is off, a model in LM Studio that thinks first is asked to skip that, so the two sentences on the glasses
+              come several times sooner. Turn it on for hard questions.</span></span></label>
         <label class="tick" style="margin-top:12px"><input type="checkbox" id="thinking">
           <span>Show the model's thinking while it works, then wipe it and show only the answer
             <span class="help" style="display:block">Only models that think before answering have something to show. With this on, they think.</span></span></label>
@@ -392,7 +416,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <label class="field" for="remote">An encrypted address for this computer</label>
         <input type="text" id="remote" placeholder="https://" spellcheck="false">
         <p class="help">Leave empty when the phone is on the same Wi-Fi. With an address here (for example from Tailscale), Home offers a
-          second code that works from anywhere. The guide in README.md explains how to get one.</p>
+          second code that works from anywhere. The guide in <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">README.md</a> explains how to get one.</p>
       </div>
 
       <div class="box" id="window-box">
@@ -400,7 +424,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <label class="tick"><input type="checkbox" id="own-window">
           <span>In a window of its own, instead of the web browser
             <span class="help" style="display:block">The window is drawn by a program called Electron. It is not part of CanUEven until you tick this:
-              then about 100 MB are downloaded into this folder at the next start. Many company computers do not allow that program.
+              then about 100 MB are downloaded into the project folder at the next start. Many company computers do not allow that program.
               Nothing is missing without it: the web browser shows the same screens.</span></span></label>
         <p class="note" id="window-note" role="status" hidden></p>
       </div>
@@ -425,6 +449,8 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
       </div>
     </form>
   </section>
+  <!-- notes on the screens have no live role of their own: a screen reader hears them from here -->
+  <p id="say" class="sr-only" role="status"></p>
 </main>
 <script type="module" src="panel.js"></script>
 </body>

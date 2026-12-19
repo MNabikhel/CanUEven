@@ -8,15 +8,17 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settingsChanges, settingsView, saveSettings, readSettings } from '../settings.mjs';
+import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM } from '../settings.mjs';
+import { cleanEnv, SETTING_NAMES } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const OPENAI_KEY = 'sk-test-openai-SECRETSECRET-wxyz';
 const settingsFile = path.join(os.tmpdir(), `g2-settings-test-${process.pid}.env`);
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-settings-'));   // a data folder of the checks' own, not the app's
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
@@ -48,12 +50,13 @@ const fakeLm = http.createServer((req, res) => {
 });
 
 // ---- stand-in for OpenAI: accepts one key ---------------------------------------------
-const cloud = { requests: [], listed: 0 };
+const cloud = { requests: [], listed: 0, down: false };
 const fakeOpenAi = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
   req.on('end', () => {
     const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (cloud.down) return out(500, { error: { message: 'The server had an error.' } });
     if (req.headers.authorization !== `Bearer ${OPENAI_KEY}`) return out(401, { error: { message: 'Incorrect API key provided.' } });
     if (req.url.startsWith('/v1/models/')) return req.url.endsWith('no-such-model') ? out(404, { error: { message: 'no such model' } }) : out(200, { id: req.url.split('/').pop() });
     if (req.url === '/v1/models') {                                       // every kind of model, as OpenAI lists them, in no useful order
@@ -73,7 +76,26 @@ const stt = { bodies: [] };
 const fakeStt = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
-  req.on('end', () => { stt.bodies.push(Buffer.concat(body).toString('latin1')); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: '月亮離地球有多遠' })); });
+  req.on('end', () => {
+    // under /denied it refuses the key; under /page it answers with a web page, as a wrong address can
+    if (req.url.startsWith('/denied/')) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"error":"bad key"}'); }
+    if (req.url.startsWith('/page/')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Router</title>'); }
+    // under /moved it sends everything on to another address, as a misbehaving server could
+    if (req.url.startsWith('/moved/')) { res.writeHead(307, { Location: `http://127.0.0.1:${elsewherePort}/v1/audio/transcriptions` }); return res.end(); }
+    // under /big its pages are large, as a speech server with a web page of its own can be
+    if (req.url.startsWith('/big/')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('x'.repeat(200000)); }
+    stt.bodies.push(Buffer.concat(body).toString('latin1')); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: '月亮離地球有多遠' }));
+  });
+});
+// the connections to it still open, to see that the status check lets them go
+stt.open = 0;
+fakeStt.on('connection', (socket) => { stt.open++; socket.on('close', () => { stt.open--; }); });
+// where the stand-in under /moved sends a recording: it counts what reaches it
+const elsewhere = { bytes: 0, requests: 0 };
+const fakeElsewhere = http.createServer((req, res) => {
+  elsewhere.requests++;
+  req.on('data', (c) => { elsewhere.bytes += c.length; });
+  req.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"text":"heard elsewhere"}'); });
 });
 
 function request(port, method, route, { headers = {}, body } = {}) {
@@ -96,18 +118,18 @@ const save = (port, data, headers = {}) => request(port, 'POST', 'settings', { h
 const ask = (port, text, query = '') => request(port, 'POST', `ask-text${query}`, { headers: json, body: JSON.stringify({ text }) });
 const onDisk = () => readSettings(settingsFile);
 
-const lmPort = await listen(fakeLm), cloudPort = await listen(fakeOpenAi), sttPort = await listen(fakeStt);
+const lmPort = await listen(fakeLm), cloudPort = await listen(fakeOpenAi), sttPort = await listen(fakeStt), elsewherePort = await listen(fakeElsewhere);
 const started = [];
 let log = '';
 async function startBridge(extra = {}) {
   const port = await freePort();
   const child = spawn(process.execPath, [serverFile], {
-    env: {
-      ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+    env: cleanEnv({
+      SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
       PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: '', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
       SHOW_THINKING: '', STT_LANGUAGE: '', STT_CHINESE: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', MAX_TOKENS: '', SYSTEM: '',
       LLM_URL: `http://127.0.0.1:${lmPort}/v1`, OPENAI_BASE_URL: `http://127.0.0.1:${cloudPort}/v1`, STT_URL: '', STT_CMD: 'x', ...extra,
-    },
+    }),
   });
   started.push(child);
   child.stdout.on('data', (d) => { log += d; });
@@ -123,7 +145,7 @@ async function startBridge(extra = {}) {
 const unset = Object.fromEntries(['PROVIDER', 'LLM_MODEL', 'OPENAI_API_KEY', 'SHOW_THINKING', 'STT_LANGUAGE', 'STT_CHINESE', 'REMOTE_URL'].map((n) => [n, undefined]));
 fs.rmSync(settingsFile, { force: true });
 const port = await startBridge(unset);
-after(() => { started.forEach((c) => c.kill()); fakeLm.close(); fakeOpenAi.close(); fakeStt.close(); fs.rmSync(settingsFile, { force: true }); });
+after(() => { started.forEach((c) => c.kill()); fakeLm.close(); fakeOpenAi.close(); fakeStt.close(); fakeElsewhere.close(); fs.rmSync(settingsFile, { force: true }); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
 test('the Settings screen sees the choices and the models LM Studio has, and never a key', async () => {
   const r = await request(port, 'GET', 'settings');
@@ -140,6 +162,10 @@ test('the Settings screen sees the choices and the models LM Studio has, and nev
 test('a change must come from the app screen itself, as JSON', async () => {
   const fromWebPage = await save(port, { showThinking: true }, { Origin: 'https://evil.example' });
   assert.equal(fromWebPage.status, 403);
+  const fromOtherPort = await save(port, { showThinking: true }, { Origin: `http://localhost:${port + 1}` });
+  assert.equal(fromOtherPort.status, 403, 'a page served by another program on this PC');
+  assert.equal((await request(port, 'GET', 'settings')).json.showThinking, false);
+  assert.equal((await request(port, 'POST', 'update/forget', { headers: { Origin: 'http://localhost:3000' } })).status, 403, 'also where no JSON is sent');
   const asForm = await request(port, 'POST', 'settings', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'showThinking=true' });
   assert.equal(asForm.status, 415);
   const fromScreen = await save(port, { showThinking: false }, { Origin: `http://localhost:${port}` });
@@ -200,6 +226,21 @@ test('speech language and Chinese characters are chosen in the app; anything els
   assert.doesNotMatch(fs.readFileSync(settingsFile, 'utf8'), /rm -rf|klingon|somewhere-else/);
 });
 
+test('a speech language set in the settings file but not offered in the list is kept when something else is saved', async () => {
+  for (const [language, languages] of [['auto', []], ['en,ja', ['en', 'ja']]]) {
+    const file = `${settingsFile}.${language.replace(',', '-')}`;
+    fs.writeFileSync(file, `STT_LANGUAGE=${language}\n`);
+    try {
+      const own = await startBridge({ ...unset, SETTINGS_FILE: file });
+      assert.equal((await request(own, 'GET', 'settings')).json.language, language);
+      // The screen sends the language with every save, also when only another box was changed.
+      assert.equal((await save(own, { language, showThinking: true })).status, 200);
+      assert.equal(readSettings(file).STT_LANGUAGE, language);
+      assert.deepEqual((await request(own, 'GET', 'health')).json.stt.languages, languages);
+    } finally { fs.rmSync(file, { force: true }); }
+  }
+});
+
 test('the address for use away from the Wi-Fi must be encrypted, and works as soon as it is saved', async () => {
   const plain = await save(port, { remoteUrl: 'http://glasses.example.com' });
   assert.equal(plain.status, 400);
@@ -255,6 +296,25 @@ test('a cloud service is only switched on with a clear yes and a key that works;
 
   // changing another setting keeps the service and the key; going back to LM Studio needs no yes
   assert.equal((await save(port, { provider: 'openai', model: '', showThinking: false })).status, 200);
+  // while OpenAI cannot be reached, a change that leaves service, key and model alone is still saved;
+  // a new model is still tried first, and refused
+  cloud.down = true;
+  try {
+    const language = await save(port, { provider: 'openai', model: '', language: 'zh' });
+    assert.equal(language.status, 200, language.text);
+    assert.equal(onDisk().STT_LANGUAGE, 'zh');
+    const newModel = await save(port, { provider: 'openai', model: 'gpt-newest' });
+    assert.equal(newModel.status, 400);
+    assert.match(newModel.json.error, /OpenAI/);
+    assert.equal(onDisk().LLM_MODEL, undefined, 'the refused model was not saved');
+    const newKey = await save(port, { provider: 'openai', model: '', apiKey: 'sk-another-key', language: 'en' });
+    assert.equal(newKey.status, 400, 'a newly typed key is still tried first');
+    assert.match(newKey.json.error, /OpenAI/);
+    assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY, 'the refused key was not saved');
+    assert.equal(onDisk().STT_LANGUAGE, 'zh');
+  } finally { cloud.down = false; }
+  assert.equal((await save(port, { provider: 'openai', model: '', language: 'en,zh' })).status, 200);
+  assert.equal(onDisk().STT_LANGUAGE, undefined);
   assert.equal((await save(port, { provider: 'lmstudio', model: '' })).json.provider, 'lmstudio');
   assert.equal((await ask(port, 'local again')).json.reply, 'Answer from google/gemma-3-1b.');
   assert.equal(onDisk().PROVIDER, undefined);
@@ -314,6 +374,21 @@ test('saved settings are used again after a restart', async () => {
   assert.equal((await ask(again, 'hello')).json.reply, 'Answer from qwen/qwen3-1.7b.');
 });
 
+test("ticking the window box removes the earlier APP_WINDOW=0 line, which would otherwise undo it", async () => {
+  for (const started of [{}, { APP_WINDOW: '1' }]) {                    // opened in the web browser, or by the window itself
+    const file = path.join(os.tmpdir(), `g2-settings-window-${process.pid}.env`);
+    fs.writeFileSync(file, 'APP_WINDOW=0\n');
+    try {
+      const p = await startBridge({ ...unset, SETTINGS_FILE: file, OWN_WINDOW: undefined, APP_WINDOW: undefined, ...started });
+      assert.equal((await request(p, 'GET', 'settings')).json.window.on, false);
+      const r = await save(p, { ownWindow: true });
+      assert.equal(r.status, 200);
+      assert.equal(r.json.window.on, true, 'the box stays ticked');
+      assert.deepEqual(readSettings(file), { OWN_WINDOW: '1' }, 'the next start opens the window');
+    } finally { fs.rmSync(file, { force: true }); }
+  }
+});
+
 test('a speech server is told the language only when one is set, and Chinese comes back in the chosen characters', async () => {
   const tone = Buffer.alloc(64000);
   for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
@@ -326,6 +401,69 @@ test('a speech server is told the language only when one is set, and Chinese com
   assert.match(stt.bodies.at(-1), /name="language"\r\n\r\nzh/);
 });
 
+test("the programs CanUEven starts get its environment without its keys and the bridge key", () => {
+  const env = {
+    PATH: '/usr/bin', HOME: '/home/someone', LMS_HOME: 'x', BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1',
+    OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', MY_STT_API_KEY_NOTE: 'kept',
+  };
+  const copy = { ...env };
+  assert.deepEqual(withoutSecrets(env), { PATH: '/usr/bin', HOME: '/home/someone', LMS_HOME: 'x', MY_STT_API_KEY_NOTE: 'kept' });
+  assert.deepEqual(env, copy, 'what it is given is not changed');
+});
+
+test('a speech server that refuses the key or answers with a web page is told in plain words', async () => {
+  const tone = Buffer.alloc(64000);
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  const speak = (p) => request(p, 'POST', 'ask-audio', { body: tone });
+  const denied = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/denied/v1`, STT_CMD: '', STT_API_KEY: 'made-up' });
+  assert.equal((await speak(denied)).json.error, 'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.');
+  const noKey = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/denied/v1`, STT_CMD: '', STT_API_KEY: '' });
+  assert.equal((await speak(noKey)).json.error, 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.');
+  const page = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/page/v1`, STT_CMD: '' });
+  assert.equal((await speak(page)).json.error, 'The speech-to-text server sent something that is not a transcript. Check STT_URL.');
+});
+
+test('a speech server that sends the recording on to another address does not get it there, and still shows as ready', async () => {
+  const tone = Buffer.alloc(64000);
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  const sttUrl = `http://127.0.0.1:${sttPort}/moved/v1`;
+  const moved = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: sttUrl, STT_CMD: '' });
+  const r = await request(moved, 'POST', 'ask-audio', { body: tone });
+  assert.equal(r.json.error, `The speech-to-text server at ${sttUrl} tried to pass the recording on to another address, so it was not sent. Set STT_URL to the speech server's own address.`);
+  assert.equal(elsewhere.bytes, 0, 'nothing of the recording reached the other address');
+  // its own address answers by sending the status check on too: that is still a server that answers
+  assert.equal((await request(moved, 'GET', 'health')).json.stt.ok, true);
+  assert.equal(elsewhere.requests, 0, 'neither the recording nor the status check went to the other address');
+});
+
+test("the status check does not leave connections to the speech server open", async () => {
+  const big = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/big/v1`, STT_CMD: '' });
+  await sleep(200);
+  const before = stt.open;                                               // other bridges' connections, kept for reuse
+  for (let i = 0; i < 30; i++) assert.equal((await request(big, 'GET', 'health')).json.stt.ok, true);
+  await sleep(200);
+  assert.ok(stt.open - before <= 3, `${stt.open - before} more connections still open`);
+});
+
+test('a model server that sends the question on to another address does not get it there, and the phone is told', async () => {
+  // a model server whose list is its own, but which sends every question on to the other address
+  const passing = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      if (req.url === '/api/v1/models') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ models: [{ type: 'llm', key: 'm1', loaded_instances: [{ id: 'm1' }] }] })); }
+      res.writeHead(307, { Location: `http://127.0.0.1:${elsewherePort}${req.url}` }); res.end();
+    });
+  });
+  const llmUrl = `http://127.0.0.1:${await listen(passing)}/v1`;
+  try {
+    const before = elsewhere.requests;
+    const b = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, LLM_URL: llmUrl });
+    const r = await ask(b, 'what is the secret codename');
+    assert.equal(r.json.error, `The model server at ${llmUrl} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`);
+    assert.equal(elsewhere.requests - before, 0, 'the question did not reach the other address');
+  } finally { passing.close(); }
+});
+
 test('the settings file: other lines are kept, a setting can be removed, values with spaces survive', () => {
   const f = path.join(os.tmpdir(), `g2-settings-file-${process.pid}.env`);
   fs.writeFileSync(f, '# my notes\nPORT=9000\nLLM_MODEL=old\n');
@@ -333,6 +471,146 @@ test('the settings file: other lines are kept, a setting can be removed, values 
   assert.equal(fs.readFileSync(f, 'utf8'), "# my notes\nLLM_MODEL='new model'\nSHOW_THINKING=1\n");
   assert.deepEqual(readSettings(f), { LLM_MODEL: 'new model', SHOW_THINKING: '1' });
   fs.rmSync(f);
+});
+
+test('the settings file: a value with quote marks or backslashes reads back exactly, or is refused', () => {
+  // Node's reader has no escapes inside quote marks: a value it would read back as something
+  // else must not be saved, or Settings would say a key works while the file holds another.
+  const f = path.join(os.tmpdir(), `g2-settings-quotes-${process.pid}.env`);
+  const values = ['plain', "it's", 'say "hi"', `it's "x"`, "o'k\\", 'a#b', 'back`tick', 'a\\nb', "it's \\n", '$HOME', `all ' " and \``];
+  let refused = 0;
+  for (const value of values) {
+    const before = 'PROVIDER=openai\n';
+    fs.writeFileSync(f, before);
+    try { saveSettings(f, { LLM_MODEL: value }); } catch (e) {
+      assert.equal(e.status, 400, value);
+      assert.match(e.message, /can't be saved in the settings file/);
+      assert.equal(fs.readFileSync(f, 'utf8'), before, `${value}: the file is left as it was`);
+      refused++;
+      continue;
+    }
+    assert.deepEqual(readSettings(f), { PROVIDER: 'openai', LLM_MODEL: value }, value);
+  }
+  assert.equal(refused, 1, 'only the value holding all three quote marks is refused');
+  // the bridge itself loads the file with Node's own reader at start
+  for (const value of [`it's "x"`, "o'k\\"]) {
+    saveSettings(f, { LLM_MODEL: value });
+    const read = spawnSync(process.execPath, ['-e', 'process.loadEnvFile(process.argv[1]); process.stdout.write(process.env.LLM_MODEL)', f], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+    assert.equal(read.stdout, value);
+  }
+  fs.rmSync(f);
+});
+
+test('the settings file: one saved with a byte-order mark (Windows Notepad) loses no setting', () => {
+  const f = path.join(os.tmpdir(), `g2-settings-bom-${process.pid}.env`);
+  const name = `CANUEVEN_TEST_BOM_${process.pid}`;
+  fs.writeFileSync(f, `\uFEFF${name}=from-file\r\nPROVIDER=openai\r\nOWN_WINDOW=1\r\n`);
+  assert.deepEqual(readSettings(f), { [name]: 'from-file', PROVIDER: 'openai', OWN_WINDOW: '1' });
+  try {
+    delete process.env[name];
+    loadSettings(f);
+    assert.equal(process.env[name], 'from-file', 'the first line is read');
+    process.env[name] = 'set before';
+    loadSettings(f);
+    assert.equal(process.env[name], 'set before', 'what is already set wins');
+    loadSettings(`${f}.none`);                                            // no file yet: nothing happens
+  } finally { delete process.env[name]; }
+  saveSettings(f, { LLM_MODEL: 'x' });
+  const text = fs.readFileSync(f, 'utf8');
+  assert.equal(text.startsWith('\uFEFF'), false, 'the next save writes a clean file');
+  assert.deepEqual(readSettings(f), { [name]: 'from-file', PROVIDER: 'openai', OWN_WINDOW: '1', LLM_MODEL: 'x' });
+  fs.rmSync(f);
+});
+
+test('the settings file: a setting written twice by hand is changed or removed everywhere', () => {
+  // The last copy is the one read at start, so leaving it would undo the change after a restart.
+  const f = path.join(os.tmpdir(), `g2-settings-twice-${process.pid}.env`);
+  fs.writeFileSync(f, 'A=keep\nLLM_MODEL=one\nWORK_IQ=1\n# note\nLLM_MODEL=two\nexport WORK_IQ=1\n');
+  saveSettings(f, { WORK_IQ: '', LLM_MODEL: 'x' });
+  assert.deepEqual(readSettings(f), { A: 'keep', LLM_MODEL: 'x' });
+  assert.equal(fs.readFileSync(f, 'utf8'), 'A=keep\nLLM_MODEL=x\n# note\n');
+  fs.rmSync(f);
+});
+
+test('the settings file: one that cannot be read is left alone, and a missing one is made', (t) => {
+  const f = path.join(os.tmpdir(), `g2-settings-unreadable-${process.pid}.env`);
+  fs.rmSync(`${f}.new`, { force: true });                                 // what a save stopped half-way in an earlier run would have left
+  const before = 'PROVIDER=anthropic\nANTHROPIC_API_KEY=made-up-key-1234\nREMOTE_URL=https://example.test\n';
+  fs.writeFileSync(f, before);
+  const read = fs.readFileSync;
+  const m = t.mock.method(fs, 'readFileSync', function (p, ...rest) {
+    if (p === f) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+    return read.call(this, p, ...rest);
+  });
+  assert.throws(() => saveSettings(f, { SHOW_THINKING: '1' }), (e) => e.status === 500 && /could not be read, so nothing was changed/.test(e.message));
+  m.mock.restore();
+  assert.equal(fs.readFileSync(f, 'utf8'), before, 'the saved key and the other settings are still there');
+  assert.equal(fs.existsSync(`${f}.new`), false);
+  fs.rmSync(f);
+  saveSettings(f, { SHOW_THINKING: '1' });
+  assert.equal(fs.readFileSync(f, 'utf8'), 'SHOW_THINKING=1\n');
+  fs.rmSync(f);
+});
+
+/** The names the bridge and its window read from the environment, each with the first file
+ *  that reads it. */
+function namesTheBridgeReads() {
+  const bridge = path.join(here, '..');
+  const files = [
+    ...fs.readdirSync(bridge).filter((f) => f.endsWith('.mjs')),
+    ...fs.readdirSync(path.join(bridge, 'app')).filter((f) => /\.(mjs|cjs)$/.test(f)).map((f) => path.join('app', f)),
+  ];
+  const readBy = new Map();
+  for (const f of files) {
+    for (const m of fs.readFileSync(path.join(bridge, f), 'utf8').matchAll(/\benv(?:\.([A-Z][A-Z0-9_]*)|\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\])/g)) {
+      const name = m[1] || m[2];
+      if (!readBy.has(name)) readBy.set(name, f);
+    }
+  }
+  return readBy;
+}
+
+test('every setting the bridge reads is explained in .env.example, and nothing there is unused', () => {
+  const bridge = path.join(here, '..');
+  // Read only from the environment, by the start files or the checks: not for a person to set in .env.
+  const INTERNAL = new Set([
+    'APP_WINDOW', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED',
+    'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
+    'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'UPDATE_TEST_SOURCE',
+  ]);
+  const readBy = namesTheBridgeReads();
+  const documented = new Set([...fs.readFileSync(path.join(bridge, '.env.example'), 'utf8').matchAll(/^#?([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]));
+  const missing = [...readBy].filter(([name]) => !documented.has(name) && !INTERNAL.has(name)).map(([name, f]) => `${name} (read in ${f})`);
+  assert.deepEqual(missing, [], 'add these to .env.example, or to the internal list here if a person never sets them');
+  const unused = [...documented].filter((name) => !readBy.has(name));
+  assert.deepEqual(unused, [], '.env.example explains settings nothing reads');
+});
+
+// The checks start every bridge without these names, so a setting in the shell of the person
+// running them cannot change what is checked. A new setting that is not on the list would slip
+// through again.
+test('the checks start their bridges without any setting from the shell they run in', () => {
+  const notCleared = [...namesTheBridgeReads()].filter(([name]) => !SETTING_NAMES.includes(name)).map(([name, f]) => `${name} (read in ${f})`);
+  assert.deepEqual(notCleared, [], 'add these to SETTING_NAMES in test/helpers.mjs');
+  const saved = { ...process.env };
+  try {
+    for (const name of SETTING_NAMES) process.env[name] = 'from the shell';
+    process.env.ANTHROPIC_PROFILE = 'from the shell';
+    const env = cleanEnv({ PORT: '1', WORK_IQ: undefined });
+    assert.deepEqual(SETTING_NAMES.filter((name) => name in env), ['PORT']);
+    assert.ok(!('ANTHROPIC_PROFILE' in env), 'nor what the Anthropic library reads by itself');
+    assert.equal(env.PORT, '1');
+    assert.equal(env.PATH, saved.PATH, 'everything else is kept');
+  } finally {
+    for (const name of [...SETTING_NAMES, 'ANTHROPIC_PROFILE']) { if (name in saved) process.env[name] = saved[name]; else delete process.env[name]; }
+  }
+});
+
+// Someone who uncomments the example should get the instruction CanUEven uses, not one
+// without its language rule.
+test('the SYSTEM example in .env.example is the instruction used when none is set', () => {
+  const example = fs.readFileSync(path.join(here, '..', '.env.example'), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(example.match(/^#SYSTEM=(.*)$/m)?.[1], DEFAULT_SYSTEM);
 });
 
 test('what the screen may change is a short, checked list', () => {

@@ -12,6 +12,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cleanEnv } from './helpers.mjs';
 import {
   REPO, updateSource, isVersion, compareVersions, safePath, isProtected, readTar,
   checkForUpdate, downloadUpdate, updateState, forgetUpdate, applyStaged, isCheckout,
@@ -139,8 +140,8 @@ test('version numbers: only plain ones count, and they are compared as numbers',
 });
 
 test('a file name that could leave the folder, or that Windows reads differently, is refused', () => {
-  for (const p of ['bridge/server.mjs', 'README.md', 'docs/work-iq.md', 'bridge/test/fixtures/fake-electron/install.js']) assert.equal(safePath(p), p);
-  for (const p of ['../outside.txt', 'bridge/../../x', '/etc/passwd', 'C:/Windows/x', 'bridge\\server.mjs', 'bridge//x', 'bridge/./x', 'bridge/x.', 'bridge/x ', 'a:b', '', 'x\0y', 'x'.repeat(301), null]) {
+  for (const p of ['bridge/server.mjs', 'README.md', 'docs/work-iq.md', 'bridge/test/fixtures/fake-electron/install.js', 'bridge/console.mjs', 'bridge/null.js']) assert.equal(safePath(p), p);
+  for (const p of ['bridge/nul', 'bridge/CON.js', 'aux', 'bridge/com1.txt', 'LPT9', '../outside.txt', 'bridge/../../x', '/etc/passwd', 'C:/Windows/x', 'bridge\\server.mjs', 'bridge//x', 'bridge/./x', 'bridge/x.', 'bridge/x ', 'a:b', '', 'x\0y', 'x'.repeat(301), null]) {
     assert.throws(() => safePath(p), /not safe to use/, String(p));
   }
 });
@@ -174,6 +175,48 @@ test('the stand-in for GitHub is accepted only on this computer', () => {
   for (const elsewhere of ['http://example.com:8080', 'https://127.0.0.1:8080', 'http://192.168.1.5:8080']) {
     assert.throws(() => updateSource({ UPDATE_TEST_SOURCE: elsewhere }), /only for the automated checks/, elsewhere);
   }
+});
+
+// ---- what this copy would offer as a release ---------------------------------------------
+// A raised version on the default branch is offered to every copy, and the app links to
+// CHANGELOG.md for what changed, so the version comes with its entry and its lockfile.
+test('the version in package.json is also in package-lock.json and heads CHANGELOG.md', () => {
+  const { version: v } = JSON.parse(fs.readFileSync(path.join(bridgeDir, 'package.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(bridgeDir, 'package-lock.json'), 'utf8'));
+  const message = `Raise version in bridge/package-lock.json too (both places) to ${v}`;
+  assert.equal(lock.version, v, message);
+  assert.equal(lock.packages?.['']?.version, v, message);
+  const changelog = fs.readFileSync(path.join(bridgeDir, '..', 'CHANGELOG.md'), 'utf8').replace(/\r\n/g, '\n');
+  const heading = changelog.match(/^## (.+)$/m)?.[0] ?? '';
+  assert.equal(heading, `## ${v}`, `CHANGELOG.md must start its list with an entry headed '## ${v}' for the version in bridge/package.json (found '${heading}')`);
+});
+
+// The updater refuses a whole version when one file in it has a name it will not use, a
+// name of this computer's own, or is a link, so one such file on the default branch would
+// stop "Download version..." for everyone. Git's own list is what GitHub packs; a copy
+// without Git (a ZIP) has nothing to check here.
+test('every file of this project is one the updater accepts', (t) => {
+  const root = path.join(bridgeDir, '..');
+  if (!fs.existsSync(path.join(root, '.git'))) return t.skip('not a Git checkout');
+  const r = spawnSync('git', ['ls-files', '-s', '-z'], { cwd: root, encoding: 'utf8' });
+  if (r.error || r.status !== 0) return t.skip('git is not available');
+  const seen = new Map();
+  const problems = [];
+  for (const row of r.stdout.split('\0').filter(Boolean)) {
+    const tab = row.indexOf('\t');
+    const [mode] = row.slice(0, tab).split(' ');
+    const p = row.slice(tab + 1);
+    if (seen.get(p.toLowerCase()) === p) continue;                       // the same file again, in the middle of a merge
+    try { safePath(p); } catch { problems.push(`${p}: a name the updater will not use`); }
+    if (isProtected(p)) problems.push(`${p}: a name that belongs to each computer`);
+    if (mode !== '100644' && mode !== '100755') problems.push(`${p}: not a plain file (a link or another repository)`);
+    if (p.split('/').some((part) => /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i.test(part))) problems.push(`${p}: a name Windows keeps for a device`);
+    const lower = p.toLowerCase();
+    if (seen.has(lower)) problems.push(`${p}: the same name as ${seen.get(lower)} on Windows and macOS`);
+    else seen.set(lower, p);
+  }
+  for (const p of ['bridge/package.json', 'bridge/app/launch.mjs', 'bridge/server.mjs']) if (!seen.has(p)) problems.push(`${p}: missing`);
+  assert.deepEqual(problems, [], `Files the updater would refuse, so every update would fail: ${problems.join('; ')}`);
 });
 
 // ---- is there a newer version? --------------------------------------------------------
@@ -248,6 +291,7 @@ test('downloading: refused on any doubt, and then nothing is left waiting', asyn
   await refused('a file that would replace the settings and keys', withEntry({ path: 'bridge/.env', data: Buffer.from('PROVIDER=openai\n') }), /wants to replace "bridge\/\.env", which belongs to this computer/);
   await refused('a file that would replace an app the AI built', withEntry({ path: 'bridge/apps/0123456789ab/index.html', data: Buffer.from('x') }), /belongs to this computer/);
   await refused('a file name that leaves the folder', withEntry({ path: '../../outside.txt', data: Buffer.from('x') }), /not safe to use/);
+  await refused('two files whose names differ only in capital letters', withEntry({ path: 'readme.md', data: Buffer.from('x') }), /differ only in capital letters/);
   await refused('a link', withEntry({ path: 'bridge/link', link: '../../outside' }), /does not handle/);
   await refused('a download that does not say which version it is', () => { repo.commit = ''; }, /does not say which version it is/);
   await refused('a page instead of the download', () => { repo.packed = Buffer.from('<html>This download is blocked by your administrator</html>'); }, /What arrived was not the new version/);
@@ -257,6 +301,85 @@ test('downloading: refused on any doubt, and then nothing is left waiting', asyn
   await refused('a version number that cannot be read', () => { repo.files = version('0.5.0', { 'bridge/package.json': '{"version":"latest"}' }); }, /does not carry a version number/);
   await refused('a blocked network', () => { repo.status = 403; }, /GitHub is not answering this network/);
   await refused('a copy that is a Git checkout', (copy) => { fs.mkdirSync(path.join(copy.dir, '.git')); }, /Git checkout.*git pull/);
+});
+
+test('downloading: once one file is refused, the others are no longer fetched', async () => {
+  const more = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`bridge/f${i}.mjs`, `// file ${i}\n`]));
+  reset(version('0.5.0', more));
+  // the file inserted last is the one compared first
+  repo.raw = new Map(repo.files); repo.raw.set('bridge/f99.mjs', Buffer.from('// not the same\n'));
+  const copy = installed();
+  await assert.rejects(download(copy), /"bridge\/f99\.mjs" in the download is not the file GitHub holds/);
+  const at = repo.asked.length;
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(at < 20, `${at} requests before the refusal`);
+  assert.ok(repo.asked.length - at <= 6, `${repo.asked.length - at} more requests after the refusal`);
+});
+
+test('downloading: a version already waiting is kept when a newer download fails', async (t) => {
+  const waiting = async () => {
+    reset();
+    const copy = installed();
+    await download(copy);
+    assert.deepEqual(updateState(copy.local), { ready: '0.5.0', failed: null });
+    reset(version('0.6.0'));
+    return copy;
+  };
+  const stillWaiting = (copy) => {
+    assert.deepEqual(updateState(copy.local), { ready: '0.5.0', failed: null });
+    assert.equal(read(copy.local, 'update/staged/bridge/server.mjs'), '// the server of 0.5.0\n');
+    assert.equal(fs.existsSync(path.join(copy.local, 'update.new')), false);
+  };
+  await t.test('a blocked network', async () => {
+    const copy = await waiting();
+    repo.status = 403;
+    await assert.rejects(download(copy), /GitHub is not answering/);
+    stillWaiting(copy);
+  });
+  await t.test('a file that is not the one GitHub holds', async () => {
+    const copy = await waiting();
+    repo.raw = new Map(repo.files); repo.raw.set('bridge/server.mjs', Buffer.from('// something else\n'));
+    await assert.rejects(download(copy), /is not the file GitHub holds/);
+    stillWaiting(copy);
+  });
+  await t.test('a newer download that succeeds takes its place', async () => {
+    const copy = await waiting();
+    assert.deepEqual(await download(copy), { version: '0.6.0', sha: SHA });
+    assert.deepEqual(updateState(copy.local), { ready: '0.6.0', failed: null });
+    assert.equal(read(copy.local, 'update/staged/bridge/server.mjs'), '// the server of 0.6.0\n');
+    assert.equal(JSON.parse(read(copy.local, 'update/ready.json')).version, '0.6.0');
+    assert.equal(fs.existsSync(path.join(copy.local, 'update.new')), false);
+  });
+  await t.test('a folder that cannot be renamed (a virus scanner reading it) is copied instead', async (tt) => {
+    const copy = await waiting();
+    const real = fs.renameSync;
+    tt.mock.method(fs, 'renameSync', function (from, to) {
+      if (String(from).endsWith(`${path.sep}update.new`)) throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
+      return real.call(fs, from, to);
+    });
+    assert.deepEqual(await download(copy), { version: '0.6.0', sha: SHA });
+    assert.deepEqual(updateState(copy.local), { ready: '0.6.0', failed: null });
+    assert.equal(read(copy.local, 'update/staged/bridge/server.mjs'), '// the server of 0.6.0\n');
+    assert.equal(fs.existsSync(path.join(copy.local, 'update.new')), false);
+  });
+});
+
+test('downloading: a full disk gives a plain reason and leaves nothing half-kept', async (t) => {
+  for (const [code, reason] of [['ENOSPC', /not enough room on this computer.*Nothing was changed/], ['EACCES', /could not be kept in CanUEven's folder \(EACCES\)/]]) {
+    await t.test(code, async (tt) => {
+      reset();
+      const copy = installed();                        // made before writing is bent: it writes files too
+      const real = fs.writeFileSync;
+      tt.mock.method(fs, 'writeFileSync', function (f, ...a) {
+        if (String(f).includes(`${path.sep}staged${path.sep}`)) throw Object.assign(new Error(`${code}: the disk said no, write`), { code });
+        return real.call(fs, f, ...a);
+      });
+      await assert.rejects(download(copy), reason);
+      assert.equal(fs.existsSync(path.join(copy.local, 'update.new')), false);
+      assert.equal(fs.existsSync(path.join(copy.local, 'update')), false);
+      assert.deepEqual(updateState(copy.local), { ready: '', failed: null });
+    });
+  }
 });
 
 // ---- putting it in place, at the next start ---------------------------------------------
@@ -287,6 +410,31 @@ test('installing: the new files are put in place, and what belongs to this compu
   assert.deepEqual(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }), { applied: false }, 'and it is not installed twice');
 });
 
+test('installing: a waiting folder that cannot be removed yet does not turn an installed version into "nothing was changed"', async () => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  const waiting = path.join(copy.local, 'update');
+  const rmSync = fs.rmSync;
+  fs.rmSync = (target, ...rest) => {
+    if (path.resolve(String(target)) === path.resolve(waiting)) throw Object.assign(new Error(`EBUSY: resource busy or locked, rmdir '${target}'`), { code: 'EBUSY' });
+    return rmSync(target, ...rest);
+  };
+  let done;
+  try {
+    done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts });
+  } finally { fs.rmSync = rmSync; }
+  assert.deepEqual(done, { applied: true, version: '0.5.0', from: '0.4.0' });
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+  assert.equal(JSON.parse(read(copy.local, 'installed.json')).version, '0.5.0');
+  // the folder is still there, but it no longer counts as a version waiting to be installed
+  assert.equal(fs.existsSync(path.join(waiting, 'ready.json')), false);
+  assert.deepEqual(updateState(copy.local), { ready: '', failed: null });
+  const kept = read(copy.local, 'previous/previous.json');
+  assert.deepEqual(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }), { applied: false }, 'not installed again at the next start');
+  assert.equal(read(copy.local, 'previous/previous.json'), kept, 'and the copy kept for putting things back is untouched');
+});
+
 test('installing: a file a later version no longer has is removed; a file of the owner never is', async () => {
   // 0.4.0 -> 0.5.0: no list of what 0.4.0 was made of, so nothing is removed
   reset(version('0.5.0', { 'bridge/server.mjs': null, 'bridge/server-new.mjs': '// renamed\n', 'bridge/tool.mjs': '// a tool\n' }));
@@ -304,6 +452,19 @@ test('installing: a file a later version no longer has is removed; a file of the
   assert.equal(read(copy.dir, 'bridge/old-leftover.mjs'), '// from 0.4.0\n');
   assert.equal(read(copy.dir, 'my-notes.txt'), OWN['my-notes.txt']);
   assert.equal(read(copy.dir, 'bridge/.env'), OWN['bridge/.env']);
+});
+
+test('installing: a file renamed only in its capitals is not removed', async () => {
+  // On Mac and Windows disks "Foo.mjs" and "foo.mjs" are one file: removing the old name would remove the new one.
+  reset(version('0.5.0', { 'bridge/foo.mjs': '// new\n' }));
+  const old = version('0.4.0', { 'bridge/Foo.mjs': '// old\n' });
+  const copy = installed(old);
+  copy.write('bridge/.local/installed.json', JSON.stringify({ version: '0.4.0', sha: SHA, files: [...old.keys()] }));
+  await download(copy);
+  assert.equal(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }).applied, true);
+  assert.equal(read(copy.dir, 'bridge/foo.mjs'), '// new\n');
+  const oneFile = fs.existsSync(path.join(copy.dir, 'bridge', 'FOO.MJS'));   // a Mac or Windows disk: both names are the new file
+  assert.equal(read(copy.dir, 'bridge/Foo.mjs'), oneFile ? '// new\n' : '// old\n', 'the old name is left, not removed');
 });
 
 test('installing: a download that was changed after it was checked is not installed', async () => {
@@ -352,6 +513,31 @@ test('installing: when a file cannot be replaced, everything is put back as it w
   assert.deepEqual(left, [], 'no half-written file is left');
 });
 
+test('installing: a file that cannot be replaced is explained in plain words', async (t) => {
+  const failing = async (code, reason) => {
+    await t.test(code, async (t) => {
+      reset();
+      const copy = installed();
+      await download(copy);
+      const rename = fs.renameSync;
+      t.mock.method(fs, 'renameSync', (from, to) => {
+        if (String(from).endsWith('.updating')) throw Object.assign(new Error(`${code}: refused`), { code });
+        return rename(from, to);
+      });
+      const done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts });
+      t.mock.restoreAll();
+      assert.equal(done.applied, false);
+      assert.match(done.error, reason);
+      assert.ok(done.error.length < 200, done.error);
+      assert.doesNotMatch(done.error, /\.$|download it again/, 'the start window and Settings already say what to do next');
+      assert.equal(updateState(copy.local).failed.why, done.error);
+      for (const [p, data] of version('0.4.0')) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), `${p} is back`);
+    });
+  };
+  await failing('ENOSPC', /the disk is full \(free some space first\)/);
+  await failing('EBUSY', /another program had it open .*close other CanUEven windows first.*\[EBUSY\]/);
+});
+
 test('installing: other parts are fetched only when the version needs other parts', async () => {
   const lock = (v, part) => JSON.stringify({ name: 'canueven', version: v, packages: { '': { name: 'canueven', version: v }, 'node_modules/part': { version: part } } });
   // only the app's own version number changed in the lock file: nothing to fetch
@@ -391,6 +577,79 @@ test('installing: other parts are fetched only when the version needs other part
   }
 });
 
+/** Start installing in another process that stops part-way, as when the start window is closed:
+ *  inside the download of the parts, at the third file put in place, or while the list of
+ *  installed files is written at the very end. */
+function cutOffInstall(copy, where) {
+  const script = `
+    import fs from 'node:fs';
+    import { applyStaged } from ${JSON.stringify(new URL('../update.mjs', import.meta.url).href)};
+    let renames = 0;
+    const rename = fs.renameSync, write = fs.writeFileSync;
+    if (${JSON.stringify(where)} === 'replacing') fs.renameSync = (from, to) => { if (String(from).endsWith('.updating') && ++renames === 3) process.exit(9); return rename(from, to); };
+    if (${JSON.stringify(where)} === 'ending') fs.writeFileSync = (file, ...rest) => { if (String(file).endsWith('installed.json.new')) process.exit(7); return write(file, ...rest); };
+    applyStaged({ projectDir: ${JSON.stringify(copy.dir)}, localDir: ${JSON.stringify(copy.local)}, log: () => {}, installParts: () => process.exit(8) });
+    process.exit(0);`;
+  return spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' }).status;
+}
+
+test('installing: an install that was cut off is carried on at the next start, or put back whole', async () => {
+  const lock = (v, part) => JSON.stringify({ name: 'canueven', version: v, packages: { '': { name: 'canueven', version: v }, 'node_modules/part': { version: part } } });
+  const next = () => version('0.5.0', { 'bridge/package-lock.json': lock('0.5.0', '2.0.0') });
+
+  // cut off while the parts were being downloaded: every file is new already, the parts are not
+  reset(next());
+  let copy = installed();
+  await download(copy);
+  assert.equal(cutOffInstall(copy, 'parts'), 8);
+  assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.5.0\n', 'the files were put in place before it stopped');
+  const calls = [];
+  let done = applyStaged({ projectDir: copy.dir, localDir: copy.local, log: () => {}, installParts: (dir) => { calls.push(dir); return true; } });
+  assert.deepEqual(done, { applied: true, version: '0.5.0', from: '0.4.0' });
+  assert.deepEqual(calls, [path.join(copy.dir, 'bridge')], 'the parts are fetched at the next start');
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+  assert.equal(read(copy.local, 'previous/files/bridge/server.mjs'), '// the server of 0.4.0\n', 'the version before is still the one kept');
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, true);
+
+  // cut off after some files were replaced, and the parts cannot be fetched at the next start
+  reset(next());
+  copy = installed();
+  const before = ownData(copy.dir);
+  await download(copy);
+  assert.equal(cutOffInstall(copy, 'replacing'), 9);
+  assert.equal(read(copy.dir, 'README.md'), 'CanUEven 0.5.0\n', 'some files were new when it stopped');
+  assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.4.0\n', 'and some were not');
+  done = applyStaged({ projectDir: copy.dir, localDir: copy.local, log: () => {}, installParts: () => false });
+  assert.equal(done.applied, false);
+  assert.match(done.error, /parts the new version needs could not be downloaded/);
+  for (const [p, data] of version('0.4.0')) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), `${p} is back`);
+  assert.deepEqual(ownData(copy.dir), before);
+  assert.equal(updateState(copy.local).failed.version, '0.5.0');
+  assert.deepEqual(fs.readdirSync(copy.dir, { recursive: true }).filter((n) => String(n).endsWith('.updating')), [], 'no half-written file is left');
+
+  // that attempt is over: the same version downloaded again is installed as a new one
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, true);
+  await download(copy);
+  copy.write('bridge/.local/previous/files/bridge/server.mjs', '// not the one to keep\n');
+  done = applyStaged({ projectDir: copy.dir, localDir: copy.local, log: () => {}, installParts: () => true });
+  assert.equal(done.applied, true);
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+  assert.equal(read(copy.local, 'previous/files/bridge/server.mjs'), '// the server of 0.4.0\n', 'what is kept comes from this install');
+});
+
+test('installing: an install cut off at its very end is finished at the next start', async () => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  assert.equal(cutOffInstall(copy, 'ending'), 7);
+  assert.equal(read(copy.local, 'installed.json'), null);
+  const done = applyStaged({ projectDir: copy.dir, localDir: copy.local, log: () => {}, installParts: noParts });
+  assert.deepEqual(done, { applied: true, version: '0.5.0', from: '0.4.0' });
+  assert.equal(JSON.parse(read(copy.local, 'installed.json')).version, '0.5.0', 'the list of installed files is there for the next update');
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, true);
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+});
+
 test('installing: a Git checkout is never changed', async () => {
   reset();
   const copy = installed();
@@ -401,6 +660,58 @@ test('installing: a Git checkout is never changed', async () => {
   assert.equal(done.applied, false);
   assert.match(done.error, /Git checkout/);
   assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.4.0\n');
+});
+
+test('installing: a waiting version that is not newer than this copy is never installed', async () => {
+  // 0.5.0 downloaded in Settings, then a ZIP of the same or a later version unpacked over the folder
+  for (const now of ['0.6.0', '0.5.0']) {
+    reset();
+    const copy = installed();
+    const before = ownData(copy.dir);
+    await download(copy);
+    copy.write('bridge/package.json', JSON.stringify({ name: 'canueven', version: now }));
+    fs.writeFileSync(path.join(copy.local, 'update-failed.json'), JSON.stringify({ version: '0.5.0', why: 'an older try' }));
+    const lines = [];
+    const done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts, log: (l) => lines.push(l) });
+    assert.deepEqual(done, { applied: false }, now);
+    assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.4.0\n', now);
+    assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, now);
+    assert.equal(fs.existsSync(path.join(copy.local, 'update')), false, 'the download is not kept');
+    assert.equal(fs.existsSync(path.join(copy.local, 'update-failed.json')), false, 'and nothing says it failed');
+    assert.deepEqual(ownData(copy.dir), before);
+    assert.match(lines.join('\n'), new RegExp(`already version ${now.replace(/\./g, '\\.')}, so the downloaded version 0\\.5\\.0 was not needed`));
+  }
+
+  // an install of this very version that was cut off after bridge/package.json was replaced is finished
+  reset();
+  const copy = installed();
+  await download(copy);
+  copy.write('bridge/package.json', JSON.stringify({ name: 'canueven', version: '0.5.0' }));
+  copy.write('bridge/.local/previous/previous.json', JSON.stringify({ version: '0.4.0', replacedBy: '0.5.0', files: [] }));
+  assert.equal(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }).applied, true);
+  assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.5.0\n');
+
+  // but a note of that install does not let it put a copy that is newer still back to it
+  reset();
+  const newer = installed();
+  await download(newer);
+  newer.write('bridge/package.json', JSON.stringify({ name: 'canueven', version: '0.6.0' }));
+  newer.write('bridge/.local/previous/previous.json', JSON.stringify({ version: '0.4.0', replacedBy: '0.5.0', files: [] }));
+  assert.deepEqual(applyStaged({ projectDir: newer.dir, localDir: newer.local, installParts: noParts, log: () => {} }), { applied: false });
+  assert.equal(read(newer.dir, 'bridge/server.mjs'), '// the server of 0.4.0\n');
+  assert.equal(fs.existsSync(path.join(newer.local, 'update')), false);
+});
+
+test('the screen mentions a waiting or failed version only when it is newer than this copy', () => {
+  const local = path.join(tempDir('state'), '.local');
+  fs.mkdirSync(path.join(local, 'update'), { recursive: true });
+  fs.writeFileSync(path.join(local, 'update', 'ready.json'), JSON.stringify({ version: '0.5.0', files: [] }));
+  fs.writeFileSync(path.join(local, 'update-failed.json'), JSON.stringify({ version: '0.5.0', why: 'no internet' }));
+  const both = { ready: '0.5.0', failed: { version: '0.5.0', why: 'no internet' } };
+  assert.deepEqual(updateState(local, '0.6.0'), { ready: '', failed: null });
+  assert.deepEqual(updateState(local, '0.5.0'), { ready: '', failed: null });
+  assert.deepEqual(updateState(local, '0.4.0'), both);
+  assert.deepEqual(updateState(local), both);
 });
 
 // ---- the real launcher --------------------------------------------------------------------
@@ -417,8 +728,9 @@ function copyWithLauncher() {
   fs.cpSync(path.join(bridgeDir, 'node_modules', 'qrcode-generator'), path.join(copy.dir, 'bridge', 'node_modules', 'qrcode-generator'), { recursive: true });
   return copy;
 }
-const launch = (copy) => spawnSync(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], {
-  encoding: 'utf8', timeout: 60000, env: { ...process.env, APP_WINDOW: '0', DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '' },
+// PORT 0: any free port, so a CanUEven running on this computer does not hold back the install.
+const launch = (copy, more = {}) => spawnSync(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], {
+  encoding: 'utf8', timeout: 60000, env: cleanEnv({ APP_WINDOW: '0', DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '', PORT: '0', HOST: '127.0.0.1', ...more }),
 });
 
 test('at the next start, the launcher installs the waiting version and carries on with the new files', async () => {
@@ -454,6 +766,65 @@ test('at the next start, a version that cannot be installed is said in one line,
   assert.match(again.stdout, /THE APP OF 0\.4\.0 STARTED/);
 });
 
+test('a start while CanUEven is still running leaves the waiting version for the next start', async () => {
+  const copy = copyWithLauncher();
+  reset(version('0.5.0', { 'bridge/app/launch.mjs': "console.log('THE LAUNCHER OF 0.5.0 RUNS');\n" }));
+  await download(copy);
+  const port = await freePort();
+  const running = net.createServer();                                  // stands in for the copy that is running
+  await new Promise((r) => running.listen(port, '127.0.0.1', r));
+  let r;
+  try { r = launch(copy, { PORT: String(port) }); } finally { await new Promise((res) => running.close(res)); }
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Update: +a new version is waiting\. It is installed at the next start when CanUEven's port is free: close CanUEven if it is running \(its start window too\), then start it again\./);
+  assert.doesNotMatch(r.stdout, /installed when CanUEven is closed/, 'the port may be held by another program, not CanUEven');
+  assert.doesNotMatch(r.stdout, /is installed \(this was/);
+  assert.doesNotMatch(r.stdout, /THE LAUNCHER OF 0\.5\.0 RUNS/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.4.0', 'the running copy\'s files are left alone');
+  assert.ok(fs.existsSync(path.join(copy.local, 'update', 'ready.json')), 'still waiting');
+  // the port is also read from the settings file, as the bridge reads it
+  const held = net.createServer();
+  await new Promise((res) => held.listen(port, '127.0.0.1', res));
+  const settings = path.join(copy.dir, 'bridge', '.env'), saved = fs.readFileSync(settings, 'utf8');
+  fs.appendFileSync(settings, `PORT=${port}\nHOST=127.0.0.1\n`);
+  try { r = launch(copy, { PORT: undefined, HOST: undefined }); } finally { await new Promise((res) => held.close(res)); fs.writeFileSync(settings, saved); }
+  assert.match(r.stdout, /a new version is waiting/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.4.0');
+  // closed, then started again: now it is installed, on the same port
+  r = launch(copy, { PORT: String(port) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Update: +version 0\.5\.0 is installed \(this was 0\.4\.0\)/);
+  assert.match(r.stdout, /THE LAUNCHER OF 0\.5\.0 RUNS/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.5.0');
+});
+
+test('a port that is not a number does not stop the waiting version from being installed', async () => {
+  const copy = copyWithLauncher();
+  reset(version('0.5.0', { 'bridge/app/launch.mjs': "console.log('THE LAUNCHER OF 0.5.0 RUNS');\n" }));
+  await download(copy);
+  const r = launch(copy, { PORT: 'abc' });                              // the bridge says what is wrong with it itself
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /was not installed/);
+  assert.match(r.stdout, /Update: +version 0\.5\.0 is installed \(this was 0\.4\.0\)/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.5.0');
+});
+
+test('a copy started without HOST is seen too, and the launcher never listens itself', async () => {
+  const copy = copyWithLauncher();
+  reset(version('0.5.0', { 'bridge/app/launch.mjs': "console.log('THE LAUNCHER OF 0.5.0 RUNS');\n" }));
+  await download(copy);
+  const port = await freePort();
+  const running = net.createServer();                                  // it listens on all addresses; here only on this computer,
+  await new Promise((r) => running.listen(port, '127.0.0.1', r));     // so the check itself raises no firewall question
+  let r;
+  try { r = launch(copy, { PORT: String(port), HOST: undefined }); } finally { await new Promise((res) => running.close(res)); }
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /a new version is waiting/);
+  assert.equal(JSON.parse(read(copy.dir, 'bridge/package.json')).version, '0.4.0');
+  // a listen on all addresses would make the firewall ask about Node.js at an update
+  assert.doesNotMatch(fs.readFileSync(path.join(bridgeDir, 'app', 'launch.mjs'), 'utf8'), /\.listen\(/);
+});
+
 // ---- the bridge: only the app's own screen may ask ----------------------------------------
 test('the bridge checks and downloads only when its own screen asks', async () => {
   reset(version('99.0.0'));
@@ -461,11 +832,11 @@ test('the bridge checks and downloads only when its own screen asks', async () =
   const current = JSON.parse(fs.readFileSync(path.join(bridgeDir, 'package.json'), 'utf8')).version;
   let log = '';
   const bridge = spawn(process.execPath, [path.join(bridgeDir, 'server.mjs')], {
-    env: {
-      ...process.env, DATA_DIR: dataDir, SETTINGS_FILE: path.join(dataDir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
+    env: cleanEnv({
+      DATA_DIR: dataDir, SETTINGS_FILE: path.join(dataDir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
       PROVIDER: '', LLM_URL: `http://127.0.0.1:${await freePort()}/v1`, LLM_MODEL: '', STT_URL: '', STT_CMD: 'x', REMOTE_URL: '', ALLOW_REMOTE: '',
       UPDATE_TEST_SOURCE: `http://127.0.0.1:${gitHub.address().port}`,
-    },
+    }),
   });
   bridge.stdout.on('data', (d) => { log += d; });
   bridge.stderr.on('data', (d) => { log += d; });

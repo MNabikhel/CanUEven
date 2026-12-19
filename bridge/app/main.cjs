@@ -7,6 +7,7 @@
 // the bridge offers it.
 const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell, utilityProcess } = require('electron');
 const path = require('node:path');
+const { fileURLToPath } = require('node:url');
 
 const bridgeFolder = path.join(__dirname, '..');
 const NAME = 'CanUEven';
@@ -66,7 +67,18 @@ function stopBridge() {
   });
 }
 
-const ours = (url) => url.startsWith('file:') || (screenUrl && url.startsWith(new URL(screenUrl).origin + '/k/'));
+// The start page is the only file the window may show: any other file would get the start
+// page's buttons too. Paths are compared, not text, so a ?query or #part, a drive letter's case
+// or %-encoding make no difference; Windows and macOS ignore case in file names.
+const splashPath = path.resolve(__dirname, 'splash.html');
+const samePath = (a, b) => (process.platform === 'linux' ? a === b : a.toLowerCase() === b.toLowerCase());
+function isSplash(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'file:' && samePath(path.resolve(fileURLToPath(u)), splashPath);
+  } catch { return false; }                                               // not an address, or not a file on this computer
+}
+const ours = (url) => isSplash(url) || (screenUrl && url.startsWith(new URL(screenUrl).origin + '/k/'));
 function openOutside(url) {
   if (/^https:\/\//i.test(url)) shell.openExternal(url);                  // web links open in the normal browser
 }

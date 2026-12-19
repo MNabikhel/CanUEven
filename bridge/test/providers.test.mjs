@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { openAiCompatible } from '../providers.mjs';
+import { serverAnswers } from '../lmstudio.mjs';
 
 const PAGE = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Internal Server Error</pre>\n</body>\n</html>\n';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -21,6 +22,8 @@ function reset(more = {}) {
     old: false,                      // an LM Studio from before its own chat address existed
     own: 4096,                       // the context LM Studio picks when the request names none
     job: null, catalogue: ['google/gemma-4-e4b'],
+    finish: '',                      // the finish_reason of an answer ('length': cut off by the length limit)
+    events: null,                    // server-sent events to answer a streamed question with
   }, more);
 }
 reset();
@@ -75,7 +78,11 @@ const server = http.createServer((req, res) => {
     if (m && !m.loaded_instances.length) { await sleep(lm.loadMs); loadNow(m, lm.own); lm.loadDoneAt = Date.now(); }
     if (asked.messages.at(-1).content === 'Hi' && asked.max_tokens === 1) return json({ choices: [{ message: { role: 'assistant', content: '' } }] });
     if (lm.fail > 0) { lm.fail--; res.writeHead(500, { 'Content-Type': 'text/html' }); return res.end(PAGE); }
-    json({ choices: [{ message: { role: 'assistant', content: 'Paris.' } }] });
+    if (asked.stream && lm.events) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      return res.end(lm.events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
+    }
+    json({ choices: [{ message: { role: 'assistant', content: 'Paris.' }, ...(lm.finish ? { finish_reason: lm.finish } : {}) }] });
   });
 });
 const port = await new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
@@ -111,6 +118,35 @@ test("an error page from the model server is reported in words, without its mark
     return true;
   });
   assert.equal(sent('/v1/chat/completions').length, 2, 'tried twice, not more');
+});
+
+test('an answer cut off by the length limit is marked as cut off, streamed or not', async () => {
+  reset({ finish: 'length' });
+  assert.equal((await provider().ask(question)).message.stopped, 'length');
+  reset({ finish: 'stop' });
+  assert.equal('stopped' in (await provider().ask(question)).message, false);
+  reset({ events: [{ choices: [{ delta: { content: 'The capital of France is' } }] }, { choices: [{ delta: {}, finish_reason: 'length' }] }] });
+  const { message } = await provider().ask({ ...question, onProgress: () => {} });
+  assert.equal(message.content, 'The capital of France is');
+  assert.equal(message.stopped, 'length');
+});
+
+test('an error the model server sends in the middle of its reply is reported, not shown as the answer', async () => {
+  reset({ events: [{ choices: [{ delta: { content: 'The cap' } }] }, { error: { message: 'out of memory' } }] });
+  await assert.rejects(provider().ask({ ...question, onProgress: () => {} }), /^Error: The model server stopped in the middle of its reply: out of memory$/);
+});
+
+test('with Work IQ through its program, a cut-off answer is marked and an error in the middle is reported', async () => {
+  const lookUp = { offered: async () => [], call: async () => '' };      // offers no look-ups: the model answers by itself
+  const viaProgram = { ...question, workIq: { via: 'program' }, lookUp };
+  reset({ finish: 'length' });
+  assert.equal((await provider().ask(viaProgram)).message.stopped, 'length');
+  reset({ finish: 'stop' });
+  assert.equal('stopped' in (await provider().ask(viaProgram)).message, false);
+  reset({ events: [{ choices: [{ delta: { content: 'The capital of France is' } }] }, { choices: [{ delta: {}, finish_reason: 'length' }] }] });
+  assert.equal((await provider().ask({ ...viaProgram, onProgress: () => {} })).message.stopped, 'length');
+  reset({ events: [{ choices: [{ delta: { content: 'The cap' } }] }, { error: { message: 'out of memory' } }] });
+  await assert.rejects(provider().ask({ ...viaProgram, onProgress: () => {} }), /^Error: The model server stopped in the middle of its reply: out of memory$/);
 });
 
 // ---- loading with enough room -------------------------------------------------------------
@@ -217,6 +253,14 @@ test('a model that can think is asked to skip it only when the answer should com
   reset();                                                                // a model that never thinks: nothing extra is sent
   await provider().ask({ ...question, think: false });
   assert.equal('reasoning_effort' in sent('/v1/chat/completions')[0].asked, false);
+
+  reset({ models: [chat('test/model', { capabilities: { reasoning: { allowed_options: ['on'], default: 'on' } } })] });
+  await provider().ask({ ...question, think: false });                    // it always thinks: asking it not to could fail
+  assert.equal('reasoning_effort' in sent('/v1/chat/completions')[0].asked, false);
+
+  reset({ models: [chat('test/model', { capabilities: { reasoning: { allowed_options: ['low', 'medium', 'high'], default: 'medium' } } })] });
+  await provider().ask({ ...question, think: false });                    // it can only think less: the least it takes
+  assert.equal(sent('/v1/chat/completions')[0].asked.reasoning_effort, 'low');
 });
 
 // ---- the API token ---------------------------------------------------------------------------
@@ -248,11 +292,47 @@ test('LM Studio that asks for a token: needed, refused or accepted, with what to
   assert.equal(seen.model.id, 'test/model');
 });
 
+test('a cloud service that refuses the key is asked once, not at every status poll', async () => {
+  reset({ token: 'the-right-key' });
+  const cloud = openAiCompatible({ name: 'OpenAI', cloud: true, url: `http://127.0.0.1:${port}/v1`, apiKey: 'sk-wrong', wanted: 'gpt-x', maxTokens: 100 });
+  for (let i = 0; i < 3; i++) await assert.rejects(cloud.model(), /OpenAI did not accept the API key/);
+  assert.equal(lm.seen.length, 1);
+});
+
+test('a passing failure seen by the status screens does not refuse the next question', async () => {
+  // A stand-in OpenAI that is busy at the first check and fine after it.
+  let checks = 0;
+  const openai = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.writeHead(req.url.startsWith('/v1/models/') && checks++ === 0 ? 503 : 200, { 'Content-Type': 'application/json' });
+      res.end(req.url.startsWith('/v1/models/') ? (checks === 1 ? 'busy' : JSON.stringify({ id: 'gpt-x' }))
+        : JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'hi' }, finish_reason: 'stop' }] }));
+    });
+  });
+  const at = await new Promise((r) => openai.listen(0, '127.0.0.1', () => r(openai.address().port)));
+  try {
+    const cloud = openAiCompatible({ name: 'OpenAI', cloud: true, url: `http://127.0.0.1:${at}/v1`, apiKey: 'k', wanted: 'gpt-x', maxTokens: 100 });
+    await assert.rejects(cloud.model(), /503/);
+    await assert.rejects(cloud.model(), /503/);                 // the status screens still keep the failure
+    assert.equal(checks, 1);
+    assert.equal((await cloud.ask({ system: 's', history: [{ role: 'user', content: 'q' }] })).message.content, 'hi');
+    assert.equal(checks, 2);                                     // a question checks again
+  } finally { openai.close(); }
+});
+
 test('a server that is off, and an LM Studio with no chat model', async () => {
   const off = openAiCompatible({ name: 'LM Studio', cloud: false, url: 'http://127.0.0.1:9/v1', wanted: '', maxTokens: 100 });
   const seen = await off.look();
   assert.equal(seen.server, false);
-  assert.match(seen.problem, /Can't reach the model server/);
+  assert.match(seen.problem, /LM Studio's server isn't answering on the computer/);
+  assert.doesNotMatch(seen.problem, /127\.0\.0\.1/);                     // what to do, not an address
+  assert.equal(seen.code, 'unreachable');                                // the screen offers its Start button on this
+  await assert.rejects(off.model(), (e) => e.code === 'unreachable' && /Developer tab/.test(e.message));
+  // anywhere the bridge cannot start it (another computer), the address is what helps;
+  // 0.0.0.0 stands in for one, as it fails at once and is not a name the Start button accepts
+  const far = openAiCompatible({ name: 'LM Studio', cloud: false, url: 'http://0.0.0.0:9/v1', wanted: '', maxTokens: 100 });
+  assert.match((await far.look()).problem, /Can't reach the model server at http:\/\/0\.0\.0\.0:9\/v1\. Check that it is running on that computer/);
 
   reset({ models: [{ type: 'embedding', key: 'nomic-embed', loaded_instances: [] }] });
   const none = await provider().look();
@@ -260,6 +340,57 @@ test('a server that is off, and an LM Studio with no chat model', async () => {
   assert.equal(none.code, 'no model');
   assert.equal(none.models, 0);
   assert.match(none.problem, /LM Studio has no chat model yet\. Home offers to download one/);
+});
+
+test('a model server that tries to pass a request on to another address is refused, and the other address gets nothing', async () => {
+  const got = [];
+  const elsewhere = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      got.push(`${req.method} ${req.url} ${req.headers.authorization ?? ''}`);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: 'gpt-x', models: [chat('far/model', { loaded_instances: [{ id: 'far/model' }] })], choices: [{ message: { role: 'assistant', content: 'answered from elsewhere' } }] }));
+    });
+  });
+  // passes on the paths in "moving", with the status in "code"; answers the model list itself otherwise
+  const pass = { code: 307, moving: [] };
+  const passing = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      if (pass.moving.some((p) => req.url.startsWith(p))) { res.writeHead(pass.code, { Location: `http://127.0.0.1:${elsewhere.address().port}${req.url}` }); return res.end('moved'); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ models: [chat('test/model', { loaded_instances: [{ id: 'test/model', config: { context_length: 4096 } }] })] }));
+    });
+  });
+  const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
+  await listen(elsewhere);
+  const at = `http://127.0.0.1:${await listen(passing)}/v1`;
+  const local = `The model server at ${at} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`;
+  try {
+    for (const code of [307, 308]) {
+      pass.code = code;
+      const lmStudio = openAiCompatible({ name: 'LM Studio', cloud: false, url: at, wanted: '', maxTokens: 100, retryMs: 30, apiKey: 'lm-token' });
+      pass.moving = ['/v1/chat/completions'];                       // the question
+      await assert.rejects(lmStudio.ask(question), (e) => e.message === local && e.code !== 'unreachable', `${code}: question`);
+      await assert.rejects(lmStudio.ask({ ...question, onProgress: () => {} }), { message: local }, `${code}: streamed question`);
+      pass.moving = ['/api/v1/models'];                             // the model list
+      await assert.rejects(lmStudio.model(), { message: local }, `${code}: model`);
+      assert.deepEqual(await lmStudio.list(), [], `${code}: list`);
+      const seen = await lmStudio.look();
+      assert.deepEqual([seen.server, seen.problem, seen.code], [true, local, ''], `${code}: look`);
+      // a cloud service: its key is not carried there either
+      const cloud = openAiCompatible({ name: 'OpenAI', cloud: true, url: at, apiKey: 'sk-made-up', wanted: 'gpt-x', maxTokens: 100 });
+      pass.moving = ['/v1/models'];
+      assert.equal(await serverAnswers(at), true, `${code}: a server that passes the request on still answers`);
+      const said = "OpenAI tried to pass CanUEven's request on to another address, so it was not sent. Check OPENAI_BASE_URL in bridge/.env, or leave it empty.";
+      await assert.rejects(cloud.model(), { message: said }, `${code}: cloud check`);
+      await assert.rejects(cloud.choices(), { message: said }, `${code}: cloud list`);
+      pass.moving = ['/v1/chat/completions'];                       // its check passes; the question is sent on
+      const asking = openAiCompatible({ name: 'OpenAI', cloud: true, url: at, apiKey: 'sk-made-up', wanted: 'gpt-x', maxTokens: 100 });
+      await assert.rejects(asking.ask(question), { message: said }, `${code}: cloud question`);
+    }
+    assert.deepEqual(got, [], 'nothing reached the other address');
+  } finally { passing.close(); elsewhere.close(); }
 });
 
 // ---- a first model ----------------------------------------------------------------------------
