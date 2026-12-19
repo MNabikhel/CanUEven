@@ -36,7 +36,9 @@ const NOT_REACHED = { error: { message: "Unable to connect to remote MCP server 
 
 // ---- stand-in for LM Studio ------------------------------------------------------------
 // mode: 'ok' | 'denied' | 'token' | 'write-tool' | 'broken' | 'old' | 'written' | 'zh' (looks up, answers in Chinese) | 'zh-own' (answers in Chinese from its own knowledge, with a made-up mark)
-const lm = { mode: 'ok', chats: [], completions: [], auth: [], cutOff: false };
+// hold: a promise the next one-word check waits for before it answers (one check only); held and
+// dropped count the checks that waited, and those whose request was given up before the answer
+const lm = { mode: 'ok', chats: [], completions: [], auth: [], cutOff: false, hold: null, held: 0, dropped: 0 };
 const plugin = { type: 'plugin', plugin_id: 'mcp/workiq' };
 const fakeLm = http.createServer((req, res) => {
   const body = [];
@@ -56,6 +58,13 @@ const fakeLm = http.createServer((req, res) => {
     if (lm.mode === 'token' && req.headers.authorization !== `Bearer ${LM_TOKEN}`) return out(401, { error: { message: 'An API token is required.', type: 'invalid_request' } });
     if (lm.mode === 'denied') return out(403, DENIED);
     if (!asked.stream) {                                                    // the one-word check before Work IQ is switched on
+      if (lm.hold) {
+        const hold = lm.hold;
+        lm.hold = null; lm.held += 1;
+        res.on('close', () => { if (!res.writableEnded) lm.dropped += 1; });
+        await hold;
+        if (res.destroyed) return;
+      }
       return out(200, { model_instance_id: asked.model, output: [{ type: 'message', content: 'Hi' }], stats: {} });
     }
     const tool = lm.mode === 'write-tool' ? 'do_action' : 'ask';
@@ -101,7 +110,7 @@ const fakeLm = http.createServer((req, res) => {
 });
 const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fakeLm.address().port)));
 const lmUrl = `http://127.0.0.1:${lmPort}/v1`;
-const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false });
+const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false, hold: null, held: 0, dropped: 0 });
 
 const started = [];
 const settingsFiles = [], dataDirs = [];
@@ -436,3 +445,110 @@ test('Settings: Work IQ is switched on only after LM Studio allows it, shows a f
   assert.equal(lm.completions.length, 1);
   assert.doesNotMatch(JSON.stringify(lm.completions[0].messages), /Budget review/, 'what Work IQ answered earlier is not carried over');
 });
+
+// Two saves at once. The first waits for LM Studio's check; the second comes in meanwhile, from
+// another window. Before, both went on side by side: the second was saved, and when the first
+// one's check came back it put its own, older choices into use, while the file and the Settings
+// screen went on showing the second one's. Work IQ could stay in use after it was switched off.
+// Now the save that came in last counts, and an earlier one that is not finished saves nothing.
+// A save "as the screen sends it" carries the whole form; a "part" only what changes.
+const until = async (what, ok) => { for (let i = 0; i < 500; i++) { if (ok()) return; await sleep(10); } throw new Error(`did not get to: ${what}`); };
+const settled = (promise, ms = 5000) => Promise.race([promise, sleep(ms).then(() => null)]);
+const wholeForm = (now, workIq) => ({
+  provider: 'lmstudio', model: '', language: now.language, chinese: now.chinese, showThinking: false, ownWindow: false, remoteUrl: '', lmToken: '',
+  ...workIq,
+});
+const NOT_SAVED = /saved again from another window.*this change was not saved.*Reload this page/;
+/** Everything a person or a question can see agrees: the screen, the file, the running app, and the next question.
+ *  Switching Work IQ off leaves the server's name as it was saved, for the next time it is switched on. */
+async function everywhere(b, { on, server = 'workiq' }, what) {
+  const file = readSettings(b.settingsFile);
+  assert.deepEqual((await request(b.port, 'GET', 'settings')).json.workIq, { on, via: 'lmstudio', server }, `${what}: the Settings screen`);
+  assert.equal(file.WORK_IQ, on ? '1' : undefined, `${what}: the settings file`);
+  assert.equal(file.WORK_IQ_SERVER, server === 'workiq' ? undefined : server, `${what}: the server name in the settings file`);
+  assert.equal((await request(b.port, 'GET', 'health')).json.workIq.on, on, `${what}: the running app`);
+  const chats = lm.chats.length, completions = lm.completions.length;
+  const r = await ask(b.port, 'when is my next meeting');
+  assert.equal(r.status, 200, `${what}: the next question is answered`);
+  if (on) {
+    assert.equal(lm.chats.length, chats + 1, `${what}: the next question goes to Work IQ`);
+    assert.deepEqual(lm.chats.at(-1).integrations.map((i) => i.id ?? i), [`mcp/${server}`], `${what}: and to the server that was saved`);
+    assert.match(r.json.reply, /\(from Work IQ\)$/, what);
+  } else {
+    assert.equal(lm.chats.length, chats, `${what}: the next question makes no Work IQ call`);
+    assert.equal(lm.completions.length, completions + 1, `${what}: it goes the ordinary way`);
+    assert.doesNotMatch(r.json.reply, /Work IQ/, what);
+  }
+}
+
+for (const form of ['part', 'whole']) {
+  test(`Settings, two saves at once (${form === 'part' ? 'each sends only what changes' : 'each sends the whole form, as the screen does'}): the later one counts everywhere, and the earlier one is told it was not saved`, async () => {
+    reset();
+    const b = await startBridge();
+    const save = (data) => request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify(data) });
+    const now = (await request(b.port, 'GET', 'settings')).json;
+    const sends = (workIq) => form === 'whole' ? wholeForm(now, workIq) : { provider: 'lmstudio', ...workIq };
+    const onWith = (server) => sends({ workIq: true, workIqOk: true, workIqVia: 'lmstudio', workIqServer: server });
+    const off = () => sends({ workIq: false });
+    // while Work IQ is on: another server name. As a part it does not mention Work IQ at all.
+    const otherServer = (server) => form === 'whole' ? onWith(server) : { provider: 'lmstudio', workIqServer: server };
+
+    // the control: one save after the other, each finished before the next
+    assert.equal((await save(onWith('workiq'))).status, 200);
+    await everywhere(b, { on: true }, 'switched on');
+    assert.equal((await save(otherServer('workiq2'))).status, 200);
+    await everywhere(b, { on: true, server: 'workiq2' }, 'one after the other, another server');
+    assert.equal((await save(off())).status, 200);
+    await everywhere(b, { on: false, server: 'workiq2' }, 'one after the other, switched off');
+    assert.equal((await save(onWith('workiq'))).status, 200);
+    await everywhere(b, { on: true }, 'switched on again');
+
+    // an earlier save waits for LM Studio; a later one switches Work IQ off
+    let release;
+    lm.hold = new Promise((r) => { release = r; });
+    try {
+      const earlier = save(otherServer('workiq2'));
+      await until('the earlier save waiting for LM Studio', () => lm.held === 1);
+      const later = await settled(save(off()));
+      assert.ok(later, 'the later save is not kept waiting by the earlier one');
+      assert.equal(later.status, 200);
+      assert.equal(later.json.workIq.on, false);
+      const first = await settled(earlier);
+      assert.ok(first, 'the earlier save is told at once, while LM Studio has still not answered its check');
+      assert.equal(first.status, 409);
+      assert.match(first.json.error, NOT_SAVED);
+      await until('the check given up', () => lm.dropped === 1);
+    } finally { release(); }
+    await sleep(300);                                                       // anything the earlier save might still do
+    await everywhere(b, { on: false }, 'an earlier save waiting, switched off meanwhile');   // "workiq": the earlier one's server name was not saved either
+
+    // an earlier save waits; a later one needs a check of its own and gets it
+    assert.equal((await save(onWith('workiq'))).status, 200);
+    lm.hold = new Promise((r) => { release = r; });
+    try {
+      const earlier = save(otherServer('workiq2'));
+      await until('the earlier save waiting for LM Studio', () => lm.held === 2);
+      const later = await settled(save(otherServer('workiq3')));
+      assert.equal(later?.status, 200, 'the later save is checked and saved without waiting for the earlier one');
+      assert.equal((await settled(earlier))?.status, 409);
+    } finally { release(); }
+    await sleep(300);
+    await everywhere(b, { on: true, server: 'workiq3' }, 'an earlier save waiting, another server meanwhile');
+
+    // three: the first waits, and two more come in one right after the other. The last one counts.
+    lm.hold = new Promise((r) => { release = r; });
+    try {
+      const first = save(otherServer('workiq2'));
+      await until('the first save waiting for LM Studio', () => lm.held === 3);
+      const second = save(otherServer('workiq4'));
+      const third = await settled(save(off()));
+      assert.equal(third?.status, 200);
+      assert.equal((await settled(first))?.status, 409);
+      const middle = (await settled(second))?.status;
+      assert.ok([200, 409].includes(middle), 'the middle one was saved before the last came in, or was told that it was not');
+      await sleep(300);
+      await everywhere(b, { on: false, server: middle === 200 ? 'workiq4' : 'workiq3' }, 'three saves, the last one switches off');
+    } finally { release(); }
+    assert.doesNotMatch(b.log, /Unhandled|unhandled|TypeError/, b.log);
+  });
+}

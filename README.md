@@ -848,7 +848,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **437 automated checks** (`npm test` in `bridge`, as of Dec 18): access needs the key,
+- **440 automated checks** (`npm test` in `bridge`, as of Dec 19): access needs the key,
   settings and apps are reachable only from the computer itself, nothing is logged,
   internet addresses are refused, with LM Studio the bridge connects to nothing outside
   the computer while it answers, the cloud option never reveals the API key, a built
@@ -1056,6 +1056,15 @@ Checked only with stand-ins:
   because of a check: it gave the glasses page a time limit of 600 ms and expected the
   limit to last no less than that, to the fraction of a millisecond. The page may end
   it up to three milliseconds early. The check now allows for that.
+- **Found and mended on Dec 19.** An older fault in Settings, found while the changes
+  above were reviewed. When a save was still being checked (by a cloud service, by LM
+  Studio or by the Work IQ program) and the settings were saved again from another
+  window, the first save could finish last and put its older choices back into use.
+  Settings and the settings file then showed the newer ones. Work IQ could stay in use
+  after it was switched off there, until the next save or the next start. Now the save
+  that comes in last is the one that counts. An earlier one that is not finished saves
+  nothing and says so, and the later one does not wait for it. Three checks with
+  stand-ins cover this, which makes 440 checks.
 - **What those runs do not show.** They use the same stand-ins as on Linux, so no LM
   Studio, model, glasses, phone, Microsoft sign-in or window program took part, and
   nothing was double-clicked. The Windows start file was not run, and the Mac one only

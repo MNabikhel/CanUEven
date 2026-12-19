@@ -877,6 +877,31 @@ test('Settings: the program is tried before anything is saved, and switching off
   assert.equal(lm.asked.at(-1).tools, undefined);
 });
 
+test('Settings, two saves at once: a save that waits for the program to answer is called off by a later one that switches Work IQ off', async () => {
+  reset();
+  const b = await startBridge({}, 'slow');                                  // the program starts, lists its tools, and never answers a call
+  const save = (data) => request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify(data) });
+  const settled = (promise) => Promise.race([promise, sleep(5000).then(() => null)]);
+  const earlier = save({ provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' });
+  for (let i = 0; i < 500 && !b.calls().some((l) => l.startsWith('CALL list_agents')); i++) await sleep(10);
+  assert.ok(b.calls().some((l) => l.startsWith('CALL list_agents')), 'the earlier save is waiting for the program');
+  const later = await settled(save({ provider: 'lmstudio', workIq: false }));
+  assert.equal(later?.status, 200, 'the later save is not kept waiting by the earlier one');
+  const first = await settled(earlier);
+  assert.equal(first?.status, 409, 'the earlier save is told at once, while the program has still not answered');
+  assert.match(first.json.error, /saved again from another window.*this change was not saved/);
+
+  await sleep(300);                                                         // anything the earlier save might still do
+  assert.deepEqual((await request(b.port, 'GET', 'settings')).json.workIq, { on: false, via: 'lmstudio', server: 'workiq' }, 'the Settings screen');
+  assert.equal(fs.existsSync(b.settingsFile) ? fs.readFileSync(b.settingsFile, 'utf8').includes('WORK_IQ') : false, false, 'the settings file');
+  assert.deepEqual((await request(b.port, 'GET', 'health')).json.workIq, { on: false }, 'the running app');
+  const calls = b.calls().length;
+  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, 'Paris.', 'the next question is answered by the model alone');
+  assert.equal(lm.asked.at(-1).tools, undefined, 'and the model is offered no tool');
+  assert.equal(b.calls().length, calls, 'the program is asked nothing more');
+  assert.doesNotMatch(b.log, /Unhandled|unhandled|TypeError/, b.log);
+});
+
 test('Settings: switching off also stops Work IQ for a question that is already under way', async () => {
   reset();
   const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'stubborn');

@@ -14,7 +14,7 @@
 //                                   workIq.via "program", lookUp does the looking up.
 //                                   -> { message: { content, reasoning_content }, model, tools }
 //                                   think: false asks a local model that can think to skip it
-//   checkWorkIq(workIq)             does LM Studio let this bridge use Work IQ? (LM Studio only)
+//   checkWorkIq(workIq, { cancel }) does LM Studio let this bridge use Work IQ? (LM Studio only)
 //   load({ again })                 get the model into memory, with room for a long request (local only);
 //                                   again: put it away first, to give it that room
 //   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
@@ -329,12 +329,14 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     throw new Error('The model kept asking Work IQ without answering. Try the question again, or choose another model in Settings.');
   }
 
-  /** Ask LM Studio for one word with Work IQ allowed. Throws what to do if LM Studio refuses. */
-  async function checkWorkIq(workIq) {
+  /** Ask LM Studio for one word with Work IQ allowed. Throws what to do if LM Studio refuses.
+   *  cancel: a signal that calls the request off (the settings were saved again meanwhile). */
+  async function checkWorkIq(workIq, { cancel = null } = {}) {
     if (cloud) throw new Error('Work IQ only works with LM Studio on this computer.');
     if (loadingNow) await loadingNow.catch(() => {});
     const { id } = await model();
-    const r = await nativeChat(workIqCheck({ model: id, workIq }), 300000, null);
+    if (cancel?.aborted) throw new Error('The check was called off.');
+    const r = await nativeChat(workIqCheck({ model: id, workIq }), 300000, cancel);
     if (!r.ok) throw new Error(workIqProblem(r.status, await r.text(), workIq));
     await r.arrayBuffer();
   }

@@ -664,8 +664,31 @@ function windowNow() {
   });
 }
 
-/** Apply what the Settings screen sent: check it, save it, and use it from the next question on. */
-async function applySettings(input) {
+/** Apply what the Settings screen sent: check it, save it, and use it from the next question on.
+ *
+ *  One save at a time, and the one that came in last is the one that counts. A save can wait
+ *  minutes for its check (a cloud service, LM Studio, the Work IQ program starting). If another
+ *  came in meanwhile and both went on side by side, the slower one would finish last and put
+ *  its older choices back into use, while the file and the Settings screen show the newer ones:
+ *  Work IQ could stay on after it was switched off. So a save that comes in calls off every
+ *  earlier one that is not finished. That one drops its check, saves nothing and says so, and
+ *  the new one does not wait for it: switching Work IQ off stays a matter of a moment. */
+const oneSave = oneAtATime();
+let newestSave = null;                                                    // calls off the save that came in last, when the next one comes
+const OVERTAKEN = 'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.';
+function applySettings(input) {
+  const mine = new AbortController();
+  newestSave?.abort();
+  newestSave = mine;
+  return oneSave(() => applySettingsNow(input, mine.signal));
+}
+async function applySettingsNow(input, overtaken) {
+  const tooLate = () => Object.assign(new Error(OVERTAKEN), { status: 409 });
+  if (overtaken.aborted) throw tooLate();
+  // A check is waited for only until a newer save comes in.
+  const called = new Promise((_, no) => overtaken.addEventListener('abort', () => no(tooLate()), { once: true }));
+  called.catch(() => {});
+  const unlessOvertaken = (check) => Promise.race([check, called]);
   const { changes, cloud } = settingsChanges(input, env);
   // the window: only a change is written down, so that "never chose" stays what it is
   const wantsWindow = typeof input.ownWindow === 'boolean' && input.ownWindow !== windowNow().on ? input.ownWindow : null;
@@ -677,25 +700,28 @@ async function applySettings(input) {
   const unset = (vars, name) => { if (name !== 'APP_WINDOW' || vars.APP_WINDOW === '0') delete vars[name]; };
   const next = { ...env };
   for (const [name, value] of Object.entries(changes)) { if (value) next[name] = value; else unset(next, name); }
-  const bad = (e) => Object.assign(new Error(e.message), { status: 400 });
+  // the Work IQ program that was tried goes, and the one in use so far (if any) is the one in use again
+  const programAsBefore = () => { if (cfg.workIq?.via === 'program') lookUpFor(cfg.workIq); else stopWorkIqProgram(); };
+  const bad = (e) => overtaken.aborted ? tooLate() : Object.assign(new Error(e.message), { status: 400 });
   let fresh;
   try { fresh = readConfig(next); } catch (e) { throw bad(e); }
   const otherModel = fresh.provider.name !== cfg.provider.name || (next.LLM_MODEL || '') !== (env.LLM_MODEL || '');
   // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
   // Only when the service, its key or the model changes: a new language is saved even while the
   // service cannot be reached.
-  if (cloud && (otherModel || cloud.keyName in changes)) { try { await fresh.provider.model(); } catch (e) { throw bad(e); } }
+  if (cloud && (otherModel || cloud.keyName in changes)) { try { await unlessOvertaken(fresh.provider.model()); } catch (e) { throw bad(e); } }
   // So is Work IQ, when it is switched on or something it depends on changes: does Microsoft's
   // program start and have the tool, or does LM Studio allow it?
   const otherWorkIq = JSON.stringify(fresh.workIq) !== JSON.stringify(cfg.workIq);
   if (fresh.workIq?.via === 'program') {
     if (otherWorkIq) {
-      try { await lookUpFor(fresh.workIq).check(); }
-      catch (e) { if (cfg.workIq?.via === 'program') lookUpFor(cfg.workIq); else stopWorkIqProgram(); throw bad(e); }
+      try { await unlessOvertaken(lookUpFor(fresh.workIq).check()); }
+      catch (e) { programAsBefore(); throw bad(e); }
     }
   } else if (fresh.workIq && (otherWorkIq || otherModel || 'LLM_API_KEY' in changes)) {
-    try { await fresh.provider.checkWorkIq(fresh.workIq); } catch (e) { throw bad(e); }
+    try { await unlessOvertaken(fresh.provider.checkWorkIq(fresh.workIq, { cancel: overtaken })); } catch (e) { throw bad(e); }
   }
+  if (overtaken.aborted) { if (fresh.workIq?.via === 'program') programAsBefore(); throw tooLate(); }   // the check passed, but too late
   try { saveSettings(paths.settings, changes); }
   catch (e) { throw SAVE_FAILED.has(e.code) ? Object.assign(new Error(plainSaveError(e, path.dirname(paths.settings))), { status: 500 }) : e; }
   autoLoadFailedAt = 0;                                                   // something changed: the phone's sign of life may try again
