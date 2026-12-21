@@ -13,6 +13,9 @@
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
 //   pc                the same, only for CanUEven's own screens on this computer.
+//   forget()          the conversation is forgotten (Reset, the idle time, another model): forget what
+//                     the feature holds in memory about it. May be left out.
+//   last: true        asked after all the others, wherever its line stands
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
@@ -20,23 +23,29 @@
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
 //   write({ system, want, enough, most, history })  asks the model, in turn with other questions;
-//                     answers its text. enough(sofar): true stops it early, a small model rambles on
+//                     answers its text. enough(sofar): true stops it early, a small model rambles on.
+//                     picture: a data: address that goes with the first message, never to a cloud
+//                     service. show: true lets the phone show the answer while it is written.
+//                     unless: an AbortSignal that calls it off, also while it waits for its turn
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a)  makes a question and its answer part of the conversation
+//   stay(atLeast)     starts the idle time before the conversation is forgotten again (at least so many ms)
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import basics from './basics.mjs';
 import kept from './kept.mjs';
+import photo from './photo.mjs';
 
 export const FEATURES = [
   basics,
-  kept,                                    // last: a question about something kept is one only when nothing else wants it
+  kept,                                    // after the others: a question about something kept is one only when nothing else wants it
+  photo,                                   // it says last: true, with a picture held it wants every question
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
-  for (const feature of features) {
+  for (const feature of [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
     if (asked) { for (const other of features) if (other !== feature) other.passed?.(); return { feature, asked }; }
   }

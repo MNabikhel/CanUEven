@@ -69,6 +69,12 @@
   button:active { transform: translateY(1px); }
   #s:disabled { opacity: .5; cursor: default; }
 
+  /* a picture to ask about */
+  #photo-row button { flex: 1; min-height: 54px; padding: 0 18px; border-radius: 27px; background: var(--calm); color: var(--ink); font-weight: 600; }
+  #photo-row button:disabled { opacity: .5; cursor: default; }
+  #photo-small { display: block; max-width: 100%; max-height: 160px; margin: 0 0 12px; border-radius: 12px; }
+  #photo-note { margin: 0 4px 12px; font-size: 15px; color: var(--soft); }
+
   /* ---- what can be said, what a touch does, what is running ---- */
   section { padding: 0 24px; margin-top: 30px; }
   #sayings ul { list-style: none; margin: 0; padding: 0; }
@@ -117,6 +123,9 @@
   <div class="row" id="tool-row" role="group" aria-label="The tool on the glasses" hidden><button id="t-up">Swipe up</button><button id="t-tap">Tap</button><button id="t-down">Swipe down</button><button id="t-close">Double tap</button></div>
   <div class="row" id="talk-row"><button id="b" aria-pressed="false">Talk (tap again to send)</button></div>
   <div class="row typed"><input type="text" id="q" placeholder="Type a question" aria-label="Your question" enterkeyhint="send" autocomplete="off"><button id="s">Ask</button></div>
+  <div class="row" id="photo-row"><button id="photo-take">Take or choose a picture</button><button id="photo-done" hidden>Forget this picture</button><input type="file" id="photo" accept="image/*" hidden></div>
+  <img id="photo-small" alt="The picture your questions are about" hidden>
+  <p id="photo-note" hidden></p>
 </div>
 
 <!-- filled by glasses/look.js from glasses/sayings.js -->
@@ -382,7 +391,19 @@ const tools = makeTools({
   free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
   get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
   ask: (text) => askText(text), hear, deaf,
+  photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
+    $('photo-note').textContent = note; markChinese($('photo-note'), note); $('photo-note').hidden = !note;
+    $('photo-small').src = url || 'data:,'; $('photo-small').hidden = !url; $('photo-done').hidden = !held;
+    $('photo-take').disabled = sending; $('photo-take').textContent = held ? 'Another picture' : 'Take or choose a picture';
+  },
 });
+$('photo-take').onclick = () => $('photo').click();
+$('photo').onchange = () => {
+  const file = $('photo').files?.[0];
+  $('photo').value = '';                   // so that the same picture can be chosen again
+  if (file) { touched = true; tools.take({ kind: 'photo', do: 'send', file }); toolButtons(); }
+};
+$('photo-done').onclick = () => { touched = true; tools.take({ kind: 'photo', do: 'forget' }); toolButtons(); };
 // The microphone for a tool that listens while it is open. Not the one for questions: a tap
 // that asks a question closes the tool first, and this goes off with it.
 let onSound = null, hearGen = 0;
@@ -678,6 +699,7 @@ const h = await healthCheck;
 // A tap while the first answer from the computer was on its way already changed the display
 // (for example to "Listening..."): the start-up text is not drawn over it.
 const quiet = touched || listening || busy;
+if (h?.ok && !h.workIq?.needsEncryption) tools.take({ kind: 'photo', do: 'check' });
 if (h?.ok && h.workIq?.needsEncryption) {
   // Work IQ is on and this connection is not encrypted: the computer will not answer over it
   const why = 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.';

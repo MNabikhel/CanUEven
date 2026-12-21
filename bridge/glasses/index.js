@@ -14,11 +14,15 @@
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
 //   note()            one line for the first screen about what runs on behind it, or ''
+//   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
+//                     this tool, which then says so with tell()
+//   holds()           true while nothing may take over from this tool (a timer that rings)
 //   tick()            called every second, open or not
 // and may use, from page:
 //   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
-//                     microphone or a question). Answers whether it did; before() runs just before drawing.
+//                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
+//                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name) post(name, body)           the feature's own address on the computer ("do/name")
 //   ask(text)         asks a question as if it had been typed
@@ -29,9 +33,11 @@ import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
 import kept from './kept.js';
+import photo from './photo.js';
+import { PASS } from './text.js';
 
-const TOOLS = [timer, list, quiz, kept];
-export const PASS = 'pass';
+const TOOLS = [timer, list, quiz, kept, photo];
+export { PASS };
 export const STAY = 'stay';
 
 /** The tools of one page.
@@ -62,9 +68,10 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     ...more, now, leave, open: () => openUp(kind), isOpen: () => open === kind,
     redraw: () => { if (open === kind) show(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
-    takeOver(before = () => {}) {
+    takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && !free()) return false;
-      if (open !== kind) covered = open ? { which: open } : { text: current() };
+      if (open !== kind && tools[open]?.holds?.()) return null;
+      if (open !== kind) covered = open ? { which: open } : bringBack ? { text: current() } : null;
       before();
       return openUp(kind);
     },
@@ -85,7 +92,11 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
     tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
     /** A double tap: back to the page's own screen. */
-    close() { if (!open) return false; if (tools[open].close?.() !== STAY) return leave(); show(); say(last); return true; },
+    close() {
+      if (!open) return free() && Object.values(tools).some((t) => t.dismiss?.());
+      if (tools[open].close?.() !== STAY) return leave();
+      show(); say(last); return true;
+    },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() { if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.(); },
     /** Called every second. */
