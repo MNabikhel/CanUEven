@@ -21,22 +21,64 @@ export function dataPaths(here, env = process.env) {
   };
 }
 
-/** Load the settings file into the environment, without replacing what is already set there. */
-export function loadSettings(file) {
-  try { process.loadEnvFile(file); } catch { /* no settings saved yet: use the defaults */ }
+// CanUEven's own secrets: the keys and the bridge key are loaded into its environment, and
+// would otherwise reach every program it starts.
+const KEPT_BACK = /^(BRIDGE_TOKEN|LLM_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|STT_API_KEY)$/;
+
+/** A copy of the environment without CanUEven's own secrets, for the programs it starts
+ *  (the Work IQ program, the simulator, a speech command, LM Studio's lms). */
+export function withoutSecrets(env = process.env) {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !KEPT_BACK.test(name)));
 }
 
-const quote = (v) => (/^[\w.:/@+=,-]*$/.test(v) ? v : v.includes("'") ? JSON.stringify(v) : `'${v}'`);
+// The file as text. Windows Notepad and PowerShell can save it with a byte-order mark in
+// front, which Node's reader would take as part of the first setting's name.
+const readText = (file) => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+
+/** Load the settings file into the environment, without replacing what is already set there. */
+export function loadSettings(file) {
+  let text;
+  try { text = readText(file); } catch { return; /* no settings saved yet: use the defaults */ }
+  for (const [name, value] of Object.entries(parseEnv(text))) if (!(name in process.env)) process.env[name] = value;
+}
+
+// How a value is written so that it reads back exactly: Node's reader takes text between
+// quote marks as it is, with no escapes, so the quote mark used must not be in the value.
+// Inside double quotes it would also turn \n into a line break. null: it cannot be written.
+const quote = (v) => {
+  if (/^[\w.:/@+=,-]*$/.test(v)) return v;
+  if (!v.includes("'")) return `'${v}'`;
+  if (!/["\\]/.test(v)) return `"${v}"`;
+  if (!v.includes('`')) return `\`${v}\``;
+  return null;
+};
+const line = (name, value) => {
+  const text = `${name}=${quote(value)}`;
+  // A value that would read back as something else is refused, and the file is left as it was.
+  if (quote(value) === null || parseEnv(text)[name] !== value) {
+    throw Object.assign(new Error("That value has characters that can't be saved in the settings file. Check it and type or paste it again."), { status: 400 });
+  }
+  return text;
+};
 
 /** Change single settings in the file and leave every other line as it is.
  *  changes: { NAME: 'value' }; an empty value removes the line. Only this user may read the file. */
 export function saveSettings(file, changes) {
   let lines = [];
-  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch { /* first save */ }
+  try { lines = readText(file).split(/\r?\n/); } catch (e) {
+    // Only a missing file is a first save: writing over a file that is there but could not be
+    // read would throw away every key and setting in it.
+    if (e.code !== 'ENOENT') throw Object.assign(new Error('The settings file could not be read, so nothing was changed. Check that this computer user may open it, then try again.'), { status: 500 });
+  }
   if (lines.at(-1) === '') lines.pop();
   for (const [name, value] of Object.entries(changes)) {
-    const at = lines.findIndex((l) => new RegExp(`^\\s*(export\\s+)?${name}\\s*=`).test(l));
-    if (!value) { if (at >= 0) lines.splice(at, 1); } else if (at >= 0) lines[at] = `${name}=${quote(value)}`; else lines.push(`${name}=${quote(value)}`);
+    // A setting written twice by hand is read from its last line, so every copy is changed:
+    // the first one takes the new value and the others go.
+    const match = new RegExp(`^\\s*(export\\s+)?${name}\\s*=`);
+    const at = lines.findIndex((l) => match.test(l));
+    if (value && at >= 0) lines[at] = line(name, value);
+    lines = lines.filter((l, i) => (value && i === at) || !match.test(l));
+    if (value && at < 0) lines.push(line(name, value));
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.new`;
@@ -45,9 +87,10 @@ export function saveSettings(file, changes) {
   fs.chmodSync(file, 0o600);
 }
 
-/** What the file holds now (for tests and tools). */
+/** What the file holds now (for tests and tools). Copied into a plain object: from Node.js 26
+ *  on, the reader hands back one that is not, and the two do not compare as equal. */
 export function readSettings(file) {
-  try { return parseEnv(fs.readFileSync(file, 'utf8')); } catch { return {}; }
+  try { return { ...parseEnv(readText(file)) }; } catch { return {}; }
 }
 
 // ---- the choices on the Settings screen ---------------------------------------------
@@ -58,6 +101,8 @@ export const SERVICES = {
 };
 export const serviceOf = (env) => ({ '': 'lmstudio', local: 'lmstudio', chatgpt: 'openai', claude: 'anthropic' }[(env.PROVIDER || '').toLowerCase()] ?? (env.PROVIDER || '').toLowerCase());
 export const chineseOf = (env) => (/^trad/i.test(env.STT_CHINESE || '') ? 'traditional' : 'simplified');
+// The instruction given to the model when SYSTEM is not set (also shown in .env.example).
+export const DEFAULT_SYSTEM = 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists. Answer in the language of the question.';
 
 /** What the Settings screen shows. Never includes an API key, only whether one is saved. */
 export function settingsView(env) {

@@ -1,9 +1,11 @@
 // Pure helpers for the bridge, kept apart from server.mjs so they can be unit-tested.
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
 import net from 'node:net';
 import os from 'node:os';
 import qrcode from 'qrcode-generator';
+import { withoutSecrets } from './settings.mjs';            // settings.mjs uses this file too; both only call each other later
 
 /** Split a command line into arguments, honouring "double" and 'single' quotes,
  *  so paths with spaces work: "C:\Program Files\whisper\whisper-cli.exe" -m model.bin -f */
@@ -54,7 +56,8 @@ export function hostAllowed(hostHeader, extraNames = []) {
 
 export function isLoopbackAddress(addr) {
   const a = String(addr || '').replace(/^::ffff:/, '');
-  return a === '::1' || a.startsWith('127.');
+  // an address, never a name: "127.example.com" is a name that can point anywhere
+  return a === '::1' || (net.isIPv4(a) && a.startsWith('127.'));
 }
 
 export function newToken() {
@@ -115,12 +118,23 @@ export function cleanTranscript(text) {
   // compare without punctuation, in any script (Chinese has no a-z to compare)
   const bare = t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
   if (NOT_A_QUESTION.has(bare) || SUBTITLE_CREDIT.test(bare)) return '';
+  // noise often comes out as one of those said over and over: "you you you", "谢谢谢谢"
+  if (REPEATED_FILLER.some((r) => r.test(bare))) return '';
   return t;
 }
 const NOT_A_QUESTION = new Set(['', 'you', 'and', 'the', 'so', 'uh', 'um', 'oh', 'i', 'a', 'bye', 'thank you', 'thanks for watching', 'thank you for watching',
-  '谢谢观看', '謝謝觀看', '谢谢大家', '謝謝大家', '谢谢收看', '謝謝收看', '谢谢', '謝謝', '嗯', '呃', '啊']);
-// video subtitle credits, which Whisper learned from its training videos
-const SUBTITLE_CREDIT = /字幕|订阅|訂閱|点赞|點贊|amaraorg|subtitles by/;
+  '谢谢观看', '謝謝觀看', '谢谢大家', '謝謝大家', '谢谢收看', '謝謝收看', '谢谢', '謝謝', '嗯', '呃', '啊',
+  'thank you very much', 'thank you so much', 'thank you so much for watching', 'thanks for watching and see you next time', 'bye bye',
+  'see you next time', 'ill see you next time', 'see you in the next video', 'please subscribe', 'please subscribe to my channel',
+  '感谢观看', '感謝觀看', '多谢收看', '多謝收看']);
+const REPEATED_FILLER = [...NOT_A_QUESTION].filter(Boolean).map((e) => {
+  const x = e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^(?:${x})(?: ?(?:${x}))+$`);
+});
+// video subtitle credit lines, which Whisper learned from its training videos. Match whole
+// credit phrasings, not single words: "how do I cancel a subscription" (怎么取消订阅) or
+// "how do I add subtitles" (如何给视频加字幕) are real questions.
+const SUBTITLE_CREDIT = /字幕(由|提供|制作|製作|志愿者|志願者|by)|(点赞|點贊|點讚) ?(订阅|訂閱)|(订阅|訂閱) ?(转发|轉發)|不吝(点赞|點贊|點讚)|(明镜|明鏡)(需要您的支持|与点点|與點點)|(欢迎|歡迎)(订阅|訂閱)(明镜|明鏡)|amaraorg|subtitles by the amara|yoyo television series exclusive|(优优|優優)(独播剧场|獨播劇場)/;
 
 /** The languages speech may be in, from the STT_LANGUAGE setting: "en,zh" (the default),
  *  one code such as "en", or "auto" for any language. Returns a list of codes; an empty
@@ -140,20 +154,168 @@ export function likeliest(codes, score) {
   return best;
 }
 
+/** How long the conversation is kept after the last answer, from the FORGET_AFTER_MIN
+ *  setting (minutes), in ms. Anything that is not a number of minutes means the default
+ *  10: a setting such as "ten" must not mean "never forget". */
+export function forgetAfterMs(setting) {
+  const n = Number(String(setting ?? '').trim() || NaN);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 60000) : 600000;
+}
+
+/** Calls forget once the bridge has been idle for the given time, so a conversation leaves
+ *  memory when the time runs out, not only when the next question comes.
+ *  busy(): a question has started, so no earlier timer cuts it. idle(ms): it has ended.
+ *  stop(): the conversation was cleared some other way. */
+export function makeForgetting(forget) {
+  let timer = null;
+  const stop = () => { if (timer) clearTimeout(timer); timer = null; };
+  return {
+    busy: stop,
+    stop,
+    idle(ms) {
+      stop();
+      // setTimeout fires at once for more than about 24 days, so a long setting is capped there
+      timer = setTimeout(() => { timer = null; forget(); }, Math.min(Math.max(ms, 0), 2 ** 31 - 1));
+      timer.unref?.();                                                    // the bridge can still quit while it waits
+    },
+  };
+}
+
+/** One plain sentence, with what to do next, for a speech model that could not be downloaded.
+ *  message: the speech library's own error, such as "fetch failed", which says nothing to a
+ *  person. Anything not recognised is kept (on one line), so nothing is lost. */
+export function speechModelProblem(message, model, { isDefault = false } = {}) {
+  const text = String(message ?? '');
+  const full = /ENOSPC/.test(text);
+  const reason = full ? 'the disk is full'
+    : /Forbidden access|Unauthorized access|\b40[13]\b/.test(text) ? 'the download was refused (a company network may block it)'
+      : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
+        : /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text)
+          ? 'huggingface.co could not be reached from this computer'
+          : (text.split(/\r?\n/).map((l) => l.trim()).find(Boolean) || 'no reason was given').replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
+  const wrongName = !isDefault && /Could not locate file/.test(text) && !full;
+  const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
+    : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
+      : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
+        + 'On a company computer, ask IT whether huggingface.co is allowed. ';
+  return `The speech model${isDefault ? ' (about 77 MB)' : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. `
+    + `${next}Typed questions on Try it still work.`;
+}
+
+// Deleting bridge/node_modules makes the start files fetch the parts again on the next start:
+// they skip that step only while node_modules/.package-lock.json is there.
+const FETCH_AGAIN = 'close CanUEven, delete the folder node_modules inside the bridge folder, and start CanUEven again '
+  + 'while connected to the internet (this takes a few minutes).';
+
+/** What to tell a person when the built-in speech library could not be loaded. Its runtime
+ *  ships no part for Intel Macs, so there the library installs but can never load, and
+ *  fetching it again would not help. Elsewhere the part is missing, most likely because an
+ *  optional download was skipped or blocked when CanUEven was set up. */
+export function speechPartMessage(error, platform = process.platform, arch = process.arch) {
+  if (platform === 'darwin' && arch === 'x64') {
+    return "Spoken questions can't be turned into text on a Mac with an Intel chip: the speech part CanUEven uses "
+      + 'works only on Macs with Apple silicon. Typed questions on Try it still work.';
+  }
+  return 'The speech-to-text part of CanUEven is missing; its download may have been blocked when CanUEven was set up. '
+    + `Typed questions on Try it still work. To fetch it again: ${FETCH_AGAIN} On a company computer, ask IT if it is blocked again.`;
+}
+
+/** What to tell a person when the part for Claude (Anthropic's software) could not be loaded. */
+export function claudePartMessage() {
+  return 'The part CanUEven needs to talk to Claude is missing; its download may have been blocked when CanUEven was set up. '
+    + `Choose another model service in Settings, or fetch it again: ${FETCH_AGAIN}`;
+}
+
+/** One plain sentence for a file CanUEven could not save in its folder: a full disk, a folder
+ *  this computer user may not write to, or a folder name that is taken by a file. Any other
+ *  error keeps its own message. */
+export function plainSaveError(e, folder) {
+  if (e?.code === 'ENOSPC') return 'The disk is full. Free some space, then try again.';
+  if (['EACCES', 'EPERM', 'EROFS'].includes(e?.code)) {
+    return `This computer did not let CanUEven save in its folder (${folder}). Move the CanUEven folder somewhere you can save files, such as Documents.`;
+  }
+  if (['EEXIST', 'ENOTDIR'].includes(e?.code)) {
+    return `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`;
+  }
+  return e?.message;
+}
+
+/** One plain sentence for a speech-to-text server (STT_URL) that could not be asked.
+ *  e: what fetch threw. A server that is up but slow ends in a TimeoutError, which is not the
+ *  same as one that cannot be reached at all. */
+export function sttServerError(e, url) {
+  return e?.name === 'TimeoutError'
+    ? 'The speech-to-text server took more than a minute. Try a shorter question or a smaller speech model.'
+    : `Can't reach the speech-to-text server at ${url}.`;
+}
+
+/** One plain sentence for a speech-to-text command (STT_CMD) that did not give a transcript.
+ *  e: the error from execFile. Its own message holds the whole command line, with the path of
+ *  the recording, so it is never shown. */
+export function sttCommandError(e) {
+  if (e?.code === 'ENOENT') return 'The speech-to-text command in STT_CMD was not found on this computer. Check STT_CMD in bridge/.env.';
+  if (e?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return 'The speech-to-text command printed far more than a transcript. Check that STT_CMD prints only the text it heard.';
+  if (e?.killed) return 'The speech-to-text command took longer than a minute.';
+  if (typeof e?.code === 'number') return `The speech-to-text command failed (exit code ${e.code}).`;
+  if (e?.signal) return 'The speech-to-text command stopped before it finished.';
+  return 'The speech-to-text command in STT_CMD could not be started. Check STT_CMD in bridge/.env.';
+}
+
+/** Windows starts a .bat or .cmd file only through its command window, which a program
+ *  started without a shell cannot do (and a shell is not used, so nothing in the command
+ *  line is ever run as a command of its own). */
+export const isBatchFile = (program, platform = process.platform) => platform === 'win32' && /\.(bat|cmd)$/i.test(String(program ?? '').trim());
+
+/** Remembers, in memory only, a download that failed, so it is not tried again on every
+ *  status check (the screens ask every few seconds; on a company network each try can be
+ *  recorded as a blocked download). blocked(name) gives the remembered error until waitMs
+ *  has passed, then null. */
+export function retryLater({ waitMs, now = Date.now }) {
+  const failures = new Map();              // name -> { error, until }
+  return {
+    failed(name, error) { failures.set(name, { error, until: now() + waitMs }); },
+    blocked(name) {
+      const f = failures.get(name);
+      if (f && now() < f.until) return f.error;
+      failures.delete(name);
+      return null;
+    },
+    clear(name) { failures.delete(name); },
+  };
+}
+
+/** Runs the tasks given to it one at a time, in the order they came. The value the queue
+ *  waits on holds nothing, so a finished question, answer or transcript is not kept in
+ *  memory after it has been handed to its caller. */
+export function oneAtATime() {
+  let tail = Promise.resolve();
+  return (fn) => {
+    const run = tail.then(fn);
+    tail = run.then(() => {}, () => {});
+    return run;
+  };
+}
+
 /** Choose which model to ask.
  *  native: the body of LM Studio's GET /api/v1/models (or null if unavailable)
  *  openai: the body of GET /v1/models (or null)
  *  wanted: the model chosen in the settings (LLM_MODEL), if any
  *  memory: this computer's memory in bytes, if known. With nothing chosen and nothing loaded,
  *          a model that cannot fit in it is passed over.
- *  Returns { id, loaded, note } or throws with a message a person can act on. */
+ *  Returns { id, loaded, note } or throws with a message a person can act on, also when LM
+ *  Studio no longer has the model chosen in the settings (code "model gone"). */
 export function pickModel({ native, openai, wanted, memory = 0 }) {
   const models = native?.models;
   if (Array.isArray(models)) {
     const llms = models.filter((m) => m.type === 'llm');
     if (wanted) {
-      const m = llms.find((x) => x.key === wanted || x.loaded_instances?.some((i) => i.id === wanted));
-      if (!m) return { id: wanted, loaded: null, note: 'chosen in the settings' };
+      // By its key, the id it is loaded under, or one of its variants ("key@q4_k_m").
+      const base = wanted.includes('@') ? wanted.slice(0, wanted.lastIndexOf('@')) : null;
+      const m = llms.find((x) => x.key === wanted || x.loaded_instances?.some((i) => i.id === wanted)
+        || x.key === base || (Array.isArray(x.variants) && x.variants.includes(wanted)));
+      // Deleted or renamed in LM Studio since it was chosen: say so now, rather than have every
+      // question fail with LM Studio's own words.
+      if (!m) throw Object.assign(new Error(`LM Studio no longer has the model chosen in Settings (${wanted}). Choose another one in Settings.`), { code: 'model gone' });
       return m.loaded_instances?.length ? { id: wanted, loaded: true, note: 'chosen in the settings; loaded in LM Studio' }
         : { id: wanted, loaded: false, note: 'chosen in the settings; not loaded yet, LM Studio will load it on first use, which can be slow' };
     }
@@ -194,7 +356,17 @@ export function modelFacts(native, id) {
     key: m.key, name: m.display_name || m.key, sizeBytes: Number(m.size_bytes) || 0,
     instance: instance?.id || '', context: Number(instance?.config?.context_length) || 0, maxContext: Number(m.max_context_length) || 0,
     canThink: Boolean(m.capabilities?.reasoning),
+    // The reasoning_effort that asks this model to think least, or '' when it cannot be asked:
+    // some models can only think less ('low'), some always think, and an option a model does
+    // not list could fail the question. An LM Studio that lists no options is asked as before.
+    quickEffort: quickEffort(m.capabilities?.reasoning),
   };
+}
+
+function quickEffort(r) {
+  if (!r) return '';
+  if (!Array.isArray(r.allowed_options)) return 'none';
+  return r.allowed_options.includes('off') ? 'none' : r.allowed_options.includes('low') ? 'low' : '';
 }
 
 /** The context lengths to try when CanUEven has LM Studio load a model: the wanted one (never
@@ -209,8 +381,10 @@ export function contextsToTry(max, wanted) {
 /** Separate a model's thinking from its answer.
  *  Reasoning models put their thinking in <think> tags inside the content, or in a
  *  separate field (LM Studio: reasoning_content). Works on a finished reply and on a
- *  reply that is still arriving (partial: true), where a tag may be cut in half. */
-export function splitReply(content, reasoning = '', { partial = false } = {}) {
+ *  reply that is still arriving (partial: true), where a tag may be cut in half.
+ *  tidy: false gives the answer back exactly as the model wrote it, only trimmed: in the code
+ *  of an app a backtick, a '#' at a line start, '**' or a blank line is part of the program. */
+export function splitReply(content, reasoning = '', { partial = false, tidy = true } = {}) {
   let text = String(content ?? ''), thinking = String(reasoning ?? '');
   const think = (t) => { thinking += (thinking && t ? '\n' : '') + t; };
   text = text.replace(/<think>([\s\S]*?)<\/think>/gi, (_, t) => { think(t); return ''; });
@@ -219,29 +393,310 @@ export function splitReply(content, reasoning = '', { partial = false } = {}) {
   const open = text.search(/<think>/i);                 // opening tag only: still thinking, or ran out of tokens
   if (open !== -1) { think(text.slice(open + 7)); text = text.slice(0, open); }
   if (partial) { text = text.replace(/<\/?[a-z]{0,5}$/i, ''); thinking = thinking.replace(/<\/?[a-z]{0,5}$/i, ''); }
-  // light markdown clean-up; the glasses show plain text only
-  text = text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').replace(/`/g, '');
-  text = text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (!tidy) return { thinking: thinking.trim(), answer: text.trim() };
+  text = tidyForGlasses(text).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   return { thinking: thinking.trim(), answer: text };
+}
+
+/** A text counts as Chinese when it has no Japanese kana or Korean letters and at least as many
+ *  Chinese characters as English words. One Chinese word in an English question does not count.
+ *  The dot between parts of a foreign name (・) is left out of the kana: Chinese uses it too. */
+export function isChinese(text) {
+  const t = String(text ?? '');
+  if (/[\u3040-\u30fa\u30fc-\u30ff\u31f0-\u31ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/.test(t)) return false;
+  const han = (t.match(/[\u3400-\u9fff]/g) || []).length;
+  if (han === 0) return false;
+  return han >= (t.match(/[A-Za-z]+/g) || []).length;
+}
+
+/** Take out the markdown and formula markup models write although the glasses show plain text
+ *  only: small models and Work IQ answers use it whatever the instruction says. Careful rather
+ *  than thorough, so real text survives: '2*3*4', '$5', snake_case and __init__ stay as they are,
+ *  and '- ' lists are left alone. Running it twice gives the same text as running it once (a
+ *  Work IQ look-up answer is tidied, then tidied again as the reply). */
+export function tidyForGlasses(text) {
+  // Taking one mark out can uncover another ('#> x', '*`a`*'), so tidy until nothing changes.
+  let now = String(text ?? '');
+  for (let i = 0; i < 8; i++) { const next = tidyOnce(now); if (next === now) break; now = next; }
+  return now;
+}
+
+function tidyOnce(text) {
+  // Line breaks, fences, backticks and line-start marks go first, so what they uncover is seen.
+  return text
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/^[ \t]*```[\w+#.-]*[ \t]*\r?$\n?/gm, '')                    // code fence lines, language tag too
+    .replace(/`/g, '')
+    .replace(/^[ \t]*(?:>(?:[ \t]+|$))+/gm, '')                            // quote marks
+    .replace(/^#+\s*/gm, '')                                               // headings
+    .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\r?$\n?/gm, '')           // dividing lines
+    .replace(/^\|?[ \t:]*---[-| \t:]*\r?$\n?/gm, '')                        // the line under a table's headings
+    // links and pictures: their words, not the address. Only where the round brackets hold an
+    // address: [2+3](4+5) and f[x](y) are sums, and taken for a link they would lose a factor.
+    .replace(/!?\[([^[\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (all, words, address) => (LINK_ADDRESS.test(address) ? words : all))
+    .replace(/\*\*\*([^*\n]+)\*\*\*/g, '$1')
+    .replace(/\*\*((?:[^*\n]|\*(?!\*))+(?:\n(?:[^*\n]|\*(?!\*))+)?)\*\*/g, '$1')    // bold, also across one line break
+    // *italic* only where the stars hug a word at both ends, so '2*3*4' and '* item' stay
+    .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,;:!?]|$)/gm, '$1$2')
+    .replace(/~~([^~\n]+)~~/g, '$1')
+    .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => row.split('|').map((c) => c.trim()).filter(Boolean).join(', '))
+    // No formula rule, from here on, touches a Windows drive path (C:\photos\left.jpg,
+    // C:\pi\notes, C:\Music\[Live]) or network path (\\srv\share\text{a}, \\srv\C$\pi), from its
+    // start up to the first space: a path and a formula cannot be told apart by the backslash
+    // itself, so these are found first and left as they are (windowsPaths, below, says which
+    // count). A path with a space in a folder name is only looked after up to that space.
+    .replace(/(?<!\\)\\[()[\]]/g, besidePaths(() => ''))                   // formula marks \( \) \[ \]
+    .replace(DOLLAR_FORMULA, besidePaths((_, formula) => formula))         // $...$ only around a formula, not prices
+    // The wrappers around words and brackets go before fractions, so \frac{\text{km}}{\text{h}}
+    // has plain parts.
+    // - a small space (\, \; \: \! and backslash-space) right before one of the formula
+    //   commands tidied here (\text{, \frac{, \times, \pi and the like), as in 5\,\text{m}.
+    //   Several in a row give one space; \! alone gives none. A path can have a backslash
+    //   before a space, a semicolon or a '!' (C:\Temp\ and, C:\bin\;C:\tools, C:\Games\!2024,
+    //   or Taxes\ 2024 typed for a Mac terminal), so these are left alone before anything else.
+    // - \, and \: also right before a digit, as in 5\,000: a folder name hardly ever starts
+    //   with a comma, and Windows does not allow a colon in one.
+    //   A run of them starts only after something that is not a space or one of them, so a long
+    //   run of spaces is looked at once, not again from every space.
+    .replace(/(?<![ \t\\]|\\[,;: !])(?:[ \t]*\\[,;: !])+[ \t]*(?=\\(?:(?:text|textbf|textit|mathrm|mathbf|mathit|operatorname|frac|sqrt)\{|(?:times|cdot|pi|approx|leq?|geq?)(?![a-zA-Z])))/g,
+      besidePaths((m) => (/\\[,;: ]/.test(m) ? ' ' : '')))
+    .replace(/(?<![ \t\\]|\\[,:])(?:[ \t]*\\[,:])+[ \t]*(?=\d)/g, besidePaths(() => ' '))
+    // - \left and \right only in a pair on one line, each right before a bracket or a dot:
+    //   a folder named left(copy) has no \right) after it. The innermost pair goes first. Not
+    //   with a bar: |x| alone on a line would then be taken for a table row and lose its bars.
+    //   A dot counts only with no letter, digit or _ after it: left.jpg is a file's name.
+    .replace(/(?<!\\)\\left([()[\]]|\.(?!\w))((?:(?!\\(?:left|right)(?:[()[\]]|\.(?!\w)))[^\n])*?)\\right([()[\]]|\.(?!\w))/g,
+      besidePaths((_, open, inside, close) => `${open === '.' ? '' : open}${inside}${close === '.' ? '' : close}`))
+    // - a word wrapper only with an opening brace right after its name, and nothing in braces
+    //   inside: \text{speed} is speed, but \text{a{b}} is left as it is. Not with a bar inside
+    //   either: \text{|x|} alone on a line would be taken for a table row and lose its bars.
+    .replace(/(?<!\\)\\(?:text|textbf|textit|mathrm|mathbf|mathit|operatorname)\{([^{}|\n]*)\}/g, besidePaths((_, words) => words))
+    .replace(/(?<!\\)\\frac\{([^{}]*)\}\{([^{}]*)\}/g, besidePaths(plainFraction))
+    .replace(/(?<!\\)\\sqrt\{([^{}]*)\}/g, besidePaths((_, inside) => `sqrt(${inside})`))
+    // \times is shown as the letter x, so it gets a space on each side: 2\times3 is 2 x 3, not
+    // 2x3, and a\times b is not the name 'ax b'. None at the start or end of a line. The spaces
+    // before it are taken as a whole run from where the run begins, or not at all: looked for
+    // from every space of a long run, this took seconds on the kind of line a model stuck in a
+    // loop writes.
+    .replace(/(?:(?<![ \t])[ \t]+)?(?<!\\)\\times(?![a-zA-Z])[ \t]*/g, besidePaths((m, offset, all) =>
+      `${offset === 0 || all[offset - 1] === '\n' ? '' : ' '}x${/^(?:\r?\n|$)/.test(all.slice(offset + m.length)) ? '' : ' '}`))
+    // a folder can be called pi, ge, le or times too: D:\ge\reports is not D:>=\reports
+    .replace(/(?<!\\)\\(cdot|pi|approx|leq?|geq?)(?![a-zA-Z])/g,
+      besidePaths((_, c) => ({ cdot: '*', pi: 'pi', approx: '~=', le: '<=', leq: '<=', ge: '>=', geq: '>=' })[c]));
+}
+
+// What a link or a picture points to: a web or mail address, a place on the page, or a file. It
+// starts like one (https://, mailto:, msteams:, www., /, ./, ../, #, C:\, \\server, localhost,
+// 192.168.1.5) or has a file or site ending in it (cat.png, example.com/page). A sum in round
+// brackets has neither. Without // only the kinds named here count, the ones a phone, a mail
+// program or Microsoft 365 opens: any word and a colon would take the ratio in [k](a:b) for an
+// address. A folder with no ending (docs/readme) reads like a/b and a name with a port
+// (nas:8080) like 3:4, so a link to one of those is left as it was written.
+const LINK_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:\/\/|(?:mailto|tel|sms|sip|callto|skype|msteams|onenote|outlook|ms-[a-z-]+|file):|data:[\w.+-]+\/[\w.+-]+[;,]|www\.|\.{0,2}\/|#|[a-z]:[\\/]|\\\\|(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:[/?#]|$))|\.[a-z][a-z0-9]+(?:[/?#]|$)/i;
+
+// A formula between dollar signs, $...$ or $$...$$ on one line. It has a backslash command in
+// it, so that prices ($5 and $6) are not taken for one.
+const DOLLAR_FORMULA = /\$\$?(?=[^\s$])((?:[^$\n\\]|\\(?![a-zA-Z]))*\\[a-zA-Z][^$\n]*?)(?<=[^\s$])\$\$?/g;
+const DOLLAR_FORMULA_HERE = new RegExp(DOLLAR_FORMULA.source, 'y');
+
+// What windowsPaths reads a text for: a Windows drive path (C:\...) or network path
+// (\\server\...) up to the first space, the mark that opens a formula (\( or \[), or a dollar
+// sign that could open one.
+const PATH_OR_FORMULA = /(?<![\w\\])(?:[A-Za-z]:|\\\\[^\\\s]+)(?:\\[^\\\s]*)+|(?<!\\)\\([([])|\$\$?(?=[^\s$])/g;
+const FORMULA_MARK = { '(': /(?<!\\)\\\(/g, ')': /(?<!\\)\\\)/g, '[': /(?<!\\)\\\[/g, ']': /(?<!\\)\\\]/g };
+const NETWORK_PATH = /(?<![\w\\])\\\\[^\\\s]+\\/;
+// Where a drive path starts, and the same right after the first sign of a $...$ span.
+const DRIVE_PATH = /(?<![\w\\])[A-Za-z]:\\/;
+const DRIVE_PATH_FIRST = /^\$\$?[A-Za-z]:\\/;
+
+// The Windows paths in a text, found from left to right in one pass. Whichever starts first
+// is taken whole:
+// - a path, up to its first space: the bracket in C:\Music\[Live] opens no formula, and
+//   x:\(a+b\) is read as a path too;
+// - a formula between its two marks on one line, \( \), \[ \] or $ $: the f:\mathbb{R} in
+//   \(f:\mathbb{R}\to\mathbb{R}\) is no drive, and the closing mark no part of a path.
+// An opening mark has its closing mark only when no other opening mark of its kind comes
+// first: in '\(a+b is in C:\scans\(1).pdf, and \(c\)' the first mark has none, and the path is
+// kept. Two dollar signs are not read as a formula where the second belongs to a path: with a
+// network path between them ($5 for \\srv\C$), or with a letter, a digit, a _ or a backslash
+// right after the second ($C:\Users\$Recycle.Bin). Nor with a drive path between them, as in
+// '$5, see C:\Tools\price.txt, or 50 US$': those are two prices around a file, in Chinese
+// often with no space anywhere on the line, and read as a formula both would lose their
+// dollar signs. The one exception is a letter and a colon right after the first sign, as in
+// $f:\mathbb{R}$, unless that sign ends a price (5$C:\Temp\a.log). So '$g\circ f:\mathbb{R}$'
+// is left as it was written, dollar signs included. The second sign of two that are no
+// formula is not read as the first of a new pair: the dollar rule reads the same two as one
+// match and goes on after it, so it does not do that either.
+function windowsPaths(text) {
+  const paths = [], seen = { '(': -1, ')': -1, '[': -1, ']': -1, '\n': -1 };
+  // Where the line ends, or where the next formula mark of one kind stands, at or after
+  // `from`. What was found is remembered until the reading has passed it, so that a long line
+  // of marks is not read again from each of them.
+  const next = (what, from) => {
+    if (seen[what] < from) {
+      let at;
+      if (what === '\n') at = text.indexOf('\n', from);
+      else { FORMULA_MARK[what].lastIndex = from; at = FORMULA_MARK[what].exec(text)?.index ?? -1; }
+      seen[what] = at === -1 ? Infinity : at;
+    }
+    return seen[what];
+  };
+  let closed = 0;                                                          // where a $...$ span that is no formula ends
+  PATH_OR_FORMULA.lastIndex = 0;
+  for (let m; (m = PATH_OR_FORMULA.exec(text));) {
+    const from = m.index + m[0].length;
+    if (m[1]) {                                                            // \( or \[
+      const end = next(m[1] === '(' ? ')' : ']', from);
+      if (end < next('\n', from) && end < next(m[1], from)) PATH_OR_FORMULA.lastIndex = end + 2;
+    } else if (m[0][0] === '$') {
+      if (m.index < closed) continue;                                      // its closing sign opens no span of its own
+      DOLLAR_FORMULA_HERE.lastIndex = m.index;
+      const formula = DOLLAR_FORMULA_HERE.exec(text)?.[0];
+      if (!formula) continue;
+      const end = m.index + formula.length;
+      const opens = DRIVE_PATH_FIRST.test(formula) && !/\w/.test(text[m.index - 1] ?? '');
+      if (!/[\w\\]/.test(text[end] ?? '') && !NETWORK_PATH.test(formula) && (opens || !DRIVE_PATH.test(formula))) PATH_OR_FORMULA.lastIndex = end;
+      else closed = end;
+    } else paths.push(m);
+  }
+  return paths;
+}
+
+// A replace callback that leaves a match alone where it touches such a path. A new one is made
+// for each replace, so the paths are looked for once, in the text that replace works on, and
+// only when the rule found something at all.
+function besidePaths(tidy) {
+  let paths, i = 0;
+  return (...args) => {
+    const match = args[0], at = args[args.length - 2], text = args[args.length - 1];
+    paths ??= windowsPaths(text);
+    while (i < paths.length && paths[i].index + paths[i][0].length <= at) i++;
+    return i < paths.length && paths[i].index < at + match.length ? match : tidy(...args);
+  };
+}
+
+// \frac{a}{b} written as a/b, without changing its value: once the fraction bar is gone,
+// \frac{6}{2+1} must read 6/(2+1), not 6/2+1. A part gets brackets unless it cannot be misread:
+// - a top part can stay bare when it is one number or name, a number times a name, with a
+//   minus in front or a simple power after (1/2, -1/2, 3.5/2, 2x/3, x^2/y, \pi/2), or one whole
+//   bracket such as sqrt(2)/2. A sum, a difference, another fraction or a space gets brackets:
+//   (2+4)/2, (a/b)/c, (2 x 3)/4.
+// - a bottom part can stay bare only when it is one number, one letter or one named symbol
+//   (1/2, x/y, 1/\pi), or one whole bracket with at most a function name in front (1/sqrt(2));
+//   everything else gets brackets: 1/(2x), a/(b/c), 1/(x^2), 1/(n(n+1)).
+// - dy/dx, d/dx and du/dt stay bare: the one case where two letters below are not bracketed,
+//   because that is how everybody writes a rate of change and nobody reads it as d times x.
+//   Only d alone or with one letter over d with one letter; d^2y/dx^2 keeps its brackets.
+// A fraction right after a division sign (/, ÷ or \div) is divided by as a whole: 3/\frac{1}{2}
+// is 3/(1/2), since 3/1/2 reads from left to right as 1.5, not 6. Before a division, a times
+// sign, a plus or a minus a bare fraction needs nothing: reading from left to right already
+// takes 1/2/3 as (1/2)/3 and 1/2 x 3 as (1/2) x 3, and a plus or a minus comes after both.
+// A fraction inside another comes out first (its braces stop the outer one matching), so the
+// outer one then sees a part with a slash and brackets it. A part that still holds braces
+// (\frac{x^{2}}{y}) is not matched and stays as it is.
+const fracTop = /^-?(?=[\d\\a-zA-Z])(?:\d+(?:\.\d+)?)?(?:[a-zA-Z]+|\\[a-zA-Z]+)?(?:\^(?:\d+|[a-zA-Z]))?$/;
+const fracBottom = /^(?:\d+(?:\.\d+)?|[a-zA-Z]|\\[a-zA-Z]+)$/;
+
+/** True when the whole text is one bracket, perhaps with a name in front: sqrt(2), (a+b), but not
+ *  (a)(b). With functionsOnly, the name must be a function's (sqrt(2), not n(n+1)): under the bar,
+ *  1/n(n+1) would read as (1/n)(n+1). */
+function oneBracket(text, functionsOnly = false) {
+  const open = (functionsOnly ? /^(?:sqrt|sin|cos|tan|log|ln|exp)?\(/ : /^-?[a-zA-Z]*\(/).exec(text);
+  if (!open) return false;
+  let depth = 0;
+  for (let i = open[0].length - 1; i < text.length; i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')' && --depth === 0) return i === text.length - 1;
+  }
+  return false;
+}
+
+function plainFraction(whole, top, bottom, offset, text) {
+  top = top.trim(); bottom = bottom.trim();
+  const rateOfChange = /^d[a-zA-Z]?$/.test(top) && /^d[a-zA-Z]$/.test(bottom);
+  const fraction = `${fracTop.test(top) || oneBracket(top) ? top : `(${top})`}/${
+    rateOfChange || fracBottom.test(bottom) || oneBracket(bottom, true) ? bottom : `(${bottom})`}`;
+  // (looked for only in the few characters before the fraction and the blanks between: a search
+  // through everything before it, for every fraction, took seconds on a long run of fractions)
+  let before = offset;
+  while (before > 0 && /\s/.test(text[before - 1])) before--;
+  if (/(?:[/÷]|(?<!\\)\\div)$/.test(text.slice(Math.max(0, before - 5), before))) return `(${fraction})`;
+  // What stands right next to it would otherwise be glued on: 2\frac{1}{2} is not 21/2, and
+  // \frac{1}{2}x is not 1/2x. Braces around it are only grouping, and \cdot and the like
+  // already stand between.
+  const end = offset + whole.length;
+  const touchesBefore = /[\w)\]}^]/.test(text[offset - 1] ?? '') &&
+    !/\\(?:times|cdot|approx|leq?|geq?)$/.test(text.slice(Math.max(0, offset - 8), offset));
+  const touchesAfter = /[\w([{^]/.test(text[end] ?? '') || /^\\(?:frac|sqrt|pi)(?![a-zA-Z])/.test(text.slice(end, end + 6));
+  if (!touchesBefore && !touchesAfter) return fraction;
+  // A whole number right before a number over a number is a mixed number: 2 1/2. Not when the
+  // digits belong to something else: a power (10^2), a decimal (1.5) or another fraction.
+  let start = offset;
+  while (/\d/.test(text[start - 1] ?? '')) start--;
+  if (start < offset && !/[\w.^/]/.test(text[start - 1] ?? '') && /^\d+$/.test(top) && /^\d+$/.test(bottom)) {
+    return ` ${fraction}${touchesAfter ? ' ' : ''}`;
+  }
+  return `(${fraction})`;
 }
 
 /** A note for the end of a question in Chinese, sent to the model only (never shown or kept).
  *  The general rule in the instruction ("answer in the language of the question") is not enough
  *  for small models once a conversation has run in English: Gemma 3 1B answered Mandarin
  *  questions in English, and a note in the instruction did not change that; this note did.
- *  The other direction needed nothing. script: 'simplified' or 'traditional'. */
+ *  The other direction needed nothing, so an English or Japanese question that only names a
+ *  Chinese word gets no note (see isChinese). script: 'simplified' or 'traditional'. */
 export function languageNote(question, script = 'simplified') {
-  if (!/[㐀-鿿]/.test(question || '')) return '';
-  return script === 'traditional' ? '（請用中文回答）' : '（请用中文回答）';
+  if (!isChinese(question)) return '';
+  return script === 'traditional' ? '（請用繁體中文回答）' : '（请用中文回答）';
 }
 
-/** Turn a chat-completion message into the text to show: the answer without the thinking. */
-export function cleanReply(message) {
-  const { answer, thinking } = splitReply(message?.content, message?.reasoning_content || message?.reasoning);
+const replyParts = (message) => splitReply(message?.content, message?.reasoning_content || message?.reasoning);
+
+/** True when a chat-completion message holds no answer, only thinking or nothing at all.
+ *  cleanReply then shows a note instead, and that note must not go back to the model as
+ *  something it said. */
+export function noAnswer(message) {
+  return !replyParts(message).answer;
+}
+
+// Shown in place of an answer that did not come. They name what the wearer can change in
+// Settings on the computer (the boxes are only labelled in English there, so the Chinese notes
+// name them in English too), and come in Chinese when the question was asked in Chinese.
+// A box is named only where unticking it would have the model think less (see cleanReply);
+// otherwise the only thing that helps is another model.
+const NO_ANSWER = {
+  english: {
+    thought: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, turn off "Let the model think", or choose another model.)',
+    thoughtShown: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, turn off "Show the model\'s thinking" and "Let the model think", or choose another model.)',
+    thoughtModel: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, choose another model.)',
+    empty: '(The model gave no answer. Ask again.)',
+  },
+  simplified: {
+    thought: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Let the model think”，或换一个模型。）',
+    thoughtShown: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Show the model\'s thinking”和“Let the model think”，或换一个模型。）',
+    thoughtModel: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里换一个模型。）',
+    empty: '（模型没有回答，请再问一次。）',
+  },
+  traditional: {
+    thought: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Let the model think」，或換一個模型。）',
+    thoughtShown: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Show the model\'s thinking」和「Let the model think」，或換一個模型。）',
+    thoughtModel: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡換一個模型。）',
+    empty: '（模型沒有回答，請再問一次。）',
+  },
+};
+
+/** Turn a chat-completion message into the text to show: the answer without the thinking.
+ *  question and script ('simplified' or 'traditional') choose the language of the note shown
+ *  when no answer came. untick says which box in Settings made the model think, when unticking
+ *  it would have this model think less: 'think' ("Let the model think"), 'shown' ("Show the
+ *  model's thinking", which ticks the other one too), or '' (none would help: a cloud service,
+ *  Work IQ, a model that always thinks, or the boxes are already off). */
+export function cleanReply(message, { question = '', script = 'simplified', untick = '' } = {}) {
+  const { answer, thinking } = replyParts(message);
   if (answer) return answer;
-  return thinking
-    ? '(The model used up its answer length while thinking. Ask again, or raise MAX_TOKENS.)'
-    : '(empty reply)';
+  const notes = NO_ANSWER[isChinese(question) ? (script === 'traditional' ? 'traditional' : 'simplified') : 'english'];
+  if (!thinking) return notes.empty;
+  return untick === 'think' ? notes.thought : untick === 'shown' ? notes.thoughtShown : notes.thoughtModel;
 }
 
 /** Read a streamed chat completion (server-sent events) and report progress.
@@ -249,14 +704,31 @@ export function cleanReply(message) {
  *  called as text arrives. Resolves to a message object like a non-streamed reply. */
 export async function readChatStream(body, onProgress) {
   const decoder = new TextDecoder();
-  let buffer = '', content = '', reasoning = '';
+  let buffer = '', content = '', reasoning = '', finish = '', errorNext = false;
   const calls = [];                          // tool requests, which arrive in pieces: [{ id, name, arguments }]
+  // An error the server sends in place of the rest of the reply: thrown, so that half an
+  // answer is not shown as if it were the whole of it. said is the server's own words.
+  const failed = (said) => {
+    const msg = String(said || 'an error').replace(/\s+/g, ' ').trim();
+    return Object.assign(new Error(msg), { said: msg });
+  };
   const line = (l) => {
+    if (/^event:\s*error\s*$/.test(l)) { errorNext = true; return; }
     if (!l.startsWith('data:')) return;
     const data = l.slice(5).trim();
     if (!data || data === '[DONE]') return;
-    let delta;
-    try { delta = JSON.parse(data).choices?.[0]?.delta; } catch { return; }
+    let parsed;
+    try { parsed = JSON.parse(data); } catch {
+      if (errorNext) throw failed(data);
+      return;
+    }
+    const error = parsed?.error;
+    if (errorNext || (!parsed?.choices && error)) {
+      throw failed(typeof error === 'string' ? error : error?.message ?? parsed?.message ?? data);
+    }
+    // "length": the reply was cut off by the length limit. It can come on a chunk with no text.
+    finish = parsed?.choices?.[0]?.finish_reason || finish;
+    const delta = parsed?.choices?.[0]?.delta;
     if (!delta) return;
     for (const piece of Array.isArray(delta.tool_calls) ? delta.tool_calls : []) {
       const call = calls[piece.index ?? 0] ??= { id: '', name: '', arguments: '' };
@@ -277,13 +749,13 @@ export async function readChatStream(body, onProgress) {
   }
   line(buffer.trimEnd());
   const asked = calls.filter((c) => c?.name);
-  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}) };
+  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}) };
 }
 
 /** This PC's addresses on its networks, with the name of each connection. */
 export function lanInterfaces() {
   return Object.entries(os.networkInterfaces()).flatMap(([name, list]) => (list ?? [])
-    .filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address })));
+    .filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address, netmask: a.netmask })));
 }
 export const lanAddresses = () => lanInterfaces().map((a) => a.address);
 
@@ -307,11 +779,41 @@ export function phoneAddresses(all, preferred) {
   return preferred && list.includes(preferred) ? [preferred, ...list.filter((a) => a !== preferred)] : list;
 }
 
-/** True for an address on a private VPN such as Tailscale (100.64.0.0/10) or a
- *  connection whose name says so. Such an address works from anywhere the VPN is on. */
+/** True for a connection whose name says it is a private VPN such as Tailscale
+ *  (tailscale0, utunN on a Mac, "Tailscale" on Windows), ZeroTier or WireGuard. Such an
+ *  address works from anywhere the VPN is on. The name decides, not the address: some
+ *  hotspots and guest networks hand out Tailscale's 100.64.0.0/10 range on plain Wi-Fi,
+ *  and that is not encrypted. */
 export function isVpnAddress(address, name = '') {
-  const [x, y] = String(address).split('.').map(Number);
-  return (x === 100 && y >= 64 && y <= 127) || /tailscale|zerotier|wireguard|^(wg|tun|utun|zt)\d*/i.test(name);
+  return /tailscale|zerotier|wireguard|^(wg|tun|utun|zt)\d*/i.test(name);
+}
+
+/** An IPv4 address as a number, or null for anything else. */
+function ipv4Number(address) {
+  return net.isIPv4(address) ? address.split('.').reduce((n, part) => n * 256 + Number(part), 0) : null;
+}
+/** True when both IPv4 addresses lie in the same network, given that network's netmask. */
+function sameNetwork(a, b, netmask) {
+  const [x, y, m] = [a, b, netmask].map(ipv4Number);
+  return x !== null && y !== null && m !== null && ((x & m) >>> 0) === ((y & m) >>> 0);
+}
+const inTailscaleRange = (address) => sameNetwork(address, '100.64.0.0', '255.192.0.0');
+
+/** True when a request came to this PC through a private VPN, so it was encrypted on the
+ *  way. The address it was sent to (local) is not enough: a Mac or Linux computer also
+ *  accepts packets for its VPN address through its Wi-Fi card, so a device on the same
+ *  Wi-Fi could reach it unencrypted. The sender (remote) must not be on one of this PC's
+ *  ordinary networks either, and for Tailscale it must be a Tailscale address itself. */
+export function cameOverVpn({ local, remote, interfaces }) {
+  const plain = (a) => String(a || '').replace(/^::ffff:/i, '');
+  const [here, there] = [plain(local), plain(remote)];
+  const via = interfaces.find((a) => a.address === here);
+  if (!via || !isVpnAddress(via.address, via.name) || !net.isIPv4(there)) return false;
+  // A sender inside the VPN's own network, where that network is narrower than an ordinary
+  // one it overlaps, is answered through the VPN, so it is not a Wi-Fi sender.
+  const narrower = (a) => sameNetwork(via.address, there, via.netmask) && ipv4Number(via.netmask) > ipv4Number(a.netmask);
+  if (interfaces.some((a) => !isVpnAddress(a.address, a.name) && sameNetwork(a.address, there, a.netmask) && !narrower(a))) return false;
+  return inTailscaleRange(here) ? inTailscaleRange(there) : true;
 }
 
 /** The ways the phone can reach this PC, best first. Each has a label for the start page,
@@ -333,6 +835,26 @@ export async function phoneTargets({ port, token, remoteUrl = '' }) {
     });
   }
   return out;
+}
+
+/** Whether a HOST setting makes CanUEven listen to this computer only: a loopback address
+ *  (brackets allowed, as in [::1]) or the name localhost. Then no phone reaches it over Wi-Fi. */
+export function isLocalOnlyHost(host) {
+  const h = String(host || '');
+  return isLoopbackAddress(h.replace(/^\[|\]$/g, '')) || h.toLowerCase() === 'localhost';
+}
+
+/** Listening to this computer only, just the address away from the Wi-Fi is left: a program on
+ *  this computer that serves it (such as "tailscale serve") still reaches the bridge. */
+export function onlyFromAnywhere(list, localOnly) {
+  return localOnly ? list.filter((t) => t.kind === 'remote') : list;
+}
+
+/** With Work IQ on, answers can hold company information, so the bridge answers another device
+ *  only over an encrypted connection: the VPN, or an https address. The other ways are left out,
+ *  so no one is handed a code the bridge would then refuse. */
+export function onlyEncrypted(list, workIqOn) {
+  return workIqOn ? list.filter((t) => t.kind === 'vpn' || (t.kind === 'remote' && t.url.startsWith('https://'))) : list;
 }
 
 // ---- QR code --------------------------------------------------------------------------
@@ -377,4 +899,19 @@ export function qrTerminal(text, { color = true } = {}) {
     lines.push(on + line + off);
   }
   return lines.join('\n');
+}
+
+/** Opens an address in the computer's web browser, only for a person at a terminal window and
+ *  unless OPEN_BROWSER=0. Says whether it tried; with no browser to open, the caller prints the address. */
+export function openInBrowser(url, env = process.env) {
+  if (env.OPEN_BROWSER === '0' || !process.stdout.isTTY) return false;
+  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  try {
+    // The browser gets the environment without CanUEven's keys, like every program it starts.
+    const p = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true, env: withoutSecrets(process.env) });
+    p.on('error', () => {});                                              // no browser to open: the address is printed
+    p.unref();
+  } catch { /* same */ }
+  return true;
 }

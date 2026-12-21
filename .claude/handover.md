@@ -3,6 +3,16 @@
 Written on 2026-12-17 by the session that published version 0.5.0. The audit below is
 done; no fix has been made yet. Delete this file when the setup is finished.
 
+Changed since, on 2026-12-18, because the owner asked for it in a session: GitHub now
+runs the checks for every pull request and every push to the default branch, on Linux,
+Windows and macOS (`.github/workflows/checks.yml`; row 8 and gap 3 below). It runs
+`npm ci` and `npm test`, not a `check.sh`, which still does not exist. The checks are
+441 now and take about a minute, not 192 in 8 seconds. Pull request 1 is open, and the
+owner set a review routine with Codex, which is in `CLAUDE.md`. Under it Claude Code
+pushes to the development branch; everything else under "Leave to the owner" below
+stays with the owner. Still open: the check script, the Stop hook, the deny rules,
+CODEOWNERS, `REVIEW.md`, and rules on the default branch, which are the owner's to set.
+
 ## What the owner asked for
 
 To hand a big task to a cloud session, leave it running, and trust the pull request that
@@ -48,8 +58,9 @@ How the owner wants the work done:
 
 The three riskiest gaps, in the order to fix them:
 
-1. The default branch is the release channel and nothing guards it. It is
-   `claude/modest-clarke-qdslbb`, the branch a session pushed to directly; it has no
+1. The default branch is the release channel and nothing guards it. It is `main`,
+   called `claude/modest-clarke-qdslbb` until 2026-12-21, the branch a session pushed
+   to directly; it has no
    protection, no ruleset, and no pull request has ever been opened on the repository.
 2. A session should run in a cloud environment made for this repository, with limited
    network and no keys from other work. Done on 2026-12-18: see "The cloud environment".

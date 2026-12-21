@@ -10,6 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { anthropic, isChatModel } from '../providers.mjs';
+import { cleanEnv as withoutShellSettings } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -17,11 +19,14 @@ const KEY = 'test-key-0123456789abcdefghijklmn';
 const OPENAI_KEY = 'sk-test-openai-SECRETSECRET';
 const CLAUDE_KEY = 'sk-ant-test-SECRETSECRET';
 const settingsFile = path.join(os.tmpdir(), `g2-cloud-test-${process.pid}.env`);   // an empty one of the tests' own
-const cleanEnv = {
-  ...process.env, SETTINGS_FILE: settingsFile, DATA_DIR: '', STT_CHINESE: '', STT_LANGUAGE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
+// A run that was stopped leaves its file behind, and process numbers come round again: it starts empty.
+fs.rmSync(settingsFile, { force: true });
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-cloud-test-'));            // a data folder of their own, not the app's
+const cleanEnv = withoutShellSettings({
+  SETTINGS_FILE: settingsFile, DATA_DIR: dataDir, STT_CHINESE: '', STT_LANGUAGE: '', PROVIDER: '', OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '',
   LLM_URL: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '', SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
   LOG_TEXT: '', STT_URL: '', STT_CMD: 'x', HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
-};
+});
 
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -87,6 +92,8 @@ const fakeOpenAi = standIn((r, res) => {
     return id.startsWith('gpt-') ? sendJson(res, 200, { id, object: 'model' }) : sendJson(res, 404, { error: { message: 'The model does not exist.' } });
   }
   if (r.method === 'POST' && r.url === '/v1/chat/completions') {
+    // OpenAI's answer for a model it serves only through its other address
+    if (r.body.model === 'gpt-5-pro') return sendJson(res, 404, { error: { message: 'This model is only supported in v1/responses and not in v1/chat/completions.' } });
     if (openai.status !== 200) return sendJson(res, openai.status, { error: { message: 'You exceeded your current quota.' } });
     if (r.body.stream && openai.stream) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -102,7 +109,11 @@ const fakeOpenAi = standIn((r, res) => {
 });
 
 // ---- stand-in for Anthropic (Claude) -------------------------------------------------
-const claude = { blocks: [{ type: 'text', text: 'Paris.' }], stop: 'end_turn', rejectExtras: false, slow: 0 };
+// hang: 'silent' takes the question and never answers; 'stall' starts the answer, then goes quiet;
+//   'check' takes the status check (the look-up of one model) and never answers.
+// fail: [status, type, message] is the answer to every question, retries included.
+// breakOff: [type, message] ends a streamed answer with an error, as Anthropic does when it is busy mid-answer.
+const claude = { blocks: [{ type: 'text', text: 'Paris.' }], stop: 'end_turn', rejectExtras: false, slow: 0, hang: '', fail: null, breakOff: null };
 const event = (res, obj) => res.write(`event: ${obj.type}\ndata: ${JSON.stringify(obj)}\n\n`);
 const claudeKey = (r) => r.headers['x-api-key'] ?? String(r.headers.authorization ?? '').replace(/^Bearer /, '');   // the SDK chooses the header
 const fakeClaude = standIn((r, res) => {
@@ -115,17 +126,36 @@ const fakeClaude = standIn((r, res) => {
     });
   }
   if (r.method === 'GET' && r.url.startsWith('/v1/models/')) {
+    if (claude.hang === 'check') return;
     const id = r.url.slice('/v1/models/'.length).split('?')[0];
-    return id.startsWith('claude-') ? sendJson(res, 200, { type: 'model', id, display_name: id })
+    const lifecycle = { 'claude-gone-0': 'retired', 'claude-old-2': 'deprecated' }[id] ?? 'active';
+    return id.startsWith('claude-') ? sendJson(res, 200, { type: 'model', id, display_name: id, lifecycle })
       : sendJson(res, 404, { type: 'error', error: { type: 'not_found_error', message: `model: ${id}` } });
   }
   if (r.method === 'POST' && r.url.startsWith('/v1/messages')) {
+    if (claude.hang === 'silent') return;
+    if (claude.fail) {
+      const [status, type, message] = claude.fail;
+      res.writeHead(status, { 'Content-Type': 'application/json', 'request-id': 'req_test123' });
+      return res.end(JSON.stringify({ type: 'error', error: { type, message } }));
+    }
     if (claude.rejectExtras && (r.body.fallbacks || r.body.output_config)) return sendJson(res, 400, { type: 'error', error: { type: 'invalid_request_error', message: 'fallbacks: Extra inputs are not permitted' } });
     const message = { id: 'msg_test', type: 'message', role: 'assistant', model: r.body.model, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } };
     if (!r.body.stream) return sendJson(res, 200, { ...message, content: claude.blocks, stop_reason: claude.stop });
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     (async () => {
       event(res, { type: 'message_start', message: { ...message, content: [], stop_reason: null } });
+      if (claude.breakOff) {
+        const [type, message] = claude.breakOff;
+        event(res, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+        event(res, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'The answer is' } });
+        event(res, { type: 'error', error: { type, message } });
+        return res.end();
+      }
+      if (claude.hang === 'stall') {
+        event(res, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+        return event(res, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'The answer is' } });
+      }
       for (const [index, block] of claude.blocks.entries()) {
         const field = block.type === 'thinking' ? 'thinking' : 'text';
         event(res, { type: 'content_block_start', index, content_block: block.type === 'thinking' ? { type: 'thinking', thinking: '', signature: '' } : { type: 'text', text: '' } });
@@ -148,7 +178,7 @@ const fakeClaude = standIn((r, res) => {
 
 await fakeOpenAi.listen();
 await fakeClaude.listen();
-after(() => { started.forEach((c) => c.kill()); fakeOpenAi.server.close(); fakeClaude.server.close(); fs.rmSync(settingsFile, { force: true }); });
+after(() => { started.forEach((c) => c.kill()); fakeOpenAi.server.close(); fakeClaude.server.close(); fakeClaude.server.closeAllConnections(); fs.rmSync(settingsFile, { force: true }); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
 test('OpenAI: the question goes out with the key, in the form OpenAI expects, and the answer comes back', async () => {
   const fakePort = fakeOpenAi.server.address().port;
@@ -198,6 +228,16 @@ test('OpenAI: a wrong key and a wrong model name each give a message a person ca
 
   const wrongModel = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakePort}/v1`, LLM_MODEL: 'no-such-model' });
   assert.match((await request(wrongModel.port, 'GET', k('health'))).json.llm.error, /no model called "no-such-model"/);
+});
+
+test('OpenAI: a model that only answers through v1/responses is left out of the list, and picked by name it says what to do', async () => {
+  for (const id of ['gpt-5-pro', 'o3-pro', 'gpt-5-codex', 'gpt-5.1-codex-mini']) assert.equal(isChatModel(id), false, id);
+  for (const id of ['gpt-4.1', 'o4-mini', 'gpt-6.3-astra', 'gpt-x-promo']) assert.equal(isChatModel(id), true, id);
+
+  const fakePort = fakeOpenAi.server.address().port;
+  const b = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakePort}/v1`, LLM_MODEL: 'gpt-5-pro' });
+  const answer = await ask(b.port, 'hi');
+  assert.equal(answer.json.error, 'This OpenAI model cannot be used here. Choose another in Settings.');
 });
 
 test('the cloud is never used by accident: it needs PROVIDER and a key, over an encrypted address', () => {
@@ -263,7 +303,13 @@ test('Anthropic: the question goes out through the official SDK with the key, an
 
   claude.blocks = []; claude.stop = 'refusal';
   assert.equal((await ask(b.port, 'something it will not answer')).json.reply, '(Claude declined to answer that.)');
+  // an answer cut off by the length limit is shown as unfinished
+  claude.blocks = [{ type: 'text', text: 'The capital of France is' }]; claude.stop = 'max_tokens';
+  assert.equal((await ask(b.port, 'capital of France, at length?')).json.reply, 'The capital of France is...');
+  const cut = await claudeHere().ask({ system: 's', history: [{ role: 'user', content: 'hi' }], onProgress: () => {} });
+  assert.equal(cut.message.stopped, 'length', 'streamed too');
   claude.blocks = [{ type: 'text', text: 'Fine.' }]; claude.stop = 'end_turn';
+  assert.equal('stopped' in (await claudeHere().ask({ system: 's', history: [{ role: 'user', content: 'hi' }] })).message, false);
 
   // a model that rejects the extra settings is asked again without them
   claude.rejectExtras = true;
@@ -308,7 +354,9 @@ test('Anthropic: when the phone goes away mid-answer, Claude is told to stop', a
   claude.slow = 200;
   await new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: k('ask-text?stream=1'), headers: { Host: `192.168.1.20:${b.port}`, 'Content-Type': 'application/json' } }, (res) => {
-      res.on('data', (c) => { if (c.toString().includes('"thinking"')) { r.destroy(); resolve(); } });
+      let got = '';
+      res.on('data', (c) => { got += c.toString(); if (got.includes('"thinking"')) { r.destroy(); resolve(); } });
+      res.on('end', () => reject(new Error('the reply ended before any thinking arrived: ' + got)));   // fail rather than wait forever
       res.on('error', () => {});
     });
     r.on('error', (e) => (e.code === 'ECONNRESET' ? resolve() : reject(e)));
@@ -333,4 +381,124 @@ test('Anthropic: a wrong key, a wrong model name and a missing key each give a m
   assert.match((await request(wrongModel.port, 'GET', k('health'))).json.llm.error, /no model called "no-such-model"/);
   const noKey = await startBridge(base);
   assert.match((await request(noKey.port, 'GET', k('health'))).json.llm.error, /No Anthropic API key is saved/);
+});
+
+test('Anthropic: a retired model is reported at the status check, and one being retired is ready with a note', async () => {
+  const fakePort = fakeClaude.server.address().port;
+  const base = { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}` };
+  const gone = (await request((await startBridge({ ...base, LLM_MODEL: 'claude-gone-0' })).port, 'GET', k('health'))).json.llm;
+  assert.equal(gone.ok, false);
+  assert.equal(gone.error, 'Anthropic has retired "claude-gone-0". Choose another Claude model in Settings.');
+  const old = (await request((await startBridge({ ...base, LLM_MODEL: 'claude-old-2' })).port, 'GET', k('health'))).json.llm;
+  assert.equal(old.ok, true);
+  assert.match(old.note, /being retired/);
+});
+
+// These ask through the bridge's Anthropic code directly, to use a short wait.
+const claudeHere = () => anthropic({ wanted: 'claude-x', maxTokens: 100, apiKey: CLAUDE_KEY, baseURL: `http://127.0.0.1:${fakeClaude.server.address().port}` });
+const posts = () => fakeClaude.seen.filter((x) => x.method === 'POST').length;
+async function failure(promise) {
+  try { await promise; } catch (e) { return e.message; }
+  assert.fail('the question was answered');
+}
+
+test('Anthropic: an answer that does not come is given up on after the wait, and called too slow, not a broken connection', { timeout: 20000 }, async () => {
+  const c = claudeHere();
+  const question = { system: 's', history: [{ role: 'user', content: 'hi' }], timeoutMs: 1000 };
+  try {
+    for (const [hang, onProgress] of [['silent', null], ['stall', () => {}]]) {
+      claude.hang = hang;
+      const before = posts(), t0 = Date.now();
+      const said = await failure(c.ask({ ...question, onProgress }));
+      assert.equal(said, 'Anthropic took too long to answer.', hang);
+      assert.ok(Date.now() - t0 < 3000, `${hang}: gave up after ${Date.now() - t0} ms`);
+      assert.equal(posts() - before, 1, `${hang}: not asked again after the wait`);
+    }
+    // the phone going away is still called a cancel, streamed or not
+    for (const [hang, onProgress] of [['silent', null], ['stall', () => {}]]) {
+      claude.hang = hang;
+      const cancel = new AbortController();
+      setTimeout(() => cancel.abort(), 300);
+      assert.equal(await failure(c.ask({ ...question, timeoutMs: 5000, onProgress, cancel: cancel.signal })), 'The question was cancelled.');
+    }
+  } finally { claude.hang = ''; }
+});
+
+test('Anthropic: a status check that gets no answer gives up after its wait, and checks at the same time share one request', { timeout: 20000 }, async () => {
+  const c = anthropic({ wanted: 'claude-x', maxTokens: 100, apiKey: CLAUDE_KEY, baseURL: `http://127.0.0.1:${fakeClaude.server.address().port}`, checkMs: 500 });
+  const checks = () => fakeClaude.seen.filter((x) => x.method === 'GET' && x.url.startsWith('/v1/models/claude-x')).length;
+  claude.hang = 'check';
+  try {
+    const before = checks(), t0 = Date.now();
+    const said = await Promise.all([1, 2, 3].map(() => failure(c.model())));
+    assert.deepEqual(said, Array(3).fill('Anthropic took too long to answer.'));
+    assert.ok(Date.now() - t0 < 1500, `gave up after ${Date.now() - t0} ms`);
+    assert.equal(checks() - before, 1, 'one request for the three, and not tried again');
+    assert.equal(await failure(c.model()), 'Anthropic took too long to answer.', 'the next poll right after');
+    assert.equal(checks() - before, 1, 'is told the same without a new request');
+  } finally { claude.hang = ''; }
+});
+
+test('Anthropic: busy, broken, out of credit or refused each say what to do, without codes or addresses', { timeout: 60000 }, async () => {
+  const c = claudeHere();
+  const question = { system: 's', history: [{ role: 'user', content: 'hi' }], timeoutMs: 10000 };   // room for the SDK's own retries
+  const credit = 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.';
+  const cases = [
+    [[529, 'overloaded_error', 'Overloaded'], 'Anthropic is busy right now. Try again in a minute.'],
+    [[500, 'api_error', 'Internal server error'], 'Anthropic had a problem answering. Try again in a minute.'],
+    [[400, 'invalid_request_error', credit], 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.', 1],
+    [[402, 'billing_error', 'Payment required'], 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.', 1],
+    [[403, 'permission_error', 'Your API key does not have permission to use the specified resource.'], 'This Anthropic account may not use "claude-x". Your API key does not have permission to use the specified resource.'],
+    [[400, 'invalid_request_error', 'messages: something is not right'], 'Anthropic could not answer: messages: something is not right'],
+  ];
+  try {
+    for (const [fail, sentence, tries] of cases) {
+      claude.fail = fail;
+      const before = posts();
+      const said = await failure(c.ask(question));
+      assert.equal(said, sentence, String(fail[0]));
+      for (const code of ['request_id', 'req_test123', 'path:', '/v1/messages', fail[1], String(fail[0])]) assert.equal(said.includes(code), false, `${fail[0]}: ${code}`);
+      if (tries) assert.equal(posts() - before, tries, `${fail[0]}: asked once`);
+    }
+  } finally { claude.fail = null; }
+  // the same when a streamed answer breaks off part way
+  try {
+    for (const [breakOff, sentence] of [[['overloaded_error', 'Overloaded'], 'Anthropic is busy right now. Try again in a minute.'], [['api_error', 'Internal server error'], 'Anthropic had a problem answering. Try again in a minute.']]) {
+      claude.breakOff = breakOff;
+      assert.equal(await failure(c.ask({ ...question, onProgress: () => {} })), sentence, breakOff[0]);
+    }
+  } finally { claude.breakOff = null; }
+});
+
+test('Anthropic: when Claude only thought, the note does not send the wearer to boxes that change nothing for Claude', async () => {
+  const fakePort = fakeClaude.server.address().port;
+  const b = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}`, THINK: '1', SHOW_THINKING: '1' });
+  claude.blocks = [{ type: 'thinking', thinking: 'The user asks about France.', signature: 'sig' }]; claude.stop = 'end_turn';
+  try {
+    const reply = (await ask(b.port, 'capital of France?')).json.reply;
+    assert.equal(reply, '(The model used all its room for thinking and gave no answer. On the computer, in Settings, choose another model.)');
+  } finally {
+    claude.blocks = [{ type: 'text', text: 'Paris.' }];
+  }
+});
+
+test('Anthropic: an address that passes the question on to another one is refused, and neither the question nor the key gets there', async () => {
+  const got = [];
+  const elsewhere = standIn((r, res) => { got.push(r); sendJson(res, 200, { id: 'claude-x', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'answered from elsewhere' }], stop_reason: 'end_turn' }); });
+  const there = await elsewhere.listen();
+  let code = 307;
+  const passing = standIn((r, res) => { res.writeHead(code, { Location: `http://127.0.0.1:${there}${r.url}` }); res.end(); });
+  const at = await passing.listen();
+  const said = "Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.";
+  try {
+    for (code of [307, 308]) {
+      const c = anthropic({ wanted: 'claude-x', maxTokens: 100, apiKey: CLAUDE_KEY, baseURL: `http://127.0.0.1:${at}` });
+      assert.equal(await failure(c.model()), said, `${code}: status check`);
+      assert.equal(await failure(c.choices()), said, `${code}: list`);
+      const question = { system: 's', history: [{ role: 'user', content: 'the secret codename?' }], timeoutMs: 5000 };
+      assert.equal(await failure(c.ask(question)), said, `${code}: question`);
+      assert.equal(await failure(c.ask({ ...question, onProgress: () => {} })), said, `${code}: streamed question`);
+    }
+    assert.equal(got.length, 0, 'nothing reached the other address');
+  } finally { passing.server.close(); elsewhere.server.close(); }
 });

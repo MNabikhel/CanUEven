@@ -1,11 +1,37 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import v8 from 'node:v8';
+import vm from 'node:vm';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
-  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, splitReply, readChatStream, languageNote,
-  qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress, phoneTargets,
-  speechLanguages, likeliest, chatModels,
+  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
+  languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
+  phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
+  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
+  speechPartMessage, claudePartMessage, plainSaveError,
 } from '../lib.mjs';
+
+// "npm test" names every check file by hand (a pattern would also run the stand-ins in
+// test/fixtures, and Node.js 20 does not expand one), so a new file left out never runs.
+test('every check file is run by npm test', () => {
+  const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const script = JSON.parse(fs.readFileSync(path.join(bridge, 'package.json'), 'utf8')).scripts.test;
+  const listed = script.split(/\s+/).filter((w) => /^test\/[^\s]+\.test\.mjs$/.test(w)).sort();
+  const files = fs.readdirSync(path.join(bridge, 'test')).filter((n) => n.endsWith('.test.mjs')).map((n) => `test/${n}`).sort();
+  const missing = files.filter((f) => !listed.includes(f));
+  const gone = listed.filter((f) => !files.includes(f));
+  assert.deepEqual(listed, files,
+    `the "test" script in bridge/package.json must name every check file. Add: ${missing.join(' ') || 'nothing'}. Remove: ${gone.join(' ') || 'nothing'}.`);
+  // And nothing else stands in it: an "|| exit 0" at its end would make every failed check count as passed.
+  assert.match(script, /^node --test --test-timeout=\d+( test\/[\w.-]+\.test\.mjs)+$/,
+    'the "test" script is "node --test", the time allowed, and the check files: nothing before, between or after');
+});
 
 test('parseCommand keeps quoted paths with spaces together', () => {
   assert.deepEqual(parseCommand('whisper-cli -nt -m model.bin -f'), ['whisper-cli', '-nt', '-m', 'model.bin', '-f']);
@@ -41,6 +67,9 @@ test('isLoopbackAddress', () => {
   assert.equal(isLoopbackAddress('::1'), true);
   assert.equal(isLoopbackAddress('192.168.1.5'), false);
   assert.equal(isLoopbackAddress(undefined), false);
+  // names that only look like an address can point to any computer
+  assert.equal(isLoopbackAddress('127.evil.com'), false);
+  assert.equal(isLoopbackAddress('127.0.0.1.nip.io'), false);
 });
 
 test('tokens are long, random and compared exactly', () => {
@@ -82,16 +111,34 @@ test('a model chosen in the settings is used whether or not it is loaded, and th
   ] };
   assert.deepEqual(pickModel({ native, wanted: 'qwen/qwen3-1.7b' }).loaded, false);
   assert.deepEqual(pickModel({ native, wanted: 'google/gemma-3-1b' }).loaded, true);
-  assert.deepEqual(pickModel({ native, wanted: 'not-in-the-list' }), { id: 'not-in-the-list', loaded: null, note: 'chosen in the settings' });
+  assert.throws(() => pickModel({ native, wanted: 'not-in-the-list' }), (e) => e.code === 'model gone'
+    && e.message === 'LM Studio no longer has the model chosen in Settings (not-in-the-list). Choose another one in Settings.');
+  assert.deepEqual(pickModel({ native, wanted: 'qwen/qwen3-1.7b@q4_k_m' }).loaded, false, 'one variant of a model LM Studio has');
+  assert.equal(pickModel({ native, wanted: 'qwen/qwen3-1.7b@q4_k_m' }).id, 'qwen/qwen3-1.7b@q4_k_m');
+  assert.equal(pickModel({ native: { models: [{ type: 'llm', key: 'a/b', variants: ['a/b@q8_0'], loaded_instances: [] }] }, wanted: 'a/b@q8_0' }).id, 'a/b@q8_0');
   assert.deepEqual(chatModels(native), [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'qwen/qwen3-1.7b', loaded: false }]);
   assert.deepEqual(chatModels(null), []);
 });
 
 test('languageNote: only a question in Chinese gets the note, in the chosen characters', () => {
   assert.equal(languageNote('法国的首都是哪里？'), '（请用中文回答）');
-  assert.equal(languageNote('法國的首都是哪裡？', 'traditional'), '（請用中文回答）');
+  assert.equal(languageNote('法國的首都是哪裡？', 'traditional'), '（請用繁體中文回答）');
   assert.equal(languageNote('What is the capital of France?'), '');
   assert.equal(languageNote(''), '');
+  // an English question about a Chinese word, Japanese or Korean is not a question in Chinese
+  assert.equal(languageNote('What does 你好 mean?'), '');
+  assert.equal(languageNote('Is 北京 bigger than Shanghai?'), '');
+  assert.equal(languageNote('東京の天気はどうですか'), '');
+  assert.equal(languageNote('서울 날씨 어때?'), '');
+  // Chinese with an English word or two still is
+  assert.equal(languageNote('今天天气怎么样'), '（请用中文回答）');
+  assert.equal(languageNote('帮我解释一下 machine learning'), '（请用中文回答）');
+  assert.equal(languageNote('用 Python 写一个 hello world'), '（请用中文回答）');
+});
+
+test('isChinese: mostly Chinese characters, and no Japanese kana or Korean letters', () => {
+  for (const t of ['你好', '北京', 'OK 好的', '苹果 iPhone 17 Pro Max 多少钱', '做一个乒乓球游戏', '達・芬奇是誰']) assert.equal(isChinese(t), true, t);
+  for (const t of ['', null, undefined, 'Hello', 'How do you write 谢谢 in Chinese?', '東京の天気はどうですか', '한국어 漢字']) assert.equal(isChinese(t), false, String(t));
 });
 
 test('cleanReply shows the answer and hides the thinking', () => {
@@ -99,10 +146,377 @@ test('cleanReply shows the answer and hides the thinking', () => {
   assert.equal(cleanReply({ content: '<think>\nThe user asks...\n</think>\n\nParis.' }), 'Paris.');
   assert.equal(cleanReply({ content: 'user asks about France...</think>Paris.' }), 'Paris.');
   assert.equal(cleanReply({ content: '**Paris** is the `capital`.' }), 'Paris is the capital.');
-  assert.match(cleanReply({ content: '<think>still thinking when the tokens ran out' }), /while thinking/);
-  assert.match(cleanReply({ content: '', reasoning_content: 'long thoughts' }), /while thinking/);
-  assert.match(cleanReply({ content: '', reasoning: 'long thoughts' }), /while thinking/);
-  assert.equal(cleanReply(undefined), '(empty reply)');
+  assert.match(cleanReply({ content: '<think>still thinking when the tokens ran out' }), /room for thinking/);
+  assert.match(cleanReply({ content: '', reasoning_content: 'long thoughts' }), /room for thinking/);
+  assert.match(cleanReply({ content: '', reasoning: 'long thoughts' }), /room for thinking/);
+  assert.equal(cleanReply(undefined), '(The model gave no answer. Ask again.)');
+  assert.equal(noAnswer({ content: 'Paris.' }), false);
+  assert.equal(noAnswer({ content: '', reasoning_content: 'long thoughts' }), true);
+  assert.equal(noAnswer({ content: '<think>still thinking' }), true);
+  assert.equal(noAnswer(undefined), true);
+});
+
+// The note in place of an answer names something the wearer can do in the app's Settings,
+// not a line in bridge/.env, and comes in Chinese when the question was asked in Chinese.
+test('cleanReply: the note in place of an answer says what to do, in the question\'s language', () => {
+  const thinkingOnly = { content: '<think>still thinking when the tokens ran out' };
+  const note = cleanReply(thinkingOnly, { untick: 'think' });
+  assert.doesNotMatch(note, /MAX_TOKENS/);
+  assert.match(note, /Let the model think/);
+  assert.equal(cleanReply(thinkingOnly, { question: 'What is the capital of France?', untick: 'think' }), note);
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？', untick: 'think' }),
+    '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Let the model think”，或换一个模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional', untick: 'think' }),
+    '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Let the model think」，或換一個模型。）');
+  // a box is named only where unticking it would help: "Show the model's thinking" ticks the
+  // other box too, and where no box would help (a cloud service, Work IQ, a model that always
+  // thinks, the boxes already off), only another model is suggested
+  assert.equal(cleanReply(thinkingOnly, { untick: 'shown' }),
+    '(The model used all its room for thinking and gave no answer. On the computer, in Settings, turn off "Show the model\'s thinking" and "Let the model think", or choose another model.)');
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？', untick: 'shown' }),
+    '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Show the model\'s thinking”和“Let the model think”，或换一个模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional', untick: 'shown' }),
+    '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Show the model\'s thinking」和「Let the model think」，或換一個模型。）');
+  assert.equal(cleanReply(thinkingOnly),
+    '(The model used all its room for thinking and gave no answer. On the computer, in Settings, choose another model.)');
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？' }), '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里换一个模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡換一個模型。）');
+  assert.equal(cleanReply({ content: 'Paris.' }, { untick: 'think' }), 'Paris.', 'an answer is shown as it is');
+  assert.equal(cleanReply(undefined, { untick: 'think' }), '(The model gave no answer. Ask again.)', 'no thinking: no box to name');
+  assert.equal(cleanReply({ content: '' }, { question: '法国的首都是哪里？' }), '（模型没有回答，请再问一次。）');
+  assert.equal(cleanReply(undefined, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型沒有回答，請再問一次。）');
+  // an English question that only names a Chinese word keeps the English note
+  assert.equal(cleanReply(undefined, { question: 'What does 你好 mean?' }), '(The model gave no answer. Ask again.)');
+  assert.equal(cleanReply({ content: 'Paris.' }, { question: '法国的首都是哪里？' }), 'Paris.');
+});
+
+test('the glasses get plain text: markdown and formula markup are taken out, real text is not', () => {
+  const tidied = [
+    ['```python\nprint(1)\n```', 'print(1)'],
+    ['See [the docs](https://example.com/a/very/long/path) and ![a cat](cat.png).', 'See the docs and a cat.'],
+    ['Read [this](https://en.wikipedia.org/wiki/Pi_(number)) now.', 'Read this now.'],
+    ['***Note:*** done', 'Note: done'],
+    ['**bold\nacross** lines', 'bold\nacross lines'],
+    ['That is *really* good, (*very*) good.', 'That is really good, (very) good.'],
+    ['It was ~~old~~ new.', 'It was old new.'],
+    ['> quoted\n> > twice', 'quoted\ntwice'],
+    ['Above\n---\nBelow\n***\nEnd\n___', 'Above\nBelow\nEnd'],
+    ['| a | b |\n|---|:---:|\n| 1 | 2 |', 'a, b\n1, 2'],
+    ['one<br>two<br/>three<br />four', 'one\ntwo\nthree\nfour'],
+    ['$A = \\pi r^2$', 'A = pi r^2'],
+    ['\\(3.14 \\times 4\\) and \\[ E = mc^2 \\]', '3.14 x 4 and  E = mc^2'],
+    ['$\\frac{1}{2} \\cdot \\sqrt{9} \\approx 1.5$, $x \\le 2$, $y \\ge 3$', '1/2 * sqrt(9) ~= 1.5, x <= 2, y >= 3'],
+  ];
+  const kept = ['2*3*4 = 24', '5 * 6 * 7', 'It costs $5 and $10.', 'snake_case and __init__ and file_name_here',
+    'C# and F#', 'a - b', '- Apples\n- Pears', '* Plums', 'Paris.'];
+  for (const [before, after] of tidied) assert.equal(cleanReply({ content: before }), after, before);
+  for (const text of kept) assert.equal(cleanReply({ content: text }), text);
+  for (const text of [...tidied.map(([before]) => before), ...kept]) {
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), tidyForGlasses(text), `tidying twice changes nothing: ${text}`);
+  }
+  assert.equal(splitReply('<think>*plan* [x](y)</think>Ok', '').thinking, '*plan* [x](y)', 'the thinking is left as it is');
+  assert.equal(splitReply('See [the docs](https://exa', '', { partial: true }).answer, 'See [the docs](https://exa');
+  assert.equal(splitReply('a `b`  \n\n\n\n**c**', '', { tidy: false }).answer, 'a `b`  \n\n\n\n**c**');
+  // a model stuck in a loop can write very long lines; the clean-up runs on every piece as it arrives, so it must stay quick
+  const started = Date.now();
+  for (const text of ['|' + '-'.repeat(30000) + 'x', '$' + 'a\\b '.repeat(8000), '[['.repeat(8000)]) tidyForGlasses(text);
+  assert.ok(Date.now() - started < 1000, `the clean-up took ${Date.now() - started} ms`);
+  // nothing but spaces or tabs, which such a model writes too: each of these took seconds with a rule that looked
+  // for the spaces in front of a times sign from every one of them
+  const blank = Date.now();
+  for (const text of [' '.repeat(100000), 'a' + '\t'.repeat(60000) + 'b', '3 \\times' + ' '.repeat(60000) + '4', ' \t'.repeat(30000) + '\\times 2']) tidyForGlasses(text);
+  assert.ok(Date.now() - blank < 1000, `the clean-up of long blank runs took ${Date.now() - blank} ms`);
+  assert.equal(tidyForGlasses('3' + ' '.repeat(50) + '\\times' + ' '.repeat(50) + '4'), '3 x 4', 'and the spaces around a times sign still become one each side');
+  assert.doesNotMatch(tidyForGlasses('a \\times \\times b and 2\\times\\times 3'), /times/, 'two times signs in a row are both shown as x');
+  // one fraction after another, which such a model writes too: these took seconds with a rule that searched
+  // everything before each fraction for a division sign
+  const fractionRun = Date.now();
+  for (const text of ['\\frac{1}{2}'.repeat(20000), '\\frac{1}{2} + '.repeat(20000), '3/' + ' '.repeat(50000) + '\\frac{1}{2}']) tidyForGlasses(text);
+  assert.ok(Date.now() - fractionRun < 1000, `the clean-up of long runs of fractions took ${Date.now() - fractionRun} ms`);
+  assert.equal(tidyForGlasses('3 /      \\frac{1}{2} and 3 \\div \\frac{1}{2}'), '3 /      (1/2) and 3 \\div (1/2)', 'and a fraction after a division sign and blanks is still divided by as a whole');
+  // nothing but formula marks, which such a model writes too: the reading for paths remembers where the next
+  // mark stands, and without that these take seconds
+  const marks = Date.now();
+  for (const text of ['\\('.repeat(50000), '\\( \n'.repeat(30000), '\\[ \\( '.repeat(25000)]) tidyForGlasses(text);
+  assert.ok(Date.now() - marks < 1000, `the clean-up of long runs of formula marks took ${Date.now() - marks} ms`);
+});
+
+// A wrong number on the glasses is worse than markup: the wearer cannot see that anything changed.
+test('the glasses get fractions with their grouping kept, so the value does not change', () => {
+  const fractions = [
+    ['\\frac{6}{2+1}', '6/(2+1)'],
+    ['\\frac{2+4}{2}', '(2+4)/2'],
+    ['\\frac{a}{\\frac{b}{c}}', 'a/(b/c)'],
+    ['\\frac{\\frac{a}{b}}{c}', '(a/b)/c'],
+    ['\\frac{1}{2x}', '1/(2x)'],
+    ['\\frac{1}{n(n+1)}', '1/(n(n+1))'],
+    ['2\\frac{1}{2}', '2 1/2'],
+    ['\\frac{1}{2}x', '(1/2)x'],
+    ['x\\frac{1}{2}', 'x(1/2)'],
+    ['10^2\\frac{1}{2}', '10^2(1/2)'],
+    ['$\\frac{6}{2+1}$', '6/(2+1)'],
+    ['\\(\\frac{2+4}{2}\\)', '(2+4)/2'],
+    ['So the answer is $\\frac{6}{2+1} = 2$, as expected.', 'So the answer is 6/(2+1) = 2, as expected.'],
+    // these stay compact, as they were: brackets only where they are needed
+    ['\\frac{1}{2}', '1/2'],
+    ['\\frac{2x}{3}', '2x/3'],
+    ['\\frac{-1}{2}', '-1/2'],
+    ['\\frac{x^2}{y}', 'x^2/y'],
+    ['\\sqrt{\\frac{1}{4}}', 'sqrt(1/4)'],
+    ['\\frac{\\sqrt{2}}{2}', 'sqrt(2)/2'],
+  ];
+  for (const [before, after] of fractions) assert.equal(tidyForGlasses(before), after, before);
+  const kept = ['It costs $5.', 'and/or', '1/2', 'a/b/c'];
+  for (const text of kept) assert.equal(tidyForGlasses(text), text);
+  for (const text of [...fractions.map(([before]) => before), ...kept]) {
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), tidyForGlasses(text), `tidying twice changes nothing: ${text}`);
+  }
+});
+
+test('the glasses show words, brackets and small spaces in a formula without their markup', () => {
+  const cases = [
+    ['\\text{speed} = \\frac{\\text{distance}}{\\text{time}}', 'speed = distance/(time)'],
+    ['\\left(\\frac{1}{2}\\right)^2', '(1/2)^2'],
+    ['5\\,\\text{m}', '5 m'],
+    ['\\frac{\\text{km}}{\\text{h}}', 'km/h'],
+    ['$5\\,\\text{m}$', '5 m'],
+    ['2\\frac{1}{2}\\text{ cups}', '2 1/2 cups'],
+    // one of each word wrapper
+    ['\\text{a b}', 'a b'],
+    ['\\textbf{x}', 'x'],
+    ['\\textit{x}', 'x'],
+    ['\\mathrm{d}x', 'dx'],
+    ['\\mathbf{v}', 'v'],
+    ['\\mathit{v}', 'v'],
+    ['\\operatorname{sin} x', 'sin x'],
+    ['\\frac{\\mathrm{d}y}{\\mathrm{d}x}', 'dy/dx'],
+    ['\\text{\\text{a}}', 'a'],
+    // round and square brackets, and the dot that stands for no bracket
+    ['\\left[0, 1\\right)', '[0, 1)'],
+    ['\\left.\\frac{1}{x}\\right]_1^2', '1/x]_1^2'],
+    ['\\left(\\left(a+b\\right)c\\right)', '((a+b)c)'],
+    // small spaces: one space at most, and \! none
+    ['5\\,000', '5 000'],
+    ['5 \\, \\; \\text{m}', '5 m'],
+    ['5\\;\\text{kg}', '5 kg'],
+    ['5\\:\\text{kg}', '5 kg'],
+    ['5\\ \\text{kg}', '5 kg'],
+    ['5\\!\\text{kg}', '5kg'],
+    ['2\\,\\cdot\\,3', '2 * 3'],
+  ];
+  for (const [before, after] of cases) {
+    assert.equal(tidyForGlasses(before), after, before);
+    assert.equal(tidyForGlasses(tidyForGlasses(before)), after, `tidying twice changes nothing: ${before}`);
+  }
+  // left as they are: a wrapper with braces inside, a \left without its \right, and ordinary
+  // text, paths among it, where a backslash comes before these names or signs
+  const kept = ['\\text{a{b}c}', '\\left( x', '\\left|x\\right|', 'It costs $5.', 'and/or', '1/2/2026', 'https://example.com/a/b',
+    'C:\\Users\\name\\notes', '\\\\server\\share\\notes', 'C:\\text\\left\\notes.txt', 'C:\\Users\\left(copy)\\notes',
+    'Put it in C:\\Temp\\ and run it.', 'PATH=C:\\Python312\\;C:\\tools\\bin', 'C:\\Temp\\;D:\\Temp\\',
+    // a backslash before a space, a semicolon or a '!' in a path, with a digit or a name after it
+    'Save it in C:\\Backup\\ 3 times.', '\\\\server\\share\\ 2', 'PATH=C:\\bin\\;\\tools', 'C:\\Games\\!2024',
+    'cd ~/Documents/Taxes\\ 2024', '\\text{|x|}',
+    // folders and files named left, right or text, or starting with a comma and a digit
+    'Copy C:\\photos\\left.jpg and C:\\photos\\right.jpg', 'Copy photos\\left.jpg and photos\\right.jpg',
+    'Compare C:\\scans\\left(1).jpg with C:\\scans\\right(1).jpg', 'Open D:\\audio\\left[mic].wav and D:\\audio\\right[mic].wav',
+    '\\\\srv\\share\\left(1).txt and \\\\srv\\share\\right(1).txt', 'Copy to \\\\server\\share\\left(1)\\right).txt',
+    '\\\\fs01\\share\\left(2024)\\right(old)\\a.txt', 'C:\\Users\\me\\left(1)\\x.txt', 'C:\\Users\\me\\text{old}\\a.txt',
+    'Path C:\\data\\,5\\x',
+    // folders named like the signs a formula uses
+    'C:\\pi\\project', 'D:\\ge\\reports\\q3.xlsx', 'C:\\le\\notes.txt', 'C:\\times\\new', 'C:\\cdot\\a and C:\\approx\\b',
+    '\\\\server\\pi\\share', 'Open C:\\Users\\me\\times\\table.xlsx now', 'C:\\frac{1}{2}\\x', 'C:\\sqrt{2}\\x'];
+  for (const text of kept) {
+    assert.equal(tidyForGlasses(text), text, text);
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), text, text);
+  }
+  // a formula on the same line as a path is still tidied, and one written the usual way too
+  assert.equal(tidyForGlasses('Path C:\\a\\left.x then 3\\left(4\\right)'), 'Path C:\\a\\left.x then 3(4)');
+  assert.equal(tidyForGlasses('Save C:\\a\\text{b}.txt, 5\\,\\text{m} and 5\\,000'), 'Save C:\\a\\text{b}.txt, 5 m and 5 000');
+  assert.equal(tidyForGlasses('x = 2\\left(a+b\\right)'), 'x = 2(a+b)');
+  assert.equal(tidyForGlasses('x = 2\\left(a+b\\right) and \\left[0,1\\right]'), 'x = 2(a+b) and [0,1]');
+  assert.equal(tidyForGlasses('\\left.\\frac{dy}{dx}\\right.'), 'dy/dx');
+  assert.equal(tidyForGlasses('In C:\\pi\\area.txt: \\pi r^2 is about 3\\times r^2, and \\frac{1}{2} \\le 1'), 'In C:\\pi\\area.txt: pi r^2 is about 3 x r^2, and 1/2 <= 1');
+});
+
+// A link is shown as its words only where the round brackets hold an address. Sized brackets side by side
+// become [2+3](4+5), which is a product: taken for a link, it lost its second factor at the next tidying.
+test('square and round brackets side by side keep both factors, and a real link is still shown as its words', () => {
+  const sums = [
+    ['\\left[2+3\\right]\\left(4+5\\right) = 45', '[2+3](4+5) = 45'],
+    ['\\left[a\\right]\\left(b\\right)', '[a](b)'],
+    ['\\left[0,1\\right]\\left(x\\right)', '[0,1](x)'],
+    ['[2+3](4+5) = 45', '[2+3](4+5) = 45'],
+    ['f[x](y) and a[i](j) = 3', 'f[x](y) and a[i](j) = 3'],
+    ['[2+3](a/b), [k](4.5), [x](a:b), [1](2)', '[2+3](a/b), [k](4.5), [x](a:b), [1](2)'],
+    // a ratio, a time or a name and a colon is no address
+    ['[r](3:4), [t](12:30), [k](abc:2), [n](data:5), [s](max:min)', '[r](3:4), [t](12:30), [k](abc:2), [n](data:5), [s](max:min)'],
+    // a fraction right after a square bracket gets round brackets of its own, and stays
+    ['[2+3]\\frac{1}{2} = 2.5', '[2+3](1/2) = 2.5'],
+  ];
+  const links = [
+    ['[label](https://example.com)', 'label'],
+    ['[mail me](mailto:someone@example.com), [top](#top), [call](tel:+15550100)', 'mail me, top, call'],
+    ['[readme](docs/readme.md), [here](./docs/readme), [up](../notes), [root](/home)', 'readme, here, up, root'],
+    ['[site](www.example.com), [site](example.com), [page](example.com/page?x=1)', 'site, site, page'],
+    ['![a cat](cat.png) in [the folder](C:\\Users\\Jane) on [the share](\\\\server\\share)', 'a cat in the folder on the share'],
+    // what a phone, a mail program or Microsoft 365 opens, written without //
+    ['[chat](msteams:/l/chat/0/0?users=a), [notes](onenote:https://example.com/n), [doc](ms-word:ofe|u|https://example.com/d)', 'chat, notes, doc'],
+    ['[mail](outlook:inbox), [text me](sms:+15550100), [call](sip:someone@example.com), [file](file:C:/notes.txt)', 'mail, text me, call, file'],
+    ['![chart](data:image/png;base64,iVBORw0KGgo=)', 'chart'],
+    // the same kinds with no file or site ending in the address, so each is known by its kind alone
+    ['[notes](onenote:#Section1), [call](sip:4711), [doc](ms-word:ofe|u|/sites/team/d), [file](file:C:/notes)', 'notes, call, doc, file'],
+    ['[ring](callto:+15550100), [chat](skype:someone?call)', 'ring, chat'],
+    // a computer by its number or as localhost, with or without a port
+    ['[router](192.168.1.1), [server](192.168.1.5:8080), [app](localhost:1234/v1), [here](localhost)', 'router, server, app, here'],
+  ];
+  // The price of telling a sum from a link: an address that reads like one stays as it was written.
+  // A folder with no ending reads like a/b, a name with a port like 3:4, one bare word like (y).
+  const kept = ['[readme](docs/README)', '[nas](nas:8080)', '[page](page)', '[app](myapp:open)'];
+  for (const [before, after] of [...sums, ...links, ...kept.map((k) => [k, k])]) {
+    assert.equal(tidyForGlasses(before), after, before);
+    assert.equal(tidyForGlasses(tidyForGlasses(before)), after, `tidying twice changes nothing: ${before}`);
+    assert.equal(cleanReply({ content: before }), after, before);
+  }
+});
+
+// How far the care for paths goes, which README ("What was tested, and what was not") says in words: the
+// formula rules leave a path alone from a drive letter or \\server up to the first space. A change that makes
+// one of these lines fail changes what the README has to say.
+test('the formula rules keep a Windows path as written from its drive letter or network name up to its first space, and no further', () => {
+  const kept = ['C:\\Users\\Jane\\pi\\notes.txt', '\\\\server\\share\\ge\\q3.xlsx',
+    // a folder or file whose name starts with a bracket, and shares named with a dollar sign
+    'C:\\Music\\[Live]\\song.mp3', 'C:\\Users\\Jane\\(old)\\notes.txt', '\\\\server\\share\\[2024]\\q3.xlsx', 'C:\\scans\\(1).pdf',
+    'Copy \\\\pc1\\C$\\Users\\pi to \\\\pc2\\D$\\Backup'];
+  for (const text of kept) {
+    assert.equal(tidyForGlasses(text), text, text);
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), text, text);
+  }
+  // formula marks on the same line as such a path still go
+  assert.equal(tidyForGlasses('In C:\\Music\\[Live] there are \\(2\\times3\\) files, $\\frac{1}{2}$ of \\\\pc1\\C$\\all'),
+    'In C:\\Music\\[Live] there are 2 x 3 files, 1/2 of \\\\pc1\\C$\\all');
+  // after a space in a folder name, and in a path that starts with neither, a folder named like a sign or
+  // starting with a bracket is still changed
+  assert.equal(tidyForGlasses('C:\\Users\\Jane Doe\\pi\\notes.txt'), 'C:\\Users\\Jane Doepi\\notes.txt');
+  assert.equal(tidyForGlasses('C:\\Program Files\\times\\new'), 'C:\\Program Files x \\new');
+  assert.equal(tidyForGlasses('C:\\Program Files\\(old)\\notes.txt'), 'C:\\Program Filesold)\\notes.txt');
+  assert.equal(tidyForGlasses('docs\\pi\\notes.txt'), 'docspi\\notes.txt');
+  // the care is for formula signs: markdown marks are taken out of a path like anywhere else
+  assert.equal(tidyForGlasses('C:\\a\\~~b~~\\c'), 'C:\\a\\b\\c');
+  // and it has a price: one letter and a colon right before a formula is taken for a drive, so the marks stay
+  assert.equal(tidyForGlasses('x:\\(a+b\\)'), 'x:\\(a+b\\)');
+  assert.equal(tidyForGlasses('x: \\(a+b\\)'), 'x: a+b');
+});
+
+// A formula is read from its opening mark to its closing one before anything in it can be taken for a path:
+// f:\mathbb{R} looks like a drive, and read as one it kept the closing mark of its formula, or both dollar signs.
+test('a letter, a colon and a backslash inside a formula are no drive: the marks around the formula go as a pair', () => {
+  const formulas = [
+    ['The map \\(f:\\mathbb{R}\\to\\mathbb{R}\\) is onto.', 'The map f:\\mathbb{R}\\to\\mathbb{R} is onto.'],
+    ['Then \\(g\\circ f:\\mathbb{R}\\to\\mathbb{R}\\) too, and \\(f:\\mathbb{R}\\)\\(g\\).', 'Then g\\circ f:\\mathbb{R}\\to\\mathbb{R} too, and f:\\mathbb{R}g.'],
+    ['Set \\(A=\\{x:\\,x>0\\}\\) ok', 'Set A=\\{x:\\,x>0\\} ok'],
+    ['\\[T:\\mathbb{R}^n\\to\\mathbb{R}^m\\]', 'T:\\mathbb{R}^n\\to\\mathbb{R}^m'],
+    ['Here $f:\\mathbb{R} \\to \\mathbb{R}$ maps.', 'Here f:\\mathbb{R} \\to \\mathbb{R} maps.'],
+    ['$$f:\\mathbb{R}\\to\\mathbb{R}$$', 'f:\\mathbb{R}\\to\\mathbb{R}'],
+    ['函数$f:\\mathbb{R}\\to\\mathbb{R}$是连续的。', '函数f:\\mathbb{R}\\to\\mathbb{R}是连续的。'],
+    ['Both $f:\\mathbb{R}\\to\\mathbb{R}$ and $g:\\mathbb{R}\\to\\mathbb{R}$ are onto.', 'Both f:\\mathbb{R}\\to\\mathbb{R} and g:\\mathbb{R}\\to\\mathbb{R} are onto.'],
+    // between dollar signs only with the letter and the colon right after the first sign: further on it could
+    // as well be a file between two prices, so it is left as it was written, dollar signs included
+    ['With $g\\circ f:\\mathbb{R}\\to\\mathbb{R}$.', 'With $g\\circ f:\\mathbb{R}\\to\\mathbb{R}$.'],
+    ['With $(f:\\mathbb{R}\\to\\mathbb{R})$.', 'With $(f:\\mathbb{R}\\to\\mathbb{R})$.'],
+    // the marks go; the formula signs after the letter and the colon then read like a path and stay as the
+    // model wrote them, up to the next space
+    ['Ratio \\(a:\\frac{1}{2}\\) here', 'Ratio a:\\frac{1}{2} here'],
+    ['Time $t:\\pi$', 'Time t:\\pi'],
+    // in Chinese written without spaces that is the rest of the line; marks there still go, those of a later
+    // formula and ** alike
+    ['设\\(a:\\frac{1}{2}\\)，则\\(x\\times y\\)，**重要**。', '设a:\\frac{1}{2}，则x\\times y，重要。'],
+    ['函数$f:\\mathbb{R}\\to\\mathbb{R}$，且$\\frac{1}{3}$。', '函数f:\\mathbb{R}\\to\\mathbb{R}，且\\frac{1}{3}。'],
+  ];
+  for (const [before, after] of formulas) {
+    assert.equal(tidyForGlasses(before), after, before);
+    assert.equal(tidyForGlasses(tidyForGlasses(before)), after, `tidying twice changes nothing: ${before}`);
+  }
+  // a path that starts before a formula, or after one, on the same line is still kept
+  assert.equal(tidyForGlasses('C:\\scans\\(1).pdf holds \\(f:\\mathbb{R}\\to\\mathbb{R}\\) and \\\\pc1\\C$\\pi'),
+    'C:\\scans\\(1).pdf holds f:\\mathbb{R}\\to\\mathbb{R} and \\\\pc1\\C$\\pi');
+  // two dollar signs are no formula where the second belongs to a path: a price before a share, or before a
+  // name that starts with a dollar sign, also with the first sign right before the drive letter, with a
+  // backslash right after the second, or with a word and a colon that are no drive right after the first
+  for (const text of ['It costs $5 to copy \\\\nas\\D$\\photos', 'It costs $5 to open \\\\nas\\D$ today', 'Pay $5, then look in C:\\Users\\$Recycle.Bin',
+    'Look in $C:\\Users\\$Recycle.Bin', 'Look in $C:\\Users\\$\\foo', 'Pay $ab:\\x for C:\\Tools\\a.txt, 5$']) {
+    assert.equal(tidyForGlasses(text), text, text);
+  }
+  // nor where they are two prices, or a name and a price, around a file: both keep their dollar signs, and a
+  // share at the end of the path keeps its own
+  for (const text of ['Costs $5 per user (see C:\\Tools\\price.txt) or 50 US$.', 'Costs $5 per seat (see C:\\Setup\\app.exe); prices in US$ excl. tax.',
+    'Plan: 5$/month, the log is in C:\\Temp\\app.log, total 60$.', 'Set $env:Path to C:\\Tools\\bin and pay 5$.', 'Pay $5 for D:\\backup\\C$ today',
+    // also with a folder named like a formula sign in the path
+    'Pay $5 for C:\\ge\\q3.xlsx, not 60$.',
+    // and with no space before the path: in Chinese, or in a bracket
+    '费用为$5，详见C:\\Tools\\price.txt，合计60$。', '每月5$，日志在C:\\Temp\\app.log，总计60$。', 'Costs $5/user(C:\\Tools\\price.txt) or 50 US$.',
+    // or with the path right after a price, whether the price ends in a digit or in letters
+    'It is 5$C:\\Temp\\app.log, total 60$.', 'Pay US$C:\\Temp\\a.log, then 60$.']) {
+    assert.equal(tidyForGlasses(text), text, text);
+  }
+  // two prices around a file close nothing after them: a formula later on the line still loses its marks
+  assert.equal(tidyForGlasses('Pay $5, see C:\\Tools\\a.txt, 60$. Then $f:\\mathbb{R}\\to\\mathbb{R}$ is onto.'),
+    'Pay $5, see C:\\Tools\\a.txt, 60$. Then f:\\mathbb{R}\\to\\mathbb{R} is onto.');
+  // a dollar sign that opens nothing is passed by, and the next one is read from where it stands: the price
+  // keeps its sign, the path its bracket, and the formula after them loses its marks
+  assert.equal(tidyForGlasses('It costs $5 (see C:\\a\\(1).txt), and $f:\\mathbb{R}\\to\\mathbb{R}$ is the map.'),
+    'It costs $5 (see C:\\a\\(1).txt), and f:\\mathbb{R}\\to\\mathbb{R} is the map.');
+  assert.equal(tidyForGlasses('It is 60$. Half is $\\frac{1}{2}$, see C:\\times\\new for 5$/month'), 'It is 60$. Half is 1/2, see C:\\times\\new for 5$/month');
+  // a path right after a formula, and a share's dollar sign later on the line: the formula's second sign opens
+  // no pair of its own, and the bracket in the path is kept
+  assert.equal(tidyForGlasses('Half is $\\frac{1}{2}$C:\\a\\(1).txt, see D:\\backup\\C$.'), 'Half is (1/2)C:\\a\\(1).txt, see D:\\backup\\C$.');
+  // a formula that opens with a digit is still one, beside a path
+  assert.equal(tidyForGlasses('$2\\pi r$ is in C:\\calc\\pi.txt'), '2pi r is in C:\\calc\\pi.txt');
+  // an opening mark with nothing to close it on its line goes alone, and a path after it is kept
+  assert.equal(tidyForGlasses('\\(a+b is in C:\\pi\\notes'), 'a+b is in C:\\pi\\notes');
+  // an opening mark whose closing mark comes only after another opening mark of its kind, or on a later line,
+  // has none: the path after it is kept, and a later pair still goes
+  assert.equal(tidyForGlasses('\\(a+b is in C:\\scans\\(1).pdf, and \\(c\\)'), 'a+b is in C:\\scans\\(1).pdf, and c');
+  assert.equal(tidyForGlasses('\\(n\nC:\\Music\\[Live] and \\)'), 'n\nC:\\Music\\[Live] and ');
+});
+
+test('the glasses keep the value of a fraction after a division sign, space out the times sign and show dy/dx plainly', () => {
+  const cases = [
+    // a fraction on the right of a division is divided by as a whole
+    ['3/\\frac{1}{2}', '3/(1/2)'],
+    ['3 \\div \\frac{1}{2}', '3 \\div (1/2)'],
+    ['3÷\\frac{1}{2}', '3÷(1/2)'],
+    ['\\frac{2}{3}/\\frac{1}{6}', '2/3/(1/6)'],
+    ['\\frac{2}{3}÷\\frac{1}{6}', '2/3÷(1/6)'],
+    ['1/\\frac{a+b}{c}', '1/((a+b)/c)'],
+    ['\\frac{1}{\\frac{1}{2}}/\\frac{1}{4}', '1/(1/2)/(1/4)'],
+    // on the left of a division it needs nothing: a row of divisions is read from left to right
+    ['\\frac{1}{2}/3', '1/2/3'],
+    // the x for \times stands apart, so it is not read as the letter x
+    ['\\frac{1}{2}\\times 3', '1/2 x 3'],
+    ['2\\times\\frac{1}{2}', '2 x 1/2'],
+    ['2\\times3', '2 x 3'],
+    ['a\\times b', 'a x b'],
+    ['2 \\times 3', '2 x 3'],
+    ['\\times 3\n4 \\times', 'x 3\n4 x'],
+    // a rate of change is written the usual way
+    ['\\frac{dy}{dx}', 'dy/dx'],
+    ['\\frac{d}{dx}', 'd/dx'],
+    ['\\frac{du}{dt}', 'du/dt'],
+    ['\\frac{1}{dx}', '1/(dx)'],
+    ['\\frac{dy}{dxy}', 'dy/(dxy)'],
+    ['\\frac{ab}{cd}', 'ab/(cd)'],
+    ['\\frac{1}{xy}', '1/(xy)'],
+  ];
+  for (const [before, after] of cases) {
+    assert.equal(tidyForGlasses(before), after, before);
+    assert.equal(tidyForGlasses(tidyForGlasses(before)), after, `tidying twice changes nothing: ${before}`);
+  }
+  const kept = ['It costs $5.', 'and/or', '1/2/2026', 'a/b/c', 'https://example.com/a/b', 'C:\\Users\\name\\notes',
+    '\\\\server\\share\\notes', 'Solve 2x = 3, then x = 1.5 fits in the box, at most max.'];
+  for (const text of kept) {
+    assert.equal(tidyForGlasses(text), text);
+    assert.equal(tidyForGlasses(tidyForGlasses(text)), text);
+  }
 });
 
 test('cleanTranscript drops non-speech markers', () => {
@@ -116,11 +530,27 @@ test('cleanTranscript drops what Whisper invents for silence', () => {
   assert.equal(cleanTranscript('And you are?'), 'And you are?');
 });
 
+test('cleanTranscript drops more stock phrases from noise, and filler said over and over', () => {
+  for (const t of ['you you you you', 'Thank you. Thank you.', 'Thank you very much.', 'Thank you so much for watching!', 'Please subscribe to my channel.',
+    "I'll see you next time.", 'Bye bye.', '多谢收看', '感谢观看', '谢谢谢谢', '优优独播剧场——YoYo Television Series Exclusive']) assert.equal(cleanTranscript(t), '', t);
+  for (const t of ['Thank you, what time is it?', 'See you next time in Paris, how far is it?', 'And you are?', 'How do I unsubscribe?', 'Thank you you']) {
+    assert.equal(cleanTranscript(t), t, t);
+  }
+});
+
 test('cleanTranscript keeps Chinese questions and drops what Whisper invents in Chinese', () => {
   assert.equal(cleanTranscript('法国的首都是哪里?'), '法国的首都是哪里?');
   assert.equal(cleanTranscript(' 今天天气怎么样？ '), '今天天气怎么样？');
   assert.equal(cleanTranscript('你好'), '你好');
   for (const t of ['谢谢观看', '謝謝觀看!', '字幕由Amara.org社区提供', '请不吝点赞 订阅 转发 打赏支持明镜与点点栏目', '(音乐)', '（字幕君）', '嗯。']) assert.equal(cleanTranscript(t), '', t);
+});
+
+test('cleanTranscript drops subtitle credit lines but keeps questions about subscribing, subtitles or likes', () => {
+  for (const t of ['字幕由Amara.org社区提供', '小编字幕由Amara.org社区提供', '请不吝点赞 订阅 转发 打赏支持明镜与点点栏目', '中文字幕志愿者 李宗盛',
+    '明镜需要您的支持 欢迎订阅明镜', '字幕by索兰娅', '點贊、訂閱、轉發', 'Subtitles by the Amara.org community']) assert.equal(cleanTranscript(t), '', t);
+  for (const t of ['怎么取消订阅？', '怎么取消订阅Netflix？', '如何给视频加字幕', '點贊是什麼意思', '抖音点赞多少钱', '订阅号和服务号有什么区别',
+    '订阅和点赞有什么区别', '明镜高悬是什么意思', '这部电影有中文字幕吗', '字幕组是什么',
+    'Which streaming services have subtitles by default?', 'How do I unsubscribe?']) assert.equal(cleanTranscript(t), t, t);
 });
 
 test('speechLanguages reads the language setting: English and Mandarin unless told otherwise', () => {
@@ -137,6 +567,174 @@ test('likeliest takes the best-scoring of the allowed languages only', () => {
   assert.equal(likeliest(['en', 'zh'], (c) => scores[c]), 'zh', 'Japanese scores higher but is not allowed');
   assert.equal(likeliest(['en'], (c) => scores[c]), 'en');
   assert.equal(likeliest([], (c) => scores[c]), null);
+});
+
+test('forgetAfterMs reads FORGET_AFTER_MIN, and anything that is not minutes means 10', () => {
+  assert.equal(forgetAfterMs(''), 600000);
+  assert.equal(forgetAfterMs(undefined), 600000);
+  assert.equal(forgetAfterMs('ten'), 600000, 'not "never forget"');
+  assert.equal(forgetAfterMs('-1'), 600000);
+  assert.equal(forgetAfterMs('0.5'), 30000);
+  assert.equal(forgetAfterMs('0'), 0);
+});
+
+test('the conversation is forgotten when the idle time runs out, not when the next question comes', (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  let forgotten = 0;
+  const forgetting = makeForgetting(() => { forgotten += 1; });
+  forgetting.idle(600000);                                                // an answer has ended
+  mock.timers.tick(599999);
+  assert.equal(forgotten, 0, 'not before the time');
+  mock.timers.tick(1);
+  assert.equal(forgotten, 1, 'with no next question');
+
+  forgetting.idle(600000);
+  mock.timers.tick(300000);
+  forgetting.busy();                                                      // a slow question is being answered
+  mock.timers.tick(600000);
+  assert.equal(forgotten, 1, 'a question in progress is not cut by an earlier timer');
+  forgetting.idle(600000);
+  forgetting.stop();                                                      // cleared some other way
+  mock.timers.tick(600000);
+  assert.equal(forgotten, 1);
+
+  forgetting.idle(1e12);                                                  // a very long setting does not fire at once
+  mock.timers.tick(10);
+  assert.equal(forgotten, 1);
+  forgetting.stop();
+});
+
+test('speechModelProblem says in plain words why the speech model could not be downloaded, and what to do', () => {
+  const say = (message, model = 'Xenova/whisper-base') => speechModelProblem(message, model, { isDefault: model === 'Xenova/whisper-base' });
+  assert.match(say('fetch failed'), /that did not work: huggingface\.co could not be reached from this computer\. Connect to the internet/);
+  assert.match(say('getaddrinfo ENOTFOUND huggingface.co'), /could not be reached/);
+  assert.match(say('Forbidden access to file: "http://x/Xenova/whisper-base/resolve/main/config.json".'), /the download was refused \(a company network may block it\)/);
+  assert.match(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /the speech model named in STT_MODEL \(Xenova\/whisper-tiny\) was not found there\. Check the name in STT_MODEL/);
+  assert.doesNotMatch(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /Connect to the internet/, 'a wrong name is not fixed by the internet');
+  assert.match(say('ENOSPC: no space left on device, write'), /the disk is full\. Free some space on the disk/);
+  assert.match(say('Internal server error error occurred while trying to load file: "x"'), /did not work: Internal server error error occurred while trying to load file: "x"\./, 'an unknown reason is kept');
+  const long = say('x'.repeat(300) + '\nsecond line');
+  assert.ok(long.includes('x'.repeat(160)) && !long.includes('x'.repeat(161)) && !long.includes('second line'), 'kept to one short line');
+  assert.match(say('fetch failed'), /\(about 77 MB\)/);
+  assert.doesNotMatch(say('fetch failed', 'Xenova/whisper-tiny'), /77 MB/);
+  for (const m of ['fetch failed', 'Forbidden access to file: "x"', 'Could not locate file: "x"', 'ENOSPC: no space left',
+    '`local_files_only=true` or `env.allowRemoteModels=false` and file was not found locally at "x/config.json".']) {
+    const out = say(m);
+    assert.doesNotMatch(out, /fetch failed|Settings/);
+    assert.match(out, /Typed questions on Try it still work\.$/);
+  }
+});
+
+test('a file that could not be saved is told in plain words: a full disk, a locked folder, a name taken by a file', () => {
+  const folder = '/Users/me/CanUEven/bridge';
+  assert.equal(plainSaveError({ code: 'ENOSPC', message: 'ENOSPC: no space left on device, write' }, folder), 'The disk is full. Free some space, then try again.');
+  for (const code of ['EACCES', 'EPERM', 'EROFS']) {
+    const out = plainSaveError({ code, message: `${code}: operation not permitted, open` }, folder);
+    assert.match(out, /did not let CanUEven save in its folder \(\/Users\/me\/CanUEven\/bridge\)\. Move the CanUEven folder somewhere you can save files/);
+    assert.doesNotMatch(out, new RegExp(code));
+  }
+  assert.equal(plainSaveError({ code: 'EEXIST', message: 'EEXIST: file already exists, mkdir' }, folder), `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`);
+  assert.equal(plainSaveError(new Error('something else'), folder), 'something else');
+});
+
+test('a missing speech or Claude part is told with a step a person can take, and Intel Macs are told plainly', () => {
+  const intel = Object.assign(new Error("Cannot find module '../bin/napi-v6/darwin/x64/onnxruntime_binding.node'"), { code: 'MODULE_NOT_FOUND' });
+  const missing = Object.assign(new Error("Cannot find package '@huggingface/transformers' imported from /x/bridge/server.mjs"), { code: 'ERR_MODULE_NOT_FOUND' });
+  const onIntel = speechPartMessage(intel, 'darwin', 'x64');
+  assert.match(onIntel, /Intel/);
+  assert.match(onIntel, /Typed questions/);
+  assert.doesNotMatch(onIntel, /node_modules|STT_URL|STT_CMD/, 'fetching the part again cannot help on an Intel Mac');
+  for (const [platform, arch] of [['darwin', 'arm64'], ['win32', 'x64'], ['win32', 'arm64']]) {
+    const out = speechPartMessage(missing, platform, arch);
+    assert.doesNotMatch(out, /Intel/);
+    assert.match(out, /Typed questions on Try it still work\..*delete the folder node_modules inside the bridge folder/);
+  }
+  const claude = claudePartMessage();
+  assert.match(claude, /Choose another model service in Settings/);
+  for (const out of [onIntel, speechPartMessage(missing, 'darwin', 'arm64'), claude]) assert.doesNotMatch(out, /npm install/);
+  // No message thrown to the person tells them to run a command they may not know how to run.
+  for (const file of ['server.mjs', 'providers.mjs']) {
+    assert.doesNotMatch(fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /Run \\?"npm install/, file);
+  }
+});
+
+test('speech-to-text failures are told in plain words, never with the recording\'s path', () => {
+  const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  assert.match(sttServerError(timeout, 'http://127.0.0.1:9000/v1'), /^The speech-to-text server took more than a minute\. Try a shorter question/);
+  assert.equal(sttServerError(new TypeError('fetch failed'), 'http://127.0.0.1:9000/v1'), "Can't reach the speech-to-text server at http://127.0.0.1:9000/v1.");
+  const path = '/home/me/CanUEven/bridge/.local/tmp/g2-0123456789abcdef.wav';
+  const errors = {
+    missing: Object.assign(new Error(`spawn nosuchwhisper ENOENT`), { code: 'ENOENT', path: 'nosuchwhisper', spawnargs: [path] }),
+    slow: Object.assign(new Error(`Command failed: sleep 5 ${path}`), { killed: true, signal: 'SIGTERM', code: null }),
+    failing: Object.assign(new Error(`Command failed: false ${path}`), { code: 1, killed: false, signal: null }),
+    stopped: Object.assign(new Error(`Command failed: whisper ${path}`), { code: null, killed: false, signal: 'SIGKILL' }),
+    unstartable: Object.assign(new Error(`spawn ${path} EACCES`), { code: 'EACCES' }),
+    talkative: Object.assign(new Error('stdout maxBuffer length exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', cmd: `whisper ${path}` }),
+  };
+  assert.match(sttCommandError(errors.missing), /^The speech-to-text command in STT_CMD was not found on this computer\./);
+  assert.equal(sttCommandError(errors.slow), 'The speech-to-text command took longer than a minute.');
+  assert.equal(sttCommandError(errors.failing), 'The speech-to-text command failed (exit code 1).');
+  assert.equal(sttCommandError(errors.stopped), 'The speech-to-text command stopped before it finished.');
+  assert.match(sttCommandError(errors.unstartable), /could not be started\. Check STT_CMD/);
+  assert.match(sttCommandError(errors.talkative), /^The speech-to-text command printed far more than a transcript\./);
+  for (const e of Object.values(errors)) assert.doesNotMatch(sttCommandError(e), /g2-|\.wav|\.local|Command failed|spawn/);
+  assert.equal(isBatchFile('C:\\tools\\whisper.bat', 'win32'), true);
+  assert.equal(isBatchFile('C:\\tools\\Whisper.CMD', 'win32'), true);
+  assert.equal(isBatchFile('C:\\tools\\whisper-cli.exe', 'win32'), false);
+  assert.equal(isBatchFile('/opt/tools/whisper.bat', 'darwin'), false, 'only Windows needs its command window for these');
+  assert.equal(isBatchFile('', 'win32'), false);
+});
+
+test('retryLater remembers a failed download for a while, in memory only', () => {
+  let t = 1000;
+  const r = retryLater({ waitMs: 300000, now: () => t });
+  const e = new Error('no');
+  assert.equal(r.blocked('m'), null);
+  r.failed('m', e);
+  assert.equal(r.blocked('m'), e);
+  assert.equal(r.blocked('other'), null, 'another model is not held back');
+  t += 299999;
+  assert.equal(r.blocked('m'), e);
+  t += 1;
+  assert.equal(r.blocked('m'), null, 'after the wait it may be tried again');
+  r.failed('m', e);
+  r.clear('m');
+  assert.equal(r.blocked('m'), null);
+});
+
+test('oneAtATime runs tasks strictly in order, and a failed one does not hold up the next', async () => {
+  const inTurn = oneAtATime();
+  const steps = [];
+  let releaseFirst;
+  const first = inTurn(() => new Promise((resolve) => { steps.push('first starts'); releaseFirst = resolve; }));
+  const second = inTurn(async () => { steps.push('second starts'); return 2; });
+  await sleep(10);
+  assert.deepEqual(steps, ['first starts'], 'the second waits for the first');
+  releaseFirst(1);
+  assert.equal(await first, 1);
+  assert.equal(await second, 2);
+  assert.deepEqual(steps, ['first starts', 'second starts']);
+
+  const failed = inTurn(async () => { throw new Error('no'); });
+  const after = inTurn(async () => 'next');
+  await assert.rejects(failed, /no/, 'the caller of a failed task hears of it');
+  assert.equal(await after, 'next');
+});
+
+test('oneAtATime does not keep the last answer in memory once it is handed over', async (t) => {
+  let gc;
+  try { v8.setFlagsFromString('--expose-gc'); gc = vm.runInNewContext('gc'); } catch { /* not available */ }
+  if (typeof gc !== 'function') { t.skip('garbage collection cannot be started here'); return; }
+  const inTurn = oneAtATime();
+  let ref;
+  await (async () => {
+    const reply = { reply: 'the last answer' };
+    ref = new WeakRef(reply);
+    assert.equal(await inTurn(async () => reply), reply);
+  })();
+  for (let i = 0; i < 5 && ref.deref() !== undefined; i++) { await sleep(10); gc(); }
+  assert.equal(ref.deref(), undefined, 'the queue let go of the answer');
 });
 
 test('hasSpeech tells speech from silence and steady noise', () => {
@@ -189,6 +787,23 @@ test('readChatStream follows a streamed reply: thinking first, then the answer',
     { thinking: 'The user asks.', answer: 'Par' }, { thinking: 'The user asks.', answer: 'Paris.' },
   ]);
   assert.equal(cleanReply(message), 'Paris.');
+  assert.equal('stopped' in message, false, 'a reply that ended by itself is not marked as cut off');
+});
+
+test('readChatStream marks a reply cut off by the length limit, and throws an error sent in the middle', async () => {
+  const sse = (obj) => `data: ${JSON.stringify(obj)}\n\n`;
+  async function* body(text) { yield Buffer.from(text); }
+  const cut = await readChatStream(body(sse({ choices: [{ delta: { content: 'The capital of France is' } }] })
+    + sse({ choices: [{ delta: {}, finish_reason: 'length' }] }) + 'data: [DONE]\n\n'));
+  assert.equal(cut.content, 'The capital of France is');
+  assert.equal(cut.stopped, 'length');
+  const ended = await readChatStream(body(sse({ choices: [{ delta: { content: 'Paris.' }, finish_reason: 'stop' }] })));
+  assert.equal('stopped' in ended, false);
+
+  const broken = sse({ choices: [{ delta: { content: 'The cap' } }] }) + sse({ error: { message: 'out of\n memory' } });
+  await assert.rejects(readChatStream(body(broken)), (e) => { assert.equal(e.said, 'out of memory'); return true; });
+  await assert.rejects(readChatStream(body(sse({ error: 'Model crashed' }))), /Model crashed/);
+  await assert.rejects(readChatStream(body(`event: error\ndata: ${JSON.stringify({ message: 'overloaded' })}\n\n`)), /overloaded/);
 });
 
 test('the QR code reads back as exactly the address it was given', async (t) => {
@@ -216,6 +831,29 @@ test('the QR code reads back as exactly the address it was given', async (t) => 
   assert.match(qrTerminal(url), /\x1b\[30;107m/, 'drawn black on white whatever the window colours are');
 });
 
+test("the web browser is opened without CanUEven's keys or the bridge key", { skip: process.platform === 'win32' && 'the stand-in for the browser opener is a shell script' }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-open-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const log = path.join(dir, 'env.json');
+  for (const name of ['xdg-open', 'open']) {                               // write down the names it was given
+    fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n"${process.execPath}" -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify(Object.keys(process.env)))' "${log}"\n`, { mode: 0o755 });
+  }
+  // As in a start window: openInBrowser only opens the browser for a person at a terminal.
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e',
+    `process.stdout.isTTY = true; const { openInBrowser } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL('../lib.mjs', import.meta.url))).href)}); openInBrowser('http://localhost:18998/k/x/panel');`], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, OPEN_BROWSER: '', BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', OPEN_TEST_NOTE: 'kept' },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  let names = null;                                                        // the opener runs on its own
+  for (let i = 0; i < 100 && !names; i++) {
+    try { names = JSON.parse(fs.readFileSync(log, 'utf8')); } catch { await sleep(50); }
+  }
+  assert.ok(names, 'the stand-in for the browser opener was started');
+  assert.ok(names.includes('OPEN_TEST_NOTE'), 'the rest of the environment is still passed on');
+  for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
+});
+
 test('phoneAddresses puts the default connection first', async () => {
   assert.deepEqual(phoneAddresses(['172.20.0.1', '192.168.1.7', '192.168.1.7'], '192.168.1.7'), ['192.168.1.7', '172.20.0.1']);
   assert.deepEqual(phoneAddresses(['10.0.0.5'], null), ['10.0.0.5']);
@@ -224,8 +862,47 @@ test('phoneAddresses puts the default connection first', async () => {
   assert.ok(mine === null || lanAddresses().includes(mine));
 });
 
+test('cameOverVpn needs the phone itself on the VPN, not on the same Wi-Fi as this PC', () => {
+  const interfaces = [
+    { name: 'en0', address: '192.168.1.10', netmask: '255.255.255.0' },
+    { name: 'tailscale0', address: '100.101.1.2', netmask: '255.255.255.255' },
+    { name: 'wg0', address: '10.8.0.1', netmask: '255.255.255.255' },
+  ];
+  const came = (local, remote) => cameOverVpn({ local, remote, interfaces });
+  assert.equal(came('100.101.1.2', '100.90.3.4'), true);                  // a Tailscale phone
+  assert.equal(came('::ffff:100.101.1.2', '::ffff:100.90.3.4'), true);
+  // A device on the same Wi-Fi can send to the VPN address through the Wi-Fi card on a Mac
+  // or Linux computer: the address it was sent to is the VPN's, but the trip was not encrypted.
+  assert.equal(came('100.101.1.2', '192.168.1.50'), false);
+  assert.equal(came('100.101.1.2', '::ffff:192.168.1.50'), false);
+  assert.equal(came('100.101.1.2', '172.16.4.4'), false);                 // not a Tailscale address at all
+  assert.equal(came('10.8.0.1', '10.8.0.7'), true);                       // WireGuard with a /32 address
+  assert.equal(came('10.8.0.1', '192.168.1.77'), false);
+  assert.equal(came('192.168.1.10', '192.168.1.50'), false);              // plain Wi-Fi
+  assert.equal(came('100.101.1.2', 'fd7a:115c:a1e0::1'), false);
+  assert.equal(came('10.9.9.9', '10.8.0.7'), false);                      // not an address of this PC
+  assert.equal(cameOverVpn({ local: undefined, remote: undefined, interfaces }), false);
+  // A WireGuard network inside a wider home network: its own senders are answered through the
+  // VPN, the rest of the home network is not.
+  const wide = [{ name: 'eth0', address: '10.0.0.5', netmask: '255.0.0.0' }, { name: 'wg0', address: '10.8.0.1', netmask: '255.255.255.0' }];
+  assert.equal(cameOverVpn({ local: '10.8.0.1', remote: '10.8.0.9', interfaces: wide }), true);
+  assert.equal(cameOverVpn({ local: '10.8.0.1', remote: '10.9.0.9', interfaces: wide }), false);
+  // and the other way round: a home network inside a wider WireGuard network wins
+  const narrow = [{ name: 'eth0', address: '10.8.0.5', netmask: '255.255.255.0' }, { name: 'wg0', address: '10.0.0.1', netmask: '255.0.0.0' }];
+  assert.equal(cameOverVpn({ local: '10.0.0.1', remote: '10.8.0.9', interfaces: narrow }), false);
+  assert.equal(cameOverVpn({ local: '10.0.0.1', remote: '10.9.0.9', interfaces: narrow }), true);
+});
+
 test('phoneTargets lists the ways to reach this PC, with the key in each address', async () => {
-  assert.equal(isVpnAddress('100.101.102.103'), true);                   // Tailscale's range
+  assert.equal(isVpnAddress('100.101.102.103', 'Tailscale'), true);      // Tailscale on Windows
+  assert.equal(isVpnAddress('100.101.102.103', 'tailscale0'), true);     // on Linux
+  assert.equal(isVpnAddress('100.101.102.103', 'utun4'), true);          // on a Mac
+  // Some hotspots and guest networks hand out the same 100.64.0.0/10 range on plain
+  // Wi-Fi or Ethernet: the address alone does not make a connection encrypted.
+  assert.equal(isVpnAddress('100.72.10.5', 'en0'), false);
+  assert.equal(isVpnAddress('100.72.10.5', 'Wi-Fi'), false);
+  assert.equal(isVpnAddress('100.72.10.5', 'Ethernet'), false);
+  assert.equal(isVpnAddress('100.101.102.103'), false);
   assert.equal(isVpnAddress('100.63.0.1'), false);
   assert.equal(isVpnAddress('192.168.1.7', 'Wi-Fi'), false);
   assert.equal(isVpnAddress('10.147.17.5', 'ZeroTier One [abc]'), true);
@@ -233,4 +910,70 @@ test('phoneTargets lists the ways to reach this PC, with the key in each address
   assert.deepEqual(list[0], { kind: 'remote', label: 'From anywhere: pc.tail1234.ts.net', url: 'https://pc.tail1234.ts.net/k/KEY/', step: list[0].step });
   for (const t of list.slice(1)) { assert.match(t.url, /^http:\/\/\d+\.\d+\.\d+\.\d+:8787\/k\/KEY\/$/); assert.ok(['wifi', 'vpn'].includes(t.kind)); }
   assert.equal(list.length - 1, lanAddresses().length);
+});
+
+test('with Work IQ on, only the encrypted ways are offered: the VPN and an https address', () => {
+  const list = [
+    { kind: 'remote', url: 'https://pc.tail1234.ts.net/k/KEY/' }, { kind: 'remote', url: 'http://pc.example:8787/k/KEY/' },
+    { kind: 'wifi', url: 'http://192.168.1.7:8787/k/KEY/' }, { kind: 'vpn', url: 'http://100.101.102.103:8787/k/KEY/' },
+  ];
+  assert.deepEqual(onlyEncrypted(list, true).map((t) => t.url), ['https://pc.tail1234.ts.net/k/KEY/', 'http://100.101.102.103:8787/k/KEY/']);
+  assert.deepEqual(onlyEncrypted(list, false), list);
+});
+
+test('HOST set to this computer only leaves just the address away from the Wi-Fi', () => {
+  for (const h of ['127.0.0.1', '127.0.0.2', '::1', '[::1]', 'localhost', 'LOCALHOST', 'LocalHost']) assert.equal(isLocalOnlyHost(h), true, h);
+  for (const h of ['0.0.0.0', '::', '192.168.1.7', '100.101.102.103', 'my-pc', '127.example.com', '', undefined]) assert.equal(isLocalOnlyHost(h), false, String(h));
+  const list = [
+    { kind: 'remote', url: 'https://pc.tail1234.ts.net/k/KEY/' }, { kind: 'wifi', url: 'http://192.168.1.7:8787/k/KEY/' },
+    { kind: 'vpn', url: 'http://100.101.102.103:8787/k/KEY/' },
+  ];
+  assert.deepEqual(onlyFromAnywhere(list, true).map((t) => t.url), ['https://pc.tail1234.ts.net/k/KEY/']);
+  assert.deepEqual(onlyFromAnywhere(list, false), list);
+});
+
+test('"npm run url" with Work IQ on lists no Wi-Fi address, and says why when nothing is left', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-tools-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const run = (env) => spawnSync(process.execPath, [fileURLToPath(new URL('../tools.mjs', import.meta.url)), 'url'], {
+    encoding: 'utf8', env: { ...process.env, WORK_IQ: '', REMOTE_URL: '', DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: 'MADEUPKEY', PORT: '18999', ...env },
+  });
+  const wifi = lanInterfaces().filter((a) => !isVpnAddress(a.address, a.name)).map((a) => `http://${a.address}:18999/`);
+  const on = run({ WORK_IQ: '1' });
+  for (const w of wifi) assert.ok(!on.stdout.includes(w), `with Work IQ on, ${w} is not offered`);
+  if (!on.stdout.trim()) { assert.equal(on.status, 1); assert.match(on.stderr, /Work IQ is on, so the phone can only use an encrypted connection/); }
+  const withHttps = run({ WORK_IQ: '1', REMOTE_URL: 'https://pc.tail1234.ts.net' });
+  assert.equal(withHttps.status, 0);
+  assert.match(withHttps.stdout, /^1\. From anywhere: pc\.tail1234\.ts\.net\n {3}https:\/\/pc\.tail1234\.ts\.net\/k\/MADEUPKEY\/$/m);
+  for (const w of wifi) assert.ok(!withHttps.stdout.includes(w));
+  const plain = run({ WORK_IQ: '1', REMOTE_URL: 'http://pc.example:8787' });
+  assert.ok(!plain.stdout.includes('http://pc.example'), 'an http address is not offered with Work IQ on');
+  const off = run({ REMOTE_URL: 'http://pc.example:8787' });
+  assert.equal(off.status, 0);
+  assert.match(off.stdout, /http:\/\/pc\.example:8787\/k\/MADEUPKEY\//);
+  for (const w of wifi) assert.ok(off.stdout.includes(w), `with Work IQ off, ${w} is offered`);
+});
+
+test('"npm run url" with HOST set to this computer only lists no Wi-Fi address, and says why', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-tools-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const run = (env) => spawnSync(process.execPath, [fileURLToPath(new URL('../tools.mjs', import.meta.url)), 'url'], {
+    encoding: 'utf8', env: { ...process.env, WORK_IQ: '', REMOTE_URL: '', HOST: '', DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: 'MADEUPKEY', PORT: '18999', ...env },
+  });
+  const local = run({ HOST: '127.0.0.1' });
+  assert.equal(local.status, 1);
+  assert.equal(local.stdout, '', 'no address is offered');
+  assert.match(local.stderr, /CanUEven listens only to this computer \(HOST in the settings file\), so the phone cannot reach it over Wi-Fi/);
+  assert.match(local.stderr, /take the HOST line out of the settings file/);
+  assert.doesNotMatch(local.stderr, /no network connection/);
+  const withRemote = run({ HOST: 'localhost', REMOTE_URL: 'https://pc.tail1234.ts.net' });
+  assert.equal(withRemote.status, 0);
+  assert.equal(withRemote.stdout, '1. From anywhere: pc.tail1234.ts.net\n   https://pc.tail1234.ts.net/k/MADEUPKEY/\n', 'only the address away from the Wi-Fi');
+  // The setting is read from the settings file, as the bridge reads it.
+  fs.writeFileSync(path.join(dir, 'settings.env'), 'HOST=[::1]\n');
+  const fromFile = spawnSync(process.execPath, [fileURLToPath(new URL('../tools.mjs', import.meta.url)), 'url'], {
+    encoding: 'utf8', env: Object.fromEntries(Object.entries({ ...process.env, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: 'MADEUPKEY', PORT: '18999' }).filter(([k]) => !['HOST', 'WORK_IQ', 'REMOTE_URL'].includes(k))),
+  });
+  assert.equal(fromFile.status, 1);
+  assert.match(fromFile.stderr, /CanUEven listens only to this computer/);
 });

@@ -14,33 +14,49 @@
 //                                   workIq.via "program", lookUp does the looking up.
 //                                   -> { message: { content, reasoning_content }, model, tools }
 //                                   think: false asks a local model that can think to skip it
-//   checkWorkIq(workIq)             does LM Studio let this bridge use Work IQ? (LM Studio only)
+//   checkWorkIq(workIq, { cancel }) does LM Studio let this bridge use Work IQ? (LM Studio only)
 //   load({ again })                 get the model into memory, with room for a long request (local only);
 //                                   again: put it away first, to give it that room
 //   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
 //   choices()                       -> [{ id, name }], the models this API key can use (cloud only)
 //   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
-import { pickModel, chatModels, modelFacts, contextsToTry, readChatStream, splitReply, isLocalUrl } from './lib.mjs';
+import { pickModel, chatModels, modelFacts, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage } from './lib.mjs';
 import { memoryHere, wantedContext } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
-  WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS } from './workiq.mjs';
+  WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
 
 const MINUTE = 60000;
 
-/** Remember a successful check for a minute, so a cloud service isn't asked on every status poll. */
-function remembered(check) {
-  let value = null, at = 0;
-  return async () => {
-    if (value && Date.now() - at < MINUTE) return value;
-    value = await check(); at = Date.now();
-    return value;
+/** Remember a check, so a cloud service isn't asked on every status poll: a success for a
+ *  minute, a failure for half that (a wrong key or a blocked network would otherwise be tried
+ *  again every few seconds; a fixed key is checked at once, as saving the settings starts
+ *  afresh). Callers who ask while a check is under way wait for that one, not a new one.
+ *  retry: skip a remembered failure. A question checks again, as the blip the status poll
+ *  saw may be over, and a question should never fail with an old error. */
+function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
+  let value = null, error = null, at = 0, pending = null;
+  return async ({ retry = false } = {}) => {
+    if (value && Date.now() - at < okMs) return value;
+    if (!retry && error && Date.now() - at < failMs) throw error;
+    pending ??= (async () => {
+      try { value = await check(); error = null; return value; }
+      catch (e) { value = null; error = e; throw e; }
+      finally { at = Date.now(); pending = null; }
+    })();
+    return pending;
   };
 }
 
 /** OpenAI lists every kind of model it has. Keep the ones that answer a question in text. */
 export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
-  && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id);
+  && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id)
+  // "pro" and "codex" models answer only through OpenAI's other address (v1/responses), never
+  // here. Whole words only, so a name that merely contains "pro" stays. Any model can still be typed.
+  && !/(^|-)(pro|codex)(-|$)/i.test(id);
+
+/** This very computer, not just one on the same network: the only place the bridge can start LM Studio. */
+const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
 
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
@@ -52,24 +68,38 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     unreachable: `Can't reach ${name}. Check this PC's internet connection.`,
     denied: `${name} did not accept the API key. Check it in the settings.`,
     slow: `${name} took too long to answer.`,
+    passedOn: `${name} tried to pass CanUEven's request on to another address, so it was not sent. Check OPENAI_BASE_URL in bridge/.env, or leave it empty.`,
   } : {
-    unreachable: `Can't reach the model server at ${url}. Is LM Studio's server started?`,
+    // The same words show on the screen, in Try it and on the glasses, so they name what to do,
+    // not an address. A server on another computer keeps its address: only there can it be started.
+    unreachable: onThisComputer(url)
+      ? "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab."
+      : `Can't reach the model server at ${url}. Check that it is running on that computer.`,
     denied: apiKey
       ? 'LM Studio did not accept the saved API token. Create a new one in LM Studio (Developer tab, Server Settings, Manage Tokens) and paste it in Settings, or switch Require Authentication off there.'
       : 'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.',
     slow: 'The model took too long to answer.',
+    passedOn: `The model server at ${url} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`,
   };
+  // A reply that broke off. When the server said why (an error sent in the stream), say that too.
+  const brokeOff = (e) => `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`;
 
   /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself. */
   async function call(target, init = {}, timeoutMs = 5000, cancel = null, plain = false) {
     const signal = cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
     let r;
     try {
-      r = await fetch(target, { ...init, headers: { ...headers, ...init.headers }, signal });
+      // A redirect is not followed: it would carry the question, the conversation and the key
+      // to an address the settings never named.
+      r = await fetch(target, { ...init, headers: { ...headers, ...init.headers }, signal, redirect: 'manual' });
     } catch (e) {
       if (e.name === 'TimeoutError') throw new Error(says.slow);
       if (cancel?.aborted) throw new Error('The question was cancelled.');
-      throw new Error(says.unreachable);
+      throw Object.assign(new Error(says.unreachable), { code: 'unreachable' });   // the screen offers to start LM Studio on it
+    }
+    if ((r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect') {
+      await r.body?.cancel().catch(() => {});
+      throw new Error(says.passedOn);
     }
     if (!plain && (r.status === 401 || r.status === 403)) throw Object.assign(new Error(says.denied), { code: 'token' });
     return r;
@@ -111,8 +141,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     }
     return { native, picked: pickModel({ native, openai, wanted, memory }) };
   }
-  async function model() {
-    return cloud ? cloudModel() : (await chosen()).picked;
+  async function model(opts) {
+    return cloud ? cloudModel(opts) : (await chosen()).picked;
   }
 
   async function list() {
@@ -131,14 +161,15 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       .map((m) => ({ id: m.id, name: m.id }));
   }
 
-  function body(id, messages, stream, most, quick = false) {
+  function body(id, messages, stream, most, effort = '') {
     // OpenAI's own models take max_completion_tokens and may refuse a temperature; local servers take the older names.
     const limit = most || maxTokens;
     return cloud
       ? { model: id, messages, stream, ...(limit ? { max_completion_tokens: limit } : {}) }
-      // quick: a model that thinks before it answers is asked to skip that. On a laptop, thinking
-      // turns a few seconds into most of a minute, for the two sentences the glasses show.
-      : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024, ...(quick ? { reasoning_effort: 'none' } : {}) };
+      // effort: a model that can skip its thinking is asked to, and one that can only think less is
+      // asked for the least. On a laptop, thinking turns a few seconds into most of a minute, for
+      // the two sentences the glasses show.
+      : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024, ...(effort ? { reasoning_effort: effort } : {}) };
   }
 
   // LM Studio fails a question that arrives while it is swapping one model for another
@@ -148,15 +179,17 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true }) {
     if (loadingNow) await loadingNow.catch(() => {});
-    let id, quick = false;
-    if (cloud) ({ id } = await model());
+    let id, effort = '', canThinkLess = false;
+    if (cloud) ({ id } = await model({ retry: true }));
     else {
       const { native, picked } = await chosen();
       id = picked.id;
       // Not in memory (never loaded, or LM Studio put it away after an idle hour): load it the
       // way load() does, so that it gets its room again. Asking would load it with less.
       if (picked.loaded === false) await load();
-      quick = !think && Boolean(modelFacts(native, id)?.canThink);
+      const quick = modelFacts(native, id)?.quickEffort || '';
+      effort = think ? '' : quick;
+      canThinkLess = Boolean(quick);                                     // so a note can say whether unticking thinking would help
     }
     if (workIq && !cloud) {
       const more = { id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq };
@@ -166,7 +199,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     }
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, quick)),
+      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, effort)),
     }, timeoutMs, cancel);
     let r = await send();
     if (!cloud && r.status >= 500) {
@@ -174,13 +207,26 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       await new Promise((done) => setTimeout(done, retryMs));
       r = await send();
     }
+    // A model OpenAI serves only through v1/responses: say so plainly instead of a raw error.
+    // The wording is matched loosely, as OpenAI words it differently from model to model.
+    if (cloud && (r.status === 400 || r.status === 404)) {
+      const said = await r.clone().text().catch(() => '');
+      if (/v1\/responses|not a chat model|not supported in (the )?v1\/chat\/completions/i.test(said)) {
+        throw new Error(`This ${name} model cannot be used here. Choose another in Settings.`);
+      }
+    }
     if (!r.ok) throw new Error(await problem(r));
     const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
     try {
-      const message = streamed ? await readChatStream(r.body, onProgress) : (await r.json()).choices?.[0]?.message;
-      return { message, model: id };
+      let message;
+      if (streamed) message = await readChatStream(r.body, onProgress);
+      else {
+        const choice = (await r.json()).choices?.[0];
+        message = choice?.finish_reason === 'length' && choice.message ? { ...choice.message, stopped: 'length' } : choice?.message;
+      }
+      return { message, model: id, canThinkLess };
     } catch (e) {
-      throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : `${cloud ? name : 'The model server'} stopped in the middle of its reply.`);
+      throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : brokeOff(e));
     }
   }
 
@@ -225,7 +271,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // look-up, this bridge has the program do it and gives the model what came back. The model
   // never reaches the program itself: every request passes lookUp.call, which holds the rules.
   async function askWithLookUps({ id, system, history, onProgress, cancel, most, timeoutMs, lookUp }) {
-    const tools = (await lookUp.offered()).map((fn) => ({ type: 'function', function: fn }));
+    const tools = (await lookUp.offered({ signal: cancel })).map((fn) => ({ type: 'function', function: fn }));
     const messages = [{ role: 'system', content: `${system} ${WORK_IQ_SYSTEM}` }, ...history];
     const used = [];
     let thought = '';
@@ -246,19 +292,25 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (!r.ok) throw new Error(await problem(r));
       let got;
       try {
-        got = (r.headers.get('content-type') || '').includes('text/event-stream')
-          ? await readChatStream(r.body, show) : (await r.json()).choices?.[0]?.message ?? {};
+        if ((r.headers.get('content-type') || '').includes('text/event-stream')) got = await readChatStream(r.body, show);
+        else {
+          const choice = (await r.json()).choices?.[0];
+          got = { ...(choice?.message ?? {}), ...(choice?.finish_reason === 'length' ? { stopped: 'length' } : {}) };
+        }
       } catch (e) {
-        throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : 'The model server stopped in the middle of its reply.');
+        throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : brokeOff(e));
       }
       const said = splitReply(got.content ?? '', got.reasoning_content ?? '');
       thought = [thought, said.thinking].filter(Boolean).join('\n');
       let asked = (got.tool_calls ?? []).map((c) => ({ id: c.id, name: c.function?.name ?? c.name, text: c.function?.arguments ?? c.arguments ?? '' }));
       const written = !asked.length && mayLookUp ? readWrittenCall(said.answer) : null;   // some models write the request out as text
       if (written) asked = [{ id: '', name: written.name, text: JSON.stringify(written.args) }];
+      // Past the limit, a request is not the model handling tools badly: it wanted more than one
+      // question may use. Nothing more is sent to it.
+      if (!mayLookUp && (asked.length || writtenToolCall(said.answer))) throw new Error(TOO_MANY_LOOKUPS);
       if (!asked.length) {
         if (writtenToolCall(said.answer)) throw new Error(WROTE_IT_OUT);
-        return { message: { content: said.answer, reasoning_content: thought }, model: id, tools: { used, failed: [] } };
+        return { message: { content: said.answer, reasoning_content: thought, ...(got.stopped ? { stopped: got.stopped } : {}) }, model: id, tools: { used, failed: [] } };
       }
       const now = asked.slice(0, MOST_LOOKUPS - used.length).map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
       messages.push({ role: 'assistant', content: written ? '' : said.answer,
@@ -268,19 +320,23 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
         try { args = JSON.parse(c.text || '{}'); } catch { /* told to the model below */ }
         onProgress?.({ thinking: [thought, 'Asking Work IQ...'].filter(Boolean).join('\n'), answer: '' });
         const found = args ? await lookUp.call(c.name, args, { signal: cancel }) : 'Nothing was looked up: the request could not be read.';
-        if (args) used.push(c.name);
+        if (args && found !== NOTHING_ASKED) used.push(c.name);       // only a look-up that reached Work IQ marks the answer "(from Work IQ)"
         messages.push({ role: 'tool', tool_call_id: c.id, content: found });
       }
+      // The tool is not offered again; without a word about it, many models still ask for it.
+      if (used.length >= MOST_LOOKUPS) messages.push({ role: 'user', content: LOOKUPS_USED_UP });
     }
     throw new Error('The model kept asking Work IQ without answering. Try the question again, or choose another model in Settings.');
   }
 
-  /** Ask LM Studio for one word with Work IQ allowed. Throws what to do if LM Studio refuses. */
-  async function checkWorkIq(workIq) {
+  /** Ask LM Studio for one word with Work IQ allowed. Throws what to do if LM Studio refuses.
+   *  cancel: a signal that calls the request off (the settings were saved again meanwhile). */
+  async function checkWorkIq(workIq, { cancel = null } = {}) {
     if (cloud) throw new Error('Work IQ only works with LM Studio on this computer.');
     if (loadingNow) await loadingNow.catch(() => {});
     const { id } = await model();
-    const r = await nativeChat(workIqCheck({ model: id, workIq }), 300000, null);
+    if (cancel?.aborted) throw new Error('The check was called off.');
+    const r = await nativeChat(workIqCheck({ model: id, workIq }), 300000, cancel);
     if (!r.ok) throw new Error(workIqProblem(r.status, await r.text(), workIq));
     await r.arrayBuffer();
   }
@@ -339,7 +395,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const out = { server: false, token: 'none', models: 0, model: null, problem: '', code: '' };
     try {
       // asked without a token first: LM Studio only wants one when Require Authentication is on
-      const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000) });
+      const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
       await bare.arrayBuffer().catch(() => {});
       out.server = true;
       if (bare.status === 401 || bare.status === 403) {
@@ -350,7 +406,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
           out.token = r.status === 401 || r.status === 403 ? 'refused' : 'accepted';
         }
       }
-    } catch { out.problem = says.unreachable; return out; }
+    } catch { out.problem = says.unreachable; out.code = 'unreachable'; return out; }
     try {
       const { native, picked } = await chosen();
       out.models = chatModels(native).length;
@@ -389,7 +445,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
-export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
+//   checkMs: the longest wait for the status check (the model is there, the key is accepted)
+export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkMs = 15000 }) {
   const name = 'Anthropic';
   const id = wanted || 'claude-opus-5-5';
   let sdk = null, client = null;
@@ -397,29 +454,53 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
   async function start() {
     if (client) return;
     try { sdk = (await import('@anthropic-ai/sdk')).default; } catch {
-      throw new Error("Anthropic's software is not installed. Run \"npm install\" in the bridge folder.");
+      throw new Error(claudePartMessage());
     }
     // Signs in with the API key from the settings. Without one, the SDK looks for an
     // "ant auth login" sign-in on this PC.
-    client = new sdk({ timeout: 180000, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
+    // A redirect is not followed: it would carry the question and the key (sent in a header
+    // that fetch keeps across sites) to an address nobody chose. explain() says so.
+    client = new sdk({ timeout: 180000, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
   }
 
   /** A message a person can act on, from the SDK's error classes. */
-  function explain(e, cancel) {
+  function explain(e, cancel, deadline) {
+    // Before the cancel line: when our own deadline aborts the request, the SDK reports it as
+    // a user abort. A time-out is a connection error to the SDK, but nothing is wrong with
+    // the internet connection, so it is not called one.
+    if (deadline?.aborted || e instanceof sdk.APIConnectionTimeoutError) return new Error('Anthropic took too long to answer.');
     if (cancel?.aborted || e instanceof sdk.APIUserAbortError) return new Error('The question was cancelled.');
     if (e instanceof sdk.AuthenticationError) return new Error('Anthropic did not accept the API key. Check it in the settings.');
-    if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${e.message}`.slice(0, 300));
+    if (e instanceof sdk.APIError && e.status >= 300 && e.status < 400) return new Error("Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.");
+    // Only the service's own sentence is shown: the SDK's message adds the status, request id
+    // and address, which mean nothing on the glasses.
+    const reason = String(e?.error?.error?.message || 'no reason given').slice(0, 200);
+    if (outOfCredit(e)) return new Error('The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.');
+    // A streamed answer that breaks off reports the trouble without a status, only its type.
+    if (e instanceof sdk.OverloadedError || (e instanceof sdk.APIError && e.type === 'overloaded_error')) return new Error('Anthropic is busy right now. Try again in a minute.');
+    if (e instanceof sdk.InternalServerError || (e instanceof sdk.APIError && e.type === 'api_error')) return new Error('Anthropic had a problem answering. Try again in a minute.');
+    if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${reason}`.slice(0, 300));
     if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check the model name in the settings.`);
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
     if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
-    if (e instanceof sdk.APIError) return new Error(`Anthropic answered ${e.status}: ${e.message}`.slice(0, 300));
+    if (e instanceof sdk.APIError) return new Error(`Anthropic could not answer: ${reason}`.slice(0, 300));
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
     return e;
   }
+  /** Anthropic says no credit with a 402, or with a 400 that names the credit balance. */
+  const outOfCredit = (e) => e instanceof sdk.PaymentRequiredError
+    || (e instanceof sdk.BadRequestError && /credit balance|billing/i.test(String(e?.error?.error?.message ?? '')));
 
   const model = remembered(async () => {
     await start();
-    try { await client.models.retrieve(id); } catch (e) { throw explain(e); }      // checks the key and the model; costs nothing
+    // Checks the key and the model; costs nothing. Bounded and tried once, like OpenAI's check:
+    // the screens ask every few seconds, and a network that swallows the request would
+    // otherwise keep each check open for minutes, with the SDK's retries on top.
+    let m;
+    try { m = await client.models.retrieve(id, {}, { timeout: checkMs, maxRetries: 0 }); } catch (e) { throw explain(e); }
+    // A retired model is still listed, but every question naming it fails.
+    if (m?.lifecycle === 'retired') throw new Error(`Anthropic has retired "${id}". Choose another Claude model in Settings.`);
+    if (m?.lifecycle === 'deprecated') return { id, loaded: null, note: 'cloud: Anthropic; this model is being retired, choose another in Settings soon' };
     return { id, loaded: null, note: 'cloud: Anthropic' };
   });
 
@@ -428,7 +509,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
     await start();
     const found = [];
     try {
-      for await (const m of client.models.list({ limit: 100 }, { timeout: 20000 })) {
+      for await (const m of client.models.list({ limit: 100 }, { timeout: 20000, maxRetries: 0 })) {
         found.push(m);
         if (found.length >= 300) break;
       }
@@ -444,7 +525,11 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
     // The short answers wanted here need little effort (building an app asks for more). If the
     // model declines a question for safety reasons, Anthropic re-runs it on another Claude
     // model ("fallbacks").
-    const how = { signal: cancel ?? undefined, timeout: timeoutMs };
+    // One deadline for the whole answer. The SDK's own timeout covers each try only until the
+    // answer starts, and it tries three times, so a stream that goes quiet would wait forever
+    // and a silent service would take three times as long.
+    const deadline = AbortSignal.timeout(timeoutMs);
+    const how = { signal: cancel ? AbortSignal.any([cancel, deadline]) : deadline, timeout: timeoutMs };
     const full = {
       ...base, output_config: { effort },
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
@@ -467,13 +552,15 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '' }) {
     try {
       try { reply = await run(full); } catch (e) {
         // An older Claude model can reject the extras above; ask again without them.
-        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted) throw e;
+        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e)) throw e;
         reply = await run(base);
       }
-    } catch (e) { throw explain(e, cancel); }
+    } catch (e) { throw explain(e, cancel, deadline); }
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
     if (reply.stop_reason === 'refusal') return { message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };
-    return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking') }, model: reply.model || id };
+    // max_tokens: the answer was cut off by the length limit, marked the way the other services' are
+    const stopped = reply.stop_reason === 'max_tokens' ? { stopped: 'length' } : {};
+    return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking'), ...stopped }, model: reply.model || id };
   }
 
   return { name, cloud: true, model, ask, load: async () => id, list: async () => [], choices };

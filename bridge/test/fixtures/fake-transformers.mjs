@@ -1,0 +1,57 @@
+// Stands in for the speech library (@huggingface/transformers) in the tests, so the built-in
+// speech path runs without downloading a model. Only the parts the bridge uses are here.
+// It is loaded by fake-transformers-hook.mjs, which the tests pass to the bridge they start.
+//
+// Set by the test, in the bridge's environment:
+//   FAKE_ASR_LOG       file that gets one JSON line per call (what was asked, never the sound)
+//   FAKE_ASR_LANG      the language the stand-in "hears" most likely (default en)
+//   FAKE_ASR_FAIL      "always": loading the model fails; "offline": it fails while downloads
+//                      are not allowed (as when no copy is on disk yet); "no-internet": no copy on
+//                      disk, and the download fails as it does with no connection ("fetch failed");
+//                      "missing": the library cannot be loaded at all, as when it was not installed
+//   FAKE_ASR_DELAY_MS  loading the model takes this long
+//   FAKE_ASR_DOWNLOAD_MS  a download (a load while downloads are allowed) takes this long
+import fs from 'node:fs';
+
+if (process.env.FAKE_ASR_FAIL === 'missing') {
+  throw Object.assign(new Error("Cannot find package '@huggingface/transformers'"), { code: 'ERR_MODULE_NOT_FOUND' });
+}
+
+const LANGS = { '<|en|>': 1, '<|zh|>': 2, '<|de|>': 3 };
+
+function record(entry) {
+  if (process.env.FAKE_ASR_LOG) fs.appendFileSync(process.env.FAKE_ASR_LOG, JSON.stringify(entry) + '\n');
+}
+
+export const env = {};
+
+export class Tensor {
+  constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
+}
+
+export async function pipeline(task, name, opts) {
+  record({ call: 'pipeline', task, name, opts, allowRemoteModels: env.allowRemoteModels, cacheDir: env.cacheDir });
+  const wait = Number(process.env.FAKE_ASR_DELAY_MS || 0);
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  const fetching = Number(process.env.FAKE_ASR_DOWNLOAD_MS || 0);
+  if (fetching && env.allowRemoteModels) await new Promise((r) => setTimeout(r, fetching));
+  const fail = process.env.FAKE_ASR_FAIL;
+  if (fail === 'always' || ((fail === 'offline' || fail === 'no-internet') && !env.allowRemoteModels)) throw new Error(`could not load ${name}`);
+  if (fail === 'no-internet') throw new TypeError('fetch failed');
+
+  const asr = async (audio, options) => {
+    record({ call: 'asr', samples: audio.length, options });
+    return { text: 'hello' };
+  };
+  // Asked for the first word, the model scores every token; the language marks are among them.
+  asr.model = async (inputs) => {
+    record({ call: 'model', decoder_input_ids: inputs.decoder_input_ids?.dims });
+    const scores = new Float32Array(Object.keys(LANGS).length + 1).fill(1);
+    scores[LANGS[`<|${process.env.FAKE_ASR_LANG || 'en'}|>`] ?? 0] = 5;
+    return { logits: { data: scores } };
+  };
+  asr.model.generation_config = { is_multilingual: true, lang_to_id: LANGS };
+  asr.processor = async () => ({ input_features: {} });
+  asr.tokenizer = { convert_tokens_to_ids: () => [0] };
+  return asr;
+}

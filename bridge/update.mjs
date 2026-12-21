@@ -62,7 +62,9 @@ function writeJson(file, value) {
  *  could point outside the folder, or that Windows would read differently, is refused. */
 export function safePath(p) {
   const bad = typeof p !== 'string' || !p || p.length > 300 || /[\\\0:*?"<>|]/.test(p) || p.startsWith('/')
-    || p.split('/').some((part) => !part || part === '.' || part === '..' || /[. ]$/.test(part));
+    || p.split('/').some((part) => !part || part === '.' || part === '..' || /[. ]$/.test(part)
+      // Windows treats these names as devices, not files, even with an ending ("nul.txt")
+      || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i.test(part));
   if (bad) throw new Error(`The new version holds a file name that is not safe to use (${JSON.stringify(String(p).slice(0, 80))}), so it was not used.`);
   return p;
 }
@@ -158,9 +160,19 @@ const CHECKOUT = 'This copy of CanUEven is a Git checkout, so the app leaves its
  *  Throws a message for the screen; on any doubt nothing is left behind. */
 export async function downloadUpdate({ current, projectDir, localDir, source = GITHUB }) {
   if (isCheckout(projectDir)) throw new Error(CHECKOUT);
-  const dir = path.join(localDir, 'update');
-  fs.rmSync(dir, { recursive: true, force: true });
+  // It is put together in "update.new" and takes the place of "update" only when whole, so
+  // a version already waiting is kept when this download fails.
+  const dir = path.join(localDir, 'update'), next = path.join(localDir, 'update.new');
+  fs.rmSync(next, { recursive: true, force: true });
+  try {
+    return await fetchAndKeep({ current, localDir, source, dir, next });
+  } catch (e) {
+    try { fs.rmSync(next, { recursive: true, force: true }); } catch { /* best effort */ }
+    throw e;
+  }
+}
 
+async function fetchAndKeep({ current, localDir, source, dir, next }) {
   // 1. the newest version, as one download
   const packed = await get(`${source.files}/${REPO}/tar.gz/HEAD`, { max: MAX_DOWNLOAD, timeoutMs: 180000 });
   let tar;
@@ -170,9 +182,12 @@ export async function downloadUpdate({ current, projectDir, localDir, source = G
   const { files: inArchive, commit: sha } = readTar(tar);
   if (!sha) throw new Error('The download does not say which version it is, so it was not used.');
   const wanted = new Map();
+  const seen = new Set();                                                 // names in small letters: Mac and Windows disks see no difference
   for (const { path: withTop, data, exec } of inArchive) {
     const p = safePath(withTop.split('/').slice(1).join('/'));             // without the archive's own top folder
     if (isProtected(p)) throw new Error(`The new version wants to replace "${p}", which belongs to this computer, so it was not used.`);
+    if (seen.has(p.toLowerCase())) throw new Error(`The new version holds two files whose names differ only in capital letters ("${p}"). Windows and Mac computers cannot keep both, so it was not used.`);
+    seen.add(p.toLowerCase());
     wanted.set(p, { data, exec });
   }
   if (!wanted.has('bridge/package.json') || !wanted.has('bridge/app/launch.mjs') || !wanted.has('bridge/server.mjs')) throw new Error('What arrived is not a version of CanUEven, so it was not used.');
@@ -187,44 +202,77 @@ export async function downloadUpdate({ current, projectDir, localDir, source = G
   // (Windows start files are kept with Unix line ends on GitHub and sent with Windows ones.)
   const asKept = (p, data) => (/\.(bat|cmd)$/i.test(p) ? Buffer.from(data.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : data);
   const todo = [...wanted];
+  // Once one file is refused the download is refused, so the other comparisons stop rather
+  // than go on fetching every remaining file from GitHub in the background.
+  let stopped = false;
   const compare = async () => {
-    for (let next = todo.pop(); next; next = todo.pop()) {
-      const [p, { data }] = next;
-      let theirs;
-      try { theirs = await get(`${source.raw}/${REPO}/${sha}/${p.split('/').map(encodeURIComponent).join('/')}`, { max: MAX_DOWNLOAD, timeoutMs: 60000 }); } catch (e) {
-        throw new Error(/does not have/.test(e.message) ? `The download holds "${p}", which GitHub does not have in this version, so it was not used.` : e.message);
-      }
-      if (!theirs.equals(asKept(p, data))) throw new Error(`"${p}" in the download is not the file GitHub holds for this version, so it was not used.`);
+    for (let next = stopped ? undefined : todo.pop(); next; next = stopped ? undefined : todo.pop()) {
+      try {
+        const [p, { data }] = next;
+        let theirs;
+        try { theirs = await get(`${source.raw}/${REPO}/${sha}/${p.split('/').map(encodeURIComponent).join('/')}`, { max: MAX_DOWNLOAD, timeoutMs: 60000 }); } catch (e) {
+          throw new Error(/does not have/.test(e.message) ? `The download holds "${p}", which GitHub does not have in this version, so it was not used.` : e.message);
+        }
+        if (!theirs.equals(asKept(p, data))) throw new Error(`"${p}" in the download is not the file GitHub holds for this version, so it was not used.`);
+      } catch (e) { stopped = true; throw e; }
     }
   };
   await Promise.all(Array.from({ length: 6 }, compare));
 
   // 4. keep it for the next start. "ready.json" is written last: without it, nothing is installed.
-  const files = [];
-  for (const [p, { data, exec }] of wanted) {
-    const to = path.join(dir, 'staged', ...p.split('/'));
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, data);
-    files.push({ path: p, sha256: sha256(data), exec });
+  try {
+    const files = [];
+    for (const [p, { data, exec }] of wanted) {
+      const to = path.join(next, 'staged', ...p.split('/'));
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.writeFileSync(to, data);
+      files.push({ path: p, sha256: sha256(data), exec });
+    }
+    writeJson(path.join(next, 'ready.json'), { version, sha, from: current, files });
+    fs.rmSync(dir, { recursive: true, force: true });
+    try { replaceFile(next, dir); } catch (e) {
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      // Windows does not rename a folder while a virus scanner still reads the new files in
+      // it: they are copied instead, and "ready.json" again comes last.
+      const inside = (...p) => [path.join(next, ...p), path.join(dir, ...p)];
+      for (const f of files) {
+        const [from, to] = inside('staged', ...f.path.split('/'));
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(from, to);
+      }
+      const [from, to] = inside('ready.json');
+      fs.copyFileSync(from, `${to}.new`);
+      replaceFile(`${to}.new`, to);
+      try { fs.rmSync(next, { recursive: true, force: true }); } catch { /* removed at the next download */ }
+    }
+  } catch (e) {
+    // a copy cut off half-way, without its "ready.json", is not left behind
+    if (!fs.existsSync(path.join(dir, 'ready.json'))) try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+    // a full disk, or a folder the app may not write: said plainly, not as a system code
+    throw new Error(['ENOSPC', 'EDQUOT'].includes(e.code)
+      ? 'There is not enough room on this computer to keep the new version. Free some space, then download it again. Nothing was changed.'
+      : `The new version could not be kept in CanUEven's folder (${e.code || e.message}). Nothing was changed. Download it again.`);
   }
-  writeJson(path.join(dir, 'ready.json'), { version, sha, from: current, files });
   fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
   return { version, sha };
 }
 
-/** For the screen: is a version waiting for the next start, and did the last one fail? */
-export function updateState(localDir) {
+/** For the screen: is a version waiting for the next start, and did the last one fail? With
+ *  the version running now (current), one that is not newer is not mentioned: it will not be installed. */
+export function updateState(localDir, current) {
   const ready = readJson(path.join(localDir, 'update', 'ready.json'));
   const failed = readJson(path.join(localDir, 'update-failed.json'));
+  const newer = (v) => isVersion(v) && (!isVersion(current) || compareVersions(v, current) > 0);
   return {
-    ready: isVersion(ready?.version) ? ready.version : '',
-    failed: isVersion(failed?.version) ? { version: failed.version, why: String(failed.why ?? '').slice(0, 200) } : null,
+    ready: newer(ready?.version) ? ready.version : '',
+    failed: newer(failed?.version) ? { version: failed.version, why: String(failed.why ?? '').slice(0, 200) } : null,
   };
 }
 
 /** Throw away a downloaded version that has not been installed yet. */
 export function forgetUpdate(localDir) {
   fs.rmSync(path.join(localDir, 'update'), { recursive: true, force: true });
+  fs.rmSync(path.join(localDir, 'update.new'), { recursive: true, force: true });
   fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
 }
 
@@ -238,6 +286,15 @@ function replaceFile(from, to) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);   // wait 0.2 s
     }
   }
+}
+
+/** Why a file could not be replaced, for someone who is not a developer. The start window
+ *  and Settings go on to say that nothing was changed and that it can be downloaded again, so
+ *  this is only the reason, without a full stop. The code stays at the end for support. */
+function notReplaced(e) {
+  if (['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) return `a file could not be replaced because another program had it open or this folder may not be changed (close other CanUEven windows first) [${e.code}]`;
+  if (e.code === 'ENOSPC') return 'the disk is full (free some space first) [ENOSPC]';
+  return `a file could not be replaced (${e.code || e.message})`;
 }
 
 /** A fingerprint of the parts a version needs (its package-lock.json), leaving out the
@@ -301,6 +358,21 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
 
   // 1. look at everything once more before touching anything
   if (version === '?' || !Array.isArray(ready.files) || !ready.files.length) return giveUp('the downloaded version could not be read');
+  // This copy may be newer already (a ZIP unpacked over the folder after the download, which
+  // keeps .local): a lower or equal number is never installed. An install of this very version
+  // that was cut off halfway, after bridge/package.json was replaced, is still finished (such a
+  // copy holds exactly this version; a higher one never comes from an install of this one).
+  const liveVersion = readJson(live('bridge/package.json'))?.version;
+  const prev = readJson(path.join(localDir, 'previous', 'previous.json'));
+  const cutOff = liveVersion === version && prev?.replacedBy === version && prev?.finished !== true;
+  if (isVersion(liveVersion) && compareVersions(version, liveVersion) <= 0 && !cutOff) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+    } catch { /* it is looked at again, and refused again, at the next start */ }
+    log(`  Update:      this copy is already version ${liveVersion}, so the downloaded version ${version} was not needed.`);
+    return { applied: false };
+  }
   if (isCheckout(projectDir)) return giveUp('this copy is a Git checkout');
   try {
     for (const f of ready.files) {
@@ -313,30 +385,45 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   // 2. what changes: files with other content, and files the version before had that this one drops
   const changed = ready.files.filter((f) => sha256OfFile(live(f.path)) !== f.sha256);
   const now = new Set(ready.files.map((f) => f.path));
+  // A file renamed only in its capitals ("Foo.mjs" -> "foo.mjs") is the same file on Mac and
+  // Windows disks, so removing the old name would remove the new file. It is never removed.
+  const nowLower = new Set([...now].map((p) => p.toLowerCase()));
   const before = readJson(path.join(localDir, 'installed.json'));           // left by the update before this one, if there was one
   const dropped = (Array.isArray(before?.files) ? before.files : []).filter((p) => {
-    try { return !now.has(safePath(p)) && !isProtected(p) && fs.existsSync(live(p)); } catch { return false; }
+    try { return !now.has(safePath(p)) && !nowLower.has(p.toLowerCase()) && !isProtected(p) && fs.existsSync(live(p)); } catch { return false; }
   });
-  const partsBefore = partsNeeded(live('bridge/package-lock.json'));
 
   // 3. keep what is about to be replaced, then replace it
   const previous = path.join(localDir, 'previous');
   const kept = [], added = [];
+  // An install of this very version that was cut off part-way (the window closed, the power
+  // went) left its record unfinished. It is carried on from there: the files it kept are the
+  // true ones of the version before, and some live files are new already, so they are neither
+  // kept again nor forgotten. (This holds for installs done by a copy that already has this code.)
+  const resumed = prev?.replacedBy === version && prev?.version === ready.from && prev.finished !== true && Array.isArray(prev.files);
+  const record = { version: ready.from, replacedBy: version, files: kept, added, finished: false };
+  const markFinished = () => { try { writeJson(path.join(previous, 'previous.json'), { ...record, finished: true }); } catch { /* best effort */ } };
   const putBack = () => {
     for (const p of kept) { try { fs.copyFileSync(path.join(previous, 'files', ...p.split('/')), live(p)); } catch { /* best effort */ } }
     for (const p of added) { try { fs.rmSync(live(p), { force: true }); } catch { /* best effort */ } }
     for (const f of changed) { try { fs.rmSync(`${live(f.path)}.updating`, { force: true }); } catch { /* best effort */ } }
+    markFinished();
   };
   try {
-    fs.rmSync(previous, { recursive: true, force: true });
+    if (resumed) {
+      const usable = (list) => (Array.isArray(list) ? list : []).filter((p) => { try { return typeof p === 'string' && !isProtected(safePath(p)); } catch { return false; } });
+      kept.push(...usable(prev.files));
+      added.push(...usable(prev.added));
+    } else fs.rmSync(previous, { recursive: true, force: true });
     for (const p of [...changed.map((f) => f.path), ...dropped]) {
+      if (kept.includes(p) || added.includes(p)) continue;
       if (!fs.existsSync(live(p))) { added.push(p); continue; }
       const to = path.join(previous, 'files', ...p.split('/'));
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.copyFileSync(live(p), to);
       kept.push(p);
     }
-    writeJson(path.join(previous, 'previous.json'), { version: ready.from, replacedBy: version, files: kept });
+    writeJson(path.join(previous, 'previous.json'), record);
     for (const f of changed) {
       const to = live(f.path);
       fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -351,10 +438,12 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
     }
   } catch (e) {
     putBack();
-    return giveUp(`a file could not be replaced (${e.code || e.message})`);
+    return giveUp(notReplaced(e));
   }
 
-  // 4. a version that needs other parts gets them now
+  // 4. a version that needs other parts gets them now. What the version before needed is read
+  // from its own kept lock file: after an install that was cut off, the live one may be new already.
+  const partsBefore = partsNeeded(kept.includes('bridge/package-lock.json') ? path.join(previous, 'files', 'bridge', 'package-lock.json') : live('bridge/package-lock.json'));
   if (partsNeeded(live('bridge/package-lock.json')) !== partsBefore) {
     log('  Update:      this version needs other parts. Downloading them...');
     const partsWere = partsOnDisk(path.join(projectDir, 'bridge'));
@@ -379,7 +468,11 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   }
 
   writeJson(path.join(localDir, 'installed.json'), { version, sha: ready.sha, files: [...now] });
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+  markFinished();                                       // after installed.json: cut off in between, it is carried on once more
+  // The new version is in place now, so tidying up may not fail it. ready.json goes first: a folder a
+  // virus scanner still holds stays behind, but is no longer a version waiting to be installed.
+  try { fs.rmSync(path.join(dir, 'ready.json'), { force: true }); } catch { /* the folder below goes with it */ }
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch { /* it only takes up room */ }
+  try { fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true }); } catch { /* replaced at the next failure */ }
   return { applied: true, version, from: ready.from };
 }
