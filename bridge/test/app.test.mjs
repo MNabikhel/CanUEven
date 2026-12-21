@@ -36,6 +36,8 @@ function pageScript() {
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
   src = replaceOnce(src, 'const RECHECK_MS = 9000', 'const RECHECK_MS = globalThis.testRecheckMs');
+  // how long a tool waits for the microphone to start, shortened in the same way
+  src = replaceOnce(src, 'const HEAR_START_MS = 10000', 'const HEAR_START_MS = globalThis.testHearMs');
   // how long the page waits for an answer, shortened by the scenarios that wait for it
   const limits = /^(function (?:call|callAsk)\([^)]*timeoutMs = )(\d+)\)/gm;
   askLimits = [...src.matchAll(limits)].map((m) => Number(m[2]));
@@ -64,6 +66,7 @@ globalThis.window = globalThis;
 globalThis.testListenMs = opts.listenMs ?? 30000;
 globalThis.testAskMs = opts.askMs ?? 330000;
 globalThis.testRecheckMs = opts.recheckMs ?? 9000;
+globalThis.testHearMs = opts.hearMs ?? 10000;
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
 const els = record.elements;
 globalThis.document = {
@@ -126,6 +129,7 @@ globalThis.fetch = async (route, init = {}) => {
     if (opts.healthAfterStarting) return json(opts.healthAfterStarting);
     return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
   }
+  if (route.startsWith('do/captions')) return json({ ok: true, text: 'They said this.', lang: 'en', held: [] });   // captions (glasses/captions.js)
   if (opts.askDelayMs) await wait(opts.askDelayMs);
   if (opts.ask) {
     const aborted = () => new DOMException('This operation was aborted', 'AbortError');
@@ -160,6 +164,7 @@ const page = {
   calls: (method) => record.calls.filter((c) => c.method === method),
   drawn: () => record.calls.filter((c) => c.method === 'textContainerUpgrade').map((c) => c.data.content),
   asked: () => record.fetches.filter((f) => f.route.startsWith('ask-audio')),
+  sent: () => record.fetches.length,
   tap: () => evenApp('sysEvent', {}),                     // a click: the Even app may leave eventType out
   doubleTap: () => evenApp('sysEvent', { eventType: 3 }),
   swipeUp: () => evenApp('textEvent', { containerID: 1, containerName: 'main', eventType: 1 }),
@@ -1392,4 +1397,78 @@ test('phone without the glasses: a tool is shown with buttons, and they are gone
     if (!$('tool-row').hidden) throw new Error('the buttons stayed');
   } });
   assert.equal(r.elements['tool-row'].hidden, true);
+});
+
+// ---- the microphone of a tool that listens while it is open (hear and deaf in app.html) ----------
+const CAPTIONS = { kind: 'captions', do: 'start', listen: false, lang: 'en' };
+/** Runs the steps with captions opened by a question and waiting for the tap that starts the microphone. */
+const withCaptions = (steps, more = {}) => runPage({
+  tool: CAPTIONS, ...more, then: steps.toString(),
+  steps: async (page) => {
+    page.voice = () => { const v = new Int16Array(1600); for (let i = 0; i < v.length; i++) v[i] = i % 1300 < 1000 ? 8000 * Math.sin(i / 5) : 0; return [...new Uint8Array(v.buffer)]; };
+    page.mics = (open) => page.calls('audioControl').filter((c) => c.data.isOpen === open).length;
+    page.shows = (text) => page.until(text, () => page.drawn().at(-1)?.includes(text));
+    window.askText('start captions');
+    await page.shows('Tap: start');
+    if (page.mics(true)) throw new Error('the microphone is on before the tap');
+    await (0, eval)(`(${page.opts.then})`)(page);
+  },
+});
+const heardBy = (r, route) => r.fetches.filter((f) => f.route.startsWith(route));
+
+test('tools: captions switch the microphone on with a tap, send the sound as it is, and closing switches it off', async () => {
+  const r = await withCaptions(async (page) => {
+    page.tap(); await page.shows('MIC ON');
+    for (let i = 0; i < 20; i++) page.audio(page.voice());
+    await page.shows('They said this');
+    page.doubleTap(); await page.until('off', () => page.mics(false) === 1);
+    const sent = page.sent(); for (let i = 0; i < 20; i++) page.audio(page.voice());
+    await page.wait(100); if (page.sent() !== sent) throw new Error('sound was sent after closing');
+  });
+  assert.deepEqual(mic(r), [true, false]);
+  const [first] = heardBy(r, 'do/captions-hear');
+  assert.equal(first.method, 'POST'); assert.ok(Array.isArray(first.body) && first.body.length > 32000, 'bytes, not JSON');
+  assert.equal(r.calls.filter((c) => c.method === 'shutDownPageContainer').length, 0, 'a double tap closes the captions, not the app');
+  assert.ok(!heardBy(r, 'ask-audio').length);
+});
+test('tools: when the app goes to the background or is closed, the microphone goes off and the display says so, also after coming back', async () => {
+  for (const how of ['foregroundExit', 'systemExit']) {
+    const r = await withCaptions(async (page) => {
+      page.tap(); await page.shows('MIC ON');
+      page[page.opts.how](); await page.shows('Microphone off');
+      const n = page.drawn().length; page.foregroundEnter(); await page.until('drawn again', () => page.drawn().length > n);
+      page.tap(); await page.shows('MIC ON');
+    }, { how });
+    assert.deepEqual(mic(r).filter((on, i, all) => on !== all[i - 1]), [true, false, true], how);        // off may be said twice
+    assert.deepEqual(drawn(r).slice(-4).map((t) => t.split('\n')[0]), ['Microphone off', 'Microphone off', 'Captions', '● MIC ON   Captions'], how);
+  }
+});
+test('tools: a start that is slow, refused, late or never answered leaves the microphone off', async () => {
+  const closed = withCaptions(async (page) => {
+    page.tap(); await page.shows('Starting the microphone'); page.tap(); page.doubleTap(); await page.until('off', () => page.mics(false) === 1);
+    page.releaseStart(0); await page.until('off once more, after the late yes', () => page.mics(false) === 2);
+  }, { micStarts: [{ hold: true }] });
+  const refused = withCaptions(async (page) => { page.tap(); await page.shows('The microphone did not start'); }, { micStarts: [{ answer: false }] });
+  const never = withCaptions(async (page) => {
+    page.tap(); await page.shows('The microphone did not start'); page.releaseStart(0); await page.until('off after the late yes', () => page.mics(false) === 2);
+  }, { micStarts: [{ hold: true }], hearMs: 200 });
+  for (const [r, says] of [[await closed, 'closed'], [await refused, 'refused'], [await never, 'never']]) {
+    assert.equal(mic(r).filter(Boolean).length, 1, says); assert.equal(mic(r).at(-1), false, `${says}: off at the end`); assert.ok(!drawn(r).some((t) => t.includes('MIC ON')), says);
+  }
+});
+test('tools: Talk or a typed question ends the captions; the sound after that belongs to the question', async () => {
+  const talk = await withCaptions(async (page) => {
+    page.tap(); await page.shows('MIC ON'); page.opts.tool = undefined;
+    window.toggleMic(); await page.shows('Listening...'); page.audio([1, 2]); window.toggleMic(); await page.shows('Four.');
+  });
+  assert.deepEqual(mic(talk), [true, false, true, false]); assert.deepEqual(heardBy(talk, 'ask-audio')[0].body, [1, 2]); assert.equal(heardBy(talk, 'do/captions-hear').length, 0);
+  const typed = await withCaptions(async (page) => { page.tap(); await page.shows('MIC ON'); page.opts.tool = undefined; window.askText('two plus two'); await page.shows('Four.'); });
+  assert.deepEqual(mic(typed), [true, false]);
+});
+test('tools: Talk while the captions are still starting: a late yes never leaves the microphone on when the question did not start', async () => {
+  const r = await withCaptions(async (page) => {
+    page.tap(); await page.shows('Starting the microphone'); window.toggleMic(); await page.until('the second start', () => page.mics(true) === 2);
+    page.releaseStart(0); await page.wait(50); page.releaseStart(1); await page.until("told that it didn't start", () => page.drawn().at(-1).startsWith("The microphone didn't start")); await page.wait(50);
+  }, { micStarts: [{ hold: true }, { hold: true, answer: false }] });
+  assert.equal(mic(r).at(-1), false, JSON.stringify(mic(r)));
 });

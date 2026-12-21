@@ -225,6 +225,7 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
     text, zh, typed, encrypted, cancel, cfg: now,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
+    async hear(sound, language = '') { const said = { language }; return { text: await transcribe(sound, { said, cancel }), language: said.language }; },
     script: (t) => inChosenScript(t, chinese),
     talk: () => history.map((m) => ({ ...m })),
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
@@ -256,7 +257,9 @@ async function featureAnswer(where, req, res, name, query) {
     const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
     body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw;    // an object, or the bytes as they came
   }
-  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req) }), { query, body }) ?? {});
+  const gone = new AbortController();                                    // the phone left: stop the work
+  res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), cancel: gone.signal }), { query, body }) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
@@ -550,14 +553,19 @@ async function inChosenScript(text, chinese) {
 }
 
 const oneRecording = oneAtATime();        // one recording at a time
-function transcribe(pcm) {
-  return oneRecording(() => transcribeNow(pcm, cfg));
+/** said: { language } when it is known already; it holds the language that was found afterwards. */
+function transcribe(pcm, { said = {}, cancel = null } = {}) {
+  return oneRecording(() => {
+    if (cancel?.aborted) throw new Error('The phone has gone away.');      // nobody waits for this any more
+    return transcribeNow(pcm, cfg, said);
+  });
 }
-async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
+async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }, said) {
   if (sttMode === 'built-in') {
     const speech = await builtInAsr(sttModel, { force: true });           // a question may try a failed download again at once
     const audio = pcmToFloat32(pcm);
-    const language = await spokenLanguage(speech, audio, languages);
+    const language = said.language && (!languages.length || languages.includes(said.language)) ? said.language : await spokenLanguage(speech, audio, languages);
+    said.language = language;
     const out = await speech.asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
     return inChosenScript(out.text ?? '', chinese);
   }
