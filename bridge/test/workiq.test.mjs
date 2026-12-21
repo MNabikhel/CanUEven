@@ -506,9 +506,9 @@ async function everywhere(b, { on, server = 'workiq' }, what) {
 test('Settings, two saves at once: the window whose change was not saved shows the settings by itself, once the other save is done', async () => {
   const panel = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8');
   const part = panel.slice(panel.indexOf('/** Another window saved while'), panel.indexOf("form.addEventListener('input'"));
-  assert.match(panel.slice(panel.indexOf("form.addEventListener('submit'")), /err\.status === 409\) \{[^}]*showOtherSave\(\)/, 'a save that was overtaken leads here');
+  assert.match(panel.slice(panel.indexOf("form.addEventListener('submit'")), /err\.status === 409\) \{[^}]*showOtherSave\(sent\)/, 'a save that was overtaken leads here');
   const screen = (answers, typing = () => {}) => {
-    const page = vm.createContext({ dirty: true, settings: { language: 'en' }, waysKey: 'x', said: [], drawn: [], asked: 0 });
+    const page = vm.createContext({ dirty: true, edits: 1, settings: { language: 'en' }, waysKey: 'x', said: [], drawn: [], asked: 0 });
     Object.assign(page, {
       note: (id, text, kind) => page.said.push([text, kind]), drawSettings: () => page.drawn.push(page.settings.language),
       call: async () => { page.asked += 1; return answers.shift(); }, sleep: async () => typing(page),
@@ -517,15 +517,40 @@ test('Settings, two saves at once: the window whose change was not saved shows t
     return page;
   };
   const waits = screen([{ language: 'en', saving: true }, { language: 'en', saving: true }, { language: 'zh', saving: false }]);
-  await vm.runInContext(`${part}; showOtherSave()`, waits);
+  await vm.runInContext(`${part}; showOtherSave(1)`, waits);
   assert.deepEqual([waits.asked, waits.drawn], [3, ['zh']], 'it waits for the other save, then shows what was saved, once');
   assert.match(waits.said[0][0], /this change was not saved/);
   assert.match(waits.said.at(-1)[0], /this change was not saved.*now shows the settings as they are/);
   assert.equal(waits.said.at(-1)[1], 'bad');
 
-  const typed = screen([{ language: 'en', saving: true }, { language: 'zh', saving: false }], (page) => { page.dirty = true; });
-  await vm.runInContext(`${part}; showOtherSave()`, typed);
+  const typed = screen([{ language: 'en', saving: true }, { language: 'zh', saving: false }], (page) => { page.dirty = true; page.edits += 1; });
+  await vm.runInContext(`${part}; showOtherSave(1)`, typed);
   assert.deepEqual(typed.drawn, [], 'what the person types while it waits is not wiped');
+  assert.match(typed.said.at(-1)[0], /was not saved.*still on the page/, 'and the page says that it is not saved');
+
+  // Pressing Save, and changing something more while the save is still being checked
+  const submit = panel.slice(panel.indexOf("form.addEventListener('submit'"), panel.indexOf('// ---- Settings: updates'));
+  const press = async (outcome, typeMore) => {
+    const page = screen([{ language: 'zh', saving: false }]), fields = {};
+    let pressed;
+    Object.assign(page, {
+      form: { addEventListener: (kind, f) => { pressed = f; }, elements: {} }, $: (id) => (fields[id] ??= { value: '', checked: false }),
+      chosen: () => 'lmstudio', SERVICES: {}, thinkOwn: false, windowSaved: '', drawWindow() {},
+      post: async () => { if (typeMore) { page.dirty = true; page.edits += 1; } return outcome(); },
+    });
+    vm.runInContext(`${part}; ${submit}`, page);
+    await pressed({ preventDefault() {} });
+    assert.equal(fields.save.disabled, false, 'Save can be pressed again');
+    return page;
+  };
+  const overtaken = () => { throw Object.assign(new Error('not saved'), { status: 409 }); }, accepted = () => ({ language: 'zh' });
+  assert.deepEqual((await press(overtaken, false)).drawn, ['zh'], 'overtaken, nothing more changed: the settings are shown');
+  assert.deepEqual((await press(accepted, false)).drawn, ['zh'], 'saved, nothing more changed: the settings are shown');
+  for (const [outcome, says] of [[overtaken, /was not saved.*still on the page/], [accepted, /^Saved\. .*not saved yet: save again/]]) {
+    const page = await press(outcome, true);
+    assert.deepEqual([page.drawn, page.dirty], [[], true], 'what was changed after pressing Save stays on the page');
+    assert.match(page.said.at(-1)[0], says);
+  }
 });
 
 for (const form of ['part', 'whole']) {
