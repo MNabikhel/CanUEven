@@ -1396,7 +1396,7 @@ test('phone without the glasses: a tool is shown with buttons, and they are gone
     await askText('Shopping list: milk, eggs, bread');
     if ($('tool-row').hidden) throw new Error('no buttons');
     $('t-tap').onclick(); await page.until('a tick', () => $('lens').textContent.includes('1/3'));
-    $('t-close').onclick(); await page.until('closed', () => $('lens').textContent === 'Local AI ready.');
+    $('t-close').onclick(); await page.until('closed', () => $('lens').textContent .endsWith('Local AI ready.'));
     if (!$('tool-row').hidden) throw new Error('the buttons stayed');
   } });
   assert.equal(r.elements['tool-row'].hidden, true);
@@ -1408,7 +1408,7 @@ test('glasses: holding the touchpad talks and letting go sends, once, also when 
   const r = await runPage({
     steps: async (page) => {
       page.hold(); await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.'));
-      page.audio([1, 2, 3]); page.letGo(); page.tap();
+      page.audio([1, 2, 3]); await page.wait(450); page.letGo(); page.tap();
       await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.'))); await page.wait(50); page.tap(); await page.wait(50);
     },
   });
@@ -1426,16 +1426,16 @@ test('glasses: letting go before the microphone is on sends nothing, leaves it o
     },
   });
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0);
-  assert.equal(mic(r).at(-1), false); assert.equal(drawn(r).at(-1), 'Hold the touchpad while you speak.\nLet go to send.');
+  assert.equal(mic(r).at(-1), false); assert.equal(drawn(r).at(-1), 'That was too short.\nHold the touchpad, speak, then let go.\nOr tap, speak, and tap again.');
 });
 
 test('glasses: a hold during a recording that a tap began does not end it, and leaving during a hold sends nothing', async () => {
   const r = await runPage({
     steps: async (page) => {
-      page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.')); await page.wait(1600);
       page.hold(); page.letGo(); await page.wait(60);
       if (page.calls('audioControl').length !== 1) throw new Error('the hold touched the microphone');
-      page.foregroundExit(); await page.wait(1600); page.foregroundEnter();
+      page.foregroundExit(); await page.wait(30); page.foregroundEnter();
       page.hold(); await page.until('listening again', () => page.drawn().includes('Listening...\nLet go to send.'));
       page.foregroundExit(); await page.wait(30); page.letGo(); await page.wait(60);
     },
@@ -1497,7 +1497,7 @@ test('glasses: a second hold straight after one let go too soon still ends when 
     steps: async (page) => {
       page.hold(); await page.until('the start', () => page.calls('audioControl').length > 0);
       page.letGo(); await page.wait(120); page.releaseStart(0); await page.wait(10); page.hold(); await page.wait(150); page.releaseStart(1); await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.'));
-      page.audio([1, 2]); page.letGo(); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+      page.audio([1, 2]); await page.wait(450); page.letGo(); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
     },
   });
   assert.equal(mic(r).at(-1), false); assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
@@ -1507,7 +1507,7 @@ test("glasses: tap, then hold is Even's menu: that hold never starts the microph
   const r = await runPage({
     steps: async (page) => {
       page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
-      page.hold(); page.foregroundEnter(); await page.until('stopped', () => page.drawn().at(-1) === 'Recording stopped.\nTap to talk.');
+      page.hold(); await page.until('stopped', () => page.drawn().at(-1) === 'Recording stopped.\nTap to talk.');
       page.letGo(); await page.wait(1600);
       page.hold(); await page.until('listening', () => page.drawn().at(-1) === 'Listening...\nLet go to send.');
       page.foregroundEnter(); await page.until('stopped', () => page.drawn().at(-1) === 'Recording stopped.\nTap to talk.'); page.letGo(); await page.wait(450);
@@ -1549,4 +1549,24 @@ test('glasses: a question the computer refused is not "nothing heard", and one t
   const refused = await runPage({ store: '', answer: { heard: '', reply: 'It needs an encrypted connection.', refused: true }, steps });
   assert.deepEqual(asked(refused), ['']); assert.equal(drawn(refused).at(-1), 'It needs an encrypted connection.\nTap to try again.');
   assert.deepEqual(asked(await runPage({ ask: 'refuse', steps })), ['']);
+});
+
+test('glasses: a hold let go straight after "Listening..." is not sent as silence: it says that it was too short', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.hold(); await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.')); page.audio([1]); page.letGo(); await page.wait(100);
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0); assert.deepEqual(mic(r), [true, false]); assert.match(drawn(r).at(-1), /^That was too short/);
+});
+
+test('glasses: a hold in which nothing was heard says how to hold, not to tap', async () => {
+  const r = await runPage({
+    answer: { heard: '', reply: "I didn't hear anything." },
+    steps: async (page) => {
+      page.hold(); await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.')); page.audio([1]); await page.wait(450); page.letGo();
+      await page.until('the answer', () => page.drawn().at(-1).startsWith("I didn't hear"));
+    },
+  });
+  assert.equal(drawn(r).at(-1), "I didn't hear anything.\nHold the touchpad, speak, then let go.");
 });

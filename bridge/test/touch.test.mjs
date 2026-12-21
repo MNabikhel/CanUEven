@@ -77,7 +77,7 @@ test('help fits the settings: what it lists can be asked, and it says who answer
 test('"what do you hold?" says what is true, and nothing that is not', async () => {
   const talk = [{ role: 'user', content: 'secret words' }, { role: 'assistant', content: 'a' }];
   const said = async (more) => (await heldLines(context('what do you hold', more))).join('\n');
-  assert.match(await said({ talk }), /last 1 question and/); assert.match(await said(), /no questions/); assert.doesNotMatch(await said({ talk }), /secret/);
+  assert.match(await said({ talk }), /last question and its answer/); assert.match(await said(), /no questions/); assert.doesNotMatch(await said({ talk }), /secret/);
   assert.match(await said(), /only to the model on your computer/); assert.match(await said(CLOUD), /go to OpenAI over the internet/); assert.doesNotMatch(await said(CLOUD), /LM Studio|only to/);
   assert.match(await said(), /LM Studio writes log files/); assert.match(await said({ workIq: {} }), /Microsoft 365/); assert.match(await said({ logText: true }), /LOG_TEXT/);
   assert.match(await said({ apps: 2 }), /2 apps[\s\S]*words you asked/); assert.doesNotMatch(await said({ apps: 2 }), /nothing you said/);
@@ -95,7 +95,7 @@ test('"what do you hold?" says what is true, and nothing that is not', async () 
 test('"forget everything" forgets at once, says what went and what stays; a new conversation leaves the tools alone', async () => {
   const talk = [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }, { role: 'assistant', content: 'd' }];
   const ctx = context('forget everything', { talk, apps: 1 }), r = await touch.run({ do: 'forget' }, ctx, [{ held: () => ({ en: '3 notes', zh: '3 条笔记' }) }]);
-  assert.equal(ctx.forgot, 1); assert.match(r.reply, /Forgotten: 2 questions[\s\S]*Still on the computer[\s\S]*3 notes[\s\S]*1 app /);
+  assert.equal(ctx.forgot, 1); assert.match(r.reply, /last 2 questions and the answers are gone[\s\S]*Still on the computer[\s\S]*3 notes[\s\S]*1 app /);
   assert.equal(r.tool.do, 'forget');
   assert.match((await touch.run({ do: 'forget' }, context('x', CLOUD), [])).reply, /already sent to OpenAI can't/);
   assert.match((await touch.run({ do: 'forget' }, context('x', { logText: true, talk: [{ role: 'user', content: 'a' }] }), [])).reply, /window on the computer still shows/);
@@ -168,10 +168,10 @@ test('"what do you hold?" on the glasses adds what the glasses hold, over pages 
 test('"forget everything" lets go of the timer, the list and the typed question; "new conversation" does not', async () => {
   const start = () => { const g = setUp(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping list', items: ['a'], lang: 'en' }); g.tools.take({ kind: 'timer', do: 'start', seconds: 300, label: '', lang: 'en' }); g.tools.away(); return g; };
   const g = start();
-  g.tools.take((await touch.run({ do: 'new' }, context())).tool); assert.match(g.tools.note, /Timer/); assert.equal(g.forgot, 0);
+  g.tools.take((await touch.run({ do: 'new' }, context())).tool); assert.match(g.tools.note, /Timer[\s\S]*show my list/); assert.match(g.screen, /^New conversation\n/); assert.equal(g.forgot, 0);
   g.tools.take((await touch.run({ do: 'forget' }, context())).tool);
   assert.match(g.screen, /Also gone: Timer 5:00[\s\S]*Shopping list \(1\)/); fits(g.screen);
-  assert.equal(g.tools.note, ''); assert.equal(g.forgot, 1);
+  assert.equal(g.tools.note, ''); assert.equal(g.forgot, 1); assert.match(g.screen, /^Forgotten/);
   g.tools.take({ kind: 'list', do: 'show', lang: 'en' }); assert.match(g.screen, /There is no list yet/);
   g.tools.tick();
 });
@@ -184,7 +184,7 @@ test('the first question is guided, once', async () => {
   assert.match(f.ready('Local AI ready.'), /Your first question:[\s\S]*Why is the sky blue/); fits(f.ready('Local AI with Work IQ ready.'));
   assert.match(f.listening(false), /Why is the sky blue[\s\S]*tap once to send/); assert.match(f.listening(true), /Let go to send/);
   assert.equal(f.answered('nothing heard', { heard: '' }), 'nothing heard'); assert.match(f.ready('R'), /first question/, 'not over until something was answered');
-  assert.match(f.answered(A, { heard: 'why' }), /That is all it takes/);
+  assert.match(f.answered(A, { heard: 'why' }), /That is all it takes: tap/); assert.match((await starter('')).answered(A, { heard: 'why', byHold: true }), /all it takes: hold, speak, let go/);
   assert.equal(f.ready('R'), 'R\nTap to talk.');
   const later = await starter(f.kept.at(-1)); assert.equal(later.ready('R'), 'R\nTap to talk.', 'not at the next start');
   assert.doesNotMatch(f.kept.join(), /why|Because/, 'nothing that was said is kept');
@@ -199,12 +199,12 @@ test('without a way to remember, there is no guide and there are no tips', async
 
 test('tips: one at a time, twice at most, gone when used, never where they do not fit', async () => {
   const f = await starter('{"asked":true,"tips":{}}'), tip = (more = {}) => f.answered(A, { heard: 'why', ...more }).split('Tip: ')[1] ?? '';
-  assert.match(tip(), /hold the touchpad/); assert.match(tip(), /hold the touchpad/); assert.match(tip(), /timer/);
-  f.opened({ kind: 'timer' }); assert.match(tip(), /what can you do/); f.opened({ kind: 'touch', do: 'help' }); assert.match(tip(), /packing list/);
+  assert.match(tip(), /hold the touchpad/); assert.match(tip(), /timer/, 'not the same one twice in a row'); assert.match(tip(), /what can you do/);
   const long = `Q: why\n\n${'word '.repeat(70)}`; assert.equal(f.answered(long, { heard: 'why' }), long);
   assert.match(tip(), /packing list/, 'the one that did not fit was not counted'); assert.match(tip(), /Mandarin/);
-  assert.match(f.answered(A, { heard: '为什么', zh: true }), /提示：说“忘掉一切”/); assert.match(tip(), /forget everything/, 'Mandarin was used: that tip is gone');
-  for (let i = 0; i < 9; i++) tip(); assert.equal(tip(), '', 'then no more');
+  assert.match(f.answered(A, { heard: '为什么', zh: true }), /提示：说“忘掉一切”/); f.opened({ kind: 'timer' });
+  const rest = []; for (let i = 0; i < 12; i++) rest.push(tip()); assert.equal(rest.at(-1), '', 'then no more');
+  const seen = rest.join('\n'); assert.match(seen, /double tap on an answer/); assert.equal(seen.match(/hold the touchpad/g).length, 1); assert.doesNotMatch(seen, /timer|Mandarin/, 'used: that tip is gone');
   const en = await starter('{"asked":true,"tips":{"hold":-1,"timer":-1,"help":-1,"list":-1}}', { mandarin: false }); assert.match(en.answered(A, { heard: 'why' }), /forget everything/, 'no Mandarin tip where it is not listened for');
 });
 
@@ -227,7 +227,7 @@ test('Home: the steps tick themselves off, and the one that is stuck says why', 
   assert.match(at({ pc: { ...wifi, phoneSeenAt: now - 200000 }, setup: { glasses: 'glasses', asked: 'answered' } }), /^2 +It was connected before/);
   assert.match(at({ pc: here }), /^3 +Put the glasses on/); for (const [g, why] of [['browser', /ordinary browser/], ['refused', /did not take it/], ['lost', /lost the glasses/]]) assert.match(at({ pc: here, setup: { glasses: g, asked: '' } }), why);
   const on = (asked) => at({ pc: here, setup: { glasses: 'glasses', asked } });
-  assert.match(on(''), /^4 +Tap/); assert.match(on('microphone'), /^4 bad .*Allow the microphone/); assert.match(on('silent'), /heard nothing/); assert.match(on('failed'), /got no answer/); assert.equal(on('answered'), 'done');
+  assert.match(on(''), /^4 +Tap/); assert.match(on('microphone'), /^4 bad .*Allow the microphone/); assert.match(on('silent'), /heard nothing/); assert.match(on('failed'), /got no answer[\s\S]*Try it/); assert.equal(on('answered'), 'done');
 });
 
 test("the page's report holds nothing but known words", () => {
@@ -270,8 +270,8 @@ const say = async (text) => (await call('POST', 'ask-text', { ...phone(), body: 
 test('bridge: help needs no model, and "forget everything" empties the conversation', async () => {
   const help = await say('What can you do?');
   assert.equal(help.tool.kind, 'touch'); assert.match(help.reply, /Set a timer/); assert.equal(asked, 0, 'the model was not asked');
-  await say('what is two plus two'); assert.match((await say('what do you hold')).reply, /last 1 question and/);
-  assert.match((await say('forget everything')).reply, /Forgotten: 1 question and/); assert.match((await say('what do you hold')).reply, /no questions/);
+  await say('what is two plus two'); assert.match((await say('what do you hold')).reply, /last question and its answer/);
+  assert.match((await say('forget everything')).reply, /last question and its answer are gone/); assert.match((await say('what do you hold')).reply, /no questions/);
   assert.equal(asked, 1); assert.ok(!log.includes('two plus two') && !/what do you hold/.test(log), 'the log has no words'); assert.match(log, /-> touch/);
   assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), [], 'nothing is written down');
 });
@@ -293,7 +293,7 @@ test('bridge: of two pages, Home shows the one that got furthest', async () => {
 
 test('bridge: a question waiting its turn when "forget everything" is said is not remembered afterwards', async () => {
   const slow = slowly(); const a = say('first secret'), b = say('second secret'); await slow.asked;
-  assert.match((await say('forget everything')).reply, /Forgotten/); slow.go(); await a; assert.equal((await b).reply, 'Four.');
+  assert.match((await say('forget everything')).reply, /gone/); slow.go(); await a; assert.equal((await b).reply, 'Four.');
   assert.match((await say('what do you hold')).reply, /no questions/);
 });
 

@@ -3,15 +3,15 @@ import { cut, wrap, inLanguage, LINE_WIDTH } from './text.js';
 
 const WORDS = {
   en: {
-    question: 'Question', quizKeys: 'Swipe: choose   Tap: answer', right: 'Right!', wrong: 'Not quite. It is:', next: 'Tap: next',
+    question: 'Question', quizKeys: 'Swipe: move  Tap: answer  Double tap: close', right: 'Right!', wrong: 'Not quite. It is:', next: 'Tap: next',
     score: 'Your score', ended: 'The AI wrote this quiz and can be wrong.', quizEnd: 'Tap or double tap: close',
   },
   zh: {
-    question: '问题', quizKeys: '滑动：选择   点一下：回答', right: '答对了！', wrong: '不对，答案是：', next: '点一下：下一题', score: '得分', ended: '题目由 AI 编写，可能有错。',
+    question: '问题', quizKeys: '滑动：选择  点一下：回答  点两下：关闭', right: '答对了！', wrong: '不对，答案是：', next: '点一下：下一题', score: '得分', ended: '题目由 AI 编写，可能有错。',
     quizEnd: '点一下或点两下：关闭',
   },
   'zh-Hant': {
-    question: '問題', quizKeys: '滑動：選擇   點一下：回答', right: '答對了！', wrong: '不對，答案是：', next: '點一下：下一題', score: '得分', ended: '題目由 AI 編寫，可能有錯。',
+    question: '問題', quizKeys: '滑動：選擇  點一下：回答  點兩下：關閉', right: '答對了！', wrong: '不對，答案是：', next: '點一下：下一題', score: '得分', ended: '題目由 AI 編寫，可能有錯。',
     quizEnd: '點一下或點兩下：關閉',
   },
 };

@@ -126,18 +126,18 @@ export async function heldLines(ctx, features = ctx.features ?? []) {
       provider.cloud ? `问题会通过互联网发给 ${provider.name}，由它的条款决定保存什么。` : isHere(cfg.llmUrl) ? '问题只交给你电脑上的模型。' : '问题只交给你网络里的模型。',
       ...(open ? ['手机和电脑之间的这个连接没有加密。'] : []),
       ...(cfg.workIq ? ['工作问题还会通过 Work IQ 在 Microsoft 365 里查找。'] : []),
-      ...(cfg.logText ? ['LOG_TEXT 已打开：问题和回答会显示在电脑上 CanUEven 的窗口里。'] : []),
+      ...(cfg.logText ? ['问题和回答还会显示在电脑上 CanUEven 的窗口里（LOG_TEXT 已打开）。'] : []),
       ...kept, ...(apps ? [`电脑上：Apps 里的 ${apps} 个应用，以及你要求时说的话。`] : kept.length ? [] : ['磁盘上：你说过的话，CanUEven 一句也没有存。']),
-      ...(provider.cloud ? [] : ['LM Studio 有自己的日志文件，里面可能有问题。']), '说“忘掉一切”就会清除。'];
+      ...(provider.cloud ? [] : ['LM Studio 有自己的日志文件，里面可能有问题，CanUEven 不会清除它们。']), '说“忘掉一切”，就会清除问题、计时和清单。'];
   }
-  return [n ? `In memory: your last ${many(n, 'question')} and the answers. Forgotten after ${span(cfg.forgetAfterMs)} without a question.` : 'In memory: no questions.',
+  return [n ? `In memory: your last ${n === 1 ? 'question and its answer' : `${n} questions and the answers`}. Forgotten after ${span(cfg.forgetAfterMs)} without a question.` : 'In memory: no questions.',
     `Microphone: on only while the display says "Listening". Sound becomes text ${onServer ? 'on the speech server you set up' : byCommand ? 'by the command you set up' : 'on your computer'}, and CanUEven does not keep it.`,
     provider.cloud ? `Questions go to ${provider.name} over the internet. Its terms say what it keeps.` : isHere(cfg.llmUrl) ? 'Questions go only to the model on your computer.' : 'Questions go only to the model on your own network.',
     ...(open ? ['This connection between the phone and the computer is not encrypted.'] : []),
     ...(cfg.workIq ? ['Work questions are also looked up in Microsoft 365, through Work IQ.'] : []),
-    ...(cfg.logText ? ["LOG_TEXT is on: questions and answers are shown in CanUEven's window on the computer."] : []),
+    ...(cfg.logText ? ["Questions and answers are also shown in CanUEven's window on the computer (LOG_TEXT is on)."] : []),
     ...kept, ...(apps ? [`On the computer: ${many(apps, 'app')}, under Apps, with the words you asked for ${apps === 1 ? 'it' : 'them'} in.`] : kept.length ? [] : ['On disk: nothing you said, from CanUEven.']),
-    ...(provider.cloud ? [] : ['LM Studio writes log files of its own. They can hold questions.']), 'Say "forget everything" to clear it.'];
+    ...(provider.cloud ? [] : ['LM Studio writes log files of its own, which can hold questions. CanUEven does not clear those.']), 'Say "forget everything" to clear your questions, the timer and the list.'];
 }
 
 // ---- how far the phone got, for Home ----------------------------------------------------
@@ -193,15 +193,17 @@ export default {
     }
     const n = questions(ctx), all = asked.do === 'forget';
     ctx.forget();
-    const lines = [n ? (zh ? `已忘掉：${n} 个问题和回答。` : `Forgotten: ${many(n, 'question')} and the answers.`) : (zh ? '没有问题需要忘掉。' : 'There were no questions to forget.')];
-    if (all) {
-      const kept = await keptLines(ctx, features), apps = ctx.apps?.() ?? 0;
-      if (kept.length || apps) lines.push(zh ? '还留在电脑上，因为你要求过：' : 'Still on the computer, because you asked for it:', ...kept, ...(apps ? [zh ? `${apps} 个应用（在 Apps 里删除）` : `${many(apps, 'app')} (delete them under Apps)`] : []));
-      if (ctx.cfg.logText && n) lines.push(zh ? 'LOG_TEXT 已打开：电脑上 CanUEven 的窗口里还看得到之前的问题。' : "LOG_TEXT is on, so CanUEven's window on the computer still shows earlier questions.");
-      if (ctx.cfg.provider.cloud) lines.push(zh ? `已经发给 ${ctx.cfg.provider.name} 的内容无法从这里删除。` : `What was already sent to ${ctx.cfg.provider.name} can't be deleted from here.`);
-      else lines.push(zh ? 'LM Studio 自己的日志文件没有动。' : "LM Studio's own log files are not touched.");
+    if (!all) {
+      const lines = zh ? ['之前的问题都忘掉了。', '如果有计时或清单，它们还在。'] : ['Earlier questions are forgotten.', 'A timer or a list stays, if you had one.'];
+      return done(lines.join('\n'), { do: 'new', lines });
     }
-    return done(lines.join('\n'), { do: all ? 'forget' : 'new', lines });
+    const lines = [n ? (zh ? `${n} 个问题和回答已经清除。` : n === 1 ? 'Your last question and its answer are gone.' : `Your last ${n} questions and the answers are gone.`) : (zh ? '没有问题需要忘掉。' : 'There were no questions to forget.')];
+    const kept = await keptLines(ctx, features), apps = ctx.apps?.() ?? 0;
+    if (kept.length || apps) lines.push(zh ? '还留在电脑上，因为你要求过：' : 'Still on the computer, because you asked for it:', ...kept, ...(apps ? [zh ? `${apps} 个应用（在 Apps 里删除）` : `${many(apps, 'app')} (delete them under Apps)`] : []));
+    if (ctx.cfg.logText && n) lines.push(zh ? 'LOG_TEXT 已打开：电脑上 CanUEven 的窗口里还看得到之前的问题。' : "LOG_TEXT is on, so CanUEven's window on the computer still shows earlier questions.");
+    if (ctx.cfg.provider.cloud) lines.push(zh ? `已经发给 ${ctx.cfg.provider.name} 的内容无法从这里删除。` : `What was already sent to ${ctx.cfg.provider.name} can't be deleted from here.`);
+    else lines.push(zh ? 'LM Studio 自己的日志文件没有动。' : "LM Studio's own log files are not touched.");
+    return done(lines.join('\n'), { do: 'forget', lines });
   },
   phone: { 'POST seen': (ctx, { body }) => { if (!ctx.here) report(body); return {}; } },   // the simulator on this computer is not the phone
   pc: { 'GET setup': () => furthest() },

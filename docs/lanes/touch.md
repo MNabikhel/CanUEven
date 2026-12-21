@@ -70,7 +70,12 @@ In the table of touches, add: *Hold the touchpad* | Listens for as long as you h
 - "Forget everything I said" is taken as "everything" (the timer and the list too), "forget what I said" as
   a new conversation.
 - Holding to talk stays, beside Even's menu gesture (a tap, then a hold): a hold within 1.5 seconds after a
-  tap never starts the microphone. If the menu comes up over such a recording it is dropped.
+  tap never starts the microphone, and drops a recording that the tap began: in the simulator the page
+  is told nothing when the menu covers "Listening...".
+- A hold let go within 0.4 seconds of "Listening..." is not sent; the display says it was too short.
+- A list that was closed is mentioned on the first screen ("show my list"), as a running timer is.
+- The timer still counts in steps of five seconds before its last minute (each change is a message to the
+  glasses). A first-time wearer took it for frozen. Left as it was.
 - "Not worn" can be wrong or late, so it never locks anyone out: the second touch listens.
 - "What should I say?" and "Is this private?" are about CanUEven only before the first question.
 - No tips while Work IQ is on: there the last line of an answer must say where it came from.
@@ -79,7 +84,6 @@ In the table of touches, add: *Hold the touchpad* | Listens for as long as you h
 - If the phone cannot remember that the guide was shown, it is not shown at all.
 - With two pages open (a phone and a browser), Home shows the one that got furthest.
 - The steps on Home are about this run of CanUEven, so they start again after a restart.
-- A hold that lasts less than the microphone needs to start sends nothing and says how to do it.
 
 ## For the other lanes
 
@@ -100,7 +104,11 @@ In the table of touches, add: *Hold the touchpad* | Listens for as long as you h
 
 - Checks: `bridge/test/touch.test.mjs`, and more in `bridge/test/app.test.mjs`.
 - Even's simulator with a computer voice and a stand-in for the model: the guide, holding, help and
-  trying an example from it, what is held, forgetting, the first steps again.
+  trying an example from it, what is held, forgetting, the first steps again, a hold straight after a tap.
+  The simulator keeps what the page stored between runs: set XDG_DATA_HOME to an empty folder to see the
+  first start.
+- Two helpers who did not write it: one looked for faults in the code and with made-up messages, one used
+  it as a first-time wearer. What they found is fixed, except what is named in this file.
 - Chromium: Home with every step stuck and done, wide and narrow; the phone's page with buttons.
 - Whisper base with three English computer voices, ten sentences each.
 - Not tried: real glasses. So nobody has seen whether a hold arrives as the SDK says, whether a tap comes

@@ -130,6 +130,8 @@ function drawStatus() {
   else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
   else if (refused) { head.textContent = 'Not ready: the phone is on plain Wi-Fi'; head.className = 'bad'; lead.textContent = plainWifi; }
   else if (seen && ['browser', 'refused', 'lost'].includes(setup?.glasses)) { head.textContent = 'The phone is connected, the glasses are not'; lead.textContent = 'First steps, on this screen, says what to do.'; }
+  else if (seen && setup && !setup.glasses) { head.textContent = 'The phone is connected'; lead.textContent = 'Waiting for the glasses. The display lights up when the page is open.'; }
+  else if (seen && ['failed', 'silent', 'microphone'].includes(setup?.asked)) { head.textContent = 'Connected, but the last question did not work'; lead.textContent = 'First steps, on this screen, says what to do.'; }
   else if (seen) { head.textContent = 'Ready. The phone is connected.'; lead.textContent = 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.'; }
   else if (pc?.localOnly && !pc.targets.length) { head.textContent = 'Ready on this computer only'; lead.textContent = "The phone can't reach this computer. See below."; }
   else if (pc?.encryptedOnly && !pc.targets.length) { head.textContent = 'Ready, but the phone has no encrypted way in'; lead.textContent = 'Work IQ is on, so the phone must reach this computer over an encrypted connection. See below.'; }
@@ -151,7 +153,7 @@ function drawStatus() {
   box.append(b, cloud ? `Every question and answer is sent to ${cloud}. Don't use it for company or confidential information unless that is approved.`
     : work ? 'The model runs on this computer. Answers can hold company information: they reach the phone only over an encrypted connection.'
       : 'Questions and answers stay on this computer.');
-  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'} Tap to talk.`;
+  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'}`;
 }
 
 async function refreshHealth() {

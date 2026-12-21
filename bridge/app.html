@@ -389,11 +389,11 @@ const timeUp = async () => {
 // Holding the touchpad talks for as long as it is held; letting go sends. held is the recording a
 // hold began, by its number: letting go ends that one only, never one begun with a tap.
 // Even's own menu opens with a tap and then a hold. So a hold shortly after a tap never starts the
-// microphone, and when the menu comes up over a recording, the recording is dropped.
-const MENU_MS = 1500;
-let held = 0, holds = 0, letGoAt = 0, tappedAt = -Infinity, menuNext = false;
+// microphone, and it drops a recording that the tap began: the menu covers "Listening...".
+const MENU_MS = 1500, SHORT_MS = 400;
+let held = 0, holds = 0, letGoAt = 0, tappedAt = -Infinity, heldFrom = 0, byHold = false;
 async function holdStart() {
-  if (performance.now() - tappedAt < MENU_MS) { menuNext = listening || starting; return; }
+  if (performance.now() - tappedAt < MENU_MS) { if (listening || starting) dropRecording().then(stopped); return; }
   if (busy || listening || starting) return;
   const mine = held = ++holds;
   if (closed) { closed = false; st('Ready.', 'ready'); }
@@ -404,12 +404,12 @@ async function holdEnd() {
   letGoAt = performance.now();
   if (!held) return;
   held = 0;
-  if (listening) { first.used('hold'); return toggle(); }
-  // let go before the microphone was on: nothing was heard, so nothing is sent
-  if (!starting) return;
+  if (listening && performance.now() - heldFrom >= SHORT_MS) { first.used('hold'); return toggle(); }
+  // let go before the microphone was on, or straight after: no words fit in that, so nothing is sent
+  if (!starting && !listening) return;
   await dropRecording();
   if (listening || busy) return;
-  await show('Hold the touchpad while you speak.\nLet go to send.'); st('Hold the touchpad while you speak, and let go to send.', 'let go too soon');
+  await show('That was too short.\nHold the touchpad, speak, then let go.\nOr tap, speak, and tap again.'); st('That was too short. Hold the touchpad, speak, then let go.', 'let go too soon');
 }
 
 async function toggle() {
@@ -422,7 +422,6 @@ async function toggle() {
       await show('The glasses are not being worn.\nTap once more to talk anyway.');
       return st('The glasses are not being worn. Tap once more to talk anyway.', 'not worn');
     }
-    menuNext = false;
     tools.away(); toolButtons();           // a tool on the display makes way; a running timer runs on
     chunks = []; bytes = 0;
     const gen = micGen, askedAt = Date.now(), askedTick = performance.now();
@@ -461,7 +460,7 @@ async function toggle() {
       say(why); return st(why, 'microphone did not start');
     }
     lateOn = false;                        // the microphone is on because this recording wants it on
-    listening = true; talkButton(true); askState();
+    listening = true; heldFrom = performance.now(); byHold = Boolean(held); talkButton(true); askState();
     clearTimeout(listenTimer);
     // What is left of the time, by whichever clock says more of it has gone: the ordinary clock
     // can be set back while the microphone starts, and the other one can stand still while the
@@ -481,11 +480,11 @@ async function toggle() {
     st('Sending your question...', `sending ${(bytes / 32000).toFixed(1)} s of audio`); await show('Thinking...');
     const r = await ask('ask-audio', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
     // in the simulator, after a double tap, the "closed" screen stays until a tap opens the app again
-    const text = r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`;
+    const text = r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\n${byHold && !r.refused ? 'Hold the touchpad, speak, then let go.' : 'Tap to try again.'}`;
     if (!r.refused) report({ asked: r.heard ? 'answered' : 'silent' });
     if (closed || !openTool(r)) {
       // the tip under the answer is for the eyes only: a screen reader hears the answer
-      if (!closed) { await show(r.refused ? text : !r.heard ? first.silent(text) : health?.workIq?.on ? text : first.answered(text, { heard: r.heard, zh: mostlyChinese(r.heard) })); say(text); }
+      if (!closed) { await show(r.refused ? text : !r.heard ? first.silent(text) : health?.workIq?.on ? text : first.answered(text, { heard: r.heard, zh: mostlyChinese(r.heard), byHold })); say(text); }
     }
     st('Answered.', 'answered');
   } catch (e) { if (!closed) { await show(`${e.message}\nTap to try again.`); say(e.message); } st(e.message, errorNote(e.message)); if (![CANT_REACH, KEY_WRONG].includes(e.message)) report({ asked: 'failed' }); }
@@ -532,6 +531,7 @@ async function exitApp() {
   touched = true; held = 0;
   const was = await dropRecording();
   if (!glasses) return;
+  first.used('leave');
   // Said before the system asks "exit?", and not drawn over that question: if the person
   // stays, the glasses say what the next tap does instead of still saying "Listening...".
   if (was) await show('Recording stopped.\nTap to talk.');
@@ -629,7 +629,7 @@ if (glasses) {
     // a recording is stopped and thrown away rather than sent when the time is up.
     else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { held = 0; if (onSound) { tools.away(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
-      if ((held || menuNext) && (listening || starting)) { held = 0; menuNext = false; dropRecording().then(stopped); return; }
+      if (held && (listening || starting)) { held = 0; dropRecording().then(stopped); return; }
       const say = dropped && !listening && !starting && !busy;
       dropped = false;
       if (say) stopped();

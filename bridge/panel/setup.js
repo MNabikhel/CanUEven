@@ -34,7 +34,7 @@ export function setupSteps({ health, pc, setup, openFor = 0, now = Date.now() })
   step('Your first question was answered', asked === 'answered', asked ? 'bad' : '', {
     microphone: 'The microphone did not start. Allow the microphone for the Even app in the phone\'s settings, then tap the touchpad again.',
     silent: 'The microphone worked, but heard nothing. Wait until the display says "Listening...", then speak at your normal volume.',
-    failed: 'The question arrived, but got no answer. "What is running" on this screen says if something is missing. Then ask again.',
+    failed: 'The question got no answer. Ask one under "Try it" on this computer: if that works, ask again on the glasses. If not, it says what is wrong.',
   }[asked] ?? 'Tap the touchpad, ask "Why is the sky blue?", and tap again.');
 
   const stuck = steps.findIndex((s) => s.state !== 'ok');
