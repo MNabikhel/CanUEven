@@ -4,6 +4,16 @@ Ask a question through **Even Realities G2** glasses and get the answer from an 
 running on **your own computer** in LM Studio. Nothing goes to an internet AI service
 unless you switch that on yourself.
 
+[![Download the CanUEven video tutorial, 4 minutes 31 seconds](docs/walkthrough.svg)][walkthrough]
+
+**[Download the walkthrough (MP4, 17 MB)][walkthrough]** · [English captions (SRT)][captions]
+
+See how to pair your phone, ask a question and build a tip calculator. The video
+shows the development version with simulated glasses, voice input and AI replies.
+
+[walkthrough]: https://raw.githubusercontent.com/MNabikhel/CanUEven/f2bafcb3be7868a8f3f1aea507d980cdfc68318d/CanUEven-Walkthrough.mp4
+[captions]: https://raw.githubusercontent.com/MNabikhel/CanUEven/f2bafcb3be7868a8f3f1aea507d980cdfc68318d/CanUEven-Walkthrough.srt
+
 Tap the touchpad on the glasses, ask in English or Mandarin, tap again. The answer
 appears on the display.
 

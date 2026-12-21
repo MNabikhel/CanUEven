@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="392" viewBox="0 0 1440 392" role="img" aria-labelledby="title description">
+  <title id="title">Download the CanUEven walkthrough, 4 minutes 31 seconds</title>
+  <desc id="description">A voice question about a twenty percent tip on a forty-five dollar bill. The simulated glasses show a nine dollar tip and a fifty-four dollar total.</desc>
+  <defs>
+    <linearGradient id="bg" x2="100%" y2="40%">
+      <stop stop-color="#081918"/><stop offset="1" stop-color="#153f35"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.3" fill="#cfffd6" opacity=".13"/>
+    </pattern>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif }
+      .mono { font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace }
+      @media (prefers-reduced-motion: no-preference) {
+        .wave { transform-box: fill-box; transform-origin: center; animation: listen 1.55s ease-in-out infinite alternate }
+        .back { animation-delay: -.9s }
+        @keyframes listen { 0%, 100% { transform: scaleY(.56) } 45% { transform: scaleY(1) } 75% { transform: scaleY(.72) } }
+      }
+    </style>
+  </defs>
+  <rect width="1440" height="392" rx="29" fill="url(#bg)"/>
+  <rect width="1440" height="392" rx="29" fill="url(#grid)"/>
+  <g transform="translate(68,0)">
+    <text x="0" y="80" class="mono" font-size="24" letter-spacing="3.5" fill="#baf877">EVEN REALITIES G2</text>
+    <text x="-4" y="162" font-size="63" textLength="684" lengthAdjust="spacingAndGlyphs" font-weight="700" letter-spacing="-2" fill="#f6faf3">See CanUEven in action</text>
+    <text x="0" y="221" font-size="34" fill="#c5d8d0">From setup to your first question.</text>
+    <rect x="0" y="267" width="398" height="81" rx="40.5" fill="#baf877"/>
+    <path d="M40 290v35l29-17.5z" fill="#10241c"/>
+    <text x="91" y="319" font-size="34" font-weight="700" fill="#10241c">Download video</text>
+    <text x="431" y="319" class="mono" font-size="31" fill="#e4f6ee">4:31</text>
+  </g>
+  <g transform="translate(1112 155)">
+    <g fill="#061914" fill-opacity=".53" stroke="#bef981" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+      <path id="lens" d="M36-51 C58-87 215-87 251-65 C272-49 255 41 237 67 C216 99 101 100 71 76 C43 53 21-29 36-51Z"/>
+      <path d="M-36-51 C-58-87-215-87-251-65 C-272-49-255 41-237 67 C-216 99-101 100-71 76 C-43 53-21-29-36-51Z"/>
+      <path d="M-33-36Q0-52 33-36M258-53h22M-258-53h-22" fill="none"/>
+    </g>
+    <g stroke="#75e6cc" fill="none" stroke-width="7" stroke-linecap="round">
+      <path class="wave" d="M-222-2v18m20-36v54m20-70v84m20-59v34m20-57v80m20-75v72m20-51v28m20-18v9"/>
+      <path class="wave back" d="M-212-8v31m20-46v63m20-57v50m20-71v94m20-66v37m20-27v15m20-23v36"/>
+    </g>
+    <text x="0" y="172" text-anchor="middle" font-size="34" fill="#cfffe8">“What’s a 20% tip on $45?”</text>
+    <text x="147" y="8" text-anchor="middle" font-size="39" font-weight="700" fill="#baf877">$9 tip</text>
+    <text x="147" y="50" text-anchor="middle" font-size="31" fill="#e3fddd">$54 total</text>
+  </g>
+</svg>
