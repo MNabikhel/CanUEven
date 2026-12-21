@@ -40,6 +40,7 @@
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
 import { makeTools } from './glasses/index.js';
+import { forTypewriter } from './glasses/blocks.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -219,7 +220,7 @@ const errorNote = (message) => {
   return 'error: ' + (inSimulator || own ? message : `${message.length} chars`);
 };
 async function show(content) {
-  $('lens').textContent = content;
+  $('lens').textContent = forTypewriter(content);
   markChinese($('lens'), content);
   if (!glasses) return;
   const ok = await bridge.textContainerUpgrade({ ...TEXT, content: fit(glassesText(content)) }).catch(() => false);
@@ -299,6 +300,8 @@ for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () =
 // ---- asking -------------------------------------------------------------------------
 async function ask(route, init, question = '') {
   let heard = question;
+  // the computer is told that tools can open here, and what is on the display (a step, for example)
+  init.headers['X-Tools'] = btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about }))));
   try {
     return await callAsk(route, init, (ev) => {
       if (ev.heard) { heard = ev.heard; showLive(`Q: ${heard}\n\nThinking...`); }

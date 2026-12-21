@@ -14,6 +14,9 @@
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
+//   tools             true when the screen that asked can open a tool (the phone page), not only show text
+//   about             what is on the glasses while the question is asked, when a tool said so (about() in
+//                     glasses/index.js): { kind, ... }, or null. It comes from the page: only words for the model
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
@@ -25,9 +28,12 @@
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import basics from './basics.mjs';
+import steps, { aboutStep } from './steps.mjs';
 
 export const FEATURES = [
+  steps,
   basics,
+  aboutStep,                               // always the last: whatever is asked while a step is on the display
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */

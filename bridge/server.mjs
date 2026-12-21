@@ -219,10 +219,10 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, encrypted = false, cancel = null } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, encrypted = false, cancel = null } = {}) {
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, encrypted, cancel, cfg: now,
+    text, zh, typed, tools, about, encrypted, cancel, cfg: now,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -246,6 +246,13 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
       return inChosenScript(splitReply(content, '', { tidy: false }).answer, chinese);
     }),
   };
+}
+/** What the page with the tools says with a question: { about } as JSON in base64 (headers take no Chinese). */
+function fromTools(header) {
+  if (!header) return {};
+  let about = null;
+  try { about = JSON.parse(Buffer.from(header, 'base64').toString()).about ?? null; } catch { /* not ours: an ordinary question */ }
+  return { tools: true, about };
 }
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
 async function featureAnswer(where, req, res, name, query) {
@@ -1072,7 +1079,7 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, cancel: gone.signal });
+    const ctx = featureContext({ text, typed: route === 'ask-text', ...fromTools(req.headers['x-tools']), encrypted, cancel: gone.signal });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).catch(fromQuestion);

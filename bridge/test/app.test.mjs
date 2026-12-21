@@ -32,6 +32,7 @@ function pageScript() {
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
   src = replaceOnce(src, "from './glasses/index.js'", `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', 'index.js')).href)}`);
+  src = replaceOnce(src, "from './glasses/blocks.js'", `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', 'blocks.js')).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -1370,8 +1371,8 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
   await runPage({ tool: { kind: 'timer', do: 'start', seconds: 2, label: 'tea', lang: 'en' }, steps: async (page) => {
     await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
     await askText('set a timer for two seconds');
-    await page.until('the timer', () => /tea[\s\S]*0:0/.test(page.drawn().at(-1)));
-    page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Timer: 0:0'));
+    await page.until('the timer', () => /^Tea[\s\S]*█/.test(page.drawn().at(-1)));
+    page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Tea: up at '));
     page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
     await page.wait(2500);
     if (!page.drawn().at(-1).startsWith('Listening')) throw new Error('the timer drew over the microphone');
