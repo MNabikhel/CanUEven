@@ -25,9 +25,11 @@
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import basics from './basics.mjs';
+import speech from './speech.mjs';
 
 export const FEATURES = [
   basics,
+  speech,
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */

@@ -8,5 +8,8 @@
 //   say(text)                    read out by a screen reader
 //   shown(fn)                    fn runs each time the person opens the screen: load what it shows
 // Put text on the page with textContent, never with innerHTML: it can come from a file or a model.
+import words from './speech.js';
+
 export const PARTS = [
+  words,
 ];

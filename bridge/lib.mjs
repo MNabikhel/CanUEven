@@ -184,7 +184,7 @@ export function makeForgetting(forget) {
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
  *  person. Anything not recognised is kept (on one line), so nothing is lost. */
-export function speechModelProblem(message, model, { isDefault = false } = {}) {
+export function speechModelProblem(message, model, { isDefault = false, mb = 77 } = {}) {
   const text = String(message ?? '');
   const full = /ENOSPC/.test(text);
   const reason = full ? 'the disk is full'
@@ -198,7 +198,7 @@ export function speechModelProblem(message, model, { isDefault = false } = {}) {
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
         + 'On a company computer, ask IT whether huggingface.co is allowed. ';
-  return `The speech model${isDefault ? ' (about 77 MB)' : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. `
+  return `The speech model${isDefault ? ` (about ${mb} MB)` : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. `
     + `${next}Typed questions on Try it still work.`;
 }
 

@@ -32,6 +32,7 @@ function pageScript() {
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
   src = replaceOnce(src, "from './glasses/index.js'", `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', 'index.js')).href)}`);
+  src = replaceOnce(src, "from './glasses/live.js'", `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', 'live.js')).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way

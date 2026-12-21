@@ -100,7 +100,7 @@ function drawStatus() {
   // speech
   if (!h) check('c-stt', '', 'Unknown.');
   else if (!h.stt.ok) check('c-stt', h.stt.loading ? 'busy' : 'bad', h.stt.error);
-  else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. Runs on this computer.`);
+  else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. Runs on this computer.${h.stt.note ? ` ${h.stt.note}` : ''}`);
   // the phone
   // the page on the phone gives a sign of life every 30 seconds while it is open
   const last = pc?.phoneSeenAt, seen = Boolean(last) && Date.now() - last < 75000;
@@ -726,6 +726,7 @@ function drawSettings() {
   drawProviderPart();
   drawLanguage();
   $('chinese').value = settings.chinese;
+  $('after-pause').checked = settings.sendAfterPause;
   $('thinking').checked = settings.showThinking;
   thinkOwn = Boolean(settings.think);
   drawThink();
@@ -829,7 +830,7 @@ form.addEventListener('submit', async (e) => {
   const p = chosen(), cloud = Boolean(SERVICES[p]);
   const data = {
     provider: p, model: cloud ? modelWanted() : $('model-pick').value,
-    language: $('language').value, chinese: $('chinese').value,
+    language: $('language').value, chinese: $('chinese').value, sendAfterPause: $('after-pause').checked,
     showThinking: $('thinking').checked, think: thinkOwn, ownWindow: $('own-window').checked, remoteUrl: $('remote').value.trim(),
     ...(cloud ? { apiKey: $('api-key').value.trim(), cloudOk: $('cloud-ok').checked, workIq: false }
       : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,

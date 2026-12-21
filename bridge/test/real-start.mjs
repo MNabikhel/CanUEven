@@ -159,7 +159,7 @@ async function speech(app) {
     const { stt } = await ask(app, 'health');
     if (stt.ok) return 'speech-to-text is ready';
     if (stt.loading) continue;
-    const there = await fetch('https://huggingface.co/api/models/Xenova/whisper-base', { signal: AbortSignal.timeout(20000) }).then((r) => r.ok, () => false);
+    const there = await fetch('https://huggingface.co/api/models/istupakov/sensevoice-small-onnx', { signal: AbortSignal.timeout(20000) }).then((r) => r.ok, () => false);
     if (/download failed/.test(app.output) && !there) return 'NOT CHECKED: speech-to-text, because huggingface.co does not answer';
     throw new Error(`speech-to-text does not start: ${stt.error}`);
   }

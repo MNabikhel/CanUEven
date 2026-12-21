@@ -40,6 +40,7 @@
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
 import { makeTools } from './glasses/index.js';
+import { makeLive } from './glasses/live.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -99,7 +100,7 @@ function call(route, init = {}, timeoutMs = 330000) {
 // A question. If "show thinking" is on in the app on the computer, the bridge answers piece by
 // piece, one JSON object per line while the model works; otherwise with one plain reply.
 function callAsk(route, init, onEvent, timeoutMs = 330000) {
-  return send(`${route}?stream=auto`, init, timeoutMs, async (r) => {
+  return send(route, init, timeoutMs, async (r) => {
     if (!(r.headers.get('content-type') || '').includes('ndjson')) {
       const body = await r.json().catch(() => ({}));
       if (body.error) throw new Error(body.error);
@@ -231,16 +232,18 @@ async function show(content) {
 // Text that changes while the model works. Only the newest text is drawn, never two
 // display updates at once, and with a pause between them so the glasses keep up.
 const LIVE_GAP_MS = 500;
-let liveText = null, liveLoop = null;
-function showLive(content) {
+let liveText = null, liveLoop = null, soon = false, endPause = () => {};
+/** now: without the pause after the drawing before it (a tap was just answered). */
+function showLive(content, now = false) {
   if (closed) return;                      // the simulator's "closed" screen stays until a tap opens the app again
   liveText = content;
+  if (now) { soon = true; endPause(); }
   liveLoop ??= (async () => {
-    while (liveText !== null) { const c = liveText; liveText = null; if (!closed) await show(c); await sleep(LIVE_GAP_MS); }
+    while (liveText !== null) { const c = liveText; liveText = null; if (!closed && c !== $('lens').textContent) await show(c); if (!soon) await new Promise((r) => { endPause = r; setTimeout(r, LIVE_GAP_MS); }); soon = false; }
     liveLoop = null;
   })();
 }
-async function endLive() { liveText = null; await liveLoop; }
+async function endLive() { liveText = null; soon = true; endPause(); await liveLoop; soon = false; }
 
 // The newest part of the thinking that fits on the display under the "Thinking..." line.
 // A Chinese, Japanese or Korean character takes the room of two Latin letters.
@@ -297,11 +300,11 @@ setInterval(() => { tools.tick(); toolButtons(); }, 1000);
 for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => toolDoes(what);
 
 // ---- asking -------------------------------------------------------------------------
-async function ask(route, init, question = '') {
+async function ask(route, init, question = '', query = '') {
   let heard = question;
   try {
-    return await callAsk(route, init, (ev) => {
-      if (ev.heard) { heard = ev.heard; showLive(`Q: ${heard}\n\nThinking...`); }
+    return await callAsk(`${route}?stream=auto${query}`, init, (ev) => {
+      if (ev.heard) { heard = ev.heard; showLive(`Q: ${heard}\n\nThinking...`, true); }
       else if (ev.thinking) showLive(`Thinking...\n${newest(ev.thinking)}`);
       else if (ev.answer) showLive(`Q: ${heard}\n\n${ev.answer}`);     // the thinking is wiped as soon as the answer starts
     });
@@ -310,7 +313,19 @@ async function ask(route, init, question = '') {
 
 const MAX_LISTEN_MS = 30000;               // the microphone never stays on longer than this
 const MAX_AUDIO_BYTES = 32000 * 30;        // 16 kHz, 16-bit, mono
-let listening = false, busy = false, chunks = [], bytes = 0, listenTimer = null;
+let listening = false, busy = false, bytes = 0, listenTimer = null;
+// The computer listens along (glasses/live.js): the words show while they are spoken, and with
+// "send when I stop speaking" switched on, the computer says when the person has finished.
+let words = '';
+const listenText = () => (health?.stt?.sendAfterPause ? 'Listening...\nPause to send, or tap.' : 'Listening...\nTap to send.');
+const live = makeLive({
+  post: (route, body) => send(route, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }, 10000, (r) => r.json()),
+  onHeard({ text, done }) {
+    if (!listening) return;
+    if (text && text !== words) { words = text; showLive(`${listenText()}\n\n${newest(text)}`); }
+    if (done && !busy) toggle();
+  },
+});
 // The microphone takes a moment to start. Taps in that moment are ignored, and a stop in that
 // moment (a double tap, the app closing or leaving the foreground) calls the start off.
 let starting = false, micGen = 0;
@@ -348,8 +363,9 @@ async function stopMic() {
 // Stops the microphone and throws away what it heard. Answers whether a recording was on.
 async function dropRecording() {
   const was = listening || starting;
+  live.drop(); bytes = 0; words = '';
   await stopMic();
-  chunks = []; bytes = 0;
+  await endLive();
   return was;
 }
 
@@ -370,7 +386,7 @@ async function toggle() {
   if (!glasses) return st('Voice needs the glasses or the simulator. Type a question instead.');
   if (!listening) {
     tools.away(); toolButtons();           // a tool on the display makes way; a running timer runs on
-    chunks = []; bytes = 0;
+    bytes = 0; words = '';
     const gen = micGen, askedAt = Date.now(), askedTick = performance.now();
     startGen = gen; starting = true; askState();
     // The time limit counts from now, not from when the Even app says the microphone is on: it
@@ -406,23 +422,28 @@ async function toggle() {
       say(why); return st(why, 'microphone did not start');
     }
     lateOn = false;                        // the microphone is on because this recording wants it on
-    listening = true; talkButton(true); askState();
+    listening = true; live.start(); talkButton(true); askState();
     clearTimeout(listenTimer);
     // What is left of the time, by whichever clock says more of it has gone: the ordinary clock
     // can be set back while the microphone starts, and the other one can stand still while the
     // phone sleeps. Neither may stretch the time.
     const gone = Math.max(0, Date.now() - askedAt, performance.now() - askedTick);
     listenTimer = setTimeout(timeUp, Math.max(0, MAX_LISTEN_MS - gone));
-    st('Listening. Tap again to send.', 'listening'); await show('Listening...\nTap to send.');
+    st('Listening. Tap again to send.', 'listening'); await show(listenText());
     return;
   }
   working(true);
   try {
-    await stopMic();
-    const pcm = new Uint8Array(bytes); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
-    chunks = [];
-    st('Sending your question...', `sending ${(bytes / 32000).toFixed(1)} s of audio`); await show('Thinking...');
-    const r = await ask('ask-audio', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
+    // the question goes out at once: nothing waits for the microphone or the display
+    const off = stopMic(), { query, rest, whole } = live.stop();
+    st('Sending your question...', `sending ${(bytes / 32000).toFixed(1)} s of audio`);
+    showLive(words ? `Q: ${words}\n\nThinking...` : 'Thinking...', true);
+    const sound = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body });
+    let r;
+    try {
+      r = await ask('ask-audio', sound(rest), '', query);
+      if (r.again) r = await ask('ask-audio', sound(whole));   // the computer has lost what it had: all of it once more
+    } finally { await off; }
     // in the simulator, after a double tap, the "closed" screen stays until a tap opens the app again
     const text = r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`;
     if (closed || !openTool(r)) { if (!closed) { await show(text); say(text); } }
@@ -535,7 +556,7 @@ if (glasses) {
       if (onSound) { const pcm = ev.audioEvent.audioPcm; onSound(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm)); return; }
       if (!listening || bytes >= MAX_AUDIO_BYTES) return;
       const pcm = ev.audioEvent.audioPcm;
-      chunks.push(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm));
+      live.sound(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm));
       bytes += pcm.length;
       return;
     }
