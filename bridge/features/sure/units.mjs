@@ -13,7 +13,8 @@ unit('m', 'length', '1', 'm', '', '米', 'meter|meters|metre|metres|m', '米|公
 unit('km', 'length', '1000', 'km', '', '公里', 'kilometer|kilometers|kilometre|kilometres|km|kms|k', '公里|千米');
 unit('in', 'length', '0.0254', 'inch', 'inches', '英寸', 'inch|inches|in', '英寸|英吋');
 unit('ft', 'length', '0.3048', 'foot', 'feet', '英尺', 'foot|feet|ft', '英尺|英呎');
-unit('yd', 'length', '0.9144', 'yard', 'yards', '码', 'yard|yards|yd|yds');
+// 码 is a shoe size and a speed as well, so it is not understood in Chinese
+unit('yd', 'length', '0.9144', 'yard', 'yards', '码', 'yard|yards|yd|yds', '');
 unit('mi', 'length', '1609.344', 'mile', 'miles', '英里', 'mile|miles|mi', '英里|英哩');
 unit('nmi', 'length', '1852', 'nautical mile', 'nautical miles', '海里', 'nautical mile|nautical miles');
 unit('mg', 'weight', '0.000001', 'mg', '', '毫克', 'milligram|milligrams|mg');
@@ -66,22 +67,23 @@ unit('c', 'heat', '1', '°C', '', '°C', 'celsius|centigrade|degrees celsius|deg
 unit('f', 'heat', '1', '°F', '', '°F', 'fahrenheit|degrees fahrenheit|degree fahrenheit|degrees f|°f|f|° f|°fahrenheit|° fahrenheit', '华氏度|华氏|度华氏|℉|°f');
 unit('kelvin', 'heat', '1', 'K', '', 'K', 'kelvin|kelvins|degrees kelvin', '开尔文|开氏度');
 const EN = new Map(Object.values(U).flatMap((u) => u.en.filter(Boolean).map((n) => [n, u])));
-const ZH = new Map(Object.values(U).flatMap((u) => u.cn.map((n) => [n, u])));
+const ZH = new Map(Object.values(U).flatMap((u) => u.cn.filter(Boolean).map((n) => [n, u])));
 const UK = { floz: 'ukfloz', pt: 'ukpt', qt: 'ukqt', gal: 'ukgal' };
 // The same Chinese word means another size in Taiwan and Hong Kong.
 const MAINLAND = new Set(['jin', 'liang', 'mu']);
 
 // What a cup (237 ml) of it weighs, in grams: the values usual in American kitchens.
-const CUP_OF = { flour: 125, 'all purpose flour': 125, 'plain flour': 125, sugar: 200, 'white sugar': 200, 'granulated sugar': 200, 'brown sugar': 220, 'powdered sugar': 120, 'icing sugar': 120,
-  butter: 227, honey: 340, milk: 244, water: 237, rice: 185, 'white rice': 185, oats: 80, 'rolled oats': 80, 'cocoa powder': 85, cocoa: 85, 'olive oil': 216, 'vegetable oil': 218, oil: 218 };
-const ZH_FOOD = { 面粉: 'flour', 糖: 'sugar', 白糖: 'sugar', 白砂糖: 'sugar', 红糖: 'brown sugar', 糖粉: 'powdered sugar', 黄油: 'butter', 蜂蜜: 'honey', 牛奶: 'milk', 水: 'water', 米: 'rice', 大米: 'rice', 燕麦: 'oats', 可可粉: 'cocoa powder', 橄榄油: 'olive oil', 植物油: 'oil', 油: 'oil' };
+const CUP_OF = { __proto__: null, flour: 125, 'all purpose flour': 125, 'plain flour': 125, sugar: 200, 'white sugar': 200, 'granulated sugar': 200, 'brown sugar': 220, 'powdered sugar': 120, 'icing sugar': 120,
+  butter: 227, honey: 340, milk: 244, water: 236.6, rice: 185, 'white rice': 185, oats: 80, 'rolled oats': 80, 'cocoa powder': 85, cocoa: 85, 'olive oil': 216, 'vegetable oil': 218, oil: 218 };
+const ZH_FOOD = { 面粉: 'flour', 糖: 'sugar', 白糖: 'sugar', 白砂糖: 'sugar', 红糖: 'brown sugar', 糖粉: 'powdered sugar', 黄油: 'butter', 蜂蜜: 'honey', 牛奶: 'milk', 水: 'water', 燕麦: 'oats', 可可粉: 'cocoa powder', 橄榄油: 'olive oil', 植物油: 'oil', 油: 'oil' };
 
-const enUnit = (s) => EN.get(s.replace(/^(?:the|full|whole) /, '')) ?? null;
+const enUnit = (s) => EN.get(s.replace(/^(?:the|full|whole) /, '').replace(/^(feet) and inches$|^(pounds) and ounces$|^(hours) and minutes$|^(stones?) and pounds$/, '$1$2$3$4')) ?? null;
 /** "3 cups", "5 foot 11", "6 pounds 3 ounces", "half a cup", "a cup and a half": { parts: [{ n, unit, said }] } or null. */
 function enQuantity(text) {
   let s = text.replace(/^(?:the |about |a full )/, '').trim(), m;
   if ((m = s.match(/^(\d+)\s?'\s?(\d+(?:\.\d+)?)?\s?(?:"|'')?$/))) return pair(m[1], 'ft', m[2], 'in');
   if ((m = s.match(/^(.+) (foot|feet|ft) (?:and )?([a-z\d.]+)$/))) return pair(m[1], 'ft', m[3], 'in');
+  if ((m = s.match(/^(.+) (stone|pounds?|lbs?) ([a-z\d.]+)$/))) return m[2] === 'stone' ? pair(m[1], 'st', m[3], 'lb') : pair(m[1], 'lb', m[3], 'oz');
   if ((m = s.match(/^(.+?) (feet|foot|ft|pounds?|lbs?|stones?|hours?|minutes?|days?|weeks?) (?:and )?(.+) (inch|inches|in|ounces?|oz|pounds?|lbs?|minutes?|seconds?|hours?|days?)$/)) && enUnit(m[2]) && enUnit(m[4])) return pair(m[1], enUnit(m[2]).key, m[3], enUnit(m[4]).key);
   // "a cup and a half", "half a cup", "half cup", "three quarters of a cup"
   if ((m = s.match(/^(?:an?|one) (.+?) and (an? half|an? quarter|three quarters)$/)) && enUnit(m[1])) return amount(`one and ${m[2]}`, m[1]);
@@ -111,6 +113,8 @@ function pair(a, big, b, small) {
 }
 function zhQuantity(s) {
   let m;
+  if ((m = s.match(/^零下(.+)$/))) return /氏/.test(m[1]) ? zhQuantity(m[1].replace(/^(华氏|摄氏)?/, '$1负')) : zhQuantity(`摄氏负${m[1]}`);
+  if ((m = s.match(/^([一二两1-9])米([一二三四五六七八九]|\d{1,2})$/))) { const v = zhNumber(m[2]), value = add(zhNumber(m[1]), div(v, frac(m[2].length > 1 ? 100 : 10))); return m[2] === '0' ? null : { value, unit: U.m, parts: [[value, U.m]] }; }
   if ((m = s.match(/^(华氏|摄氏)(?:温度)?(.+?)度?$/))) { const value = zhNumber(m[2]); return value && { value, unit: ZH.get(m[1]), parts: [[value, ZH.get(m[1])]] }; }
   if ((m = s.match(/^(.+?)英尺(.+?)(?:英寸|英吋)?$/)) && zhNumber(m[1]) && zhNumber(m[2])) return pair(show(zhNumber(m[1])).text, 'ft', show(zhNumber(m[2])).text, 'in');
   if ((m = s.match(/^半(?:个)?(.+)$/)) && ZH.get(m[1])) return { value: frac(1, 2), unit: ZH.get(m[1]), parts: [[frac(1, 2), ZH.get(m[1])]] };
@@ -169,11 +173,11 @@ function convert(q, to, { zh, taiwan }) {
   if (small && !isWhole(value) && less(value, frac(10000))) {
     const per = BigInt(SMALLER[to.key][small]), exact = frac(value.n * per, value.d), places = to.kind === 'time' ? 0 : 1, all = round(exact, places);
     const big = all.n / (all.d * per), rest = sub(all, frac(big * per));
-    const text = [big ? named(frac(big), to, show(frac(big)).text, zh) : '', rest.n ? named(rest, U[small], show(rest).text, zh) : ''].filter(Boolean).join(' ');
+    const text = !big || !rest.n ? '' : [big ? named(frac(big), to, show(frac(big)).text, zh) : '', rest.n ? named(rest, U[small], show(rest).text, zh) : ''].filter(Boolean).join(' ');
     if (text) lines.push(`${same(all, exact) ? '=' : '≈'} ${text}`);
   }
   // pints and gallons are bigger in Britain
-  if ((UK[from.key] || UK[to.key]) && ![from, to].some((u) => ['cup', 'tsp', 'tbsp'].includes(u.key))) {
+  if ((UK[from.key] || UK[to.key]) && !from.key.startsWith('uk') && !to.key.startsWith('uk') && ![from, to].some((u) => ['cup', 'tsp', 'tbsp'].includes(u.key))) {
     const f = U[UK[from.key]] ?? from, t = U[UK[to.key]] ?? to, v = div(mul(q.value, f.size), t.size);
     if (!same(v, value)) { const x = result(v); lines.push(`${shown([[q.value, f]], zh)} ${x.exact ? '=' : '≈'} ${named(v, t, x.text, zh)}`); }
   }
@@ -185,7 +189,7 @@ function food(q, name, to, { zh }) {
   if (!cup || !to || !['volume', 'weight'].includes(q.unit.kind) || q.parts.length !== 1) return null;
   const oz = [q.unit.key, to.key].some((k) => k === 'oz' || k === 'floz');
   if (oz || q.unit.kind === to.kind || !['volume', 'weight'].includes(to.kind)) return null;
-  const perLitre = div(frac(cup, 1000), U.cup.size);
+  const perLitre = div(div(fromDecimal(String(cup)), frac(1000)), U.cup.size);
   const value = q.unit.kind === 'volume' ? div(mul(mul(q.value, q.unit.size), perLitre), to.size) : div(div(mul(q.value, q.unit.size), perLitre), to.size);
   const text = to.key === 'g' || to.key === 'ml' ? (() => { const step = less(value, frac(300)) ? 1n : 5n; return show(mul(round(div(value, frac(step)), 0), frac(step))).text; })() : show(value, { digits: 2 }).text;
   if (text === '0') return null;
@@ -209,7 +213,7 @@ export function enUnits(s, ctx = {}) {
     const n = enNumber(m.n), to = enUnit(m.to);
     if (n) return convert({ value: n, unit: to.key === 'c' ? U.f : U.c, parts: [[n, to.key === 'c' ? U.f : U.c]] }, to, ctx);
   }
-  if ((m = first(s, '(?:how (?:much|long|far|tall|heavy|hot|cold|fast|big) (?:is|are) |convert |change |turn )?(?<q>.+?)(?: of (?<of>[a-z -]+?))? (?:in|to|into|as|equals how many|is how many|equal to how many) (?<to>[a-z°²/ ]+\\d?)'))) {
+  if ((m = first(s, '(?:how do (?:you|i) convert |how (?:much|long|far|tall|heavy|hot|cold|fast|big) (?:is|are) |convert |change |turn )?(?<q>.+?)(?: of (?<of>[a-z -]+?))? (?:in|to|into|as|equals how many|is how many|equal to how many) (?<to>[a-z°²/ ]+\\d?)'))) {
     const hit = now(m.q, m.to, m.of?.replace('-', ' '));
     if (hit) return hit;
   }
@@ -218,7 +222,7 @@ export function enUnits(s, ctx = {}) {
 }
 /** A Chinese sentence (simplified), whole. */
 export function zhUnits(text, ctx = {}) {
-  const s = text.replace(/\s+/g, ''), m = first(s, '(?:把)?(?<q>.+?)(?:是|等于|有|合|换算成|换成|转换成|转成|相当于|=)(?:多少|几)?(?:个)?(?<to>[^\\d多少几]+)', '(?<q>.+?)(?:多少|几)(?:个)?(?<to>[^\\d多少几]+)');
+  const s = text.replace(/\s+/g, '').replace(/(华氏|摄氏)(多少|几)度$/, '$2$1度'), m = first(s, '(?:把)?(?<q>.+?)(?:是|等于|有|合|换算成|换成|转换成|转成|相当于|=)(?:多少|几)?(?:个)?(?<to>[^\\d多少几]+)', '(?<q>.+?)(?:多少|几)(?:个)?(?<to>[^\\d多少几]+)');
   if (!m) return null;
   const to = ZH.get(m.to.toLowerCase());
   if (!to) return null;

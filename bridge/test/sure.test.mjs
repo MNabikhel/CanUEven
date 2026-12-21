@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import sure, { workOut } from '../features/sure.mjs';
 import { enNumber, zhNumber, show, asFraction } from '../features/sure/numbers.mjs';
 import { allPlaces } from '../features/sure/cities.mjs';
-import { isZone } from '../features/sure/times.mjs';
+import { zoneName } from '../features/sure/times.mjs';
+import { nowNote } from '../lib.mjs';
 import { cleanEnv } from './helpers.mjs';
 
 // Monday 21 December 2026, 16:24 in Berlin
@@ -37,7 +38,8 @@ test('sums and percentages in English, with the sum as it was understood', async
     ['(3+4)*5', '(3 + 4) × 5 = 35'], ['two thirds of 60', '2/3 of 60 = 40'], ['What is 3 squared?', '3² = 9'], ['2 to the power of 10', '2^10 = 1,024'], ['the square root of 144', '√144 = 12'], ['What is the square root of 2?', '√2 ≈ 1.414214'], ['5 factorial', '5! = 120'],
     ['20 is what percent of 80?', '20 ÷ 80 = 25%'], ['What percent of 80 is 20?', '20 ÷ 80 = 25%'], ['percentage change from 50 to 65', '50 to 65: +30%'], ['100 minus 15%', '100 − 15% = 85'], ['increase 80 by 10 percent', '80 + 10% = 88'],
     ['What is the average of 3, 5, and 10?', '(3 + 5 + 10) ÷ 3 = 6'], ['subtract 5 from 20', '20 − 5 = 15'], ['How many times does 7 go into 60?', '60 ÷ 7 = 8, remainder 4'], ['minus 5 plus 3', '-5 + 3 = -2'], ['5 divided by 0', 'Nothing can be divided by zero.'],
-    ['What is 1,234 times 5', '1,234 × 5 = 6,170'], ['What does 5 plus 3 equal?', '5 + 3 = 8'], ['12 × 12 = ?', '12 × 12 = 144'],
+    ['What is 1,234 times 5', '1,234 × 5 = 6,170'], ['What does 5 plus 3 equal?', '5 + 3 = 8'], ['12 × 12 = ?', '12 × 12 = 144'], ['15 times 12 is what', '15 × 12 = 180'], ['what is 2 times 4', '2 × 4 = 8'], ['12 plus 15, plus 18', '12 + 15 + 18 = 45'], ['三的平方加四的平方等于多少', '3² + 4² = 25'],
+    ['what is 2-1/2 times 4', '2 1/2 × 4 = 10'], ['average of two and a half and three and a half', '(2 1/2 + 3 1/2) ÷ 2 = 3'], ['the average of 1 and a half and 4', '(1 1/2 + 4) ÷ 2 = 2.75'], ['add 5 and 7', '5 + 7 = 12'],
   ]);
 });
 
@@ -45,6 +47,8 @@ test('money: tips, discounts, tax and splitting a bill', async () => {
   await all([
     ["What's a 20% tip on $64?", '$64 + 20% tip = $76.80\nTip: $12.80'], ['20 percent tip on 64 dollars split 3 ways', '$64 + 20% tip = $76.80\nTip: $12.80\n$76.80 ÷ 3 = $25.60 each'], ['tip on $64', 'Tip on $64\n15%: $9.60, total $73.60\n18%: $11.52, total $75.52\n20%: $12.80, total $76.80'],
     ['Split $120 between 4 people.', '$120 ÷ 4 = $30 each'], ['split $100 three ways', '$100 ÷ 3 ≈ $33.34 each, rounded up'], ['split 120 between 4', '120 ÷ 4 = 30 each'], ['What is 20% off $85?', '$85 − 20% = $68\nYou save $17'], ['add 8% tax to $50', '$50 + 8% tax = $54\nTax: $4'],
+    ['how much should I tip on $60', 'Tip on $60\n15%: $9, total $69\n18%: $10.80, total $70.80\n20%: $12, total $72'], ['what is 20% more than 80', '80 + 20% = 96'], ['20% off a $50 shirt', '$50 − 20% = $40\nYou save $10'], ['split 100 between 3', '100 ÷ 3 ≈ 33.34 each, rounded up'],
+    ['How much is 100 dollars in euros?', 'I have no exchange rates:\nthat needs the internet.'], ['50 pounds in dollars', 'I have no exchange rates:\nthat needs the internet.'], ['what is $3.459 times 12', '$3.459 × 12 ≈ $41.51'],
     ['3 times $19.99', '3 × $19.99 = $59.97'], ['5 dollars and 20 cents times 3', '$5.20 × 3 = $15.60'], ['$84 split three ways with a 20 percent tip', null],
   ]);
 });
@@ -66,10 +70,22 @@ test('the time and the date, here and elsewhere', async () => {
     ['How long until 530p?', '1 hour 6 minutes\nfrom 4:24 pm to 5:30 pm'], ['How long until 5 pm?', '36 minutes\nfrom 4:24 pm to 5:00 pm'], ["What's today's date?", 'Monday, 21 December 2026'], ['How many days until Christmas?', 'Christmas Day: Friday, 25 December 2026\nin 4 days'], ['How many days until Monday?', 'Monday, 28 December 2026\nin 7 days (1 week)'],
     ['What day of the week was July 20th, 1969?', 'Sunday, 20 July 1969'], ["What's the date in 45 days?", '45 days from now:\nThursday, 4 February 2027'], ['When is Chinese New Year?', 'Chinese New Year:\nSaturday, 6 February 2027'], ['When is Easter 2027?', 'Easter Sunday:\nSunday, 28 March 2027'],
     ['When is next Friday?', 'The coming Friday: 25 December 2026\nThe one after: 1 January 2027'], ['Is 2028 a leap year?', 'Yes, 2028 is a leap year:\nFebruary has 29 days'], ['Is 2100 a leap year?', 'No, 2100 is not a leap year:\nFebruary has 28 days'],
-    ['How many days between March 3rd and April 5th?', 'Tuesday, 3 March 2026\nto Sunday, 5 April 2026:\n33 days (4 weeks 5 days)'],
-    ['现在几点了？', '下午4:24\n2026年12月21日 星期一'], ['东京现在几点？', '凌晨0:24，东京\n2026年12月22日 星期二'], ['今天星期几', '2026年12月21日 星期一'], ['离圣诞节还有多少天？', '圣诞节：2026年12月25日 星期五\n还有4天'], ['春节是哪天', '春节：\n2027年2月6日 星期六'],
-    ['2027年3月5日是星期几？', '2027年3月5日 星期五'], ['下午三点北京时间是纽约几点', '北京下午3:00 =\n纽约凌晨2:00'], ['離聖誕節還有幾天？', '圣诞节：2026年12月25日 星期五\n还有4天'],
+    ['How many days between March 3rd and April 5th?', 'Wednesday, 3 March 2027\nto Monday, 5 April 2027:\n33 days (4 weeks 5 days)'],
+    ['现在几点了？', '下午4:24\n2026年12月21日 星期一'], ['东京现在几点？', '凌晨0:24，日本东京\n2026年12月22日 星期二'], ['今天星期几', '2026年12月21日 星期一'], ['离圣诞节还有多少天？', '圣诞节：2026年12月25日 星期五\n还有4天'], ['春节是哪天', '春节：\n2027年2月6日 星期六'],
+    ['2027年3月5日是星期几？', '2027年3月5日 星期五'], ['下午三点北京时间是纽约几点', '中国北京下午3:00 =\n美国纽约凌晨2:00'], ['離聖誕節還有幾天？', '圣诞节：2026年12月25日 星期五\n还有4天'],
   ]);
+  // found by a reviewer: afternoon taken for morning, days gone by, and dates counted from
+  await all([
+    ['how long until 5 in the afternoon', '36 minutes\nfrom 4:24 pm to 5:00 pm'], ['how long until 12:30 in the afternoon', '20 hours 6 minutes\nfrom 4:24 pm to 12:30 pm tomorrow'], ['how long until 5 in the morning', '12 hours 36 minutes\nfrom 4:24 pm to 5:00 am tomorrow'],
+    ['What time will it be 3 hours from now?', '7:24 pm\nMonday, 21 December 2026'],
+    ['what day was the 1st', 'Tuesday, 1 December 2026'], ['what day is the 25th', 'Friday, 25 December 2026'], ['30 days after December 1st', '30 days after Tuesday, 1 December 2026:\nThursday, 31 December 2026'], ['what is 90 days from now', '90 days from now:\nSunday, 21 March 2027'],
+    ['今年还有几天', '今天之后还有10天\n到2026年12月31日 星期四'], ['下周五是几号', '2027年1月1日 星期五'], ['What time is it in Boston, Massachusetts?', '10:24 am in Boston, USA\nToday, Monday, 21 December 2026'],
+  ]);
+  const friday = { now: Date.parse('2026-12-25T10:00:00Z') };
+  assert.equal(await say('这周三是几号', friday), '2026年12月23日 星期三');
+  assert.equal(await say('离这周三还有几天', friday), null);
+  assert.equal(await say('when is this Wednesday', friday), null);
+  assert.equal(await say('兒童節是哪天', { taiwan: true }), null, 'another day in Taiwan');
   // the last hour of the year, and an hour that summer time skips
   assert.match(await say('what day is tomorrow', { now: Date.parse('2026-12-31T23:30:00Z'), zone: 'UTC' }), /1 January 2027/);
   assert.equal(await say('what is 2:30 am in New York in London', { now: Date.parse('2027-03-14T05:30:00Z') }), null, '2:30 does not exist that night');
@@ -79,20 +95,50 @@ test('the time and the date, here and elsewhere', async () => {
 
 test('sums in Mandarin, Simplified and Traditional', async () => {
   await all([
-    ['十五乘以八等于多少？', '15 × 8 = 120'], ['3加5等于几', '3 + 5 = 8'], ['請問三加五等於多少？', '3 + 5 = 8'], ['80的百分之十五是多少', '80 × 15% = 12'], ['85块打八折是多少', '85元 × 0.8 = 68元\n省 17元'], ['120块四个人平分每人多少钱', '120元 ÷ 4 = 30元（每人）'],
+    ['十五乘以八等于多少？', '15 × 8 = 120'], ['3加5等于几', '3 + 5 = 8'], ['請問三加五等於多少？', '3 + 5 = 8'], ['80的百分之十五是多少', '80 × 15% = 12'], ['85块打八折是多少', '85元 × 0.8 = 68元\n省 17元'], ['120块四个人平分每人多少钱', '120元 ÷ 4 = 30元（每人）'], ['华氏100度等于摄氏多少度', '100°F ≈ 37.8°C'], ['零下十度是多少华氏度', '-10°C = 14°F'], ['一米八是多少英尺', '1.8 米 ≈ 5.906 英尺\n≈ 5 英尺 10.9 英寸'], ['100减37', '100 − 37 = 63'], ['100美元是多少人民币', '我没有汇率：那需要联网。'],
     ['16的平方根是多少', '√16 = 4'], ['64美元加百分之二十的小费是多少', '64美元 + 20% 小费 = 76.80美元\n小费：12.80美元'], ['200的四分之三是多少', '200 × 3/4 = 150'],
   ]);
 });
 
 test('an ordinary question stays with the model, and so does what can be read two ways', async () => {
   await none(["What's 9/11?", 'What is 24/7?', 'what is 7-11', 'What is a 4x4?', 'what is 4x4', 'What is One Plus 12?', 'What is the OnePlus 12?', 'What is 50/50?', 'what is 1984', 'What is the difference between 5G and 4G?', 'What percentage of people are left handed?',
-    'square root of 16 plus 9', '15% of 80 plus 5', 'What is 5 times', '$5 times $3', '5 dollars plus 3 euros', '3 plus 5 is 8', 'How much is 100 dollars in euros?', '50 pounds in dollars', 'how many people in a mile', 'How many cups of coffee is too much?', 'how many days in a year',
+    'square root of 16 plus 9', '15% of 80 plus 5', 'What is 5 times', '$5 times $3', '5 dollars plus 3 euros', '3 plus 5 is 8', 'how many people in a mile', 'How many cups of coffee is too much?', 'how many days in a year',
     'how far is the moon in miles', 'How long is a football game?', 'How long does it take to boil an egg?', 'What time does the store open?', 'What time is the game?', 'What time is it on Mars?', 'What time is it in Georgia?', 'What time is it in Paris, Texas?', 'what time is it in San Jose',
     'How many days until my birthday?', 'How many days until 3/5?', 'How long until 5?', 'When is the next election?', 'When is Mother\'s Day?', 'when is February 30th', 'What is the date of the moon landing?', 'What day is garbage day?', 'What are the odds of flipping a coin?', 'How do I roll a cigar?',
     'Choose between a Mac and a PC', 'pick a restaurant', 'What is 20% of my salary?', 'split the bill', 'how much should I tip', 'why is 2 plus 2 four', 'Who is number one in the world?', 'tell me a story about 3 plus 4 friends', 'One day I was at home. What is 2 plus 2? Tell me why.', '', '   ', '?',
-    '100除4等于多少', '一加12多少钱', '一加12怎么样', '苹果多少钱', '一年有多少天', '三加五等于八吗', '佐治亚现在几点', '我的生日还有几天', '怎么掷骰子', '几点开门', '商店几点关门', '什么是百分之二十', '两个人', '一二三']);
+    '100除4等于多少', '一加12多少钱', '一加12怎么样', '苹果多少钱', '一年有多少天', '三加五等于八吗', '佐治亚现在几点', '我的生日还有几天', '怎么掷骰子', '几点开门', '商店几点关门', '什么是百分之二十', '两个人', '一二三', '春节有几天', '中国和日本差多少', '中国和日本差', '巴黎什么时候', 'how far behind is China', 'how far ahead is Germany']);
   // exactly what a person says with a feature of its own
   assert.equal(await say('x'.repeat(300)), null);
+});
+
+test('sentences another reader found answered wrongly are left to the model', async () => {
+  await none(['average of one hundred and ten and ninety', 'product of one hundred and one and two', 'subtract 2 plus 3 from 10', 'multiply 2 plus 3 by 4', 'divide 10 plus 20 by 3', 'divide 3 into 15', 'divide 100 into 4', '42码是多少厘米', '100码是多少公里', 'split 80 with 3 friends',
+    'randomly pick 3 numbers between 1 and 50', 'randomly choose three names from Tom, Dick and Harry', 'randomly choose a restaurant and book it', 'randomly pick a song and play it', 'randomly pick two of Anna, Ben and Carla', '3和8选一个',
+    'what is 9-1-1', 'What is 1-800-273-8255?', 'how much is 9-1-1', 'what is 555-867-5309', 'What is 2026-12-21?', '4-3-3', 'what is 50-30-20', "What's the difference between 911 and 999?", 'what is the difference between a 737 and a 747', 'what is the difference between 2.4 and 5',
+    'what is 120 / 80', 'what is 24 / 7', 'What is 50 / 50?', 'what is 12 / 25 / 2026', 'what is 1914 - 1918', 'what is 555 - 1234', 'what is 4 x 4', 'what is 1920 x 1080', 'what is one plus nine', 'What is One plus 9?', '一加13是多少',
+    'split sixty four ways', 'split one hundred twenty five ways', 'What is 10 minus 2, divided by 4?', 'What is 100 plus 50, times 2?', 'what is 2 plus 3, squared', '三加五的平方等于多少', 'average of 100,200 and 300', 'what is 10 - 20 percent of 100', '一杯米是多少克',
+    'What is constructor?', 'average of constructor and destructor', 'split 50 between constructor', '__proto__', 'how many cups of constructor in a pound']);
+});
+
+test('"and in Paris?" and "and with 20 percent?" change one part of the last question', async () => {
+  const talk = [], ctx = { lang: 'en', zone: '', mark: '', script: async (t) => t, talk: () => talk, keepInTalk: (q, a) => talk.push({ role: 'user', content: q }, { role: 'assistant', content: a }) };
+  const ask = async (text) => { const asked = await sure.match(text, { ...ctx, text }); return asked && (await sure.run(asked, { ...ctx, text })).reply; };
+  assert.equal(await ask('and in Paris?'), null);
+  await ask('What time is it in Tokyo?');
+  assert.match(await ask('and in Paris?'), /in Paris, France/);
+  assert.match(await ask('What about New York?'), /in New York, USA/);
+  await ask('How much is a 15% tip on $60?');
+  assert.match(await ask('and with 20 percent?'), /^\$60 \+ 20% tip = \$72\n/);
+  assert.equal(await ask('and in Atlantis?'), null);
+  await ask('东京现在几点？');
+  assert.match(await ask('那巴黎呢？'), /巴黎/);
+});
+
+test('the model is told the date when a question needs it, and only then', () => {
+  assert.equal(nowNote('What day is tomorrow in history?', NOW, 'Europe/Berlin'), ' (Now it is Monday 21 December 2026, 16:24.)');
+  assert.equal(nowNote('今年有什么新电影', NOW, 'Asia/Shanghai'), '（现在是2026年12月21日星期一 23:24。）');
+  assert.equal(nowNote('Who wrote Dune?', NOW), '');
+  assert.ok(nowNote('what happened today', NOW, 'Not/AZone'));
 });
 
 test('a sum goes on from the last one, and from nothing else', async () => {
@@ -102,6 +148,15 @@ test('a sum goes on from the last one, and from nothing else', async () => {
   assert.equal(await say('times three', { before: '100 ÷ 7 ≈ 14.2857' }), null, 'a rounded result is not gone on with');
   assert.equal(await say('times three', { before: 'The capital is Paris.' }), null);
   assert.equal(await say('times three'), null);
+});
+
+test('only an answer worked out here is gone on with, not a line of the model or of Work IQ that looks like one', async () => {
+  const talk = [], ctx = { lang: 'en', zone: '', mark: '', script: async (t) => t, talk: () => talk, keepInTalk: (q, a) => talk.push({ role: 'user', content: q }, { role: 'assistant', content: a }) };
+  const ask = async (text) => { const asked = await sure.match(text, { ...ctx, text }); return asked && (await sure.run(asked, { ...ctx, text })).reply; };
+  assert.equal(await ask('15 times 8'), '15 × 8 = 120\n\n(worked out)');
+  assert.equal(await ask('times two'), '120 × 2 = 240\n\n(worked out)');
+  talk.push({ role: 'assistant', content: 'Approved budget = $150,000' });
+  assert.equal(await ask('times three'), null);
 });
 
 test('chance: every side comes up, nothing outside does', async () => {
@@ -130,7 +185,7 @@ test('a thousand sums come out as an exact calculation of their own does', async
 });
 
 test('every place has a clock this computer knows', () => {
-  for (const [name, p] of allPlaces()) { assert.ok(isZone(p.zone), `${name}: ${p.zone}`); assert.ok(p.en && p.zh, name); }
+  for (const [name, p] of allPlaces()) { assert.ok(zoneName(p.zone), `${name}: ${p.zone}`); assert.ok(p.en && p.zh, name); }
 });
 
 test('the answer says that it was worked out, is part of the conversation, and is short enough for the display', async () => {
@@ -146,7 +201,8 @@ test('the answer says that it was worked out, is part of the conversation, and i
 
 test('the computer answers at once without asking the model, and by the clock of the phone', async (t) => {
   let asked = 0;
-  const lm = http.createServer((req, res) => { if (req.url.includes('chat')) asked++; res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(req.url.includes('chat') ? { choices: [{ message: { role: 'assistant', content: 'From the model.' } }] } : { data: [{ id: 'm' }], models: [{ type: 'llm', key: 'm', display_name: 'm', loaded_instances: [{ id: 'm' }] }] })); });
+  const bodies = [];
+  const lm = http.createServer((req, res) => { if (req.url.includes('chat')) { asked++; let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => bodies.push(b)); } res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(req.url.includes('chat') ? { choices: [{ message: { role: 'assistant', content: 'From the model.' } }] } : { data: [{ id: 'm' }], models: [{ type: 'llm', key: 'm', display_name: 'm', loaded_instances: [{ id: 'm' }] }] })); });
   await new Promise((r) => lm.listen(0, '127.0.0.1', r));
   const port = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
   const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn';
@@ -160,4 +216,9 @@ test('the computer answers at once without asking the model, and by the clock of
   assert.notEqual(tokyo.reply, lima.reply);
   assert.equal(asked, 0, 'the model was not asked');
   assert.equal((await ask('Why is the sky blue?')).reply, 'From the model.');
+  assert.ok(!bodies.at(-1).includes('Now it is'));
+  await ask('What happened today in history?');
+  assert.match(JSON.parse(bodies.at(-1)).messages.at(-1).content, /history\? \(Now it is .*\)$/);
+  await ask('Why is grass green?');
+  assert.ok(!bodies.at(-1).includes('Now it is'), 'the date is not kept in the conversation');
 });

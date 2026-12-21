@@ -6,14 +6,15 @@
 //   sure/numbers.mjs  numbers as they are said, and exact fractions      sure/sums.mjs    sums, tips, splitting
 //   sure/units.mjs    units, and what a cup of flour weighs              sure/picks.mjs   coin, dice, a number, a card
 //   sure/times.mjs    the time, dates, counting days                     sure/cities.mjs  places and their clocks
+import { createHash } from 'node:crypto';
 import { isChinese } from '../lib.mjs';
-import { enSum, zhSum, resultOf, goOn } from './sure/sums.mjs';
+import { enSum, zhSum, resultOf, goOn, first, isMoney } from './sure/sums.mjs';
 import { enUnits, zhUnits } from './sure/units.mjs';
-import { enTimes, zhTimes, isZone } from './sure/times.mjs';
+import { enTimes, zhTimes, zoneName } from './sure/times.mjs';
 import { enPick, zhPick } from './sure/picks.mjs';
 
 const LONGEST = 200;                       // characters: a longer question is about more than a sum
-const LEAD = /^(?:(?:hey|hi|hello|ok|okay|so|well|um|uh|and|now|then|please|alright|all right|quick question|just)[\s,.!:]+)+/i;
+const LEAD = /^(?:(?:hey|hi|hello|ok|okay|so|well|um|uh|and|now|then|please|alright|all right|quick question|excuse me|just)[\s,.!:]+)+/i;
 const ASKING = /^(?:(?:can|could|would|will) you (?:please |quickly |just )*(?:tell me |give me |help me |work out |calculate |figure out |compute |convert )?|(?:please )?(?:tell me|give me) |do you know |i (?:want|need|would like) to know |i'd like to know |(?:i |we )?(?:want|need)(?: you)? to (?=convert|calculate|split|flip|roll|pick|toss|work out)|let's |let us )/i;
 const WORK = /^(?:calculate|compute|work out|figure out|solve|evaluate|do the math on)[\s:]+/;
 
@@ -26,8 +27,8 @@ async function simplified(text) {
 
 function english(text, ctx) {
   // "What is One Plus 12?" is a telephone
-  if (/\bOne ?Plus\b/.test(text)) return null;
-  const raw = text.replace(/[‘’´`]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().replace(LEAD, '').replace(ASKING, '').replace(LEAD, '').replace(/[\s,]+please[.!?]*$/i, '').replace(/[\s.!?]+$/, '');
+  if (/\bOne ?Plus\b/.test(text) || (/^(?:what(?:'s| is) )?(?:the )?one ?plus (?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)[?.!]*$/i.test(text.trim()))) return null;
+  const raw = text.replace(/[‘’´`]/g, "'").replace(/[“”]/g, '"').replace(/(\d)-(?=\d+\/\d+(?![\d/-]))/g, '$1 ').replace(/\s+/g, ' ').trim().replace(LEAD, '').replace(ASKING, '').replace(LEAD, '').replace(/[\s,]+please[.!?]*$/i, '').replace(/[\s.!?]+$/, '');
   if (!raw) return null;
   // "(tell me) what 7 times 8 is"
   const s = raw.toLowerCase().replace(/^(?:what|how much) (?!is |are |does |do |time |day |date |year |month |week )(.+) is$/, 'what is $1'), equals = / ?= ?\??$/.test(s);
@@ -40,11 +41,15 @@ function english(text, ctx) {
   let core = s, strong = equals;
   if (WORK.test(core)) { core = core.replace(WORK, ''); strong = true; }
   if (/^how much (?:is|are|does|do|would|will)\b/.test(core)) strong = true;
+  const rate = first(flat(core), "(?:how much (?:is|are) |what(?: is|'s| are) |convert |change )?(?<a>.+?) (?:in|to|into|worth in) (?:us |american |british |canadian |australian )?(?<to>dollars|euros?|pounds|yen|yuan|rupees|pesos|francs|won|usd|eur|gbp|jpy|cny)");
+  if (rate && isMoney(rate.a)) return { text: 'I have no exchange rates:\nthat needs the internet.', plain: true };
   const units = enUnits(flat(core.replace(/^(?:what(?:'s| is| are)|whats) /, '')), ctx);
   if (units) return { text: units };
-  core = core.replace(/^(?:what(?:'s| is| are| does| do| would)|whats|how much (?:is|are|does|do|would|will)) /, '').replace(/^(?:the (?:answer to|result of|value of) )/, '').replace(/^(?:you get (?:when|if) you |i get (?:when|if) i )/, '').replace(/ ?= ?\??$/, '');
-  const ends = core.match(/^(.+?),? (?:equals?|equal to|come to|make|be|add up to|come out to)$/);
+  core = core.replace(/^(?:what(?:'s| is| are| does| do| would| will)|whats|how much (?:is|are|does|do|would|will)) /, '').replace(/^(?:the (?:answer to|result of|value of) )/, '').replace(/^(?:you get (?:when|if) you |i get (?:when|if) i )/, '').replace(/ ?= ?\??$/, '');
+  const ends = core.match(/^(.+?),? (?:equals?|equal to|come to|make|be|add up to|come out to|is what|equals what)$/);
   if (ends) { core = ends[1]; strong = true; }
+  // "10 minus 2, divided by 4": the pause means brackets, or nothing. Before a plus or a minus it changes nothing.
+  if (/(?:plus|minus|[-+−]) .*, (?:then |and |and then |all )?(?:times|divided|multiplied|x |[*/×÷])/.test(core) || /(?:plus|minus|times|by| x|[-+*/×÷−]) .*, (?:then |and |and then |all )?(?:squared|cubed|to the )/.test(core)) return null;
   const lists = enSum(core.replace(/\s+/g, ' ').trim(), { strong }) ?? enSum(flat(core), { strong });
   if (lists) return { text: lists.text, sum: true };
   const more = goOn(flat(core), resultOf(ctx.before));
@@ -64,12 +69,14 @@ async function chinese(text, ctx) {
   if (time) return { text: time };
   const units = zhUnits(s, ctx);
   if (units) return { text: units };
+  const rate = first(s, '(?<a>.+?)(?:是|等于|换成|兑换成|换|兑|合)(?:多少|几)(?<to>人民币|美元|美金|欧元|英镑|日元|日圆|港币|台币|韩元)');
+  if (rate && isMoney(rate.a, true)) return { text: '我没有汇率：那需要联网。', plain: true };
   let core = s.replace(/^(?:算一下|算一算|算算|计算一下|计算|算)[,:：]?/u, ''), asked = core !== s;
   const end = core.replace(/(?:,)?(?:一共|总共)?(?:(?:等于|是|得|为|有|要付|要|该付|付|给|=)*(?:多少钱|多少|几块钱|几)|等于|=|的?结果(?:是多少|是什么)?)$/u, '');
   if (end !== core) { asked = true; core = end; }
   // "多少钱" asks for a price, unless the sum is about money; 一加12 is a telephone
   if (/钱$/.test(s) && !/[元块$€£¥镑折]|美金|人民币|[港台]币|小费|平分|平摊/u.test(core)) return null;
-  if (/^一加[\d一二三四五六七八九十]+$/u.test(core) && !/(?:等于|是|得)(?:多少|几)$/u.test(s)) return null;
+  if (/^一加[\d一二三四五六七八九十]+$/u.test(core) && !/(?:等于|得)(?:多少|几)$|是几$/u.test(s)) return null;
   const sum = zhSum(core, { asked });
   return sum ? { text: sum.text, sum: true } : null;
 }
@@ -79,16 +86,46 @@ async function chinese(text, ctx) {
 export async function workOut(text, { now = Date.now(), zone, before = '', random, taiwan = false } = {}) {
   text = String(text ?? '').trim();
   if (!text || text.length > LONGEST || /\n/.test(text)) return null;
-  const ctx = { now, zone: isZone(zone) ? zone : Intl.DateTimeFormat().resolvedOptions().timeZone, before, random, taiwan };
+  const ctx = { now, zone: zoneName(zone) || Intl.DateTimeFormat().resolvedOptions().timeZone, before, random, taiwan };
   if (isChinese(text)) return chinese(text, ctx);
   return /[^\x20-\x7e‘’´“”–−×÷²³½¼¾⅓⅔⅛⅜⅝⅞⁄°€£¥√áãéíóúüñ]/.test(text) ? null : english(text, ctx);
 }
 
+// The next sum may go on only from an answer that was worked out here, not from a line of the model's (or
+// Work IQ's) that looks like one. Only a fingerprint of the last answer is held, not the answer.
+let mine = '', sumBefore = false;
+const print = (text) => createHash('sha256').update(String(text)).digest('base64');
+const ours = (text) => (text && print(text) === mine ? text : '');
+
+/** "And in Paris?", "and with 20 percent?" after an answer of ours: the last question with that one part changed, or ''. */
+export function changed(text, before) {
+  const said = String(text).trim().replace(/[\s.!?。？！]+$/u, ''), was = String(before ?? '').trim().replace(/[.!?。？！]+$/u, '');
+  const en = said.match(/^(?:and|what about|how about|and what about|and how about)(?: (in|with|at|for))? (.+)$/i), zh = said.match(/^(?:那么?|还有)?(?:在)?(.{1,12})呢$/u);
+  if (!en && !zh) return '';
+  const part = (en ? en[2] : zh[1]).trim(), PERCENT = /\d+(?:\.\d+)?\s?(?:%|percent)|百分之[\d一二三四五六七八九十]+/giu;
+  if (new RegExp(`^(?:${PERCENT.source})$`, 'iu').test(part)) return was.match(PERCENT)?.length === 1 ? was.replace(PERCENT, part) : '';
+  if (en && /^(?:(?:hey|ok|okay|so|and|please)[, ]+)*(?:what time is it|what(?:'s| is) the time)(?: right now| now)? in [^,]+$/i.test(was)) return `What time is it in ${part}?`;
+  if (zh && /^(?:现在|現在)?.{1,12}?(?:现在|現在)?[几幾](?:点|點)[了钟鐘]?$/u.test(was)) return `${part}现在几点？`;
+  return '';
+}
+
 export default {
   name: 'sure',
-  match: (text, ctx) => workOut(text, { zone: ctx.zone, before: ctx.talk?.().at(-1)?.content, taiwan: ctx.lang === 'zh-Hant' }),
+  async match(text, ctx) {
+    try {
+      const talk = ctx.talk?.() ?? [], last = ours(talk.at(-1)?.content), more = { zone: ctx.zone, before: sumBefore ? last : '', taiwan: ctx.lang === 'zh-Hant' };
+      const hit = await workOut(text, more);
+      const question = !hit && last && changed(text, talk.at(-2)?.content);
+      const again = question && await workOut(question, more);
+      return again ? { ...again, question } : hit;
+    } catch { return null; }                                              // a fault in here must not cost the person the model's answer
+  },
   async run(asked, ctx) {
-    ctx.keepInTalk(ctx.text, await ctx.script(asked.text));               // so that "and in miles?" can be asked of the model
+    const kept = await ctx.script(asked.text);
+    mine = print(kept);
+    sumBefore = Boolean(asked.sum);
+    ctx.keepInTalk(asked.question ?? ctx.text, kept);               // so that "and in miles?" can be asked of the model
+    if (asked.plain) return { reply: `${asked.text}${ctx.mark ? `\n${ctx.mark}` : ''}` };
     const mark = asked.chance ? (ctx.zh ? '（随机）' : '(by chance)') : ctx.zh ? '（算出来的）' : '(worked out)';
     return { reply: `${asked.text}\n\n${mark}${ctx.mark ? `\n${ctx.mark}` : ''}` };
   },

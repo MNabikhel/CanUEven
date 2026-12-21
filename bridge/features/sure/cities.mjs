@@ -9,7 +9,7 @@ Europe/Paris|Paris, France|法国巴黎|france,lyon,marseille,bordeaux,toulouse|
 Europe/Berlin|Berlin, Germany|德国柏林|germany,munich,frankfurt,hamburg,cologne,stuttgart,dusseldorf,düsseldorf|柏林,德国,慕尼黑,法兰克福,汉堡
 Europe/Madrid|Madrid, Spain|西班牙马德里|barcelona,barcelona spain,seville|马德里,巴塞罗那
 Europe/Lisbon|Lisbon, Portugal|葡萄牙里斯本|porto|里斯本
-Europe/Rome|Rome, Italy|意大利罗马|italy,milan,florence italy,venice italy,turin|罗马,意大利,米兰,佛罗伦萨,威尼斯
+Europe/Rome|Rome, Italy|意大利罗马|italy,milan,florence italy,venice italy,turin|罗马,意大利,义大利,米兰,佛罗伦萨,威尼斯
 Europe/Amsterdam|Amsterdam, Netherlands|荷兰阿姆斯特丹|the netherlands,netherlands,holland,rotterdam,the hague|阿姆斯特丹,荷兰
 Europe/Brussels|Brussels, Belgium|比利时布鲁塞尔|belgium,antwerp|布鲁塞尔,比利时
 Europe/Zurich|Zurich, Switzerland|瑞士苏黎世|switzerland,geneva,zürich,bern,basel|苏黎世,瑞士,日内瓦
@@ -37,6 +37,7 @@ Asia/Tokyo|Tokyo, Japan|日本东京|japan,osaka,kyoto,yokohama,sapporo|东京,�
 Asia/Seoul|Seoul, South Korea|韩国首尔|south korea,korea,busan|首尔,韩国,釜山
 Asia/Shanghai|Beijing, China|中国北京|china,shanghai,shanghai china,shenzhen,guangzhou,chengdu,wuhan,hangzhou|北京,中国,上海,深圳,广州,成都,武汉,杭州
 Asia/Hong_Kong|Hong Kong|香港||香港
+Asia/Macau|Macau|澳门|macao|澳门
 Asia/Taipei|Taipei, Taiwan|台北|taiwan|台北,台湾,高雄
 Asia/Singapore|Singapore|新加坡||新加坡
 Asia/Kuala_Lumpur|Kuala Lumpur, Malaysia|马来西亚吉隆坡|malaysia,penang|吉隆坡,马来西亚
@@ -72,8 +73,8 @@ Africa/Casablanca|Casablanca, Morocco|摩洛哥卡萨布兰卡|morocco,marrakesh
 America/New_York|New York, USA|美国纽约|new york city,nyc,new york state,boston,philadelphia,miami,atlanta,washington dc,washington d.c,washington d.c.,detroit,orlando,baltimore,pittsburgh,massachusetts,new jersey,pennsylvania,north carolina,virginia|纽约,波士顿,迈阿密,费城,亚特兰大,华盛顿特区
 America/Chicago|Chicago, USA|美国芝加哥|houston,dallas,austin,san antonio,new orleans,minneapolis,milwaukee,st louis,saint louis,nashville,illinois,wisconsin,minnesota,louisiana,oklahoma|芝加哥,休斯顿,达拉斯
 America/Denver|Denver, USA|美国丹佛|colorado,salt lake city,utah,albuquerque|丹佛,盐湖城
-America/Phoenix|Phoenix, USA|美国凤凰城|phoenix arizona,tucson|凤凰城
-America/Los_Angeles|Los Angeles, USA|美国洛杉矶|la,l.a.,california,san francisco,san diego,seattle,las vegas,vegas,sacramento,portland oregon,silicon valley|洛杉矶,旧金山,西雅图,加州,加利福尼亚,圣地亚哥市,拉斯维加斯,硅谷
+America/Phoenix|Phoenix, USA|美国凤凰城|arizona,tucson|凤凰城
+America/Los_Angeles|Los Angeles, USA|美国洛杉矶|la,l.a.,l.a,san jose california,california,san francisco,san diego,seattle,las vegas,vegas,sacramento,silicon valley|洛杉矶,旧金山,西雅图,加州,加利福尼亚,拉斯维加斯,硅谷
 America/Anchorage|Anchorage, Alaska|阿拉斯加安克雷奇||安克雷奇
 Pacific/Honolulu|Honolulu, Hawaii|夏威夷檀香山|hawaii|檀香山,火奴鲁鲁,夏威夷
 America/Toronto|Toronto, Canada|加拿大多伦多|ottawa,montreal,quebec city,montréal|多伦多,渥太华,蒙特利尔
@@ -111,20 +112,27 @@ America/Chicago|Central Time (Chicago)|美国中部时间|us central time,americ
 America/Denver|Mountain Time (Denver)|美国山地时间|mountain time,us mountain time|美国山地
 America/Los_Angeles|Pacific Time (Los Angeles)|美国太平洋时间|pacific time,pacific standard time,pacific daylight time,pst,pdt,pt,pacific,the west coast|美西,美国西部,美国太平洋
 `;
+const LANDS_THEMSELVES = new Set('england|britain|great britain|united kingdom|scotland|wales|the netherlands|netherlands|holland|czech republic|the czech republic|korea|burma|türkiye|united arab emirates|the united arab emirates|newfoundland|the philippines'.split('|'));
+// "Boston, Massachusetts" is said as often as "Boston"
+const STATES = 'boston massachusetts|philadelphia pennsylvania|pittsburgh pennsylvania|miami florida|orlando florida|atlanta georgia|detroit michigan|baltimore maryland|new york new york|chicago illinois|houston texas|dallas texas|austin texas|san antonio texas|new orleans louisiana|minneapolis minnesota|milwaukee wisconsin|nashville tennessee|denver colorado|salt lake city utah|albuquerque new mexico|phoenix arizona|tucson arizona|los angeles california|san francisco california|san diego california|sacramento california|seattle washington|las vegas nevada'.split('|');
 /** Names two places could mean: "santiago" is also in Spain, "perth" in Scotland; those that are kept are shown with their country. */
 const EN = new Map(), ZH = new Map();
 for (const line of LINES.trim().split('\n')) {
   const [zone, label, zh, said, cn] = line.split('|');
   const place = { zone, en: label, zh }, low = label.toLowerCase();
   for (const name of [low.replace(/,/g, ''), ...(low.includes('(') ? [] : [low.split(',')[0]]), ...said.split(',')].filter(Boolean)) if (!EN.has(name)) EN.set(name, capital(name, place));
-  for (const name of [zh, ...cn.split(',')].filter(Boolean)) if (!ZH.has(name)) ZH.set(name, { ...place, zh: name });
+  for (const name of [zh, ...cn.split(',')].filter(Boolean)) if (!ZH.has(name)) ZH.set(name, { ...place, zh: zh.endsWith(name) ? zh : name });
 }
+for (const both of STATES) { const city = [...EN.keys()].find((n) => both.startsWith(`${n} `) && EN.get(n).zone.startsWith('America/') && !['new', 'la'].includes(n)); if (city) EN.set(both, EN.get(city)); }
+EN.set('portland oregon', { zone: 'America/Los_Angeles', en: 'Portland, Oregon', zh: '波特兰' });
 /** Another place that keeps the clock of the one listed is shown by its own name: Boston, not New York. */
 function capital(name, place) {
   const low = place.en.toLowerCase().replace(/,/g, '');
   if (low.startsWith(name) || place.zone === 'UTC' || place.en.includes('(')) return place;
   if (/^(?:the )?(?:uk|uae)$|^(?:l\.?a\.?|nyc|washington d.*|new york.*)$/.test(name)) return { ...place, en: { l: 'Los Angeles, USA', n: 'New York, USA', w: 'Washington, D.C.' }[name.replace(/^the /, '')[0]] ?? name.replace(/^the /, '').toUpperCase() };
-  return { ...place, en: name.replace(/^the (?=n|p|c)/, '').replace(/(^| )(?!(?:de|of) )\p{L}/gu, (c) => c.toUpperCase()) };
+  const land = place.en.split(', ')[1] ?? '', short = name.endsWith(` ${land.toLowerCase()}`) ? name.slice(0, -land.length - 1) : name;
+  const shown = short.replace(/^the (?=n|p|c)/, '').replace(/(^| )(?!(?:de|of) )\p{L}/gu, (c) => c.toUpperCase());
+  return { ...place, en: !land || LANDS_THEMSELVES.has(name) || shown === land ? shown : `${shown}, ${land}` };
 }
 /** Lands with several clocks: a line for each. */
 const LANDS = [

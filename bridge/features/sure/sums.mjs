@@ -7,7 +7,7 @@ import { frac, add, sub, mul, div, less, same, isWhole, toFloat, round, roundUp,
 // The sign goes in front, the word behind, as it was said: "20 pounds" can be money or weight.
 const EN_MONEY = { dollar: '$', dollars: '$', buck: '$', bucks: '$', euro: '€', euros: '€', pound: ' pounds', pounds: ' pounds', yen: ' yen', yuan: ' yuan', rupees: ' rupees', francs: ' francs', pesos: ' pesos', kronor: ' kronor', kroner: ' kroner', won: ' won' };
 const ZH_MONEY = { 元: '元', 块: '元', 块钱: '元', 人民币: '元', 元人民币: '元', 美元: '美元', 美金: '美元', 欧元: '欧元', 英镑: '英镑', 日元: '日元', 日圆: '日元', 港币: '港币', 港元: '港币', 台币: '台币', 新台币: '台币' };
-const WHOLE_ONLY = new Set([' yen', '日元', '¥ ', ' won']);              // money without cents
+const WHOLE_ONLY = new Set([' yen', '日元', ' won']);              // money without cents
 const SIGN = { $: '$', '€': '€', '£': '£', '¥': '¥' };
 const cents = (cur) => (WHOLE_ONLY.has(cur) ? 0 : 2);
 export function priced(a, cur) {
@@ -46,7 +46,7 @@ function zhAmount(text) {
   const value = zhNumber(s);
   return value && { value, slash: /\d\/\d/.test(s), part: /分之|\/|半/.test(s) };
 }
-const told = (a) => (a.cur ? priced(a.value, a.cur).text : a.percent ? `${show(a.value).text}%` : a.part || !show(a.value).exact ? asFraction(a.value) : show(a.value).text);
+const told = (a) => (a.cur ? (priced(a.value, a.cur).exact ? priced(a.value, a.cur).text : a.cur in SIGN ? `${a.cur}${show(a.value).text}` : `${show(a.value).text}${a.cur}`) : a.percent ? `${show(a.value).text}%` : a.part || !show(a.value).exact ? asFraction(a.value) : show(a.value).text);
 
 // ---- a sum of any length ------------------------------------------------------------------
 const TOO_BIG = 10n ** 24n;
@@ -171,6 +171,9 @@ function line(r) {
   return `${r.text} ${s.exact && r.exact !== false ? '=' : '≈'} ${s.text}`;
 }
 
+// a vehicle, a plank, a relay race, screens, a telephone number
+const NAMES = /^(?:[24][x×]4|4[x×]100|\d{3,4}[x×](?:480|600|720|768|800|900|1024|1050|1080|1200|1440|1600|2160|4320)|\d{3}-\d{4}|24\/7|9\/11|7\/11)$/;
+
 /** Signs said as words become one character each. Answers the pieces, and whether a sign was
  *  squeezed between two numbers ("9/11", "4x4", "9-11"), which is often a name and not a sum. */
 function split(text, zh) {
@@ -183,32 +186,37 @@ function split(text, zh) {
       .replace(/ to the power of /g, ' ^ ').replace(/ to the ([a-z\d-]+)(?: power)? /g, (m, w) => (enOrdinal(w) ? ` ^ ${enOrdinal(w)} ` : m)).replace(/ squared /g, ' ^ 2 ').replace(/ cubed /g, ' ^ 3 ')
       .replace(/ x /g, ' × ');
   }
-  const tight = /\d[x-]\d/.test(s);
+  // 9-1-1, 1-800-273-8255, 4-3-3, 2026-12-21, 24 / 7: numbers with a hyphen or a stroke between them are names more often than sums
+  const stripped = s.replace(/\s+/g, ''), tight = /\d[x-]\d/.test(s) || /^\d+(?:\/\d+)+$/.test(stripped);
+  const name = (s.match(/\d-(?=\d)/g) ?? []).length > 1 || /^\d+\/\d+\/\d+/.test(stripped) || NAMES.test(text.replace(/\s+/g, '')) || (/^[12]\d{3}-[12]\d{3}$/.test(stripped) && stripped.slice(0, 4) < stripped.slice(5));
   s = s.replace(/²/g, '^2').replace(/³/g, '^3').replace(/(\d)x(?=\d)/g, '$1×').replace(/\*/g, '×').replace(/ \/ /g, ' ÷ ')
     .replace(/([\d)%])\s*[-–−]\s*(?=[\d($€£¥.])/g, '$1 − ').replace(/([\d)])\/(?=\()|(\))\/(?=\d)/g, '$1$2÷');
   const tokens = s.split(/([+−×÷^()])/).map((t) => t.trim()).filter(Boolean);
   // a minus in front of a number belongs to it
   for (let i = 0; i < tokens.length; i++) if (tokens[i] === '−' && (i === 0 || '+−×÷^('.includes(tokens[i - 1])) && tokens[i + 1] && !'+−×÷^()'.includes(tokens[i + 1])) tokens.splice(i, 2, `-${tokens[i + 1]}`);
-  return { tokens, tight };
+  return { tokens, tight, name };
 }
 /** strong: the words around it say that this is a sum ("calculate", "how much is", "= ?"). */
 function expression(text, { zh = false, strong = false } = {}) {
-  const { tokens, tight } = split(text, zh);
-  if (tokens.length > 60) return null;
+  const { tokens, tight, name } = split(text, zh);
+  if (tokens.length > 60 || name) return null;
+  // a range: "10 - 20 percent of 100"
+  if (/\d ?- ?\d+ ?(?:%|per ?cent) of/.test(text)) return null;
   const r = calculate(tokens, zh);
   if (!r) return null;
   if (r.zero) return { text: DIVIDED_BY_ZERO[zh ? 'zh' : 'en'] };
   if (!r.count && !r.closed) return r.slash && strong && /^\d+\/\d+$/.test(text) ? expression(text.replace('/', ' / '), { zh, strong }) : null;     // only a number: nothing to work out
-  if (tight && !strong && r.count < 2 && !r.closed) return null;
+  if (tight && !strong && !r.closed && tokens.every((t) => !/^[+()^]$/.test(t))) return null;
+  // 三加五的平方: of five, or of eight?
+  if (zh && /^[^的]*(?:[加减乘除+\-−×x*/÷])[^的]*的(?:平方|立方|.{1,3}次方)/.test(text.replace(/^[^的]*的平方根/, ''))) return null;
   return { text: line(r) };
 }
 
 // ---- tips, discounts, splitting -------------------------------------------------------------
 const pct = (p, a) => div(mul(a, p), HUNDRED);
 const w = (zh, en, cn) => (zh ? cn : en);
-function eachPart(total, people, cur, zh) {
-  const exact = div(total, frac(people)), up = cur || !isWhole(total) ? roundUp(exact, cents(cur)) : null;
-  if (!cur) { const s = show(exact); return `${show(total).text} ÷ ${people} ${s.exact ? '=' : '≈'} ${s.text}${w(zh, ' each', '（每人）')}`; }
+function eachPart(total, people, cur = '', zh = false) {
+  const exact = div(total, frac(people)), up = roundUp(exact, cents(cur));
   return `${priced(total, cur).text} ÷ ${people} ${same(up, exact) ? '=' : '≈'} ${priced(up, cur).text}${w(zh, ' each', '（每人）')}${same(up, exact) ? '' : w(zh, ', rounded up', '，已进位')}`;
 }
 function tip(bill, percent, people, zh, name) {
@@ -257,7 +265,19 @@ export function first(s, ...patterns) {
 export function enSum(s, { strong = false } = {}) {
   const A = enAmount;
   let m;
-  const list = (t) => { const parts = t.split(/\s*(?:, and|,(?!\d{3}(?!\d))| and )\s*/).map((p) => A(p)); return parts.length > 1 && parts.length <= 30 && parts.every((p) => p && !p.percent && p.cur === parts[0].cur) ? parts : null; };
+  const list = (t) => {
+    if (/(?<!\d)\d{3},\d{3}/.test(t)) return null;                        // 100,200 and 300: two numbers or three?
+    const parts = t.split(/\s*,(?!\d{3}(?!\d))\s*(?:and )?/).flatMap(alone);
+    return parts.length > 1 && parts.length <= 30 && parts.every((p) => p && !p.percent && p.cur === parts[0].cur) ? parts : null;
+  };
+  /** "2 and a half and 4": the numbers in it, or [null] when the "and" could belong to a number or not. */
+  const alone = (t) => {
+    const words = t.split(' and '), ways = [];
+    const go = (i, got) => { if (i === words.length) ways.push(got); for (let n = i + 1; n <= words.length && ways.length < 2; n++) { const p = A(words.slice(i, n).join(' and ')); if (p && !(i && n === i + 1 && /^(?:an? (?:half|quarter|third)|three quarters|two thirds)$/.test(words[i]))) go(n, [...got, p]); } };
+    if (words.length > 8) return [null];
+    go(0, []);
+    return ways.length === 1 ? ways[0] : [null];
+  };
   if ((m = s.match(/^(?:the )?(average|mean|sum|total|product|difference|median) (?:of|between) (.+)$/))) {
     const parts = list(m[2]);
     if (!parts) return null;
@@ -266,12 +286,16 @@ export function enSum(s, { strong = false } = {}) {
     if (m[1] === 'sum' || m[1] === 'total') return { text: line({ value: all, cur, text: texts.join(' + ') }) };
     if (m[1] === 'median') return null;
     if (m[1] === 'product') { const value = parts.reduce((t, p) => mul(t, p.value), ONE); return cur || !fits(value) ? null : { text: line({ value, text: texts.join(' × ') }) }; }
-    if (parts.length !== 2) return null;
+    // 911 and 999, a 737 and a 747, 1040 and 1099: what is different about them is not a sum
+    if (parts.length !== 2 || (!cur && !strong)) return null;
     const [a, b] = less(parts[0].value, parts[1].value) ? [parts[1], parts[0]] : parts;
     return { text: line({ value: sub(a.value, b.value), cur, text: `${told(a)} − ${told(b)}` }) };
   }
   if ((m = s.match(/^(multiply|divide|add|subtract) (.+?) (by|and|to|from|with|into) (.+)$/))) {
     const [, op, x, word, y] = m;
+    // "multiply 2 plus 3 by 4" needs brackets that nobody says
+    const single = !/\S (?:plus|minus|times|x|[-+*/×÷]) \S|divided|multiplied|\d[-+*×÷]\d/.test(`${x} ; ${y}`);
+    if (!single || (op === 'divide' && word === 'into')) return null;
     if (op === 'divide' && word === 'by') { const r = expression(`${x} divided by ${y}`, { strong: true }); if (r) return r; }
     if (op === 'multiply' && /by|and|with/.test(word)) return expression(`${x} times ${y}`, { strong: true });
     if (op === 'subtract' && word === 'from') return /%|cent/.test(x) ? null : expression(`${y} minus ${x}`, { strong: true });
@@ -299,25 +323,26 @@ export function enSum(s, { strong = false } = {}) {
     const change = div(sub(b.value, a.value), a.value), r = percentage(change);
     return { text: `${told(a)} to ${told(b)}: ${r.exact ? '' : '≈ '}${change.n > 0n ? '+' : ''}${r.text}%` };
   }
-  if ((m = first(s, `(?:an? )?(?<p>${SHARE}) (?:off|discount on|off of) (?:of )?(?<price>.+)`, `(?<price>.+?) (?:with|at|after|minus|less) (?:an? )?(?<p>${SHARE}) (?:off|discount)`))) {
-    const p = percent(m.p, A), b = bill(m.price, A);
+  if ((m = first(s, `(?<p>${SHARE}) off (?:of )?(?:an? |the |my )(?<price>[$€£][\\d.,]+) [a-z]+`, `(?:an? )?(?<p>${SHARE}) (?:off|discount on|off of) (?:of )?(?<price>.+)`, `(?<price>.+?) (?:with|at|after|minus|less) (?:an? )?(?<p>${SHARE}) (?:off|discount)`, '(?<p>half) off (?<price>.+)'))) {
+    const p = m.p === 'half' ? percent('50%', A) : percent(m.p, A), b = bill(m.price, A);
     return p && b && off(b, p, false);
   }
-  if ((m = first(s, `(?<how>increase|raise|decrease|reduce|lower) (?<a>.+?) by (?<p>${SHARE})`))) {
-    return percent(m.p, A) && bill(m.a, A) ? expression(`${m.a} ${/^(?:increase|raise)$/.test(m.how) ? 'plus' : 'minus'} ${m.p}`, { strong: true }) : null;
+  if ((m = first(s, `(?<how>increase|raise|decrease|reduce|lower) (?<a>.+?) by (?<p>${SHARE})`, `(?<a>.+?) (?<how>increase|raise|decrease|reduce)d by (?<p>${SHARE})`, `(?<p>${SHARE}) (?<how>more|less) than (?<a>.+)`))) {
+    return percent(m.p, A) && bill(m.a, A) ? expression(`${m.a} ${/^(?:increase|raise|more)$/.test(m.how) ? 'plus' : 'minus'} ${m.p}`, { strong: true }) : null;
   }
   // tips and tax, perhaps shared: "... split 3 ways", "... between 4 people"
   const shared = first(s, `(?<rest>.+?)(?: and)?(?: (?:split|divided|shared|splitting(?: it| the bill)?|split it))?(?: (?:between|among|amongst|by|for))? (?:the )?(?<n>[a-z\\d-]+) (?:ways|people|persons|friends|of us)`,
     '(?<rest>.+?)(?: and)? (?:split|divided|shared) (?:between|among|amongst) (?<n>[a-z\\d-]+)');
   const people = shared ? heads(shared.n) : 0, rest = people ? shared.rest : s;
-  if ((m = first(rest, `(?:the |an? )?(?:(?<p>${SHARE}) )?(?<what>tip|gratuity|${TAX}) (?:on|for|of) (?:the |an? )?(?<b>.+?)${MEAL}`, `(?<what>tip) (?<p>${SHARE}) on (?:an? )?(?<b>.+?)${MEAL}`,
+  if ((m = first(rest, `(?:the |an? )?(?:(?<p>${SHARE}) )?(?<what>tip|gratuity|${TAX}) (?:on|for|of) (?:the |an? )?(?<b>.+?)${MEAL}`, `how much (?:should (?:i|we) |do (?:i|we) |to )?(?<what>tip) (?:should (?:i|we) (?:leave|give) )?(?:on|for) (?:the |an? )?(?<b>.+?)${MEAL}`, `(?<what>tip) (?<p>${SHARE}) on (?:an? )?(?<b>.+?)${MEAL}`,
     `(?:an? )?(?<b>.+?)${MEAL} (?:plus|with|and) (?:an? )?(?<p>${SHARE}) (?<what>tip|gratuity|${TAX})`))) {
     const b = bill(m.b, A), p = m.p && percent(m.p, A);
     if (b && p) return tip(b, p, people, false, m.what);
     if (b && !m.p && /^(?:tip|gratuity)$/.test(m.what)) return tipTable(b, people, false);
   }
-  // splitting
-  if ((m = first(s, `(?:split|divide|share) (?:the |an? )?(?<b>.+?)(?: (?:bill|tab|check))? (?:(?:evenly |equally )?(?:between|among|amongst|by|into|with) )?(?:the )?(?<n>[a-z\\d-]+)${PEOPLE}(?: (?:evenly|equally))?(?: (?:with|plus|and|including|adding) (?:an? )?(?<p>${SHARE}) (?<what>tip|gratuity|tax))?`,
+  // splitting. "Split sixty four ways": sixty by four, or sixty-four?
+  if (/(?:ty|hundred|thousand)[ -](?:one|two|three|four|five|six|seven|eight|nine) (?:ways|people|persons)/.test(s)) return null;
+  if ((m = first(s, `(?:split|divide|share) (?:the |an? )?(?<b>.+?)(?: (?:bill|tab|check))? (?:(?:evenly |equally )?(?:between|among|amongst|by) )?(?:the )?(?<n>[a-z\\d-]+)${PEOPLE}(?: (?:evenly|equally))?(?: (?:with|plus|and|including|adding) (?:an? )?(?<p>${SHARE}) (?<what>tip|gratuity|tax))?`,
     `(?:an? )?(?<b>.+?)(?: (?:bill|tab|check))? (?:(?:split|shared) (?:(?:evenly |equally )?(?:between|among|amongst|by) )?|divided (?:evenly |equally )?(?:between|among|amongst) )(?<n>[a-z\\d-]+)${PEOPLE}`))) {
     const n = heads(m.n), b = bill(m.b, A);
     if (!n || !b) return null;
@@ -356,11 +381,13 @@ export function zhSum(text, { asked = false } = {}) {
     const r = percentage(div(a.value, b.value));
     return { text: `${told(a)} ÷ ${told(b)} ${r.exact ? '=' : '≈'} ${r.text}%` };
   }
-  const bare = /^[\d.\s()+*×÷\-−/=^%]+$/.test(s);
+  const bare = /^[\d.\s()+*×÷\-−/=^%]+$/.test(s) || /^\d[\d.]*(?:(?:加上?|减去?|乘以?|除以)\d[\d.]*)+$/.test(s);
   if (!asked && !bare) return null;                                       // 一加12 on its own is a telephone
   return expression(s, { zh: true, strong: asked });
 }
 
+/** Is this an amount of money ("100 dollars", "$50", 100美元)? */
+export const isMoney = (s, zh = false) => Boolean((zh ? zhAmount : enAmount)(s.trim())?.cur);
 /** The result of an earlier answer of ours ("15 × 8 = 120"), to go on with: "120", "$76.80", or ''. */
 export const resultOf = (answer) => String(answer ?? '').match(/^[^\n=≈]+ = (-?[$€£¥]?\d[\d,]*(?:\.\d+)?)$/)?.[1] ?? '';
 /** "times 3", "divide that by 4", "20% of that" after an answer of ours, as a whole sum; or ''. */

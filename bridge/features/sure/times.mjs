@@ -3,7 +3,7 @@
 // time where they are. Dates are counted as whole days, so summer time cannot lose one.
 import { enNumber, enOrdinal, zhNumber, zhYear, isWhole, toFloat } from './numbers.mjs';
 import { first } from './sums.mjs';
-import { place, land } from './cities.mjs';
+import { place as placeNamed, land as landNamed } from './cities.mjs';
 
 const DAY = 86400000;
 // ---- clocks and calendars -------------------------------------------------------------------
@@ -27,7 +27,21 @@ function moment(day, minutes, zone) {
   for (const guess of [wall - DAY, wall + DAY]) { const ms = wall - offset(guess, zone) * 60000, p = at(ms, zone); if (p.day === day && p.h * 60 + p.min === minutes) hits.add(ms); }
   return hits.size === 1 ? [...hits][0] : null;
 }
-export const isZone = (zone) => { try { return typeof zone === 'string' && zone.length < 60 && Boolean(new Intl.DateTimeFormat('en-US', { timeZone: zone })); } catch { return false; } };
+/** The zone by its proper name ("europe/berlin" too), or '' when there is none like it. */
+export const zoneName = (zone) => { try { return typeof zone === 'string' && zone && zone.length < 60 ? new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone : ''; } catch { return ''; } };
+// These places changed their clocks in 2026, and a Node.js from before does not know it: minutes ahead of
+// UTC on 21 December 2026, from the time zone database 2026f. Where Node.js says otherwise, its rules are
+// old, and the place is left to the model.
+const CHANGED = { 'America/Vancouver': -420, 'America/Edmonton': -360, 'America/Winnipeg': -300, 'Africa/Casablanca': 0, 'America/Havana': -240 };
+const known = new Map();
+export function reliable(zone) {
+  if (!(zone in CHANGED)) return true;
+  if (!known.has(zone)) known.set(zone, offset(Date.UTC(2026, 11, 21, 12), zone) === CHANGED[zone]);
+  return known.get(zone);
+}
+/** A place, or the places of a land, when the clocks there are known. */
+const place = (s, zh) => { const p = placeNamed(s, zh); return p && reliable(p.zone) ? p : null; };
+const land = (s, zh) => { const all = landNamed(s, zh)?.filter((p) => reliable(p.zone)); return all?.length ? all : null; };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], ZH_WEEK = '日一二三四五六';
@@ -77,7 +91,7 @@ const FEASTS = [
   ['chinese new year|lunar new year', '春节|农历新年|过年', 'Chinese New Year', '春节', newYear], ['', '除夕|年三十|大年三十', "Chinese New Year's Eve", '除夕', (y) => newYear(y) && newYear(y) - 1],
   ['', '元宵节', 'Lantern Festival', '元宵节', (y) => newYear(y) && newYear(y) + 14], ['dragon boat festival', '端午节|端午', 'Dragon Boat Festival', '端午节', (y) => lunar(y, 1)],
   ['mid autumn festival|mid-autumn festival|moon festival', '中秋节|中秋', 'Mid-Autumn Festival', '中秋节', (y) => lunar(y, 2)],
-  ['', '国庆节|国庆', 'National Day', '国庆节', (y) => dayOf(y, 10, 1)], ['', '劳动节|五一劳动节|五一', 'Labour Day', '劳动节', (y) => dayOf(y, 5, 1)], ['', '儿童节', "Children's Day", '儿童节', (y) => dayOf(y, 6, 1)],
+  ['', '国庆节|国庆', 'National Day', '国庆节（中国）', (y) => dayOf(y, 10, 1)], ['', '劳动节|五一劳动节|五一', 'Labour Day', '劳动节', (y) => dayOf(y, 5, 1)], ['', '儿童节', "Children's Day", '儿童节', (y) => dayOf(y, 6, 1)],
 ];
 const feast = (s, zh) => { const f = s && FEASTS.find((x) => x[zh ? 1 : 0].split('|').includes(s)); return f ? { name: f[zh ? 3 : 2], in: f[4] } : null; };
 const month = (s) => MONTHS.findIndex((m) => { const low = m.toLowerCase(), t = s.replace(/\.$/, ''); return t === low || (t.length >= 3 && t === low.slice(0, 3)) || (low === 'september' && t === 'sept'); }) + 1;
@@ -103,7 +117,10 @@ function enDate(text, today) {
   const iso = s.match(/^([12]\d{3})-(\d\d)-(\d\d)$/);
   if (iso) { const [y, m, d] = iso.slice(1).map(Number); return exists(y, m, d) ? { day: dayOf(y, m, d) } : null; }
   const w = WEEK.findIndex((d) => d.toLowerCase() === s.replace(/^(?:this|this coming|the coming) /, ''));
-  if (w >= 0) return { week: w };
+  // on a Friday, "this Wednesday" can be the one that has been or the one to come
+  if (w >= 0) return /^this (?!coming)/.test(s) && (w + 6) % 7 < (dateOf(today).week + 6) % 7 ? null : { week: w };
+  const nthDay = first(s, 'the (?<n>.+)'), number = nthDay && enOrdinal(nthDay.n);
+  if (number && number <= 31) return { monthly: number };
   const now = dateOf(today);
   if (/^the end of (?:the|this) year$/.test(s)) return { day: dayOf(now.y, 12, 31) };
   if (/^the end of (?:the|this) month$/.test(s)) return { day: dayOf(now.y, now.m + 1, 0) };
@@ -117,17 +134,23 @@ function enDate(text, today) {
     if (hit.y) { const y = which(hit.y); return y && exists(y, mo, d) ? { day: dayOf(y, mo, d) } : null; }
     return exists(2000, mo, d) ? { in: (y) => (exists(y, mo, d) ? dayOf(y, mo, d) : null) } : null;
   }
-  const f = first(s, `(?<f>.+?)(?: (?:in |of )?(?<y>${YEAR}|this year|next year|last year))?`), named = f && feast(f.f, false);
+  const f = first(s, `(?:the )?(?<f>.+?)(?: (?:in |of )?(?<y>${YEAR}|this year|next year|last year))?`), named = f && feast(f.f, false);
   if (!named) return null;
   if (!f.y) return named;
   const y = which(f.y), day = y && y >= 1583 ? named.in(y) : null;
   return day ? { day, name: named.name } : null;
 }
-function zhDate(s, today) {
+function zhDate(s, today, taiwan) {
   const near = { 今天: 0, 现在: 0, 明天: 1, 后天: 2, 大后天: 3, 昨天: -1, 前天: -2 };
   if (Object.hasOwn(near, s)) return { day: today + near[s] };
-  const w = s.match(/^(?:这|本)?(?:个)?(?:星期|周|礼拜)([一二三四五六日天])$/);
-  if (w) return { week: '日一二三四五六'.indexOf(w[1].replace('天', '日')) };
+  // 这周三 is in this week, which starts on Monday, also when it is over; 下周三 is in the next
+  const w = s.match(/^(这|本|下|上)?(?:个)?(?:星期|周|礼拜)([一二三四五六日天])$/);
+  if (w) {
+    const n = '一二三四五六日'.indexOf(w[2].replace('天', '日'));
+    return w[1] ? { day: today - ((dateOf(today).week + 6) % 7) + n + (w[1] === '下' ? 7 : w[1] === '上' ? -7 : 0) } : { week: (n + 1) % 7 };
+  }
+  const alone = s.match(/^(?:这个月)?([\d一二三四五六七八九十]{1,3})[号日]$/), nth = alone && zhNumber(alone[1]);
+  if (nth && isWhole(nth) && nth.n > 0n && nth.n < 32n) return { monthly: Number(nth.n) };
   const now = dateOf(today), which = (y) => ({ 今年: now.y, 明年: now.y + 1, 后年: now.y + 2, 去年: now.y - 1 }[y] ?? zhYear(y.replace(/年$/, '')));
   const m = s.match(/^(?:((?:[\d零〇一二三四五六七八九]{4}年)|今年|明年|后年|去年)的?)?([\d一二三四五六七八九十]{1,2})月([\d一二三四五六七八九十]{1,3})[号日]$/);
   if (m) {
@@ -136,7 +159,8 @@ function zhDate(s, today) {
     return mo && d && exists(2000, mo, d) ? { in: (y) => (exists(y, mo, d) ? dayOf(y, mo, d) : null) } : null;
   }
   const f = s.match(/^((?:[\d零〇一二三四五六七八九]{4}年)|今年|明年|后年|去年)?的?(.+)$/), named = f && feast(f[2], true);
-  if (!named) return null;
+  // Taiwan keeps other days; 今年除夕 can be the one before or after this year's Spring Festival
+  if (!named || (taiwan && /国庆|儿童/.test(f[2])) || (f[1] && /除夕|三十/.test(f[2]))) return null;
   if (!f[1]) return named;
   const y = which(f[1]), day = y ? named.in(y) : null;
   return day ? { day, name: named.name } : null;
@@ -145,10 +169,20 @@ function zhDate(s, today) {
 function settle(date, today, back = false) {
   if (!date) return null;
   if (date.day !== undefined) return date.day;
+  if (date.monthly) { for (let n = 0; Math.abs(n) < 62; n += back ? -1 : 1) if (dateOf(today + n).d === date.monthly) return today + n; return null; }
   if (date.week !== undefined) { const ahead = (date.week - dateOf(today).week + 7) % 7; return back ? today - ((7 - ahead) % 7 || 7) : today + ahead; }
   const y = dateOf(today).y;
   for (const n of back ? [0, -1, -2, -3, -4, -5, -6, -7, -8] : [0, 1, 2, 3, 4, 5, 6, 7, 8]) { const day = date.in(y + n); if (day !== null && (back ? day <= today : day >= today)) return day; }
   return null;
+}
+
+/** The day a date without a year most likely means when something is counted from it: the nearest one. */
+function nearest(date, today) {
+  const ahead = settle(date, today);
+  if (!date || date.day !== undefined) return ahead;
+  if (date.week !== undefined) return ahead === today ? null : ahead;
+  const back = settle(date, today, true);
+  return back === null || (ahead !== null && ahead - today <= today - back) ? ahead : back;
 }
 
 // ---- times of day and lengths -------------------------------------------------------------------
@@ -159,14 +193,15 @@ function enClock(text) {
   const s = text.replace(/^at /, '').replace(/([ap])\.\s?m\.?/g, '$1m').replace(/^(\d{1,2}):?([0-5]\d) ?([ap])m?$/, '$1:$2 $3m').trim();
   if (s === 'noon' || s === 'midday' || s === '12 noon') return 720;
   if (s === 'midnight' || s === '12 midnight') return 0;
-  const m = s.match(/^(\d{1,2})(?:[:.](\d\d))?\s?(am|pm)$/) ?? s.match(/^([a-z]+)(?: ([a-z]+(?:[ -][a-z]+)?))? ?(am|pm|o'clock in the (?:morning|afternoon|evening))$/) ?? s.match(/^(\d{1,2})(?::(\d\d))?(?: o'clock)? in the (morning|afternoon|evening)$/);
+  const m = s.match(/^(\d{1,2})(?:[:.](\d\d))?\s?(am|pm)$/) ?? s.match(/^([a-z]+)(?: ([a-z]+(?:[ -][a-z]+)?))? ?(am|pm|o'clock in the (?:morning|afternoon|evening))$/) ?? s.match(/^(\d{1,2})(?::(\d\d))?(?: o'clock)? in the (morning|afternoon|evening)$/) ?? s.match(/^(\d{1,2})(?::(\d\d))? (?:o'clock )?at (night)$/);
   if (m) {
     const n = (x) => (/^\d/.test(x) ? Number(x) : (() => { const v = enNumber(x); return v && isWhole(v) ? Number(v.n) : NaN; })());
     const h = n(m[1]), min = m[2] ? n(m[2]) : 0;
     if (!(h >= 1 && h <= 12 && min >= 0 && min < 60) || (m[2] && /^[a-z]/.test(m[2]) && min < 10)) return null;
     if (/evening/.test(m[3]) && (h < 5 || h === 12)) return null;
+    if (/night/.test(m[3]) && (h < 7 || h === 12)) return null;
     if (/afternoon/.test(m[3]) && h > 6 && h !== 12) return null;
-    return ((h % 12) + (/^a|morning/.test(m[3]) ? 0 : 12)) * 60 + min;
+    return ((h % 12) + (/^am$|morning/.test(m[3]) ? 0 : 12)) * 60 + min;
   }
   const day = s.match(/^(1[3-9]|2[0-3]|0\d):?([0-5]\d)$/);
   return day && (s.includes(':')) ? Number(day[1]) * 60 + Number(day[2]) : null;
@@ -269,11 +304,12 @@ const leap = (y) => exists(y, 2, 29);
 
 /** ctx: { now (ms), zone }. An English sentence, with or without its question word. */
 export function enTimes(s, ctx) {
+  if (!reliable(ctx.zone)) return null;
   const { now, zone } = ctx, here = { zone, mine: true }, t0 = at(now, zone), today = t0.day;
   let m;
   const where = (x) => (/^(?:here|my time|local time|my time zone)$/.test(x) ? here : place(x.replace(/^(?:in |the time in )/, '').replace(/ time$/, '')) ?? place(x.replace(/^in /, '')));
-  s = s.replace(/^(?:what time is it|what's the time|what is the time|what time it is|what the time is|the time|the current time|current time|what is the current time|what's the current time|time)\b(?! (?:zone )?difference)/, 'TIME').replace(/^TIME (?:right now |now |at the moment |currently )/, 'TIME ').replace(/ (?:right now|now|at the moment|currently)$/, '');
-  if (s === 'TIME') return timeIn(now, zone, null, false);
+  s = s.replace(/^(?:what time is it|what's the time|what is the time|what time it is|what the time is|the time|the current time|current time|what is the current time|what's the current time|what is the local time|time)\b(?! (?:zone )?difference)/, 'TIME').replace(/^TIME (?:right now |now |at the moment |currently )/, 'TIME ').replace(/(?<! from) (?:right now|now|at the moment|currently)$/, '');
+  if (/^TIME(?: here)?$|^(?:do you have|have you got) the time$/.test(s)) return timeIn(now, zone, null, false);
   if ((m = first(s, 'TIME (?:over )?(?:in|at) (?<p>.+)', 'TIME (?<p>gmt|utc)', '(?:the )?(?<p>.+) time'))) {
     const p = where(m.p), several = land(m.p);
     if (p?.mine) return timeIn(now, zone, null, false);
@@ -282,11 +318,11 @@ export function enTimes(s, ctx) {
     const span = s.startsWith('TIME') && enSpan(m.p.replace(/ from$/, ''));
     if (span?.minutes) return timeIn(now + span.minutes * 60000, zone, null, false);
   }
-  if ((m = first(s, 'what time (?:will it be|is it|is it going to be|it will be) (?:in )?(?<span>.+?)(?: from)?'))) { const span = enSpan(m.span); if (span?.minutes) return timeIn(now + span.minutes * 60000, zone, null, false); }
+  if ((m = first(s, 'what time (?:will it be|is it|is it going to be|it will be) (?:in )?(?<span>.+?)(?: from now)?'))) { const span = enSpan(m.span); if (span?.minutes) return timeIn(now + span.minutes * 60000, zone, null, false); }
   if ((m = first(s, 'what time was it (?<span>.+) ago'))) { const span = enSpan(m.span); if (span?.minutes) return timeIn(now - span.minutes * 60000, zone, null, false); }
   // two places
   if ((m = first(s, "(?:what(?: is|'s) |how (?:much|big) is )?(?:the )?time (?:zone )?difference (?:between|from) (?<a>.+?) (?:and|to) (?<b>.+)", "(?:what(?: is|'s) )?(?:the )?time (?:zone )?difference (?:with|to) (?<b>.+)",
-    'how (?:many hours|far) (?<how>ahead|behind) (?:of us )?is (?<b>.+?)(?: (?:of|from) (?<a>.+))?', 'how many hours (?<how>ahead|behind)(?: of)? (?<a>.+?) is (?<b>.+)', 'how many hours is (?<b>.+?) (?<how>ahead|behind)(?: of)?(?: (?<a>.+))?'))) {
+    'how many hours (?<how>ahead|behind) (?:of us )?is (?<b>.+?)(?: (?:of|from) (?<a>.+))?', 'how many hours (?<how>ahead|behind)(?: of)? (?<a>.+?) is (?<b>.+)', 'how many hours is (?<b>.+?) (?<how>ahead|behind)(?: of)?(?: (?<a>.+))?'))) {
     const a = m.a ? where(m.a.replace(/^(?:us|me)$/, 'here')) : here, b = where(m.b);
     return a && b ? difference(a, b, now, false) : null;
   }
@@ -298,10 +334,10 @@ export function enTimes(s, ctx) {
     if (c !== null && a && b && a.zone !== b.zone && (!a.mine || /^(?:if|when|what|TIME)/.test(s))) return translate(c, a, b, now, false);
   }
   // counting hours
-  if ((m = first(s, 'how (?:long|many hours|much time)(?: is it| is there| are there| is left| do i have| left)? (?:until|till|to|before) (?<c>.+)'))) {
-    const c = enClock(m.c.replace(/ (?:today|tonight)$/, ''));
+  if ((m = first(s, 'how (?:long|many hours|many minutes|much time)(?: is it| is there| are there| is left| do i have| left)? (?:until|till|to|before) (?<c>.+)'))) {
+    const c = enClock(m.c.replace(/ (?:today|tonight|tomorrow)$/, ''));
     if (c !== null) {
-      const mins = t0.h * 60 + t0.min, later = c <= mins ? 1 : 0, ms = moment(today + later, c, zone);
+      const mins = t0.h * 60 + t0.min, later = c <= mins || / tomorrow$/.test(m.c) ? 1 : 0, ms = moment(today + later, c, zone);
       if (ms === null || (later && / (?:today|tonight)$/.test(m.c))) return null;
       return `${sayMinutes(Math.round((ms - (now - t0.s * 1000 - (now % 1000))) / 60000), false)}\nfrom ${sayTime(t0.h, t0.min)} to ${sayTime(Math.floor(c / 60), c % 60)}${later ? ' tomorrow' : ''}`;
     }
@@ -311,12 +347,12 @@ export function enTimes(s, ctx) {
     if (a !== null && b !== null && a !== b) return `${sayMinutes((b - a + 1440) % 1440, false)}\nfrom ${sayTime(Math.floor(a / 60), a % 60)} to ${sayTime(Math.floor(b / 60), b % 60)}${b < a ? ' the next day' : ''}`;
   }
   // the date
-  if (/^(?:what day is it|what day is today|what day is it today|what is today|what's today|what(?: is|'s) (?:the date|today's date|the date today|the day today|the day|the current date|todays date)|what date is it|what date is today|what date is it today|today's date|todays date|the date|the date today|what day it is|what the date is)$/.test(s) || s === 'what day of the week is it') return sayDate(today);
+  if (/^(?:what day is it|what day is today|what day is it today|what is today|what's today|what(?: is|'s) (?:the date|today's date|the date today|the day today|the day|the current date|todays date)|what date is it|what date is today|what date is it today|today's date|todays date|the date|the date today|what day it is|what the date is|what day of the week is it today|which day is it(?: today)?|what day of the week is today|what is the day of the week)$/.test(s) || s === 'what day of the week is it') return sayDate(today);
   if ((m = first(s, "what(?: day| date) is it in (?<p>.+)", "what(?: is|'s) the date in (?<p>.+)"))) { const p = where(m.p); if (p) return `${sayDate(at(now, p.zone).day)}\nin ${label(p)}`; }
-  if (/^what year is it$|^what year it is$/.test(s)) return String(t0.y);
-  if (/^what month is it$/.test(s)) return `${MONTHS[t0.m - 1]} ${t0.y}`;
+  if (/^what year (?:is it|it is|is this)$/.test(s)) return String(t0.y);
+  if (/^what month is (?:it|this)$/.test(s)) return `${MONTHS[t0.m - 1]} ${t0.y}`;
   if (/^what (?:week|week number|calendar week|week of the year) is (?:it|this)$|^what(?: is|'s) the week number$/.test(s)) return `Week ${weekNumber(today).week} of ${weekNumber(today).y}\n(weeks start on Monday)`;
-  if ((m = first(s, "(?:what(?: is|'s) )?(?<d>tomorrow|yesterday)(?:'?s date)?", "what (?:day|date) (?:is|was|will) (?<d>tomorrow|yesterday)(?: be)?", "what (?:day|date) will it be (?<d>tomorrow)", "what (?:day|date) was it (?<d>yesterday)"))) return s === m.d ? null : `${m.d === 'tomorrow' ? 'Tomorrow' : 'Yesterday'}: ${sayDate(today + (m.d === 'tomorrow' ? 1 : -1))}`;
+  if ((m = first(s, "(?:what(?: is|'s) )?(?<d>tomorrow|yesterday)(?:'?s date)?", "what (?:day|date) (?:is|was|will) (?<d>tomorrow|yesterday)(?: be)?", "what (?:day|date) (?:is it|will it be) (?<d>tomorrow)", "what(?: is|'s) the (?:date|day) (?<d>tomorrow)", "what (?:day|date) was it (?<d>yesterday)"))) return s === m.d ? null : `${m.d === 'tomorrow' ? 'Tomorrow' : 'Yesterday'}: ${sayDate(today + (m.d === 'tomorrow' ? 1 : -1))}`;
   // so many days from here
   if ((m = first(s, "(?:what(?: is|'s) (?:the )?(?:date|day)|what (?:day|date)(?: of the week)? (?:is it|will it be|is|will be)) (?:in )?(?<span>.+?)(?: (?<how>from now|from today|from tomorrow|from yesterday))?", '(?:what (?:day|date) (?:was it|was)|what was the (?:date|day)) (?<span>.+?) (?<how>ago)', "(?:what(?: is|'s) (?:the date |the day )?|what (?:day|date) (?:is|was) )?(?<span>.+?) (?<how>from today|from now|from tomorrow|ago)"))) {
     const span = enSpan(m.span);
@@ -326,18 +362,18 @@ export function enTimes(s, ctx) {
     }
   }
   if ((m = first(s, "(?:what(?: is|'s) (?:the date |the day )?|what (?:day|date) (?:is|was|will be|falls) )?(?<span>.+?) (?<how>after|before|from) (?<d>.+)"))) {
-    const span = enSpan(m.span), date = span && !span.minutes && enDate(m.d, today), from = settle(date, today);
+    const span = enSpan(m.span), date = span && !span.minutes && enDate(m.d, today), from = nearest(date, today);
     if (from !== null && from !== undefined) { const day = move(from, span, m.how === 'before' ? -1 : 1); return day === null ? null : `${m.span} ${m.how} ${sayDate(from)}:\n${sayDate(day)}`; }
   }
   // until, since, between
   const COUNT = 'how (?:many (?:more )?(?:days|weeks|sleeps)|long)';
-  if ((m = first(s, `${COUNT}(?: (?:is it|are there|is there|are left|left|is left|do we have|do i have|to go))? (?:until|till|til|to|before) (?<d>.+)`, '(?:the )?(?:number of )?days (?:until|till|to) (?<d>.+)', '(?:the )?countdown to (?<d>.+)'))) {
+  if ((m = first(s, `${COUNT}(?: (?:is it|are there|is there|are left|left|is left|do we have|do i have|to go|away is))? (?:until|till|til|to|before) (?<d>.+)`, 'how many days away is (?<d>.+)', '(?:the )?(?:number of )?days (?:until|till|to) (?<d>.+)', '(?:the )?countdown to (?<d>.+)'))) {
     const date = enDate(m.d, today);
     let day = settle(date, today);
     if (date?.week !== undefined && day === today) day += 7;
     return day === null ? null : count(day, today, date.name, false);
   }
-  if ((m = first(s, 'how many days (?:are )?(?:left|remain|remaining|are left|are there left) (?:in|of) (?:the |this )?(?<w>year|month)'))) { const day = m.w === 'year' ? dayOf(t0.y, 12, 31) : dayOf(t0.y, t0.m + 1, 0); return `${many(day - today, 'day')} after today,\nuntil ${sayDate(day)}`; }
+  if ((m = first(s, 'how many days (?:are )?(?:left|remain|remaining|are left|are there left) (?:in |of )?(?:the |this )(?<w>year|month)'))) { const day = m.w === 'year' ? dayOf(t0.y, 12, 31) : dayOf(t0.y, t0.m + 1, 0); return `${many(day - today, 'day')} after today,\nuntil ${sayDate(day)}`; }
   if ((m = first(s, `${COUNT}(?: (?:is it|has it been|have passed|ago is|ago was|have gone by))? since (?<d>.+)`, `how long ago (?:is|was) (?<d>.+)`))) { const date = enDate(m.d, today), day = settle(date, today, true); return day === null ? null : count(day, today, date.name, false, { since: true }); }
   if ((m = first(s, `${COUNT}(?: (?:is it|are there|is there|are))? (?:between|from) (?<a>.+?) (?:and|to|until|till) (?<b>.+)`))) {
     const a = enDate(m.a, today), b = enDate(m.b, today);
@@ -345,12 +381,10 @@ export function enTimes(s, ctx) {
     return between(a, b, today, false);
   }
   // weekdays and feasts
-  if ((m = first(s, "what (?:day|weekday)(?: of the week)? (?:is|will|does|did) (?<d>.+?)(?: (?:be|fall|land))?(?: on)?", "what (?:day|weekday)(?: of the week)? (?<was>was) (?<d>.+?)(?: on)?", "(?:when|what date)(?: is|'s) (?<d>.+)", 'on what day (?:of the week )?(?:is|does) (?<d>.+?)(?: fall)?'))) {
+  if ((m = first(s, "what (?:day|weekday)(?: of the week)? (?:is|will|does) (?<d>.+?)(?: (?:be|fall|land))?(?: on)?(?<y> this year| next year)?", "what (?:day|weekday)(?: of the week)? (?<was>was) (?<d>.+?)(?: on)?", "(?:when|what date)(?: is|'s) (?<d>.+)", 'on what day (?:of the week )?(?:is|does) (?<d>.+?)(?: fall)?', "what(?: is|'s) the date of (?<d>.+)", 'when (?<was>was) (?<d>.+)'))) {
     const next = m.d.match(/^next (.+)$/), week = next && WEEK.findIndex((d) => d.toLowerCase() === next[1]);
     if (week >= 0 && next) { const soon = settle({ week }, today + 1); return `The coming ${WEEK[week]}: ${sayDate(soon).split(', ')[1]}\nThe one after: ${sayDate(soon + 7).split(', ')[1]}`; }
-    const only = first(m.d, 'the (?<n>.+)'), n = only && enOrdinal(only.n);
-    if (n) { const day = settle({ in: () => null, ...monthly(n, today) }, today); return day === null ? null : sayDate(day); }
-    const date = enDate(m.d, today);
+    const date = enDate(`${m.d}${m.y ?? ''}`, today);
     if (!date || date.week !== undefined && s.startsWith('what day')) return null;
     if (/^(?:today|tomorrow|yesterday|now)$/.test(m.d)) return null;
     const day = settle(date, today, Boolean(m.was));
@@ -366,14 +400,9 @@ export function enTimes(s, ctx) {
   }
   return null;
 }
-/** "the 25th": the next day with that number. */
-function monthly(n, today) {
-  for (let day = today; day < today + 62; day++) if (dateOf(day).d === n) return { day };
-  return {};
-}
 function between(a, b, today, zh) {
-  const y = dateOf(today).y;
-  const from = a.day ?? a.in(b.day !== undefined ? dateOf(b.day).y : y);
+  if (a.monthly || b.monthly) return null;
+  const from = a.day ?? (b.day !== undefined ? a.in(dateOf(b.day).y) : nearest(a, today));
   if (from === null) return null;
   let to = b.day ?? b.in(dateOf(from).y);
   if (to !== null && to < from && b.day === undefined) to = b.in(dateOf(from).y + 1);
@@ -383,11 +412,12 @@ function between(a, b, today, zh) {
 
 /** A Chinese sentence (simplified, without spaces). */
 export function zhTimes(s, ctx) {
+  if (!reliable(ctx.zone)) return null;
   const { now, zone } = ctx, here = { zone, mine: true }, t0 = at(now, zone), today = t0.day;
   const where = (x) => (/^(?:这里|这边|我这里|我这边|本地|当地)$/.test(x) ? here : place(x.replace(/(?:那边|那里|当地)?(?:的)?(?:时间)?$/, ''), true) ?? place(x, true));
   let m;
   s = s.replace(/(?:了|呢|啊|呀)$/, '');
-  const ASK = '(?:是)?(?:几点(?:钟)?|什么时间|什么时候|几时)';
+  const ASK = '(?:是)?(?:几点(?:钟|几分)?|什么时间|几时)';
   if (new RegExp(`^(?:(?:现在|此刻|目前)(?:的)?(?:时间)?${ASK}|几点(?:钟)?|现在(?:的)?时间(?:是多少)?)$`).test(s)) return timeIn(now, zone, null, true);
   if ((m = first(s, `(?:现在|此刻|目前)?(?:在)?(?<p>.+?)(?:那边|那里|当地)?(?:的)?(?:时间)?(?:现在)?(?:的)?(?:时间)?${ASK}`, '(?<p>.+?)现在(?:的)?时间(?:是多少)?', '现在(?<p>.+?)(?:的)?时间(?:是多少)?'))) {
     const p = where(m.p), several = land(m.p, true);
@@ -399,7 +429,7 @@ export function zhTimes(s, ctx) {
     const past = first(m.p, '(?<n>.+?)(?:前|之前|以前)'), ago = past && zhSpan(past.n);
     if (ago?.minutes) return timeIn(now - ago.minutes * 60000, zone, null, true);
   }
-  if ((m = first(s, '(?<a>.+?)(?:和|跟|与|到)(?<b>.+?)(?:之间)?(?:的)?(?:时差|差)(?:是)?(?:多少|多久|几个小时|几小时)?(?:小时)?'))) { const a = where(m.a), b = where(m.b); if (a && b) return difference(a, b, now, true); }
+  if ((m = first(s, '(?<a>.+?)(?:和|跟|与|到)(?<b>.+?)(?:之间)?(?:的)?(?:时差(?:是)?(?:多少|多久|几个小时|几小时|多少小时)?|(?:相)?差(?:了)?(?:几个小时|几小时|多少小时|多少个小时)|时间(?:相)?差多少)', '(?<a>.+?)比(?<b>.+?)(?:快|慢|早|晚)(?:几个小时|几小时|多少小时|多少个小时)'))) { const a = where(m.a), b = where(m.b); if (a && b) return difference(a, b, now, true); }
   if ((m = first(s, '(?<a>.+?)(?:时间)?(?<c>(?:凌晨|早上|早晨|上午|中午|下午|傍晚|晚上).+?)(?:的时候)?(?:是|等于)?(?:时)?(?<b>.+?)(?:时间)?(?:是)?几点(?:钟)?')) && where(m.a)) {
     // the end of the time of day is where a place begins: try every cut
     const all = m.c + m.b;
@@ -414,26 +444,28 @@ export function zhTimes(s, ctx) {
   if (/^(?:这周|本周|现在|今天)(?:是)?(?:今年)?(?:的)?第几周$/.test(s)) return `${weekNumber(today).y}年第${weekNumber(today).week}周\n（每周从星期一开始）`;
   const DATE = '(?:是)?(?:几号|几月几号|几月几日|星期几|周几|礼拜几|哪天|哪一天|什么时候|什么日期|几月几号星期几|几号星期几)';
   if ((m = first(s, `(?<span>.+?)(?<how>后|之后|以后|前|之前|以前)(?:的今天)?${DATE}`))) {
-    const span = zhSpan(m.span), sign = /后/.test(m.how) ? 1 : -1;
+    const span = zhSpan(m.span.replace(/^再过/, '')), sign = /后/.test(m.how) ? 1 : -1;
     if (span && !span.minutes) { const day = move(today, span, sign); return day === null ? null : `${m.span}${m.how}：\n${sayDate(day, true)}`; }
   }
+  if ((m = first(s, `再过(?<span>.+?)${DATE}`))) { const span = zhSpan(m.span), day = span && !span.minutes ? move(today, span, 1) : null; if (day !== null) return `${m.span}后：\n${sayDate(day, true)}`; }
+  if ((m = first(s, '(?:今年|这一年)(?:还有|还剩)(?:下)?(?:多少天|几天)', '(?<month>这个月|本月)(?:还有|还剩)(?:下)?(?:多少天|几天)'))) { const day = m.month ? dayOf(t0.y, t0.m + 1, 0) : dayOf(t0.y, 12, 31); return `今天之后还有${day - today}天\n到${sayDate(day, true)}`; }
   if ((m = first(s, `(?<d>.+?)${DATE}`))) {
-    const date = zhDate(m.d, today), day = date && date.week === undefined ? settle(date, today) : date && /号|日|月|哪/.test(s.slice(m.d.length)) ? settle(date, today) : null;
+    const date = zhDate(m.d, today, ctx.taiwan), day = date && date.week === undefined ? settle(date, today) : date && /号|日|月|哪/.test(s.slice(m.d.length)) ? settle(date, today) : null;
     if (day !== null) return `${date.name ? `${date.name}：\n` : ''}${sayDate(day, true)}${day === today ? '\n就是今天' : ''}`;
   }
-  if ((m = first(s, '(?:现在)?(?:距离|距|离|到)?(?<d>.+?)(?:还有|还剩|还要|有)(?:多少天|几天|多久|多长时间|多少日子)', '(?:还有|还要)(?:多少天|几天|多久)(?:到|才到|就到|就是|是|过|才是)?(?<d>.+?)'))) {
+  if ((m = first(s, '(?:现在)?(?:距离|距|离|到)?(?<d>.+?)(?:还有|还剩|还要)(?:多少天|几天|多久|多长时间|多少日子)', '(?:从)?(?:现在|今天)(?:到|离|距离|距)(?<d>.+?)有(?:多少天|几天|多久)', '(?:距离|距|离)(?<d>.+?)有(?:多少天|几天|多久)', '(?:还有|还要)(?:多少天|几天|多久)(?:到|才到|就到|就是|是|才是)?(?<d>(?:过年)|(?!过).+?)'))) {
     const c = zhClock(m.d.replace(/^(?:今天|今晚)/, ''));
     if (c !== null && /多久|多长/.test(s)) {
       const later = c <= t0.h * 60 + t0.min ? 1 : 0, ms = moment(today + later, c, zone);
       if (ms === null || (later && /^今/.test(m.d))) return null;
       return `${sayMinutes(Math.round((ms - (now - t0.s * 1000 - (now % 1000))) / 60000), true)}\n从${sayTime(t0.h, t0.min, true)}到${later ? '明天' : ''}${sayTime(Math.floor(c / 60), c % 60, true)}`;
     }
-    const date = zhDate(m.d, today);
+    const date = zhDate(m.d, today, ctx.taiwan);
     let day = settle(date, today);
     if (date?.week !== undefined && day === today) day += 7;
     if (day !== null) return count(day, today, date.name, true);
   }
-  if ((m = first(s, '(?:从)?(?<a>.+?)(?:到|至|和|与)(?<b>.+?)(?:之间|一共|总共)?(?:有|是|隔|相隔|差)?(?:了)?(?:多少天|几天)'))) { const a = zhDate(m.a, today), b = zhDate(m.b, today); if (a && b && a.week === undefined && b.week === undefined) return between(a, b, today, true); }
+  if ((m = first(s, '(?:从)?(?<a>.+?)(?:到|至|和|与)(?<b>.+?)(?:之间|一共|总共)?(?:有|是|隔|相隔|差)?(?:了)?(?:多少天|几天)'))) { const a = zhDate(m.a, today, ctx.taiwan), b = zhDate(m.b, today, ctx.taiwan); if (a && b && a.week === undefined && b.week === undefined) return between(a, b, today, true); }
   if ((m = first(s, '(?<y>.{4})年是(?:不是)?闰年(?:吗)?', '(?<this>今年)是(?:不是)?闰年(?:吗)?'))) { const y = m.this ? t0.y : zhYear(m.y); return !y || y < 1583 ? null : leap(y) ? `是，${y}年是闰年，二月有29天` : `不是，${y}年不是闰年，二月有28天`; }
   return null;
 }
