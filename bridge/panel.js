@@ -14,7 +14,7 @@ async function call(route, init = {}) {
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
 
 // ---- the menu -----------------------------------------------------------------------
-const screens = ['home', 'try', 'apps', 'things', 'settings'];
+const screens = ['home', 'sayings', 'try', 'apps', 'things', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 function go(name, fromPage = false) {
@@ -30,6 +30,7 @@ function go(name, fromPage = false) {
   else if (fromPage) $(name).querySelector('h1')?.focus({ preventScroll: true });
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
   if (name === 'apps') { drawAppHelp(); refreshApps(); }
+  if (name === 'sayings') showSayings();
   if (name === 'things') for (const fn of whenThings) fn();
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go, b.closest('main') !== null));
@@ -303,6 +304,21 @@ function note(id, text, kind = '', quiet = false) {
 }
 const lens = (text) => { $('lens').textContent = text; };
 
+// The examples of "What to say", and the tools (a timer, a list, a quiz) in the black box:
+// both in panel/look.js. If that file fails, a tool is shown as the plain text it comes with.
+let look = null;
+const lookFile = async () => (look ??= (await import('./panel/look.js')).makeLook({
+  $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
+  tryIt(text) {
+    go('try');
+    $('q').value = text;
+    if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
+  },
+  build(text) { go('apps'); $('app-want').value = text; $('app-want').focus(); },
+}));
+const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
+const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => false);
+
 // A question is answered in one piece, or piece by piece when "show thinking" is on.
 async function ask(text, onEvent) {
   let r;
@@ -340,6 +356,7 @@ async function askTyped() {
   note('try-note', '');
   // a screen reader waits for the whole answer rather than reading every streamed piece
   $('lens').setAttribute('aria-busy', 'true');
+  look?.away();
   lens('Thinking...');
   const t0 = Date.now();
   try {
@@ -347,8 +364,12 @@ async function askTyped() {
       if (ev.thinking) lens(`Thinking...\n${ev.thinking.slice(-330)}`);
       else if (ev.answer) lens(`Q: ${text}\n\n${ev.answer}`);
     });
-    lens(`Q: ${text}\n\n${r.reply}`);
-    note('try-note', `Answered in ${((Date.now() - t0) / 1000).toFixed(1)} seconds${r.workIq ? ', with Work IQ' : ''}.`);
+    // a tool reads itself out: a note in the same breath would cut that off
+    if (r.tool && await openTool(r.tool)) note('try-note', '');
+    else {
+      lens(`Q: ${text}\n\n${r.reply}`);
+      note('try-note', `Answered in ${((Date.now() - t0) / 1000).toFixed(1)} seconds${r.workIq ? ', with Work IQ' : ''}.`);
+    }
     $('q').select();
   } catch (e) { lens(e.message); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); }
   finally { $('lens').setAttribute('aria-busy', 'false'); }
