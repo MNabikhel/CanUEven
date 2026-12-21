@@ -229,6 +229,11 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
     talk: () => history.map((m) => ({ ...m })),
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
     folder: paths.kept,
+    // sound (16 kHz, 16-bit, mono, 30 s at most) to words, on this computer, like a question's; languages: in place of those in Settings
+    async hear(pcm, languages = now.languages) {
+      if (pcm.length > MAX_AUDIO_BODY) throw Object.assign(new Error('That recording is longer than 30 seconds.'), { status: 413 });
+      return hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm, languages).catch(fromQuestion)) : '';
+    },
     write: ({ system, want, enough = () => false, most = 2000, history: before = [] }) => inTurn(async () => {
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       const stop = new AbortController();
@@ -550,8 +555,8 @@ async function inChosenScript(text, chinese) {
 }
 
 const oneRecording = oneAtATime();        // one recording at a time
-function transcribe(pcm) {
-  return oneRecording(() => transcribeNow(pcm, cfg));
+function transcribe(pcm, languages = cfg.languages) {
+  return oneRecording(() => transcribeNow(pcm, { ...cfg, languages }));
 }
 async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
   if (sttMode === 'built-in') {

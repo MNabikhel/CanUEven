@@ -9,9 +9,12 @@
 //   screen()          the lines to show now, at most LINES lines of LINE_WIDTH (text.js), or a string
 //   tap() up() down() what a tap and the swipes do; the screen is drawn again after each. A tap that
 //                     answers PASS belongs to the page: it asks a question. All may be left out.
-//   close()           a double tap: the tool leaves the display (forget what should not stay)
+//   close()           a double tap: the tool leaves the display (forget what should not stay), unless it
+//                     answers STAY: then it is drawn again (a talk under way asks first)
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
+//   hushed()          the app went to the background and the microphone was switched off. A tool that
+//                     answers STAY is still there when the app comes back; without this it is away()
 //   note()            one line for the first screen about what runs on behind it, or ''
 //   tick()            called every second, open or not
 // and may use, from page:
@@ -27,8 +30,10 @@
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import stage from './stage.js';
+import { STAY } from './text.js';
 
-const TOOLS = [timer, list, quiz];
+const TOOLS = [timer, list, quiz, stage];
 export const PASS = 'pass';
 
 /** The tools of one page.
@@ -82,7 +87,11 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
     tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
     /** A double tap: back to the page's own screen. */
-    close() { if (!open) return false; tools[open].close?.(); return leave(); },
+    close() { if (!open) return false; if (tools[open].close?.() === STAY) { show(); say(last); return true; } return leave(); },
+    /** The app went to the background: no tool keeps the microphone. */
+    hush() { deaf(); if (open && tools[open].hushed?.() === STAY) show(); else this.away(); },
+    /** The app is in front again: what is open is drawn once more. */
+    again() { if (open) { last = ''; show(); } },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() { if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.(); },
     /** Called every second. */

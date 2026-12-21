@@ -1381,6 +1381,37 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
   } });
 });
 
+// a tool that listens: a talk (glasses/stage.js), with the stand-in's answer to a piece of its sound
+const TALK = { kind: 'stage', do: 'open', lang: 'en', talk: { id: 'aaaaaaaaaaaa', title: 'Update', kind: 'points', minutes: 0, text: 'Welcome everyone\nNext steps' } };
+const openTalk = `await page.until('ready', () => page.drawn().length > 0);
+  window.askText('open my talk'); await page.until('the talk', () => page.drawn().at(-1).startsWith('Update'));`;
+const withTalk = (body) => `async (page) => { ${openTalk} ${body} }`;
+
+test('glasses: a talk listens only after a tap, its sound goes to the computer as it is, and the background ends the listening', async () => {
+  const r = await runPage({ tool: TALK, steps: withTalk(`
+    if (page.calls('audioControl').length) throw new Error('the microphone was on before the tap');
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Mic on'));
+    const loud = Array.from({ length: 48000 }, (_, i) => (i % 4 === 1 ? 20 : i % 4 === 3 ? 236 : 0));
+    page.audio(new Array(9600).fill(0)); page.audio(loud); page.audio(new Array(16000).fill(0));
+    await page.until('the sound at the computer', () => page.drawn().at(-1).includes('no computer'));
+    page.foregroundExit(); await page.until('paused', () => page.drawn().at(-1).startsWith('Paused'));
+    const n = page.drawn().length; page.foregroundEnter(); await page.until('drawn again', () => page.drawn().length > n);
+    if (!page.drawn().at(-1).startsWith('Paused')) throw new Error('the talk is gone');`) });
+  assert.deepEqual(mic(r), [true, false]);
+  const sent = r.fetches.find((f) => f.route.startsWith('do/stage-hear')); assert.equal(sent.method, 'POST'); assert.ok(sent.body.length > 48000 && sent.body.length < 96000, String(sent.body.length));
+  assert.equal(r.fetches.some((f) => f.route.startsWith('ask-audio')), false, 'a talk is never sent as a question');
+});
+
+test('glasses: a talk paused while its microphone is starting leaves the microphone off, however late the yes comes', async () => {
+  const r = await runPage({ tool: TALK, holdMic: true, steps: withTalk(`
+    page.tap(); await page.until('starting', () => page.drawn().at(-1).includes('Mic starting'));
+    page.doubleTap(); await page.until('paused', () => page.drawn().at(-1).startsWith('Paused'));
+    const off = page.calls('audioControl').filter((c) => !c.data.isOpen).length;
+    page.releaseMic(); await page.until('off once more', () => page.calls('audioControl').filter((c) => !c.data.isOpen).length > off);
+    await page.wait(50); if (page.drawn().at(-1).includes('Mic on')) throw new Error('it says it listens');`) });
+  assert.equal(mic(r).at(-1), false); assert.equal(r.calls.some((c) => c.method === 'shutDownPageContainer'), false, 'and the app stays open');
+});
+
 test('phone without the glasses: a tool is shown with buttons, and they are gone when it is closed', async () => {
   const r = await runPage({ evenApp: false, tool: LIST, steps: async (page) => {
     const $ = (id) => document.getElementById(id);

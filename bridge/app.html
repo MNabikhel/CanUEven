@@ -271,8 +271,9 @@ const toolButtons = () => { $('tool-row').hidden = !tools.open; };
 const tools = makeTools({
   draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => { const text = under || homeText(); drawTool(text); say(text); },
-  free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
-  get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
+  free: () => !listening && !starting && !busy && !closed && !onSound,   // never over the microphone or a question
+  get: (name) => call(`do/${name}`), post: (name, body, limit) => call(`do/${name}`, body instanceof Uint8Array ? { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }   // sound, as it is
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }, limit),
   ask: (text) => askText(text), hear, deaf,
 });
 // The microphone for a tool that listens while it is open. Not the one for questions: a tap
@@ -283,8 +284,11 @@ async function hear(gets) {
   const gen = ++hearGen;
   onSound = gets;
   const on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
-  if (gen !== hearGen) { if (on && !onSound && !micWanted()) await micOff(); return false; }   // called off while it was starting
-  if (!on) onSound = null;
+  if (gen !== hearGen) {                   // called off while it was starting; a question may want it meanwhile
+    if (on && !onSound) { if (!micWanted()) await micOff(); else if (starting) lateOn = true; }
+    return false;
+  }
+  if (!on) { onSound = null; await micOff(); }     // a start called off before this one may have said yes meanwhile
   return on;
 }
 function deaf() {
@@ -554,14 +558,14 @@ if (glasses) {
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) toolDoes('up');
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) toolDoes('down');
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { deaf(); dropRecording(); }
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { if (onSound) { tools.hush(); toolButtons(); } dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
-    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (onSound) { tools.away(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
+    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (onSound) { tools.hush(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
       const say = dropped && !listening && !starting && !busy;
       dropped = false;
-      if (say) show('Recording stopped.\nTap to talk.');
+      if (say) show('Recording stopped.\nTap to talk.'); else tools.again();
     }
   });
 }
