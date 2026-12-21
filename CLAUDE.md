@@ -75,6 +75,10 @@ that was given another branch to work on asks the owner which one holds before i
 
 - **Claude Code** (a session like this one) is the developer, and pushes to the
   development branch.
+- **Several chats at once.** The owner asked for this on 2026-12-21. The chat that starts the
+  others gives each one feature and a branch of its own, `claude/lane-<feature>`. Such a chat
+  pushes to that branch only and need not ask which branch holds. The chat that started them
+  reads each lane, tries it, and merges it into the development branch; it deletes nothing.
 - **The owner** alone decides about merging, releasing, branch protection and the default
   branch. The owner has no G2 glasses: do not ask for a try on them. Use Even's simulator
   (`test/run-simulator-test.sh`), and say that nobody has tried real ones.

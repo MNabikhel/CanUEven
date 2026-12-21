@@ -167,6 +167,7 @@
   <button class="go" data-go="home" aria-current="page">Home<span class="dot" id="dot-home" role="img" aria-label="checking"></span></button>
   <button class="go" data-go="try">Try it</button>
   <button class="go" data-go="apps">Apps</button>
+  <button class="go" data-go="things" id="go-things" hidden>My things</button>
   <button class="go" data-go="settings">Settings</button>
   <div class="privacy" id="privacy"><b>Private</b>Questions and answers stay on this computer.</div>
   <div class="version" id="version"></div>
@@ -283,6 +284,13 @@
       <ul class="apps" id="app-list"></ul>
       <p class="help" id="app-none" style="margin:0">Nothing has been built yet.</p>
     </div>
+  </section>
+
+  <!-- ================= My things: filled by the files in panel/ ================= -->
+  <section class="screen" id="things" hidden>
+    <h1 tabindex="-1">My things</h1>
+    <p class="lead">What you give the glasses, and what you asked CanUEven to keep. All of it stays on this computer.</p>
+    <div id="things-parts"></div>
   </section>
 
   <!-- ================= Settings ================= -->

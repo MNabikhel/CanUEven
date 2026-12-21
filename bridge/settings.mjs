@@ -17,7 +17,7 @@ export function dataPaths(here, env = process.env) {
   const dir = env.DATA_DIR || here;
   return {
     dir, settings: env.SETTINGS_FILE || path.join(dir, '.env'), token: path.join(dir, '.bridge-token'),
-    models: path.join(dir, 'models'), apps: path.join(dir, 'apps'), local: path.join(dir, '.local'), temp: path.join(dir, '.local', 'tmp'),
+    models: path.join(dir, 'models'), apps: path.join(dir, 'apps'), kept: path.join(dir, 'kept'), local: path.join(dir, '.local'), temp: path.join(dir, '.local', 'tmp'),
   };
 }
 

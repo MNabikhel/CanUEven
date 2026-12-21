@@ -30,6 +30,7 @@ Realities is not documented: see [Privacy and security](#privacy-and-security).
 - [How it works](#how-it-works)
 - [Set it up, step by step](#set-it-up-step-by-step)
 - [The app's screens](#the-apps-screens)
+- [Tools on the glasses](#tools-on-the-glasses)
 - [Apps the AI builds](#apps-the-ai-builds)
 - [When the phone is not on the same Wi-Fi](#when-the-phone-is-not-on-the-same-wi-fi)
 - [English and Mandarin](#english-and-mandarin)
@@ -353,6 +354,27 @@ the next start.
 | Where CanUEven opens | The web browser, or a window of its own: see [A window of its own](#a-window-of-its-own-optional) |
 | Updates | Shows the version you have, and looks for a newer one when you press the button: see [Updating CanUEven](#updating-canueven) |
 
+## Tools on the glasses
+
+Some things are better as a tool than as an answer. Ask for one like any question, and it
+opens on the display:
+
+| Tool | Say, for example | On the glasses |
+| --- | --- | --- |
+| Timer | "Set a timer for five minutes", "Remind me in 20 minutes to check the oven", "五分钟计时" | Tap to pause or go on. Swipe up for one more minute. |
+| Checklist | "Make a packing list for a weekend at the beach", "Shopping list: milk, eggs and bread", "做一个去海边的行李清单" | Swipe to move, tap to tick. "Add butter to my list" adds a line, "Show my list" brings it back. |
+| Quiz | "Quiz me on the solar system", "考考我太阳系的知识" | Swipe to choose, tap to answer. The score comes at the end. |
+
+- **A double tap closes the tool.** The next tap asks a question again. A timer runs on
+  meanwhile, and the first screen shows how much is left ("How much time is left on the
+  timer?" and "Stop the timer" work too). When the time is up, the display says so. The
+  glasses have no speaker, so there is no sound.
+- **On the phone** the same tool has the buttons **Up**, **Tap**, **Down** and **Close**.
+- **The AI only writes the words** of a list or a quiz, and it can be wrong. A timer, or a
+  list whose lines you say yourself, does not need the AI at all.
+- **Nothing is kept.** A list or timer is gone when the app on the glasses closes, which
+  also happens when the phone locks: do not rely on the timer for anything that matters.
+
 ## Apps the AI builds
 
 Describe a small app or game in plain words and the model writes it: "a ping pong game
@@ -376,7 +398,8 @@ this from a model of that size.*
 What to expect:
 
 - **It runs on the computer.** An app is one page that opens inside CanUEven's Apps screen.
-  It does not run on the glasses themselves yet (see [What comes next](#what-comes-next)).
+  It does not run on the glasses themselves; for a timer, a checklist or a quiz there,
+  see [Tools on the glasses](#tools-on-the-glasses).
 - **The model matters a lot.** Writing a working game is much harder than answering a
   question. Use a model made for writing code, about 7B or larger (for example Qwen2.5
   Coder 7B), or a cloud model. Models of 1B to 2B usually produce something broken.
@@ -1140,10 +1163,8 @@ Not tested, because it needs things that weren't available:
    package the app and install it on the owner's phone as a beta tester (`evenhub pack`,
    then invite their email). That needs the bridge on a stable `https://` address: see
    [From anywhere](#from-anywhere).
-3. **Apps on the glasses.** Built apps run on the computer today. The next step is a
-   small set of commands an app can use to put text on the glasses and react to the
-   touchpad, so that a built timer, checklist or quiz works on the glasses themselves.
-   That needs real glasses to test against.
+3. **More tools on the glasses.** A timer, a checklist and a quiz are there
+   ([Tools on the glasses](#tools-on-the-glasses)); they were tried in the simulator only.
 4. **Work IQ against a real Microsoft 365.** The switch is built; the first real work
    question still has to be asked by someone whose company has Work IQ. The quick way
    takes two lines in a terminal and a tick in Settings:
@@ -1180,6 +1201,9 @@ into it (`test/feeder.py`).
 | `bridge/server.mjs` | The bridge |
 | `bridge/panel.html`, `bridge/panel.js` | The app's screens (Home, Try it, Apps, Settings) |
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
+| `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked for a list or a quiz. `index.mjs` says how to add one |
+| `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
+| `bridge/panel/` | The parts of the screen **My things** on the computer, one file each. It is not in the menu while there are none |
 | `bridge/apps.mjs` | Apps the AI builds: the instruction to the model, the saved apps, the locked frame's rules |
 | `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
 | `bridge/workiq.mjs`, `bridge/mcp.mjs` | Work IQ: its rules, and starting Microsoft's Work IQ program and talking to it |

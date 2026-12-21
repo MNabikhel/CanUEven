@@ -76,6 +76,10 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
   again, only its last four characters. It is never sent to the phone and never written
   to the log. Microsoft's Work IQ program, the simulator, a speech command, LM Studio's
   `lms` and the web browser CanUEven opens are started without it. Git ignores the file.
+- **Tools on the glasses run no code from the model.** The timer, the checklist and the
+  quiz are CanUEven's own code. The model only writes the words of a list or a quiz, which
+  are shown as plain text. A list or a timer lives in the memory of the page on the phone
+  and is gone when the page closes.
 - **Apps the AI builds are boxed in.** An app is code the model wrote, so it is treated
   as untrusted. It is shown only on the computer CanUEven runs on, inside a frame that
   may run scripts and nothing else. The browser enforces that it cannot open any

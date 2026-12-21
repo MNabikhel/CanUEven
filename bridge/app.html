@@ -33,11 +33,13 @@
 <p id="st">Starting...</p>
 <div class="row"><input type="text" id="q" placeholder="Type a question" aria-label="Your question" enterkeyhint="send" autocomplete="off"><button id="s">Ask</button></div>
 <div class="row" id="talk-row"><button id="b" aria-pressed="false">Talk (tap again to send)</button></div>
+<div class="row" id="tool-row" role="group" aria-label="The tool on the glasses" hidden><button id="t-up">Up</button><button id="t-tap">Tap</button><button id="t-down">Down</button><button id="t-close">Close</button></div>
 <small id="hint">On the glasses: tap the touchpad to talk, tap again to send, double tap to exit. This box mirrors the glasses display:</small>
 <pre id="lens"></pre>
 <p id="say" role="status" aria-live="polite" class="sr-only"></p>
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
+import { makeTools } from './glasses/index.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -253,6 +255,47 @@ const newest = (s) => {
   return '...' + cut.slice(space === -1 || space > 40 ? 0 : space);
 };
 
+// ---- tools: a timer, a checklist, a quiz ------------------------------------------------
+// The computer recognises what was asked for and sends the tool's contents; the files in
+// glasses/ run it here, with taps and swipes. Only the newest screen is drawn, one at a time.
+let toolText = null, toolLoop = null;
+function drawTool(text) {
+  toolText = text;
+  toolLoop ??= (async () => {
+    while (toolText !== null) { const t = toolText; toolText = null; await show(t); }
+    toolLoop = null;
+  })();
+}
+const homeText = () => `${tools.note ? `${tools.note}\n\n` : ''}${readyText()}${glasses ? '\nTap to talk.' : ''}`;
+const toolButtons = () => { $('tool-row').hidden = !tools.open; };
+const tools = makeTools({
+  draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
+  home: (under) => { const text = under || homeText(); drawTool(text); say(text); },
+  free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
+  get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
+  ask: (text) => askText(text), hear, deaf,
+});
+// The microphone for a tool that listens while it is open. Not the one for questions: a tap
+// that asks a question closes the tool first, and this goes off with it.
+let onSound = null, hearGen = 0;
+async function hear(gets) {
+  if (!glasses || listening || starting) return false;
+  const gen = ++hearGen;
+  onSound = gets;
+  const on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
+  if (gen !== hearGen) { if (on && !onSound && !micWanted()) await micOff(); return false; }   // called off while it was starting
+  if (!on) onSound = null;
+  return on;
+}
+function deaf() {
+  if (!onSound) return;
+  onSound = null; hearGen++;
+  if (!micWanted()) micOff();
+}
+const toolDoes = (what) => { touched = true; const done = tools[what](); toolButtons(); return done; };
+setInterval(() => { tools.tick(); toolButtons(); }, 1000);
+for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => toolDoes(what);
+
 // ---- asking -------------------------------------------------------------------------
 async function ask(route, init, question = '') {
   let heard = question;
@@ -326,6 +369,7 @@ async function toggle() {
   if (busy || starting) return;
   if (!glasses) return st('Voice needs the glasses or the simulator. Type a question instead.');
   if (!listening) {
+    tools.away(); toolButtons();           // a tool on the display makes way; a running timer runs on
     chunks = []; bytes = 0;
     const gen = micGen, askedAt = Date.now(), askedTick = performance.now();
     startGen = gen; starting = true; askState();
@@ -381,10 +425,17 @@ async function toggle() {
     const r = await ask('ask-audio', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
     // in the simulator, after a double tap, the "closed" screen stays until a tap opens the app again
     const text = r.heard ? `Q: ${r.heard}\n\n${r.reply}` : `${r.reply}\nTap to try again.`;
-    if (!closed) { await show(text); say(text); }
+    if (closed || !openTool(r)) { if (!closed) { await show(text); say(text); } }
     st('Answered.', 'answered');
   } catch (e) { if (!closed) { await show(`${e.message}\nTap to try again.`); say(e.message); } st(e.message, errorNote(e.message)); }
   finally { working(false); }              // never left greyed out, whatever went wrong
+}
+
+/** An answer that is a tool opens it. False for an ordinary answer. */
+function openTool(r) {
+  const done = Boolean(r.tool) && tools.take(r.tool);
+  toolButtons();
+  return done;
 }
 
 async function askText(text) {
@@ -397,12 +448,13 @@ async function askText(text) {
     return st(listening ? 'The microphone is on. Tap "Listening. Tap to send" or the glasses to send what you said first, then ask your typed question.'
       : 'The microphone is starting. Wait until the button says Listening, speak, then tap it to send; ask your typed question after that.');
   }
+  tools.away(); toolButtons();
   working(true); st('Asking the model...', 'asking');
   try {
     await show('Thinking...');
     const r = await ask('ask-text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }, text);
     // the person typed the question: only the answer is read out
-    if (!closed) { await show(`Q: ${text}\n\n${r.reply}`); say(r.reply); }
+    if (closed || !openTool(r)) { if (!closed) { await show(`Q: ${text}\n\n${r.reply}`); say(r.reply); } }
     st('Answered.', 'answered');
   } catch (e) { if (!closed) { await show(e.message); say(e.message); } st(e.message, errorNote(e.message)); }
   finally { working(false); }
@@ -480,6 +532,7 @@ let dropped = false;                       // a recording was thrown away while 
 if (glasses) {
   bridge.onEvenHubEvent((ev) => {
     if (ev.audioEvent) {
+      if (onSound) { const pcm = ev.audioEvent.audioPcm; onSound(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm)); return; }
       if (!listening || bytes >= MAX_AUDIO_BYTES) return;
       const pcm = ev.audioEvent.audioPcm;
       chunks.push(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm));
@@ -497,12 +550,14 @@ if (glasses) {
       type = raw == null || raw === '' ? OsEventTypeList.CLICK_EVENT : OsEventTypeList.fromJson(/^\d+$/.test(String(raw)) ? Number(raw) : raw);
     }
     if (type === undefined) return;
-    if (type === OsEventTypeList.CLICK_EVENT) { if (closed) openAgain(); else toggle(); }
-    else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) exitApp();
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) dropRecording();
+    if (type === OsEventTypeList.CLICK_EVENT) { if (closed) openAgain(); else if (!toolDoes('tap')) toggle(); }
+    else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
+    else if (type === OsEventTypeList.SCROLL_TOP_EVENT) toolDoes('up');
+    else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) toolDoes('down');
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { deaf(); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
-    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (listening || starting) { dropped = true; dropRecording(); } }
+    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (onSound) { tools.away(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
       const say = dropped && !listening && !starting && !busy;
       dropped = false;

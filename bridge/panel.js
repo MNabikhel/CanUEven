@@ -14,7 +14,8 @@ async function call(route, init = {}) {
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
 
 // ---- the menu -----------------------------------------------------------------------
-const screens = ['home', 'try', 'apps', 'settings'];
+const screens = ['home', 'try', 'apps', 'things', 'settings'];
+const whenThings = [];                                        // what the parts of My things do each time it opens
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 function go(name, fromPage = false) {
   if (!screens.includes(name)) name = 'home';
@@ -29,6 +30,7 @@ function go(name, fromPage = false) {
   else if (fromPage) $(name).querySelector('h1')?.focus({ preventScroll: true });
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
   if (name === 'apps') { drawAppHelp(); refreshApps(); }
+  if (name === 'things') for (const fn of whenThings) fn();
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go, b.closest('main') !== null));
 
@@ -915,6 +917,21 @@ $('update-get').addEventListener('click', () => updateStep('download'));
 $('update-forget').addEventListener('click', () => updateStep('forget'));
 
 // ---- start --------------------------------------------------------------------------
+// The parts of My things, a file each in panel/. One that fails leaves the others standing.
+async function mountThings() {
+  const { PARTS } = await import('./panel/index.js');
+  $('go-things').hidden = !PARTS.length;
+  for (const part of PARTS) {
+    const box = Object.assign(document.createElement('div'), { className: 'box', id: `things-${part.id}` });
+    box.append(Object.assign(document.createElement('h2'), { textContent: part.title }));
+    if (part.about) box.append(Object.assign(document.createElement('p'), { className: 'help', textContent: part.about }));
+    const inside = box.appendChild(document.createElement('div'));
+    $('things-parts').append(box);
+    try { part.mount(inside, { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn) }); }
+    catch (e) { inside.textContent = `This part did not open: ${e.message}`; }
+  }
+}
+await mountThings().catch(() => {});
 lens('The answer appears here.');
 go(location.hash.slice(1) || 'home');
 await Promise.all([refreshPc(), refreshHealth()]);

@@ -388,7 +388,7 @@ test('opening or reloading a screen by its name in the address leaves the menu i
   assert.ok(screen, 'the rule for every screen');
   assert.match(screen[1], /scroll-margin-top:\s*100vh/);
   const names = [...html.matchAll(/<section class="screen" id="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, ['home', 'try', 'apps', 'settings'], 'the names the address can end in are the screens themselves');
+  assert.deepEqual(names, ['home', 'try', 'apps', 'things', 'settings'], 'the names the address can end in are the screens themselves');
 });
 
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
@@ -754,6 +754,42 @@ test('when the model only thought, the note names a box only where unticking it 
     await settings({ think: false, showThinking: false });
     await request(port, 'POST', k('reset'), { headers: asPhone(port) });
   }
+});
+
+test('"set a timer" and the like come back as a tool for the glasses, with the same thing as text', async () => {
+  const ask = async (text) => (await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json;
+  lm.requests.length = 0;
+  const timer = await ask('Set a timer for five minutes to boil the eggs');
+  assert.deepEqual(timer.tool, { kind: 'timer', do: 'start', seconds: 300, label: 'boil the eggs', lang: 'en' });
+  assert.match(timer.reply, /Timer 5:00/);
+  assert.equal((await ask('五分钟计时')).tool.lang, 'zh');
+  assert.deepEqual((await ask('Shopping list: milk and eggs')).tool.items, ['milk', 'eggs']);
+  assert.equal(lm.requests.length, 0, 'none of these needs the model');
+
+  lm.reply = { content: '1. Towel\n2. Sunscreen' };
+  const list = await ask('make a packing list for the beach');
+  assert.deepEqual([list.tool.title, list.tool.items, list.tool.mark], ['Packing list for the beach', ['Towel', 'Sunscreen'], '']);
+  lm.reply = { content: 'Q: Which planet is red?\nA: Mars\nB: Venus\nC: Saturn\nRIGHT: A' };
+  assert.equal((await ask('quiz me on the planets')).tool.questions[0].right, 0);
+  lm.reply = { content: 'Sorry, no.' };
+  const none = await ask('quiz me on the planets');
+  assert.equal(none.tool, undefined); assert.match(none.reply, /could not write that quiz/);
+
+  // a model that does not stop by itself is stopped once the list is long enough
+  lm.stream = Array.from({ length: 400 }, (_, i) => [{ content: `- thing ${i}\n` }, 20]); lm.aborted = false;
+  const t0 = Date.now(), long = await ask('make a packing list for the moon');
+  assert.equal(long.tool.items.length, 12); assert.ok(Date.now() - t0 < 5000, 'it does not wait for all 400 lines');
+  for (let i = 0; i < 50 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(lm.aborted, true, 'the model is told to stop');
+  lm.stream = null;
+
+  // neither the request nor the tool becomes part of the conversation
+  lm.requests.length = 0; lm.reply = { content: 'Four.' };
+  await ask('what is two plus two');
+  assert.doesNotMatch(JSON.stringify(lm.requests), /planets|Towel/);
+  const page = await request(port, 'GET', k('glasses/index.js'), { headers: asPhone(port) });
+  assert.equal(page.status, 200); assert.match(page.headers['content-type'], /javascript/);
+  assert.doesNotMatch(bridgeLog, /boil the eggs|Sunscreen|quiz me/);
 });
 
 test('when a question fails, the asker gets the reason and the log does not get the question', async () => {

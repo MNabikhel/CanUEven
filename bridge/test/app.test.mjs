@@ -31,6 +31,7 @@ function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
+  src = replaceOnce(src, "from './glasses/index.js'", `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', 'index.js')).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -146,8 +147,8 @@ globalThis.fetch = async (route, init = {}) => {
   }
   // the computer could not answer, and its reason repeats the question
   if (opts.askError !== undefined) return new Response(JSON.stringify({ error: opts.askError }), { status: 500, headers: { 'content-type': 'application/json' } });
-  if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.' });
-  if (route.startsWith('ask-text')) return json({ reply: opts.reply ?? 'Four.' });
+  if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
+  if (route.startsWith('ask-text')) return json({ reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
   return new Response('{}', { status: 404 });
 };
 const log = console.log;
@@ -161,6 +162,8 @@ const page = {
   asked: () => record.fetches.filter((f) => f.route.startsWith('ask-audio')),
   tap: () => evenApp('sysEvent', {}),                     // a click: the Even app may leave eventType out
   doubleTap: () => evenApp('sysEvent', { eventType: 3 }),
+  swipeUp: () => evenApp('textEvent', { containerID: 1, containerName: 'main', eventType: 1 }),
+  swipeDown: () => evenApp('textEvent', { containerID: 1, containerName: 'main', eventType: 2 }),
   systemExit: () => evenApp('sysEvent', { eventType: 7 }),
   foregroundEnter: () => evenApp('sysEvent', { eventType: 4 }),
   foregroundExit: () => evenApp('sysEvent', { eventType: 5 }),
@@ -1333,4 +1336,60 @@ test("glasses: when the Even app's side of the bridge appears a moment late, the
   const r = await runPage({ evenAppLateMs: 1000 });
   assert.equal(r.elements['c-glasses'].textContent, 'Glasses: connected');
   assert.deepEqual(drawn(r), ['Local AI ready.\nTap to talk.']);
+});
+
+const LIST = { kind: 'list', do: 'start', title: 'Shopping list', items: ['milk', 'eggs', 'bread'], lang: 'en' };
+test('glasses: an answer that is a tool opens it; taps and swipes go to the tool, a double tap closes it and does not leave the app', async () => {
+  const r = await runPage({ tool: LIST, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('Shopping list: milk, eggs, bread');
+    await page.until('the list', () => page.drawn().at(-1).startsWith('Shopping list  0/3'));
+    page.tap(); await page.until('a tick', () => page.drawn().at(-1).includes('1/3'));
+    page.swipeDown(); await page.until('the last line', () => page.drawn().at(-1).includes('> [  ] bread'));
+    page.swipeUp(); await page.until('the line above', () => page.drawn().at(-1).includes('> [  ] eggs'));
+    page.doubleTap(); await page.until('the first screen', () => page.drawn().at(-1).endsWith('Tap to talk.'));
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
+  } });
+  assert.equal(r.calls.filter((c) => c.method === 'shutDownPageContainer').length, 0);
+  assert.deepEqual(mic(r), [true], 'the microphone came on only after the list was closed');
+  assert.ok(r.logs.every((l) => !l.join(' ').includes('milk')), 'what is on the list is not written to the console on the phone');
+});
+
+test('glasses: swipes change nothing when no tool is open, and a double tap then leaves the app', async () => {
+  const r = await runPage({ steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    const before = page.drawn().length;
+    page.swipeDown(); page.swipeUp(); await page.wait(100);
+    if (page.drawn().length !== before) throw new Error('a swipe drew something');
+    page.doubleTap(); await page.until('the question to leave', () => page.calls('shutDownPageContainer').length === 1);
+  } });
+  assert.deepEqual(mic(r).filter(Boolean), []);
+});
+
+test('glasses: a timer that is up does not draw over the microphone, and gives back the answer it covered', async () => {
+  await runPage({ tool: { kind: 'timer', do: 'start', seconds: 2, label: 'tea', lang: 'en' }, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('set a timer for two seconds');
+    await page.until('the timer', () => /tea[\s\S]*0:0/.test(page.drawn().at(-1)));
+    page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Timer: 0:0'));
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
+    await page.wait(2500);
+    if (!page.drawn().at(-1).startsWith('Listening')) throw new Error('the timer drew over the microphone');
+    page.doubleTap();                                       // stops the recording: the display is free
+    await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up!"));
+    page.tap(); await page.until('what was there before', () => page.drawn().at(-1).startsWith('Recording stopped'));
+  } });
+});
+
+test('phone without the glasses: a tool is shown with buttons, and they are gone when it is closed', async () => {
+  const r = await runPage({ evenApp: false, tool: LIST, steps: async (page) => {
+    const $ = (id) => document.getElementById(id);
+    await page.until('ready', () => $('st').textContent === 'Ready.');
+    await askText('Shopping list: milk, eggs, bread');
+    if ($('tool-row').hidden) throw new Error('no buttons');
+    $('t-tap').onclick(); await page.until('a tick', () => $('lens').textContent.includes('1/3'));
+    $('t-close').onclick(); await page.until('closed', () => $('lens').textContent === 'Local AI ready.');
+    if (!$('tool-row').hidden) throw new Error('the buttons stayed');
+  } });
+  assert.equal(r.elements['tool-row'].hidden, true);
 });

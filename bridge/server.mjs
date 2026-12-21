@@ -44,6 +44,7 @@ import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, 
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
+import { featureFor, featureRoute } from './features/index.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -214,6 +215,48 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     lastUsed = Date.now();                                                // the idle time counts from the end of the answer
     forgetting.idle(forgetAfterMs);
   }
+}
+
+// ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
+/** What a feature gets to work with: see features/index.mjs. */
+function featureContext({ text = '', typed = true, encrypted = false, cancel = null } = {}) {
+  const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
+  return {
+    text, zh, typed, encrypted, cancel, cfg: now,
+    lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
+    mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
+    script: (t) => inChosenScript(t, chinese),
+    talk: () => history.map((m) => ({ ...m })),
+    keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
+    folder: paths.kept,
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [] }) => inTurn(async () => {
+      if (cancel?.aborted) throw new Error('The question was cancelled.');
+      const stop = new AbortController();
+      let sofar = '', content;
+      try {
+        ({ message: { content } } = await now.provider.ask({
+          system, history: [...before, { role: 'user', content: want + (zh ? languageNote(text, chinese) : '') }], think: false, most,
+          cancel: cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal,
+          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); },
+        }));
+      } catch (e) {
+        if (!stop.signal.aborted || cancel?.aborted) throw e;             // stopped here on purpose: everything needed has arrived
+        content = sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
+      }
+      return inChosenScript(splitReply(content, '', { tidy: false }).answer, chinese);
+    }),
+  };
+}
+/** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
+async function featureAnswer(where, req, res, name, query) {
+  const fn = featureRoute(where, req.method, name);
+  if (!fn) return notFound(res);
+  let body = null;
+  if (req.method === 'POST') {
+    const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
+    body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw;    // an object, or the bytes as they came
+  }
+  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req) }), { query, body }) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
@@ -883,6 +926,8 @@ async function pcOnly(req, res, route, query) {
   if (req.method === 'GET') {
     if (route === 'panel') return page(res, 'panel.html', PANEL_RULES);
     if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
+    const thing = route.match(/^panel\/([a-z][a-z-]*\.js)$/);             // the parts of My things, one file each
+    if (thing && fs.existsSync(path.join(here, 'panel', thing[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel', thing[1])));
     if (route === 'pc') {
       return json(res, 200, {
         targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt, phoneRefusedAt,
@@ -898,8 +943,10 @@ async function pcOnly(req, res, route, query) {
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'update') return json(res, 200, updateView());
+    if (route.startsWith('pc/')) return featureAnswer('pc', req, res, route.slice(3), query);
     return false;
   }
+  if (req.method === 'POST' && route.startsWith('pc/')) return fromOwnScreen(req) ? featureAnswer('pc', req, res, route.slice(3), query) : send(res, 403, 'text/plain', 'not from this app');
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
   const upd = route.match(/^update\/(check|download|forget)$/);
   if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload'].includes(route))) return false;
@@ -956,6 +1003,8 @@ async function api(req, res, route, query) {
   if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; }
   else if (await pcOnly(req, res, route, query) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(res, 'app.html');
+  const part = req.method === 'GET' && route.match(/^glasses\/([a-z][a-z-]*\.js)$/);       // the tools on the glasses, one file each
+  if (part && fs.existsSync(path.join(here, 'glasses', part[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'glasses', part[1])));
   if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
   if (req.method === 'GET' && route === 'health') {
     const h = await health();
@@ -979,6 +1028,7 @@ async function api(req, res, route, query) {
     }
     return json(res, 200, h);
   }
+  if (route.startsWith('do/')) return refused ? json(res, 403, { error: NEEDS_ENCRYPTION }) : featureAnswer('phone', req, res, route.slice(3), query);
   if (req.method === 'POST' && route === 'reset') { forgetAll(); return json(res, 200, { ok: true }); }
   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text')) {
     // The page stops recording at 30 seconds; the bridge holds to that too, whatever page sent it.
@@ -1021,6 +1071,13 @@ async function api(req, res, route, query) {
       } catch (e) { reply = e.message; }
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
+    }
+    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, cancel: gone.signal });
+    const wanted = await featureFor(text, ctx).catch(fromQuestion);
+    if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
+      const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).catch(fromQuestion);
+      log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, `| "${text}"`);
+      return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}) });
     }
     const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
