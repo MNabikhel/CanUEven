@@ -1,0 +1,218 @@
+// Flash cards: "make flash cards about the periodic table", "teach me ten Spanish words". The
+// model writes them, the glasses turn them over (glasses/cards.js), and a card that was missed
+// comes back. Cards are forgotten with the page unless the wearer picks "Keep these cards":
+// then they are a file on this computer, seen and deleted under My things (panel/cards.js), and
+// "practise my cards" brings each one back on the day it is due.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { isChinese, plainSaveError } from '../lib.mjs';
+import { number, zhNumber, NUMBER } from './basics.mjs';
+
+const MOST = 20, USUAL = 10, FEWEST = 3;    // cards the model is asked for
+const FRONT = 80, BACK = 120, TITLE = 60;   // characters
+const IN_A_SET = 200, SETS = 100;           // what is kept
+const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s,.:：，。;-]+|[\s,.:：，。!！?？;-]+$/gu, '').trim();
+const cut = (s, most) => { const chars = [...String(s ?? '').replace(/\s+/g, ' ').trim()]; return chars.length > most ? `${chars.slice(0, most - 3).join('').trimEnd()}...` : chars.join(''); };
+const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const problem = (message, status = 400) => Object.assign(new Error(message), { status });
+
+// ---- what is asked for ----------------------------------------------------------------
+const LANGUAGES = 'Afrikaans|Albanian|Arabic|Basque|Bengali|Bosnian|Bulgarian|Cantonese|Catalan|Chinese|Croatian|Czech|Danish|Dutch|English|Esperanto|Estonian|Filipino|Finnish|French|Gaelic|German|Greek|Hebrew|Hindi|Hungarian|Icelandic|Indonesian|Irish|Italian|Japanese|Korean|Latin|Latvian|Lithuanian|Malay|Mandarin|Norwegian|Persian|Polish|Portuguese|Romanian|Russian|Serbian|Slovak|Slovenian|Spanish|Swahili|Swedish|Tagalog|Tamil|Thai|Turkish|Ukrainian|Urdu|Vietnamese|Welsh';
+const WORDS = 'words|phrases|verbs|nouns|adjectives|greetings|expressions|idioms|numbers|letters|colou?rs|sentences|vocabulary|slang';
+const COUNT = `(${NUMBER})`;
+const LEAD = "^(?:(?:hey|ok|okay|please|so|can you|could you|would you|will you|i want you to|i'd like you to|let's|let us|let me|i want to|i'd like to)[\\s,]+)*";
+const howMany = (said, read = number) => { const n = /^an?$/i.test(said) ? 0 : Math.round(read(said)); return n > 0 ? Math.max(FEWEST, Math.min(MOST, n)) : USUAL; };
+const CARDS = '(?:flash ?-?cards?|(?:study|learning|vocabulary|vocab|memory) cards)';
+
+/** What a sentence asks this feature for, or null:
+ *  { do: 'make', words: is it words of a language, topic, count } | { do: 'open', name: '' or which set } */
+export function cardsRequest(text) {
+  const s = String(text ?? '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?。！？\s]+$/u, '');
+  if (!s || s.length > 300) return null;
+  if (isChinese(s)) return zhAsked(s);
+  const mine = s.match(new RegExp(`${LEAD}(?:practi[cs]e|review|study|show(?: me)?|open|revise|go (?:through|over)|(?:test|quiz) me on|repeat) (?:my|the) ((?:[\\w'-]+ ){0,4}?)(?:flash ?-?cards|cards)$`, 'i'));
+  if (mine) return { do: 'open', name: tidy(mine[1]) };
+  const make = s.match(new RegExp(`${LEAD}(?:make|create|write|give|prepare|build|do|i need|i want)(?: me| us)? (?:(?:a|the) (?:set|deck|stack|pack) of |some |an? )?(?:${COUNT} )?(?:new )?((?:[\\w'-]+ ){0,3}?)${CARDS}(?: (?:about|on|for|of|with|to learn|from) (.+))?$`, 'i'))
+    ?? s.match(new RegExp(`^()((?:[\\w'-]+ ){0,3}?)${CARDS} (?:about|on|for|of|with) (.+)$`, 'i'));
+  if (make) {
+    const [, n = '', kind = '', about = ''] = make;
+    if (/\b(?:are|is|do|does|how|what|why)\b/i.test(kind)) return null;
+    const topic = tidy(`${kind}${about}`);
+    if (!topic) return null;
+    const language = new RegExp(`\\b(?:${LANGUAGES})\\b`, 'i').test(topic) && (new RegExp(`\\b(?:${WORDS})\\b`, 'i').test(topic) || new RegExp(`^(?:learning )?(?:${LANGUAGES})$`, 'i').test(topic));
+    return { do: 'make', words: language, topic: cut(language && !new RegExp(`\\b(?:${WORDS})\\b`, 'i').test(topic) ? `${topic} words` : topic, 120), count: howMany(n) };
+  }
+  const teach = s.match(new RegExp(`${LEAD}(?:teach me|help me (?:to )?learn|learn) (?:${COUNT} )?((?:(?:some|new|basic|useful|common|easy|simple|important|everyday|difficult|hard|first|the|more) )*)((?:${LANGUAGES}) )?((?:[\\w'-]+ )?)(${WORDS})( (?:in|of) (?:${LANGUAGES}))?((?: (?:about|for|to do with|on) .+)?)$`, 'i'));
+  if (teach) {
+    const [, n = '', how, language = '', kind, noun, inLanguage = '', about] = teach;
+    if (kind && !/^(?:swear|love|travel|food|irregular|regular|kitchen|restaurant|business|medical|slang)\s$/i.test(kind)) return null;
+    // without a language, only "teach me ten new words"
+    if (!language && !inLanguage && !(n && /^(?:words|expressions|idioms|phrases)$/i.test(noun))) return null;
+    return { do: 'make', words: true, topic: cut(tidy(`${how.replace(/\b(?:some|the|more|new)\b\s*/gi, '')}${inLanguage ? '' : language || 'English '}${kind}${noun}${inLanguage}${about}`), 120), count: howMany(n) };
+  }
+  return null;
+}
+const ZH_CARDS = '(?:单词卡片?|單詞卡片?|抽认卡|抽認卡|学习卡片?|學習卡片?|记忆卡片?|記憶卡片?|闪卡|閃卡|生词卡|生詞卡|卡片)';
+const ZH_LANGUAGES = '(?:英|法|德|日|韩|韓|俄|泰|西班牙|意大利|葡萄牙|阿拉伯|越南|荷兰|荷蘭|希腊|希臘|土耳其|印尼|拉丁|粤|粵|瑞典|波兰|波蘭)(?:语|語|文)';
+function zhAsked(s) {
+  s = s.replace(/^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|能不能|可以|我想|我要|[，,\s])+/u, '');
+  const mine = s.match(new RegExp(`^(?:复习|複習|练习|練習|打开|打開|看看?)(?:一下)?(?:我的)?(.{0,12}?)的?${ZH_CARDS}$`, 'u'));
+  if (mine) return { do: 'open', name: tidy(mine[1]) };
+  const n = '(?:一些|几张|幾張|几个|幾個|(\\d{1,3}|[一二两兩三四五六七八九十]+)(?:张|張|个|個|组|組|套)?)?';
+  const make = s.match(new RegExp(`^(?:做|写|寫|制作|製作|生成|来|來|准备|準備)${n}(?:关于|關於)?(.{1,40}?)的?${ZH_CARDS}$`, 'u'));
+  if (make) return { do: 'make', words: new RegExp(ZH_LANGUAGES, 'u').test(make[2]), topic: tidy(make[2]), count: /^一$/.test(make[1] ?? '') ? USUAL : howMany(make[1] ?? '', zhNumber) };
+  const teach = s.match(new RegExp(`^教我${n}(.{0,8}?${ZH_LANGUAGES}.{0,12}?(?:单词|單詞|词|詞|短语|短語|句子|数字|數字|问候语|問候語|动词|動詞|字母))$`, 'u'));
+  if (teach) return { do: 'make', words: true, topic: tidy(teach[2].replace(/^(?:常用的?|的)/u, (m) => (m === '的' ? '' : m))), count: howMany(teach[1] ?? '', zhNumber) };
+  return null;
+}
+
+// ---- what the model is asked to write, and how its reply is read ------------------------
+export const cardRules = (count) => `You write flash cards for a very small display. Write exactly ${count} different cards, one on each line, as: word = answer\n`
+  + 'First a word or a short question, then its answer in at most 8 words. Only well-known facts you are sure of. No title, no numbers, no explanation before or after. '
+  + 'Use the language of the request. For example, for "capitals of Europe":\nFrance = Paris\nItaly = Rome';
+export const wordRules = (count) => `You write flash cards that teach words, for a very small display. Write exactly ${count} different cards, one on each line, as: word = meaning\n`
+  + 'First the word in the language to be learned, then what it means in the language of the request. No title, no numbers, nothing else. If the word is not written in Latin letters, '
+  + 'put how it is said in brackets after it. For example, for "Italian words":\ngrazie = thank you\nacqua = water';
+
+const BULLET = /^\s*(?:[-*•·–—]\s+|\(?\d{1,3}[.):、]\s*)/u;
+/** The lines of a reply; "Front: x" and "Back: y" under each other are made one line. */
+function cardLines(reply) {
+  const out = [];
+  for (const raw of String(reply ?? '').replace(/\*\*/g, '').split('\n')) {
+    const line = raw.trim().replace(BULLET, '');
+    const back = line.match(/^(?:back|answer|a|meaning|背面|反面|答案)\s*\d*\s*[:：]\s*(.+)$/iu), front = line.match(/^(?:front|question|q|word|正面|问题|問題)\s*\d*\s*[:：]\s*(.+)$/iu);
+    if (back && out.at(-1)?.open) out[out.length - 1] = { text: `${out.at(-1).text} = ${back[1]}` };
+    else if (front) out.push({ text: front[1], open: !/\s=\s/.test(front[1]) });
+    else if (line) out.push({ text: line });
+  }
+  return out.map((l) => l.text);
+}
+/** The cards out of a model's reply, or of what the owner pasted: [[front, back], ...]. */
+export function readCards(reply, most = MOST) {
+  const lines = cardLines(reply);
+  // the mark most lines have between the sides; "=" is what was asked for
+  const marks = [/\s*(?:=|→|=>|\t)\s*/u, /\s+[-–—]\s+/u, /\s*[:：]\s*/u];
+  const mark = marks.find((m) => lines.filter((l) => m.test(l)).length >= Math.max(1, lines.length / 3));
+  const out = [], seen = new Set();
+  for (const line of mark ? lines : []) {
+    const at = line.match(mark);
+    if (!at?.index) continue;
+    const front = cut(line.slice(0, at.index), FRONT), back = cut(line.slice(at.index + at[0].length), BACK), key = front.toLowerCase();
+    if (!front || !back || key === back.toLowerCase() || seen.has(key)) continue;
+    seen.add(key); out.push([front, back]);
+  }
+  return out.slice(0, most);
+}
+/** Has the model written all that is needed? Also when it has begun to repeat itself. */
+export function enoughCards(sofar, count) {
+  const lines = cardLines(String(sofar ?? '').split('\n').slice(0, -1).join('\n')), got = readCards(lines.join('\n'), 1000).length;
+  return got >= count || lines.length - got > 6;
+}
+
+// ---- the cards that are kept: one file for each set ----------------------------------------
+// { title, cards: [{ front, back, box, due }] }. box: how often in a row it was known on a day it
+// was due; due: the day it comes back. A card that is missed starts again.
+const DAYS = [1, 3, 7, 14, 30, 60];
+export const dayOf = (ms = Date.now(), plus = 0) => { const d = new Date(ms); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const ID = /^[0-9a-f]{12}$/;
+export function cardStore(folder, now = Date.now) {
+  const dir = path.join(folder, 'cards');
+  const file = (id) => { if (!ID.test(String(id))) throw problem('Those cards are not here any more.', 404); return path.join(dir, `${id}.json`); };
+  const read = (id) => {
+    let set;
+    try { set = JSON.parse(fs.readFileSync(file(id), 'utf8')); } catch { throw problem('Those cards are not here any more.', 404); }
+    // the owner can open and change the file: what is not a card is passed over
+    const cards = (Array.isArray(set?.cards) ? set.cards : []).filter((c) => c && typeof c.front === 'string' && typeof c.back === 'string')
+      .map((c) => ({ front: c.front, back: c.back, box: Math.max(0, Math.min(DAYS.length, Number(c.box) || 0)), due: /^\d{4}-\d\d-\d\d$/.test(c.due) ? c.due : dayOf(now()) }));
+    return { id, title: cut(set?.title, TITLE) || 'Cards', cards };
+  };
+  const write = (id, { title, cards }) => {
+    const to = file(id), part = `${to}.part`;
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(part, `${JSON.stringify({ title, cards }, null, 1)}\n`, { mode: 0o600 });
+      fs.renameSync(part, to);                                             // a full disk never leaves half a file
+    } catch (e) { fs.rmSync(part, { force: true }); throw problem(plainSaveError(e, dir), 500); }
+    return id;
+  };
+  const ids = () => { try { return fs.readdirSync(dir).filter((f) => f.endsWith('.json') && ID.test(f.slice(0, -5))).map((f) => f.slice(0, -5)); } catch { return []; } };
+  const all = () => ids().flatMap((id) => { try { return [read(id)]; } catch { return []; } }).sort((a, b) => a.title.localeCompare(b.title));
+  const due = (set) => set.cards.filter((c) => c.due <= dayOf(now()));
+  return {
+    all, read, due,
+    /** Keep a set, new or in the place of an old one: cards that stay keep the day they are due. */
+    save({ id = '', title, cards }) {
+      const before = id ? read(id).cards : [];
+      if (!id && ids().length >= SETS) throw problem(`${SETS} sets of cards are kept already. Delete one first.`);
+      const list = cards.slice(0, IN_A_SET).map(([front, back]) => {
+        const old = before.find((c) => c.front === front);
+        return { front, back, box: old?.box ?? 0, due: old?.due ?? dayOf(now()) };
+      });
+      if (!list.length) throw problem('Write at least one card, as: word = meaning');
+      return write(id || crypto.randomBytes(6).toString('hex'), { title: cut(title, TITLE) || 'Cards', cards: list });
+    },
+    /** A card was known or missed. Known on a day it was not due yet changes nothing. */
+    mark(id, front, knew) {
+      const set = read(id), card = set.cards.find((c) => c.front === front);
+      if (!card || (knew && card.due > dayOf(now()))) return;
+      card.box = knew ? Math.min(DAYS.length, card.box + 1) : 0;
+      card.due = dayOf(now(), knew ? DAYS[card.box - 1] : 1);
+      write(id, set);
+    },
+    remove(id) { fs.rmSync(file(id), { force: true }); },
+    removeAll() { for (const id of ids()) fs.rmSync(file(id), { force: true }); },
+  };
+}
+/** Which kept set "my Spanish cards" means: the one whose title has most of the words; without a
+ *  name, the one with the most cards due. */
+export function whichSet(sets, name, due) {
+  const parts = name.toLowerCase().split(/\s+/).filter(Boolean), zh = isChinese(name);
+  if (!parts.length) return [...sets].sort((a, b) => due(b).length - due(a).length)[0] ?? null;
+  const hits = (set) => { const title = set.title.toLowerCase(); return zh ? (title.includes(name) ? 1 : 0) : parts.filter((p) => title.includes(p)).length; };
+  return [...sets].filter(hits).sort((a, b) => hits(b) - hits(a) || due(b).length - due(a).length)[0] ?? null;
+}
+
+// ---- the feature, as features/index.mjs wants it ------------------------------------------
+const NOT_KEPT = { en: 'While Work IQ is on, nothing from an answer is kept.', zh: 'Work IQ 打开时，不会保存任何回答内容。' };
+const summary = (store) => ({ sets: store.all().map((s) => ({ id: s.id, title: s.title, due: store.due(s).length, cards: s.cards.map(({ front, back, due }) => ({ front, back, due })) })) });
+export default {
+  name: 'cards',
+  match: (text) => cardsRequest(text),
+  async run(asked, ctx) {
+    const zh = ctx.zh, open = zh ? '（在眼镜上打开）' : '(Opens on the glasses.)';
+    if (asked.do === 'open') {
+      const store = cardStore(ctx.folder), sets = store.all(), set = whichSet(sets, asked.name, store.due);
+      if (!sets.length) return { reply: zh ? '电脑上还没有保存的卡片。可以说“教我十个西班牙语单词”，最后选“保存这些卡片”。' : 'No cards are kept on the computer yet. Say "teach me ten Spanish words", and at the end choose "Keep these cards".' };
+      if (!set) return { reply: `${zh ? '没有找到这组卡片。现有：' : 'There are no cards by that name. You have: '}${sets.slice(0, 8).map((s) => s.title).join(', ')}` };
+      const due = store.due(set), cards = (due.length ? due : set.cards).slice(0, MOST).map((c) => [c.front, c.back]);
+      return { reply: `${set.title}\n${open}`, tool: { kind: 'cards', do: 'start', id: set.id, title: set.title, cards, early: !due.length } };
+    }
+    const { count, topic, words } = asked;
+    const want = zh ? `${count}张卡片：${topic}。${words ? '意思用中文写。' : ''}` : `${count} cards${words ? '' : ' about'}: ${topic}`;
+    const cards = readCards(await ctx.write({ system: words ? wordRules(count) : cardRules(count), want, enough: (t) => enoughCards(t, count) }), count);
+    if (cards.length < 2) return { reply: zh ? '模型没有写出卡片，请换个主题，或在电脑上换一个大一点的模型。' : 'The model could not write those cards. Try another subject, or a bigger model on the computer.' };
+    const title = cut(big(topic), TITLE);
+    return { reply: `${title}\n${cards.map(([f, b]) => `${f} = ${b}`).join('\n')}\n${open}`, tool: { kind: 'cards', do: 'start', title, cards, mark: ctx.mark, keep: !ctx.cfg.workIq } };
+  },
+  phone: {
+    /** The wearer chose "Keep these cards". missed: the fronts that were missed the first time. */
+    'POST cards-keep': async (ctx, { body }) => {
+      if (ctx.cfg.workIq) throw problem(NOT_KEPT[/^zh/.test(body?.lang) ? 'zh' : 'en'], 403);
+      const cards = (Array.isArray(body?.cards) ? body.cards : []).filter((c) => Array.isArray(c) && c.length === 2 && c.every((s) => typeof s === 'string' && s.trim())).map(([f, b]) => [cut(f, FRONT), cut(b, BACK)]);
+      const store = cardStore(ctx.folder), id = store.save({ title: String(body?.title ?? ''), cards }), missed = new Set(Array.isArray(body?.missed) ? body.missed : []);
+      for (const [front] of cards.slice(0, IN_A_SET)) store.mark(id, front, !missed.has(front));
+      return { id };
+    },
+    'POST cards-mark': async (ctx, { body }) => { cardStore(ctx.folder).mark(body?.id, String(body?.front ?? ''), Boolean(body?.knew)); return { ok: true }; },
+  },
+  pc: {
+    'GET cards': async (ctx) => summary(cardStore(ctx.folder)),
+    'POST cards-save': async (ctx, { body }) => {
+      const store = cardStore(ctx.folder);
+      store.save({ id: body?.id || '', title: String(body?.title ?? ''), cards: readCards(String(body?.text ?? ''), IN_A_SET) });
+      return summary(store);
+    },
+    'POST cards-delete': async (ctx, { body }) => { const store = cardStore(ctx.folder); if (body?.all === true) store.removeAll(); else store.remove(body?.id); return summary(store); },
+  },
+};

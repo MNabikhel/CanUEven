@@ -229,6 +229,10 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
     talk: () => history.map((m) => ({ ...m })),
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
     folder: paths.kept,
+    heard: async (pcm) => {                                               // sound from a tool's own recording, as words
+      if (!Buffer.isBuffer(pcm) || pcm.length > MAX_AUDIO_BODY) throw Object.assign(new Error('That recording is longer than 30 seconds. Say it in fewer words.'), { status: 413 });
+      return hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : '';
+    },
     write: ({ system, want, enough = () => false, most = 2000, history: before = [] }) => inTurn(async () => {
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       const stop = new AbortController();
@@ -254,9 +258,15 @@ async function featureAnswer(where, req, res, name, query) {
   let body = null;
   if (req.method === 'POST') {
     const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
-    body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw;    // an object, or the bytes as they came
+    body = raw;                                                           // an object, or the bytes as they came
+    // the parser's own message quotes what was sent, so it is not passed on
+    if (/json/.test(req.headers['content-type'] || '')) try { body = JSON.parse(raw.toString() || '{}'); } catch { return json(res, 400, { error: 'That did not arrive in one piece. Try again.' }); }
   }
-  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req) }), { query, body }) ?? {});
+  const gone = new AbortController();                                     // the phone left: stop the model
+  res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+  // what goes wrong can repeat what was said: the asker gets the reason, the log does not
+  const ctx = featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), cancel: gone.signal });
+  return json(res, 200, await (async () => fn(ctx, { query, body }))().catch(fromQuestion) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------

@@ -12,6 +12,10 @@
 //   close()           a double tap: the tool leaves the display (forget what should not stay)
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
+//   rest()            the app went to the background while the tool is open and has the microphone, which
+//                     is off now: show that, and stay open. Without rest() the tool gets away() instead.
+//   typed(text)       a line typed on the phone while the tool is open: true when the tool took it. If not,
+//                     it is asked as a question.
 //   note()            one line for the first screen about what runs on behind it, or ''
 //   tick()            called every second, open or not
 // and may use, from page:
@@ -19,7 +23,8 @@
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did; before() runs just before drawing.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
-//   get(name) post(name, body)           the feature's own address on the computer ("do/name")
+//   get(name) post(name, body)           the feature's own address on the computer ("do/name"); a body of
+//                     bytes (Uint8Array) is sent as it is, anything else as JSON
 //   ask(text)         asks a question as if it had been typed
 //   hear(onSound) deaf()                 the microphone for as long as the tool is open: onSound gets
 //                     pieces of 16 kHz 16-bit mono sound; hear answers whether it is on. Closing the
@@ -27,8 +32,11 @@
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import practice from './practice.js';
+import cards from './cards.js';
+import decide from './decide.js';
 
-const TOOLS = [timer, list, quiz];
+const TOOLS = [timer, list, quiz, practice, cards, decide];
 export const PASS = 'pass';
 
 /** The tools of one page.
@@ -85,6 +93,10 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     close() { if (!open) return false; tools[open].close?.(); return leave(); },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() { if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.(); },
+    /** The app went to the background while a tool had the microphone. */
+    rest() { deaf(); if (open && tools[open].rest) { tools[open].rest(); show(); } else this.away(); },
+    /** A line typed on the phone: did the open tool take it? */
+    typed(text) { const took = Boolean(open && tools[open].typed?.(text)); if (took) show(); return took; },
     /** Called every second. */
     tick() { for (const t of Object.values(tools)) t.tick?.(); show(); },
   };

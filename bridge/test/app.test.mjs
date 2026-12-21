@@ -149,6 +149,7 @@ globalThis.fetch = async (route, init = {}) => {
   if (opts.askError !== undefined) return new Response(JSON.stringify({ error: opts.askError }), { status: 500, headers: { 'content-type': 'application/json' } });
   if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
   if (route.startsWith('ask-text')) return json({ reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
+  if (route.startsWith('do/') && opts.do?.[route.slice(3)]) return json(opts.do[route.slice(3)]);
   return new Response('{}', { status: 404 });
 };
 const log = console.log;
@@ -1379,6 +1380,40 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
     await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up!"));
     page.tap(); await page.until('what was there before', () => page.drawn().at(-1).startsWith('Recording stopped'));
   } });
+});
+
+const PRACTICE = { kind: 'practice', about: 'Asking for a raise', who: 'Your boss', role: 'the boss', opener: 'You wanted to see me?', turns: 5, cloud: '', mark: '', lang: 'en' };
+const TALK = { tool: PRACTICE, do: { 'practice-hear': { heard: 'I want a raise' }, 'practice-reply': { reply: 'Why now?' } } };
+test('glasses: a practice has the microphone from tap to tap, and sends the recording as it is', async () => {
+  const r = await runPage({ ...TALK, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('let me practise asking for a raise');
+    await page.until('the boss', () => page.drawn().at(-1).includes('You wanted to see me?'));
+    if (page.calls('audioControl').length) throw new Error('the microphone came on by itself');
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Listening'));
+    page.audio([1, 2, 3, 4]); page.tap(); await page.until('the answer', () => page.drawn().at(-1).includes('Why now?'));
+    await askText('Because I earned it'); await page.wait(50);
+  } });
+  assert.deepEqual(mic(r).slice(0, 2), [true, false]);
+  assert.deepEqual(r.fetches.find((f) => f.route === 'do/practice-hear').body, [1, 2, 3, 4]);
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-')).length, 1, 'a typed line goes to the practice, not to the model as a question');
+  assert.deepEqual(JSON.parse(r.fetches.filter((f) => f.route === 'do/practice-reply').at(-1).body).talk.map((t) => t.me), ['I want a raise', 'Because I earned it']);
+  assert.ok(r.logs.every((l) => !/raise|Why now/.test(l.join(' '))), 'nothing of it is written to the console on the phone');
+});
+test('glasses: in the background a practice loses the microphone and stays open; a timer does not ring over it while it listens', async () => {
+  const r = await runPage({ ...TALK, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    page.opts.tool = { kind: 'timer', do: 'start', seconds: 1, label: 'tea', lang: 'en' };
+    const scene = { kind: 'practice', about: 'x', who: 'Your boss', role: 'the boss', opener: 'You wanted to see me?', turns: 5, cloud: '', mark: '', lang: 'en' };
+    await askText('set a timer for one second'); page.opts.tool = scene; await askText('let me practise asking for a raise');
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Listening'));
+    await page.wait(2200); if (!page.drawn().at(-1).includes('Listening')) throw new Error('the timer drew over the microphone');
+    page.foregroundExit(); await page.until('stopped', () => page.drawn().some((t) => t.includes('Recording stopped')));
+    await page.until('the timer', () => page.drawn().at(-1).includes("Time's up!"));
+    page.tap(); await page.until('the practice again', () => page.drawn().at(-1).includes('You wanted to see me?') || page.drawn().at(-1).includes('Recording stopped'));
+  } });
+  assert.deepEqual(mic(r)[0], true); assert.equal(mic(r).at(-1), false);
+  assert.equal(r.fetches.filter((f) => f.route === 'do/practice-hear').length, 0, 'what it heard was thrown away');
 });
 
 test('phone without the glasses: a tool is shown with buttons, and they are gone when it is closed', async () => {

@@ -271,8 +271,8 @@ const toolButtons = () => { $('tool-row').hidden = !tools.open; };
 const tools = makeTools({
   draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => { const text = under || homeText(); drawTool(text); say(text); },
-  free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
-  get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
+  free: () => !listening && !starting && !onSound && !busy && !closed,   // never over the microphone or a question
+  get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body } : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }),
   ask: (text) => askText(text), hear, deaf,
 });
 // The microphone for a tool that listens while it is open. Not the one for questions: a tap
@@ -448,6 +448,7 @@ async function askText(text) {
     return st(listening ? 'The microphone is on. Tap "Listening. Tap to send" or the glasses to send what you said first, then ask your typed question.'
       : 'The microphone is starting. Wait until the button says Listening, speak, then tap it to send; ask your typed question after that.');
   }
+  if (tools.typed(text)) { $('q').value = ''; return; }                    // a line for the tool that is open
   tools.away(); toolButtons();
   working(true); st('Asking the model...', 'asking');
   try {
@@ -557,7 +558,7 @@ if (glasses) {
     else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { deaf(); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
-    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (onSound) { tools.away(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
+    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
       const say = dropped && !listening && !starting && !busy;
       dropped = false;
