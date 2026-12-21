@@ -87,6 +87,9 @@ const evenAppSide = {
     // reload they still hold the old one and take a rebuild ('create'), or they take neither ('page')
     if (opts.refuse && msg.method === 'createStartUpPageContainer') return 1;
     if (opts.refuse === 'page' && msg.method === 'rebuildPageContainer') return false;
+    // what the Even app keeps for the page (opts.store: what it holds at the start). Without it the
+    // answer is not one the page can read, and then it shows no first steps and no tips.
+    if (msg.method === 'getLocalStorage' && opts.store !== undefined) return opts.store;
     if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
     // the microphone takes a moment to start on the glasses
     // (micStarts: what each start does, in order: it can wait until a step lets it go, and can then say no)
@@ -167,6 +170,9 @@ const page = {
   systemExit: () => evenApp('sysEvent', { eventType: 7 }),
   foregroundEnter: () => evenApp('sysEvent', { eventType: 4 }),
   foregroundExit: () => evenApp('sysEvent', { eventType: 5 }),
+  hold: () => evenApp('sysEvent', { eventType: 9, eventSource: 1 }),
+  letGo: () => evenApp('sysEvent', { eventType: 10, eventSource: 1 }),
+  glassesAre: (status) => window._listenEvenAppMessage({ type: 'listen_even_app_data', method: 'deviceStatusChanged', data: { sn: 'x', connectType: 'connected', ...status } }),
   audio: (bytes) => evenApp('audioEvent', { audioPcm: bytes }),
   event: evenApp,                                         // any other message from the Even app
   releaseHealth: healthGate.open,                         // the computer answers now (with holdHealth)
@@ -1392,4 +1398,93 @@ test('phone without the glasses: a tool is shown with buttons, and they are gone
     if (!$('tool-row').hidden) throw new Error('the buttons stayed');
   } });
   assert.equal(r.elements['tool-row'].hidden, true);
+});
+
+// ---- holding the touchpad, taking the glasses off, and the first steps ---------------------
+const HELD = 'Listening...\nLet go to send.';
+test('glasses: holding the touchpad talks and letting go sends, once, also when a tap comes with letting go', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.hold(); await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.'));
+      page.audio([1, 2, 3]); page.letGo(); page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.'))); await page.wait(50); page.tap(); await page.wait(50);
+    },
+  });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.body), [[1, 2, 3]]);
+  assert.deepEqual(mic(r), [true, false]);
+  assert.deepEqual(drawn(r).slice(1), [HELD, 'Thinking...', 'Q: what is two plus two\n\nFour.']);
+});
+
+test('glasses: letting go before the microphone is on sends nothing, leaves it off, and says how to do it', async () => {
+  const r = await runPage({
+    holdMic: true,
+    steps: async (page) => {
+      page.hold(); await page.until('the start', () => page.calls('audioControl').length > 0);
+      page.letGo(); await page.wait(30); page.releaseMic(); await page.wait(80);
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0);
+  assert.equal(mic(r).at(-1), false); assert.equal(drawn(r).at(-1), 'Hold the touchpad while you speak.\nLet go to send.');
+});
+
+test('glasses: a hold during a recording that a tap began does not end it, and leaving during a hold sends nothing', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.hold(); page.letGo(); await page.wait(60);
+      if (page.calls('audioControl').length !== 1) throw new Error('the hold touched the microphone');
+      page.foregroundExit(); await page.wait(30); page.foregroundEnter();
+      page.hold(); await page.until('listening again', () => page.drawn().includes('Listening...\nLet go to send.'));
+      page.foregroundExit(); await page.wait(30); page.letGo(); await page.wait(60);
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0); assert.deepEqual(mic(r), [true, false, true, false]);
+});
+
+test('glasses: a hold longer than the time for speaking is sent at the limit, and letting go afterwards does nothing', async () => {
+  const r = await runPage({
+    listenMs: 200,
+    steps: async (page) => {
+      page.hold(); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+      page.letGo(); await page.wait(80);
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1); assert.deepEqual(mic(r), [true, false]);
+});
+
+for (const [how, status] of [['taken off', { isWearing: false }], ['put in the case', { isWearing: true, isInCase: true }], ['out of reach', { isWearing: true, connectType: 'disconnected' }]]) {
+  test(`glasses: ${how}, a recording is stopped and thrown away`, async () => {
+    const steps = `async (page) => {
+      page.glassesAre({ isWearing: true }); page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\\nTap to send.'));
+      page.audio([1, 2, 3]); page.glassesAre(${JSON.stringify(status)}); await page.until('stopped', () => page.drawn().at(-1) === 'Recording stopped.\\nTap to talk.'); await page.wait(50);
+    }`;
+    const r = await runPage({ steps });
+    assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0); assert.deepEqual(mic(r), [true, false]);
+  });
+}
+
+test('glasses that do not tell whether they are worn never stop a recording by that', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.glassesAre({ batteryLevel: 50 }); page.glassesAre({ isWearing: false, batteryLevel: 49 }); page.audio([1]); await page.wait(50); page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
+});
+
+test('glasses: the first start guides a first question, remembers only that, and tells the computer how far it got', async () => {
+  const steps = async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1]); page.tap();
+    await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.'))); await page.wait(50);
+  };
+  const r = await runPage({ store: '', steps });
+  assert.match(drawn(r)[0], /^Local AI ready\.\nYour first question:/); assert.match(drawn(r).at(-1), /Four\.\n\nThat is all it takes/);
+  const saved = r.calls.filter((c) => c.method === 'setLocalStorage').map((c) => JSON.stringify(c.data)).join();
+  assert.match(saved, /asked/); assert.doesNotMatch(saved, /two plus two|Four/);
+  assert.equal(r.elements.say.textContent, 'Q: what is two plus two\n\nFour.', 'the tip is not read out');
+  assert.deepEqual(r.fetches.filter((f) => f.route === 'do/seen').map((f) => JSON.parse(f.body)), [{ glasses: 'glasses', asked: '' }, { glasses: 'glasses', asked: 'answered' }]);
+  const again = await runPage({ store: '{"asked":true,"tips":{}}', steps });
+  assert.equal(drawn(again)[0], 'Local AI ready.\nTap to talk.'); assert.match(drawn(again).at(-1), /Tip: hold the touchpad/);
 });

@@ -1,0 +1,89 @@
+# Lane "touch": the first hour and every day
+
+## For the README
+
+**The first question.** The first time the glasses open CanUEven, the display says how to ask a
+question: tap, say "Why is the sky blue?", tap again. This is shown until one question has been
+answered, and then not again. To show someone else, say "show me the first steps".
+
+**Hold to talk.** Besides tapping, you can hold the touchpad while you speak and let go to send.
+
+**What can you do?** Ask that (or "help", "what can I say?"), and the glasses list things to say
+that fit this computer's settings. Swipe to choose one, tap to try it, double tap to close. The
+list comes from CanUEven itself, not from the model, so it is there at once, also while the model
+is not ready. In Mandarin: 你能做什么.
+
+**Tips.** Under some of the first answers there is one tip. Each is shown twice at most, and not
+at all once you have used what it is about.
+
+**What do you know about me?** (or "what do you hold?", "are you recording?") The glasses say how
+many questions are in memory and when they are forgotten, where questions go, and what is saved.
+
+**Forget everything.** The conversation, a running timer and the list are gone at once, and the
+display says what went and what stays (apps you had built, things you asked to keep, LM Studio's own
+log files). "New conversation" forgets only the conversation.
+
+**Taking the glasses off** while they listen stops the recording. Nothing of it is sent.
+
+**First steps on Home.** Home on the computer shows how far the phone got: this computer is ready,
+the phone opened CanUEven, the glasses show it, the first question was answered. The step that is
+stuck says what to do, for example when the code was scanned with the phone's camera instead of the
+Even app, when an old code was scanned, or when the microphone is not allowed.
+
+In the table of touches, add: *Hold the touchpad* | Listens for as long as you hold it; letting go sends.
+
+## For the security notes
+
+- "Help", "what do you hold?" and "forget everything" are answered by CanUEven's own code. The words
+  are not sent to the model and are not added to the conversation.
+- "Forget everything" empties the conversation on the computer and the timer, list and quiz on the
+  phone's page. It deletes no files: what was kept on request and built apps are named, with the
+  place to delete them. It cannot reach LM Studio's log files or what a cloud service already got,
+  and says so.
+- The phone remembers which first steps and tips were shown (in the Even app's storage for this page,
+  and in the page's own). It holds yes/no and small numbers, never anything that was said.
+- The page tells the computer how far it got: whether it has the glasses, and whether the last spoken
+  question was answered, not heard, or failed. Only fixed words are accepted; it is held in memory and
+  shown only on the computer's own screen.
+- The computer notes the time when another device comes with a key that is not the bridge's, to say "an
+  old code" on Home. The key it came with is not kept or logged.
+- A recording is stopped and thrown away when the glasses report that they were taken off, put in the
+  case or lost. This depends on the glasses telling the phone; without it, the 30 second limit holds.
+
+## What was decided
+
+- "What can you do?" is what the glasses recommend, not "help": Whisper base wrote one short "Help" as
+  "Hell", "Hell" and "L" for three computer voices, and "hold" as "fold". "Hell" alone counts as "help"
+  when it was spoken.
+- "Forget everything" asks for no confirmation: someone who says it wants it gone now, and the words
+  must be the whole sentence. Files are never deleted by voice.
+- No tips while Work IQ is on: there the last line of an answer must say where it came from.
+- Tips only with glasses, only under spoken questions, and only where they fit without scrolling.
+- "How does this work?" is a call for help before the first question, and about the subject after it.
+- If the phone cannot remember that the guide was shown, it is not shown at all.
+- The steps on Home are about this run of CanUEven, so they start again after a restart.
+- A hold that lasts less than the microphone needs to start sends nothing and says how to do it.
+
+## For the other lanes
+
+- A feature can have `examples(ctx, zh)`: what "What can you do?" lists for it. Each must be a sentence
+  that works as it stands; a check asks every one of them.
+- A feature that keeps something can have `holds(ctx, zh)`: one line on what and where to delete it.
+- A tool on the glasses can have `holds()` and `forget()`, for "what do you hold?" and "forget everything".
+- Showing answers belongs to "answers": the tip is added in one place in `toggle()` in `app.html`,
+  `first.answered(text, { heard, zh })`; with pages it belongs on the last page or the dim bottom line.
+- `first.ready()` and `first.listening()` are the first screen and the listening screen.
+- `test/try-glasses.sh` has new steps: `hold <words>`, `press`, `release`.
+
+## What was tried, and what was not
+
+- Checks: `bridge/test/touch.test.mjs`, and nine more in `bridge/test/app.test.mjs`.
+- Even's simulator with a computer voice and a stand-in for the model: the guide, holding, help and
+  trying an example from it, what is held, forgetting, the first steps again.
+- Chromium: Home with every step stuck and done, wide and narrow; the phone's page with buttons.
+- Whisper base with three English computer voices, ten sentences each.
+- Not tried: real glasses. So nobody has seen whether a hold arrives as the SDK says, whether a tap comes
+  with letting go (it is ignored for 0.4 s), how soon taking them off is reported, and whether the Even app
+  keeps the page's storage between scans. The simulator cannot report "taken off": that was tried with a
+  stand-in for the Even app only.
+- Not tried: spoken Mandarin. The computer voice at hand is not understood by Whisper. Typed Mandarin was.

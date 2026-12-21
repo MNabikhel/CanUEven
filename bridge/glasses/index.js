@@ -14,6 +14,8 @@
 //                     anything the tool has switched on.
 //   note()            one line for the first screen about what runs on behind it, or ''
 //   tick()            called every second, open or not
+//   holds()           what it holds now, in a few words ("a list with 5 lines"), or ''; for "what do you hold?"
+//   forget()          let go of all of it: "forget everything"
 // and may use, from page:
 //   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
@@ -24,11 +26,14 @@
 //   hear(onSound) deaf()                 the microphone for as long as the tool is open: onSound gets
 //                     pieces of 16 kHz 16-bit mono sound; hear answers whether it is on. Closing the
 //                     tool or away() switches it off.
+//   holds() forget()                     what all the tools hold; have all of them forget it
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import touch from './touch.js';
 
-const TOOLS = [timer, list, quiz];
+export { makeFirst } from './touch.js';
+const TOOLS = [timer, list, quiz, touch];
 export const PASS = 'pass';
 
 /** The tools of one page.
@@ -58,6 +63,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
     ...more, now, leave, open: () => openUp(kind), isOpen: () => open === kind,
     redraw: () => { if (open === kind) show(); },
+    holds: () => Object.values(tools).map((t) => t.holds?.() ?? '').filter(Boolean),
+    forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
     takeOver(before = () => {}) {
       if (open !== kind && !free()) return false;
