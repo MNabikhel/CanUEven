@@ -123,6 +123,7 @@ export default {
         if (tool.do === 'gone') return tell(tool.text || words.gone);       // the computer was told by voice, and has forgotten it
         forgetThere();
         if (isOpen()) leave();
+        else takeOver(undefined, { bringBack: false });                     // an answer there may still say that a picture is in use
         return true;
       },
       screen() {

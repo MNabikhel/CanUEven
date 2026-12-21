@@ -183,6 +183,17 @@ const KEY = 'photo-key-0123456789abcdefghijklm', SECRET = 'ZEBRA-4471';
 const PICTURE = `data:image/jpeg;base64,/9j/${Buffer.from('a made-up picture '.repeat(20)).toString('base64').replace(/=+$/, '')}`;
 const VISION = { type: 'llm', key: 'sees', display_name: 'Sees 4B', size_bytes: 1e9, capabilities: { vision: true }, loaded_instances: [{ id: 'sees' }] };
 const lm = { requests: [], models: [VISION], pieces: [`Letter ${SECRET}\n`, 'Pay 86.40\n'], pause: 0, slow: 0, refuse: '' };
+test("the phone's button to forget the picture also takes 'a picture is in use' off the glasses", async () => {
+  const g = setUp();
+  await g.send();
+  g.tools.away(); g.drawn.push('Q: Can I park here?\n\n(A picture is in use. It can be misread.)');   // an answer is on the display
+  g.tools.take({ kind: 'photo', do: 'forget' });
+  assert.match(g.screen, /forgotten/i);
+  assert.equal(did(g, 'photo-done'), 1);
+  g.tools.tap();
+  assert.equal(g.tools.open, '', 'one tap and it is gone');
+});
+
 const fake = http.createServer((req, res) => {
   const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', async () => {
     const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
