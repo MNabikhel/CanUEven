@@ -1117,8 +1117,10 @@ Checked only with stand-ins:
   answers any more. Home now says so within a few seconds, and one more check covers it.
 - **Settings that keep up (Dec 21).** When two Settings windows save at once, the one
   whose change was not saved used to ask for a reload. It now waits for the other save
-  and shows the settings as they are by itself. Tried in a real browser with two windows,
-  and one more check covers it: 442.
+  and shows the settings as they are by itself. And what you change after pressing Save,
+  while a slow save is still being checked, now stays on the page, which says that it is
+  not saved yet; before, it was wiped. Both were tried in a real browser with two
+  windows, and one more check covers them: 442.
 
 Not tested, because it needs things that weren't available:
 
