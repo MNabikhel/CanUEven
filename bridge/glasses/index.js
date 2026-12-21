@@ -13,11 +13,12 @@
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
 //   note()            one line for the first screen about what runs on behind it, or ''
+//   holds()           true while nothing may take over from this tool (a timer that rings)
 //   tick()            called every second, open or not
 // and may use, from page:
 //   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
-//                     microphone or a question). Answers whether it did; before() runs just before drawing.
+//                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
 //                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name) post(name, body)           the feature's own address on the computer ("do/name")
@@ -64,6 +65,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && !free()) return false;
+      if (open !== kind && tools[open]?.holds?.()) return null;
       if (open !== kind) covered = open ? { which: open } : bringBack ? { text: current() } : null;
       before();
       return openUp(kind);

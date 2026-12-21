@@ -10,17 +10,17 @@ const CHECK_MS = 30000;                    // how often the page asks whether th
 const WORDS = {
   en: {
     sending: 'Sending the picture...', got: 'Got it. Tap and ask.', reading: 'Or wait: reading it for you...', keys: 'Tap: ask   Double tap: forget it',
-    back: 'Tap: go back', gotPhone: 'The picture is ready. Ask about it as often as you like.', gone: 'The picture is forgotten.',
+    back: 'Tap: go back', still: 'A picture you sent before is still in use. Your questions are about it.', gotPhone: 'The picture is ready. Ask about it as often as you like.', gone: 'The picture is forgotten.',
     cannotOpen: 'This picture could not be opened. Take it again, or choose another one.',
   },
   zh: {
     sending: '正在发送图片……', got: '收到了。点一下提问。', reading: '或者等一下：正在看图……', keys: '点一下：提问   点两下：忘掉它',
-    back: '点一下：返回', gotPhone: '图片准备好了。可以一直问关于它的问题。', gone: '图片已忘掉。',
+    back: '点一下：返回', still: '之前发送的图片还在使用，您的问题会针对它。', gotPhone: '图片准备好了。可以一直问关于它的问题。', gone: '图片已忘掉。',
     cannotOpen: '打不开这张图片。请再拍一次，或选另一张。',
   },
   'zh-Hant': {
     sending: '正在傳送圖片……', got: '收到了。點一下提問。', reading: '或者等一下：正在看圖……', keys: '點一下：提問   點兩下：忘掉它',
-    back: '點一下：返回', gotPhone: '圖片準備好了。可以一直問關於它的問題。', gone: '圖片已忘掉。',
+    back: '點一下：返回', still: '之前傳送的圖片還在使用，您的問題會針對它。', gotPhone: '圖片準備好了。可以一直問關於它的問題。', gone: '圖片已忘掉。',
     cannotOpen: '打不開這張圖片。請再拍一次，或選另一張。',
   },
 };
@@ -60,19 +60,21 @@ export default {
   kind: 'photo',
   create({ now, get, post, tell, leave, isOpen, takeOver, photo = () => {}, shrink = shrinkPicture }) {
     let state = '', pages = [], page = 0, problem = '', lang = phoneLanguage();
-    let held = 0, checkedAt = 0;           // the number of the picture on the computer, or 0
+    let held = 0, checkedAt = 0, shown = '';   // the number of the picture on the computer, or 0; the picture as the phone shows it
+    let sending = false, waiting = false;  // a picture is on its way; it waits until a ringing timer is stopped
     let turn = 0, seen = false;            // which sending this is; whether this one has been on the display
     const w = () => inLanguage(WORDS, lang);
     const forgetThere = (id) => post('photo-done', id ? { id } : {}).catch(() => {});
     /** Show this state. Once the wearer has gone on to something else, it is not put in their way again. */
-    const show = (what) => { state = what; page = 0; if (isOpen() || !seen) seen = takeOver(undefined, { bringBack: false }) || seen; };
+    const show = (what) => { state = what; page = 0; if (isOpen() || !seen) appear(); };
+    const appear = () => { const did = takeOver(undefined, { bringBack: false }); waiting = did === null; seen = did || seen; };
     /** The same, only where this tool is on the display already (or is covered by a timer that rings). */
     const settle = (what) => { if (isOpen()) show(what); else { state = what; page = 0; } };
-    const drop = () => { turn++; held = 0; state = ''; };
+    const drop = () => { turn++; held = 0; shown = ''; state = ''; sending = waiting = false; };
 
     async function send(file) {
       const mine = ++turn, current = () => mine === turn;
-      seen = false; lang = phoneLanguage();
+      seen = false; sending = true; lang = phoneLanguage();
       photo({ note: w().sending, busy: true });
       show('sending');
       try {
@@ -84,14 +86,14 @@ export default {
         if (!current()) return;
         const { id } = await post('photo', { picture, lang });
         if (!current()) { forgetThere(id); return; }                       // called off while it was on its way
-        held = id; checkedAt = now();
+        held = id; checkedAt = now(); sending = false; shown = picture;
         photo({ note: w().gotPhone, url: picture });
         show('ready');
         const { lines = [], check = '', mark = '', why = '', gone = false } = await get(`photo-read?id=${id}&lang=${encodeURIComponent(lang)}`);
         if (!current()) return;
         if (why) {
           problem = why;
-          if (gone) { held = 0; photo({ note: why }); }
+          if (gone) { held = 0; shown = ''; photo({ note: why }); }
           settle('problem');
           return;
         }
@@ -101,8 +103,9 @@ export default {
       } catch (e) {
         if (!current()) return;
         problem = e.message;
-        if (held) { settle('problem'); return; }                           // only the first look failed: questions can still be asked
-        photo({ note: problem });
+        if (!sending) { settle('problem'); return; }                       // only the first look failed: questions can still be asked
+        sending = false;
+        photo({ note: problem, url: shown, held: Boolean(held) });         // the picture before it, if any, is still the one in use
         show('problem');
       }
     }
@@ -111,6 +114,7 @@ export default {
         if (tool.do === 'send') { send(tool.file); return true; }
         if (tool.do === 'check') {                                         // when the page opens: say now if no picture can be read
           get(`photo-ready?lang=${encodeURIComponent(lang)}`).then(({ why }) => { if (why && !turn) photo({ note: why }); }).catch(() => {});
+          get('photo').then(({ id }) => { if (id && !turn) { held = id; checkedAt = now(); photo({ note: w().still, held: true }); } }).catch(() => {});   // the page was opened again
           return true;
         }
         const words = inLanguage(WORDS, tool.lang ?? lang);
@@ -138,14 +142,16 @@ export default {
       down() { if (state === 'read') page = Math.min(pages.length - 1, page + 1); },
       /** A double tap: done with this picture. */
       close() {
-        if (state === 'problem') return;
+        if (state === 'problem' && !held) return;
         const id = held;
         drop(); photo({ note: w().gone });
         if (id) forgetThere(id);
       },
+      away() { waiting = false; },
       /** The computer forgets the picture with the conversation: then the phone does not show it any longer. */
       tick() {
-        if (!held || now() - checkedAt < CHECK_MS) return;
+        if (waiting) appear();
+        if (!held || sending || now() - checkedAt < CHECK_MS) return;
         checkedAt = now();
         const mine = turn;
         get('photo').then(({ id }) => {

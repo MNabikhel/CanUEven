@@ -22,13 +22,13 @@ test('taking, looking at and forgetting a picture are recognised as whole senten
     ['Forget the picture.', 'done'], ["I'm done with this photo", 'done'], ['please close the picture', 'done'], ['delete that image now', 'done'],
     ['忘掉这张图片。', 'done'], ['把照片删掉吧', 'done'], ['關掉圖片', 'done'],
     ['Take a picture.', 'take'], ['Can you take a photo of this?', 'take'], ['take another picture please', 'take'], ['拍一张照片', 'take'], ['再拍一張照片', 'take'],
-    ['What does this say?', 'look'], ['Look at this.', 'look'], ['what does this sign say', 'look'], ['Read this letter to me', 'look'], ['Translate this menu into English', 'look'],
+    ['What does this say?', 'look'], ['Look at this.', 'look'], ['what does this sign say', 'look'], ['Read this menu to me', 'look'], ['Translate this menu into English', 'look'],
     ['What am I looking at?', 'look'], ['看看这个', 'look'], ['这上面写了什么？', 'look'], ['這上面寫了什麼', 'look'],
   ]) assert.equal(photoRequest(said), want, said);
 });
 test('a question that only mentions a picture stays a question', () => {
   for (const said of ['Who took the first picture of the moon?', 'How do I delete a photo on my phone?', 'What is the picture of Dorian Gray about?', 'How do I take a picture of the stars?',
-    'take a picture book to school', 'What does this mean?', 'Translate this', 'Explain that again', 'What is this?', 'What does it say about the weather?', 'What does this say about our society?', 'Is it rude to take a photo of someone?',
+    'take a picture book to school', 'What does this mean?', 'Translate this', 'Explain that again', 'What is this?', 'What does it say about the weather?', 'Explain this recipe to me', 'Summarize this book', 'Read this to me', 'What does this book say?', 'Translate this letter into French', 'What does this say about our society?', 'Is it rude to take a photo of someone?',
     'forget it', 'close the door', 'Read me a poem', 'Look at this from another angle, is tax fair?', 'I want to forget the picture I saw yesterday, how?', '怎么删除手机里的照片？', '第一张照片是谁拍的？', '这是什么意思？', '不要忘记买牛奶', '拍照片用什么相机好？', '', '  ']) assert.equal(photoRequest(said), '', said);
 });
 test('the examples it offers for Help are sentences it understands', () => {
@@ -134,6 +134,26 @@ test('glasses: when the computer has forgotten the picture, the phone stops show
   id = 0; k.t += 31_000; k.tools.tick(); await settled();
   assert.equal(k.phone.at(-1).url, undefined); assert.equal(k.tools.open, '');
 });
+test('glasses: a second picture that fails leaves the first one in use, and the button works again', async () => {
+  let n = 0; const g = setUp({ shrink: async () => { if (n++) throw new Error('x'); return 'data:image/jpeg;base64,/9j/ONE'; } });
+  await g.send(); await g.send();
+  assert.match(g.screen, /could not be opened/); assert.match(g.phone.at(-1).url, /ONE/); assert.equal(g.phone.at(-1).busy, undefined);
+});
+test('glasses: a ringing timer is not covered; the picture shows once it is stopped', async () => {
+  const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 5, lang: 'en' }); g.t += 6000; g.tools.tick(); assert.match(g.screen, /Time's up/);
+  await g.send(); assert.match(g.screen, /Time's up/); g.tools.tap(); g.tools.tick(); assert.match(g.screen, /Got it/);
+});
+test('glasses: the look whether a picture is still held does not call off a new one on its way', async () => {
+  const slow = later(); let n = 0;
+  const g = setUp({ answers: { get photo() { return { id: 0 }; } }, shrink: async () => { if (n++) await slow.p; return 'data:image/jpeg;base64,/9j/A'; } });
+  g.tools.take({ kind: 'photo', do: 'send', file: {} }); await settled(); g.tools.take({ kind: 'photo', do: 'send', file: {} }); await settled();
+  g.t += 31_000; g.tools.tick(); await settled(); assert.match(g.phone.at(-1).note, /Sending/); assert.match(g.screen, /Sending/); slow.go();
+});
+test('glasses: a page that is opened again says that a picture is in use, with the button to forget it', async () => {
+  const g = setUp(); g.tools.take({ kind: 'photo', do: 'check' }); await settled();
+  assert.match(g.phone.at(-1).note, /still in use/); assert.equal(g.phone.at(-1).held, true); assert.deepEqual(g.drawn, []);
+  const none = setUp({ answers: { photo: { id: 0 } } }); none.tools.take({ kind: 'photo', do: 'check' }); await settled(); assert.deepEqual(none.phone, []);
+});
 test('glasses: every screen fits, in each language, with the longest lines the computer sends', async () => {
   const zh = '很长的一行字，一直写下去，写到电脑把它截断为止，所以这里已经很长很长了，还要再长一点点才行，这样才够长';
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const text of ['x'.repeat(160), 'many words in a long line '.repeat(6).trim(), zh]) {
@@ -152,26 +172,27 @@ test('glasses: every screen fits, in each language, with the longest lines the c
 const KEY = 'photo-key-0123456789abcdefghijklm', SECRET = 'ZEBRA-4471';
 const PICTURE = `data:image/jpeg;base64,/9j/${Buffer.from('a made-up picture '.repeat(20)).toString('base64').replace(/=+$/, '')}`;
 const VISION = { type: 'llm', key: 'sees', display_name: 'Sees 4B', size_bytes: 1e9, capabilities: { vision: true }, loaded_instances: [{ id: 'sees' }] };
-const lm = { requests: [], models: [VISION], pieces: [`Letter ${SECRET}\n`, 'Pay 86.40\n'], pause: 0, refuse: '' };
+const lm = { requests: [], models: [VISION], pieces: [`Letter ${SECRET}\n`, 'Pay 86.40\n'], pause: 0, slow: 0, refuse: '' };
 const fake = http.createServer((req, res) => {
   const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', async () => {
     const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.url === '/api/v1/models') return out(200, { models: lm.models });
     if (req.url !== '/v1/chat/completions') return out(404, {});
     lm.requests.push(JSON.parse(Buffer.concat(parts)));
+    await new Promise((r) => setTimeout(r, lm.slow));
     if (lm.refuse) return out(400, { error: { message: lm.refuse } });
     if (!lm.requests.at(-1).stream) return out(200, { choices: [{ message: { role: 'assistant', content: lm.pieces.join('') } }] });
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     for (const p of lm.pieces) { if (res.destroyed) return; res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`); await new Promise((r) => setTimeout(r, lm.pause)); }
-    res.end('data: [DONE]\n\n');
+    res.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: lm.finish ?? 'stop' }] })}\n\ndata: [DONE]\n\n`);
   });
 });
 let dir; const bridges = [];
 const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
-async function startBridge(name, more = {}) {
+async function startBridge(name, more = {}, node = '') {
   const probe = net.createServer(), port = await listen(probe); await new Promise((r) => probe.close(r));
   const home = path.join(dir, name); fs.mkdirSync(home);
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({
+  const child = spawn(process.execPath, [...(node ? ['--import', node] : []), fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({
     SETTINGS_FILE: path.join(home, 'none.env'), DATA_DIR: home, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_CMD: 'no-such-program', ...more }) });
   const b = { child, home, log: '' };
   child.stdout.on('data', (d) => { b.log += d; }); child.stderr.on('data', (d) => { b.log += d; });
@@ -180,17 +201,19 @@ async function startBridge(name, more = {}) {
     const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
     return { status: r.status, text: await r.clone().text(), json: await r.json().catch(() => null) };
   };
+  b.url = (route) => `http://127.0.0.1:${port}/k/${KEY}/${route}`;
   b.ask = async (text) => (await b.call('POST', 'ask-text', { text })).json;
   b.send = async (lang = 'en') => (await b.call('POST', 'do/photo', { picture: PICTURE, lang })).json;
   for (let i = 0; i < 150 && !b.log.includes('Privacy:'); i++) await new Promise((r) => setTimeout(r, 100));
   assert.match(b.log, /Privacy:/, b.log);
   return b;
 }
-let b, cloud, brief;
+let b, cloud, brief, sleeper;
 before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-photo-'));
   await listen(fake);
-  [b, cloud, brief] = await Promise.all([startBridge('local'), startBridge('cloud', { PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1` }), startBridge('brief', { FORGET_AFTER_MIN: '0' })]);
+  const clock = `import fs from 'node:fs'; const now = Date.now; Date.now = () => now() + (fs.existsSync(${JSON.stringify(path.join(dir, 'slept'))}) ? 3600000 : 0);`;
+  [b, cloud, brief, sleeper] = await Promise.all([startBridge('local'), startBridge('cloud', { PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1` }), startBridge('brief', { FORGET_AFTER_MIN: '0' }), startBridge('sleeper', {}, `data:text/javascript,${encodeURIComponent(clock)}`)]);
 });
 after(() => { for (const x of bridges) x.child.kill(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 const pictures = (r) => r.messages.flatMap((m) => (Array.isArray(m.content) ? m.content.filter((p) => p.type === 'image_url').map((p) => [m.role, p.image_url.url]) : []));
@@ -202,7 +225,7 @@ test('bridge: the picture goes with every question until it is forgotten, and ot
   const look = (await b.call('GET', `do/photo-read?id=${id}&lang=en`)).json;
   assert.deepEqual(look.lines, [`Letter ${SECRET}`, 'Pay 86.40']); assert.match(look.check, /misread/);
   lm.pieces = ['By 28 March.'];
-  assert.equal((await b.ask('When must I pay?')).reply, 'By 28 March.');
+  assert.match((await b.ask('When must I pay?')).reply, /^By 28 March\./);
   assert.equal((await b.ask('set a timer for five minutes')).tool.kind, 'timer');
   await b.ask('And how much?');
   assert.equal(lm.requests.length, 3);
@@ -220,7 +243,7 @@ test('bridge: a question asked during the first look ends it and is answered', a
   const look = b.call('GET', `do/photo-read?id=${id}`); await new Promise((r) => setTimeout(r, 200));
   lm.pieces = ['A letter.'];                                               // for the question; the look goes on with its own
   const t0 = Date.now(), asked = b.ask('What is it?');
-  assert.equal((await asked).reply, 'A letter.'); assert.ok(Date.now() - t0 < 3000); assert.deepEqual((await look).json.lines, []);
+  assert.match((await asked).reply, /^A letter\./); assert.ok(Date.now() - t0 < 3000); assert.deepEqual((await look).json.lines, []);
   lm.pause = 0;
 });
 test('bridge: Reset forgets the picture, also when an answer about it is on its way', async () => {
@@ -232,12 +255,36 @@ test('bridge: Reset forgets the picture, also when an answer about it is on its 
   await b.ask('what is two plus two');
   assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /What is it|slow answer|image_url/);
 });
-test('bridge: an answer about allergies or medicine says to check it, others do not', async () => {
-  await b.send(); lm.pieces = ['Trout and noodles contain nuts.'];
-  assert.match((await b.ask('What can I eat?')).reply, /nuts\.\n\(Can be misread/);
-  assert.match((await b.ask('我对花生过敏，能吃什么？')).reply, /请自己核对/);
-  lm.pieces = ['Monday.']; assert.equal((await b.ask('Which day?')).reply, 'Monday.');
+test('bridge: every answer says that it is from the picture and can be misread; one that is cut off shows it', async () => {
+  await b.send(); lm.pieces = ['Every 6 hours.'];
+  assert.equal((await b.ask('How often can I take this?')).reply, 'Every 6 hours.\n(From the picture. It can be misread.)');
+  assert.match((await b.ask('我能吃什么？')).reply, /可能看错/);
+  lm.finish = 'length'; lm.pieces = ['Take one, but never more than'];
+  assert.match((await b.ask('How many?')).reply, /never more than\.\.\.\n/); lm.finish = undefined;
   await b.ask('forget the picture');
+});
+test('bridge: what was forgotten while it waited for its turn is not sent any more', async () => {
+  Object.assign(lm, { slow: 400, pieces: ['Four.'] }); lm.requests.length = 0;
+  const first = b.ask('what is two plus two'); await new Promise((r) => setTimeout(r, 100));
+  const { id } = await b.send(), look = b.call('GET', `do/photo-read?id=${id}`), asked = b.ask('What is it?');
+  await new Promise((r) => setTimeout(r, 100)); await b.call('POST', 'reset', {});
+  await first; assert.deepEqual((await look).json.lines, []); assert.match((await asked).reply, /forgotten/); lm.slow = 0;
+  assert.equal(lm.requests.length, 1, 'only the first question');
+});
+test('bridge: a picture does not outlive the idle time when the computer slept through it', async () => {
+  lm.pieces = ['A letter.']; await sleeper.send(); await sleeper.ask('What is it?');
+  fs.writeFileSync(path.join(dir, 'slept'), '');                            // the clock is an hour on, and no timer has run
+  await sleeper.ask('what is two plus two');
+  assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /image_url|What is it/); assert.equal((await sleeper.call('GET', 'do/photo')).json.id, 0);
+});
+test('bridge: with Work IQ on, what was read in a picture stays out of the conversation', async () => {
+  const kept = [], never = new AbortController().signal;
+  const ctx = { text: 'What is it?', cfg: { workIq: {}, llmUrl: 'http://127.0.0.1:1/v1', provider: { cloud: false, sees: async () => ({ can: true }) } }, cancel: never, mark: '(not from Work IQ)',
+    talk: () => [], stay() {}, script: async (t) => t, keepInTalk: (q) => kept.push(q), write: async () => `Letter ${SECRET}` };
+  const { id } = await photo.phone['POST photo'](ctx, { body: { picture: PICTURE } });
+  await photo.phone['GET photo-read'](ctx, { query: new URLSearchParams({ id }) });
+  assert.match((await photo.run(photo.match(ctx.text), ctx)).reply, /misread\.\)\n\(not from Work IQ\)$/);
+  assert.deepEqual(kept, []); photo.forget();
 });
 test('bridge: a model that cannot see is named before anything is sent, with one that can', async () => {
   const blind = { type: 'llm', key: 'blind', display_name: 'Blind 1B', capabilities: { vision: false }, loaded_instances: [{ id: 'blind' }] };
@@ -251,6 +298,10 @@ test('bridge: a model that cannot see is named before anything is sent, with one
   lm.models = [{ ...blind, capabilities: undefined }]; lm.refuse = `Model does not support images ${SECRET}`;
   const { id } = await b.send(); const r = (await b.call('GET', `do/photo-read?id=${id}`)).json;
   assert.match(r.why, /marked Vision/); assert.equal(r.gone, true);
+  // other trouble keeps its own words, and the picture stays
+  lm.models = [VISION]; lm.refuse = 'the image and text need 5000 tokens, more than the context length of 4096, which is not enough';
+  const kept = await b.send(); assert.match((await b.call('GET', `do/photo-read?id=${kept.id}`)).json.why, /5000 tokens/); assert.equal((await b.call('GET', 'do/photo')).json.id, kept.id);
+  await b.call('POST', 'do/photo-done', {});
   Object.assign(lm, { models: [VISION], refuse: '', pieces: ['Four.'] });
   assert.equal((await b.ask('two plus two')).reply, 'Four.');
   assert.match((await b.ask('What does this say?')).reply, /Take or choose a picture/);
@@ -262,16 +313,19 @@ test('bridge: with a cloud service chosen no picture is held or sent', async () 
   assert.equal(lm.requests.length, 0);
 });
 test('bridge: where conversations are not kept, a picture still waits for its questions', async () => {
-  lm.pieces = ['A letter.']; await brief.send(); await new Promise((r) => setTimeout(r, 50));
+  Object.assign(lm, { slow: 200, pieces: ['A letter.'] });
+  const before = brief.ask('what is two plus two'); await new Promise((r) => setTimeout(r, 80));
+  await brief.send(); await before; lm.slow = 0; await new Promise((r) => setTimeout(r, 50));
   await brief.ask('What is it?'); await brief.ask('Who sent it?');
   assert.equal(pictures(lm.requests.at(-1)).length, 1);
 });
 test('bridge: only a JPEG is taken, and an old number ends nothing', async () => {
+  const raw = await fetch(b.url('do/photo'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: SECRET }); assert.equal(raw.status, 400);   // and its words are not in the log, below
   for (const picture of ['', 'hello', 'data:text/html;base64,/9j/AAAA', 'data:image/svg+xml;base64,PHN2Zz4=', `${PICTURE}"><b>`, 5]) assert.match((await b.call('POST', 'do/photo', { picture })).json.error, /could not be used/);
   const one = await b.send(), two = await b.send(); assert.ok(two.id > one.id);
   await b.call('POST', 'do/photo-done', { id: one.id }); assert.equal((await b.call('GET', 'do/photo')).json.id, two.id);
 });
 test('bridge: nothing of a picture, or of what was read in it, is in the log or on disk', () => {
   const files = fs.readdirSync(b.home, { recursive: true }).map((f) => path.join(b.home, f)).filter((f) => fs.statSync(f).isFile());
-  for (const text of [b.log, ...files.map((f) => fs.readFileSync(f, 'utf8'))]) assert.doesNotMatch(text, new RegExp(`${SECRET}|/9j/|made-up picture`));
+  for (const text of [b.log, ...files.map((f) => fs.readFileSync(f, 'utf8'))]) assert.doesNotMatch(text, new RegExp(`${SECRET}|${SECRET.slice(0, 5)}|/9j/|made-up picture`));
 });

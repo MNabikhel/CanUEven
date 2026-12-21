@@ -423,7 +423,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   async function sees() {
     const { native, picked } = await chosen();
     const llms = (native?.models ?? []).filter((m) => m.type === 'llm'), key = modelFacts(native, picked.id)?.key;
-    const mine = llms.find((m) => m.key === key), can = mine?.capabilities?.vision ?? null;
+    const mine = llms.find((m) => m.key === (key ?? picked.id.replace(/@[^@]*$/, ''))), can = mine?.capabilities?.vision ?? null;
     const other = can === false ? llms.find((m) => m.capabilities?.vision && fitsMemory(m.size_bytes, memory)) : null;
     return { can, model: mine?.display_name || picked.id, other: other ? other.display_name || other.key : '' };
   }

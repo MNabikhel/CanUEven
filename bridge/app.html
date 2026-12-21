@@ -279,10 +279,10 @@ const tools = makeTools({
   free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
   get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
   ask: (text) => askText(text), hear, deaf,
-  photo: ({ note = '', url = '', busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
+  photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
     $('photo-note').textContent = note; markChinese($('photo-note'), note); $('photo-note').hidden = !note;
-    $('photo-small').src = url || 'data:,'; $('photo-small').hidden = $('photo-done').hidden = !url;
-    $('photo-take').disabled = sending; $('photo-take').textContent = url ? 'Another picture' : 'Take or choose a picture';
+    $('photo-small').src = url || 'data:,'; $('photo-small').hidden = !url; $('photo-done').hidden = !held;
+    $('photo-take').disabled = sending; $('photo-take').textContent = held ? 'Another picture' : 'Take or choose a picture';
   },
 });
 $('photo-take').onclick = () => $('photo').click();

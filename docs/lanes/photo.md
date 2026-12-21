@@ -25,10 +25,13 @@ is showing, say "forget the picture", or press **Forget this picture** on the ph
 - The picture travels from the phone to the computer like a question: with the bridge key, and
   encrypted only on the "from anywhere" route. While Work IQ is on, it is refused on plain Wi-Fi.
 - One picture at a time, in the computer's memory only. It is never written to disk or to the log.
-  It goes with the conversation: after 10 idle minutes, on Reset, when another model or service is
+  It goes with the conversation: after 10 idle minutes (a computer that slept counts them too), on Reset, when another model or service is
   chosen, when CanUEven closes, or when the wearer is done with it. (Where conversations are set
   not to be kept, it waits two minutes for a question.) What was *said* about it stays part of the
-  conversation until that is forgotten.
+  conversation until that is forgotten; while Work IQ is on, it is not even put into the conversation, so
+  that nothing read in a picture goes along with a question to Work IQ.
+- A question that is still waiting for the model when the picture is forgotten is called off, so the
+  picture is not sent after all.
 - With a cloud service chosen, or a model server on the internet, no picture is taken: the phone asks
   before it sends, the computer refuses, and the part that asks the model refuses once more.
 - LM Studio is a separate program and keeps logs of its own. Whether pictures end up in them was not
@@ -39,12 +42,25 @@ is showing, say "forget the picture", or press **Forget this picture** on the ph
 - While a picture is held, every question that no other tool wants goes with it. `last: true` in
   features/index.mjs keeps this feature behind the others, wherever its line stands.
 - The first look starts by itself, and a question asked meanwhile ends it.
-- The reminder that the model can misread is added by code: always under the first look, and under
-  answers about allergies and medicine.
+- The reminder that the model can misread is added by code: under the first look and under every
+  answer. Picking out only the questions about medicine and allergies missed some of them.
 - With Work IQ on, a question about a held picture is not looked up in Work IQ, and is marked so.
-- Shared code: `forget()`, `last`, `ctx.stay`, `write({ picture, show })` and a hang-up signal for
+- A ringing timer is not covered by a picture; the picture shows once the timer is stopped.
+- Without a picture, only sentences that plainly mean one ("What does this letter say?") get the hint to
+  send one. Others go to the model as always.
+- Shared code: `forget()`, `last`, `says`, `ctx.stay`, `write({ picture, show, unless })` and a hang-up signal for
   "do/" addresses (features/index.mjs, server.mjs); `sees()` (providers.mjs); `takeOver`'s
-  `bringBack` and `PASS` moved to text.js (glasses/); a `picture` step in test/try-glasses.sh.
+  `bringBack` and `PASS` moved to text.js (glasses/); `holds()` of a glasses tool (timer.js); a `picture` step in
+  test/try-glasses.sh. In server.mjs the idle time is now also checked by the clock when a question comes,
+  an answer cut off by its length ends in "...", and a request that is not valid JSON gets a plain
+  answer and leaves none of its content in the log.
+
+## Known limits
+
+- A question asked with the phone's own button during the short moment a picture is on its way is
+  answered without it.
+- A picture sent while an answer is being written does not cover that answer. The phone says that it is ready.
+- If the phone goes away right after sending, the picture stays until the idle time is over.
 
 ## What was tried, and what was not
 

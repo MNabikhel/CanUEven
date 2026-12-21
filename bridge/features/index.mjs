@@ -23,7 +23,8 @@
 //   write({ system, want, enough, most, history })  asks the model, in turn with other questions;
 //                     answers its text. enough(sofar): true stops it early, a small model rambles on.
 //                     picture: a data: address that goes with the first message, never to a cloud
-//                     service. show: true lets the phone show the answer while it is written
+//                     service. show: true lets the phone show the answer while it is written.
+//                     unless: an AbortSignal that calls it off, also while it waits for its turn
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a)  makes a question and its answer part of the conversation

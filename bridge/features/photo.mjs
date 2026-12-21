@@ -20,7 +20,7 @@ const WORDS = {
     odd: 'That picture could not be used. Take it again.', gone: 'The conversation ended while the picture was on its way. Send it again.',
     take: 'The glasses have no camera. On the phone, press "Take or choose a picture". Then tap and ask.',
     done: 'The picture is forgotten.', noPicture: 'There is no picture to forget.', empty: '(The model gave no answer about the picture. Ask again.)',
-    what: 'What is in this picture?', check: '(Can be misread. Check what matters.)',
+    what: 'What is in this picture?', check: '(Can be misread. Check what matters.)', from: '(From the picture. It can be misread.)',
   },
   zh: {
     cloud: '图片只由您自己电脑上的模型来看，而现在选用的是云服务，所以图片不会发送。要使用图片，请在电脑上的设置里选择 LM Studio。',
@@ -30,7 +30,7 @@ const WORDS = {
     odd: '这张图片用不了，请再拍一次。', gone: '图片还在发送时，对话已经结束。请再发一次。',
     take: '眼镜没有摄像头。请在手机上按“拍照或选择图片”，然后点一下提问。',
     done: '图片已忘掉。', noPicture: '现在没有图片。', empty: '（模型没有回答关于图片的问题，请再问一次。）',
-    what: '这张图片里有什么？', check: '（可能看错，重要的请自己核对。）',
+    what: '这张图片里有什么？', check: '（可能看错，重要的请自己核对。）', from: '（根据图片回答，可能看错。）',
   },
 };
 const words = (zh) => (zh ? WORDS.zh : WORDS.en);
@@ -44,17 +44,14 @@ export const PHOTO_RULES = 'You answer on smart glasses with a small display. Th
 const LOOK = (zh) => 'What is this, and what in it matters to me? Reply with 2 to 6 short lines and nothing else. First line: what it is and who it is from, in at most 8 words. '
   + `Then one line for each thing that matters, the most important first: warnings, what to do and by when, amounts, dates. ${zh ? '请用中文回答。' : 'Use English.'}`;
 const MOST_LINES = 12;
-// A small model misreads now and then, and says it as surely as the rest. Where that could hurt
-// someone, the answer says so; these words are ours, not left to the model.
-const CAREFUL = /\b(?:allerg\w*|intoleran\w*|gluten|lactose|peanuts?|nuts?|medicines?|medication|drugs?|dos(?:e|es|age)|tablets?|pills?|capsules?|syrup|safe to|pregnan\w*|\d+\s*(?:mg|ml|mcg))\b|过敏|過敏|药|藥|剂量|劑量|毫升|毫克|孕妇|孕婦/i;
 
 // ---- what was asked ---------------------------------------------------------------------
 const PICTURE = '(?:picture|photo|photograph|image)';
-const THING = `(?:${PICTURE}|letter|menu|sign|label|page|bill|receipt|poster|notice|form|screen|box|bottle|book|card|ticket|map|recipe|leaflet)`;
+const SEEN = `(?:${PICTURE}|menu|sign|label|receipt|poster|notice|ticket)`;     // "this letter", "this recipe" can be one the model has just written
 const DONE = new RegExp(`^(?:(?:please|ok|okay|i'?m|i am|can you|you can)[\\s,]+)*(?:(?:close|forget|remove|delete|clear|discard|throw away|get rid of)(?: about)? (?:the|this|that|my) ${PICTURE}|(?:done|finished) with (?:the|this|that|my) ${PICTURE})(?:[\\s,]+(?:now|please))*$`, 'i');
 const TAKE = new RegExp(`^(?:(?:please|ok|okay|hey|can you|could you|i want to|let me)[\\s,]+)*take (?:a|another|a new) ${PICTURE}(?: of (?:this|that|it))?(?:[\\s,]+please)?$`, 'i');
 const LOOK_AT = new RegExp('^(?:(?:please|ok|okay|hey|can you|could you)[\\s,]+)*(?:'
-  + `(?:look at|read) this(?: ${THING})?(?: (?:for|to) me)?|(?:translate|explain|summari[sz]e) this ${THING}(?: (?:for|to) me| (?:in)?to [a-z]+)?|what does this(?: ${THING})? say|what am i looking at|what do you see)(?:[\\s,]+please)?$`, 'i');
+  + `look at this(?: (?:${SEEN}|letter|bill))?|(?:read|translate) this ${SEEN}(?: (?:for|to) me| (?:in)?to [a-z]+)?|what does this(?: ${SEEN})? say|what am i looking at|what do you see)(?:[\\s,]+please)?$`, 'i');
 const ZH_PICTURE = '(?:图片|圖片|照片|相片|图|圖)', ZH_WHICH = '(?:这张|這張|那张|那張|这个|這個|刚才的|剛才的)?';
 const ZH_DONE = new RegExp(`^(?:请|請|帮我|幫我)*(?:(?:忘掉|忘记|忘記|关掉|關掉|关闭|關閉|删除|刪除|删掉|刪掉|清除|不要)${ZH_WHICH}${ZH_PICTURE}|把${ZH_WHICH}${ZH_PICTURE}(?:忘掉|忘了|关掉|關掉|关闭|關閉|删除|刪除|删掉|刪掉|删了|刪了))(?:了|吧)?$`, 'u');
 const ZH_TAKE = /^(?:请|請|帮我|幫我|我要|我想)*(?:再)?拍(?:一)?[张張个個]?(?:新的?)?(?:照片|相片|照)$/u;
@@ -78,9 +75,9 @@ export function readLook(reply) {
 }
 
 // ---- the picture -------------------------------------------------------------------------
-let held = null;                           // { id, picture (a data: address), turns: [{ q, a }], asked }
+let held = null;                           // { id, picture (a data: address), turns: [{ q, a }], gone, asked: AbortControllers }
 let made = 0, forgotten = 0;
-function forget() { held = null; forgotten++; }
+function forget() { held?.gone.abort(); held = null; forgotten++; }     // a request that has it, or waits to send it, is called off
 
 /** Which language to look in when nothing was asked: that of the last question, else the phone's. */
 function chineseFor(ctx, phone) {
@@ -98,13 +95,17 @@ async function whyNot(ctx, zh) {
   return can !== false ? '' : other ? t.other(model, other) : t.none(model, suggestModel().name);
 }
 
-/** The model server's own words for "no pictures" become ours. The picture goes: kept, it would fail every question after it. */
-const CANNOT_SEE = /\b(?:images?|vision|multi-?modal|mmproj)\b/i;
-function explain(e, zh) {
-  if (!CANNOT_SEE.test(e.message)) return e;
-  forget();
+/** The model server's own words for "no pictures" become ours, and the picture goes: kept, it would
+ *  fail every question after it. Any other trouble (no room, a model that is gone) keeps its own words. */
+const CANNOT_SEE = /(?:\bnot\b|n't|\bcannot|\bwithout)[^.]{0,30}\b(?:images?|vision|multi-?modal)\b|\b(?:images?|vision|multi-?modal)\b[^.]{0,30}(?:not supported|unsupported|not available)|\bmmproj\b/i;
+function explain(e, zh, now) {
+  if (e.code || /context|token/i.test(e.message) || !CANNOT_SEE.test(e.message)) return e;
+  if (held === now) forget();
   return new Error(words(zh).blind);
 }
+/** While Work IQ is on, the conversation goes along with questions that may look things up at
+ *  Microsoft: what was read in a picture stays out of it. */
+const keepInTalk = (ctx, q, a) => { if (!ctx.cfg.workIq) ctx.keepInTalk(q, a); };
 
 // What goes wrong here is answered, not thrown: a thrown error's words go to the log, and a model
 // server's words can repeat what is in the picture.
@@ -125,23 +126,25 @@ const phone = {
     const why = await whyNot(ctx, zh);
     if (why) return { error: await ctx.script(why) };
     if (era !== forgotten) return { error: await ctx.script(t.gone) };     // Reset, or another model was chosen, meanwhile
-    held = { id: made = Math.max(made + 1, Date.now()), picture, turns: [], asked: false };
+    held?.gone.abort();                                                    // the one before it
+    held = { id: made = Math.max(made + 1, Date.now()), picture, turns: [], gone: new AbortController(), asked: new AbortController() };
     ctx.stay(AT_LEAST_MS);
     return { id: held.id };
   }),
   /** The first look: what it is and what matters. A question asked meanwhile ends it. */
   'GET photo-read': answering(async (ctx, { query }) => {
     const now = held, zh = chineseFor(ctx, query.get('lang'));
-    if (!now || now.id !== Number(query.get('id')) || now.asked) return { lines: [] };
+    if (!now || now.id !== Number(query.get('id')) || now.asked.signal.aborted) return { lines: [] };
+    const called = AbortSignal.any([now.gone.signal, now.asked.signal]);
     let raw;
     try {
-      raw = await ctx.write({ system: PHOTO_RULES, want: LOOK(zh), picture: now.picture, most: 300,
-        enough: (sofar) => held !== now || now.asked || sofar.split('\n').slice(0, -1).filter((l) => l.trim()).length >= MOST_LINES });
-    } catch (e) { return { lines: [], why: explain(e, zh).message, gone: held !== now }; }   // a question can still be asked, unless the model cannot see
+      raw = await ctx.write({ system: PHOTO_RULES, want: LOOK(zh), picture: now.picture, most: 1024, unless: called,
+        enough: (sofar) => sofar.split('\n').slice(0, -1).filter((l) => l.trim()).length >= MOST_LINES });
+    } catch (e) { return called.aborted ? { lines: [] } : { lines: [], why: explain(e, zh, now).message, gone: held !== now }; }   // a question can still be asked, unless the model cannot see
     const lines = readLook(raw);
-    if (held !== now || now.asked || !lines.length) return { lines: [] };
+    if (called.aborted || !lines.length) return { lines: [] };
     now.turns.push({ q: words(zh).what, a: lines.join('\n') });
-    ctx.keepInTalk(await ctx.script(words(zh).what), lines.join('\n'));
+    keepInTalk(ctx, await ctx.script(words(zh).what), lines.join('\n'));
     ctx.stay(AT_LEAST_MS);
     return { lines, check: await ctx.script(words(zh).check), mark: ctx.cfg.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '' };
   }),
@@ -166,21 +169,23 @@ export default {
     const now = held;
     if (!now) return { reply: t.take };                                    // forgotten since match() looked
     if (!isPrivate(ctx.cfg)) { forget(); return { reply: t.cloud }; }
-    now.asked = true;
+    now.asked.abort();                                                     // the first look makes way
     ctx.stay(AT_LEAST_MS);
     let raw;
     try {
-      raw = await ctx.write({ system: PHOTO_RULES, want: ctx.text, picture: now.picture, most: 500, show: true,
+      raw = await ctx.write({ system: PHOTO_RULES, want: ctx.text, picture: now.picture, most: 1024, show: true, unless: now.gone.signal,
         history: now.turns.slice(-TURNS).flatMap(({ q, a }) => [{ role: 'user', content: q }, { role: 'assistant', content: a }]) });
-    } catch (e) { throw explain(e, ctx.zh); }
+    } catch (e) {
+      if (now.gone.signal.aborted) return { reply: t.done };               // forgotten, or another one taken, meanwhile
+      throw explain(e, ctx.zh, now);
+    }
     const reply = tidyForGlasses(raw).trim();
     if (reply && held === now) {                                           // not after Reset: what it forgot stays forgotten
       now.turns.push({ q: ctx.text, a: reply });
-      ctx.keepInTalk(ctx.text, reply);
+      keepInTalk(ctx, ctx.text, reply);
       ctx.stay(AT_LEAST_MS);
     }
-    const check = reply && CAREFUL.test(`${ctx.text} ${reply}`) ? `\n${t.check}` : '';
-    return { reply: `${reply || t.empty}${check}${ctx.mark ? `\n${ctx.mark}` : ''}` };
+    return { reply: `${reply ? `${reply}\n${t.from}` : t.empty}${ctx.mark ? `\n${ctx.mark}` : ''}` };
   },
   phone,
 };
