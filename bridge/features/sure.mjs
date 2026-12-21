@@ -111,6 +111,12 @@ export function changed(text, before) {
 
 export default {
   name: 'sure',
+  /** Examples to say, for a help screen. Every one is a whole sentence that can be said as it is. */
+  says: [
+    { en: "What's 15 percent of 80?", zh: '80的百分之15是多少？', command: true }, { en: 'How much is a 20 percent tip on 64 dollars, split three ways?', zh: '120块四个人平分每人多少钱？', command: true },
+    { en: 'What time is it in Tokyo?', zh: '东京现在几点？', command: true }, { en: 'How many days until Christmas?', zh: '离春节还有几天？', command: true },
+    { en: "What's 5 foot 11 in centimeters?", zh: '一米八是多少英尺？', command: true }, { en: 'Flip a coin', zh: '抛硬币', command: true },
+  ],
   async match(text, ctx) {
     try {
       const talk = ctx.talk?.() ?? [], last = ours(talk.at(-1)?.content), more = { zone: ctx.zone, before: sumBefore ? last : '', taiwan: ctx.lang === 'zh-Hant' };

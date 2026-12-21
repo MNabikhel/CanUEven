@@ -8,6 +8,8 @@
 //                     feature. Narrow on purpose: an ordinary question must stay one. May be async.
 //   run(asked, ctx)   -> { reply, tool? }: reply is plain text, for a screen without the tools
 //                     and for a screen reader; tool opens on the glasses (see glasses/index.js)
+//   quiet             true: its sentences are left out of the log, also with LOG_TEXT=1
+//   passed()          another feature took the question; forget(): the conversation was forgotten
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
 //   pc                the same, only for CanUEven's own screens on this computer.
@@ -27,20 +29,25 @@
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import basics from './basics.mjs';
 import sure from './sure.mjs';
+import kept from './kept.mjs';
 
 export const FEATURES = [
   basics,
-  sure,
+  sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
+  kept,                                    // last: a question about something kept is one only when nothing else wants it
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
   for (const feature of features) {
     const asked = await feature.match?.(text, ctx);
-    if (asked) return { feature, asked };
+    if (asked) { for (const other of features) if (other !== feature) other.passed?.(); return { feature, asked }; }
   }
   return null;
 }
+
+/** The conversation is forgotten: features drop what they hold in memory of it. */
+export const forgetFeatures = () => { for (const feature of FEATURES) feature.forget?.(); };
 
 /** The feature address asked for ("POST do/name"): fn, or null. where: 'phone' or 'pc'. */
 export function featureRoute(where, method, name, features = FEATURES) {

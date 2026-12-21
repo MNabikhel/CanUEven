@@ -134,6 +134,10 @@ test('"and in Paris?" and "and with 20 percent?" change one part of the last que
   assert.match(await ask('那巴黎呢？'), /巴黎/);
 });
 
+test('the examples for the help screen are all answered', async () => {
+  for (const { en, zh } of sure.says) for (const s of [en, zh]) assert.ok(await workOut(s, { now: NOW, zone: 'Europe/Berlin' }), s);
+});
+
 test('the model is told the date when a question needs it, and only then', () => {
   assert.equal(nowNote('What day is tomorrow in history?', NOW, 'Europe/Berlin'), ' (Now it is Monday 21 December 2026, 16:24.)');
   assert.equal(nowNote('今年有什么新电影', NOW, 'Asia/Shanghai'), '（现在是2026年12月21日星期一 23:24。）');

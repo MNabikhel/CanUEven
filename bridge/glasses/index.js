@@ -9,7 +9,8 @@
 //   screen()          the lines to show now, at most LINES lines of LINE_WIDTH (text.js), or a string
 //   tap() up() down() what a tap and the swipes do; the screen is drawn again after each. A tap that
 //                     answers PASS belongs to the page: it asks a question. All may be left out.
-//   close()           a double tap: the tool leaves the display (forget what should not stay)
+//   close()           a double tap: the tool leaves the display (forget what should not stay). One that
+//                     answers STAY has something to say first: it is drawn again, and stays.
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
 //   note()            one line for the first screen about what runs on behind it, or ''
@@ -27,9 +28,11 @@
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import kept from './kept.js';
 
-const TOOLS = [timer, list, quiz];
+const TOOLS = [timer, list, quiz, kept];
 export const PASS = 'pass';
+export const STAY = 'stay';
 
 /** The tools of one page.
  *  draw(text): put this on the display. say(text): read it out (a screen reader on the phone).
@@ -82,7 +85,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
     tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
     /** A double tap: back to the page's own screen. */
-    close() { if (!open) return false; tools[open].close?.(); return leave(); },
+    close() { if (!open) return false; if (tools[open].close?.() !== STAY) return leave(); show(); say(last); return true; },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() { if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.(); },
     /** Called every second. */
