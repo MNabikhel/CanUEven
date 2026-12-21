@@ -8,7 +8,7 @@ async function call(route, init = {}) {
   let r;
   try { r = await fetch(route, init); } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok || body.error) throw new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`);
+  if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
   return body;
 }
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
@@ -778,6 +778,26 @@ async function loadSettings() {
   drawSettings();
 }
 
+/** Another window saved while this one's change was still being checked, so this change was not
+ *  saved. The other save can still be under way: wait for it, then show the settings as they
+ *  are. Whatever is typed here meanwhile is kept. */
+async function showOtherSave() {
+  dirty = false;
+  note('saved', 'Another window is saving the settings, so this change was not saved. The settings will be shown here as soon as that is done...', 'busy');
+  for (;;) {
+    let fresh;
+    try { fresh = await call('settings'); } catch (e) { if (!dirty) note('saved', e.message, 'bad'); return; }
+    if (dirty) return;
+    if (!fresh.saving) { settings = fresh; break; }
+    await sleep(1000);
+    if (dirty) return;
+  }
+  drawSettings();
+  note('saved', 'The settings were saved from another window, so this change was not saved. This page now shows the settings as they are. If something is still missing, change it and save again.', 'bad');
+  waysKey = '';
+  await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
+}
+
 form.addEventListener('input', () => { dirty = true; note('saved', ''); });
 $('key-check').addEventListener('click', checkKey);
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
@@ -825,7 +845,10 @@ form.addEventListener('submit', async (e) => {
     note('saved', 'Saved. In use from the next question.', 'good');
     waysKey = '';
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
-  } catch (err) { note('saved', err.message, 'bad'); }
+  } catch (err) {
+    if (err.status === 409) { $('save').disabled = false; await showOtherSave().catch((e) => note('saved', e.message, 'bad')); return; }
+    note('saved', err.message, 'bad');
+  }
   $('save').disabled = false;
 });
 
