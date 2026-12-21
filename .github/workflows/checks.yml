@@ -22,7 +22,7 @@ on:
     branches:
       # The default branch: a push there is a release. Change the name here if the
       # default branch is renamed.
-      - claude/modest-clarke-qdslbb
+      - main
   workflow_dispatch:
 
 permissions:

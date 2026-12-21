@@ -109,7 +109,7 @@ const CHECKS_FILE = [
   '  pull_request:',
   '  push:',
   '    branches:',
-  '      - claude/modest-clarke-qdslbb',
+  '      - main',
   '  workflow_dispatch:',
   'permissions:',
   '  contents: read',

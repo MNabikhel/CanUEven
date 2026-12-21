@@ -65,7 +65,8 @@ The owner set this routine on 2026-12-18 and changed it on 2026-12-19: Claude Co
 starts Codex's review itself, and goes on without asking when Codex finds nothing and
 Claude Code agrees. It holds until the owner changes it. For now
 the development branch is `claude/peaceful-gates-7kx47g`, and draft pull request 1 asks
-to put it into the default branch, `claude/modest-clarke-qdslbb`. A session that was
+to put it into the default branch, `main`. (The owner gave it that name on 2026-12-21;
+before, it was `claude/modest-clarke-qdslbb`.) A session that was
 given another branch to work on asks the owner which one holds before it pushes.
 
 - **Claude Code** (a session like this one) is the main developer, and makes the final

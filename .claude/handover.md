@@ -58,8 +58,9 @@ How the owner wants the work done:
 
 The three riskiest gaps, in the order to fix them:
 
-1. The default branch is the release channel and nothing guards it. It is
-   `claude/modest-clarke-qdslbb`, the branch a session pushed to directly; it has no
+1. The default branch is the release channel and nothing guards it. It is `main`,
+   called `claude/modest-clarke-qdslbb` until 2026-12-21, the branch a session pushed
+   to directly; it has no
    protection, no ruleset, and no pull request has ever been opened on the repository.
 2. A session should run in a cloud environment made for this repository, with limited
    network and no keys from other work. Done on 2026-12-18: see "The cloud environment".
