@@ -446,6 +446,27 @@ test('Settings: Work IQ is switched on only after LM Studio allows it, shows a f
   assert.doesNotMatch(JSON.stringify(lm.completions[0].messages), /Budget review/, 'what Work IQ answered earlier is not carried over');
 });
 
+test('Settings: when Work IQ is switched on, Home stops calling a phone on plain Wi-Fi connected at once, and keeps one on the encrypted address', async () => {
+  reset();
+  const b = await startBridge({ REMOTE_URL: `https://${REMOTE}` });
+  const save = (data) => request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', ...data }) });
+  const phone = async () => (await request(b.port, 'GET', 'pc')).json;
+  await request(b.port, 'GET', 'health', { headers: onWifi(b.port) });       // the phone's sign of life, over plain Wi-Fi
+  const before = await phone();
+  assert.ok(before.phoneSeenAt > 0 && !before.phoneRefusedAt, 'without Work IQ it counts as connected');
+  assert.equal((await save({ workIq: true, workIqOk: true, workIqVia: 'lmstudio' })).status, 200);
+  const after = await phone();                                              // with no new sign of life from the phone
+  assert.equal(after.phoneSeenAt, 0, 'it is not connected any more');
+  assert.equal(after.phoneRefusedAt, before.phoneSeenAt, 'and Home can say why');
+
+  assert.equal((await save({ workIq: false })).status, 200);
+  await request(b.port, 'GET', 'health', { headers: viaRemote });            // now over the encrypted address
+  const safe = (await phone()).phoneSeenAt;
+  assert.ok(safe > 0);
+  assert.equal((await save({ workIq: true, workIqOk: true, workIqVia: 'lmstudio' })).status, 200);
+  assert.equal((await phone()).phoneSeenAt, safe, 'a phone on the encrypted address stays connected');
+});
+
 // Two saves at once. The first waits for LM Studio's check; the second comes in meanwhile, from
 // another window. Before, both went on side by side: the second was saved, and when the first
 // one's check came back it put its own, older choices into use, while the file and the Settings

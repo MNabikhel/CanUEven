@@ -848,7 +848,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **440 automated checks** (`npm test` in `bridge`, as of Dec 19): access needs the key,
+- **441 automated checks** (`npm test` in `bridge`, as of Dec 21): access needs the key,
   settings and apps are reachable only from the computer itself, nothing is logged,
   internet addresses are refused, with LM Studio the bridge connects to nothing outside
   the computer while it answers, the cloud option never reveals the API key, a built
@@ -1074,6 +1074,19 @@ Checked only with stand-ins:
   starting LM Studio through `lms`, opening the browser, the start with and without the
   window program, and stopping a speech command and the Work IQ program when CanUEven is
   closed.
+- **Tried as a whole on Dec 21, on Linux.** The app was started as a person starts it
+  and used in a real browser: Home and its code, questions, the language and Work IQ in
+  Settings, two Settings windows at once, building and using an app, a narrow screen.
+  The other settings were not all tried there, and no cloud service was. It also
+  ran in its own window, was stopped and started again, and asked GitHub for a new
+  version. A recording of a person speaking went through the glasses simulator, the
+  built-in speech-to-text and a small real model (Qwen2.5 0.5B), and the answer appeared
+  on the simulated glasses. The model ran in another program that answers at LM Studio's
+  addresses, not in LM Studio, and Work IQ was made up. This showed one small fault:
+  with a phone connected over plain Wi-Fi, Home went on saying "The phone is connected"
+  for up to half a minute after Work IQ was switched on, although that phone got no
+  answers any more. Home now says so within a few seconds, and one more check covers
+  it: 441.
 
 Not tested, because it needs things that weren't available:
 

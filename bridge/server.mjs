@@ -628,6 +628,7 @@ async function health() {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
+let phoneSeenSafelyAt = 0;                 // the same, but only over an encrypted connection
 let phoneRefusedAt = 0;                    // when another device was last turned away: Work IQ is on, and it came in over plain Wi-Fi
 // The phone's sign of life brings back a model LM Studio put away. When that load fails (no
 // room on this computer, LM Studio's own guard), it is not tried again on every sign of life,
@@ -729,6 +730,9 @@ async function applySettingsNow(input, overtaken) {
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
+  // Work IQ is on: a phone that was let in over plain Wi-Fi until now gets no more answers. Home
+  // says so at once, not only after the phone's next sign of life, up to half a minute later.
+  if (cfg.workIq && phoneSeenAt > phoneSeenSafelyAt) { phoneRefusedAt = phoneSeenAt; phoneSeenAt = phoneSeenSafelyAt; }
   if (otherWorkIq) forgetAll();                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
     forgetAll();                                                          // a new model starts a new conversation
@@ -943,7 +947,7 @@ async function api(req, res, route, query) {
   // Work IQ is on and this device came in over a connection that is not encrypted: it gets no answers
   const refused = Boolean(cfg.workIq) && !encrypted;
   // a device that is turned away is not "connected": Home says why instead
-  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); }
+  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; }
   else if (await pcOnly(req, res, route, query) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(res, 'app.html');
   if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
