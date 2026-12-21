@@ -880,20 +880,19 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   repository, is handed none of the owner's keys and tries the Node.js the start files
   fetch. Since Dec 18 GitHub runs them on Linux, on Windows and on a Mac of its own:
   see **The checks on GitHub's machines** below.
-- **The Windows start file and an update, on GitHub's Windows machine (Dec 21).** A
+- **The start files and an update, on GitHub's Windows machine and Mac (Dec 21).** A
   program (`bridge/test/real-start.mjs`) did what a new owner does, in a folder with a
   space and brackets in its name. The first start found no Node.js, fetched it and the
-  app's parts from the real addresses, and the app's screen answered: after 61 seconds
-  there. The real speech part and its model loaded. A second
-  start downloaded nothing. An update was then downloaded from Settings while the app
-  ran, and the next start installed it, although that replaces the start file itself;
-  the settings, the phone's key and a note of the owner's were byte for byte the same.
+  app's parts from the real addresses, and the app's screen answered: after about a
+  minute on Windows and 11 seconds on the Mac (one with an Apple chip). The real speech
+  part and its model loaded. A second start downloaded nothing. An update was then
+  downloaded from Settings while the app ran, and the next start installed it, although
+  that replaces the start file itself; the settings, the phone's key and a note of the
+  owner's were byte for byte the same.
   The start after that was an ordinary one on the new version. The update came from a
   stand-in for GitHub and was a scratch copy of this project with a higher number.
   Nobody double-clicked anything, no question was asked, and LM Studio was not there.
-  GitHub now does this for every change that is proposed, and the same with the Mac
-  start file on a Mac. The Mac had not had its turn when this was written: twice, GitHub
-  had no Mac free for it.
+  GitHub now does this on both for every change that is proposed.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
   speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:
   a computer voice with chatter and rumble mixed in, at two strengths, was heard word for
@@ -921,13 +920,13 @@ Checked only with stand-ins:
   file was changed to stop at once when Node.js is still too old after a failed fetch;
   that change was only read and checked as text, not run. It has not run on a person's
   own Windows PC, or on one with an ARM chip.
-- **An update on a Mac, or on a person's own Windows PC.** On GitHub's Windows machine it
-  works (see above). Replacing files while a virus scanner looks at them, which Windows
+- **An update on a person's own computer.** On GitHub's Windows machine and Mac it works
+  (see above). Replacing files while a virus scanner looks at them, which Windows
   computers do, is tried again a few times; that has not run on a real Windows PC.
-- **The Mac start file.** It ran for real on Linux, downloads and an update included. On a
-  Mac of GitHub's its steps have run with stand-ins for what it downloads. Nobody has
-  double-clicked the file on a Mac, which is when macOS asks for permission, and its part
-  for Intel Macs has not run on one.
+- **The Mac start file, when a download fails.** That has run only with stand-ins. The
+  ordinary starts and an update ran for real on GitHub's Mac, as described above. Nobody
+  has double-clicked the file on a Mac, which is when macOS asks for permission, and its
+  part for Intel Macs has not run on one.
 - **LM Studio that asks for a token.** Only a person can switch **Require
   Authentication** on in LM Studio's own window, which this test computer does not
   have. What CanUEven says when a token is needed, refused or accepted was checked
