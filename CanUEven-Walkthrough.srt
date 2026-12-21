@@ -1,0 +1,436 @@
+1
+00:00:00,500 --> 00:00:03,823
+What’s a 20% tip on $45?
+
+2
+00:00:04,292 --> 00:00:05,212
+Nine dollars.
+
+3
+00:00:05,212 --> 00:00:07,945
+And with the tip, the bill comes to fifty-four.
+
+4
+00:00:08,625 --> 00:00:10,605
+That's the idea behind CanUEven.
+
+5
+00:00:10,605 --> 00:00:13,265
+You ask through your glasses and read the answer
+
+6
+00:00:13,265 --> 00:00:15,197
+without reaching for your phone.
+
+7
+00:00:15,708 --> 00:00:17,758
+These are the actual app screens.
+
+8
+00:00:17,758 --> 00:00:19,978
+The glasses, speech, and model responses
+
+9
+00:00:19,978 --> 00:00:22,135
+are simulated for this tour.
+
+10
+00:00:22,667 --> 00:00:25,447
+The G2 glasses send your voice over Bluetooth
+
+11
+00:00:25,447 --> 00:00:27,408
+to the Even app on your phone.
+
+12
+00:00:27,958 --> 00:00:30,698
+The phone passes the recording over Wi-Fi
+
+13
+00:00:30,698 --> 00:00:32,678
+to CanUEven on your computer.
+
+14
+00:00:33,208 --> 00:00:35,278
+Whisper turns speech into text.
+
+15
+00:00:35,278 --> 00:00:37,648
+The model in LM Studio answers,
+
+16
+00:00:37,648 --> 00:00:40,275
+and the text travels back to the glasses.
+
+17
+00:00:41,083 --> 00:00:44,703
+To get started, install LM Studio and open it once.
+
+18
+00:00:44,703 --> 00:00:46,823
+Download CanUEven from GitHub,
+
+19
+00:00:46,823 --> 00:00:48,598
+then unzip the folder.
+
+20
+00:00:49,125 --> 00:00:51,645
+Double-click the start file for your computer.
+
+21
+00:00:51,645 --> 00:00:52,965
+Leave the window open,
+
+22
+00:00:52,965 --> 00:00:55,082
+because closing it stops the bridge.
+
+23
+00:00:55,625 --> 00:00:58,275
+On Home, look for green checks beside Model
+
+24
+00:00:58,275 --> 00:01:00,748
+and Speech-to-text. The phone can wait.
+
+25
+00:01:01,292 --> 00:01:04,192
+If there's no model yet, Home offers a download.
+
+26
+00:01:04,192 --> 00:01:06,735
+It can take a few minutes the first time.
+
+27
+00:01:07,542 --> 00:01:10,092
+Let's test the computer first. Click Try it.
+
+28
+00:01:10,092 --> 00:01:12,304
+You don't need glasses for this part.
+
+29
+00:01:12,833 --> 00:01:15,052
+Type the tip question and press Ask.
+
+30
+00:01:16,833 --> 00:01:19,083
+The green text previews what you'll see
+
+31
+00:01:19,083 --> 00:01:19,823
+on the glasses.
+
+32
+00:01:19,823 --> 00:01:22,535
+Check that you can read the answer at a glance.
+
+33
+00:01:23,083 --> 00:01:25,453
+Now ask, “Split that total three ways.”
+
+34
+00:01:25,453 --> 00:01:27,203
+The model can use the previous question,
+
+35
+00:01:27,203 --> 00:01:29,766
+so you don't have to repeat the bill.
+
+36
+00:01:30,292 --> 00:01:31,572
+Eighteen dollars each.
+
+37
+00:01:31,572 --> 00:01:34,492
+If this works, you've checked the model and the bridge
+
+38
+00:01:34,492 --> 00:01:35,920
+before pairing the phone.
+
+39
+00:01:36,750 --> 00:01:38,770
+For the first pairing, sign in
+
+40
+00:01:38,770 --> 00:01:40,060
+at the Even Hub website
+
+41
+00:01:40,060 --> 00:01:42,710
+with the same account you use in the Even app.
+
+42
+00:01:42,710 --> 00:01:45,075
+Then fully close and reopen the app.
+
+43
+00:01:45,625 --> 00:01:48,785
+Put your phone and computer on the same Wi-Fi.
+
+44
+00:01:48,785 --> 00:01:52,244
+In the Even app, open Even Hub and tap Scan QR.
+
+45
+00:01:52,792 --> 00:01:54,972
+Scan the code on your own Home screen.
+
+46
+00:01:54,972 --> 00:01:55,842
+Keep it private.
+
+47
+00:01:55,842 --> 00:01:58,514
+The code in this video is a placeholder.
+
+48
+00:01:59,042 --> 00:02:00,682
+Allow microphone access,
+
+49
+00:02:00,682 --> 00:02:02,942
+and local network access on iPhone.
+
+50
+00:02:02,942 --> 00:02:05,546
+Look for the connected message on Home.
+
+51
+00:02:06,375 --> 00:02:08,445
+Now tap the glasses' touchpad once.
+
+52
+00:02:08,445 --> 00:02:10,643
+Wait for Listening before you speak.
+
+53
+00:02:11,167 --> 00:02:14,489
+What’s a 20% tip on $45?
+
+54
+00:02:14,875 --> 00:02:15,995
+Tap again to send.
+
+55
+00:02:15,995 --> 00:02:18,846
+CanUEven turns the recording into a question.
+
+56
+00:02:19,542 --> 00:02:21,332
+Here are the words it heard,
+
+57
+00:02:21,332 --> 00:02:22,442
+followed by the answer.
+
+58
+00:02:22,442 --> 00:02:25,282
+The black box on the phone mirrors the display.
+
+59
+00:02:25,833 --> 00:02:27,733
+Swipe to scroll a long answer.
+
+60
+00:02:27,733 --> 00:02:28,673
+Double-tap to exit.
+
+61
+00:02:28,673 --> 00:02:31,463
+During recording, that stops the microphone
+
+62
+00:02:31,463 --> 00:02:33,451
+and discards the question.
+
+63
+00:02:34,000 --> 00:02:35,130
+If the phone locks,
+
+64
+00:02:35,130 --> 00:02:37,310
+this developer-mode session can end.
+
+65
+00:02:37,310 --> 00:02:40,085
+Reopen the Even app and scan the code again.
+
+66
+00:02:40,917 --> 00:02:44,047
+For a task you repeat, open Apps on the computer.
+
+67
+00:02:44,047 --> 00:02:46,638
+Let's make a reusable tip calculator.
+
+68
+00:02:47,167 --> 00:02:49,527
+Describe what you want and click Build it.
+
+69
+00:02:49,527 --> 00:02:52,313
+I'm using a prepared example to skip the wait.
+
+70
+00:02:53,500 --> 00:02:55,630
+Try the same forty-five dollar bill.
+
+71
+00:02:55,630 --> 00:02:57,070
+Choose twenty percent,
+
+72
+00:02:57,070 --> 00:02:59,436
+and check that the total is fifty-four.
+
+73
+00:02:59,958 --> 00:03:01,378
+Now ask for one change.
+
+74
+00:03:01,378 --> 00:03:04,076
+Add a three-way split. Click Change it.
+
+75
+00:03:05,417 --> 00:03:07,577
+There's our eighteen dollars per person.
+
+76
+00:03:07,577 --> 00:03:09,877
+Use Undo the last change to go back.
+
+77
+00:03:09,877 --> 00:03:12,249
+Today these apps run on the computer.
+
+78
+00:03:13,083 --> 00:03:15,243
+In Settings, LM Studio keeps model
+
+79
+00:03:15,243 --> 00:03:16,513
+processing local.
+
+80
+00:03:16,513 --> 00:03:19,463
+Choosing a cloud provider sends your questions
+
+81
+00:03:19,463 --> 00:03:20,555
+to that service.
+
+82
+00:03:21,083 --> 00:03:22,613
+Work IQ is optional.
+
+83
+00:03:22,613 --> 00:03:25,483
+It can look up Microsoft 365 information.
+
+84
+00:03:25,483 --> 00:03:27,223
+Leave it off while testing,
+
+85
+00:03:27,223 --> 00:03:30,881
+and use an encrypted connection if you enable it.
+
+86
+00:03:31,417 --> 00:03:34,317
+You can also choose English, Mandarin, or both.
+
+87
+00:03:34,317 --> 00:03:36,417
+Here I'll switch the written Chinese
+
+88
+00:03:36,417 --> 00:03:37,971
+to Traditional and save.
+
+89
+00:03:39,750 --> 00:03:41,930
+What would make this more useful at the table?
+
+90
+00:03:41,930 --> 00:03:43,830
+Here are three things I'd test.
+
+91
+00:03:44,375 --> 00:03:46,755
+First, a way to correct a misheard amount
+
+92
+00:03:46,755 --> 00:03:49,052
+on the phone before asking again.
+
+93
+00:03:49,583 --> 00:03:51,253
+Second, a clear reconnect button
+
+94
+00:03:51,253 --> 00:03:53,546
+when the phone comes back from sleep.
+
+95
+00:03:54,083 --> 00:03:56,173
+Third, a glasses view for small apps.
+
+96
+00:03:56,173 --> 00:03:58,793
+Imagine swiping to change the number of people,
+
+97
+00:03:58,793 --> 00:04:01,505
+with the new split right in front of you.
+
+98
+00:04:02,333 --> 00:04:04,983
+To try one, give Claude a concrete example.
+
+99
+00:04:04,983 --> 00:04:07,923
+Claude builds a candidate and posts the commit
+
+100
+00:04:07,923 --> 00:04:09,635
+on the draft pull request.
+
+101
+00:04:10,167 --> 00:04:11,007
+Ping me here.
+
+102
+00:04:11,007 --> 00:04:13,107
+I'll review that version, test it,
+
+103
+00:04:13,107 --> 00:04:16,145
+and send Claude findings or a tested UI patch.
+
+104
+00:04:16,667 --> 00:04:18,137
+Claude pushes any fixes.
+
+105
+00:04:18,137 --> 00:04:19,687
+I'll check the new commit.
+
+106
+00:04:19,687 --> 00:04:21,087
+You try it on real glasses
+
+107
+00:04:21,087 --> 00:04:23,968
+and decide whether to merge and release.
+
+108
+00:04:24,500 --> 00:04:25,830
+I'd start with one test.
+
+109
+00:04:25,830 --> 00:04:29,455
+Can you catch a wrong amount and fix it without starting over?
+
