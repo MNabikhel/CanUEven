@@ -25,9 +25,11 @@
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import basics from './basics.mjs';
+import kept from './kept.mjs';
 
 export const FEATURES = [
   basics,
+  kept,                                    // last: a question about something kept is one only when nothing else wants it
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */

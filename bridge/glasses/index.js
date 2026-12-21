@@ -27,8 +27,9 @@
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import kept from './kept.js';
 
-const TOOLS = [timer, list, quiz];
+const TOOLS = [timer, list, quiz, kept];
 export const PASS = 'pass';
 
 /** The tools of one page.
