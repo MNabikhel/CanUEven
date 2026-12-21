@@ -96,6 +96,7 @@ test("cards come out of a model's reply however it marks them", () => {
   assert.equal(enoughCards(Array.from({ length: 9 }, (_, i) => `Front: ${i}\nBack: b${i}\n`).join('\n'), 10), false);
   assert.deepEqual(readCards('Hydrogen: H\nHelium: He'), [['Hydrogen', 'H'], ['Helium', 'He']]);
   assert.deepEqual(readCards('Sorry, I cannot do that.'), []); assert.deepEqual(readCards(''), []);
+  assert.deepEqual(readCards('a=b = c\nd=e'), [['a=b', 'c'], ['d', 'e']]);
   assert.deepEqual(readCards('What is 2 + 2 = 4'), [['What is 2 + 2', '4']]);
   assert.ok(readCards(`${'x'.repeat(300)} = ${'y'.repeat(300)}`)[0].every((s) => s.length <= 120));
   assert.equal(enoughCards('a = b\nc = d\n', 2), true); assert.equal(enoughCards('a = b\nc = d', 2), false, 'only whole lines count');
@@ -170,7 +171,7 @@ test('the computer: cards are kept only when that is chosen, and never while Wor
   const again = await cards.run({ do: 'open', name: 'Spanish' }, ctx);
   assert.equal(again.tool.id, id); assert.equal(again.tool.early, true, 'practised today: nothing is due');
   assert.match((await cards.run({ do: 'open', name: 'French' }, ctx)).reply, /You have: Spanish/);
-  const saved = await cards.pc['POST cards-save'](ctx, { body: { title: 'Mine', text: 'a = b\nnonsense\nc = d' } }); assert.equal(saved.sets.length, 2);
+  const saved = await cards.pc['POST cards-save'](ctx, { body: { title: 'Mine', text: 'a = b\nnonsense\nc = d' } }); assert.equal(saved.sets.length, 2); assert.equal(saved.left, 1);
   await assert.rejects(cards.pc['POST cards-save'](ctx, { body: { title: 'x', text: 'nothing here' } }), /at least one card/);
   assert.deepEqual((await cards.pc['POST cards-delete'](ctx, { body: { all: true } })).sets, []);
   assert.match((await cards.run({ do: 'open', name: '' }, ctx)).reply, /No cards are kept/);

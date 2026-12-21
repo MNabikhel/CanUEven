@@ -9,8 +9,10 @@ export default {
     note.setAttribute('role', 'status');
     const title = el('input', { type: 'text', id: 'cards-title', maxLength: 60, placeholder: 'Spanish words' });
     const text = el('textarea', { id: 'cards-text', rows: 8, placeholder: 'gato = cat\nperro = dog' });
-    text.style.cssText = 'width: 100%; box-sizing: border-box; font: inherit; padding: 8px;';
-    let editing = '', sets = [];
+    text.style.cssText = 'display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; margin-top: 4px; border: 1px solid var(--line); border-radius: 8px;';
+    title.style.cssText = 'display: block; margin: 4px 0 14px;';
+    list.style.cssText = 'margin-top: 14px;';
+    let editing = '', sets = [], today = '';
     const heading = el('h3'), save = button('Save cards', keep, 'act'), cancel = button('Cancel', () => { edit(null); });
     const form = el('div', {}, heading, el('label', { htmlFor: 'cards-title', textContent: 'Name' }), title,
       el('label', { htmlFor: 'cards-text', textContent: 'Cards, one on each line, as: word = meaning' }), text, el('div', { className: 'buttons' }, save, cancel));
@@ -26,7 +28,7 @@ export default {
       if (set) title.focus();
     }
     async function doing(work, done) {
-      try { ({ sets } = await work()); draw(); if (done) tell(done); return true; } catch (e) { tell(e.message); return false; }
+      try { const got = await work(); ({ sets, today } = got); draw(); if (done) tell(got.left ? `${done} Left out: ${got.left} ${got.left === 1 ? 'line' : 'lines'} without "word = meaning", or there twice.` : done); return true; } catch (e) { tell(e.message); return false; }
     }
     async function keep() {
       save.disabled = true;
@@ -44,7 +46,7 @@ export default {
     function draw() {
       const day = (d) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
       list.replaceChildren(...sets.map((set) => {
-        const n = set.cards.length, cards = el('ul', {}, ...set.cards.map((c) => el('li', { textContent: `${c.front} = ${c.back}   (comes back ${day(c.due)})` })));
+        const n = set.cards.length, cards = el('ul', {}, ...set.cards.map((c) => el('li', { textContent: `${c.front} = ${c.back}   (${c.due <= today ? 'due today' : `comes back ${day(c.due)}`})` })));
         const remove = deleting('Delete', 'Really delete?', async () => { await doing(() => post('cards-delete', { id: set.id }), `"${set.title}" is deleted.`); if (editing === set.id) edit(null); });
         const change = button('Change', () => edit(set));
         change.setAttribute('aria-label', `Change ${set.title}`);

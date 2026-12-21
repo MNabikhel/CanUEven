@@ -96,7 +96,7 @@ export function readCards(reply, most = MOST) {
   const mark = marks.find((m) => lines.filter((l) => m.test(l)).length >= Math.max(1, lines.length / 3));
   const out = [], seen = new Set();
   for (const line of mark ? lines : []) {
-    const at = line.match(mark);
+    const at = line.match(/\s+(?:=|→|=>)\s+/u) ?? line.match(mark);          // "a=b = c" is a card about a=b
     if (!at?.index) continue;
     const front = cut(line.slice(0, at.index), FRONT), back = cut(line.slice(at.index + at[0].length), BACK), key = front.toLowerCase();
     if (!front || !back || key === back.toLowerCase() || seen.has(key)) continue;
@@ -175,7 +175,7 @@ export function whichSet(sets, name, due) {
 
 // ---- the feature, as features/index.mjs wants it ------------------------------------------
 const NOT_KEPT = { en: 'While Work IQ is on, nothing from an answer is kept.', zh: 'Work IQ 打开时，不会保存任何回答内容。' };
-const summary = (store) => ({ sets: store.all().map((s) => ({ id: s.id, title: s.title, due: store.due(s).length, cards: s.cards.map(({ front, back, due }) => ({ front, back, due })) })) });
+const summary = (store) => ({ today: dayOf(), sets: store.all().map((s) => ({ id: s.id, title: s.title, due: store.due(s).length, cards: s.cards.map(({ front, back, due }) => ({ front, back, due })) })) });
 export default {
   name: 'cards',
   match: (text) => cardsRequest(text),
@@ -210,8 +210,9 @@ export default {
     'GET cards': async (ctx) => summary(cardStore(ctx.folder)),
     'POST cards-save': async (ctx, { body }) => {
       const store = cardStore(ctx.folder);
-      store.save({ id: body?.id || '', title: String(body?.title ?? ''), cards: readCards(String(body?.text ?? ''), IN_A_SET) });
-      return summary(store);
+      const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET);
+      store.save({ id: body?.id || '', title: String(body?.title ?? ''), cards: list });
+      return { ...summary(store), left: Math.max(0, text.split('\n').filter((l) => l.trim()).length - list.length) };
     },
     'POST cards-delete': async (ctx, { body }) => { const store = cardStore(ctx.folder); if (body?.all === true) store.removeAll(); else store.remove(body?.id); return summary(store); },
   },
