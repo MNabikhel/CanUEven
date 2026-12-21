@@ -81,19 +81,19 @@ export const isChinese = (text) => {
 
 export const WORDS = {
   en: {
-    stop: 'Tap: stop', next: 'Swipe: next', more: 'Swipe: more', thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', back: 'Swipe up: last answer',
+    stop: 'Tap: stop', next: 'Swipe: next', more: 'Swipe: more', thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', back: 'Swipe up: last answer', source: '(source not known yet)',
     again: 'Say it again.\nTap to send.', noAnswer: 'There is no answer yet.\nTap to talk.', fresh: 'New conversation.\nTap to talk.', problem: 'Swipe up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
     talk: 'Tap to talk.', gone: 'That conversation has been forgotten. Ask the question again.',
     menu: ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help', 'In English'],
   },
   zh: {
-    stop: '点一下：停止', next: '滑动：下一页', more: '滑动：再多讲些', thinking: '正在想...', stopped: '已停止', cut: '没有说完', back: '上滑：上一个回答',
+    stop: '点一下：停止', next: '滑动：下一页', more: '滑动：再多讲些', thinking: '正在想...', stopped: '已停止', cut: '没有说完', back: '上滑：上一个回答', source: '（来源还不清楚）',
     again: '请再说一遍。\n点一下发送。', noAnswer: '还没有回答。\n点一下说话。', fresh: '新的对话。\n点一下说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n点一下说话。',
     talk: '点一下说话。', gone: '这段对话已经忘记了，请再问一次。',
     menu: ['短一点', '简单解释', '用中文说', '我不是这么说的', '新的对话', '帮助', '用英文说'],
   },
   'zh-Hant': {
-    stop: '點一下：停止', next: '滑動：下一頁', more: '滑動：再多講些', thinking: '正在想...', stopped: '已停止', cut: '沒有說完', back: '上滑：上一個回答',
+    stop: '點一下：停止', next: '滑動：下一頁', more: '滑動：再多講些', thinking: '正在想...', stopped: '已停止', cut: '沒有說完', back: '上滑：上一個回答', source: '（來源還不清楚）',
     again: '請再說一遍。\n點一下發送。', noAnswer: '還沒有回答。\n點一下說話。', fresh: '新的對話。\n點一下說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n點一下說話。',
     talk: '點一下說話。', gone: '這段對話已經忘記了，請再問一次。',
     menu: ['短一點', '簡單解釋', '用中文說', '我不是這麼說的', '新的對話', '幫助', '用英文說'],

@@ -1126,6 +1126,14 @@ test('glasses: every page of a Work IQ answer says whether it came from Work IQ'
   }
 });
 
+test('glasses: with Work IQ on, an answer says that its source is open while it is written and after a stop', async () => {
+  const r = await runPage({ asks: [[[{ ...Q1, source: 'open' }, 0], [{ answer: 'The moon is' }, 50], [done('never'), 5000]], [[{ ...Q1, source: 'open' }, 0], [{ answer: 'A rock.' }, 50], [done('A rock.\n(from Work IQ)'), 600]]],
+    steps: steps(`${speak} await page.until('some words', () => page.screen().main === 'The moon is' && page.screen().bottom.includes('(source not known yet)'));
+      page.tap(); await page.until('stopped', () => page.screen().bottom.includes('Stopped')); if (!page.screen().bottom.includes('(source not known')) throw new Error(page.screen().bottom);
+      await page.until('free', idle); await page.wait(450); ${speak} await page.until('the source', () => page.screen().bottom.includes('(from Work IQ)') && !page.screen().bottom.includes('not known'));`) });
+  assert.match(r.elements.lens.textContent, /A rock\.\n\(from Work IQ\)$/);
+});
+
 test('glasses: a long typed question is cut to one line, so that the answer still shows', async () => {
   const question = 'x'.repeat(1200);
   const r = await runPage({ reply: 'Paris.', steps: typed(question) });

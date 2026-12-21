@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
+import { pages as pagesForAll } from '../glasses/pages.js';
 import { spokenAgain, correction, straight, askAgain, nothingNew, rightLanguage } from '../answers.mjs';
 import { pagesOf, linesOf, widthOf, oneLine, PAGE_WIDTH, PAGE_LINES, WORDS, menuFor, menuDoes, newCard, cardScreen, splitMark } from '../glasses/card.js';
 
@@ -28,6 +29,7 @@ test('pages hold the whole text, each fits, and full pages do not change while m
     for (let n = 50; n < text.length; n += 97) { const now = pagesOf(text.slice(0, n)); assert.deepEqual(now.slice(0, -1).map(bare), pages.slice(0, now.length - 1).map(bare)); }
   }
   assert.deepEqual(pagesOf(''), ['']);
+  assert.deepEqual(pagesForAll(EN), pagesOf(EN), 'what other tools for the glasses use');
 });
 test('the question is one line, whatever its length or language', () => {
   assert.equal(oneLine('what is\n the moon'), 'what is the moon');
@@ -40,7 +42,7 @@ test('the bottom line says where you are and what a touch does, and always fits'
   assert.equal(cardScreen({ ...card, at: 1 }).bottom, `2/${count}`);
   assert.equal(cardScreen({ ...card, at: 99 }).bottom, `${count}/${count}   Swipe: more`);
   assert.equal(cardScreen({ ...card, at: 99, turn: '' }).bottom, `${count}/${count}`, 'an answer that cannot go on does not offer it');
-  for (const [lang, w] of Object.entries(WORDS)) for (const mark of ['', '(not from Work IQ)']) for (const note of [w.stopped, w.cut, w.thinking]) {
+  for (const [lang, w] of Object.entries(WORDS)) for (const mark of ['', '(not from Work IQ)', w.source]) for (const note of [w.stopped, w.cut, w.thinking]) {
     const { bottom } = cardScreen({ ...card, lang, mark, note, at: 99 });
     assert.ok(!bottom.includes('...   ...') && bottom.endsWith(w.more), bottom);
   }

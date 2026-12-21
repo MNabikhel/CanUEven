@@ -350,6 +350,7 @@ async function ask(route, init, { question = '', again = '' } = {}) {
         if (ev.again && !again) { how = ev.again; card = before?.turn && before.turn === ev.turn ? beginAgain(how) : newCard(ev.heard); }   // "shorter", said out loud
         else if (!again) begin(ev.heard);
         Object.assign(card, { lang: ev.lang ?? card.lang, turn: ev.turn ?? card.turn });
+        if (ev.source === 'open' && !(how === 'more' && card.mark)) card.mark = wordsFor(card.lang).source;
       } else if (ev.thinking) { known(); if (!card.fresh) card.thinking = newest(ev.thinking); }
       else if (ev.answer) {
         known();
@@ -385,7 +386,7 @@ async function ask(route, init, { question = '', again = '' } = {}) {
   if (card === before) begin(question || r.heard);                        // a reply in one piece
   const { body, mark } = splitMark(r.reply);
   const jump = how === 'more' && !card.fresh ? cardPages(card).length : card.at;
-  Object.assign(card, { parts: [...card.parts, body], fresh: '', thinking: '', mark: mark || card.mark, note: '', writing: false, at: jump, turn: r.turn ?? (how ? card.turn : ''), lang: r.lang ?? card.lang });
+  Object.assign(card, { parts: [...card.parts, body], fresh: '', thinking: '', mark: mark || (how === 'more' && before?.mark) || '', note: '', writing: false, at: jump, turn: r.turn ?? (how ? card.turn : ''), lang: r.lang ?? card.lang });
   menuLang = card.lang; menuChinese = isChinese(body);
   answered(Boolean(wrote));
   return { ...r, card: true };

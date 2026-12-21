@@ -36,6 +36,9 @@ rely on most.
 - With Work IQ on, an answer that came from company data keeps its "(from Work IQ)" when it is
   shortened, translated or added to, and the line stands on every page. Unencrypted connections
   are refused here as for any question.
+- While a Work IQ answer is being written, and after it was stopped, the bottom line says "(source not known
+  yet)": whether it was looked up is only known at its end. A stopped one counts as company information
+  from then on.
 - An answer stopped with a tap stays in the conversation as far as it was read, in memory only. The
   last question is remembered too, for "No, I said ...", and forgotten with the conversation.
 - With a cloud service, "more", "shorter" and the like send the answer and its question to it again,
@@ -59,5 +62,5 @@ rely on most.
 - "Great question!" and "Okay, here is the explanation:" are left out in front of an answer.
 - Help asks "help". What it answers is the lane "touch".
 
-For other lanes: `show(text)` in `app.html` shows a message, `ctx.keepInTalk(q, a)` makes a feature's
+For other lanes: `pages(text)` in `glasses/pages.js` cuts a long text into pages. `show(text)` in `app.html` shows a message, `ctx.keepInTalk(q, a)` makes a feature's
 answer one that "Shorter" works on, and an answer with `forget: true` makes the page drop the last card.

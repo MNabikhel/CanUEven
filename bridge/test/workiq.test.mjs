@@ -50,6 +50,7 @@ const fakeLm = http.createServer((req, res) => {
     const asked = JSON.parse(Buffer.concat(body).toString() || '{}');
     if (req.url === '/v1/chat/completions') {
       lm.completions.push(asked);
+      if (lm.words) return out(200, { choices: [{ message: { role: 'assistant', content: lm.words } }] });
       return out(200, { choices: [{ message: { role: 'assistant', content: asked.max_tokens === 1 ? '' : '<!doctype html><html><head><title>Tip Sheet</title></head><body><h1>Tips</h1><script>1</script></body></html>' } }] });
     }
     if (req.url !== '/api/v1/chat') return out(404, { error: 'not found' });
@@ -104,14 +105,14 @@ const fakeLm = http.createServer((req, res) => {
     for (const ev of events) {
       if (res.destroyed) return;
       res.write(`event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
-      await sleep(lm.mode === 'write-tool' ? 40 : 2);
+      await sleep(ev.content?.startsWith('Your next') && lm.slow ? lm.slow : lm.mode === 'write-tool' ? 40 : 2);
     }
     res.end();
   });
 });
 const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fakeLm.address().port)));
 const lmUrl = `http://127.0.0.1:${lmPort}/v1`;
-const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false, hold: null, held: 0, dropped: 0 });
+const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false, hold: null, held: 0, dropped: 0, words: '', slow: 0 });
 
 const started = [];
 const settingsFiles = [], dataDirs = [];
@@ -366,6 +367,36 @@ test('with Work IQ on: answered on this computer and over the encrypted address,
   assert.match(b.log, /WORK IQ:\s+on/);
   assert.match(b.log, /with Work IQ -> \d+ chars/);
   assert.match(b.log, /not answered: Work IQ is on/);
+});
+
+test('with Work IQ on: the page is told the source is open, and what came from company data stays marked, also after a stop and in other words', async () => {
+  const b = await startBridge({ WORK_IQ: '1', REMOTE_URL: `https://${REMOTE}` });
+  const lines = (r) => r.text.trim().split('\n').map((l) => JSON.parse(l));
+  const live = async (route, body, headers = {}) => lines(await request(b.port, 'POST', `${route}?stream=live`, { headers: { ...json, ...headers }, body: JSON.stringify(body) }));
+  reset('zh-own');                                                          // the model's own words: no look-up
+  const first = await live('ask-text', { text: 'what is the capital' });
+  assert.equal(first[0].source, 'open', 'known before the first word is shown');
+  const { turn } = first.at(-1);
+
+  // "more" looks something up and is stopped halfway
+  reset(); lm.slow = 1500;
+  await new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: `/k/${KEY}/ask-again?stream=live`, headers: { Host: `localhost:${b.port}`, ...json } }, (res) => {
+      let got = '';
+      res.on('data', (d) => { got += d; if (got.includes('Your next meeting')) { r.destroy(); resolve(); } });
+      res.on('end', () => reject(new Error(got)));
+    });
+    r.on('error', () => {}); r.end(JSON.stringify({ how: 'more', turn }));
+  });
+  for (let i = 0; i < 50 && !lm.cutOff; i++) await sleep(40);
+  reset(); lm.words = 'Budget review.';
+  const short = (await live('ask-again', { how: 'shorter', turn }, viaRemote)).at(-1);
+  assert.equal(short.reply, 'Budget review.\n(from Work IQ)');
+
+  const before = lm.completions.length;                                     // plain Wi-Fi gets nothing of it
+  assert.deepEqual((await live('ask-again', { how: 'shorter', turn }, onWifi(b.port))), [{ done: true, heard: '', reply: NEEDS_ENCRYPTION }]);
+  assert.equal(lm.completions.length, before);
+  assert.doesNotMatch(b.log, /Budget/);
 });
 
 test('with Traditional characters chosen, the mark is written in them, and a made-up mark from the model is taken out', async () => {

@@ -278,7 +278,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       old.workIq = looked;
       return { reply: scriptNow(withSource(reply, looked ? { used: ['earlier'] } : null, Boolean(workIq)), chinese), model, question, usedWorkIq: looked };
     } catch (e) {
-      if (more && cancel?.aborted && sofar) old.content = `${old.content}\n\n${sofar}...`;     // stopped: what was read counts
+      if (more && cancel?.aborted && sofar) { old.content = `${old.content}\n\n${sofar}...`; old.workIq ||= Boolean(workIq); }   // stopped: what was read counts, and it may hold company information
       throw e;
     } finally {
       lastUsed = Date.now();
@@ -1123,6 +1123,8 @@ async function api(req, res, route, query) {
     const stream = query.get('stream'), page = stream === 'live';
     const live = stream === '1' || page || (stream === 'auto' && cfg.showThinking) ? liveResponse(res) : null;
     const about = (t) => (page ? { ...(cfg.forgetAfterMs > 0 ? { turn } : {}), lang: isChinese(t) ? (cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en' } : {});
+    // with Work IQ on, whether an answer was looked up is only known at its end: the page says so until then
+    const open = () => (page && cfg.workIq ? { source: 'open' } : {});
     const progress = live && ((p) => { if (!page || p.answer || cfg.showThinking) live.progress(p); });
     const finish = (obj) => (live ? live.end({ done: true, ...obj }) : json(res, 200, obj));
     const gone = new AbortController();                                  // the phone left: stop the model
@@ -1165,14 +1167,14 @@ async function api(req, res, route, query) {
     }
     if (again) {
       const before = answerOf(turn), q = before ? history[history.indexOf(before) - 1]?.content ?? '' : '';
-      if (before) live?.write({ heard: q, again, ...about(q) });
+      if (before) live?.write({ heard: q, again, ...about(q), ...open() });
       const changed = await changeAnswer(again, turn, { onProgress: progress, cancel: gone.signal, encrypted }).catch(fromQuestion);
       if (changed.refused) return finish({ heard: '', reply: NEEDS_ENCRYPTION });
       log(`${how} -> ${again}${changed.gone ? ': the conversation is no longer there' : ` -> ${changed.model} -> ${changed.reply.length} chars, ${Date.now() - t0} ms`}`);
       if (changed.gone) return finish({ heard: '', gone: true, reply: 'That conversation has been forgotten. Ask the question again.' });
       return finish({ heard: q, again, reply: changed.reply, ...(changed.nothing ? { nothing: true } : {}), ...(changed.usedWorkIq ? { workIq: true } : {}), ...about(q) });
     }
-    live?.write({ heard: text, ...about(text) });
+    live?.write({ heard: text, ...about(text), ...open() });
     const want = appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
       let reply;
