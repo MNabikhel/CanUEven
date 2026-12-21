@@ -20,7 +20,7 @@ const WORDS = {
     odd: 'That picture could not be used. Take it again.', gone: 'The conversation ended while the picture was on its way. Send it again.',
     take: 'The glasses have no camera. On the phone, press "Take or choose a picture". Then tap and ask.',
     done: 'The picture is forgotten.', noPicture: 'There is no picture to forget.', empty: '(The model gave no answer about the picture. Ask again.)',
-    what: 'What is in this picture?', check: '(Can be misread. Check what matters.)', from: '(From the picture. It can be misread.)',
+    what: 'What is in this picture?', check: '(Can be misread. Check what matters.)', from: '(A picture is in use. It can be misread.)', risk: '(Do not rely on this for allergies or medicine. Read the paper itself, or ask.)', leave: 'Double tap: forget the picture',
   },
   zh: {
     cloud: '图片只由您自己电脑上的模型来看，而现在选用的是云服务，所以图片不会发送。要使用图片，请在电脑上的设置里选择 LM Studio。',
@@ -30,7 +30,7 @@ const WORDS = {
     odd: '这张图片用不了，请再拍一次。', gone: '图片还在发送时，对话已经结束。请再发一次。',
     take: '眼镜没有摄像头。请在手机上按“拍照或选择图片”，然后点一下提问。',
     done: '图片已忘掉。', noPicture: '现在没有图片。', empty: '（模型没有回答关于图片的问题，请再问一次。）',
-    what: '这张图片里有什么？', check: '（可能看错，重要的请自己核对。）', from: '（根据图片回答，可能看错。）',
+    what: '这张图片里有什么？', check: '（可能看错，重要的请自己核对。）', from: '（正在使用图片，可能看错。）', risk: '（过敏和用药不要只靠这个回答。请看原件，或者问人。）', leave: '点两下：忘掉图片',
   },
 };
 const words = (zh) => (zh ? WORDS.zh : WORDS.en);
@@ -38,7 +38,8 @@ const words = (zh) => (zh ? WORDS.zh : WORDS.en);
 // The same instruction for the first look and for every question: a model server that remembers the
 // beginning of a request then has the picture, which is the slow part, ready for the next one.
 export const PHOTO_RULES = 'You answer on smart glasses with a small display. The picture was taken by the wearer just now. Answer from the picture in at most 3 short sentences, '
-  + 'in plain text with no markdown. Copy numbers, dates, prices and names exactly as they stand in it. When the picture does not show the answer, or it cannot be read, say so and do not guess. '
+  + 'in plain text with no markdown. Copy numbers, dates, prices and names exactly as they stand in it. When the question is about the picture but the picture does not show the answer, or it cannot be read, say so and do not guess. '
+  + 'When the question has nothing to do with the picture, answer it from what you know and do not mention the picture. '
   + 'When asked what is safe, allowed or free of something, read the warnings in the picture first, name what to avoid, and never offer that. '
   + 'Answer in the language of the question.';
 const LOOK = (zh) => 'What is this, and what in it matters to me? Reply with 2 to 6 short lines and nothing else. First line: what it is and who it is from, in at most 8 words. '
@@ -49,6 +50,11 @@ const MOST_LINES = 12;
 const PICTURE = '(?:picture|photo|photograph|image)';
 const SEEN = `(?:${PICTURE}|menu|sign|label|receipt|poster|notice|ticket)`;     // "this letter", "this recipe" can be one the model has just written
 const DONE = new RegExp(`^(?:(?:please|ok|okay|i'?m|i am|can you|you can)[\\s,]+)*(?:(?:close|forget|remove|delete|clear|discard|throw away|get rid of)(?: about)? (?:the|this|that|my) ${PICTURE}|(?:done|finished) with (?:the|this|that|my) ${PICTURE})(?:[\\s,]+(?:now|please))*$`, 'i');
+// Only while a picture is held: shorter ways to say it, and what speech recognition makes of them ("forget the big joke")
+const DONE_HELD = /^(?:(?:please|ok|okay)[\s,]+)*(?:forget(?: about)?(?: (?:it|this|that|the)(?: \w+){0,2})?|(?:i'?m |i am )?(?:done|finished) with (?:it|this|that)|no more pictures?)(?:[\s,]+(?:now|please))*$/i;
+const ZH_DONE_HELD = /^(?:请|請)?(?:忘掉|忘了|忘记|忘記)(?:它|这个|這個|那个|那個|吧|了)*$/u;
+// Being wrong is dangerous here: a stronger reminder. Every other answer still has the ordinary one.
+const RISK = /allerg|intoleran|gluten|coeliac|celiac|\bnuts?\b|peanut|medic(?:ine|ation)|\bdos(?:e|age)|tablets?\b|\bpills?\b|pregnan|过敏|過敏|吃药|吃藥|药|藥|剂量|劑量|怀孕|懷孕/iu;
 const TAKE = new RegExp(`^(?:(?:please|ok|okay|hey|can you|could you|i want to|let me)[\\s,]+)*take (?:a|another|a new) ${PICTURE}(?: of (?:this|that|it))?(?:[\\s,]+please)?$`, 'i');
 const LOOK_AT = new RegExp('^(?:(?:please|ok|okay|hey|can you|could you)[\\s,]+)*(?:'
   + `look at this(?: (?:${SEEN}|letter|bill))?|(?:read|translate) this ${SEEN}(?: (?:for|to) me| (?:in)?to [a-z]+)?|what does this(?: ${SEEN})? say|what am i looking at|what do you see)(?:[\\s,]+please)?$`, 'i');
@@ -57,9 +63,10 @@ const ZH_DONE = new RegExp(`^(?:请|請|帮我|幫我)*(?:(?:忘掉|忘记|忘�
 const ZH_TAKE = /^(?:请|請|帮我|幫我|我要|我想)*(?:再)?拍(?:一)?[张張个個]?(?:新的?)?(?:照片|相片|照)$/u;
 const ZH_LOOK_AT = /^(?:请|請|帮我|幫我)*(?:(?:看看?|看一下|读一下|讀一下|念一下)[这這](?:个|個|张|張|封|份)?(?:信|菜单|菜單|标签|標籤|牌子|通知|账单|帳單|图片|圖片|照片)?|[这這](?:上面|里面|裡面)?写(?:的是|了|着|著)?什么|[这這](?:上面|裡面)?寫(?:的是|了|著)?什麼|我在看什[么麼]|你看[到见見]了?什[么麼])$/u;
 
+const plain = (text) => String(text ?? '').replace(/[’‘]/g, "'").trim().replace(/[.!?。！？\s]+$/u, '');
 /** What a sentence asks for, whole sentences only: 'done' (forget the picture), 'take' (a new one), 'look' (at this), or ''. */
 export function photoRequest(text) {
-  const s = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(/[.!?。！？\s]+$/u, '');
+  const s = plain(text);
   if (DONE.test(s) || ZH_DONE.test(s)) return 'done';
   if (TAKE.test(s) || ZH_TAKE.test(s)) return 'take';
   return LOOK_AT.test(s) || ZH_LOOK_AT.test(s) ? 'look' : '';
@@ -159,7 +166,7 @@ export default {
   match(text) {
     const what = photoRequest(text);
     if (what === 'done' || what === 'take') return { do: what };
-    if (held) return { do: 'ask' };
+    if (held) return { do: DONE_HELD.test(plain(text)) || ZH_DONE_HELD.test(plain(text)) ? 'done' : 'ask' };
     return what ? { do: 'take' } : null;
   },
   async run(asked, ctx) {
@@ -185,7 +192,7 @@ export default {
       keepInTalk(ctx, ctx.text, reply);
       ctx.stay(AT_LEAST_MS);
     }
-    return { reply: `${reply ? `${reply}\n${t.from}` : t.empty}${ctx.mark ? `\n${ctx.mark}` : ''}` };
+    return { reply: `${reply ? `${reply}\n${RISK.test(ctx.text) ? t.risk : t.from}\n${t.leave}` : t.empty}${ctx.mark ? `\n${ctx.mark}` : ''}` };
   },
   phone,
 };

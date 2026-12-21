@@ -10,17 +10,17 @@ const CHECK_MS = 30000;                    // how often the page asks whether th
 const WORDS = {
   en: {
     sending: 'Sending the picture...', got: 'Got it. Tap and ask.', reading: 'Or wait: reading it for you...', keys: 'Tap: ask   Double tap: forget it',
-    back: 'Tap: go back', still: 'A picture you sent before is still in use. Your questions are about it.', gotPhone: 'The picture is ready. Ask about it as often as you like.', gone: 'The picture is forgotten.',
+    back: 'Tap: go back', inUse: 'A picture is in use. Double tap: forget it.', still: 'A picture you sent before is still in use. Your questions are about it.', gotPhone: 'The picture is ready. Ask about it as often as you like.', gone: 'The picture is forgotten.',
     cannotOpen: 'This picture could not be opened. Take it again, or choose another one.',
   },
   zh: {
     sending: '正在发送图片……', got: '收到了。点一下提问。', reading: '或者等一下：正在看图……', keys: '点一下：提问   点两下：忘掉它',
-    back: '点一下：返回', still: '之前发送的图片还在使用，您的问题会针对它。', gotPhone: '图片准备好了。可以一直问关于它的问题。', gone: '图片已忘掉。',
+    back: '点一下：返回', inUse: '正在使用一张图片。点两下：忘掉它。', still: '之前发送的图片还在使用，您的问题会针对它。', gotPhone: '图片准备好了。可以一直问关于它的问题。', gone: '图片已忘掉。',
     cannotOpen: '打不开这张图片。请再拍一次，或选另一张。',
   },
   'zh-Hant': {
     sending: '正在傳送圖片……', got: '收到了。點一下提問。', reading: '或者等一下：正在看圖……', keys: '點一下：提問   點兩下：忘掉它',
-    back: '點一下：返回', still: '之前傳送的圖片還在使用，您的問題會針對它。', gotPhone: '圖片準備好了。可以一直問關於它的問題。', gone: '圖片已忘掉。',
+    back: '點一下：返回', inUse: '正在使用一張圖片。點兩下：忘掉它。', still: '之前傳送的圖片還在使用，您的問題會針對它。', gotPhone: '圖片準備好了。可以一直問關於它的問題。', gone: '圖片已忘掉。',
     cannotOpen: '打不開這張圖片。請再拍一次，或選另一張。',
   },
 };
@@ -59,7 +59,7 @@ export async function shrinkPicture(file) {
 export default {
   kind: 'photo',
   create({ now, get, post, tell, leave, isOpen, takeOver, photo = () => {}, shrink = shrinkPicture }) {
-    let state = '', pages = [], page = 0, problem = '', lang = phoneLanguage();
+    let state = '', pages = [], page = 0, reminder = '', problem = '', lang = phoneLanguage();
     let held = 0, checkedAt = 0, shown = '';   // the number of the picture on the computer, or 0; the picture as the phone shows it
     let sending = false, waiting = false;  // a picture is on its way; it waits until a ringing timer is stopped
     let turn = 0, seen = false;            // which sending this is; whether this one has been on the display
@@ -98,7 +98,7 @@ export default {
           return;
         }
         if (!lines.length) { settle('quiet'); return; }                     // asked a question meanwhile: that came first
-        pages = asPages([...lines, check, mark].filter(Boolean));
+        reminder = check; pages = asPages([...lines, mark].filter(Boolean), LINES - (check ? 2 : 1));
         settle('read');
       } catch (e) {
         if (!current()) return;
@@ -131,7 +131,7 @@ export default {
         if (state === 'ready') return [t.got, '', t.reading, '', t.keys];
         if (state === 'quiet') return [t.got, '', t.keys];
         if (!state) return [t.gone, '', t.back];                           // forgotten while a ringing timer covered it
-        if (state === 'read') return [...pages[page], ...(pages[page].length < LINES - 1 ? [''] : []), pages.length > 1 ? `${page + 1}/${pages.length}   ${t.keys}` : t.keys];
+        if (state === 'read') return [...pages[page], ...(reminder ? [reminder] : []), ...(pages[page].length < LINES - (reminder ? 2 : 1) ? [''] : []), pages.length > 1 ? `${page + 1}/${pages.length}   ${t.keys}` : t.keys];
         return [...wrap(problem, LINE_WIDTH, LINES - 2), '', t.back];
       },
       tap() {
@@ -147,6 +147,13 @@ export default {
         drop(); photo({ note: w().gone });
         if (id) forgetThere(id);
       },
+      /** One double tap after an answer about the picture forgets it; the next one closes the app. */
+      dismiss() {
+        if (!held) return false;
+        const id = held; drop(); photo({ note: w().gone }); forgetThere(id);
+        return tell(w().gone);
+      },
+      note: () => (held ? w().inUse : ''),
       away() { waiting = false; },
       /** The computer forgets the picture with the conversation: then the phone does not show it any longer. */
       tick() {
@@ -166,8 +173,8 @@ export default {
 };
 
 /** What was read, as screens: every line in full, none split between two screens. */
-export function asPages(texts) {
-  const pages = [[]], room = LINES - 1;                                    // one line is for the keys
+export function asPages(texts, room = LINES - 1) {                         // one line is for the keys, one for a reminder
+  const pages = [[]];
   for (const text of texts) {
     const lines = wrap(text, LINE_WIDTH - 2, room).map((l, i) => (i ? `  ${l}` : l));
     if (pages.at(-1).length + lines.length > room) pages.push([]);

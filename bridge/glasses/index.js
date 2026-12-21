@@ -13,6 +13,8 @@
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
 //   note()            one line for the first screen about what runs on behind it, or ''
+//   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
+//                     this tool, which then says so with tell()
 //   holds()           true while nothing may take over from this tool (a timer that rings)
 //   tick()            called every second, open or not
 // and may use, from page:
@@ -87,7 +89,10 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
     tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
     /** A double tap: back to the page's own screen. */
-    close() { if (!open) return false; tools[open].close?.(); return leave(); },
+    close() {
+      if (!open) return free() && Object.values(tools).some((t) => t.dismiss?.());
+      tools[open].close?.(); return leave();
+    },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() { if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.(); },
     /** Called every second. */

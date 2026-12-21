@@ -81,6 +81,7 @@ test('glasses: "Got it", then what it says and what matters, page by page; a tap
   await settled();
   assert.match(g.screen, /Line 1 of the letter[\s\S]*1\/2 {3}Tap: ask/);
   g.tools.down(); g.tools.down(); assert.match(g.screen, /Line 11 of the letter\n\(Check it\.\)\n\n2\/2/);
+  g.tools.up(); assert.match(g.screen, /\(Check it\.\)\n(?:\n)?1\/2/, 'the reminder is on every page');
   g.tools.up(); assert.match(g.screen, /1\/2/);
 });
 test('glasses: a question asked meanwhile is not covered by what was read', async () => {
@@ -154,6 +155,14 @@ test('glasses: a page that is opened again says that a picture is in use, with t
   const g = setUp(); g.tools.take({ kind: 'photo', do: 'check' }); await settled();
   assert.match(g.phone.at(-1).note, /still in use/); assert.equal(g.phone.at(-1).held, true); assert.deepEqual(g.drawn, []);
   const none = setUp({ answers: { photo: { id: 0 } } }); none.tools.take({ kind: 'photo', do: 'check' }); await settled(); assert.deepEqual(none.phone, []);
+});
+test('glasses: after an answer the first double tap forgets the picture, the next one is the app\'s; the first screen shows one is in use', async () => {
+  let free = true; const g = setUp({ free: () => free }); assert.equal(g.tools.close(), false); assert.equal(g.tools.note, '');
+  await g.send(); g.tools.away();                                          // a question was asked: its answer is on the display
+  assert.match(g.tools.note, /A picture is in use/);
+  free = false; assert.equal(g.tools.close(), false, 'not over the microphone'); free = true;
+  assert.equal(g.tools.close(), true); assert.equal(g.screen, 'The picture is forgotten.'); assert.equal(did(g, 'photo-done'), 1); assert.equal(g.phone.at(-1).url, undefined);
+  assert.equal(g.tools.note, ''); assert.equal(g.tools.close(), false);
 });
 test('glasses: every screen fits, in each language, with the longest lines the computer sends', async () => {
   const zh = '很长的一行字，一直写下去，写到电脑把它截断为止，所以这里已经很长很长了，还要再长一点点才行，这样才够长';
@@ -258,10 +267,23 @@ test('bridge: Reset forgets the picture, also when an answer about it is on its 
 });
 test('bridge: every answer says that it is from the picture and can be misread; one that is cut off shows it', async () => {
   await b.send(); lm.pieces = ['Every 6 hours.'];
-  assert.equal((await b.ask('How often can I take this?')).reply, 'Every 6 hours.\n(From the picture. It can be misread.)');
+  assert.equal((await b.ask('How often can I take this?')).reply, 'Every 6 hours.\n(A picture is in use. It can be misread.)\nDouble tap: forget the picture');
+  for (const q of ['I am allergic to hurts. What can I eat?', 'How many tablets a day?', '我对花生过敏，能吃什么？']) assert.match((await b.ask(q)).reply, /Do not rely on this for allergies|过敏和用药不要只靠/);
+  assert.doesNotMatch((await b.ask('When is it due?')).reply, /allergies/);
   assert.match((await b.ask('我能吃什么？')).reply, /可能看错/);
   lm.finish = 'length'; lm.pieces = ['Take one, but never more than'];
   assert.match((await b.ask('How many?')).reply, /never more than\.\.\.\n/); lm.finish = undefined;
+  await b.ask('forget the picture');
+});
+test('bridge: with a picture held, "forget it" is enough, also misheard; without one it is an ordinary sentence', async () => {
+  lm.pieces = ['An answer.'];
+  for (const said of ['Forget the big joke.', 'Forget it', 'please forget about it', "I'm done with it", '忘掉它', '忘了吧。']) {
+    await b.send(); assert.equal((await b.ask(said)).tool?.kind, 'photo', said); assert.equal((await b.call('GET', 'do/photo')).json.id, 0, said);
+  }
+  assert.match((await b.ask('Forget it')).reply, /^An answer/);
+  await b.send();
+  for (const said of ['Did I forget anything on this list?', 'Forget the soup, which main dishes have nuts?', 'What happens if I forget to pay?']) assert.match((await b.ask(said)).reply, /^An answer/, said);
+  assert.match(JSON.stringify(lm.requests.at(-1)), /nothing to do with the picture, answer it from what you know/);
   await b.ask('forget the picture');
 });
 test('bridge: what was forgotten while it waited for its turn is not sent any more', async () => {
@@ -284,7 +306,7 @@ test('bridge: with Work IQ on, what was read in a picture stays out of the conve
     talk: () => [], stay() {}, script: async (t) => t, keepInTalk: (q) => kept.push(q), write: async () => `Letter ${SECRET}` };
   const { id } = await photo.phone['POST photo'](ctx, { body: { picture: PICTURE } });
   await photo.phone['GET photo-read'](ctx, { query: new URLSearchParams({ id }) });
-  assert.match((await photo.run(photo.match(ctx.text), ctx)).reply, /misread\.\)\n\(not from Work IQ\)$/);
+  assert.match((await photo.run(photo.match(ctx.text), ctx)).reply, /misread\.\)\nDouble tap: forget the picture\n\(not from Work IQ\)$/);
   assert.deepEqual(kept, []); photo.forget();
 });
 test('bridge: a model that cannot see is named before anything is sent, with one that can', async () => {
