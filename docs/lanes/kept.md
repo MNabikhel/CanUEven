@@ -11,7 +11,8 @@ Tell the glasses something you want to find again:
 - "Make a note: the gate code is 4471."
 
 The display shows exactly the words that will be kept. **Tap to keep them. Double tap, and
-nothing is kept.** If a word was misheard, double tap and say it again.
+nothing is kept.** If a word was misheard, double tap and say it again. If you notice it too late,
+swipe down on "Kept." to undo it.
 
 Later, ask:
 
@@ -92,4 +93,31 @@ In "What it cannot guarantee":
 
 ## What was tried, and what was not
 
-TRIED
+Tried, with everything below on Linux:
+
+- The checks (`npm test`): all pass, 35 of them for this feature.
+- Even's simulated glasses, with a computer voice and the built-in speech-to-text: keeping, not
+  keeping, undoing, two parking places with a swipe between them, forgetting, "keep that", a question that
+  found nothing, asking for everything, switched off, and the glasses' own menu over "Keep this?".
+- The same glasses with speech-to-text replaced by fixed sentences: the Mandarin screens, and a
+  timer that rings over "Keep this?".
+- My things in Chromium, wide and as narrow as a phone: switching on and off, adding, searching,
+  changing, deleting one and all, the tick for an encrypted connection, and HTML shown as plain words.
+- Two helpers that had not written it reviewed the first version, one reading and probing the code,
+  one as a wearer. What they found was fixed, except what is listed below. The fixes were checked by
+  their author only.
+
+Not tried:
+
+- Real G2 glasses, a Mac, Windows, and a real model (a stand-in answered).
+- Spoken Mandarin: the computer voice here is not understood by the speech-to-text.
+- The encrypted connection itself: the checks only show that plain Wi-Fi is refused when it is ticked.
+- Work IQ with a real sign-in: the checks use a stand-in.
+
+Known, and left as it is:
+
+- A misheard name or word in a question finds nothing, and the question then goes to the AI like any other
+  unless it clearly asks for something kept.
+- After a misheard "remember that ...", the whole sentence has to be said again.
+- With the feature off, "where did I park?" goes to the AI and does not say that keeping is off.
+- "Delete my dentist appointment" offers to forget a kept note about it. Nothing goes without a tap.
