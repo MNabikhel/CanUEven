@@ -58,7 +58,8 @@ export function unwrapped(text) {
   if (long < 50 || long > 100 || lengths.at(-1) > long + 25) return text;
   return lines.reduce((out, l, i) => {
     const before = lines[i - 1];
-    const goesOn = i > 0 && before.trim() && l.trim() && before.trimEnd().length + (l.trim().split(/\s/)[0].length) + 1 > long * 0.95 && !/^\s*(?:[•*–—☐☑-]\s|\(?\w{1,3}[.)]\s)/u.test(l) && !/^\s{2,}/.test(l) && !/ {3}/.test(l);
+    // after the end of a sentence nothing is gained by joining, and a line like "Alarm code: 4471" stays one of its own
+    const goesOn = i > 0 && before.trim() && l.trim() && !/[.!?:;。！？：；]$/.test(before.trimEnd()) && !/^\s*[^:：]{2,30}[:：]\s/u.test(l) && before.trimEnd().length + (l.trim().split(/\s/)[0].length) + 1 > long * 0.95 && !/^\s*(?:[•*–—☐☑-]\s|\(?\w{1,3}[.)]\s)/u.test(l) && !/^\s{2,}/.test(l) && !/ {3}/.test(l);
     return goesOn ? `${out.trimEnd()} ${l.trim()}` : i ? `${out}\n${l}` : l;
   }, '');
 }
