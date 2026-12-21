@@ -892,7 +892,16 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   stand-in for GitHub and was a scratch copy of this project with a higher number.
   Nobody double-clicked anything, no question was asked, and LM Studio was not there.
   GitHub now does this for every change that is proposed, and the same with the Mac
-  start file on a Mac. The Mac had not had its turn when this was written.
+  start file on a Mac. The Mac had not had its turn when this was written: twice, GitHub
+  had no Mac free for it.
+- **More questions to the simulated glasses (Dec 21).** On Linux, with the real
+  speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:
+  a computer voice with chatter and rumble mixed in, at two strengths, was heard word for
+  word. A long answer filled the display and scrolled. Saying nothing gave
+  `I didn't hear anything`, also when nobody tapped and the microphone stopped by itself
+  after 30 seconds. A double tap left the app. Two Mandarin sentences, read out by real
+  people, were recognised as Mandarin and answered in it, but several words in each were
+  misheard. A robotic Mandarin voice was not understood.
 - **Microsoft's real Work IQ program, up to the sign-in.** CanUEven started the real
   program (version 1.0.1), listed its tools and offered the model only the one that
   asks. The computer was not signed in to Microsoft and the licence terms had not been
@@ -913,12 +922,12 @@ Checked only with stand-ins:
   that change was only read and checked as text, not run. It has not run on a person's
   own Windows PC, or on one with an ARM chip.
 - **An update on a Mac, or on a person's own Windows PC.** On GitHub's Windows machine it
-  works (see above). Replacing files while a virus scanner looks at them, which Windows computers
-  do, is tried again a few times; that has not run on a real Windows PC.
+  works (see above). Replacing files while a virus scanner looks at them, which Windows
+  computers do, is tried again a few times; that has not run on a real Windows PC.
 - **The Mac start file.** It ran for real on Linux, downloads and an update included. On a
-  Mac of GitHub's its steps have run with stand-ins for what it downloads. Nobody has double-clicked the file on a Mac,
-  which is when macOS asks for permission, and its part for Intel Macs has not run on
-  one.
+  Mac of GitHub's its steps have run with stand-ins for what it downloads. Nobody has
+  double-clicked the file on a Mac, which is when macOS asks for permission, and its part
+  for Intel Macs has not run on one.
 - **LM Studio that asks for a token.** Only a person can switch **Require
   Authentication** on in LM Studio's own window, which this test computer does not
   have. What CanUEven says when a token is needed, refused or accepted was checked

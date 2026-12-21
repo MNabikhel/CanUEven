@@ -3,11 +3,11 @@
 # push to the default branch, and when someone presses "Run workflow" on the Actions page.
 #
 # Each run does what a person does by hand: in the bridge folder, "npm ci", then
-# "npm test". Two more runs, one on Windows and one on a Mac, use the start file the way a
-# new owner does: a first start without Node.js, a second one, and an update. Those two
-# download what a first start downloads. The checks use stand-ins and made-up values, so nothing here needs a key,
-# a secret or a sign-in, and the runs may only read the repository. Keep it that way:
-# no secrets, no permission to write, and no step that publishes, pushes or deploys.
+# "npm test". One run on Windows and one on a Mac then also use the start file the way a new
+# owner does: a first start without Node.js, a second one, and an update. Those two download
+# what a first start downloads. The checks use stand-ins and made-up values, so nothing here
+# needs a key, a secret or a sign-in, and the runs may only read the repository. Keep it that
+# way: no secrets, no permission to write, and no step that publishes, pushes or deploys.
 #
 # The two building blocks from GitHub are named by their full commit ids, so that a tag
 # moved later cannot swap in other code. To take a newer release of one, replace the id
@@ -54,9 +54,9 @@ jobs:
           - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)' }
           - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)' }
           - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version' }
-          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)' }
+          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }
           - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version' }
-          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)' }
+          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }
           - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version' }
     steps:
       - name: Get the code
@@ -82,31 +82,11 @@ jobs:
       - name: Run the checks (npm test)
         working-directory: bridge
         run: npm test
-
-  # The start file itself, on the systems it is made for (bridge/test/real-start.mjs says what
-  # it goes through). Node.js is fetched here only to run that program: the start file is
-  # given a computer without one.
-  starts:
-    name: ${{ matrix.system }}, the start file and an update
-    runs-on: ${{ matrix.machine }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { system: Windows, machine: windows-latest }
-          - { system: macOS,   machine: macos-latest }
-    steps:
-      - name: Get the code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Get Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22.24.0'
-          package-manager-cache: false
-      - name: Start it, start it again, update it
+      # The start file itself, on the systems it is made for. It is given a computer without
+      # Node.js and goes through what bridge/test/real-start.mjs says at its top. This is a
+      # step and not a run of its own, because GitHub often has few Macs free.
+      - name: Start it, start it again, update it (Windows and macOS)
+        if: ${{ matrix.start }}
         working-directory: bridge
         run: node test/real-start.mjs
 
@@ -117,16 +97,15 @@ jobs:
   all:
     name: All checks passed
     if: ${{ always() }}
-    needs: [checks, starts]
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every system passed
         env:
           RESULT: ${{ needs.checks.result }}
-          STARTS: ${{ needs.starts.result }}
         run: |
-          if [ "$RESULT" != "success" ] || [ "$STARTS" != "success" ]; then
+          if [ "$RESULT" != "success" ]; then
             echo "At least one of the runs above failed or was stopped. Open it to see which check."
             exit 1
           fi
