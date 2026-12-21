@@ -18,6 +18,7 @@
 //   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did; before() runs just before drawing.
+//                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name) post(name, body)           the feature's own address on the computer ("do/name")
 //   ask(text)         asks a question as if it had been typed
@@ -27,9 +28,11 @@
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import photo from './photo.js';
+import { PASS } from './text.js';
 
-const TOOLS = [timer, list, quiz];
-export const PASS = 'pass';
+const TOOLS = [timer, list, quiz, photo];
+export { PASS };
 
 /** The tools of one page.
  *  draw(text): put this on the display. say(text): read it out (a screen reader on the phone).
@@ -59,9 +62,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     ...more, now, leave, open: () => openUp(kind), isOpen: () => open === kind,
     redraw: () => { if (open === kind) show(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
-    takeOver(before = () => {}) {
+    takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && !free()) return false;
-      if (open !== kind) covered = open ? { which: open } : { text: current() };
+      if (open !== kind) covered = open ? { which: open } : bringBack ? { text: current() } : null;
       before();
       return openUp(kind);
     },

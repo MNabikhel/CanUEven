@@ -20,8 +20,9 @@
 //   list()                          -> [{ id, name, loaded }], the models to choose from (LM Studio only)
 //   choices()                       -> [{ id, name }], the models this API key can use (cloud only)
 //   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
+//   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
-import { pickModel, chatModels, modelFacts, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage } from './lib.mjs';
+import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage } from './lib.mjs';
 import { memoryHere, wantedContext } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
@@ -417,6 +418,16 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return out;
   }
 
+  /** Can the model that would answer see pictures? can: true, false, or null when the server does not
+   *  say. model: its name. other: the name of another model on this computer that can, or ''. */
+  async function sees() {
+    const { native, picked } = await chosen();
+    const llms = (native?.models ?? []).filter((m) => m.type === 'llm'), key = modelFacts(native, picked.id)?.key;
+    const mine = llms.find((m) => m.key === key), can = mine?.capabilities?.vision ?? null;
+    const other = can === false ? llms.find((m) => m.capabilities?.vision && fitsMemory(m.size_bytes, memory)) : null;
+    return { can, model: mine?.display_name || picked.id, other: other ? other.display_name || other.key : '' };
+  }
+
   /** Have LM Studio download a model from its own catalogue. -> { done: true } when it is on
    *  this computer already, otherwise { jobId } for fetched(). */
   async function fetchModel(id) {
@@ -441,7 +452,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return { state: String(said.status || 'failed'), got: Number(said.downloaded_bytes) || 0, total: Number(said.total_size_bytes) || 0, perSecond: Number(said.bytes_per_second) || 0 };
   }
 
-  return { name, cloud, model, ask, load, list, choices, checkWorkIq, look, fetchModel, fetched };
+  return { name, cloud, model, ask, load, list, choices, checkWorkIq, look, sees, fetchModel, fetched };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------

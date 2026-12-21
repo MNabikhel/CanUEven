@@ -44,7 +44,7 @@ import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, 
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
-import { featureFor, featureRoute } from './features/index.mjs';
+import { FEATURES, featureFor, featureRoute } from './features/index.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -149,7 +149,7 @@ const forgetting = makeForgetting(forgetAll);
 // running does not write Work IQ's error back afterwards (the conversation it writes to is
 // the old list already, and the idle timer it starts again only forgets once more).
 let forgotten = 0;
-function forgetAll() { history = []; workIqError = ''; forgotten++; forgetting.stop(); }
+function forgetAll() { history = []; workIqError = ''; forgotten++; forgetting.stop(); for (const f of FEATURES) f.forget?.(); }
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -219,7 +219,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, encrypted = false, cancel = null } = {}) {
+function featureContext({ text = '', typed = true, encrypted = false, cancel = null, progress = null } = {}) {
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
     text, zh, typed, encrypted, cancel, cfg: now,
@@ -228,16 +228,21 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
     script: (t) => inChosenScript(t, chinese),
     talk: () => history.map((m) => ({ ...m })),
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
+    stay(atLeast = 0) { lastUsed = Date.now(); forgetting.idle(Math.max(now.forgetAfterMs, atLeast)); },
     folder: paths.kept,
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [] }) => inTurn(async () => {
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false }) => inTurn(async () => {
       if (cancel?.aborted) throw new Error('The question was cancelled.');
+      if (picture && (now.provider.cloud || !isLocalUrl(now.llmUrl))) throw new Error('A picture is not sent to a cloud service.');
+      const messages = [...before, { role: 'user', content: want + (zh ? languageNote(text, chinese) : '') }];
+      if (picture) messages[0] = { role: 'user', content: [{ type: 'image_url', image_url: { url: picture } }, { type: 'text', text: messages[0].content }] };
       const stop = new AbortController();
       let sofar = '', content;
+      await loadScripts();
       try {
         ({ message: { content } } = await now.provider.ask({
-          system, history: [...before, { role: 'user', content: want + (zh ? languageNote(text, chinese) : '') }], think: false, most,
+          system, history: messages, think: false, most,
           cancel: cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal,
-          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); },
+          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else if (show && sofar) progress?.({ thinking: '', answer: scriptNow(sofar, chinese) }); },
         }));
       } catch (e) {
         if (!stop.signal.aborted || cancel?.aborted) throw e;             // stopped here on purpose: everything needed has arrived
@@ -256,7 +261,9 @@ async function featureAnswer(where, req, res, name, query) {
     const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
     body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw;    // an object, or the bytes as they came
   }
-  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req) }), { query, body }) ?? {});
+  const gone = new AbortController();                                    // the phone left: stop the model
+  res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), cancel: gone.signal }), { query, body }) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
@@ -1072,7 +1079,7 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, cancel: gone.signal });
+    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, cancel: gone.signal, progress: live?.progress });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).catch(fromQuestion);
