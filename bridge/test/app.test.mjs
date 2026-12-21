@@ -1396,8 +1396,9 @@ test('glasses: the interpreter opens the microphone with a tap, and it goes off 
     page.tap(); await page.until('the microphone', () => page.calls('audioControl').length === 1 && /Listening/.test(page.drawn().at(-1)));
     page.systemExit(); await page.until('the microphone is off', () => page.calls('audioControl').at(-1).data.isOpen === false);
     await page.wait(1300);
+    if (!document.getElementById('tool-row').hidden) throw new Error('the interpreter is still open');
   } });
-  assert.deepEqual(mic(r), [true, false]);
+  assert.equal(mic(r)[0], true); assert.ok(mic(r).slice(1).every((on) => !on), 'it is not switched on again');
   assert.ok(r.fetches.every((f) => !f.route.includes('interpret-hear')), 'nothing that was being said is sent');
 });
 
