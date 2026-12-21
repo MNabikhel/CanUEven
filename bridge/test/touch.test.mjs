@@ -18,11 +18,13 @@ import { cleanEnv } from './helpers.mjs';
 
 test('help, what is held and forgetting are recognised as people say them, in English and Chinese', () => {
   for (const [want, said] of Object.entries({
-    help: ['Help.', 'help', 'Help me!', 'What can you do?', 'What can I say?', 'what else can you do', 'Can you show me the help?', 'Okay, what can you do for me?', '帮助', '幫助。', '你能做什么？', '你會什麼', '我可以說什麼？', '请问你有什么功能'.slice(2)],
+    help: ['Help.', 'help', 'Help me!', 'What can you do?', 'What can you help me with?', '你能帮我做什么', 'what else can you do', 'Can you show me the help?', 'Okay, what can you do for me?', '帮助', '幫助。', '你能做什么？', '你會什麼', '请问你有什么功能'.slice(2)],
     guide: ['show me the first steps', 'Start the tour.', 'show the tutorial again', '再看一遍教程'],
-    hold: ['What do you hold?', 'what do you know about me', 'Do you save my questions?', 'Are you recording?', 'Are you listening to me now?', 'What have you stored about me?', 'Is this private?', 'Where do my questions go?', '你保存了什么？', '你知道我什么', '你在录音吗？', '你在錄音嗎', '你在录音吗'],
-    forget: ['Forget everything.', 'Please forget everything', 'delete everything', 'erase it all', '忘掉一切', '全部删除', '把所有东西都忘掉', '忘掉所有'],
-    new: ['New conversation.', 'Start a new conversation', 'forget this conversation', 'forget everything I said', 'Forget what we talked about.', 'clear the chat', 'start over', '新对话', '開始新的對話', '忘掉刚才说的话', '清除对话', '忘掉剛才說的話'],
+    hold: ['What do you hold?', 'what do you know about me', 'Do you save my questions?', 'Are you recording?', 'Are you listening to me now?', 'What have you stored about me?', 'Is the microphone on?', 'Do you save my conversations?', '你在听吗', '你有没有录音', 'Where do my questions go?', '你保存了什么？', '你知道我什么', '你在录音吗？', '你在錄音嗎', '你在录音吗'],
+    forget: ['Forget everything.', 'Please forget everything', 'delete everything', 'erase it all', 'Forget everything you know about me', 'Forget everything about me', 'Delete everything you have on me', 'Delete my data', 'Clear your memory', 'Forget all', 'forget everything I said', '忘了一切', '把一切都删了', '忘掉所有的事', '忘掉一切', '全部删除', '把所有东西都忘掉', '忘掉所有'],
+    new: ['New conversation.', 'Start a new conversation', 'forget this conversation', 'Forget what we talked about.', 'clear the chat', 'start over', '新对话', '開始新的對話', '忘掉刚才说的话', '清除对话', '清空对话', '忘掉所有对话', '忘掉剛才說的話'],
+    model: ['Which model is this?', 'what model are you using', '你是什么模型', '你用的是什么模型？'],
+    leave: ['How do I close this app?', 'how do I leave CanUEven', '怎么退出'],
   })) for (const s of said) assert.equal(touchRequest(s, true)?.do, want, s);
 });
 
@@ -34,13 +36,13 @@ test('what speech-to-text makes of "help" counts when it was spoken, not when it
 test('an ordinary question that only sounds like one of these stays a question', () => {
   for (const said of ['Help me with my homework', 'how can I help my neighbour', 'what can you do with old bread', 'What can I say to a friend who is sad?', 'what can I do in Paris', 'who can see Venus tonight',
     'forget it', 'forget that', 'Forget everything you know about physics', 'how do I forget everything', 'never mind', 'delete everything on a hard drive', 'what do you know about Mexico', 'what do you remember about Rome',
-    'do you save money with solar panels', 'start over the counter medicine', 'what is a new conversation starter', 'is this private property', 'are you listening to music', 'how does a fridge work', 'how do I use this drill', 'what does help mean',
-    '你能做什么菜', '帮助别人有什么好处', '忘掉一个人要多久', '你知道我国的首都吗', '怎么用筷子', '新对话怎么写', '', '  ', 'help '.repeat(40)]) assert.equal(touchRequest(said, false), null, said);
+    'do you save money with solar panels', 'start over the counter medicine', 'what is a new conversation starter', 'is this private property', 'are you listening to music', 'how does a fridge work', 'how do I use this drill', 'what does help mean', 'delete all', 'which model is this car', 'how do I leave a job',
+    '你能做什么菜', '帮助别人有什么好处', '忘掉一个人要多久', '你知道我国的首都吗', '怎么用筷子', '新对话怎么写', '忘掉一切烦恼的方法是什么？', '忘记所有密码怎么办', '删除所有空行的快捷键是什么', '删除全部照片以后还能恢复吗', '清除所有缓存会怎么样', '忘记一切是哪首歌', '刪除所有重複行的公式是什麼', '你能帮我做什么菜', '', '  ', 'help '.repeat(40)]) assert.equal(touchRequest(said, false), null, said);
 });
 
 test('"how does this work" is a call for help at the start, and about the subject later', () => {
-  for (const said of ['How does this work?', 'how do I use these glasses', 'what can I do here', '怎么用？', '这个怎么用']) {
-    assert.equal(touchRequest(said, false)?.do, 'help', said);
+  for (const [said, want = 'help'] of [['How does this work?'], ['how do I use these glasses'], ['what can I do here'], ['怎么用？'], ['这个怎么用'], ['What should I say?'], ['What can I say?'], ['我能说什么'], ['Is this private?', 'hold'], ['Who can see this?', 'hold'], ['这是保密的吗', 'hold']]) {
+    assert.equal(touchRequest(said, false)?.do, want, said);
     assert.equal(touchRequest(said, true), null, said);
   }
 });
@@ -48,7 +50,7 @@ test('"how does this work" is a call for help at the start, and about the subjec
 const cfg = (more = {}) => ({ provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', languages: ['en', 'zh'], chinese: 'simplified', sttMode: 'built-in', forgetAfterMs: 600000, workIq: null, logText: false, ...more });
 const context = (text = 'help', { talk = [], apps = 0, ...more } = {}) => {
   const zh = /[\u3400-\u9fff]/.test(text), said = { forgot: 0 };
-  return Object.assign(said, { text, zh, cfg: cfg(more), features: FEATURES, talk: () => talk, apps: () => apps, forget() { said.forgot++; talk = []; }, script: async (t) => t });
+  return Object.assign(said, { text, zh, cfg: cfg(more), features: FEATURES, talk: () => talk, apps: () => apps, model: async () => 'small-model', forget() { said.forgot++; talk = []; }, script: async (t) => t });
 };
 const CLOUD = { provider: { cloud: true, name: 'OpenAI' } };
 const SETTINGS = [{}, CLOUD, { workIq: { via: 'program' } }, { languages: ['en'] }, { languages: ['zh'] }, { languages: [] }, { chinese: 'traditional' }];
@@ -78,19 +80,25 @@ test('"what do you hold?" says what is true, and nothing that is not', async () 
   assert.match(await said({ talk }), /last 1 question and/); assert.match(await said(), /no questions/); assert.doesNotMatch(await said({ talk }), /secret/);
   assert.match(await said(), /only to the model on your computer/); assert.match(await said(CLOUD), /go to OpenAI over the internet/); assert.doesNotMatch(await said(CLOUD), /LM Studio|only to/);
   assert.match(await said(), /LM Studio writes log files/); assert.match(await said({ workIq: {} }), /Microsoft 365/); assert.match(await said({ logText: true }), /LOG_TEXT/);
-  assert.match(await said({ apps: 2 }), /2 apps/); assert.doesNotMatch(await said({ apps: 2 }), /nothing you said/);
+  assert.match(await said({ apps: 2 }), /2 apps[\s\S]*words you asked/); assert.doesNotMatch(await said({ apps: 2 }), /nothing you said/);
   assert.match(await said({ sttMode: 'server', sttUrl: 'http://192.168.1.5:9000/v1' }), /speech server you set up/);
-  const kept = { name: 'kept', holds: async () => 'On disk: 3 notes. Delete them on My things.' };
+  for (const [ms, words] of [[0, 'less than a minute'], [12000, 'less than a minute'], [60000, '1 minute '], [90000, '1.5 minutes'], [600000, '10 minutes'], [36e5 * 5, '5 hours'], [6e9, '24 days']]) assert.ok((await said({ talk, forgetAfterMs: ms })).includes(`Forgotten after ${words}`), `${ms}: ${await said({ talk, forgetAfterMs: ms })}`);
+  assert.match(await said({ sttMode: 'command' }), /by the command you set up/); assert.doesNotMatch(await said({ sttMode: 'command' }), /becomes text on your computer/);
+  const from = async (more) => (await heldLines(Object.assign(context(), more))).join('\n');
+  assert.match(await from({ encrypted: false }), /not encrypted/); assert.doesNotMatch(await from({ encrypted: true }), /not encrypted/); assert.doesNotMatch(await from({ encrypted: false, here: true }), /not encrypted/);
+  const kept = { name: 'kept', held: async () => ({ en: 'On disk: 3 notes. Delete them on My things.', zh: '磁盘上：3 条笔记。' }) };
+  assert.ok((await heldLines(context('你保存了什么'), [kept])).includes('磁盘上：3 条笔记。'));
   const lines = await heldLines(context(), [kept]);
   assert.ok(lines.includes('On disk: 3 notes. Delete them on My things.')); assert.ok(!lines.some((l) => /nothing you said/.test(l)));
 });
 
 test('"forget everything" forgets at once, says what went and what stays; a new conversation leaves the tools alone', async () => {
   const talk = [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }, { role: 'assistant', content: 'd' }];
-  const ctx = context('forget everything', { talk, apps: 1 }), r = await touch.run({ do: 'forget' }, ctx, [{ holds: () => '3 notes' }]);
+  const ctx = context('forget everything', { talk, apps: 1 }), r = await touch.run({ do: 'forget' }, ctx, [{ held: () => ({ en: '3 notes', zh: '3 条笔记' }) }]);
   assert.equal(ctx.forgot, 1); assert.match(r.reply, /Forgotten: 2 questions[\s\S]*Still on the computer[\s\S]*3 notes[\s\S]*1 app /);
   assert.equal(r.tool.do, 'forget');
   assert.match((await touch.run({ do: 'forget' }, context('x', CLOUD), [])).reply, /already sent to OpenAI can't/);
+  assert.match((await touch.run({ do: 'forget' }, context('x', { logText: true, talk: [{ role: 'user', content: 'a' }] }), [])).reply, /window on the computer still shows/);
   const only = context('new conversation', { talk }), n = await touch.run({ do: 'new' }, only);
   assert.equal(only.forgot, 1); assert.equal(n.tool.do, 'new'); assert.doesNotMatch(n.reply, /log files/);
 });
@@ -119,12 +127,29 @@ test('help on the glasses: swipes choose, a tap asks the example or explains it,
       if (tool.items[i].lines) { g.tools.tap(); fits(g.screen); assert.deepEqual(g.asked, []); g.tools.down(); g.tools.tap(); assert.ok(g.screen.includes(`> ${tool.items[i].say}`), 'back where it was'); }
       g.tools.down(); fits(g.screen);
     }
-    g.tools.up(); g.tools.up(); g.tools.tap();
-    assert.equal(g.asked[0], tool.items.at(-3).lines ? undefined : tool.items.at(-3).say);
+    g.tools.up(); g.tools.tap(); assert.equal(g.asked[0], tool.items.at(-2).say);
+  }
+  // every sentence of an explanation is there whole, and nothing in the list wipes anything by a tap
+  for (const more of SETTINGS) for (const text of ['help', '帮助']) for (const i of helpItems(context(text, more))) {
+    if (i.lines) { const g = setUp(); g.tools.take({ kind: 'touch', do: 'help', items: [i], lang: 'en' }); g.tools.tap(); const flat = (t) => t.replace(/\s/g, ''); for (const l of i.lines) assert.ok(flat(g.screen).includes(flat(l)), `${l}\n${g.screen}`); }
+    else assert.ok(!['forget', 'new'].includes(touchRequest(i.say)?.do), i.say);
   }
   const { tool } = await touch.run({ do: 'help' }, context()), g = setUp();
   g.tools.take(tool); g.tools.down(); g.tools.tap(); assert.deepEqual(g.asked, ['Set a timer for five minutes']);
   g.tools.take(tool); g.tools.close(); assert.equal(g.home, 1, 'a double tap closes it');
+});
+
+test("another feature's sentences are listed: a whole one is asked by a tap, one with a gap is explained", async () => {
+  const other = { says: [{ en: 'Read my notes', zh: '读我的笔记', command: true, about: { en: 'What you kept.', zh: '你保存的。' } }, { en: 'Remember that ...', zh: '记住……' }] };
+  const items = helpItems(context(), [other]), [a, b] = ['Read my notes', 'Remember that ...'].map((s) => items.find((i) => i.say === s));
+  assert.ok(a && !a.lines && a.about === 'What you kept.'); assert.ok(b.lines.length && b.about); assert.ok(helpItems(context('帮助'), [other]).some((i) => i.say === '读我的笔记'));
+});
+
+test('which model this is and how to leave are answered from facts', async () => {
+  const said = async (what, more, text = 'x') => (await touch.run({ do: what }, context(text, more))).reply;
+  assert.match(await said('model'), /small-model, on your own computer/); assert.match(await said('model', CLOUD), /small-model from OpenAI[\s\S]*over the internet/); assert.match(await said('model', { llmUrl: 'http://192.168.1.9:1/v1' }), /own network/);
+  const none = Object.assign(context(), { model: async () => { throw new Error('gone'); } }); assert.match((await touch.run({ do: 'model' }, none)).reply, /No model is ready/);
+  assert.match(await said('leave'), /Double tap/); assert.match(await said('leave', {}, '怎么退出'), /点两下/);
 });
 
 test('"what do you hold?" on the glasses adds what the glasses hold, over pages that fit; a tap there talks', async () => {
@@ -183,6 +208,10 @@ test('tips: one at a time, twice at most, gone when used, never where they do no
   const en = await starter('{"asked":true,"tips":{"hold":-1,"timer":-1,"help":-1,"list":-1}}', { mandarin: false }); assert.match(en.answered(A, { heard: 'why' }), /forget everything/, 'no Mandarin tip where it is not listened for');
 });
 
+test('an answer that says where it came from keeps that as its last line: no tip under it', async () => {
+  for (const mark of ['(not from Work IQ)', '(from Work IQ)', '（来自 Work IQ）', '（未使用 Work IQ）']) for (const saved of ['', '{"asked":true,"tips":{}}']) { const f = await starter(saved), text = `${A}\n${mark}`; assert.equal(f.answered(text, { heard: 'why' }), text); }
+});
+
 test('hearing nothing twice in a row says what to do differently', async () => {
   const f = await starter(''); assert.equal(f.silent('S'), 'S'); assert.match(f.silent('S'), /Wait for "Listening/); f.answered(A, { heard: 'why' }); assert.equal(f.silent('S'), 'S');
 });
@@ -202,13 +231,15 @@ test('Home: the steps tick themselves off, and the one that is stuck says why', 
 });
 
 test("the page's report holds nothing but known words", () => {
-  for (const bad of [null, {}, { glasses: 'x' }, { glasses: 'glasses', asked: 'what I said' }]) assert.throws(() => report(bad), /not a report/);
+  for (const bad of [null, {}, { glasses: 'x' }, { glasses: 'glasses', asked: 'what I said' }, { glasses: 'glasses', page: 'what I said' }]) assert.throws(() => report(bad), /not a report/);
 });
 
 // ---- the real bridge ----------------------------------------------------------------------
 const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn';
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-let bridge, port, lm, dir, log = '', asked = 0;
+let bridge, port, lm, dir, log = '', asked = 0, gate = null;
+/** The model waits with its answers until go(); asked is settled once it got a question. */
+const slowly = () => { let go, got; gate = { shut: new Promise((r) => { go = r; }), got: () => got() }; return { asked: new Promise((r) => { got = r; }), go() { gate = null; go(); } }; };
 const call = (method, route, { host = `localhost:${port}`, body, key = KEY } = {}) => new Promise((resolve, reject) => {
   const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${key}/${route}`, headers: { Host: host, ...(body ? { 'Content-Type': 'application/json' } : {}) } }, (res) => {
     let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => { let json = null; try { json = JSON.parse(t); } catch { /* not JSON */ } resolve({ status: res.statusCode, json }); });
@@ -217,8 +248,8 @@ const call = (method, route, { host = `localhost:${port}`, body, key = KEY } = {
 });
 before(async () => {
   lm = http.createServer((req, res) => {
-    req.resume(); req.on('end', () => {
-      const chat = req.url === '/v1/chat/completions'; if (chat) asked++;
+    req.resume(); req.on('end', async () => {
+      const chat = req.url === '/v1/chat/completions'; if (chat) { asked++; const g = gate; g?.got(); await g?.shut; }
       res.writeHead(chat || /models/.test(req.url) ? 200 : 404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(chat ? { choices: [{ message: { role: 'assistant', content: 'Four.' } }] } : req.url === '/api/v1/models' ? { models: [{ type: 'llm', key: 'm', loaded_instances: [{ id: 'm' }] }] } : {}));
     });
@@ -232,7 +263,7 @@ before(async () => {
   for (let i = 0; i < 200 && !log.includes('Privacy:'); i++) await new Promise((r) => setTimeout(r, 50));
   assert.match(log, /Privacy:/, log);
 });
-after(() => { bridge?.kill(); lm?.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(() => { bridge?.kill(); lm?.close(); if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
 const phone = () => ({ host: `192.168.1.20:${port}` });
 const say = async (text) => (await call('POST', 'ask-text', { ...phone(), body: { text } })).json;
 
@@ -247,11 +278,28 @@ test('bridge: help needs no model, and "forget everything" empties the conversat
 
 test("bridge: the phone's report reaches Home, the simulator's does not, and the phone can't read it", async () => {
   const seen = (more) => call('POST', 'do/seen', { ...phone(), ...more });
-  await seen({ host: undefined, body: { glasses: 'glasses', asked: 'answered' } }); assert.deepEqual((await call('GET', 'pc/setup')).json, { glasses: '', asked: '' });
+  await seen({ host: undefined, body: { glasses: 'glasses', asked: 'answered' } }); assert.equal((await call('GET', 'pc/setup')).json.glasses, '');
   await seen({ body: { glasses: 'browser' } }); assert.equal((await call('GET', 'pc/setup')).json.glasses, 'browser');
   await seen({ body: { glasses: 'glasses', asked: 'answered' } }); await seen({ body: { glasses: 'glasses', asked: 'silent' } }); assert.equal((await call('GET', 'pc/setup')).json.asked, 'answered');
   assert.equal((await seen({ body: { glasses: 'my secret' } })).status, 400);
   assert.equal((await call('GET', 'pc/setup', phone())).status, 404);
+});
+
+test('bridge: of two pages, Home shows the one that got furthest', async () => {
+  const seen = (body) => call('POST', 'do/seen', { ...phone(), body }), home = async () => (await call('GET', 'pc/setup')).json.glasses;
+  await seen({ glasses: 'browser', asked: '' }); await seen({ glasses: 'glasses', asked: '', page: 'aaaa' }); await seen({ glasses: 'browser', asked: '', page: 'bbbb' }); assert.equal(await home(), 'glasses');
+  await seen({ glasses: 'lost', asked: '', page: 'aaaa' }); assert.equal(await home(), 'lost');
+});
+
+test('bridge: a question waiting its turn when "forget everything" is said is not remembered afterwards', async () => {
+  const slow = slowly(); const a = say('first secret'), b = say('second secret'); await slow.asked;
+  assert.match((await say('forget everything')).reply, /Forgotten/); slow.go(); await a; assert.equal((await b).reply, 'Four.');
+  assert.match((await say('what do you hold')).reply, /no questions/);
+});
+
+test('bridge: an app being built is named, and stays', async () => {
+  const slow = slowly(); await say('create a ping pong game'); await slow.asked;
+  assert.match((await say('what do you hold')).reply, /1 app\b/); assert.match((await say('forget everything')).reply, /1 app\b/); slow.go();
 });
 
 test('bridge: a phone that comes with an old code is noticed; this computer with a wrong key is not', async () => {

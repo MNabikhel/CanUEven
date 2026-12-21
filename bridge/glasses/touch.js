@@ -63,6 +63,7 @@ export default {
         const t = inLanguage(WORDS, tool.lang), mine = (words) => holds().map((h) => words.replace('{t}', h));
         if (tool.do === 'help') { now = { items: tool.items, at: 0, inside: false, lang: tool.lang }; return open(); }
         if (tool.do === 'guide') return again() ? leave() : tell(tool.text);
+        if (tool.do === 'tell') return tell(tool.text);
         if (tool.do === 'hold') return text(t.hold, [tool.lines[0], ...mine(t.here), ...tool.lines.slice(1)], tool.lang);
         const gone = tool.do === 'forget' ? mine(t.gone) : [];
         if (tool.do === 'forget') forget();
@@ -75,7 +76,7 @@ export default {
           return [now.title + count, ...now.pages[now.at], '', now.pages.length > 1 ? t.more : t.only];
         }
         const item = now.items[now.at], all = now.items.length;
-        if (now.inside) return [cut(item.say), '', ...item.lines.flatMap((l) => wrap(l, LINE_WIDTH, 2)).slice(0, LINES - 4), '', t.back];
+        if (now.inside) return [cut(item.say), '', ...item.lines.flatMap((l) => wrap(l, LINE_WIDTH, 4)).slice(0, LINES - 4), '', t.back];
         const room = 4, from = Math.max(0, Math.min(now.at - 1, all - room)), count = `  ${now.at + 1}/${all}`;
         return [cut(t.help, LINE_WIDTH - widthOf(count)) + count,
           ...now.items.slice(from, from + room).map((i, n) => `${from + n === now.at ? '>' : '  '} ${cut(i.say, LINE_WIDTH - 3)}`), '',
@@ -133,6 +134,7 @@ export function makeFirst({ load, save = () => {}, about = () => ({}) }) {
     answered(text, { heard = '', zh = false } = {}) {
       quiet = 0;
       if (!state || !heard) return text;
+      if (/Work IQ[)）]$/.test(text)) return text;          // where an answer came from stays its last line
       const w = words(zh);
       if (zh && !about().chinese) used('mandarin');
       if (!state.asked) { state.asked = true; keep(); return add(text, w.after) ?? text; }

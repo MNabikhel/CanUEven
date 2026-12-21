@@ -8,11 +8,13 @@
 //                     feature. Narrow on purpose: an ordinary question must stay one. May be async.
 //   run(asked, ctx)   -> { reply, tool? }: reply is plain text, for a screen without the tools
 //                     and for a screen reader; tool opens on the glasses (see glasses/index.js)
-//   examples(ctx, zh) what "help" lists for it, in English or (zh) Chinese: [{ say, about }]. say is a
-//                     whole sentence that works as it stands: a tap on it asks it. Leave out what
+//   says              what "help" lists for it, at most three: [{ en, zh, command, about }], or a function
+//                     of ctx that answers this list. command: true for a complete sentence that works as it
+//                     stands (a tap on it asks it); without it the person has to fill something in
+//                     ("Remember that ..."). about: { en, zh }, one line on what it does. Leave out what
 //                     these settings can't do. May be left out.
-//   holds(ctx, zh)    one line about what it keeps on this computer and where to delete it, or '':
-//                     for "what do you hold?" and "forget everything". May be async, and left out.
+//   held(ctx)         { en, zh }: one line about what it keeps on this computer and where to delete it,
+//                     or null: for "what do you hold?" and "forget everything". May be async, and left out.
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
 //   pc                the same, only for CanUEven's own screens on this computer.
@@ -28,7 +30,8 @@
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a)  makes a question and its answer part of the conversation
 //   features          FEATURES, for the one that lists what can be said
-//   forget(), apps()  forget the conversation; how many apps the AI built are saved here
+//   forget(), apps()  forget the conversation; how many apps are under Apps, those being built too
+//   model()           the name of the model that answers now; fails when there is none
 //   here              did the request come from this computer itself (the simulator, Try it)
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away

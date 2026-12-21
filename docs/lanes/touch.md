@@ -7,8 +7,9 @@ question: tap, say "Why is the sky blue?", tap again. This is shown until one qu
 answered, and then not again. To show someone else, say "show me the first steps".
 
 **Hold to talk.** Besides tapping, you can hold the touchpad while you speak and let go to send.
+A hold straight after a tap does not listen: a tap and then a hold opens Even's own menu.
 
-**What can you do?** Ask that (or "help", "what can I say?"), and the glasses list things to say
+**What can you do?** Ask that (or "help"), and the glasses list things to say
 that fit this computer's settings. Swipe to choose one, tap to try it, double tap to close. The
 list comes from CanUEven itself, not from the model, so it is there at once, also while the model
 is not ready. In Mandarin: 你能做什么.
@@ -23,7 +24,10 @@ many questions are in memory and when they are forgotten, where questions go, an
 display says what went and what stays (apps you had built, things you asked to keep, LM Studio's own
 log files). "New conversation" forgets only the conversation.
 
-**Taking the glasses off** while they listen stops the recording. Nothing of it is sent.
+**Which model is this?** and **How do I close this app?** are answered at once too.
+
+**Taking the glasses off** while they listen stops the recording. Nothing of it is sent. While they are
+off, the first touch only says so; touch once more to talk anyway.
 
 **First steps on Home.** Home on the computer shows how far the phone got: this computer is ready,
 the phone opened CanUEven, the glasses show it, the first question was answered. The step that is
@@ -43,12 +47,17 @@ In the table of touches, add: *Hold the touchpad* | Listens for as long as you h
 - The phone remembers which first steps and tips were shown (in the Even app's storage for this page,
   and in the page's own). It holds yes/no and small numbers, never anything that was said.
 - The page tells the computer how far it got: whether it has the glasses, and whether the last spoken
-  question was answered, not heard, or failed. Only fixed words are accepted; it is held in memory and
+  question was answered, not heard, or failed, under a random name for that page. Only fixed words are
+  accepted; it is held in memory and
   shown only on the computer's own screen.
+- A question that waits its turn while "forget everything" is said still gets its answer, but is not
+  remembered.
+- "Forget everything" does not clear what "Try it" on the computer's own screen still shows, nor what
+  LOG_TEXT has already written in CanUEven's window. It says so about LOG_TEXT.
 - The computer notes the time when another device comes with a key that is not the bridge's, to say "an
   old code" on Home. The key it came with is not kept or logged.
 - A recording is stopped and thrown away when the glasses report that they were taken off, put in the
-  case or lost. This depends on the glasses telling the phone; without it, the 30 second limit holds.
+  case or lost, or when Even's menu comes up over it. This depends on the glasses telling the phone; without it, the 30 second limit holds.
 
 ## What was decided
 
@@ -56,19 +65,31 @@ In the table of touches, add: *Hold the touchpad* | Listens for as long as you h
   "Hell", "Hell" and "L" for three computer voices, and "hold" as "fold". "Hell" alone counts as "help"
   when it was spoken.
 - "Forget everything" asks for no confirmation: someone who says it wants it gone now, and the words
-  must be the whole sentence. Files are never deleted by voice.
+  must be the whole sentence. Files are never deleted by voice. In the help list a tap on it only
+  explains it: it is the last one in the list, and one tap too many must not wipe anything.
+- "Forget everything I said" is taken as "everything" (the timer and the list too), "forget what I said" as
+  a new conversation.
+- Holding to talk stays, beside Even's menu gesture (a tap, then a hold): a hold within 1.5 seconds after a
+  tap never starts the microphone. If the menu comes up over such a recording it is dropped.
+- "Not worn" can be wrong or late, so it never locks anyone out: the second touch listens.
+- "What should I say?" and "Is this private?" are about CanUEven only before the first question.
 - No tips while Work IQ is on: there the last line of an answer must say where it came from.
 - Tips only with glasses, only under spoken questions, and only where they fit without scrolling.
 - "How does this work?" is a call for help before the first question, and about the subject after it.
 - If the phone cannot remember that the guide was shown, it is not shown at all.
+- With two pages open (a phone and a browser), Home shows the one that got furthest.
 - The steps on Home are about this run of CanUEven, so they start again after a restart.
 - A hold that lasts less than the microphone needs to start sends nothing and says how to do it.
 
 ## For the other lanes
 
-- A feature can have `examples(ctx, zh)`: what "What can you do?" lists for it. Each must be a sentence
-  that works as it stands; a check asks every one of them.
-- A feature that keeps something can have `holds(ctx, zh)`: one line on what and where to delete it.
+- A feature can have `says: [{ en, zh, command, about }]` (or a function of ctx): what "What can you do?"
+  lists for it, three at most. `command: true` is a whole sentence that works as it stands; a check asks
+  every one of them. The others are explained instead of asked. `about: { en, zh }` is one line, optional.
+- A feature that keeps something can have `held(ctx)`, answering `{ en, zh }`: one line on what and where
+  to delete it. "What do you hold?" and "forget everything" say it.
+- `FEATURES` has touch first. ctx has new parts: `forget()`, `apps()`, `model()`, `features`, `here`.
+- An answer to a refused question now carries `refused: true`.
 - A tool on the glasses can have `holds()` and `forget()`, for "what do you hold?" and "forget everything".
 - Showing answers belongs to "answers": the tip is added in one place in `toggle()` in `app.html`,
   `first.answered(text, { heard, zh })`; with pages it belongs on the last page or the dim bottom line.
@@ -77,7 +98,7 @@ In the table of touches, add: *Hold the touchpad* | Listens for as long as you h
 
 ## What was tried, and what was not
 
-- Checks: `bridge/test/touch.test.mjs`, and nine more in `bridge/test/app.test.mjs`.
+- Checks: `bridge/test/touch.test.mjs`, and more in `bridge/test/app.test.mjs`.
 - Even's simulator with a computer voice and a stand-in for the model: the guide, holding, help and
   trying an example from it, what is held, forgetting, the first steps again.
 - Chromium: Home with every step stuck and done, wide and narrow; the phone's page with buttons.
