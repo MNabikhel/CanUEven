@@ -66,8 +66,8 @@ that is tapped is an ordinary question and goes where questions go, a cloud serv
 - Three helpers who had not written it reviewed it: one as a designer, one for faults, one for
   accessibility (with axe-core, forced colours, reduced motion and wider text spacing). What
   they found was fixed, except the order on Home above.
-- Even's simulator: an earlier state of the page opened there and showed its first screen.
-  Nothing was asked in it, and it was not opened again after the last changes.
+- Even's simulator: the finished page opens there and shows its first screen. Nothing was
+  asked in it, by voice or by typing.
 - **Not tried:** real glasses, a real phone, Safari or Firefox, a real screen reader, Windows'
   own high contrast, the app's window on a Mac or Windows PC, a real model. No Mandarin speaker
   has read the Chinese sentences.
