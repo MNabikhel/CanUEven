@@ -1559,3 +1559,20 @@ test('phone without the glasses: buttons change the answer, and a misheard quest
       await askText('what is a balloon'); }` });
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-text')).at(-1).route, 'ask-text?instead=t1&stream=live');
 });
+
+test('phone without the glasses: a Stop button is there while the answer is written, and "More" with nothing to add says so', async () => {
+  const r = await runPage({ evenApp: false, asks: [[[Q1, 0], [{ answer: 'A big' }, 50], [done('never'), 5000]], [[{ ...Q1, again: 'more' }, 0], [done('That is all.', { again: 'more', nothing: true }), 0]], [[{ ...Q1, turn: 't2' }, 0], [done('一块石头。', { turn: 't2' }), 0]], [[{ ...Q1, turn: 't3' }, 0], [{ answer: 'A big' }, 50], [done('never'), 5000]]],
+    steps: `async (page) => { const $ = (id) => document.getElementById(id);
+      await page.until('ready', () => $('st').textContent === 'Ready.');
+      const asked = askText('what is the moon'); await page.until('some words', () => $('lens').textContent.endsWith('A big'));
+      if ($('talk-row').hidden || $('b').textContent !== 'Stop') throw new Error('no way to stop');
+      $('b').onclick(); await asked;
+      if (!$('talk-row').hidden) throw new Error('a Talk button without a microphone');
+      if ($('st').textContent !== 'Stopped.') throw new Error($('st').textContent);
+      await $('a-more').onclick(); if ($('st').textContent !== 'That is all.') throw new Error($('st').textContent);
+      await askText('what is the moon'); if ($('a-other').textContent !== 'In English') throw new Error('the answer is Chinese');
+      const again = askText('what is the moon'); await page.until('some words', () => $('lens').textContent.endsWith('A big')); $('b').onclick(); await again;
+      if ($('a-other').textContent !== 'In Mandarin') throw new Error('the stopped answer is English');
+      await $('a-new').onclick(); }` });
+  assert.equal(r.elements.lens.textContent, 'New conversation.', 'no "Tap to talk" where nothing can be tapped');
+});

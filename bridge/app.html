@@ -199,7 +199,7 @@ function draw(screen, { full = false, same = true } = {}) {
   drawing = turn.catch(() => {});
   return turn;
 }
-let bridge = null, glasses = false;
+let bridge = null, glasses = false, state = '';
 
 // Answers 'glasses', 'refused' (inside the Even app, but the glasses did not take the page) or
 // 'browser' (an ordinary browser: no Even app, no glasses).
@@ -253,6 +253,7 @@ let card = null, cardShown = false;
  *  to get the last answer back. */
 function show(content, { full = false, bottom = '', rest = false } = {}) {
   cardShown = false;
+  if (!glasses) content = content.replace(/\n(?:Tap to talk\.|点一下说话。|點一下說話。)$/, '');   // nothing to tap here
   const idle = rest || (!busy && !listening && !starting && !closed);
   return put(content, { main: content, bottom: bottom || (card && idle ? wordsFor(card.lang).back : '') }, { full });
 }
@@ -367,6 +368,7 @@ async function ask(route, init, { question = '', again = '' } = {}) {
     if (wrote && (!how || how === 'more')) {
       const stopped = [STOPPED, LOST, TOO_SLOW].includes(problem.message);   // the computer keeps what it had written then
       Object.assign(card, { parts: [...card.parts, card.fresh], fresh: '', writing: false, turn: stopped ? card.turn : '', note: problem.message === STOPPED ? wordsFor(card.lang).stopped : wordsFor(card.lang).cut });
+      menuLang = card.lang; menuChinese = isChinese(card.parts.at(-1));
       if (!closed) await showCard();
       problem.shown = true;
     } else card = before;
@@ -406,7 +408,7 @@ async function turn(route, init, { question = '', again = '', retry = '' } = {})
       const text = r.forget ? `${r.reply}\n${wordsFor(r.lang ?? menuLang).talk}` : `${r.reply}${r.heard || typedIt ? '' : retry}`;
       await show(text, { rest: true }); say(text);
     }
-    st('Answered.', 'answered');
+    if (r.nothing) st(r.reply, 'answered'); else st('Answered.', 'answered');
   } catch (e) {
     const stopped = e.message === STOPPED;
     if (!closed && !e.shown) {
@@ -444,6 +446,7 @@ const askState = () => { $('s').disabled = busy || micWanted(); };
 const working = (on) => {
   busy = on; asking = on ? new AbortController() : null;
   lensBusy(on); askState(); talkButton(listening); answerButtons();
+  if (state === 'browser' || state === 'refused') $('talk-row').hidden = !on;   // no microphone here, but there is an answer to stop
 };
 // The Talk button says whether the microphone is on, also to a screen reader.
 const talkButton = (on) => {
@@ -698,7 +701,7 @@ async function checkHealth() {
 const healthCheck = checkHealth();
 // A quiet sign of life, so the app on the computer can tell whether this page is still open.
 setInterval(() => { fetch('health').catch(() => {}); }, 30000);
-const state = await startGlasses();
+state = await startGlasses();
 glasses = state === 'glasses';
 if (glasses) check('c-glasses', true, 'Glasses: connected');
 else {
