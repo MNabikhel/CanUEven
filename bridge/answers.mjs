@@ -1,0 +1,197 @@
+// What can be done with an answer that is already there: more of it, shorter, in plain words,
+// in the other language; and a question that was misheard, put right. The words the model gets,
+// how the wearer's own words are recognised, and how the reply is checked. Kept apart from
+// server.mjs so that it can be checked without a model.
+import { isChinese } from './lib.mjs';
+
+export const AGAIN = ['more', 'shorter', 'simply', 'mandarin', 'english'];
+
+// The instruction is written in the language the reply has to come in: asked in English for a
+// Chinese text, a small model (Qwen 2.5 1.5B, Gemma 3 1B) tends to reply in English.
+const REWRITE = {
+  en: {
+    system: 'You rewrite texts for a very small display. Reply with the new text only, in English, in plain text with no markdown or lists.',
+    shorter: 'Say this answer again in one sentence of at most 12 words. Keep the names and numbers that matter.',
+    simply: 'Explain this answer in plain everyday words, as you would to a ten-year-old, in at most 3 short sentences.',
+    english: 'Translate this text into English. Reply with the translation only.',
+    question: 'Question', answer: 'Answer',
+  },
+  zh: {
+    system: '你为很小的显示屏改写文字。只回复改写后的文字，用中文，不用列表，不加说明。',
+    shorter: '把这个回答压缩成一句话，不超过20个字，保留重要的名字和数字。',
+    simply: '用日常的大白话解释这个回答，让十岁的孩子也能听懂，最多三句短句。',
+    mandarin: '把这段文字翻译成中文。只回复译文。',
+    question: '问题', answer: '回答',
+  },
+};
+const OWN_LANGUAGE = {                     // an answer in neither English nor Chinese: keep to its language
+  system: 'You rewrite texts for a very small display. Reply with the new text only, in the same language as the answer, in plain text with no markdown or lists.',
+};
+const MORE = {
+  en: 'Tell me more about that, in at most 3 short sentences. Only facts you are sure of and have not given yet. Plain text, no lists.',
+  zh: '请再多讲一些，最多三句短句，只讲你有把握、还没有说过的内容。不用列表。（请用中文回答）',
+};
+
+/** What to ask the model to change an answer: { system, want }, or for "more" { want }, which
+ *  goes at the end of the conversation. */
+export function askAgain(how, { question, answer }) {
+  const chinese = isChinese(answer);
+  if (how === 'more') return { want: chinese ? MORE.zh : MORE.en };
+  const words = REWRITE[how === 'mandarin' || (chinese && how !== 'english') ? 'zh' : 'en'];
+  const translating = how === 'mandarin' || how === 'english';
+  const latin = /^[\u0000-\u024f\u2000-\u206f\u20a0-\u20cf]*$/.test(answer);
+  const system = !translating && !chinese && !(latin && ENGLISH.test(answer)) ? OWN_LANGUAGE.system : words.system;
+  return { system, want: translating ? `${words[how]}\n\n${answer}` : `${words.question}: ${question}\n${words.answer}: ${answer}\n\n${words[how]}` };
+}
+const ENGLISH = /\b(?:the|is|are|was|were|of|and|to|in|it|you|a|an|yes|no|for|with|by)\b/i;
+
+/** Did the reply come in the language that was asked for? */
+export const rightLanguage = (how, reply) => (how === 'mandarin' ? isChinese(reply) : how === 'english' ? !/[\u3400-\u9fff]/.test(reply) || !isChinese(reply) : true);
+
+const bare = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** True when a reply adds nothing: "more" that says the same again, "shorter" that is not. */
+export function nothingNew(how, before, after) {
+  const was = bare(before), now = bare(after);
+  if (!now) return true;
+  if (how === 'more') return was.includes(now);
+  if (how === 'shorter') return now.length >= was.length;
+  return false;
+}
+
+const NOTHING = {
+  en: { more: 'That is all.', shorter: 'It is already short.', simply: 'The model could not put it more simply.', mandarin: 'The model could not say it in Mandarin.', english: 'The model could not say it in English.' },
+  zh: { more: '没有更多了。', shorter: '已经很短了。', simply: '模型没能说得更简单。', mandarin: '模型没能用中文说。', english: '模型没能用英文说。' },
+};
+/** What the wearer is told when a change brought nothing. */
+export const nothingText = (how, question) => NOTHING[isChinese(question) ? 'zh' : 'en'][how];
+
+// ---- recognising what the wearer says about an answer -------------------------------------
+// Narrow on purpose, and only used when there is an answer to change: whole sentences, not
+// sentences that begin this way ("say that in English" but not "how do I say that in English").
+const POLITE = /^(?:(?:please|ok|okay|hey|can you|could you|would you)[\s,]+)+/i;
+const tidy = (s) => String(s ?? '').trim().replace(/[\s.!?,。！？，、]+$/u, '').replace(/\s+/g, ' ');
+const IT = '(?:it|that|this|the answer|that answer|your answer)';
+const SAID = [
+  ['shorter', new RegExp(`^(?:(?:(?:make|say|keep) ${IT} )?(?:a (?:bit|little) |much )?(?:shorter|more briefly|briefer)|(?:say|put) ${IT} in (?:one sentence|a few words|fewer words)|shorten ${IT}|too long|(?:the )?short version)$`, 'i')],
+  ['simply', new RegExp(`^(?:(?:explain|say|put) (?:${IT} )?(?:(?:more |a bit more )?simply|(?:in )?(?:a )?simpler(?: words| terms| way)?|in (?:simple|plain|easy) (?:words|terms|english|language))|(?:make ${IT} )?simpler|simplify(?: ${IT})?|explain ${IT} (?:to me )?like i(?:'?m| am) (?:five|5|ten|10|a child))$`, 'i')],
+  ['mandarin', new RegExp(`^(?:(?:say|repeat|translate|give me|show me|put)?(?: ?${IT})?(?: again)? ?(?:in|into|to) (?:mandarin|chinese)(?: chinese)?)$`, 'i')],
+  ['english', new RegExp(`^(?:(?:say|repeat|translate|give me|show me|put)?(?: ?${IT})?(?: again)? ?(?:in|into|to) english)$`, 'i')],
+  ['more', /^(?:(?:tell|show|give) me more(?: about (?:it|that|this))?|say more(?: about (?:it|that|this))?|more(?: details?)?|more about (?:it|that|this)|go on|keep going|continue|and then)$/i],
+  ['new', /^(?:(?:start |begin )?(?:a )?new conversation|start over|start again from the beginning|new topic|change (?:the )?(?:topic|subject))$/i],
+  ['wrong', /^(?:no[\s,]+)?(?:that'?s|that is|this is|it'?s) not what i (?:said|asked|meant)$|^(?:no[\s,]+)?i didn'?t (?:say|ask) (?:that|this)$|^you (?:misheard|heard) (?:me|that|me wrong|that wrong)$/i],
+];
+const ZH_SAID = [
+  ['shorter', /^(?:再|说|說|讲|講)?(?:简短|簡短|短|简洁|簡潔)(?:一)?(?:点|點|些)$|^(?:长话短说|長話短說|太长了|太長了|一句话说|一句話說)$/u],
+  ['simply', /^(?:(?:用)?(?:简单|簡單)(?:一)?(?:点|點|些)?(?:的话|的話)?(?:说|說|解释|解釋|讲|講)?(?:一下)?|(?:说|說|讲|講|解释|解釋)(?:得)?(?:简单|簡單)(?:一)?(?:点|點|些)?|通俗(?:一)?(?:点|點|些)?(?:说|說|解释|解釋)?)$/u],
+  ['english', /^(?:翻译成|翻譯成|(?:请)?用|換成|换成)(?:英文|英语|英語)(?:再)?(?:说|說|讲|講|回答)?(?:一遍|一次)?$/u],
+  ['mandarin', /^(?:翻译成|翻譯成|(?:请)?用|換成|换成)(?:中文|普通话|普通話|国语|國語|汉语|漢語)(?:再)?(?:说|說|讲|講|回答)?(?:一遍|一次)?$/u],
+  ['more', /^(?:(?:再)?(?:多)?(?:说|說|讲|講)(?:一)?(?:点|點|些)|(?:说|說|讲|講)(?:得)?(?:详细|詳細)(?:一)?(?:点|點|些)|详细(?:一)?点|詳細(?:一)?點|继续|繼續|接着说|接著說|还有呢|還有呢)$/u],
+  ['new', /^(?:(?:开始|開始|来|來)?(?:一)?(?:个|個)?新(?:的)?(?:对话|對話|话题|話題)|重新开始|重新開始|换个话题|換個話題)$/u],
+  ['wrong', /^(?:不[是对對]?[，, ]*)?(?:我(?:说|說|问|問)的不是(?:这个|這個|这|這)|我(?:没|沒)(?:这么|這麼)?(?:说|說)(?:这个|這個)?|(?:你)?(?:听错|聽錯)(?:了)?)$/u],
+];
+/** 'shorter', 'simply', 'mandarin', 'english', 'more', 'new' or 'wrong' when a sentence asks
+ *  just that about the last answer; null for anything else. */
+export function spokenAgain(text) {
+  const s = tidy(text);
+  if (!s || s.length > 60) return null;
+  if (isChinese(s)) {
+    const zh = s.replace(/^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)+/u, '').replace(/(?:吧|吗|嗎|好吗|好嗎)$/u, '');
+    return ZH_SAID.find(([, r]) => r.test(zh))?.[0] ?? null;
+  }
+  const en = s.replace(POLITE, '').replace(/[\s,]+please$/i, '');
+  return SAID.find(([, r]) => r.test(en))?.[0] ?? null;
+}
+
+// ---- "No, I said Australia" ----------------------------------------------------------------
+/** How alike two words sound, 0 to 1. Speech is misheard by its sound, so vowels count for
+ *  little and letters that sound alike are taken as one. */
+export function alike(a, b) {
+  const sound = (s) => bare(s).normalize('NFD').replace(/\p{M}/gu, '').replace(/ph/g, 'f').replace(/ck|[cq]/g, 'k').replace(/z/g, 's').replace(/(.)\1/g, '$1');
+  const x = sound(a), y = sound(b);
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  let row = Array.from({ length: y.length + 1 }, (_, i) => i);
+  const vowel = (c) => /[aeiouy]/.test(c);
+  for (let i = 1; i <= x.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= y.length; j++) {
+      const change = x[i - 1] === y[j - 1] ? 0 : vowel(x[i - 1]) && vowel(y[j - 1]) ? 0.4 : 1;
+      next[j] = Math.min(row[j - 1] + change, row[j] + (vowel(x[i - 1]) ? 0.7 : 1), next[j - 1] + (vowel(y[j - 1]) ? 0.7 : 1));
+    }
+    row = next;
+  }
+  return 1 - row[y.length] / Math.max(x.length, y.length);
+}
+const SOUNDS_LIKE = 0.5;
+const ASKS = /^(?:what|who|whom|whose|when|where|which|why|how|is|are|was|were|do|does|did|can|could|will|would|should|may|set|make|tell|show|give|start|quiz|translate|explain)\b/i;
+
+/** Puts the words that were meant in the place of those that sound most like them. */
+function putRight(question, meant) {
+  const words = question.match(/\S+/g) ?? [], size = meant.split(' ').length;
+  let best = null;
+  for (let n = Math.max(1, size - 1); n <= size + 2; n++) {
+    for (let i = 0; i + n <= words.length; i++) {
+      const score = alike(words.slice(i, i + n).join(' '), meant);
+      if (score > (best?.score ?? SOUNDS_LIKE - 0.001)) best = { score, i, n };
+    }
+  }
+  if (!best || best.score === 1) return null;
+  const end = words[best.i + best.n - 1].match(/(?:'s)?[.,!?;:]*$/)[0];
+  return [...words.slice(0, best.i), meant.replace(/(?:'s)?$/, '') + end, ...words.slice(best.i + best.n)].join(' ');
+}
+
+/** The question the wearer meant, when a sentence puts the last one right; else null.
+ *  "No, I said Australia" after "What is the capital of Austria?" -> "What is the capital of Australia?" */
+export function correction(text, last) {
+  const s = tidy(text), was = String(last ?? '').trim();
+  if (!s || !was || s.length > 300) return null;
+  if (isChinese(s)) return zhCorrection(s, was);
+  const swap = (wrong, right) => {
+    const at = was.toLowerCase().search(new RegExp(`(?<![\\p{L}\\p{N}])${wrong.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'));
+    return at === -1 ? null : was.slice(0, at) + right + was.slice(at + wrong.length);
+  };
+  // "not Austria, Australia" and "I said Australia, not Austria": only for words that were in the question
+  const not = s.match(/^(?:no[\s,.]+)?(?:i (?:said|meant) )?not (.{1,60}?)(?:[,.;]\s*|\s+but\s+)(?:i (?:said|meant) )?(.{1,60})$/i);
+  if (not) { const right = swap(not[1], not[2]); if (right) return right; }
+  const said = s.match(/^(no[\s,.]+(?:no[\s,.]+)?)?(?:sorry[\s,.]+)?(?:that'?s not what i said[\s,.]+)?i (?:said|meant|was saying|was asking(?: about)?|asked(?: about)?)[\s,:]+(.+)$/i);
+  if (!said) return null;
+  const but = said[2].match(/^(.{1,60}?)[,.;]?\s+not\s+(.{1,60})$/i);
+  if (but) { const right = swap(but[2], but[1]); if (right) return right; }
+  const meant = said[2].replace(/^["“]|["”]$/g, '').replace(/^(?:about|the word) /i, '');
+  const count = meant.split(' ').length, sure = Boolean(said[1]);
+  // The whole question said again. Without "no" in front it has to sound like the last one:
+  // "I said yes to the job, is that wise?" is a question of its own.
+  if (count >= 4 && ASKS.test(meant) && (sure || alike(meant, was) >= SOUNDS_LIKE)) return meant.charAt(0).toUpperCase() + meant.slice(1) + (/\?$/.test(was) ? '?' : '');
+  if (count > 6) return sure && alike(meant, was) >= SOUNDS_LIKE ? meant : null;
+  const right = putRight(was, meant);
+  if (right) return right;
+  // nothing in the question sounds like it: the model is told both
+  return sure ? `${was.replace(/[.?!\s]+$/, '')} (I said: ${meant})` : null;
+}
+function zhCorrection(s, was) {
+  const swap = s.match(/^(?:不[对對]?[，, ]*)?(?:我(?:说|說|问|問)的)?不是(.{1,20}?)[，, ]+(?:我(?:说|說|问|問)的)?(?:而)?是(.{1,20})$/u) ;
+  if (swap && was.includes(swap[1])) return was.replace(swap[1], () => swap[2]);
+  const said = s.match(/^(不(?:是|对|對)?[，, ]*)?(?:我(?:说|說|问|問)的是|我是(?:说|說))[，,：: ]*(.{1,60})$/u);
+  if (!said) return null;
+  const meant = said[2], chars = [...meant], old = [...was];
+  if (/[吗嗎呢什谁誰哪几幾多怎]/u.test(meant) && chars.length >= 5) return meant;
+  // the run of characters that shares most with what was meant
+  let best = null;
+  for (let n = Math.max(1, chars.length - 2); n <= chars.length + 1; n++) {
+    for (let i = 0; i + n <= old.length; i++) {
+      const part = old.slice(i, i + n), same = chars.filter((c) => part.includes(c)).length / Math.max(chars.length, n);
+      if (same >= (best?.same ?? 0.25) && same < 1 && !/[的是了吗嗎在有？?，,]/u.test(part.join(''))) best = { same, i, n };
+    }
+  }
+  if (best) return [...old.slice(0, best.i), ...chars, ...old.slice(best.i + best.n)].join('');
+  return said[1] ? `${was.replace(/[。？！?\s]+$/u, '')}（我说的是：${meant}）` : null;
+}
+
+/** "Great question!" and "Okay, here's the explanation:" in front of an answer cost the wearer
+ *  the first line: they are left out. */
+export function straight(answer) {
+  return String(answer ?? '')
+    .replace(/^(?:(?:oh|ah|well)[,!]?\s+)?(?:(?:that'?s|that is|what) an? )?(?:really |very )?(?:great|good|excellent|interesting|fantastic|wonderful) question[!.,:]\s*/i, '')
+    .replace(/^(?:(?:sure|certainly|of course|absolutely|okay|ok|alright)[!,.]\s+)?here(?:['’]s| is| are)\b[^\n:]{0,60}:\s*(?=\S)/i, '')
+    .replace(/^(?:这|這)?(?:真)?(?:是)?(?:一)?(?:个|個)?(?:很|非常)?好(?:的)?(?:问题|問題)[！!。，,]\s*/u, '');
+}

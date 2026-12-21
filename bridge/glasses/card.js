@@ -1,0 +1,147 @@
+// An answer on the glasses: the question dim on the top line, the answer bright in the middle,
+// a page at a time, and a dim bottom line that says where you are and what a touch does. Pure
+// text in, text out: app.html draws it.
+//
+// Breaking pages needs to know how wide the letters are. The widths below were measured in
+// Even's simulator 0.9.5, letter by letter; its lines are 560 wide and 27 high. Real glasses may
+// differ a little, so a line is counted as full a bit early, and a page is one line shorter
+// than the room there is: text that does not fit makes the glasses scroll it, and a swipe then
+// never reaches the page.
+export const PAGE_WIDTH = 540;
+export const PAGE_LINES = 7;               // lines of an answer on one page
+export const ROOM_LINES = 8;               // lines that fit between the top and the bottom line
+export const MAX_BYTES = 990;              // a text container takes 999 bytes
+
+const WIDTHS = {
+  4: "!':`l|", 5: ' ,./;Iij\\‘’·', 6: '"()tł', 7: '1[]fr°', 8: "*{}J²“”", 9: 'Lk_z•√', 10: '+-<=>^EFTces…×÷', 11: 'Cabdghnpquvxyoπ2S',
+  12: '#$034567890?BDGHKNOPQRUVZ', 13: 'AXY£', 14: '%', 15: '&w–—€æœ½Ω', 16: 'MWm~', 17: '@→',
+};
+const WIDTH = new Map(Object.entries(WIDTHS).flatMap(([w, letters]) => [...letters].map((l) => [l, Number(w)])));
+const CJK = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
+function letterWidth(ch) {
+  const known = WIDTH.get(ch);
+  if (known) return known;
+  if (/[\p{M}\u200b-\u200f\ufe00-\ufe0f]/u.test(ch)) return 0;
+  if (CJK.test(ch) || ch.codePointAt(0) > 0xffff) return 20;
+  const plain = ch.normalize('NFD')[0];                                 // é is as wide as e
+  return WIDTH.get(plain) ?? (/[\u0400-\u04ff]/.test(ch) ? 14 : 17);
+}
+export const widthOf = (text) => { let w = 0; for (const ch of String(text)) w += letterWidth(ch); return w; };
+const utf8 = new TextEncoder();
+const bytesOf = (text) => utf8.encode(text).length;
+
+/** The lines the glasses make of a text. Joined again they are the text itself, letter for letter. */
+export function linesOf(text, width = PAGE_WIDTH) {
+  const lines = [];
+  for (const part of String(text ?? '').split(/(?<=\n)/)) {
+    let line = '', w = 0;
+    const push = () => { lines.push(line); line = ''; w = 0; };
+    // words with the space after them; Chinese and Japanese break anywhere, but no line starts with a full stop
+    for (const word of part.match(/[^\s\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60]+[^\S\n]*|[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60][，。！？、：；）」』”’]*|\s/gu) ?? []) {
+      const ww = widthOf(word.trimEnd());
+      if (line && w + ww > width) push();
+      if (ww <= width) { line += word; w += widthOf(word.replace(/\n$/, '')); continue; }
+      for (const ch of word) {                                           // longer than a line: broken where the line is full
+        if (line && w + letterWidth(ch) > width) push();
+        line += ch; w += letterWidth(ch);
+      }
+    }
+    if (line) push();
+  }
+  return lines;
+}
+
+/** An answer as pages. Pages that are full stay as they are while more text arrives behind them. */
+export function pagesOf(text) {
+  const pages = [];
+  let page = '', lines = 0;
+  const done = () => { if (page.trim()) pages.push(page.replace(/^\n+/, '').trimEnd()); page = ''; lines = 0; };
+  for (const line of linesOf(String(text ?? '').trim())) {
+    if (lines === PAGE_LINES || bytesOf(page + line) > MAX_BYTES) done();
+    if (!lines && !line.trim()) continue;                                 // no page starts with an empty line
+    page += line; lines++;
+  }
+  done();
+  return pages.length ? pages : [''];
+}
+
+/** A text cut to one line. */
+export function oneLine(text, width = PAGE_WIDTH) {
+  const s = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (widthOf(s) <= width) return s;
+  let out = '', w = widthOf('...');
+  for (const ch of s) { w += letterWidth(ch); if (w > width) break; out += ch; }
+  return `${out.trimEnd()}...`;
+}
+
+export const isChinese = (text) => {
+  const han = (String(text).match(/[\u3400-\u9fff]/g) || []).length;
+  return han > 0 && !/[\u3040-\u30fa\uac00-\ud7af]/.test(text) && han >= (String(text).match(/[A-Za-z]+/g) || []).length;
+};
+
+export const WORDS = {
+  en: {
+    stop: 'Tap: stop', next: 'Swipe: next', more: 'Swipe: more', thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', back: 'Swipe up: last answer',
+    again: 'Say it again.\nTap to send.', noAnswer: 'There is no answer yet.\nTap to talk.', fresh: 'New conversation.\nTap to talk.', problem: 'Swipe up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
+    talk: 'Tap to talk.', gone: 'That conversation has been forgotten. Ask the question again.',
+    menu: ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help', 'In English'],
+  },
+  zh: {
+    stop: '点一下：停止', next: '滑动：下一页', more: '滑动：再多讲些', thinking: '正在想...', stopped: '已停止', cut: '没有说完', back: '上滑：上一个回答',
+    again: '请再说一遍。\n点一下发送。', noAnswer: '还没有回答。\n点一下说话。', fresh: '新的对话。\n点一下说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n点一下说话。',
+    talk: '点一下说话。', gone: '这段对话已经忘记了，请再问一次。',
+    menu: ['短一点', '简单解释', '用中文说', '我不是这么说的', '新的对话', '帮助', '用英文说'],
+  },
+  'zh-Hant': {
+    stop: '點一下：停止', next: '滑動：下一頁', more: '滑動：再多講些', thinking: '正在想...', stopped: '已停止', cut: '沒有說完', back: '上滑：上一個回答',
+    again: '請再說一遍。\n點一下發送。', noAnswer: '還沒有回答。\n點一下說話。', fresh: '新的對話。\n點一下說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n點一下說話。',
+    talk: '點一下說話。', gone: '這段對話已經忘記了，請再問一次。',
+    menu: ['短一點', '簡單解釋', '用中文說', '我不是這麼說的', '新的對話', '幫助', '用英文說'],
+  },
+};
+export const wordsFor = (lang) => WORDS[lang] ?? WORDS.en;
+const DOES = ['shorter', 'simply', 'mandarin', 'wrong', 'new', 'help', 'english'];
+/** What an item of the glasses' own menu asks for. */
+export const menuDoes = (itemID) => DOES[Number(itemID) - 1] ?? '';
+/** The menu for an answer: its words in the language of the question, and the language the
+ *  answer is not in. Its key changes only when the menu does: a new menu redraws the page. */
+export function menuFor(lang, answerIsChinese) {
+  const other = answerIsChinese ? 'english' : 'mandarin';
+  const items = ['shorter', 'simply', other, 'wrong', 'new', 'help'];
+  return { key: `${lang}:${other}`, menuItems: items.map((does) => ({ itemName: wordsFor(lang).menu[DOES.indexOf(does)], itemID: DOES.indexOf(does) + 1 })) };
+}
+
+// The line that ends every answer while Work IQ is on: whether it was looked up in company data.
+const WORK_IQ_MARK = /\n([（(](?:not from|from|来自|來自|未使用) Work IQ[)）])$/;
+/** An answer without that line, and the line: on the glasses it stands on every page. */
+export function splitMark(reply) {
+  const m = String(reply ?? '').match(WORK_IQ_MARK);
+  return m ? { body: reply.slice(0, m.index), mark: m[1] } : { body: String(reply ?? ''), mark: '' };
+}
+
+/** One question and its answer, as it is written and read.
+ *    q lang turn       the question, its language, its name on the computer ('' when it cannot be changed)
+ *    parts             the answer; each "more" adds a part, which starts on a page of its own
+ *    fresh             the part that is arriving now        writing   is something on its way
+ *    thinking          the newest thinking, if that is shown
+ *    mark note at      the Work IQ line; a short remark for the bottom line; the page on the display */
+export const newCard = (q, more = {}) => ({ q, lang: 'en', turn: '', parts: [], fresh: '', thinking: '', mark: '', note: '', at: 0, writing: true, ended: false, ...more });
+export const cardPages = (card) => [...card.parts, card.fresh].filter(Boolean).flatMap(pagesOf);
+
+/** What the phone shows, whole, and what a screen reader finds there. */
+export function cardText(card) {
+  const w = wordsFor(card.lang), all = [...card.parts, card.fresh].filter(Boolean).join('\n\n');
+  if (!all) return card.thinking ? `Thinking...\n${card.thinking}` : `Q: ${card.q}\n\n${w.thinking}`;
+  return `Q: ${card.q}\n\n${all}${card.mark ? `\n${card.mark}` : ''}`;
+}
+const spaced = (parts) => { const line = parts.join('   '); return widthOf(line) <= PAGE_WIDTH ? line : oneLine(line); };
+/** What the glasses show: { top, main, bottom }. */
+export function cardScreen(card) {
+  const w = wordsFor(card.lang), pages = cardPages(card), last = pages.length - 1, at = Math.max(0, Math.min(card.at, last));
+  const does = card.writing ? w.stop : at < last ? (at === 0 ? w.next : '') : card.turn && !card.ended ? w.more : '';
+  return {
+    top: oneLine(card.q),
+    main: pages.length ? pages[at] : card.thinking ? `${w.thinking}\n${card.thinking}` : w.thinking,
+    bottom: spaced([last > 0 ? `${at + 1}/${last + 1}` : '', card.mark, at === last || card.writing ? card.note : '', does].filter(Boolean)),
+  };
+}
