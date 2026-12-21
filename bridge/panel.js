@@ -65,7 +65,9 @@ function modelHelp(text, bad) {
   el.textContent = text; el.className = bad ? 'note bad' : 'help';
 }
 
+let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 function drawStatus() {
+  if (!askedHealth) return;
   const h = health, cloud = h?.llm.cloud ? h.llm.provider : '';
   // the model
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
@@ -151,6 +153,8 @@ function drawStatus() {
 
 async function refreshHealth() {
   try { health = await call('health'); } catch { health = null; }
+  askedHealth = true;
+  if (!$('sayings').hidden) showSayings();                      // Work IQ or the language may have changed
   if (health && !health.llm.cloud && (!health.llm.ok || !$('settings').hidden)) await refreshLm(); else drawStatus();
 }
 
@@ -306,17 +310,23 @@ const lens = (text) => { $('lens').textContent = text; };
 
 // The examples of "What to say", and the tools (a timer, a list, a quiz) in the black box:
 // both in panel/look.js. If that file fails, a tool is shown as the plain text it comes with.
-let look = null;
-const lookFile = async () => (look ??= (await import('./panel/look.js')).makeLook({
+let look = null, looking = null;
+const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
   tryIt(text) {
     go('try');
     $('q').value = text;
     if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
   },
-  build(text) { go('apps'); $('app-want').value = text; $('app-want').focus(); },
-}));
+  build(text, examples) {                                       // what the person was writing there is not overwritten
+    const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);
+    go('apps');
+    if (own) note('app-note', 'Your own description is still here, so the example was not filled in.'); else want.value = text;
+    want.focus();
+  },
+}))));
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
+lookFile().catch(() => {});                                       // it also keeps the keyboard and a screen reader in their place
 const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => false);
 
 // A question is answered in one piece, or piece by piece when "show thinking" is on.

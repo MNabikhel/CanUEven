@@ -36,9 +36,9 @@ export const SAYINGS = [
   {
     id: 'quiz', by: 'basics',
     words: {
-      en: { title: 'Be quizzed', about: 'Five questions with three choices each. The AI writes them and can be wrong.', say: ['Quiz me on the planets', 'Test me on world capitals'] },
-      zh: { title: '小测验', about: '五道题，每题三个选项。题目由 AI 编写，可能有错。', say: ['考考我行星的知识', '考考我世界各国的首都'] },
-      'zh-Hant': { title: '小測驗', about: '五道題，每題三個選項。題目由 AI 編寫，可能有錯。', say: ['考考我行星的知識', '考考我世界各國的首都'] },
+      en: { title: 'Be quizzed', about: 'Up to five questions, one at a time. The AI writes them and can be wrong.', say: ['Quiz me on the planets', 'Test me on world capitals'] },
+      zh: { title: '小测验', about: '最多五道题，一次一题。题目由 AI 编写，可能有错。', say: ['考考我行星的知识', '考考我世界各国的首都'] },
+      'zh-Hant': { title: '小測驗', about: '最多五道題，一次一題。題目由 AI 編寫，可能有錯。', say: ['考考我行星的知識', '考考我世界各國的首都'] },
     },
   },
   {
@@ -60,10 +60,11 @@ export const SAYINGS = [
 ];
 
 /** The language the examples are shown in. heard: what the computer listens for (['en', 'zh'], or
- *  empty for any); wanted: the languages the reader's browser asks for. */
-export function sayingsLanguage(heard, wanted = []) {
-  const all = !heard?.length, en = all || heard.includes('en'), zh = all || heard.includes('zh');
-  const first = String(wanted[0] ?? '');
-  if (!zh || (en && !/^zh\b/i.test(first))) return 'en';
+ *  empty for any); wanted: the languages the reader's browser asks for; chinese: the characters
+ *  chosen in Settings ('simplified' or 'traditional'). */
+export function sayingsLanguage(heard, wanted = [], chinese = '') {
+  const has = (l) => !heard?.length || heard.includes(l), first = String(wanted[0] ?? '');
+  if (!has('zh') || (has('en') && !/^zh\b/i.test(first))) return 'en';
+  if (chinese) return chinese === 'traditional' ? 'zh-Hant' : 'zh';
   return /^zh-(?:hant|tw|hk|mo)\b/i.test(first) ? 'zh-Hant' : 'zh';
 }

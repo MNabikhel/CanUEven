@@ -70,7 +70,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     if (!open) return false;
     const was = open;
     if (tools[open][what]?.() === PASS) return false;
-    if (open === was) { show(); if (what === 'tap') say(last); }
+    if (open === was) { show(); if (what !== 'close') say(last); }
     return true;
   };
 

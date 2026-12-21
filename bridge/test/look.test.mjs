@@ -6,6 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SAYINGS, sayingsLanguage } from '../glasses/sayings.js';
+import { mostlyChinese } from '../glasses/keyboard.js';
+import { makeTools } from '../glasses/index.js';
+import { makeLook } from '../panel/look.js';
 import { featureFor } from '../features/index.mjs';
 import { appRequest } from '../apps.mjs';
 
@@ -45,7 +48,7 @@ test('words can be read on every colour they stand on, light and dark (4.5 to 1)
     'care-ink': 'care-tint', 'work-ink': 'work-tint', lens: 'black',
   });
   enough('app.html', 4.5, { ink: 'page surface calm', soft: 'page surface', good: 'page', bad: 'page', 'on-press': 'press', 'on-care': 'care', lens: 'black', 'lens-soft': 'black' });
-  enough('app/splash.html', 4.5, { ink: 'paper calm', soft: 'paper surface', stop: 'paper', 'on-press': 'press' });
+  enough('app/splash.html', 4.5, { ink: 'paper calm', soft: 'paper', stop: 'paper', 'on-press': 'press' });
 });
 
 test('field borders, the focus ring, the marks and the menu dot can be seen (3 to 1)', () => {
@@ -64,6 +67,9 @@ test('the pages bring no colours of their own outside the two lists, so nothing 
     // black is the display; white is under the code for the phone, under an app and on the display
     const own = (css.match(/(?:[ :(]|%23)#[0-9a-f]{3,6}\b/gi) ?? []).map((c) => c.trim().replace(/^[:(]/, '')).filter((c) => !['#000', '#fff', '#00210f'].includes(c));
     assert.deepEqual(own, [], file);
+    // the glow of the listening button is the one see-through colour
+    assert.deepEqual([...css.matchAll(/\b(?:rgba?|hsla?)\([^)]*\)/g)].map((m) => m[0]).filter((c) => !c.startsWith('rgb(11 101 64 / ')), [], file);
+    assert.doesNotMatch(css, /[:\s](?:white|black|gr[ae]y|silver|red|green|blue|orange|yellow)\s*[;}]/, file);
   }
 });
 
@@ -76,6 +82,7 @@ test('every example of what to say does what it is listed under, in every langua
         assert.equal(Boolean(appRequest(text)), s.by === 'apps', `${text}: an app`);
         const got = await featureFor(text, { text, zh: lang !== 'en', lang, typed: true, cfg: {} });
         assert.equal(got?.feature.name ?? '', s.by === 'apps' ? '' : s.by, `${text}: which feature takes it`);
+        if (s.by === 'basics') assert.equal(got.asked.kind, s.id, `${text}: which tool`);
       }
     }
   }
@@ -90,10 +97,67 @@ test('the examples are in a language the computer listens for, and in the reader
   assert.equal(sayingsLanguage(['zh'], ['en-US']), 'zh');
   assert.equal(sayingsLanguage([], ['de']), 'en');
   assert.equal(sayingsLanguage(undefined, undefined), 'en');
+  // the characters chosen in Settings count for more than the browser's
+  assert.equal(sayingsLanguage(['zh'], ['en-US'], 'traditional'), 'zh-Hant');
+  assert.equal(sayingsLanguage(['en', 'zh'], ['zh-TW'], 'simplified'), 'zh');
+  assert.equal(sayingsLanguage(['en', 'zh'], ['en-US'], 'traditional'), 'en');
+  assert.match(read('server.mjs'), /stt: \{[^}]*\bchinese\b/, 'the pages are told which characters were chosen');
 });
 
 test('the examples and the tools are drawn by files the pages can fetch, and never as HTML', () => {
-  assert.match(read('app.html'), /<script type="module" src="glasses\/look\.js"><\/script>/);
+  assert.match(read('app.html'), /<script type="module" async src="glasses\/look\.js"><\/script>/);
   assert.match(read('panel.js'), /import\('\.\/panel\/look\.js'\)/);
-  for (const file of ['glasses/look.js', 'panel/look.js']) assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML|outerHTML|document\.write/, file);
+  for (const file of ['glasses/look.js', 'glasses/keyboard.js', 'panel/look.js']) assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML|outerHTML|document\.write/, file);
+});
+
+test('what a swipe and a tap show is read out, not only drawn', () => {
+  const said = [], tools = makeTools({ draw() {}, say: (text) => said.push(text) });
+  tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk', 'eggs'], lang: 'en' });
+  for (const what of ['down', 'up', 'tap']) {
+    const before = said.length;
+    tools[what]();
+    assert.equal(said.length, before + 1, what);
+    assert.match(said.at(-1), /milk/);
+  }
+});
+
+test('text that is mostly Chinese is told apart from English and Japanese', () => {
+  assert.ok(mostlyChinese('计时 5:00'));
+  for (const text of ['Set a timer', '', 'The word 茶 means tea', '東京の天気は晴れです']) assert.ok(!mostlyChinese(text), text);
+});
+
+test('Try it on the computer: a closed timer shows the time it really has left, and one that rings on another screen is marked in the menu', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const before = [globalThis.document, globalThis.MutationObserver];
+  t.after(() => { [globalThis.document, globalThis.MutationObserver] = before; });
+  globalThis.document = { body: {}, activeElement: null };
+  globalThis.MutationObserver = class { observe() {} };
+  const els = {}, $ = (id) => (els[id] ??= { textContent: '', hidden: false, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, contains: () => false, focus() {} });
+  $('try-news').hidden = true;
+  const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, call() {}, post() {}, tryIt() {}, build() {} });
+  assert.ok(look.open({ kind: 'timer', do: 'start', seconds: 20, label: '', lang: 'en' }));
+  assert.equal($('tool-row').hidden, false);
+  assert.equal($('lens').attrs['aria-live'], 'off', 'every second of a timer is not read out');
+  $('t-close').onclick();
+  assert.equal($('tool-row').hidden, true);
+  assert.match($('lens').textContent, /0:20/);
+  t.mock.timers.tick(10_000);
+  assert.match($('lens').textContent, /0:10/, 'the time left moves on');
+  $('try').hidden = true;
+  t.mock.timers.tick(11_000);
+  assert.match($('lens').textContent, /Time's up/);
+  assert.equal($('try-news').hidden, false);
+  $('try').hidden = false;
+  t.mock.timers.tick(1000);
+  assert.equal($('try-news').hidden, true);
+  $('t-tap').onclick();
+  assert.doesNotMatch($('lens').textContent, /0:\d\d|Time's up/, 'nothing of the timer is left');
+  look.away();
+  assert.equal($('lens').attrs['aria-live'], 'polite');
+});
+
+test('Apps: an example does not write over a description the person was typing', () => {
+  assert.match(read('panel.js'), /if \(own\) note\('app-note'[^\n]*else want\.value = text;/);
+  // and the examples and tools exist once, however fast the menu is pressed
+  assert.match(read('panel.js'), /looking \?\?= import\('\.\/panel\/look\.js'\)/);
 });
