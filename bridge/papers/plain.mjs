@@ -1,0 +1,64 @@
+// Reads a text file: finds out which characters its bytes stand for, and takes the marks out of Markdown.
+
+/** The text in these bytes, or null when they are not text. Files saved by Notepad and by old
+ *  programs do not say how they are written: UTF-8 is tried first, then the usual Chinese and
+ *  Western ways, by what the bytes look like. */
+export function decodeText(buf) {
+  const as = (label, b = buf, fatal = false) => new TextDecoder(label, { fatal }).decode(b);
+  if (buf[0] === 0xff && buf[1] === 0xfe) return as('utf-16le');
+  if (buf[0] === 0xfe && buf[1] === 0xff) return as('utf-16be');
+  const head = buf.subarray(0, 4000);
+  let zeros = [0, 0]; head.forEach((b, i) => { if (!b) zeros[i % 2]++; });
+  if (zeros[1] > head.length * 0.2 && zeros[0] < head.length * 0.02) return as('utf-16le');
+  if (zeros[0] > head.length * 0.2 && zeros[1] < head.length * 0.02) return as('utf-16be');
+  if (zeros[0] + zeros[1] > 0 || head.filter((b) => b < 9 || (b > 13 && b < 27)).length > head.length * 0.01) return null;   // a picture, a program
+  try { return as('utf-8', buf, true); } catch { /* not UTF-8 */ }
+  let pairs = 0, single = 0, low = 0;                                      // Chinese letters are two bytes, the first one high
+  for (let i = 0; i < Math.min(buf.length, 200000); i++) {
+    if (buf[i] < 0x80) continue;
+    const next = buf[i + 1] ?? 0;
+    if (buf[i] >= 0x81 && buf[i] <= 0xfe && (next >= 0xa1 || (next >= 0x40 && next <= 0x7e && buf[i + 2] !== 0x20))) { pairs++; if (next < 0x80) low++; i++; } else single++;
+  }
+  const letters = buf.reduce((n, b) => n + ((b | 32) >= 97 && (b | 32) <= 122 ? 1 : 0), 0);
+  if (pairs > 4 && single < pairs * 0.05 && (low < pairs * 0.8 || !letters) && pairs * 2 > letters * 0.05) {
+    for (const label of low > pairs * 0.12 ? ['big5', 'gb18030'] : ['gb18030', 'big5']) try { return as(label, buf, true); } catch { /* the next */ }
+  }
+  return as('windows-1252');
+}
+
+/** Markdown as it reads: the words without the marks. Lists, headings and tables keep their lines. */
+export function plainMarkdown(text) {
+  return text
+    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')                          // the notes some programs put in front
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^[ \t]*(?:```|~~~).*$/gm, '')
+    .replace(/^[ \t]*\|?(?:[ \t]*:?-{2,}:?[ \t]*\|)+[ \t]*(?::?-{2,}:?)?[ \t]*$/gm, '\u0000')     // the line under the head of a table
+    .replace(/\n\u0000/g, '')
+    .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => row.split('|').map((c) => c.trim()).filter(Boolean).join('   '))
+    .replace(/^[ \t]*(?:-[ \t]*){3,}$|^[ \t]*(?:\*[ \t]*){3,}$|^[ \t]*(?:_[ \t]*){3,}$|^=+[ \t]*$/gm, '')
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$/gm, '\n$1\n')
+    .replace(/^[ \t]*(?:>[ \t]?)+/gm, '')
+    .replace(/^([ \t]*)[*+-][ \t]+\[( |x|X)\][ \t]+/gm, (_, s, x) => `${s}${x === ' ' ? '☐' : '☑'} `)
+    .replace(/^([ \t]*)[*+-][ \t]+/gm, '$1• ')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\](?:\([^)\s]*(?:[ \t]+"[^"]*")?\)|\[[^\]]*\])/g, '$1')
+    .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, '$2')
+    .replace(/(^|[^\w*])\*(?=[^\s*])([^*\n]*[^\s*])\*(?![\w*])/g, '$1$2')
+    .replace(/(^|[^\w_])_(?=[^\s_])([^_\n]*[^\s_])_(?![\w_])/g, '$1$2')
+    .replace(/~~(?=\S)(.*?\S)~~/g, '$1')
+    .replace(/`+([^`\n]+)`+/g, '$1')
+    .replace(/<\/?(?:br|p|b|i|em|strong|u|sub|sup|div|span|details|summary)\b[^>]*>/gi, ' ')
+    .replace(/\\([\\`*_{}[\]()#+.!|~>-])/g, '$1');
+}
+
+/** Lines of a text that was broken at a fixed width (an e-mail, an old text file) go back together. */
+export function unwrapped(text) {
+  const lines = text.split('\n'), lengths = lines.map((l) => l.trimEnd().length).filter((n) => n > 0).sort((a, b) => a - b);
+  const long = lengths[Math.floor(lengths.length * 0.9)] ?? 0;
+  if (long < 50 || long > 100 || lengths.at(-1) > long + 25) return text;
+  return lines.reduce((out, l, i) => {
+    const before = lines[i - 1];
+    const goesOn = i > 0 && before.trim() && l.trim() && before.trimEnd().length + (l.trim().split(/\s/)[0].length) + 1 > long * 0.95 && !/^\s*(?:[•*–—☐☑-]\s|\(?\w{1,3}[.)]\s)/u.test(l) && !/^\s{2,}/.test(l) && !/ {3}/.test(l);
+    return goesOn ? `${out.trimEnd()} ${l.trim()}` : i ? `${out}\n${l}` : l;
+  }, '');
+}

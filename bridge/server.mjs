@@ -253,7 +253,7 @@ async function featureAnswer(where, req, res, name, query) {
   if (!fn) return notFound(res);
   let body = null;
   if (req.method === 'POST') {
-    const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
+    const raw = await readBody(req, fn.most ?? MAX_BODY, 'That is too big to send.');
     body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw;    // an object, or the bytes as they came
   }
   return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req) }), { query, body }) ?? {});
@@ -866,7 +866,7 @@ function readBody(req, max = MAX_BODY, tooLong = 'That recording is too long.') 
       size += c.length;
       if (size <= max) { parts.push(c); return; }
       parts.length = 0;                                    // over the limit: nothing is kept
-      if (size > MAX_BODY) { refuse(); req.destroy(); }
+      if (size > Math.max(max, MAX_BODY)) { refuse(); req.destroy(); }
     });
     // Up to MAX_BODY the rest is read to the end and dropped, so that the refusal and its
     // reason reach the phone instead of a cut connection.

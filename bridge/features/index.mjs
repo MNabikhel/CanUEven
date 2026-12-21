@@ -10,7 +10,8 @@
 //                     and for a screen reader; tool opens on the glasses (see glasses/index.js)
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
-//   pc                the same, only for CanUEven's own screens on this computer.
+//   pc                the same, only for CanUEven's own screens on this computer. fn.most: how many
+//                     bytes it takes, when that is more than 2 MB (a file the owner adds)
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
@@ -25,9 +26,11 @@
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import basics from './basics.mjs';
+import papers from './papers.mjs';
 
 export const FEATURES = [
   basics,
+  papers,
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */

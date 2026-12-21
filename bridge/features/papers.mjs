@@ -1,0 +1,314 @@
+// Ask my papers. The owner adds papers on the screen My things (a lease, a contract, house rules);
+// "in my papers, how long is the notice period?" then shows the sentence that answers it, word for
+// word, with the name of the paper.
+//
+// The finding is done by code on this computer (papers/find.mjs), so it works at once and without
+// a model. The model adds one line in plain words, and only a model that runs on this computer:
+// papers are never handed to a cloud service or to a model server elsewhere, and never while they
+// could be passed on in a Work IQ look-up.
+//
+// What is kept: for each paper one plain text file in kept/papers, with a first line that says what
+// it is. The file that was added is not kept, only the text that was read out of it.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { isChinese, languageNote, plainSaveError } from '../lib.mjs';
+import { readApart, readPasted } from '../papers/read.mjs';
+import { takeApart, find, around, wordsOf } from '../papers/find.mjs';
+
+const MOST_FILE = 30 * 1024 * 1024;        // bytes of a file that is added
+const MOST_PAPERS = 200;
+const MOST_IN_ALL = 8_000_000;             // characters of all papers together
+const LONGEST_NAME = 100;
+
+// ---- what is kept -----------------------------------------------------------------------
+const dirOf = (ctx) => path.join(ctx.folder, 'papers');
+const fileOf = (ctx, id) => {
+  if (!/^[a-f0-9]{12}$/.test(id ?? '')) throw Object.assign(new Error('That paper is not here any more.'), { status: 404 });
+  return path.join(dirOf(ctx), `${id}.txt`);
+};
+const heads = new Map();                   // file -> { at, size, head }: the first lines read so far
+/** What there is: [{ id, name, kind, pages, note, added, chars }], the newest first. */
+export function listPapers(ctx) {
+  let names = [];
+  try { names = fs.readdirSync(dirOf(ctx)); } catch { return []; }       // nothing was ever added
+  const out = [];
+  for (const name of names) {
+    const id = name.match(/^([a-f0-9]{12})\.txt$/)?.[1];
+    if (!id) continue;
+    const file = path.join(dirOf(ctx), name);
+    try {
+      const { mtimeMs, size } = fs.statSync(file);
+      let known = heads.get(file);
+      if (known?.at !== mtimeMs || known.size !== size) {
+        const fd = fs.openSync(file, 'r'), part = Buffer.alloc(4096);
+        let n; try { n = fs.readSync(fd, part, 0, part.length, 0); } finally { fs.closeSync(fd); }
+        known = { at: mtimeMs, size, head: JSON.parse(part.toString('utf8', 0, n).split('\n')[0]) };
+        heads.set(file, known);
+      }
+      const { name: called, kind, pages, note, added, chars } = known.head;
+      out.push({ id, name: String(called), kind, pages, note, added, chars });
+    } catch { /* not one of ours, or deleted this moment */ }
+  }
+  return out.sort((a, b) => b.added - a.added);
+}
+function textOf(ctx, id) {
+  let all;
+  try { all = fs.readFileSync(fileOf(ctx, id), 'utf8'); } catch (e) { throw e.status ? e : Object.assign(new Error('That paper is not here any more.'), { status: 404 }); }
+  return all.slice(all.indexOf('\n') + 1);
+}
+// the papers taken apart for finding; a deleted one leaves memory with the next look
+const apart = new Map();                   // file -> { at, paper }
+function openPapers(ctx, only = null) {
+  const list = listPapers(ctx), files = new Set(list.map((p) => fileOf(ctx, p.id)));
+  for (const f of [...apart.keys()]) if (!files.has(f)) { apart.delete(f); heads.delete(f); }
+  return list.filter((p) => !only || only.includes(p.id)).flatMap((p) => {
+    const file = fileOf(ctx, p.id), at = heads.get(file)?.at;
+    if (apart.get(file)?.at !== at) {
+      try { apart.set(file, { at, paper: takeApart({ id: p.id, name: p.name, text: textOf(ctx, p.id) }, simple.of) }); } catch { return []; }
+    }
+    return [apart.get(file).paper];
+  });
+}
+
+// Chinese is looked up in Simplified characters whichever the paper or the question uses. The words
+// that are shown stay the paper's own: only the look-up words are changed.
+const simple = { convert: null, of: (t) => (simple.convert && /[\u3400-\u9fff]/.test(t) ? simple.convert(t) : t) };
+let loadingSimple = null;
+const loadSimple = () => (loadingSimple ??= import('opencc-js').then((o) => { simple.convert = o.Converter({ from: 'tw', to: 'cn' }); }).catch(() => {}));
+
+function keep(ctx, name, got) {
+  const list = listPapers(ctx), fail = (text) => { throw Object.assign(new Error(text), { status: 400 }); };
+  if (list.length >= MOST_PAPERS) fail(`There are ${MOST_PAPERS} papers here already. Delete one you no longer need first.`);
+  if (list.reduce((n, p) => n + (p.chars || 0), 0) + got.text.length > MOST_IN_ALL) fail('There is no room for more papers: all together they are longer than about 3,000 pages. Delete one you no longer need first.');
+  const same = list.find((p) => p.chars === got.text.length && textOf(ctx, p.id) === got.text);
+  if (same) return { paper: same, already: true };
+  let called = String(name ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\\/]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if ([...called].length > LONGEST_NAME) called = `${[...called].slice(0, LONGEST_NAME - 3).join('')}...`;
+  called ||= 'Pasted text';
+  const taken = new Set(list.map((p) => p.name.toLowerCase())), [, stemOf, end] = called.match(/^(.*?)(\.\w{1,8})?$/u);
+  let unique = called;
+  for (let i = 2; taken.has(unique.toLowerCase()); i++) unique = `${stemOf} (${i})${end ?? ''}`;
+  const id = crypto.randomBytes(6).toString('hex'), head = { name: unique, kind: got.kind, pages: got.pages, note: got.note, added: Date.now(), chars: got.text.length };
+  const file = fileOf(ctx, id), temp = `${file}.new`;
+  try {
+    fs.mkdirSync(dirOf(ctx), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(temp, `${JSON.stringify(head)}\n${got.text}`, { mode: 0o600 });
+    fs.renameSync(temp, file);
+  } catch (e) {
+    try { fs.rmSync(temp, { force: true }); } catch { /* nothing more can be done */ }
+    throw Object.assign(new Error(plainSaveError(e, dirOf(ctx))), { status: 500 });
+  }
+  return { paper: { id, ...head }, renamed: unique !== called };
+}
+function remove(ctx, id) {
+  const file = fileOf(ctx, id);
+  try { fs.rmSync(file, { force: true }); }
+  catch (e) { throw Object.assign(new Error('The paper could not be deleted. Close any program that has the file open, then try again.'), { status: 500, cause: e.code }); }
+  apart.delete(file); heads.delete(file);
+}
+
+// ---- what was asked for ------------------------------------------------------------------
+const MINE = "(?:my|our)\\s+(?:own\\s+)?(?:papers|paper's|papers'|documents|files|texts|paperwork)";
+const POLITE = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|so|and|now|tell me|i want to know|i'd like to know)[\s,]+)*/i;
+const FIND = '(?:look|search|check|go|browse)(?:\\s+(?:in|into|through|inside|up))?|find(?:\\s+(?:in|out from))|in|from|inside|according to|based on|going by|consult|read';
+const ASKS = /^(?:what|when|who|whom|whose|where|which|how (?:long|much|many|often|far|late|early|soon|old|big)|is there|are there|does|do|did|is|are|was|were|has|have|can|may|must|find|look up|look for|search for|look|search|show(?: me)?|why)\b/i;
+const WRITES = /\b(?:should|could|would|can|do|did|may|must)\s+(?:i|we)\s+(?:\w+\s+){0,2}?(?:write|put|add|include|use|cite|quote|change|store|save|keep|organi[sz]e|sort|format|insert|move|delete|open|print|scan|find|search|grade)\b/i;
+const NOUN = '(?:contract|agreement|lease|policy|rules|manual|handbook|guide|letter|notes|minutes|report|instructions|terms|statement|plan|recipe|recipes|paper|document|file|pdf|script|list)';
+const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s,.:;，。：；-]+|[\s,.!?;:，。！？；：]+$/gu, '').trim();
+const lead = (s) => tidy(tidy(s).replace(/^(?:and\s+)?(?:for|to see|to find|find|look up|look for|tell me|see|check|about|on|regarding|and)\s+(?=\S)/i, ''));
+
+/** What a sentence wants from the papers, or null for an ordinary question:
+ *  { do: 'find', question, only? } (only: the ids of the papers named) | { do: 'list' } | { do: 'how' } */
+export function papersRequest(text, papers = []) {
+  const whole = tidy(text);
+  if (!whole || whole.length > 600) return null;
+  return isChinese(whole) ? zhRequest(whole, papers) : enRequest(whole, papers);
+}
+
+/** The papers whose name holds all these words ("rental agreement"), or null. */
+function named(words, papers) {
+  const want = wordsOf(words.replace(/\b(?:the|my|our|paper|document|file|pdf|word|new|old)\b/gi, ' '));
+  if (!want.length || want.join('').length < 3) return null;
+  // one word of a longer name is enough only when it is a kind of paper: "my contract", not "my job"
+  const kind = new RegExp(`\\b${NOUN}\\s*$`, 'i').test(words.trim());
+  const ids = papers.filter((p) => { const has = nameWords(p.name); return want.every((w) => has.has(w)) && (want.length > 1 || kind || has.size === 1); }).map((p) => p.id);
+  return ids.length ? ids : null;
+}
+const nameWords = (name) => new Set(wordsOf(name.replace(/\.\w{1,8}$/, '').replace(/[_\-.]+/g, ' ').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')));
+
+function enRequest(whole, papers) {
+  const s = whole.replace(POLITE, ''), of = (question, only) => { const q = lead(question); return q ? { do: 'find', question: q, ...(only ? { only } : {}) } : null; };
+  if (/^(?:what|which)\s+(?:papers|documents)\s+(?:do i have|have i (?:got|added)|are there|do you have|have you got|can you (?:see|read|search))(?:\s+(?:here|there|in there))?$/i.test(s)
+    || /^(?:list|show|show me|what(?:'s| is| are) in)\s+(?:all\s+)?(?:of\s+)?my\s+(?:papers|documents)$/i.test(s)) return papers.length || /papers/i.test(s) ? { do: 'list' } : null;
+  // "documents" and "files" can be anything on a computer: they count once papers were added
+  const mine = papers.length ? MINE : "(?:my|our)\\s+(?:own\\s+)?(?:papers|papers'|paper's)";
+  if (new RegExp(`^(?:search|check|ask|look in|look through|go through|in)\\s+${mine}$`, 'i').test(s)) return { do: 'how' };
+  let m = s.match(new RegExp(`^(?:${FIND}|ask)\\s+${mine}(?:\\s*[,.:;]\\s*|\\s+)(.+)$`, 'i'));
+  if (m && !WRITES.test(m[1])) return of(m[1]);
+  m = s.match(new RegExp(`^(?:what|where|which)?\\s*(?:do|does|did)\\s+${mine}\\s+(?:say|says|tell|mention|state|have|cover|contain)(?:\\s+(?:me|us))?(.*)$`, 'i'));
+  if (m) return of(m[1].replace(/^\s*(?:anything|something)\b/i, '').replace(/^\s*(?:about|on|regarding|for|to)\b/i, '')) ?? { do: 'how' };
+  m = s.match(new RegExp(`^(.+?)[\\s,]+(?:in|from|according to|based on|going by|through|inside)\\s+(?:all\\s+(?:of\\s+)?)?${mine}$`, 'i'));
+  if (m && ASKS.test(m[1]) && !WRITES.test(m[1])) return of(m[1].replace(/^(?:find|look up|look for|search for|look|search|show me|show)\s+(?:what\s+it\s+says\s+)?(?:about\s+|for\s+)?/i, ''));
+  if (!papers.length) return null;
+
+  // a paper by its name: "what does my lease say about pets", "in my job contract, how many days off do I get"
+  const NAME = "([\\p{L}\\d'’ _-]{2,50}?)";
+  m = s.match(new RegExp(`^(?:what|where|which)?\\s*(?:do|does|did)\\s+(?:my|our|the)\\s+${NAME}\\s+(?:say|says|tell|mention|state|cover)(?:\\s+(?:me|us))?(?:\\s+(?:anything|something))?\\s+(?:about|on|regarding|for|to)?\\s*(.+)$`, 'iu'));
+  let only = m && named(m[1], papers);
+  if (only) return of(m[2], only);
+  m = s.match(new RegExp(`^(?:${FIND})\\s+(?:my|our)\\s+${NAME}\\s*[,.:;]\\s*(.+)$`, 'iu')) ?? s.match(new RegExp(`^(?:${FIND})\\s+(?:my|our)\\s+${NAME}\\s+((?:for|what|when|who|where|which|how|is|are|do|does|can|may|must|if|whether)\\b.+)$`, 'iu'))
+    ?? s.match(new RegExp(`^(?:${FIND})\\s+the\\s+(${NAME.slice(1, -1)}\\s?\\b${NOUN})(?:\\s*[,.:;]\\s*|\\s+)(.+)$`, 'iu'));
+  only = m && !WRITES.test(m[2]) && named(m[1], papers);
+  if (only) return of(m[2], only);
+  m = s.match(new RegExp(`^(.+?)\\s+(?:in|according to|from)\\s+(?:my|our)\\s+${NAME}$`, 'iu'));
+  only = m && ASKS.test(m[1]) && !WRITES.test(m[1]) && named(m[2], papers);
+  return only ? of(m[1], only) : null;
+}
+
+const ZH_POLITE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|帮忙|幫忙|你能|能不能|可以|可不可以|我想知道|告诉我|告訴我)+\s*/u;
+function zhRequest(whole, papers) {
+  const s = whole.replace(ZH_POLITE, ''), MY = '(?:我|我们|我們)的?', THINGS = '(?:文件|资料|資料|文档|文檔|档案|檔案|文书|文書)', IN = '(?:里面|裡面|里边|裡邊|里|裡|中|上|内|內)';
+  const of = (q, only) => { const t = tidy(q.replace(/^(?:有没有|有沒有|是否|有)?(?:说|說|写|寫|提到|讲|講)(?:了|到|过|過)?(?=\S)/u, '').replace(/^(?:查|找|搜|看)(?:一下|一查|查|找|索)?/u, '')); return t ? { do: 'find', question: t, ...(only ? { only } : {}) } : null; };
+  if (new RegExp(`^${MY}有(?:哪些|什么|什麼)${THINGS}$`, 'u').test(s) || new RegExp(`^(?:列出|显示|顯示|看看)${MY}(?:所有)?(?:的)?${THINGS}$`, 'u').test(s) || new RegExp(`^${MY}${THINGS}${IN}(?:都)?有(?:什么|什麼|哪些)$`, 'u').test(s)) return papers.length ? { do: 'list' } : null;
+  let m = s.match(new RegExp(`^(?:在|从|從|根据|根據|按照|按|查查?|看看?|翻翻?|搜索?|查一下|看一下)?${MY}${THINGS}${IN}(?:面)?[，,：:、\\s]*(.+)$`, 'u'))
+    ?? s.match(new RegExp(`^(?:根据|根據|按照|查查?|查一下|搜索?|翻翻?)${MY}${THINGS}[，,：:、\\s]*(.+)$`, 'u'))
+    ?? s.match(new RegExp(`^在${THINGS}${IN}(?:查|找|搜)(.+)$`, 'u'));
+  if (m) return papers.length || !/^(?:放|存|删|刪|加|写入|打开|打開)/u.test(m[1]) ? of(m[1]) : null;
+  m = s.match(new RegExp(`^(.+?)[，,\\s]*(?:在)?${MY}${THINGS}${IN}(?:怎么说|怎麼說|有写吗|有寫嗎|是怎么写的|是怎麼寫的)$`, 'u'));
+  if (m) return of(m[1]);
+  // a paper by its name: 我的租房合同里押金是多少
+  m = s.match(new RegExp(`^(?:在|根据|根據|按照|按|查一下|看看)?(?:${MY}|这份|這份)([^，,：:\\s]{2,20}?)(?:${IN})(?:面)?[，,：:、\\s]*(.+)$`, 'u'));
+  if (!m) return null;
+  const want = simple.of(m[1]), ids = papers.filter((p) => simple.of(p.name).includes(want)).map((p) => p.id);
+  return ids.length ? of(m[2], ids) : null;
+}
+
+// ---- the model's part: other words to look for, and one plain line ---------------------------
+/** Does the model run on this very computer? Only then does it get to read from a paper. */
+export function modelIsHere(cfg) {
+  if (cfg.provider.cloud) return false;
+  try { return /^(?:localhost|127(?:\.\d+){3}|\[::1\])$/.test(new URL(cfg.llmUrl).hostname); } catch { return false; }
+}
+let asked = 0;                             // counts the questions: a newer one stops a line that is still being written
+const PATIENCE_MS = 15000;                 // how long "nothing found" may wait for the model's other words
+
+const WORD_RULES = 'You help to search in documents. You get a question. Reply with 6 single words or short terms that a contract, a letter or a manual would use for the same thing. Only the words, with commas between them. No sentence.';
+async function otherWords(ctx, question, papers) {
+  const mine = asked, until = Date.now() + PATIENCE_MS, zhPapers = papers.some((p) => p.all.slice(0, 200).filter((s) => isChinese(s.text)).length > 5), late = () => asked !== mine || Date.now() > until;
+  const want = `Question: ${question}\n${zhPapers !== isChinese(question) ? `The documents are in ${zhPapers ? 'Chinese' : 'English'}: give the words in ${zhPapers ? 'Chinese' : 'English'}.` : ''}`;
+  let timer;
+  const said = await Promise.race([
+    ctx.write({ system: WORD_RULES, want, most: 60, enough: (t) => late() || /\n/.test(t.trim()) || t.split(/[,，、;]/).length > 8 }).catch(() => ''),
+    new Promise((r) => { timer = setTimeout(() => r(''), PATIENCE_MS); }),
+  ]);
+  clearTimeout(timer);
+  return said.replace(/^[^\n]*:/, '').split(/[,，、;；\n]|\d+\./).map((w) => w.trim()).filter((w) => w && w.length <= 30 && w.split(' ').length <= 3).slice(0, 8);
+}
+
+const LINE_RULES = 'You read a piece of a document and a question about it. Answer the question in one short, plain sentence of at most 20 words, using only what the piece says. '
+  + 'Keep numbers, dates and names exactly as they are written. If the piece does not answer the question, reply only: NOT THERE';
+const DIGITS = { 零: 0, 一: 1, 二: 2, 两: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+const numbersIn = (t) => {
+  const s = t.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/[一二两兩三四五六七八九]?十[一二三四五六七八九]?|[零一二两兩三四五六七八九]/gu, (z) => (z.length === 1 ? ` ${DIGITS[z]} ` : ` ${(z[0] === '十' ? 1 : DIGITS[z[0]]) * 10 + (z.at(-1) === '十' ? 0 : DIGITS[z.at(-1)])} `));
+  return new Set(wordsOf(s).filter((w) => /^\d/.test(w)).flatMap((w) => [w, ...w.split(/[.:,]/)]).map((w) => String(Number(w))));
+};
+/** The model's line, tidied; '' when it is not to be used: it says a number that is not in the paper, or nothing at all. */
+export function readLine(reply, { question, text }) {
+  const line = tidyLine(reply);
+  if (!line) return '';
+  if (/\bnot there\b/i.test(line) || /(?:没有|沒有|未)(?:提到|说明|說明|回答)|不在(?:文中|文件)/u.test(line)) return null;
+  const has = numbersIn(`${text} ${question}`);
+  return [...numbersIn(line.replace(/\b(?:one|a) (?:of|or|party|side)\b/gi, ''))].every((n) => has.has(n)) ? line : '';
+}
+const tidyLine = (reply) => {
+  const first = String(reply ?? '').replace(/\*\*/g, '').split('\n').map((l) => l.trim()).filter(Boolean)[0] ?? '';
+  const line = first.replace(/^(?:answer|回答|答案)\s*[:：]\s*/i, '').replace(/^["“”']+|["“”']+$/g, '').trim();
+  return [...line].length > 200 ? '' : line;
+};
+
+/** One place in the owner's papers in plain words, for the glasses and for My things. */
+async function plainLine(ctx, { body }) {
+  const question = String(body?.question ?? '').slice(0, 600), at = Number(body?.at);
+  if (!question || !Number.isInteger(at) || !modelIsHere(ctx.cfg)) return { plain: '' };
+  await loadSimple();
+  const paper = openPapers(ctx, [String(body.id)])[0];
+  if (!paper?.all[at]) return { plain: '' };
+  const { text } = around(paper, at), mine = asked;
+  let said;
+  try {
+    said = await ctx.write({
+      system: LINE_RULES, most: 90, want: `From "${paper.name}":\n"""\n${text}\n"""\n\nQuestion: ${question}${languageNote(question, ctx.cfg.chinese)}`,
+      enough: (t) => asked !== mine || /\n\s*\S/.test(t.trim()) || /[.!?。！？]\s+\S/.test(t.trim()),
+    });
+  } catch { return { plain: '' }; }                                        // no model just now: the paper's own words are there
+  if (asked !== mine) return { plain: '' };
+  const line = readLine(said, { question, text });
+  return line === null ? { plain: '', unsure: true } : { plain: line, ...(line && ctx.cfg.workIq ? { mark: isChinese(question) ? '（未使用 Work IQ）' : '(not from Work IQ)' } : {}) };
+}
+
+// ---- answering ---------------------------------------------------------------------------
+const placeOf = (p, zh) => `${p.name}${p.page ? (zh ? `，第 ${p.page} 页` : `, page ${p.page}`) : ''}`;
+const HOW = {
+  en: { none: 'There are no papers yet. On the computer, open My things in CanUEven and add a file or paste text.', how: 'Ask about your papers like this: "In my papers, how long is the notice period?"', nothing: (n) => `Nothing about that in ${n === 1 ? 'your paper' : `your ${n} papers`}. Try other words for it.`, nothingIn: (name) => `Nothing about that in ${name}. Try other words for it.` },
+  zh: { none: '还没有文件。请在电脑上打开 CanUEven 的 My things，添加文件或粘贴文字。', how: '可以这样问：“在我的文件里，通知期是多久？”', nothing: (n) => `您的 ${n} 份文件里没有提到这个。请换个说法再试。`, nothingIn: (name) => `《${name}》里没有提到这个。请换个说法再试。` },
+};
+
+/** Look for a question: { places, loose }. loose: found only with other words the model suggested. */
+async function look(ctx, question, only) {
+  await loadSimple();
+  const papers = openPapers(ctx, only);
+  let places = find(papers, question, { simple: simple.of }), loose = false;
+  if (!places.length && papers.length && modelIsHere(ctx.cfg)) {
+    const other = await otherWords(ctx, question, papers);
+    if (other.length) { places = find(papers, question, { simple: simple.of, other }); loose = places.length > 0; }
+  }
+  return { papers, loose, places: places.map(({ id, at, name, page, key, text }) => ({ id, at, name, page, key, text })) };
+}
+
+export default {
+  name: 'papers',
+  says: [{ en: 'In my papers, how long is the notice period?', zh: '在我的文件里，通知期是多久？' }, { en: 'What papers do I have?', zh: '我有哪些文件？', command: true }],
+  async match(text, ctx) {
+    asked++;
+    if (/[\u3400-\u9fff]/.test(text)) await loadSimple();
+    return papersRequest(text, listPapers(ctx));
+  },
+  async run(want, ctx) {
+    const list = listPapers(ctx), t = ctx.zh ? HOW.zh : HOW.en;
+    if (!list.length) return { reply: t.none };
+    if (want.do === 'how') return { reply: t.how };
+    if (want.do === 'list') {
+      const names = list.slice(0, 12).map((p) => `- ${p.name}`).join('\n'), more = list.length - 12;
+      return { reply: `${ctx.zh ? `您有 ${list.length} 份文件：` : `You have ${list.length} ${list.length === 1 ? 'paper' : 'papers'}:`}\n${names}${more > 0 ? `\n${ctx.zh ? `还有 ${more} 份` : `and ${more} more`}` : ''}` };
+    }
+    const { places, loose } = await look(ctx, want.question, want.only);
+    if (!places.length) return { reply: want.only?.length === 1 ? t.nothingIn(list.find((p) => p.id === want.only[0])?.name ?? '') : t.nothing(want.only?.length ?? list.length) };
+    // A passage never goes into the conversation: the next question could take it to a cloud service or a Work IQ look-up.
+    const [first, ...others] = places, quote = (p) => (ctx.zh ? `“${p.key}”\n（${placeOf(p, true)}）` : `“${p.key}”\n(${placeOf(p, false)})`);
+    const also = others.map((p) => `${ctx.zh ? '另见：' : 'Also: '}${quote(p)}`);
+    return { reply: [loose ? (ctx.zh ? '最接近的内容：' : 'The closest I found:') : '', quote(first), ...also].filter(Boolean).join('\n\n'), tool: { kind: 'papers', question: want.question, places, loose, plain: modelIsHere(ctx.cfg) } };
+  },
+  phone: { 'POST papers-plain': plainLine },
+  pc: {
+    'GET papers': (ctx) => ({ papers: listPapers(ctx), plain: modelIsHere(ctx.cfg), most: MOST_FILE }),
+    'GET papers-text': (ctx, { query }) => ({ text: textOf(ctx, query.get('id')) }),
+    'POST papers-add': Object.assign(async (ctx, { query, body }) => {
+      if (!Buffer.isBuffer(body) || !body.length) throw Object.assign(new Error('That file is empty.'), { status: 400 });
+      const name = query.get('name') || 'Paper';
+      return keep(ctx, name, await readApart(name, body));
+    }, { most: MOST_FILE }),
+    'POST papers-paste': (ctx, { body }) => keep(ctx, body?.name, readPasted(String(body?.text ?? ''))),
+    'POST papers-delete': (ctx, { body }) => { remove(ctx, body?.id); return {}; },
+    'POST papers-clear': (ctx) => { for (const p of listPapers(ctx)) remove(ctx, p.id); return {}; },
+    'POST papers-ask': async (ctx, { body }) => {
+      const question = String(body?.question ?? '').trim().slice(0, 600);
+      if (!question) throw Object.assign(new Error('Type a question first.'), { status: 400 });
+      asked++;
+      const want = papersRequest(question, listPapers(ctx));              // "in my papers, ..." is fine here too
+      const { places, loose } = await look(ctx, want?.question ?? question, want?.only);
+      return { question: want?.question ?? question, places, loose };
+    },
+    'POST papers-plain': plainLine,
+  },
+};
