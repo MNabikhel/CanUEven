@@ -31,6 +31,9 @@ test('a question that only mentions a picture stays a question', () => {
     'take a picture book to school', 'What does this mean?', 'Translate this', 'Explain that again', 'What is this?', 'What does it say about the weather?', 'What does this say about our society?', 'Is it rude to take a photo of someone?',
     'forget it', 'close the door', 'Read me a poem', 'Look at this from another angle, is tax fair?', 'I want to forget the picture I saw yesterday, how?', '怎么删除手机里的照片？', '第一张照片是谁拍的？', '这是什么意思？', '不要忘记买牛奶', '拍照片用什么相机好？', '', '  ']) assert.equal(photoRequest(said), '', said);
 });
+test('the examples it offers for Help are sentences it understands', () => {
+  for (const { en, zh } of photo.says) { assert.ok(photoRequest(en), en); assert.equal(photoRequest(zh), photoRequest(en), zh); }
+});
 test('without a picture an ordinary question passes this feature by, and it is asked last', async () => {
   assert.equal(photo.match('what is the capital of France'), null);
   const order = [], other = (name, more = {}) => ({ name, match: () => { order.push(name); return null; }, ...more });
