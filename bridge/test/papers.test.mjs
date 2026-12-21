@@ -210,6 +210,11 @@ test('the words shown are the paper\'s own, and what is around them holds them',
   const two = find(both, 'how long is the notice period');
   assert.deepEqual(two.map((p) => p.name), ['Job contract.md', 'Rental agreement.pdf'], 'both papers have one: both are shown');
 });
+test('in notes, the line that names what is asked for comes first', () => {
+  const notes = takeApart({ id: 'n', name: 'Wi-Fi and alarm', text: readPasted('The guest network is called Teapot. Password: cup-of-tea-9\nAlarm code: 4471\nThe alarm is beside the door.').text });
+  assert.equal(find([notes], 'what is the password of the guest network')[0].key, 'Password: cup-of-tea-9');
+  assert.equal(find([notes], "what's the alarm code")[0].key, 'Alarm code: 4471');
+});
 test('a copy of a paper adds nothing: its sentence is shown once', () => {
   assert.deepEqual(find([lease, takeApart({ id: 'z', name: 'Copy.docx', text: LEASE })], 'how much notice to end the agreement').map((p) => p.id).length, 1);
 });

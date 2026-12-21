@@ -214,6 +214,9 @@ export function find(papers, question, { simple, other = [] } = {}) {
       // the words stand only in the heading: which of the sentences under it matters is not known, so the section is the answer
       let more = 0;                                                       // of the words the model suggested, a sentence with several is the better place
       for (const [w, rare] of helps) if (s.words.includes(` ${w} `)) more += rare * 0.2;
+      // "Alarm code: 4471": a line that names what is asked for and then says it
+      const label = own && !s.heading && s.text.match(/^([^:：]{2,40})[:：]\s*\S/u)?.[1], named = label ? ` ${wordsOf(simple ? simple(label) : label).join(' ')} ` : '';
+      if (named && wanted.some((w) => w.weight >= 0.5 && named.includes(` ${w.word} `))) more += 0.4;
       const whole = s.heading || (!itself && !fits.length && head);
       found.push({ p, n: whole && !s.heading ? s.head : n, score: share + inside * 0.35 + (fits.length ? 0.35 : 0) + Math.min(pairs, 2) * 0.12 + more - (s.heading ? 0.6 : 0) - (s.text.length < 12 ? 0.2 : 0) - Math.max(0, s.text.length - 500) / 5000 });
     }
