@@ -4,6 +4,8 @@
 
 // A Chinese, Japanese or Korean character takes the room of two Latin letters.
 const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
+/** What a tool's tap answers when the tap belongs to the page (it asks a question). */
+export const PASS = 'pass';
 export const LINE_WIDTH = 44;              // Latin letters that surely fit on one line
 export const LINES = 9;                    // lines that surely fit on the display
 export const widthOf = (s) => [...s].reduce((n, ch) => n + (WIDE.test(ch) ? 2 : 1), 0);

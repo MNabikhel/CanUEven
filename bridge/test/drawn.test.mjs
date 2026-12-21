@@ -1,0 +1,221 @@
+// Answers as pictures: what is asked for (features/drawn.mjs), the pictures (glasses/raster.js, draw.js),
+// how they are put on the glasses (glasses/display.js), and that every screen fits.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import drawn, { drawnRequest, saidNumbers, readNumber, showNumber, readBars, readChinese, readWords, pinyin } from '../features/drawn.mjs';
+import { toolRequest } from '../features/basics.mjs';
+import { makeTools, PASS } from '../glasses/index.js';
+import { makePicture, gray4, digits } from '../glasses/raster.js';
+import { readStrokes, bigTime } from '../glasses/draw.js';
+import { makeDisplay, pieces } from '../glasses/display.js';
+import { widthOf } from '../glasses/text.js';
+
+const write = (text, to = 'chinese') => ({ kind: 'write', text, to });
+const model = (about) => ({ kind: 'bars', about, rows: null });
+test('a clear request is drawn', () => {
+  for (const [said, want] of [
+    ['How do you write thank you in Chinese?', write('thank you')], ['how do I write good luck in Chinese characters', write('good luck')], ['How is dragon written in Mandarin?', write('dragon')],
+    ["What's the Chinese character for love?", write('love')], ['show me hello in Japanese letters', write('hello', 'japanese')], ['How do you spell thank you in French?', write('thank you', 'french')],
+    ['Can you show me how to write peace in Arabic', write('peace', 'arabic')], ['how do you write the word water in Russian', write('water', 'russian')], ['stroke order of dragon', write('dragon')], ['how do you write book in Chinese', write('book')], ['How do you write good morning in Korean?', write('good morning', 'korean')],
+    ['谢谢怎么写？', write('谢谢')], ['龙字怎么写', write('龙')], ['“谢”字的笔顺', write('谢')], ['怎么写龙这个字', write('龙')], ['谢谢用英语怎么写', write('谢谢', 'english')], ['how do you write 谢谢', write('谢谢')],
+    ['How do you spell necessary?', { kind: 'spell', text: 'necessary' }], ['spell rhythm', { kind: 'spell', text: 'rhythm' }], ['how is Siobhan spelled', { kind: 'spell', text: 'Siobhan' }],
+    ['show me a big clock', { kind: 'clock' }], ['Big clock.', { kind: 'clock' }], ['open the clock', { kind: 'clock' }], ['打开大时钟', { kind: 'clock' }],
+    ['Compare the calories of rice, bread and potatoes.', model('calories of rice, bread and potatoes')], ['compare the height of Everest and K2', model('height of Everest and K2')],
+    ['compare France and Spain by population', model('population of France and Spain')], ['show me a bar chart of the population of Germany, France and Spain', model('the population of Germany, France and Spain')],
+    ['比较米饭、面包和土豆的热量', model('米饭、面包和土豆的热量')],
+  ]) { assert.deepEqual(drawnRequest(said), want, said); assert.equal(toolRequest(said), null, said); }
+});
+
+test('an ordinary question stays one', () => {
+  for (const said of ['How do you write a letter in Spanish?', 'how do you write a good essay', 'write a poem in Chinese', 'write an email in French', 'How do you write the date in German?', 'how do I write in Japanese', 'how do you write emails in French', 'how do you write my name in Chinese', 'how do you write good code in German',
+    'how do you say thank you in Chinese', 'what does the Chinese character for love look like in calligraphy history', 'compare rice and bread', 'compare the plots of Hamlet and Macbeth', 'compare the price of my two offers',
+    'compare the calories', 'compare the advantages of trains and planes', 'what is a bar chart', 'when should I use a bar chart', 'how do I make a bar chart in Excel', 'what time is it', 'how does a clock work', 'who invented the clock',
+    'how do you spell it', 'turn on spell check', 'spell check this for me', 'how many calories are in rice', 'show me the time in Tokyo', 'what is the population of France', 'how do you write clean code',
+    '作文怎么写', '简历怎么写', '这封信怎么写', '比较一下这两个方案', '比较苹果和安卓的优点', '现在几点', '时钟是谁发明的', '米饭的热量是多少', '你怎么写', '', '  ']) assert.equal(drawnRequest(said), null, said);
+});
+
+test('while Work IQ is on, a chart of numbers that were not said is left to it', () => {
+  assert.equal(drawnRequest('show me a bar chart of sales in the north, south and west', { workIq: true }), null);
+  assert.ok(drawnRequest('compare the calories of rice and bread', { workIq: true }));
+  assert.ok(drawnRequest('bar chart of rent 900, food 400 and travel 150', { workIq: true }).rows);
+});
+
+test('numbers that were said become bars without a model', () => {
+  assert.deepEqual(saidNumbers('rent 900, food 400 and travel 150').map((r) => [r.name, r.value, r.text]), [['Rent', 900, '900'], ['Food', 400, '400'], ['Travel', 150, '150']]);
+  assert.deepEqual(saidNumbers('rent $1,200 and food $400').map((r) => r.text), ['$1,200', '$400']);
+  assert.deepEqual(saidNumbers('yes 60 percent and no 40 percent').map((r) => [r.value, r.text]), [[60, '60%'], [40, '40%']]);
+  assert.equal(saidNumbers('rent, food and travel'), null);
+});
+
+test('numbers are read as models write them', () => {
+  for (const [line, value] of [['130', 130], ['about 1,300 kcal', 1300], ['1.4 billion people', 1.4e9], ['84 million', 84e6], ['120-130', 125], ['-40 °C', -40], ['8,849 m', 8849], ['5 m', 5], ['9.6亿', 9.6e8], ['130 kcal (per 100 g)', 130], ['unknown', null]]) {
+    assert.equal(readNumber(line)?.value ?? null, value, line);
+  }
+  assert.equal(showNumber(1412000000), '1.41 billion'); assert.equal(showNumber(8849), '8,849'); assert.equal(showNumber(1.4e9, true), '14亿'); assert.equal(showNumber(0.66), '0.66');
+});
+
+test("bars come out of a model's untidy reply, and not when the lines count different things", () => {
+  const { title, rows } = readBars('Sure!\n**TITLE: Calories per 100 g (kcal)**\n- Rice: 130 kcal\n2. Bread: 265 kcal\nPotatoes: about 77\n\nThese are typical values.');
+  assert.equal(title, 'Calories per 100 g (kcal)');
+  assert.deepEqual(rows.map((r) => [r.name, r.value]), [['Rice', 130], ['Bread', 265], ['Potatoes', 77]]);
+  assert.deepEqual(readBars('TITLE: Height\nEverest: 8.8 km\nK2: 8611 m').rows, []);
+  assert.deepEqual(readBars('I cannot compare these.').rows, []);
+});
+
+test('a translation is read out of an untidy reply', () => {
+  assert.equal(readChinese('Sure! 祝你一切顺利 (zhù nǐ yí qiè shùn lì)\n'), '祝你一切顺利');
+  assert.equal(readChinese('no idea'), '');
+  assert.deepEqual(readWords('Line 1: ありがとう\nLine 2: (arigatou)'), { text: 'ありがとう', say: 'arigatou' });
+});
+
+test('the sound of characters follows the word they are in', () => {
+  for (const [word, say] of [['谢谢', 'xiè xie'], ['银行', 'yín háng'], ['行', 'xíng'], ['音乐', 'yīn yuè'], ['我的孩子', 'wǒ de hái zi'], ['长城', 'cháng chéng'], ['Q龙', ' lóng']]) assert.equal(pinyin(word).join(' '), say, word);
+});
+
+const ctx = (more = {}) => ({ text: 'x', zh: false, typed: true, mark: '', cfg: {}, script: async (t) => t, write: async () => { throw new Error('the model was asked'); }, kept: [], keepInTalk(q, a) { this.kept.push(a); }, ...more });
+test('a common phrase needs no model, and has its strokes and its sound', async () => {
+  const c = ctx(), { reply, tool } = await drawn.run(drawnRequest('How do you write thank you in Chinese?'), c);
+  assert.equal(reply, 'Thank you: 谢谢\nxiè xie');
+  assert.equal(tool.byAi, false);
+  assert.deepEqual(tool.chars.map((x) => [x.ch, x.say, readStrokes(x.strokes).length]), [['谢', 'xiè', 12], ['谢', 'xie', 12]]);
+  assert.equal(c.kept.length, 1);
+});
+
+test('other words come from the model and say so; Traditional characters keep their sound', async () => {
+  const { tool, reply } = await drawn.run(drawnRequest('how do you write long time no see in Chinese'), ctx({ write: async () => '好久不见\n', mark: '(not from Work IQ)', script: async (t) => t.replace('见', '見') }));
+  assert.equal(tool.byAi, true);
+  assert.match(reply, /\(not from Work IQ\)$/);
+  assert.deepEqual(tool.chars.map((c) => `${c.ch}${c.say}`), ['好hǎo', '久jiǔ', '不bù', '見jiàn']);
+  assert.ok(tool.chars.every((c) => c.strokes));
+  const none = await drawn.run(write('quixotic'), ctx({ write: async () => 'I do not know.' }));
+  assert.ok(!none.tool && /try again/.test(none.reply));
+});
+
+test('a comparison shows only what was asked about, and says plainly when there are no numbers', async () => {
+  const want = drawnRequest('compare the calories of rice and bread');
+  const { tool } = await drawn.run(want, ctx({ write: async () => 'TITLE: Calories\nRice: 130\nBread: 265\nPasta: 158\nCake: 400\n' }));
+  assert.deepEqual(tool.rows.map((r) => r.name), ['Rice', 'Bread']);
+  const none = await drawn.run(want, ctx({ write: async () => 'Bread has more.' }));
+  assert.ok(!none.tool && /no numbers/.test(none.reply));
+});
+
+test('pictures: two pixels in a byte, the left one first, and nothing outside the picture', () => {
+  assert.deepEqual([...gray4({ w: 4, h: 1, light: [15, 1, 0, 9] })], [0xf1, 0x09]);
+  const p = makePicture(20, 10).line([[-5, 5], [40, 5]], 4).box(18, -3, 30, 30, 5);
+  assert.equal(p.light.length, 200); assert.equal(p.light[5 * 20 + 3], 15); assert.equal(p.light[0], 0); assert.equal(p.light[19], 5);
+  const ring = makePicture(40, 40).ring(20, 20, 15, 4, 0.5);
+  assert.equal(ring.light[20 * 40 + 35], 15, 'right half'); assert.equal(ring.light[20 * 40 + 4], 0, 'not the left');
+  const all = '0123456789'.split('').map((d) => digits(d, 60).light.join());
+  assert.equal(new Set(all).size, 10);
+});
+
+test('a big picture is cut into pieces the glasses take', () => {
+  for (const [w, h, n] of [[576, 144, 2], [560, 288, 4], [272, 272, 2], [100, 100, 1], [290, 96, 2]]) {
+    const cut = pieces({ x: 0, y: 0, w, h });
+    assert.equal(cut.length, n);
+    assert.ok(cut.every((p) => p.w <= 288 && p.h <= 144 && p.w % 2 === 0));
+    assert.equal(cut.reduce((s, p) => s + p.w * p.h, 0), w * h);
+  }
+});
+
+/** A stand-in for the glasses, that refuses what they refuse. */
+function glasses({ slow = 0 } = {}) {
+  const did = []; let busy = false, images = [];
+  return { did, now: () => did.at(-1), bridge: {
+    async rebuildPageContainer(p) {
+      const all = [...p.textObject, ...(p.imageObject ?? [])];
+      images = (p.imageObject ?? []).map((i) => i.containerID);
+      assert.equal(p.containerTotalNum, all.length); assert.ok(images.length <= 4 && p.textObject.length <= 8);
+      assert.equal(new Set(all.map((c) => c.containerID)).size, all.length);
+      did.push(`page ${images.length}: ${p.textObject[0].content.trim()}`); return true;
+    },
+    async textContainerUpgrade(t) { did.push(`text ${t.containerID}: ${t.content}`); return true; },
+    async updateImageRawData(i) {
+      assert.equal(busy, false, 'never two images at once'); assert.ok(images.includes(i.containerID), 'the image is on the page');
+      busy = true; await new Promise((r) => { setTimeout(r, slow); }); busy = false; did.push(`image ${i.containerID}`); return 'success';
+    },
+  } };
+}
+const onGlasses = (g) => makeDisplay({ bridge: () => g.bridge, page: (content) => ({ containerTotalNum: 1, textObject: [{ containerID: 1, containerName: 'main', isEventCapture: 1, content }] }),
+  text: (content) => g.bridge.textContainerUpgrade({ containerID: 1, containerName: 'main', content }) });
+const time = (t) => bigTime(t, { top: ['Timer'], bottom: ['keys'], words: ['words'] });
+
+test('only what has changed is sent, and ordinary text takes the display back', async () => {
+  const g = glasses(), d = onGlasses(g);
+  await d.text('hello'); await d.drawing(time('4:59'), 'words'); await d.drawing(time('4:58'), 'words'); await d.drawing(time('4:58'), 'words'); await d.text('bye'); await d.text('again');
+  assert.deepEqual(g.did, ['text 1: hello', 'page 2: ', 'image 20', 'image 21', 'image 21', 'page 0: bye', 'text 1: again']);
+});
+
+test('text that cannot wait stops a drawing between two images', async () => {
+  const g = glasses({ slow: 20 }), d = onGlasses(g);
+  const drawing = d.drawing(time('1:02:03'), 'words');
+  await new Promise((r) => { setTimeout(r, 5); });
+  await Promise.all([drawing, d.text('Listening...')]);
+  assert.deepEqual(g.did, ['page 3: ', 'image 20', 'page 0: Listening...']);
+});
+
+test('glasses that refuse an image, or a page with images, get the words', async () => {
+  for (const broken of ['updateImageRawData', 'rebuildPageContainer']) {
+    const g = glasses(), was = g.bridge[broken];
+    g.bridge[broken] = async (p) => (broken === 'updateImageRawData' ? 'sendFailed' : p.imageObject ? false : was(p));
+    await onGlasses(g).drawing(time('4:59'), 'the words');
+    assert.match(g.now(), /the words$/, broken);
+  }
+});
+
+// ---- the tools -------------------------------------------------------------------------------
+const HAN = (n) => Array.from({ length: n }, () => ({ ch: '谢', say: 'zhuāng', strokes: '50;4>7 (I,I3E7' }));
+const LONG = 'What a very long thing somebody has said to the glasses without a pause';
+const samples = [
+  ...[1, 2, 4, 5, 8].map((n) => ({ kind: 'write', meaning: LONG, chars: HAN(n), byAi: true, mark: '(not from Work IQ)' })),
+  { kind: 'bars', title: LONG, byAi: true, mark: '(not from Work IQ)', rows: Array.from({ length: 7 }, (_, i) => ({ name: `Potatoes with butter ${i}`, value: i - 1, text: '1.41 billion' })) },
+  { kind: 'timer', do: 'start', seconds: 5000, label: LONG }, { kind: 'timer', do: 'start', seconds: 50, label: '' }, { kind: 'clock' },
+];
+/** Every text and picture on the display, none over another, each line in its box. */
+function fits(screen, note) {
+  const boxes = [...screen.texts, ...screen.pictures];
+  assert.ok(screen.texts.length <= 7 && screen.pictures.flatMap(pieces).length <= 4, note);
+  for (const b of boxes) assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= 576 && b.y + b.h <= 288, `${note}: outside the display ${JSON.stringify(b)}`);
+  for (const t of screen.texts) {
+    const lines = t.text.split('\n');
+    assert.ok(lines.length * 27 <= t.h, `${note}: ${lines.length} lines in ${t.h}`);
+    for (const l of lines) assert.ok(widthOf(l) * 10 <= t.w, `${note}: "${l}" in ${t.w}`);
+  }
+  const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h - 2 && b.y < a.y + a.h - 2;
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(!over(a, b), `${note}: ${JSON.stringify([a, b])}`)));
+  for (const p of screen.pictures) { const { w, h } = p.draw(); assert.deepEqual([w, h], [p.w, p.h], note); }
+}
+test('every drawn screen fits on the display, in each language, and has words that say the same', () => {
+  let clock = Date.parse('2026-09-30T22:58:00');
+  for (const lang of ['en', 'zh', 'zh-Hant']) for (const sample of samples) {
+    let screen = null, words = '';
+    const tools = makeTools({ draw: (text, d) => { words = text; screen = d; }, now: () => clock });
+    tools.take({ ...sample, lang });
+    const note = `${sample.kind} ${lang}`;
+    assert.ok(screen, note); fits(screen, note); assert.ok(words.length > 10, note);
+    tools.tap(); fits(screen, `${note} after a tap`);
+    tools.tap(); tools.down(); fits(screen, `${note} later`);
+    clock += 1000;
+  }
+});
+
+test('a character is written stroke by stroke with taps, and swipes go to the next one', () => {
+  let words = '', d = null;
+  const tools = makeTools({ draw: (t, s) => { words = t; d = s; } });
+  tools.take({ kind: 'write', lang: 'en', meaning: 'Thanks', byAi: false, mark: '', chars: HAN(2) });
+  assert.match(words, /^Thanks\n谢谢/);
+  const keys = [];
+  for (const what of ['tap', 'tap', 'tap', 'up', 'down', 'down', 'down']) { tools[what](); keys.push(words.match(/Character (\d).*\nStroke (\d)/)?.slice(1).join('/') ?? 'word'); }
+  assert.deepEqual(keys, ['1/1', '1/2', '2/1', '1/1', '2/1', 'word', '1/1']);
+  assert.ok(d.pictures[0].draw().light.some((l) => l === 15));
+});
+
+test('the clock and the bars leave a tap to the page, and the clock is drawn again only when the minute changes', () => {
+  let clock = new Date(2026, 5, 1, 9, 59, 30).getTime(), n = 0, words = '';
+  const tools = makeTools({ draw: (t) => { n++; words = t; }, now: () => clock });
+  tools.take({ kind: 'clock', lang: 'en' });
+  assert.match(words, /Monday 1 June[\s\S]*9:59/);
+  clock += 1000; tools.tick(); assert.equal(n, 1);
+  clock += 30000; tools.tick(); assert.equal(n, 2); assert.match(words, /10:00/);
+  assert.equal(tools.tap(), false); assert.equal(PASS, 'pass');
+});

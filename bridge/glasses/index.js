@@ -6,7 +6,8 @@
 // A tool is { kind, create(page) }; create answers an object with
 //   take(tool)        what the computer sent. Ends with open() (draw me) or tell(text) (only say
 //                     something), and answers what that answers.
-//   screen()          the lines to show now, at most LINES lines of LINE_WIDTH (text.js), or a string
+//   screen()          the lines to show now, at most LINES lines of LINE_WIDTH (text.js), or a string,
+//                     or a drawn screen, with pictures in it (draw.js)
 //   tap() up() down() what a tap and the swipes do; the screen is drawn again after each. A tap that
 //                     answers PASS belongs to the page: it asks a question. All may be left out.
 //   close()           a double tap: the tool leaves the display (forget what should not stay)
@@ -24,15 +25,20 @@
 //   hear(onSound) deaf()                 the microphone for as long as the tool is open: onSound gets
 //                     pieces of 16 kHz 16-bit mono sound; hear answers whether it is on. Closing the
 //                     tool or away() switches it off.
+import { PASS } from './text.js';
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import write from './write.js';
+import bars from './bars.js';
+import words from './words.js';
+import face from './clock.js';
 
-const TOOLS = [timer, list, quiz];
-export const PASS = 'pass';
+const TOOLS = [timer, list, quiz, write, bars, words, face];
+export { PASS };
 
 /** The tools of one page.
- *  draw(text): put this on the display. say(text): read it out (a screen reader on the phone).
+ *  draw(text, drawn): put this on the display; drawn is the same as pictures, or null. say(text): read it out (a screen reader on the phone).
  *  home(under): nothing is open any more: show the page's own screen, or the text a tool that
  *  took over had covered (under). current(): the text on the display now.
  *  free(): may a tool take the display by itself now? now(): the time in milliseconds.
@@ -44,8 +50,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const deaf = () => more.deaf?.();
   const show = () => {
     if (!open) return;
-    const screen = tools[open].screen(), text = Array.isArray(screen) ? screen.join('\n') : screen;
-    if (text !== last) { last = text; draw(text); }
+    const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
+    const text = Array.isArray(lines) ? lines.join('\n') : lines;
+    if (text !== last) { last = text; draw(text, drawn); }
   };
   const openUp = (which) => { if (open && open !== which) deaf(); open = which; last = ''; show(); say(last); return true; };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */

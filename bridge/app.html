@@ -16,6 +16,7 @@
   .bad::before { content: "Not ready  "; font-weight: 600; color: #b3261e; }
   #lens { background: #000; color: #3f3; padding: 12px; min-height: 96px; white-space: pre-wrap; font: 15px/1.4 ui-monospace, monospace; border-radius: 6px; }
   #cloud { border: 1px solid #b26a00; background: #fff6e5; border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
+  #lens-drawn { display: block; width: 100%; height: auto; background: #000; border-radius: 6px; }
   small { color: #555; }
   [hidden] { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -35,11 +36,13 @@
 <div class="row" id="talk-row"><button id="b" aria-pressed="false">Talk (tap again to send)</button></div>
 <div class="row" id="tool-row" role="group" aria-label="The tool on the glasses" hidden><button id="t-up">Up</button><button id="t-tap">Tap</button><button id="t-down">Down</button><button id="t-close">Close</button></div>
 <small id="hint">On the glasses: tap the touchpad to talk, tap again to send, double tap to exit. This box mirrors the glasses display:</small>
+<canvas id="lens-drawn" width="576" height="288" aria-hidden="true" hidden></canvas>
 <pre id="lens"></pre>
 <p id="say" role="status" aria-live="polite" class="sr-only"></p>
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
 import { makeTools } from './glasses/index.js';
+import { makeDisplay, mirror } from './glasses/display.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -218,11 +221,22 @@ const errorNote = (message) => {
   const own = [CANT_REACH, KEY_WRONG, TOO_SLOW, LOST].includes(message) || /^The bridge answered \d+\.$/.test(message);
   return 'error: ' + (inSimulator || own ? message : `${message.length} chars`);
 };
-async function show(content) {
+// Ordinary text and drawn screens (glasses/display.js) take turns on the display.
+const display = makeDisplay({
+  bridge: () => bridge,
+  page: (content) => ({ ...PAGE, textObject: PAGE.textObject.map((t) => (t.containerID === TEXT.containerID ? { ...t, content: fit(content) } : t)) }),
+  text: (content) => bridge.textContainerUpgrade({ ...TEXT, content }),
+});
+async function show(content, drawn = null) {
   $('lens').textContent = content;
+  // a drawn screen is shown on the phone as it is on the glasses; its words stay for a screen reader
+  $('lens-drawn').hidden = !drawn;
+  $('lens').className = drawn ? 'sr-only' : '';
+  if (drawn) mirror($('lens-drawn'), drawn);
   markChinese($('lens'), content);
   if (!glasses) return;
-  const ok = await bridge.textContainerUpgrade({ ...TEXT, content: fit(glassesText(content)) }).catch(() => false);
+  const text = fit(glassesText(content));
+  const ok = await (drawn ? display.drawing(drawn, text) : display.text(text)).catch(() => false);
   // The display holds questions and answers: on a phone only their length goes to the console.
   // The simulator's console shows the text, which the simulator test reads.
   console.log('[app] display <-', inSimulator ? JSON.stringify(content) : `${content.length} chars`, ok);
@@ -258,11 +272,11 @@ const newest = (s) => {
 // ---- tools: a timer, a checklist, a quiz ------------------------------------------------
 // The computer recognises what was asked for and sends the tool's contents; the files in
 // glasses/ run it here, with taps and swipes. Only the newest screen is drawn, one at a time.
-let toolText = null, toolLoop = null;
-function drawTool(text) {
-  toolText = text;
+let toolScreen = null, toolLoop = null;
+function drawTool(text, drawn = null) {
+  toolScreen = { text, drawn };
   toolLoop ??= (async () => {
-    while (toolText !== null) { const t = toolText; toolText = null; await show(t); }
+    while (toolScreen !== null) { const t = toolScreen; toolScreen = null; await show(t.text, t.drawn); }
     toolLoop = null;
   })();
 }

@@ -1,5 +1,6 @@
 // A timer. It runs on behind other screens, and takes the display when it is up.
 import { wrap, clock, inLanguage, LINE_WIDTH } from './text.js';
+import { bigTime } from './draw.js';
 
 const WORDS = {
   en: {
@@ -39,8 +40,9 @@ export default {
       },
       screen() {
         const t = w(), label = wrap(timer.label, LINE_WIDTH, 2);
-        if (timer.ringing) return [`*** ${t.timeUp} ***`, '', ...label, clock(timer.seconds), '', t.ringKeys];
-        return [timer.pausedAt ? t.paused : t.timer, ...label, '', `      ${clock(shown())}`, '', timer.pausedAt ? t.pausedKeys : t.timerKeys, timer.pausedAt ? t.leave : t.runsOn];
+        if (timer.ringing) return bigTime(clock(timer.seconds), { top: [`*** ${t.timeUp} ***`, ...label], bottom: [t.ringKeys], words: [`*** ${t.timeUp} ***`, '', ...label, clock(timer.seconds), '', t.ringKeys] });
+        const head = timer.pausedAt ? t.paused : t.timer, keys = timer.pausedAt ? [t.pausedKeys, t.leave] : [t.timerKeys, t.runsOn];
+        return bigTime(clock(shown()), { top: [head, ...label], bottom: keys, dim: Boolean(timer.pausedAt), words: [head, ...label, '', `      ${clock(shown())}`, '', ...keys] });
       },
       tap() {
         if (timer.ringing) { timer = null; return leave(); }
