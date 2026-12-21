@@ -44,7 +44,7 @@ import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, 
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
-import { featureFor, featureRoute } from './features/index.mjs';
+import { featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -149,7 +149,7 @@ const forgetting = makeForgetting(forgetAll);
 // running does not write Work IQ's error back afterwards (the conversation it writes to is
 // the old list already, and the idle timer it starts again only forgets once more).
 let forgotten = 0;
-function forgetAll() { history = []; workIqError = ''; forgotten++; forgetting.stop(); }
+function forgetAll() { history = []; workIqError = ''; forgotten++; forgetting.stop(); forgetFeatures(); }
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -1076,7 +1076,7 @@ async function api(req, res, route, query) {
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).catch(fromQuestion);
-      log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, `| "${text}"`);
+      log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, wanted.feature.quiet ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}) });
     }
     const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted }).catch((e) => {

@@ -14,6 +14,9 @@ export default {
 
     const tick = make('input', { type: 'checkbox', id: 'kept-on' });
     const onHelp = make('p', { className: 'help', id: 'kept-on-help' });
+    const safe = make('input', { type: 'checkbox', id: 'kept-encrypted' });
+    const safeRow = make('div', {}, make('label', { className: 'tick', style: 'margin-top:12px' }, safe, make('span', { textContent: 'Show it only over an encrypted connection' })),
+      make('p', { className: 'help', textContent: 'On ordinary Wi-Fi, what you ask to see again travels to the phone unencrypted, as answers do. With this ticked, the glasses show it only when the phone is connected "From anywhere".' }));
     const fresh = make('textarea', { id: 'kept-new', rows: 2, placeholder: 'My locker is number 112' });
     const addButton = make('button', { type: 'button', className: 'act', id: 'kept-add', textContent: 'Keep it' });
     const adder = make('div', {}, make('label', { className: 'field', htmlFor: 'kept-new', textContent: 'Write something to keep' }), fresh, make('div', { className: 'buttons' }, addButton));
@@ -26,7 +29,7 @@ export default {
     const where = make('p', { className: 'help', id: 'kept-where' });
     fresh.style.cssText = 'font:inherit;color:inherit;width:100%;padding:8px 10px;border:1px solid #738079;border-radius:8px;resize:vertical';
     list.style.marginTop = '14px'; where.style.overflowWrap = 'anywhere'; where.style.marginTop = '16px';
-    box.append(make('label', { className: 'tick', style: 'margin-top:12px' }, tick, make('span', {}, make('b', { textContent: 'Keep what I ask it to keep' }))), onHelp, note, adder, searcher, list, none, all, where);
+    box.append(make('label', { className: 'tick', style: 'margin-top:12px' }, tick, make('span', {}, make('b', { textContent: 'Keep what I ask it to keep' }))), onHelp, safeRow, note, adder, searcher, list, none, all, where);
 
     const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note good'; if (text) say(text); };
     /** One thing at a time; then the list as the computer has it. */
@@ -51,7 +54,7 @@ export default {
     function row(item) {
       const title = make('div', { className: 'title', textContent: item.text, style: 'white-space:pre-wrap;font-weight:400' });
       const day = dayOf(item.at, Date.now());
-      const about = `${item.kind === 'answer' ? 'An answer, kept' : 'Kept'} ${day}${item.changed ? `, changed ${dayOf(item.changed, Date.now())}` : ''}${item.question ? `. You asked: ${item.question}` : ''}`;
+      const about = `${item.kind === 'answer' ? 'From the AI, kept' : 'Kept'} ${day}${item.changed ? `, changed ${dayOf(item.changed, Date.now())}` : ''}${item.question ? `. You asked: ${item.question}` : ''}`;
       const li = make('li', {}, title, make('div', { className: 'detail', textContent: about }));
       li.dataset.id = item.id;
       const buttons = make('div', { className: 'row-buttons' }), short = item.text.length > 40 ? `${item.text.slice(0, 40)}...` : item.text;
@@ -86,6 +89,7 @@ export default {
       tick.checked = Boolean(kept?.on); tick.disabled = !kept;
       onHelp.textContent = !kept ? '' : kept.on ? 'On. Nothing is kept without your tap on the glasses, or your click here.'
         : items.length ? 'Off. The glasses keep nothing new and do not show what is below.' : 'Off. The glasses keep nothing.';
+      safe.checked = Boolean(kept?.encryptedOnly); safeRow.hidden = !kept?.on;
       adder.hidden = !kept?.on; searcher.hidden = items.length < 2;
       list.replaceChildren(...some.map(row));
       none.hidden = !kept || some.length > 0 || (!kept.on && !items.length);
@@ -100,6 +104,7 @@ export default {
     }
 
     tick.addEventListener('change', () => act('kept-switch', { on: tick.checked }, tick.checked ? 'Switched on.' : 'Switched off. What was kept is still here until you delete it.'));
+    safe.addEventListener('change', () => act('kept-switch', { encryptedOnly: safe.checked }, safe.checked ? 'What is kept is shown only over an encrypted connection.' : 'What is kept is shown over any connection.'));
     addButton.addEventListener('click', async () => { if (await act('kept-save', { text: fresh.value }, 'Kept.')) fresh.value = ''; fresh.focus(); });
     search.addEventListener('input', () => { find = search.value; draw(); });
     shown(() => { asking = ''; if (!editing) { tell(''); load(); } });

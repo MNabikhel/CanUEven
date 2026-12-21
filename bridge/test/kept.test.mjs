@@ -27,13 +27,18 @@ test('what the wearer wants kept is taken in their own words', () => {
     ['Remember that the day of the party is Friday', 'The day of the party is Friday'], ['Remember that I’m allergic to nuts', "I'm allergic to nuts"],
     ['Remember the bins go out on Tuesday', 'The bins go out on Tuesday'], ['Save this: gate code 4471', 'Gate code 4471'], ['Keep this in mind: Sam is vegan', 'Sam is vegan'], ['Take a note. The plumber comes on Friday.', 'The plumber comes on Friday'],
     ['I parked on level 3, remember that.', 'I parked on level 3'],
+    ['Remember that I parked on level 3, row f.', 'I parked on level 3, row F'], ['Remember that we row a boat on Sunday', 'We row a boat on Sunday'], ['Um, remember that my alarm code is 5512.', 'My alarm code is 5512'], ['Oh, and also remember that Sam owes me 20 dollars.', 'Sam owes me 20 dollars'], ['I parked on level 3, please remember.', 'I parked on level 3'],
+    ["My locker is 112, don't forget.", 'My locker is 112'], ['Remember that I parked on level 3, okay?', 'I parked on level 3'], ['I parked on level 3, can you remember that?', 'I parked on level 3'], ['Remember this for later: the gate code is 4471', 'The gate code is 4471'],
+    ['Write this down: the gate code is 4471', 'The gate code is 4471'], ['Write down the gate code, 4471.', 'The gate code, 4471'], ['Remember my wifi password: sunflower', 'My wifi password: sunflower'], ['Remember that the movie starts at eight', 'The movie starts at eight'],
+    ['Make a note that says buy milk.', 'Buy milk'], ['Make a note at the gate code is 4471.', 'The gate code is 4471'], ['Remind me that the plumber comes on Friday', 'The plumber comes on Friday'],
+    ['请你记住我把车停在四楼。', '我把车停在四楼'], ['能不能帮我记住我把车停在四楼？', '我把车停在四楼'], ['你能帮我记住我把车停在四楼吗？', '我把车停在四楼'], ['我把车停在四楼，帮我记住。', '我把车停在四楼'], ['不要忘了周五开会', '周五开会'], ['嗯，记住我把車停在四樓。', '我把車停在四樓'],
     ['记住我把车停在三楼F排。', '我把车停在三楼F排'], ['请记住，小李的生日是五月四号', '小李的生日是五月四号'], ['記住我的車停在三樓', '我的車停在三樓'], ['帮我记一下门禁密码是4471', '门禁密码是4471'], ['别忘了钥匙在花盆下面', '钥匙在花盆下面'],
-  ]) assert.deepEqual(keptRequest(said), { do: 'keep', text }, said);
+  ]) { const r = keptRequest(said); assert.deepEqual([r?.do, r?.text], ['keep', text], said); }
 });
 
 test('"keep that", "forget that" and questions about what is kept are recognised', () => {
-  for (const said of ['Keep that.', 'Save that answer', 'remember this', 'Can you save that for later?', 'Keep the last answer please', '记住这个', '保存这个回答', '把这个记下来。', '把這個記下來']) assert.equal(keptRequest(said)?.do, 'keepLast', said);
-  for (const said of ['Forget that.', 'delete that one', "don't keep that", 'Forget it', '忘掉这个', '把这个删掉', '別記這個']) assert.equal(keptRequest(said)?.do, 'forgetLast', said);
+  for (const said of ['Keep that.', 'Save that answer', 'remember this', 'Can you save that for later?', 'Keep the last answer please', 'Make a note of that.', 'Write that down.', '记住刚才说的', '记住这个', '保存这个回答', '把这个记下来。', '把這個記下來']) assert.equal(keptRequest(said)?.do, 'keepLast', said);
+  for (const said of ['Forget that.', 'delete that one', "don't keep that", 'Forget it', 'Never mind, forget that.', '忘掉这个', '把这个删掉', '別記這個']) assert.equal(keptRequest(said)?.do, 'forgetLast', said);
   for (const [said, day] of [['What do you remember?', ''], ['What did I ask you to remember today?', 'today'], ['show me my notes', ''], ['Show everything I kept', ''], ['What did I keep yesterday?', 'yesterday'], ['我让你记住了什么？', ''], ['我今天让你记了什么', 'today']]) assert.deepEqual(keptRequest(said), { do: 'all', day }, said);
   for (const [said, about] of [['What do I know about Priya?', 'Priya'], ['What did I say about the garden', 'the garden'], ['Do you remember anything about the plumber?', 'the plumber'], ['关于小李我知道什么？', '小李'], ['我说过关于小李的什么', '小李']]) {
     const r = keptRequest(said); assert.deepEqual([r?.do, r?.about, r?.sure], ['show', about, true], said);
@@ -41,13 +46,15 @@ test('"keep that", "forget that" and questions about what is kept are recognised
   for (const said of ['Where did I park?', 'Do you remember where I parked?', 'Remind me where I left my umbrella', 'Do you know where I parked?', '我把车停在哪里了？', '我把車停在哪裡']) { const r = keptRequest(said); assert.deepEqual([r?.do, r?.sure], ['show', true], said); }
   assert.deepEqual(keptRequest('Do you know my wifi password?'), { do: 'show', about: 'my wifi password', own: true });
   assert.deepEqual(keptRequest('Forget what I said about Priya'), { do: 'forget', about: 'Priya', sure: true });
-  assert.deepEqual(keptRequest('forget where I parked'), { do: 'forget', about: 'I parked' });
+  assert.deepEqual(keptRequest('forget where I parked'), { do: 'forget', about: 'I parked', parking: true });
   assert.deepEqual(keptRequest('忘掉关于小李的事'), { do: 'forget', about: '小李', sure: true });
 });
 
 test('ordinary questions and orders to the model stay what they are', () => {
   for (const said of ['Do you remember the moon landing?', 'Remember when we landed on the moon?', 'remember the Alamo', 'How do people remember names?', 'What should I remember about the French Revolution?', 'Who said remember the Titans',
     'Remember to answer in Spanish', 'Remember to keep your answers short', 'Remember that you are a pirate', 'Remember that song by the Beatles', 'Remember that movie about the whale?', "Remember I'm vegetarian. What can I cook?",
+    'Remember that I want short answers.', 'Remember to use bullet points.', "Don't forget to include the sources.", 'Write a note to my landlord about the boiler.', 'Write a note to Priya.', 'Write down: five ideas for dinner', 'Write down, step by step, how to bake bread.',
+    'Note that I only have ten minutes. Suggest a workout.', 'Where did we leave off?', 'What did I say about that?', 'What do you remember about our conversation?', '写下来五个水果的名字',
     'What do you know about Priya Sharma?', 'How do I forget my ex', 'keep going', 'Save the whales', 'Keep it short', 'Where should I park?', 'What can I put in my soup?', 'How do I clean my keys?', 'Why did I sneeze?', 'write down the lyrics of Yesterday', 'take notes',
     'Forget everything', 'what is the time', 'What time is it in Paris', 'show my shopping list', 'What is a note', 'note', 'remember', '你记得登月吗？', '怎么记住单词', '记住你是一只猫', '记得那首歌吗', '我应该把车停在哪里', '什么是记忆', '忘掉一切', '', '  ']) {
     const r = keptRequest(said);                                          // "others": only when something kept answers it
@@ -59,7 +66,7 @@ const NOW = new Date(2026, 11, 21, 14, 30).getTime(), DAY = 86400000;
 const item = (text, daysAgo = 0, more = {}) => ({ id: text.slice(0, 12), at: NOW - daysAgo * DAY, kind: 'said', text, ...more });
 const ITEMS = [item('I parked on level 3, row F', 9), item('I parked on level 5', 0), item("Priya's birthday is on the 4th of May", 30), item('Priya likes oat milk', 3), item('My wi-fi password is on the fridge', 5), item('I lent Sam the drill', 8),
   item('My car insurance is with Acme', 1), item('Met Tom in Paris', 2), item('My dentist appointment is on Tuesday at 3', 1), item('Bananas have potassium', 1, { kind: 'answer', question: 'What is in a banana?' })];
-const found = (said, items = ITEMS) => { const r = keptRequest(said); return r && find(items, r.about, { part: Boolean(r.sure) && !r.own, others: Boolean(r.others) }).map((i) => i.text); };
+const found = (said, items = ITEMS) => { const r = keptRequest(said); return r && find(items, r.about, { part: Boolean(r.sure), others: Boolean(r.others), parking: Boolean(r.parking) }).map((i) => i.text); };
 
 test('what is kept is found by its words, the newest first', () => {
   for (const [said, want] of [
@@ -77,9 +84,15 @@ test('a question that what is kept does not answer finds nothing', () => {
   for (const said of ['What is Paris?', 'What is the capital of France?', 'Who was Tom Hanks?', 'What is milk?', 'What does potassium do?', 'How many bananas are in a bunch?', 'When is my flight?', "What is my sister's name?", 'Where is Berlin?', 'What is a level?']) assert.ok(!found(said)?.length, `${said} -> ${found(said)}`);
 });
 
+test('nothing about parking kept: what only mentions a car is not shown for it', () => {
+  assert.deepEqual(found('Where did I park?', [item('My car insurance runs out in March'), item('Tom drives a red car')]), []);
+  assert.deepEqual(found('Where did I park?', [item('The car is outside the station')]), ['The car is outside the station']);
+});
+
 test('the day is said as people say it', () => {
   const at = (...d) => new Date(...d).getTime();
   assert.equal(dayOf(at(2026, 11, 21, 9, 5), NOW), 'today 9:05'); assert.equal(dayOf(at(2026, 11, 20, 23, 59), NOW), 'yesterday 23:59');
+  assert.equal(dayOf(at(2026, 11, 18), NOW), 'Friday 18 December'); assert.equal(dayOf(at(2026, 11, 14), NOW), '14 December'); assert.equal(dayOf(at(2026, 11, 18), NOW, 'zh'), '12月18日 星期五');
   assert.equal(dayOf(at(2026, 11, 3), NOW), '3 December'); assert.equal(dayOf(at(2025, 11, 21), NOW), '21 December 2025');
   assert.equal(dayOf(at(2026, 11, 3), NOW, 'zh'), '12月3日'); assert.equal(dayOf(at(2025, 0, 3), NOW, 'zh-Hant'), '2025年1月3日');
   assert.equal(dayOf(at(2026, 2, 29, 12), at(2026, 2, 30, 0, 30)), 'yesterday 12:00');
@@ -103,7 +116,7 @@ test('keep: the exact words, a tap keeps them, and nothing is sent before it', a
   assert.deepEqual(g.sent, []);
   await g.later(); assert.equal(g.tools.tap(), true); await g.later();
   assert.deepEqual(g.sent, [['kept-yes', { id: 'a1' }]]);
-  assert.match(g.screen, /^Kept\.\n\nI parked on level 3, row F[\s\S]*forget that/); assert.match(g.said.at(-1), /^Kept\./);
+  assert.match(g.screen, /^Kept\.\n\nI parked on level 3, row F[\s\S]*Swipe down: undo/); assert.match(g.said.at(-1), /^Kept\./);
   assert.equal(g.tools.tap(), false, 'the next tap talks');
   g.tools.away(); await g.later(); assert.equal(g.sent.length, 1, 'what is kept stays kept');
 });
@@ -112,7 +125,9 @@ test('keep: a double tap or another question keeps nothing, and a tap that came 
   for (const leave of ['close', 'away']) {
     const g = setUp();
     g.tools.take(offer); g.tools.tap(); await g.later(0); assert.deepEqual(g.sent, [], 'the tap was for the screen before');
-    g.tools[leave](); await g.later(); assert.deepEqual(g.sent, [['kept-no', { id: 'a1' }]], leave); assert.equal(g.tools.open, '');
+    g.tools[leave](); await g.later(); assert.deepEqual(g.sent, [['kept-no', { id: 'a1' }]], leave);
+    if (leave === 'close') { assert.match(g.screen, /^Not kept\./); assert.match(g.said.at(-1), /^Not kept/); assert.equal(g.tools.tap(), false); g.tools.close(); }
+    assert.equal(g.tools.open, ''); assert.equal(g.sent.length, 1);
   }
 });
 
@@ -130,14 +145,50 @@ test('keep: a refusal is said and is not tried again; an answer that comes after
   assert.match(g.screen, /too long ago[\s\S]*Tap: talk/); assert.equal(g.tools.tap(), false);
   let answer; const h = setUp({ answer: (name) => (name === 'kept-yes' ? new Promise((r) => { answer = r; }) : Promise.resolve({ ok: true })) });
   h.tools.take(offer); await h.later(); h.tools.tap(); await h.later(); assert.match(h.screen, /^Keep this\?[\s\S]*One moment\.\.\.$/);
-  h.tools.close(); const n = h.drawn.length; answer({ ok: true }); await h.later(); assert.equal(h.drawn.length, n); assert.deepEqual(h.sent.at(-1), ['kept-no', { id: 'a1' }], 'a double tap still means no');
+  h.tools.close(); answer({ ok: true }); await h.later(); assert.match(h.screen, /^Not kept\./, 'a double tap still means no'); assert.deepEqual(h.sent.at(-1), ['kept-no', { id: 'a1' }]);
+  const n = h.drawn.length; h.tools.close(); await h.later(); assert.equal(h.drawn.length, n); assert.equal(h.sent.length, 2);
+});
+
+test('kept: a swipe down undoes it, and "Not kept." is said only when it is true', async () => {
+  let no = async () => { throw new Error("Can't reach the computer."); };
+  const g = setUp({ answer: (name) => (name === 'kept-no' ? no() : Promise.resolve({ ok: true })) });
+  g.tools.take(offer); await g.later(); g.tools.tap(); await g.later(); g.tools.down(); await g.later();
+  assert.match(g.screen, /Can't reach[\s\S]*try again/); no = async () => ({ ok: true }); g.tools.tap(); await g.later();
+  assert.match(g.screen, /^Not kept\./); assert.deepEqual(g.sent.map(([n]) => n), ['kept-yes', 'kept-no', 'kept-no']);
+  const h = setUp({ answer: async (name) => (name === 'kept-no' ? { ok: false, en: 'It is still kept: too long ago.', zh: '' } : { ok: true }) });
+  h.tools.take(offer); await h.later(); h.tools.tap(); await h.later(); h.tools.down(); await h.later(); assert.match(h.screen, /^It is still kept/);
+});
+
+test('several pages: a tap says that it keeps them all, and the last page does not promise more', () => {
+  const g = setUp(); g.tools.take({ ...offer, text: 'the quick brown fox jumps over the lazy dog again and '.repeat(8) });
+  assert.match(g.screen, /1\/2 {2}swipe for more[\s\S]*Tap: keep all 2 pages/); g.tools.down(); assert.match(g.screen, /2\/2\n/);
+});
+
+test('keep: talking on while the yes is on its way does not take it back', async () => {
+  const g = setUp({ answer: () => new Promise(() => {}) });
+  g.tools.take(offer); await g.later(); g.tools.tap(); await g.later(); g.tools.away(); await g.later();
+  assert.deepEqual(g.sent.map(([n]) => n), ['kept-yes']);
+});
+
+test('keep: a timer that rings over it gives it back, and a second tap meant for the timer keeps nothing', async () => {
+  const g = setUp();
+  g.tools.take({ kind: 'timer', do: 'start', seconds: 5, label: '', lang: 'en' }); g.tools.close(); g.tools.take(offer);
+  for (let i = 0; i < 6; i++) { g.t += 1000; g.tools.tick(); }
+  assert.match(g.screen, /Time's up!/); g.tools.tick(); g.tools.tap(); assert.match(g.screen, /^Keep this/); g.tools.tap(); await g.later(0); assert.deepEqual(g.sent, []);
+  await g.later(); g.tools.tap(); await g.later(); assert.deepEqual(g.sent.map(([n]) => n), ['kept-yes']);
+});
+
+test('nothing found, or only a task: the glasses say what they can and cannot do', async () => {
+  const g = setUp(); g.tools.take({ kind: 'kept', do: 'show', items: [], ask: 'What did I tell you about France?', lang: 'en' });
+  assert.match(g.screen, /Nothing is kept about that\.[\s\S]*ask the AI/); g.tools.down(); await g.later(); g.tools.tap(); await g.later(); assert.equal(g.asked.length, 1);
+  const h = setUp(); h.tools.take({ ...offer, task: true }); await h.later(); h.tools.tap(); await h.later(); assert.match(h.screen, /^Kept\.\nI cannot remind you/);
 });
 
 test('show: the words with their day, a swipe to the next, and the computer knows which one is meant', async () => {
   const g = setUp();
   g.tools.take(recall);
-  assert.match(g.screen, /^You said, today 14:29 {3}1\/2\n\nI parked on level 5\n\nSwipe: more/);
-  g.tools.down(); assert.match(g.screen, /^You said, 12 December {3}2\/2\n\nI parked on level 3/); g.tools.down(); await g.later();
+  assert.match(g.screen, /^You said, today 14:29 {3}1\/2\n\nI parked on level 5\n\nSwipe: older/);
+  g.tools.down(); assert.match(g.screen, /^You said, 12 December {3}2\/2\n\nI parked on level 3\n\nSwipe up: back/); g.tools.down(); await g.later();
   assert.deepEqual(g.sent, [['kept-seen', { id: 'o' }]]);
   assert.equal(g.tools.tap(), false, 'a tap talks');
 });
@@ -154,7 +205,7 @@ test('forget: asks with the words, and forgets the one on the display', async ()
   g.tools.take({ ...recall, do: 'forget' }); assert.match(g.screen, /^Forget this\?/);
   g.tools.down(); await g.later(); assert.deepEqual(g.sent, []); g.tools.tap(); await g.later();
   assert.deepEqual(g.sent, [['kept-forget', { id: 'o' }]]); assert.match(g.screen, /^Forgotten\.\n\nI parked on level 3/);
-  const h = setUp(); h.tools.take({ ...recall, do: 'forget' }); h.tools.close(); await h.later(); assert.deepEqual(h.sent, [], 'a double tap forgets nothing');
+  const h = setUp(); h.tools.take({ ...recall, do: 'forget' }); h.tools.close(); await h.later(); assert.deepEqual(h.sent, [], 'a double tap forgets nothing'); assert.match(h.screen, /^It stays kept\./);
 });
 
 test('every screen fits, and long words are all there over several pages', async () => {
@@ -204,12 +255,17 @@ const keep = async (text) => { const r = await say(`Remember that ${text}`); ass
 
 before(async () => {
   await new Promise((r) => fake.listen(0, '127.0.0.1', r)); port = await freePort();
-  bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-stt.mjs')}"` }) });
+  bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '1', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-stt.mjs')}"` }) });
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
   for (let i = 0; i < 100; i++) { try { if ((await request('GET', 'health')).status === 200) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
   throw new Error(`bridge did not start:\n${log}`);
 });
 after(() => { bridge?.kill(); fake.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+
+test('off: what is not clearly a request to remember goes to the model as before', async () => {
+  for (const said of ['Make a note, buy eggs', 'Save it.', 'What do I know about Priya?', 'Forget that.']) assert.equal((await say(said)).reply, 'Bananas are rich in potassium.', said);
+  asked.length = 0; await request('POST', 'reset', {});
+});
 
 test('off until it is switched on: nothing is written, the glasses say how, and questions go to the model as before', async () => {
   const r = await say('Remember that I parked on level 3, row F.');
@@ -238,7 +294,7 @@ test('kept only after the tap, found again word for word, and never sent to the 
   assert.deepEqual(fs.readdirSync(folder), [FILE], 'nothing is left beside it');
   const back = await say('Where did I park?'); assert.equal(back.tool.items[0].text, 'I parked on level 3, row F'); assert.match(back.reply, /^today/);
   assert.match((await say('What do I know about unicorns?')).reply, /Nothing is kept about that/);
-  assert.equal(asked.length, before); await say('What is two plus two?'); assert.doesNotMatch(asked.join(), /level 3/); assert.doesNotMatch(log, /level|park|unicorn/i);
+  assert.equal(asked.length, before); await say('What is two plus two?'); assert.doesNotMatch(asked.join(), /level 3/); assert.match(log, /-> kept/); assert.doesNotMatch(log, /level 3|unicorn/i, 'not even with LOG_TEXT=1');
 });
 
 test('a double tap keeps nothing, and words that were not offered cannot be written', async () => {
@@ -258,11 +314,37 @@ test('"forget that" forgets the thing just shown, after a tap; later it is an or
   assert.equal((await say('forget that')).tool.items[0].text, 'Priya likes tea', 'the one the wearer had swiped to');
 });
 
-test('"keep that" keeps the last answer with its question', async () => {
+test('keeping the same again and saying no puts the earlier one back; "no" does nothing to an older thing', async () => {
+  const id = await keep('the ladder is in the shed'), again = await keep('the ladder is in the shed'); await press('kept-no', { id: again });
+  assert.ok(JSON.parse(onDisk()).items.some((i) => i.id === id)); await press('kept-no', { id: 'unknown' });
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(onDisk()), items: [...JSON.parse(onDisk()).items, { id: 'old', at: 5, kind: 'said', text: 'old thing' }] })); assert.equal((await press('kept-no', { id: 'old' })).ok, false); assert.match(onDisk(), /old thing/);
+});
+
+test('what someone wrote in the file by hand is not lost', async () => {
+  const data = JSON.parse(onDisk()); data.items.push({ text: 'written by hand' }, { at: '2026-05-04', text: 'the day as text' }, 'a line of its own'); fs.writeFileSync(file, JSON.stringify(data));
+  await keep('my hat is green'); const now = JSON.parse(onDisk()).items;
+  assert.ok(now.some((i) => i.text === 'written by hand' && i.id && i.at)); assert.ok(now.some((i) => i.text === 'the day as text' && new Date(i.at).getFullYear() === 2026)); assert.ok(now.includes('a line of its own'));
+  assert.equal((await say('What do I know about hand')).tool.items.length, 1);
+});
+
+test('an offer is gone when the conversation is forgotten, and "forget that" when a tool came between', async () => {
+  const r = await say('Remember that the door is red'); await request('POST', 'reset', {}); assert.equal((await press('kept-yes', { id: r.tool.id })).ok, false);
+  await say('Where did I park?'); await say('Set a timer for five minutes'); assert.equal((await say('Forget that.')).tool, undefined);
+});
+
+test('only over an encrypted connection, when that is ticked', async () => {
+  await request('POST', 'pc/kept-switch', { encryptedOnly: true });
+  for (const said of ['Where did I park?', 'What do you remember?', 'Forget where I parked']) { const r = await say(said); assert.match(r.reply, /only over an encrypted/, said); assert.equal(r.tool, undefined); }
+  assert.ok((await request('POST', 'ask-text', { text: 'Where did I park?' })).json.tool, 'on this computer it is shown');
+  await request('POST', 'pc/kept-switch', { encryptedOnly: false }); assert.equal((await request('GET', 'pc/kept')).json.on, true); assert.ok((await say('Where did I park?')).tool);
+});
+
+test('two questions with the same short answer are both kept; "keep that" keeps the last answer with its question', async () => {
   await request('POST', 'reset', {}); await press('kept-seen', { id: '' }); assert.match((await say('Keep that.')).reply, /no answer to keep/);
   await say('What is in a banana?'); const r = await say('Keep that.');
   assert.deepEqual([r.tool.text, r.tool.question], ['Bananas are rich in potassium.', 'What is in a banana?']); await press('kept-yes', { id: r.tool.id });
-  assert.equal(JSON.parse(onDisk()).items.at(-1).kind, 'answer'); assert.match((await say('Keep that.')).reply, /kept already/);
+  assert.equal(JSON.parse(onDisk()).items.find((i) => i.text.startsWith('Bananas')).kind, 'answer'); assert.match((await say('Keep that.')).reply, /kept already/);
+  await say('What is rich in potassium?'); await press('kept-yes', { id: (await say('Keep that.')).tool.id }); assert.equal(JSON.parse(onDisk()).items.filter((i) => i.kind === 'answer').length, 2);
 });
 
 test('a loosely meant question can be sent on to the AI, once', async () => {
@@ -286,7 +368,7 @@ test('My things: write, change, search the day, delete one, delete all, switch o
 test('a damaged file is never written over, and does not stop ordinary questions', async () => {
   const good = onDisk(); fs.writeFileSync(file, '{ "on": true, "items": [ {"te');
   const r = await say('Remember that the boat is blue'); assert.match(r.error, /damaged/);
-  assert.equal((await say('Where is my boat?')).reply, 'Bananas are rich in potassium.');
+  assert.equal((await say('Where is my boat?')).reply, 'Bananas are rich in potassium.'); assert.match((await say('Forget what I said about Priya')).error, /damaged/);
   assert.equal((await request('POST', 'pc/kept-switch', { on: true })).status, 500); assert.match(onDisk(), /"te$/);
   fs.writeFileSync(file, good);
 });

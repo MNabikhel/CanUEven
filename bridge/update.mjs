@@ -279,7 +279,7 @@ export function forgetUpdate(localDir) {
 // ---- putting a downloaded version in place (at the start, by the launcher) -------------
 /** Put a file in the place of another. On Windows a file can be busy for a moment (a virus
  *  scanner reading it): that is tried again a few times before giving up. */
-function replaceFile(from, to) {
+export function replaceFile(from, to) {
   for (let tries = 0; ; tries += 1) {
     try { return fs.renameSync(from, to); } catch (e) {
       if (tries >= 5 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
