@@ -72,6 +72,7 @@ const LOST = 'The connection to the computer was lost. Try again.';
 
 async function send(route, init, timeoutMs, read) {
   const ctl = new AbortController();
+  init?.signal?.addEventListener('abort', () => ctl.abort());
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let r;
@@ -272,7 +273,7 @@ const tools = makeTools({
   draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => { const text = under || homeText(); drawTool(text); say(text); },
   free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
-  get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+  get: (name) => call(`do/${name}`), post: (name, body, signal) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }),
   ask: (text) => askText(text), hear, deaf, voice: () => glasses, sheet: (what) => sheet(what),
 });
@@ -286,8 +287,12 @@ async function hear(gets) {
   const gen = ++hearGen;
   onSound = gets;
   const on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
-  if (gen !== hearGen) { if (on && !onSound && !micWanted()) await micOff(); return false; }   // called off while it was starting
-  if (!on) onSound = null;
+  if (gen !== hearGen) {                   // called off while it was starting
+    if (on && !onSound) { if (!micWanted()) await micOff(); else if (!listening) lateOn = true; }     // see lateOn: a question's own start is under way
+    return false;
+  }
+  // refused: an earlier start that was called off may have said yes meanwhile, so it is switched off
+  if (!on) { onSound = null; if (!micWanted()) await micOff(); }
   return on;
 }
 function deaf() {
@@ -559,7 +564,7 @@ if (glasses) {
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) toolDoes('up');
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) toolDoes('down');
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { deaf(); dropRecording(); }
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { tools.away(); toolButtons(); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
     else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }

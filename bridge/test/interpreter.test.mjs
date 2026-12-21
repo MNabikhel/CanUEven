@@ -21,6 +21,7 @@ test('a clear request opens the interpreter, or shows one sentence', () => {
     ['How do you say where is the station in Mandarin?', 'phrase | zh | where is the station?'], ['How do I say, where is the station? In Mandarin.', 'phrase | zh | where is the station?'],
     ['How do you say thank you in Japanese?', 'phrase | ja | thank you'], ['Translate I am allergic to peanuts into Spanish', 'phrase | es | I am allergic to peanuts'],
     ["What's the Spanish word for bread?", 'phrase | es | bread'], ['say good morning in Korean', 'phrase | ko | good morning'],
+    ['How do I say in Mandarin? Where is the station?', 'phrase | zh | Where is the station?'], ['How do I say in Spanish that I am allergic to nuts?', 'phrase | es | I am allergic to nuts'],
     ['翻译西班牙语', 'start | es'], ['西班牙語翻譯', 'start | es'], ['请当我的法语翻译', 'start | fr'], ['我要和说德语的人说话', 'start | de'], ['开始翻译', 'choose'], ['翻译粤语', 'start | '],
     ['谢谢用日语怎么说？', 'phrase | ja | 谢谢'], ['車站在哪裡用英文怎麼說？', 'phrase | en | 車站在哪裡'], ['用英语说：我要一杯水', 'phrase | en | 我要一杯水'], ['把我不吃猪肉翻译成法语', 'phrase | fr | 我不吃猪肉'],
   ]) assert.equal(brief(interpreterRequest(said)), want, said);
@@ -31,8 +32,19 @@ test('a question that only mentions a language stays a question', () => {
     'How do you say it in French?', 'What is the most common surname in Spanish', 'How do I say hello in English', 'say hello', 'interpret this dream', 'How do I interpret a dream',
     'Who was the Spanish interpreter at the UN', 'Is Spanish hard to learn', 'how do you say cheese in French and Italian', 'What did he say in Spanish class', 'interpret the results',
     'how do I become a French interpreter', 'Interpret English', 'translate Spanish', 'What is Turkish delight', '西班牙语难学吗', '翻译是什么', '怎么学英语', '法语翻译工资多少', '他用英语怎么说的', '翻译中文', '', '  ',
+    'Say something in Spanish', 'Say that again in Spanish', 'Translate the answer to Spanish', 'Translate your previous answer into French', 'Translate this sentence to Spanish', 'Translate everything you said to Spanish',
+    'Say a poem in French', 'How do I say hello in Spanish and in French', '把上面的内容翻译成英语', '把刚才的答案翻译成英语', '把這段話翻譯成英文', '这个词用英语怎么说', '英语怎么说得更好', '日语怎么说才礼貌', '用英语怎么说', '那么法语怎么说',
+    '用英语说一下', '用英语说一遍', '用英语说明牛顿定律', '用英语说说你的看法', '用英语说一个笑话',
   ]) assert.equal(interpreterRequest(said), null, said);
   for (const said of ['Interpret Spanish', 'How do I say five minutes in French', '翻译西班牙语']) assert.equal(toolRequest(said), null, said);
+});
+
+test('no sentence keeps the computer busy, also one that repeats itself as misheard speech does', () => {
+  for (const said of ['interpret ' + 'english to '.repeat(50) + 'x', 'interpret ' + 'to english from '.repeat(30), `say${' '.repeat(590)}x`, 'how do i say in '.repeat(35), 'translate ' + 'in spanish '.repeat(50) + 'x',
+    'say ' + ', '.repeat(290) + 'x', '用英语怎么说'.repeat(90), '翻译'.repeat(250), `把${'，'.repeat(500)}翻译`]) {
+    const began = performance.now(); interpreterRequest(said); const took = performance.now() - began;
+    assert.ok(took < 150, `${Math.round(took)} ms: ${said.slice(0, 40)}`);
+  }
 });
 
 test('the languages: names in English and Chinese lead to the same one, and the fixed sentences are in its letters', () => {
@@ -45,7 +57,8 @@ test('the languages: names in English and Chinese lead to the same one, and the 
 });
 
 test("the translation comes out of a model's reply however it is wrapped", () => {
-  for (const [reply, to, want] of [['¿Dónde está la estación?', 'es', '¿Dónde está la estación?'], ['"¿Dónde está?"', 'es', '¿Dónde está?'], ['Spanish: Hola', 'es', 'Hola'], ['Translation: Hola\n\n(This means hello.)', 'es', 'Hola'],
+  assert.equal(readTranslation('Hola.\n¿Dónde está la estación?\n(A question.)', 'es', 'Hello. Where is the station?'), 'Hola. ¿Dónde está la estación?');
+  for (const [reply, to, want] of [['Sure! Hola', 'es', 'Hola'], ['Here is the translation: Hola', 'es', 'Hola'], ['¿Dónde está la estación?', 'es', '¿Dónde está la estación?'], ['"¿Dónde está?"', 'es', '¿Dónde está?'], ['Spanish: Hola', 'es', 'Hola'], ['Translation: Hola\n\n(This means hello.)', 'es', 'Hola'],
     ['Here is the translation:\n**Hola**', 'es', 'Hola'], ['中文：你好', 'zh', '你好'], ['The Spanish translation is: Hola', 'es', 'Hola'], ['“Hola” y “adiós”', 'es', '“Hola” y “adiós”'], ['', 'es', '']]) assert.equal(readTranslation(reply, to), want, reply);
 });
 
@@ -57,6 +70,10 @@ test('nonsense is not taken for a translation', () => {
   assert.ok(!looksRight('最近的药店在哪里，请你告诉我一下', 'Where is the nearest pharmacy?', 'en', 'ja'), 'Chinese instead of Japanese');
   assert.ok(!looksRight('Я allergic to peanuts.', 'I am allergic to peanuts.', 'en', 'ru')); assert.ok(looksRight('Меня зовут Anna.', 'My name is Anna.', 'en', 'ru'));
   assert.ok(!looksRight('식사来做시겠어요?', 'Shall we eat?', 'en', 'ko')); assert.ok(!looksRight('Mam na imię Anna. Jak masz na imię?', 'I lost my passport.', 'en', 'pl'), 'an example given back');
+  for (const [text, source, from, to] of [['wifi密码是多少？', 'What is the wifi password?', 'en', 'zh'], ['我的邮箱是 anna@example.com', 'My email is anna@example.com', 'en', 'zh'], ['€15.', '15 euros.', 'en', 'es'], ['15.', 'Quince.', 'es', 'en'],
+    ['¿Dónde está el baño?', "Where is the ladies' room?", 'en', 'es'], ['My name is Anna. What is your name?', 'Me llamo Ana. ¿Cómo se llama?', 'es', 'en'], ["I can't help you with that.", 'No puedo ayudarle con eso.', 'es', 'en']]) assert.ok(looksRight(text, source, from, to), text);
+  for (const [text, source, from, to] of [['The station is down the street on the left.', 'Where is the station?', 'en', 'es'], ["I'm sorry, but I can't help with that.", 'Where can I buy a knife?', 'en', 'fr'], ['La estación está al lado de la plaza.', '¿Dónde está la estación?', 'es', 'en'],
+    ['My name is Anna. What is your name?', 'Tengo hambre.', 'es', 'en']]) assert.ok(!looksRight(text, source, from, to), text);
   assert.ok(looksRight('15', '15', 'en', 'es')); assert.ok(!looksRight('', 'x', 'en', 'es'));
 });
 
@@ -70,6 +87,8 @@ test('numbers that are not in the translation are named, and words that were los
   assert.deepEqual(numbersToCheck('El tren sale a las 9:15, vía 4', 'The train leaves at 9.15 from platform four'), ['4']);
   assert.deepEqual(sameWords('I am allergic to peanuts.', 'Estoy alérgico a la peanuts.', 'en'), ['peanuts']);
   assert.deepEqual(lost('I am allergic to peanuts.', 'I am allergic to almonds.'), ['peanuts']);
+  for (const [said, back] of [['I am not allergic to peanuts', 'I am allergic to peanuts'], ["I can't eat this", 'I can eat this'], ['Do not cut it', 'Cut it']]) assert.equal(lost(said, back)[0], 'not', said);
+  assert.deepEqual(lost("I can't eat meat", 'I cannot eat meat'), []); assert.deepEqual(lost('我不吃肉', '我吃肉', 'zh'), ['不']); assert.deepEqual(lost('这个好不好？', '这个好吗？', 'zh'), []);
   assert.deepEqual(lost('I lost my passport.', 'I lost my passports!'), []);
   assert.deepEqual(lost('The train leaves at 9:15.', 'The train leaves at 9:50.'), ['9:15']);
 });
@@ -77,13 +96,15 @@ test('numbers that are not in the translation are named, and words that were los
 test('pinyin: words with an unusual reading, light syllables, and the tones of 不 and 一', () => {
   const say = (s) => pieces(s, 'zh').map((p) => p.say).join(' ');
   for (const [text, want] of [['车站在哪里？', 'chēzhàn zài nǎli'], ['車站在哪裡？', 'chēzhàn zài nǎli'], ['火车站在哪里？', 'huǒchēzhàn zài nǎli'], ['银行', 'yínháng'], ['我觉得不舒服', 'wǒ juéde bù shūfu'], ['不要', 'búyào'], ['我女儿十一岁', 'wǒ nǚér shíyī suì'], ['第一次', 'dìyīcì'],
-    ['一月一号', 'yīyuè yīhào'], ['她长大了', 'tā zhǎngdà le'], ['这个多少钱', 'zhègè duōshaoqián'], ['谢谢', 'xièxie']]) assert.equal(say(text).replace(/ /g, '').replace(/’/g, ''), want.replace(/ /g, ''), text);
+    ['一月一号', 'yīyuè yīhào'], ['她长大了', 'tā zhǎngdà le'], ['这个多少钱', 'zhègè duōshaoqián'], ['谢谢', 'xièxie'], ['有空调吗？', 'yǒu kōngtiáo ma'], ['我没收到', 'wǒ méi shōudào'], ['我得到机场去', 'wǒ děi dào jīchǎng qù'], ['我得到了', 'wǒ dédào le'], ['我得走了', 'wǒ děi zǒu le'], ['我着凉了', 'wǒ zháoliáng le'], ['请系好安全带', 'qǐng jìhǎo ānquándài']]) assert.equal(say(text).replace(/ /g, '').replace(/’/g, ''), want.replace(/ /g, ''), text);
   assert.deepEqual(pieces('我要3个。', 'zh').map((p) => p.text).join(''), '我要3个。', 'nothing is lost');
 });
 test('other letters are written as they sound; what cannot be worked out is left out', () => {
   const say = (s, l) => pieces(s, l).map((p) => p.say).join(' ');
   assert.equal(say('안녕하세요. 감사합니다. 한국말 같이', 'ko'), 'annyeonghaseyo gamsahamnida hangungmal gachi');
   assert.equal(say('トイレはどこですか？', 'ja'), 'toire wa doko desu ka'); assert.equal(say('ありがとうございます', 'ja'), 'arigatō gozaimasu'); assert.equal(say('ちょっと待ってください', 'ja'), 'chotto matte kudasai');
+  assert.equal(say('何ですか', 'ja'), 'nan desu ka'); assert.equal(say('日本人ではありません', 'ja').replace(/ /g, ''), 'nihonjindewaarimasen'); assert.equal(say('좋습니다', 'ko'), 'joseumnida');
+  assert.equal(say('много дорого сегодня его', 'ru'), 'mnogo dorogo sevodnya yevo');
   assert.equal(say('Где аптека?', 'ru'), 'gde apteka'); assert.equal(say('Ευχαριστώ', 'el'), 'efcharistó'); assert.equal(say('Hola', 'es'), '');
   assert.ok(pieces('憂鬱', 'ja').every((p) => p.say === ''));
 });
@@ -118,9 +139,13 @@ test('a recording becomes the words of the one who spoke, in their language', as
   await assert.rejects(feature.phone['POST interpret-hear'](ctxFor(), { query: new URLSearchParams({ mine: 'en', them: 'xx' }), body: loud }), /two languages/);
   await assert.rejects(feature.phone['POST interpret-hear'](ctxFor(), { query: new URLSearchParams({ mine: 'en', them: 'es' }), body: Buffer.alloc(32000 * 32) }), /30 seconds/);
 });
+test('with a speech model that knows only English, speech is always the one who speaks English', async () => {
+  const c = ctxFor({ sttModel: 'Xenova/whisper-base.en', heard: [{ text: 'Where is the station?', language: 'en', ahead: 0 }] });
+  assert.deepEqual(await hear(c), { heard: 'Where is the station?', side: 'me' }); assert.deepEqual(c.heardAs, [['en']]);
+});
 test('a sentence is translated; nonsense is asked for once more and then not shown', async () => {
   let c = ctxFor();
-  assert.deepEqual(await say(c, { text: 'Where is the station?', from: 'en', to: 'es' }), { text: answers.es, parts: [], check: [], same: [] });
+  assert.deepEqual(await say(c, { text: 'Where is the station?', from: 'en', to: 'es' }), { text: answers.es, parts: [], check: [], same: [], mark: '' });
   assert.equal(c.asked[0].asIs, true); assert.ok(c.asked[0].enough('Hola\n')); assert.ok(!c.asked[0].enough('Hola')); assert.ok(!c.asked[0].enough('Here it is:\n'));
   assert.equal((await say(ctxFor(), { text: 'Where is the station?', from: 'en', to: 'zh', parts: true })).parts[0].say, 'chēzhàn');
   c = ctxFor({ reply: 'Where is the station?' }); assert.equal((await say(c, { text: 'Where is the station?', from: 'en', to: 'es' })).text, ''); assert.equal(c.asked.length, 2);
@@ -135,7 +160,7 @@ test('it says plainly which languages it does badly or not at all', async () => 
   const start = async (said, more) => { const c = ctxFor(more); return feature.run(interpreterRequest(said), c); };
   assert.equal((await start('interpret Spanish')).tool.them.note, '');
   assert.match((await start('interpret Czech')).tool.them.note, /often misheard: about 66 .*small model translates it badly/); assert.match((await start('interpret Hindi')).tool.them.note, /hardly understood/);
-  assert.match((await start('interpret Polish')).tool.them.note, /^A small model translates Polish badly/); assert.equal((await start('interpret Polish', { model: 'gemma-3-27b' })).tool.them.note, '');
+  assert.match((await start('interpret Polish')).tool.them.note, /about 31 words in 100, and a small model translates it badly/); assert.equal((await start('interpret Polish', { model: 'gemma-3-27b' })).tool.them.note, 'Polish is often misheard: about 31 words in 100. Keep it short.');
   assert.match((await start('interpret Spanish', { sttModel: 'Xenova/whisper-base.en' })).tool.them.note, /only English/);
   const no = await start('interpret Cantonese'); assert.match(no.reply, /Cantonese is not one/); assert.equal(no.tool, undefined);
   const one = await start('how do I say in Mandarin: where is the station'); assert.match(one.reply, /车站在哪里？\nchēzhàn zài nǎli/); assert.equal(one.tool.do, 'phrase');
@@ -197,7 +222,7 @@ test('the microphone goes off with a double tap, a question, the background, a r
   g = await listening(); assert.equal(g.tools.rest(), true); assert.equal(g.mic, false); g.tools.wake(); assert.match(g.screen, /microphone went off/); assert.equal(g.posts.length, 0); assert.equal(g.tools.open, 'interpreter');
   g = await listening(); g.pass(30); assert.equal(g.mic, false); await settle(); assert.equal(g.posts.length > 0, true, 'sent when the time is up');
   g = setUp(conversation); g.tools.take({ kind: 'timer', do: 'start', seconds: 5, lang: 'en' }); g.tools.take(start); g.tools.tap(); await settle(); g.pass(6);
-  assert.match(g.screen, /Time's up/); assert.equal(g.mic, false); g.tools.tap(); assert.match(g.screen, /microphone went off/); assert.equal(g.posts.length, 0);
+  assert.match(g.screen, /Time's up/); assert.equal(g.mic, false); assert.ok(!g.sheet.on, 'the phone does not go on saying that it listens'); g.tools.tap(); assert.match(g.screen, /microphone went off/); assert.equal(g.posts.length, 0);
 });
 test('when the microphone, the computer or the model does not do it, the display says so and a tap tries again', async () => {
   let g = setUp({}, { hear: async () => false }); g.tools.take(start); g.tools.tap(); await settle(); assert.match(g.screen, /microphone didn't start/);
@@ -205,7 +230,14 @@ test('when the microphone, the computer or the model does not do it, the display
   g = setUp({}, { voice: () => false }); g.tools.take(start); g.tools.tap(); assert.match(g.screen, /Type on the phone/);
   g = setUp({ 'interpret-hear': new Error("Can't reach the computer.") }); g.tools.take(start); await g.speak(); assert.match(g.screen, /Can't reach the computer\.[\s\S]*Tap: talk/);
   g = setUp({ 'interpret-hear': { heard: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /No words were heard/);
-  g = setUp({ ...conversation, 'interpret-say': { text: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /could not translate[\s\S]*Heard: ¿Dónde/);
+  g = setUp({ ...conversation, 'interpret-say': { text: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /could not translate[\s\S]*Heard: ¿Dónde[\s\S]*Up: I spoke/);
+  g.tools.up(); await settle(); assert.match(g.posts.at(-1)[0] + g.posts.at(-2)[0], /side=me/);
+});
+test('a translation that arrives while a timer rings is on the phone, and the last turn is forgotten after ten minutes', async () => {
+  let release; const g = setUp({ ...conversation, 'interpret-say': () => new Promise((r) => { release = () => r({ text: 'Hola', parts: [] }); }) });
+  g.tools.take({ kind: 'timer', do: 'start', seconds: 3, lang: 'en' }); g.tools.take(start); g.tools.typed('Hello'); await settle(); g.pass(4); assert.match(g.screen, /Time's up/);
+  release(); await settle(); assert.equal(g.sheet.text, 'Hola'); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /Hola/); release(); await settle();
+  g.pass(590); assert.match(g.screen, /Hola/); g.pass(15); assert.match(g.screen, /Tap, let one/); assert.match(g.sheet.text, /^Esta/);
 });
 test('an answer that comes after the interpreter was closed changes nothing', async () => {
   let release; const g = setUp({ ...conversation, 'interpret-hear': () => new Promise((r) => { release = () => r({ heard: 'x', side: 'them' }); }) });

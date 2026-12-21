@@ -18,25 +18,30 @@ const MAX_TEXT = 1000;                     // characters in one turn
 const POLITE = /^(?:(?:hey|ok|okay|so|now|please|can you|could you|would you|will you|i want you to|i'd like you to|i want to|i need to|i need|i'd like to|let's|help me)[\s,]+)*/i;
 const trim = (s) => s.replace(/^[\s,.:;，。：；、"“”'‘’「」『』«»]+|[\s,.:;，。：；、"“”'‘’「」『』«»]+$/gu, '').trim();
 /** Words that point at something said before: only the conversation knows what they mean. */
-const POINTS_BACK = /^(?:it|this|that|these|those|them|so|the (?:last|previous) (?:one|answer|sentence)|your (?:last )?answer|what you (?:just )?said|这个?|那个?|它|這個?|那個|刚才的?话?|上面的?话?|这句话?|這句話?|那句话?)$/i;
+const POINTS_BACK = new RegExp('^(?:(?:it|this|that|these|those|them|so)(?: again)?|(?:something|anything|some words|a few words|a word)(?: .*)?|an? (?:poem|joke|story|song|sentence|prayer)(?: .*)?'
+  + '|(?:this|that|these|those|the|your|my|last)\\b.{0,30}\\b(?:answers?|sentences?|questions?|messages?|texts?|words?|phrases?|repl(?:y|ies)|above|one)|the above|(?:everything|what|all) (?:you|i|we) .*'
+  + '|(?:再|就|请问|那么?|它|用|你|一下|一遍|一次|一句话?)|(?:你|我)?(?:刚才|刚刚|上面|之前|前面).*|[这那](?:[个段句篇些]|几句)?(?:内容|话|词|字|句子|句|段|答案|回答|文字|文章|意思)?|(?:一)?[个首段]?(?:笑话|故事|诗|绕口令))$', 'i');
 
 /** { do: 'start', to } | { do: 'choose' } | { do: 'phrase', to, text } | null for an ordinary question.
  *  to: a language code, or '' for a language that is known by name but cannot be done. */
 export function interpreterRequest(text) {
-  const whole = String(text ?? '').trim().replace(/[\s.!。！]+$/u, '');
+  const whole = String(text ?? '').slice(0, 1000).replace(/\s+/g, ' ').trim().replace(/[ .!。！]{1,20}$/u, '');
   if (!whole || whole.length > 600) return null;
   return isChinese(whole) ? zhRequest(whole) : enRequest(whole);
 }
 function phrase(name, said, mine) {
-  const to = codeOf(name), what = trim(said.replace(/[?？]+$/u, (q) => (trim(said.slice(0, -q.length)).length ? '?' : '')));
-  if (!what || POINTS_BACK.test(what.replace(/\?$/, '')) || to === mine) return null;
+  const to = codeOf(name);
+  let what = trim(said.replace(/[?？]+$/u, (q) => (trim(said.slice(0, -q.length)).length ? '?' : '')));
+  if (mine === 'en') what = what.replace(/^that (?=(?:i|i'm|we|he|she|they|you|my|the|it|there)\b)/i, '');
+  if (new RegExp(`\\bin (?:${EN_NAMES}) (?:and|or)$`, 'i').test(what)) return null;       // two languages at once
+  if (!what || POINTS_BACK.test(likeSimple(what).replace(/\?$/, '')) || to === mine) return null;
   return { do: 'phrase', to, name, text: what };
 }
 
 const N = `(${EN_NAMES})`;
 const START = [
   // "interpret Spanish", "start interpreting from Spanish", "interpreter for Spanish", "be my Spanish interpreter"
-  `(?:start |begin |open |turn on )?(?:an? |the )?interpret(?:er|ing|s)?(?: for me| for us)?(?: (?:from|to|in|into|between|for|with|english (?:and|to)|english))*(?: a)? ${N}(?: speaker)?(?: (?:and|to|into|from) english)?(?: for (?:me|us))?`,
+  `(?:start |begin |open |turn on )?(?:an? |the )?interpret(?:er|ing|s)?(?: for me| for us)?(?: (?:from|to|in|into|between|for|with|and|english)){0,5}(?: a)? ${N}(?: speaker)?(?: (?:and|to|into|from) english)?(?: for (?:me|us))?`,
   `(?:start |begin |open |turn on |be |act as )(?:an? |the |my |our )*${N}(?: to english| english)? (?:interpreter|translator|interpreting)`,
   `${N} (?:interpreter|interpreting)`,
   `translate ${N}(?: (?:to|into) english)?(?: for (?:me|us))`,
@@ -44,7 +49,7 @@ const START = [
 ].map((s) => new RegExp(`^${s}$`, 'i'));
 const PHRASE = [
   // the language first: "how do I say in Mandarin: where is the station"
-  [`(?:how (?:do|would|can|should) (?:i|you|we|one) say|how to say|say|translate)[,:]? (?:in|into|to) ${N}(?: language)?[\\s,.:;-]+(.+)`, 1, 2],
+  [`(?:how (?:do|would|can|should) (?:i|you|we|one) say|how to say|say|translate)[,:]? (?:in|into|to) ${N}(?: language)?[\\s,.:;?-]+(.+)`, 1, 2],
   [`(?:in )${N}[,:]? how (?:do|would|can) (?:i|you|we) say[\\s,:]+(.+)`, 1, 2],
   // the language last: "how do you say where is the station in Mandarin"
   [`(?:how (?:do|would|can|should) (?:i|you|we|one) say|how to say)[\\s,:]+(.+?)[\\s,.?;:"”'-]+in ${N}(?: language)?`, 2, 1],
@@ -77,16 +82,17 @@ const ZH_START = [
   `(?:和|跟|与)(?:一个|一位)?(?:说|讲)${Z}的人(?:说话|聊天|交谈|讲话|对话)`,
 ].map((s) => new RegExp(`^${s}$`, 'u'));
 const ZH_PHRASE = [
-  [`(?:用)?${Z}(?:怎么说|怎么讲|如何说)[\\s，,：:]*(.+)`, 1, 2],
-  [`用${Z}说[\\s，,：:]*(.+)`, 1, 2],
+  [`(?:用)?${Z}(?:怎么说|怎么讲|如何说)(?:[\\s，,：:？?]+|(?!得|才|比较|更|的|呢|最))(.+)`, 1, 2],
+  [`用${Z}说(?:[\\s，,：:]+|(?![明说說一出过過话話]))(.+)`, 1, 2],
   [`(?:把)?(.+?)[\\s，,：:。？?]*(?:用)?${Z}(?:怎么说|怎么讲|如何说|怎么念)`, 2, 1],
   [`把(.+?)[\\s，,：:。？?]*(?:翻译|译)成${Z}`, 2, 1],
   [`(?:翻译|译)成${Z}[\\s，,：:]+(.+)`, 1, 2],
 ].map(([s, language, said]) => [new RegExp(`^${s}$`, 'u'), language, said]);
 /** Only for finding what is asked for: each character is replaced by one, so places stay the same. */
-const ZH_SIMPLE = { 請: '请', 麻: '麻', 煩: '烦', 幫: '帮', 給: '给', 開: '开', 啟: '启', 動: '动', 進: '进', 當: '当', 個: '个', 譯: '译', 傳: '传', 員: '员', 說: '说', 説: '说', 講: '讲', 與: '与', 對: '对', 談: '谈', 麼: '么', 們: '们', 謝: '谢' };
+const ZH_SIMPLE = { 請: '请', 麻: '麻', 煩: '烦', 幫: '帮', 給: '给', 開: '开', 啟: '启', 動: '动', 進: '进', 當: '当', 個: '个', 譯: '译', 傳: '传', 員: '员', 說: '说', 説: '说', 講: '讲', 與: '与', 對: '对', 談: '谈', 剛: '刚', 這: '这', 內: '内', 詞: '词', 話: '话', 麼: '么', 們: '们', 謝: '谢' };
+const likeSimple = (s) => simplify(s).replace(/./gu, (c) => ZH_SIMPLE[c] ?? c);
 function zhRequest(whole) {
-  const like = simplify(whole).replace(/./gu, (c) => ZH_SIMPLE[c] ?? c).replace(/[?？吗吧\s]+$/u, ''), skip = like.match(ZH_POLITE)?.[0].length ?? 0;
+  const like = likeSimple(whole).replace(/[?？吗吧\s]+$/u, ''), skip = like.match(ZH_POLITE)?.[0].length ?? 0;
   const s = like.slice(skip), original = whole.slice(skip);
   for (const r of ZH_START) { const m = s.match(r); if (m) return codeOf(m[1]) === 'zh' ? null : { do: 'start', to: codeOf(m[1]), name: m[1] }; }
   if (/^(?:开始|打开|启动)(?:口译|翻译|传译)(?:模式|器)?$|^(?:口译|传译)$/u.test(s)) return { do: 'choose' };
@@ -126,20 +132,39 @@ export function translationPrompt(text, from, to, firm = false) {
   };
 }
 const bare = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-/** The translation out of the model's reply: its first line, without a label or quotes around it. */
-export function readTranslation(reply, to) {
-  const line = String(reply ?? '').replace(/\*\*/g, '').split('\n').map((l) => l.trim()).filter((l) => l && !/^[^:：]{0,60}[:：]$/u.test(l))[0] ?? '';
+const sentences = (s) => (String(s).match(/[.!?。！？؟;।]+(?=\s|$|\p{L})/gu) ?? []).length || 1;
+/** The translation out of the model's reply, without a label or quotes around it: its first line, and
+ *  the lines right under it as long as the source (what was translated) has more sentences than that. */
+export function readTranslation(reply, to, source = '') {
+  const lines = String(reply ?? '').replace(/\*\*/g, '').split('\n').map((l) => l.trim());
+  const from = lines.findIndex((l) => l && !/^[^:：]{0,60}[:：]$/u.test(l));
+  let line = lines[from] ?? '';
+  for (let i = from + 1; from >= 0 && lines[i] && !/^(?:[(（]|note\b)/i.test(lines[i]) && sentences(line) < sentences(source); i++) line += ` ${lines[i]}`;
+  line = line.replace(/^here(?:'s| is) (?:the|your|a) [^:]{0,60}:\s*(?=\S)/i, '');
+  if (to !== 'en') line = line.replace(/^(?:sure|certainly|of course|okay)[!,.:]\s+(?=\S)/i, '');
   const l = languageOf(to);
   let s = line.replace(new RegExp(`^(?:(?:the )?(?:${l.en} )?translation(?: (?:is|in(?:to)? ${l.en}))?|(?:in )?${l.en}|${l.own}|翻译|翻譯|译文|譯文)\\s*[:：]\\s*`, 'iu'), '');
   const quoted = s.match(/^["“”'‘「『«](.+)["”'’」』»][.。]?$/u);
   if (quoted && !/["“”「」『』«»]/u.test(quoted[1])) s = quoted[1];
   return [...s.trim()].slice(0, MAX_TEXT * 2).join('');
 }
+const latin = languageOf('en').script;
+const ANNA = /\bann|\bana\b|安娜|安|анн|ганн|άνν|αννα|آنا|أنا|آن|אנה|अन्ना|แอนนา|アンナ|あんな|안나/iu;
+/** Little words that tell languages with the same letters apart. */
+const LITTLE = Object.fromEntries(Object.entries({
+  en: 'the is are you i my of and to it that this where what how with not have can do for we on', es: 'el la los las es está de que y en un una mi con para por no qué dónde cómo tengo soy al del hay',
+  fr: "le la les est de que et en un une mon avec pour pas je vous où comment nous des du il c'est au", de: 'der die das ist und ich sie nicht ein eine mit für wo wie wir zu den dem es auf haben', it: 'il la lo le è di che e un una mio con per non sono dove come ho del al gli',
+  pt: 'o a os as é está de que e em um uma meu com para não onde como eu você do da no na', nl: 'de het een is en ik niet met voor waar hoe wij van op u je dat zijn', sv: 'och är jag inte en ett det som var hur med för på vi du har att den', da: 'og er jeg ikke en et det som hvor hvordan med for på vi du har at den de',
+  no: 'og er jeg ikke en et det som hvor hvordan med for på vi du har at den', fi: 'on ja ei minä se missä miten olen minun tämä että kun ovat onko', pl: 'jest i nie w na to się gdzie jak mam z do że ja czy', cs: 'je a ne v na to se kde jak mám s do že já jsem', ro: 'este și nu în la un o cu pentru unde cum am eu de să',
+  hu: 'a az és nem van egy hogy hol mi én vagyok is ez', tr: 've bir bu ne nerede için değil var ben çok mı mi', vi: 'là tôi không có và ở đâu của bạn một này được cho', id: 'yang dan di ini itu saya tidak ada ke dengan untuk apa mana adalah anda',
+}).map(([k, v]) => [k, new Set(v.split(' '))]));
+const little = (text, code) => (text.toLowerCase().match(/[\p{L}'’]+/gu) ?? []).filter((x) => LITTLE[code].has(x.replace('’', "'"))).length;
 /** Did a translation come, or nonsense? It has to be in the letters of its language, and not be
  *  the sentence itself given back. (A name or one word can be the same in both.) */
 export function looksRight(text, source, from, to) {
+  text = text.replace(/\S+@\S+|\bhttps?:\S+|\bwww\.\S+|\b(?:wi-?fi|app|email|sms|usb|pdf|gps|atm|km|kg|cm|ml)\b/giu, ' ');     // written the same everywhere
   const all = text.match(/\p{L}/gu) ?? [];
-  if (!all.length) return /\d/.test(text) && !/\p{L}/u.test(source);
+  if (!all.length) return /\d/.test(text) && source.trim().split(/\s+/).length <= 5 || /@|https?:|www\.|\d/.test(source);
   const l = languageOf(to), fits = all.filter((c) => l.script.test(c)).length / all.length;
   if (l.script !== languageOf('en').script) { if (fits < 0.5) return false; }
   else if (fits < 0.8) return false;
@@ -147,14 +172,23 @@ export function looksRight(text, source, from, to) {
   if (l.script !== languageOf('en').script && (text.match(/(?<!\p{L})\p{Ll}{3,}/gu) ?? []).some((word) => /^[a-z]+$/.test(word) && bare(source).includes(word))) return false;
   if (to === 'ko' && /\p{Script=Han}/u.test(text)) return false;
   // one of the sentences it was shown, given back
-  if (SHOWN[to].some((s) => bare(s) === bare(text)) && !/toilet|bathroom|restroom|anna|name|洗手|厕所|廁所|卫生|名字/i.test(source) && ['en', 'zh'].includes(from)) return false;
+  if (bare(SHOWN[to][1]) === bare(text) && !ANNA.test(source)) return false;
+  if (bare(SHOWN[to][0]) === bare(text) && ['en', 'zh'].includes(from) && !/toilet|bathroom|restroom|washroom|lavator|\bloo\b|\bwc\b|ladies|gents|men's|women's|\bpee\b|洗手|厕|廁|卫生|衛生|化妆|化妝/i.test(source)) return false;
+  // an answer or a refusal in the wrong one of two languages with the same letters
+  if (l.script === latin && LITTLE[to]) {
+    const right = little(text, to);
+    for (const wrong of new Set(['en', from])) if (wrong !== to && LITTLE[wrong] && little(text, wrong) >= 2 && little(text, wrong) > right) return false;
+  }
+  if (/\bas an ai\b|\blanguage model\b/i.test(text)) return false;
   if (to === 'zh' && /[\u3040-\u30ff\uac00-\ud7af]/u.test(text)) return false;
   if (to === 'ja' && all.length > 12 && !/[\u3040-\u30ff]/u.test(text)) return false;      // Chinese, not Japanese
   return bare(text) !== bare(source) || source.trim().split(/\s+/).length < 3 && !/\p{Script=Han}{4}/u.test(source);
 }
 async function translate(ctx, text, from, to) {
   for (const firm of [false, true]) {
-    const said = readTranslation(await ctx.write({ ...translationPrompt(text, from, to, firm), most: 600, asIs: true, enough: (t) => /\S[^\n]*\n/.test(t) && Boolean(readTranslation(t.slice(0, t.lastIndexOf('\n') + 1), to)) }), to);
+    // stopped as soon as the translation is there, and when it has become far too long to be one
+    const enough = (t) => { if (t.length > 300 + text.length * 8) return true; const whole = t.slice(0, t.lastIndexOf('\n') + 1), read = whole && readTranslation(whole, to, text); return Boolean(read) && (/\S\s*\n\s*\n/.test(whole) || sentences(read) >= sentences(text)); };
+    const said = readTranslation(await ctx.write({ ...translationPrompt(text, from, to, firm), most: 2000 + text.length * 2, asIs: true, whole: true, enough }), to, text);
     if (looksRight(said, text, from, to)) return to === 'zh' ? ctx.script(said) : said;
   }
   return '';
@@ -176,17 +210,18 @@ export function sameWords(source, text, from) {
 }
 
 // ---- what the page gets ------------------------------------------------------------------
+const onlyEnglish = ({ sttMode, sttModel }) => sttMode === 'built-in' && /\.en$|moonshine/i.test(sttModel ?? '');
 /** What the page needs to know about a language, with a warning where one is due. */
 function described(code, ctx, small = false) {
   const l = languageOf(code), zh = ctx.zh, { sttMode, sttModel } = ctx.cfg;
   const usual = sttMode === 'built-in' && /whisper-base$/.test(sttModel ?? '');
   let note = '';
-  if (sttMode === 'built-in' && /\.en$|moonshine/i.test(sttModel ?? '')) {
+  if (onlyEnglish(ctx.cfg)) {
     note = zh ? '电脑上的语音模型只懂英语，请让对方在手机上打字。' : `The speech model on the computer knows only English. ${l.en} has to be typed.`;
   } else if (usual && l.ear >= 75) {
     note = zh ? `语音模型几乎听不懂${l.zh}，请让对方在手机上打字。` : `Spoken ${l.en} is hardly understood. Let them type on the phone.`;
   } else {
-    const badly = small && !SMALL_MODELS_KNOW.has(code), misheard = usual && l.ear >= 38;
+    const badly = small && !SMALL_MODELS_KNOW.has(code), misheard = usual && l.ear >= 25;
     if (zh) note = `${misheard ? `${l.zh}常会听错（一百个词约错${l.ear}个）。` : ''}${badly ? `小模型的${l.zh}不好，请核对意思。` : ''}${misheard || badly ? '请说短句。' : ''}`;
     else if (misheard) note = `${l.en} is often misheard: about ${l.ear} words in 100${badly ? ', and a small model translates it badly' : ''}. Keep it short${badly ? ' and check' : ''}.`;
     else if (badly) note = `A small model translates ${l.en} badly. Keep it short, and check what it means.`;
@@ -254,7 +289,9 @@ export default {
     /** The sound of one turn -> { heard, side }, or { heard: '' } when there were no words in it.
      *  ?mine=en&them=es, turn: whose turn it is; role: who the glasses say spoke; side: who it was, for sure. */
     async 'POST interpret-hear'(ctx, { query, body }) {
-      const [mine, them] = both(query.get('mine'), query.get('them')), side = query.get('side');
+      const [mine, them] = both(query.get('mine'), query.get('them'));
+      // a speech model that knows only English hears only the one of the two who speaks it
+      const side = onlyEnglish(ctx.cfg) && (mine === 'en' || them === 'en') ? (mine === 'en' ? 'me' : 'them') : query.get('side');
       if (!Buffer.isBuffer(body)) badRequest('Send the sound.');
       if (body.length > MAX_SOUND) throw Object.assign(new Error('That was longer than 30 seconds.'), { status: 413 });
       if (!hasSpeech(body).speech) return { heard: '' };
@@ -273,7 +310,7 @@ export default {
       if (!text) badRequest('There is nothing to translate.');
       if (!agreed(ctx, body.yes)) return { online: online(ctx) };
       const said = await translate(ctx, text, from, to);
-      return { text: said, parts: body.parts ? reading(said, to) : [], check: numbersToCheck(text, said), same: sameWords(text, said, from) };
+      return { text: said, parts: body.parts ? reading(said, to) : [], check: numbersToCheck(text, said), same: sameWords(text, said, from), mark: ctx.mark };
     },
   },
 };

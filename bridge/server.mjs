@@ -230,12 +230,12 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
     folder: paths.kept,
     hear: hearIn,
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [], asIs = false }) => inTurn(async () => {
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], asIs = false, whole = false }) => inTurn(async () => {
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       const stop = new AbortController();
-      let sofar = '', content;
+      let sofar = '', content, stopped = '';
       try {
-        ({ message: { content } } = await now.provider.ask({
+        ({ message: { content, stopped } } = await now.provider.ask({
           system, history: [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }], think: false, most,
           cancel: cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal,
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); },
@@ -244,6 +244,7 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
         if (!stop.signal.aborted || cancel?.aborted) throw e;             // stopped here on purpose: everything needed has arrived
         content = sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       }
+      if (whole && stopped === 'length') return '';
       const { answer: said } = splitReply(content, '', { tidy: false });
       return asIs ? said : inChosenScript(said, chinese);
     }),
@@ -256,7 +257,8 @@ async function featureAnswer(where, req, res, name, query) {
   let body = null;
   if (req.method === 'POST') {
     const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
-    body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw;    // an object, or the bytes as they came
+    // an object, or the bytes as they came
+    try { body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw; } catch { return json(res, 400, { error: 'That was not valid JSON.' }); }
   }
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });

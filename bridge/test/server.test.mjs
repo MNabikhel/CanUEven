@@ -650,6 +650,16 @@ test('an over-long recording is refused', async () => {
   assert.equal(r.status, 413);
 });
 
+test('what is sent to the interpreter does not come into the log, also when it cannot be read or the model fails', async () => {
+  const send = (body) => request(port, 'POST', k('do/interpret-say'), { headers: { ...asPhone(port), 'content-type': 'application/json' }, body: Buffer.from(body) });
+  const bad = await send('{"text": "zebrafinch');
+  assert.equal(bad.status, 400); assert.deepEqual(bad.json, { error: 'That was not valid JSON.' });
+  lm.reply = { content: 'zebrafinch' };
+  await send(JSON.stringify({ text: 'zebrafinch is my secret', from: 'en', to: 'es' }));
+  assert.equal((await send(JSON.stringify({ text: 'zebrafinch', from: 'en', to: 'xx' }))).status, 400);
+  assert.doesNotMatch(bridgeLog, /zebrafinch/);
+});
+
 test('a recording longer than 30 seconds is refused by the bridge too; one that stops at 30 seconds is answered', async () => {
   lm.reply = { content: 'Four.' };
   const before = lm.requests.length;

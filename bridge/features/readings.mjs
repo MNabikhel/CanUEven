@@ -16,7 +16,7 @@ function pinyinOf(ch) {
 const WORDS = new Map(`
 的 de|了 le|着 zhe|著 zhe|过 guo|過 guo|吗 ma|嗎 ma|呢 ne|吧 ba|地 de|得 de|还 hái|還 hái|都 dōu|会 huì|會 huì|谁 shéi|誰 shéi|这 zhè|這 zhè|那 nà|哪 nǎ|没 méi|沒 méi|给 gěi|給 gěi|和 hé|要 yào|只 zhǐ|長 cháng|长 cháng|好 hǎo|行 xíng|大 dà|为 wèi|為 wèi|种 zhǒng|種 zhǒng|吃 chī|喝 hē|说 shuō|說 shuō|分 fēn|少 shǎo|中 zhōng|间 jiān|間 jiān|教 jiāo|看 kàn|当 dāng|當 dāng|便 biàn|相 xiāng|更 gèng|重 zhòng|几 jǐ|幾 jǐ|差 chà|假 jià|量 liàng|空 kōng|少 shǎo|系 xì|着 zhe|似 sì|血 xuè|弹 tán|彈 tán|切 qiè|处 chù|處 chù|结 jié|結 jié|兴 xìng|興 xìng|应 yīng|應 yīng|干 gān|乾 gān|幹 gàn
 什么 shén me|什麼 shén me|怎么 zěn me|怎麼 zěn me|这么 zhè me|這麼 zhè me|那么 nà me|那麼 nà me|多么 duō me|多麼 duō me|哪里 nǎ li|哪裡 nǎ li|哪裏 nǎ li|这里 zhè li|這裡 zhè li|那里 nà li|那裡 nà li|里面 lǐ miàn|哪儿 nǎr|哪兒 nǎr|这儿 zhèr|這兒 zhèr|那儿 nàr|那兒 nàr|一点儿 yì diǎnr|有点儿 yǒu diǎnr|一会儿 yí huìr|女儿 nǚ ér|女兒 nǚ ér|儿子 ér zi|兒子 ér zi
-银行 yín háng|銀行 yín háng|行业 háng yè|行業 háng yè|行李 xíng li|排行 pái háng|旅行 lǚ xíng|觉得 jué de|覺得 jué de|睡觉 shuì jiào|睡覺 shuì jiào|午觉 wǔ jiào|记得 jì de|記得 jì de|得到 dé dào|获得 huò dé|得去 děi qù|值得 zhí dé|懂得 dǒng de|长得 zhǎng de|長得 zhǎng de|得了 dé le|认得 rèn de|舍得 shě de
+银行 yín háng|銀行 yín háng|行业 háng yè|行業 háng yè|行李 xíng li|排行 pái háng|旅行 lǚ xíng|觉得 jué de|覺得 jué de|睡觉 shuì jiào|睡覺 shuì jiào|午觉 wǔ jiào|记得 jì de|記得 jì de|得到 dé dào|获得 huò dé|得去 děi qù|值得 zhí dé|懂得 dǒng de|有空调 yǒu kōng tiáo|有空調 yǒu kōng tiáo|没空调 méi kōng tiáo|没收到 méi shōu dào|沒收到 méi shōu dào|没收拾 méi shōu shi|会计算 huì jì suàn|着凉 zháo liáng|著涼 zháo liáng|系好 jì hǎo|繫好 jì hǎo|系上 jì shàng|长得 zhǎng de|長得 zhǎng de|得了 dé le|认得 rèn de|舍得 shě de
 地方 dì fang|地图 dì tú|地圖 dì tú|地铁 dì tiě|地鐵 dì tiě|地址 dì zhǐ|地点 dì diǎn|地點 dì diǎn|地上 dì shang|地下 dì xià|当地 dāng dì|當地 dāng dì|目的地 mù dì dì|目的 mù dì|的确 dí què|的士 dí shì|本地 běn dì|外地 wài dì|基地 jī dì|场地 chǎng dì|土地 tǔ dì|地区 dì qū|地區 dì qū|地球 dì qiú|了解 liǎo jiě|为了 wèi le|受不了 shòu bù liǎo|吃不了 chī bù liǎo|去不了 qù bù liǎo|来不了 lái bù liǎo
 着急 zháo jí|著急 zháo jí|睡着 shuì zháo|睡著 shuì zháo|找着 zhǎo zháo|着火 zháo huǒ|著火 zháo huǒ|不过 bú guò|不過 bú guò|过去 guò qù|過去 guò qù|过敏 guò mǐn|過敏 guò mǐn|过来 guò lái|過來 guò lái|过期 guò qī|過期 guò qī|经过 jīng guò|經過 jīng guò|通过 tōng guò|通過 tōng guò|难过 nán guò|難過 nán guò|超过 chāo guò|超過 chāo guò|过境 guò jìng|过夜 guò yè|过年 guò nián|過年 guò nián|过马路 guò mǎ lù
 首都 shǒu dū|成都 chéng dū|都市 dū shì|归还 guī huán|歸還 guī huán|还给 huán gěi|還給 huán gěi|退还 tuì huán|还钱 huán qián|還錢 huán qián|会计 kuài jì|會計 kuài jì|没收 mò shōu|淹没 yān mò|暖和 nuǎn huo|需要 xū yào|要求 yāo qiú|一只 yì zhī|两只 liǎng zhī
@@ -49,6 +49,9 @@ export function syllables(text, words = []) {
   all.forEach((c, i) => {
     if (c === '子' && i > 0 && isHan(all[i - 1]) && wordEnd.has(i + 1) && !wordEnd.has(i) && !FULL_ZI.test(all[i - 1] + c)) out[i] = 'zi';
     const next = out[i + 1], after = next ? tone(next) : -1;
+    // "must", not the light 得: 我得走了, 我得到机场去, but 我得到了
+    if (c === '得' && out[i] !== 'děi' && /[我你您他她们們咱]/u.test(all[i - 1] ?? '') && !/[了奖獎分]/u.test(all[i + 1] ?? '了') && (all[i + 1] !== '到' || /^到[^了].*去/u.test(all.slice(i + 1).join('')))) out[i] = 'děi';
+    if (c === '到' && all[i - 1] === '得' && out[i - 1] === 'děi') out[i] = 'dào';
     if (c === '不' && plain(out[i] ?? '') === 'bu' && out[i] !== 'bu') out[i] = after === 4 ? 'bú' : 'bù';
     // "one" changes before a counted thing (一个 yí gè, 一杯 yì bēi), not in a number or a date
     if (c === '一' && out[i] === 'yī' && next && !/[第十百零〇一二三四五六七八九\d]/u.test(all[i - 1] ?? '') && !/[月号號日楼樓十零〇一二三四五六七八九\d]/u.test(all[i + 1])) {
@@ -83,6 +86,7 @@ function hangul(text) {
       else if (HAS_H.has(s.last) && 'gdj'.includes(first)) { last = s.last === 27 ? '' : last; over = { g: 'k', d: 't', j: 'ch' }[first]; }
       else if (next.first === 18 && 'ktp'.includes(last)) { over = last; last = ''; if ([22, 23].includes(s.last)) over = 'ch'; }
       else if (first === 'n' || first === 'm') last = { k: 'ng', t: 'n', p: 'm' }[last] ?? last;
+      else if (HAS_H.has(s.last) && first === 's') last = s.last === 27 ? '' : last;
       if (first === 'n' && last === 'l') over = 'l';
       if (first === 'r') { if (last === 'l' || last === 'n') { last = 'l'; over = 'l'; } else if (last === 'm' || last === 'ng') over = 'n'; else if ('ktp'.includes(last)) { last = { k: 'ng', t: 'n', p: 'm' }[last]; over = 'n'; } }
     }
@@ -93,7 +97,7 @@ function hangul(text) {
 
 // ---- Japanese: kana by table, and the characters of everyday words ----------------------
 const KANA = new Map(`あ a|い i|う u|え e|お o|か ka|き ki|く ku|け ke|こ ko|さ sa|し shi|す su|せ se|そ so|た ta|ち chi|つ tsu|て te|と to|な na|に ni|ぬ nu|ね ne|の no|は ha|ひ hi|ふ fu|へ he|ほ ho|ま ma|み mi|む mu|め me|も mo|や ya|ゆ yu|よ yo|ら ra|り ri|る ru|れ re|ろ ro|わ wa|を o|ん n|が ga|ぎ gi|ぐ gu|げ ge|ご go|ざ za|じ ji|ず zu|ぜ ze|ぞ zo|だ da|ぢ ji|づ zu|で de|ど do|ば ba|び bi|ぶ bu|べ be|ぼ bo|ぱ pa|ぴ pi|ぷ pu|ぺ pe|ぽ po|ゔ vu|ぁ a|ぃ i|ぅ u|ぇ e|ぉ o|ゃ ya|ゅ yu|ょ yo`.split('|').map((x) => x.split(' ')));
-const KANJI = new Map(`私 わたし|何時 なんじ|何 なに|今日 きょう|明日 あした|昨日 きのう|今 いま|駅 えき|水 みず|お茶 おちゃ|東京 とうきょう|京都 きょうと|大阪 おおさか|日本語 にほんご|日本 にほん|英語 えいご|中国語 ちゅうごくご|中国 ちゅうごく|病院 びょういん|薬局 やっきょく|薬 くすり|警察 けいさつ|電話 でんわ|空港 くうこう|電車 でんしゃ|地下鉄 ちかてつ|切符 きっぷ|予約 よやく|部屋 へや|鍵 かぎ|荷物 にもつ|財布 さいふ|助けて たすけて|大丈夫 だいじょうぶ|大切 たいせつ|名前 なまえ|友達 ともだち|人 ひと|写真 しゃしん|時間 じかん|出口 でぐち|入口 いりぐち|右 みぎ|左 ひだり|近く ちかく|近い ちかい|一番 いちばん|遠い とおい|高い たかい|安い やすい|美味しい おいしい|辛い からい|食べ たべ|飲み のみ|飲む のむ|行き いき|行く いく|行っ いっ|来て きて|来ます きます|見せて みせて|見て みて|話し はなし|話せ はなせ|話す はなす|言って いって|言っ いっ|言い いい|教えて おしえて|待って まって|待っ まっ|使え つかえ|使っ つかっ|使い つかい|買い かい|買え かえ|開い あい|閉まり しまり|閉まる しまる|欲しい ほしい|好き すき|分かり わかり|分かる わかる|分から わから|痛い いたい|頭 あたま|お腹 おなか|朝 あさ|昼 ひる|夜 よる|朝食 ちょうしょく|夕食 ゆうしょく|昼食 ちゅうしょく|料理 りょうり|肉 にく|魚 さかな|卵 たまご|牛乳 ぎゅうにゅう|会計 かいけい|お金 おかね|現金 げんきん|道 みち|店 みせ|本 ほん|車 くるま|家 いえ|家族 かぞく|子供 こども|妻 つま|夫 おっと|医者 いしゃ|必要 ひつよう|少し すこし|多い おおい|大き おおき|小さ ちいさ|有難う ありがとう|失礼 しつれい|お願い おねがい|願い ねがい|申し訳 もうしわけ|手伝 てつだ|住所 じゅうしょ|場所 ばしょ|迷い まよい|迷っ まよっ|最寄り もより|下さい ください|一度 いちど`.split('|').map((x) => x.split(' ')));
+const KANJI = new Map(`日本人 にほんじん|中国人 ちゅうごくじん|何人 なんにん|私 わたし|何時 なんじ|何 なに|今日 きょう|明日 あした|昨日 きのう|今 いま|駅 えき|水 みず|お茶 おちゃ|東京 とうきょう|京都 きょうと|大阪 おおさか|日本語 にほんご|日本 にほん|英語 えいご|中国語 ちゅうごくご|中国 ちゅうごく|病院 びょういん|薬局 やっきょく|薬 くすり|警察 けいさつ|電話 でんわ|空港 くうこう|電車 でんしゃ|地下鉄 ちかてつ|切符 きっぷ|予約 よやく|部屋 へや|鍵 かぎ|荷物 にもつ|財布 さいふ|助けて たすけて|大丈夫 だいじょうぶ|大切 たいせつ|名前 なまえ|友達 ともだち|人 ひと|写真 しゃしん|時間 じかん|出口 でぐち|入口 いりぐち|右 みぎ|左 ひだり|近く ちかく|近い ちかい|一番 いちばん|遠い とおい|高い たかい|安い やすい|美味しい おいしい|辛い からい|食べ たべ|飲み のみ|飲む のむ|行き いき|行く いく|行っ いっ|来て きて|来ます きます|見せて みせて|見て みて|話し はなし|話せ はなせ|話す はなす|言って いって|言っ いっ|言い いい|教えて おしえて|待って まって|待っ まっ|使え つかえ|使っ つかっ|使い つかい|買い かい|買え かえ|開い あい|閉まり しまり|閉まる しまる|欲しい ほしい|好き すき|分かり わかり|分かる わかる|分から わから|痛い いたい|頭 あたま|お腹 おなか|朝 あさ|昼 ひる|夜 よる|朝食 ちょうしょく|夕食 ゆうしょく|昼食 ちゅうしょく|料理 りょうり|肉 にく|魚 さかな|卵 たまご|牛乳 ぎゅうにゅう|会計 かいけい|お金 おかね|現金 げんきん|道 みち|店 みせ|本 ほん|車 くるま|家 いえ|家族 かぞく|子供 こども|妻 つま|夫 おっと|医者 いしゃ|必要 ひつよう|少し すこし|多い おおい|大き おおき|小さ ちいさ|有難う ありがとう|失礼 しつれい|お願い おねがい|願い ねがい|申し訳 もうしわけ|手伝 てつだ|住所 じゅうしょ|場所 ばしょ|迷い まよい|迷っ まよっ|最寄り もより|下さい ください|一度 いちど`.split('|').map((x) => x.split(' ')));
 // the last sound of a word made long, as a mark over the vowel: とうきょう -> tōkyō
 const LONG = { a: 'ā', i: 'ī', u: 'ū', e: 'ē', o: 'ō' };
 function kana(text) {
@@ -113,8 +117,10 @@ function kana(text) {
   });
   return out;
 }
-const PARTICLES = { は: 'wa', へ: 'e', を: 'o' };
-function japanese(word) {
+const PARTICLES = { では: 'dewa', には: 'niwa', とは: 'towa', は: 'wa', へ: 'e', を: 'o' };
+function japanese(word, before = '', after = '') {
+  if (word === '何' && /^(?:で|の|と|だ)/.test(after)) return 'nan';
+  if (word === '人' && /(?:[ァ-ヴー]|国)$/u.test(before)) return 'jin';
   if (PARTICLES[word]) return PARTICLES[word];
   if (/^(?:こんにちは|こんばんは)$/.test(word)) return kana(word).replace(/ha$/, 'wa');
   const all = [...word];
@@ -141,7 +147,7 @@ const RU = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж:
 const UK = { ...RU, г: 'h', ґ: 'g', е: 'e', є: 'ye', и: 'y', і: 'i', ї: 'yi' };
 const EL = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: 'th', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'x', ο: 'o', π: 'p', ρ: 'r', σ: 's', ς: 's', τ: 't', υ: 'y', φ: 'f', χ: 'ch', ψ: 'ps', ω: 'o' };
 const letters = (table) => (word) => [...word.toLowerCase()].map((c) => table[c] ?? c).join('');
-const russian = (word) => letters(RU)(word.replace(/(^|[аеёиоуыэюяъь])е/giu, '$1йэ').replace(/([ао]|е)го$/iu, '$1во'));   // его "yevo", at the start and after a vowel "ye"
+const russian = (word) => (/^(?:не)?(?:много|дорого|строго|долго|убого)$/iu.test(word) ? letters(RU)(word) : /^сегодня/iu.test(word) ? letters(RU)(word).replace('g', 'v') : letters(RU)(word.replace(/([аое])го$/iu, '$1во').replace(/(^|[аеёиоуыэюяъь])е/giu, '$1йэ')));   // его "yevo", at the start and after a vowel "ye"
 function greek(word) {
   const accent = word.normalize('NFD');
   const s = accent.replace(/(?<=[Α-Ωα-ω])\u0301/g, '\u0001').normalize('NFC').toLowerCase()
@@ -169,7 +175,7 @@ export function pieces(text, language) {
     words.forEach((w, i) => {
       const n = [...w].length, from = ends[i] - n;
       if (!/[\p{L}\p{N}]/u.test(w)) { if (out.length && w.trim()) out.at(-1).text += w; return; }
-      const say = sounds ? ([...w].every((c, j) => !isHan(c) || sounds[from + j] !== null) ? joined([...w].map((c, j) => (isHan(c) ? sounds[from + j] : c))) : '') : japanese(w);
+      const say = sounds ? ([...w].every((c, j) => !isHan(c) || sounds[from + j] !== null) ? joined([...w].map((c, j) => (isHan(c) ? sounds[from + j] : c))) : '') : japanese(w, words[i - 1], words[i + 1]);
       out.push({ text: w, say });
     });
     return out;

@@ -23,7 +23,7 @@
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did; before() runs just before drawing.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
-//   get(name) post(name, body)           (body: an object, or bytes) the feature's own address on the computer ("do/name")
+//   get(name) post(name, body, signal)   (body: an object, or bytes) the feature's own address on the computer ("do/name")
 //   ask(text)         asks a question as if it had been typed
 //   sheet(what)       words in large letters over the whole phone, to hold out (sheet.js); null: gone
 //   voice()           is there a microphone (glasses or the simulator)
