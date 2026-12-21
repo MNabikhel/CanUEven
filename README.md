@@ -858,7 +858,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   parts and the program and opened the window, and the app answered from inside it.
   The start after that downloaded nothing. With the box unticked again, the program
   stayed in the folder and was not started.
-- **441 automated checks** (`npm test` in `bridge`, as of Dec 21): access needs the key,
+- **442 automated checks** (`npm test` in `bridge`, as of Dec 21): access needs the key,
   settings and apps are reachable only from the computer itself, nothing is logged,
   internet addresses are refused, with LM Studio the bridge connects to nothing outside
   the computer while it answers, the cloud option never reveals the API key, a built
@@ -880,6 +880,19 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   repository, is handed none of the owner's keys and tries the Node.js the start files
   fetch. Since Dec 18 GitHub runs them on Linux, on Windows and on a Mac of its own:
   see **The checks on GitHub's machines** below.
+- **The Windows start file and an update, on GitHub's Windows machine (Dec 21).** A
+  program (`bridge/test/real-start.mjs`) did what a new owner does, in a folder with a
+  space and brackets in its name. The first start found no Node.js, fetched it and the
+  app's parts from the real addresses, and the app's screen answered: after 61 seconds
+  there. The real speech part and its model loaded. A second
+  start downloaded nothing. An update was then downloaded from Settings while the app
+  ran, and the next start installed it, although that replaces the start file itself;
+  the settings, the phone's key and a note of the owner's were byte for byte the same.
+  The start after that was an ordinary one on the new version. The update came from a
+  stand-in for GitHub and was a scratch copy of this project with a higher number.
+  Nobody double-clicked anything, no question was asked, and LM Studio was not there.
+  GitHub now does this for every change that is proposed, and the same with the Mac
+  start file on a Mac. The Mac had not had its turn when this was written.
 - **Microsoft's real Work IQ program, up to the sign-in.** CanUEven started the real
   program (version 1.0.1), listed its tools and offered the model only the one that
   asks. The computer was not signed in to Microsoft and the licence terms had not been
@@ -893,20 +906,19 @@ Checked only with stand-ins:
   on Dec 17 through being replaced while the app runs, which is what an update does to
   it. For 0.5.0 it ran through three more there: a new copy (the parts are asked for
   without the window's), a later start (nothing is asked for), and a copy that holds
-  the window's parts from an earlier version (they are kept). It has not run on a real
-  Windows PC, and not on GitHub's Windows machine either: that runs the automated
-  checks, which only read this file. On Dec 18 it was changed to stop at once when
-  Node.js is still too old after a failed fetch; that change was only read and checked
-  as text, not run.
-- **An update on Windows or a Mac.** A real update was installed on Linux only. The
-  automated checks of the updater, which install made-up updates from a stand-in for
-  GitHub, have also run on GitHub's Windows and Mac machines since Dec 18. Replacing
-  files while a virus scanner looks at them, which Windows computers do, is tried
-  again a few times; that has not run on a real Windows PC.
-- **The Mac start file.** Its steps ran on Linux and, since Dec 18, on a Mac of
-  GitHub's with Apple silicon, under the bash that comes with macOS and with stand-ins
-  for what it downloads. Nobody has double-clicked it on a Mac, it has not fetched the
-  real Node.js there, and its part for Intel Macs has not run on one.
+  the window's parts from an earlier version (they are kept). Since Dec 21 the ordinary
+  starts and an update also run on GitHub's Windows machine, as described above. What
+  happens when a download fails has still run only in the emulator, and on Dec 18 the
+  file was changed to stop at once when Node.js is still too old after a failed fetch;
+  that change was only read and checked as text, not run. It has not run on a person's
+  own Windows PC, or on one with an ARM chip.
+- **An update on a Mac, or on a person's own Windows PC.** On GitHub's Windows machine it
+  works (see above). Replacing files while a virus scanner looks at them, which Windows computers
+  do, is tried again a few times; that has not run on a real Windows PC.
+- **The Mac start file.** It ran for real on Linux, downloads and an update included. On a
+  Mac of GitHub's its steps have run with stand-ins for what it downloads. Nobody has double-clicked the file on a Mac,
+  which is when macOS asks for permission, and its part for Intel Macs has not run on
+  one.
 - **LM Studio that asks for a token.** Only a person can switch **Require
   Authentication** on in LM Studio's own window, which this test computer does not
   have. What CanUEven says when a token is needed, refused or accepted was checked
@@ -1025,8 +1037,7 @@ Checked only with stand-ins:
   stand-ins do is still open.
 - **The checks on GitHub's machines (Dec 18).** Until that day the automated checks had
   run on Linux only. Since then GitHub runs them on machines of its own when changes are
-  proposed for the project (a "pull request"); so far there has been one, the one that
-  brings these changes in. On Dec 18 the machines were Linux (Ubuntu 26.04) with Node.js
+  proposed for the project (a "pull request"). On Dec 18 the machines were Linux (Ubuntu 26.04) with Node.js
   20.17.0, 22.24.0 and 26.15.1, and Windows Server 2025 and a Mac with Apple silicon
   (macOS 26), each with Node.js 22.24.0, which the start files fetch, and with 26.15.1,
   the current LTS version that day. GitHub moves on to newer systems and to the newest
@@ -1095,8 +1106,11 @@ Checked only with stand-ins:
   addresses, not in LM Studio, and Work IQ was made up. This showed one small fault:
   with a phone connected over plain Wi-Fi, Home went on saying "The phone is connected"
   for up to half a minute after Work IQ was switched on, although that phone got no
-  answers any more. Home now says so within a few seconds, and one more check covers
-  it: 441.
+  answers any more. Home now says so within a few seconds, and one more check covers it.
+- **Settings that keep up (Dec 21).** When two Settings windows save at once, the one
+  whose change was not saved used to ask for a reload. It now waits for the other save
+  and shows the settings as they are by itself. Tried in a real browser with two windows,
+  and one more check covers it: 442.
 
 Not tested, because it needs things that weren't available:
 
@@ -1164,8 +1178,8 @@ into it (`test/feeder.py`).
 | `bridge/update.mjs` | Updates from inside the app: the check, the download and its comparison with GitHub, and putting a version in place at the next start |
 | `CHANGELOG.md` | What changed in each version |
 | `docs/` | `security.md`, `work-iq.md` and the pictures of the screens |
-| `bridge/test/` | The automated checks |
-| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
+| `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs` |
+| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on Windows and a Mac: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
 `bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
