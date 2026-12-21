@@ -1,0 +1,254 @@
+// The interpreter: a tap, one of the two speaks, a tap. What the other person said is shown here in
+// the wearer's language; what the wearer said is shown on the phone in large letters (sheet.js), and
+// here too, with what it means when it is turned back, so that a mistake is noticed.
+//
+// The sound of the last turn stays in this page's memory until the next one, for "it was the other
+// one who spoke" (a swipe up). Closing the interpreter forgets everything.
+import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
+
+const MAX_MS = 29000, MAX_BYTES = 32000 * 30;     // a turn is sent by itself after this
+const START_MS = 10000;                          // the microphone that has not answered by then is given up
+const WORDS = {
+  en: {
+    you: 'English', title: 'Interpreter', start: 'Tap, let one of you speak, tap again.', phone: 'Your words show on the phone.',
+    talk: 'Tap: talk   Double tap: end', keys: 'Tap: talk   Down: more', wasMe: 'Up: I spoke', wasThem: 'Up: they spoke',
+    starting: 'Wait...', listening: 'Listening...', send: 'Tap: translate   Double tap: end', hearing: 'Reading the words...', translating: 'Translating...',
+    means: 'Means:', heard: 'Heard:', onPhone: '(The words are on the phone.)', checkBack: 'Checking what it means...', noBack: '(Could not turn it back.)',
+    nothing: 'No words were heard.\nSpeak close by, then tap.', failed: 'The model could not translate this.\nTry shorter words, or a bigger\nmodel on the computer.',
+    noMic: "The microphone didn't start.\nCheck its permission in the Even app.", typeIt: 'Voice needs the glasses.\nType on the phone instead.', stopped: 'The microphone went off.\nWhat it heard was thrown away.',
+    numbers: 'Numbers: ', lost: 'CHECK: ', same: 'Same in both: ', ask: 'What you both say will be sent to\n{name} over the internet.\nAsk the other person first.', yes: 'Tap: yes, go on   Double tap: no',
+    which: 'Which language?', pick: 'Swipe: move   Tap: choose', answer: 'Tap: hear an answer', more: 'Down: more',
+    buttons: { sheet: 'For the other person', talk: 'Talk', send: 'Translate', turn: 'Turn around', hide: 'Close', yes: 'Yes, go on', type: 'Or type here' },
+  },
+  zh: {
+    you: '中文', title: '翻译', start: '点一下，其中一人说话，再点一下。', phone: '你说的话会显示在手机上。',
+    talk: '点一下：说话   点两下：结束', keys: '点一下：说话   下滑：更多', wasMe: '上滑：是我说的', wasThem: '上滑：是对方说的',
+    starting: '请稍等……', listening: '正在听……', send: '点一下：翻译   点两下：结束', hearing: '正在识别……', translating: '正在翻译……',
+    means: '意思是：', heard: '听到的是：', onPhone: '（文字在手机上。）', checkBack: '正在核对意思……', noBack: '（无法翻译回来。）',
+    nothing: '没有听到说话。\n请靠近一点说，再点一下。', failed: '模型没能翻译这句话。\n请说短一点，或在电脑上换大一点的模型。',
+    noMic: '麦克风没有打开。\n请在 Even 应用里检查麦克风权限。', typeIt: '语音需要眼镜。\n请在手机上打字。', stopped: '麦克风已关闭。\n刚才听到的已丢弃。',
+    numbers: '数字：', lost: '请核对：', same: '没有翻译：', ask: '你们说的话会通过网络发送给\n{name}。\n请先问问对方。', yes: '点一下：同意   点两下：不同意',
+    which: '哪种语言？', pick: '滑动：移动   点一下：选择', answer: '点一下：听对方回答', more: '下滑：更多',
+    buttons: { sheet: '给对方看', talk: '说话', send: '翻译', turn: '转过来', hide: '关闭', yes: '同意', type: '也可以打字' },
+  },
+  'zh-Hant': {
+    you: '中文', title: '翻譯', start: '點一下，其中一人說話，再點一下。', phone: '你說的話會顯示在手機上。',
+    talk: '點一下：說話   點兩下：結束', keys: '點一下：說話   下滑：更多', wasMe: '上滑：是我說的', wasThem: '上滑：是對方說的',
+    starting: '請稍等……', listening: '正在聽……', send: '點一下：翻譯   點兩下：結束', hearing: '正在辨識……', translating: '正在翻譯……',
+    means: '意思是：', heard: '聽到的是：', onPhone: '（文字在手機上。）', checkBack: '正在核對意思……', noBack: '（無法翻譯回來。）',
+    nothing: '沒有聽到說話。\n請靠近一點說，再點一下。', failed: '模型沒能翻譯這句話。\n請說短一點，或在電腦上換大一點的模型。',
+    noMic: '麥克風沒有打開。\n請在 Even 應用程式裡檢查麥克風權限。', typeIt: '語音需要眼鏡。\n請在手機上打字。', stopped: '麥克風已關閉。\n剛才聽到的已丟棄。',
+    numbers: '數字：', lost: '請核對：', same: '沒有翻譯：', ask: '你們說的話會透過網路傳送給\n{name}。\n請先問問對方。', yes: '點一下：同意   點兩下：不同意',
+    which: '哪種語言？', pick: '滑動：移動   點一下：選擇', answer: '點一下：聽對方回答', more: '下滑：更多',
+    buttons: { sheet: '給對方看', talk: '說話', send: '翻譯', turn: '轉過來', hide: '關閉', yes: '同意', type: '也可以打字' },
+  },
+};
+
+/** Pieces to read aloud, in rows of two lines: what is written, and under it how it sounds. */
+export function rows(parts, width = LINE_WIDTH - 6) {
+  const out = [];
+  let written = '', sound = '', n = 0;
+  const end = () => { if (written) out.push(cut(written, LINE_WIDTH), cut(sound, LINE_WIDTH)); written = sound = ''; n = 0; };
+  for (const { text, say } of parts) {
+    const s = say || text;
+    if (n && (widthOf(`${written} ${text}`) > width || widthOf(`${sound}  ${s}`) > width)) end();
+    written += (n ? ' ' : '') + text; sound += (n ? '  ' : '') + s; n++;
+    if (/[.!?。！？]$/u.test(text)) end();                                 // a new sentence on a new line
+  }
+  end();
+  return out;
+}
+
+// Little words that change freely when a sentence is turned into another language and back.
+const SMALL = new Set(`about after again also another anyone anything because been before being could does doing done from give going have having here into just like make many more most much must need
+  only other over please really should some someone something take than that their them then there these they thing this those very want were what when where which while will with would your yours`.split(/\s+/));
+/** The words of an English sentence that are gone after it was turned into the other language and
+ *  back: "I am allergic to peanuts" that came back as "... to almonds" gives ["peanuts"]. */
+export function lost(said, back) {
+  const words = (s) => String(s).toLowerCase().match(/\p{L}+(?:'\p{L}+)?|\d+(?:[.,:]\d+)*/gu) ?? [];
+  const there = words(back), stem = (x) => x.replace(/(?:ies|es|s|ing|ed|er|ly|y|e)$/, '');
+  return [...new Set(words(said).filter((x) => /\d/.test(x) ? !there.some((y) => y.replace(/\D/g, '') === x.replace(/\D/g, ''))
+    : x.length > 3 && !SMALL.has(x) && !x.includes("'") && !there.some((y) => y === x || stem(y).length > 2 && stem(x) === stem(y))))].slice(0, 4);
+}
+
+export default {
+  kind: 'interpreter',
+  create({ now, open, leave, isOpen, redraw, hear, deaf, post, voice = () => true, sheet = () => {} }) {
+    let talk = null;                         // { lang, mine, them, online, yes, mark }: who speaks what
+    let phase = 'ready';                     // 'choose' 'consent' 'ready' 'starting' 'listening' 'hearing' 'translating'
+    let turn = null;                         // the last one: { side, heard, text, parts, back, check, sound, role }
+    let page = 0, says = '';                 // the page of the turn that is shown; something to say instead of it
+    let next = 'them';                       // whose turn it probably is
+    let sound = [], bytes = 0, self = 0, other = 0, since = 0, round = 0;
+    let choice = null, waiting = null;       // the languages to choose from; what goes on after the wearer's yes
+    const w = () => inLanguage(WORDS, talk?.lang ?? choice?.lang);
+    const mic = () => phase === 'starting' || phase === 'listening';
+
+    /** What the other person sees on the phone, in their own language. */
+    function onPhone() {
+      const { them } = talk, b = w().buttons, first = { text: them.intro + (talk.online ? ` ${them.online}` : ''), quiet: true };
+      const words = mic() ? { text: phase === 'listening' ? them.listening : '...', on: phase === 'listening' }
+        : phase === 'hearing' || phase === 'translating' ? { text: '...' }
+          : phase === 'consent' || !turn?.text || says ? first
+            : turn.side === 'me' ? { text: turn.text, sound: sounds(turn.parts) } : { text: turn.heard };
+      sheet({ language: them.code, ...words, talk: phase === 'consent' ? b.yes : phase === 'listening' ? b.send : phase !== 'ready' ? '' : voice() ? b.talk : null, labels: b,
+        type: phase === 'ready' ? [{ side: 'them', name: them.own }, { side: 'me', name: w().you }] : [] });
+    }
+    const show = () => { if (!isOpen()) return; if (talk) onPhone(); else sheet(null); redraw(); };
+    const sounds = (parts) => (parts?.some((p) => p.say) ? parts.map((p) => p.say || p.text).join('  ') : '');
+    const drop = () => { sound = []; bytes = self = other = 0; };
+    /** Switches the microphone off. What it heard is still there. */
+    const quiet = () => { if (mic()) { phase = 'ready'; deaf(); } };
+    /** Ends it. The phone's sheet goes only if it was this tool's: every tool hears of away(). */
+    const forget = () => { const had = talk || choice; clear(); if (had) sheet(null); };
+    const clear = () => { round++; quiet(); drop(); talk = turn = choice = waiting = null; phase = 'ready'; page = 0; says = ''; next = 'them'; };
+
+    async function listen() {
+      if (!voice()) { says = w().typeIt; return show(); }
+      const mineNow = ++round;
+      drop(); says = ''; phase = 'starting'; since = now(); show();
+      const on = await hear((pcm, role) => {
+        if (mineNow !== round || !mic() || bytes >= MAX_BYTES) return;
+        sound.push(pcm); bytes += pcm.length;
+        if (role === 'self') self += pcm.length; else if (role === 'other') other += pcm.length;
+      });
+      if (mineNow !== round || phase !== 'starting') return;               // called off meanwhile
+      if (!on) { deaf(); phase = 'ready'; says = w().noMic; return show(); }
+      phase = 'listening'; since = now(); show();
+    }
+    function send() {
+      const all = new Uint8Array(bytes); let at = 0;
+      for (const c of sound) { all.set(c, at); at += c.length; }
+      const known = self + other, role = known < bytes / 3 ? '' : self > known * 0.7 ? 'self' : other > known * 0.7 ? 'other' : '';
+      quiet(); drop();
+      return take({ sound: all, role });
+    }
+    /** One turn from the beginning: a recording or a typed sentence. side: who it was, when that is certain. */
+    async function take({ sound: pcm = null, role = '', typed = '', side = '' }) {
+      const mine = ++round, off = () => mine !== round;
+      const was = turn;
+      turn = { sound: pcm, typed, role, side, heard: typed, text: '' }; page = 0; says = '';
+      phase = pcm ? 'hearing' : 'translating'; show();
+      try {
+        if (pcm) {
+          const r = await post(`interpret-hear?mine=${talk.mine}&them=${talk.them.code}&turn=${next}&role=${role}${side ? `&side=${side}` : ''}`, pcm);
+          if (off()) return;
+          if (!r.heard) { turn = was; phase = 'ready'; says = w().nothing; return show(); }
+          turn.heard = r.heard; turn.side = r.side; phase = 'translating'; show();
+        }
+        const [from, to] = turn.side === 'me' ? [talk.mine, talk.them.code] : [talk.them.code, talk.mine];
+        const r = await post('interpret-say', { text: turn.heard, from, to, yes: talk.yes, parts: turn.side === 'me' });
+        if (off()) return;
+        if (r.online) { talk.online = r.online; talk.yes = ''; const again = { sound: pcm, role, typed, side: turn.side }; waiting = () => take(again); turn = null; phase = 'consent'; return show(); }
+        phase = 'ready';
+        if (!r.text) { says = `${w().failed}\n${w().heard} ${turn.heard}`; return show(); }
+        Object.assign(turn, r); next = turn.side === 'me' ? 'them' : 'me';
+        show();
+        if (turn.side === 'me') await turnBack(turn);
+      } catch (e) { if (!off()) { phase = 'ready'; says = String(e.message); show(); } }
+    }
+    /** What the wearer's sentence means when it is turned back. It never holds up the sentence itself. */
+    async function turnBack(t) {
+      let back = '';
+      try { back = (await post('interpret-say', { text: t.text, from: talk.them.code, to: talk.mine, yes: talk.yes })).text ?? ''; } catch { /* said on the display */ }
+      if (turn !== t) return;
+      t.back = back; t.tried = true; t.lost = back && talk.mine === 'en' ? lost(t.heard, back) : []; show();
+    }
+    const go = (what) => { if (talk.online && talk.yes !== talk.online) { waiting = what; phase = 'consent'; } else what(); };
+
+    /** The pages of the last turn: arrays of lines that fit between the first line and the last. */
+    function pages() {
+      const t = w(), me = turn.side === 'me', out = [], room = LINES - 2;
+      const inPages = (lines, step = 1) => { const n = room - (room % step); for (let i = 0; i < lines.length; i += n) out.push(lines.slice(i, i + n)); };
+      const marks = [turn.lost?.length ? cut(t.lost + turn.lost.join(', ')) : '', turn.same?.length ? cut(t.same + turn.same.join(', ')) : '', turn.check?.length && !turn.tried ? cut(t.numbers + turn.check.join('  ')) : '', talk.mark].filter(Boolean);
+      if (me) {
+        const back = turn.tried ? wrap(turn.back ? `${t.means} ${turn.back}` : t.noBack, LINE_WIDTH, 40) : [t.checkBack];
+        const paired = sounds(turn.parts), said = talk.them.dark ? [t.onPhone] : paired ? rows(turn.parts) : wrap(turn.text, LINE_WIDTH, 60);
+        // on one page if they fit there together: that is where a mistake is noticed
+        if (said.length + back.length + marks.length < room) out.push([...said, '', ...back, ...marks]);
+        else { inPages(said, paired && !talk.them.dark ? 2 : 1); inPages([...back, ...marks]); }
+      } else inPages([...wrap(turn.text, LINE_WIDTH, 80), ...marks]);
+      if (turn.heard && !turn.phrase) inPages([t.heard, ...(talk.them.dark && !me ? [t.onPhone] : wrap(turn.heard, LINE_WIDTH, 80))]);
+      return out;
+    }
+    /** To fit on the display, whatever was put together: never more lines than there are, and what a
+     *  touch does always on the last one. */
+    const whole = (head, body, keys) => [head, ...body.slice(0, LINES - 2), ...Array(Math.max(0, LINES - 2 - body.length)).fill(''), keys];
+    const names = (from, to) => cut(`${from} > ${to}`);
+
+    return {
+      take(tool) {
+        const { them, mine, lang } = tool;
+        if (tool.do === 'choose') { forget(); choice = { lang, at: 0, all: tool.languages, mine, online: tool.online, mark: tool.mark }; phase = 'choose'; return open(); }
+        forget();
+        talk = { lang, mine, them, online: tool.online, yes: '', mark: tool.mark };
+        if (tool.do === 'phrase') {
+          turn = { side: 'me', heard: tool.asked, text: tool.text, parts: tool.parts, phrase: true };
+          const t = turn; next = 'them';
+          open(); show();
+          // the wearer's own question went to the same service just now: turning it back needs no other yes
+          const was = talk.yes; talk.yes = talk.online; turnBack(t); talk.yes = was;
+          return true;
+        }
+        if (talk.online) phase = 'consent';                               // asked each time, also when it was yes a moment ago
+        open(); show();
+        return true;
+      },
+      screen() {
+        const t = w();
+        if (phase === 'choose') {
+          const room = LINES - 2, { all, at } = choice, from = Math.max(0, Math.min(at - 3, all.length - room));
+          return [`${t.which}  ${at + 1}/${all.length}`, ...all.slice(from, from + room).map((l, i) => `${from + i === at ? '>' : '  '} ${cut(l.name, LINE_WIDTH - 4)}`), t.pick];
+        }
+        if (!talk) return [t.title];
+        const both = names(talk.them.name, t.you);
+        if (phase === 'consent') return whole(both, t.ask.replace('{name}', talk.online).split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 2)), t.yes);
+        if (phase === 'starting') return whole(both, ['', t.starting], '');
+        if (phase === 'listening') return whole(both, ['', t.listening], t.send);
+        if (phase === 'hearing') return whole(both, ['', t.hearing], '');
+        if (phase === 'translating') return whole(turn.side === 'me' ? names(t.you, talk.them.name) : both, ['', ...(turn.side === 'them' && talk.them.dark ? [] : wrap(turn.heard, LINE_WIDTH, 4)), '', t.translating], '');
+        if (says) return whole(both, says.split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 5)), t.talk);
+        if (!turn?.text) return whole(both, [...wrap(t.start, LINE_WIDTH, 2), t.phone, ...wrap(talk.them.note, LINE_WIDTH, 3)], t.talk);
+        const all = pages(), me = turn.side === 'me';
+        page = Math.min(page, all.length - 1);
+        const head = `${me ? names(t.you, talk.them.name) : both}${all.length > 1 ? `   ${page + 1}/${all.length}` : ''}`;
+        return whole(head, all[page], turn.phrase ? `${t.answer}${all.length > 1 ? `   ${t.more}` : ''}` : page === all.length - 1 && all.length > 1 ? `${t.talk.split('   ')[0]}   ${me ? t.wasThem : t.wasMe}` : t.keys);
+      },
+      tap() {
+        if (phase === 'choose') { const c = choice, them = c.all[c.at]; forget(); talk = { lang: c.lang, mine: c.mine, them, online: c.online, yes: '', mark: c.mark }; if (talk.online) phase = 'consent'; show(); }
+        else if (phase === 'consent') { talk.yes = talk.online; phase = 'ready'; const then = waiting; waiting = null; if (then) then(); else show(); }
+        else if (phase === 'ready') go(listen);
+        else if (phase === 'listening') send();
+        // while it is at work a tap does nothing: the screen says what it is doing
+      },
+      up() {
+        if (phase === 'choose') { choice.at = Math.max(0, choice.at - 1); return; }
+        if (phase !== 'ready' || !turn?.text || says || page === 0) return;
+        if (turn.phrase || page < pages().length - 1) { page--; return; }
+        const { sound: pcm, typed, side } = turn;                          // on the last page, which says so: it was the other one
+        take({ sound: pcm, typed, side: side === 'me' ? 'them' : 'me' });
+      },
+      down() {
+        if (phase === 'choose') choice.at = Math.min(choice.all.length - 1, choice.at + 1);
+        else if (phase === 'ready' && turn?.text && !says) page = (page + 1) % pages().length;
+      },
+      /** A sentence typed on the phone while the interpreter is open. */
+      typed(text, side = 'me') {
+        if (!talk || phase !== 'ready' || !String(text).trim()) return false;
+        go(() => take({ typed: String(text).trim(), side }));
+        show();
+        return true;
+      },
+      close: forget,
+      away: forget,
+      /** The app went to the background (Even's own menu, a locked phone): the microphone goes off, the rest stays. */
+      rest() { if (mic()) { round++; quiet(); drop(); says = w().stopped; show(); } },
+      tick() {
+        if (!mic()) return;
+        if (!isOpen()) { round++; quiet(); drop(); says = w().stopped; return; }   // a timer that rang took the display
+        if (phase === 'starting' && now() - since > START_MS) { round++; deaf(); phase = 'ready'; says = w().noMic; show(); }
+        else if (phase === 'listening' && (now() - since > MAX_MS || bytes >= MAX_BYTES)) send();
+      },
+    };
+  },
+};

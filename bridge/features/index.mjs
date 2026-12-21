@@ -19,15 +19,20 @@
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
 //   write({ system, want, enough, most, history })  asks the model, in turn with other questions;
 //                     answers its text. enough(sofar): true stops it early, a small model rambles on
+//                     asIs: true leaves out the note "answer in Chinese" and keeps the characters as written
+//   hear(pcm, languages)  a recording (16 kHz, 16-bit, mono) as text, in one of these languages
+//                     ("es", "en"): { text, language, ahead }; language is null when it cannot be told
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a)  makes a question and its answer part of the conversation
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import basics from './basics.mjs';
+import interpreter from './interpreter.mjs';
 
 export const FEATURES = [
   basics,
+  interpreter,
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */

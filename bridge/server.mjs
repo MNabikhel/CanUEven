@@ -229,13 +229,14 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
     talk: () => history.map((m) => ({ ...m })),
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
     folder: paths.kept,
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [] }) => inTurn(async () => {
+    hear: hearIn,
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], asIs = false }) => inTurn(async () => {
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       const stop = new AbortController();
       let sofar = '', content;
       try {
         ({ message: { content } } = await now.provider.ask({
-          system, history: [...before, { role: 'user', content: want + (zh ? languageNote(text, chinese) : '') }], think: false, most,
+          system, history: [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }], think: false, most,
           cancel: cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal,
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); },
         }));
@@ -243,7 +244,8 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
         if (!stop.signal.aborted || cancel?.aborted) throw e;             // stopped here on purpose: everything needed has arrived
         content = sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       }
-      return inChosenScript(splitReply(content, '', { tidy: false }).answer, chinese);
+      const { answer: said } = splitReply(content, '', { tidy: false });
+      return asIs ? said : inChosenScript(said, chinese);
     }),
   };
 }
@@ -256,7 +258,10 @@ async function featureAnswer(where, req, res, name, query) {
     const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
     body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw;    // an object, or the bytes as they came
   }
-  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req) }), { query, body }) ?? {});
+  const gone = new AbortController();                                    // the phone left: stop the model
+  res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+  // what went wrong can repeat what was said: it goes back to the asker, not into the log
+  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), cancel: gone.signal }), { query, body })).catch(fromQuestion) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
@@ -516,16 +521,20 @@ function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
 /** Which of the allowed languages a recording is in. Whisper is asked once for its first
  *  word, which is always a language mark, and the likeliest of the allowed ones is taken.
  *  (Left to itself, the speech library assumes English.) Returns null for an English-only model. */
-async function spokenLanguage({ tf, asr }, audio, allowed) {
+async function spokenLanguage(speech, audio, allowed) { return (await languageGuess(speech, audio, allowed)).language; }
+/** The same, and how sure that is: { language, ahead }. ahead is how far it is in front of the next
+ *  one (2.3 is ten times as likely); Infinity when there was nothing to choose. */
+async function languageGuess({ tf, asr }, audio, allowed) {
   const marks = asr.model.generation_config?.lang_to_id;
-  if (!marks || asr.model.generation_config.is_multilingual === false) return null;
+  if (!marks || asr.model.generation_config.is_multilingual === false) return { language: null, ahead: Infinity };
   const known = (allowed.length ? allowed : Object.keys(marks).map((m) => m.slice(2, -2))).filter((c) => marks[`<|${c}|>`] !== undefined);
-  if (known.length < 2) return known[0] ?? null;
+  if (known.length < 2) return { language: known[0] ?? null, ahead: Infinity };
   const { input_features } = await asr.processor(audio);
   const first = asr.tokenizer.convert_tokens_to_ids(['<|startoftranscript|>'])[0];
   const out = await asr.model({ input_features, decoder_input_ids: new tf.Tensor('int64', [BigInt(first)], [1, 1]) });
   const scores = out.logits.data;
-  return likeliest(known, (c) => scores[marks[`<|${c}|>`]]);
+  const score = (c) => scores[marks[`<|${c}|>`]], language = likeliest(known, score);
+  return { language, ahead: score(language) - Math.max(...known.filter((c) => c !== language).map(score)) };
 }
 
 /** Write Chinese in the characters chosen in the settings. Whisper and the model mix
@@ -552,6 +561,17 @@ async function inChosenScript(text, chinese) {
 const oneRecording = oneAtATime();        // one recording at a time
 function transcribe(pcm) {
   return oneRecording(() => transcribeNow(pcm, cfg));
+}
+/** A recording for a feature, in one of these languages whatever Settings says: { text, language, ahead }.
+ *  Only the built-in speech model can tell which of several it is; language is then null elsewhere. */
+function hearIn(pcm, languages) {
+  return oneRecording(async () => {
+    const now = cfg;
+    let guess = { language: languages.length === 1 ? languages[0] : null, ahead: 0 };
+    if (!guess.language && now.sttMode === 'built-in') guess = await languageGuess(await builtInAsr(now.sttModel, { force: true }), pcmToFloat32(pcm), languages);
+    const { language } = guess;                                            // only Chinese is put in the chosen characters: Japanese uses some of them too
+    return { ...guess, text: await transcribeNow(pcm, { ...now, languages: language ? [language] : languages, chinese: !language || language === 'zh' ? now.chinese : 'as it is' }) };
+  });
 }
 async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
   if (sttMode === 'built-in') {

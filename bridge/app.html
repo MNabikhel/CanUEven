@@ -39,7 +39,7 @@
 <p id="say" role="status" aria-live="polite" class="sr-only"></p>
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
-import { makeTools } from './glasses/index.js';
+import { makeTools, makeSheet } from './glasses/index.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -272,9 +272,12 @@ const tools = makeTools({
   draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => { const text = under || homeText(); drawTool(text); say(text); },
   free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
-  get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
-  ask: (text) => askText(text), hear, deaf,
+  get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+    : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }),
+  ask: (text) => askText(text), hear, deaf, voice: () => glasses, sheet: (what) => sheet(what),
 });
+// Large letters to hold out to somebody (the interpreter).
+const sheet = makeSheet({ tap: () => toolDoes('tap'), typed: (text, side) => tools.typed(text, side) });
 // The microphone for a tool that listens while it is open. Not the one for questions: a tap
 // that asks a question closes the tool first, and this goes off with it.
 let onSound = null, hearGen = 0;
@@ -442,6 +445,8 @@ async function askText(text) {
   touched = true;
   text = String(text || '').trim();
   if (!text || busy) return;
+  const taken = tools.typed(text);         // the interpreter is open: this is something to say, not a question
+  if (taken !== null) { if (taken) $('q').value = ''; else st('Wait a moment, then try again.'); return; }
   // A typed question while the microphone is on would keep the page busy past the time limit,
   // and two questions would cross. It stays in the box until the spoken one is done.
   if (micWanted()) {
@@ -532,7 +537,7 @@ let dropped = false;                       // a recording was thrown away while 
 if (glasses) {
   bridge.onEvenHubEvent((ev) => {
     if (ev.audioEvent) {
-      if (onSound) { const pcm = ev.audioEvent.audioPcm; onSound(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm)); return; }
+      if (onSound) { const pcm = ev.audioEvent.audioPcm; onSound(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm), ev.audioEvent.speakerRole); return; }
       if (!listening || bytes >= MAX_AUDIO_BYTES) return;
       const pcm = ev.audioEvent.audioPcm;
       chunks.push(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm));
@@ -557,10 +562,11 @@ if (glasses) {
     else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { deaf(); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
-    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (onSound) { tools.away(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
+    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
       const say = dropped && !listening && !starting && !busy;
       dropped = false;
+      tools.wake();
       if (say) show('Recording stopped.\nTap to talk.');
     }
   });
