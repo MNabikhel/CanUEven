@@ -198,7 +198,7 @@ test('the sentence that answers the question comes first', () => {
   for (const [q, want, name = 'Rental agreement.pdf'] of [
     ['how much is the rent', /^The rent is €1,250/], ['when do I get my deposit back', /returns it within 30 days/], ['can I have a dog', /^Dogs need/], ['what happens if I pay late', /seven days late/],
     ['who fixes the heating', /Sam Fixture/], ['when must the music stop', /^Music must stop between 10 p\.m\. and 7 a\.m\./], ['how long is the notice period', /the notice period is two months/, 'Job contract.md'],
-    ['how many vacation days do I have', /27 days of paid leave/, 'Job contract.md'], ['what is overtime paid at', /150%/, 'Job contract.md'],
+    ['how many vacation days do I have', /27 days of paid leave/, 'Job contract.md'], ['what is overtime paid at', /150%/, 'Job contract.md'], ['how long is the novice period', /the notice period is two months/, 'Job contract.md'],
     ['押金什么时候退还', /三十天内退还/], ['通知期是多久', /提前三个月/],
   ]) { const [best] = find(both, q); assert.ok(best, `${q}: nothing found`); assert.match(best.key, want, q); assert.equal(best.name, name, q); }
 });
@@ -210,12 +210,22 @@ test('the words shown are the paper\'s own, and what is around them holds them',
   const two = find(both, 'how long is the notice period');
   assert.deepEqual(two.map((p) => p.name), ['Job contract.md', 'Rental agreement.pdf'], 'both papers have one: both are shown');
 });
+test('a copy of a paper adds nothing: its sentence is shown once', () => {
+  assert.deepEqual(find([lease, takeApart({ id: 'z', name: 'Copy.docx', text: LEASE })], 'how much notice to end the agreement').map((p) => p.id).length, 1);
+});
+test('words that stand only in a heading bring the section under it', () => {
+  const [best, ...others] = find(both, 'what does it say about noise');
+  assert.equal(best.key, "4. Pets and noise\nCats and other small animals are allowed. Dogs need the landlord's written permission. Music must stop between 10 p.m. and 7 a.m."); assert.deepEqual(others, []);
+  const long = takeApart({ id: 'l', name: 'l', text: `Garden\n${'The grass is cut on Friday by everyone together. '.repeat(40)}\nRoof\nNobody walks there at night, please.` });
+  const [p] = find([long], 'garden'); assert.ok(p.key.startsWith('Garden\nThe grass') && p.key.length <= 330 && p.text.length <= 700, p.key.length);
+});
 test('what is not in the papers is not found', () => {
-  for (const q of ['is there a swimming pool', 'how do I get a loan', 'who is the president of France', 'what does it say about parking', 'what about parental leave', 'how high is the salary bonus', '停车位在哪里', 'the', '']) assert.deepEqual(find(both, q), [], q);
+  for (const q of ['is there a swimming pool', 'how do I get a loan', 'who is the president of France', 'what does it say about parking', 'what about parental leave', 'how high is the salary bonus', '停车位在哪里', 'where is the horse', 'who is the novice', 'the', '']) assert.deepEqual(find(both, q), [], q);
 });
 test('other words from the model find what the question\'s own words do not', () => {
-  assert.deepEqual(find(both, 'can I bring my hamster'), []);
+  for (const q of ['can I bring my hamster', 'may I bring my hamster']) assert.deepEqual(find([...both, takeApart({ id: 'c', name: 'Club', text: 'Members may bring a guest three times a season.' })], q), [], q);
   assert.match(find(both, 'can I bring my hamster', { other: ['pets', 'animals', 'the'] })[0].key, /small animals/);
+  assert.match(find(both, '加班费怎么算', { other: ['payment', 'hours', 'overtime', 'rate'] })[0].key, /^Overtime is paid/, 'the sentence with most of the words');
 });
 test('sentences end where they end', () => {
   assert.deepEqual(sentences('See No. 5 and Dr. Smith at 6 p.m. on Monday. The fee (e.g. 3.50) is due. "Really?" Yes.'), ['See No. 5 and Dr. Smith at 6 p.m. on Monday.', 'The fee (e.g. 3.50) is due.', '"Really?"', 'Yes.']);
@@ -311,18 +321,20 @@ test('nothing found is said, with a cloud model too, and no word of a paper goes
   }
 });
 test('a paper never becomes part of the conversation, which a later question could take elsewhere', async () => {
-  const on = context({ workIq: { via: 'program' }, write: async () => 'Dogs need permission.' }), off = context();
+  const on = context({ workIq: { via: 'program' }, write: async () => 'Yes, with permission.' }), off = context();
   for (const ctx of [on, off]) await add(ctx, 'Lease.txt', LEASE);
   const { tool } = await askIt(on, 'In my papers, can I have a dog?'); await askIt(off, 'In my papers, can I have a dog?');
   assert.deepEqual([on.talk, off.talk], [[], []], 'also without Work IQ: the next question could go to a cloud service');
-  assert.deepEqual(await phone['POST papers-plain'](on, { body: { question: tool.question, id: tool.places[0].id, at: tool.places[0].at } }), { plain: 'Dogs need permission.', mark: '(not from Work IQ)' });
+  assert.deepEqual(await phone['POST papers-plain'](on, { body: { question: tool.question, id: tool.places[0].id, at: tool.places[0].at } }), { plain: 'Yes, with permission.', mark: '(not from Work IQ)' });
 });
 test('words from the model are tried when nothing is found, and a model that is away changes nothing', async () => {
-  const helped = context({ write: async () => 'pets, animals, cat' }), away = context({ write: async () => { throw new Error('unreachable'); } });
-  for (const ctx of [helped, away]) await add(ctx, 'Lease.txt', LEASE);
+  const says = (line) => async ({ system }) => (/piece of a document/.test(system) ? line : 'pets, animals, cat');
+  const helped = context({ write: says('Yes, small animals are allowed.') }), unsure = context({ write: says('NOT THERE') }), away = context({ write: async () => { throw new Error('unreachable'); } });
+  for (const ctx of [helped, unsure, away]) await add(ctx, 'Lease.txt', LEASE);
   const got = await askIt(helped, 'In my papers, can I bring my hamster?');
   assert.match(got.reply, /^The closest I found:\n\n“Cats and other small animals/); assert.equal(got.tool.loose, true);
-  assert.ok(!JSON.stringify(helped.prompts).includes('Maple'), 'only the question is in that request');
+  assert.equal(got.tool.places[0].line, 'Yes, small animals are allowed.'); assert.ok(!JSON.stringify(helped.prompts[0]).includes('Maple'), 'only the question is in the first request');
+  assert.match((await askIt(unsure, 'In my papers, can I bring my hamster?')).reply, /^Nothing about that/, 'the model reads the place and finds no answer: no guess is shown');
   assert.match((await askIt(away, 'In my papers, can I bring my hamster?')).reply, /^Nothing about that/);
   const { tool } = await askIt(away, 'In my papers, can I have a dog?');
   assert.deepEqual(await phone['POST papers-plain'](away, { body: { question: tool.question, id: tool.places[0].id, at: tool.places[0].at } }), { plain: '' });
@@ -378,7 +390,7 @@ const fakeLm = http.createServer((req, res) => {
     const out = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (req.url !== '/v1/chat/completions') return out(req.url === '/api/v1/models' ? { models: [{ type: 'llm', key: 'test/small', display_name: 'Small', loaded_instances: [{ id: 'test/small' }] }] } : {});
     const said = JSON.parse(Buffer.concat(body)); lm.push(said);
-    const reply = /piece of a document/.test(said.messages[0].content) ? 'Dogs need written permission.\nAnd more.' : 'pool, garden, sauna\n';
+    const reply = /piece of a document/.test(said.messages[0].content) ? 'Yes, after 10 p.m. too, with permission.\nAnd more.' : 'pool, garden, sauna\n';
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     for (const piece of reply.match(/.{1,12}|\n/g)) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
     res.end('data: [DONE]\n\n');
@@ -411,7 +423,7 @@ test('through the bridge: a file goes in on the computer, the phone asks, and ne
   const { body: got } = await send('POST', 'ask-text', JSON.stringify({ text: 'In my papers, can I have a dog?' }), { ...js, ...phoneSide });
   assert.equal(got.tool.kind, 'papers'); assert.match(got.tool.places[0].key, /^Dogs need/); assert.equal(lm.length, 0, 'the sentence is found without the model');
   const { id, at } = got.tool.places[0];
-  assert.deepEqual((await send('POST', 'do/papers-plain', JSON.stringify({ question: got.tool.question, id, at }), { ...js, ...phoneSide })).body, { plain: 'Dogs need written permission.' });
+  assert.deepEqual((await send('POST', 'do/papers-plain', JSON.stringify({ question: got.tool.question, id, at }), { ...js, ...phoneSide })).body, { plain: 'Yes, after 10 p.m. too, with permission.' });
   assert.match(lm.at(-1).messages.at(-1).content, /Dogs need the landlord/);
   const none = await send('POST', 'ask-text', JSON.stringify({ text: 'In my papers, is there a swimming pool?' }), js);
   assert.match(none.body.reply, /^Nothing about that in your 2 papers/); assert.equal(none.body.tool, undefined);

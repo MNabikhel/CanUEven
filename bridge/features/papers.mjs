@@ -14,7 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { isChinese, languageNote, plainSaveError } from '../lib.mjs';
 import { readApart, readPasted } from '../papers/read.mjs';
-import { takeApart, find, around, wordsOf } from '../papers/find.mjs';
+import { takeApart, find, around, keyOf, sentences, wordsOf } from '../papers/find.mjs';
 
 const MOST_FILE = 30 * 1024 * 1024;        // bytes of a file that is added
 const MOST_PAPERS = 200;
@@ -193,10 +193,12 @@ export function modelIsHere(cfg) {
 let asked = 0;                             // counts the questions: a newer one stops a line that is still being written
 const PATIENCE_MS = 15000;                 // how long "nothing found" may wait for the model's other words
 
-const WORD_RULES = 'You help to search in documents. You get a question. Reply with 6 single words or short terms that a contract, a letter or a manual would use for the same thing. Only the words, with commas between them. No sentence.';
-async function otherWords(ctx, question, papers) {
-  const mine = asked, until = Date.now() + PATIENCE_MS, zhPapers = papers.some((p) => p.all.slice(0, 200).filter((s) => isChinese(s.text)).length > 5), late = () => asked !== mine || Date.now() > until;
-  const want = `Question: ${question}\n${zhPapers !== isChinese(question) ? `The documents are in ${zhPapers ? 'Chinese' : 'English'}: give the words in ${zhPapers ? 'Chinese' : 'English'}.` : ''}`;
+const WORD_RULES = 'You turn a question into words to search a document with. Reply with 6 single words that the document could use, with commas between them. Never answer the question.\n'
+  + 'Example. Question: Can I keep a parrot? Words: pets, animals, birds, allowed, permission, keep\n'
+  + 'Example. Question: When will I get my money? Words: payment, salary, paid, date, transfer, due';
+async function otherWords(ctx, question, papers, late) {
+  const zhPapers = papers.some((p) => p.all.slice(0, 200).filter((s) => isChinese(s.text)).length > 5);
+  const want = `Question: ${question}\n${zhPapers || isChinese(question) ? `Give the words in ${zhPapers ? 'Chinese' : 'English'}.\n` : ''}Words:`;
   let timer;
   const said = await Promise.race([
     ctx.write({ system: WORD_RULES, want, most: 60, enough: (t) => late() || /\n/.test(t.trim()) || t.split(/[,，、;]/).length > 8 }).catch(() => ''),
@@ -234,17 +236,26 @@ async function plainLine(ctx, { body }) {
   await loadSimple();
   const paper = openPapers(ctx, [String(body.id)])[0];
   if (!paper?.all[at]) return { plain: '' };
+  const line = await lineOf(ctx, question, paper, at);
+  if (line === null) return { plain: '', unsure: true };
+  // a line that only repeats the sentence on the display is no help
+  const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  if (!line || flat(keyOf(paper, at)).includes(flat(line))) return { plain: '' };
+  return { plain: line, ...markOf(ctx, question) };
+}
+const markOf = (ctx, question) => (ctx.cfg.workIq ? { mark: isChinese(question) ? '（未使用 Work IQ）' : '(not from Work IQ)' } : {});
+/** The model's sentence about one place; '' when there is none to use, null when the place does not answer the question. */
+async function lineOf(ctx, question, paper, at, late = () => false) {
   const { text } = around(paper, at), mine = asked;
   let said;
   try {
     said = await ctx.write({
       system: LINE_RULES, most: 90, want: `From "${paper.name}":\n"""\n${text}\n"""\n\nQuestion: ${question}${languageNote(question, ctx.cfg.chinese)}`,
-      enough: (t) => asked !== mine || /\n\s*\S/.test(t.trim()) || /[.!?。！？]\s+\S/.test(t.trim()),
+      enough: (t) => asked !== mine || late() || sentences(t.trim()).length > 1,
     });
-  } catch { return { plain: '' }; }                                        // no model just now: the paper's own words are there
-  if (asked !== mine) return { plain: '' };
-  const line = readLine(said, { question, text });
-  return line === null ? { plain: '', unsure: true } : { plain: line, ...(line && ctx.cfg.workIq ? { mark: isChinese(question) ? '（未使用 Work IQ）' : '(not from Work IQ)' } : {}) };
+  } catch { return ''; }                                        // no model just now: the paper's own words are there
+  if (asked !== mine || late()) return '';
+  return readLine(said, { question, text });
 }
 
 // ---- answering ---------------------------------------------------------------------------
@@ -260,10 +271,16 @@ async function look(ctx, question, only) {
   const papers = openPapers(ctx, only);
   let places = find(papers, question, { simple: simple.of }), loose = false;
   if (!places.length && papers.length && modelIsHere(ctx.cfg)) {
-    const other = await otherWords(ctx, question, papers);
-    if (other.length) { places = find(papers, question, { simple: simple.of, other }); loose = places.length > 0; }
+    const mine = asked, until = Date.now() + PATIENCE_MS, late = () => asked !== mine || Date.now() > until;
+    const other = await otherWords(ctx, question, papers, late);
+    // found by the model's words and not by the question's: shown only when the model, reading the place, finds an answer in it
+    for (const p of other.length ? find(papers, question, { simple: simple.of, other }).slice(0, 2) : []) {
+      if (late()) break;
+      const line = await Promise.race([lineOf(ctx, question, papers.find((x) => x.id === p.id), p.at, late), new Promise((r) => { setTimeout(r, Math.max(0, until - Date.now()), '').unref(); })]);
+      if (line) { places.push({ ...p, line, ...markOf(ctx, question) }); loose = true; }
+    }
   }
-  return { papers, loose, places: places.map(({ id, at, name, page, key, text }) => ({ id, at, name, page, key, text })) };
+  return { papers, loose, places: places.map(({ id, at, name, page, key, text, line, mark }) => ({ id, at, name, page, key, text, ...(line ? { line, mark } : {}) })) };
 }
 
 export default {

@@ -13,14 +13,14 @@ const STOP = set(`a an the and or but if of in on at to for from by with without
   please tell show find look search check say says said mention mentions mentioned paper papers document documents file files according get gets got give given need want know much many long far often soon anything something
   s t d ll re ve m let long's go goes happen happens exactly actually again ok okay hey use used back until during while via per there's`);
 // words too general to carry a search by themselves
-const WEAK = set('period time amount number date day days week weeks month months year years hour hours rule rules policy thing things part section clause kind type person people case way new old first last total current name word words detail details information allowed allow possible take make pay paid keep before after during end start');
+const WEAK = set('period time amount number date day days week weeks month months year years hour hours rule rules policy thing things part section clause kind type person people case way new old first last total current name word words detail details information allowed allow possible take make pay paid keep before after during end start bring ask pick put receive provide include apply help');
 const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90, hundred: 100 };
 // a word in the question also finds these, for a little less
 const ALIKE = [
-  'rent lease tenancy', 'end terminate termination cancel cancellation quit resign leave', 'salary pay wage remuneration compensation earnings', 'holiday vacation leave', 'sick ill illness sickness', 'pet animal dog cat', 'car vehicle',
+  'rent lease tenancy', 'end terminate termination cancel cancellation', 'salary pay wage remuneration compensation earnings', 'holiday vacation leave', 'sick ill illness sickness', 'pet animal dog cat', 'car vehicle',
   'doctor physician gp', 'price cost fee charge expense', 'phone telephone mobile call', 'start begin commence commencement', 'buy purchase', 'child kid', 'boss manager supervisor employer', 'landlord lessor owner', 'tenant lessee renter',
   'fix repair maintenance mend', 'warranty guarantee', 'baby maternity paternity parental', 'late overdue delay', 'fine penalty charge', 'job employment work position', 'home house flat apartment premises', 'rubbish trash garbage bin waste refuse',
-  'send return post ship', 'refund reimburse repay return', 'refundable returned', 'deadline due', 'email e-mail mail', 'quit resign notice', 'fire dismiss dismissal terminate', 'sublet sublease', 'heating boiler radiator', 'break pause rest', 'party guest visitor', 'insurance insured cover coverage',
+  'send return post ship', 'refund reimburse repay return', 'refundable returned', 'deadline due', 'email e-mail mail', 'quit resign resignation notice terminate', 'fire dismiss dismissal terminate', 'sublet sublease', 'heating boiler radiator', 'break pause rest', 'party guest visitor', 'insurance insured cover coverage',
   'allowed permitted permission', 'forbidden prohibited', 'password code pin', 'bike bicycle', 'overtime extra', 'raise increase', 'garage parking', 'money sum payment', 'website site online', 'medicine medication drug tablet', 'eat food meal', 'arrive arrival check-in', 'depart departure check-out', 'luggage baggage bag',
 ];
 const ALIKE_ZH = ['押金 保证金 定金', '工资 薪资 薪水 报酬 月薪', '解除 终止 解约 取消 退租', '年假 休假 假期 放假', '宠物 猫 狗 动物', '租金 房租', '费用 价格 收费 价钱', '电话 手机 号码', '开始 起始 生效', '结束 到期 届满', '维修 修理 保修', '辞职 离职', '病假 生病', '邮件 邮箱', '违约金 罚款', '医生 大夫', '房东 出租人', '租客 承租人', '老板 雇主 用人单位', '退款 退还 退回'];
@@ -124,7 +124,7 @@ export function lookFor(question, simple = (t) => t) {
     const w = m[0].replace(/'\p{L}+$/u, '');
     if (STOP.has(w)) continue;
     const s = wordsOf(w)[0];
-    add(s, WEAK.has(w) ? 0.3 : 1, alike(s));
+    add(s, WEAK.has(w) || WEAK.has(s) ? 0.3 : 1, alike(s));
   }
   for (const run of asked.replace(ZH_EMPTY, ' ').match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3]+/g) ?? []) {
     const c = [...run];
@@ -153,7 +153,7 @@ const near = (a, b, most) => {                                              // a
 const SAID_BY = { money: 'cost price fee charge pay salary worth expensive', when: 'date deadline due', reach: 'phone telephone number email address contact call reach', count: 'number' };
 for (const k of Object.keys(SAID_BY)) SAID_BY[k] = new Set(SAID_BY[k].split(' ').map(stem));
 
-const ENOUGH = 0.5;                        // the share of the question that has to be there
+const ENOUGH = 0.52;                       // the share of the question that has to be there
 const MOST = 3;                            // places shown
 
 /** The best places for a question: [{ id, name, page, at, key, text, score }], the best first; [] when it is not there.
@@ -164,8 +164,10 @@ export function find(papers, question, { simple, other = [] } = {}) {
   const total = papers.reduce((n, p) => n + p.all.length, 0) || 1;
   const spread = (w) => papers.reduce((n, p) => n + (p.where.get(w)?.length ?? 0), 0);
   const extra = [...new Set(other.flatMap((o) => wordsOf(simple ? simple(o) : o)))].filter((w) => !STOP.has(w));
+  const rarity = (df) => Math.log(1 + total / Math.max(1, df)) / Math.log(1 + total), helps = new Map(extra.filter(spread).map((w) => [w, rarity(spread(w))]));
   // each word of the question: the words it finds, and how much each is worth
-  const wanted = terms.map((t) => {
+  const beside = (a, b) => papers.some((p) => p.where.has(a) && p.where.has(b) && p.where.get(a).some((n) => p.all[n].words.includes(` ${a} ${b} `)));
+  const wanted = terms.map((t, i) => {
     const forms = new Map([[t.word, 1]]);
     for (const w of t.also) if (spread(w)) forms.set(w, 0.7);
     let df = spread(t.word);
@@ -173,12 +175,13 @@ export function find(papers, question, { simple, other = [] } = {}) {
       for (const p of papers) for (const w of p.where.keys()) {
         if (w[0] !== t.word[0] || HAN.test(w)) continue;
         if ((w.length > t.word.length && w.startsWith(t.word)) || (w.length >= 5 && t.word.startsWith(w) && t.word.length - w.length <= 3)) forms.set(w, 0.85);
-        else if (t.word.length >= 6 && near(t.word, w, t.word.length >= 9 ? 2 : 1)) forms.set(w, 0.75);
+        // a short one only beside a word that is right: "novice period" is "notice period" misheard
+        else if ((t.word.length >= 6 || (w.length === t.word.length && [[w, terms[i + 1]?.word], [terms[i - 1]?.word, w]].some(([a, b]) => a && b && beside(a, b)))) && near(t.word, w, t.word.length >= 9 ? 2 : 1)) forms.set(w, 0.75);
       }
     }
     if (forms.size > 1) df = Math.max(df, ...[...forms.keys()].map(spread));
     if (!df && extra.length) { for (const w of extra) if (spread(w)) forms.set(w, 0.6); df = Math.max(0, ...[...forms.keys()].map(spread)); }
-    const rare = Math.log(1 + total / Math.max(1, df)) / Math.log(1 + total);
+    const rare = rarity(df);
     return { forms, df, weight: t.weight * Math.max(0.25, rare), word: t.word };
   });
   // a pair of Chinese characters that is nowhere, beside one that is, is most likely not a word of its own
@@ -202,30 +205,47 @@ export function find(papers, question, { simple, other = [] } = {}) {
       let has = 0, itself = 0, pairs = 0;
       wanted.forEach((w, i) => {
         const mine = Math.max(own?.[i] ?? 0, own && fits.some((k) => SAID_BY[k]?.has(w.word)) ? 0.7 : 0);
-        if (i && mine && own?.[i - 1] && w.forms.size && s.words.includes(` ${wanted[i - 1].word} ${w.word} `)) pairs++;
+        if (i && mine && own?.[i - 1] && [...wanted[i - 1].forms.keys()].some((a) => [...w.forms.keys()].some((b) => s.words.includes(` ${a} ${b} `)))) pairs++;
         itself += mine * w.weight;
         has += Math.max(mine, (head?.[i] ?? 0) * 0.8, inName[i] * 0.6, ...beside.map(([h, worth]) => (h?.[i] ?? 0) * worth)) * w.weight;
       });
       const share = has / sum, inside = itself / sum;
-      if (share < (extra.length ? ENOUGH * 0.8 : ENOUGH) || (inside < 0.12 && !(head && share >= 0.6))) continue;
-      found.push({ p, n, score: share + inside * 0.35 + (fits.length ? 0.35 : 0) + Math.min(pairs, 2) * 0.12 - (s.heading ? 0.6 : 0) - (s.text.length < 12 ? 0.2 : 0) - Math.max(0, s.text.length - 500) / 5000 });
+      if (share < (extra.length ? ENOUGH * 0.8 : fits.length ? ENOUGH - 0.06 : ENOUGH) || (inside < 0.12 && !(head && share >= 0.6))) continue;
+      // the words stand only in the heading: which of the sentences under it matters is not known, so the section is the answer
+      let more = 0;                                                       // of the words the model suggested, a sentence with several is the better place
+      for (const [w, rare] of helps) if (s.words.includes(` ${w} `)) more += rare * 0.2;
+      const whole = s.heading || (!itself && !fits.length && head);
+      found.push({ p, n: whole && !s.heading ? s.head : n, score: share + inside * 0.35 + (fits.length ? 0.35 : 0) + Math.min(pairs, 2) * 0.12 + more - (s.heading ? 0.6 : 0) - (s.text.length < 12 ? 0.2 : 0) - Math.max(0, s.text.length - 500) / 5000 });
     }
   }
   found.sort((a, b) => b.score - a.score || a.n - b.n);
-  const out = [];
+  const out = [], held = [];                                              // held: what the places so far have shown, copies of it too
   for (const f of found) {
     if (out.length >= MOST || f.score < found[0].score * 0.68) break;
-    const place = around(f.p, f.n);
-    if (out.some((o) => o.id === f.p.id && f.n >= o.from && f.n <= o.to)) continue;                 // the place shown already holds it
-    if (out.some((o) => o.key === f.p.all[f.n].text)) continue;                                       // the same sentence in another copy of the paper
-    out.push({ id: f.p.id, name: f.p.name, page: f.p.all[f.n].page, at: f.n, key: f.p.all[f.n].text, score: f.score, ...place });
+    const place = around(f.p, f.n), key = keyOf(f.p, f.n);
+    if (held.some((o) => o.id === f.p.id && f.n >= o.from && f.n <= o.to)) continue;                 // the place shown already holds it
+    held.push({ id: f.p.id, from: place.from, to: place.to });
+    if (out.some((o) => o.key === key)) continue;                                                     // the same sentence in another copy of the paper
+    out.push({ id: f.p.id, name: f.p.name, page: f.p.all[f.n].page, at: f.n, key, score: f.score, ...place });
   }
   return out;
 }
 
+/** Sentences from .. to of a paper as they stand there. */
+const written = (p, from, to) => {
+  let text = '';
+  for (let k = from; k <= to; k++) text += (k === from ? '' : p.all[k].para === p.all[k - 1].para ? (HAN.test(p.all[k - 1].text.at(-2) ?? '') ? '' : ' ') : '\n') + p.all[k].text;
+  return text;
+};
+/** The last sentence under a heading, as far as `most` characters go. */
+const under = (p, n, most) => { let to = n; while (p.all[to + 1] && p.all[to + 1].head === n && (to === n || written(p, n, to + 1).length <= most)) to++; return to; };
+/** What is shown first of a place: the sentence; of a heading, what stands under it too. */
+export const keyOf = (p, n) => (p.all[n].heading ? written(p, n, under(p, n, 330)) : p.all[n].text);
+
 const ROOM = 700;                          // characters of a paper shown around a sentence
 /** The sentence with what stands around it: its heading and paragraph, and short ones beside it. { text, from, to } */
 export function around(p, n) {
+  if (p.all[n].heading) { const to = under(p, n, ROOM); return { text: written(p, n, to), from: n, to }; }
   const s = p.all[n], size = (a, b) => p.all.slice(a, b + 1).reduce((k, x) => k + x.text.length + 1, 0);
   let from = n, to = n;
   const sameHead = (k) => p.all[k] && !p.all[k].heading && p.all[k].head === s.head;
@@ -240,7 +260,5 @@ export function around(p, n) {
     if (sameHead(to + 1) && size(from, to + 1) <= 420) { to++; moved = true; }
     if (sameHead(from - 1) && size(from - 1, to) <= 420) { from--; moved = true; }
   }
-  let text = s.head >= 0 && s.head < from ? `${p.all[s.head].text}\n` : '';
-  for (let k = from; k <= to; k++) text += (k === from ? '' : p.all[k].para === p.all[k - 1].para ? (HAN.test(p.all[k - 1].text.at(-2) ?? '') ? '' : ' ') : '\n') + p.all[k].text;
-  return { text, from, to };
+  return { text: (s.head >= 0 && s.head < from ? `${p.all[s.head].text}\n` : '') + written(p, from, to), from, to };
 }

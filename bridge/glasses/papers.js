@@ -21,7 +21,7 @@ export default {
   kind: 'papers',
   create({ open, redraw, post }) {
     let got = null;                        // { lang, question, places, loose, plain, lines: Map, at }
-    const t = () => inLanguage(WORDS, got.lang);
+    const t = () => inLanguage(WORDS, got.lang), said = (line, mark) => `${t().ai}${line}${mark ? ` ${mark}` : ''}`;
     /** The model's line under the sentence of this place: [] when there is none. */
     const plainOf = (i) => {
       const line = got.lines.get(i);
@@ -34,7 +34,7 @@ export default {
       mine.asked.add(i);
       const done = (line) => { mine.lines.set(i, line); if (got === mine) { got.at = Math.min(got.at, screens().length - 1); redraw(); } };
       post('papers-plain', { question: got.question, id, at })
-        .then((r) => done(r.unsure ? t().unsure : r.plain ? `${t().ai}${r.plain}${r.mark ? ` ${r.mark}` : ''}` : ''))
+        .then((r) => done(r.unsure ? t().unsure : r.plain ? said(r.plain, r.mark) : ''))
         .catch(() => done(''));            // no model, no connection: the paper's own words are there already
     };
     /** Every screen, in the order of the swipes: { place, lines }. */
@@ -50,6 +50,7 @@ export default {
     return {
       take(tool) {
         got = { lang: tool.lang, question: tool.question, places: tool.places, loose: tool.loose, plain: tool.plain, lines: new Map(), asked: new Set(), at: 0 };
+        tool.places.forEach((p, i) => { if (p.line) { got.lines.set(i, said(p.line, p.mark)); got.asked.add(i); } });
         return open();
       },
       screen() {

@@ -11,7 +11,9 @@ export default {
     + 'They show the sentence that answers it, word for word, with the name of the paper.',
   mount(box, { get, post, say, shown }) {
     let list = [], asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
-    const status = el('p', { className: 'note', role: 'status' }), note = (text, kind = '') => { status.textContent = text; status.className = `note ${kind}`; };
+    const status = el('p', { className: 'note', role: 'status' }), line = (text, kind) => el('div', { textContent: text, className: `note ${kind}` });
+    status.className = '';
+    const note = (text, kind = '') => { status.replaceChildren(line(text, kind)); };
 
     // ---- adding files ----
     const input = el('input', { type: 'file', multiple: true, accept: TYPES, className: 'sr-only', tabIndex: -1 });
@@ -30,12 +32,12 @@ export default {
         note(`Reading ${file.name}${files.length > 1 ? ` (${i + 1} of ${files.length})` : ''}...`, 'busy');
         try {
           if (file.size > most) throw new Error(`It is bigger than ${Math.round(most / 1024 / 1024)} MB. Add the part you need as a file of its own.`);
-          good.push(told(await send(file)));
+          good.push(told(await send(file), file.name));
         } catch (e) { bad.push(`${file.name}: ${e.message}`); }
         await load();
       }
       setBusy(false); input.value = '';
-      note([...good, ...bad].join('\n'), bad.length ? 'bad' : 'good');
+      status.replaceChildren(...good.map((g) => line(g, 'good')), ...bad.map((b) => line(b, 'bad')));
     }
     /** The file as it is: too big for a JSON text. The address holds the bridge key, as every address of this page. */
     async function send(file) {
@@ -48,7 +50,7 @@ export default {
       if (!r.ok || got.error) throw new Error(got.error || `Something went wrong (code ${r.status}).`);
       return got;
     }
-    const told = ({ paper, already, renamed }) => (already ? `“${paper.name}” has the same text and is here already.`
+    const told = ({ paper, already, renamed }, from) => (already ? `${from && from !== paper.name ? `${from}: the same text is here already, as “${paper.name}”.` : `“${paper.name}” is here already.`}`
       : `“${paper.name}” is added.${renamed ? ' Another paper had that name, so it got a number. If this one replaces it, delete the old one.' : ''}${paper.note ? ` ${paper.note}` : ''}`);
     pick.onclick = () => input.click();
     input.onchange = () => add([...input.files]);
@@ -91,7 +93,7 @@ export default {
         if (r.places.length && plain) {
           const line = el('p', { className: 'note', textContent: 'The AI is writing a line in plain words...' });
           answer.firstElementChild.after(line);
-          const said = await post('papers-plain', { question: r.question, id: r.places[0].id, at: r.places[0].at }).catch(() => ({}));
+          const said = r.places[0].line ? { plain: r.places[0].line, mark: r.places[0].mark } : await post('papers-plain', { question: r.question, id: r.places[0].id, at: r.places[0].at }).catch(() => ({}));
           if (mine !== turn) return;
           if (said.plain) line.textContent = `In plain words, by the AI: ${said.plain}${said.mark ? ` ${said.mark}` : ''}`;
           else if (said.unsure) line.textContent = 'The AI thinks this may not answer the question.';
@@ -101,7 +103,7 @@ export default {
       finally { if (mine === turn) ask.disabled = false; }
     }
     const place = (p) => {
-      const at = p.text.replace(/\n/g, ' ').indexOf(p.key), text = el('p', {}), quote = el('blockquote', {}, text, el('p', { className: 'help', textContent: `${p.name}${p.page ? `, page ${p.page}` : ''}` }));
+      const at = p.text.indexOf(p.key), text = el('p', {}), quote = el('blockquote', {}, text, el('p', { className: 'help', textContent: `${p.name}${p.page ? `, page ${p.page}` : ''}` }));
       quote.style.cssText = 'margin:12px 0 0;padding:2px 0 2px 14px;border-left:3px solid var(--go)';
       text.style.cssText = 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere';
       if (at < 0) text.append(el('b', { textContent: p.key }));
@@ -172,7 +174,6 @@ export default {
       try { const r = await get('papers'); list = r.papers; plain = r.plain; most = r.most; draw(); } catch (e) { note(e.message, 'bad'); }
     }
 
-    status.style.whiteSpace = 'pre-line';
     box.append(drop, form, status, tryBox, here,
       el('p', { className: 'help', textContent: 'Only the text is kept, in CanUEven’s folder on this computer, until you delete it here. Your papers are never sent to a cloud service. What the glasses show travels to your phone like any other answer.' }));
     box.lastChild.style.marginTop = '18px';
