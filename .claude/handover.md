@@ -7,8 +7,8 @@ Changed since, on 2026-12-18, because the owner asked for it in a session: GitHu
 runs the checks for every pull request and every push to the default branch, on Linux,
 Windows and macOS (`.github/workflows/checks.yml`; row 8 and gap 3 below). It runs
 `npm ci` and `npm test`, not a `check.sh`, which still does not exist. The checks are
-442 now and take about a minute, not 192 in 8 seconds. Pull request 1 is merged, and the
-owner set a review routine with Codex, which is in `CLAUDE.md`. Under it Claude Code
+442 now and take about a minute, not 192 in 8 seconds. Pull requests 1 and 2 are
+merged. The routine is in `CLAUDE.md`: Claude Code builds and checks its own work, and
 pushes to the development branch; everything else under "Leave to the owner" below
 stays with the owner. Still open: the check script, the Stop hook, the deny rules,
 CODEOWNERS, `REVIEW.md`, and rules on the default branch, which are the owner's to set.
