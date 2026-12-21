@@ -23,6 +23,12 @@ The lines of `checks.yml` are written down in `bridge/test/start-files.test.mjs`
 check compares the two: change both in the same commit. The same check keeps
 `checks.yml` the only file of its kind in `.github/workflows`.
 
+One of the runs on Windows and one on a Mac then use the start file for real: a first start
+without Node.js, a second one, and an update (`bridge/test/real-start.mjs`). They download
+Node.js, the parts and the speech model, so they are not part of `npm test`; run the
+program by hand (`cd bridge && node test/real-start.mjs`, half a minute on Linux) after
+a change to the start files, `app/launch.mjs`, `start.mjs` or `update.mjs`.
+
 ## Rules, and why
 
 - **A push to the default branch is a release.** The updater inside the app installs

@@ -676,12 +676,14 @@ function windowNow() {
  *  the new one does not wait for it: switching Work IQ off stays a matter of a moment. */
 const oneSave = oneAtATime();
 let newestSave = null;                                                    // calls off the save that came in last, when the next one comes
+let savesUnderWay = 0;                                                    // for a Settings screen whose save was overtaken: it shows the settings once this is 0
 const OVERTAKEN = 'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.';
 function applySettings(input) {
   const mine = new AbortController();
   newestSave?.abort();
   newestSave = mine;
-  return oneSave(() => applySettingsNow(input, mine.signal));
+  savesUnderWay += 1;
+  return oneSave(() => applySettingsNow(input, mine.signal)).finally(() => { savesUnderWay -= 1; });
 }
 async function applySettingsNow(input, overtaken) {
   const tooLate = () => Object.assign(new Error(OVERTAKEN), { status: 409 });
@@ -741,7 +743,11 @@ async function applySettingsNow(input, overtaken) {
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
-const settingsNow = async () => ({ ...settingsView(env), window: windowNow(), models: await cfg.provider.list() });
+const settingsNow = async () => {
+  let models, asked;
+  do { asked = cfg; models = await asked.provider.list(); } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
+  return { ...settingsView(env), window: windowNow(), models, saving: savesUnderWay > 0 };
+};
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
  *  picked from a list. Nothing is saved, no question is sent, and the key is not logged. */

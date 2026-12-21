@@ -7,6 +7,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
@@ -502,6 +503,56 @@ async function everywhere(b, { on, server = 'workiq' }, what) {
   }
 }
 
+test('Settings, two saves at once: the window whose change was not saved shows the settings by itself, once the other save is done', async () => {
+  const panel = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8');
+  const part = panel.slice(panel.indexOf('/** Another window saved while'), panel.indexOf("form.addEventListener('input'"));
+  assert.match(panel.slice(panel.indexOf("form.addEventListener('submit'")), /err\.status === 409\) \{[^}]*showOtherSave\(sent\)/, 'a save that was overtaken leads here');
+  const screen = (answers, typing = () => {}) => {
+    const page = vm.createContext({ dirty: true, edits: 1, settings: { language: 'en' }, waysKey: 'x', said: [], drawn: [], asked: 0 });
+    Object.assign(page, {
+      note: (id, text, kind) => page.said.push([text, kind]), drawSettings: () => page.drawn.push(page.settings.language),
+      call: async () => { page.asked += 1; return answers.shift(); }, sleep: async () => typing(page),
+      refreshHealth() {}, refreshPc() {}, refreshLm() {},
+    });
+    return page;
+  };
+  const waits = screen([{ language: 'en', saving: true }, { language: 'en', saving: true }, { language: 'zh', saving: false }]);
+  await vm.runInContext(`${part}; showOtherSave(1)`, waits);
+  assert.deepEqual([waits.asked, waits.drawn], [3, ['zh']], 'it waits for the other save, then shows what was saved, once');
+  assert.match(waits.said[0][0], /this change was not saved/);
+  assert.match(waits.said.at(-1)[0], /this change was not saved.*now shows the settings as they are/);
+  assert.equal(waits.said.at(-1)[1], 'bad');
+
+  const typed = screen([{ language: 'en', saving: true }, { language: 'zh', saving: false }], (page) => { page.dirty = true; page.edits += 1; });
+  await vm.runInContext(`${part}; showOtherSave(1)`, typed);
+  assert.deepEqual(typed.drawn, [], 'what the person types while it waits is not wiped');
+  assert.match(typed.said.at(-1)[0], /was not saved.*still on the page/, 'and the page says that it is not saved');
+
+  // Pressing Save, and changing something more while the save is still being checked
+  const submit = panel.slice(panel.indexOf("form.addEventListener('submit'"), panel.indexOf('// ---- Settings: updates'));
+  const press = async (outcome, typeMore) => {
+    const page = screen([{ language: 'zh', saving: false }]), fields = {};
+    let pressed;
+    Object.assign(page, {
+      form: { addEventListener: (kind, f) => { pressed = f; }, elements: {} }, $: (id) => (fields[id] ??= { value: '', checked: false }),
+      chosen: () => 'lmstudio', SERVICES: {}, thinkOwn: false, windowSaved: '', drawWindow() {},
+      post: async () => { if (typeMore) { page.dirty = true; page.edits += 1; } return outcome(); },
+    });
+    vm.runInContext(`${part}; ${submit}`, page);
+    await pressed({ preventDefault() {} });
+    assert.equal(fields.save.disabled, false, 'Save can be pressed again');
+    return page;
+  };
+  const overtaken = () => { throw Object.assign(new Error('not saved'), { status: 409 }); }, accepted = () => ({ language: 'zh' });
+  assert.deepEqual((await press(overtaken, false)).drawn, ['zh'], 'overtaken, nothing more changed: the settings are shown');
+  assert.deepEqual((await press(accepted, false)).drawn, ['zh'], 'saved, nothing more changed: the settings are shown');
+  for (const [outcome, says] of [[overtaken, /was not saved.*still on the page/], [accepted, /^Saved\. .*not saved yet: save again/]]) {
+    const page = await press(outcome, true);
+    assert.deepEqual([page.drawn, page.dirty], [[], true], 'what was changed after pressing Save stays on the page');
+    assert.match(page.said.at(-1)[0], says);
+  }
+});
+
 for (const form of ['part', 'whole']) {
   test(`Settings, two saves at once (${form === 'part' ? 'each sends only what changes' : 'each sends the whole form, as the screen does'}): the later one counts everywhere, and the earlier one is told it was not saved`, async () => {
     reset();
@@ -530,6 +581,7 @@ for (const form of ['part', 'whole']) {
     try {
       const earlier = save(otherServer('workiq2'));
       await until('the earlier save waiting for LM Studio', () => lm.held === 1);
+      assert.equal((await request(b.port, 'GET', 'settings')).json.saving, true, 'the settings say that a save is under way');
       const later = await settled(save(off()));
       assert.ok(later, 'the later save is not kept waiting by the earlier one');
       assert.equal(later.status, 200);
@@ -541,6 +593,7 @@ for (const form of ['part', 'whole']) {
       await until('the check given up', () => lm.dropped === 1);
     } finally { release(); }
     await sleep(300);                                                       // anything the earlier save might still do
+    assert.equal((await request(b.port, 'GET', 'settings')).json.saving, false, 'and that none is any more, also after one that was not saved');
     await everywhere(b, { on: false }, 'an earlier save waiting, switched off meanwhile');   // "workiq": the earlier one's server name was not saved either
 
     // an earlier save waits; a later one needs a check of its own and gets it

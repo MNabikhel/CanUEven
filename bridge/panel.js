@@ -8,7 +8,7 @@ async function call(route, init = {}) {
   let r;
   try { r = await fetch(route, init); } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok || body.error) throw new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`);
+  if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
   return body;
 }
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
@@ -612,6 +612,7 @@ const SERVICES = {
 const form = $('form');
 const chosen = () => form.elements.provider.value;
 let dirty = false;
+let edits = 0;                                                 // counts every change made to the form, so that a save can tell whether more came after it
 
 // A cloud service: first the key, then a model from the list of the ones that key can use.
 const OTHER = '(another)';
@@ -778,7 +779,30 @@ async function loadSettings() {
   drawSettings();
 }
 
-form.addEventListener('input', () => { dirty = true; note('saved', ''); });
+/** Another window saved while this one's change was still being checked, so this change was not
+ *  saved. The other save can still be under way: wait for it, then show the settings as they
+ *  are. Whatever was changed here after Save was pressed ("sent" is the count at that moment)
+ *  is kept, and the page says so. */
+async function showOtherSave(sent) {
+  const keep = () => note('saved', 'Another window saved the settings, so this page was not saved. What you changed here is still on the page: look it over, then save again. To see the settings as they are, reload the page.', 'bad');
+  if (edits !== sent) { keep(); return; }
+  dirty = false;
+  note('saved', 'Another window is saving the settings, so this change was not saved. The settings will be shown here as soon as that is done...', 'busy');
+  for (;;) {
+    let fresh;
+    try { fresh = await call('settings'); } catch (e) { if (edits === sent) note('saved', e.message, 'bad'); else keep(); return; }
+    if (edits !== sent) { keep(); return; }
+    if (!fresh.saving) { settings = fresh; break; }
+    await sleep(1000);
+    if (edits !== sent) { keep(); return; }
+  }
+  drawSettings();
+  note('saved', 'The settings were saved from another window, so this change was not saved. This page now shows the settings as they are. If something is still missing, change it and save again.', 'bad');
+  waysKey = '';
+  await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
+}
+
+form.addEventListener('input', () => { dirty = true; edits += 1; note('saved', ''); });
 $('key-check').addEventListener('click', checkKey);
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
 $('api-key').addEventListener('input', () => {                           // another key may see other models
@@ -810,6 +834,7 @@ form.addEventListener('submit', async (e) => {
           ...($('workiq').checked ? { workIqVia: form.elements.workiqVia.value, workIqServer: $('workiq-server').value.trim() || 'workiq' } : {}) }),
   };
   const viaProgram = data.workIq && data.workIqVia === 'program';
+  const sent = edits;
   $('save').disabled = true;
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
@@ -821,11 +846,19 @@ form.addEventListener('submit', async (e) => {
         ? `Saved, but the window cannot be fetched yet: ${settings.window.problem}. Until then CanUEven opens in the web browser.`
         : `Saved. It opens in its own window from the next start: close CanUEven, then start it again.${settings.window.here ? '' : ' The first time, the window is downloaded.'}`
       : 'Saved. It opens in the web browser from the next start.';
-    drawSettings();
-    note('saved', 'Saved. In use from the next question.', 'good');
+    if (edits === sent) {
+      drawSettings();
+      note('saved', 'Saved. In use from the next question.', 'good');
+    } else {                                                   // more was changed while this was being checked: it stays, unsaved
+      drawWindow();
+      note('saved', 'Saved. What you changed on this page after that is not saved yet: save again to keep it.', 'good');
+    }
     waysKey = '';
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
-  } catch (err) { note('saved', err.message, 'bad'); }
+  } catch (err) {
+    if (err.status === 409) { $('save').disabled = false; await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
+    note('saved', err.message, 'bad');
+  }
   $('save').disabled = false;
 });
 

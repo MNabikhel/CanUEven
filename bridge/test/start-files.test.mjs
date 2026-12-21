@@ -128,9 +128,9 @@ const CHECKS_FILE = [
   "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)' }",
   "          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)' }",
   "          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version' }",
-  "          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)' }",
+  "          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }",
   "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version' }",
-  "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)' }",
+  "          - { system: macOS,   machine: macos-latest,   node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }",
   "          - { system: macOS,   machine: macos-latest,   node: 'lts/*',   called: 'newest long-term version' }",
   '    steps:',
   '      - name: Get the code',
@@ -151,6 +151,10 @@ const CHECKS_FILE = [
   '      - name: Run the checks (npm test)',
   '        working-directory: bridge',
   '        run: npm test',
+  '      - name: Start it, start it again, update it (Windows and macOS)',
+  '        if: ${{ matrix.start }}',
+  '        working-directory: bridge',
+  '        run: node test/real-start.mjs',
   '  all:',
   '    name: All checks passed',
   '    if: ${{ always() }}',
@@ -218,7 +222,7 @@ test('The checks on GitHub can only read the repository, are handed none of the 
   assert.equal(lines.filter((l) => /permissions/i.test(l)).length, 1, 'no run gives itself other permissions');
   assert.doesNotMatch(text, /secret|token/i, 'no secret and no sign-in is named');
   // What GitHub fills in, also on a comment line inside a script: only these.
-  const filledIn = ['github.event.pull_request.number || github.run_id', 'matrix.system', 'matrix.called', 'matrix.machine', 'matrix.node', 'always()', 'needs.checks.result'];
+  const filledIn = ['github.event.pull_request.number || github.run_id', 'matrix.system', 'matrix.called', 'matrix.machine', 'matrix.node', 'always()', 'needs.checks.result', 'matrix.start'];
   for (const [, asked] of raw.matchAll(/\$\{\{([^]*?)\}\}/g)) assert.ok(filledIn.includes(asked.trim()), `"\${{ ${asked.trim()} }}" is not among the values this file may ask GitHub for`);
   assert.ok(lines.some((l) => l.trim() === 'persist-credentials: false'), 'the pass GitHub lends the run is not left in the folder');
 
@@ -234,13 +238,14 @@ test('The checks on GitHub can only read the repository, are handed none of the 
   for (const step of borrowed) assert.match(step, /^\s+uses: actions\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, `"${step.trim()}" must be one of GitHub's own steps, named by its full commit id, with the version beside it`);
   assert.doesNotMatch(text, /^\s+(container|services):|docker:/m, 'and no other program is fetched to run the checks in');
 
-  assert.deepEqual(lines.filter((l) => /\brun:/.test(l)).map((l) => l.trim()), ['run: npm ci', 'run: npm test', 'run: |'],
-    'the commands are "npm ci", "npm test" and the few lines that say whether every run passed');
+  assert.deepEqual(lines.filter((l) => /\brun:/.test(l)).map((l) => l.trim()), ['run: npm ci', 'run: npm test', 'run: node test/real-start.mjs', 'run: |'],
+    'the commands are "npm ci", "npm test", the program that uses the start file, and the few lines that say whether every run passed');
   assert.doesNotMatch(text, /continue-on-error|\bshell:|\bdefaults:/, 'a step that fails is not passed over, and every command runs in the shell GitHub gives it');
-  assert.deepEqual(lines.filter((l) => /\bif:/.test(l)), ['    if: ${{ always() }}'], 'no step is left out on a condition; only the job that sums up has one, and it always runs');
+  assert.deepEqual(lines.filter((l) => /\bif:/.test(l)), ['        if: ${{ matrix.start }}', '    if: ${{ always() }}'], 'only two things have a condition: the start file step, and the job that sums up, which always runs');
   const summing = under('        run: |').map((l) => l.trim());
   for (const line of summing) assert.match(line, /^(if \[ "\$RESULT" != "success" \]; then|echo "[^"$`]*"|exit 1|fi)$/, `the lines that sum up only compare, say and stop: "${line}"`);
-  assert.ok(summing.indexOf('exit 1') > summing.indexOf('if [ "$RESULT" != "success" ]; then') && summing.indexOf('if [ "$RESULT" != "success" ]; then') >= 0, 'and they stop with an error unless every run passed');
+  assert.deepEqual([summing[0], summing[2], summing[3]], ['if [ "$RESULT" != "success" ]; then', 'exit 1', 'fi'], 'and they stop with an error unless every run passed');
+  assert.ok(lines.includes('    needs: checks'), 'and every run is waited for');
 
   const fetched = read('mac-start.command').match(/^NODE_VERSION=v(\d+\.\d+\.\d+)$/m)[1];
   const oldest = `${JSON.parse(read('bridge/package.json')).engines.node.match(/^>=(\d+\.\d+)$/)[1]}.0`;
@@ -249,6 +254,7 @@ test('The checks on GitHub can only read the repository, are handed none of the 
     assert.ok(tries(machine, fetched), `${machine} must try Node.js ${fetched}, which the start files fetch`);
     assert.ok(tries(machine, 'lts/*'), `${machine} must try the newest long-term Node.js, which README.md tells people to install`);
   }
+  for (const machine of ['windows-latest', 'macos-latest']) assert.ok(lines.some((l) => l.includes(`machine: ${machine},`) && l.endsWith(', start: true }')), `the start file is used on ${machine}`);
   assert.ok(tries('ubuntu-latest', oldest), `Node.js ${oldest}, the oldest that bridge/package.json accepts, must be tried`);
 });
 
