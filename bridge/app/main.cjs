@@ -5,7 +5,7 @@
 // the window stops the bridge. The window can only show this bridge: any other link opens
 // in the normal web browser, and the page gets no access to this computer beyond what
 // the bridge offers it.
-const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session, shell, utilityProcess } = require('electron');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 
@@ -85,7 +85,7 @@ function openOutside(url) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1080, height: 780, minWidth: 640, minHeight: 520, show: false, title: NAME, backgroundColor: '#eef2f0',
+    width: 1080, height: 780, minWidth: 640, minHeight: 520, show: false, title: NAME, backgroundColor: nativeTheme?.shouldUseDarkColors ? '#15191c' : '#e9ecee',
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
