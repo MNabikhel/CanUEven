@@ -219,15 +219,15 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, encrypted = false, cancel = null } = {}) {
+function featureContext({ text = '', typed = true, encrypted = false, cancel = null, zone = '' } = {}) {
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, encrypted, cancel, cfg: now,
+    text, zh, typed, encrypted, cancel, zone, cfg: now,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
     talk: () => history.map((m) => ({ ...m })),
-    keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
+    keepInTalk(q, a) { if (Date.now() - lastUsed > now.forgetAfterMs) history = []; history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
     folder: paths.kept,
     write: ({ system, want, enough = () => false, most = 2000, history: before = [] }) => inTurn(async () => {
       if (cancel?.aborted) throw new Error('The question was cancelled.');
@@ -1072,7 +1072,7 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, cancel: gone.signal });
+    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, cancel: gone.signal, zone: query.get('zone') ?? '' });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).catch(fromQuestion);

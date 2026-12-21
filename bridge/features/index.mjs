@@ -14,6 +14,7 @@
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
+//   zone              the time zone the phone says it is in ("Europe/Berlin"), or ''. Not checked
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
@@ -25,9 +26,11 @@
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import basics from './basics.mjs';
+import sure from './sure.mjs';
 
 export const FEATURES = [
   basics,
+  sure,
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */
