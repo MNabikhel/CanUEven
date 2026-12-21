@@ -144,9 +144,10 @@ test('glasses: a ringing timer is not covered; the picture shows once it is stop
   await g.send(); assert.match(g.screen, /Time's up/); g.tools.tap(); g.tools.tick(); assert.match(g.screen, /Got it/);
 });
 test('glasses: the look whether a picture is still held does not call off a new one on its way', async () => {
-  const slow = later(); let n = 0;
-  const g = setUp({ answers: { get photo() { return { id: 0 }; } }, shrink: async () => { if (n++) await slow.p; return 'data:image/jpeg;base64,/9j/A'; } });
-  g.tools.take({ kind: 'photo', do: 'send', file: {} }); await settled(); g.tools.take({ kind: 'photo', do: 'send', file: {} }); await settled();
+  const slow = later(), answers = { photo: { id: 7 } }; let n = 0;
+  const g = setUp({ answers, shrink: async () => { if (n++) await slow.p; return 'data:image/jpeg;base64,/9j/A'; } });
+  g.tools.take({ kind: 'photo', do: 'send', file: {} }); await settled(); answers.photo = { id: 0 };   // the computer has forgotten the first one
+  g.tools.take({ kind: 'photo', do: 'send', file: {} }); await settled();
   g.t += 31_000; g.tools.tick(); await settled(); assert.match(g.phone.at(-1).note, /Sending/); assert.match(g.screen, /Sending/); slow.go();
 });
 test('glasses: a page that is opened again says that a picture is in use, with the button to forget it', async () => {
