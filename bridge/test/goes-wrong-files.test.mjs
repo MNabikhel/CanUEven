@@ -7,6 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
+import kept from '../features/kept.mjs';
+import { cardStore } from '../features/cards.mjs';
+import { makeStore } from '../connectors/store.mjs';
 
 const folder = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-goes-wrong-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
@@ -25,3 +28,20 @@ for (const [lang, says, after] of [['en', /could not be read.*not deleted/s, /ha
     assert.doesNotMatch(text((await runner.open(id, { lang, ctx })).view), says, 'said once');
   });
 }
+
+test('what a newer CanUEven wrote into a kept file is still there after the next change', async (t) => {
+  const dir = folder(t), read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), write = (f, d) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), JSON.stringify(d)); };
+  write('remembered.json', { version: 9, tags: ['a'], on: true, items: [{ id: 'x', text: 'one', at: 1, colour: 'red' }] });
+  kept.pc['POST kept-switch']({ folder: dir }, { body: { encryptedOnly: true } });
+  assert.deepEqual([read('remembered.json').version, read('remembered.json').tags, read('remembered.json').items[0].colour], [9, ['a'], 'red']);
+
+  write('cards/aaaaaaaaaaaa.json', { version: 9, title: 'Fruit', cards: [{ front: 'apple', back: 'pomme', box: 2, due: '2026-01-01', hint: 'red' }] });
+  const cards = cardStore(dir);
+  cards.mark('aaaaaaaaaaaa', 'apple', true);
+  cards.save({ id: 'aaaaaaaaaaaa', title: 'Fruit', cards: [['apple', 'pomme'], ['pear', 'poire']] });
+  assert.deepEqual([read('cards/aaaaaaaaaaaa.json').version, read('cards/aaaaaaaaaaaa.json').cards[0].hint], [9, 'red']);
+
+  write('connectors.json', { version: 9, groups: ['home'], list: [{ id: 'a', kind: 'new-kind', name: 'A' }] });
+  makeStore(dir).change((d) => { d.cloudOk = 'x'; });
+  assert.deepEqual([read('connectors.json').version, read('connectors.json').groups, read('connectors.json').cloudOk], [9, ['home'], 'x']);
+});
