@@ -66,7 +66,9 @@ rely on most.
 - "No, I said ..." is worked out by code (the words that sound most alike are replaced), not by the
   model. When nothing sounds alike, the model gets both.
 - "Great question!" and "Okay, here is the explanation:" are left out in front of an answer.
-- Help asks "help". What it answers is the lane "touch".
+- Help asks "help"; the lane "touch" answers it, and "new conversation" said out loud too.
+- The one-line tips of "touch" stand on the last page of an answer, only where they fit under it. They
+  are not read out, and go when the answer is changed.
 
 - "Shorter" and the other changes, chosen while the answer is still being written, wait until it is
   there; the bottom line says which one is coming. A tap calls both off.
@@ -84,6 +86,10 @@ answer one that "Shorter" works on, and an answer with `forget: true` makes the 
   thinking and while writing, more, every item of the menu, "No, I meant Australia", "tell me more" and others
   said aloud, silence, a timer and then a question. With a stand-in model that writes a lot: an answer of five
   pages, turning pages while it is still being written, and the thinking shown.
+- **After merging the development branch at 6b24963** (look, touch, photo, kept, sure, interpreter): all checks
+  (676); in the simulator, with the same real model: the first steps, an answer with a tip, more, the menu,
+  Shorter, holding to talk, help, back to the answer, a new conversation. The interpreter, a picture and what is
+  kept were only run by the checks after the merge, not in the simulator.
 - **Chromium:** the page on the phone and "Try it".
 - **Two reviewers who did not write it** (one hunting faults, one wearing the simulator) found about 25 things.
   Fixed, most with a check that failed before the fix, except those below.
@@ -99,7 +105,6 @@ Known, and left as it is:
 - A last page can hold only a few words.
 - Small models repeat themselves, get facts wrong, and write "238, 000".
 - Error messages are in English only.
-- Help gives whatever the model says, until the lane "touch" answers it.
 
 Not tried: real glasses, a real voice, spoken Mandarin with the usual settings, a cloud service, Work IQ in the
 simulator or for real, a lost connection outside the checks, LM Studio itself, Windows and Mac.

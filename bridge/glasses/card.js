@@ -125,24 +125,26 @@ export function splitMark(reply) {
  *    parts             the answer; each "more" adds a part, which starts on a page of its own
  *    fresh             the part that is arriving now        writing   is something on its way
  *    thinking          the newest thinking, if that is shown
+ *    tip               one line for someone new, under a finished answer (touch.js)
  *    mark note at      the Work IQ line; a short remark for the bottom line; the page on the display */
-export const newCard = (q, more = {}) => ({ q, lang: 'en', turn: '', parts: [], fresh: '', thinking: '', mark: '', note: '', at: 0, writing: true, ended: false, ...more });
+export const newCard = (q, more = {}) => ({ q, lang: 'en', turn: '', parts: [], fresh: '', thinking: '', mark: '', note: '', tip: '', at: 0, writing: true, ended: false, ...more });
 export const cardPages = (card) => [...card.parts, card.fresh].filter(Boolean).flatMap(pagesOf);
 
 /** What the phone shows, whole, and what a screen reader finds there. */
 export function cardText(card) {
   const w = wordsFor(card.lang), all = [...card.parts, card.fresh].filter(Boolean).join('\n\n');
   if (!all) return card.thinking ? `Thinking...\n${card.thinking}` : `Q: ${card.q}\n\n${w.thinking}`;
-  return `Q: ${card.q}\n\n${all}${card.mark ? `\n${card.mark}` : ''}`;
+  return `Q: ${card.q}\n\n${all}${card.mark ? `\n${card.mark}` : ''}${card.tip ? `\n\n${card.tip}` : ''}`;
 }
 const spaced = (parts) => { const line = parts.join('   '); return widthOf(line) <= PAGE_WIDTH ? line : oneLine(line); };
 /** What the glasses show: { top, main, bottom }. */
 export function cardScreen(card) {
   const w = wordsFor(card.lang), pages = cardPages(card), last = pages.length - 1, at = Math.max(0, Math.min(card.at, last));
   const does = card.writing ? w.stop : at < last ? (at === 0 ? w.next : '') : card.turn && !card.ended ? w.more : '';
+  const tipped = card.tip && at === last ? `${pages[at]}\n\n${card.tip}` : '';
   return {
     top: oneLine(card.q),
-    main: pages.length ? pages[at] : card.thinking ? `${w.thinking}\n${card.thinking}` : w.thinking,
+    main: tipped && linesOf(tipped).length <= ROOM_LINES ? tipped : pages.length ? pages[at] : card.thinking ? `${w.thinking}\n${card.thinking}` : w.thinking,
     bottom: spaced([last > 0 ? `${at + 1}/${last + 1}` : '', card.mark, at === last || card.writing ? card.note : '', does].filter(Boolean)),
   };
 }

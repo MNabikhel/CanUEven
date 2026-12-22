@@ -221,7 +221,7 @@ test('"No, I said ..." and a question asked in place of a misheard one leave not
 test('once the conversation is forgotten, nothing of the answer goes to the model any more', async () => {
   await fresh();
   const { turn } = await ask('what is the moon'); const before = lm.requests.length;
-  assert.ok((await ask('New conversation.')).forget);
+  assert.equal((await ask('New conversation.')).tool.do, 'new');   // touch.mjs answers this one
   const r = await again('shorter', turn);
   assert.ok(r.gone); assert.match(r.reply, /forgotten/); assert.equal(lm.requests.length, before);
   assert.equal((await post('ask-again?stream=live', { how: 'delete everything', turn })).status, 400);
