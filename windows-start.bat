@@ -7,6 +7,7 @@ rem Names used further down. This PC may have variables of its own with the same
 set "OLD="
 set "NEW="
 set "PROBLEM="
+set "SEEN="
 title CanUEven
 cd /d "%~dp0bridge" 2>nul
 if not exist "app\launch.mjs" goto alone
@@ -38,7 +39,10 @@ set "NODE_DIR=node-%NODE_VERSION%-win-x64"
 set "NODE_SUM=4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "NODE_DIR=node-%NODE_VERSION%-win-arm64"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "NODE_SUM=05f458a6f16a9f035b1ee8e007416892b081fc3e3ce89f8f60feba99a8efae61"
-echo   Node.js:     not on this PC, fetching a private copy into this folder, about 35 MB, one time...
+set "MISSING=not on this PC"
+where node >nul 2>nul && set "SEEN=1"
+if defined SEEN set "MISSING=the one on this PC is too old or incomplete"
+echo   Node.js:     %MISSING%, fetching a private copy into this folder, about 35 MB, one time...
 rem It is put together in a folder of its own, NEW, with the first number that is free. It gets its
 rem name only when it is whole, so a start that breaks off does no harm. One that does not work goes
 rem away first, so that at the end only a second start can have put one there: that one is whole,
@@ -99,7 +103,8 @@ rem Why the download of Node.js failed, from curl's code
 :not_fetched
 echo.
 set "TEXT=Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org. (code %CODE%)"
-if "%CODE%"=="6" set "TEXT=This computer could not find the internet. Connect to Wi-Fi, then double-click this file again."
+if "%CODE%"=="5" set "TEXT=This computer is set to use a proxy that could not be found. On a company computer, ask IT."
+if "%CODE%"=="6" set "TEXT=This computer could not find the internet. Connect to Wi-Fi, then double-click this file again. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT."
 for %%c in (7 18 28 56) do if "%CODE%"=="%%c" set "TEXT=nodejs.org could not be reached, or the download was cut off. Try again. On a company computer, ask IT whether nodejs.org is allowed."
 if "%CODE%"=="22" set "TEXT=The download was refused. On a company computer, ask IT whether nodejs.org is allowed."
 if "%CODE%"=="23" set "TEXT=The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder to Documents, then start it there."
