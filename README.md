@@ -99,8 +99,9 @@ phone, ask IT before installing a VPN.
 - **By default the model is on your computer,** and your voice is turned into text there. A cloud model,
   a connected service and Work IQ are off until you set them up.
 - **With ChatGPT or Claude, your questions go to that company** over the internet.
-- **Questions and answers are not logged or saved.** What you ask CanUEven to keep, your papers, your
-  apps and your keys are files in its folder, not encrypted.
+- **Questions and answers are not logged or saved.** What you ask CanUEven or an app to keep, your
+  papers, your apps and your keys are files in its folder, not encrypted. Some apps note what you say
+  without being opened, such as "I just watered the plants"; swipe up takes it back.
 - **The phone needs the secret in the code** on your screen. Whoever has it can ask your computer
   questions.
 - **LM Studio keeps its own logs,** with your questions, on your computer.
