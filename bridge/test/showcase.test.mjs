@@ -144,6 +144,18 @@ test('Look Up finds the sky where it is', () => {
 test('Look Up knows the city in what was said', () => {
   const { inside } = open('look-up', { inside: ['cityIn'] });
   for (const [said, city] of [['London.', 'London'], ["I'm near New York City", 'New York'], ['São Paulo', 'Sao Paulo'], ['St. Louis', 'Saint Louis'], ['我在北京', 'Beijing'], ['東京', 'Tokyo'], ['紐約', 'New York'], ['Zürich', 'Zurich'], ['München', 'Munich'], ['Edin Borov.', 'Edinburgh'], ['NYC', 'New York'], ['Malmö', 'Malmo'], ['雪梨', 'Sydney'], ['紐奧良', 'New Orleans'], ['聖地牙哥', 'San Diego'], ['Little Snoring', null], ['What time is it', null], ['Yorkshire', null]]) assert.equal(inside.cityIn(said)?.en ?? null, city, said);
+  // cities that used to be taken for one that sounds alike: known by their own names now
+  for (const [said, city] of [['Hanover', 'Hanover'], ['Genoa', 'Genoa'], ['Bologna', 'Bologna'], ['Nantes', 'Nantes'], ['Darwin', 'Darwin'], ['Haifa', 'Haifa'], ['Lusaka', 'Lusaka'], ['Santos', 'Santos'], ['汉诺威', 'Hanover'], ['熱那亞', 'Genoa'], ['博洛尼亚', 'Bologna'], ['南特', 'Nantes'], ['達爾文', 'Darwin'], ['海法', 'Haifa'], ['盧薩卡', 'Lusaka'], ['桑托斯', 'Santos']]) { const got = inside.cityIn(said); assert.deepEqual([got?.en, got?.guess ?? false], [city, false], said); }
+});
+test('Look Up: a city that is only guessed from its sound is asked about before it is taken or kept', async () => {
+  const at = new Date(Date.UTC(2026, 11, 22, 22, 0));
+  const a = open('look-up', { at, says: ['Edin Borov', 'Edin Borov'] });
+  await a.start(); await a.tap(); assert.match(a.text, /Did you mean Edinburgh\?[^]*Tap: yes {3}Swipe: no/); assert.equal(a.kept.city, undefined);
+  await a.wait(5); assert.match(a.text, /Did you mean Edinburgh\?/, 'the question stays');
+  await a.down(); assert.match(a.text, /Say the big city/); assert.equal(a.kept.city, undefined);
+  await a.tap(); await a.tap(); assert.equal(a.kept.city, 'Edinburgh'); assert.match(a.text, /Up now/);
+  const b = open('look-up', { at, lang: 'zh', kept: { city: 'London' }, says: ['Edin Borov'] });
+  await b.start(); await b.tap(); assert.match(b.text, /是爱丁堡吗？[^]*轻点：是/); await b.up(); assert.doesNotMatch(b.text, /爱丁堡/); assert.equal(b.kept.city, 'London');
 });
 test('Look Up: by day it shows tonight, in the dark what is up now, and a town in the far north has no night in June', async () => {
   const a = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 13, 0)), says: ['London'] });
