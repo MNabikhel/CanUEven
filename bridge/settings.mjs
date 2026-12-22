@@ -4,10 +4,9 @@
 // never committed. The bridge reads it at start, and rewrites single lines of it when a
 // setting is changed in the app. An API key is only ever written there: no screen, log or
 // reply of the bridge shows one.
-import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
-import { isLocalHost, speechLanguages } from './lib.mjs';
+import { isLocalHost, speechLanguages, readLines, writeText, oddKey, oddKeyWords } from './lib.mjs';
 
 /** Where this computer's own files are kept. Everything the app saves or downloads stays
  *  inside the project folder: the settings, the bridge key, the speech model, apps the AI
@@ -31,14 +30,17 @@ export function withoutSecrets(env = process.env) {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !KEPT_BACK.test(name)));
 }
 
-// The file as text. Windows Notepad and PowerShell can save it with a byte-order mark in
-// front, which Node's reader would take as part of the first setting's name.
-const readText = (file) => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
-
-/** Load the settings file into the environment, without replacing what is already set there. */
+/** Load the settings file into the environment, without replacing what is already set there.
+ *  One that is there and holds nothing that can be read is said once, never with what is in it. */
+const told = new Set();
 export function loadSettings(file) {
+  const tell = (what) => { if (!told.has(file)) console.log(`${what}, so CanUEven uses its usual settings now: ${file}`); told.add(file); };
   let text;
-  try { text = readText(file); } catch { return; /* no settings saved yet: use the defaults */ }
+  try { text = readLines(file); } catch (e) {
+    if (e.code !== 'ENOENT') tell(e.code === 'DAMAGED' ? 'The settings file is damaged' : 'The settings file cannot be opened');
+    return;                                                                // ENOENT: no settings saved yet
+  }
+  if (!text) tell('The settings file is empty');
   for (const [name, value] of Object.entries(parseEnv(text))) if (!(name in process.env)) process.env[name] = value;
 }
 
@@ -65,9 +67,10 @@ const line = (name, value) => {
  *  changes: { NAME: 'value' }; an empty value removes the line. Only this user may read the file. */
 export function saveSettings(file, changes) {
   let lines = [];
-  try { lines = readText(file).split(/\r?\n/); } catch (e) {
+  try { lines = readLines(file).split(/\r?\n/); } catch (e) {
     // Only a missing file is a first save: writing over a file that is there but could not be
     // read would throw away every key and setting in it.
+    if (e.code === 'DAMAGED') throw Object.assign(new Error(`The settings file is damaged, so nothing was changed. Correct it in a text editor, or move it somewhere else to start with new settings: ${file}`), { status: 500 });
     if (e.code !== 'ENOENT') throw Object.assign(new Error('The settings file could not be read, so nothing was changed. Check that this computer user may open it, then try again.'), { status: 500 });
   }
   if (lines.at(-1) === '') lines.pop();
@@ -80,17 +83,13 @@ export function saveSettings(file, changes) {
     lines = lines.filter((l, i) => (value && i === at) || !match.test(l));
     if (value && at < 0) lines.push(line(name, value));
   }
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = `${file}.new`;
-  fs.writeFileSync(temp, lines.join('\n') + '\n', { mode: 0o600 });
-  fs.renameSync(temp, file);
-  fs.chmodSync(file, 0o600);
+  writeText(file, lines.join('\n') + '\n');
 }
 
 /** What the file holds now (for tests and tools). Copied into a plain object: from Node.js 26
  *  on, the reader hands back one that is not, and the two do not compare as equal. */
 export function readSettings(file) {
-  try { return { ...parseEnv(readText(file)) }; } catch { return {}; }
+  try { return { ...parseEnv(readLines(file)) }; } catch { return {}; }
 }
 
 // ---- the choices on the Settings screen ---------------------------------------------
@@ -136,6 +135,7 @@ export function keyToTry(input, env) {
   if (/\s/.test(typed)) fail('An API key has no spaces in it. Paste it again.');
   const key = typed || env[service.keyName] || '';
   if (!key) fail(`Paste your ${service.company} API key first.`);
+  if (oddKey(key)) fail(oddKeyWords());                                    // typed or saved: see lib.mjs
   return { which, service, key };
 }
 
@@ -165,6 +165,7 @@ export function settingsChanges(input, env) {
   if (service.cloud) {
     const key = plain(input.apiKey, 400, 'The API key');
     if (/\s/.test(key)) fail('An API key has no spaces in it. Paste it again.');
+    if (oddKey(key)) fail(oddKeyWords());                                  // see lib.mjs
     if (key) changes[service.keyName] = key;
     // Switching to a cloud service sends questions off this PC: it must be asked for in so many words.
     if (provider !== now && input.cloudOk !== true) fail(`Tick the box to confirm that questions may be sent to ${service.company}.`);
@@ -175,6 +176,7 @@ export function settingsChanges(input, env) {
   if (!service.cloud && input.lmToken !== undefined) {
     const token = plain(input.lmToken, 400, 'The API token');
     if (/\s/.test(token)) fail('An API token has no spaces in it. Paste it again.');
+    if (oddKey(token)) fail(oddKeyWords('token'));                         // see lib.mjs
     if (token) changes.LLM_API_KEY = token;
   }
 

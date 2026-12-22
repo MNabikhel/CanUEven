@@ -2,6 +2,7 @@
 // numbers and words, never more than the display can do. glasses/paint.js paints them.
 import { ICON_NAMES, MOST_SHAPES, MOST_POINTS, MOST_DEEP } from '../glasses/paint.js';
 import { seen } from './screen.mjs';
+import { widthOf } from '../glasses/text.js';
 
 export const MOST_BYTES = 60 * 1024;
 const LISTS = ['box', 'circle', 'arc', 'path', 'area', 'at', 'dash'], NEEDS = { box: 4, circle: 3, arc: 5, path: 4, area: 6 };
@@ -54,3 +55,12 @@ export function checkShapes(raw) {
 }
 /** All the words in a picture, for an app that forgot to say them. */
 export const wordsIn = (shapes) => shapes.flatMap((s) => (s.group ? wordsIn(s.group) : s.text ? [s.text] : []));
+/** A few words that an app which draws shows as text ("I did not hear anything"): as a picture too, large and in the middle,
+ *  so that the look does not change for one sentence. null: too many words, or a list to choose from. */
+export function fewWords({ top, body }) {
+  const said = body.map((l) => seen(l).trim()), lines = said.filter(Boolean), rows = lines.map((l) => Math.ceil(widthOf(l) / 27));
+  if (!lines.length || rows.reduce((a, b) => a + b, 0) > 4 || lines.some((l) => /^[>▶►→]/.test(l))) return null;
+  const all = rows.reduce((a, b) => a + b, 0), high = 40, head = top && seen(top).trim() ? [{ text: seen(top).trim(), at: [288, 34], size: 22, light: 8, align: 'center', room: 516 }] : [];
+  let y = (head.length ? 142 : 128) - ((all - 1) * high) / 2;
+  return [...head, ...lines.map((text, i) => { const at = y + ((rows[i] - 1) * high) / 2; y += rows[i] * high; return { text, at: [288, at], size: 30, align: 'center', room: 516, lines: rows[i], light: i ? 11 : 15 }; })];
+}
