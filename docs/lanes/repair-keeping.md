@@ -9,6 +9,8 @@
 - **Reminders** come back after a restart (when the app is opened), also from an app that closed itself.
 - **The app's own window** no longer contacts Google at a start.
 - **Privacy:** a connection that goes takes what an app kept of it; a calendar leaves memory after a day.
+- **On the glasses:** "Not saved" when the disk is full; the same app on the phone and in Try it no longer undoes the
+  other's save; Ready Together says which dishes did not fit; an unreadable connections file leaves the list of apps.
 - **Updates:** a full disk at the last step is not a failed install, and a half put-back is said as that.
 
 ## Each fault
@@ -21,20 +23,22 @@
 | tools-1, 3 | Repaired. |
 | apps-1, 2, 3 | Repaired; what is left is listed below. |
 | apps-4 to 8 | Repaired. |
+| Five from lane-hunt: full disk says nothing, connections file, ninth dish, "the 31st", two pages | Repaired. |
 
 ## Left
 - Last Time, sentences that are still read wrong and should ask: "a week ago on Sunday", "at a quarter to",
   "around half past", "in March", "两个小时多前", "饭后半小时", "八点一片药", "一小时前和两小时前都吃了药". "a nap for 20 minutes
   an hour ago" adds both lengths; 是 or 的 can stay in front of a name.
 - The same causes elsewhere, from reading only: Friend Sky stops at six and has no Chinese weekdays; in Work Bars
-  "Project twenty one" and "Project 21" are two; Time Plan reads no 零 or 〇; an unreadable connectors.json probably
-  makes the whole Apps list fail.
+  "Project twenty one" and "Project 21" are two; Time Plan reads no 零 or 〇.
 - In Chinese, a damaged page app is still named "A damaged app".
 - Fair Talk and Meeting Pilot drop a whole damaged record (the names, or the meeting), not only its bad part.
 - Time Plan's code is 29 characters under its limit of 40,000 (test/showcase-plan.test.mjs).
 - Contacts by themselves not looked into: transformers with a model on the disk, the Anthropic SDK, the simulator,
   Work IQ's own telemetry, linux-start.sh. The window looked up the name of an outside link that was never opened.
 
+- Two pages: a tap on the page that is behind only brings it up to date. A save made by a clock, with no tap before
+  it, does not bring the other page up to date.
 - Update on a disk that stays full: the first start says the version is installed, the next one can go back to the old
   one and say "Nothing was changed". Seen once on a small test disk; older than this lane.
 - Deleting and Disconnect: half-written files are removed at the next start, not at the moment of the delete.
