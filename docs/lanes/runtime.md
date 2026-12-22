@@ -90,7 +90,7 @@ glasses run no code from the model" needs "Apps are the exception: see below". B
 
 ## 3. What was tried, with what, and what was not
 
-- **57 checks** in `test/glassapps.test.mjs`, with stand-ins for the model, the connectors and the phone. The
+- **63 checks** in `test/glassapps.test.mjs`, with stand-ins for the model, the connectors and the phone. The
   rest of the checks pass with them. One check of the lane papers ("a paper deleted while the model reads ...")
   fails about once in six runs, also on the development branch without this lane.
 - **The start file for real** (`test/real-start.mjs`) on Linux, with the two new packages.
@@ -102,7 +102,11 @@ glasses run no code from the model" needs "Apps are the exception: see below". B
 - **Drawn screens** (`g.draw`) in Even's simulator: a ring that counts down, a curve, swiping between them, listening and
   coming back, and the glasses' menu over it. That the same screen comes in words when no picture is taken was
   checked with a stand-in for the glasses. How fast pictures reach real glasses is not known.
-<!-- wearer -->
+- **A helper wore it** in the simulator, on the version before drawn screens: twelve runs with all ten apps, apps that hang,
+  fail and use up memory, a reminder and a timer over an app, and My things in Chromium. Nothing took the glasses down. From a tap to an
+  app's first screen took 0.13 s, from a touch to the next screen 8 ms (middle values, without Bluetooth). What it found in this
+  lane was fixed, with a check that failed before, except for what stands under "Known limits". The layout of My things was only looked at.
+  Mandarin was typed, not spoken: the computer voice cannot be understood.
 
 ### Not tried
 
@@ -120,6 +124,11 @@ glasses run no code from the model" needs "Apps are the exception: see below". B
 - An error in work that an app starts and does not wait for (`this.load(g)` without `await`) is not seen while it is
   used. The trial run notices it when the screen still says "Loading".
 - Four apps can be open at once, over all phones; the one unused for longest is closed for a fifth.
+- The question before a change shows every field as it is sent, also `id: t1` and `due: 2026-12-22`. It hides nothing,
+  but it is not pretty. The name of the entry stands above it.
+- An app that hangs is stopped after about four seconds. After one second the glasses say "One moment...".
+- Apps have Chinese names only when their `about.json` has `zh`. The seven included ones do not have it yet.
+- The page "Apps" on the computer does not mention the apps for the glasses; they stand under My things.
 - "Forget everything" also calls off the reminders of apps. What apps keep is deleted under My things only.
 
 ### Decided without asking the owner
@@ -141,7 +150,9 @@ glasses run no code from the model" needs "Apps are the exception: see below". B
   under them and never covered. After a refused picture the page uses words for a minute, then tries again. "Sample" stands in
   that line. Every question by CanUEven stays text, and a yes counts only from when the glasses have drawn it.
 - Reminders are kept in memory only: a text on the disk would be one more thing kept without being asked.
-- A name of fewer than eight letters has to be heard exactly, and deleting always does. Two apps with one name are shown to
+- A name of fewer than eight letters has to be heard exactly, and deleting always does. One letter off after "open", and
+  the glasses ask "Did you mean this?". The list begins with the app used last, which is remembered until CanUEven closes.
+  Two apps with one name are shown to
   choose from.
 
 ### Changed in shared files

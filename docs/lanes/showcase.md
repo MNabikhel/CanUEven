@@ -96,5 +96,11 @@ These people are made up; nobody real was asked.
 - On the simulated glasses, drawn and by voice: all seven opened; a dinner, a city, the dog's tablet, a birthday, a promise to a mum, and the
   example calendar and to-do list.
 
+- Somebody who had not drawn them looked at about 175 pictures with hard inputs and found 15 faults, among them a moon lit on the wrong side,
+  a star map in daylight, a headline that lost its time, and pictures sent every second without need. All were changed; names that are very
+  long are still shortened with dots. Four of them have a check of their own in `showcase.test.mjs`; the others were looked at again as pictures.
+- One more included app is one more folder in `bridge/glassapps/included` (`app.js`, `about.json`). Nothing else lists them;
+  the checks that go through all apps pick it up by themselves.
+
 **Not tried:** real glasses (nobody has), a real person's voice, a noisy kitchen or sports hall, a real calendar
 or to-do list, spoken Mandarin (only typed), a real night sky, and reminders over a whole dinner in real time.

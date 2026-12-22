@@ -124,7 +124,7 @@ const TRICKS = [
     const things = thingsIn(text);
     if (things.length < 2) return { bad: w.few };
     const lines = things.map((t, i) => `${i + 1} ${t}`), pairs = [];
-    if (lines.length <= 6) pairs.push(...lines); else for (let i = 0; i < lines.length; i += 2) pairs.push(lines.slice(i, i + 2).join('    '));
+    if (lines.length <= 6) pairs.push(...lines); else for (let i = 0; i < lines.length; i += 2) pairs.push(lines.slice(i, i + 2).map((l) => (wide(l) > 23 ? `${l.slice(0, wide(l) > l.length ? 10 : 20)}...` : l)).join('    '));
     return { top: w.memory, things, body: pairs };
   },
   (text) => {
@@ -160,8 +160,8 @@ function picture() {
   if (view === 'how') return [{ group: [card(15), ...FACES[at](15)], at: [70, 126], turn: -6, scale: 1.05 }, T(w.names[at], 148, 28, 30, { bold: true, room: 420 }), T(w.how[at].filter(Boolean).join(zh ? '' : ' '), 148, 146, 23, { light: 12, room: 412, lines: 7 })];
   if (result.bad) return [{ icon: 'speech', at: [60, 74], size: 72, light: 8 }, T(result.bad, 116, 74, 28, { bold: true, room: 440, lines: 3 }), T(say(w.heard, { t: result.text.slice(0, 80) }), 28, 188, 22, { light: 8, room: 520, lines: 2 })];
   if (result.things) {
-    const n = result.things.length, left = Math.ceil(n / 2), high = Math.min(40, 212 / left);
-    return [T(result.top, 288, 18, 20, { align: 'center', light: 7, room: 560 }), ...result.things.flatMap((t, i) => { const x = i < left ? 16 : 296, y = 40 + ((i % left) + 0.5) * high; return [{ box: [x, y - high / 2 + 2, 264, high - 4], round: 8, line: 3, width: 1 }, T(i + 1, x + 24, y, Math.min(24, high - 8), { align: 'center', light: 7 }), T(t, x + 52, y, wide(t) > 15 ? 18 : Math.min(28, high - 6), { bold: true, room: 208, lines: wide(t) > 24 && high > 36 ? 2 : 1 })]; })];
+    const n = result.things.length, single = n <= 5, left = single ? n : Math.ceil(n / 2), high = Math.min(40, 212 / left);
+    return [T(result.top, 288, 18, 20, { align: 'center', light: 7, room: 560 }), ...result.things.flatMap((t, i) => { const x = i < left ? 16 : 296, y = 40 + ((i % left) + 0.5) * high; return [{ box: [x, y - high / 2 + 2, single ? 544 : 264, high - 4], round: 8, line: 3, width: 1 }, T(i + 1, x + 24, y, Math.min(24, high - 8), { align: 'center', light: 7 }), T(t, x + 48, y, !single && wide(t) > 15 ? 18 : Math.min(28, high - 6), { bold: single || wide(t) <= 20, room: single ? 484 : 212, lines: !single && wide(t) > 21 && high > 36 ? 2 : 1 })]; })];
   }
   if (result.square) {
     const lines = result.square.flatMap((row, y) => row.map((v, x) => T(v, 54 + x * 66, 34 + y * 62, 36, { align: 'center', bold: true })));

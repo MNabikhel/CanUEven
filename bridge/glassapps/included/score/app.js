@@ -5,13 +5,13 @@ const WORDS = {
   en: {
     title: 'Score', pick: 'What are you playing?', sports: { table: 'Table tennis', tennis: 'Tennis or padel', badminton: 'Badminton', count: 'Just count' }, keysPick: 'Tap: choose   Swipe: move',
     first: 'Who serves first?', keysFirst: 'Up: we do   Down: they do', us: 'WE', them: 'THEY', games: 'Games', sets: 'Sets', weServe: 'We serve', theyServe: 'They serve', right: 'from the right', left: 'from the left',
-    keys: 'Up: our point   Down: theirs   Tap: undo', ends: '>> Change ends <<', deuce: 'Deuce', advUs: 'Advantage: us', advThem: 'Advantage: them', tie: 'Tie-break', gameUs: 'Game to us', gameThem: 'Game to them', setUs: 'Set to us', setThem: 'Set to them',
+    keysStart: 'Up: our point   Down: theirs   Tap: games', keys: 'Up: our point   Down: theirs   Tap: undo', ends: '>> Change ends <<', deuce: 'Deuce', advUs: 'Advantage: us', advThem: 'Advantage: them', tie: 'Tie-break', gameUs: 'Game to us', gameThem: 'Game to them', setUs: 'Set to us', setThem: 'Set to them',
     fresh: 'Throw this match away?', keysFresh: 'Tap: yes, a new one   Up: play on', undo: 'Take back the last point ({p})?', ourPoint: 'ours', theirPoint: 'theirs', keysUndo: 'Tap: yes   Up: play on   Down: new match', won: 'We won!', lost: 'They won.', keysWon: 'Tap: undo or new match', old: 'Go on with this match?', keysOld: 'Up: go on   Down: new match',
   },
   zh: {
     title: '记分', pick: '打什么球？', sports: { table: '乒乓球', tennis: '网球或板网球', badminton: '羽毛球', count: '只计数' }, keysPick: '点一下：选择   滑动：移动',
     first: '谁先发球？', keysFirst: '上滑：我们   下滑：对方', us: '我方', them: '对方', games: '局', sets: '盘', weServe: '我方发球', theyServe: '对方发球', right: '右区', left: '左区',
-    keys: '上滑：我方得分   下滑：对方   点一下：撤回', ends: '>> 交换场地 <<', deuce: '平分', advUs: '我方占先', advThem: '对方占先', tie: '抢七', gameUs: '我方赢一局', gameThem: '对方赢一局', setUs: '我方赢一盘', setThem: '对方赢一盘',
+    keysStart: '上滑：我方得分   下滑：对方   点一下：换项目', keys: '上滑：我方得分   下滑：对方   点一下：撤回', ends: '>> 交换场地 <<', deuce: '平分', advUs: '我方占先', advThem: '对方占先', tie: '抢七', gameUs: '我方赢一局', gameThem: '对方赢一局', setUs: '我方赢一盘', setThem: '对方赢一盘',
     fresh: '不要这场比赛了吗？', keysFresh: '点一下：是，新比赛   上滑：继续', undo: '撤回上一分（{p}）？', ourPoint: '我方', theirPoint: '对方', keysUndo: '点一下：是   上滑：继续   下滑：新比赛', won: '我们赢了！', lost: '对方赢了。', keysWon: '点一下：撤回或新比赛', old: '继续这场比赛吗？', keysOld: '上滑：继续   下滑：新比赛',
   },
 };
@@ -92,8 +92,8 @@ function court(s, a, b, { dim = false, won = -1 } = {}) {
   [[a, w.us, 148, 0], [b, w.them, 428, 1]].forEach(([n, name, x, who]) => {
     out.push(T(name, x, 28, 24, { align: 'center', light: serving === who || won === who ? l : 7, bold: true }), T(n, x, 112, size, { align: 'center', bold: true, light: won >= 0 && won !== who ? 6 : l, room: 250 }));
     if (serving !== who) return;
-    // where to stand: seen from the server, the right half is outside for one side and inside for the other
-    const right = match.sport === 'table' ? null : s.right, spot = right === null ? x : x + (right ? 60 : -60);
+    const side = match.sport === 'table' ? '' : s.right ? w.right : w.left, spot = side ? x - 62 : x;
+    if (side) out.push(T(side, spot + 24, 193, 22, { light: l, room: 160 }));
     out.push({ circle: [spot, 192, 8], fill: l }, { circle: [spot, 192, 14], line: l / 2, width: 2 });
   });
   if (!counts) {
@@ -130,7 +130,7 @@ function draw(g) {
   }
   const serve = match.sport === 'count' ? '' : `${s.serve ? w.theyServe : w.weServe}${match.sport === 'table' ? '' : `, ${s.right ? w.right : w.left}`}`;
   const news = [more, w[s.said], s.ends ? w.ends.replace(/[>< *]+$|^[>< *]+/g, '') : ''].filter(Boolean).join('  ·  ');
-  return put(g, { top, body: ['', line, isTennis ? `${s.past.length ? `${s.past.join(' ')}   ` : ''}${w.games} ${s.g.join('-')}` : s.past.join('   '), '', [serve, more].filter(Boolean).join('   '), [w[s.said], s.ends ? w.ends : ''].filter(Boolean).join('   ')], bottom: w.keys },
+  return put(g, { top, body: ['', line, isTennis ? `${s.past.length ? `${s.past.join(' ')}   ` : ''}${w.games} ${s.g.join('-')}` : s.past.join('   '), '', [serve, more].filter(Boolean).join('   '), [w[s.said], s.ends ? w.ends : ''].filter(Boolean).join('   ')], bottom: match.points ? w.keys : w.keysStart },
     [...court(s, a, b), ...(news ? band(news, 227, 22) : s.past.length ? band(s.past.join('  ·  '), 230, 18, 6) : [])]);
 }
 const fresh = (g) => { match = null; view = 'pick'; at = Math.max(0, SPORTS.indexOf(g.load('sport'))); g.save('match', null); };

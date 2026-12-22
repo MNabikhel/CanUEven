@@ -306,8 +306,10 @@ const pageOf = ({ top = '', main = '', bottom = '' }, full = false) => {
   return { containerTotalNum: textObject.length, textObject, ...(menuWorks ? { menuObject: { menuItems: menuFor(menuLang, menuChinese).menuItems } } : {}) };
 };
 // A third arrangement, 'picture', for apps that draw: four pictures (glasses/tiles.js) over one line of text.
+// The box that takes the swipes moves with them on the glasses, so it is a blank one, behind, over the whole
+// display: a line of its own stays still (measured in the simulator).
 const pageWithPicture = (bottom) => ({
-  containerTotalNum: 5, textObject: [{ ...LINES.main, xPosition: 8, yPosition: 256, width: 560, height: 32, content: fit(bottom) || ' ', textColor: BRIGHT, isEventCapture: 1 }],
+  containerTotalNum: 6, textObject: [box('main', 8, 272, '', BRIGHT), box('bottom', 256, 32, bottom, BRIGHT)],
   imageObject: imageObject(), ...(menuWorks ? { menuObject: { menuItems: menuFor(menuLang, menuChinese).menuItems } } : {}),
 });
 const PICTURE_MS = 10000, NO_PICTURES_MS = 60000;                // how long one picture may take; how long to do without after a refusal
@@ -335,8 +337,8 @@ function draw(screen, { full = false, same = true, limit = 10000, picture = null
     if (picture) {
       const menu = menuFor(menuLang, menuChinese).key, { shapes, bottom } = picture;
       let ok = onLens?.full === 'picture' && onLens.menu === menu;
-      if (!ok) { ok = await taken(bridge.rebuildPageContainer(pageWithPicture(bottom))); if (ok) nowOnLens({ main: bottom }, 'picture'); }
-      else if (onLens.main !== bottom) { ok = await taken(bridge.textContainerUpgrade({ ...LINES.main, content: fit(bottom) || ' ' })); if (ok) onLens.main = bottom; }
+      if (!ok) { ok = await taken(bridge.rebuildPageContainer(pageWithPicture(bottom))); if (ok) nowOnLens({ bottom }, 'picture'); }
+      else if (onLens.bottom !== bottom) { ok = await taken(bridge.textContainerUpgrade({ ...LINES.bottom, content: fit(bottom) || ' ' })); if (ok) onLens.bottom = bottom; }
       const sent = ok ? await tiles.send(shapes, () => waitsForText > 0 || Boolean(toolText && !toolText.picture)).catch(() => 'failed') : 'failed';
       if (sent !== 'failed') return true;
       console.log('[app] the glasses did not take a picture');

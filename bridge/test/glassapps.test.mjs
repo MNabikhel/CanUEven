@@ -15,6 +15,7 @@ import { appWish, named } from '../features/glassapps.mjs';
 import { appRequest } from '../apps.mjs';
 import { makeTools } from '../glasses/index.js';
 import { makeTiles } from '../glasses/tiles.js';
+import { linesThatFit } from '../glasses/paint.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
 import { standInConnectors } from './glassapps/connectors.mjs';
 
@@ -309,6 +310,55 @@ test('Traditional characters for who reads them, on the screen and in a reminder
   assert.match(runner.due((await until(() => runner.reminders()[0])).id).text, /簡體/);
 });
 
+// ---- what wearing it showed ---------------------------------------------------------------------------------------
+const ZH = { name: 'Mind Reader', about: 'Tricks', zh: { name: '读心术', about: '几个小把戏' }, uses: [{ connector: 'calendar', tools: ['events'], why: 'to show', whyZh: '用来显示' }] };
+test('an app has its Chinese name, sentence and reason, and opens by either name', async () => {
+  const store = makeGlassStore(folder(), { included: folder() }), id = store.save('', ZH, `app({ async start(g) { g.show('x'); await g.use('calendar', 'events'); } });`), apps = store.list();
+  for (const s of ['打开读心术', 'open Mind Reader', '打开 Mind Reader']) assert.equal(appWish(s, apps)?.app.id, id, s);
+  assert.equal(appWish('删除读心术', apps).do, 'delete');
+  const runner = makeRunner({ store, connectors: () => standInConnectors() }), ctx = { cfg: {}, script: async (t) => t }; runners.push(runner);
+  const { app, view } = await runner.open(id, { lang: 'zh', ctx }); assert.equal(app.name, '读心术');
+  await until(async () => /“读心术”想查看[^]*用来显示/.test((await runner.look(view.id, -1, ctx)).lines.join('\n')));
+  assert.equal(checkAbout({ name: 'x' }).zh, undefined);
+});
+
+test('a name heard nearly right is offered, never opened; "delete the app ..." answers that there is none', () => {
+  const apps = [{ id: '1', name: 'Score' }, { id: '2', name: 'Tea' }];
+  assert.deepEqual(appWish('Open store', apps, { heard: true }), { do: 'several', what: 'near', apps: [apps[0]] });
+  assert.equal(appWish('Open store', apps), null); assert.equal(appWish('show store', apps, { heard: true }), null); assert.equal(appWish('open the pea', apps, { heard: true }), null);
+  assert.equal(appWish('Delete the app first show', apps, { heard: true })?.do, 'none');
+});
+
+test('the question before looking fits one page, and an app that only adds does not say "look at"', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['finish_todo'], why: 'to put a promise in your to-do list when you ask for it' }];
+  const { page } = await opened(`app({ async start(g) { g.show('x'); await g.use('todos', 'finish_todo', { id: 't1' }); } });`, { connectors, uses });
+  await page.shows(/wants to use/); assert.match(page.text(), /Tap: allow/); assert.doesNotMatch(page.text(), /look|1\/2/);
+  const both = await opened(`app({ async start(g) { g.show('x'); await g.use('todos', 'todos'); } });`, { connectors, uses: [{ ...uses[0], tools: ['todos', 'finish_todo'] }] });
+  await both.page.shows(/wants to look at/); assert.match(both.page.text(), /before each change[^]*Tap: allow/);
+});
+
+test('after speaking or a yes the old screen does not come back before the result; a touch without an answer says "One moment"', async () => {
+  const { page, runner, ctx } = await opened(`app({ start(g) { g.show('old'); }, async tap(g) { const w = await g.listen('Say'); await g.ask(w); g.show('new'); }, up(g) { new Array(1e9).join('x'); } });`, { write: () => sleep(300).then(() => 'x') });
+  await page.touch('tap'); await page.shows(/Listening/);
+  const seenThere = []; let n = -1; const end = Date.now() + 1500;
+  await runner.sound(page.view.id, { hear: page.view.hear, sound: Buffer.from('hello') }, ctx);
+  while (Date.now() < end) { const v = await runner.look(page.view.id, -1, ctx); if (v.n !== n) { n = v.n; seenThere.push(v.lines.join(' ')); } await sleep(2); }
+  assert.ok(seenThere.some((x) => /new/.test(x))); assert.ok(!seenThere.some((x) => /old/.test(x)), seenThere.join('|'));
+  await page.look(); await page.touch('up'); await page.shows(/One moment/); await page.shows(/too long/);
+});
+
+test('the last page does not say "more", and a gap in the top line stays', () => {
+  const body = Array.from({ length: 20 }, (_, i) => `line ${i}`);
+  assert.match(layout({ body }, { page: 0 }).lines.at(-1), /more/); assert.doesNotMatch(layout({ body }, { page: 2 }).lines.at(-1), /more/);
+  assert.equal(layout({ top: 'Look Up     0:51', body: 'x' }).lines[0], 'Look Up   0:51');
+});
+
+test('on the phone: no to "Delete this app?" says that it stays', () => {
+  const it = { shown: '' }, tools = makeTools({ draw: (t) => { it.shown = t; }, home: () => { it.shown = 'HOME'; }, get: async () => ({}), post: async () => ({}) });
+  tools.take({ kind: 'app', do: 'delete', ticket: 'x', name: 'Tea', lang: 'en' }); assert.match(it.shown, /Delete this app/);
+  tools.close(); assert.equal(it.shown, '"Tea" stays.'); assert.equal(tools.open, '');
+});
+
 // ---- drawn screens -----------------------------------------------------------------------------------------------
 const PIC = `{ shapes: [{ circle: [288, 126, 100], line: 3 }, false, [{ text: 'A\\u200b🙂 b', at: [288, 126], size: 40 }], { icon: 'heart', at: [20, 20] }], bottom: 'Tap: more', words: 'A ring' }`;
 test('a drawn screen: the shapes reach the phone, tidied, with the same screen in words', async () => {
@@ -344,13 +394,25 @@ test('a picture says "Sample", and a question before a change is never a picture
   await page.touch('tap'); await page.shows(/wants to change/); assert.equal(page.view.picture, undefined);
 });
 
+test('a painted text never begins a line with a Chinese full stop or comma, nor ends one with an opening bracket', () => {
+  const at = (n) => (t) => [...t].reduce((w, ch) => w + (ch > '\u2e80' ? 2 : 1), 0) <= n;
+  assert.deepEqual(linesThatFit('今天天气很好。我们去公园吧', at(12)), ['今天天气很', '好。我们去公', '园吧']);
+  assert.deepEqual(linesThatFit('他说「你好」。再见', at(6)), ['他说', '「你', '好」。', '再见']);
+  assert.deepEqual(linesThatFit('see you in Berlin tomorrow', at(10)), ['see you in', 'Berlin', 'tomorrow']);
+  assert.deepEqual(linesThatFit('好。。。', at(2)).join(''), '好。。。', 'nothing is lost where it cannot be helped');
+  for (const words of ['第一，第二，第三。（完）', '买牛奶、鸡蛋、面包，然后回家！']) for (let n = 6; n < 20; n++) {
+    const lines = linesThatFit(words, at(n));
+    assert.equal(lines.join(''), words); for (const l of lines) assert.ok(at(n)(l) && !/^[，。、！）]|（$/.test(l), `${n}: ${lines.join('/')}`);
+  }
+});
+
 test('pictures on the glasses: one after the other, only what changed, and what is newer stops them', async () => {
   let level = 0, half = false; const sent = [];
   globalThis.Path2D ??= class { arc() {} };
   const c = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(half && x ? 0 : level) }) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
   let takes = true; const t = makeTiles({ canvas: () => c, update: async (u) => { sent.push([u.containerID, u.imageData.length]); return takes; } });
   assert.equal(await t.send([]), 'done'); assert.equal(sent.length, 0);                       // black on black
-  level = 255; assert.equal(await t.send([]), 'done'); assert.deepEqual(sent.map((x) => x[1]).sort((a, b) => a - b), [288 * 112, 288 * 112, 288 * 144, 288 * 144]);
+  level = 255; assert.equal(await t.send([]), 'done'); assert.deepEqual(sent.map((x) => x[1]).sort((a, b) => a - b), [144 * 112, 144 * 112, 144 * 144, 144 * 144], 'two dots in a byte');
   assert.equal(await t.send([]), 'done'); assert.equal(sent.length, 4);
   half = true; await t.send([]); assert.deepEqual(sent.slice(4).map((x) => x[0]), [12, 14]);
   half = false; assert.equal(await t.send([], () => sent.length === 7), 'stopped'); assert.equal(sent.length, 7);
@@ -373,7 +435,7 @@ test('changing: every time a yes, for exactly what is shown', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['finish_todo', 'drop_todo'] }];
   const code = `app({ start(g) { g.show('ready'); }, async tap(g) { try { await g.use('example', 'finish_todo', { id: 't1', note: 'word '.repeat(80) + 'END' }); g.show('done'); } catch (e) { g.show(e.code); g.use('example', 'finish_todo', { id: 't2' }).catch(() => g.show('second ' + e.code)); } } });`;
   const { page } = await opened(code, { connectors, uses });
-  await page.touch('tap'); await page.shows(/wants to look at[^]*asks each time/);
+  await page.touch('tap'); await page.shows(/wants to use[^]*asks before each/);
   await page.touch('tap'); await page.shows(/wants to change something/); assert.match(page.text(), /id: t1/); assert.doesNotMatch(page.text(), /END/);
   await page.touch('tap'); assert.equal(connectors.calls.length, 0, 'a tap before the last page is no yes');
   for (let i = 0; i < 5 && !/Tap: do it/.test(page.text()); i++) await page.touch('down');
@@ -532,7 +594,8 @@ test('the phone goes away: the model stops', async () => {
 test("the glasses' own menu opens while an app listens: the microphone is off, and the app stays", async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard:' + await g.listen('Say it')); } });`);
   const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
-  p.tools.tap(); await until(() => p.mic); p.tools.rest(); assert.equal(p.mic, null); await p.shows(/heard:\n/); assert.equal(p.tools.open, 'app');
+  p.tools.tap(); await until(() => p.mic); p.tools.rest(); assert.equal(p.mic, null); await p.shows(/I stopped listening/); assert.equal(p.tools.open, 'app');
+  p.tools.tap(); await p.shows(/heard:\n/);
 });
 test('a recording that got lost on the way is sent again', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); } });`);

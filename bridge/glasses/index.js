@@ -167,7 +167,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     close() {
       if (!open) return does('close') || (free() && Object.values(tools).some((t) => t.dismiss?.()));
       if (tools[open].close?.() !== STAY) return leave();
-      show(); aloud(); return true;
+      if (open) { show(); aloud(); } return true;
     },
     /** The page tells that this is on the display now, for a page that was made with confirms: true. */
     shown(text, picture) { const key = keyOf(text, picture); if (open && key === last) { there = key; tools[open].shown?.(); } },

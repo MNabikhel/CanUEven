@@ -106,8 +106,8 @@ const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y
 /** The picture, and the same screen in words: for a screen reader, and for glasses that take no pictures. */
 const put = (g, { top, body, bottom }, shapes) => (g.draw ? g.draw({ shapes, bottom, words: [top, ...[body].flat()].filter((l) => l.trim()).join('\n') }) : g.show({ top, body, bottom }));
 /** Drops in a pond: every time it was done is a ring, that widens and fades as it gets older. */
-function pond(times, now, x = 128, y = 128, size = 118) {
-  const old = (t) => Math.log1p(Math.max(0, now - t) / (20 * MIN)) / Math.log1p((14 * 24 * HOUR) / (20 * MIN)), out = [];
+function pond(times, at0, x = 128, y = 128, size = 118) {
+  const now = Math.floor(at0 / MIN) * MIN, old = (t) => Math.log1p(Math.max(0, now - t) / (20 * MIN)) / Math.log1p((14 * 24 * HOUR) / (20 * MIN)), out = [];
   times.slice(0, 12).forEach((t, i) => {
     const k = Math.min(1, old(t)), r = Math.round((14 + k * (size - 14)) * 10) / 10;
     out.push({ circle: [x, y, r], line: Math.max(2, Math.round((i ? 9 : 15) - k * (i ? 7 : 5))), width: i ? 2 : 5 });
@@ -125,9 +125,9 @@ function draw(g) {
     const body = [last ? both(last, now) : w.never];
     if (older.length) body.push(`${w.before} ${older.slice(0, 2).map((t) => day(t, now)).join(', ')}`);
     if (gaps.length >= 3) body.push(say(w.about, { t: span(gaps[Math.floor(gaps.length / 2)]) }));
-    const question = view === 'noted' ? say(w.noted, { t: day(note, now) }) : when ? say(w.askEarlier, { t: day(when, now) }) : w.ask, facts = body.slice(1);
+    const question = view === 'noted' ? say(w.noted, { t: day(note, now) }) : when ? say(w.askEarlier, { t: day(when, now) }) : w.ask, facts = [...(older.length ? [`${w.before} ${day(older[0], now)}`] : []), ...body.slice(older.length ? 2 : 1)];
     body.push('', question);
-    return put(g, { top: cut(open.name, 44), body, bottom: view === 'noted' ? w.keysNoted : w.keysAsk }, [...pond(when && view === 'one' ? [when, ...open.times].sort((a, b) => b - a) : open.times, now), T(cut(open.name, 40), 268, 22, 22, { light: 10, room: 300 }),
+    return put(g, { top: cut(open.name, 44), body, bottom: view === 'noted' ? w.keysNoted : w.keysAsk }, [...pond(when && view === 'one' ? [when, ...open.times].sort((a, b) => b - a) : open.times, now), T(open.name, 268, 22, wide(open.name) > 28 ? 18 : 22, { light: 10, room: 300 }),
       T(last ? hero(last, now) : w.never, 268, 64, last ? 42 : 30, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 101, 20, { light: 10, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 138 + n * 24, 18, { light: 7, room: 300 })),
       { box: [262, 192, 308, 58], round: 16, line: 14, width: 2, fill: view === 'noted' ? 14 : 1 }, ...(view === 'noted' ? [{ icon: 'check', at: [290, 221], size: 30, light: 0, width: 4 }] : []), T(question, view === 'noted' ? 314 : 416, 221, 21, { align: view === 'noted' ? 'left' : 'center', bold: true, light: view === 'noted' ? 0 : 15, room: view === 'noted' ? 246 : 290, lines: 2 })]);
   }
@@ -141,8 +141,8 @@ function draw(g) {
   });
   const mine = things[at], peep = (n, y) => (all[n] === undefined ? [] : [T(cut(all[n], 34), 268, y, 20, { light: 6, room: 300 })]);
   const symbol = at === things.length ? (view === 'remove' ? 'left' : 'plus') : 'cross';
-  return put(g, { top: view === 'remove' ? w.which : `${w.title}   ${clock(now)}`, body, bottom }, [...(mine ? pond(mine.times, now) : [{ circle: [128, 128, 74], line: 12, width: 3 }, { icon: symbol, at: [128, 128], size: 80 }]), ...peep(at - 1, view === 'remove' ? 52 : 26), ...(view === 'remove' ? [T(w.which, 268, 20, 22, { bold: true, room: 300 })] : []), ...peep(at + 1, 236),
-    ...(mine ? [T(cut(mine.name, 40), 268, 88, 27, { bold: true, room: 300, lines: 2 }), T(hero(mine.times[0], now), 268, 146, 42, { bold: true, room: 300 }), T(day(mine.times[0], now), 268, 188, 20, { light: 10, room: 300 })] : [T(all[at], 268, 128, 32, { bold: true, room: 300, lines: 2 })])]);
+  return put(g, { top: view === 'remove' ? w.which : `${w.title}   ${clock(now)}`, body, bottom }, [...(mine ? pond(mine.times, now) : [{ circle: [128, 128, 74], line: 12, width: 3 }, { icon: symbol, at: [128, 128], size: 80 }]), ...peep(at - 1, view === 'remove' ? 45 : 26), ...(view === 'remove' ? [T(w.which, 268, 20, 22, { bold: true, room: 300 })] : []), ...peep(at + 1, 236),
+    ...(mine ? [T(mine.name, 268, 88, wide(mine.name) > 40 ? 21 : 26, { bold: true, room: 300, lines: 2 }), T(hero(mine.times[0], now), 268, 146, 42, { bold: true, room: 300 }), T(day(mine.times[0], now), 268, 188, 20, { light: 10, room: 300 })] : [T(all[at], 268, 128, 32, { bold: true, room: 300, lines: 2 })])]);
 }
 const tell = (lines) => { message = lines; view = 'message'; };
 /** Opens one thing. A new one joins the list only with its first "yes". */
