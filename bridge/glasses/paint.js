@@ -60,6 +60,27 @@ function ink(c, path, s, scale = 1) {
   }
 }
 
+// A Chinese line does not begin with one of the first, nor end with one of the second.
+const NOT_FIRST = /^[、。，．！？：；）］｝」』】》〉〕”’…·%,.!?:;)\]}]/, NOT_LAST = /[（［｛「『【《〈〔“‘(\[{]$/;
+/** A text broken into lines. fits(line): is there room for it. */
+export function linesThatFit(words, fits) {
+  const lines = []; let line = [];
+  const said = (pieces) => pieces.join('').trim();
+  for (const piece of words.match(/[\u2e80-\u9fff\uff00-\uffef]|\s+|[^\s\u2e80-\u9fff\uff00-\uffef]+/g) ?? []) {
+    if (said(line) && piece.trim() && !fits(said([...line, piece]))) {
+      // what may not stand at the edge takes its neighbour along to the next line
+      let cut = line.length;
+      const from = (i) => said([...line.slice(i), piece]);
+      while (cut > 0 && (NOT_FIRST.test(from(cut)) || NOT_LAST.test(said(line.slice(0, cut))))) cut--;
+      if (!said(line.slice(0, cut))) cut = line.length;                    // nothing else to break at
+      lines.push(said(line.slice(0, cut))); line = line.slice(cut);
+    }
+    line.push(piece);
+  }
+  if (said(line)) lines.push(said(line));
+  return lines;
+}
+
 const KINDS = {
   box(c, s) { const [x, y, w, h] = nums(s.box); const p = new Path2D(); p.roundRect(x, y, Math.max(0, w || 0), Math.max(0, h || 0), num(s.round, 0, 0, 300)); ink(c, p, s); },
   circle(c, s) { const [x, y, r] = nums(s.circle); const p = new Path2D(); p.arc(x, y, Math.max(0, r || 0), 0, 2 * Math.PI); ink(c, p, s); },
@@ -76,11 +97,7 @@ const KINDS = {
     c.font = `${s.bold ? 700 : s.thin ? 300 : 500} ${size}px ${FONT}`; c.fillStyle = grey(s.light); c.textBaseline = 'middle'; c.textAlign = ['left', 'center', 'right'].includes(s.align) ? s.align : 'left';
     const room = num(s.room, 0, 0, 2000);                             // the most it may be wide: broken into lines, or made narrower
     if (!room) { c.fillText(words, x || 0, y || 0); return; }
-    const lines = []; let line = '';
-    for (const piece of words.match(/[\u2e80-\u9fff\uff00-\uffef]|\s+|[^\s\u2e80-\u9fff\uff00-\uffef]+/g) ?? []) {
-      if (line.trim() && c.measureText(line + piece).width > room) { lines.push(line.trim()); line = piece.trimStart(); } else line += piece;
-    }
-    if (line.trim()) lines.push(line.trim());
+    const lines = linesThatFit(words, (t) => c.measureText(t).width <= room);
     const most = Math.round(num(s.lines, 1, 1, 12)), shown = lines.slice(0, most), high = size * 1.22;
     if (lines.length > most) shown[most - 1] = `${shown[most - 1].replace(/[\s,.;:]+$/, '')}…`;
     shown.forEach((l, i) => c.fillText(l, x || 0, (y || 0) + (i - (shown.length - 1) / 2) * high, room));

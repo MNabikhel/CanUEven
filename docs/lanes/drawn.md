@@ -62,6 +62,14 @@ other. Both wait in the same queue on the page, and each knows when the other ha
 
 ## Decided
 
+- **The box that takes the swipes is always a blank one behind the rest.** On the simulated glasses that box
+  moves with a swipe and shows a scroll mark: a visible line in it slid. With a blank one over the whole display
+  not a dot of the screen changed in about 65 pictures taken during each swipe, up and down. Taps, double taps
+  and the menu still arrive. This holds for the apps' screens and for the ones here.
+- **Two dots in a byte, also for the apps.** Four pictures took 29 ms in the simulator instead of 53.
+- **A change over the whole display is still seen in parts,** about 50 ms from the first to the last in the
+  simulator, probably more on real glasses. The glasses take one picture after the other, so no order hides it. What
+  helps is in the drawing: keep what changes often inside one quarter (the edges are at 288 across and 144 down).
 - **No compass, level or metronome.** The glasses report no compass direction. Their motion values
   have no stated unit or direction and the simulator has none, so a level could not be checked by
   anyone here. A picture arrives up to a few tenths of a second late over Bluetooth, unevenly, and
