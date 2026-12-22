@@ -14,6 +14,9 @@ const ours = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8').r
 // Without the part about about.json: NAME, ABOUT and USES stand for it here
 const theApi = () => (api ||= ours('../glassapps/api.md').replace(/\n## about\.json\n[^]*?(?=\n## )/, '').trim());
 
+// What the wearer said earlier (glassapps/api.md, "memory")
+const MEMORY_PART = `To read what the wearer said earlier about the app's own subject, add this line, with the subjects last: USES: memory | lines | why | kitchen, renovation`;
+
 const RULES = `You write small personal apps for smart glasses. The wearer said in one sentence what they want. You answer with a finished app that works the first time. They are not a developer and never see the code.
 
 # How to answer
@@ -104,7 +107,7 @@ function hearsIn(lines) {
 }
 
 /** short: for a model on this computer, which has less room: one of the examples. */
-export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${HEARS_PART}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Three complete answers', 'A complete answer') : EXAMPLES}`;
+export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${HEARS_PART}\n\n${MEMORY_PART}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Three complete answers', 'A complete answer') : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.
 export const EXAMPLES = ours('./examples.md').trim();
@@ -136,7 +139,7 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
   const lines = [connectorText(kindsOf(connected).told, wish, most), `The wearer's language: ${LANGUAGE[lang] ?? 'English'}.`, ''];
   if (current) {
     lines.push('Here is an app that exists:', '', `NAME: ${current.name}`, `ABOUT: ${current.about}`,
-      ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), ...declared(current), '```js', current.code.trim(), '```', '',
+      ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}${u.about ? ` | ${u.about.join(', ')}` : ''}`)), ...declared(current), '```js', current.code.trim(), '```', '',
       `The wearer wants this changed: ${wish}`, '',
       'Change only that and what follows from it, and keep the name unless they ask for another. Keep reading what the app has already saved: the same keys, the same form. Answer with the complete new app in the same form as before.');
   } else lines.push(`The wearer's wish: ${wish}`);
@@ -182,6 +185,7 @@ export function readReply(reply, { wish = '', known = null } = {}) {
     const [connector, tool, ...why] = said.split('|').map((s) => s.trim().replace(/^[`"']+|[`"']+$/g, ''));
     if (!connector || /^(?:none|nothing|no|n\/a|-)\b/i.test(connector) || !tool) continue;
     const mine = uses.find((u) => u.connector === connector) ?? (uses.push({ connector, tools: [], why: '' }), uses.at(-1));
+    if (connector === 'memory') { mine.about = String(why.pop() ?? '').split(/[,，、]/).map((s) => s.trim()).filter(Boolean); }
     // "add_todo: to put it on your list": the reason written after a colon instead of a line
     const [, names, rest] = tool.match(/^([\w.\/-]+(?:\s*,\s*[\w.\/-]+)*)(?:\s*[:(]\s*(.*?)\)?)?$/) ?? [null, tool, ''];
     // Two tools of one connector: the wearer hears both reasons in the one question ("to see which lights are on; to turn them off")

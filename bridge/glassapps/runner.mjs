@@ -16,6 +16,10 @@ import { layout, under, linesOf, pagesOf, oneLine, exact, seen } from './screen.
 import { questionShapes } from './question.mjs';
 import { inWords } from './store.mjs';
 import { mayHear } from './hears.mjs';
+import { all as remembered, settings as memorySettings } from '../memory/store.mjs';
+import { mentions } from '../memory/find.mjs';
+import { remember, mayTellModel } from '../memory/note.mjs';
+import { mayUse } from '../assistant/allowed.mjs';
 import { LINES, LINE_WIDTH, nextLine } from '../glasses/text.js';
 
 const DRAW_GAP_MS = 1000;                  // between two pictures: they take longer to reach the glasses
@@ -40,6 +44,8 @@ const WORDS = {
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
     sealed: 'This app has looked at what you connected. That is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".', sealedNote: 'What it says is shown only over an encrypted connection. Use the code for "From anywhere" on Home.',
     visit: 'Tap: open   Up: undo', visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
+    lookMemory: '{app} wants to know what you said about {subjects}', readsMemory: 'It may read those lines from now on, but not keep them.',
+    memoryShut: 'Memory cannot be used: Work IQ is on, or remembering is switched off.', memoryAsk: '{app} reads what you said, so the AI in use may not be asked. To allow it: on the computer, My things, Memory.', memoryKeep: 'What was said is not kept by an app. Ask again instead.',
   },
   zh: {
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
@@ -50,6 +56,8 @@ const WORDS = {
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
     sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用“主页”里“在任何地方”的二维码。',
     visit: '轻点：打开   上滑：撤回', visitLook: '轻点：打开', takenBack: '已撤回', notDone: '什么也没有记下。',
+    lookMemory: '“{app}”想知道你说过哪些关于{subjects}的话', readsMemory: '以后它都可以读取这些话，但不能保存。',
+    memoryShut: '现在不能使用记忆：Work IQ 开着，或者记忆已关掉。', memoryAsk: '“{app}”读取你说过的话，所以现在用的 AI 不能问。要允许的话，请在电脑上打开“我的内容”里的“记忆”。', memoryKeep: '应用不能保存你说过的话。需要时请再读取一次。',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
@@ -60,6 +68,10 @@ const SYSTEM = 'You answer for a small app on smart glasses. Reply with the answ
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); });
 const newId = () => crypto.randomBytes(12).toString('base64url');
+const MOST_LINES_TOLD = 10;
+const bare = new WeakMap();                // a remembered line -> its own words without the answer, which no app gets
+const saidOnly = (line) => bare.get(line) ?? bare.set(line, { said: line.said }).get(line);
+const dayOf = (at) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** connectors(): the object of connectors/index.mjs, or null while there is none; may be async. log(line): never with an app's texts. */
 export function makeRunner({ store, connectors = () => null, now = Date.now, log = () => {}, limits = {} }) {
@@ -199,6 +211,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   async function hasConnector(s, { connector }) {
     const use = s.about.uses.find((u) => u.connector === connector), all = await connectors();
     if (!use) throw fail(`"uses" in about.json does not name "${oneLine(connector)}".`, 'not-allowed');
+    if (connector === 'memory') return memoryOpen(s);
     for (const c of all?.find?.(connector) ?? all?.list().filter((x) => x.id === connector) ?? []) {
       const tools = await all.tools(c.id).catch(() => []);
       if (use.tools.every((t) => tools.some((x) => x.name === t && x.on !== false))) return true;
@@ -234,9 +247,41 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (plan.tool === 'finish_todo' && only('id') && known.length === 1) return { head: fill(w.tick, at), lines: known };
     return null;
   }
-  async function useConnector(s, { connector, tool, args }) {
+  // ---- the memory: the lines about the app's own subjects, never all of it (api.md) ----
+  const memoryOpen = (s) => !s.ctx.cfg?.workIq && mayUse(s.ctx.folder)('own:memory');
+  async function useMemory(s, use, { tool, args }, box) {
+    const w = s.words, app = s.about.name, wanted = args?.about;
+    if (tool !== 'lines') throw fail('"memory" has one tool: "lines".', 'not-allowed');
+    if (!memoryOpen(s)) throw fail(w.memoryShut, 'not-allowed');
+    if (wanted !== undefined && !use.about.includes(wanted)) throw fail('"about" has to be one of the subjects in about.json.', 'not-allowed');
+    if (!memorySettings(s.ctx.folder).on) return { lines: [] };
+    const key = (list) => JSON.stringify([...(list ?? [])].sort()), which = `memory ${key(use.about)}`;
+    const covers = () => store.allowed(s.app).yes.some((y) => y.kind === 'memory' && y.connector === 'memory' && key(y.about) === key(use.about));
+    if (!covers()) {
+      if (s.refused.has(which)) throw fail(w.said, 'said-no');
+      s.allowing[which] ??= (async () => {
+        const subjects = s.lang === 'zh-Hant' ? await Promise.all(use.about.map((x) => s.ctx.script(x))) : use.about;
+        const others = s.about.uses.filter((u) => u !== use).map((u) => u.connector);
+        const yes = await yesNo(s, fill(w.lookMemory, { app, subjects: subjects.join(s.lang === 'en' ? ', ' : '、') }), [...(use.why ? [fill(w.why, { why: use.why.replace(/[.。]$/, '') })] : []), '', w.readsMemory, ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow);
+        if (yes) { const a = store.allowed(s.app); store.allow(s.app, { ...a, memory: true, yes: [...a.yes.filter((y) => y.connector !== 'memory'), { connector: 'memory', kind: 'memory', name: `Memory: ${use.about.join(', ')}`, about: use.about, tools: ['lines'], at: now() }] }); }
+        else if (!s.closed) s.refused.add(which);
+      })().finally(() => { delete s.allowing[which]; });
+      await s.allowing[which];
+      if (s.closed || !covers()) throw fail(w.said, 'said-no');
+      if (!memoryOpen(s)) throw fail(w.memoryShut, 'not-allowed');               // switched while the question stood
+      if (!memorySettings(s.ctx.folder).on) return { lines: [] };
+    }
+    const kept = remembered(s.ctx.folder, now()), about = wanted === undefined ? use.about : [wanted], lines = [];
+    for (let i = kept.length - 1; i >= 0 && lines.length < MOST_LINES_TOLD; i--) {
+      if (about.some((subject) => mentions(saidOnly(kept[i]), subject))) lines.push({ said: kept[i].said, at: kept[i].at, day: dayOf(kept[i].at) });
+    }
+    box.guard(lines.map((l) => l.said), w.memoryKeep);                           // before the app has them
+    return { lines };
+  }
+  async function useConnector(s, { connector, tool, args }, box) {
     const w = s.words, app = s.about.name, use = s.about.uses.find((u) => u.connector === connector);
     if (!use || !use.tools.includes(tool)) throw fail(`This app may not use "${oneLine(tool)}" of "${oneLine(connector)}": "uses" in about.json does not name it.`, 'not-allowed');
+    if (connector === 'memory') return useMemory(s, use, { tool, args }, box);
     const all = await connectors(), c = all && await find(s, all, use);
     if (!c) throw fail(fill(w.notConnected, { app, what: connector }), 'not-connected');
     const covers = () => store.allowed(s.app).yes.some((y) => y.connector === c.id && y.made === c.made && y.tools.includes(tool));
@@ -246,7 +291,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       // two calls at once ask one question
       s.allowing[which] ??= (async () => {
         const known = await all.tools(c.id).catch(() => []), reads = (t) => known.find((x) => x.name === t)?.reads === true, changes = use.tools.some((t) => !reads(t)), looks = use.tools.some(reads);
-        const others = s.about.uses.filter((u) => u !== use).map((u) => all.list().find((x) => x.id === u.connector)?.name ?? u.connector);
+        const others = s.about.uses.filter((u) => u !== use && u.connector !== 'memory').map((u) => all.list().find((x) => x.id === u.connector)?.name ?? u.connector);
         const own = { calendar: w.calendar, todos: w.todos }[connector];
         const yes = await yesNo(s, own ? fill(looks ? w.lookIn : w.addIn, { app, what: own }) : fill(looks ? w.look : w.add, { app }), [...(!own ? [oneLine(c.name, 80), ...(use.why ? [use.why] : [])] : [...(use.why ? [fill(w.why, { why: use.why.replace(/[.。]$/, '') })] : []), fill(connector === 'calendar' ? w.calledCalendar : w.calledTodos, { name: oneLine(c.name, 80) })]), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow, own ? (connector === 'calendar' ? 'calendar' : 'list') : '');
         if (yes) {
@@ -281,7 +326,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   function sourceGone(isGone) {
     for (const { id: app } of store.list()) {
       try {
-        const a = store.allowed(app), yes = a.yes.filter((y) => !isGone(y));
+        const a = store.allowed(app), yes = a.yes.filter((y) => y.kind === 'memory' || !isGone(y));
         if (yes.length === a.yes.length) continue;
         dropApp(app); store.forgetKept(app); store.allow(app, { ...a, yes });
       } catch (e) { log(`what an app kept of a connection could not be cleared: ${e.message}`); }                  // the yes stays written, so the next start tries again
@@ -290,9 +335,11 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   /** The codes of connectors/ as the few an app has to know. */
   const CODES = { 'said-no': 'said-no', 'not-connected': 'not-connected', 'sign-in': 'not-connected', 'no-tool': 'not-connected', off: 'not-connected', 'not-allowed': 'not-allowed', 'too-many': 'limit', limit: 'limit' };
   async function askModel(s, { text }) {
-    const { cfg } = s.ctx, all = await connectors();
+    const { cfg } = s.ctx, all = await connectors(), a = store.allowed(s.app);
+    // an app that reads what was said, or did: it may have the lines in what it asks
+    if ((a.memory || s.about.uses.some((u) => u.connector === 'memory')) && !mayTellModel(cfg, s.ctx.folder)) throw fail(fill(s.words.memoryAsk, { app: s.about.name }), 'not-allowed');
     // Asked of connectors/ whenever the app can know something from one, now or from an earlier time; without that part, only this computer's model counts as safe.
-    if ((s.about.uses.length || store.allowed(s.app).looked) && !(all?.mayTell ? all.mayTell(cfg) : !cfg?.provider?.cloud)) throw fail(fill(s.words.cloud, { app: s.about.name }), 'not-allowed');
+    if ((s.about.uses.some((u) => u.connector !== 'memory') || a.looked) && !(all?.mayTell ? all.mayTell(cfg) : !cfg?.provider?.cloud)) throw fail(fill(s.words.cloud, { app: s.about.name }), 'not-allowed');
     // what it asks is made of its own code, and that stays on this computer (builder/stays.mjs)
     const away = cfg?.provider?.cloud || cfg?.builder?.questionsHere === false;       // a cloud service, or an LM Studio on another machine
     if (away && (store.stays(s.app) || store.knowsWork(s.app))) throw fail(fill(s.words.stays, { app: s.about.name }), 'not-allowed');
@@ -321,13 +368,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (problem) throw fail(problem, 'failed');
     s.heardLast = Boolean(words);
     if (words && s.ctx.cfg?.workIq) store.heardWork(s.app);                      // before the app has them
+    if (words) remember(s.ctx.folder, s.ctx.cfg, { said: words, via: 'app', app: s.about.name }, { log });     // the person said it (memory/note.mjs decides)
     return words ?? '';
   }
   const DOES = { use: useConnector, has: hasConnector, ask: askModel, listen };
   function call(s, box, { id, op, args }) {
     s.waits.add(id);
     const { waits } = s;
-    DOES[op](s, args).finally(() => waits.delete(id)).then((value) => box.answer(id, value), (e) => box.refuse(id, e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
+    DOES[op](s, args, box).finally(() => waits.delete(id)).then((value) => box.answer(id, value), (e) => box.refuse(id, e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
       .then(() => draw(s));
   }
 
@@ -336,9 +384,9 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
    *  something connected, an error can quote it: then only its kind is kept. own: the words are ours. */
   function noteFault(s, { message, hint = '', line = 0, what = '', code = '', own = false }) {
     let looked = true;
-    try { looked = store.allowed(s.app).looked; } catch { /* then rather too little */ }
+    try { const a = store.allowed(s.app); looked = a.looked || Boolean(a.memory); } catch { /* then rather too little */ }
     const kind = String(message).match(/^\w*Error(?=:)/)?.[0] ?? 'An error', codes = ['said-no', 'not-connected', 'not-allowed', 'limit', 'failed'];
-    faults.set(s.app, { message: `${own || !looked ? message : `${kind}${codes.includes(code) ? ` (${code})` : ''}. Its words are left out, because the app has looked at something connected.`}${hint ? ` ${hint}` : ''}`, line, what, at: now() });
+    faults.set(s.app, { message: `${own || !looked ? message : `${kind}${codes.includes(code) ? ` (${code})` : ''}. Its words are left out, because the app has looked at something connected or remembered.`}${hint ? ` ${hint}` : ''}`, line, what, at: now() });
   }
   function trouble(s, { text, soft = false, message = '', hint = '', line = 0, what = '', code = '', own = false }) {
     noteFault(s, { message: message || text, hint, line, what, code, own });

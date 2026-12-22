@@ -84,6 +84,8 @@ export function openBox({ code, lang = 'en', hour12, kept = {}, trial = false, s
     answer: (id, value) => send({ t: 'answer', id, value }),
     refuse: (id, message, code = 'failed') => send({ t: 'answer', id, error: { message: String(message), code: String(code) } }),
     pause: (yes) => send({ t: 'pause', on: Boolean(yes) }),
+    /** Words the app was given and may not keep: g.save, g.home and g.remind refuse them from now on. */
+    guard: (texts, message) => send({ t: 'guard', texts, message }),
     wait: (ms) => send({ t: 'wait', ms: Math.min(ms, 10 * 60000) }, 30000),
     end: () => finish(''),
   };

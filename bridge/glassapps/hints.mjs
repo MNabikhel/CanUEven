@@ -15,6 +15,8 @@ export function hintFor(message, code, line) {
   const at = String(code).split('\n')[line - 1] ?? '', m = String(message);
   const absent = m.match(/'?(\w+)'? is not defined/)?.[1];
   if (absent) return Object.hasOwn(MISSING, absent) ? MISSING[absent] : absent === 'await' ? AWAIT : '';
+  // what the wearer said earlier comes by g.use, not by a call of its own
+  if (/not a function/.test(m) && /\bg\.(?:memory|recall|remember)\b/.test(at)) return "Use await g.use('memory', 'lines', {}).";
   if (/not a function/.test(m)) {
     const wrong = [...at.matchAll(/\bg\.(\w+)\s*\(/g)].map((x) => x[1]).find((n) => !HAS.includes(n));
     if (wrong) return `g.${wrong} does not exist. g has: ${HAS.join(', ')}.`;

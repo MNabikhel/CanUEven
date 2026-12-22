@@ -23,6 +23,7 @@ export function readProblems(code, about, connected = []) {
   const out = [], there = new Map(connected.map((c) => [c.id, c.tools.filter((t) => t.on !== false).map((t) => t.name)]));
   const named = new Set();
   for (const { connector, tools } of about.uses) {
+    if (connector === 'memory') { for (const t of tools) named.add(`${connector} ${t}`); continue; }   // CanUEven's own, not a connected service
     if (!there.has(connector)) { out.push(`USES names the connector "${connector}", which is not there. ${there.size ? `There is: ${[...there.keys()].join(', ')}.` : 'None is connected: write the app without g.use, or answer CANNOT.'}`); continue; }
     for (const t of tools) { named.add(`${connector} ${t}`); if (!there.get(connector).includes(t)) out.push(`USES names the tool "${t}", which "${connector}" does not have. It has: ${there.get(connector).join(', ')}.`); }
   }

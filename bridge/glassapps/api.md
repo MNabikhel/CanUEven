@@ -131,6 +131,18 @@ take no pictures.
   `g.save`: ask the connector again instead.
 - While the app waits, the wearer can tap again. Ignore such taps: `if (this.busy) return;`
 
+### `memory`: what the wearer said earlier, about the app's own subject
+
+With `"uses": [{ "connector": "memory", "tools": ["lines"], "about": ["kitchen", "renovation"], "why": "to show your plans" }]`,
+`await g.use('memory', 'lines', {})`, or `{ about: 'kitchen' }` for one of the declared subjects, answers
+`{ lines: [{ said, at, day }] }`: at most 10, newest first, only lines with the subject's words in them, never all of the
+memory. `at` is in milliseconds, `day` is `'2026-12-22'`. The list is empty while remembering is off.
+
+- `about`: one to six subjects, each three letters or more, or two Chinese characters. The wearer is asked once, and again when they change.
+- Show the lines; do not keep them. `g.save`, `g.home` and `g.remind` refuse their words: ask again instead.
+- It fails with `'not-allowed'` while Work IQ is on or memory is switched off. `g.ask` in such an app works only with an AI on this computer, or the cloud service ticked for memory.
+- What is said into `g.listen`, in any app, is remembered like anything else said.
+
 ## What there is, and what there is not
 
 Ordinary modern JavaScript: classes, `async`, `Map`, `Date`, `JSON`, `Math`, regular expressions,

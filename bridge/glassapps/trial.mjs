@@ -32,13 +32,13 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
   let tidy;
   try { tidy = checkAbout(about); } catch (e) { out.error = e.message; return out; }
   // tools: { connector: [names] }, what is really connected, when the builder knows it
-  if (tools) for (const u of tidy.uses) {
+  if (tools) for (const u of tidy.uses.filter((x) => x.connector !== 'memory')) {
     const has = Object.hasOwn(tools, u.connector) ? tools[u.connector] : null, wrongOne = has && u.tools.find((t) => !has.includes(t));
     if (!has) out.error = `"uses" names the connector "${u.connector}", and there is none. There is: ${Object.keys(tools).join(', ') || 'no connector'}.`;
     else if (wrongOne) out.error = `The connector "${u.connector}" has no tool "${wrongOne}". It has: ${has.join(', ')}.`;
     if (out.error) return out;
   }
-  const said = [], open = new Set(), tag = !tidy.uses.length ? '' : lang === 'en' ? 'Sample' : '示例';
+  const said = [], open = new Set(), tag = !tidy.uses.some((u) => u.connector !== 'memory') ? '' : lang === 'en' ? 'Sample' : '示例';
   let after = 'start', last = '', stood = '', over = false, lates = 0, newest = null, page = 0, pages = 1, marked = false, has = [], did = 0;     // did: screens drawn and calls made so far
   const wrong = (error, line = 0) => { if (!out.error) { out.error = error; out.line = line; out.touched = out.touches.length; } };      // touched: how many touches came before it
   const warn = (text) => { if (!out.warnings.includes(text)) out.warnings.push(text); };
@@ -52,6 +52,14 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
       return box.refuse(id, 'This app may not use that.', 'not-allowed');
     }
     if (op === 'has') return box.answer(id, Boolean(use));
+    // the memory: always a made-up line, never a real one, whoever gives the answers
+    if (op === 'use' && args.connector === 'memory') {
+      const about = args.args?.about;
+      if (about !== undefined && !use.about.includes(about)) return box.refuse(id, '"about" has to be one of the subjects in about.json.', 'not-allowed');
+      const lines = [{ said: `A made-up remark about ${about ?? use.about[0]}.`, at: Date.now() - 86400000, day: new Date(Date.now() - 86400000).toISOString().slice(0, 10) }];
+      box.guard(lines.map((l) => l.said), 'What was said is not kept by an app. Ask again instead.');
+      return box.answer(id, { lines });
+    }
     try {
       const value = op === 'listen' ? said.shift() ?? answers.listen ?? 'hello' : op === 'ask' ? await (answers.ask?.(args.text) ?? 'A short answer.') : await (answers.use?.(args.connector, args.tool, args.args) ?? {});
       return box.answer(id, value ?? null);

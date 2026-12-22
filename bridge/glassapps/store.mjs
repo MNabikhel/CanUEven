@@ -6,13 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newAppId } from '../apps.mjs';
-import { plainSaveError } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { oneLine } from './screen.mjs';
 import { LIMITS } from './box.mjs';
 import { tidyCode } from './hints.mjs';
 import { checkHears } from './hears.mjs';
 import { joined } from '../builder/stays.mjs';
+import { isChinese, plainSaveError } from '../lib.mjs';
+import { mentions } from '../memory/find.mjs';
+import { telling, zhTelling, split, plainZh } from '../features/kept.mjs';
 
 // The order of those that come with CanUEven: for work and the day first. FUN stand after them, under a heading of their own.
 const FIRST = ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together'];
@@ -24,6 +26,18 @@ const plain = (message, status = 400) => Object.assign(new Error(message), { sta
 const gone = () => plain('That app is not here any more.', 404);
 const OWN = /^[a-f0-9]{12}$/, COMES_WITH = /^[a-z][a-z0-9-]{0,40}$/;
 
+/** A subject an app may ask the memory about: telling words only, so that "the" or "my" does not stand for all of it. */
+function isSubject(s) {
+  if (isChinese(s)) return /^\p{Script=Han}{2,}$/u.test(s) && zhTelling(s).join('') === plainZh(s) && mentions({ said: s }, s);
+  const words = split(s);
+  return words.length > 0 && words.every((w) => /^\p{L}{3,}$/u.test(w)) && telling(s).length === words.length && mentions({ said: s }, s);
+}
+/** "about" of the memory: 1 to 6 subjects, or an error in plain words. */
+function subjects(list) {
+  const all = [...new Set((Array.isArray(list) ? list : []).map((s) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '')))];
+  if (!all.length || all.length > 6 || !all.every((s) => s.length <= 30 && isSubject(s))) throw plain('"memory" needs "about": one to six short subjects, such as "kitchen" (three letters or more, or two Chinese characters).');
+  return all;
+}
 /** about.json, tidied: { kind, name, about, uses: [{ connector, tools, why }] }, or an error in plain words. */
 export function checkAbout(about) {
   if (!about || typeof about !== 'object' || Array.isArray(about)) throw plain('about.json has to be an object with a name.');
@@ -36,7 +50,10 @@ export function checkAbout(about) {
     if (!/^[\w.:-]{1,100}$/.test(connector)) throw plain('Each entry in "uses" needs the id of a connector.');
     if (!tools.length) throw plain(`"uses" has to name the tools of "${connector}" that the app needs.`);
     const before = uses.get(connector);
-    uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined });
+    // CanUEven's own memory is no connector: it has one tool, and the app names what it is about (api.md)
+    if (connector === 'memory' && tools.some((t) => t !== 'lines')) throw plain('"memory" has one tool: "lines".');
+    const own = connector === 'memory' ? { about: subjects([...(before?.about ?? []), ...(Array.isArray(u.about) ? u.about : [])]) } : {};
+    uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined, ...own });
   }
   const zh = about.zh && typeof about.zh === 'object' ? { name: oneLine(typeof about.zh.name === 'string' ? about.zh.name : '', 40), about: oneLine(typeof about.zh.about === 'string' ? about.zh.about : '', 160) } : null;
   const hears = checkHears(about.hears);
@@ -151,8 +168,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const at = folder(id);
-      try { const a = readJson(path.join(at, 'allowed.json')); return { looked: a.looked === true, yes: (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools)) }; }
-      catch (e) { return { looked: e.code !== 'ENOENT', yes: [] }; }                // damaged: it may have looked, so the rule for cloud models stays
+      try { const a = readJson(path.join(at, 'allowed.json')); return { looked: a.looked === true, ...(a.memory === true ? { memory: true } : {}), yes: (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools)) }; }
+      catch (e) { return { looked: e.code !== 'ENOENT', ...(e.code !== 'ENOENT' ? { memory: true } : {}), yes: [] }; }                // damaged: it may have looked, so the rule for cloud models stays
     },
     allow(id, allowed) { get(id); write(path.join(folder(id), 'allowed.json'), JSON.stringify(allowed, null, 1)); },
   };

@@ -40,6 +40,12 @@ const formats = new Map();
 const plainSpaces = (s) => (typeof s === 'string' ? s.replace(/[\u00a0\u2009\u202f]/g, ' ') : s);
 const sizeOf = (s) => Buffer.byteLength(s);
 
+// Remembered lines the app was given (box.guard): shown, but not kept for later.
+const guarded = new Set();
+let guardWords = '';
+const held = (value) => { if (!guarded.size) return false; const text = JSON.stringify(value); return [...guarded].some((t) => text.includes(t)); };
+const notKept = () => no(guardWords, 'not-allowed');
+
 // A box for one sentence (said): the app is not open, so nobody is there to be asked anything, and nothing runs after it.
 const NOT_NOW = 'That does not work in said(g, words, found): the app is not open.';
 const OPS = {
@@ -47,6 +53,7 @@ const OPS = {
   time: (ms) => (Number.isFinite(ms) ? { value: timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),
   home(h) {
     if (h === null || !String(h.text).trim()) { asked.push({ t: 'home', none: true }); return { value: true }; }
+    if (held(h)) return notKept();
     const lines = [h, ...(Array.isArray(h.then) ? h.then.slice(0, 12) : [])].map((l) => ({ text: String(l?.text ?? '').trim().slice(0, 200), until: l?.until === null ? 0 : Number(l?.until) }));
     if (lines.some((l) => !Number.isFinite(l.until))) return no('The end is not a moment: g.home("until 15:12", g.now() + 600000).', 'limit');
     if (++homes > 300) return no('The app used g.home too often.', 'limit');
@@ -72,6 +79,7 @@ const OPS = {
   save({ key, value }) {
     const text = JSON.stringify(value);
     key = String(key);
+    if (held([key, value])) return notKept();
     if (!key || key.length > 200) return no('g.save needs a short name first: g.save("name", value).', 'limit');
     if (!store.has(key) && store.size >= L.keys) return no(`An app can keep ${L.keys} things at most.`, 'limit');
     let size = sizeOf(key) + sizeOf(text);
@@ -91,6 +99,7 @@ const OPS = {
   untimer(id) { timers.delete(Number(id)); },
   remind(r) {
     if (r === null) { asked.push({ t: 'remind', none: true }); return { value: true }; }
+    if (held(r.text)) return notKept();
     const at = Number(r.at), text = String(r.text).trim();
     if (!Number.isFinite(at)) return no('g.remind needs a time first: g.remind(new Date(...), "text").', 'limit');
     if (!text) return no('g.remind needs a text to show.', 'limit');
@@ -213,6 +222,7 @@ parentPort.on('message', (m) => {
   else if (m.t === 'said') send('said', { words: m.words, found: m.found });
   else if (m.t === 'answer') { if (open.delete(m.id)) send('answer', { id: m.id, value: m.value, error: m.error }); }
   else if (m.t === 'pause') paused = m.on;
+  else if (m.t === 'guard') { guardWords = m.message; for (const t of m.texts) guarded.add(JSON.stringify(t).slice(1, -1)); }
   else if (m.t === 'wait') {               // a trial: the time goes by at once, second by second
     for (let left = m.ms; left > 0; left -= 1000) {
       const step = Math.min(1000, left);

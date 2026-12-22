@@ -10,6 +10,7 @@ import { watched, fakeModel, cloud, filesUnder } from './fixtures/watch.mjs';
 import * as store from '../memory/store.mjs';
 import { isSecret } from '../memory/secrets.mjs';
 import { remember } from '../memory/note.mjs';
+import { readProblems } from '../builder/check.mjs';
 import { memoryRequest } from '../memory/sentences.mjs';
 import { search, helpful, when } from '../memory/find.mjs';
 
@@ -137,6 +138,11 @@ test('the folder: a cut-off line, a full disk and a damaged file lose nothing; h
   assert.equal(fs.readFileSync(path.join(dir, 'settings.json.damaged'), 'utf8'), '{ half');
   store.removeAll(folder);
   assert.deepEqual(fs.readdirSync(dir), ['settings.json']);
+});
+
+test('an app the builder writes may name the memory', () => {
+  const found = readProblems("app({ async start(g) { await g.use('memory', 'lines', {}); g.show('x'); } });", { uses: [{ connector: 'memory', tools: ['lines'], about: ['food'] }] });
+  assert.equal(found.some((p) => /not there/.test(p)), false, found.join(' '));
 });
 
 test('what asks the memory, and what stays an ordinary question', () => {
