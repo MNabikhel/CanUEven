@@ -63,6 +63,16 @@ async function portTaken(port = Number(setting('PORT') || USUAL_PORT)) {
   });
 }
 
+/** An install was cut off, so some files are new and some old: that is finished also while the
+ *  port is taken, unless it is CanUEven itself that holds it. */
+async function otherThanCutOff() {
+  try {
+    if (JSON.parse(fs.readFileSync(path.join(localDir, 'previous', 'previous.json'), 'utf8')).finished !== false) return false;
+    const { runningCopyAnswers } = await import('./again.mjs');
+    return !(await runningCopyAnswers(localDir, Number(setting('PORT') || USUAL_PORT), 'here'));
+  } catch { return false; }
+}
+
 // A version that was downloaded and checked in Settings is waiting: put it in place now,
 // while nothing of the app is loaded yet. If that fails, everything is put back.
 if (process.env.CANUEVEN_UPDATED !== '1') {
@@ -72,7 +82,7 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
     // its files would be replaced under it, and it would carry on as the old version. Whether
     // its port is taken is asked of this computer only, by trying to connect to it for a moment;
     // nothing is sent to whatever holds it. The waiting version stays for the next start.
-    if (fs.existsSync(path.join(localDir, 'update', 'ready.json')) && await portTaken()) {
+    if (fs.existsSync(path.join(localDir, 'update', 'ready.json')) && await portTaken() && !(await otherThanCutOff())) {
       console.log('  Update:      a new version is waiting. It is installed at the next start when CanUEven\'s port is free: close CanUEven if it is running (its start window too), then start it again.');
     } else {
       const { applyStaged } = await import('../update.mjs');

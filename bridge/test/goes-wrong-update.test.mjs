@@ -3,11 +3,17 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { applyStaged } from '../update.mjs';
+import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
+const bridgeDir = fileURLToPath(new URL('..', import.meta.url));
 const temps = [];
 after(() => { for (const d of temps) fs.rmSync(d, { recursive: true, force: true }); });
 
@@ -53,3 +59,28 @@ test('cut off, damaged, and a file cannot be put back: not called undone, and tr
   assert.ok(fs.existsSync(path.join(copy.local, 'update', 'ready.json')));
 });
 
+/** The real launcher in the copy, with stand-ins for what it loads afterwards. */
+function withLauncher(copy) {
+  for (const p of ['app/launch.mjs', 'app/again.mjs', 'update.mjs', 'lib.mjs', 'settings.mjs']) copy.write(`bridge/${p}`, fs.readFileSync(path.join(bridgeDir, ...p.split('/'))));
+  copy.write('bridge/app/window.mjs', "export const NOTE_NAME = 'n', OLD_NODE = ''; export const programPath = () => '', programOnDisk = () => false, partsHere = () => false, windowChoice = () => 'off', windowPlan = () => 'browser', windowNodeProblem = () => '', fetchProgram = () => {}, rememberNoWindow = () => {}, noted = () => false;");
+  copy.write('bridge/start.mjs', "import './server.mjs';");
+  fs.symlinkSync(path.join(bridgeDir, 'node_modules'), path.join(copy.dir, 'bridge', 'node_modules'), 'junction');
+}
+/** Another program holds CanUEven's port while its launcher runs. */
+async function launchWithPortTaken(copy) {
+  const port = await freePort();
+  const other = net.createServer();
+  await new Promise((r) => other.listen(port, '127.0.0.1', r));
+  try {
+    return spawnSync(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], { encoding: 'utf8', timeout: 60000, env: cleanEnv({ PORT: String(port), HOST: '127.0.0.1', DATA_DIR: undefined }) });
+  } finally { await new Promise((r) => other.close(r)); }
+}
+
+test('cut off, and another program holds the port: a half-installed copy is not started', async () => {
+  const copy = cutOff();
+  withLauncher(copy);
+  const r = await launchWithPortTaken(copy);
+  assert.match(r.stdout, /version 2\.0\.0 is installed/, r.stdout + r.stderr);
+  assert.match(r.stdout, /THE APP OF 2\.0\.0 STARTED/, r.stderr);
+  assert.doesNotMatch(r.stdout, /THE APP OF 1\.0\.0/);
+});
