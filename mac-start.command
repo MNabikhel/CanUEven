@@ -38,10 +38,11 @@ download() {
 # Why the download of Node.js failed, from curl's code
 why() {
   case $1 in
-    6) echo "This computer could not find the internet. Connect to Wi-Fi, then $again." ;;
+    5) echo "This computer is set to use a proxy that could not be found. On a company computer, ask IT." ;;
+    6) echo "This computer could not find the internet. Connect to Wi-Fi, then $again. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT." ;;
     7|18|28|56) echo "nodejs.org could not be reached, or the download was cut off. Try again. On a company computer, ask IT whether nodejs.org is allowed." ;;
     22) echo "The download was refused. On a company computer, ask IT whether nodejs.org is allowed." ;;
-    23) echo "The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder to Documents, then start it there." ;;
+    23) echo "The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder into your home folder, then start it there." ;;
     35|60|77) echo "A security check on this network stands in between, so the download was not used. On a company computer, ask IT whether nodejs.org is allowed." ;;
     127) echo "This computer has neither curl nor wget to download with. Install one of them, then $again." ;;
     *) echo "Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org. (code $1)" ;;
@@ -62,7 +63,8 @@ get_node() {
     Linux-aarch64) file="node-$NODE_VERSION-linux-arm64.tar.gz";  sum=c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85 ;;
     *) stop "CanUEven has no copy of Node.js for this kind of computer. Install the LTS version from https://nodejs.org, then $again." ;;
   esac
-  echo "  Node.js:     not on this computer, fetching a private copy into this folder (about 50 MB, one time)..."
+  missing="not on this computer"; if node --version >/dev/null 2>&1; then missing="the one on this computer is too old or incomplete"; fi
+  echo "  Node.js:     $missing, fetching a private copy into this folder (about 50 MB, one time)..."
   new=".local/node-new-$$"
   trap 'rm -rf "$new"' EXIT
   mkdir -p "$new/node" 2>/dev/null || stop "$(why 23)"

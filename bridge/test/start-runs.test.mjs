@@ -100,10 +100,11 @@ test('a first start, the next one, and an app that stops with a problem', { skip
 test('why Node.js could not be fetched: one plain sentence for each case, and nothing is left behind', { skip }, async () => {
   const c = copy(), blocked = /the download was not used\. On a company computer, ask IT whether nodejs\.org is allowed\.|was refused\. On a company computer/;
   const cases = {
-    6: `This computer could not find the internet. Connect to Wi-Fi, then ${again}.`,
+    6: `This computer could not find the internet. Connect to Wi-Fi, then ${again}. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT.`,
     7: 'nodejs.org could not be reached, or the download was cut off. Try again. On a company computer, ask IT whether nodejs.org is allowed.',
     22: 'The download was refused. On a company computer, ask IT whether nodejs.org is allowed.',
-    23: 'The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder to Documents, then start it there.',
+    23: 'The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder into your home folder, then start it there.',
+    5: 'This computer is set to use a proxy that could not be found. On a company computer, ask IT.',
     35: 'A security check on this network stands in between, so the download was not used. On a company computer, ask IT whether nodejs.org is allowed.',
     99: 'Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org. (code 99)',
   };

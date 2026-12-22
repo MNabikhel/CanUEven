@@ -209,7 +209,7 @@ import crypto from 'node:crypto';
       for (const f of ['writeFileSync', 'mkdirSync']) { const real = fs[f]; fs[f] = (p, ...rest) => { if (String(p).endsWith(${JSON.stringify(name)})) throw Object.assign(new Error('no'), { code: '${code}' }); return real(p, ...rest); }; }`);
     return ['--import', pathToFileURL(file).href];
   };
-  const said = /^\nCanUEven may not save in this folder\. Move the CanUEven folder to Documents, then start it there\.\n$/;
+  const said = /^\nCanUEven may not save in this folder\. Move the CanUEven folder (to Documents|into your home folder), then start it there\.\n$/;
   for (const how of [['parts-busy', 'EPERM', true], ['.local', 'EPERM', true], ['.local', 'ENOENT', false]]) {
     const r = copy().run({}, ['start', '4'], refuse(...how));
     assert.match(r.out, said, how.join(' '));
