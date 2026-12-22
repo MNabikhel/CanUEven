@@ -20,6 +20,7 @@ const clock = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String
 
 // Whatever stands in included/ goes through the checks below; these have to be there. One name on each line.
 const THERE = [
+  'big-climb',
   'day-board',
   'draw-this',
   'fair-split',
