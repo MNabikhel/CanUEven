@@ -21,8 +21,9 @@ export function dataPaths(here, env = process.env) {
 }
 
 // CanUEven's own secrets: the keys and the bridge key are loaded into its environment, and
-// would otherwise reach every program it starts.
-const KEPT_BACK = /^(BRIDGE_TOKEN|LLM_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|STT_API_KEY)$/;
+// would otherwise reach every program it starts. The last one is no secret: it is what server.mjs tells the
+// speech library on Windows, and no business of another program.
+const KEPT_BACK = /^(BRIDGE_TOKEN|LLM_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|STT_API_KEY|ORT_RUNNING_UNIT_TESTS)$/;
 
 /** A copy of the environment without CanUEven's own secrets, for the programs it starts
  *  (the Work IQ program, the simulator, a speech command, LM Studio's lms). */
