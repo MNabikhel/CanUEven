@@ -25,6 +25,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 export const REPO = 'MNabikhel/CanUEven';
 const GITHUB = { raw: 'https://raw.githubusercontent.com', files: 'https://codeload.github.com' };
@@ -324,15 +325,13 @@ function partsOnDisk(bridgeDir) {
   return sha256(JSON.stringify([sha256OfFile(path.join(dir, '.package-lock.json')), names]));
 }
 
-/** Fetch the app's parts with npm. The parts of the app's own window (Electron) are left out
- *  unless they are here already, or the window was just switched on (withWindow). */
-export function npmInstall(bridgeDir, { withWindow = fs.existsSync(path.join(bridgeDir, 'node_modules', 'electron')) } = {}) {
-  const args = ['install', '--no-audit', '--no-fund', ...(withWindow ? [] : ['--omit=dev'])];
-  const r = spawnSync('npm', args, { cwd: bridgeDir, stdio: 'inherit', shell: process.platform === 'win32' });
-  if (!withWindow) {                                                      // npm leaves these two folders behind, empty
-    for (const scope of ['@electron', '@electron-internal']) try { fs.rmdirSync(path.join(bridgeDir, 'node_modules', scope)); } catch { /* not there, or in use */ }
-  }
-  return r.status === 0;
+/** Fetch the app's parts with npm: true when they are here. The parts of the app's own window
+ *  (Electron) are left out unless they are here already, or the window was just switched on
+ *  (withWindow). app/fetch-parts.mjs does the work in a program of its own, so that it can show
+ *  how far it is. During an update, that is the file of the new version. */
+export function npmInstall(bridgeDir, { withWindow = fs.existsSync(path.join(bridgeDir, 'node_modules', 'electron', 'package.json')) } = {}) {
+  const program = fileURLToPath(new URL('app/fetch-parts.mjs', import.meta.url));
+  return spawnSync(process.execPath, [program, 'fetch', bridgeDir, ...(withWindow ? ['with-window'] : [])], { stdio: 'inherit' }).status === 0;
 }
 
 /**
@@ -404,9 +403,10 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   const record = { version: ready.from, replacedBy: version, files: kept, added, finished: false };
   const markFinished = () => { try { writeJson(path.join(previous, 'previous.json'), { ...record, finished: true }); } catch { /* best effort */ } };
   const putBack = () => {
-    for (const p of kept) { try { fs.copyFileSync(path.join(previous, 'files', ...p.split('/')), live(p)); } catch { /* best effort */ } }
+    // the new files go first: on a full disk, the old ones need their room
     for (const p of added) { try { fs.rmSync(live(p), { force: true }); } catch { /* best effort */ } }
     for (const f of changed) { try { fs.rmSync(`${live(f.path)}.updating`, { force: true }); } catch { /* best effort */ } }
+    for (const p of kept) { try { fs.copyFileSync(path.join(previous, 'files', ...p.split('/')), live(p)); } catch { /* best effort */ } }
     markFinished();
   };
   try {

@@ -48,7 +48,7 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 | Drawn screens: the first screen, lists, steps, a quiz, Help in groups, the list of apps | Painted from the glasses' drawing code and looked at; a stand-in for the Even app; the simulator with a made-up model: the first screen, a list, a quiz answer, focus, and an app's question for a yes, in English | The Chinese ones, a rest after focus, "keep that" and a quiz still being written were only painted; how fast such pictures reach real glasses |
 | The Chinese words | Checks for left-out words, and for one word for each touch | Nobody who grew up with Chinese has read them |
 | Screens on the computer and the phone | Chromium on Linux, light and dark, wide and narrow, with the keyboard. Saving and removing a cloud key: with a made-up key and a stand-in for the company | Safari, Firefox, a real phone, a screen reader |
-| Start files | On Linux, and by a program on GitHub's Windows machine and Mac: first start, second start, an update | Double-clicking them on a person's own Mac or PC |
+| Start files | On Linux, and by a program on GitHub's Windows machine and Mac: first start, second start, an update. On Linux also, for real: a first start ended outright while the parts were arriving, two starts at once, and updates from 0.5.0 broken off at several moments, with and without internet. Every reason a download can fail: stand-ins only | Double-clicking them on a person's own Mac or PC, also inside a ZIP; Linux on an ARM chip; a Mac with Apple's chip and a Node.js for Intel; Smart App Control; a virus scanner that holds files |
 
 **Hearing, measured.** The share of words (English) or characters (Mandarin) that came out wrong, with the
 same 40 recordings of people for each line:
@@ -237,6 +237,17 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   stand-in for GitHub and was a scratch copy of this project with a higher number.
   Nobody double-clicked anything, no question was asked, and LM Studio was not there.
   GitHub now does this on both for every change that is proposed.
+- **The start files, made to withstand more (Dec 22).** On Linux, for real, by
+  `bridge/test/real-start.mjs`: in a folder with an awkward name and without Node.js, a first start
+  was ended outright a few seconds into the parts. The file was then started twice within a second,
+  and the parts were fetched whole, and once. They came without the graphics-card files, and the
+  speech part turned a recording of a person into the right words. A real 0.5.0 was updated to
+  this version and ended outright 0.3 to 5 seconds into its parts, with and without internet
+  before and after: each next start opened the new version or the one before, never none. The
+  Windows start file and its step for the parts ran in a Windows command emulator (Wine 9) with
+  stand-ins for curl, tar and npm. The emulator does not pass on some exit codes and lacks part
+  of `findstr`, so two lines were replaced for that. The Mac steps also ran with bash 3.2. The same
+  `real-start.mjs` is written for Windows and the Mac, but had not run there when this was written.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
   speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:
   a computer voice with chatter and rumble mixed in, at two strengths, was heard word for
