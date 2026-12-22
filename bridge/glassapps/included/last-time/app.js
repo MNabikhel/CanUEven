@@ -77,7 +77,7 @@ function earlier(words, now) {
 }
 const ENDS = `(?=\\s*(?:$|[,.;!?]|(?:and(?! a (?:half|quarter)| ${HOURS})|but|with|for|because|before|after|so|then|when|while|i|we)\\b))`, NOON = 'noon|midday|midnight';
 // a time of day: 1 "at", 2 to 4 "ten past eight", 5 and 6 "half eight", 7 to 11 the hour with its minutes, 12 "noon", 13 "o'clock", 14 "pm"
-const CLOCK = new RegExp(`\\b(?:(at|around|about)(?: (?:about|around|exactly))? )?(?:(half|(?:a )?quarter|${HOURS}(?: minutes?)?) (past|after|to|before|till|of) (${HOURS}|${NOON})|(half) (${HOURS})|(\\d{1,2}|${W})(?:([:.])(\\d\\d)| ?(\\d\\d)|[ -]((?:oh|o)[ -]${ONE}|${FROM10}))?|(?:(?:12|twelve) )?(${NOON}))( ?o['’]?clock)?(?: ?([ap])\\.? ?m\\b\\.?)?(?: ?ish| sharp| exactly)?${ENDS}`, 'gi');
+const CLOCK = new RegExp(`\\b(?:(at|around|about)(?: (?:about|around|exactly|like|approximately|maybe))? )?(?:(half|(?:a )?quarter|${HOURS}(?: minutes?)?) (past|after|to|before|till|of) (${HOURS}|${NOON})|(half) (${HOURS})|(\\d{1,2}|${W})(?:([:.])(\\d\\d)| ?(\\d\\d)|[ -]((?:oh|o)[ -]${ONE}|${FROM10}))?|(?:(?:12|twelve) )?(${NOON}))( ?o['’]?clock)?(?: ?([ap])\\.? ?m\\b\\.?)?(?: ?ish| sharp| exactly)?${ENDS}`, 'gi');
 const HAN_CLOCK = `[点點](?:[钟鐘](?!头|頭))?`, NO_MORE = `(?![半多前后後来來过過差]|左近|[之以][前后後]|的(?![时時]候))`;
 // 1 and 2: 差五分 before it, 3 the hour, 4 半, 5 刻, 6 the minutes, 7 the same without 分, 8 and 9 差五分 behind it; 10 and 11 are 8:20
 const ZCLOCK = new RegExp(`(?:大概|大约|大約|差不多|约|約|就?在|于|於|是)*(?:(?:差(${ZN})(分[钟鐘]?|刻[钟鐘]?)(?:不?到)?)?(?<![第快])(${ZN}|(?<![.${ANY}])[零〇])(?:${HAN_CLOCK}|[时時](?=[${ANY}]{1,3}分))(?:[过過]?(?:(半)|([一三])刻[钟鐘]?|([二三四五][零〇]|${ZN})分[钟鐘]?|(\\d\\d|[二三四五]?十[${C}]?|廿[${C}]?|[零〇][${C}]|[二三四五][零〇])(?![${ANY}分%片粒颗顆个個杯瓶次斤块塊碗条條本只隻张張毫克公度])|差(${ZN})(分[钟鐘]?|刻[钟鐘]?))|(?![${ANY.replace(/两兩/, '')}]))|(?<![\\d:：.])(\\d{1,2})[:：](\\d\\d)(?![\\d:：])(?=\\s*(?:[\\u4e00-\\u9fff,，。]|$)))${NO_MORE}(?:左右|整|的?[时時]候)?`, 'g');
@@ -95,8 +95,9 @@ function timeIn(text, now) {
   let rest = text.replace(/(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff\d])|(?<=\d)\s+(?=[\u4e00-\u9fff])/g, ''), backs = null, part = '', exact = 0, plain = false, today = false, m;
   const take = (x) => { rest = `${rest.slice(0, x.index)} ${rest.slice(x.index + x[0].length)}`; }, unclear = [text, -1], weekday = new Date(now).getDay(), late = new Date(now).getHours() < 5 ? [0, 1] : [0];      // after midnight "tonight" is still the evening before
   if ((m = AGO.exec(rest) ?? ZAGO.exec(rest))) {
+    const open = /(?:\b(?:more than|less than|over)|\b(?:\d+|one|two|three|four|five|ten) (?:or|to))\s*$/i.test(rest.slice(0, m.index));      // "two or three hours ago": not one time
     const [t, days] = earlier(m[1], now); take(m);
-    if (!(t > 0)) return unclear;
+    if (open || !(t > 0)) return unclear;
     if (!days) return [rest, t];
     exact = t; backs = [daysAgo(t, now)];
   } else if ((m = DAY.exec(rest))) {
@@ -127,7 +128,7 @@ function timeIn(text, now) {
     let h = number(whole), minutes = half || /half/i.test(some ?? '') ? 30 : /quarter/i.test(some ?? '') ? 15 : number((some ?? m1 ?? m2 ?? m3 ?? '0').replace(/ min.*/i, '')), noonish = pm?.toLowerCase();
     if (/noon|mid/i.test(whole)) { h = 12; if (/night/i.test(whole)) part = 'night'; else noonish = 'p'; }
     if (/^(?:to|before|till|of)$/i.test(way ?? '')) minutes = -minutes;
-    if (h > 24 || Math.abs(minutes) > 59) return unclear;
+    if (h > 24 || Math.abs(minutes) > 59 || (/(?<!\d)\d{3}(?!\d)/.test(c[0]) && !pm && !part && minutes % 5 !== 0)) return unclear;      // "at 911" may be no time at all
     take(c); return ((m = upTo(h, minutes, noonish, /^0/.test(whole))) < 0 ? unclear : [rest, m]);
   }
   for (const c of rest.matchAll(ZCLOCK)) {
@@ -222,6 +223,11 @@ function choreZh(s) {
 
 // ---- the screens
 const keep = (g) => g.save('things', things);
+/** What was kept, as far as it can be read: a damaged time is left out, and so is a thing without a name or any time. */
+const sound = (list) => (Array.isArray(list) ? list : []).flatMap((t) => {
+  const times = (Array.isArray(t?.times) ? t.times : []).filter((x) => typeof x === 'number' && x > 0 && x < 8e15).sort((a, b) => b - a);
+  return typeof t?.name === 'string' && t.name.trim() && times.length ? [{ ...t, times }] : [];
+});
 const rows = () => [...things.map((t) => t.name), ...(view === 'remove' ? [w.stop] : [w.fresh, w.remove])];
 const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
 /** The picture, and the same screen in words: for a screen reader, and for glasses that take no pictures. */
@@ -239,8 +245,8 @@ function pond(times, at0, x = 128, y = 128, size = 118) {
 const hero = (t, now) => (!t ? '' : now - t < MIN ? w.now : span(now - t));
 function draw(g) {
   const now = ms(g);
-  if (view === 'message') return put(g, { top: w.title, body: message, bottom: deaf ? w.keysDeaf : w.keysBack }, [{ icon: deaf ? 'mic' : 'speech', at: [288, 54], size: 76, light: 10 }, T(message[0], 288, 134, 28, { align: 'center', bold: true, room: 550, lines: 2 }), T(message.slice(1).join(' '), 288, 204, 22, { align: 'center', light: 10, room: 540, lines: 3 })]);
-  if (view === 'cut') return put(g, { top: cut(open.name, 44), body: ['', say(w.cut, { t: day(open.times[0], now) })], bottom: w.keysCut }, [...pond(open.times, now), T(open.name, 268, 74, 30, { bold: true, room: 300, lines: 2 }), T(say(w.cut, { t: day(open.times[0], now) }), 268, 164, 23, { light: 11, room: 300, lines: 3 })]);
+  if (view === 'message') return put(g, { top: w.title, body: message, bottom: deaf ? w.keysDeaf : w.keysBack }, [{ icon: deaf ? 'mic' : 'speech', at: [288, 54], size: 76, light: 10 }, T(message[0], 288, 134, 24, { align: 'center', bold: true, room: 550, lines: 2 }), T(message.slice(1).join(' '), 288, 204, 20, { align: 'center', light: 4, room: 540, lines: 3 })]);
+  if (view === 'cut') return put(g, { top: cut(open.name, 44), body: ['', say(w.cut, { t: day(open.times[0], now) })], bottom: w.keysCut }, [...pond(open.times, now), T(open.name, 268, 74, 24, { bold: true, room: 300, lines: 2 }), T(say(w.cut, { t: day(open.times[0], now) }), 268, 164, 24, { light: 4, room: 300, lines: 3 })]);
   if (view === 'one' || view === 'noted' || view === 'look') {
     const [last, ...older] = open.times, gaps = open.times.slice(0, -1).map((t, i) => t - open.times[i + 1]).sort((a, b) => a - b);
     const body = [last ? both(last, now) : w.never];
@@ -248,13 +254,13 @@ function draw(g) {
     if (gaps.length >= 3) body.push(say(w.about, { t: span(gaps[Math.floor(gaps.length / 2)]) }));
     const question = view === 'noted' ? say(w.noted, { t: day(note, now) }) : when ? say(w.askEarlier, { t: day(when, now) }) : w.ask, facts = [...(older.length ? [`${w.before} ${day(older[0], now)}`] : []), ...body.slice(older.length ? 2 : 1)];
     const since = !last ? w.never : now - last < MIN ? w.now : say(w.ago, { t: span(now - last) });
-    if (view === 'look') return put(g, { top: cut(open.name, 44), body }, [...pond(open.times, now), T(open.name, 268, 38, wide(open.name) > 28 ? 20 : 24, { light: 11, room: 300, lines: 2 }), T(since, 268, 108, wide(since) > 10 ? 34 : 46, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 152, 24, { light: 12, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 194 + n * 28, 19, { light: 7, room: 300 }))]);
+    if (view === 'look') return put(g, { top: cut(open.name, 44), body }, [...pond(open.times, now), T(open.name, 268, 38, wide(open.name) > 28 ? 20 : 24, { light: 4, room: 300, lines: 2 }), T(since, 268, 108, wide(since) > 10 ? 36 : 48, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 152, 24, { light: 15, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 194 + n * 28, 20, { light: 4, room: 300 }))]);
     body.push('', question);
-    return put(g, { top: cut(open.name, 44), body, bottom: view === 'noted' ? w.keysNoted : w.keysAsk }, [...pond(when && view === 'one' ? [when, ...open.times].sort((a, b) => b - a) : open.times, now), T(cut(open.name, 32), 268, 22, wide(open.name) > 28 ? 18 : 22, { light: 10, room: 300 }),
-      T(last ? hero(last, now) : w.never, 268, 64, last ? 42 : 30, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 101, 20, { light: 10, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 138 + n * 24, 18, { light: 7, room: 300 })),
-      { box: [262, 192, 308, 58], round: 16, line: 14, width: 2, fill: view === 'noted' ? 14 : 1 }, ...(view === 'noted' ? [{ icon: 'check', at: [290, 221], size: 30, light: 0, width: 4 }] : []), T(question, view === 'noted' ? 314 : 416, 221, 21, { align: view === 'noted' ? 'left' : 'center', bold: true, light: view === 'noted' ? 0 : 15, room: view === 'noted' ? 246 : 290, lines: 2 })]);
+    return put(g, { top: cut(open.name, 44), body, bottom: view === 'noted' ? w.keysNoted : w.keysAsk }, [...pond(when && view === 'one' ? [when, ...open.times].sort((a, b) => b - a) : open.times, now), T(cut(open.name, 32), 268, 22, wide(open.name) > 28 ? 18 : 22, { light: 4, room: 300 }),
+      T(last ? hero(last, now) : w.never, 268, 64, last ? 42 : 30, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 101, 20, { light: 4, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 138 + n * 24, 20, { light: 4, room: 300 })),
+      { box: [262, 192, 308, 58], round: 16, line: 14, width: 2, fill: view === 'noted' ? 14 : 1 }, ...(view === 'noted' ? [{ icon: 'check', at: [290, 221], size: 30, light: 0, width: 4 }] : []), T(question, view === 'noted' ? 314 : 416, 221, 20, { align: view === 'noted' ? 'left' : 'center', bold: true, light: view === 'noted' ? 0 : 15, room: view === 'noted' ? 246 : 290, lines: 2 })]);
   }
-  if (!things.length) return put(g, { top: w.title, body: w.hello, bottom: w.helloKeys }, [...pond([2.2, 7, 26, 80, 200].map((h) => now - h * HOUR), now), T(w.hello[0], 268, 66, 30, { bold: true, room: 300, lines: 2 }), T(w.hello.slice(2).join(zh ? '' : ' '), 268, 176, 21, { light: 9, room: 300, lines: 5 })]);
+  if (!things.length) return put(g, { top: w.title, body: w.hello, bottom: w.helloKeys }, [...pond([2.2, 7, 26, 80, 200].map((h) => now - h * HOUR), now), T(w.hello[0], 268, 66, 24, { bold: true, room: 300, lines: 2 }), T(w.hello.slice(2).join(zh ? '' : ' '), 268, 176, 20, { light: 4, room: 300, lines: 5 })]);
   // the chosen thing takes a second line: how long ago, and the time of day
   const all = rows(), from = Math.max(0, Math.min(at - 2, all.length - 5)), bottom = view === 'remove' ? w.keysRemove : w.keysList;
   const body = all.slice(from, from + 5).flatMap((name, i) => {
@@ -262,10 +268,10 @@ function draw(g) {
     if (n !== at) return [`   ${cut(name, 38)}`];
     return things[n] ? [`> ${cut(name, 38)}`, `      ${both(things[n].times[0], now)}`] : [`> ${name}`];
   });
-  const mine = things[at], peep = (n, y) => (all[n] === undefined ? [] : [T(cut(all[n], 34), 268, y, 20, { light: 6, room: 300 })]);
+  const mine = things[at], peep = (n, y) => (all[n] === undefined ? [] : [T(cut(all[n], 34), 268, y, 20, { light: 4, room: 300 })]);
   const symbol = at === things.length ? (view === 'remove' ? 'left' : 'plus') : 'cross';
-  return put(g, { top: view === 'remove' ? w.which : `${w.title}   ${clock(now)}`, body, bottom }, [...(mine ? pond(mine.times, now) : [{ circle: [128, 128, 74], line: 12, width: 3 }, { icon: symbol, at: [128, 128], size: 80 }]), ...peep(at - 1, view === 'remove' ? 45 : 26), ...(view === 'remove' ? [T(w.which, 268, 20, 22, { bold: true, room: 300 })] : []), ...peep(at + 1, 236),
-    ...(mine ? [T(mine.name, 268, 88, wide(mine.name) > 40 ? 21 : 26, { bold: true, room: 300, lines: 2 }), T(hero(mine.times[0], now), 268, 146, 42, { bold: true, room: 300 }), T(day(mine.times[0], now), 268, 188, 20, { light: 10, room: 300 })] : [T(all[at], 268, 128, 32, { bold: true, room: 300, lines: 2 })])]);
+  return put(g, { top: view === 'remove' ? w.which : `${w.title}   ${clock(now)}`, body, bottom }, [...(mine ? pond(mine.times, now) : [{ circle: [128, 128, 74], line: 12, width: 3 }, { icon: symbol, at: [128, 128], size: 80 }]), ...peep(at - 1, view === 'remove' ? 45 : 26), ...(view === 'remove' ? [T(w.which, 268, 20, 20, { bold: true, room: 300 })] : []), ...peep(at + 1, 236),
+    ...(mine ? [T(mine.name, 268, 88, wide(mine.name) > 40 ? 21 : 26, { bold: true, room: 300, lines: 2 }), T(hero(mine.times[0], now), 268, 146, 36, { bold: true, room: 300 }), T(day(mine.times[0], now), 268, 188, 20, { light: 4, room: 300 })] : [T(all[at], 268, 128, 36, { bold: true, room: 300, lines: 2 })])]);
 }
 const tell = (lines) => { message = lines; deaf = lines[0] === w.deaf; view = 'message'; };
 /** Opens one thing. A new one joins the list only with its first "yes". */
@@ -281,7 +287,7 @@ function noteIt(g) {
 function ready(g) {
   clock = (t) => g.time(t);
   zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
-  things = g.load('things', []);
+  things = sound(g.load('things', []));
 }
 async function speak(g) {
   busy = true;

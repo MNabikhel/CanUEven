@@ -1,6 +1,6 @@
 // Papers, on the screen My things: add files or paste text, try a question, read what was
 // taken out of a file, delete.
-import { make as el, dateOf } from './rows.js';
+import { make as el, dateOf, press } from './rows.js';
 const KIND = { pdf: 'PDF', word: 'Word', markdown: 'Markdown', text: 'Text', pasted: 'Pasted text', damaged: 'Damaged: cannot be searched' };
 const TYPES = '.pdf,.docx,.txt,.md,.markdown,.text,.doc';
 
@@ -8,19 +8,17 @@ export default {
   id: 'papers',
   name: 'Papers', about: 'Ask about a lease or a manual',
   mount(box, { get, post, say, shown, count }) {
-    let list = [], naming = '', asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
-    const status = el('p', { className: 'note', role: 'status' }), // several sentences are several pieces, so that each finds its Chinese words
+    let list = [], naming = '', typed = '', asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
+    const status = el('div', { role: 'status' }), // several sentences are several pieces, so that each finds its Chinese words
       line = (text, kind) => el('div', { className: `note ${kind}` }, ...[text].flat().flatMap((t) => [t, ' ']));
-    status.className = '';
     const note = (text, kind = '') => { status.replaceChildren(line(text, kind)); };
 
     // ---- adding files ----
     const input = el('input', { type: 'file', multiple: true, accept: TYPES, className: 'sr-only', tabIndex: -1 });
     input.setAttribute('aria-hidden', 'true');
-    const pick = el('button', { type: 'button', className: 'act', textContent: 'Add files' }), paste = el('button', { type: 'button', className: 'plain', textContent: 'Paste text' });
+    const pick = press('Add files'), paste = press('Paste text');
     paste.setAttribute('aria-expanded', 'false');
-    const drop = el('div', {}, el('div', { className: 'buttons' }, pick, paste), el('p', { className: 'help', textContent: 'PDF, Word (.docx), Markdown or plain text. You can also drop files here.' }), input);
-    drop.style.cssText = 'border:2px dashed var(--line);border-radius:10px;padding:0 16px 14px;margin-top:14px';
+    const drop = el('div', { className: 'drop' }, el('div', { className: 'buttons' }, pick, paste), el('p', { className: 'small soft', textContent: 'PDF, Word (.docx), Markdown or plain text. You can also drop files here.' }), input);
     const setBusy = (on) => { busy = on; pick.disabled = keep.disabled = on; };
 
     async function add(files) {
@@ -57,14 +55,14 @@ export default {
     input.onchange = () => add([...input.files]);
     // a file that is dropped beside the box must not replace the page
     const holdsFiles = (e) => [...e.dataTransfer?.types ?? []].includes('Files');
-    addEventListener('dragover', (e) => { if (!holdsFiles(e)) return; e.preventDefault(); const here = drop.contains(e.target); e.dataTransfer.dropEffect = here ? 'copy' : 'none'; drop.style.borderColor = here ? 'var(--go)' : 'var(--line)'; });
-    addEventListener('dragleave', () => { drop.style.borderColor = 'var(--line)'; });
-    addEventListener('drop', (e) => { if (!holdsFiles(e)) return; e.preventDefault(); drop.style.borderColor = 'var(--line)'; if (drop.contains(e.target)) add([...e.dataTransfer.files]); });
+    addEventListener('dragover', (e) => { if (!holdsFiles(e)) return; e.preventDefault(); const here = drop.contains(e.target); e.dataTransfer.dropEffect = here ? 'copy' : 'none'; drop.classList.toggle('over', here); });
+    addEventListener('dragleave', () => { drop.classList.remove('over'); });
+    addEventListener('drop', (e) => { if (!holdsFiles(e)) return; e.preventDefault(); drop.classList.remove('over'); if (drop.contains(e.target)) add([...e.dataTransfer.files]); });
 
     // ---- pasting ----
     const name = el('input', { type: 'text', id: 'papers-name', maxLength: 90, placeholder: 'Wi-Fi and alarm', autocomplete: 'off' }), words = el('textarea', { id: 'papers-words', rows: 7 });
-    const keep = el('button', { type: 'button', className: 'act', textContent: 'Add this text' });
-    const form = el('div', { hidden: true }, el('label', { className: 'field', htmlFor: 'papers-name', textContent: 'Name' }), name, el('label', { className: 'field', htmlFor: 'papers-words', textContent: 'Text' }), words, el('div', { className: 'buttons' }, keep));
+    const keep = press('Add this text');
+    const form = el('div', { hidden: true }, el('label', { className: 'small soft over', htmlFor: 'papers-name', textContent: 'Name' }), el('div', { className: 'field plain' }, name), el('label', { className: 'small soft over', htmlFor: 'papers-words', textContent: 'Text' }), el('div', { className: 'field plain tall' }, words), keep);
     paste.onclick = () => { form.hidden = !form.hidden; paste.setAttribute('aria-expanded', String(!form.hidden)); if (!form.hidden) name.focus(); };
     keep.onclick = async () => {
       if (!words.value.trim()) { note('Paste or type the text first.', 'bad'); words.focus(); return; }
@@ -76,10 +74,10 @@ export default {
     };
 
     // ---- trying a question ----
-    const q = el('input', { type: 'text', placeholder: 'How long is the notice period?', autocomplete: 'off', maxLength: 600 }), ask = el('button', { type: 'button', className: 'plain', textContent: 'Find it' }), answer = el('div', {});
+    const q = el('input', { type: 'text', placeholder: 'How long is the notice period?', autocomplete: 'off', maxLength: 600 }), ask = press('Find it'), answer = el('div', {});
     q.setAttribute('aria-label', 'A question about your papers');
     answer.setAttribute('aria-live', 'polite');
-    const tryRow = el('div', { className: 'ask wide' }, q, ask);
+    const tryRow = el('div', { className: 'field' }, q, ask);
     let turn = 0;
     async function find() {
       const question = q.value.trim();
@@ -91,7 +89,7 @@ export default {
         const r = await post('papers-ask', { question }); clearTimeout(slow);
         if (mine !== turn) return;
         if (!r.places.length) answer.replaceChildren(el('p', { className: 'note', textContent: 'Nothing about that in your papers. Try other words for it.' }));
-        else answer.replaceChildren(...(r.loose ? [el('p', { className: 'note', textContent: 'The closest I found:' })] : []), ...r.places.map(place), ...(plain ? [] : [el('p', { className: 'help', textContent: whyNoLine })]));
+        else answer.replaceChildren(...(r.loose ? [el('p', { className: 'note', textContent: 'The closest I found:' })] : []), ...r.places.map(place), ...(plain ? [] : [el('p', { className: 'small soft', textContent: whyNoLine })]));
         if (r.places.length && plain) {
           const line = el('p', { className: 'note', textContent: 'The AI is writing a line in plain words...' });
           answer.firstElementChild.after(line);
@@ -105,9 +103,7 @@ export default {
       finally { clearTimeout(slow); if (mine === turn) ask.disabled = false; }
     }
     const place = (p) => {
-      const at = p.text.indexOf(p.key), text = el('p', { translate: false }), quote = el('blockquote', {}, text, el('p', { className: 'help' }, el('span', { textContent: p.name, translate: false }), ...(p.page ? [' · ', `page ${p.page}`] : [])));
-      quote.style.cssText = 'margin:12px 0 0;padding:2px 0 2px 14px;border-left:3px solid var(--go)';
-      text.style.cssText = 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere';
+      const at = p.text.indexOf(p.key), text = el('p', { translate: false, className: 'kept-text' }), quote = el('blockquote', {}, text, el('p', { className: 'small soft' }, el('span', { textContent: p.name, translate: false }), ...(p.page ? [' · ', `page ${p.page}`] : [])));
       if (at < 0) text.append(el('b', { textContent: p.key }));
       else text.append(p.text.slice(0, at), el('b', { textContent: p.text.slice(at, at + p.key.length) }), p.text.slice(at + p.key.length));
       return quote;
@@ -119,24 +115,26 @@ export default {
     const tryBox = el('div', { hidden: true }, el('h3', { textContent: 'Try a question here' }), tryRow, answer);
 
     // ---- what is here ----
-    const items = el('ul', {}), all = el('div', { className: 'buttons' }), here = el('div', { hidden: true }, el('h3', { textContent: 'Your papers' }), items, all);
-    items.style.cssText = 'list-style:none;margin:0;padding:0';
-    const button = (text, does, label = '') => { const b = el('button', { type: 'button', className: 'plain small', textContent: text, onclick: does }); if (label) b.setAttribute('aria-label', label); return b; };
+    const items = el('ul', { className: 'things' }), all = el('div', { className: 'buttons' }), here = el('div', { hidden: true }, el('h3', { textContent: 'Your papers' }), items, all);
+    const button = (text, does, label = '') => press(text, does, false, label);
     const size = (p) => { const n = p.pages || Math.max(1, Math.round(p.chars / 2500)); return !p.pages && p.chars < 1500 ? 'short' : p.pages ? (n === 1 ? '1 page' : `${n} pages`) : n === 1 ? 'about 1 page' : `about ${n} pages`; };
     function draw(focus = '') {
+      const at = document.activeElement, had = at?.dataset?.renaming ? [at.selectionStart, at.selectionEnd] : null;
       here.hidden = tryBox.hidden = !list.length;
       items.replaceChildren(...list.map((p) => {
         const row = el('li', {}), about = `${KIND[p.kind] ?? 'Text'}, ${size(p)}, added ${dateOf(p.added)}`;
-        row.style.cssText = 'padding:12px 0;border-top:1px solid var(--line)';
-        const title = el('b', { textContent: p.name, translate: false }); title.style.overflowWrap = 'anywhere';
-        const does = el('div', { className: 'buttons' }); does.style.marginTop = '8px';
+        const title = el('b', { textContent: p.name, translate: false, className: 'title' });
+        const does = el('div', { className: 'buttons' });
         if (naming === p.id) {
-          const field = el('input', { type: 'text', value: p.name, maxLength: 90, autocomplete: 'off' }), back = () => { naming = ''; draw(`renamed ${p.id}`); };
-          field.setAttribute('aria-label', `New name: ${p.name}`);
+          const field = el('input', { type: 'text', value: typed, maxLength: 90, autocomplete: 'off' }), back = () => { naming = ''; draw(`renamed ${p.id}`); };
+          field.setAttribute('aria-label', `New name: ${p.name}`); field.dataset.renaming = '1';
           const save = async () => { try { const { name } = await post('papers-rename', { id: p.id, name: field.value }); note(`It is called “${name}” now.`, 'good'); naming = ''; await load(); draw(`renamed ${p.id}`); } catch (e) { note(e.message, 'bad'); } };
+          field.oninput = () => { typed = field.value; };
           field.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) save(); else if (e.key === 'Escape') back(); };
-          does.append(field, button('Save the name', save), button('Cancel', back));
+          does.append(el('div', { className: 'field plain' }, field), button('Save the name', save), button('Cancel', back));
           if (focus === `name ${p.id}`) setTimeout(() => { field.focus(); field.select(); });
+          // drawn again while the name was being typed (a file was finished): the keyboard goes back where it was
+          else if (had) setTimeout(() => { field.focus(); field.setSelectionRange(had[0], had[1]); });
         } else if (asking === p.id) {
           const yes = button('Delete it', () => drop1(p)), no = button('Keep it', () => { asking = ''; draw(p.id); });
           does.append(el('span', { textContent: 'Delete this paper from CanUEven? Your own file stays where it is.' }), yes, no);
@@ -144,16 +142,16 @@ export default {
         } else {
           const read = button(openId === p.id ? 'Hide the text' : 'Show the text', () => toggle(p), openId === p.id ? `Hide the text: ${p.name}` : `Show the text: ${p.name}`), del = button('Delete', () => { asking = p.id; draw(p.id); }, `Delete: ${p.name}`);
           read.setAttribute('aria-expanded', String(openId === p.id));
-          const ren = button('Rename', () => { naming = p.id; draw(`name ${p.id}`); }, `Rename: ${p.name}`);
+          const ren = button('Rename', () => { naming = p.id; typed = p.name; draw(`name ${p.id}`); }, `Rename: ${p.name}`);
           does.append(read, ren, del);
           if (focus === `renamed ${p.id}`) setTimeout(() => ren.focus());
           if (focus === p.id) setTimeout(() => del.focus());
           if (focus === `text ${p.id}`) setTimeout(() => read.focus());
         }
-        row.append(title, el('p', { className: 'help', textContent: about }), ...(p.note ? [line(sentences(p.note), 'bad')] : []), does);
+        row.append(title, el('p', { className: 'small soft', textContent: about }), ...(p.note ? [line(sentences(p.note), 'bad')] : []), does);
         if (openId === p.id && shownText !== null) {
           const text = el('pre', { textContent: shownText, tabIndex: 0, translate: false }); text.setAttribute('aria-label', `The text: ${p.name}`);
-          text.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;max-height:320px;overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0 0';
+          text.className = 'whole-text small';
           row.append(text);
         }
         return row;
@@ -185,9 +183,8 @@ export default {
       try { const r = await get('papers'); list = r.papers; count(list.length || ''); plain = r.plain; most = r.most; draw(); } catch (e) { note(e.message, 'bad'); }
     }
 
-    box.append(el('p', { className: 'help', textContent: 'Add your lease, a contract or a manual. Then ask the glasses: “In my papers, how long is the notice period?”' }), drop, form, status, tryBox, here,
-      el('p', { className: 'help', textContent: 'The glasses show the sentence that fits best, word for word, with the name of the paper. Only the text is kept, in CanUEven’s folder on this computer, until you delete it here. Your papers are never sent to a cloud service. What the glasses show travels to your phone like any other answer.' }));
-    box.lastChild.style.marginTop = '18px';
+    box.append(el('p', { textContent: 'Add your lease, a contract or a manual. Then ask the glasses: “In my papers, how long is the notice period?”' }), drop, form, status, tryBox, here,
+      el('p', { className: 'small soft', textContent: 'The glasses show the sentence that fits best, word for word, with the name of the paper. Only the text is kept, in CanUEven’s folder on this computer, until you delete it here. Your papers are never sent to a cloud service. What the glasses show travels to your phone like any other answer.' }));
     shown(load);
   },
 };

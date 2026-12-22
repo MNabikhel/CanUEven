@@ -78,7 +78,7 @@ export default {
     { say: '在 Intercom 里找关于发票的对话', whole: true, tool: 'search', model: 'search\nquery: object_type:conversations q:发票', shows: [/林小雨/, /请把发票寄给我/] },
     { say: 'find the article about refunds', tool: 'search_articles', model: 'search_articles\nphrase: refunds', shows: [/How refunds work/, /5 to 7 working days/], hides: [/help\.example/] },
     { say: 'open it', after: 14, whole: true, tool: 'get_article', model: null, shows: [/5 to 7 working days/] },
-    { say: 'what is the email of Dana?', tool: 'search_contacts', model: 'search_contacts\nname: Dana', shows: [/dana@fairs\.example/, /5550 118/], hides: [/66f01c/] },
+    { say: 'what is the email of Dana?', tool: 'search_contacts', model: 'search_contacts\nname: Dana email', shows: [/dana@fairs\.example/, /5550 118/], hides: [/66f01c/] },
     { say: 'how big is the company Harbour Foods?', tool: 'list_companies', model: 'list_companies\nname: Harbour Foods', shows: [/Harbour Foods/, /120/] },
     { say: 'who is on my team?', tool: ['list_admins', 'list_teams'], model: 'list_admins', shows: [/Mia Lopez/, /Sam Reed/] },
     { say: 'create an article: Opening hours at Christmas', tool: 'create_article', model: 'create_article\ntitle: Opening hours at Christmas', shows: [/title: Opening hours at Christmas/], hides: [/which one/], sends: { title: 'Opening hours at Christmas' } },

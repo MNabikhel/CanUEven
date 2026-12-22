@@ -22,6 +22,7 @@ const DRAW_GAP_MS = 1000;                  // between two pictures: they take lo
 const GAP_MS = 450;                        // between two screens the wearer did not ask for by a touch
 const LOOK_MS = 20000;                     // a question for the newest screen is answered at the latest after this
 const AWAY_MS = 3000, GONE_MS = 2 * 60000; // no sign of the page: the app stands still; it is closed
+const NEWS_MS = 60000;                     // a save this long after a touch is news to the app's other pages
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
 const MOST_SENTENCE = 200;                 // characters of the sentence said() may answer
 const SAID_MS = 1500, SAID_START_MS = 5000, UNDO_MS = 10 * 60000;   // for a sentence an app takes without being opened; for its box to be there; to take it back
@@ -32,7 +33,7 @@ const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
 
 const WORDS = {
   en: {
-    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.', held: 'A file of this app could not be opened. Another program on the computer may be using it. Nothing was changed. Try again in a moment.',
+    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.', notSaved: 'Not saved. The disk on the computer may be full. It is tried again while CanUEven runs.', held: 'A file of this app could not be opened. Another program on the computer may be using it. Nothing was changed. Try again in a moment.',
     again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', add: '{app} wants to use', lookIn: '{app} wants to look at {what}', addIn: '{app} wants to use {what}', why: 'Why: {why}.', calledCalendar: 'Calendar: {name}.', calledTodos: 'To-do list: {name}.', calendar: 'your calendar', todos: 'your to-do list',
     addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It may look from now on and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
@@ -42,7 +43,7 @@ const WORDS = {
     visit: 'Tap: open   Up: undo', visitAsk: "Tap: do it   Double tap: don't", visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
   },
   zh: {
-    close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。', held: '这个应用的一个文件暂时打不开，可能正被电脑上的另一个程序使用。什么都没有改动，请稍后再试。',
+    close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。', notSaved: '没有保存。电脑的磁盘可能已满。CanUEven 运行期间会继续尝试保存。', held: '这个应用的一个文件暂时打不开，可能正被电脑上的另一个程序使用。什么都没有改动，请稍后再试。',
     again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', add: '“{app}”想使用', lookIn: '“{app}”想查看{what}', addIn: '“{app}”想使用{what}', why: '原因：{why}。', calledCalendar: '日历：{name}。', calledTodos: '待办清单：{name}。', calendar: '你的日历', todos: '你的待办清单',
     addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，并把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
@@ -77,10 +78,11 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     const d = datas.get(id);
     if (!d?.fresh) return;
     clearTimeout(d.timer); d.timer = null;
-    try { store.keep(id, Object.fromEntries(d.map)); d.fresh = false; }
+    try { store.keep(id, Object.fromEntries(d.map)); d.fresh = false; d.told = false; }
     catch (e) {
       if (e.status === 404) { d.fresh = false; return; }
       if (!d.told) log(`what an app wanted to keep could not be saved: ${e.message}`);
+      if (!d.told) for (const s of sessions.values()) if (s.app === id && !s.closed && !s.problem) { s.problem = { text: s.words.notSaved, soft: true }; draw(s); s.n++; wake(s); }      // said on the glasses too
       d.told = true; d.timer = setTimeout(() => writeData(id), 15000); d.timer.unref?.();       // a full disk, a file held by another program: tried again
     }
   }
@@ -279,11 +281,13 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   /** Whether something in this app may come from the made-up calendar: it can have kept it. */
   const samples = (app) => store.allowed(app).yes.some((y) => y.kind === 'example');
   /** What an app knows of a connection goes when the connection goes: what it kept, its reminders, the yes. */
-  function sourceGone(isGone) {
+  function sourceGone(isGone, removed) {
     for (const { id: app } of store.list()) {
       try {
         const a = store.allowed(app), here = (y) => !isGone(y), yes = a.yes.filter(here), from = (a.from ?? []).filter(here);
-        if (yes.length === a.yes.length && from.length === (a.from ?? []).length) continue;
+        // a damaged file does not say what the app looked at: a connection it asks for that is removed now counts
+        const unsure = a.damaged && removed && (store.get(app).uses ?? []).some((u) => ['calendar', 'todos', removed].includes(u.connector));
+        if (!unsure && yes.length === a.yes.length && from.length === (a.from ?? []).length) continue;
         dropApp(app); store.forgetKept(app); store.allow(app, { ...a, yes, from });
       } catch (e) { log(`what an app kept of a connection could not be cleared: ${e.message}`); }                  // the yes stays written, so the next start tries again
     }
@@ -364,14 +368,19 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   // ---- running -----------------------------------------------------------------------------------------------------------
   async function start(s) {
     const w = s.words, code = store.code(s.app);
-    Object.assign(s, { screen: null, page: 0, pages: 1, problem: null, started: false, lates: 0, misses: 0, refused: new Set(), known: new Map(), allowing: {}, noAt: 0, stuck: false, picking: {}, sample: samples(s.app), waits: new Set(), startDone: false, heardLast: false, mark: '', has: [], paused: false });
+    Object.assign(s, { stale: false, screen: null, page: 0, pages: 1, problem: null, started: false, lates: 0, misses: 0, refused: new Set(), known: new Map(), allowing: {}, noAt: 0, stuck: false, picking: {}, sample: samples(s.app), waits: new Set(), startDone: false, heardLast: false, mark: '', has: [], paused: false });
     let box = null;
     const mine = (fn) => (...a) => { if (s.box === box && !s.closed) fn(...a); };  // a box that was ended says nothing any more
     box = s.box = openBox({
       code, lang: s.lang, hour12: s.hour12, kept: Object.fromEntries(dataOf(s.app).map), limits,
       on: {
         show: mine((screen) => inScript(s, screen, mine((x) => { s.screen = x; s.heardLast = false; if (s.fresh) { s.page = 0; s.fresh = false; } draw(s); }))),
-        save: mine((changed) => { const d = dataOf(s.app); for (const [k, v] of changed) d.map.set(k, JSON.parse(v)); d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
+        save: mine((changed) => {
+          const d = dataOf(s.app); let news = false;
+          for (const [k, v] of changed) { if (JSON.stringify(d.map.get(k)) !== v) news = true; d.map.set(k, JSON.parse(v)); }
+          // the same app on another page has its own copy, and its next save would undo this one. Only what follows a touch counts: a clock that saves would set two pages against each other
+          if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app) o.stale = true;
+          d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
         remind: mine((r) => inScript(s, r, mine((x) => remind(s, x)))),
         home: mine((h) => inScript(s, h, mine((x) => {
@@ -399,6 +408,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     draw(s);
     beat(s, box, 1000);
   }
+  /** Starts the box again with what is kept now, unless it is in the middle of something or has stopped. */
+  const behind = (s) => s.stale && s.box && s.started && !s.problem && !s.dialogs.length && !s.waits.size;
+  async function renew(s) {
+    const { mark } = s;
+    stopBox(s);
+    await Promise.race([begin(s), sleep(2500)]);
+    s.mark ||= mark; draw(s);
+  }
   /** Once a second, while the page is there. An app that takes long for it gets its turn less often. */
   function beat(s, box, wait) {
     s.beat = setTimeout(async () => {
@@ -406,6 +423,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const quiet = now() - s.seenAt, here = s.lookers.size > 0 || quiet < AWAY_MS;
       if (!here && quiet > GONE_MS) { close(s.id); return; }
       if (here === s.paused) { s.paused = !here; box.pause(s.paused); if (!here) { s.asks.abort(); s.asks = new AbortController(); } }   // nobody waits for the answer: the model stops
+      if (here && behind(s)) { await renew(s); return; }
       const at = Date.now();
       let ms = 0;
       if (here && s.has.includes('tick')) ({ ms } = await box.event('tick'));
@@ -570,7 +588,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       sessions.set(s.id, s);
       if (!await seal(s)) await Promise.race([begin(s), sleep(2500)]);
       draw(s);
-      return { app: { id: app, name: about.name }, view: await answer(s) };
+      return { app: { id: app, name: about.name, about: about.about }, view: await answer(s) };
     },
     /** The newest screen: at once when the page has not seen it (n), or else as soon as there is one. */
     async look(id, n, ctx, cancel = null) {
@@ -614,6 +632,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         else if (what === 'tap') { s.problem = null; await Promise.race([begin(s), sleep(2500)]); draw(s); }
         return answer(s);
       }
+      if (behind(s)) { await renew(s); return answer(s); }                        // the touch was meant for what is no longer so
       if (what !== 'tap' && s.pages > 1 && !s.marked && !(what === 'up' ? s.page === 0 : s.page === s.pages - 1)) { s.page += what === 'up' ? -1 : 1; draw(s); return answer(s); }
       if (s.waits.size && !s.startDone) return answer(s);                       // still waiting for what start(g) asked for: the app is not ready for a touch
       if (!s.box || !s.started || !s.has.includes(what) || s.box.waiting >= 5) return answer(s);
@@ -649,7 +668,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     async watchSources() {
       const all = await connectors();
       if (!all) return;
-      all.onRemoved?.(({ id, made }) => sourceGone((y) => y.connector === id && y.made === made));
+      all.onRemoved?.(({ id, made }) => sourceGone((y) => y.connector === id && y.made === made, id));
       const there = all.list();
       sourceGone((y) => !there.some((c) => c.id === y.connector && c.made === y.made));
     },

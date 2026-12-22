@@ -37,7 +37,7 @@ import {
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
-import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES } from './settings.mjs';
+import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
@@ -50,7 +50,7 @@ import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
 import { whoBuilds } from './builder/stays.mjs';
-import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder } from './builder/model.mjs';
+import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
@@ -59,6 +59,7 @@ import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/i
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
+import { makeChat } from './chat/index.mjs';   // chat:
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -230,7 +231,7 @@ function goOnTo(when) {
 }
 const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll('idle'); };
 /** why: 'idle' (the time ran out), 'new' (a new conversation), 'everything' (asked for) or 'settings' (another model, Work IQ). */
-function forgetAll(why) { forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); }
+function forgetAll(why) { forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -427,6 +428,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     },
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
+    shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages) => hearIn(pcm, languages, cancel),
     later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
@@ -510,16 +512,74 @@ const glass = glassApps({ appsFolder: paths.apps, folder: paths.kept });
 const maker = makeMaker({
   store: glass.store, runner: glass.runner, inTurn: buildInTurn, before: (provider) => roomForBuilding(provider), log: (...said) => log(...said), builder: () => cfg.builder,
   told: (e) => (SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps) : e.message),
-  looksUp: () => connectorsFor(paths.kept).list().some((c) => !['calendar', 'example'].includes(c.kind)),
+  looksUp: () => { try { return connectorsFor(paths.kept).list().some((c) => !['calendar', 'example'].includes(c.kind)); } catch { return false; } },
   // what is connected, by name only: nothing in a connector is read for this
   async connected() {
     const all = connectorsFor(paths.kept), there = [];
-    for (const c of all.list()) {
+    let list = [];
+    try { list = all.list(); } catch (e) { log('the connections could not be read, so the app is built without them', `| ${e.message}`); }
+    for (const c of list) {
       try { there.push({ id: c.id, name: c.name, tools: (await all.tools(c.id)).filter((t) => t.on) }); }
       catch (e) { log(`the connector "${c.name}" does not answer, so the app is built without it`, `| ${e.message}`); }
     }
     return there;
   },
+});
+
+// chat: the line at the foot of the computer's page (chat/index.mjs), and all it may use of the bridge. Nothing here
+// deletes, takes a key, or hands out the bridge key, an address or a path.
+const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words'].map((n) => `GET ${n}`).concat(
+  ['words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch'].map((n) => `POST ${n}`)));
+const CHAT_DO = new Set(['GET assistant-may', 'POST assistant-may', 'POST did-undo', 'POST did-seen']);   // the assistant's, when it is there
+async function chatFeature(method, name, body) {
+  const key = `${method} ${name}`, where = CHAT_PC.has(key) ? 'pc' : CHAT_DO.has(key) ? 'phone' : '';
+  // for Take back only: the made-up sample can be disconnected again, and one word removed, never anything else
+  const tooMuch = (key === 'POST connect-remove' && !/^example(?:-\d+)?$/.test(body?.id)) || (key === 'POST words' && body?.removeAll !== undefined);
+  const fn = !tooMuch && where && featureRoute(where, method, name);
+  if (!fn) throw new Error('That is not something the chat can do.');
+  return (await fn(featureContext({ here: true, encrypted: true }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
+}
+/** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
+async function chatRules(text, at = {}) {
+  const ctx = featureContext({ text, typed: true, tools: true, here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  const wanted = await featureFor(text, ctx).catch(fromQuestion);
+  if (!wanted) return null;
+  return {
+    name: wanted.feature.name,
+    spends: wanted.feature.name === 'builder' && ['build', 'change', 'answer', 'offer'].includes(wanted.asked.do) && !wanted.asked.undo && !wanted.asked.redo,
+    does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
+    async run() {
+      aside = true;                                                       // as in ask-text
+      const { reply, tool, still } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
+      if (still) aside = ctx.aside;
+      return { reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}) };
+    },
+  };
+}
+/** An ordinary question, as one typed on this computer. */
+async function chatAsk(text, { signal = null, onWords, language } = {}) {
+  aside = true;
+  const got = await chat(text, { onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: forgotten, turn: newTurn() }).catch((e) => {
+    if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
+    else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
+    throw Object.assign(e, { said: true, question: true });
+  });
+  return { text: got.reply, usedWorkIq: got.usedWorkIq };
+}
+const helper = makeChat({
+  save: applySettings,
+  async settings() {
+    const { keys, remoteUrl, ...rest } = await settingsNow();             // without the ends of keys and the away address
+    return { ...rest, keys: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, Boolean(v)])), away: Boolean(remoteUrl), builds: { ...rest.builds, chosen: chosenBuilder(env), model: chosenBuildModel(env) } };
+  },
+  health, lm: { view: lmStudioView, start: startLm, reload: reloadLm }, update, updateView: () => updateView(), phone: pcView, simulator: openSimulator,
+  pages: { list: appList, build: (wish) => startBuild(wish), undo: undoPage },
+  feature: chatFeature, rules: chatRules, ask: chatAsk,
+  write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
+  where: () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far'),
+  log: (line) => log(line),
+  forgetAll: (why) => { forgetAll(why); if (why === 'new') listening.clear(); },
+  forgetAfterMs: () => cfg.forgetAfterMs,
 });
 
 /** Work IQ is or was in use here: pages nobody marked may hold company information, so they are marked, on disk,
@@ -1117,6 +1177,17 @@ function removeLeftRecordings() {
   }
 }
 
+/** A file half written when CanUEven was stopped can hold a key or a person's words, and no "delete" knows it. */
+function removeLeftHalves(dir) {
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    const at = path.join(dir, e.name);
+    if (e.isDirectory()) removeLeftHalves(at);
+    else if (/\.(?:json|txt|html)(?:\.\d+)?\.(?:new|tmp|part)$/.test(e.name)) try { fs.rmSync(at, { force: true }); } catch { /* in use: next time */ }
+  }
+}
+
 // ---- status -------------------------------------------------------------------------
 /** Which connected services get words from a question (names only), and may a cloud model be told what the services answer?
  *  While Work IQ is on, no question is looked up at a service (features/connect.mjs). */
@@ -1233,6 +1304,7 @@ function applySettings(input) {
 async function applySettingsNow(input, overtaken) {
   const tooLate = () => Object.assign(new Error(OVERTAKEN), { status: 409 });
   if (overtaken.aborted) throw tooLate();
+  if (input.mark !== undefined && input.mark !== markOf(settingsView(env))) throw tooLate();      // another window saved since this page was filled in
   // A check is waited for only until a newer save comes in.
   const called = new Promise((_, no) => overtaken.addEventListener('abort', () => no(tooLate()), { once: true }));
   called.catch(() => {});
@@ -1300,11 +1372,13 @@ async function applySettingsNow(input, overtaken) {
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
+/** What is saved, as a short mark: a page sends it back with its save. Not the keys, and not the model that builds apps: those are saved apart. */
+const markOf = ({ keys, usual, ...saved }) => crypto.createHash('sha256').update(JSON.stringify([saved, windowNow().on])).digest('hex').slice(0, 16);
 const settingsNow = async () => {
   let models, asked;
   do { asked = cfg; models = await asked.provider.list(); } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
+  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
@@ -1377,6 +1451,8 @@ const OLD_CODE = '<!doctype html><meta charset="utf-8"><meta name="viewport" con
 const opensPage = (req, pathname) => req.method === 'GET' && /^\/k(\/[^/]*\/?)?$/.test(pathname) && /\btext\/html\b/.test(req.headers.accept || '');
 const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
 // The app's own screen loads nothing from anywhere but this bridge.
+/** The mark, a U filled to a level line, for the tab: the same as in the menu of panel.html, and light on a dark computer. */
+const MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#16181a" stroke-width="2"><style>@media (prefers-color-scheme:dark){svg{stroke:#eceeef}}</style><path d="M2 2v6a6 6 0 0 0 12 0V2M5 7h6"/></svg>';
 const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 
 function readBody(req, max = MAX_BODY, tooLong = 'That recording is too long.') {
@@ -1444,21 +1520,44 @@ function fromOwnScreen(req) {
   } catch { return false; }
 }
 
+// chat: the next four were inside pcOnly: the chat does the same things
+/** How the phone reaches this computer, and what else the screen looks at. No address with the key. */
+async function pcView() {
+  return {
+    targets: (await targets()).map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
+    encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
+    simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
+    wishesTo: cfg.builder?.provider.cloud ? SERVICES[cfg.builder.service]?.company ?? '' : '',      // wishes for apps leave this computer for this company
+  };
+}
+async function startLm() {
+  const started = await startLmStudio(cfg.llmUrl);
+  if (started.running) autoLoadFailedAt = 0;
+  noteLmStart(started.running ? '' : started.why);
+  if (started.running && !cfg.provider.cloud) loadModel().catch(() => {});   // the server is on now: get the model into memory too
+  return started;
+}
+async function reloadLm() {
+  if (cfg.provider.cloud) throw Object.assign(new Error('LM Studio is not in use: a cloud service is chosen in Settings.'), { status: 400 });
+  try { await loadModel({ again: true }); } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
+  autoLoadFailedAt = 0;
+}
+function undoPage(id) {
+  if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is being changed right now. Undo when that is done.'), { status: 409 });
+  appStore.undo(id);
+  jobs.delete(id);
+}
+
 /** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
 async function pcOnly(req, res, route, query) {
+  if (route === 'chat' || route.startsWith('chat/')) return helper.serve(req, res, route);   // chat:
   if (req.method === 'GET') {
     if (route === 'panel') return page(res, 'panel.html', PANEL_RULES);
+    if (route === 'mark.svg') return send(res, 200, 'image/svg+xml', MARK);
     if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
     const thing = route.match(/^panel\/([a-z][a-z-]*\.js)$/);             // the parts of My things, one file each
     if (thing && fs.existsSync(path.join(here, 'panel', thing[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel', thing[1])));
-    if (route === 'pc') {
-      return json(res, 200, {
-        targets: (await targets()).map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
-        encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
-        simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
-        wishesTo: cfg.builder?.provider.cloud ? SERVICES[cfg.builder.service]?.company ?? '' : '',      // wishes for apps leave this computer for this company
-      });
-    }
+    if (route === 'pc') return json(res, 200, await pcView());
     if (route === 'qr.svg') {
       const target = (await targets())[Number(query.get('t')) || 0];
       return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
@@ -1483,12 +1582,7 @@ async function pcOnly(req, res, route, query) {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
       return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });
     }
-    if (what === 'undo') {
-      if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is being changed right now. Undo when that is done.'), { status: 409 });
-      appStore.undo(id);
-      jobs.delete(id);
-      return json(res, 200, { ok: true });
-    }
+    if (what === 'undo') { undoPage(id); return json(res, 200, { ok: true }); }
     if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is still being built. Delete it when that is done.'), { status: 409 });
     jobs.delete(id);
     appStore.remove(id);
@@ -1503,17 +1597,8 @@ async function pcOnly(req, res, route, query) {
   }
   if (route === 'simulator') return json(res, 200, { ok: true, ...openSimulator() });
   if (route === 'lmstudio/download') { await startLmFetch((await readJson(req))?.which); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
-  if (route === 'lmstudio/reload') {
-    if (cfg.provider.cloud) throw Object.assign(new Error('LM Studio is not in use: a cloud service is chosen in Settings.'), { status: 400 });
-    try { await loadModel({ again: true }); } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
-    autoLoadFailedAt = 0;
-    return json(res, 200, { ok: true, ...(await lmStudioView()) });
-  }
-  const started = await startLmStudio(cfg.llmUrl);
-  if (started.running) autoLoadFailedAt = 0;
-  noteLmStart(started.running ? '' : started.why);
-  if (started.running && !cfg.provider.cloud) loadModel().catch(() => {});   // the server is on now: get the model into memory too
-  return json(res, 200, started);
+  if (route === 'lmstudio/reload') { await reloadLm(); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
+  return json(res, 200, await startLm());
 }
 
 /** True for a request a browser sends for a page of another website. Such a page cannot read an answer,
@@ -1852,6 +1937,7 @@ export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
     saveNewKey();
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
+    removeLeftHalves(paths.kept); removeLeftHalves(paths.apps);
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();

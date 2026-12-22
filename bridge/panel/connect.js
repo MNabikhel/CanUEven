@@ -1,6 +1,6 @@
 // The screen Connectors: a calendar by its private address, services one signs in to, and what each
 // connected one may do. What a service says about itself is put on the page as text, never as HTML.
-import { make, help, makeRows } from './rows.js';
+import { make, help, press, chevron, makeRows } from './rows.js';
 const link = (href, textContent) => make('a', { href, textContent, target: '_blank', rel: 'noopener noreferrer' });
 const looksWhole = (text) => /^(?:https?|webcals?):\/\/[^\s/]+\.[^\s/]+\/\S{8,}$/i.test(text.trim());
 // Enter that ends a word in a Chinese keyboard is not a press (typedEnter in panel.js)
@@ -17,7 +17,9 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note'; if (text) say(text); };
   /** What is said stands where the button was pressed. */
   const noteIn = (place) => { if (note.parentElement !== place) { tell(''); place.append(note); } };
-  const button = (textContent, className, press, label) => { const b = make('button', { type: 'button', className, textContent }); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', press); return b; };
+  const button = (textContent, does, label) => press(textContent, does, false, label);
+  const blue = (textContent, does) => press(textContent, does, true);
+  const link1 = (textContent, does) => { const b = button(textContent, does); b.className = 'text'; return b; };
   /** One thing at a time. Answers what the computer answered, or null after saying what went wrong. */
   async function act(route, body, { done = '', doing = '' } = {}) {
     if (busy) { tell(BUSY, true); return null; }
@@ -30,7 +32,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   async function load() { try { all = await get('connect'); } catch (e) { noteIn(box); tell(e.message, true); } draw(); }
 
   // ---- what is connected: only when there is something ----
-  const result = make('div', { id: 'connect-done', hidden: true }), list = make('ul', { className: 'rows', id: 'connect-list' }), mine = make('div', { className: 'box', hidden: true }, result, list);
+  const result = make('div', { id: 'connect-done', hidden: true }), list = make('ul', { className: 'mine', id: 'connect-list' }), mine = make('section', { className: 'gap', hidden: true }, result, list);
 
   /** Just connected: what it is good for comes first. What it may do waits behind Change. Nothing is looked up before a press. */
   function drawResult() {
@@ -39,11 +41,13 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     // by the name it has in the list: the person may have given none, or another one since
     const { kind, service } = fresh, name = all.list.find((c) => c.id === fresh.id)?.name ?? fresh.name, title = make('h2', { tabIndex: -1, textContent: kind === 'calendar' ? 'Your calendar is connected.' : kind === 'example' ? 'A made-up calendar and to-do list are connected.' : `${name} is connected.` });
     const row = make('div', { className: 'buttons' });
-    if (kind === 'calendar' || kind === 'example') row.append(button('Open Next Meeting', 'act', () => openApp('open Next Meeting')));
+    if (kind === 'calendar' || kind === 'example') row.append(blue('Open Next Meeting', () => openApp('open Next Meeting')));
     // Day Board can read only a list it knows the tools of (connectors/shared.mjs)
-    else if (all.todos.includes(fresh.id)) row.append(button('Open Day Board', 'act', () => openApp('open Day Board')));
-    else row.append(button('Try it', 'act', tryIt));
-    result.replaceChildren(title, ...(row.firstChild.textContent !== 'Try it' ? [] : [help(service === 'home' ? `Say: in ${name}, which lights are on?` : `Say: in ${name}, find ...`)]), row);
+    else if (all.todos.includes(fresh.id)) row.append(blue('Open Day Board', () => openApp('open Day Board')));
+    else row.append(blue('Try it', tryIt));
+    const c = all.list.find((x) => x.id === fresh.id);
+    if (c) row.append(button('Change', () => { fresh = null; change(c); }, `Change: ${c.name}`));
+    result.replaceChildren(title, ...(kind === 'calendar' ? [make('p', { className: 'soft', textContent: 'Only read, never changed' })] : []), ...(row.firstChild.textContent !== 'Try it' ? [] : [help(service === 'home' ? `Say: in ${name}, which lights are on?` : `Say: in ${name}, find ...`)]), row);
   }
   /** what: { id, name, kind, service }, as it was just connected. */
   async function connected(what) {
@@ -56,14 +60,14 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   const named = (b, what) => { b.dataset.name = what; return b; };
   const about = (c) => (c.state !== 'ready' ? (c.again ? 'Sign in again: the service does not accept the old sign-in any more.' : c.kind === 'calendar' ? 'Its address does not work any more. Disconnect it, and connect it anew below.' : 'Its key does not work any more. Disconnect it, and connect it anew below.')
     : c.kind === 'calendar' ? 'Only read, never changed' : c.kind === 'example' ? 'Made up, to try things with. Everything from it says "Sample".' : 'It asks before every change');
-  const again = (c, more = '') => button('Sign in again', `act small${more}`, (e) => { const li = e.target.closest('li'); noteIn(li); signIn('connect-again', { id: c.id }, c, li); });
+  const again = (c) => button('Sign in again', (e) => { const li = e.target.closest('li'); noteIn(li); signIn('connect-again', { id: c.id }, c, li); });
   function row(c) {
     const ready = c.state === 'ready', open = opened === c.id;
-    const li = make('li', { className: ready ? '' : 'bad' }, make('span', { className: 'title', translate: false, textContent: c.name }), make('span', { className: 'about', textContent: about(c) }),
-      !ready && c.again && !open ? again(c, ' go') : named(button(open ? 'Close' : 'Change', 'plain small go', () => (open ? close(c.id) : change(c)), `${open ? 'Close' : 'Change'}: ${c.name}`), 'change'));
+    const changeIt = named(button(open ? 'Close' : 'Change', () => (open ? close(c.id) : change(c)), `${open ? 'Close' : 'Change'}: ${c.name}`), 'change');
+    changeIt.setAttribute('aria-expanded', String(open));
+    const li = make('li', { className: ready ? '' : 'bad' }, make('b', { className: 'title', translate: false, textContent: c.name }), make('span', { className: 'about', textContent: about(c) }),
+      make('span', { className: 'buttons' }, ...(!ready && c.again && !open ? [again(c)] : []), changeIt));
     li.dataset.id = c.id;
-    if (!ready && c.again && !open) li.append(make('div', { className: 'under buttons' }, named(button('Change', 'plain small', () => change(c), `Change: ${c.name}`), 'change')));
-    li.querySelector('[data-name=change]').setAttribute('aria-expanded', String(open));
     if (open) li.append(inside(c));
     return li;
   }
@@ -77,26 +81,26 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   }
   /** Under Change: its name, the end of it, and what it may do. */
   function inside(c) {
-    const part = make('div', { className: 'under' }), buttons = make('div', { className: 'buttons' });
-    if (c.where) part.append(make('p', { className: 'help', translate: c.kind === 'program', textContent: c.where }));
+    const part = make('div', { className: 'under arrive' }), buttons = make('div', { className: 'buttons' });
+    if (c.where) part.append(make('p', { className: 'small soft', translate: c.kind === 'program', textContent: c.where }));
     if (asking === c.id) {
-      const sure = button('Disconnect', 'plain small', async () => {
+      const sure = button('Disconnect', async () => {
         if (waiting?.id === c.id) await stopWaiting();
         const r = await act('connect-remove', { id: c.id }, { doing: 'Disconnecting...', done: 'It is disconnected, and forgotten here.' });
         asking = opened = ''; if (r && fresh?.id === c.id) fresh = null;
         await load(); if (r) (list.querySelector('button') ?? address).focus({ preventScroll: true });
       });
-      buttons.append(sure, named(button('Keep it', 'act small', () => { asking = ''; draw(); focusOn(c.id, 'off'); }), 'keep'));
-      part.append(make('p', { className: 'now', textContent: c.kind === 'example' || c.kind === 'program' ? 'Disconnect it?' : c.kind === 'calendar' ? 'Disconnect it? CanUEven forgets its address. Nothing in the calendar itself changes.' : 'Disconnect it? CanUEven forgets the sign-in. Nothing in the service itself changes.' }), buttons);
+      buttons.append(sure, named(button('Keep it', () => { asking = ''; draw(); focusOn(c.id, 'off'); }), 'keep'));
+      part.append(make('p', { textContent: c.kind === 'example' || c.kind === 'program' ? 'Disconnect it?' : c.kind === 'calendar' ? 'Disconnect it? CanUEven forgets its address. Nothing in the calendar itself changes.' : 'Disconnect it? CanUEven forgets the sign-in. Nothing in the service itself changes.' }), buttons);
     } else if (renaming === c.id) {
       const field = named(make('input', { type: 'text', value: c.name, maxLength: 40 }), 'field'); field.setAttribute('aria-label', 'Its name');
       const save = async () => { if (await act('connect-rename', { id: c.id, name: field.value }, { done: 'The name is changed.' })) { renaming = ''; await load(); focusOn(c.id, 'name'); } };
       const stop = () => { renaming = ''; draw(); focusOn(c.id, 'name'); };
       field.addEventListener('keydown', (e) => { if (typedEnter(e)) save(); else if (e.key === 'Escape' && !e.isComposing) stop(); });
-      part.append(make('div', { className: 'key-row' }, field, button('Save', 'act small', save), button('Cancel', 'plain small', stop)));
+      part.append(make('div', { className: 'field plain' }, field), make('div', { className: 'buttons' }, button('Save', save), button('Cancel', stop)));
     } else {
       if (c.state !== 'ready' && c.again) buttons.append(again(c));
-      buttons.append(named(button('Rename', 'plain small', () => { renaming = c.id; draw(); focusOn(c.id, 'field'); }), 'name'), named(button('Disconnect', 'plain small', () => { asking = c.id; draw(); focusOn(c.id, 'keep'); }), 'off'));
+      buttons.append(named(button('Rename', () => { renaming = c.id; draw(); focusOn(c.id, 'field'); }), 'name'), named(button('Disconnect', () => { asking = c.id; draw(); focusOn(c.id, 'keep'); }), 'off'));
       part.append(buttons, ...(tools ? [toolsOf(c)] : []));
     }
     part.append(note);
@@ -116,8 +120,8 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
         });
         const said = make('span', {}, make('b', { translate: own, textContent: t.title }));
         if (t.isNew) said.append(' ', make('span', { textContent: '(new, off until you switch it on)' }));
-        if (t.about && !own) said.append(make('span', { className: 'help', style: 'display:block', translate: false, textContent: t.about.length > 200 ? `${t.about.slice(0, 200).trimEnd()}...` : t.about }));
-        part.append(make('label', { className: 'tick', style: 'margin-top:12px' }, tick, said));
+        if (t.about && !own) said.append(make('small', { translate: false, textContent: t.about.length > 200 ? `${t.about.slice(0, 200).trimEnd()}...` : t.about }));
+        part.append(make('label', { className: 'option' }, tick, said));
       }
     };
     group('It can look at', 'Used when you ask.', tools.filter((t) => t.reads));
@@ -127,9 +131,10 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   }
 
   // ---- a calendar: open it, copy one address, paste it ----
-  const choice = make('div', { className: 'buttons', style: 'margin-top:0' }), steps = make('ol', { className: 'steps', style: 'margin:16px 0 0' }), warns = help(''), leak = make('details', { className: 'small' }, make('summary', { textContent: 'If it leaks' }), help(''));
+  const TABS = { google: 'Google', icloud: 'iCloud', other: 'Other' };      // short on the tabs, which stand in one row
+  const choice = make('div', { className: 'tabs' }), steps = make('ol', { className: 'numbers tight' }), warns = help(''), leak = make('details', { className: 'short' }, make('summary', {}, make('span', { textContent: 'If it leaks' }), chevron()), make('p', { className: 'in small' }));
   choice.setAttribute('role', 'group'); choice.setAttribute('aria-label', 'Which calendar');
-  const address = make('input', { type: 'password', id: 'calendar-address', autocomplete: 'off', spellcheck: false, placeholder: 'https://...' });
+  const address = make('input', { type: 'password', id: 'calendar-address', autocomplete: 'off', spellcheck: false, placeholder: 'https://' });
   const addCalendar = async () => {
     const typed = address.value.trim(); noteIn(calendarSays);
     if (!typed) { tell('Paste the address first.', true); return address.focus(); }
@@ -142,26 +147,40 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   };
   address.addEventListener('paste', () => setTimeout(() => { if (looksWhole(address.value)) addCalendar(); }));      // pasted whole: no button needed
   address.addEventListener('keydown', (e) => { if (typedEnter(e)) addCalendar(); });
-  const calendarSays = make('div'), calendarIn = make('div', {}, choice, steps, make('label', { className: 'field', htmlFor: 'calendar-address', textContent: 'The address you copied' }), make('div', { className: 'key-row' }, address, button('Connect', 'act', addCalendar)), calendarSays, help('The address works like a key. It is saved on this computer only.'), warns, leak);
-  const sample = make('p', { className: 'help', style: 'margin-top:14px' }, button('Just looking? Use a made-up calendar', 'link', async () => {
+  const sample = make('p', { className: 'small' }, link1('Just looking? Use a made-up calendar', async () => {
     noteIn(calendarSays); const r = await act('connect-example', {});
     if (r) await connected({ id: r.id, name: '', kind: 'example' });
   }));
-  const calendarTitle = make('h2', { textContent: 'Your calendar' }), oneMore = make('details', { className: 'whole' }, make('summary', { textContent: 'Add one more calendar' })), calendar = make('div', { className: 'box' }, calendarTitle, calendarIn, sample);
+  const calendarSays = make('div'), calendarIn = make('div', { className: 'calendar' }, choice, steps, make('label', { className: 'sr-only', htmlFor: 'calendar-address', textContent: 'The address you copied' }), make('div', { className: 'field' }, address, button('Connect', addCalendar)), calendarSays,
+    make('p', { className: 'small soft', textContent: 'The address works like a key. It is saved on this computer only.' }), sample, warns, leak);
+  const pair = (title, under, ...inside) => make('div', { className: 'pair' }, make('div', {}, make('h2', { textContent: title }), make('p', { className: 'small soft', textContent: under })), make('div', {}, ...inside));
+  const first = pair('Your calendar', 'Only read, never changed', calendarIn), firstBody = first.lastChild;
+  const oneMore = make('details', {}, make('summary', {}, make('span', { textContent: 'Add one more calendar' }), make('span', {}, make('span'), chevron()))), calendar = make('section', { className: 'gap' }, first);
+  const moreBody = make('div', { className: 'in' }); oneMore.append(moreBody);
   function drawCalendars() {
     const c = all.calendars.find((x) => x.id === which) ?? all.calendars[0], has = all.list.some((x) => x.kind === 'calendar');
     // one is connected: the way to another is one line
-    if (has !== calendar.contains(oneMore)) { if (has) { calendar.replaceChildren(oneMore); oneMore.append(calendarIn); oneMore.open = false; } else calendar.replaceChildren(calendarTitle, calendarIn, sample); }
+    if (has !== calendar.contains(oneMore)) { if (has) { moreBody.append(calendarIn); calendar.replaceChildren(oneMore); oneMore.open = false; } else { firstBody.append(calendarIn); calendar.replaceChildren(first); } }
     sample.hidden = all.list.length > 0;
-    choice.replaceChildren(...all.calendars.map((x) => { const b = button(x.name, x === c ? 'act small' : 'plain small', () => { which = x.id; if (note.parentElement === calendarSays) tell(''); drawCalendars(); choice.querySelector('[aria-pressed=true]').focus(); }); b.setAttribute('aria-pressed', String(x === c)); return b; }));
-    steps.replaceChildren(...[...(c.open ? [link(c.open, c.link)] : []), ...c.steps.map((s) => make('span', { textContent: s }))].map((s) => make('li', {}, s)));
-    warns.textContent = c.note; leak.hidden = !c.leak; leak.lastChild.textContent = c.leak;
+    choice.replaceChildren(...all.calendars.map((x) => { const b = make('button', { type: 'button', textContent: TABS[x.id] ?? x.name }); b.addEventListener('click', () => { which = x.id; if (note.parentElement === calendarSays) tell(''); drawCalendars(); choice.querySelector('[aria-pressed=true]').focus(); }); b.setAttribute('aria-pressed', String(x === c)); return b; }));
+    steps.replaceChildren(...[...(c.open ? [link(c.open, c.link)] : []), ...c.steps.map((s) => make('span', { textContent: s }))].map((s) => { if (s.tag === 'a' || s.tagName === 'A') s.className = 'text'; return make('li', {}, make('span', {}, s)); }));
+    warns.textContent = c.note; warns.hidden = !c.note; leak.hidden = !c.leak; leak.lastChild.textContent = c.leak;
   }
 
   // ---- services with a sign-in, another one by its address, a program ----
-  const services = make('ul', { className: 'rows', id: 'connect-services' }), addRow = makeRows(services), rows = new Map();
-  const signing = make('div', { className: 'warn', hidden: true }); signing.setAttribute('role', 'status');
-  const others = make('div', { className: 'box' }, make('h2', { textContent: 'To-dos, notes and more' }), help('You sign in at the service. CanUEven never sees your password. Not yet tried with real accounts.'), services);
+  const services = make('ul', { className: 'closed', id: 'connect-services' }), addRow = makeRows(services, { group: 'service' }), rows = new Map();
+  const signing = make('div', { className: 'care', hidden: true }); signing.setAttribute('role', 'status');
+  const FIRST_SHOWN = 4;
+  let every = false;                                                     // all of them, once asked for
+  const showAll = button('', () => { every = true; drawShown(); services.children[FIRST_SHOWN]?.querySelector('summary')?.focus(); });
+  const others = make('section', { className: 'gap' }, pair('To-dos, notes and more', 'You sign in at the service. CanUEven never sees your password. Not yet tried with real accounts.', services, make('p', {}, showAll)));
+  /** Four at first. A connected one stands on top of the screen, not here. */
+  function drawShown() {
+    let n = 0;
+    for (const li of services.children) li.hidden = li.dataset.taken === '1' || (!every && n++ >= FIRST_SHOWN);
+    const total = [...services.children].filter((li) => li.dataset.taken !== '1').length;
+    showAll.hidden = every || total <= FIRST_SHOWN; showAll.textContent = `Show all ${total}`;
+  }
 
   /** Connects a service. When it wants a sign-in, the browser opens it, and this waits for it. at: where it was pressed. */
   async function signIn(route, body, { name, service = '' }, at) {
@@ -178,9 +197,9 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     // an unknown service may name anybody's sign-in: say whose account it would get
     const ending = (h) => String(h).split(':')[0].split('.').slice(-2).join('.'), foreign = route === 'connect-service' && !body.service && r.at && ending(r.at) !== ending(r.host);
     at.append(signing); signing.hidden = false;
-    signing.replaceChildren(make('b', { textContent: `Sign in to ${name} in your browser` }), make('p', { className: 'now', textContent: `You sign in at ${r.host}. Check that name at the top of the page before you type anything, and come back here when it says so. Closed that page? Open it again, or press Stop.` }),
-      ...(foreign ? [make('p', { className: 'now', textContent: `This sign-in lets ${r.at} use your account at ${r.host}. Go on only if you trust both.` })] : []),
-      make('div', { className: 'buttons' }, (() => { const a = link(r.url, 'Open the sign-in page again'); a.addEventListener('click', () => post('connect-open', { flow: r.flow }).catch(() => {})); return a; })(), button('Stop', 'plain small', stopWaiting)));
+    signing.replaceChildren(make('b', { textContent: `Sign in to ${name} in your browser` }), make('p', { textContent: `You sign in at ${r.host}. Check that name at the top of the page before you type anything, and come back here when it says so. Closed that page? Open it again, or press Stop.` }),
+      ...(foreign ? [make('p', { textContent: `This sign-in lets ${r.at} use your account at ${r.host}. Go on only if you trust both.` })] : []),
+      make('div', { className: 'buttons' }, (() => { const a = link(r.url, 'Open the sign-in page again'); a.className = 'text'; a.addEventListener('click', () => post('connect-open', { flow: r.flow }).catch(() => {})); return a; })(), button('Stop', stopWaiting)));
     signing.scrollIntoView({ block: 'nearest' }); say(`Sign in to ${name} in your browser.`);
     while (waiting === mark) {
       await new Promise((ok) => { setTimeout(ok, 1500); });
@@ -194,48 +213,59 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   }
   async function stopWaiting() { const w = waiting; waiting = null; signing.hidden = true; if (w) { await post('connect-stop', { flow: w.flow }).catch(() => {}); tell(w.id ? 'The sign-in was stopped. Nothing was changed.' : 'The sign-in was stopped. Nothing is connected.'); } }
 
-  const field = (id, label, props = {}) => { const el = make('input', { type: 'text', id, spellcheck: false, autocomplete: 'off', ...props }); return { el, row: [make('label', { className: 'field', htmlFor: id, textContent: label }), el] }; };
+  const field = (id, label, props = {}) => { const el = make('input', { type: 'text', id, spellcheck: false, autocomplete: 'off', ...props }); return { el, row: [make('label', { className: 'small soft over', htmlFor: id, textContent: label }), make('div', { className: 'field plain' }, el)] }; };
   /** Once: the rows stay as they are, so that what was typed in one is not lost. */
   function addServices() {
     for (const s of all.services) {
-      const go = (row, body) => { noteIn(row.li); return signIn('connect-service', { service: s.id, ...body }, { name: s.name, service: s.id }, row.li); };
-      if (!s.typed) { rows.set(s.id, addRow({ id: `connect-to-${s.id}`, name: s.name, mine: true, about: s.about, label: 'Connect', spoken: s.name, press: (row) => go(row) })); continue; }
-      const where = make('input', { type: 'text', value: s.typed, spellcheck: false }); where.setAttribute('aria-label', 'Its address');
-      const row = addRow({ id: `connect-to-${s.id}`, name: s.name, mine: true, about: s.about, label: 'Connect', spoken: s.name, inside: make('div', {}, make('ol', { className: 'steps' }, ...s.steps.map((x) => make('li', {}, make('span', { textContent: x })))), make('div', { className: 'key-row' }, where, button('Connect', 'act', () => go(row, { address: where.value })))) });
+      const inside = make('div');
+      const row = addRow({ id: `connect-to-${s.id}`, name: s.name, about: s.about, inside, mine: true });
+      const go = (body) => { noteIn(row.li); return signIn('connect-service', { service: s.id, ...body }, { name: s.name, service: s.id }, row.li); };
+      const to = (does) => { const b = blue('Connect', does); b.setAttribute('aria-label', `Connect: ${s.name}`); return b; };
+      if (!s.typed) inside.append(to(() => go()));
+      else {
+        const where = make('input', { type: 'text', value: s.typed, spellcheck: false }); where.setAttribute('aria-label', 'Its address');
+        inside.append(make('ol', { className: 'numbers tight' }, ...s.steps.map((x) => make('li', {}, make('span', { textContent: x })))), make('div', { className: 'field plain' }, where), to(() => go({ address: where.value })));
+      }
       rows.set(s.id, row);
     }
     const url = field('connect-address', 'Its connector address', { placeholder: 'https://mcp.example.com/mcp' }), title = field('connect-name', 'A name to say to the glasses, such as "Linear"', { maxLength: 40 }), key = field('connect-key', 'Its key, only if the service gave you one', { type: 'password', autocomplete: 'new-password' });
-    const byAddress = addRow({ id: 'connect-other', name: 'Another service', about: 'By its address', label: 'Connect', spoken: 'Another service', inside: make('div', {}, help('Many services can be connected to an AI. Search their help pages for the word "MCP": there you find the address to paste here. Connect only services you trust. An account from work is your company\'s to allow: ask before you connect one.'), ...url.row, ...title.row, ...key.row,
-      make('div', { className: 'buttons' }, button('Connect', 'act', async () => {
+    const addressIn = make('div'), byAddress = addRow({ id: 'connect-other', name: 'Another service', about: 'By its address', inside: addressIn });
+    addressIn.append(help('Many services can be connected to an AI. Search their help pages for the word "MCP": there you find the address to paste here. Connect only services you trust. An account from work is your company\'s to allow: ask before you connect one.'), ...url.row, ...title.row, ...key.row,
+      make('div', { className: 'buttons' }, blue('Connect', async () => {
         noteIn(byAddress.li);
         if (!url.el.value.trim()) { tell('Write the address first.', true); url.el.focus(); return; }
         if (await signIn('connect-service', { address: url.el.value, name: title.el.value, key: key.el.value }, { name: title.el.value.trim() || 'The service' }, byAddress.li)) { url.el.value = title.el.value = key.el.value = ''; byAddress.show(false); }
-      }))) });
+      })));
     const command = field('connect-command', 'The whole command that starts it'), agreed = make('input', { type: 'checkbox', id: 'connect-agreed' });
-    const program = addRow({ id: 'connect-program', name: 'A program on this computer', about: 'For people who write programs', label: 'Connect', spoken: 'A program on this computer', inside: make('div', {}, help('It runs as you do, and can read and change everything you can. Never paste a command from somebody you do not trust.'), ...command.row,
-      make('div', { className: 'warn' }, make('label', { style: 'margin-top:0' }, agreed, make('span', { textContent: 'I know this program and trust it with everything on this computer.' }))),
-      make('div', { className: 'buttons' }, button('Start and connect it', 'act', async () => {
+    const programIn = make('div'), program = addRow({ id: 'connect-program', name: 'A program on this computer', about: 'For people who write programs', inside: programIn });
+    programIn.append(help('It runs as you do, and can read and change everything you can. Never paste a command from somebody you do not trust.'), ...command.row,
+      make('div', { className: 'care' }, make('label', { className: 'option' }, agreed, make('span', { textContent: 'I know this program and trust it with everything on this computer.' }))),
+      make('div', { className: 'buttons' }, blue('Start and connect it', async () => {
         noteIn(program.li);
         const r = await act('connect-program', { command: command.el.value, agreed: agreed.checked }, { doing: 'Starting it...' });
         if (r) { command.el.value = ''; agreed.checked = false; program.show(false, false); await connected({ id: r.id, name: r.name, kind: 'program' }); }
-      }))) });
+      })));
   }
   function drawServices() {
     if (!rows.size) addServices();
     const there = new Set(all.list.map((c) => c.service).filter(Boolean)), key = [...there].join();
-    if (key === drawnServices) return;
-    drawnServices = key;
-    for (const s of all.services) { const row = rows.get(s.id); row.button.hidden = there.has(s.id); row.line.textContent = there.has(s.id) ? 'Connected.' : s.about; if (there.has(s.id) && row.open) row.show(false, false); }
+    if (key !== drawnServices) {
+      drawnServices = key;
+      for (const s of all.services) { const row = rows.get(s.id); row.li.dataset.taken = there.has(s.id) ? '1' : ''; if (there.has(s.id) && row.open) row.show(false, false); }
+    }
+    drawShown();
   }
 
   // ---- who sees it ----
-  const safe = make('input', { type: 'checkbox', id: 'connect-encrypted' }), cloud = make('input', { type: 'checkbox', id: 'connect-cloud' }), cloudText = make('span'), cloudRow = make('div', {}, make('label', { className: 'tick', style: 'margin-top:16px' }, cloud, cloudText), help('Without this, only your calendar and simple to-do questions are answered: those need no AI. Questions that need one are not, and nothing is sent.'));
+  const safe = make('input', { type: 'checkbox', id: 'connect-encrypted' }), cloud = make('input', { type: 'checkbox', id: 'connect-cloud' }), cloudText = make('span'), cloudRow = make('div', { className: 'care' }, make('p', { textContent: 'Without this, only your calendar and simple to-do questions are answered: those need no AI. Questions that need one are not, and nothing is sent.' }), make('label', { className: 'option' }, cloud, cloudText));
   const work = help('Work IQ is on, so questions about "my calendar" and "my next meeting" go to Work IQ. To ask something connected here, say its name: "Ask My calendar about tomorrow".');
-  const reads = help('The AI reads it only when your question needs that. LM Studio may keep that question in its own log.');
-  const seen = make('div', { className: 'box' }, make('h2', { textContent: 'Who sees it' }), help('The service gets only the words needed to look something up, such as "wifi note".'), help('Its answer goes to your glasses through the phone. CanUEven does not save it. An app you allowed to look can keep what it saw.'), reads, cloudRow, work,
-    make('label', { className: 'tick', style: 'margin-top:16px' }, safe, make('span', {}, 'Show it only over an encrypted connection', make('span', { className: 'help', style: 'display:block', textContent: 'On ordinary Wi-Fi these answers are not encrypted. This also applies to apps that looked there.' }))));
-  safe.addEventListener('change', async () => { noteIn(seen); if (!await act('connect-set', { encryptedOnly: safe.checked }, { done: safe.checked ? 'Shown only over an encrypted connection.' : 'Shown over any connection.' })) safe.checked = !safe.checked; });
-  cloud.addEventListener('change', async () => { noteIn(seen); if (!await act('connect-set', { cloudOk: cloud.checked }, { done: cloud.checked ? `${all.cloud} may read what your services answer.` : `${all.cloud} is not shown anything from your services.` })) cloud.checked = !cloud.checked; });
+  const reads = make('p', { textContent: 'The AI reads it only when your question needs that. LM Studio may keep that question in its own log.' });
+  const safeRow = make('label', { className: 'option' }, safe, make('span', {}, 'Show it only over an encrypted connection', make('small', { textContent: 'On ordinary Wi-Fi these answers are not encrypted. This also applies to apps that looked there.' })));
+  const more = make('div', { className: 'in' }, make('p', { textContent: 'The service gets only the words needed to look something up, such as "wifi note".' }), make('p', { textContent: 'Its answer goes to your glasses through the phone. CanUEven does not save it. An app you allowed to look can keep what it saw.' }), reads, work, safeRow);
+  const who = make('details', {}, make('summary', {}, make('span', { textContent: 'Who sees it' }), make('span', {}, make('span', { textContent: 'The service, your phone and the AI' }), chevron())), more);
+  const seen = make('section', { className: 'gap', id: 'connect-seen' }, who, cloudRow);
+  safe.addEventListener('change', async () => { noteIn(seen); if (await act('connect-set', { encryptedOnly: safe.checked }, { done: safe.checked ? 'Shown only over an encrypted connection.' : 'Shown over any connection.' })) all.encryptedOnly = safe.checked; else safe.checked = !safe.checked; });
+  cloud.addEventListener('change', async () => { noteIn(seen); if (await act('connect-set', { cloudOk: cloud.checked }, { done: cloud.checked ? `${all.cloud} may read what your services answer.` : `${all.cloud} is not shown anything from your services.` })) all.cloudOk = cloud.checked ? all.cloud : ''; else cloud.checked = !cloud.checked; });
 
   function draw() {
     calendar.hidden = others.hidden = seen.hidden = !all;                 // nothing is said about them before it is known
@@ -244,6 +274,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     const under = list.contains(signing);                                // and so does a sign-in that is waited for, with its Stop
     list.replaceChildren(...all.list.map(row));
     if (under) (list.querySelector(`[data-id="${waiting?.id}"]`) ?? mine).append(signing);
+    for (const li of list.querySelectorAll('li')) li.hidden = Boolean(fresh) && li.dataset.id === fresh.id;      // its result stands for it until something else is done
     mine.hidden = !all.list.length && !(note.parentElement === mine && !note.hidden);
     drawResult(); drawCalendars(); drawServices();
     safe.checked = all.encryptedOnly; work.hidden = !all.workIq;

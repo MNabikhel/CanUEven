@@ -71,6 +71,8 @@ const word = (v, max, what) => {
   if (s.length > max || /[\s\u0000-\u001f\u007f]/.test(s)) fail(`${what} has characters that can't be used, or is too long. Check it and paste it again.`);
   return s;
 };
+/** The model picked for building, as the settings file has it (the chat puts it back with Take back). */
+export const chosenModel = (env) => env.BUILD_MODEL || '';   // chat:
 export const chosen = (env) => { const w = (env.BUILD_PROVIDER || '').toLowerCase(); return Object.hasOwn(SERVICES, w) ? w : ''; };
 
 /** What the screen Apps sent about the model that builds, as changes for the settings file.
@@ -125,6 +127,6 @@ export function builderView(env, builder) {
   // the model really in use: with none chosen, the one the service gives for questions
   const cloud = builder.provider.cloud, model = builder.own ? env.BUILD_MODEL || usualBuilder(builder.service) : env.LLM_MODEL || (cloud ? SERVICES[builder.service]?.usual ?? '' : '');
   const best = cloud ? usualBuilder(builder.service) : '', price = (m) => priceOf(builder.service, m, ONE_APP.high) ?? Infinity;
-  return { workIq: builder.workIq === true, chosen: chosen(env), own: builder.own, model, name: cloud ? nameOf(model) : model, better: best && best !== model && price(model) <= price(best) ? nameOf(best) : '', service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud, questionsCloud: SERVICES[serviceOf(env)]?.cloud === true,
+  return { workIq: builder.workIq === true, here: isHere(env.LLM_URL), chosen: chosen(env), own: builder.own, model, name: cloud ? nameOf(model) : model, better: best && best !== model && price(model) <= price(best) ? nameOf(best) : '', service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud, questionsCloud: SERVICES[serviceOf(env)]?.cloud === true,
     cost: roughCost(builder.service, model), problem: builder.problem, services, pricedOn: PRICED_ON, advice: ADVICE };
 }
