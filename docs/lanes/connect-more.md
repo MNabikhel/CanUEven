@@ -181,7 +181,6 @@ simulator, Chromium). Each repair has a check in `bridge/test/connect-faults.tes
 - On "Another service", Enter in the name field does nothing.
 - A to-do list that code showed can be followed up by place or name; other changes to it (move, rename,
   delete) are refused in plain words.
-- The two misses of the small model, and a question that waits until something is connected.
 
 ## A service that is slow
 
