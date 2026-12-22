@@ -955,7 +955,7 @@ function drawProviderPart() {
   $('api-key').value = '';
   $('key-remove').hidden = !saved;
   $('key-help').hidden = Boolean(saved);                       // what a key is: only while there is none
-  $('api-key').placeholder = saved ? `A key is ${saved}. Leave empty to keep it.` : '';
+  $('api-key').placeholder = saved ? `A key is ${saved}.` : '';
   $('key-at').href = service.keysAt;
   note('key-note', '');
   $('model-name').value = '';
@@ -981,7 +981,7 @@ function drawSettings() {
   drawModels();
   const token = settings.keys?.lmstudio;
   $('lm-token').value = '';
-  $('lm-token').placeholder = token ? `A token is ${token}. Leave empty to keep it.` : 'Paste the token here';
+  $('lm-token').placeholder = token ? `A token is ${token}.` : 'Paste the token here';
   $('workiq').checked = Boolean(settings.workIq?.on);
   form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
