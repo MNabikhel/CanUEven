@@ -157,7 +157,7 @@
 <script type="module" async src="glasses/look.js"></script>
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, DeviceConnectType, pickLoose } from './sdk.js';
-import { makeTools, makeFirst } from './glasses/index.js';
+import { makeTools, makeFirst, makeSheet } from './glasses/index.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -193,6 +193,7 @@ const LOST = 'The connection to the computer was lost. Try again.';
 
 async function send(route, init, timeoutMs, read) {
   const ctl = new AbortController();
+  init?.signal?.addEventListener('abort', () => ctl.abort());
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let r;
@@ -413,14 +414,18 @@ const tools = makeTools({
   draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => { const text = under || homeText(); drawTool(text); say(text); },
   free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
-  get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
-  ask: (text) => askText(text), hear, deaf, again: () => glasses && first.again(), forgot: () => { $('q').value = ''; },
+  get: (name) => call(`do/${name}`), post: (name, body, signal) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+    : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }),
+  ask: (text) => askText(text), hear, deaf, voice: () => glasses, sheet: (what) => sheet(what),
+  again: () => glasses && first.again(), forgot: () => { $('q').value = ''; },
   photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
     $('photo-note').textContent = note; markChinese($('photo-note'), note); $('photo-note').hidden = !note;
     $('photo-small').src = url || 'data:,'; $('photo-small').hidden = !url; $('photo-done').hidden = !held;
     $('photo-take').disabled = sending; $('photo-take').textContent = held ? 'Another picture' : 'Take or choose a picture';
   },
 });
+// Large letters to hold out to somebody (the interpreter).
+const sheet = makeSheet({ tap: () => toolDoes('tap'), typed: (text, side) => tools.typed(text, side) });
 $('photo-take').onclick = () => $('photo').click();
 $('photo').onchange = () => {
   const file = $('photo').files?.[0];
@@ -436,8 +441,12 @@ async function hear(gets) {
   const gen = ++hearGen;
   onSound = gets;
   const on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
-  if (gen !== hearGen) { if (on && !onSound && !micWanted()) await micOff(); return false; }   // called off while it was starting
-  if (!on) onSound = null;
+  if (gen !== hearGen) {                   // called off while it was starting
+    if (on && !onSound) { if (!micWanted()) await micOff(); else if (!listening) lateOn = true; }     // see lateOn: a question's own start is under way
+    return false;
+  }
+  // refused: an earlier start that was called off may have said yes meanwhile, so it is switched off
+  if (!on) { onSound = null; if (!micWanted()) await micOff(); }
   return on;
 }
 function deaf() {
@@ -635,6 +644,8 @@ async function askText(text) {
   touched = true;
   text = String(text || '').trim();
   if (!text || busy) return;
+  const taken = tools.typed(text);         // the interpreter is open: this is something to say, not a question
+  if (taken !== null) { if (taken) $('q').value = ''; else st('Wait a moment, then try again.'); return; }
   // A typed question while the microphone is on would keep the page busy past the time limit,
   // and two questions would cross. It stays in the box until the spoken one is done.
   if (micWanted()) {
@@ -730,7 +741,7 @@ let dropped = false;                       // a recording was thrown away while 
 if (glasses) {
   bridge.onEvenHubEvent((ev) => {
     if (ev.audioEvent) {
-      if (onSound) { const pcm = ev.audioEvent.audioPcm; onSound(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm)); return; }
+      if (onSound) { const pcm = ev.audioEvent.audioPcm; onSound(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm), ev.audioEvent.speakerRole); return; }
       if (!listening || bytes >= MAX_AUDIO_BYTES) return;
       const pcm = ev.audioEvent.audioPcm;
       chunks.push(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm));
@@ -756,14 +767,15 @@ if (glasses) {
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) toolDoes('up');
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) toolDoes('down');
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { held = 0; deaf(); dropRecording(); }
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { held = 0; tools.away(); toolButtons(); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
-    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { held = 0; if (onSound) { tools.away(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
+    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { held = 0; if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
       if (held && (listening || starting)) { held = 0; dropRecording().then(stopped); return; }
       const say = dropped && !listening && !starting && !busy;
       dropped = false;
+      tools.wake();
       if (say) stopped();
     }
   });
