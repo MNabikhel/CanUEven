@@ -737,15 +737,25 @@ test('glasses: an old start that says yes after a double tap stopped the new one
   }
 });
 
-test('glasses: a double tap on a message goes to the first screen, and that does not say "ready" when it is not', async () => {
+test('glasses: while nothing can answer, a tap records nothing and says so, and a double tap goes on as before', async () => {
   const r = await runPage({ healthBroken: true, steps: async (page) => {
     await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
-    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.doubleTap();
-    await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
+    page.tap(); await page.until('told', () => page.drawn().at(-1).endsWith('Nothing was recorded.'));
+    page.doubleTap(); await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
     if (page.calls('shutDownPageContainer').length) throw new Error('it left the app');
     page.doubleTap(); await page.until('asked to close', () => page.calls('shutDownPageContainer').length === 1);
   } });
+  assert.ok(!mic(r).includes(true), 'the microphone never came on');
   assert.ok(!drawn(r).some((t) => /AI ready/.test(t)));
+});
+
+test('glasses: a model that is loading is said on the first screen, a tap records all the same, and "ready" comes by itself', async () => {
+  const loading = { ok: true, llm: { ok: true, model: 'stand-in', loading: true }, stt: { ok: true }, workIq: { on: false } };
+  const r = await runPage({ recheckMs: 20, health: [{ say: loading }, { say: loading }, {}], steps: async (page) => {
+    await page.until('loading', () => page.drawn().at(-1).startsWith('The model is loading.'));
+    await page.until('ready', () => page.drawn().at(-1).includes('Local AI ready.'));
+  } });
+  assert.equal(drawn(r).filter((t) => t.startsWith('The model is loading.')).length, 1);
 });
 test('phone: with a cloud service a line stands in place of the picture button, and it says why', async () => {
   const cloud = { ok: true, llm: { ok: true, model: 'stand-in', cloud: true, provider: 'OpenAI' }, stt: { ok: true }, workIq: { on: false } }, look = async (more) => (await runPage({ refuse: 'page', ...more, steps: async (page) => { await page.until('ready', () => document.getElementById('st').textContent === 'Ready.'); } })).elements;

@@ -631,6 +631,8 @@ function ticketFor(id) {
  *  real question isn't the slow one, and with room for a long request (see providers.mjs).
  *  again: also when it is in memory already, to give it that room. Nothing to do for a cloud service. */
 let loading = '';                          // the model LM Studio is loading for us right now
+let loadFailed = false;                    // the last load did not work: until one does, or the model is in memory anyway
+const NOT_LOADED = 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs.';
 export async function loadModel({ again = false } = {}) {
   const { provider } = cfg;
   if (provider.cloud) return provider.load();
@@ -638,7 +640,9 @@ export async function loadModel({ again = false } = {}) {
   pending.catch(() => {});
   const m = await provider.model().catch(() => null);
   if (m && (again || m.loaded !== true)) loading = m.id;
-  try { return await pending; } finally { if (m && loading === m.id) loading = ''; }
+  try { const got = await pending; loadFailed = false; return got; }
+  catch (e) { loadFailed = true; throw e; }
+  finally { if (m && loading === m.id) loading = ''; }
 }
 
 /** Building an app is one long request. A model that is in memory with less room than
@@ -1129,6 +1133,8 @@ async function health() {
   try {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
+    if (m.loaded === true) loadFailed = false;
+    else if (loadFailed && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
@@ -1269,7 +1275,7 @@ async function applySettingsNow(input, overtaken) {
   if (overtaken.aborted) { if (fresh.workIq?.via === 'program') programAsBefore(); throw tooLate(); }   // the check passed, but too late
   try { saveSettings(paths.settings, changes); }
   catch (e) { throw SAVE_FAILED.has(e.code) ? Object.assign(new Error(plainSaveError(e, path.dirname(paths.settings))), { status: 500 }) : e; }
-  autoLoadFailedAt = 0;                                                   // something changed: the phone's sign of life may try again
+  autoLoadFailedAt = 0; loadFailed = false;                               // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
@@ -1547,7 +1553,7 @@ async function api(req, res, route, query) {
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
     // A load that failed is not tried again on every sign of life: only after a pause.
-    if (!local && !refused && !h.llm.cloud && h.llm.ok && h.llm.loaded === false && !h.llm.loading && Date.now() - autoLoadFailedAt >= AUTO_LOAD_PAUSE_MS) {
+    if (!local && !refused && !h.llm.cloud && (h.llm.ok || h.llm.code === 'not loaded') && h.llm.loaded === false && !h.llm.loading && Date.now() - autoLoadFailedAt >= AUTO_LOAD_PAUSE_MS) {
       h.llm.loading = true;
       loadModel().then(() => { autoLoadFailedAt = 0; }, (e) => {
         if (!autoLoadFailedAt) log(`LM Studio could not load the model (${e.message}); trying again in 5 minutes or at the next question`);

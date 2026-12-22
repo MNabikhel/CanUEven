@@ -182,6 +182,7 @@ globalThis.fetch = async (route, init = {}) => {
       const h = opts.health[Math.min(record.fetches.filter((f) => f.route === 'health').length, opts.health.length) - 1];
       if (h.after) await wait(h.after);
       if (h.down) throw new TypeError('Failed to fetch');
+      if (h.say) return json(h.say);
       if (h.notRunning) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
       return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
     }
