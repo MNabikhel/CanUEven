@@ -127,7 +127,11 @@ async function bridge(more) {
   started.push(child);
   let log = '';
   child.stdout.on('data', (d) => { log += d; }); child.stderr.on('data', (d) => { log += d; });
-  const call = async (route, init) => { const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, init); return r.json(); };
+  const call = async (route, init = {}) => {
+    const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, { ...init, headers: { Origin: `http://127.0.0.1:${port}`, ...init.headers } });
+    const text = await r.text();
+    return JSON.parse(route === 'chat/say' && r.ok ? text.trim().split('\n').at(-1) : text);
+  };
   for (let i = 0; i < 150; i++) {
     try { await call('health'); return call; } catch { await new Promise((r) => setTimeout(r, 100)); }
   }
@@ -148,4 +152,13 @@ test('a speech server that refuses the key or answers something else: the person
   speech = 'ok';
   assert.equal((await talk()).reply, 'Paris.');
   assert.equal((await call('health')).stt.note, undefined);
+});
+
+test('the chat on the computer says what is wrong with the account, not that no AI is set up', async () => {
+  service = 'credit';
+  const call = await bridge({});
+  const say = () => call('chat/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'why is the sky blue?', language: 'en' }) });
+  await say();                                                             // the first question finds out
+  const got = await say();
+  assert.match(got.line?.text ?? got.error ?? '', /out of credit/);
 });

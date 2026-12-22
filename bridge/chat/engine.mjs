@@ -18,6 +18,7 @@ export const FIXED = {
   keySaid: say('A key was pasted', '粘贴了一个密钥'),
   key: say('That was a key. It was not sent or saved. Paste it in the marked field.', '这是一个密钥，没有发送，也没有保存。请粘贴到标出的输入框。'),
   dontKnow: say("I don't know that, and I won't guess.", '这个我不知道，也不乱猜。'),
+  noAnswer: say('That got no answer.', '没有得到回答。'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
   stopped: say('Stopped.', '已停止。'),
   changed: say('It changed since then, so I left it.', '之后又改过，所以没有动。'),
@@ -169,7 +170,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     if (state.ai === 'none') {
       const sure = found(text, state, 3).find((f) => f.sure);
-      return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: pick(language, FIXED.setUp) }));
+      // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
+      const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${state.modelSays}`) : '';
+      return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: why || pick(language, FIXED.setUp) }));
     }
 
     const chosen = await modelPick(text, state, signal);
