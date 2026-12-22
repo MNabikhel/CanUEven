@@ -332,12 +332,14 @@ test('glasses: questions and answers are not written to the console on the phone
     window.askText('what is the secret plan');
     await page.until('the error', () => !document.getElementById('s').disabled && document.getElementById('st').textContent !== 'Asking the model...');
   };
-  for (const [opts, message] of [
-    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?"],
-    [{ askError: '' }, 'Something went wrong on the computer (500). Try again.'],
+  for (const [opts, message, looks] of [
+    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?", 2],
+    [{ askError: '' }, 'Something went wrong on the computer (500). Try again.', 1],
   ]) {
     const own = await runPage({ ...opts, steps: typed });
     assert.ok(own.logs.some((l) => l[0] === '[app]' && l[1] === `error: ${message}`), `logged: ${own.logs.flat().join('\n')}`);
+    // a computer that cannot be reached is asked how it is, so that the page does not go on saying that all is well
+    assert.equal(own.fetches.filter((f) => f.route === 'health').length, looks, message);
   }
 });
 
@@ -438,7 +440,7 @@ test('phone: a typed question is not sent while the microphone is starting or on
       tryTyped('while the microphone is starting', 'The microphone is starting.');
       page.releaseMic();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
-      tryTyped('while the microphone is on', 'The microphone is on. Tap "Listening. Tap to send"');
+      tryTyped('while the microphone is on', 'The microphone is on. Press "Tap to send"');
       // the sentence names the button by what it really says now
       if (!document.getElementById('st').textContent.includes(`"${document.getElementById('b').textContent}"`)) throw new Error('the status line names a button that is not there');
       page.audio([1, 2, 3]);
@@ -750,7 +752,7 @@ test('glasses: a double tap on a message goes to the first screen, and that does
 test('phone: with a cloud service a line stands in place of the picture button, and it says why', async () => {
   const cloud = { ok: true, llm: { ok: true, model: 'stand-in', cloud: true, provider: 'OpenAI' }, stt: { ok: true }, workIq: { on: false } }, look = async (more) => (await runPage({ refuse: 'page', ...more, steps: async (page) => { await page.until('ready', () => document.getElementById('st').textContent === 'Ready.'); } })).elements;
   const far = await look({ healthAfterStarting: cloud }), here = await look({}); assert.deepEqual([far['photo-take'].hidden, far['photo-off'].hidden], [true, false]); assert.deepEqual([here['photo-take'].hidden, here['photo-off'].hidden], [false, true]);
-  assert.match(html, /id="photo-off" hidden>Pictures work only with LM Studio on your computer\.</);
+  assert.match(html, /id="photo-off" class="small soft" hidden>Pictures work only with LM Studio on your computer\.</);
 });
 test('glasses: a list that is closed while the model is not ready goes back to a first screen that says so', async () => {
   const r = await runPage({ healthBroken: true, tool: { kind: 'list', do: 'start', title: 'Shopping', items: ['Milk', 'Eggs'], lang: 'en' }, steps: async (page) => {
@@ -1007,18 +1009,18 @@ test('phone: the Talk button says when it is listening, and stops saying so howe
       };
       page.tap();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
-      expect('true', 'Listening. Tap to send', 'listening');
+      expect('true', 'Tap to send', 'listening');
       page.audio([1, 2, 3]);
       page.tap();                                           // sent
       await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
-      expect('false', 'Talk (tap again to send)', 'after sending');
+      expect('false', 'Talk', 'after sending');
       await page.wait(450);                                 // a tap sooner than that is taken for a late "stop"
       page.tap();
       await page.until('listening again', () => page.drawn().filter((t) => t.startsWith('Listening')).length === 2);
-      expect('true', 'Listening. Tap to send', 'listening again');
+      expect('true', 'Tap to send', 'listening again');
       page.doubleTap();                                     // thrown away
       await page.until('the answer again', () => page.drawn().at(-1).includes('Four.'));
-      expect('false', 'Talk (tap again to send)', 'after a double tap');
+      expect('false', 'Talk', 'after a double tap');
     },
   });
   assert.equal(r.elements.b.attributes['aria-pressed'], 'false');
@@ -1179,7 +1181,7 @@ test("the way on to the Even app is shown in a phone's own browser, and nowhere 
   ].map(hidden));
   assert.deepEqual({ phone, noModel, here, simulator, glasses, refused, workIq }, { phone: false, noModel: false, here: true, simulator: true, glasses: true, refused: true, workIq: true });
   // it stands in the page, over nothing, and the site it leads to is not told the address with the key
-  assert.match(html, /<main>\s*<!--[^>]*-->\s*<section id="next"[^>]* hidden>/); assert.doesNotMatch(html.match(/#next \{[^}]*\}/)[0], /position|z-index/);
+  assert.match(html, /<main id="middle" tabindex="-1">\s*<!--[^>]*-->\s*<section id="next"[^>]* hidden>/); assert.doesNotMatch(html.match(/#next \{[^}]*\}/)[0], /position|z-index/);
   assert.match(html, /<a href="https:\/\/hub\.evenrealities\.com" target="_blank" rel="noopener noreferrer">/);
 });
 
@@ -1717,6 +1719,8 @@ test('glasses: only a swipe past the end asks for more; it comes on a new page, 
       await page.wait(650); page.swipeDown(); await page.until('nothing more', () => page.screen().bottom.includes('That is all.')); await page.until('free', idle);
       await page.wait(650); page.swipeDown(); await page.wait(100);`) });
   assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-again')).map((f) => JSON.parse(f.body)), [{ how: 'more', turn: 't1' }, { how: 'more', turn: 't1' }]);
+  // the phone's display goes to where the newest part begins (glasses/phone.js)
+  assert.match(r.elements.lens.textContent.slice(Number(r.elements.lens.attributes['data-from'])), /^It has craters\./);
 });
 
 test('glasses: the menu changes the answer; a change that fails or is stopped leaves the answer as it was', async () => {
