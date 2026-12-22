@@ -223,3 +223,26 @@ test("Claude's answer that only stops is said to have stopped, not blamed on the
   const url = await standIn(t, () => [200, 'text/event-stream', events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('')]);
   assert.equal(await said(makeProvider(both(url)[1]).ask({ ...question, onProgress: () => {} })), 'Anthropic stopped in the middle of its reply.');
 });
+
+test('a connected service asked while the company is out of reach or behind a sign-in page: the reason, not "ask it in fewer words"', async (t) => {
+  const notes = await fakeService(); t.after(() => notes.close());
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-goes-wrong-notes-')); t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  await connectorsFor(folder).addService({ address: notes.address, name: 'Notes box' });
+  const gone = `http://127.0.0.1:${await freePort()}`, real = globalThis.fetch;
+  let posts = 0;
+  const run = async (env, words) => {
+    const provider = makeProvider(env), before = posts;
+    const ctx = { folder, cfg: { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', workIq: false }, lang: 'en', encrypted: true, script: (x) => x, keepInTalk() {},
+      write: () => provider.ask({ system: 's', history: question.history }) };
+    const asked = await feature.match('Ask Notes Box for the wifi note', ctx);
+    assert.match(await said(feature.run(asked, ctx)), words);
+    assert.ok(posts - before <= 1, 'the question is not sent to the page a second time');
+  };
+  await run(both(gone)[1], /Can't reach Anthropic/);
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    if (!String(input?.url ?? input).startsWith('https://api.')) return real(input, init);
+    if (init?.method?.toUpperCase() === 'POST') posts++;
+    return new Response('<html>Sign in</html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  });
+  for (const env of companies) await run(env, /web page of its own/);
+});

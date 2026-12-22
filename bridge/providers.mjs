@@ -215,7 +215,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     if ((r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect') {
       await r.body?.cancel().catch(() => {});
       // OpenAI's own address never sends a request on: that is the network. Another address may be set wrongly.
-      throw new Error(cloud && url === 'https://api.openai.com/v1' ? NETWORK_PAGE(name) : says.passedOn);
+      throw cloud && url === 'https://api.openai.com/v1' ? Object.assign(new Error(NETWORK_PAGE(name)), { code: 'unreachable' }) : new Error(says.passedOn);
     }
     // an address of your own may be set wrongly, or label its answers oddly: it is read as it is
     // a refusal that is a web page is the network's (a company's block page, say), not a word about the key
@@ -665,7 +665,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.APIError && e.status >= 300 && e.status < 400) return new Error("Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.");
     // Only the service's own sentence is shown: the SDK's message adds the status, request id
     // and address, which mean nothing on the glasses.
-    if (reasonOf(e) === A_PAGE) return new Error(NETWORK_PAGE(name));
+    if (reasonOf(e) === A_PAGE) return notReached(NETWORK_PAGE(name));
     const reason = (reasonOf(e) || 'no reason given').slice(0, 200);
     if (outOfCredit(e)) return Object.assign(new Error('The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.'), { noCredit: true });
     // A streamed answer that breaks off reports the trouble without a status, only its type.
@@ -674,12 +674,13 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${reason}`.slice(0, 300));
     if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check the model name in the settings.`);
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
-    if (e instanceof sdk.APIConnectionError && badCertificate(e)) return new Error(NOT_PROVEN(name));
-    if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
+    if (e instanceof sdk.APIConnectionError && badCertificate(e)) return notReached(NOT_PROVEN(name));
+    if (e instanceof sdk.APIConnectionError) return notReached("Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
     return new Error(began ? `${name} stopped in the middle of its reply.` : notAnAnswer(name));   // what is left comes from reading what arrived
   }
+  const notReached = (message) => Object.assign(new Error(message), { code: 'unreachable' });   // as for the other services
   const reasonOf = (e) => String(e?.error?.error?.message ?? '');
   /** Anthropic says no credit with a 402, or with a 400 that names the credit balance. */
   const outOfCredit = (e) => e instanceof sdk.PaymentRequiredError
