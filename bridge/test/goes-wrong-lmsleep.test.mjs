@@ -20,6 +20,7 @@ async function lmStudio(t, { chat = null, list = 200 } = {}) {
     req.on('end', () => {
       const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); };
       if (req.url === '/v1/chat/completions') return lm.chat(res, out);
+      if (req.url === '/api/v1/chat') return lm.native(res, out);
       if (!lm.list) return;
       if (lm.list !== 200) return out(lm.list, 'Service Unavailable');
       out(200, { models: [{ type: 'llm', key: 'm', loaded_instances: [{ id: 'm' }] }] });
@@ -45,6 +46,17 @@ test('a reply that just ends, with no end mark, is not taken for the whole answe
   assert.equal((await ask(lm)).message.content, 'All of it.');
   lm.chat = stream(piece('All of it.'), '[DONE]');
   assert.equal((await ask(lm)).message.content, 'All of it.');
+});
+
+test('a reply over Work IQ that just ends, before LM Studio says it is finished, is not taken for the whole answer', async (t) => {
+  const events = (...list) => (res) => { res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.end(list.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('')); };
+  const lm = await lmStudio(t, {});
+  const workIq = { server: 'workiq', tools: ['ask'] }, said = { type: 'message.delta', content: 'The quick brown ' };
+  const over = () => makeProvider(lm.env).ask({ system: 's', history: [{ role: 'user', content: 'hello' }], onProgress: () => {}, workIq });
+  lm.native = events({ type: 'chat.start' }, said);
+  await assert.rejects(over(), /^Error: The model server stopped in the middle of its reply\.$/);
+  lm.native = events(said, { type: 'chat.end', result: { output: [{ type: 'message', content: 'The quick brown fox.' }] } });
+  assert.equal((await over()).message.content, 'The quick brown fox.');
 });
 
 test('LM Studio starting or updating is not called a computer with no model', async (t) => {
