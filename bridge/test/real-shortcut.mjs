@@ -68,6 +68,10 @@ export async function tryShortcut({ project, temp, say, minutes = 12 }) {
 
   let tidy = () => {};
   async function close() {
+    // The start window waits for a key when its program was ended, and holds the folder: it goes first, as when a person closes it.
+    if (windows) spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      "Get-CimInstance Win32_Process -Filter \"Name='cmd.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:CUE_FOLDER) -and $_.CommandLine.Contains('windows-start.bat') } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }"],
+      { env: { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^psmodulepath$/i.test(n))), CUE_FOLDER: path.basename(project) }, stdio: 'ignore' });
     for (const pid of listening(port)) if (windows) spawnSync('taskkill', ['/PID', pid, '/T', '/F'], { stdio: 'ignore' }); else try { process.kill(Number(pid), 'SIGTERM'); } catch { /* gone already */ }
     tidy(); tidy = () => {};
     for (let i = 0; i < 150; i++) { if (!(await answers(port))) return; await sleep(100); }
@@ -97,7 +101,7 @@ export async function tryShortcut({ project, temp, say, minutes = 12 }) {
     let seconds = await starts();
     say(seconds === false ? 'the shortcut was made and asks for the right file. NOT SEEN: the start, because Terminal did not open on this computer' : `the shortcut was made, and starts the app (up in ${seconds} s)`);
     await close();
-    // on Windows the start window can hold the folder a moment longer
+    // on Windows something can hold the folder a moment longer
     const moved = path.join(path.dirname(project), "CanUEven moved & it's 100% 眼镜 (2)");
     for (let i = 0; ; i++) try { fs.renameSync(project, moved); break; } catch (e) { if (i > 40) throw e; await sleep(500); }
     project = moved;

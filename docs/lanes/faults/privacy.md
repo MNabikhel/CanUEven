@@ -6,7 +6,7 @@ FIRST, for lane-repair-answers:
 
 6. Only with LOG_TEXT=1: if Work IQ is switched off after the look-up but before the answer is finished, question and answer are printed. server.mjs, log() reads the setting of now. Remember it when the question comes in.
 10. A page of another website that knows the bridge key can send questions and reach the do/ addresses, though it cannot read the answers (server.mjs). Seen by one check only: repeat it first, and keep the phone page and the simulator working.
-(5, reports of the speech library to its maker, is repaired on the development branch: server.mjs sets ORT_DISABLE_TELEMETRY.)
+(5, reports of the speech library to its maker, is repaired on the development branch: server.mjs sets ORT_DISABLE_TELEMETRY. Mac and Linux only; on Windows it is open: lane-promises looks for a way.)
 
 For lane-connect-more:
 7. A change is sent although the service changed the tool between "Do this?" and the tap: connectors/index.mjs, call() compares with the list kept for the session. Fetch the list again before a change.
