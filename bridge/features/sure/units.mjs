@@ -174,7 +174,8 @@ function convert(q, to, { zh, taiwan }) {
     const per = BigInt(SMALLER[to.key][small]), exact = frac(value.n * per, value.d), places = to.kind === 'time' ? 0 : 1, all = round(exact, places);
     const big = all.n / (all.d * per), rest = sub(all, frac(big * per));
     const text = !big || !rest.n ? '' : [big ? named(frac(big), to, show(frac(big)).text, zh) : '', rest.n ? named(rest, U[small], show(rest).text, zh) : ''].filter(Boolean).join(' ');
-    if (text) lines.push(`${same(all, exact) ? '=' : '≈'} ${text}`);
+    if (text && to.key === 'ft') lines.unshift(`${shown(q.parts, zh)} ${same(all, exact) ? '=' : '≈'} ${text}`, `${r.exact ? '=' : '≈'} ${lines.pop().split(/ [=≈] /)[1]}`);     // nobody is 5.906 feet tall
+    else if (text) lines.push(`${same(all, exact) ? '=' : '≈'} ${text}`);
   }
   // pints and gallons are bigger in Britain
   if ((UK[from.key] || UK[to.key]) && !from.key.startsWith('uk') && !to.key.startsWith('uk') && ![from, to].some((u) => ['cup', 'tsp', 'tbsp'].includes(u.key))) {

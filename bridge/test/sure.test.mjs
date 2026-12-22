@@ -45,7 +45,7 @@ test('sums and percentages in English, with the sum as it was understood', async
 
 test('money: tips, discounts, tax and splitting a bill', async () => {
   await all([
-    ["What's a 20% tip on $64?", '$64 + 20% tip = $76.80\nTip: $12.80'], ['20 percent tip on 64 dollars split 3 ways', '$64 + 20% tip = $76.80\nTip: $12.80\n$76.80 ÷ 3 = $25.60 each'], ['tip on $64', 'Tip on $64\n15%: $9.60, total $73.60\n18%: $11.52, total $75.52\n20%: $12.80, total $76.80'],
+    ["What's a 20% tip on $64?", '20% of $64 = $12.80 tip\nTotal: $76.80'], ['20 percent tip on 64 dollars split 3 ways', '$25.60 each\n20% of $64 = $12.80 tip\nTotal: $76.80\n$76.80 ÷ 3 people'], ['£45 plus 12.5% service', '£45 + 12.5% service ≈ £50.63\nService: £5.63'], ['tip on $64', 'Tip on $64\n15%: $9.60, total $73.60\n18%: $11.52, total $75.52\n20%: $12.80, total $76.80'],
     ['Split $120 between 4 people.', '$120 ÷ 4 = $30 each'], ['split $100 three ways', '$100 ÷ 3 ≈ $33.34 each, rounded up'], ['split 120 between 4', '120 ÷ 4 = 30 each'], ['What is 20% off $85?', '$85 − 20% = $68\nYou save $17'], ['add 8% tax to $50', '$50 + 8% tax = $54\nTax: $4'],
     ['how much should I tip on $60', 'Tip on $60\n15%: $9, total $69\n18%: $10.80, total $70.80\n20%: $12, total $72'], ['what is 20% more than 80', '80 + 20% = 96'], ['20% off a $50 shirt', '$50 − 20% = $40\nYou save $10'], ['split 100 between 3', '100 ÷ 3 ≈ 33.34 each, rounded up'],
     ['How much is 100 dollars in euros?', 'I have no exchange rates:\nthat needs the internet.'], ['50 pounds in dollars', 'I have no exchange rates:\nthat needs the internet.'], ['what is $3.459 times 12', '$3.459 × 12 ≈ $41.51'],
@@ -55,7 +55,7 @@ test('money: tips, discounts, tax and splitting a bill', async () => {
 
 test('units, with the size that was taken, and kitchen ones', async () => {
   await all([
-    ['How many ounces are in 3 cups?', '3 US cups = 24 US fluid ounces'], ['how many ounces in a pound', '1 pound = 16 ounces'], ['What is 5 foot 11 in centimeters?', '5 feet 11 inches = 180.34 cm'], ['5\'11" in cm', '5 feet 11 inches = 180.34 cm'], ['180 cm in feet', '180 cm ≈ 5.906 feet\n≈ 5 feet 10.9 inches'],
+    ['How many ounces are in 3 cups?', '3 US cups = 24 US fluid ounces'], ['how many ounces in a pound', '1 pound = 16 ounces'], ['What is 5 foot 11 in centimeters?', '5 feet 11 inches = 180.34 cm'], ['5\'11" in cm', '5 feet 11 inches = 180.34 cm'], ['180 cm in feet', '180 cm ≈ 5 feet 10.9 inches\n≈ 5.906 feet'],
     ['350 degrees Fahrenheit in Celsius', '350°F ≈ 176.7°C'], ['350 degrees in celsius', '350°F ≈ 176.7°C'], ['minus 40 celsius in fahrenheit', '-40°C = -40°F'], ['Convert 5 miles to kilometres.', '5 miles ≈ 8.047 km'], ['how many litres in a gallon', '1 US gallon ≈ 3.785 L\n1 UK gallon ≈ 4.546 L'],
     ['How many tablespoons in a quarter cup?', '1/4 US cup = 4 tablespoons'], ['2 cups of flour in grams', '2 US cups of flour ≈ 250 g\n(at about 125 g a cup)'], ['how many weeks in 100 days', '100 days ≈ 14.29 weeks\n= 14 weeks 2 days'], ['60 mph in km/h', '60 mph ≈ 96.56 km/h'], ['two thirds of a cup in ml', '2/3 US cup ≈ 157.7 ml'],
     ['五英里是多少公里？', '5 英里 ≈ 8.047 公里'], ['华氏350度是多少摄氏度', '350°F ≈ 176.7°C'], ['180斤是多少公斤', '180 斤 = 90 公斤'], ['一杯面粉是多少克', '1 美制杯面粉 ≈ 125 克\n（按一杯约 125 克算）'], ['一个半小时是多少分钟', '1.5 小时 = 90 分钟'],
@@ -65,21 +65,21 @@ test('units, with the size that was taken, and kitchen ones', async () => {
 
 test('the time and the date, here and elsewhere', async () => {
   await all([
-    ['What time is it?', '4:24 pm\nMonday, 21 December 2026'], ["What's the time in Tokyo?", '12:24 am in Tokyo, Japan\nTuesday, 22 December 2026'], ['What time is it in New York right now?', '10:24 am in New York, USA\nToday, Monday, 21 December 2026'], ['What time is it in 3 hours?', '7:24 pm\nMonday, 21 December 2026'],
-    ["What's the time difference between London and Tokyo?", 'Tokyo, Japan is 9 hours ahead of London, UK now\nLondon, UK: 3:24 pm, Mon\nTokyo, Japan: 12:24 am, Tue'], ["If it's 3 PM in London, what time is it in Tokyo?", '3:00 pm in London, UK =\n12:00 am in Tokyo, Japan, the next day'],
-    ['How long until 530p?', '1 hour 6 minutes\nfrom 4:24 pm to 5:30 pm'], ['How long until 5 pm?', '36 minutes\nfrom 4:24 pm to 5:00 pm'], ["What's today's date?", 'Monday, 21 December 2026'], ['How many days until Christmas?', 'Christmas Day: Friday, 25 December 2026\nin 4 days'], ['How many days until Monday?', 'Monday, 28 December 2026\nin 7 days (1 week)'],
-    ['What day of the week was July 20th, 1969?', 'Sunday, 20 July 1969'], ["What's the date in 45 days?", '45 days from now:\nThursday, 4 February 2027'], ['When is Chinese New Year?', 'Chinese New Year:\nSaturday, 6 February 2027'], ['When is Easter 2027?', 'Easter Sunday:\nSunday, 28 March 2027'],
+    ['What time is it?', '4:24 pm\nMonday, 21 December 2026'], ["What's the time in Tokyo?", '12:24 am in Tokyo, Japan\nTomorrow, Tuesday, 22 December 2026'], ['What time is it in New York right now?', '10:24 am in New York, USA\nToday, Monday, 21 December 2026'], ['What time is it in 3 hours?', '7:24 pm\nMonday, 21 December 2026'],
+    ["What's the time difference between London and Tokyo?", 'Tokyo, Japan is 9 hours ahead of London, UK now\nLondon, UK: 3:24 pm, Mon\nTokyo, Japan: 12:24 am, Tue'], ["If it's 3 PM in London, what time is it in Tokyo?", '12:00 am in Tokyo, Japan, the next day\nwhen it is 3:00 pm in London, UK'],
+    ['How long until 530p?', '1 hour 6 minutes\nfrom 4:24 pm to 5:30 pm'], ['How long until 5 pm?', '36 minutes\nfrom 4:24 pm to 5:00 pm'], ["What's today's date?", 'Monday, 21 December 2026'], ['How many days until Christmas?', 'in 4 days\nChristmas Day: Friday, 25 December 2026'], ['How many days until Monday?', 'in 7 days\nMonday, 28 December 2026'],
+    ['What day of the week was July 20th, 1969?', 'Sunday, 20 July 1969'], ["What's the date in 45 days?", 'Thursday, 4 February 2027\n45 days from now'], ['When is Chinese New Year?', 'Saturday, 6 February 2027\nChinese New Year'], ['When is Easter 2027?', 'Sunday, 28 March 2027\nEaster Sunday'],
     ['When is next Friday?', 'The coming Friday: 25 December 2026\nThe one after: 1 January 2027'], ['Is 2028 a leap year?', 'Yes, 2028 is a leap year:\nFebruary has 29 days'], ['Is 2100 a leap year?', 'No, 2100 is not a leap year:\nFebruary has 28 days'],
-    ['How many days between March 3rd and April 5th?', 'Wednesday, 3 March 2027\nto Monday, 5 April 2027:\n33 days (4 weeks 5 days)'],
-    ['现在几点了？', '下午4:24\n2026年12月21日 星期一'], ['东京现在几点？', '凌晨0:24，日本东京\n2026年12月22日 星期二'], ['今天星期几', '2026年12月21日 星期一'], ['离圣诞节还有多少天？', '圣诞节：2026年12月25日 星期五\n还有4天'], ['春节是哪天', '春节：\n2027年2月6日 星期六'],
-    ['2027年3月5日是星期几？', '2027年3月5日 星期五'], ['下午三点北京时间是纽约几点', '中国北京下午3:00 =\n美国纽约凌晨2:00'], ['離聖誕節還有幾天？', '圣诞节：2026年12月25日 星期五\n还有4天'],
+    ['How many days between March 3rd and April 5th?', '33 days (4 weeks 5 days)\nWednesday, 3 March 2027\nto Monday, 5 April 2027'],
+    ['现在几点了？', '下午4:24\n2026年12月21日 星期一'], ['东京现在几点？', '凌晨0:24，日本东京\n明天，2026年12月22日 星期二'], ['今天星期几', '2026年12月21日 星期一'], ['离圣诞节还有多少天？', '还有4天\n圣诞节：2026年12月25日 星期五'], ['春节是哪天', '2027年2月6日 星期六\n春节'],
+    ['2027年3月5日是星期几？', '2027年3月5日 星期五'], ['下午三点北京时间是纽约几点', '美国纽约凌晨2:00\n中国北京下午3:00的时候'], ['離聖誕節還有幾天？', '还有4天\n圣诞节：2026年12月25日 星期五'],
   ]);
   // found by a reviewer: afternoon taken for morning, days gone by, and dates counted from
   await all([
     ['how long until 5 in the afternoon', '36 minutes\nfrom 4:24 pm to 5:00 pm'], ['how long until 12:30 in the afternoon', '20 hours 6 minutes\nfrom 4:24 pm to 12:30 pm tomorrow'], ['how long until 5 in the morning', '12 hours 36 minutes\nfrom 4:24 pm to 5:00 am tomorrow'],
     ['What time will it be 3 hours from now?', '7:24 pm\nMonday, 21 December 2026'],
-    ['what day was the 1st', 'Tuesday, 1 December 2026'], ['what day is the 25th', 'Friday, 25 December 2026'], ['30 days after December 1st', '30 days after Tuesday, 1 December 2026:\nThursday, 31 December 2026'], ['what is 90 days from now', '90 days from now:\nSunday, 21 March 2027'],
-    ['今年还有几天', '今天之后还有10天\n到2026年12月31日 星期四'], ['下周五是几号', '2027年1月1日 星期五'], ['What time is it in Boston, Massachusetts?', '10:24 am in Boston, USA\nToday, Monday, 21 December 2026'],
+    ['what day was the 1st', 'Tuesday, 1 December 2026'], ['what day is the 25th', 'Friday, 25 December 2026'], ['30 days after December 1st', 'Thursday, 31 December 2026\n30 days after Tuesday, 1 December 2026'], ['what is 90 days from now', 'Sunday, 21 March 2027\n90 days from now'],
+    ['今年还有几天', '还有10天，今天不算\n到2026年12月31日 星期四'], ['下周五是几号', '2027年1月1日 星期五'], ['What time is it in Boston, Massachusetts?', '10:24 am in Boston, USA\nToday, Monday, 21 December 2026'],
   ]);
   const friday = { now: Date.parse('2026-12-25T10:00:00Z') };
   assert.equal(await say('这周三是几号', friday), '2026年12月23日 星期三');
@@ -95,7 +95,7 @@ test('the time and the date, here and elsewhere', async () => {
 
 test('sums in Mandarin, Simplified and Traditional', async () => {
   await all([
-    ['十五乘以八等于多少？', '15 × 8 = 120'], ['3加5等于几', '3 + 5 = 8'], ['請問三加五等於多少？', '3 + 5 = 8'], ['80的百分之十五是多少', '80 × 15% = 12'], ['85块打八折是多少', '85元 × 0.8 = 68元\n省 17元'], ['120块四个人平分每人多少钱', '120元 ÷ 4 = 30元（每人）'], ['华氏100度等于摄氏多少度', '100°F ≈ 37.8°C'], ['零下十度是多少华氏度', '-10°C = 14°F'], ['一米八是多少英尺', '1.8 米 ≈ 5.906 英尺\n≈ 5 英尺 10.9 英寸'], ['100减37', '100 − 37 = 63'], ['100美元是多少人民币', '我没有汇率：那需要联网。'],
+    ['十五乘以八等于多少？', '15 × 8 = 120'], ['3加5等于几', '3 + 5 = 8'], ['請問三加五等於多少？', '3 + 5 = 8'], ['80的百分之十五是多少', '80 × 15% = 12'], ['85块打八折是多少', '85元 × 0.8 = 68元\n省 17元'], ['120块四个人平分每人多少钱', '120元 ÷ 4 = 30元（每人）'], ['华氏100度等于摄氏多少度', '100°F ≈ 37.8°C'], ['零下十度是多少华氏度', '-10°C = 14°F'], ['一米八是多少英尺', '1.8 米 ≈ 5 英尺 10.9 英寸\n≈ 5.906 英尺'], ['我身高180厘米是几英尺', '180 厘米 ≈ 5 英尺 10.9 英寸\n≈ 5.906 英尺'], ['100减37', '100 − 37 = 63'], ['100美元是多少人民币', '我没有汇率：那需要联网。'],
     ['16的平方根是多少', '√16 = 4'], ['64美元加百分之二十的小费是多少', '64美元 + 20% 小费 = 76.80美元\n小费：12.80美元'], ['200的四分之三是多少', '200 × 3/4 = 150'],
   ]);
 });
@@ -128,7 +128,7 @@ test('"and in Paris?" and "and with 20 percent?" change one part of the last que
   assert.match(await ask('and in Paris?'), /in Paris, France/);
   assert.match(await ask('What about New York?'), /in New York, USA/);
   await ask('How much is a 15% tip on $60?');
-  assert.match(await ask('and with 20 percent?'), /^\$60 \+ 20% tip = \$72\n/);
+  assert.match(await ask('and with 20 percent?'), /^20% of \$60 = \$12 tip\n/);
   assert.equal(await ask('and in Atlantis?'), null);
   await ask('东京现在几点？');
   assert.match(await ask('那巴黎呢？'), /巴黎/);
@@ -146,12 +146,27 @@ test('the model is told the date when a question needs it, and only then', () =>
 });
 
 test('a sum goes on from the last one, and from nothing else', async () => {
-  assert.equal(await say('times three', { before: '15 × 8 = 120' }), '120 × 3 = 360');
-  assert.equal(await say('divide that by 4', { before: '$60 + $4.80 = $64.80' }), '$64.80 ÷ 4 = $16.20');
-  assert.equal(await say('and 20% of that?', { before: '15 × 8 = 120' }), '20% of 120 = 24');
-  assert.equal(await say('times three', { before: '100 ÷ 7 ≈ 14.2857' }), null, 'a rounded result is not gone on with');
-  assert.equal(await say('times three', { before: 'The capital is Paris.' }), null);
+  assert.equal(await say('times three', { before: '120' }), '120 × 3 = 360');
+  assert.equal(await say('divide that by 4', { before: '$64.80' }), '$64.80 ÷ 4 = $16.20');
+  assert.equal(await say('and 20% of that?', { before: '120' }), '20% of 120 = 24');
   assert.equal(await say('times three'), null);
+});
+
+test('a wearer goes on after a tip, a share, a rounded result, a Chinese sum and a coin', async () => {
+  const talk = [], ctx = { lang: 'en', zone: 'Europe/Berlin', mark: '', script: async (x) => x, talk: () => talk, keepInTalk: (q, a) => talk.push({ role: 'user', content: q }, { role: 'assistant', content: a }) };
+  const ask = async (text) => { const asked = await sure.match(text, { ...ctx, text }); return asked && (await sure.run(asked, { ...ctx, text })).reply.split('\n')[0]; };
+  for (const [first, then, want] of [
+    ["What's an 18% tip on $47.50?", 'Split that three ways', '$56.05 ÷ 3 ≈ $18.69 each, rounded up'], ['20% tip on $64', 'And split between three?', '$76.80 ÷ 3 = $25.60 each'], ['Split $120 between 4 people', 'Add 20% to that', '$30 + 20% = $36'],
+    ['10 divided by 3', 'Times 3', '3 1/3 × 3 = 10'], ['80加20等于多少', '再乘以三', '100 × 3 = 300'], ['100 minus 37', 'Double it', '63 × 2 = 126'], ['100减37', '除以9', '63 ÷ 9 = 7'], ['How much is a 15% tip on $60?', 'Make it 18%', '18% of $60 = $10.80 tip'],
+    ['120块加80块是多少', '四个人平分每人多少钱', '200元 ÷ 4 = 50元（每人）'], ['What is 20% off $85?', '10% off that', '$68 − 10% = $61.20'],
+    ['the square root of 2', 'times 2', null], ['What time is it in Tokyo?', 'times 2', null], ['20 is what percent of 80', 'times 2', null],
+  ]) { talk.length = 0; assert.ok(await ask(first), first); assert.equal(await ask(then), want, `${first} / ${then}`); }
+  await ask('Flip a coin');
+  assert.match(await ask('Flip it again'), /^(?:Heads|Tails)$/);
+  await ask('15 times 8');
+  assert.equal(await ask('flip it again'), null);
+  sure.forget();
+  assert.equal(await ask('times 2'), null, 'forgotten with the conversation');
 });
 
 test('only an answer worked out here is gone on with, not a line of the model or of Work IQ that looks like one', async () => {
@@ -167,7 +182,7 @@ test('chance: every side comes up, nothing outside does', async () => {
   const seen = async (text, n = 200) => { const got = new Set(); for (let i = 0; i < n; i++) got.add(await say(text)); return got; };
   assert.deepEqual([...await seen('Flip a coin.')].sort(), ['Heads', 'Tails']);
   assert.deepEqual([...await seen('roll a die', 400)].sort(), ['1', '2', '3', '4', '5', '6']);
-  assert.deepEqual([...await seen('pick a number between 3 and 5')].sort(), ['3\n(from 3 to 5)', '4\n(from 3 to 5)', '5\n(from 3 to 5)']);
+  assert.deepEqual([...await seen('pick a number between 3 and 5')].sort(), ['3\nfrom 3 to 5', '4\nfrom 3 to 5', '5\nfrom 3 to 5']);
   assert.deepEqual([...await seen('抛硬币')].sort(), ['反面', '正面']);
   assert.deepEqual([...await seen('randomly choose between pizza, sushi and tacos')].sort(), ['pizza', 'sushi', 'tacos']);
   const low = () => 1;

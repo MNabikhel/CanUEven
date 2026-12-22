@@ -164,6 +164,17 @@ function calculate(tokens, zh) {
 }
 
 const DIVIDED_BY_ZERO = { en: 'Nothing can be divided by zero.', zh: '任何数都不能除以零。' };
+/** What a result is called in the next sum ("times three"): "120", "$18.69", "3 1/3" for 10 ÷ 3; '' when it is not exact. */
+function carry(r) {
+  if (r.percent || r.exact === false) return '';
+  if (r.cur) return priced(r.value, r.cur).text;
+  return show(r.value).exact ? show(r.value).text : r.value.d < 1000n ? asFraction(r.value) : '';
+}
+/** A result as an answer: { text, on }. A sum too long for one line of the glasses has its result first. */
+function result(r) {
+  const text = line(r), long = r.text.length > 70 && text.slice(r.text.length + 1);
+  return { text: long ? `${long}\n${r.text}` : text, on: carry(r) };
+}
 /** The line for a result: "15 × 8 = 120". */
 function line(r) {
   const s = r.cur ? priced(r.value, r.cur) : r.percent ? { ...show(r.value), text: `${show(r.value).text}%` } : show(r.value);
@@ -204,28 +215,30 @@ function expression(text, { zh = false, strong = false } = {}) {
   if (/\d ?- ?\d+ ?(?:%|per ?cent) of/.test(text)) return null;
   const r = calculate(tokens, zh);
   if (!r) return null;
-  if (r.zero) return { text: DIVIDED_BY_ZERO[zh ? 'zh' : 'en'] };
+  if (r.zero) return { text: DIVIDED_BY_ZERO[zh ? 'zh' : 'en'], plain: true };
   if (!r.count && !r.closed) return r.slash && strong && /^\d+\/\d+$/.test(text) ? expression(text.replace('/', ' / '), { zh, strong }) : null;     // only a number: nothing to work out
   if (tight && !strong && !r.closed && tokens.every((t) => !/^[+()^]$/.test(t))) return null;
   // 三加五的平方: of five, or of eight?
   if (zh && /^[^的]*(?:[加减乘除+\-−×x*/÷])[^的]*的(?:平方|立方|.{1,3}次方)/.test(text.replace(/^[^的]*的平方根/, ''))) return null;
-  return { text: line(r) };
+  return result(r);
 }
 
 // ---- tips, discounts, splitting -------------------------------------------------------------
 const pct = (p, a) => div(mul(a, p), HUNDRED);
 const w = (zh, en, cn) => (zh ? cn : en);
-function eachPart(total, people, cur = '', zh = false) {
-  const exact = div(total, frac(people)), up = roundUp(exact, cents(cur));
-  return `${priced(total, cur).text} ÷ ${people} ${same(up, exact) ? '=' : '≈'} ${priced(up, cur).text}${w(zh, ' each', '（每人）')}${same(up, exact) ? '' : w(zh, ', rounded up', '，已进位')}`;
+/** "$120 ÷ 4 = $30 each": rounded up to the cent, so that the shares cover the bill. */
+function shares(b, people, zh) {
+  const cur = b.cur || '', exact = div(b.value, frac(people)), up = roundUp(exact, cents(cur)), even = same(up, exact), text = priced(up, cur).text;
+  return { text: `${priced(b.value, cur).text} ÷ ${people} ${even ? '=' : '≈'} ${text}${w(zh, ' each', '（每人）')}${even ? '' : w(zh, ', rounded up', '，已进位')}`, on: text };
 }
-function tip(bill, percent, people, zh, name) {
-  const extra = pct(percent.value, bill.value), total = add(bill.value, extra), cur = bill.cur;
-  const say = (a) => (cur ? priced(a, cur) : { ...show(round(a, 2), { money: true }), exact: same(round(a, 2), a) });
-  const t = say(extra), all = say(total);
-  const lines = [`${told(bill)} + ${told(percent)} ${name} ${all.exact ? '=' : '≈'} ${all.text}`, `${w(zh, name.charAt(0).toUpperCase() + name.slice(1), name)}${w(zh, ': ', '：')}${t.exact ? '' : '≈ '}${t.text}`];
-  if (people) lines.push(eachPart(round(total, cents(cur)), people, cur || '', zh));
-  return { text: lines.join('\n') };
+/** A tip or a tax. What was asked for stands on the first line: the share, the tip, or (whole) the bill with it. */
+function tip(bill, percent, people, zh, name, whole = false) {
+  const cur = bill.cur || '', extra = pct(percent.value, bill.value), total = add(bill.value, extra), all = round(total, cents(cur)), sum = priced(total, cur), part = priced(extra, cur);
+  const lines = whole ? [`${told(bill)} + ${told(percent)} ${name} ${sum.exact ? '=' : '≈'} ${sum.text}`, `${w(zh, name.charAt(0).toUpperCase() + name.slice(1), name)}${w(zh, ': ', '：')}${part.text}`]
+    : [`${told(percent)} of ${told(bill)} ${part.exact ? '=' : '≈'} ${part.text} ${name}`, `Total: ${sum.text}`];
+  if (!people) return { text: lines.join('\n'), on: sum.text };
+  const exact = div(all, frac(people)), up = roundUp(exact, cents(cur)), each = priced(up, cur).text;
+  return { text: [`${each} each${same(up, exact) ? '' : ', rounded up'}`, ...lines, `${sum.text} ÷ ${people} people`].join('\n'), on: each };
 }
 function tipTable(bill, people, zh) {
   const lines = [15, 18, 20].map((p) => {
@@ -239,7 +252,7 @@ function off(price, percent, zh) {
   if (less(HUNDRED, percent.value)) return null;
   const saved = pct(percent.value, price.value), now = sub(price.value, saved), cur = price.cur;
   const s = cur ? priced(now, cur) : show(now), v = cur ? priced(saved, cur) : show(saved);
-  return { text: `${told(price)} − ${told(percent)} ${s.exact ? '=' : '≈'} ${s.text}\n${w(zh, 'You save ', '省 ')}${v.text}` };
+  return { text: `${told(price)} − ${told(percent)} ${s.exact ? '=' : '≈'} ${s.text}\n${w(zh, 'You save ', '省 ')}${v.text}`, on: carry({ value: now, cur }) };
 }
 /** Positive money, or a bare number where the sentence says what it is. */
 const bill = (s, amount) => { const a = amount(s); return a && !a.percent && a.value.n > 0n && !a.part ? a : null; };
@@ -282,14 +295,14 @@ export function enSum(s, { strong = false } = {}) {
     const parts = list(m[2]);
     if (!parts) return null;
     const all = parts.reduce((t, p) => add(t, p.value), ZERO), cur = parts[0].cur, texts = parts.map(told);
-    if (m[1] === 'average' || m[1] === 'mean') return { text: line({ value: div(all, frac(parts.length)), cur, text: `(${texts.join(' + ')}) ÷ ${parts.length}` }) };
-    if (m[1] === 'sum' || m[1] === 'total') return { text: line({ value: all, cur, text: texts.join(' + ') }) };
+    if (m[1] === 'average' || m[1] === 'mean') return result({ value: div(all, frac(parts.length)), cur, text: `(${texts.join(' + ')}) ÷ ${parts.length}` });
+    if (m[1] === 'sum' || m[1] === 'total') return result({ value: all, cur, text: texts.join(' + ') });
     if (m[1] === 'median') return null;
-    if (m[1] === 'product') { const value = parts.reduce((t, p) => mul(t, p.value), ONE); return cur || !fits(value) ? null : { text: line({ value, text: texts.join(' × ') }) }; }
+    if (m[1] === 'product') { const value = parts.reduce((t, p) => mul(t, p.value), ONE); return cur || !fits(value) ? null : result({ value, text: texts.join(' × ') }); }
     // 911 and 999, a 737 and a 747, 1040 and 1099: what is different about them is not a sum
     if (parts.length !== 2 || (!cur && !strong)) return null;
     const [a, b] = less(parts[0].value, parts[1].value) ? [parts[1], parts[0]] : parts;
-    return { text: line({ value: sub(a.value, b.value), cur, text: `${told(a)} − ${told(b)}` }) };
+    return result({ value: sub(a.value, b.value), cur, text: `${told(a)} − ${told(b)}` });
   }
   if ((m = s.match(/^(multiply|divide|add|subtract) (.+?) (by|and|to|from|with|into) (.+)$/))) {
     const [, op, x, word, y] = m;
@@ -299,17 +312,17 @@ export function enSum(s, { strong = false } = {}) {
     if (op === 'divide' && word === 'by') { const r = expression(`${x} divided by ${y}`, { strong: true }); if (r) return r; }
     if (op === 'multiply' && /by|and|with/.test(word)) return expression(`${x} times ${y}`, { strong: true });
     if (op === 'subtract' && word === 'from') return /%|cent/.test(x) ? null : expression(`${y} minus ${x}`, { strong: true });
-    if (op === 'add' && word === 'and') { const parts = list(`${x} and ${y}`); return parts ? { text: line({ value: parts.reduce((t, p) => add(t, p.value), ZERO), cur: parts[0].cur, text: parts.map(told).join(' + ') }) } : null; }
+    if (op === 'add' && word === 'and') { const parts = list(`${x} and ${y}`); return parts ? result({ value: parts.reduce((t, p) => add(t, p.value), ZERO), cur: parts[0].cur, text: parts.map(told).join(' + ') }) : null; }
     if (op === 'add' && word === 'to') {
       const taxed = x.match(/^(.+?)(?: (?:sales )?(tax|vat|tip|gst))?$/);
       const p = /%|cent/.test(x) ? percent(taxed[1], A) : null, b = bill(y, A);
-      if (p) return b && tip(b, p, 0, false, taxed[2] ?? 'more');
+      if (p) return b && (taxed[2] ? tip(b, p, 0, false, taxed[2], true) : expression(`${y} plus ${taxed[1]}`, { strong: true }));
       return expression(`${y} plus ${x}`, { strong: true });
     }
     if (op !== 'divide') return null;
   }
   // percentages
-  const PCT = '(?:percent|percentage|per cent)', SHARE = '.+?(?:%|per\\s?cent)', TAX = '(?:sales )?tax|vat|gst', MEAL = '(?: (?:bill|tab|check|meal|dinner|lunch))?';
+  const PCT = '(?:percent|percentage|per cent)', SHARE = '.+?(?:%|per\\s?cent)', TAX = '(?:sales )?tax|vat|gst|service(?: charge)?', MEAL = '(?: (?:bill|tab|check|meal|dinner|lunch))?';
   if ((m = first(s, `(?:what )?${PCT} of (?<whole>.+?) (?:is|are) (?<part>.+)`, `(?:what )?${PCT} (?:is|are) (?<part>.+?) (?:out )?of (?<whole>.+)`, `(?<part>.+?) (?:is|are) what ${PCT} of (?<whole>.+)`,
     `(?<part>.+?) (?:out of|of) (?<whole>.+?) (?:as|in) (?:an? )?${PCT}`, `(?<part>.+?) as (?:an? )?${PCT} of (?<whole>.+)`))) {
     const part = A(m.part), whole = A(m.whole);
@@ -334,10 +347,10 @@ export function enSum(s, { strong = false } = {}) {
   const shared = first(s, `(?<rest>.+?)(?: and)?(?: (?:split|divided|shared|splitting(?: it| the bill)?|split it))?(?: (?:between|among|amongst|by|for))? (?:the )?(?<n>[a-z\\d-]+) (?:ways|people|persons|friends|of us)`,
     '(?<rest>.+?)(?: and)? (?:split|divided|shared) (?:between|among|amongst) (?<n>[a-z\\d-]+)');
   const people = shared ? heads(shared.n) : 0, rest = people ? shared.rest : s;
-  if ((m = first(rest, `(?:the |an? )?(?:(?<p>${SHARE}) )?(?<what>tip|gratuity|${TAX}) (?:on|for|of) (?:the |an? )?(?<b>.+?)${MEAL}`, `how much (?:should (?:i|we) |do (?:i|we) |to )?(?<what>tip) (?:should (?:i|we) (?:leave|give) )?(?:on|for) (?:the |an? )?(?<b>.+?)${MEAL}`, `(?<what>tip) (?<p>${SHARE}) on (?:an? )?(?<b>.+?)${MEAL}`,
+  if ((m = first(rest, `(?:the |an? )?(?:(?<p>${SHARE}) )?(?<what>tip|gratuity|${TAX}) (?:on|for|of) (?:the |an? )?(?<b>.+?)${MEAL}`, `(?:an? )?(?:good|fair|normal|usual|standard|reasonable) (?<what>tip) (?:on|for) (?:the |an? )?(?<b>.+?)${MEAL}`, `how much (?:should (?:i|we) |do (?:i|we) |to )?(?<what>tip) (?:should (?:i|we) (?:leave|give) )?(?:on|for) (?:the |an? )?(?<b>.+?)${MEAL}`, `(?<what>tip) (?<p>${SHARE}) on (?:an? )?(?<b>.+?)${MEAL}`,
     `(?:an? )?(?<b>.+?)${MEAL} (?:plus|with|and) (?:an? )?(?<p>${SHARE}) (?<what>tip|gratuity|${TAX})`))) {
     const b = bill(m.b, A), p = m.p && percent(m.p, A);
-    if (b && p) return tip(b, p, people, false, m.what);
+    if (b && p) return tip(b, p, people, false, m.what, / (?:plus|with|and) (?:an? )?[^ ]+ ?(?:percent|per cent)? (?:tip|gratuity|sales|tax|vat|gst|service)/.test(rest));
     if (b && !m.p && /^(?:tip|gratuity)$/.test(m.what)) return tipTable(b, people, false);
   }
   // splitting. "Split sixty four ways": sixty by four, or sixty-four?
@@ -346,8 +359,8 @@ export function enSum(s, { strong = false } = {}) {
     `(?:an? )?(?<b>.+?)(?: (?:bill|tab|check))? (?:(?:split|shared) (?:(?:evenly |equally )?(?:between|among|amongst|by) )?|divided (?:evenly |equally )?(?:between|among|amongst) )(?<n>[a-z\\d-]+)${PEOPLE}`))) {
     const n = heads(m.n), b = bill(m.b, A);
     if (!n || !b) return null;
-    if (m.p) { const p = percent(m.p, A); return p && tip(b, p, n, false, m.what); }
-    return { text: eachPart(b.value, n, b.cur, false) };
+    if (m.p) { const p = percent(m.p, A); return p && tip(b, p, n, false, m.what, true); }
+    return shares(b, n, false);
   }
   // the rest of a division, and how often one number goes into another
   if ((m = first(s, '(?:the )?(?<rest>remainder) (?:of|when) (?<a>.+?) (?:is )?divided by (?<b>.+)', '(?<a>.+?) (?<rest>mod(?:ulo)?) (?<b>.+)', '(?:how many times|how often) does (?<b>.+?) go into (?<a>.+)'))) {
@@ -370,10 +383,10 @@ export function zhSum(text, { asked = false } = {}) {
     const now = mul(b.value, f), say = (a) => (b.cur ? priced(a, b.cur) : show(a)), r = say(now);
     return { text: `${told(b)} × ${show(f).text} ${r.exact ? '=' : '≈'} ${r.text}\n省 ${say(sub(b.value, now)).text}` };
   }
-  if ((m = s.match(/^(.+?)(?:的)?(?:账单)?[,，]?(?:加|付|给)?(百分之.+?|[\d.]+%)的?小费$/))) { const b = bill(m[1], A), p = percent(m[2], A); return b && p && tip(b, p, 0, true, '小费'); }
+  if ((m = s.match(/^(.+?)(?:的)?(?:账单)?[,，]?(?:加|付|给)?(百分之.+?|[\d.]+%)的?小费$/))) { const b = bill(m[1], A), p = percent(m[2], A); return b && p && tip(b, p, 0, true, '小费', true); }
   if ((m = s.match(/^(.+?)[,，]?(?:由|让|给)?([\d一二两三四五六七八九十]+)(?:个人|人|位)(?:平分|平摊|均摊|分摊|分|AA|aa)[,，]?(?:每(?:个)?人(?:要)?(?:付|出|给)?)?$/))) {
     const b = bill(m[1], A), n = zhNumber(m[2]);
-    return b && n && n.n > 1n && n.n <= 100n ? { text: eachPart(b.value, Number(n.n), b.cur, true) } : null;
+    return b && n && n.n > 1n && n.n <= 100n ? shares(b, Number(n.n), true) : null;
   }
   if ((m = s.match(/^(.+?)(?:是|占)(.+?)的百分之$/))) {
     const a = A(m[1]), b = A(m[2]);
@@ -388,16 +401,28 @@ export function zhSum(text, { asked = false } = {}) {
 
 /** Is this an amount of money ("100 dollars", "$50", 100美元)? */
 export const isMoney = (s, zh = false) => Boolean((zh ? zhAmount : enAmount)(s.trim())?.cur);
-/** The result of an earlier answer of ours ("15 × 8 = 120"), to go on with: "120", "$76.80", or ''. */
-export const resultOf = (answer) => String(answer ?? '').match(/^[^\n=≈]+ = (-?[$€£¥]?\d[\d,]*(?:\.\d+)?)$/)?.[1] ?? '';
-/** "times 3", "divide that by 4", "20% of that" after an answer of ours, as a whole sum; or ''. */
+/** "times 3", "split that four ways", "20% of that" after an answer of ours whose result was `before`
+ *  ("120", "$76.80", "3 1/3"), as a whole sum; or ''. */
 export function goOn(s, before) {
   if (!before) return '';
   if (/^(?:times|multiplied by|divided by|plus|minus) \S/.test(s)) return `${before} ${s}`;
-  if (/^(?:multiply|divide|split) (?:that|it) /.test(s)) return s.replace(/ (?:that|it) /, ` ${before} `);
+  if (/^(?:multiply|divide|split|share) (?:that|it) /.test(s)) return s.replace(/ (?:that|it) /, ` ${before} `);
+  if (/^(?:split|divided|shared) (?:between|among|by) \S|^split \S+ ways$/.test(s)) return s.replace(/^(?:split|divided|shared)/, `split ${before}`);
+  const twice = s.match(/^(double|triple|halve) (?:that|it)$/);
+  if (twice) return `${before} ${{ double: 'times 2', triple: 'times 3', halve: 'divided by 2' }[twice[1]]}`;
+  const share = s.match(/^add (?:an? )?(\S+ ?(?:%|percent|per cent))( tip| tax| service)?(?: (?:to|on) (?:that|it))?$/);
+  if (share) return `${before} plus ${share[1]}${share[2] ?? ''}`;
+  const less = s.match(/^(?:take )?(\S+ ?(?:%|percent|per cent)) off(?: (?:that|it))?$/);
+  if (less) return `${less[1]} off ${before}`;
   const more = s.match(/^(add|subtract|take away) ([^%]+?)(?: (?:to|from) (?:that|it))?$/);
-  if (more && !/ (?:and|to|from) /.test(more[2])) return `${before} ${more[1] === 'add' ? 'plus' : 'minus'} ${more[2]}`;
+  if (more && !/ (?:and|to|from) |cent$/.test(more[2])) return `${before} ${more[1] === 'add' ? 'plus' : 'minus'} ${more[2]}`;
   if (/^(?:.+ of|the square root of|square root of) that$/.test(s)) return s.replace(/that$/, before);
   if (/^that (?:times|multiplied by|divided by|plus|minus|squared|cubed)\b/.test(s)) return s.replace(/^that/, before);
   return '';
+}
+/** The same in Chinese: 再乘以三, 除以四, 三个人平分. */
+export function zhGoOn(s, before) {
+  if (!before) return '';
+  const sum = s.match(/^(?:再|然后|然后再)?((?:乘以?|除以|加上?|减去?).+)$/), split = s.match(/^(?:再|让|给|由)?([\d一二两三四五六七八九十]+个?人(?:平分|平摊|均摊|分).*)$/);
+  return sum ? before + sum[1] : split ? before + split[1] : '';
 }

@@ -23,7 +23,7 @@ function dice(n, sides, zh, random) {
 function number(a, b, zh, random) {
   const [low, high] = a < b ? [a, b] : [b, a];
   if (low === high || high - low > 1e12) return null;
-  return `${say(random(low, high + 1))}\n${zh ? `（${say(low)} 到 ${say(high)}）` : `(from ${say(low)} to ${say(high)})`}`;
+  return `${say(random(low, high + 1))}\n${zh ? `从 ${say(low)} 到 ${say(high)}` : `from ${say(low)} to ${say(high)}`}`;
 }
 function card(zh, random) {
   const suit = random(0, 4), rank = random(0, 13);

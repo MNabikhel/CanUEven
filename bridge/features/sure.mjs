@@ -8,7 +8,7 @@
 //   sure/times.mjs    the time, dates, counting days                     sure/cities.mjs  places and their clocks
 import { createHash } from 'node:crypto';
 import { isChinese } from '../lib.mjs';
-import { enSum, zhSum, resultOf, goOn, first, isMoney } from './sure/sums.mjs';
+import { enSum, zhSum, goOn, zhGoOn, first, isMoney } from './sure/sums.mjs';
 import { enUnits, zhUnits } from './sure/units.mjs';
 import { enTimes, zhTimes, zoneName } from './sure/times.mjs';
 import { enPick, zhPick } from './sure/picks.mjs';
@@ -51,10 +51,9 @@ function english(text, ctx) {
   // "10 minus 2, divided by 4": the pause means brackets, or nothing. Before a plus or a minus it changes nothing.
   if (/(?:plus|minus|[-+−]) .*, (?:then |and |and then |all )?(?:times|divided|multiplied|x |[*/×÷])/.test(core) || /(?:plus|minus|times|by| x|[-+*/×÷−]) .*, (?:then |and |and then |all )?(?:squared|cubed|to the )/.test(core)) return null;
   const lists = enSum(core.replace(/\s+/g, ' ').trim(), { strong }) ?? enSum(flat(core), { strong });
-  if (lists) return { text: lists.text, sum: true };
-  const more = goOn(flat(core), resultOf(ctx.before));
-  const next = more && enSum(more, { strong: true });
-  return next ? { text: next.text, sum: true } : null;
+  if (lists) return lists;
+  const more = goOn(flat(core), ctx.before);
+  return (more && enSum(more, { strong: true })) || null;
 }
 
 const ZH_LEAD = /^(?:请问一下|请问|请你|请|麻烦你?|帮我|帮忙|你能|能不能|可以|可不可以|告诉我|你知道|我想知道|那么|那|嗯|呃|好的?|嘿|你好)[,，。\s]*/u;
@@ -67,7 +66,7 @@ async function chinese(text, ctx) {
   if (pick) return { text: pick, chance: true };
   const time = zhTimes(s, ctx);
   if (time) return { text: time };
-  const units = zhUnits(s, ctx);
+  const units = zhUnits(s.replace(/^我(?:的)?身高/u, ''), ctx);
   if (units) return { text: units };
   const rate = first(s, '(?<a>.+?)(?:是|等于|换成|兑换成|换|兑|合)(?:多少|几)(?<to>人民币|美元|美金|欧元|英镑|日元|日圆|港币|台币|韩元)');
   if (rate && isMoney(rate.a, true)) return { text: '我没有汇率：那需要联网。', plain: true };
@@ -77,12 +76,13 @@ async function chinese(text, ctx) {
   // "多少钱" asks for a price, unless the sum is about money; 一加12 is a telephone
   if (/钱$/.test(s) && !/[元块$€£¥镑折]|美金|人民币|[港台]币|小费|平分|平摊/u.test(core)) return null;
   if (/^一加[\d一二三四五六七八九十]+$/u.test(core) && !/(?:等于|得)(?:多少|几)$|是几$/u.test(s)) return null;
-  const sum = zhSum(core, { asked });
-  return sum ? { text: sum.text, sum: true } : null;
+  const more = zhGoOn(core, ctx.before);
+  return zhSum(core, { asked }) ?? (more ? zhSum(more, { asked: true }) : null);
 }
 
-/** The exact answer to a sentence, { text, chance?, sum? }, or null when it is not fully understood.
- *  ctx: { now, zone, before, random, taiwan }, all of them optional. */
+/** The exact answer to a sentence, or null when it is not fully understood: { text, on?, chance?, plain? }.
+ *  on: its result, for a next sum; chance: made by chance; plain: nothing was worked out.
+ *  ctx: { now, zone, before, random, taiwan }, all of them optional. before: `on` of the last answer. */
 export async function workOut(text, { now = Date.now(), zone, before = '', random, taiwan = false } = {}) {
   text = String(text ?? '').trim();
   if (!text || text.length > LONGEST || /\n/.test(text)) return null;
@@ -92,15 +92,16 @@ export async function workOut(text, { now = Date.now(), zone, before = '', rando
 }
 
 // The next sum may go on only from an answer that was worked out here, not from a line of the model's (or
-// Work IQ's) that looks like one. Only a fingerprint of the last answer is held, not the answer.
-let mine = '', sumBefore = false;
+// Work IQ's) that looks like one. Of the last answer a
+// fingerprint is held, and its result until the next question or until the conversation is forgotten.
+let mine = '', on = '', byChance = false;
 const print = (text) => createHash('sha256').update(String(text)).digest('base64');
 const ours = (text) => (text && print(text) === mine ? text : '');
 
 /** "And in Paris?", "and with 20 percent?" after an answer of ours: the last question with that one part changed, or ''. */
 export function changed(text, before) {
   const said = String(text).trim().replace(/[\s.!?。？！]+$/u, ''), was = String(before ?? '').trim().replace(/[.!?。？！]+$/u, '');
-  const en = said.match(/^(?:and|what about|how about|and what about|and how about)(?: (in|with|at|for))? (.+)$/i), zh = said.match(/^(?:那么?|还有)?(?:在)?(.{1,12})呢$/u);
+  const en = said.match(/^(?:and|what about|how about|and what about|and how about|make it|make that)(?: (in|with|at|for))? (.+)$/i), zh = said.match(/^(?:那么?|还有)?(?:在)?(.{1,12})呢$/u);
   if (!en && !zh) return '';
   const part = (en ? en[2] : zh[1]).trim(), PERCENT = /\d+(?:\.\d+)?\s?(?:%|percent)|百分之[\d一二三四五六七八九十]+/giu;
   if (new RegExp(`^(?:${PERCENT.source})$`, 'iu').test(part)) return was.match(PERCENT)?.length === 1 ? was.replace(PERCENT, part) : '';
@@ -108,6 +109,9 @@ export function changed(text, before) {
   if (zh && /^(?:现在|現在)?.{1,12}?(?:现在|現在)?[几幾](?:点|點)[了钟鐘]?$/u.test(was)) return `${part}现在几点？`;
   return '';
 }
+
+/** "Flip it again", "roll again" after a coin or a die: the last question once more, or ''. */
+const again = (text, before) => (/^(?:and )?(?:(?:flip|toss|throw|roll|pick|draw|choose)(?: it| them| one| another(?: one)?)?(?: again| once more)|(?:再|重新)(?:抛|掷|扔|选|抽|来)一?(?:次|个|张))[\s.!。！]*$/iu.test(String(text).trim()) ? String(before ?? '') : '');
 
 export default {
   name: 'sure',
@@ -117,19 +121,22 @@ export default {
     { en: 'What time is it in Tokyo?', zh: '东京现在几点？', command: true }, { en: 'How many days until Christmas?', zh: '离春节还有几天？', command: true },
     { en: "What's 5 foot 11 in centimeters?", zh: '一米八是多少英尺？', command: true }, { en: 'Flip a coin', zh: '抛硬币', command: true },
   ],
+  forget() { mine = on = ''; },
+
   async match(text, ctx) {
     try {
-      const talk = ctx.talk?.() ?? [], last = ours(talk.at(-1)?.content), more = { zone: ctx.zone, before: sumBefore ? last : '', taiwan: ctx.lang === 'zh-Hant' };
+      const talk = ctx.talk?.() ?? [], last = ours(talk.at(-1)?.content), more = { zone: ctx.zone, before: last ? on : '', taiwan: ctx.lang === 'zh-Hant' };
       const hit = await workOut(text, more);
-      const question = !hit && last && changed(text, talk.at(-2)?.content);
-      const again = question && await workOut(question, more);
-      return again ? { ...again, question } : hit;
+      const question = !hit && last && (byChance ? again(text, talk.at(-2)?.content) : changed(text, talk.at(-2)?.content));
+      const next = question && await workOut(question, more);
+      return next ? { ...next, question } : hit;
     } catch { return null; }                                              // a fault in here must not cost the person the model's answer
   },
   async run(asked, ctx) {
     const kept = await ctx.script(asked.text);
     mine = print(kept);
-    sumBefore = Boolean(asked.sum);
+    on = asked.on ?? '';
+    byChance = Boolean(asked.chance);
     ctx.keepInTalk(asked.question ?? ctx.text, kept);               // so that "and in miles?" can be asked of the model
     if (asked.plain) return { reply: `${asked.text}${ctx.mark ? `\n${ctx.mark}` : ''}` };
     const mark = asked.chance ? (ctx.zh ? '（随机）' : '(by chance)') : ctx.zh ? '（算出来的）' : '(worked out)';
