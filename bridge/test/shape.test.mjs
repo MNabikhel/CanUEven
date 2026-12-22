@@ -318,3 +318,24 @@ test('an ordinary question does not wait for any of this: one request, and no lo
   assert.equal(shapeText({ title: 'T', stations: [{ year: '', name: 'A', text: 'b.' }, { year: '1900', name: 'C', text: '' }] }), 'T\n1. A: b.\n1900 C');
   assert.doesNotMatch(log, /Water rises|Ore is melted/);
 });
+
+// ---- found by a second review ------------------------------------------------------------------
+test('a question asked over a growing picture does not wait for it; a move lets it grow on', async () => {
+  await ask('Forget everything'); lm.pause = 40; const about = (tool) => ({ kind: 'shape', since: tool.since, title: tool.title, stations: tool.stations, at: 0 });
+  lm.reply = [[...LONG], ['Paris.']]; const { tool } = await ask('How does rain form?'), from = Date.now();
+  assert.equal((await ask('What is the capital of France?', about(tool))).reply, 'Paris.'); assert.ok(Date.now() - from < 2000, `${Date.now() - from} ms`);
+  await ask('Forget everything'); lm.reply = [[...LONG]]; const two = (await ask('How does rain form?')).tool; await ask('next', about(two)); assert.equal((await more(two.id)).done, false);
+  assert.equal((await ask('close the picture', about(two))).tool?.do, 'stop');
+});
+test('a last sentence that ends in dots keeps its station', async () => {
+  await ask('Forget everything'); model([['TITLE: Food\n', 'SHAPE: chain, 3\n', 'Grow | sprout | It grows.\n', 'Cook | flame | It cooks.\n', 'Pack | box | Into tins, bags, boxes...\n']]);
+  const whole = await wholeOf((await ask('How is food made?')).tool.id); assert.equal(whole.stations.length, 3); assert.equal(whole.broken, false);
+});
+test('Chinese words before a colon are no heading, and no station is taken for chatter', () => {
+  assert.equal(readShape('TITLE: 雪\nSHAPE: chain, 3\n晶体形状：六角｜雪｜冰晶长成六角形。\n落下｜rain｜它落下来。\n堆积｜mountain｜它堆起来。\n').stations.length, 3);
+  assert.match(plainAnswer('雪花的形状：通常是六角形，因为水分子的排列方式。\n'), /雪花的形状/);
+  assert.equal(readShape('TITLE: Birds\nSHAPE: chain, 3\n观察鸟类｜眼睛｜人们希望能像鸟一样飞。\nAsk | speech | Guests let me know what they want.\nFly | wind | They fly.\nNote: I hope this helps.\n').stations.length, 3);
+});
+test('more health and emergency questions stay words', () => {
+  for (const said of ['How does an EpiPen work?', 'How does anaphylaxis develop?', 'How does naloxone work?', 'How does a tourniquet work?', 'How does sunstroke develop?', '心梗是怎么发生的', '脑溢血是怎么发生的', '中暑是怎么发生的']) assert.equal(shapeRequest(said), null, said);
+});

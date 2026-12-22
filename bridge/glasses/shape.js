@@ -9,9 +9,9 @@ import { canPaint, picture } from './pick.js';
 import { sizeFor } from './scenes.js';
 
 const WORDS = {
-  en: { keys: 'Tap: ask   Swipe: move', ai: 'By the AI, can be wrong', broken: 'The rest did not arrive.', more: 'There was more than fits.', writing: 'More is coming...' },
-  zh: { keys: '轻点：提问   滑动：移动', ai: '由 AI 编写，可能有错', broken: '后面的没有收到。', more: '后面还有，放不下。', writing: '后面的还在写……' },
-  'zh-Hant': { keys: '輕點：提問   滑動：移動', ai: '由 AI 編寫，可能有錯', broken: '後面的沒有收到。', more: '後面還有，放不下。', writing: '後面的還在寫……' },
+  en: { keys: 'Tap: ask   Swipe: move', ai: 'By the AI, can be wrong', broken: 'The rest did not arrive.', more: 'There was more than fits.', writing: 'More is coming...', closed: 'The picture is closed.' },
+  zh: { keys: '轻点：提问   滑动：移动', ai: '由 AI 编写，可能有错', broken: '后面的没有收到。', more: '后面还有，放不下。', writing: '后面的还在写……', closed: '图已关闭。' },
+  'zh-Hant': { keys: '輕點：提問   滑動：移動', ai: '由 AI 編寫，可能有錯', broken: '後面的沒有收到。', more: '後面還有，放不下。', writing: '後面的還在寫……', closed: '圖已關閉。' },
 };
 const MOST = 7, EDGE = 16, WIDE = 544;     // the left edge of everything, and what is right of it
 const NOW = 15, REST = 4, STEP = 80;       // the station we are at, the others; from one station of a row to the next
@@ -118,6 +118,8 @@ export default {
       empty: () => !it,
       take(tool) {
         if (tool.do === 'go') { if (!it) return tell('...'); go(tool.by ? it.at + tool.by : tool.to === 'last' ? it.stations.length - 1 : tool.to - 1); return open(); }
+        if (tool.do === 'stop') { const t = inLanguage(WORDS, it?.lang ?? tool.lang); drop(); return tell(t.closed); }
+        if (tool.do === 'show') return it ? open() : tell('...');
         drop();
         it = { lang: tool.lang, since: tool.since, id: tool.id, writing: Boolean(tool.id), broken: Boolean(tool.broken), more: Boolean(tool.more), misses: 0, title: tool.title, kind: tool.shape, of: tool.of, stations: tool.stations, at: 0 };
         return open();
