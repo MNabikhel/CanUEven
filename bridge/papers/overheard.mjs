@@ -143,6 +143,7 @@ const EMPTY = new Set('expect number figure thing guy place question everyone so
 const ASKING = new Set('cost price charge pay money much many long time date day number amount month week year hour'.split(' ').map(stem).concat(['多少', '费用', '最多', '最晚', '以前']));
 // who a paper is about stands in every other sentence of it: it takes another word to say which sentence
 const PEOPLE = new Set('tenant landlord company employee staff employer supplier customer client party manager team'.split(' ').map(stem).concat(['甲方', '乙方', '公司', '员工', '同仁', '房东', '租客']));
+const MOST_SHOWN = 900;                                  // characters: what the display is given to swipe through
 export const BAR = { kind: 0.52, strange: 0.7, plain: 0.8, own: 0.3, plainOwn: 0.7, ahead: 0.1 };
 
 // who does it: the landlord's duty is not the tenant's. The one named first in the question has to be the one named first in the sentence
@@ -240,9 +241,14 @@ function answerTo(papers, core, { simple, bar = BAR, told, cut = '' }) {
   const other = sized.find((p) => p.id !== best.id && sure(p) && best.total - p.total < 0.25 && p.has >= best.has && p.telling.length >= best.telling.length);
   return (other ? [best, other] : [best]).map((p) => ({ ...p, key: toItsEnd(papers.find((x) => x.id === p.id), p) }));
 }
-/** "Within 48 hours; a leak on the same day." is one thing said: what stands after the semicolon can turn it round, so it is shown too. */
+/** The whole of what is said: find.mjs takes a very long sentence apart, and "Within 48 hours; a leak on the same day." is
+ *  one thing said too. What was left out can turn it round, so it is shown; when even that is too much, "..." says so. */
 function toItsEnd(paper, { at, key }) {
-  let whole = key;
-  for (let n = at + 1; /[;；]$/u.test(whole) && paper.all[n] && !paper.all[n].heading && whole.length < 600; n++) whole += (HAN.test(whole) ? '' : ' ') + paper.all[n].text;
-  return whole;
+  const all = paper.all, ends = (t) => /[.!?。！？"”'’)）]$/u.test(t), goesOn = (n) => all[n] && all[n + 1] && !all[n + 1].heading && all[n + 1].para === all[n].para && !ends(all[n].text);
+  const join = (a, b) => a + (HAN.test(a) ? '' : ' ') + b;
+  let whole = key, from = at, to = at;
+  while (from > 0 && !all[from].heading && goesOn(from - 1) && whole.length < MOST_SHOWN) whole = join(all[--from].text, whole);
+  while (to + 1 < all.length && !all[to].heading && (goesOn(to) || (/[;；]$/u.test(whole) && !all[to + 1].heading)) && whole.length < MOST_SHOWN) whole = join(whole, all[++to].text);
+  const before = from > 0 && !all[from].heading && goesOn(from - 1), after = !all[to].heading && goesOn(to);
+  return `${before ? '... ' : ''}${whole}${after ? ' ...' : ''}`;
 }

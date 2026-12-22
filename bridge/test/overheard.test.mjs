@@ -16,6 +16,7 @@ import captions, { lastAsked } from '../features/captions.mjs';
 import { bestPlaces } from '../features/papers.mjs';
 import { takeApart } from '../papers/find.mjs';
 import { overheard, coreOf } from '../papers/overheard.mjs';
+import { confirmed } from '../papers/confirm.mjs';
 import { setUse } from '../assistant/allowed.mjs';
 import { watched, sound } from './fixtures/watch.mjs';
 
@@ -55,57 +56,72 @@ function withPapers(t, papers, more = {}) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'overheard-')), dir = path.join(folder, 'papers'); fs.mkdirSync(dir);
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   papers.forEach((p, i) => fs.writeFileSync(path.join(dir, `${String(i).padStart(12, 'a')}.txt`), `${JSON.stringify({ name: p.name, kind: 'pdf', pages: 2, note: '', added: 1000 - i, chars: p.text.length })}\n${p.text}`));
-  const asked = [];
-  return { folder, dir, asked, zh: false, lang: 'en', mark: '', cfg: { provider: { cloud: false, ask: () => { asked.push('provider'); } }, llmUrl: 'http://127.0.0.1:1234/v1', sttUrl: '', languages: ['en'] }, async write() { asked.push('model'); return 'The lease was discussed.\n'; }, ...more };
+  const asked = [], wrote = [];
+  return { folder, dir, asked, zh: false, lang: 'en', mark: '', cfg: { provider: { cloud: false, ask: () => { asked.push('provider'); } }, llmUrl: 'http://127.0.0.1:1234/v1', sttUrl: '', languages: ['en'] }, wrote, async write(ask) { asked.push('model'); wrote.push(ask); return 'YES'; }, ...more };
 }
 const post = (name, ctx, body) => captions.phone[`POST ${name}`](ctx, { body, query: new URLSearchParams() });
 
-test('captions-asked answers the question and its place at once, asks no model, writes nothing', async (t) => {
+test('captions-asked answers the question at once; captions-places has the sentence the model confirms, and nothing is written', async (t) => {
   const ctx = withPapers(t, [paper('Office lease.pdf', LEASE)]), before = fs.readdirSync(ctx.dir), lines = [], log = console.log;
   console.log = (...a) => lines.push(a.join(' '));
-  let r; try { r = await post('captions-asked', ctx, { text: `Good morning. ${ASKED} I think it was long.` }); } finally { console.log = log; }
-  assert.deepEqual(r, { words: ASKED, after: 'I think it was long.', places: [{ name: 'Office lease.pdf', page: 1, key: "Either party may end this lease by giving the other six months' written notice." }] });
-  assert.deepEqual(ctx.asked, []); assert.deepEqual(lines, []); assert.deepEqual(fs.readdirSync(ctx.dir), before);
-  assert.deepEqual(await post('captions-places', ctx, { words: ASKED }), { places: r.places });
+  let r, p; try { r = await post('captions-asked', ctx, { text: `Good morning. ${ASKED} I think it was long.` }); assert.deepEqual(ctx.asked, [], 'no model before the question is shown'); p = await post('captions-places', ctx, { words: r.words }); } finally { console.log = log; }
+  assert.deepEqual(r, { words: ASKED, after: 'I think it was long.', places: [], late: true });
+  assert.deepEqual(p, { places: [{ name: 'Office lease.pdf', page: 1, key: "Either party may end this lease by giving the other six months' written notice." }] });
+  assert.deepEqual(ctx.asked, ['model']); assert.deepEqual(lines, []); assert.deepEqual(fs.readdirSync(ctx.dir), before);
+  const [{ system, want, asIs }] = ctx.wrote;
+  assert.match(system, /YES or NO/); assert.ok(want.includes(ASKED) && want.includes(p.places[0].key) && want.includes('Office lease.pdf') && asIs, want);
 });
-test('nothing in the papers, no papers, a paper deleted meanwhile, a damaged folder: the question alone', async (t) => {
+test('nothing but a plain yes shows the sentence: no, a doubt, an essay, an error or silence leave the question alone', async (t) => {
+  const ctx = withPapers(t, [paper('Office lease.pdf', LEASE)]), places = async (write) => (await post('captions-places', { ...ctx, write }, { words: ASKED })).places.length;
+  for (const reply of ['NO', 'No.', '', 'Yes, but it is about the old lease.', 'Probably yes', 'YES or NO', 'maybe', '否', '不是']) assert.equal(await places(async () => reply), 0, reply);
+  for (const reply of ['YES', 'yes.', ' Yes\n', '**YES**', '是']) assert.equal(await places(async () => reply), 1, reply);
+  assert.equal(await places(async () => { throw new Error('LM Studio is not running'); }), 0);
+  assert.equal(await places(undefined), 0);
+});
+test('a model that thinks too long is not waited for, and is told to stop', async () => {
+  let told = false;
+  const from = Date.now(), got = await confirmed(({ unless }) => new Promise(() => { unless.addEventListener('abort', () => { told = true; }); }), ASKED, [{ name: 'a', key: 'b' }, { name: 'c', key: 'd' }], 100);
+  assert.deepEqual([got, told], [[], true]); assert.ok(Date.now() - from < 2000);
+});
+test('no model that may confirm: a cloud service, one on another computer, or Work IQ. Nothing of a paper is asked or shown', async (t) => {
+  for (const change of [(c) => { c.provider.cloud = true; }, (c) => { c.llmUrl = 'http://192.168.1.30:1234/v1'; }, (c) => { c.workIq = { via: 'program' }; }]) {
+    const ctx = withPapers(t, [paper('Office lease.pdf', LEASE)]); change(ctx.cfg);
+    for (const [name, body] of [['captions-asked', { text: ASKED }], ['captions-places', { words: ASKED }]]) { const r = await post(name, { ...ctx, encrypted: true }, body); assert.deepEqual([r.places, r.late], [[], undefined], name); }
+    assert.deepEqual(ctx.asked, []);
+  }
+});
+test('nothing in the papers, no papers, a paper deleted meanwhile, a damaged folder: the question alone, and no model', async (t) => {
   const ctx = withPapers(t, [paper('Office lease.pdf', LEASE)]);
-  assert.deepEqual((await post('captions-asked', ctx, { text: 'Can you send me the slides?' })).places, []);
+  assert.deepEqual(await post('captions-asked', ctx, { text: 'Can you send me the slides?' }), { words: 'Can you send me the slides?', after: '', places: [] });
   assert.equal((await bestPlaces(ctx, ASKED)).length, 1);
   for (const f of fs.readdirSync(ctx.dir)) fs.rmSync(path.join(ctx.dir, f));
   assert.deepEqual(await post('captions-asked', ctx, { text: ASKED }), { words: ASKED, after: '', places: [] });
   assert.deepEqual((await post('captions-asked', { ...ctx, folder: undefined }, { text: ASKED })), { words: ASKED, after: '', places: [] });
   for (const body of [{}, null, { words: 5 }]) assert.deepEqual(await post('captions-places', ctx, body), { places: [] });
+  assert.deepEqual(ctx.asked, []);
 });
-test('with Work IQ on, no paper goes out over plain Wi-Fi, as with a question', async (t) => {
-  const ctx = withPapers(t, [paper('Office lease.pdf', LEASE)]); ctx.cfg.workIq = { via: 'program' };
-  for (const [name, body] of [['captions-asked', { text: ASKED }], ['captions-missed', { text: ASKED }], ['captions-places', { words: ASKED }]]) {
-    assert.deepEqual((await post(name, { ...ctx, encrypted: false }, body)).places, [], name); assert.equal((await post(name, { ...ctx, encrypted: true }, body)).places.length, 1, name);
-  }
-});
-test('"what did I miss?" brings the sentence too, also when the model fails', async (t) => {
+test('"what did I miss?" asks for the sentence too, also when the summary fails', async (t) => {
   const ctx = withPapers(t, [paper('Office lease.pdf', LEASE)]);
-  assert.equal((await post('captions-missed', ctx, { text: ASKED })).places[0].page, 1);
-  assert.equal((await post('captions-missed', { ...ctx, write: async () => { throw new Error('no'); } }, { text: ASKED })).places.length, 1);
+  assert.equal((await post('captions-missed', ctx, { text: ASKED })).late, true);
+  assert.equal((await post('captions-missed', { ...ctx, write: async () => { throw new Error('no'); } }, { text: ASKED })).late, true);
 });
 test('papers that take long to open do not hold up the question: it comes with late, and the places on the next request', async (t) => {
   const ctx = withPapers(t, Array.from({ length: 60 }, (_, i) => paper(`Long ${i}.txt`, `${LEASE}\n${Array.from({ length: 6000 }, (_, k) => `Line ${k} of part ${i} speaks of matter ${k * 7} and nothing else.`).join('\n')}`)));
   const from = Date.now(), r = await post('captions-asked', ctx, { text: ASKED }), took = Date.now() - from;
-  if (r.late) { assert.deepEqual(r.places, []); assert.ok(took < 2000, `${took} ms`); } else assert.ok(r.places.length);
+  assert.equal(r.late, true); assert.ok(took < 2000, `${took} ms`);
   assert.ok((await post('captions-places', ctx, { words: ASKED })).places.length);
 });
-
 test('the papers switched off under "What the assistant may use": nothing is looked for in them', async (t) => {
   const ctx = withPapers(t, [paper('Office lease.pdf', LEASE)]);
   setUse(ctx.folder, 'own:papers', false);
-  for (const [name, body] of [['captions-asked', { text: ASKED }], ['captions-missed', { text: ASKED }], ['captions-places', { words: ASKED }]]) assert.deepEqual((await post(name, ctx, body)).places, [], name);
+  for (const [name, body] of [['captions-asked', { text: ASKED }], ['captions-missed', { text: ASKED }], ['captions-places', { words: ASKED }]]) { const r = await post(name, ctx, body); assert.deepEqual([r.places, r.late], [[], undefined], name); }
   setUse(ctx.folder, 'own:papers', true);
-  assert.equal((await post('captions-asked', ctx, { text: ASKED })).places.length, 1);
+  assert.equal((await post('captions-places', ctx, { words: ASKED })).places.length, 1);
 });
 test('watched from outside: what was heard and the sentence out of the paper are written nowhere and go nowhere', async (t) => {
   const heard = 'Quastelhof', shown = 'Brimsholt';
   const w = await watched(t, {
-    marks: [heard, shown], heard: `How much notice do we have to give on the office? I think ${heard} said it was long.`,
+    marks: [heard, shown], answer: 'YES', heard: `How much notice do we have to give on the office? I think ${heard} said it was long.`,
     before: (dir) => {
       const at = path.join(dir, 'kept', 'papers'), text = LEASE.replace('Either party', `Either ${shown} party`); fs.mkdirSync(at, { recursive: true });
       fs.writeFileSync(path.join(at, 'aaaaaaaaaaaa.txt'), `${JSON.stringify({ name: 'Office lease.pdf', kind: 'pdf', pages: 1, note: '', added: 1, chars: text.length })}\n${text}`);
@@ -113,12 +129,12 @@ test('watched from outside: what was heard and the sentence out of the paper are
   });
   const json = { headers: { 'Content-Type': 'application/json' } };      // as the phone sends it
   const said = (await w.post('do/captions-hear', sound())).json.text; assert.match(said, /Quastelhof/);
-  const asked = (await w.post('do/captions-asked', { text: said }, json)).json; assert.match(asked.places[0].key, /Brimsholt/, JSON.stringify(asked));
-  await w.post('do/captions-places', { words: said }, json);
-  w.stays(heard, { model: false }); w.stays(shown, { in: ['kept/papers/'], model: false }); assert.equal(w.model.asked.length, 0);
-  assert.match((await w.post('do/captions-missed', { text: said }, json)).json.places[0].key, /Brimsholt/);
+  const asked = (await w.post('do/captions-asked', { text: said }, json)).json; assert.equal(asked.late, true, JSON.stringify(asked)); assert.equal(w.model.asked.length, 0);
+  assert.match((await w.post('do/captions-places', { words: asked.words }, json)).json.places[0].key, /Brimsholt/);
+  assert.equal(w.model.asked.length, 1, 'the model on this computer is asked once, whether the sentence answers');
+  await w.post('do/captions-missed', { text: said }, json);
   await w.stop();
-  w.stays(heard); w.stays(shown, { in: ['kept/papers/'], model: false });   // "what did I miss?" asks the model on this computer about the words, never about the paper
+  w.stays(heard); w.stays(shown, { in: ['kept/papers/'] });                  // both go to that model and nowhere else
 });
 
 // ---- the numbers ------------------------------------------------------------------------
@@ -196,6 +212,13 @@ test('a garbled question in which one word is left brings up nothing', () => {
   none('租赁合同.pdf', '解除\n任何一方解除合同的通知，应当写明理由和解除日期。', '明理拜天会然吗？');
   none('报价单.pdf', '报价\n壁挂空调 四台 每台2100元', '下天前要洗一次空调，洗一次大概要多少钱？');
   none('拨款信.pdf', '报告\n本会将在活动结束后三个月内向拨款机构提交总结报告。', '大概到三个月，该比好能到几个行上？');
+});
+test('a very long sentence is shown whole, or says that it is not', () => {
+  const long = `The company pays at most 160 euros a night for a hotel room, ${'and this holds in every town that staff travel to for the company, '.repeat(5)}unless a director has agreed to more in writing.`;
+  const [one] = overheard(open([paper('Handbook.pdf', `Travel\n${long}`)]), 'What is the limit for a hotel room?');
+  assert.equal(one?.key, long);
+  const endless = `The company pays at most 160 euros a night for a hotel room, ${'and this holds in every town that staff travel to for the company, '.repeat(30)}unless a director says no.`;
+  assert.match(overheard(open([paper('Handbook.pdf', `Travel\n${endless}`)]), 'What is the limit for a hotel room?')[0].key, / \.\.\.$/);
 });
 test('the word that says which: the things counted, the date that is not a weekday, the other date, the lease said before', () => {
   const none = (name, text, ask) => assert.deepEqual(overheard(open([paper(name, text)]), ask), [], ask);

@@ -7,7 +7,8 @@
 // of it goes to a model or a speech service on the internet, whatever the settings say: the
 // wearer agreed to send their own questions there, not what others say.
 import { isChinese, isLocalUrl, cleanTranscript } from '../lib.mjs';
-import { bestPlaces } from './papers.mjs';
+import { bestPlaces, modelIsHere as onThisComputer } from './papers.mjs';
+import { confirmed } from '../papers/confirm.mjs';
 import { asksAloud } from '../papers/overheard.mjs';
 
 const MOST_SOUND = 32000 * 30;             // the speech model takes 30 seconds at most
@@ -244,13 +245,19 @@ async function model(ctx, rules, text, enough) {
 }
 
 const PLACES_MS = 300;                      // the question is shown at once: the papers may not hold it up for longer
-/** The sentence out of the owner's papers for a question that was heard: { places }. Whatever goes wrong, the question stands alone.
- *  With Work IQ on, a question asked over plain Wi-Fi gets no answer (server.mjs), so no paper goes out there either. */
-const placesFor = (ctx, words) => Promise.resolve().then(() => (words && !(ctx.cfg.workIq && !ctx.encrypted) ? bestPlaces(ctx, words) : [])).then((places) => ({ places }), () => ({ places: [] }));
-/** The same, or { places: [], late: true } when opening the papers takes longer: the page then asks once more, with captions-places. */
+// A sentence is shown only when the model on this computer has confirmed it (papers/confirm.mjs): never a cloud model,
+// nor one elsewhere on the network, and none with Work IQ, so nothing of a paper or of what was heard goes there.
+const mayConfirm = (ctx) => !ctx.cfg.workIq && onThisComputer(ctx.cfg);
+/** What counting words proposes for a question that was heard: [] for most, and when no model may confirm it. */
+const proposed = (ctx, words) => Promise.resolve().then(() => (words && mayConfirm(ctx) ? bestPlaces(ctx, words) : [])).catch(() => []);
+/** The question is shown at once: with something to confirm, late: true makes the page ask once more, with captions-places. */
+const placesLater = async (ctx, words) => ((await soon(proposed(ctx, words))).length ? { places: [], late: true } : { places: [] });
+/** The proposals that were confirmed: { places }. Whatever goes wrong, the question stands alone. */
+const placesFor = async (ctx, words) => ({ places: await confirmed(ctx.write, words, await proposed(ctx, words)).catch(() => []) });
+/** The proposals, or a made-up one when opening the papers takes longer: whether there are any is then found out later. */
 async function soon(found) {
   let timer;
-  return Promise.race([found, new Promise((r) => { timer = setTimeout(r, PLACES_MS, { places: [], late: true }); })]).finally(() => clearTimeout(timer));
+  return Promise.race([found, new Promise((r) => { timer = setTimeout(r, PLACES_MS, [null]); })]).finally(() => clearTimeout(timer));
 }
 
 const REPLY = {
@@ -290,14 +297,13 @@ export default {
     async 'POST captions-missed'(ctx, { body }) {
       const text = textOf(body), here = modelIsHere(ctx.cfg), words = lastAsked(newest(text));
       if (!text) return { lines: [], words, here, places: [] };
-      const found = placesFor(ctx, words);                                  // while the model writes there is time for it
       const reply = await model(ctx, MISSED, text, (sofar) => sofar.split('\n').slice(0, -1).filter((l) => l.trim()).length >= 4);
-      return { lines: readMissed(reply, text), words, here, mark: ctx.mark, ...await soon(found) };
+      return { lines: readMissed(reply, text), words, here, mark: ctx.mark, ...await placesLater(ctx, words) };
     },
     /** What was said -> { words, after, places }: the last request as it was said, what followed it ('' when there is no
-     *  plain one), and the sentence of the owner's papers that answers it, if one surely does. No model is asked. */
-    async 'POST captions-asked'(ctx, { body }) { const asked = findAsked(textOf(body)); return { ...asked, ...await soon(placesFor(ctx, asked.words)) }; },
-    /** The same places for a question the page has already, when the papers took too long to open. */
+     *  plain one). The sentence of the owner's papers comes with captions-places. */
+    async 'POST captions-asked'(ctx, { body }) { const asked = findAsked(textOf(body)); return { ...asked, ...await placesLater(ctx, asked.words) }; },
+    /** The confirmed places for a question the page has already. */
     'POST captions-places': (ctx, { body }) => placesFor(ctx, String(body?.words ?? '').slice(0, 600).trim()),
   },
 };
