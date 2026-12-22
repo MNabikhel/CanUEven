@@ -71,6 +71,8 @@ const word = (v, max, what) => {
   if (s.length > max || /[\s\u0000-\u001f\u007f]/.test(s)) fail(`${what} has characters that can't be used, or is too long. Check it and paste it again.`);
   return s;
 };
+/** The model picked for building, as the settings file has it (the chat puts it back with Take back). */
+export const chosenModel = (env) => env.BUILD_MODEL || '';   // chat:
 export const chosen = (env) => { const w = (env.BUILD_PROVIDER || '').toLowerCase(); return Object.hasOwn(SERVICES, w) ? w : ''; };
 
 /** What the screen Apps sent about the model that builds, as changes for the settings file.
@@ -108,6 +110,13 @@ export function makeBuilder(env, questions, { workIq = false } = {}) {
     return { provider, own: true, service: which, problem: '', workIq, questionsHere: same.questionsHere, local: here && !provider.cloud ? provider : same.local };
   }
   catch (e) { return { ...same, problem: `${e.message} Until then, apps are built by the model that answers questions.` }; }
+}
+
+/** A wish goes where it would have gone when it was made (then: the builder of that moment), or stays
+ *  nearer: never to a company that was chosen since, while it waited for the builds before it. */
+export function sameBuilder(then, who) {
+  if (who.provider.cloud && !(then.provider.cloud && then.service === who.service)) throw new Error('The settings were just changed. Ask again.');
+  return who;
 }
 
 /** What the screen Apps shows about it. No key, only whether one is saved. */

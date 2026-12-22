@@ -127,7 +127,7 @@ const COMPOSE = new RegExp('^(?:an?|the|my|your|his|her|our|their|in|to|about|wi
 const COMPOSE_ZH = new RegExp('作文|简历|簡歷|信$|报|報|论文|論文|论$|論$|邮件|郵件|情书|情書|代码|代碼|程序|函数|函數|合同|小说|小說|诗|詩|日记|日記|文章|总结|總結|计划|計劃|申请|申請|剧本|劇本|歌词|歌詞|通知|检讨|檢討|作业|作業|评语|評語|致辞|致辭|演讲|演講'
   + '|纪要|紀要|开头|開頭|结尾|結尾|摘要|标题|標題|支票|欠条|欠條|借条|借條|假条|假條|收据|收據|春联|春聯|对联|對聯|地址|日期|公式|句子|故事|感想|体会|體會|教案|方案|策划|策劃|书$|書$|稿$|^[我你您他她它]们?$|^[我你他她]們$|这|這|那|什么|什麼|才能', 'u');
 // what belongs to somebody is not a well-known number, and may be a question for Work IQ
-const SOMEBODY = /\b(?:my|mine|our|ours|your|yours|his|hers?|their|theirs|we|us|this|these|those|that|company|companies|team|teams|office|offices|departments?|customers?|employees|clients?|sales|revenue|pipeline|budget|project)\b|'s\b|’s\b|我|你|他|她|咱|这|這|那|公司|部门|部門|团队|團隊|客户|客戶|员工|員工|项目|項目|销售|銷售/iu;
+export const SOMEBODY = /\b(?:my|mine|our|ours|your|yours|his|hers?|their|theirs|we|us|this|these|those|that|company|companies|team|teams|office|offices|departments?|customers?|employees|clients?|sales|revenue|pipeline|budget|project)\b|'s\b|’s\b|我|你|他|她|咱|这|這|那|公司|部门|部門|团队|團隊|客户|客戶|员工|員工|项目|項目|销售|銷售/iu;
 const NOT_COUNTED = /\b(?:evidence|arguments?|opinions?|concerns?|improvement|words|ideas?|nodes?|edges?|sine|cosine|causes?|effects?)\b/i;
 const POLITE = /^(?:(?:hey|ok|okay|so|and|please|can you|could you|would you|will you|i want you to|i'd like you to|tell me|let's)[\s,]+)*/i;
 const THANKS = /[\s,]+(?:please|for me|thanks|thank you)$/i;

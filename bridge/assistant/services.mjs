@@ -3,7 +3,8 @@
 // read; go() then calls exactly that, once. A change is never made here: it comes back as "Do this?" for a tap.
 // tells(): may the model that answers be shown what this one finds? What it may not be told is shown by code.
 import { connectorsFor } from '../connectors/index.mjs';
-import { calendarRequest, namedCalendar, namedRequest, calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, choose, offer, flat, easyTodo, squash, onlyOn } from '../features/connect.mjs';
+import { calendarRequest, namedCalendar, namedRequest, calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, offer, easyTodo, squash, onlyOn, lentTo } from '../features/connect.mjs';
+import { choose, flat } from '../features/connect-service.mjs';
 import { fits, plain, HAN } from './phrases.mjs';
 import { mayUse } from './allowed.mjs';
 import { within, LOOK_MS } from './run.mjs';
@@ -109,7 +110,11 @@ function serviceStep({ c }, conn, asked, ctx) {
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
       if (easy.plain && has('todos')) { plainly = () => todosPlain(c, conn, easy.when, ctx); return; }
       if (easy.task && has('add_todo')) { const args = { text: easy.task.replace(/^./u, (x) => x.toUpperCase()) }; picked = { tool: { name: 'add_todo', reads: false }, args, plan: await c.plan(conn.id, 'add_todo', args) }; return; }
-      if (tells()) { picked = await choose(c, conn.id, asked.want, changes, ctx); return; }
+      if (tells()) {
+        picked = await choose(c, conn, { want: asked.want, changes }, ctx, lentTo(ctx));
+        if (picked.find) picked = {};                                      // a thing known only by its name needs a look-up of its own: said as not worked out
+        return;
+      }
       // the model may not be told: code looks for the person's own words, when that is what was asked
       const about = changes ? '' : lookedFor(asked.want), search = about && searchOf(tools);
       if (search) picked = { tool: search.tool, args: { [search.field]: about } };

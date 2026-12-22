@@ -161,6 +161,8 @@ Object.assign(ZH, {
   // services
   'To-dos, notes and more': '待办、笔记和其他', 'You sign in at the service. CanUEven never sees your password. Not yet tried with real accounts.': '在对方网站登录，CanUEven 看不到你的密码。尚未用真实账号试过。',
   'Your tasks and projects.': '你的任务和项目。', 'Your tasks and habits.': '你的任务和习惯。', 'Your tasks, and the calendars you connected there.': '你的任务，以及在那里连接的日历。', 'Your notes and pages.': '你的笔记和页面。', 'Your mail, contacts and calendars.': '你的邮件、联系人和日历。', 'Your lights, heating and sensors.': '你的灯、暖气和传感器。',
+  // connect-more: the further services, and Stop during "Sign in again"
+  'Your issues and projects. For a team, ask who runs its Linear.': '你的事项和项目。团队账号请问管理 Linear 的人。', 'Your tasks, lists and docs. The free plan answers 100 times a day.': '你的任务、清单和文档。免费版每天回答 100 次。', 'Your plan for the day, tasks and calendar.': '你当天的计划、任务和日历。', 'Your calendars and tasks. Needs a paid plan or its trial.': '你的日历和任务。需要付费版或试用。', 'Your notes from meetings. The free plan has the last 30 days.': '你的会议笔记。免费版只有最近 30 天的。', 'Your notes and tasks. Needs a paid plan.': '你的笔记和任务。需要付费版。', 'Your notes and daily notes. Needs a paid plan.': '你的笔记和每日笔记。需要付费版。', 'Your customers, deals, notes and tasks.': '你的客户、交易、笔记和任务。', 'Your leads, calls and tasks in sales.': '你在销售中的线索、通话和任务。', 'Your conversations with customers. Not for accounts kept in Europe or Australia.': '你与客户的对话。存放在欧洲或澳大利亚的账号不能用。', 'Your timer and time sheet.': '你的计时器和工时表。', 'The sign-in was stopped. Nothing was changed.': '登录已停止。什么都没有改变。',
   'In Home Assistant, open Settings, then System, then AI, and switch the MCP server on.': '在 Home Assistant 里打开 Settings，再选 System，再选 AI，打开 MCP server。', 'CanUEven sees what you let voice assistants see there, and no more.': 'CanUEven 只能看到你在那里允许语音助手看到的内容。', 'Check that the address below is the one you open Home Assistant with.': '请确认下面的地址就是你平时打开 Home Assistant 的地址。', 'Its address': '它的地址',
   'Another service': '别的服务', 'By its address': '用它的地址连接', 'Its connector address': '它的连接地址', 'A name to say to the glasses, such as "Linear"': '对眼镜说的名称，例如“Linear”', 'Its key, only if the service gave you one': '它的密钥，只有对方给了你才需要', 'Write the address first.': '请先写上地址。', 'The service': '这个服务',
   'Many services can be connected to an AI. Search their help pages for the word "MCP": there you find the address to paste here. Connect only services you trust. An account from work is your company\'s to allow: ask before you connect one.': '很多服务都可以连接到 AI。请在它们的帮助页面里搜索“MCP”，那里有要粘贴到这里的地址。只连接你信任的服务。工作账号要由公司允许：连接之前请先问一下。',
@@ -199,7 +201,7 @@ Object.assign(FORMS, {
   'You sign in at {h}. Check that name at the top of the page before you type anything, and come back here when it says so. Closed that page? Open it again, or press Stop.': '你要在 {h} 登录。输入任何内容之前，请先核对页面顶部的这个名称；页面提示后，请回到这里。页面关掉了？可以再次打开，或者按“停止”。', 'This sign-in lets {a} use your account at {h}. Go on only if you trust both.': '这次登录会让 {a} 使用你在 {h} 的账号。两者都信任才继续。',
   '{c} may read what your services answer.': '{c} 可以读取你的服务给出的内容。', '{c} is not shown anything from your services.': '你的服务给出的内容不会给 {c} 看。', 'Let {c} read what my services answer, to answer my questions': '允许 {c} 读取我的服务给出的内容，用来回答我的问题',
   "The calendar's address does not work any more ({h} answers {n}). Copy the address again and connect it anew.": '这个日历的地址不能用了（{h} 回应了 {n}）。请重新复制地址，再连接一次。', '{h} did not give the calendar (it answers {n}). Try again later.': '{h} 没有给出日历（它回应了 {n}）。请稍后再试。', '{h} has no calendar at this address. Copy the whole address once more and paste it.': '{h} 的这个地址上没有日历。请重新复制完整的地址，再粘贴。',
-  '{m} It may have been done all the same: look in {n}.': '{m}它可能还是执行了：请到 {n} 里看一下。', '{n} could not do that. It said: {w}': '{n} 没能做到。它说：{w}', 'What was given to "{n}" is not plain data.': '给“{n}”的内容格式不对。', '{h} wants you to sign in, under Connectors on the computer.': '{h} 要求你登录：请在电脑上的“连接”里登录。', '{h} wants you to sign in again, under Connectors on the computer.': '{h} 要求你重新登录：请在电脑上的“连接”里登录。',
+  '{h} gave no proper answer. It may have been done all the same: look in {n} before you ask for it again.': '{h} 没有给出正确的回应。它可能还是执行了：请先到 {n} 里看一下，再决定要不要重新说。', '{m} It may have been done all the same: look in {n}.': '{m}它可能还是执行了：请到 {n} 里看一下。', '{n} could not do that. It said: {w}': '{n} 没能做到。它说：{w}', 'What was given to "{n}" is not plain data.': '给“{n}”的内容格式不对。', '{h} wants you to sign in, under Connectors on the computer.': '{h} 要求你登录：请在电脑上的“连接”里登录。', '{h} wants you to sign in again, under Connectors on the computer.': '{h} 要求你重新登录：请在电脑上的“连接”里登录。',
   '{h} needs a further permission for that. Sign in again under Connectors on the computer.': '{h} 需要更多权限。请在电脑上的“连接”里重新登录。', '{h} sent CanUEven on to another address. That is not followed, so that your sign-in goes nowhere else.': '{h} 把 CanUEven 转到了另一个地址。为了不让你的登录信息去到别处，没有跟过去。', '{h} is asked too often. Wait a while.': '询问 {h} 太频繁了。请等一会儿。', 'There is a web page at {h}, not a connector.': '{h} 上是一个网页，不是连接地址。',
   '{h} gave no proper answer.': '{h} 没有给出正确的回应。', '{h} speaks a newer version of the standard than CanUEven does.': '{h} 使用的标准比 CanUEven 的新。', 'There is no connector at that address ({h} answers {n}).': '这个地址上没有连接（{h} 回应了 {n}）。', '{h} could not begin. It said: {w}.': '{h} 无法开始。它说：{w}。', '{h} could not begin. It answered {n}.': '{h} 无法开始。它回应了 {n}。', '{h} speaks a version of the standard that CanUEven does not know.': '{h} 使用的标准版本 CanUEven 不认识。', '{h} said no: {w}': '{h} 拒绝了：{w}', '{h} asked something back that CanUEven cannot answer.': '{h} 反过来问了 CanUEven 不能回答的问题。',
   'The service gave an address that is not encrypted ({a}). It was not used.': '对方给的地址没有加密（{a}），所以没有使用。', 'The address {a} leads into your own network. It was not used.': '地址 {a} 指向你自己的网络，所以没有使用。', '{h} could not prove that it is {n} (its certificate is not in order), so nothing was sent.': '{h} 不能证明它就是 {n}（它的证书有问题），所以什么都没有发送。',
@@ -326,4 +328,64 @@ Object.assign(ZH, {
   'Damaged cards': '已损坏的卡片', 'Cards that cannot be opened now': '现在无法打开的卡片', 'A paper that cannot be opened now': '现在无法打开的文件', 'Damaged paper': '已损坏的文件',
   'The file in CanUEven’s folder was changed or cut off. Delete this and add your paper again.': 'CanUEven 文件夹里的这个文件被改动过或不完整。请删除它，再重新添加你的文件。',
   'There is no more room for your files on this computer. Free some space, then try again.': '这台电脑上已经没有地方存放你的文件。请腾出一些空间，然后再试。', 'Another program is using the file. Close it or wait a moment, then try again.': '另一个程序正在使用这个文件。请关闭它或稍等一下，然后再试。',
+});
+
+// ---- connect-more: a service that does not answer in time
+Object.assign(FORMS, {
+  '{h} is slow and did not answer. Try again in a few minutes.': '{h} 回应太慢，没有回答。请几分钟后再试。',
+});
+
+// ---- connect-more: what a connector says when something cannot be done ------------------------------------------------
+Object.assign(ZH, {
+  'The sign-in was stopped. To connect the service, begin again under Connectors.': '登录已停止。要连接这个服务，请在“连接”里重新开始。',
+  'It is there, but it offers nothing that can be used. Check that it is the right one.': '地址能打开，但没有可以使用的功能。请检查地址是否正确。',
+  'That was just connected. Look at the top of Connectors: it is in the list.': '这个刚刚已经连接了。请看“连接”页面的上方，它在列表里。',
+  'The service did not accept that key. Copy the whole key once more, or make a new one in your account there, and paste it.': '服务没有接受这个密钥。请重新复制完整的密钥，或在那里的账号里新建一个，再粘贴。',
+  'This was disconnected meanwhile. To use it, connect it again.': '这个期间它已经断开了。要使用的话，请重新连接。',
+  'This address asks for a sign-in, but offers none that CanUEven can use. Check the address, or, if the service gives out keys, connect it with a key.': '这个地址要求登录，但没有 CanUEven 能用的登录方式。请检查地址；如果这个服务发放密钥，请用密钥连接。',
+  'What the service says about signing in is about another address.': '服务给出的登录说明指向另一个地址。',
+  'The sign-in server says it is another one than the service named.': '登录服务器称自己并不是服务指定的那一个。',
+  'The sign-in of this service lacks a protection that CanUEven insists on.': '这个服务的登录缺少 CanUEven 坚持要有的一项保护。',
+  'The sign-in pointed to another address.': '登录指向了另一个地址。',
+  'The service did not accept the sign-in: it may have taken too long. Try again. If it happens again, ask the support of the service.': '服务没有接受这次登录，可能是用时太长。请再试一次。如果还是这样，请联系这个服务的客服。',
+  'The answer to the sign-in came from another place than expected, so it was not used. Try again. If it happens again, ask the support of the service.': '登录的回应来自意料之外的地方，所以没有使用。请再试一次。如果还是这样，请联系这个服务的客服。',
+  'The service ended the sign-in without letting CanUEven in. Try again. If it happens again, ask the support of the service.': '服务结束了登录，没有让 CanUEven 进入。请再试一次。如果还是这样，请联系这个服务的客服。',
+  'The answer of the service was not complete, so CanUEven was not let in. Try again. If it happens again, ask the support of the service.': '服务的回应不完整，所以 CanUEven 没有被放行。请再试一次。如果还是这样，请联系这个服务的客服。',
+  'The sign-in was not finished in time. Try again, and leave the page in the browser open until it says "Signed in".': '登录没有在时限内完成。请再试一次，并让浏览器里的页面一直开着，直到它显示“Signed in”。',
+  'This computer did not let CanUEven wait for the answer to the sign-in. Close CanUEven, open it and try again. On a company computer, ask the IT department whether it is allowed.': '这台电脑不让 CanUEven 等待登录的回应。请关闭 CanUEven，再打开重试。公司电脑请问 IT 部门是否允许。',
+  'The service gave an address with a password in it.': '服务给出的地址里带有密码。',
+  'The service gave an address that is not encrypted.': '服务给出的地址没有加密。',
+  'The service gave an address inside your own network.': '服务给出的地址在你自己的网络里面。',
+  'The address leads round in circles. Check that it is the right one.': '这个地址在原地打转。请检查地址是否正确。',
+  'The service pointed to another address.': '服务指向了另一个地址。',
+});
+Object.assign(FORMS, {
+  '{h} does not accept its key any more. On the computer, under Connectors, disconnect it and connect it again with a new key.': '{h} 不再接受它的密钥。请在电脑上的“连接”里断开，再用新密钥重新连接。',
+  "{h} answers, but offers nothing that can be used. Look in your account there what it lets an AI do, or ask your company's administrator, and try again.": '{h} 有回应，但没有可以使用的功能。请到那里的账号里看看它允许 AI 做什么，或问公司的管理员，然后再试。',
+  'You signed in, but {h} still does not let you in. Your plan may not include it, or your company has not allowed it: look in your account there, or ask its administrator.': '你已经登录，但 {h} 仍不让你使用。可能你的套餐不包含，或公司没有允许：请到那里的账号里看看，或问它的管理员。',
+  '{h} did it only in part. Not done for: {w}.': '{h} 只做了一部分。没有做到的：{w}。',
+  'It said: {w}': '它说：{w}',
+  'Look in {h}.': '请到 {h} 里看一下。',
+  '{h} did not do that.{w}': '{h} 没有照做。{w}',
+  '{h} is not working at the moment. Try again in a few minutes.': '{h} 目前无法使用。请几分钟后再试。',
+  "{h} does not let you in here. Your plan may not include it, or your company has not allowed it: look in your account there, or ask your company's administrator.": '{h} 不让你使用这里。可能你的套餐不包含，或公司没有允许：请到那里的账号里看看，或问公司的管理员。',
+  '{h} sent CanUEven on to another address. It was not followed, so that your sign-in goes nowhere else. Check the address in the help pages of the service.': '{h} 把 CanUEven 转到了另一个地址。为了不让你的登录信息去到别处，没有跟过去。请到服务的帮助页面里核对地址。',
+  '{h} is asked too often. Wait a few minutes, then try again.': '询问 {h} 太频繁了。请等几分钟再试。',
+  'There is a web page at {h}, not a connector. Look in the help pages of the service for the word "MCP" and paste the address you find there.': '{h} 上是一个网页，不是连接地址。请在服务的帮助页面里查找“MCP”，把找到的地址粘贴过来。',
+  '{h} gave no proper answer. Try again later.': '{h} 没有给出正确的回应。请稍后再试。',
+  '{h} speaks a newer version of the standard than CanUEven does. Look for an update of CanUEven.': '{h} 使用的标准比 CanUEven 的新。请看看 CanUEven 有没有更新。',
+  'There is no connector at that address of {h}. Look in the help pages of the service for the word "MCP" and paste the address you find there.': '{h} 的这个地址上没有连接。请在服务的帮助页面里查找“MCP”，把找到的地址粘贴过来。',
+  '{h} could not begin. Check the address, and try again later. If it stays so, ask the support of the service.': '{h} 无法开始。请检查地址，稍后再试。如果一直这样，请联系这个服务的客服。',
+  '{h} speaks a version of the standard that CanUEven does not know. Look for an update of CanUEven.': '{h} 使用的标准版本 CanUEven 不认识。请看看 CanUEven 有没有更新。',
+  '{h} could not say what it offers. Try again later. If it stays so, ask the support of the service.': '{h} 说不出它能提供什么。请稍后再试。如果一直这样，请联系这个服务的客服。',
+  'The sign-in to {h} has run out. On the computer, open Connectors and press "Sign in again".': '{h} 的登录已过期。请在电脑上打开“连接”，按“重新登录”。',
+  'The sign-in to {h} is not working at the moment. Try again in a few minutes.': '{h} 的登录目前无法使用。请几分钟后再试。',
+  'Your company has to allow CanUEven for {h} again. Ask its administrator, then sign in again under Connectors on the computer.': '公司需要重新允许 CanUEven 使用 {h}。请问它的管理员，然后在电脑上的“连接”里重新登录。',
+  '{h} leads into your own network, so it was not used. Check the address. On a company network, ask the IT department.': '{h} 指向你自己的网络，所以没有使用。请检查地址。公司网络请问 IT 部门。',
+  "The certificate of {h} is not in order, so nothing was sent. On a company network, ask the IT department. Elsewhere, check this computer's date and time.": '{h} 的证书有问题，所以什么都没有发送。公司网络请问 IT 部门；其他情况请检查这台电脑的日期和时间。',
+  '{h} did not answer. Check that it is switched on and that the address is right, and try again.': '{h} 没有回应。请确认它开着、地址正确，然后再试。',
+  '{h} did not answer. Check the address and the internet connection, and try again. On a company network, ask the IT department whether it is allowed.': '{h} 没有回应。请检查地址和网络连接，然后再试。公司网络请问 IT 部门是否允许。',
+  '{h} took too long to answer. Try again in a few minutes.': '{h} 太久没有回应。请几分钟后再试。',
+  '{h} sent far more than was asked for, so it was stopped. Check that the address is the right one.': '{h} 发来的内容远远超过所要的，已停止。请检查地址是否正确。',
+  'The connection to {h} was lost. Check the internet connection and try again.': '和 {h} 的连接断开了。请检查网络后再试。',
 });

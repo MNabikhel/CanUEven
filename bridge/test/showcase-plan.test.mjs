@@ -145,7 +145,7 @@ test('any touch in any order: every touch that is offered changes the picture, a
 });
 test('it stays still between two minutes, and runs in the real box in three languages', async () => {
   const a = await running('report, mails'), n = a.drawn.length; await a.many('tick', 50); assert.ok(a.drawn.length - n <= 1, 'one picture a minute');
-  assert.ok(codeOf(ID).length < 40000);
+  assert.ok(codeOf(ID).length < 47000);                                  // the box takes 60,000; the numbers all apps for work share are 5,000 of them
   for (const [lang, said] of [['en', 'write the report, answer mails and call Sam'], ['zh', '写报告，回邮件，再给小李打电话'], ['zh-Hant', '寫報告，回郵件，再給小李打電話']]) {
     const r = await tryApp({ code: codeOf(ID), about: aboutOf(ID), lang, steps: [{ say: said }, 'tap', 'down', 'down', 'tap', 'up', 'up', 'tap', { wait: 3000 }, 'up', 'tap', 'up', 'down', 'down', 'up', 'up', 'tap', 'up', 'tap', 'tap', 'tap'], answers: { listen: '' } });
     assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.length > 12 && r.screens.every((s) => s.shapes && s.pages === 1));
@@ -470,6 +470,10 @@ test('it hears names, with commas or without, and tells two Bens apart', () => {
     ['小李、小王和老张', '小李', '小王', '老张'], ['小李小王老张', '小李', '小王', '老张'], ['小李 小王 老张', '小李', '小王', '老张'], ['我们有张小明，王芳，还有我。', '张小明', '王芳', 'You'], ['小李、小王、小张三个人', '小李', '小王', '小张'], ['...'], [''],
   ]) assert.deepEqual(plain(a.inside.apart(a.inside.readNames(said))), want, said);
 });
+test('"0" as the number of people is answered like any number that does not work', async () => {
+  const a = open({ says: ['0', '0'] });
+  await a.start(); await a.tap(); assert.match(a.text, /2 to 8 people/); await a.up(); await a.tap(); assert.doesNotMatch(a.text, /undefined|NaN/);
+});
 test('somebody comes late: ordinary phrases are understood, in English and Chinese', () => {
   const a = openApp(ID, { inside: ['readNames'] }); a.start();
   for (const [said, ...want] of [
@@ -479,7 +483,7 @@ test('somebody comes late: ordinary phrases are understood, in English and Chine
 });
 test('it hears a number of people, in words, figures and Chinese', () => {
   const { readNumber } = openApp(ID, { inside: ['readNumber'] }).inside;
-  for (const [said, want] of [['four', 4], ['4 people.', 4], ['There are six of us', 6], ['for people', 4], ['six or seven', 7], ['twelve', 12], ['四个人', 4], ['我们两个人。', 2], ['六位', 6], ['十二个人', 10], ['5', 5], ['八個人', 8], ['Anna and Ben', null], ['Anna, Ben, four', null], ['小李和小王', null], ['', null]]) assert.equal(readNumber(said), want, said);
+  for (const [said, want] of [['four', 4], ['4 people.', 4], ['There are six of us', 6], ['for people', 4], ['six or seven', 7], ['twelve', 12], ['四个人', 4], ['我们两个人。', 2], ['六位', 6], ['十二个人', 10], ['5', 5], ['0', 0], ['0个人', 0], ['八個人', 8], ['Anna and Ben', null], ['Anna, Ben, four', null], ['小李和小王', null], ['', null]]) assert.equal(readNumber(said), want, said);
 });
 test('nothing heard, one name, too many, a failure: it says so and keeps the names that were there', async () => {
   const a = open({ says: ['', 'Anna', 'twelve', 'Gus, Hana, Ida, Anna, Ben, Carla, Dora, Emil, Finn', 'x'] });

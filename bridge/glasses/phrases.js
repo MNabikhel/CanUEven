@@ -12,7 +12,7 @@ const FLOOR_FRAMES = 500;                  // 10 s: the room's own noise is the 
 const QUIETEST = 0.0025;                   // a frame quieter than this is never speech (a full voice is about 0.1)
 const ABOVE_FLOOR = 1.5;                   // speech is at least this much louder than the room. At 2, a third of a meeting was missed 6 dB above noise
 const BEFORE = 300;                        // ms kept from before the first loud frame: a word starts softly
-const PAUSE = 900;                         // ms of quiet that end a phrase. Shorter ones cost words: 30% wrong at 500, 20% at 900 (one meeting)
+export const PAUSE = 900;                         // ms of quiet that end a phrase. Shorter ones cost words: 30% wrong at 500, 20% at 900 (one meeting)
 const BREATH = 200;                        // ms of quiet at which what was said so far is worth sending early
 const LONG = 6000, SHORT_PAUSE = 240;      // after this long, a shorter pause will do
 const LONGEST = 10000, LOOK_BACK = 3000;   // and at this length it is cut at the quietest moment of the last part
@@ -26,7 +26,9 @@ const join = (frames) => {
   return out;
 };
 
-export function makePhrases({ pause = PAUSE } = {}) {
+/** apart: phrases with a pause between them are never handed out as one. They can be two people in two languages, and
+ *  the speech model takes a whole piece for one language: the words of the other are lost. */
+export function makePhrases({ pause = PAUSE, apart = false } = {}) {
   let rest = new Uint8Array(0);            // bytes that do not fill a frame yet
   let levels = [], floor = 0, sinceFloor = 0;
   let before = [];                         // the last quiet frames, for the start of the next phrase
@@ -86,7 +88,8 @@ export function makePhrases({ pause = PAUSE } = {}) {
     else if (length >= LONGEST) cutLong();
   };
 
-  const piece = (frames, id, done) => ({ sound: join(frames), id, done, from: (frames.find((f) => f.loud) ?? frames[0]).at, to: (frames.findLast((f) => f.loud) ?? frames.at(-1)).at });
+  const from = (frames) => (frames.find((f) => f.loud) ?? frames[0]).at, to = (frames) => (frames.findLast((f) => f.loud) ?? frames.at(-1)).at;
+  const piece = (frames, id, done) => ({ sound: join(frames), id, done, from: from(frames), to: to(frames) });
 
   return {
     /** Sound as it comes from the glasses, in pieces of any length. */
@@ -100,13 +103,14 @@ export function makePhrases({ pause = PAUSE } = {}) {
     /** What to turn into text next, or null: { sound, id, done, from, to }, from
      *  and to being where its first and last loud moments were, in ms of sound. Complete phrases first,
      *  several together when there are several (the speech model takes as long for one second as for
-     *  twenty). Otherwise the phrase being said so far, once `fresh` ms of it are new, or
+     *  twenty; not those that are to stay apart). Otherwise the phrase being said so far, once `fresh` ms of it are new, or
      *  sooner when the person takes a breath: done is false then, and it comes again under the same id. */
     next(fresh = Infinity) {
       if (waiting.length) {
         const take = [waiting.shift()];
         let length = take[0].frames.length;
-        while (waiting.length && (length + waiting[0].frames.length) * MS <= MOST_AT_ONCE) { length += waiting[0].frames.length; take.push(waiting.shift()); }
+        while (waiting.length && (length + waiting[0].frames.length) * MS <= MOST_AT_ONCE
+          && !(apart && from(waiting[0].frames) - to(take.at(-1).frames) >= PAUSE)) { length += waiting[0].frames.length; take.push(waiting.shift()); }
         return piece(take.flatMap((p) => p.frames), take.at(-1).id, true);
       }
       if (!open || (open.voiced - open.heard) * MS < LEAST_VOICE) return null;       // nothing new was said

@@ -50,9 +50,9 @@ const piece = (line, text) => { const most = /\p{sc=Han}/u.test(line) ? 6 : 12; 
 const held = (value) => { if (!guarded.size) return false; const text = JSON.stringify(value), plain = bare(text); return [...guarded].some((t) => text.includes(t) || piece(bare(t), plain)); };
 const notKept = () => no(guardWords, 'not-allowed');
 
+const DRAWS = /\bg\.draw\s*\(/.test(code);
 // A box for one sentence (said): the app is not open, so nobody is there to be asked anything, and nothing runs after it.
 const NOT_NOW = 'That does not work in said(g, words, found): the app is not open.';
-const DRAWS = /\bg\.draw\s*\(/.test(code);
 const OPS = {
   lang: () => ({ value: lang }),
   time: (ms) => (Number.isFinite(ms) ? { value: timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),

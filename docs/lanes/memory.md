@@ -74,8 +74,9 @@ glasses or speech.
 
 ## Where it stands (2026-12-22, late)
 
-`claude/lane-assistant` (with the development branch and lane-talk, as of then) is joined. The full `npm test` passed on
-the joined code: 2020 checks, 0 failed.
+`claude/lane-assistant` at 9b38dc0 is joined. The full `npm test` passed on the joined code: 2796 checks, 0 failed.
+The development branch at 86bd502 is newer and is **not** joined: trying it conflicts in 18 files, most of them between
+other lanes' work (the new look and the assistant). That join was left to lane-joined, as the main chat said.
 
 ### Looked at by helpers who did not build it
 

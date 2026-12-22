@@ -6,10 +6,11 @@
 // The conversation lives in the page on the phone (glasses/practice.js, glasses/decide.js), which
 // sends along what the model needs for its next line: nothing is remembered or written down here.
 // Deciding needs no model at all, so what is said there never leaves this computer.
-import { isChinese, hasSpeech, cleanTranscript } from '../lib.mjs';
+import { isChinese, hasSpeech } from '../lib.mjs';
 import { LANGUAGES } from './cards.mjs';
 import { number } from './basics.mjs';
 import { settingsChanged } from './said.mjs';
+import { heardWords } from './interpreter.mjs';
 
 export const TURNS = 5;
 const MAX_SOUND = 32000 * 31;               // 30 seconds of 16 kHz 16-bit sound, and a little
@@ -262,11 +263,11 @@ export default {
     };
   },
   phone: {
-    /** A recording, as words. */
+    /** A recording, as words. In a talk between two people a thank-you or a goodbye is an answer too. */
     'POST practice-hear': async (ctx, { body }) => {
       if (!Buffer.isBuffer(body)) throw Object.assign(new Error('That was no recording.'), { status: 400 });
       if (body.length > MAX_SOUND) throw Object.assign(new Error('That was longer than 30 seconds.'), { status: 413 });
-      return { heard: hasSpeech(body).speech ? cleanTranscript((await ctx.hear(body, ctx.cfg.languages)).text) : '' };
+      return { heard: hasSpeech(body).speech ? heardWords((await ctx.hear(body, ctx.cfg.languages)).text) : '' };
     },
     /** What the other person says next. talk: [{ them, me }], the last with what was just said. */
     'POST practice-reply': async (ctx, { body }) => {
