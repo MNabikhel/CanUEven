@@ -281,7 +281,9 @@ async function send(route, init, timeoutMs, read, stop = null) {
 // into text, then up to 240 s for Work IQ), so that the computer's own message gets through.
 function call(route, init = {}, timeoutMs = 330000) {
   return send(route, init, timeoutMs, async (r) => {
-    const body = await r.json().catch(() => ({}));
+    // "all is well" with nothing CanUEven would say: another program answers at its address
+    const body = await r.json().catch(() => null);
+    if (!body) throw new Error(CANT_REACH);
     if (body.error) throw new Error(body.error);
     return body;
   });
@@ -294,8 +296,9 @@ const phoneZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().t
 function callAsk(route, init, onEvent, timeoutMs = 330000) {
   return send(`${route}${route.includes('?') ? '&' : '?'}stream=live&zone=${encodeURIComponent(phoneZone())}`, init, timeoutMs, async (r) => {
     if (!(r.headers.get('content-type') || '').includes('ndjson')) {
-      const body = await r.json().catch(() => ({}));
-      if (body.error) throw new Error(body.error);
+      const body = await r.json().catch(() => null);
+      if (body?.error) throw new Error(body.error);
+      if (!body || !['reply', 'heard', 'resend'].some((k) => k in body)) throw new Error(CANT_REACH);
       return body;
     }
     let rest = '', done = null;
@@ -1415,6 +1418,7 @@ async function checkHealth() {
   healthSeen = mine;
   try {
     if (failed) throw failed;
+    if (!now?.llm || !now?.stt) throw new Error(CANT_REACH);        // another program answers at this address
     health = now;
     const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);

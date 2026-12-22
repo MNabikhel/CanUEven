@@ -1,0 +1,43 @@
+// The two pages when things go wrong around them: CanUEven is gone and another program answers at its address, or
+// CanUEven stops answering at all.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { runPage, framesOf } from './page.mjs';
+
+const panel = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8');
+const cut = (from, to) => { const i = panel.indexOf(from), j = panel.indexOf(to, i); assert.ok(i >= 0 && j > i, from); return panel.slice(i, j); };
+const page = (body, type = 'text/html') => async () => new Response(body, { headers: { 'content-type': type } });
+// what another program at the same address can answer with "all is well"
+const OTHERS = [['a web page', '<!doctype html><p>Another program'], ['nothing', ''], ['other data', '{"status":"ok"}', 'application/json']];
+
+test('the computer\'s screens: another program at CanUEven\'s address is not taken for CanUEven', async () => {
+  const run = (fetch) => new Function('fetch', `${cut('async function call(', 'const post = ')}${cut('async function ask(text, onEvent)', 'let busy = false;')}; let look = null; return { call, ask };`)(fetch);
+  for (const [what, body, type] of OTHERS) {
+    const { call, ask } = run(page(body, type));
+    if (type !== 'application/json') await assert.rejects(call('pc'), /CanUEven has stopped\. Double-click the start file/, what);
+    await assert.rejects(ask('hello', () => {}), /CanUEven has stopped\. Double-click the start file/, what);
+  }
+  assert.match(panel, /if \(!health\?\.llm\) health = null;/, 'an answer that is not about CanUEven leaves the screen saying it has stopped');
+});
+
+test('the phone page: another program at CanUEven\'s address is said in plain words, on the glasses too', async () => {
+  for (const [what, body, type = 'text/html'] of OTHERS) {
+    const r = await runPage({
+      whileStarting: true, other: [body, type],
+      steps: async (p) => {
+        const [text, contentType] = p.opts.other;
+        globalThis.fetch = async () => new Response(text, { headers: { 'content-type': contentType } });
+        const st = document.getElementById('st');
+        await p.until('the start', () => st.textContent && st.textContent !== 'Starting...');
+        st.textContent = '';
+        await window.askText('hello');
+        await p.wait(50);
+      },
+    });
+    const all = [...framesOf(r.calls), r.elements.lens.textContent, r.elements.st.textContent, r.elements['c-llm'].textContent].join('\n');
+    assert.doesNotMatch(all, /undefined|Cannot read/, what);
+    assert.match(r.elements.lens.textContent, /^Can't reach the computer\./, what);
+    assert.match(r.elements['c-llm'].textContent, /Can't reach the computer\./, what);
+  }
+});

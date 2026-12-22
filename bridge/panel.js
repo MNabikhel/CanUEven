@@ -21,7 +21,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function call(route, init = {}) {
   let r;
   try { r = await fetch(route, init); } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
-  const body = await r.json().catch(() => ({}));
+  const body = await r.json().catch(() => (r.ok ? null : {}));
+  // "all is well" with nothing CanUEven would say: another program answers at its address
+  if (!body) throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open.");
   if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
   return body;
 }
@@ -330,6 +332,7 @@ $('use-cloud').onclick = async () => {
 
 async function refreshHealth() {
   try { health = await call('health'); } catch { health = null; }
+  if (!health?.llm) health = null;
   askedHealth = true;
   if (!$('try').hidden) showSayings();                          // Work IQ or the language may have changed
   if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) await refreshLm(); else drawStatus();
@@ -453,7 +456,7 @@ function drawCode() {
 $('way').onchange = () => { const way = pc?.targets?.[$('way').value]; chosenWay = way ? wayOf(way) : ''; drawCode(); };
 
 async function refreshPc() {
-  try { pc = await call('pc'); setup = await call('pc/setup'); } catch { return; }
+  try { const now = await call('pc'); if (!now.version) return; pc = now; setup = await call('pc/setup'); } catch { return; }
   $('sim').disabled = !pc.simulator.available;
   if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
   drawWays();
@@ -522,6 +525,7 @@ async function ask(text, onEvent) {
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
     const body = await r.json().catch(() => ({}));
     if (!r.ok || body.error) throw new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`);
+    if (!('reply' in body)) throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open.");
     return body;
   }
   const reader = r.body.getReader(), decoder = new TextDecoder();
