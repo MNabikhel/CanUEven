@@ -332,12 +332,14 @@ test('glasses: questions and answers are not written to the console on the phone
     window.askText('what is the secret plan');
     await page.until('the error', () => !document.getElementById('s').disabled && document.getElementById('st').textContent !== 'Asking the model...');
   };
-  for (const [opts, message] of [
-    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?"],
-    [{ askError: '' }, 'Something went wrong on the computer (500). Try again.'],
+  for (const [opts, message, looks] of [
+    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?", 2],
+    [{ askError: '' }, 'Something went wrong on the computer (500). Try again.', 1],
   ]) {
     const own = await runPage({ ...opts, steps: typed });
     assert.ok(own.logs.some((l) => l[0] === '[app]' && l[1] === `error: ${message}`), `logged: ${own.logs.flat().join('\n')}`);
+    // a computer that cannot be reached is asked how it is, so that the page does not go on saying that all is well
+    assert.equal(own.fetches.filter((f) => f.route === 'health').length, looks, message);
   }
 });
 
@@ -1717,6 +1719,8 @@ test('glasses: only a swipe past the end asks for more; it comes on a new page, 
       await page.wait(650); page.swipeDown(); await page.until('nothing more', () => page.screen().bottom.includes('That is all.')); await page.until('free', idle);
       await page.wait(650); page.swipeDown(); await page.wait(100);`) });
   assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-again')).map((f) => JSON.parse(f.body)), [{ how: 'more', turn: 't1' }, { how: 'more', turn: 't1' }]);
+  // the phone's display goes to where the newest part begins (glasses/phone.js)
+  assert.match(r.elements.lens.textContent.slice(Number(r.elements.lens.attributes['data-from'])), /^It has craters\./);
 });
 
 test('glasses: the menu changes the answer; a change that fails or is stopped leaves the answer as it was', async () => {

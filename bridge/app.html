@@ -93,7 +93,7 @@
   .bad::before { content: "Not ready  "; font-weight: 600; color: var(--stop); }
   :lang(zh) .bad::before { content: "未就绪  "; }
   :lang(zh-Hant) .bad::before { content: "未就緒  "; }
-  .lang { min-height: 48px; min-width: 44px; color: var(--soft); }
+  .lang { min-height: 48px; min-width: 44px; text-align: left; color: var(--soft); }
 
   /* ---- the buttons, always in view. data-show says which of them (glasses/phone.js) ---- */
   #low { flex: none; display: grid; gap: 12px; padding: 12px calc(24px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); background: var(--paper); }

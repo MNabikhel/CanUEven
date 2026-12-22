@@ -114,6 +114,8 @@ test('the page on the phone: a status stands in the display or above the buttons
   for (const [status, display] of [['Ready.', 'Local AI ready.\nTap to talk.'], ['Listening.', 'Listening...\nTap to send.'], ['Answered.', 'Q: x\n\nFour.'], ['The computer did not answer. Try again.', 'The computer did not answer.\nTap to talk.'], ['', 'Four.']]) assert.ok(saidTwice(status, display), status);
   for (const status of ['The microphone is on. Press "Tap to send", or tap the glasses, to send what you said first. Then ask your typed question.', 'The glasses do not answer.']) assert.ok(!saidTwice(status, 'Q: x\n\nFour.'), status);
   assert.ok(saidTwice('The computer did not answer.', '电脑没有\n回答。', () => '电脑没有回答。'), 'also in Chinese');
+  // while the display still shows what stood there before the question, only the line above the buttons says that it is on its way
+  for (const status of ['Sending your question...', 'Asking the model...']) { assert.ok(saidTwice(status, 'Thinking...'), status); assert.ok(!saidTwice(status, 'Local AI ready.', undefined, true), status); }
 });
 
 test('the page on the phone: four sentences first, and none twice', () => {
