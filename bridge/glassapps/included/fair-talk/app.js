@@ -285,7 +285,7 @@ function again() {
 }
 function who() {
   const small = people?.names[0] && !note ? w.sayMore : note || w.say;
-  return { shapes: [{ icon: 'speech', at: [116, 122], size: 130, width: 4 }, ...title(w.who, 224, 62, 340, 36), T(small, 224, 142, 22, { light: 13, room: 338, lines: 3 })], bottom: m ? w.keysKeep : people ? w.keysOther : w.keysWho, words: `${w.who.replace('\n', ' ')}\n${small}` };
+  return { shapes: [{ icon: 'speech', at: [116, 122], size: 130, width: 4 }, { icon: 'people', at: [116, 112], size: 56, width: 3 }, ...title(w.who, 224, 62, 340, 36), T(small, 224, 142, 22, { light: 13, room: 338, lines: 3 })], bottom: m ? w.keysKeep : people ? w.keysOther : w.keysWho, words: `${w.who.replace('\n', ' ')}\n${small}` };
 }
 /** Small people round a table. */
 const crowd = (n) => [{ circle: [440, 106, 38], line: 4, width: 2 }, ...Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI; return { icon: 'person', at: [440 + Math.sin(a) * 78, 106 - Math.cos(a) * 78], size: 40, light: 13 }; })];

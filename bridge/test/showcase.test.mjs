@@ -194,7 +194,8 @@ test('Score follows the rules of each game', () => {
   const tie = tennis(play(`${sixes}0000000`), 0); assert.deepEqual([inBox(tie.past), inBox(tie.sets), tie.serve], [['7-6'], [1, 0], 1]); assert.ok(tennis(play(G.repeat(12)), 0).over);
 });
 test('Score: one swipe that arrives twice counts once, closing loses nothing, undo asks first', async () => {
-  const a = open('score'); await a.start(); await a.tap(); await a.down(); await a.many('up', 3); assert.match(a.text, /WE {2}3 {2}: {2}0 {2}THEY[\s\S]*We serve/);
+  const a = open('score'); await a.start(); await a.tap(); await a.down(); await a.many('up', 3); assert.match(a.text, /US {2}3 {2}: {2}0 {2}THEM[\s\S]*We serve/);
+  const zh = open('score', { lang: 'zh' }); await zh.start(); assert.match(zh.text, /网球或板式网球/, 'padel has one name');
   await a.down(); assert.match(a.text, /3 {2}: {2}0/, 'too soon after the last'); await a.wait(0.1); await a.down(); assert.match(a.text, /3 {2}: {2}1/);
   const b = open('score', { kept: a.kept, at: new Date(a.now + 60000) }); await b.start(); assert.match(b.text, /3 {2}: {2}1/);
   await b.tap(); assert.match(b.text, /Take back the last point \(theirs\)/); await b.up(); assert.match(b.text, /3 {2}: {2}1/); await b.tap(); await b.tap(); assert.match(b.text, /3 {2}: {2}0/);
