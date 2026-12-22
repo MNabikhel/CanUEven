@@ -37,13 +37,15 @@ function asText(chunks) {
 
 export default {
   kind: 'app',
-  create({ now, open, leave, redraw, tell, isOpen, takeOver, get, post, hear, deaf }) {
+  create({ now, open, leave, redraw, tell, isOpen, takeOver, get, post, hear, deaf, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
     let reminders = [], asked = false, under = null;   // under: the app that a reminder has covered
     const w = () => inLanguage(WORDS, it?.lang), name = (s, n) => s.replace('{n}', cut(n, 30));
     const quietly = (route, body) => { Promise.resolve().then(() => post(route, body)).catch(() => {}); };
     /** What is on the display counts from the moment it is there: not from when it came, for another tool may have covered it. */
     function seenNow(run) { const key = `${run.view.id} ${run.view.n}`; if (run.drawn !== key) { run.drawn = key; run.shownAt = now(); } }
+    /** A page that can say when something is really on the display is waited for: pictures take their time. */
+    const seemsSeen = (run) => { if (!confirms) seenNow(run); };
     const session = () => (it?.mode === 'run' ? it : under);
     /** This app is no longer wanted here: the microphone goes off, and the computer closes it. */
     function drop(run) {
@@ -80,13 +82,12 @@ export default {
       }
       if (view.closed) { run.over = true; stopHearing(run, false); if (it === run) { if (isOpen()) leave(); else it = null; } else if (under === run) under = null; return; }
       if (run.view && view.id === run.view.id && view.n < run.view.n) return;     // an older screen that took longer
-      const was = run.view?.lines?.join('\n');
       run.view = view;
       for (const r of view.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r });
       if (it === run && isOpen()) {
         if (view.hear && run.heard !== view.hear) startHearing(run, view.hear);
         else if (!view.hear && run.hearing) stopHearing(run, false);
-        if (was !== view.lines.join('\n')) redraw(); else seenNow(run);
+        redraw();
       }
       look(run);
     }
@@ -162,7 +163,7 @@ export default {
         if (!it) return [''];
         if (it.mode === 'run') {
           if (it.fails >= 2 || (it.fails && !it.view)) return [cut(it.app.name), '', ...wrap((it.lang === 'en' && it.why) || t.gone, LINE_WIDTH, 5), '', t.again];
-          if (it.view) seenNow(it);
+          if (it.view) seemsSeen(it);
           return it.view ? it.view.lines : [cut(it.app.name), '', t.opening];
         }
         if (it.mode === 'list') {
@@ -174,6 +175,8 @@ export default {
         if (it.mode === 'delete') return [it.back ? t.putAway : t.remove, '', cut(it.name), '', ...wrap(it.back ? t.putAwayAll : t.removeAll, LINE_WIDTH, 3), '', it.step === 'ask' ? (it.back ? t.putAwayKeys : t.removeKeys) : t.busy];
         return [cut(it.reminder.name), '', ...wrap(it.reminder.text, LINE_WIDTH, 4), '', t.remindKeys];
       },
+      picture: () => (it?.mode === 'run' && !(it.fails >= 2) ? it.view?.picture ?? null : null),
+      shown() { if (it?.mode === 'run' && it.view) seenNow(it); },
       tap() {
         if (it.mode === 'run') {
           const run = it;

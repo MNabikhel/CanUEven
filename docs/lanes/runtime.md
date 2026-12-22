@@ -90,7 +90,7 @@ glasses run no code from the model" needs "Apps are the exception: see below". B
 
 ## 3. What was tried, with what, and what was not
 
-- **51 checks** in `test/glassapps.test.mjs`, with stand-ins for the model, the connectors and the phone. The
+- **57 checks** in `test/glassapps.test.mjs`, with stand-ins for the model, the connectors and the phone. The
   rest of the checks pass with them. One check of the lane papers ("a paper deleted while the model reads ...")
   fails about once in six runs, also on the development branch without this lane.
 - **The start file for real** (`test/real-start.mjs`) on Linux, with the two new packages.
@@ -99,6 +99,9 @@ glasses run no code from the model" needs "Apps are the exception: see below". B
   to write instead.
 - **A helper read the code** for faults and broken promises. It found 22; what was fixed has a check that failed before.
 - The seven apps of the lane showcase pass the trial run, and that lane's and connect's checks pass, all merged in a copy.
+- **Drawn screens** (`g.draw`) in Even's simulator: a ring that counts down, a curve, swiping between them, listening and
+  coming back, and the glasses' menu over it. That the same screen comes in words when no picture is taken was
+  checked with a stand-in for the glasses. How fast pictures reach real glasses is not known.
 <!-- wearer -->
 
 ### Not tried
@@ -134,6 +137,9 @@ glasses run no code from the model" needs "Apps are the exception: see below". B
 - When a connection is removed, what the apps that were allowed to use it have kept is deleted **whole**, also what did
   not come from there: nobody can tell the two apart. Their reminders and the yes go too.
 - An app may keep connector data. Forbidding it would break ordinary apps; so the question says it.
+- Drawn screens: the lower two pictures are 112 dots high, not 144, so that the line with the touches is ordinary text
+  under them and never covered. After a refused picture the page uses words for a minute, then tries again. "Sample" stands in
+  that line. Every question by CanUEven stays text, and a yes counts only from when the glasses have drawn it.
 - Reminders are kept in memory only: a text on the disk would be one more thing kept without being asked.
 - A name of fewer than eight letters has to be heard exactly, and deleting always does. Two apps with one name are shown to
   choose from.

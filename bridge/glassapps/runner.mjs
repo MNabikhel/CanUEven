@@ -12,9 +12,10 @@
 //   - Without a sign of the page an app stands still, and after two minutes it is closed.
 import crypto from 'node:crypto';
 import { openBox, LIMITS } from './box.mjs';
-import { layout, linesOf, pagesOf, oneLine, exact } from './screen.mjs';
+import { layout, under, linesOf, pagesOf, oneLine, exact } from './screen.mjs';
 import { LINES, LINE_WIDTH } from '../glasses/text.js';
 
+const DRAW_GAP_MS = 1000;                  // between two pictures: they take longer to reach the glasses
 const GAP_MS = 450;                        // between two screens the wearer did not ask for by a touch
 const LOOK_MS = 20000;                     // a question for the newest screen is answered at the latest after this
 const AWAY_MS = 3000, GONE_MS = 2 * 60000; // no sign of the page: the app stands still; it is closed
@@ -75,6 +76,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   // ---- the display --------------------------------------------------------------------------------------
   function compose(s) {
     const w = s.words, name = s.about.name, d = s.dialogs[0];
+    s.picture = null;
     if (d) {
       if (d.kind === 'yes') {
         const last = d.page === d.pages.length - 1, count = d.pages.length > 1 ? `${d.page + 1}/${d.pages.length}   ` : '';
@@ -86,19 +88,27 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (s.problem) return layout({ top: name, body: s.problem.text, bottom: s.problem.soft ? w.on : w.again }, { more: w.more, close: w.close }).lines;
     // it has just been told something and thinks about it: the old screen would say "Tap: speak" again
     if (s.heardLast && s.waits.size) return layout({ top: name, body: w.moment, bottom: null }, { more: w.more, close: w.close }).lines;
+    if (s.screen?.shapes) {
+      const { shapes, words, bottom } = s.screen;
+      Object.assign(s, { page: 0, pages: 1, marked: false });
+      // words that have to be there (while Work IQ is on) stand over the picture, not under what an app may paint
+      const over = s.mark ? [{ box: [0, 222, 576, 34], fill: 0 }, { text: oneLine(s.mark), at: [288, 239], size: 20, align: 'center', light: 10, room: 560 }] : [];
+      s.picture = { shapes: [...shapes, ...over], bottom: under(bottom, w.close, s.sample ? w.sample : ''), words: [...(s.sample && !words.includes(w.sample) ? [w.sample] : []), words, ...(s.mark ? [s.mark] : [])].join('. ') };
+      return layout({ top: null, body: words || name, bottom }, { name, close: w.close, more: w.more, mark: s.mark, tag: s.sample ? w.sample : '' }).lines;
+    }
     const l = layout(s.screen ?? { top: null, body: s.started ? w.nothing : w.opening, bottom: null }, { page: s.page, follow: s.has.includes('up') && s.has.includes('down'), name, close: w.close, more: w.more, mark: s.mark, tag: s.sample ? w.sample : '' });
     s.page = l.page; s.pages = l.pages; s.marked = l.marked;
     return l.lines;
   }
   function draw(s) {
     if (s.closed) return;
-    const lines = compose(s), hear = s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '', key = JSON.stringify([lines, hear, s.dialogs[0]?.id ?? '']);
+    const lines = compose(s), hear = s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '', key = JSON.stringify([lines, hear, s.dialogs[0]?.id ?? '', s.picture]);
     if (key === s.key) return;
     s.key = key; s.lines = lines; s.n++;
     wake(s);
   }
   const view = (s) => (s.closed ? { id: s.id, closed: true } : {
-    id: s.id, n: s.n, lines: s.lines, asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
+    id: s.id, n: s.n, lines: s.lines, ...(s.picture ? { picture: s.picture } : {}), asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
     reminders: reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at })),
   });
   const sent = (s) => { s.sentAt = now(); return view(s); };
@@ -106,7 +116,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   function wake(s, at_once = false) {
     if (!s.lookers.size || s.bell) return;
     const go = () => { s.bell = null; for (const l of [...s.lookers]) l(); };
-    const wait = s.closed || at_once ? 0 : GAP_MS - (now() - s.sentAt);
+    const wait = s.closed || at_once ? 0 : (s.picture ? DRAW_GAP_MS : GAP_MS) - (now() - s.sentAt);
     if (wait <= 0) go(); else { s.bell = setTimeout(go, wait); s.bell.unref?.(); }
   }
 
@@ -269,7 +279,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   /** What an app shows, for someone who reads Traditional characters: an app may be written in Simplified ones. In turn. */
   function inScript(s, what, then) {
     if (s.lang !== 'zh-Hant') { then(what); return; }
-    const turn = async (v) => (typeof v === 'string' ? s.ctx.script(v) : Array.isArray(v) ? Promise.all(v.map(turn)) : v);
+    const turn = async (v) => (typeof v === 'string' ? s.ctx.script(v) : Array.isArray(v) ? (v.every((x) => typeof x === 'number') ? v : Promise.all(v.map(turn))) : v && typeof v === 'object' ? Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await turn(x)]))) : v);
     s.turning = (s.turning ?? Promise.resolve()).then(async () => then(Object.fromEntries(await Promise.all(Object.entries(what).map(async ([k, v]) => [k, await turn(v)]))))).catch(() => then(what));
   }
 

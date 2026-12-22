@@ -58,6 +58,9 @@ export function pagesOf(lines, room) {
   return pages.length ? pages : [[]];
 }
 
+/** The line with the touches alone, as it stands under a picture. tag: a word that has to be in it, or ''. */
+export const under = (bottom, close, tag = '') => light(cut([tag, keysLine(bottom ?? '') || close].filter(Boolean).join('   '), LINE_WIDTH));
+
 /** One screen: { lines, page, pages }. tag: a word that has to stand at the end of the top line ("Sample"), or ''. mark: a line that has to stand under the body, or ''. */
 export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Double tap: close', more = 'Swipe: more', mark = '', follow = false, tag = '' } = {}) {
   const pages = pagesOf(linesOf(body), LINES - 2 - (mark ? 1 : 0));

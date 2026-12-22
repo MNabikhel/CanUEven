@@ -2,14 +2,15 @@
 // connector, no model, nothing kept. The time goes by at once, so a minute takes no minute. At the
 // end it is opened a second time with what it kept: many an app breaks on its own notes.
 import { openBox } from './box.mjs';
-import { layout, seen } from './screen.mjs';
+import { layout, under, seen } from './screen.mjs';
+import { wordsIn } from './picture.mjs';
 import { checkAbout } from './store.mjs';
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const STEPS = ['tap', 'down', 'up', { wait: 3000 }, 'tap', 'tap'];
 const LONGEST = 30000;                     // of the whole trial, in real time
 
-/** See docs/lanes/runtime.md. -> { ok, error, line, screens: [{ after, lines, page, pages }], calls, log, warnings, kept } */
+/** See docs/lanes/runtime.md. -> { ok, error, line, screens: [{ after, lines, page, pages, shapes?, words?, bottom? }], calls, log, warnings, kept } */
 export async function tryApp(trial) {
   const first = await once(trial);
   if (!first.ok || !Object.keys(first.kept).length || trial.steps?.length === 0) return first;
@@ -17,6 +18,8 @@ export async function tryApp(trial) {
   return again.ok ? first : { ...first, ok: false, line: again.line, error: `When the app is opened again, with what it kept: ${again.error}` };
 }
 const EMPTY = /\[object |\bundefined\b|\bNaN\b|\[Function|Invalid Date/;
+/** A text or icon that stands where the bottom line is, or ''. */
+const lowest = (shapes) => { const s = shapes.find((x) => (x.text || x.icon) && x.at?.[1] > 256); return s ? `"${s.text ?? s.icon}"` : ''; };
 const nameOf = (text) => text.match(/\[object[^\]]*\]?|\bundefined\b|\bNaN\b|\[Function|Invalid Date/)[0];
 async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS, answers = {}, kept = {}, tools = null }) {
   const out = { ok: false, error: '', line: 0, screens: [], calls: [], log: [], warnings: [], kept: { ...kept } };
@@ -50,6 +53,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     code, lang, kept, trial: true,
     on: {
       show(screen) {
+        if (screen.shapes) { drawn(screen); return; }
         newest = screen; page = 0;
         const l = lay(), key = l.lines.join('\n');
         const all = [screen.top, ...screen.body, screen.bottom].map((x) => x ?? '').join('\n');
@@ -73,10 +77,24 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
       ended: (why) => { over = true; wrong(why === 'slow' ? `The app does not come back after "${after}". Is there a loop that does not end?` : 'The app used up its memory, or broke the engine it runs in.'); },
     },
   });
+  /** A picture: { after, shapes, words, bottom, lines }, lines being what the glasses show when they take no pictures. */
+  function drawn(screen) {
+    newest = screen; page = 0; pages = 1; marked = false;
+    const all = [screen.words, screen.bottom, ...wordsIn(screen.shapes)].map((x) => x ?? '').join('\n'), key = JSON.stringify(screen);
+    for (const o of screen.odd) wrong(`g.draw after "${after}": ${o}`);
+    if (EMPTY.test(all)) wrong(`A picture after "${after}" shows "${nameOf(all)}": a value is missing or is not text.`);
+    if (!screen.shapes.length) wrong(`g.draw after "${after}" has no shapes.`);
+    if (screen.mute) wrong(`g.draw after "${after}" has no words. Give words: the same screen in one or two short lines, for glasses that take no pictures.`);
+    if (screen.bottom && under(screen.bottom, '').endsWith('...')) warn('The bottom line under a picture is too long and is cut.');
+    const low = lowest(screen.shapes); if (low) warn(`${low} is below y 256, where the bottom line stands. It will not be seen.`);
+    if (key !== last) out.screens.push({ after, shapes: screen.shapes, words: screen.words, bottom: under(screen.bottom, 'Double tap: close'), lines: layout({ top: null, body: screen.words, bottom: screen.bottom }, { name: tidy.name }).lines, page: 1, pages: 1 });
+    last = key;
+    if (out.screens.length > 200) out.screens.shift();
+  }
   function lay() { const l = layout(newest, { name: tidy.name, page, follow: has.includes('up') && has.includes('down') }); page = l.page; pages = l.pages; marked = l.marked; return l; }
   /** A swipe turns a page first, as on the glasses. */
   function turns(what) {
-    if (!newest || pages < 2 || marked || (what === 'up' ? page === 0 : page === pages - 1)) return false;
+    if (!newest || newest.shapes || pages < 2 || marked || (what === 'up' ? page === 0 : page === pages - 1)) return false;
     page += what === 'up' ? -1 : 1;
     const l = lay();
     out.screens.push({ after, lines: l.lines, page: l.page + 1, pages: l.pages }); last = l.lines.join('\n');
@@ -90,7 +108,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     if (!ready.has.includes('start')) { wrong('The code never calls app({ start(g) { ... } }).'); return; }
     has = ready.has;
     await box.event('start'); await settle();
-    if (!out.screens.length && !over) wrong('The app shows nothing when it opens: start(g) has to call g.show(...).');
+    if (!out.screens.length && !over) wrong('The app shows nothing when it opens: start(g) has to call g.draw(...) or g.show(...).');
     for (const step of steps) {
       if (over || lates || (out.error && !out.screens.length)) break;
       after = typeof step === 'string' ? step : step.say !== undefined ? 'say' : 'wait';
@@ -99,7 +117,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
       else if (step.wait) await box.wait(Number(step.wait) || 1000);
       await settle();
     }
-    const stands = newest ? [newest.top, ...newest.body].join(' ') : '';
+    const stands = newest?.shapes ? `${newest.words} ${wordsIn(newest.shapes).join(' ')}` : newest ? [newest.top, ...newest.body].join(' ') : '';
     if (!over && !open.size && /\b(?:loading|one moment|please wait|thinking)\b|请稍等|正在加载/i.test(stands)) wrong('The last screen still says that the app is busy, but nothing is under way. Did something fail after it? Write await before every call of an async function: await this.load(g).');
   })();
   let timer;
