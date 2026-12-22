@@ -1,0 +1,173 @@
+// Plain orders: who takes a sentence. An order that CanUEven can carry out must never reach the AI, which would
+// answer "done!" although nothing happened; a question that only sounds like one must stay an ordinary question.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { FEATURES, featureFor } from '../features/index.mjs';
+import { connectorsFor } from '../connectors/index.mjs';
+import { convert } from './make-traditional.mjs';
+import { fakeCalendar } from './fixtures/connect-servers.mjs';
+import { nextTime } from '../features/hours.mjs';
+import { clockAnswer, timerRequest } from '../features/timers.mjs';
+import connect, { askedMoment, calendarRequest } from '../features/connect.mjs';
+import { makeTools } from '../glasses/index.js';
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-orders-'));
+after(() => fs.rmSync(root, { recursive: true, force: true }));
+const dirs = { bare: path.join(root, 'bare'), calendar: path.join(root, 'calendar'), notes: path.join(root, 'notes') };
+for (const d of Object.values(dirs)) fs.mkdirSync(d);
+fs.writeFileSync(path.join(dirs.notes, 'remembered.json'), JSON.stringify({ on: true, items: [] }));
+await connectorsFor(dirs.calendar).addExample();
+
+const APPS = [{ id: 'a1', name: 'Push-Up Counter', included: false }, { id: 'b2', name: 'Next Up', included: true }];
+/** Where it is said. bare: nothing connected, notes off, nothing on the display. app: an own app is open. making: an app is being
+ *  built and the display shows it; away: it is being built, and something else is on the display. */
+const WHERE = {
+  bare: {}, calendar: { dir: 'calendar' }, notes: { dir: 'notes' }, app: { current: 'a1' },
+  making: { job: true, about: { kind: 'builder', id: 'j1' } }, away: { job: true }, steps: { dir: 'calendar', about: { kind: 'steps', title: 'Pancakes', steps: ['Mix.', 'Cook.'], at: 1 } },
+};
+const makerFor = ({ current = '', job = false }) => ({
+  answering: () => '', current: () => ({ id: current, open: Boolean(current) }), names: () => APPS, look() {}, passed() {},
+  jobs: () => (job ? [{ id: 'j1', name: 'Water', request: 'Water', state: 'building' }] : []), job: () => null, news: () => ({ state: job ? 'building' : 'gone' }),
+});
+async function who(text, where) {
+  const w = WHERE[where], zh = /[\u3400-\u9fff]/u.test(text), folder = dirs[w.dir ?? 'bare'];
+  const got = await featureFor(text, { text, zh, lang: zh ? 'zh' : 'en', typed: true, folder, appsFolder: path.join(root, 'apps'), script: (t) => t, about: w.about ?? null, cfg: { workIq: false }, maker: makerFor(w) });
+  // the steps on the display take every question about them: for the rest of CanUEven that is an ordinary one
+  return !got || got.asked.do === 'ask' ? '' : `${got.feature.name}:${got.asked.kind ? `${got.asked.kind}.` : ''}${got.asked.do}`;
+}
+const TIMER = 'basics:timer.', BUILD = 'builder:build', OFFER = 'builder:offer', CHANGE = 'builder:change', DELETE = 'builder:delete', STOP = 'builder:stop';
+
+const ORDERS = {
+  bare: [
+    // a wish for an app that does not say "make me an app"
+    ['An app that counts my push-ups', BUILD], ['an app to track my water', BUILD], ['make something to track my water', BUILD], ['build me something that reminds me to drink', BUILD], ['create something that lists my books', BUILD],
+    ['一个记录俯卧撑的应用', BUILD], ['做个东西帮我记喝水', BUILD], ['做个东西提醒我喝水', BUILD],
+    // most likely one: asked first
+    ['Build me a habit tracker', OFFER], ['make a water counter', OFFER], ['create a tip calculator', OFFER], ['make me a meal planner', OFFER], ['build a badminton scoreboard', OFFER], ['Can you make me a mood logger?', OFFER], ['build me a dinner picker', OFFER],
+    ['做一个喝水记录器', OFFER], ['做个计数器', OFFER], ['弄一个小费计算器', OFFER], ['做一个羽毛球记分板', OFFER], ['做一个工作看板', OFFER],
+    ['Delete this app', 'builder:which'], ['删掉这个应用', 'builder:which'],
+    // reminders, for a time of day
+    ['Remind me at 3 pm to call home', `${TIMER}clock`], ['Remind me at three to call home', `${TIMER}clock`], ['remind me at 15:30', `${TIMER}clock`], ['Remind me at free to call home.', `${TIMER}clock`], ['Remind me of the 11pm to call home.', `${TIMER}clock`], ['Remind me at noon to eat', `${TIMER}clock`], ['remind me to call Ann at half past five', `${TIMER}clock`],
+    ['下午三点提醒我打电话回家', `${TIMER}clock`], ['三点提醒我打电话回家', `${TIMER}clock`], ['提醒我三点半开会', `${TIMER}clock`],
+    ['remind me tomorrow to call Sam', `${TIMER}far`], ['Remind me on Friday to pay the rent', `${TIMER}far`], ['明天提醒我给妈妈打电话', `${TIMER}far`],
+    ['Wake me at 7', `${TIMER}wake`], ['wake me up at half past six', `${TIMER}wake`], ['Tomorrow at 7 wake me', `${TIMER}wake`], ['七点叫我起床', `${TIMER}wake`], ['叫醒我', `${TIMER}wake`], ['Set an alarm for 7 am', `${TIMER}alarm`],
+    ['Remind me to call home', `${TIMER}when`], ['remind me', `${TIMER}when`], ['Remind me when I get home to feed the cat', `${TIMER}when`], ['提醒我打电话', `${TIMER}when`], ['remind me in ten minutes to stir', `${TIMER}start`],
+    // notes, while they are switched off
+    ['Take a note, buy ink', 'kept:keep'], ['make a note: buy ink', 'kept:keep'], ['New note: buy ink', 'kept:keep'], ['note that the key is with Ann', 'kept:keep'], ['take a note', 'kept:empty'], ['记一下，买墨水', 'kept:keep'], ['记一下', 'kept:empty'],
+    ['remind me that the bins go out on Tuesday', 'kept:keep'],
+    // the calendar, while none is connected
+    ['am I free at 3', 'connect:none'], ['What is my day like', 'connect:none'], ['我三点有空吗', 'connect:none'], ['Connect my calendar', 'connect:link'], ['connect Todoist', 'connect:link'], ['连接我的日历', 'connect:link'],
+    ['stop building the app', 'builder:idle'],
+  ],
+  calendar: [
+    ['What is my day like', 'connect:day'], ['what is on today', 'connect:day'], ['show my day', 'connect:day'], ['今天忙吗', 'connect:day'], ['what is next', 'connect:next'], ["What's next?", 'connect:next'], ['接下来有什么', 'connect:next'],
+    ['am I free at 3', 'connect:free'], ['Am I free tomorrow at half past two?', 'connect:free'], ['am I busy now', 'connect:free'], ['我三点有空吗', 'connect:free'], ['明天下午三点有空吗', 'connect:free'], ['link my calendar', 'connect:link'],
+  ],
+  notes: [['New note: buy ink', 'kept:keep'], ['Take a note', 'kept:empty'], ['make a note, buy ink', 'kept:keep'], ['记一下，买墨水', 'kept:keep']],
+  app: [
+    ['Delete this app', DELETE], ['remove this app', DELETE], ['get rid of this app', DELETE], ['uninstall the app', DELETE], ['delete it', DELETE], ['删掉这个应用', DELETE], ['删除这个应用', DELETE], ['把它删掉', DELETE],
+    ['I want it to go up to ten', CHANGE], ["I'd like it to show the date", CHANGE], ['start at 20', CHANGE], ['count down instead', CHANGE], ['reset it every morning', CHANGE], ['bigger numbers', CHANGE], ['fewer lines', CHANGE], ['smaller text', CHANGE],
+    ['我想让它倒着数', CHANGE], ['从20开始', CHANGE], ['改成倒数', CHANGE], ['每天早上清零', CHANGE], ['数字大一点', CHANGE], ['change this: bigger numbers', CHANGE], ['改一下：数字大一点', CHANGE], ['Get rid of the title', CHANGE], ['add a tracker for water', CHANGE],
+  ],
+  steps: [['what is next', 'steps:go']],
+  making: [['stop', STOP], ['never mind', STOP], ['stop it', STOP], ['cancel', STOP], ['停', STOP], ['算了', STOP], ['stop building the app', STOP]],
+  away: [['stop building the app', STOP], ['cancel the app', STOP], ['stop changing the app', STOP], ['停止制作', STOP]],
+};
+const ORDINARY = {
+  bare: [
+    'how do I build a tracker', 'how do I build an app', 'What is a habit tracker?', 'make a list of habit trackers', 'build a calculator into a spreadsheet formula?', 'what app counts push-ups', 'an app that I liked was called Clue', 'make something to eat', 'make something that rhymes with orange', 'build me a bigger vocabulary', 'make a stopwatch',
+    'which tracker is best', '计数器是什么', '怎么做一个记分板', '做个蛋糕', '应用是什么意思',
+    'Get rid of the title', 'how do I delete an app', 'remove red wine from a carpet', 'delete it', 'start at 20', 'bigger numbers', 'I want it to rain', 'count down instead', 'stop', 'never mind', 'how do I stop building muscle', '从20开始', '数字大一点', '删掉它',
+    'remind me why the sky is blue', 'remind me who wrote Hamlet', 'remind me of the plot of Hamlet', 'what does remind me mean', 'who wakes me up at 7', 'What happened at noon', 'at 3 pm what time is it in Paris', '提醒我为什么天是蓝的',
+    'Make notes for my talk', 'write a note to my boss', 'What is a note', '写一封信给老板', 'take notes',
+    'what is next', 'What is next?', 'what is on today', 'what is next in the recipe', 'What is on TV today', 'am I free to go', 'how do calendars connect to phones', 'connect the dots', '今天有什么新闻', '接下来有什么',
+  ],
+  calendar: ['what is next in the recipe', 'what is on TV today', 'What is next for Europe?', 'is Ann free at 3', 'am I free to leave the country', '今天有什么新闻', '他三点有空吗'],
+  notes: ['Make notes for my talk', 'write a note to my boss', 'What is a note'],
+  app: ['why does it start at 20', 'what is bigger than a whale', 'I want to go to Paris', 'turn the lights down in the living room', 'more about whales', 'how do I count down in French', '从上海到北京多远', '客厅的灯亮一点', 'What does delete mean'],
+  steps: ['what is on today', '接下来有什么'],
+  away: ['stop', 'never mind', 'cancel', '停'],
+};
+
+test('every plain order goes to what can carry it out, in English and in both ways of writing Chinese', async () => {
+  const wrong = [];
+  for (const [where, rows] of Object.entries(ORDERS)) for (const [said, want] of rows) for (const text of new Set([said, convert(said)])) {
+    const got = await who(text, where); if (got !== want) wrong.push(`${where}: "${text}" went to ${got || 'the AI'}, not to ${want}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+test('what only sounds like an order stays an ordinary question', async () => {
+  const wrong = [];
+  for (const [where, all] of Object.entries(ORDINARY)) for (const said of all) for (const text of new Set([said, convert(said)])) {
+    const got = await who(text, where); if (got) wrong.push(`${where}: "${text}" went to ${got}`);
+  }
+  assert.deepEqual(wrong, []);
+  for (const [text, want] of [['make a timer for 5 minutes', 'timer.start'], ['make a shopping list', 'list.make'], ['make a quiz about birds', 'quiz.make']]) assert.equal(await who(text, 'bare'), `basics:${want}`, text);
+});
+
+test('no sentence that begins with "remind me" to do something, or "wake me", is left to the AI', async () => {
+  for (const said of ['remind me', 'Remind me later', 'remind me to', 'remind me about the milk', 'Remind me every day to stretch', 'remind me at 25 o clock to run', 'remind me before the meeting to print it', 'Remind me when it is dark to close the window', 'wake me', 'Wake me when we land', 'wake me up please', 'Please remind me to breathe', '提醒我', '提醒我喝水', '到时候提醒我', '叫醒我吧']) {
+    for (const where of ['bare', 'calendar', 'notes', 'app']) assert.match(await who(said, where), /^(?:basics|kept|connect):/, `${where}: ${said}`);
+  }
+});
+
+const at = (iso) => Date.parse(iso);
+test('three o\'clock is the next time the clock shows it, on the clock of the phone', () => {
+  const next = (h, m, half, iso, zone = 'UTC', day = '') => { const got = nextTime({ h, m, half, day }, { zone, now: at(iso) }); return got.at ? new Date(got.at).toISOString().slice(0, 16) : got.passed ? 'passed' : 'far'; };
+  assert.equal(next(3, 0, 'pm', '2026-12-22T12:50:00Z'), '2026-12-22T15:00');
+  assert.equal(next(3, 0, '', '2026-12-22T12:50:00Z'), '2026-12-22T15:00'); assert.equal(next(3, 0, '', '2026-12-22T15:00:20Z'), '2026-12-23T03:00', 'nobody said which three: the next one');
+  assert.equal(next(12, 0, 'exact', '2026-12-22T23:59:00Z'), 'far', '11:59 at night to noon: 12 hours and a minute'); assert.equal(next(12, 0, 'exact', '2026-12-23T00:00:30Z'), '2026-12-23T12:00', 'and a little later it is near enough');
+  assert.equal(next(15, 1, 'exact', '2026-12-22T03:00:00Z'), 'far', '12 hours and one minute'); assert.equal(next(15, 0, 'exact', '2026-12-22T03:00:00Z'), '2026-12-22T15:00', 'just 12 hours');
+  // Berlin goes from 2:00 to 3:00 on 28 March 2027 (01:00 UTC), and from 3:00 back to 2:00 on 31 October
+  assert.equal(next(7, 0, 'am', '2027-03-27T23:30:00Z', 'Europe/Berlin'), '2027-03-28T05:00'); assert.equal(next(7, 0, 'am', '2027-10-30T21:30:00Z', 'Europe/Berlin'), '2027-10-31T06:00');
+  assert.equal(next(3, 0, 'pm', '2026-12-22T17:00:00Z', 'America/New_York'), '2026-12-22T20:00', 'the phone is in New York, wherever the computer stands'); assert.equal(next(3, 0, 'pm', '2026-12-22T05:00:00Z', 'Asia/Shanghai'), '2026-12-22T07:00');
+  assert.equal(next(3, 0, 'pm', '2026-12-22T16:00:00Z', 'UTC', 'today'), 'passed');
+});
+
+const ctxOf = (more = {}) => ({ zh: false, lang: 'en', zone: 'UTC', hour12: true, folder: dirs.bare, script: (t) => t, cfg: { workIq: false }, ...more });
+test('a reminder says when it is, and what cannot be done is said in plain words', () => {
+  const now = at('2026-12-22T12:50:00Z'), say = (text, more) => clockAnswer(timerRequest(text), ctxOf(more), now);
+  const r = say('Remind me at 3 pm to call home'); assert.match(r.reply, /3:00 PM/); assert.deepEqual([r.tool.kind, r.tool.do, r.tool.seconds, r.tool.at, r.tool.label, r.tool.clock], ['timer', 'start', 7800, now + 7800000, 'call home', 900]);
+  assert.match(say('下午三点提醒我打电话回家', { zh: true, lang: 'zh', hour12: false }).reply, /15:00/);
+  assert.match(say('remind me tomorrow to call Sam').reply, /^That is too far ahead for a reminder here: it is lost when CanUEven closes\.$/);
+  assert.match(say('remind me tomorrow to call Sam', { folder: dirs.calendar }).reply, /too far ahead[^]*\nSay: add call Sam to my to-do list\.$/, 'a list that is connected keeps it');
+  assert.match(say('明天提醒我给Sam打电话', { zh: true, lang: 'zh', folder: dirs.calendar }).reply, /时间太远了[^]*待办清单/);
+  assert.match(say('Wake me at 7').reply, /make no sound, so they can't wake you\. Use an alarm on your phone/); assert.match(say('七点叫我起床', { zh: true }).reply, /没有声音，叫不醒你/);
+  for (const text of ['Wake me at 7', 'remind me tomorrow to call Sam']) assert.equal(say(text).tool, undefined, `${text}: nothing starts`);
+});
+
+test('on the glasses a reminder shows its hour, says once when it works, and is up on time', () => {
+  let t = at('2026-12-22T12:50:00Z'); const drawn = [], tools = makeTools({ draw: (s) => drawn.push(s), say() {}, home() {}, now: () => t, voice: () => true });
+  const text = () => { const s = drawn.at(-1); return s.words ? [s.words].flat().join('\n') : [s].flat().join('\n'); };
+  const clock = (ms) => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
+  tools.take({ kind: 'timer', do: 'start', seconds: 7800, at: t + 7800000, clock: clock(t + 7800000), label: 'call home', lang: 'en' });
+  assert.match(text(), /^Call home\n/); assert.match(text(), /in 2 h 10\n/); assert.match(text(), /Works while CanUEven is open on the phone\./);
+  tools.up(); assert.match(text(), /in 2 h 11/, 'a minute more');
+  t += 7860 * 1000; tools.tick(); assert.match(text(), /Call home[^]*Time's up/);
+  tools.tap();
+  tools.take({ kind: 'timer', do: 'start', seconds: 600, at: t + 600000, clock: clock(t + 600000), label: 'stir', lang: 'zh' });
+  assert.match(text(), /还有10分钟/); assert.doesNotMatch(text(), /才会提醒/, 'said once');
+  tools.close();
+  // the computer thinks that summer time still holds: the phone's own clock decides
+  tools.take({ kind: 'timer', do: 'start', seconds: 3600, at: t + 3600000, clock: (clock(t + 3600000) + 60) % 1440, label: 'late', lang: 'en' }); assert.match(text(), /in 2 h/);
+});
+
+test('free at three: during, between, back to back, a whole day, and after the last one', async (t) => {
+  const d = path.join(root, 'free'); fs.mkdirSync(d);
+  const day = new Date(Date.now() + 86400000), on = (more = 0) => { const x = new Date(day.getFullYear(), day.getMonth(), day.getDate() + more); return `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}`; };
+  const timed = [['Team lunch', '1200', '1330'], ['Dentist', '1600', '1645'], ['Review', '1645', '1730']].map(([n, a, b], i) => `BEGIN:VEVENT\nUID:${i}\nDTSTART:${on()}T${a}00\nDTEND:${on()}T${b}00\nSUMMARY:${n}\nEND:VEVENT\n`).join('');
+  const s = await fakeCalendar(() => [200, { 'Content-Type': 'text/calendar' }, `BEGIN:VCALENDAR\nVERSION:2.0\n${timed}BEGIN:VEVENT\nUID:9\nDTSTART;VALUE=DATE:${on()}\nDTEND;VALUE=DATE:${on(1)}\nSUMMARY:Ann's birthday\nEND:VEVENT\nEND:VCALENDAR\n`]);
+  t.after(() => s.close());
+  await connectorsFor(d).addCalendar({ address: s.address });
+  const say = async (text, more = {}) => { const ctx = ctxOf({ folder: d, encrypted: true, zone: '', ...more }); return (await connect.run(await connect.match(text, ctx), ctx)).reply; };
+  assert.match(await say('am I free tomorrow at 3'), /\nYes\. Free until 4:00 PM, then Dentist\.\nAll day: Ann's birthday$/, 'between, and a whole day does not make busy');
+  assert.match(await say('am I free tomorrow at 1'), /\nNo\. Team lunch until 1:30 PM\./, 'during');
+  assert.match(await say('am I free tomorrow at 4 pm'), /No\. Dentist until 4:45 PM, then Review until 5:30 PM\./, 'back to back');
+  assert.match(await say('am I free tomorrow at half past five in the afternoon'), /Yes\. Nothing after that/, 'the last one is just over');
+  assert.match(await say('明天下午三点有空吗', { zh: true, hour12: false }), /有空。到16:00，然后是Dentist。/); assert.match(await say('明天下午一点有空吗', { zh: true, hour12: false }), /没空。Team lunch到13:30。/);
+  const two = new Date(2026, 11, 22, 14).getTime(), hour = (text) => { const x = new Date(askedMoment(calendarRequest(text), two)); return [x.getDate(), x.getHours()]; };
+  assert.deepEqual([hour('am I free at 3'), hour('am I free at 1'), hour('am I free at 9 am'), hour('am I free tonight at 8'), hour('am I free at 8 today')], [[22, 15], [23, 13], [23, 9], [22, 20], [22, 20]], 'the next one that comes, and nobody means three in the night');
+});

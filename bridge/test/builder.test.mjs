@@ -272,6 +272,38 @@ test('the next thing said answers the question; a game that moves is still a pag
   assert.match(seen.at(-1).raw, /badminton/);
   assert.match((await page('ask-text', { text: 'create a ping pong game' })).reply, /on the computer/);
 });
+/** What was asked of a model, without the "Hi" that loads it and the game that an earlier check left to be made. */
+const asked = () => seen.filter((s) => !/"input":"Hi"|You build small web apps/.test(s.raw)).map((s) => s.raw.slice(0, 300));
+test('"build me a habit tracker" is asked first: nothing goes to a model before the tap, and "just answer" sends the sentence on', async () => {
+  const building = () => seen.filter((s) => /smart glasses\. The wearer/.test(s.raw)).length;
+  seen.length = 0; answers = [reply('Habit Tracker'), reply('Never')];
+  const r = await page('ask-text', { text: 'Build me a habit tracker' });
+  assert.match(r.reply, /^Build this as an app\?\na habit tracker$/); assert.deepEqual([r.tool.kind, r.tool.do], ['builder', 'offer']);
+  await new Promise((done) => setTimeout(done, 300)); assert.deepEqual(asked(), [], 'nothing leaves before the tap');
+  const { id } = await page('do/builder-start', { ticket: r.tool.ticket }); assert.ok(id);
+  const news = await until(async () => { const n = await page(`do/builder-news?id=${id}`); assert.notEqual(n.state, 'failed', n.why); return n.state === 'ready' && n; });
+  assert.equal(building(), 1); assert.equal(news.name, 'Habit Tracker');
+  assert.equal((await page('do/builder-start', { ticket: r.tool.ticket })).late, true, 'one tap, one app');
+  // double tap: the AI gets the same sentence, once
+  const no = (await page('ask-text', { text: 'Build me a mood tracker' })).tool; await page('do/builder-ask', { ticket: no.ticket, text: no.ask });
+  const said = await page('ask-text', { text: no.ask }); assert.equal(said.reply, 'An ordinary answer.'); assert.equal(said.tool, undefined);
+  assert.equal((await page('do/builder-start', { ticket: no.ticket })).late, true); assert.equal(building(), 1);
+  assert.equal((await page('ask-text', { text: 'Build me a mood tracker' })).tool.do, 'offer', 'said once more, it is offered once more');
+  assert.match((await page('ask-text', { text: '做一个喝水记录器' })).reply, /^要做成应用吗？\n/);
+});
+test('"delete this app" asks, "stop" ends what is being made, and a reminder never reaches the AI', async () => {
+  const open = await page('ask-text', { text: 'open Habit Tracker' });
+  const gone = await page('ask-text', { text: 'Delete this app' }); assert.deepEqual([gone.tool.kind, gone.tool.do, gone.tool.name], ['app', 'delete', 'Habit Tracker']);
+  await page('do/app-close', { s: open.tool.view.id }); await page('ask-text', { text: 'Why is the sky blue?' });
+  assert.match((await page('ask-text', { text: 'Delete this app' })).reply, /^Which app\? Say its name, like: delete .+\.$/, 'another answer came between: no app is looked at');
+  const asking = async (text) => { answers = ['QUESTION: Which one?']; const { tool } = await page('ask-text', { text }); await until(async () => (await page(`do/builder-news?id=${tool.id}`)).state === 'asking'); return tool.id; };
+  await asking('make me an app that keeps score'); assert.equal((await page('ask-text', { text: 'stop building the app' })).reply, 'Stopped. No app is built.');
+  assert.equal((await page('ask-text', { text: 'stop building the app' })).reply, 'No app is being built right now.');
+  await page('ask-text', { text: 'open Habit Tracker' }); await asking('change Habit Tracker so that it counts by two'); assert.equal((await page('ask-text', { text: 'Stop changing the app' })).reply, 'Stopped. Habit Tracker is as it was.');
+  seen.length = 0;
+  for (const text of ['Remind me at 3 pm to call home', 'remind me tomorrow to call Sam', 'Remind me to call home', 'Wake me at 7', 'wake me up', '下午三点提醒我打电话回家', '七点叫我起床']) { const got = await page('ask-text', { text }); assert.ok(got.reply, `${text}: ${JSON.stringify(got)}`); }
+  assert.deepEqual(asked(), [], 'none of them reached a model');
+});
 for (const [service, model] of [['anthropic', 'claude-opus-5-6'], ['openai', 'gpt-6.3-astra']]) {
   test(`${service} builds when chosen on Apps: descriptions go there, questions stay here, and the cost is shown`, async () => {
     const no = await page('settings', { build: { provider: service, model, apiKey: CLOUD_KEY } }); assert.equal(no.status, 400); assert.match(no.error, /Tick the box/);
