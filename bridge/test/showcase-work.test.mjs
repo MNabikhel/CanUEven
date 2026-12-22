@@ -77,41 +77,47 @@ test('Day Board hears a list, with commas or without', () => {
     ['准备下一个会议的报告', '准备下一个会议的报告'], ['看看还有没有票', '看看还有没有票'], ['和小李开会，要求退款', '和小李开会', '要求退款'],
   ]) assert.deepEqual(plain(split(said)), want, said);
 });
+/** The words of the board, with the lines that were broken for the width put together again. */
+const board = (a) => a.text.replace(/\n(?!Now:|Later:|Not today:|Tap:|\d+ more|\.\.\.)/g, ' ');
 const pilesOf = (a) => (a.kept.own?.cards ?? []).map((c) => `${c.text}:${c.pile}`);
 test('Day Board: what was heard is shown first, and one card can be said again, split or deleted', async () => {
   const a = open('day-board', { says: ['call Mum water the plants, buy silk, hm', 'call Mum next water the plants', 'No, buy milk', '', 'Delete it.', 'post the letter'] });
-  await a.start(); assert.match(a.text, /No cards yet/); await a.tap(); assert.match(a.text, /^3 cards[^]*sort them/); assert.deepEqual(pilesOf(a), ['Call Mum water the plants:', 'Buy silk:', 'Hm:'], 'kept at once');
+  await a.start(); assert.match(a.text, /No cards yet/); await a.tap(); assert.match(a.text, /^3 cards[^]*Tap: my day/); assert.deepEqual(pilesOf(a), ['Call Mum water the plants:', 'Buy silk:', 'Hm:'], 'kept at once');
   await a.down(); assert.match(a.text, /1 \/ 3\nCall Mum water/); await a.tap(); assert.match(a.text, /^4 cards/);
   await a.many('down', 3); await a.tap(); assert.deepEqual(pilesOf(a), ['Call Mum:', 'Water the plants:', 'Buy milk:', 'Hm:']);
   await a.up(); assert.match(a.text, /4 \/ 4\nHm/); await a.tap(); assert.match(a.text, /heard nothing/); assert.equal(pilesOf(a).length, 4); await a.tap(); assert.match(a.text, /^3 cards/);
-  await a.tap(); assert.match(a.text, /Card 1 of 3: Call Mum/);
-  const again = open('day-board', { kept: a.kept, at: new Date(a.now) }); await again.start(); assert.match(again.text, /Card 1 of 3: Call Mum/);
+  assert.match(a.text, /Tap: my day/); await a.tap(); assert.match(board(a), /^Now: Call Mum, Water the plants, Buy milk\nLater: -/);
+  const again = open('day-board', { kept: a.kept, at: new Date(a.now) }); await again.start(); assert.match(board(again), /^Now: Call Mum/);
 });
-test('Day Board: up, down and tap sort; done and undo; a new day brings back what is left', async () => {
-  const a = open('day-board', { at: day(22, 23, 50), says: ['call Mum, buy milk, book the dentist'] });
-  await a.start(); await a.tap(); await a.tap(); await a.up(); await a.down(); await a.tap(); assert.match(a.text, /^Now: Call Mum\nLater: Buy milk\nNot today: Book the dentist/);
-  await a.up(); assert.match(a.text, /Card 3 of 3/); await a.tap(); await a.tap(); assert.match(a.text, /NOW: Call Mum\nThen: Buy milk/);
-  await a.down(); assert.match(a.text, /NOW: Buy milk/); await a.tap(); await a.tap(); assert.match(a.text, /NOW: Call Mum/); assert.deepEqual(pilesOf(a), ['Book the dentist:no', 'Call Mum:later', 'Buy milk:done']);
-  await a.up(); await a.up(); assert.match(a.text, /NOW: Buy milk/, 'the tick is taken back'); await a.tap(); await a.tap(); await a.tap(); await a.tap(); assert.match(a.text, /2 done[^]*1 waiting for another day/);
-  await a.wait(15); assert.match(a.text, /Card 1 of 1: Book the dentist/); assert.equal(a.kept.week['2026-12-22 own'], 2);
-  await a.up(); await a.tap(); await a.tap(); await a.tap(); assert.match(a.text, /1 done/); const b = open('day-board', { kept: a.kept, at: day(23, 9) }); await b.start(); assert.match(b.text, /1 done/);
+test('Day Board: opens sorted; up deals the stack, which up, down and tap sort; done and undo; a new day brings back what is left', async () => {
+  const a = open('day-board', { at: day(22, 23, 50), says: ['call Mum, buy milk, book the dentist, feed the cat'] });
+  await a.start(); await a.tap(); await a.tap(); assert.match(board(a), /^Now: Call Mum, Buy milk, Book the dentist\nLater: Feed the cat\nNot today: -\nTap: start {3}Up: sort {3}Down: add/);
+  await a.up(); assert.match(a.text, /Card 1 of 4: Call Mum/); await a.up(); await a.down(); await a.tap(); assert.match(a.text, /Card 4 of 4: Feed the cat/);
+  const half = open('day-board', { kept: structuredClone(a.kept), at: new Date(a.now) }); await half.start(); assert.match(board(half), /^Now: Call Mum\nLater: Buy milk, Feed the cat\nNot today: Book/, 'closed halfway, the rest stays where it was');
+  await a.tap(); assert.match(a.text, /Up: undo/);
+  await a.up(); assert.match(a.text, /Card 4 of 4/); await a.tap(); await a.tap(); assert.match(a.text, /NOW: Call Mum\nThen: Buy milk/);
+  await a.down(); assert.match(a.text, /NOW: Buy milk/); await a.tap(); await a.tap(); assert.match(a.text, /NOW: Call Mum/); assert.deepEqual(pilesOf(a), ['Book the dentist:no', 'Feed the cat:no', 'Call Mum:later', 'Buy milk:done']);
+  await a.up(); await a.up(); assert.match(a.text, /NOW: Buy milk/, 'the tick is taken back'); await a.tap(); await a.tap(); await a.tap(); await a.tap(); assert.match(a.text, /2 done[^]*2 waiting for another day/);
+  await a.wait(15); assert.match(board(a), /^Now: Book the dentist, Feed the cat\nLater: -\nNot today: -/, '"not today" ends with the day'); assert.equal(a.kept.week['2026-12-22 own'], 2);
+  await a.tap(); await a.tap(); await a.tap(); await a.tap(); await a.tap(); assert.match(a.text, /2 done/); const b = open('day-board', { kept: a.kept, at: day(23, 9) }); await b.start(); assert.match(b.text, /2 done/);
 });
 const TODOS = [{ id: 'a7', text: 'Buy oat milk', due: '2026-12-22', done: false }, { id: 'b8', text: 'Renew the passport', due: '2026-12-20', done: false }, { id: 'c9', text: 'Old thing', due: '', done: true }];
 const listWith = (todos, finish = async (id) => { todos.find((t) => t.id === id).done = true; return {}; }) => async (tool, args) => (tool === 'todos' ? { todos: todos.map((t) => ({ ...t })) } : finish(args.id));
 test('Day Board with a to-do list: ticks off there, and writes none of its words down', async () => {
   const todos = structuredClone(TODOS), a = open('day-board', { use: listWith(todos) });
-  await a.start(); assert.match(a.text, /Card 1 of 2: Renew the passport, was due 20\s+Dec/); await a.down(); assert.match(a.text, /Buy oat milk, due today/); await a.up(); await a.tap(); await a.tap();
+  await a.start(); assert.match(board(a), /^Now: Renew the passport, Buy oat milk\n/); await a.up(); assert.match(a.text, /Card 1 of 2: Renew the passport, was due 20\s+Dec/); await a.down(); assert.match(a.text, /Buy oat milk, due today/); await a.up(); await a.tap(); await a.tap();
   assert.deepEqual(plain(a.used.at(-1)), { connector: 'todos', tool: 'finish_todo', args: { id: 'a7' } }); assert.ok(todos[0].done); assert.doesNotMatch(JSON.stringify(a.kept), /milk|passport|a7|b8/i);
-  const b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); assert.match(b.text, /NOW: Renew the passport/, 'where it lay is known again'); });
+  const b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); assert.match(board(b), /^Now: -\nLater: Renew the passport/, 'where it lay is known again'); await b.tap(); assert.match(b.text, /NOW: Renew the passport/);
+});
 test('Day Board: a no or a list that fails ticks nothing off', async () => {
   for (const [code, says] of [['said-no', /Still here/], ['failed', /Not ticked off/]]) {
-    const a = open('day-board', { use: listWith(structuredClone(TODOS), no(code)) }); await a.start(); await a.up(); await a.up(); await a.tap(); await a.tap(); assert.match(a.text, /NOW: Renew the passport/); assert.match(a.text, says); assert.equal(a.kept.piles.done, 0);
+    const a = open('day-board', { use: listWith(structuredClone(TODOS), no(code)) }); await a.start(); await a.tap(); await a.tap(); assert.match(a.text, /NOW: Renew the passport/); assert.match(a.text, says); assert.equal(a.kept.piles.done, 0);
   }
   const b = open('day-board', { use: no('failed') }); await b.start(); assert.match(b.text, /did not answer/); await b.down(); assert.match(b.text, /No cards yet/);
 });
 test('Day Board: cards said here are not lost when a list is connected later', async () => {
-  const a = open('day-board', { says: ['feed the cat'] }); await a.start(); await a.tap(); await a.tap(); await a.up();
-  const todos = structuredClone(TODOS), b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); assert.match(b.text, /Card 2 of 3: Renew the passport/); await b.tap(); await b.tap();
+  const a = open('day-board', { says: ['feed the cat'] }); await a.start(); await a.tap(); await a.tap();
+  const todos = structuredClone(TODOS), b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); assert.match(board(b), /^Now: Renew the passport, Buy oat milk, Feed the cat/); await b.up(); await b.tap(); await b.tap(); await b.up();
   assert.match(b.text, /Now: Feed the cat/); await b.tap(); await b.tap(); assert.ok(b.used.every((u) => u.tool === 'todos'), 'the list knows nothing of it'); assert.deepEqual(pilesOf(b), ['Feed the cat:done']);
 });
 test('Day Board: more than twelve say so', async () => {
@@ -119,23 +125,40 @@ test('Day Board: more than twelve say so', async () => {
 });
 
 test('Day Board: one swipe too many on the board wipes nothing, and a card can be added beside a list', async () => {
-  const a = open('day-board', { use: listWith(structuredClone(TODOS)), says: ['feed the cat'] }); await a.start(); await a.down(); await a.down(); const before = a.text; assert.match(before, /Later: Renew the passport, Buy oat milk/);
-  await a.down(); assert.match(a.text, /Swipe: back/); await a.down(); assert.equal(a.text, before); await a.down(); await a.tap(); await a.tap(); assert.match(a.text, /Card 3 of 3: Feed the cat/); await a.up(); assert.match(a.text, /^Now: Feed the cat\nLater: Renew/);
+  const a = open('day-board', { use: listWith(structuredClone(TODOS)), says: ['feed the cat'] }); await a.start(); await a.up(); await a.down(); await a.down(); const before = a.text; assert.match(before, /Later: Renew the passport, Buy oat milk/);
+  await a.down(); assert.match(a.text, /Swipe: back/); await a.down(); assert.equal(a.text, before); await a.down(); await a.tap(); await a.tap(); assert.match(board(a), /^Now: Feed the cat\nLater: Renew/);
 });
 const someday = (n) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, text: `Someday ${i + 1}`, due: '', done: false }));
 test('Day Board: what is due comes before the cut to twelve, and nothing slides in while cards are open', async () => {
   const todos = [...someday(12), { id: 'f', text: 'Fix the lamp', due: '2026-12-30', done: false }, { id: 'r', text: 'Pay the rent', due: '2026-12-22', done: false }, { id: 'o', text: 'Call the bank', due: '2026-12-19', done: false }];
   const again = async (a) => { const b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); return b; };
-  let a = open('day-board', { use: listWith(todos) }); await a.start(); assert.match(a.text, /Card 1 of 12: Call the bank/); assert.match(painted(a), /3 more on your list/); await a.up(); assert.match(a.text, /Pay the rent/); await a.up(); assert.match(a.text, /Fix the lamp/);
-  a = await again(a); assert.match(a.text, /Card 3 of 12: Fix the lamp/, 'closed halfway'); await a.many('up', 10); assert.match(a.text, /3 more on your list/); await a.tap(); await a.tap(); assert.ok(todos.at(-1).done);
-  a = await again(a); assert.match(a.text, /NOW: Pay the rent/, 'no thirteenth card'); assert.doesNotMatch(JSON.stringify(a.kept), /rent|someday/i);
-  todos.push({ id: 'n', text: 'New today', due: '', done: false }); a = await again(a); assert.match(a.text, /Card 12 of 12: New today/, 'written down just now'); await a.down(); await a.tap(); for (let i = 0; i < 24; i += 1) await a.tap();
-  assert.match(a.text, /13 done[^]*3 more on your list/); a = await again(a); assert.match(a.text, /13 done[^]*3 more/, 'the pile of the day stays'); await a.tap(); assert.match(a.text, /Card 1 of 3: Someday/);
+  let a = open('day-board', { use: listWith(todos) }); await a.start(); assert.match(board(a), /^Now: Call the bank, Pay the rent, Fix the lamp\nLater: Someday 1, /); assert.match(painted(a), /3 more on your list/); await a.up(); assert.match(a.text, /Card 1 of 12: Call the bank/); assert.match(painted(a), /3 more on your list/); await a.up(); assert.match(a.text, /Pay the rent/); await a.up(); assert.match(a.text, /Fix the lamp/);
+  a = await again(a); assert.match(board(a), /^Now: Call the bank, Pay the rent, Fix the lamp\nLater: Someday 1, /, 'closed halfway'); await a.tap(); await a.tap(); assert.ok(todos.at(-1).done);
+  a = await again(a); await a.tap(); assert.match(a.text, /NOW: Pay the rent\nThen: Fix the lamp/, 'no thirteenth card'); assert.doesNotMatch(JSON.stringify(a.kept), /rent|someday/i);
+  todos.push({ id: 'n', text: 'New today', due: '', done: false }); a = await again(a); assert.match(board(a), /^Now: Pay the rent, Fix the lamp, New today/, 'written down just now'); await a.tap(); for (let i = 0; i < 24; i += 1) await a.tap();
+  assert.match(a.text, /13 done[^]*3 more on your list/); a = await again(a); assert.match(a.text, /13 done[^]*3 more/, 'the pile of the day stays'); await a.tap(); assert.match(board(a), /^Now: Someday 10, Someday 11, Someday 12/);
+});
+test('Day Board over midnight: what lay in Now and Later stays there, what falls due comes to Now, and only numbers are written down', async () => {
+  const todos = [...someday(8), { id: 'd', text: 'Hand in the form', due: '2026-12-23', done: false }], a = open('day-board', { at: day(22, 9), use: listWith(todos) });
+  await a.start(); assert.match(board(a), /^Now: Hand in the form, Someday 1, Someday 2\nLater: Someday 3/); await a.up(); await a.down(); await a.up(); await a.tap(); await a.up(); await a.many('down', 5); assert.match(board(a), /^Now: Someday 1, Someday 3\nLater: Hand in the form, Someday 4/);
+  assert.doesNotMatch(JSON.stringify(a.kept), /someday|form|s\d"/i); assert.ok(a.kept.piles.at.every(([mark, pile]) => /^[a-z0-9]+-[a-z0-9]+$/.test(mark) && ['now', 'later', 'no'].includes(pile)));
+  todos.push({ id: 'z', text: 'New and late', due: '2026-12-21', done: false }); await a.wait(24 * 60);
+  assert.match(board(a), /^Now: New and late, Hand in the form, Someday 1, Someday 3\nLater: Someday 4/); assert.match(a.text, /Not today: -/); assert.match(a.text, /Up: sort/);
+  todos.push(...Array.from({ length: 5 }, (_, i) => ({ id: `x${i}`, text: `Extra ${i + 1}`, due: '2026-12-24', done: false }))); await a.wait(24 * 60);
+  assert.match(board(a), /^Now: Extra 1, Extra 2, Extra 3, Extra 4, Extra 5, New and late, /, 'twelve, and what is due is among them'); assert.match(painted(a), /3 more on your list/); assert.doesNotMatch(JSON.stringify(a.kept), /someday|extra|late"|form/i);
+});
+test('Day Board: with none, one, six or fourteen to-dos the first task is one tap away', async () => {
+  for (const [n, now, later] of [[1, 1, 0], [6, 3, 3], [14, 3, 9]]) {
+    const a = open('day-board', { use: listWith(someday(n)) }); await a.start(); assert.deepEqual(['now', 'later'].map((p) => a.kept.piles.at.filter((x) => x[1] === p).length), [now, later]); await a.tap(); assert.match(a.text, /^NOW: Someday 1/);
+  }
+  const none = open('day-board', { use: listWith([]) }); await none.start(); assert.match(none.text, /All clear/);
+  const old = open('day-board', { at: day(22, 9), kept: { own: { day: '2026-12-21', cards: [{ id: '1', text: 'Call Mum', pile: '' }, { id: '2', text: 'Buy milk', pile: 'no' }, { id: '3', text: 'Post', pile: 'done' }] } } }); await old.start(); assert.match(board(old), /^Now: Call Mum, Buy milk\nLater: -/, 'what an earlier version kept still loads');
+  const spent = open('day-board', { at: day(22, 9), kept: { own: { day: '2026-12-21', cards: [{ id: '1', text: 'Call Mum', pile: 'done' }, { id: '2', text: 'Buy milk', pile: 'later' }] } } }); await spent.start(); assert.match(board(spent), /^Now: Buy milk/, 'a new day does not begin with nothing');
 });
 test('Day Board: a long task can be read in full on its card, and a long word is broken, not squeezed', async () => {
   const long = "Prepare the quarterly financial report and slides for Friday's board meeting", word = 'Donaudampfschifffahrtsgesellschaft', chinese = '准备下周五董事会要用的季度财务报告和幻灯片，还要请小李核对所有数字';
   for (const [lang, t] of [['en', long], ['en', word], ['zh', chinese]]) {
-    const a = open('day-board', { lang, use: listWith([{ id: '1', text: t, due: '2026-12-22', done: false }, { id: '2', text: `${word} anrufen`, due: '', done: false }]) }), flat = (x) => x.replace(/ /g, ''); await a.start(); assert.ok(flat(painted(a)).includes(flat(t)), painted(a));
+    const a = open('day-board', { lang, use: listWith([{ id: '1', text: t, due: '2026-12-22', done: false }, { id: '2', text: `${word} anrufen`, due: '', done: false }]) }), flat = (x) => x.replace(/ /g, ''); await a.start(); await a.up(); assert.ok(flat(painted(a)).includes(flat(t)), painted(a));
     await a.up(); await a.up(); await a.tap(); assert.ok(flat(painted(a)).includes(flat(t)), painted(a)); assert.match(painted(a), /(Then|接着): Donaudampf\S+…/);
   }
 });

@@ -37,7 +37,7 @@ my apps".
 | **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. |
 | **Work Time** | Counts how long you work on each project today, and shows it as bars. A tap starts and stops. |
 | **My Week** | The next seven days as columns. The busier the day, the higher. A tap shows what is on it. |
-| **Day Board** | Your to-dos as cards. Swipe up for now, down for later, tap for not today. Then you see only the one for now. No list connected? Say your tasks with "next" between them. |
+| **Day Board** | Your to-dos, already sorted: what is late or due today lies under Now, the rest under Later. One tap, and you see only the first one. Swipe up to sort them yourself; what you put under Now or Later stays there the next day. No list connected? Say your tasks with "next" between them. |
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
 | **My Habits** | Up to six small habits. A tap closes today's ring and lights a star. A missed day takes nothing away. |
 | **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
