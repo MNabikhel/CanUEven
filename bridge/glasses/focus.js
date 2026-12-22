@@ -35,6 +35,8 @@ export default {
     const blink = () => { const s = Math.floor((now() - it.since) / 1000); return s < BLINKS && s % 2 ? '\u3000'.repeat(3) : '█'.repeat(3); };
     return {
       empty: () => !it,
+      keeps() { return this.note(); },
+      forget() { it = null; },
       take(tool) {
         if (tool.do === 'start') { it = { lang: tool.lang, work: tool.work, rest: tool.rest, round: 1 }; begin('work', it.work); return open(); }
         if (!it) return tell(inLanguage(WORDS, tool.lang).none);

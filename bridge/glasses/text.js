@@ -32,5 +32,8 @@ export function clock(seconds) {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
 }
 
+/** What a tool's tap answers when the tap belongs to the page (index.js). */
+export const PASS = 'pass';
+
 /** The words of a tool in the language of the question; English when it has none in that one. */
 export const inLanguage = (words, lang) => words[lang] ?? words.en;

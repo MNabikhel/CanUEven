@@ -6,6 +6,7 @@
 // page then fetches the others while the model goes on ("do/steps-more"). A question asked while
 // a step is on the display comes with that step (ctx.about) and is answered about it; that part,
 // aboutStep, is the last feature in features/index.mjs, so that "set a timer" still sets a timer.
+import { touchRequest } from './touch.mjs';
 import { randomUUID } from 'node:crypto';
 import { isChinese, tidyForGlasses } from '../lib.mjs';
 import { lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
@@ -259,8 +260,11 @@ const onGlasses = (zh) => (zh ? '（在眼镜上打开）' : '(Opens on the glas
 
 export default {
   name: 'steps',
-  // examples for a list of what can be said
-  says: [{ en: 'Walk me through changing a tyre.', zh: '一步一步教我换轮胎。', command: true }, { en: 'Start a focus session.', zh: '开始专注。', command: true }, { en: 'Start a breathing exercise.', zh: '开始呼吸练习。', command: true }],
+  says: [
+    { en: 'Walk me through changing a tyre', zh: '一步一步教我换轮胎', command: true, about: { en: 'One step at a time. Swipe to move, tap to ask about a step.', zh: '一次一步。滑动前后移动，点一下就这一步提问。' } },
+    { en: 'Start a focus session', zh: '开始专注', command: true, about: { en: '25 minutes of work, 5 of rest, and again.', zh: '专注 25 分钟，休息 5 分钟，然后重复。' } },
+    { en: 'Start a breathing exercise', zh: '开始呼吸练习', command: true, about: { en: 'Breathe with a hill that rises and sinks, for about two minutes.', zh: '跟着起伏的小山呼吸，大约两分钟。' } },
+  ],
   match(text, ctx) {
     const asked = stepsRequest(text);
     return asked?.do === 'make' && asWork(text, ctx) ? null : asked;
@@ -276,6 +280,8 @@ export default {
     const tool = { kind: 'steps', do: 'start', title: asked.topic, urgent: asked.urgent, need: job.need, steps: job.steps, mark: ctx.mark, ...(job.done ? { broken: job.broken } : { id: job.id }) };
     return { reply: `${stepsText(asked.topic, job.need, job.steps, ctx.zh)}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool };
   },
+  /** The conversation is forgotten: so are the steps that are still being written (asked: 0 stops the model). */
+  forget() { for (const job of jobs.values()) job.asked = 0; jobs.clear(); },
   phone: {
     'GET steps-more': (ctx, { query }) => {
       const job = jobs.get(query.get('id'));
@@ -298,7 +304,7 @@ export function duringSteps(text) {
   if (/^(?:(?:go )?back|(?:the )?previous(?: one)?|go back one|后退|返回|上一个)$/u.test(s)) return { do: 'go', by: -1 };
   if (/^(?:repeat(?: that| this| it| the step)?|(?:say|show)(?: that| it)? again|again|再说一遍|重复|再来一遍)$/u.test(s)) return { do: 'show' };
   if (/^(?:start (?:over|again)|(?:go )?(?:back )?to the (?:start|beginning)|from the (?:start|beginning)|从头(?:再)?(?:来|开始)|重新开始)$/u.test(s)) return { do: 'go', to: 1 };
-  const order = s.match(/^(?:go (?:back )?to |show me )?(?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last) (?:step|one)$/);
+  const order = s.match(/^(?:go (?:back )?to |show (?:me )?|repeat )?(?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last) (?:step|one)$/);
   if (order) return { do: 'go', to: ORDER[order[1]] };
   if (/^最后一步$/u.test(s)) return { do: 'go', to: 'last' };
   if (/^(?:what (?:do|will) i need(?: again)?|what (?:are )?the ingredients(?: again)?|(?:show me |show )?(?:the )?(?:ingredients|tools|things i need)|(?:我)?需要(?:什么|哪些)(?:材料|东西|工具)?|材料|工具)$/u.test(s)) return { do: 'go', to: 0 };
@@ -314,6 +320,8 @@ const line = (s, most) => String(s ?? '').replace(/\s+/g, ' ').slice(0, most);
 
 export const aboutStep = {
   name: 'steps',
+  /** "Start over" is a new conversation, and "the first step" the tour, only when no step is on the display. */
+  claims: (text, ctx) => ctx.about?.kind === 'steps' && (duringSteps(text).do !== 'ask' || !touchRequest(text, true)),
   match(text, ctx) {
     const about = ctx.about;
     if (about?.kind !== 'steps' || !Array.isArray(about.steps)) return null;

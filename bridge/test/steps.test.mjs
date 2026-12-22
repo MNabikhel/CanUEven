@@ -13,7 +13,7 @@ import { cleanEnv } from './helpers.mjs';
 import { stepsRequest, duringSteps, readSteps, timeIn, aboutStep, STEPS_RULES } from '../features/steps.mjs';
 import { lengthOfTime } from '../features/said.mjs';
 import { timerRequest } from '../features/timers.mjs';
-import { featureFor } from '../features/index.mjs';
+import { FEATURES, featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits, hill, forTypewriter } from '../glasses/blocks.js';
 import { clock, LINES, LINE_WIDTH } from '../glasses/text.js';
@@ -324,6 +324,27 @@ test('steps that were cut off are never called the last ones', () => {
   g.tools.take({ ...PANCAKES, need: [], mark: '(not from Work IQ)', steps: [{ text, seconds: 60 }, { text: 'x', seconds: 0 }] }); assert.match(g.screen.replace(/\n/g, ' '), /tray is very hot\.[\s\S]*not from Work IQ/);
 });
 
+// ---- with the other tools ---------------------------------------------------------------------
+test('"forget everything" lets go of the steps, the timers and the focus session, and says what they were', () => {
+  const g = setUp();
+  g.tools.take(PANCAKES); g.tools.take(timer(300, 'tea')); g.tools.take(timer(600, 'pasta')); g.tools.take(focus(25, 5));
+  g.tools.take({ kind: 'touch', do: 'forget', lines: ['Gone.'], lang: 'en' });
+  let all = '', was; do { was = g.screen; all += `${was} `; g.tools.down(); } while (g.screen !== was);
+  for (const what of ['2 timers: 5:00 (tea), 10:00 (pasta)', 'Pancakes (3)', 'Focus']) assert.ok(all.replace(/\s+/g, ' ').includes(what), `${what} in ${all}`);
+  assert.equal(g.tools.note, ''); assert.equal(g.tools.about, null); g.tools.close(); assert.equal(g.tools.tap(), false, 'no step comes back');
+  g.pass(700); assert.equal(g.tools.open, '', 'nothing rings');
+});
+
+test('on a step, "start over" and "the first step" are about the steps, not the conversation or the tour', async () => {
+  const about = { kind: 'steps', title: 'Pancakes', need: [], steps: ['Mix.', 'Cook it.'], at: 2 };
+  const goes = async (text, on) => { const f = await featureFor(text, { text, cfg: {}, about: on, features: FEATURES, talk: () => [] }); return [f?.feature.name, f?.asked.do, f?.asked.to]; };
+  for (const text of ['Start over.', 'the first step', 'Show the first step', 'Repeat the first step', '重新开始']) {
+    assert.deepEqual(await goes(text, about), ['steps', 'go', 1], text); assert.equal((await goes(text, null))[0], 'touch', text);
+  }
+  assert.deepEqual(await goes('How does it work?', about), ['steps', 'ask', undefined]);
+  for (const text of ['help', 'forget everything']) assert.equal((await goes(text, about))[0], 'touch', text);
+});
+
 // ---- what a wearer ran into --------------------------------------------------------------------
 test('a timer looked at from the steps: a tap goes back and does not stop it', () => {
   const g = setUp();
@@ -404,7 +425,7 @@ test('a question about a step goes to the model with that step, and nothing of i
   const sent = lm.requests.at(-1).messages;
   assert.match(sent[0].content, /The task: Pancakes[\s\S]*2\. Cook it\. {3}<- they are on this step/); assert.deepEqual(sent.slice(1, 3).map((m) => m.content), ['why', 'because']);
   assert.deepEqual((await ask('next', about)).tool, { kind: 'steps', do: 'go', by: 1, lang: 'en' });
-  await ask('what is two plus two'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /Pancakes|pan be/);
+  await ask('why is the sky blue'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /Pancakes|pan be/);
   assert.doesNotMatch(log, /Pancakes|pan be|Cook it/); assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), []);
   // a header that is not ours is an ordinary question
   const odd = await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tools': 'nonsense' }, body: '{"text":"hello"}' });

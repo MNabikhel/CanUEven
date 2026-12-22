@@ -156,6 +156,8 @@ export default {
       about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), steps: it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),
       note: () => (it && now() - it.used < NOTE_FOR ? cut(fill(w().note, { n: cut(it.title, 18), k: Math.max(1, it.at) }), LINE_WIDTH + 4) : ''),
       swipes: () => Boolean(it),
+      keeps: () => (it ? `${it.title} (${it.steps.length})` : ''),
+      forget() { it = null; },
       tick() { more(); },
     };
   },

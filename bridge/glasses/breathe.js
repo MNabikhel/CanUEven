@@ -52,6 +52,7 @@ export default {
       /** Back after a timer had the display: the pictures go on. */
       tick() { if (isOpen() && !frames && !it.pausedAt && !where().done) run(); },
       close: stop,
+      forget() { stop(); it = null; },
       away: stop,
     };
   },

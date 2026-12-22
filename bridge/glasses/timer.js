@@ -177,6 +177,13 @@ export default {
       },
       close() { const up = ringing(); if (up) remove(up); else if (view.one && at()?.pausedAt && !waiting()) remove(at()); },
       away() { const up = ringing(); if (up) remove(up); },
+      holds: () => Boolean(ringing()),
+      keeps() {
+        if (!timers.length) return '';
+        const each = sorted().map((t) => `${clock(Math.max(0, left(t)))}${t.label ? ` (${t.label})` : ''}`).join(', ');
+        return `${timers.length === 1 ? w().timer : `${fill(w().timers, { n: timers.length })}:`} ${each}`;
+      },
+      forget() { timers = []; },
       note() {
         const t = w(), all = sorted().filter((each) => !each.rang), next = all.find((each) => !each.pausedAt) ?? all[0];
         if (!next) return '';
