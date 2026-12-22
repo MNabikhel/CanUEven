@@ -32,10 +32,10 @@ const alive = (pid) => { try { return Boolean(process.kill(pid, 0)); } catch (e)
 
 // ---- what went wrong -------------------------------------------------------------------------
 const FULL = ['The disk is full.', `Free about 1 GB, then ${again}.`];
-const OFFLINE = ['This computer could not find the internet.', `Connect to Wi-Fi, then ${again}.`];
+const OFFLINE = ['This computer could not find the internet.', `Connect to Wi-Fi, then ${again}. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT.`];
 const NOT_REACHED = ['registry.npmjs.org, where the app parts come from, could not be reached, or the download was cut off.', 'Try again. On a company computer, ask IT whether registry.npmjs.org is allowed.'];
 const REFUSED = ['The download was refused.', 'On a company computer, ask IT whether registry.npmjs.org is allowed.'];
-const NOT_SAVED = ['CanUEven may not save in this folder.', 'Move the CanUEven folder to Documents, then start it there.'];
+const NOT_SAVED = ['CanUEven may not save in this folder.', `Move the CanUEven folder into your own user folder, then start it there.`];
 const HELD = ['Another program is holding a file.', 'Wait a minute, then start again.'];
 const CHECKED = ['A security check on this network stands in between, so the download was not used.', 'On a company computer, ask IT whether registry.npmjs.org is allowed.'];
 const REASONS = {
@@ -112,6 +112,50 @@ async function myTurn(local, say) {
   return () => { clearInterval(touch); if (read(file) === mine) fs.rmSync(file, { force: true }); };
 }
 
+// ---- using again what is here ------------------------------------------------------------------
+/** The folder of the part a file belongs to: "a", "@s/b" or "a/node_modules/c". */
+const partOf = (file) => file.match(/^(?:(?:@[^/]+\/)?[^/]+\/node_modules\/)*(?:@[^/]+\/)?[^/]+/)[0];
+/** Some bytes from the start of the file, all of them zero: what a power cut can leave behind,
+ *  with the right size. */
+function blank(file) {
+  const head = Buffer.alloc(64), handle = fs.openSync(file, 'r');
+  try { const n = fs.readSync(handle, head, 0, head.length, 0); return n > 0 && head.subarray(0, n).every((b) => b === 0); } finally { fs.closeSync(handle); }
+}
+/** Puts the whole parts of "from" into "to", so that npm only fetches the others. A file is not
+ *  copied: it gets a second name (a hard link), which takes no time and no room. A part with a
+ *  file that differs from the list of the last start (.local/parts.json) is left out, and without
+ *  such a list nothing is used. Answers how many bytes did not have to be fetched; when anything
+ *  goes wrong, "to" is removed and it answers 0. */
+export function useAgain(from, to, listFile) {
+  try {
+    const list = JSON.parse(read(listFile));
+    if (list.lock !== crypto.createHash('sha256').update(fs.readFileSync(path.join(from, '.package-lock.json'))).digest('hex') || forOtherComputer(from)) return 0;
+    const bad = new Set();
+    for (const [file, size] of Object.entries(list.files)) {
+      const at = path.join(from, file);
+      if (fs.statSync(at, { throwIfNoEntry: false })?.size !== size || blank(at)) bad.add(partOf(file));
+    }
+    let bytes = 0;
+    const walk = (dir) => {
+      fs.mkdirSync(path.join(to, dir), { recursive: true });
+      for (const e of fs.readdirSync(path.join(from, dir), { withFileTypes: true })) {
+        const rel = dir ? `${dir}/${e.name}` : e.name, source = path.join(from, rel);
+        // npm's record and the note are not used again, and the window's part looks after itself (letGo)
+        if (!dir && (e.name === NOTE || e.name === '.package-lock.json' || e.name === 'electron' || e.name.startsWith('@electron'))) continue;
+        if (bad.has(rel) && partOf(rel) === rel) continue;
+        if (e.isDirectory()) walk(rel);
+        else if (e.isSymbolicLink()) fs.symlinkSync(fs.readlinkSync(source), path.join(to, rel));
+        else { fs.linkSync(source, path.join(to, rel)); bytes += list.files[rel] ?? 0; }
+      }
+    };
+    walk('');
+    return bytes;
+  } catch {
+    try { fs.rmSync(to, { recursive: true, force: true }); } catch { /* the folder around it is removed later */ }
+    return 0;
+  }
+}
+
 // ---- npm ---------------------------------------------------------------------------------------
 async function sizeOf(dir) {
   let sum = 0;
@@ -123,8 +167,9 @@ async function sizeOf(dir) {
 }
 
 let npm = null;
-/** Runs npm in that folder. Answers with '' when all went well, else with a code ('?' for none). */
-async function runNpm(place, window) {
+/** Runs npm in that folder. Answers with '' when all went well, else with a code ('?' for none).
+ *  had: bytes that were in the folder before, and so are not counted as fetched. */
+async function runNpm(place, window, had = 0) {
   const args = ['install', '--no-audit', '--no-fund', ...(window ? [] : ['--omit=dev'])];
   const env = { ...process.env };
   // Linux: without 270 MB for graphics cards, which are not used and come from yet another site
@@ -138,7 +183,7 @@ async function runNpm(place, window) {
     // npm's copies of downloads count too, when they are kept in this folder (the start files see to that)
     const cache = /[\\/]\.local[\\/]npm-cache$/.test(env.npm_config_cache ?? '') ? env.npm_config_cache : path.join(place, 'none'), before = await sizeOf(cache);
     while (!ended) {
-      most = Math.max(most, await sizeOf(place) + await sizeOf(cache) - before);
+      most = Math.max(most, await sizeOf(place) - had + await sizeOf(cache) - before);
       if (!ended) process.stdout.write(`\r${LINE}${Math.round(most / 1e6)} MB so far `);
       await Promise.race([sleep(2500), end]);
     }
@@ -217,11 +262,17 @@ export function putBackSetAside(modules) {
 /** One fetch, from an empty folder to parts in their place. Answers like runNpm. */
 async function fetchParts(base, window, meanwhile = () => false) {
   const local = path.join(base, '.local'), modules = path.join(base, 'node_modules'), place = path.join(local, `parts-${process.pid}`), fresh = path.join(place, 'node_modules');
-  try {
+  const prepare = async () => {
     await remove(place);
     makeFolder(place);
     for (const name of ['package.json', 'package-lock.json', '.npmrc']) if (fs.existsSync(path.join(base, name))) fs.copyFileSync(path.join(base, name), path.join(place, name));
-    const failed = await runNpm(place, window);
+  };
+  try {
+    await prepare();
+    const had = whole(modules) ? useAgain(modules, fresh, path.join(local, 'parts.json')) : 0;
+    let failed = await runNpm(place, window, had);
+    // with what was here, npm can stumble where an empty folder works: then once more from nothing
+    if (had && (failed || !whole(fresh))) { await prepare(); failed = await runNpm(place, window); }
     if (failed) return failed;
     if (!whole(fresh)) return '?';
     if (!window) for (const scope of ['@electron', '@electron-internal']) try { fs.rmdirSync(path.join(fresh, scope)); } catch { /* npm leaves these two behind, empty */ }

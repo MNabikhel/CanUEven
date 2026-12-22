@@ -74,3 +74,8 @@ All of these messages went to the chats before the change of hands. Tell the new
 - New collisions (conflicts only, no checks run): repair-keeping with hears (features/glassapps.mjs, glassapps/store.mjs, glasses/app.js,
   last-time/app.js) and with instant-apps (builder/maker.mjs, store.mjs). Keeping goes first; the teams were told.
 - No lane was finished, so nothing is merged. Next look by send_later, every 20 minutes until 2026-12-23 23:00 UTC.
+
+## 22:00 UTC
+
+- In, all checks green (1734 pass): lane-wishes 0c2c568, lane-repair-keeping 5aab1c1, lane-firstday d16899c (5429ca7). Fixed in the join:
+  g.parts and digits after Chinese words; a taken-back yes at Disconnect. Teams and main chat were told what is left.
