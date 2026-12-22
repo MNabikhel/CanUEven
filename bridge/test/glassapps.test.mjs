@@ -948,3 +948,17 @@ test('what an app kept in a file that is damaged counts as kept', () => {
   fs.writeFileSync(path.join(dir, id, 'data.json'), '{"half'); assert.deepEqual(store.kept(id), {}); assert.equal(store.keptSize(id), 6);
   store.forgetKept(id); assert.equal(store.keptSize(id), 0);
 });
+test('a yes written before there was a list of sources still counts when it is taken back', () => {
+  const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");
+  fs.writeFileSync(path.join(dir, id, 'allowed.json'), JSON.stringify({ looked: true, yes: [{ connector: 'calendar', made: 1, tools: ['events'] }] }));
+  store.allow(id, { ...store.allowed(id), yes: [] });
+  assert.deepEqual(store.allowed(id).from, [{ connector: 'calendar', made: 1 }]);
+});
+test('Disconnect takes what an app kept also when the file that says what it may see is damaged', async (t) => {
+  const dir = folder(), store = makeGlassStore(dir); let removed = null;
+  const runner = makeRunner({ store, connectors: () => ({ list: () => [], onRemoved(f) { removed = f; } }) }); t.after(() => runner.end());
+  const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ start(g) {} });");
+  store.keep(id, { k: 'Kranichfeld' }); fs.writeFileSync(path.join(dir, id, 'allowed.json'), '{"loo');
+  await runner.watchSources(); assert.deepEqual(store.kept(id), { k: 'Kranichfeld' }, 'nothing was removed yet');
+  removed({ id: 'calendar', made: 1 }); assert.deepEqual(store.kept(id), {});
+});

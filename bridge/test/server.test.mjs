@@ -1131,3 +1131,9 @@ test('REMOTE_URL: an encrypted address for use away from the Wi-Fi is offered fi
     assert.equal((await request(p3, 'GET', k('health'), { headers: { Host: 'other.tail1234.ts.net' } })).status, 421);
   } finally { b3.kill(); }
 });
+
+test('a file that was half written when CanUEven stopped is gone at the next start', async () => {
+  const half = ['kept/connectors.json.123.new', 'kept/cards/aaaaaaaaaaaa.json.part', 'kept/my-words.txt.new', 'apps/bbbbbbbbbbbb.html.tmp'], all = [...half, 'kept/my-words.txt'];
+  const b = await ownBridge('x', (temp) => { for (const f of all) { const at = path.join(temp, '..', '..', f); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, 'x'); } });
+  try { assert.deepEqual(all.filter((f) => fs.existsSync(path.join(b.dir, f))), ['kept/my-words.txt']); } finally { await b.done(); }
+});

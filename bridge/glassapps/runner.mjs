@@ -274,11 +274,13 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   /** Whether something in this app may come from the made-up calendar: it can have kept it. */
   const samples = (app) => store.allowed(app).yes.some((y) => y.kind === 'example');
   /** What an app knows of a connection goes when the connection goes: what it kept, its reminders, the yes. */
-  function sourceGone(isGone) {
+  function sourceGone(isGone, removed) {
     for (const { id: app } of store.list()) {
       try {
         const a = store.allowed(app), here = (y) => !isGone(y), yes = a.yes.filter(here), from = (a.from ?? []).filter(here);
-        if (yes.length === a.yes.length && from.length === (a.from ?? []).length) continue;
+        // a damaged file does not say what the app looked at: a connection it asks for that is removed now counts
+        const unsure = a.damaged && removed && (store.get(app).uses ?? []).some((u) => ['calendar', 'todos', removed].includes(u.connector));
+        if (!unsure && yes.length === a.yes.length && from.length === (a.from ?? []).length) continue;
         dropApp(app); store.forgetKept(app); store.allow(app, { ...a, yes, from });
       } catch (e) { log(`what an app kept of a connection could not be cleared: ${e.message}`); }                  // the yes stays written, so the next start tries again
     }
@@ -539,7 +541,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     async watchSources() {
       const all = await connectors();
       if (!all) return;
-      all.onRemoved?.(({ id, made }) => sourceGone((y) => y.connector === id && y.made === made));
+      all.onRemoved?.(({ id, made }) => sourceGone((y) => y.connector === id && y.made === made, id));
       const there = all.list();
       sourceGone((y) => !there.some((c) => c.id === y.connector && c.made === y.made));
     },

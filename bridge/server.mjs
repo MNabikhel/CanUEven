@@ -1083,6 +1083,17 @@ function removeLeftRecordings() {
   }
 }
 
+/** A file half written when CanUEven was stopped can hold a key or a person's words, and no "delete" knows it. */
+function removeLeftHalves(dir) {
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    const at = path.join(dir, e.name);
+    if (e.isDirectory()) removeLeftHalves(at);
+    else if (/\.(?:json|txt|html)(?:\.\d+)?\.(?:new|tmp|part)$/.test(e.name)) try { fs.rmSync(at, { force: true }); } catch { /* in use: next time */ }
+  }
+}
+
 // ---- status -------------------------------------------------------------------------
 /** Which connected services get words from a question (names only), and may a cloud model be told what the services answer?
  *  While Work IQ is on, no question is looked up at a service (features/connect.mjs). */
@@ -1793,6 +1804,7 @@ export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
     saveNewKey();
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
+    removeLeftHalves(paths.kept); removeLeftHalves(paths.apps);
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();
