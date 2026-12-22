@@ -206,7 +206,59 @@ function swipe(g, by) {
   draw(g);
 }
 
+// ---- a sentence while the app is not open: which habit is it? "I did my reading" is "Read ten pages", "I read a letter" is not
+const FORMS = { drank: 'drink', drunk: 'drink', ran: 'run', went: 'go', gone: 'go', wrote: 'write', written: 'write', swam: 'swim', slept: 'sleep', ate: 'eat', eaten: 'eat', took: 'take', taken: 'take', did: 'do', done: 'do', made: 'make', sang: 'sing', rode: 'ride', woke: 'wake', got: 'get', kept: 'keep', practise: 'practice', practised: 'practice', practising: 'practice', bed: 'bed', morning: 'morning', evening: 'evening' };
+const NUMBERS = 'one two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty sixty ninety hundred'.split(' '), VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 20, 30, 40, 50, 60, 90, 100];
+const stem = (x) => (FORMS[x] ?? x).replace(/(?<=[a-z]{3})ied$|(?<=[a-z]{2})ies$/, 'y').replace(/(?<=[a-z]*[aeiouy][a-z]*[a-z])(?:ing|ed)$/, '').replace(/(?<=[aeiou])([bdgmnprt])\1$/, '$1').replace(/(?<=[a-z]{2}[^s])s$/, '').replace(/(?<=[a-z]{3})(?:e|ion)$/, '');
+const words = (s) => s.split(' ').map(stem), EMPTY = new Set(words("i i've have we we've do finish complete go just already my our the a an of for with to on at in some today tonight this now again yet it up")), SOFT = new Set(words('minute min hour km kilometer kilometre mile page glass cup time lap step morning evening afternoon night daily every each day'));
+const AMOUNT = /([零一二两兩三四五六七八九十百半\d]+)(?:个|個)?(?:页|頁|杯|分钟|分鐘|小时|小時|公里|千米|步|次|遍|篇|首|组|組|个|個|章|段|句)/g;
+/** The traditional characters of everyday habits as simplified ones: a habit kept in one way of writing is found in the other. */
+const SIMPLE = Object.fromEntries('讀读書书頁页寫写學学運运動动鍛锻鍊炼練练習习聽听樂乐單单詞词記记電电話话給给歡欢鐘钟氣气體体掃扫藥药飯饭騎骑車车間间過过彈弹語语詩诗報报紙纸畫画澆浇護护膚肤麵面湯汤蘋苹開开關关時时'.match(/../g).map((p) => [p[0], p[1]]));
+/** What a habit or a sentence is about: { is: its words, soft: how much and when, many: the numbers in it }. */
+function gist(text) {
+  if (/[\u4e00-\u9fff]/.test(text)) {
+    const s = text.replace(/[\u4e00-\u9fff]/g, (c) => SIMPLE[c] ?? c).replace(/做完|完成|今天的?|每天|每日|刚才|剛才|刚刚|剛剛|[刚剛我]|已经|已經|早上|晚上|上午|下午/g, '').replace(/(?:[吗嗎]|[没沒]有?)$/, '').replace(/[了过過完的\s]/g, '');
+    return { is: [s.replace(AMOUNT, '').replace(/(.)\1/g, '$1').replace(/^[做去]/, '')].filter(Boolean), soft: [], many: [...s.matchAll(AMOUNT)].map((m) => m[1]).join() };
+  }
+  const all = text.toLowerCase().replace(/’/g, "'").replace(/\bwork-?outs?\b/g, 'work out').replace(/[^a-z0-9' ]+/g, ' ').split(' ').filter(Boolean), number = (x) => (/^\d+$/.test(x) ? Number(x) : VALUES[NUMBERS.indexOf(x)]);
+  const rest = all.filter((x) => number(x) === undefined).map(stem).filter((x) => !EMPTY.has(x));
+  return { is: rest.filter((x) => !SOFT.has(x)), soft: rest.filter((x) => SOFT.has(x)), many: all.map(number).filter((x) => x !== undefined).join() };
+}
+/** The one habit that is meant, or -1: none, or more than one it could be. claims: "I did my ...", so a part of its name is enough. */
+function meant(text, claims) {
+  const s = gist(text), hold = (a, b) => a.every((x) => b.includes(x)), chinese = /[\u4e00-\u9fff]/.test(text);
+  const is = habits.map((h) => gist(h.n)), agree = (h) => !h.many || !s.many || h.many === s.many;
+  const whole = (h) => h.is.length > 0 && hold(s.is, h.is) && hold(h.is, s.is), part = (h) => claims && s.is.length > 0 && (chinese ? s.is[0].length > 1 && (h.is[0] ?? '').includes(s.is[0]) : hold(s.is, h.is));
+  // "ten pages" of "Read ten pages": how much is all that was said
+  const amount = (h) => claims && !s.is.length && /\bmy\b/i.test(text) && !chinese && s.soft.length > 0 && Boolean(s.many) && s.many === h.many && hold(s.soft, h.soft);
+  for (const fits of [whole, part, amount]) { const those = is.flatMap((h, i) => (fits(h) && agree(h) ? [i] : [])); if (those.length) return those.length === 1 ? those[0] : -1; }
+  return -1;
+}
+/** Was it today? A ring is only ever closed for today. Gives the sentence without "an hour ago", or '' for another day. */
+function ofToday(text, now) {
+  if (/\b(?:yesterday|last (?:night|week)|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b|昨|前天|明天|上周|上週|[周週][一二三四五六日天]|星期/i.test(text)) return '';
+  const ago = /\s+(\d+|an?|half an|[a-z]+) (minute|hour)s? ago$/i.exec(text), many = ago && (Number(ago[1]) || VALUES[NUMBERS.indexOf(ago[1].toLowerCase())] || 1);
+  if (!ago) return /\bago\b|前$/.test(text) ? '' : text;
+  return dayOf(new Date(now.getTime() - many * (ago[2].toLowerCase() === 'hour' ? 3600000 : 60000))) === today ? text.slice(0, ago.index) : '';
+}
+/** One habit for somebody who has not opened the app: its ring, and in words whether today is done. */
+function atAGlance(g, i) {
+  const h = habits[i], on = did(h), line = lineOf(h), big = title(h.n, on ? w.done : w.open);
+  g.draw({ shapes: [...dust(i + 3, 40), ...ring(h.i, on ? 1 : 0, on ? 8 : 0), big[0], { ...big[1], bold: on, light: on ? 15 : 10 }, ...sky(h, i * 9 + 1), { text: line, at: [RING[0], 242], size: 18, light: 9, align: 'center', room: 270 }], words: inLines(`${h.n}. ${on ? w.done : w.open}. ${line}`) });
+}
+
 app({
+  /** "I did my reading", "did I meditate today", with the app not open. Only a habit that is there; done already: it stays done. */
+  said(g, sentence, found) {
+    w = WORDS[g.lang] ?? WORDS.en; habits = g.load('habits') ?? []; away = g.load('away') ?? []; today = dayOf(g.now());
+    if (!habits.length) return false;
+    if (found.ask && /\bhabits\b|习惯|習慣/i.test(found.say)) { overview(g); return true; }
+    const text = ofToday(sentence, g.now()), i = text ? meant(text, /\b(?:do|did|done|finish|finished|completed)\b|做完|完成/i.test(found.say)) : -1;
+    if (i < 0 || (!found.ask && /[\u4e00-\u9fff]/.test(text) && !/[了过過完]/.test(text))) return false;
+    if (!found.ask && !did(habits[i])) { habits[i].d = [...habits[i].d, today].slice(-400); keep(g); }
+    atAGlance(g, i);
+    return true;
+  },
   start(g) {
     w = WORDS[g.lang] ?? WORDS.en; habits = g.load('habits') ?? []; away = g.load('away') ?? []; closing = false; today = dayOf(g.now()); note = ''; busy = false; idea = 0;
     view = habits.length ? 'pages' : 'hello'; page = openOne() < 0 ? 'sky' : openOne();       // the first one that is still open
