@@ -412,5 +412,7 @@ test('drawing: what is covered, unreadable, below the floor or dazzling is found
   assert.equal(of([{ arc: [288, 128, 120, 0, 40], fill: 15 }]), '');
   assert.equal(of([t('Old', [20, 50]), { area: [0, 0, 300, 0, 300, 100, 0, 100], fill: 0 }, t('New', [20, 50])]), '');
   assert.equal(of([t('Same', [20, 50], { light: 4 }), t('Same', [22, 52])]), '');
+  assert.equal(of([t('Faint', [20, 50], { light: 5 }), { path: [0, 0, 90, 0], line: 3 }]), 'dim');
+  assert.equal(of([t('Faint', [20, 50], { light: 5 }), { group: [{ icon: 'cup', at: [90, 90] }] }]), '');
   assert.match(checkShapes([{ text: '🎉', at: [9, 9] }]).odd.join(), /cannot draw, such as emoji/);
 });
