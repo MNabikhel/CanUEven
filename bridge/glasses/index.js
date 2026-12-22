@@ -108,6 +108,7 @@ const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, car
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
+const SET_BACK = 2000;                     // ms: a smaller step back is the clock being put right
 /** The tools of one page.
  *  draw(text, full, picture, drawn, voice): put this on the display; picture, drawn and voice are the same as shapes, as pictures or as a sign with words, or null. say(text): read it out (a screen reader on the phone).
  *  home(under): nothing is open any more: show the page's own screen, or the text a tool that
@@ -118,6 +119,7 @@ export { makeSheet } from './sheet.js';      // words in large letters over the 
 export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, now = Date.now, kinds = TOOLS, ...more }) {
   let open = '';                           // the kind of the tool on the display, or ''
   let last = '';                           // what was drawn last, so that nothing is drawn twice
+  let ticked = now();                      // the time at the last tick
   let there = '';                          // what the page has said is really on the display (confirms)
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
   let under = '';                          // the tool that gets the display back after a question
@@ -250,7 +252,14 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       }
       return null;
     },
-    /** Called every second. */
-    tick() { for (const t of Object.values(tools)) t.tick?.(); show(); },
+    /** Called every second. A clock that was set back would make every length of time last that much
+     *  longer: what counts one (a timer, a focus session) is moved back with it. Forwards, nothing
+     *  moves: that is also what a phone that slept looks like. */
+    tick() {
+      const time = now(), by = time - ticked;
+      ticked = time;
+      for (const t of Object.values(tools)) { if (by < -SET_BACK) t.stepped?.(by); t.tick?.(); }
+      show();
+    },
   };
 }

@@ -38,6 +38,8 @@ export default {
     const blink = () => { const s = Math.floor((now() - it.since) / 1000); return s < BLINKS && s % 2 ? '\u3000'.repeat(3) : '█'.repeat(3); };
     return {
       empty: () => !it,
+      /** The clock was set back (by is below zero): what was left of the round stays left. */
+      stepped(by) { if (it) { it.end += by; it.since += by; if (it.pausedAt) it.pausedAt += by; } },
       keeps() { return this.note(); },
       forget() { it = null; },
       take(tool) {
@@ -87,8 +89,9 @@ export default {
       tick() {
         if (!it || it.pausedAt || it.phase === 'ready' || left() > 0) return;
         if (other('timer').ringing()) return;                              // it waits for a timer that is up
-        // work ends in rest, rest in waiting for a tap; both show themselves as soon as the display is free
-        takeOver(() => begin(it.phase === 'work' ? 'rest' : 'ready', it.rest));
+        // work ends in rest, rest in waiting for a tap; both show themselves as soon as the display is free.
+        // A rest that is over as well (the phone slept) is not begun now.
+        takeOver(() => begin(it.phase === 'work' && left() > -it.rest * 60 ? 'rest' : 'ready', it.rest));
       },
     };
   },

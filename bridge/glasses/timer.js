@@ -71,7 +71,8 @@ export default {
     const showAll = (more = {}) => { view = { at: sorted()[0].id, one: timers.length === 1 && !more.pick && !more.head, ...more }; return open(); };
 
     /** The computer's idea of summer time can be older than the phone's: the hour on the phone's own clock is the one that was meant. */
-    const onThisClock = (at, clock) => { const d = new Date(at), off = d.getHours() * 60 + d.getMinutes() - clock; return Math.abs(off) === 60 ? at - off * 60000 : at; };
+    // (the difference is taken the short way round the clock: 00:30 and 23:30 are one hour apart)
+    const onThisClock = (at, clock) => { const d = new Date(at), off = ((d.getHours() * 60 + d.getMinutes() - clock + 2160) % 1440) - 720; return Math.abs(off) === 60 ? at - off * 60000 : at; };
     /** at: "remind me at three", the time of day in milliseconds: shown as that, and up when this phone's clock says so. */
     function start(seconds, label = '', detail = '', at = 0) {
       const t = { id: nextId++, label, detail, seconds, at: at > now(), end: at > now() ? at : now() + seconds * 1000, pausedAt: 0, rang: 0 };
@@ -133,6 +134,8 @@ export default {
         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
       },
       empty: () => !timers.length,
+      /** The clock was set back (by is below zero): a length of time keeps what it had left. A time of day stays the time of day. */
+      stepped(by) { for (const t of timers) if (!t.at) { t.end += by; if (t.pausedAt) t.pausedAt += by; } },
       ringing: () => Boolean(ringing()),
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,
        *  0 when there are too many. */
