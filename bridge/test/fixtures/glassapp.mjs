@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { ICON_NAMES } from '../../glasses/paint.js';
+import { whatFits } from '../../glassapps/hears.mjs';
 import { wrap, widthOf, timeText, LINE_WIDTH, nextLine } from '../../glasses/text.js';
 
 export const INCLUDED = new URL('../../glassapps/included/', import.meta.url);
@@ -70,9 +71,21 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
   const does = async (what) => { await app[what]?.(g); await new Promise(setImmediate); return screen; };
   return {
     kept, drawn, hints, reminders, used, get home() { return nextLine(home, now); }, inside: context.inside, get text() { return screen.text; }, get screen() { return screen; }, get now() { return now; },
+    async said(words, found) { const r = await app.said(g, words, found); await new Promise(setImmediate); return r; },
     start: () => does('start'), tap: () => does('tap'), up: () => does('up'), down: () => does('down'), say: (t) => { heard.push(t); return does('tap'); },
     /** Lets time pass; the app is asked to draw once a second at the end of it. */
     async wait(minutes) { pass(minutes * 60000); await does('tick'); return screen; },
     async many(what, n) { for (let i = 0; i < n; i += 1) { pass(1000); await does(what); } return screen; },
   };
+}
+
+/** A sentence said while the app is not open, as glassapps/runner.mjs does it: null when no line of its about.json fits, or
+ *  { found, mine, text, screen, kept, reminders, home }. mine: false when the app says it is not for it; kept: what it keeps after it. */
+export async function hears(id, text, { lang = /\p{Script=Han}/u.test(text) ? 'zh' : 'en', kept = {}, script, ...more } = {}) {
+  const f = await whatFits(text, { ...aboutOf(id), included: true }, { script });
+  if (!f) return null;
+  const a = open(id, { lang, kept: structuredClone(kept), ...more }), mine = await a.said(f.words, f.found) !== false && Boolean(a.screen);
+  assert.ok(!a.used.length && !a.hints.length, `${id}: in said nobody can be asked`);
+  if (mine) assert.ok(a.screen.shapes, `${id}: said draws a picture`);
+  return { found: f.found, mine, text: a.screen?.text ?? '', screen: a.screen, kept: mine && !f.found.ask ? a.kept : kept, reminders: a.reminders, home: a.home };
 }

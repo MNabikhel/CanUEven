@@ -11,6 +11,7 @@ import { replaceFile } from '../update.mjs';
 import { oneLine } from './screen.mjs';
 import { LIMITS } from './box.mjs';
 import { tidyCode } from './hints.mjs';
+import { checkHears } from './hears.mjs';
 import { joined } from '../builder/stays.mjs';
 
 // The order of those that come with CanUEven: for work and the day first. FUN stand after them, under a heading of their own.
@@ -38,7 +39,8 @@ export function checkAbout(about) {
     uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined });
   }
   const zh = about.zh && typeof about.zh === 'object' ? { name: oneLine(typeof about.zh.name === 'string' ? about.zh.name : '', 40), about: oneLine(typeof about.zh.about === 'string' ? about.zh.about : '', 160) } : null;
-  return { ...(zh?.name ? { zh } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
+  const hears = checkHears(about.hears);
+  return { ...(zh?.name ? { zh } : {}), ...(hears ? { hears } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
 }
 
 /** The same app as somebody who reads Chinese sees it: its Chinese name, sentence and reasons, where it has them. */
@@ -72,7 +74,9 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     if (!isOwn(id) && hidden().includes(id)) throw gone();
     try { raw = readJson(path.join(home(id), 'about.json')); } catch { throw gone(); }
     if (raw?.kind !== 'glasses') throw gone();
-    return { ...raw, ...checkAbout(raw), id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
+    // a line of "hears" that cannot be used keeps no app from opening: it then hears nothing
+    let tidy; try { tidy = checkAbout(raw); } catch (e) { if (!raw.hears) throw e; tidy = checkAbout({ ...raw, hears: undefined }); }
+    return { ...raw, hears: undefined, ...tidy, id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
   }
   const names = (where, good) => { try { return fs.readdirSync(where, { withFileTypes: true }).filter((e) => e.isDirectory() && good.test(e.name)).map((e) => e.name); } catch { return []; } };
   return {
@@ -102,11 +106,12 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
         for (const f of ['app.js', 'about.json']) write(path.join(to, f), fs.readFileSync(path.join(at, f), 'utf8'));
         for (const old of [...last, next].slice(0, -MOST_VERSIONS)) away(path.join(at, 'before', old));
       }
+      // hears and recipe (see hears.mjs) go with the code they were made for: a new version has them only when it brings them
       const stays = before ? joined(before.stays, about.stays) : about.stays;
       // the mark first: if the rest cannot be written, new code never stands beside an old "free"
       if (before && before.stays !== stays) write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, stays }, null, 1)}\n`);
       write(path.join(at, 'app.js'), code);
-      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
+      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, recipe: undefined, hears: undefined, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
       return id;
     },
     /** Back to the version before the last change. */
@@ -140,6 +145,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     kept(id) { const at = folder(id); try { const d = readJson(path.join(at, 'data.json')); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; }
       catch (e) { if (e instanceof SyntaxError) try { replaceFile(path.join(at, 'data.json'), path.join(at, 'data.damaged.json')); } catch { /* then the next save takes its place */ } return {}; } },
     keep(id, data) { get(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },
+    /** Nothing is kept any more, as before the first time. */
+    keepNothing(id) { away(path.join(folder(id), 'data.json')); },
     keptSize(id) { try { return fs.statSync(path.join(folder(id), 'data.json')).size; } catch { return 0; } },
     forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {

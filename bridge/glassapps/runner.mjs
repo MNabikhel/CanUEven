@@ -15,6 +15,7 @@ import { openBox, LIMITS } from './box.mjs';
 import { layout, under, linesOf, pagesOf, oneLine, exact } from './screen.mjs';
 import { questionShapes } from './question.mjs';
 import { inWords } from './store.mjs';
+import { mayHear } from './hears.mjs';
 import { LINES, LINE_WIDTH, nextLine } from '../glasses/text.js';
 
 const DRAW_GAP_MS = 1000;                  // between two pictures: they take longer to reach the glasses
@@ -22,6 +23,7 @@ const GAP_MS = 450;                        // between two screens the wearer did
 const LOOK_MS = 20000;                     // a question for the newest screen is answered at the latest after this
 const AWAY_MS = 3000, GONE_MS = 2 * 60000; // no sign of the page: the app stands still; it is closed
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
+const SAID_MS = 1500, SAID_START_MS = 5000, UNDO_MS = 10 * 60000;   // for a sentence an app takes without being opened; for its box to be there; to take it back
 const SPEAK_MS = 300, STUCK_MS = 1000;
 const TOUCH_MS = 8000;                     // a touch allows a recording for this long
 const HEAR_MS = 60000, TYPE_MS = 10 * 60000, ASK_MS = 2 * 60000;
@@ -36,6 +38,7 @@ const WORDS = {
     speak: 'Tap: talk   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', typing: 'Type it in the box below.', typingKeys: 'Double tap: skip', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: choose   Swipe: move',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
     sealed: 'This app has looked at what you connected. That is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".', sealedNote: 'What it says is shown only over an encrypted connection. Use the code for "From anywhere" on Home.',
+    visit: 'Tap: open   Up: undo', visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
   },
   zh: {
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
@@ -45,6 +48,7 @@ const WORDS = {
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', typing: '请在下面的框里输入。', typingKeys: '点两下：跳过', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开 Connectors。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 里的 Connectors 允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
     sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用 Home 里“From anywhere”的二维码。',
+    visit: '轻点：打开   上滑：撤销', visitLook: '轻点：打开', takenBack: '已撤销', notDone: '什么也没有记下。',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
@@ -358,8 +362,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         call: mine((c) => call(s, box, c)),
         remind: mine((r) => inScript(s, r, mine((x) => remind(s, x)))),
         home: mine((h) => inScript(s, h, mine((x) => {
-          const [first, ...then] = (x.lines ?? []).map((l) => ({ text: oneLine(l.text, 40), until: l.until || 0 }));
-          if (!first) homes.delete(s.app); else homes.set(s.app, { app: s.app, name: s.about.name, lang: s.lang, at: now(), ...first, ...(then.length ? { then } : {}) });
+          leaveLine(s, x);
           draw(s); if (s.lines) { s.n++; wake(s); }
         }))),
         close: mine(() => close(s.id)),
@@ -408,7 +411,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     sessions.delete(id);
     stopBox(s);
     writeData(s.app);
-    if (!datas.get(s.app)?.fresh && ![...sessions.values()].some((x) => x.app === s.app)) datas.delete(s.app);
+    letGo(s.app);
     clearTimeout(s.bell); s.bell = null;
     wake(s);
   }
@@ -424,6 +427,51 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     wake(s);
   }
 
+  /** The line an app leaves for the first screen, or none. */
+  function leaveLine(s, { lines = [] }) {
+    const [first, ...then] = lines.map((l) => ({ text: oneLine(l.text, 40), until: l.until || 0 }));
+    if (!first) homes.delete(s.app); else homes.set(s.app, { app: s.app, name: s.about.name, lang: s.lang, at: now(), ...first, ...(then.length ? { then } : {}) });
+  }
+
+  // ---- a sentence for an app that is not open (api.md, "hears") --------------------------------------------------------------
+  /** Runs said(g, words, found) in a box of its own. What it wants is written down, not done: { screen, saves, asked }, or null for "not mine", a mistake, or too long. */
+  async function hearOut(s, words, found) {
+    const out = { screen: null, saves: new Map(), asked: [] };
+    let ok = true, isOver;
+    const over = new Promise((r) => { isOver = r; }), no = () => { ok = false; isOver(); };
+    const box = openBox({
+      code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: Object.fromEntries(dataOf(s.app).map), limits,
+      on: { show: (x) => { out.screen = x; }, save: (changed) => { for (const [k, v] of changed) out.saves.set(k, v); }, remind: (x) => out.asked.push(['remind', x]), home: (x) => out.asked.push(['home', x]), notMine: no, failed: no, late: no, ended: no, settled: (what) => { if (what === 'said') isOver(); } },
+    });
+    letGo(s.app);
+    try {
+      let timer;
+      const within = (ms, what) => Promise.race([what, new Promise((r) => { timer = setTimeout(() => r(null), ms); })]).finally(() => clearTimeout(timer));
+      const ready = await within(SAID_START_MS, box.ready);
+      if (!ready?.ok || !ready.has.includes('said')) return null;
+      if (await within(SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null || !ok || !out.screen) return null;
+      const turned = (x) => new Promise((r) => { inScript(s, x, r); });
+      out.screen = await turned(out.screen);
+      out.asked = await Promise.all(out.asked.map(async ([what, x]) => [what, await turned(x)]));
+      return out;
+    } finally { box.end(); }
+  }
+  /** Its screen as the page gets it, with a bottom line that is CanUEven's. */
+  function visitView(s, screen, bottom) {
+    const w = s.words, tag = samples(s.app) ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag };
+    if (!screen?.shapes) return { lines: layout({ ...screen, bottom }, more).lines };
+    return {
+      lines: layout({ top: null, body: screen.words || s.about.name, bottom }, more).lines,
+      picture: { shapes: screen.shapes, bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words].join('. ') },
+    };
+  }
+  /** What the app keeps now, to see whether it is still the same. */
+  const keptNow = (app) => JSON.stringify([...dataOf(app).map].sort(([a], [b]) => (a < b ? -1 : 1)));
+  /** Not held in memory for longer than it is used. */
+  function letGo(app) { if (!datas.get(app)?.fresh && ![...sessions.values()].some((x) => x.app === app)) datas.delete(app); }
+  const news = (s) => ({ home: homeOf(s.app), reminders: reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at })) });
+  const endOpen = (app) => { for (const x of [...sessions.values()]) if (x.app === app) close(x.id); };
+
   function dropApp(app, { keep = false } = {}) {                             // keep: a new version takes its place, and what it kept and will remind of stays
     for (const s of [...sessions.values()]) if (s.app === app) close(s.id);
     if (keep) { faults.delete(app); return; }
@@ -435,11 +483,60 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   const there = (id) => sessions.get(String(id)) ?? null;
   const contact = (s, ctx) => { s.seenAt = now(); if (ctx) s.ctx = ctx; };
 
+  /** The app's name and CanUEven's own words, in the wearer's language. */
+  async function wordsFor(app, lang, ctx) {
+    const about = await inWords(store.get(app), lang, ctx.script), own = lang === 'en' ? WORDS.en : WORDS.zh;
+    return { about, words: lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)]))) };
+  }
+
   return {
+    /** A sentence for an app that is not open: null, or what waits for commit() (api.md, "hears"). Nothing lasts before that. */
+    async say(app, words, found, { lang = 'en', hour12, ctx }) {
+      let info;
+      try { info = store.get(app); } catch { return null; }
+      if (!mayHear(info)) return null;
+      const s = { app, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, ctx, closed: true, lines: null, lookers: new Set(), ...await wordsFor(app, lang, ctx) }, w = s.words;
+      const looks = found?.ask === true, it = { app: { id: app, name: s.about.name }, looks };
+      if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
+      const before = { kept: keptNow(app), data: Object.fromEntries(dataOf(app).map), any: store.keptSize(app) > 0 || dataOf(app).map.size > 0, reminders: reminders.filter((r) => r.app === app), home: homes.get(app) };
+      const out = await hearOut(s, words, found).catch(() => null);
+      letGo(app);
+      if (!out) return null;
+      const changes = !looks && Boolean(out.saves.size || out.asked.length), view = visitView(s, out.screen, looks ? w.visitLook : w.visit);
+      const sameAs = (kept) => { try { store.get(app); return keptNow(app) === kept; } catch { return false; } finally { letGo(app); } };
+      let done = null, undone = null, after = '', until = 0;
+      /** Writes at once and says when that fails: "noted" is only said of what is on the disk. */
+      function put(data, any = true) {
+        const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }
+        if (any) store.keep(app, data); else store.keepNothing(app);
+      }
+      // over: the request that wants it, when that is another one: its connection may not be encrypted
+      const commit = async (over = ctx) => {
+        if (await hidden(app, over.encrypted) || !sameAs(before.kept)) return { ok: false };
+        if (!changes) return { ok: true, view };
+        endOpen(app);
+        if (ctx.cfg?.workIq) store.heardWork(app);
+        if (out.saves.size) put({ ...before.data, ...Object.fromEntries([...out.saves].map(([k, v]) => [k, JSON.parse(v)])) });
+        for (const [what, x] of out.asked) if (what === 'remind') remind(s, x); else leaveLine(s, x);
+        after = keptNow(app); letGo(app); until = now() + UNDO_MS;
+        return { ok: true, view: { ...view, ...news(s) } };
+      };
+      const undo = async (over = ctx) => {
+        if (!(await done)?.ok || !changes || now() > until || !sameAs(after)) return { ok: false };
+        endOpen(app);
+        if (out.saves.size) put(before.data, before.any);
+        reminders = [...reminders.filter((r) => r.app !== app), ...before.reminders];
+        if (before.home) homes.set(app, before.home); else homes.delete(app);
+        // the picture from before is the app's own: the same words again, only looking
+        const was = await hidden(app, over.encrypted) ? null : await hearOut(s, words, { ...found, ask: true }).catch(() => null);
+        letGo(app);
+        return { ok: true, view: { ...(was ? visitView(s, was.screen, w.takenBack) : { lines: layout({ top: s.about.name, body: w.takenBack, bottom: null }, { close: w.close }).lines }), ...news(s) } };
+      };
+      return { ...it, changes, sealed: false, view, commit: (over) => (done ??= commit(over)), undo: (over) => (done ? undone ??= undo(over) : Promise.resolve({ ok: false })) };
+    },
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
     async open(app, { lang = 'en', hour12, ctx }) {
-      const about = await inWords(store.get(app), lang, ctx.script);
-      const own = lang === 'en' ? WORDS.en : WORDS.zh, words = lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)])));
+      const { about, words } = await wordsFor(app, lang, ctx);
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
         id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
