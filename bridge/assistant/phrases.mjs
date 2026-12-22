@@ -29,6 +29,5 @@ export async function fits(text, says, lang, script) {
 export const fill = (say, values, lang) => sentenceOf({ say, lang }, values);
 /** For the menu: every choice at its first word, the gaps left open: "I watered {text}". */
 export const shown = (say) => String(say).replace(/\[[^\]]*\]/g, ' ').replace(/\(([^|)]*)[^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
-const EVERY = new Set('i me my mine you your it its the a an to of in on at for with from and or is are was were be do does did have has had what when where who which how much many just this that up out'.split(' '));
-/** The words of a phrase that tell it from others. */
-export const telling = (say) => String(say).replace(/\{\w+\}/g, ' ').toLowerCase().match(/\p{Script=Han}+|[\p{L}\p{N}']+/gu)?.filter((w) => !EVERY.has(w)) ?? [];
+/** A phrase in its parts, in order: { gap } or { any: ['watered', 'fed'], maybe } (one of these; may it be left out). */
+export const partsOf = (say) => [...String(say).matchAll(/\{(\w+)\}|\(([^()]*)\)|\[([^[\]]*)\]|[^{}()[\]]+/g)].map((m) => (m[1] ? { gap: m[1] } : { any: (m[2] ?? m[3] ?? m[0]).split('|').map((w) => w.trim()).filter(Boolean), maybe: m[3] !== undefined })).filter((p) => p.gap || p.any.length);

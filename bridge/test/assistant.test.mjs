@@ -156,3 +156,9 @@ test('"what do I have about ...?" with a note that fits still looks in the apps'
   const at = (name) => FEATURES.findIndex((f) => f.name === name && f.match?.name === 'planWide'); assert.ok(at('assistant') !== -1 && at('assistant') < FEATURES.findIndex((f) => f.name === 'kept'));
   store.forgetKept(pushups); assert.equal(await wide('What do I have about the Rome trip?', ctxOf('What do I have about the Rome trip?')), null);
 });
+test('taking back by voice: only timers and lines, or the app changed since', async () => {
+  const back = (id) => say('undo that', { about: { kind: 'did', id } });
+  const a = await say('Put milk on my list and give me 25 minutes for the report'); assert.equal((await back(a.tool.id)).reply, 'Taken back.');
+  const b = await say('Give me 25 minutes for the report and add three to Push-ups'); assert.deepEqual(store.kept(pushups), { n: 3 }); store.keep(pushups, { n: 9 });
+  assert.match((await back(b.tool.id)).reply, /timer or list is taken back.*app can not/); assert.deepEqual(store.kept(pushups), { n: 9 }); store.forgetKept(pushups);
+});

@@ -81,13 +81,21 @@ export default {
       stop(t) { const name = nameOf(t); remove(t); return tell(fill(w().timerOff, { n: name })); },
       pause(t) { t.pausedAt ||= now(); return show(t); },
       resume(t) { goOn(t); return show(t); },
-      restart(t) { t.at = false; t.end = now() + t.seconds * 1000; t.pausedAt = 0; return show(t); },
+      restart(t) { QUIET.restart(t); return show(t); },
       add(t, seconds) { t.end += seconds * 1000; return show(t); },
       show,
     };
+    const QUIET = { stop: (t) => remove(t), pause: (t) => { t.pausedAt ||= now(); }, resume: (t) => goOn(t), restart(t) { t.at = false; t.end = now() + t.seconds * 1000; t.pausedAt = 0; }, add: (t, seconds) => { t.end += seconds * 1000; } };
     const goOn = (t) => { if (t.pausedAt) t.end += now() - t.pausedAt; t.pausedAt = 0; };
     const toggle = (t) => { if (t.pausedAt) goOn(t); else t.pausedAt = now(); };
     let asked = [];                        // the timers of the last request to start some, which can turn out to be misheard
+    /** Those of the last request go, and not another one like it. */
+    function misheard(instead = []) {
+      for (const { seconds, label } of instead) {
+        const was = asked.find((each) => each.seconds === seconds && each.label === label);
+        if (was) { remove(was); asked = asked.filter((each) => each !== was); }
+      }
+    }
     /** The timers a request means: by name, by length, or all of them. */
     function meant({ name, length, order }) {
       if (order) return timers.slice(order - 1, order);
@@ -105,10 +113,7 @@ export default {
       take(tool) {
         lang = tool.lang ?? lang;
         const t = w();
-        for (const { seconds, label } of tool.instead ?? []) {             // misheard: just those, not another one like it
-          const was = asked.find((each) => each.seconds === seconds && each.label === label);
-          if (was) { remove(was); asked = asked.filter((each) => each !== was); }
-        }
+        misheard(tool.instead);
         if (tool.do === 'stop' && tool.instead) return false;              // the page shows the reply: "Please say it again"
         if (tool.do === 'tooLong') return tell(t.tooLong);
         if (tool.do === 'start') {
@@ -135,7 +140,18 @@ export default {
       ringing: () => Boolean(ringing()),
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,
        *  0 when there are too many. */
-      start(seconds, label, language, detail) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail).id : 0; },
+      start(seconds, label, language, detail, at = 0, hour = 0) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail, at && onThisClock(at, hour)).id : 0; },
+      /** For the result card: the timers of a misheard sentence go; and these are the ones of the last request now. */
+      misheard, requested(ids) { asked = timers.filter((t) => ids.includes(t.id)); },
+      /** For the result card: stop, pause, resume, restart or add without opening. Answers { names, undo }, or null when it
+       *  is not clear which timer is meant. undo() puts these back as they were. */
+      quietly(tool) {
+        const found = tool.all ? timers : timers.length ? meant(tool) : [];
+        if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all)) return null;
+        const was = found.map((t) => [t, { ...t }]), names = found.map(nameOf);
+        for (const t of found) QUIET[tool.do](t, tool.seconds);
+        return { names, undo() { for (const [t, before] of was) if (tool.do === 'stop') { if (!timers.includes(t)) timers.push(t); } else Object.assign(t, { end: before.end, pausedAt: before.pausedAt, at: before.at }); } };
+      },
       /** A timer another tool has started is not wanted after all. */
       drop(id) { timers = timers.filter((t) => t.id !== id); },
       /** The seconds left of a timer another tool has started, or null when it is over or gone. */

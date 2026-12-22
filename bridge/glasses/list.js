@@ -53,6 +53,19 @@ export default {
         if (next !== -1) list.at = next;                                  // on to the next one that is open
       },
       untap() { before.item.done = before.done; list.at = before.at; },
+      /** For another tool: these lines go on the list without opening it, on a new one with this title when there is
+       *  none or another title is given. Answers a function that takes just these lines away again. */
+      put(title, items, lang) {
+        const was = list, added = lines(items), fresh = !list || Boolean(title && title !== list.title);
+        if (fresh) list = { title: title ?? '', items: [], at: 0 };
+        const mine = list;
+        mine.lang = lang ?? mine.lang; mine.at = mine.items.length; mine.items.push(...added);
+        return () => {
+          mine.items = mine.items.filter((i) => !added.includes(i));
+          mine.at = Math.max(0, Math.min(mine.at, mine.items.length - 1));
+          if (list === mine && !mine.items.length) list = fresh ? was : null;
+        };
+      },
       comesBack: () => Boolean(list),
       note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
       swipes: () => Boolean(list),

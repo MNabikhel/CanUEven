@@ -139,7 +139,8 @@ export async function run(plan, ctx) {
   Object.assign(plan.steps, { question: plan.text });
   const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
   if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing), no: true });       // under the places that could not be looked in
-  if (got.undos.length) { for (const [k, v] of done) if (v.until < Date.now()) done.delete(k); done.set(id, { undos: got.undos, until: Date.now() + UNDO_MS, undone: null }); }
+  const own = got.also.length > 0;                                         // timers and lines the page itself takes back
+  if (got.undos.length || own) { for (const [k, v] of done) if (v.until < Date.now()) done.delete(k); done.set(id, { own, undos: got.undos, until: Date.now() + UNDO_MS, undone: null }); }
   const lines = await Promise.all(got.lines.map(async (l) => ({ from: l.from, text: await ctx.script(l.text), ...(l.no ? { no: true } : {}) })));
   const reply = lines.map((l) => (l.from ? `${l.from}: ${l.text}` : l.text)).join('\n');
   const only = !lines.length && !got.also.length && got.next.length + Boolean(got.open) === 1 ? got.next[0] ?? got.open : null;
@@ -149,11 +150,11 @@ export async function run(plan, ctx) {
 }
 /** The page has shown the result of this order: the same words are a new order from now on. */
 export function seen(id) { if (last?.result.tool?.id === id) last.seen = true; }
-/** Takes back what an order changed in apps: { ok }. Twice is once. ok: false when it is too late, or something changed since. */
+/** Takes back what an order changed in apps: { ok }. Twice is once. ok: false when it is too late, or something changed since; own: the page had a part of its own in it. */
 export function undo(id, ctx) {
   const d = done.get(String(id));
   if (!d || d.until < Date.now()) return Promise.resolve({ ok: false });
-  return d.undone ??= (async () => { let ok = true; for (const u of d.undos) if (!(await u.undo(ctx)).ok) ok = false; if (last?.result.tool?.id === id) last = null; return { ok }; })();
+  return d.undone ??= (async () => { let ok = true; for (const u of d.undos) if (!(await u.undo(ctx)).ok) ok = false; if (last?.result.tool?.id === id) last = null; return { ok, ...(d.own ? { own: true } : {}) }; })();
 }
 export function forget(why) { if (why === 'idle') return; done.clear(); last = null; }
 export { mayUse, near, isNamed };

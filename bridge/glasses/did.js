@@ -1,0 +1,263 @@
+// The result card: what the assistant did after one sentence, in lines (assistant/api.md, "tool"). What the page
+// itself has to start, a timer or lines of a list, starts without opening. Questions that need a tap come one after
+// another, each by the tool that asks it everywhere else (connect.js, kept.js), here inside the card.
+import connect from './connect.js';
+import kept from './kept.js';
+import { wrap, clock, inLanguage, timeText, page as paged, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
+import { canPaint, picture } from './pick.js';
+import { saidScene } from './scenes.js';
+import { LINE } from './draw.js';
+import { keys as touches } from './menu.js';
+
+const WORDS = {
+  en: {
+    go: 'Tap: go on', undo: 'Up: take back', more: 'Down: read on', up: 'Up: back', busy: 'One moment...',
+    back: 'Taken back.', late: 'That can not be taken back any more.', part: 'Only the timer, focus session or list was taken back.', lost: 'The computer does not answer. Swipe up to try again.',
+    yes: 'Done. {x}', no: 'Not done. {x}', unsure: 'No answer yet. It may have been done: {x}', waits: 'This waits for your tap.',
+    timer: 'Timer {t} {n}, running', plain: 'Timer {t}, running', at: 'Reminder at {t}: {n}', bare: 'Reminder at {t}', many: 'Timer {t} {n}: not started, too many are running', list: 'On your list: {x}', named: '{l}: {x}',
+    stop: '{n}: stopped', pause: '{n}: paused', resume: '{n}: goes on', restart: '{n}: from the start', add: '{n}: {t} more', which: 'Timer: not clear which one. Nothing was changed there.', focus: 'Focus session', noFocus: 'Focus session: none is running that this could be done to.', cannot: 'One part can not be done here.', colon: ': ', comma: ', ',
+  },
+  zh: {
+    go: '轻点：继续', undo: '上滑：撤销', more: '下滑：继续看', up: '上滑：返回', busy: '请稍等……',
+    back: '已撤销。', late: '已经不能撤销了。', part: '只撤销了计时、专注或清单。', lost: '电脑没有回复。上滑再试一次。',
+    yes: '完成了。{x}', no: '没有执行。{x}', unsure: '还没有回应，可能已经执行：{x}', waits: '等你轻点确认。',
+    timer: '计时 {t} {n}，已开始', plain: '计时 {t}，已开始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '计时 {t} {n}：没有开始，计时太多了', list: '清单加上了：{x}', named: '{l}：{x}',
+    stop: '{n}：已停止', pause: '{n}：已暂停', resume: '{n}：继续', restart: '{n}：重新开始', add: '{n}：加 {t}', which: '计时：不清楚是哪一个。那里什么都没有改。', focus: '专注', noFocus: '专注：现在没有可以这样做的专注时段。', cannot: '有一部分在这里做不了。', colon: '：', comma: '、',
+  },
+  'zh-Hant': {
+    go: '輕點：繼續', undo: '上滑：撤銷', more: '下滑：繼續看', up: '上滑：返回', busy: '請稍等……',
+    back: '已撤銷。', late: '已經不能撤銷了。', part: '只撤銷了計時、專注或清單。', lost: '電腦沒有回覆。上滑再試一次。',
+    yes: '完成了。{x}', no: '沒有執行。{x}', unsure: '還沒有回應，可能已經執行：{x}', waits: '等你輕點確認。',
+    timer: '計時 {t} {n}，已開始', plain: '計時 {t}，已開始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '計時 {t} {n}：沒有開始，計時太多了', list: '清單加上了：{x}', named: '{l}：{x}',
+    stop: '{n}：已停止', pause: '{n}：已暫停', resume: '{n}：繼續', restart: '{n}：重新開始', add: '{n}：加 {t}', which: '計時：不清楚是哪一個。那裡什麼都沒有改。', focus: '專注', noFocus: '專注：現在沒有可以這樣做的專注時段。', cannot: '有一部分在這裡做不了。', colon: '：', comma: '、',
+  },
+};
+const EARLY_MS = 600;                      // a touch this soon was meant for what was on the display before
+const READ_MS = 3000;                      // the lines stay this long before a question or an app follows
+const UNDO_WAIT = 15000, CARDS = 8;        // cards whose timers and lines can still be taken back by voice
+const ASKS = { connect, kept }, NO = { connect: 'connect-no', kept: 'kept-no' };
+const PLACES = { timer: ['Timers', '计时', '計時'], list: ['Checklists', '清单', '清單'] };   // what the computer calls them (assistant/own.mjs)
+const OPENS = /(?:^|\n)[(（](?:Opens on the glasses\.|在眼镜上打开|在眼鏡上打開)[)）]\s*$/;
+const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
+const EDGE = 256, TOP = 12, SIDE = 60, WIDE = 508, NARROW = 39;   // beside the signs a line has 480 dots
+
+/** Rows [{ from, text, no }] as lines [{ text, no, first }], with nothing cut off: a word longer than a line goes on on the next. */
+function linesOf(rows, width, colon) {
+  const long = new RegExp(`[^\\s\\u2e80-\\ua4cf\\uac00-\\ud7a3\\uf900-\\ufaff\\uff00-\\uff60]{${Math.floor(width * 0.7)}}(?=\\S)`, 'gu');
+  return rows.flatMap((r) => `${r.from ? `${r.from}${colon}` : ''}${r.text}`.replace(long, '$& ').split('\n').flatMap((part) => wrap(part, width, Infinity)).map((text, i) => ({ text, no: Boolean(r.no), first: !i })));
+}
+/** Each row with its sign, a dot or a cross, and a little room between a few of them. The glasses take 8 texts on a
+ *  page and two are the page's own, so 6 at most (Even's simulator 0.9.5 refuses a ninth). */
+function rowsScene({ lines, more, keys, words, page }) {
+  const groups = [];
+  for (const l of lines) if (l.first || !groups.length) groups.push({ ...l, lines: [l.text] }); else groups.at(-1).lines.push(l.text);
+  const loose = groups.length + (more ? 2 : 1) <= 6, all = lines.length + (more ? 1 : 0), gap = loose && groups.length > 1 ? Math.min(14, Math.floor((EDGE - 8 - TOP - all * LINE) / groups.length)) : 0;
+  let y = TOP;
+  const signs = groups.map((g) => { const at = y; y += g.lines.length * LINE + gap; return { ...g, y: at }; });
+  const text = (x, top, w, rows, dim = false) => ({ x, y: top, w, h: rows.length * LINE + 2, text: rows.join('\n'), dim });
+  return {
+    words, page,
+    texts: [...(loose ? signs.map((g) => text(SIDE, g.y, WIDE, g.lines)) : [text(SIDE, TOP, WIDE, lines.map((l) => l.text))]), ...(more ? [text(SIDE, EDGE - LINE - 6, WIDE, [more], true)] : []), text(8, EDGE, 560, [keys], true)],
+    pictures: [picture(12, TOP, 36, 2 * Math.ceil((y - TOP) / 2), signs.filter((g) => g.first).map((g) => (g.no ? { icon: 'cross', at: [18, g.y - TOP + 14], size: 20, width: 3, light: 9 } : { circle: [18, g.y - TOP + 14, 5], fill: 13 })))],
+  };
+}
+
+export default {
+  kind: 'did',
+  create(page) {
+    const { now, open, isOpen, post, other, confirms = false } = page;
+    let it = null;                         // the card: { id, lang, rec, page, at: since when it can be read (0: not yet), next, open, q: the question on it, note, busy, seen }
+    let tapped = null;                     // what the last tap was for: { q } or { card }
+    const cards = new Map();               // id -> { main, results, parts, own, computer, undone }: the display can forget a card that is still taken back by voice
+    const w = (lang = it.lang) => inLanguage(WORDS, lang);
+    const send = (name, body, ms) => Promise.resolve().then(() => post(name, body, undefined, ms));
+    const quietly = (name, body) => { send(name, body).catch(() => {}); };
+    const mark = () => { it.at = confirms ? 0 : now(); };
+    const early = () => !it.at || now() - it.at < EARLY_MS;
+    const rows = () => [...(it.busy || it.note ? [{ text: it.busy ? w().busy : it.note, no: !it.busy }] : []), ...it.rec.main, ...it.rec.results];
+    const can = () => !it.busy && !it.rec.over && (it.rec.computer || it.rec.own);
+    function pages() {
+      const all = linesOf(rows(), canPaint() ? NARROW : LINE_WIDTH, w().colon), most = all.length > LINES - 1 ? LINES - 2 : LINES - 1, out = [];
+      for (let i = 0; i < all.length; i += most) out.push(all.slice(i, i + most));
+      return out.length ? out : [[]];
+    }
+
+    // ---- what the page does itself
+    /** Does one tool without opening it: { rows, undo }. */
+    function quiet(tool, t, lang) {
+      if (tool.kind === 'timer' && tool.do === 'start') {
+        const made = [];
+        other('timer').misheard(tool.instead);                             // first, so that there is room for the right one
+        const said = (tool.timers ?? [tool]).map(({ seconds, label = '', at, clock: hour }) => {
+          const id = other('timer').start(seconds, label, lang, '', at, hour);
+          if (id) made.push(id);
+          const values = { t: at ? timeText(at) : clock(seconds), n: label };
+          return id ? { text: fill(at ? (label ? t.at : t.bare) : label ? t.timer : t.plain, values) } : { text: fill(t.many, values).replace(/ (?=[:：])/, ''), no: true };
+        });
+        return { rows: said, made, undo: made.length ? () => made.forEach((id) => other('timer').drop(id)) : null };
+      }
+      if (tool.kind === 'timer') {
+        const did = t[tool.do] && other('timer').quietly(tool);
+        return did ? { rows: did.names.map((n) => ({ text: fill(t[tool.do], { n, t: clock(tool.seconds ?? 0) }) })), undo: did.undo } : { rows: [{ text: t.which, no: true }] };
+      }
+      if (tool.kind === 'focus') {
+        const back = other('focus').quietly(tool.do);
+        return back ? { rows: [{ text: fill(t[tool.do], { n: t.focus }) }], undo: back } : { rows: [{ text: t.noFocus, no: true }] };
+      }
+      if (tool.kind === 'list' && ['start', 'add'].includes(tool.do)) return { rows: [{ text: fill(tool.title ? t.named : t.list, { l: tool.title, x: tool.items.join(t.comma) }) }], undo: other('list').put(tool.title, tool.items, lang) };
+      return { rows: [{ text: t.cannot, no: true }] };
+    }
+    function begin(tool, lang) {
+      const t = w(lang), main = (tool.lines ?? []).map((l) => ({ from: l.from ?? '', text: String(l.text ?? '').replace(OPENS, ''), no: l.no })).filter((l) => l.text), parts = [], also = tool.also ?? [], timers = [];
+      for (const each of also) {
+        const did = quiet(each, t, lang), first = each.timers?.[0] ?? each;
+        // the computer's own line for it, which cannot know whether the timer started: this one takes its place
+        const mine = main.filter((l) => !l.own && !l.no && PLACES[each.kind]?.includes(l.from));
+        const line = mine.find((l) => (each.kind === 'list' ? each.items?.every((i) => l.text.includes(i)) : first.seconds && l.text.includes(clock(first.seconds)))) ?? mine.find((l) => (each.kind === 'list' ? /^- /m : /\d:\d\d/).test(l.text));
+        main.splice(line ? main.indexOf(line) : main.length, line ? 1 : 0, ...did.rows.map((r) => ({ from: '', own: true, ...r })));
+        if (did.undo) parts.push(did.undo);
+        timers.push(...(did.made ?? []));
+      }
+      if (also.some((a) => a.kind === 'timer' && a.do === 'start')) other('timer').requested(timers);
+      return { main, results: [], parts, own: parts.length > 0, computer: Boolean(tool.undo) && (!also.length || main.some((l) => !l.own && !l.no)), undone: false, over: false };
+    }
+    /** What the page started is gone again; twice is once. */
+    function takeBack(rec) { if (rec.undone) return; rec.undone = true; for (const undo of rec.parts.reverse()) undo(); rec.parts = []; }
+    function undo() {
+      const was = it, { rec } = it;
+      const over = (text) => { rec.over = true; rec.main = [{ from: '', text }]; was.note = ''; was.open = null; ended(); };
+      const ended = () => { was.busy = false; was.page = 0; if (it === was) { mark(); if (isOpen()) open(); } };
+      takeBack(rec);
+      if (!rec.computer) return over(w().back);
+      was.busy = true; was.page = 0;
+      const t = w();
+      send('did-undo', { id: was.id }, UNDO_WAIT).then((r) => over(r.ok ? t.back : rec.own ? t.part : t.late), () => { was.note = t.lost; ended(); });
+      return undefined;
+    }
+
+    // ---- the questions
+    const decline = (asks) => { for (const a of asks) if (NO[a.kind]) quietly(NO[a.kind], { id: a.id }); };
+    function drop() { const was = it; it = null; if (was) { was.q?.tool.away(); decline(was.next); } }
+    /** On to what comes after the lines: the next question, or the app. */
+    function goOn() {
+      if (it.next.length) { question(it.next.shift()); return undefined; }
+      const was = it, tool = it.open;
+      it.open = null;
+      const took = other(tool.kind)?.take({ ...tool, lang: tool.lang ?? was.lang });
+      if (!isOpen() && it === was) it = null;                              // the display is the other tool's now
+      return took;
+    }
+    function question(ask) {
+      const card = it, q = { ask, card, sent: false, back: false, row: null, tool: null }, here = () => it === card && card.q === q;
+      if (!ASKS[ask.kind]) { settle(q, 'no'); return; }
+      card.q = q;
+      q.tool = ASKS[ask.kind].create({ ...page, isOpen: () => here() && isOpen(), redraw: () => { if (here()) page.redraw(); }, open: () => (here() && isOpen() ? open() : true),
+        post(name, body, ...more) {
+          const answer = Promise.resolve().then(() => post(name, body, ...more)), why = (r) => (card.lang.startsWith('zh') ? r.zh : r.en) ?? '';
+          if (/-(?:yes|forget)$/.test(name)) { q.sent = true; answer.then((r) => { if (!q.back) settle(q, r.ok ? 'yes' : 'no', r.ok ? '' : why(r)); }, () => { if (!q.back) settle(q, 'unsure'); }); }
+          else if (/-no$/.test(name) && q.sent) { q.back = true; answer.then((r) => settle(q, r.ok ? 'no' : 'unsure', r.ok ? '' : why(r)), () => settle(q, 'unsure')); }
+          return answer;
+        } });
+      mark();
+      q.tool.take({ ...ask, lang: ask.lang ?? card.lang });
+    }
+    /** What became of a question stands on the card; then the next one, or the card again. */
+    function settle(q, how, why = '', draw = true) {
+      const { card, ask } = q, { rec } = card, t = w(card.lang), x = ask.connector ? `${ask.connector}${t.colon}${ask.title}` : ask.text ?? '';
+      const row = { from: '', text: `${fill(t[how], { x }).trimEnd()}${why ? `\n${why}` : ''}`, no: how !== 'yes' };
+      if (q.row) Object.assign(q.row, row); else { rec.results.push(q.row = row); const i = rec.main.findIndex((l) => l.from === ask.connector && l.text === t.waits); if (i >= 0) rec.main.splice(i, 1); }
+      if (it !== card) return;
+      if (card.q === q || !card.q && !q.tool) {
+        card.q = null;
+        if (card.next.length) question(card.next.shift()); else { card.page = pages().length - 1; mark(); }
+      }
+      if (draw && isOpen() && !card.q) open();
+    }
+
+    return {
+      take(tool) {
+        const lang = tool.lang ?? 'en', id = String(tool.id ?? '');
+        if (tool.do === 'undone') {
+          const rec = cards.get(id);
+          if (!rec) return false;                                          // the page shows the reply
+          takeBack(rec); rec.over = true; rec.main = [{ from: '', text: w(lang).back }];
+          if (rec.computer) return false;                                  // only the reply knows how that went
+          drop(); it = { id, lang, rec, page: 0, at: 0, next: [], open: null, q: null, note: '', busy: false, seen: true };
+          mark(); return open();
+        }
+        drop();
+        const rec = cards.get(id) ?? begin(tool, lang);                    // the same result once more (its answer was lost): nothing starts twice
+        cards.delete(id); cards.set(id, rec);
+        if (cards.size > CARDS) cards.delete(cards.keys().next().value);
+        it = { id, lang, rec, page: 0, at: 0, next: [...(tool.next ?? [])], open: tool.open ?? null, q: null, note: '', busy: false, seen: false };
+        if (!rec.main.length && !rec.results.length) {
+          if (!it.next.length && !it.open) { it = null; return false; }
+          if (!it.next.length) return goOn();
+          goOn();
+        }
+        mark();
+        if (!confirms) this.shown();
+        return open();
+      },
+      screen() {
+        if (!it) return [''];
+        if (it.q) return it.q.tool.screen();
+        const t = w(), all = pages(), at = Math.min(it.page, all.length - 1), lines = all[at], many = all.length > 1, only = rows();
+        const keys = `${it.next.length ? t.go : touches(it.lang, it.open ? 'open' : 'talk')}${can() && !at ? `   ${t.undo}` : ''}`, more = many ? `${at + 1}/${all.length}   ${at < all.length - 1 ? t.more : t.up}` : '';
+        const words = paged([...lines.map((l) => l.text), ...(more ? [more] : [])], [keys]);
+        if (!canPaint()) return words;
+        const large = only.length === 1 && !many && saidScene({ icon: only[0].no ? 'cross' : can() || it.rec.over ? 'check' : 'speech', light: only[0].no ? 9 : 15, top: only[0].from || ' ', said: only[0].text, keys, page: 'one', words });
+        return large || rowsScene({ lines, more, keys, words, page: `card ${at}` });
+      },
+      shown() {
+        if (!it) return;
+        it.at ||= now();
+        if (!it.seen) { it.seen = true; quietly('did-seen', { id: it.id }); }
+      },
+      tap() {
+        if (it.q) {
+          if (early()) return undefined;                                   // the words of a question are on the display before anything is agreed to
+          const { q } = it; tapped = { q };
+          if (q.tool.tap() === PASS) settle(q, 'unsure', '', false);       // it has given up waiting: its last words were read
+          return undefined;
+        }
+        if (!it.next.length && !it.open) return PASS;
+        if (it.busy || early()) return undefined;
+        tapped = { card: it };
+        goOn();
+        return undefined;
+      },
+      untap() {
+        const was = tapped; tapped = null;
+        if (was?.q) was.q.tool.untap?.();
+        else if (was?.card && it === was.card && it.q && !it.q.sent) { it.next.unshift(it.q.ask); it.q = null; mark(); }
+      },
+      up() {
+        if (it.q) { it.q.tool.up(); mark(); return; }
+        if (it.page) { it.page--; mark(); return; }
+        if (can() && !early()) undo();
+      },
+      down() {
+        if (it.q) { it.q.tool.down(); mark(); return; }
+        if (it.page < pages().length - 1) { it.page++; mark(); }
+      },
+      /** On a question a double tap is a no, and the next one follows. On the lines it closes, and what was not asked yet is not done. */
+      close() {
+        const q = it?.q;
+        if (q && q.tool.close() === STAY) { if (!q.sent) settle(q, 'no', '', false); return STAY; }
+        if (q) it.q = null;
+        drop();
+        return undefined;
+      },
+      away: drop,
+      comesUp() { if (it) mark(); },
+      about: () => (it ? { kind: 'did', id: it.id } : null),
+      forget() { drop(); cards.clear(); },
+      tick() {
+        if (!it || !isOpen()) return;
+        if (it.q) { it.q.tool.tick(); return; }
+        if (!it.busy && it.at && now() - it.at >= READ_MS && it.page >= pages().length - 1 && (it.next.length || it.open)) { tapped = null; goOn(); }
+      },
+    };
+  },
+};

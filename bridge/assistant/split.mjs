@@ -1,22 +1,44 @@
 // One sentence with several orders, taken apart: "put milk on my list and start the pasta timer".
 // It only proposes. Whoever asks (index.mjs) takes a proposal only when every part is an order by itself, so
-// "remind me to call Sam and send the slides" stays whole.
-import { plain } from './phrases.mjs';
+// "remind me to call Sam and send the slides" stays whole. Every proposal costs time, so a cut is made only before
+// words that an order or a question of one's own can begin with: "salt and pepper" and "Anna and Tom" are never cut.
+import { plain, HAN } from './phrases.mjs';
 
-const JOINT = /\s*[,;.!?]\s+(?:and |then |and then |also )*|\s+(?:and then|and also|then|and)\s+|\s*[，。；！？]\s*(?:然后|然後|并且|並且|还有|還有|再|顺便|順便)*|(?:，)?(?:然后|然後|并且|並且|顺便|順便)/giu;
-const MOST = 4;
-/** Ways to take it apart, finest first: [[part, ...], ...], each with 2 to 4 parts in the order said. */
+const MOST = 4, MOST_WAYS = 7, MOST_CUTS = 4, LONGEST = 400;
+const JOINT = /(?<!\b(?:Dr|Mr|Mrs|Ms|St|vs|no|[ap]\.m|e\.g|i\.e))[,;.!?&][ ]+(?:(?:and|then|also|plus|but|after that|afterwards|next|finally|oh|uh|um)[ ,]+)*|[ ](?:and|then|plus|also|after that|as well as|&|-|–|—)[ ,]+(?:(?:then|also|after that|finally|please|as well)[ ,]+)*/giu;
+const JOINT_ZH = /[，,。；;！!？?、]\s*(?:(?:然后|然後|接着|接著|并且|並且|并|並|(?:还有|還有)(?!什|多|几|幾|哪|没|沒)|另外|最后|最後|再|顺便|順便|同时|同時|也)[，,]?)*|(?:然后|然後|接着|接著|并且|並且|(?:还有|還有)(?!什|多|几|幾|哪|没|沒)|另外|顺便|順便|同时|同時|以及)[，,]?再?|[再并並和](?=\S)/gu;
+const POLITE = /^(?:(?:please|also|second|can you|could you|would you|will you|let's|i want you to|kindly|just)[ ,]+)+/i;
+const FILL = /(,?) ?\b(?:u+h+|u+m+|a+h+|e+r+|oh|hmm+)\b(,?)/giu, FILL_ZH = /[，,]?(?:嗯+|啊+|哦|噢|呃|哎|唉)[，,]/gu;
+const BEGINS = new RegExp(`^(?:${['in|for my|i|i\'m|i\'ve|we|my|what|what\'s|when|when\'s|where|which|who|how|is|are|am|do|did|have|has|point|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|\\d+|another',
+  'add|put|move|start|stop|pause|resume|continue|open|close|show|set|give|make|take|bring|go|back|mark|tick|check|cross|finish|plan|note|log|count|remind|tell|delete|remove|clear|change|switch|find|look|see|read|skip|push|begin|end|write|jot|record|save|keep|remember|forget|plant|grow|get|let|leave|call|text|send|play|run|launch|turn|roll|flip|toss|spin|pick|draw|choose|search|cancel|undo|reset|help|focus|gimme|timer|throw|stick|pop|place|include|convert|calculate|work out|translate|use|do|don\'t|stand|increase|raise|lower|repeat|list|track|feed|schedule|book|pull|dinner|lunch|time|wake|snooze'].join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+const BEGINS_ZH = /^(?:请|請|麻烦|麻煩|帮|幫|给|給|把|将|將|我|今天|明天|今晚|后天|後天|这周|這週|本周|下周|现在|現在|什么|什麼|哪|谁|誰|几|幾|多|[\d一二两兩三四五六七八九十半]|加|放|添|记|記|写|寫|列|计|計|定|设|設|开|開|关|關|打|停|暂|暫|继续|繼續|取消|删|刪|去|回|标|標|完成|做|查|看|找|搜|显示|顯示|告诉|告訴|提醒|安排|计划|計劃|种|種|浇|澆|喂|餵|换|換|移|挪|跳过|跳過|切换|切換|播|读|讀|问|問|算|选|選|抛|掷|轉|转|启动|啟動|进入|進入|结束|結束|叫|联系|聯繫|在|先|离|離|下|上|晚饭|午饭|待办|购物|清单|再)/u;
+// "I fed the cat and watered the plants": the second part has the same "I"
+const REPORT = /^(i|we)(?:'ve| have)? (?:(?:just|finally|already|also) )?(?:\w+ed|fed|took|gave|met|saw|did|drank|ran|wrote|read|ate|went|made|bought|sent|paid|slept|swam|rode|spoke|had|got|put)\b/i, DONE = /^(?:(?:just|finally|already|also) )?(?:\w{2,}ed|fed|took|gave|met|saw|did|drank|ran|wrote|ate|went|made|bought|sent|paid|slept|swam|rode|spoke)\s+\S/i;
+const REPORT_ZH = /^(我)(?:刚刚?|已经)?[^我，]{1,3}了/u, DONE_ZH = /^(?:刚刚?|已经)?[^我了，]{1,3}了./u;
+
+/** Ways to take it apart, finest first: [[part, ...], ...], at most seven, each with 2 to 4 parts in the order said. */
 export function ways(text) {
-  const s = String(text ?? '').trim(), cuts = [...s.matchAll(JOINT)].filter((m) => m.index > 0 && m.index + m[0].length < s.length).slice(0, 5);
+  const s = String(text ?? '').replace(/\s+/g, ' ').trim().replace(FILL, (_, a, b) => a || b).replace(FILL_ZH, '，').replace(/^(?:first|firstly)[ ,]+/i, '').trim();
+  if (s.length < 5 || s.length > LONGEST) return [];
+  const zh = HAN.test(s), report = (zh ? REPORT_ZH : REPORT).exec(plain(s)), cuts = [];
+  for (const m of s.matchAll(zh ? JOINT_ZH : JOINT)) {
+    const to = m.index + m[0].length;
+    if (!m.index || to >= s.length) continue;
+    const next = s.slice(to, to + 60).replace(POLITE, ''), same = Boolean(report && (zh ? DONE_ZH.test(next) : DONE.test(next) && !BEGINS.test(next)));
+    if (!same && !(zh ? BEGINS_ZH : BEGINS).test(next)) continue;
+    // a question stays one without the words that follow it: "did I water the plants? And ..."
+    cuts.push({ from: m.index + (/^[?？]/.test(m[0]) ? 1 : 0), to, same });
+    if (cuts.length > MOST_CUTS) return [];                                // that is a text, not an order
+  }
   const out = [];
   for (let mask = (1 << cuts.length) - 1; mask > 0; mask--) {
     const used = cuts.filter((_, i) => mask & (1 << i));
     if (used.length >= MOST) continue;
-    const parts = []; let at = 0;
-    for (const m of used) { parts.push(s.slice(at, m.index)); at = m.index + m[0].length; }
-    parts.push(s.slice(at));
-    const clean = parts.map((p) => plain(p));
-    if (clean.every((p) => p.length > 1)) out.push({ n: used.length, parts: parts.map((p) => p.trim()) });
+    const parts = []; let at = 0, lead = '';
+    for (const c of [...used, { from: s.length }]) { parts.push(lead + s.slice(at, c.from).trim()); at = c.to; lead = c.same ? `${report[1]}${zh ? '' : ' '}` : ''; }
+    if (zh) parts[0] = parts[0].replace(/^先(?=\S{2})/u, '');
+    for (const [i, p] of parts.entries()) parts[i] = p.replace(/[ ,，]+(?:and|then|also|second|再|然后)?[ ,，]*$/iu, '').replace(/^(?:also|second)[ ,]+/i, '');
+    if (parts.every((p) => plain(p).length > 1)) out.push(parts);
   }
-  return out.sort((a, b) => b.n - a.n).map((x) => x.parts);
+  return out.sort((a, b) => b.length - a.length).slice(0, MOST_WAYS);
 }
