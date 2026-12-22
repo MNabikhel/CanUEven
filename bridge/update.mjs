@@ -357,6 +357,22 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   };
   const live = (p) => path.join(projectDir, ...p.split('/'));
   const staged = (p) => path.join(dir, 'staged', ...p.split('/'));
+  const previous = path.join(localDir, 'previous');
+  const usable = (list) => (Array.isArray(list) ? list : []).filter((p) => { try { return typeof p === 'string' && !isProtected(safePath(p)); } catch { return false; } });
+  /** The files of the version before take their place again. True when every one did. */
+  const putBack = (kept, added) => {
+    // the new files go first: on a full disk, the old ones need their room
+    for (const p of added) { try { fs.rmSync(live(p), { force: true }); } catch { /* best effort */ } }
+    let whole = true;
+    for (const p of kept) {
+      try { fs.rmSync(`${live(p)}.updating`, { force: true }); } catch { /* best effort */ }
+      const from = path.join(previous, 'files', ...p.split('/'));
+      if (sha256OfFile(live(p)) === sha256OfFile(from)) continue;        // never replaced: not written over, a full disk would empty it
+      try { fs.copyFileSync(from, live(p)); } catch { /* looked at below */ }
+      if (sha256OfFile(live(p)) !== sha256OfFile(from)) whole = false;
+    }
+    return whole;
+  };
 
   // 1. look at everything once more before touching anything
   if (version === '?' || !Array.isArray(ready.files) || !ready.files.length) return giveUp('the downloaded version could not be read');
@@ -382,7 +398,13 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
       if (isProtected(f.path)) throw new Error('protected');
       if (sha256OfFile(staged(f.path)) !== f.sha256) throw new Error('changed');
     }
-  } catch { return giveUp('the downloaded version was changed or damaged after it was checked'); }
+  } catch {
+    const why = 'the downloaded version was changed or damaged after it was checked';
+    // An install of it that was cut off has left some files new: those go back first.
+    const halfway = prev?.replacedBy === version && prev.finished !== true && Array.isArray(prev.files) && [prev.version, version].includes(liveVersion);
+    if (halfway && !putBack(usable(prev.files), usable(prev.added))) return { applied: false, half: true, error: why, version };
+    return giveUp(why);
+  }
 
   // 2. what changes: files with other content, and files the version before had that this one drops
   const changed = ready.files.filter((f) => sha256OfFile(live(f.path)) !== f.sha256);
@@ -396,7 +418,6 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   });
 
   // 3. keep what is about to be replaced, then replace it
-  const previous = path.join(localDir, 'previous');
   const kept = [], added = [];
   // An install of this very version that was cut off part-way (the window closed, the power
   // went) left its record unfinished. It is carried on from there: the files it kept are the
@@ -405,26 +426,15 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   const resumed = prev?.replacedBy === version && prev?.version === ready.from && prev.finished !== true && Array.isArray(prev.files);
   const record = { version: ready.from, replacedBy: version, files: kept, added, finished: false };
   const markFinished = () => { try { writeJson(path.join(previous, 'previous.json'), { ...record, finished: true }); } catch { /* best effort */ } };
-  const putBack = () => {
-    // the new files go first: on a full disk, the old ones need their room
-    for (const p of added) { try { fs.rmSync(live(p), { force: true }); } catch { /* best effort */ } }
-    for (const f of changed) { try { fs.rmSync(`${live(f.path)}.updating`, { force: true }); } catch { /* best effort */ } }
-    let whole = true;
-    for (const p of kept) {
-      const from = path.join(previous, 'files', ...p.split('/'));
-      if (sha256OfFile(live(p)) === sha256OfFile(from)) continue;        // never replaced: not written over, a full disk would empty it
-      try { fs.copyFileSync(from, live(p)); } catch { /* looked at below */ }
-      if (sha256OfFile(live(p)) !== sha256OfFile(from)) whole = false;
-    }
-    if (whole) markFinished();
-    return whole;
-  };
   // Where a file could not be put back, the record stays unfinished and the download stays, so
   // that the next start carries on with it: it finishes the install, or puts everything back.
-  const undo = (why) => (putBack() ? giveUp(why) : { applied: false, half: true, error: why, version });
+  const undo = (why) => {
+    if (!putBack(kept, added)) return { applied: false, half: true, error: why, version };
+    markFinished();
+    return giveUp(why);
+  };
   try {
     if (resumed) {
-      const usable = (list) => (Array.isArray(list) ? list : []).filter((p) => { try { return typeof p === 'string' && !isProtected(safePath(p)); } catch { return false; } });
       kept.push(...usable(prev.files));
       added.push(...usable(prev.added));
     } else fs.rmSync(previous, { recursive: true, force: true });
