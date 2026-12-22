@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
-  likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
+  likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
   openInBrowser, plainSaveError,
 } from './lib.mjs';
@@ -181,7 +181,7 @@ process.on('exit', () => { workIqProgram?.stop({ now: true }); workIqProgram = n
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
 }
-async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten }) {
+async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '' }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
   const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think, showThinking } = cfg;   // the settings as they are when the question starts
   // Work IQ may have been switched on while this question waited its turn: the rule that
@@ -199,7 +199,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   talk.push({ role: 'user', content: text });
   while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
   try {
-    const note = nameLanguage ? languageNote(text, chinese) : '';          // for the model only: not shown, not kept
+    const note = nowNote(text, Date.now(), zone, chinese) + (nameLanguage ? languageNote(text, chinese) : '');     // for the model only: not shown, not kept
     const asked = note ? [...talk.slice(0, -1), { role: 'user', content: text + note }] : talk;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const progress = onProgress && ((p) => onProgress({ ...p, answer: p.answer ? scriptNow(p.answer, chinese) : p.answer }));
@@ -234,10 +234,10 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, encrypted = false, here = false, cancel = null, progress = null } = {}) {
+function featureContext({ text = '', typed = true, encrypted = false, here = false, zone = '', cancel = null, progress = null } = {}) {
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, encrypted, here, cancel, cfg: now, features: FEATURES,
+    text, zh, typed, encrypted, here, cancel, zone, cfg: now, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -245,7 +245,16 @@ function featureContext({ text = '', typed = true, encrypted = false, here = fal
     forget: forgetAll,
     apps: () => appList().length,
     model: async () => (await now.provider.model()).id,
-    keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); idleFrom(now.forgetAfterMs); },
+    // in turn, so that it does not land between another question and its answer; not after a Reset meanwhile
+    keepInTalk(q, a) {
+      const era = forgotten;
+      inTurn(async () => {
+        if (era !== forgotten) return;
+        history.push({ role: 'user', content: q }, { role: 'assistant', content: a });
+        while (history.length > 10) history.shift();
+        lastUsed = Date.now(); idleFrom(now.forgetAfterMs);
+      });
+    },
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept,
     hear: hearIn,
@@ -1126,14 +1135,14 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, here: local, cancel: gone.signal, progress: live?.progress });
+    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, here: local, cancel: gone.signal, progress: live?.progress, zone: query.get('zone') ?? '' });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).catch(fromQuestion);
       log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, wanted.feature.quiet ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}) });
     }
-    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted, cameIn }).catch((e) => {
+    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)

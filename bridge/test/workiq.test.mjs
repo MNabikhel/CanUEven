@@ -441,7 +441,7 @@ test('Settings: Work IQ is switched on only after LM Studio allows it, shows a f
   assert.equal(off.json.workIq.on, false);
   assert.equal(readSettings(b.settingsFile).WORK_IQ, undefined);
   reset();
-  await ask(b.port, 'what is two plus two');
+  await ask(b.port, 'what comes after three');
   assert.equal(lm.chats.length, 0);
   assert.equal(lm.completions.length, 1);
   assert.doesNotMatch(JSON.stringify(lm.completions[0].messages), /Budget review/, 'what Work IQ answered earlier is not carried over');
