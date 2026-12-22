@@ -1199,11 +1199,10 @@ await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScr
 async function drawThings() {
   const { mountThings } = await import('./panel/index.js');
   mountThings($('things-parts'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn) });
-  $('go-things').hidden = false;
   // the days in the lists are written in the page's language
   addEventListener('page-language', () => { if (!$('things').hidden) for (const fn of whenThings) fn(); });
 }
-await drawThings().catch(() => {});
+await drawThings().catch(() => { $('go-things')?.toggleAttribute('hidden', true); });   // nothing to open there
 await import('./panel/connect.js').then(({ mountConnect }) => {
   whenConnect = mountConnect($('connect-part'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, tryIt: () => go('try', true), openApp: tryThis, words: (text) => inScreen(text) });
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
