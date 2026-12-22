@@ -126,6 +126,7 @@ globalThis.fetch = async (route, init = {}) => {
     if (opts.healthAfterStarting) return json(opts.healthAfterStarting);
     return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
   }
+  if (opts.sent && route === 'do/stage-wait') return json(opts.sent);      // something sent from the computer waits
   if (opts.askDelayMs) await wait(opts.askDelayMs);
   if (opts.ask) {
     const aborted = () => new DOMException('This operation was aborted', 'AbortError');
@@ -1400,6 +1401,25 @@ test('glasses: a talk listens only after a tap, its sound goes to the computer a
   assert.deepEqual(mic(r), [true, false]);
   const sent = r.fetches.find((f) => f.route.startsWith('do/stage-hear')); assert.equal(sent.method, 'POST'); assert.ok(sent.body.length > 48000 && sent.body.length < 96000, String(sent.body.length));
   assert.equal(r.fetches.some((f) => f.route.startsWith('ask-audio')), false, 'a talk is never sent as a question');
+});
+
+test('glasses: a text sent before the page is ready opens after the start-up text, and is not drawn over', async () => {
+  const r = await runPage({ holdHealth: true, whileStarting: true, sent: { id: 'x1', tool: { kind: 'stage', do: 'text', title: 'Note', text: 'Read this', lang: 'en' } }, steps: async (page) => {
+    await page.wait(2500);
+    if (page.drawn().some((t) => t.startsWith('Note'))) throw new Error('drawn before the page had started');
+    page.releaseHealth(); await page.until('the start-up text', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await page.wait(7000);
+  } });
+  assert.match(drawn(r).at(-1), /^Note/);
+});
+
+test('glasses: Even\'s menu over a talk switches the microphone off, and the talk is still there', async () => {
+  const r = await runPage({ tool: TALK, steps: withTalk(`
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Mic on'));
+    page.foregroundEnter(); await page.until('paused', () => page.drawn().at(-1).startsWith('Paused'));
+    page.foregroundExit(); await page.wait(50); page.foregroundEnter(); await page.wait(50);
+    if (!page.drawn().at(-1).startsWith('Paused')) throw new Error('the talk is gone');`) });
+  assert.deepEqual(mic(r), [true, false]);
 });
 
 test('glasses: a talk paused while its microphone is starting leaves the microphone off, however late the yes comes', async () => {

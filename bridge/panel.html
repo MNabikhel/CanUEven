@@ -136,6 +136,8 @@
   .apps .failed .detail, .apps .detail.bad { color: var(--stop); }
   .apps .row-buttons { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
   button.small { padding: 5px 11px; font-size: 14px; }
+  .talks { margin: 14px 0 6px; }
+  @media (max-width: 620px) { .talks li { grid-template-columns: 1fr; } .talks .row-buttons { grid-column: 1; grid-row: auto; flex-wrap: wrap; margin-top: 6px; } }
   .player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .player-head h2 { margin: 0; overflow-wrap: anywhere; }
   #frame-holder iframe { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 68vh; border: 1px solid var(--line); border-radius: 10px; background: #fff; }

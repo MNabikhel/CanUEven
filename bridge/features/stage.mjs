@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { isChinese } from '../lib.mjs';
+import { pointLines } from '../glasses/stage-follow.js';
 
 export const MOST_TEXT = 100_000;          // characters: an hour and a half of speaking
 const MOST_TALKS = 200, LONGEST_TITLE = 60, LONGEST_TALK = 600;            // talks, characters, minutes
@@ -29,7 +30,7 @@ export const writeTalk = ({ title, kind, minutes, text }) => `Title: ${title}\nK
 export function readTalk(file) {
   const [, head = '', text = ''] = file.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').match(/^((?:(?:Title|Kind|Minutes):.*\n)+)\n?([\s\S]*)$/) ?? [];
   const of = (name) => head.match(new RegExp(`^${name}:[ \\t]*(.*)$`, 'm'))?.[1].trim() ?? '';
-  if (!text.trim()) return null;
+  if (!text.trim() || text.length > MOST_TEXT + 1) return null;
   return { title: oneLine(of('Title'), LONGEST_TITLE) || 'Talk', kind: of('Kind') === 'script' ? 'script' : 'points', minutes: Math.min(LONGEST_TALK, Math.max(0, Math.round(Number(of('Minutes'))) || 0)), text: text.replace(/\n$/, '') };
 }
 function talkOf(ctx, id) {
@@ -39,13 +40,19 @@ function talkOf(ctx, id) {
   if (!talk) throw refuse('That talk is empty or its file was changed. Write it again on My things.', 404);
   return { id, ...talk };
 }
-/** All talks, the last one written first. */
-function allTalks(ctx) {
+/** All talks, the last one written first. bad: with the files that cannot be read as a talk too, so
+ *  that everything in the folder can be seen, and deleted, on My things. */
+function allTalks(ctx, bad = false) {
   let names = [];
   try { names = fs.readdirSync(folderOf(ctx)); } catch { /* nothing kept yet */ }
   return names.filter((n) => /^[a-f0-9]{12}\.txt$/.test(n)).flatMap((n) => {
-    try { return [{ ...talkOf(ctx, n.slice(0, -4)), at: fs.statSync(path.join(folderOf(ctx), n)).mtimeMs }]; } catch { return []; }
+    const id = n.slice(0, -4);
+    try { return [{ ...talkOf(ctx, id), at: fs.statSync(path.join(folderOf(ctx), n)).mtimeMs }]; } catch { return bad ? [{ id, title: n, bad: true, at: 0 }] : []; }
   }).sort((a, b) => b.at - a.at);
+}
+/** Half-written files of a stop in the middle of saving; the talk itself is as it was before. */
+function clearHalves(ctx) {
+  try { for (const n of fs.readdirSync(folderOf(ctx))) if (/^[a-f0-9]{12}\.txt\.new$/.test(n)) fs.rmSync(path.join(folderOf(ctx), n), { force: true }); } catch { /* nothing kept yet */ }
 }
 function textFrom(body) {
   const text = String(body?.text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\t/g, ' ').replace(/^\n+|\s+$/g, '');
@@ -56,6 +63,7 @@ function textFrom(body) {
 function save(ctx, body) {
   const text = textFrom(body), kind = body.kind === 'script' ? 'script' : 'points', wanted = Number(body.minutes || 0);
   if (!Number.isFinite(wanted) || wanted < 0 || wanted > LONGEST_TALK) throw refuse(`Minutes can be 0 to ${LONGEST_TALK}. Leave it empty to count up.`);
+  if (kind === 'points' && !pointLines(text).length) throw refuse('Write at least one point first.');
   const title = oneLine(body.title, LONGEST_TITLE) || oneLine(text.split('\n')[0].replace(/^[-*•]\s*/, '').split('|')[0], 40) || 'Talk';
   if (body.id) talkOf(ctx, body.id);                                       // it was deleted in another window meanwhile: say so
   else if (allTalks(ctx).length >= MOST_TALKS) throw refuse(`There are ${MOST_TALKS} talks already. Delete one first.`);
@@ -75,7 +83,8 @@ const languageOf = (ctx, text) => (isChinese(text.slice(0, 2000)) ? (ctx.cfg?.ch
 
 // ---- on its way to the glasses ---------------------------------------------------------
 // One thing at a time, in memory. The page on the phone asks "is there something for me?", and the
-// answer waits until there is. It is over only when the page says that the glasses show it.
+// answer waits until there is. It is over only when a page says that the glasses show it: a page
+// without glasses shows it too, and it still waits for one with them.
 let sent = null, waiting = [];             // sent: { id, tool, at, shown }
 const stillSent = () => { if (sent && !sent.shown && Date.now() - sent.at > SENT_FOR_MS) sent = null; return sent && !sent.shown ? { id: sent.id, tool: sent.tool } : null; };
 function sendOut(tool) {
@@ -86,7 +95,7 @@ function sendOut(tool) {
 }
 
 // ---- what is said ----------------------------------------------------------------------
-const NOUN = '(?:talk|speech|presentation|script)', DO = '(?:start|open|begin|show(?: me)?|give|run|bring up|get)', PRACTISE = '(?:rehearse|practi[sc]e|run through)';
+const NOUN = '(?:talk|speech|presentation|script)', DO = '(?:start|open|begin|show(?: me)?|bring up)', PRACTISE = '(?:rehearse|practi[sc]e|run through)';
 const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s,.:：，。;"“”]+|[\s,.!?:：，。！？;"“”]+$/gu, '').trim();
 /** { do: 'open' | 'list' | 'goOn', rehearse, name, sure }, or null for an ordinary question. sure: it is
  *  about the person's own talks; without it the sentence counts only if a talk has that name. */
@@ -94,14 +103,14 @@ export function stageRequest(text) {
   const whole = tidy(text);
   if (!whole || whole.length > 160) return null;
   const s = whole.replace(/^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|i want to|i'd like to|let me|let's|now)[\s,]+)*/i, '').replace(/[\s,]+(?:please|now)$/i, '');
-  if (new RegExp(`^(?:go on with|continue|resume|go back to|carry on with) my ${NOUN}$`, 'i').test(s)) return { do: 'goOn' };
-  if (new RegExp(`^(?:(?:show|list|open)(?: me)?(?: all)? my|what|which) ${NOUN}(?:e?s)(?: do i have| are there)?$`, 'i').test(s)) return { do: 'list', sure: true };
+  if (new RegExp(`^(?:go on with|continue|resume|go back to|carry on with) my talk$`, 'i').test(s)) return { do: 'goOn' };
+  if (new RegExp(`^(?:show|list|open)(?: me)?(?: all)? my ${NOUN}(?:e?s)$`, 'i').test(s) || /^(?:what|which) (?:talks|speeches) do i have$/i.test(s)) return { do: 'list', sure: /^(?:show|list|open)/i.test(s) };
   let m = s.match(new RegExp(`^(${DO}|${PRACTISE}) my ${NOUN}(?:[\\s,]+(?:about|on|called|named)\\s+(.+))?$`, 'i'));
-  if (m) return { do: 'open', rehearse: new RegExp(PRACTISE, 'i').test(m[1]), name: tidy(m[2]), sure: true };
+  if (m) return { do: 'open', rehearse: new RegExp(PRACTISE, 'i').test(m[1]), name: tidy(m[2]), sure: !m[2] || new RegExp(`^(?:open|${PRACTISE})$`, 'i').test(m[1]) };
   m = s.match(new RegExp(`^(${DO}|${PRACTISE}) (?:my|the) (.{1,60}?) ${NOUN}$`, 'i')) ?? s.match(new RegExp(`^(${DO}|${PRACTISE}) the ${NOUN}[\\s,]+(?:about|on|called|named)\\s+(.+)$`, 'i'));
   if (m) return { do: 'open', rehearse: new RegExp(PRACTISE, 'i').test(m[1]), name: tidy(m[2]), sure: false };
   const zh = whole.replace(/^(?:请|請|帮我|幫我|我要|我想|现在|現在)+/u, '').replace(/(?:吧|一下)+$/u, ''), ZH_NOUN = '(?:演讲稿?|演講稿?|讲稿|講稿|发言稿?|發言稿?)', ZH_DO = '(开始|開始|打开|打開|显示|顯示|排练|排練|练习|練習|练|練)';
-  if (new RegExp(`^(?:继续|繼續|回到)我的${ZH_NOUN}$`, 'u').test(zh)) return { do: 'goOn' };
+  if (new RegExp(`^(?:继续|繼續|回到)我的(?:演讲|演講)$`, 'u').test(zh)) return { do: 'goOn' };
   if (new RegExp(`^(?:我有(?:哪些|什么|什麼)|(?:列出|显示|顯示)我(?:的)?所有的?)${ZH_NOUN}$`, 'u').test(zh)) return { do: 'list', sure: true };
   m = zh.match(new RegExp(`^${ZH_DO}(我的)?(?:(?:关于|關於)?(.{1,30}?)的?)?${ZH_NOUN}$`, 'u'));
   if (m && (m[2] || m[3])) return { do: 'open', rehearse: /练|練/.test(m[1]), name: tidy(m[3]), sure: Boolean(m[2]) && !m[3] };
@@ -120,11 +129,12 @@ export function named(talks, name) {
 
 export default {
   name: 'stage',
+  says: [{ en: 'Open my talk', zh: '打开我的演讲', command: true }, { en: 'Rehearse my talk', zh: '排练我的演讲', command: true }, { en: 'Continue my talk', zh: '继续我的演讲', command: true }, { en: 'Open the budget talk', zh: '打开预算的演讲' }],
   async match(text, ctx) {
     const asked = stageRequest(text);
     if (!asked || asked.do === 'goOn') return asked;
     const talks = allTalks(ctx);
-    if (!asked.name) return { ...asked, talks };
+    if (!asked.name) return asked.sure || talks.length ? { ...asked, talks } : null;
     // compared in both ways of writing Chinese: a title typed in one, a name heard in the other
     const inOne = await Promise.all(talks.map(async (t) => ({ ...t, title: await ctx.script(t.title) })));
     const ids = new Set([...named(talks, asked.name), ...named(inOne, await ctx.script(asked.name))].map((t) => t.id));
@@ -156,10 +166,10 @@ export default {
       over.unref();
       waiting.push(answer);
     }),
-    'POST stage-got': async (ctx, { body }) => { if (sent && body?.id === sent.id) Object.assign(sent, { shown: true, tool: null }); return {}; },
+    'POST stage-got': async (ctx, { body }) => { if (sent && body?.id === sent.id) Object.assign(sent, body.glasses === false ? { page: true } : { shown: true, tool: null }); return {}; },
   },
   pc: {
-    'GET stage-talks': async (ctx) => ({ talks: allTalks(ctx), folder: folderOf(ctx) }),
+    'GET stage-talks': async (ctx) => { clearHalves(ctx); return { talks: allTalks(ctx, true) }; },
     'POST stage-save': async (ctx, { body }) => save(ctx, body),
     'POST stage-delete': async (ctx, { body }) => { const file = fileOf(ctx, body?.id); fs.rmSync(file, { force: true }); fs.rmSync(`${file}.new`, { force: true }); return {}; },
     /** { id }: that talk, or { title, text }: only this text, as pages. */
@@ -168,7 +178,7 @@ export default {
       const text = textFrom(body), lang = languageOf(ctx, text);
       return sendOut({ kind: 'stage', do: 'text', title: oneLine(body.title, LONGEST_TITLE) || (lang === 'en' ? 'From the computer' : lang === 'zh' ? '来自电脑' : '來自電腦'), text, lang });
     },
-    'GET stage-sent': async (ctx, { query }) => { stillSent(); return { state: !sent || sent.id !== query.get('id') ? 'gone' : sent.shown ? 'shown' : 'waiting' }; },
+    'GET stage-sent': async (ctx, { query }) => { stillSent(); return { state: !sent || sent.id !== query.get('id') ? 'gone' : sent.shown ? 'shown' : sent.page ? 'page' : 'waiting' }; },
     'POST stage-unsend': async (ctx, { body }) => { if (sent && !sent.shown && body?.id === sent.id) sent = null; return {}; },
   },
 };

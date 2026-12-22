@@ -8,6 +8,7 @@
 //                     feature. Narrow on purpose: an ordinary question must stay one. May be async.
 //   run(asked, ctx)   -> { reply, tool? }: reply is plain text, for a screen without the tools
 //                     and for a screen reader; tool opens on the glasses (see glasses/index.js)
+//   says              [{ en, zh, command }]: short examples of what to say; command: a whole sentence as it is
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
 //   pc                the same, only for CanUEven's own screens on this computer.

@@ -15,7 +15,7 @@ import { wordsOf, alike, soundOf, pointLines, readPoint, pointSpotter, scriptFol
 import { phraseCutter } from '../glasses/stage-sound.js';
 import { linesOf } from '../glasses/stage.js';
 import { makeTools } from '../glasses/index.js';
-import { LINES, LINE_WIDTH } from '../glasses/text.js';
+import { LINES, pixelsOf } from '../glasses/text.js';
 import { cleanEnv } from './helpers.mjs';
 
 // ---- what is said ----------------------------------------------------------------------
@@ -24,7 +24,7 @@ test('a request for a talk is recognised, with its name', () => {
   for (const [said, want] of [
     ['Open my talk.', open()], ['start my speech', open()], ['Please open my presentation', open()], ['Rehearse my talk.', open('', true)], ['practice my speech', open('', true)],
     ['Open my talk about the Monday update.', open('the Monday update')], ['open the budget talk', open('budget', false, false)], ['rehearse my wedding speech', open('wedding', true, false)],
-    ['go on with my talk', { do: 'goOn' }], ['continue my speech', { do: 'goOn' }], ['show my talks', { do: 'list', sure: true }], ['what talks do I have?', { do: 'list', sure: true }], ['show my speeches', { do: 'list', sure: true }],
+    ['go on with my talk', { do: 'goOn' }], ['continue my talk', { do: 'goOn' }], ['show my talks', { do: 'list', sure: true }], ['what talks do I have?', { do: 'list', sure: false }], ['show my speeches', { do: 'list', sure: true }],
     ['打开我的演讲。', open()], ['开始我的演讲', open()], ['排練我的演講', open('', true)], ['打开预算的演讲', open('预算', false, false)], ['继续我的演讲', { do: 'goOn' }], ['我有哪些演讲', { do: 'list', sure: true }],
   ]) assert.deepEqual(stageRequest(said), want, said);
 });
@@ -32,6 +32,7 @@ test('a request for a talk is recognised, with its name', () => {
 test('an ordinary question about talks and speeches stays a question', () => {
   for (const said of ['How do I start my speech?', 'start my speech with a joke', 'give me a TED talk about sleep', 'who gave the best speech', 'what is a good talk', 'write my speech', 'help me with my presentation',
     'let me practise asking for a raise', 'open the door', 'show my notes', 'start a timer', 'talk to me', 'what did the president say in the speech', 'my talk went well', 'how long should my talk be', 'rehearse', 'open my talk radio app',
+    'continue my speech', 'give my speech', 'run my script', 'get my presentation', 'give the best man speech', 'what presentations are there',
     '怎么开始我的演讲', '演讲怎么写', '什么是好的演讲', '帮我写演讲稿', '开始', '他的演讲很好', '']) assert.equal(stageRequest(said), null, said);
 });
 
@@ -71,6 +72,10 @@ test('points are said in any order and in other words, and unrelated talk ticks 
   const other = pointSpotter(points);
   for (const said of ['the weather was lovely and we all went out', 'only his heart and his body were fine', 'and then a lot of other things happened that have nothing to do with it', 'it was hard work for all of them', 'he asked who was there and we said we did not know']) assert.deepEqual(other.heard(said), [], said);
   assert.deepEqual(other.heard('let me tell you who we are'), [5]);
+});
+test('a word that comes back in two halves still counts', () => {
+  assert.deepEqual(pointSpotter(['Welcome everyone']).heard('Well come everyone, it is good'), [0]); assert.deepEqual(pointSpotter(['New website']).heard('our new web site is live'), [0]);
+  assert.deepEqual(pointSpotter(['Welcome everyone']).heard('well then come over everyone'), []);
 });
 test('a point ticked by mistake and taken back waits for new words', () => {
   const s = pointSpotter(['Thank the team']);
@@ -154,7 +159,7 @@ test('points: nothing listens until the wearer starts it, points tick themselves
   g.sound(voice(1)); g.says = 'thank the team';                              // the last words, just before the double tap
   g.tools.close(); assert.equal(g.on, false); assert.match(g.screen, /^Paused/); assert.equal(g.tools.open, 'stage', 'a double tap does not lose the talk'); await settle();
   g.tools.down(); g.tools.down(); g.tools.tap(); assert.match(g.screen, /^Done: Monday update\nTime: 1:00 of 5:00[\s\S]*Ticked: 4 of 4\nNothing was left out/);
-  g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.home, 1);
+  g.tools.tap(); assert.equal(g.tools.open, 'stage', 'a tap does not throw the report away'); g.tools.close(); assert.equal(g.tools.open, ''); assert.equal(g.home, 1); assert.equal(g.tools.note, '');
 });
 
 test('what was heard after the end still gets into the report', async () => {
@@ -191,11 +196,36 @@ test('another screen, the background and a late yes from the microphone: it neve
   late.tools.take(start()); late.tools.tap(); late.tools.close(); yes(true); await settle(); assert.match(late.screen, /^Paused/);
 });
 
-test('a pause does not use up the time, and a paused talk waits for "go on with my talk"', async () => {
+test('the time runs on in a pause, and stops only in a rehearsal', async () => {
   const g = setUp();
   g.tools.take(start()); g.tools.down(); g.tools.tap(); await g.pass(60); assert.match(g.screen, /4:00 left[\s\S]*Mic off/); assert.equal(g.ons, 0);
-  g.tools.close(); await g.pass(600); assert.match(g.screen, /4:00 left/); g.tools.close(); assert.equal(g.tools.open, ''); assert.match(g.tools.note, /go on with my talk/);
-  g.tools.take({ kind: 'stage', do: 'goOn', lang: 'en' }); g.tools.tap(); assert.match(g.screen, /4:00 left/); await g.pass(300); assert.match(g.screen, /1:00 over/);
+  g.tools.close(); await g.pass(60); assert.match(g.screen, /^Paused +3:00 left/, 'the people in the room wait too');
+  g.tools.tap(); await g.pass(183); assert.match(g.screen, /0:00 left/, 'three seconds are not yet "over"'); await g.pass(57); assert.match(g.screen, /1:00 over/);
+  const r = setUp(); r.tools.take(start(POINTS, { rehearse: true })); r.tools.tap(); await settle(); await r.pass(60); r.tools.close(); await r.pass(600); assert.match(r.screen, /4:00 left/); r.tools.tap(); await settle(); assert.match(r.screen, /4:00 left/);
+  r.tools.close(); await r.pass(600); r.tools.down(); r.tools.down(); r.tools.tap(); assert.match(r.screen, /Time: 1:00 of 5:00/, 'nor does the pause before the end count');
+});
+
+test('one double tap too many does not lose the talk; it can be left, and a swipe brings it back', async () => {
+  const g = setUp(), leave = () => { for (let i = 0; i < 4; i++) g.tools.down(); g.tools.tap(); };
+  g.tools.take(start()); g.tools.tap(); await settle(); await g.say('welcome everyone');
+  g.tools.close(); g.tools.close(); g.tools.close(); assert.equal(g.tools.open, 'stage'); assert.match(g.screen, /^Paused/);
+  leave(); assert.equal(g.tools.open, ''); assert.equal(g.on, false); assert.match(g.tools.note, /Swipe: back to it/);
+  assert.equal(g.tools.tap(), false, 'a tap still asks a question'); assert.equal(g.tools.down(), true); assert.match(g.screen, /^Paused/); assert.equal(g.on, false);
+  g.tools.down(); g.tools.tap(); assert.match(g.screen, /1\/4/, 'and what was ticked still is');
+  g.tools.close(); leave(); g.tools.take({ kind: 'stage', do: 'talks', talks: [{ id: POINTS.id, title: 'Monday update' }], lang: 'en' }); g.tools.close(); assert.match(g.tools.note, /Talk paused/, 'looking at the list keeps it too');
+  const none = setUp(); assert.equal(none.tools.down(), false, 'without a paused talk a swipe is the page\'s own');
+});
+
+test('a second tap right after the first takes the tick back; later it ticks the next point', async () => {
+  const g = setUp(); g.tools.take(start()); g.tools.down(); g.tools.tap();
+  g.tools.tap(); assert.match(g.screen, /1\/4/); g.tools.tap(); assert.match(g.screen, /0\/4\n> \[ {2}\] Welcome/);
+  g.tools.tap(); await g.pass(3); g.tools.tap(); assert.match(g.screen, /2\/4/);
+});
+
+test('a long point is shown in full when it is chosen', () => {
+  const g = setUp(), long = 'Explain why the second supplier was late twice this year and what we have agreed with them for the spring';
+  g.tools.take(start({ ...POINTS, text: `${long}\nNext` })); g.tools.down(); g.tools.tap();
+  assert.ok(g.screen.replace(/\s+/g, ' ').includes(long), g.screen); g.tools.down(); assert.match(g.screen, /\.\.\.\n> \[ {2}\] Next/);
 });
 
 test('a script moves with the voice, runs on a little between answers, and stands still when something else is said', async () => {
@@ -212,7 +242,7 @@ test('a rehearsal says the pace and what was not heard', async () => {
   g.tools.take(start({ ...POINTS, kind: 'script', minutes: 1, text: SCRIPT }, { rehearse: true })); assert.match(g.screen, /> Rehearse/); g.tools.tap(); await settle();
   const said = SCRIPT.split('\n'); for (const s of [said[0], said[1], said[4]]) { await g.say(s); await g.pass(10); g.sound(voice(0.2)); await settle(); }
   g.tools.close(); g.tools.down(); g.tools.down(); g.tools.tap(); await settle();
-  assert.match(g.screen, /^Rehearsal: Monday update\nTime: 0:30 of 1:00\n\d+ words a minute \((?:slow|good|fast)\)/); assert.match(g.screen, /Not heard:\n- That tells you/);
+  assert.doesNotMatch(g.screen, /Nothing was left out/); assert.match(g.screen, /^Rehearsal: Monday update\nTime: 0:30 of 1:00\n\d+ words a minute \((?:slow|good|fast)\)/); assert.match(g.screen, /Not heard:\n- That tells you/);
 });
 
 test('several talks: choose one; one that is gone says so', async () => {
@@ -226,12 +256,24 @@ test('text sent from the computer opens as pages, once, and never over a questio
   let free = false, item = { id: 'x1', tool: { kind: 'stage', do: 'text', title: 'Note', text: 'word '.repeat(200), lang: 'en' } };
   const g = setUp({ free: () => free, answers: { 'stage-wait': () => item ?? new Promise(() => {}) } });
   await g.pass(3); assert.equal(g.drawn.length, 0, 'not over the microphone or a question'); assert.equal(g.posts.length, 0, 'and the computer is not told that it is shown');
-  free = true; await g.pass(1); assert.match(g.screen, /^Note {2}1\/\d/); assert.deepEqual(g.posts[0], { name: 'stage-got', body: { id: 'x1' } });
+  free = true; await g.pass(6); assert.match(g.screen, /^Note {2}1\/\d/); assert.deepEqual(g.posts[0], { name: 'stage-got', body: { id: 'x1', glasses: true } });
   g.tools.down(); assert.match(g.screen, /^Note {2}2\//); await g.pass(3); assert.match(g.screen, /^Note {2}2\//, 'the same one does not open twice');
   item = null; g.tools.take(start()); g.tools.down(); g.tools.tap(); await g.pass(2);
   const h = setUp({ answers: { 'stage-wait': () => (h.go ? { id: 'x2', tool: { kind: 'stage', do: 'text', title: 'Late', text: 'hello', lang: 'en' } } : new Promise((r) => { h.release = () => r({ id: 'x2', tool: { kind: 'stage', do: 'text', title: 'Late', text: 'hello', lang: 'en' } }); })) } });
-  h.tools.take(start()); h.tools.down(); h.tools.tap(); await h.pass(1); h.release(); await h.pass(5); assert.match(h.screen, /left/, 'the talk stays on the display');
-  h.tools.close(); h.tools.down(); h.tools.tap(); h.tools.tap(); await h.pass(1); assert.match(h.screen, /^Late/, 'and the text comes after it');
+  h.tools.take(start()); h.tools.down(); h.tools.tap(); await h.pass(1); h.go = true; h.release(); await h.pass(5); assert.match(h.screen, /left/, 'the talk stays on the display');
+  h.tools.close(); await h.pass(6); assert.match(h.screen, /^Paused/, 'nor over a pause'); h.tools.down(); h.tools.tap(); await h.pass(6); assert.match(h.screen, /^Done/, 'nor over the report');
+  h.tools.close(); await h.pass(8); assert.match(h.screen, /^Late/, 'and the text comes after it');
+});
+
+test('text sent while a talk waits leaves the talk waiting; one taken back on the computer does not open', async () => {
+  const note = { id: 'x3', tool: { kind: 'stage', do: 'text', title: 'Note', text: 'One.\n\n\nTwo.', lang: 'en' } }; let item = null, free = true;
+  const g = setUp({ free: () => free, onGlasses: () => false, answers: { 'stage-wait': () => item ?? {} } });
+  g.tools.take(start()); g.tools.down(); g.tools.tap(); g.tools.tap(); g.tools.close(); for (let i = 0; i < 3; i++) g.tools.down(); g.tools.tap(); assert.equal(g.tools.open, '');
+  item = note; await g.pass(2); assert.match(g.screen, /^Note[^\n]*\nOne\.\n\nTwo\./, 'with the empty line between the paragraphs');
+  assert.deepEqual(g.posts[0].body, { id: 'x3', glasses: false }, 'a page without glasses says so');
+  g.tools.close(); assert.match(g.tools.note, /Talk paused/); g.tools.up(); g.tools.tap(); assert.match(g.screen, /1\/4/);
+  const h = setUp({ free: () => free, answers: { 'stage-wait': () => item ?? {} } });
+  free = false; await h.pass(3); item = null; free = true; await h.pass(10); assert.equal(h.drawn.length, 0);
 });
 
 test('a long text loses nothing when it is broken into lines', () => {
@@ -243,7 +285,6 @@ test('a long text loses nothing when it is broken into lines', () => {
 });
 
 test('every screen fits on the display, in each language', async () => {
-  const wide = /[\u2e80-\ua4cf\uff00-\uff60]/, widthOf = (s) => [...s].reduce((n, ch) => n + (wide.test(ch) ? 2 : 1), 0);
   const long = 'A very long line that goes on and on until it has to be cut off or broken somewhere', zh = '很长的一行字一直写下去写到屏幕放不下为止所以这里已经很长很长了还要再长一点点才行';
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const line of [long, zh]) for (const kind of ['points', 'script']) {
     const g = setUp();
@@ -253,7 +294,7 @@ test('every screen fits on the display, in each language', async () => {
     g.tools.take({ kind: 'stage', do: 'text', title: line, text: Array(40).fill(line).join('\n'), lang }); g.tools.down();
     for (const s of g.drawn) {
       assert.ok(s.split('\n').length <= LINES, `${s.split('\n').length} lines:\n${s}`); assert.ok(Buffer.byteLength(s) <= 999, s);
-      for (const l of s.split('\n')) assert.ok(widthOf(l) <= LINE_WIDTH + 4, `${widthOf(l)} wide: ${l}`);
+      for (const l of s.split('\n')) assert.ok(pixelsOf(l) <= 560, `${pixelsOf(l)} wide: ${l}`);
     }
   }
 });
@@ -277,6 +318,21 @@ const call = async (route, body, { phone = false } = {}) => {
   const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, { headers: { ...(phone ? { 'X-Forwarded-For': '192.168.1.9' } : {}), ...(body ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json' } : {}) }, ...(body ? { method: 'POST', body: Buffer.isBuffer(body) ? body : JSON.stringify(body) } : {}) });
   return { status: r.status, json: await r.json().catch(() => null) };
 };
+
+test('what was left out is found at once in the longest script, and only up to where the speaker stopped', () => {
+  const text = '今天我们来谈谈公司明年的计划和预算。'.repeat(5000), f = scriptFollower(text), from = performance.now();
+  f.move(f.words.length); notHeard(text, f); assert.ok(performance.now() - from < 2000, `${performance.now() - from} ms`);
+  const g = scriptFollower(SCRIPT); g.heard(SCRIPT.split('\n')[0]); assert.deepEqual(notHeard(SCRIPT, g), []);
+});
+
+test('a file that cannot be read is listed and can be deleted, and half a file is cleared away', async () => {
+  const folder = path.join(dir, 'kept', 'talks'), id = 'b'.repeat(12);
+  fs.mkdirSync(folder, { recursive: true }); fs.writeFileSync(path.join(folder, `${id}.txt`), 'not a talk'); fs.writeFileSync(path.join(folder, `${'c'.repeat(12)}.txt.new`), 'Title: half'); fs.writeFileSync(path.join(folder, 'mine.txt'), 'the owner put this here');
+  assert.deepEqual((await call('pc/stage-talks')).json.talks, [{ id, title: `${id}.txt`, bad: true, at: 0 }]); assert.deepEqual(fs.readdirSync(folder).sort(), [`${id}.txt`, 'mine.txt']);
+  assert.match((await call('ask-text', { text: 'open my talk' }, { phone: true })).json.reply, /no talks yet/);
+  await call('pc/stage-delete', { id }); assert.deepEqual(fs.readdirSync(folder), ['mine.txt']); fs.rmSync(path.join(folder, 'mine.txt'));
+  assert.match((await call('pc/stage-save', { text: '#', kind: 'points' })).json.error, /at least one point/);
+});
 
 test('talks are kept as files, opened by voice, changed and deleted, and only this computer may do that', async () => {
   assert.match((await call('ask-text', { text: 'open my talk' }, { phone: true })).json.reply, /no talks yet[\s\S]*My things/);
@@ -310,7 +366,8 @@ test('text sent to the glasses waits for them, is handed over at once, and is fo
   const { json: { id } } = await call('pc/stage-send', { text: 'Read this secret merger note.' }), got = await waiting;
   assert.equal(got.json.id, id); assert.deepEqual(got.json.tool, { kind: 'stage', do: 'text', title: 'From the computer', text: 'Read this secret merger note.', lang: 'en' });
   assert.equal((await call(`pc/stage-sent?id=${id}`)).json.state, 'waiting'); assert.equal((await call('do/stage-wait', null, { phone: true })).json.id, id, 'until the page says it is shown, it can be fetched again');
-  await call('do/stage-got', { id }, { phone: true }); assert.equal((await call(`pc/stage-sent?id=${id}`)).json.state, 'shown');
+  await call('do/stage-got', { id, glasses: false }, { phone: true }); assert.equal((await call(`pc/stage-sent?id=${id}`)).json.state, 'page'); assert.equal((await call('do/stage-wait', null, { phone: true })).json.id, id, 'a page without glasses does not use it up');
+  await call('do/stage-got', { id, glasses: true }, { phone: true }); assert.equal((await call(`pc/stage-sent?id=${id}`)).json.state, 'shown');
   const second = (await call('pc/stage-send', { text: 'Two' })).json.id; assert.equal((await call(`pc/stage-sent?id=${id}`)).json.state, 'gone'); await call('pc/stage-unsend', { id: second }); assert.equal((await call(`pc/stage-sent?id=${second}`)).json.state, 'gone');
   assert.doesNotMatch(log, /secret merger/); assert.ok(!fs.existsSync(path.join(dir, 'kept', 'talks')) || !fs.readdirSync(path.join(dir, 'kept', 'talks')).length);
 });

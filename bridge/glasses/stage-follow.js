@@ -37,9 +37,11 @@ export function wordsOf(text) {
   const silent = [...s.matchAll(/\[[^\]\n]*\]/g)].map((m) => [m.index, m.index + m[0].length]);
   // 3,000 is one number, 12% is "12 percent"; the length stays as it is
   const plain = s.replace(/(\d),(?=\d{3}\b)/g, '$1\u2019');
+  let note = 0;                                                            // the first note that does not end before this word
   for (const m of plain.matchAll(TOKEN)) {
     const from = m.index, to = from + m[0].length;
-    if (silent.some(([a, b]) => from >= a && from < b)) continue;
+    while (note < silent.length && silent[note][1] <= from) note++;
+    if (note < silent.length && from >= silent[note][0]) continue;
     const add = (w, common = COMMON.has(w)) => out.push({ w: common || HAN.test(w) ? w : stem(w), common, from, to });
     if (HAN.test(m[0])) { const n = digits.indexOf(m[0]); add(n > 0 ? String(n) : m[0], COMMON_HAN.has(m[0])); continue; }
     let w = m[0].normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/’/g, "'");
@@ -148,7 +150,7 @@ export function readPoint(line) {
   return { show: show.trim(), keys, phrase, also: rest.join(',').split(/[,，、;；]/).map((s) => keysOf(s)).filter((k) => k.length) };
 }
 /** The points out of what the person wrote: a line each, without the bullet in front. */
-export const pointLines = (text) => String(text ?? '').split('\n').map((l) => l.replace(/^\s*(?:[-*•·–—]|\[[ xX]?\]|\d{1,2}[.):、])\s*/u, '').trim()).filter((l) => l && !l.startsWith('|'));
+export const pointLines = (text) => String(text ?? '').split('\n').map((l) => l.replace(/^\s*(?:[-*•·–—]|\[[ xX]?\]|\d{1,2}[.):、])\s*/u, '').trim()).filter((l) => /[\p{L}\p{N}]/u.test(l) && !l.startsWith('|'));
 
 /** Listens for points. heard(text) answers the numbers of those that have now been said; again(i)
  *  makes it wait for new words before it says so of point i once more. */
@@ -164,7 +166,10 @@ export function pointSpotter(lines) {
     for (let i = 0; i < recent.length && best < 1; i++) {
       if (recent[i].n < from) continue;
       best = Math.max(best, alike(key, recent[i].w));
-      if (best < 1 && recent[i + 1] && key.length > 5 && key === recent[i].w + recent[i + 1].w) best = 1;   // "web site" for "website"
+      if (best < 1 && recent[i + 1] && key.length > 5) {                   // "web site" for "website", "well come" for "welcome"
+        const both = recent[i].w + recent[i + 1].w, off = key[0] === both[0] ? differ(key, both, 1) : 2;
+        best = Math.max(best, [1, 0.7][off] ?? 0);
+      }
     }
     return best;
   };
@@ -250,15 +255,18 @@ export function scriptFollower(text) {
 
 /** The sentences of a script, up to where the speaker got, of which (nearly) nothing was heard. */
 export function notHeard(text, follower) {
-  const out = [];
+  const out = [], { words, said, at } = follower;
+  let i = 0;                                                               // words and sentences are both in order
   for (const m of String(text ?? '').matchAll(/[^.!?。！？\n]+[.!?。！？]*/gu)) {
-    const mine = follower.words.map((t, i) => [t, i]).filter(([t]) => t.from >= m.index && t.from < m.index + m[0].length);
-    if (mine.length && mine[0][1] >= follower.at) break;                   // the speaker stopped before this: it was not left out
-    if (mine.length < 3) continue;                                         // too short to be sure about
-    if (mine.filter(([, i]) => follower.said[i]).length < mine.length * 0.34) out.push(m[0].trim());
+    const end = m.index + m[0].length, first = i;
+    let heard = 0;
+    for (; i < words.length && words[i].from < end; i++) heard += said[i];
+    if (first >= at) break;                                                // the speaker stopped before this: it was not left out
+    if (i - first < 3) continue;                                           // too short to be sure about
+    if (heard < (i - first) * 0.34) out.push(m[0].replace(/\[[^\]\n]*\]/g, ' ').replace(/\s+/g, ' ').trim());
   }
   return out;
 }
 
 /** What a pace is measured in: characters for Chinese, words otherwise. */
-export const countSpoken = (text) => (String(text ?? '').match(TOKEN) ?? []).length;
+export const countSpoken = (text) => (String(text ?? '').replace(/\[[^\]\n]*\]/g, ' ').match(TOKEN) ?? []).length;

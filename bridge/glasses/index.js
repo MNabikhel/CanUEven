@@ -15,10 +15,14 @@
 //                     anything the tool has switched on.
 //   hushed()          the app went to the background and the microphone was switched off. A tool that
 //                     answers STAY is still there when the app comes back; without this it is away()
+//   back()            a swipe while nothing is open: a tool that waits behind (a paused talk) opens and
+//                     answers true
 //   note()            one line for the first screen about what runs on behind it, or ''
 //   tick()            called every second, open or not
 // and may use, from page:
-//   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again
+//   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again.
+//                     leave(true) goes to the page's own screen, whatever the tool had covered
+//   onGlasses()       is there a display, or only the page on the phone?
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did; before() runs just before drawing.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
@@ -54,8 +58,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   };
   const openUp = (which) => { if (open && open !== which) deaf(); open = which; last = ''; show(); say(last); return true; };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */
-  const leave = () => {
-    const back = covered;
+  const leave = (all = false) => {
+    const back = all ? null : covered;
     deaf(); open = ''; last = ''; covered = null;
     if (back?.which) openUp(back.which); else home(back?.text ?? '');
     return true;
@@ -72,7 +76,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     },
   })]));
   const does = (what) => {
-    if (!open) return false;
+    if (!open) return what !== 'tap' && Object.values(tools).some((t) => t.back?.());
     const was = open;
     if (tools[open][what]?.() === PASS) return false;
     if (open === was) { show(); if (what === 'tap') say(last); }
