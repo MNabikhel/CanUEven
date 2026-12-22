@@ -35,4 +35,10 @@ LANES AND PLANS (docs/lanes/plans/<key>.md; every lane has a chat and a computer
 - lane-connect-more: also plan waiting-question, last (its screen part when the new Connectors screen is in)
 - lane-wishes, lane-instant: as before
 
-NOT DECIDED BY THE OWNER, so not built: several look-ups in CONNECTED SERVICES for one question (docs/security.md: "one question is one look-up"); apps written by a model hearing sentences; one tap for several to-dos; anything that listens longer or looks again by itself.
+DECIDED BY THE OWNER (2026-12-22): "yes have it connected to everything! maybe in settings we can restrict what is restricted but by default it should be transparent across everything"
+- One question may look in several connected services, apps, tools and own things (lists, notes, papers, calendar). All of it is ON by default. This replaces "one question is one look-up" in docs/security.md; the main chat changes that text when the piece goes in.
+- Settings gets one short list, "What the assistant may use": every app, service and kind of own things with a switch, all on. Off means: not looked in, not named to a model, not changed, also not by way of another app. lane-assistant builds the rule, the keeping and the address; the screen follows on the new Settings.
+- Notes may be read by a model on this computer.
+- Unchanged: a change in a service, deleting, sending and spending need the person's tap; the plan is fixed before anything is read, and content never adds a step; looking happens only after a question; what leaves the computer for a cloud model still needs the person's tick for it; Work IQ content stays with the local model and goes to no app or other service.
+
+NOT DECIDED BY THE OWNER, so not built: apps written by a model hearing sentences; one tap for several to-dos; anything that listens longer or looks again by itself.
