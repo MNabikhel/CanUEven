@@ -6,7 +6,7 @@ import { EVENTS_TOOL, eventsAnswer } from './events.mjs';
 import { plain } from './store.mjs';
 
 const reads = { readOnlyHint: true, openWorldHint: false }, adds = { readOnlyHint: false, destructiveHint: false };
-const TOOLS = [
+export const exampleTools = [
   EVENTS_TOOL,
   { name: 'add_event', title: 'Add to the calendar', description: 'Puts one event in the calendar.', annotations: adds,
     inputSchema: { type: 'object', additionalProperties: false, required: ['title', 'start'], properties: {
@@ -45,7 +45,7 @@ export function exampleDriver({ now = Date.now } = {}) {
     return v;
   };
   return {
-    tools: async () => TOOLS,
+    tools: async () => exampleTools,
     async call(name, args) {
       if (name === 'events') return answer(eventsAnswer(events, args, { now: now() }));
       if (name === 'add_event') {

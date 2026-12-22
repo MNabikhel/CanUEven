@@ -3,8 +3,8 @@
     import { connectorsFor } from '../connectors/index.mjs';
     const connectors = connectorsFor(ctx.folder);      // paths.kept in server.mjs; always the same object
 
-    connectors.list()                  -> [{ id, name, kind, made }]
-    await connectors.tools(id)         -> [{ name, title, about, reads, on, args: [{ name, type, needed, about, choices? }] }]
+    connectors.list()                  -> [{ id, name, kind, made, state }]          state: 'ready' or 'sign-in'
+    await connectors.tools(id)         -> [{ name, title, about, reads, on, args: [{ name, type, needed, about, choices?, fields? }] }]
     await connectors.call(id, tool, args, { by, confirm, signal, encrypted })   -> { text, data }
 
 For a trial run or a check, connect the made-up calendar and to-do list. In a check, give it a
@@ -19,6 +19,25 @@ temporary folder, so that nobody's own list is touched:
 It has `events`, `add_event`, `todos`, `add_todo` and `finish_todo`. The owner's own calendar has the
 same `events`, with the same fields: an app made with one works with the other.
 
+`fields` are the ones inside an object, or inside each thing of a list. A tool with `isNew: true` came after the
+owner connected the service: it is off until the owner switches it on.
+
+## What an app asks for
+
+    connectors.find('calendar')        -> like list(): what can be it, the owner's own before the sample
+    connectors.find('todos')           -> the same for a to-do list (the sample, and Todoist)
+    connectors.find(id)                -> that one, or nothing
+    const stop = connectors.onRemoved(({ id, made }) => { ... })     the owner disconnected it: what was kept of it goes
+
+| Name | Tools |
+| --- | --- |
+| `calendar` | `events`: `{ from?, days?, search?, most? }`. `add_event` only in the sample: a calendar connected by its address can only be read. |
+| `todos` | `todos` -> `{ todos: [{ id, text, due, done }] }`, `add_todo`: `{ text, due? }`, `finish_todo`: `{ id }` |
+
+An app that wants `add_event` has to do without it: ask `tools(id)` first. For Todoist the three are made from
+its own tools (`shared.mjs`); such a tool has `via`, the name of the one behind it. Something whose `kind` is
+`example` is made up: show the word "Sample" with everything that comes from it.
+
 ## call
 
 - `by`: `{ app: <the app's id>, name: <the app's name> }`; leave it out for a question. An app that has
@@ -29,13 +48,15 @@ same `events`, with the same fields: an app made with one works with the other.
   that showed the whole plan. It is asked at every single use, never remembered. `plan` is
   `{ connector, title, tool, by, removes, lines, text }`: `lines` hold every field that will be sent, in
   full. Too long for the display: turn pages, never cut. Without `confirm` such a call is refused.
+- To show the plan first and send it later: `connectors.plan(id, tool, args)` answers the same `plan` without
+  doing anything. On the tap, `call` with `confirm: async (p) => p.text === plan.text`.
 - `signal`: an AbortSignal. `encrypted`: did the request that shows the answer come over an encrypted
   connection (`ctx.encrypted`); the owner can ask for that.
 - `data`: the answer as an object when the service gave one, otherwise null. `text`: the same as text.
 
 It throws an Error with a plain sentence that may be shown, and a `code`:
 `not-connected`, `sign-in` (sign in again, on the computer), `no-tool`, `off`, `bad-args`, `needs-yes`,
-`said-no`, `not-encrypted`, `too-many` (30 a minute for each app), `slow`, `unreachable`, `failed`,
+`said-no`, `not-encrypted`, `refused` (an address or an answer that was not safe to use), `too-big`, `address`, `not-calendar`, `too-many` (30 a minute for each app), `slow`, `unreachable`, `failed`,
 `stopped`, `file`.
 
 ## What not to do

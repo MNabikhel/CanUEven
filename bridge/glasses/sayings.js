@@ -74,6 +74,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'calendar', by: 'connect',
+    words: {
+      en: { title: 'Look at your calendar', about: 'Connect it first, on the screen Connectors on your computer.', say: ['What is on my calendar today?', 'When is my next appointment?', 'What meetings do I have tomorrow?'] },
+      zh: { title: '看你的日历', about: '先在电脑上的 Connectors 页面里连接。', say: ['我今天有什么安排？', '我的下一个安排是什么时候？'] },
+      'zh-Hant': { title: '看你的日曆', about: '先在電腦上的 Connectors 頁面裡連接。', say: ['我今天有什麼安排？', '我的下一個安排是什麼時候？'] },
+    },
+  },
+  {
     id: 'workiq', by: '', needs: 'workiq',
     words: {
       en: { title: 'Ask about your work', about: 'Looked up in your Microsoft 365. Each answer says whether it came from there.', say: ['When is my next meeting?'] },

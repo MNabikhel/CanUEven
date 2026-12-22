@@ -388,7 +388,7 @@ test('opening or reloading a screen by its name in the address leaves the menu i
   assert.ok(screen, 'the rule for every screen');
   assert.match(screen[1], /scroll-margin-top:\s*100vh/);
   const names = [...html.matchAll(/<section class="screen" id="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, ['home', 'sayings', 'try', 'apps', 'things', 'settings'], 'the names the address can end in are the screens themselves');
+  assert.deepEqual(names, ['home', 'sayings', 'try', 'apps', 'things', 'connectors', 'settings'], 'the names the address can end in are the screens themselves');
 });
 
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {

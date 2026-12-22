@@ -490,7 +490,7 @@ async function everywhere(b, { on, server = 'workiq' }, what) {
   assert.equal(file.WORK_IQ_SERVER, server === 'workiq' ? undefined : server, `${what}: the server name in the settings file`);
   assert.equal((await request(b.port, 'GET', 'health')).json.workIq.on, on, `${what}: the running app`);
   const chats = lm.chats.length, completions = lm.completions.length;
-  const r = await ask(b.port, 'when is my next meeting');
+  const r = await ask(b.port, 'which meeting is about the budget');
   assert.equal(r.status, 200, `${what}: the next question is answered`);
   if (on) {
     assert.equal(lm.chats.length, chats + 1, `${what}: the next question goes to Work IQ`);
