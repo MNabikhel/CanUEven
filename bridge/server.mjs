@@ -44,7 +44,7 @@ import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, 
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
-import { makeGlassStore } from './glassapps/store.mjs';
+import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker } from './builder/maker.mjs';
 import { makeBuilder, buildChanges, builderView, bestOf } from './builder/model.mjs';
@@ -312,9 +312,9 @@ const RAN_OUT = 'The model ran out of room before the app was finished. Ask for 
 function buildInTurn(fn) { const mine = buildQueue.then(fn); buildQueue = mine.catch(() => {}); return mine; }
 
 // Apps that run on the glasses themselves (builder/ makes them, glassapps/ runs them)
-const glassStore = makeGlassStore(paths.apps);
+const glass = glassApps({ appsFolder: paths.apps, folder: paths.kept });
 const maker = makeMaker({
-  store: glassStore, inTurn: buildInTurn, before: () => roomForBuilding(), log: (...said) => log(...said), builder: () => cfg.builder,
+  store: glass.store, runner: glass.runner, inTurn: buildInTurn, before: () => roomForBuilding(), log: (...said) => log(...said), builder: () => cfg.builder,
   told: (e) => (SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps) : e.message),
   // what is connected, by name only: nothing in a connector is read for this
   async connected() {

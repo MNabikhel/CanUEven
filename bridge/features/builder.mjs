@@ -2,6 +2,8 @@
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
 import { wishFor, changeFor, whereFor } from '../builder/wish.mjs';
+import { glassApps } from './glassapps.mjs';
+import { connectorsFor } from '../connectors/index.mjs';
 import { IDEAS } from '../builder/ideas.mjs';
 import { isChinese } from '../lib.mjs';
 
@@ -25,6 +27,7 @@ const words = (ctx) => WORDS[ctx.lang] ?? WORDS.en;
 
 export default {
   name: 'builder',
+  says: [{ en: 'Make me an app that counts my push-ups', zh: '给我做一个记俯卧撑的应用', command: true, about: { en: 'The AI builds it, and the glasses say when it is ready.', zh: '由 AI 来做，做好了眼镜会告诉你。' } }],
   async match(text, ctx) {
     const { maker } = ctx;
     if (!maker) return null;
@@ -60,7 +63,8 @@ export default {
   },
   /** The screen Apps on the computer. */
   pc: {
-    'GET own-apps': (ctx) => ({ apps: ctx.maker.list(), jobs: ctx.maker.jobs(), builder: ctx.builderView(), ideas: IDEAS }),
+    'GET own-apps': (ctx) => ({ apps: ctx.maker.list(), jobs: ctx.maker.jobs(), putAway: glassApps(ctx).store.putAway().length, builder: ctx.builderView(), ideas: IDEAS,
+      connectors: connectorsFor(ctx.folder).list().map(({ id, name }) => ({ id, name })) }),
     'POST own-apps-build': (ctx, { body }) => {
       const asked = wishFor(String(body?.request ?? ''));
       if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
@@ -68,6 +72,7 @@ export default {
     },
     'POST own-apps-change': (ctx, { body }) => ({ id: ctx.maker.begin(body?.request, { id: String(body?.id), lang: languageOf(body?.request, ctx) }).id }),
     'POST own-apps-answer': (ctx, { body }) => { ctx.maker.answer(String(body?.id), body?.text); },
+    'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id)).id }),
     'POST own-apps-undo': (ctx, { body }) => { ctx.maker.undo(String(body?.id)); },
     'POST own-apps-drop': (ctx, { body }) => { ctx.maker.drop(String(body?.id)); },
     'POST own-apps-delete': (ctx, { body }) => { ctx.maker.remove(String(body?.id)); },

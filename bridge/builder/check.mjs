@@ -76,19 +76,17 @@ function screenProblems(screens, how) {
   }
   return out.map((p) => p.text);
 }
-const OFFERS = { tap: /(?<!double )\btap\b|(?<![双雙]击?|点两下|點兩下)(?:点一下|點一下|轻点|輕點|点按|點按|(?<!双)点击|(?<!雙)點擊)/i, swipe: /\bswipe|\b(?:up|down):|滑/i };
+const OFFERS = { tap: /(?<!double )\btap\b|(?<![双雙]击?|点两下|點兩下)(?:点一下|點一下|轻点|輕點|点按|點按|(?<!双)点击|(?<!雙)點擊)/i, swipe: /\bswipe:|(?<![上下])滑动[:：]|(?<![上下])滑動[:：]/i };   // "Swipe down: remove one" may do nothing when none is left
 /** A screen whose bottom line offers a touch that does nothing there, however often it is tried. */
 function deadTouches(runs, speaks) {
   const seen = new Map();                                                 // touch and screen -> { tried, changed }
-  for (const { screens = [] } of runs) {
-    let before = '';
-    for (const s of screens) {
-      const text = textOf(s), touch = s.after === 'tap' ? 'tap' : s.after === 'up' || s.after === 'down' ? 'swipe' : '';
-      if (touch && before && OFFERS[touch].test(before.split('\n').at(-1))) {
-        const key = `${touch}\n${before}`, it = seen.get(key) ?? { tried: 0, changed: false, ways: new Set(), text: before, touch };
-        it.tried++; it.ways.add(s.after); it.changed ||= text !== before; seen.set(key, it);
-      }
-      before = text;
+  for (const { touches = [] } of runs) {
+    for (const [i, { touch: way, on, did }] of touches.slice(0, -1).entries()) {
+      const touch = way === 'tap' ? 'tap' : 'swipe';
+      if (/too often/.test(on)) continue;                                  // these taps are quicker than anyone's: the limits on g.ask and g.use
+      if (!on || !OFFERS[touch].test(on.split('\n').at(-1))) continue;
+      const key = `${touch}\n${on}`, it = seen.get(key) ?? { tried: 0, changed: false, ways: new Set(), text: on, touch };
+      it.tried++; it.ways.add(way); it.changed ||= touches[i + 1].did !== did; seen.set(key, it);
     }
   }
   const dead = [...seen.values()].find((i) => !i.changed && i.tried > 1 && (i.tried > 2 || !speaks) && (i.touch === 'tap' || i.ways.size > 1));
@@ -100,8 +98,8 @@ function wander(seed, steps, words) {
   for (let i = 0, x = seed; i < steps; i++) {
     x = (x * 1103515245 + 12345) % 2147483648;
     const r = (x >> 8) % 10;
-    out.push(r < 5 ? 'tap' : r < 8 ? 'down' : 'up');
     if (words) out.push({ say: words[i % words.length] });                // whatever it listens for; never the same twice in a row
+    out.push(r < 5 ? 'tap' : r < 8 ? 'down' : 'up');
     out.push({ wait: 600 });
     if (i % 5 === 4) out.push('tick');
   }
@@ -117,7 +115,7 @@ export async function checkApp({ code, about, lang = 'en', connected = [], run =
   const read = readProblems(code, about, connected);
   if (read.length) return { problems: read, broken: true, preview: null };
   const said = SAID[lang] ?? SAID.en, told = TOLD[lang] ?? TOLD.en;
-  const talk = (steps, words) => steps.flatMap((s) => (s === 'tap' ? ['tap', { say: words.shift() ?? '' }] : [s]));
+  const talk = (steps, words) => steps.flatMap((s) => (s === 'tap' ? [{ say: words.shift() ?? '' }, 'tap'] : [s]))   // what is said waits for the next g.listen;
   const goes = async (steps, answers) => {
     try { return await run({ code, about, lang, steps, answers }); } catch (e) { return { ok: false, error: `It could not be run: ${e.message}`, line: 0, screens: [], calls: [], log: [], warnings: [] }; }
   };
@@ -158,7 +156,7 @@ export async function checkApp({ code, about, lang = 'en', connected = [], run =
   // Before the first touch the app may only look
   if (changes.size) {
     const early = await goes(['tick', { wait: 1500 }, 'tick', 'tick'], { ask: async () => told, use: madeUp(connected) });
-    const did = (early.calls ?? []).find((c) => c.what === 'use' && changes.has(`${c.connector} ${c.tool}`));
+    const did = (early.calls ?? []).find((c) => c.op === 'use' && changes.has(`${c.connector} ${c.tool}`));
     if (did) problems.push(`The app called "${did.tool}", which changes something, before the wearer touched anything. Call it only from a tap that says so.`);
   }
   return { problems: [...new Set(problems)].slice(0, 6), broken: false, preview };

@@ -8,16 +8,17 @@ const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const STEPS = ['tap', 'down', 'up', { wait: 3000 }, 'tap', 'tap'];
 const LONGEST = 30000;                     // of the whole trial, in real time
 
-/** See docs/lanes/runtime.md. -> { ok, error, line, screens: [{ after, lines, page, pages }], calls, log, warnings, kept } */
+/** See docs/lanes/runtime.md. -> { ok, error, line, screens: [{ after, lines, page, pages }], touches: [{ touch, on, did }], calls, log, warnings, kept } */
 export async function tryApp({ code, about = { name: 'App' }, lang = 'en', steps = STEPS, answers = {}, kept = {} }) {
-  const out = { ok: false, error: '', line: 0, screens: [], calls: [], log: [], warnings: [], kept: { ...kept } };
+  const out = { ok: false, error: '', line: 0, screens: [], touches: [], calls: [], log: [], warnings: [], kept: { ...kept } };
   let tidy;
   try { tidy = checkAbout(about); } catch (e) { out.error = e.message; return out; }
   const said = [], open = new Set();
-  let after = 'start', last = '', over = false, lates = 0;
+  let after = 'start', last = '', over = false, lates = 0, did = 0;     // did: screens drawn and calls made so far
   const wrong = (error, line = 0) => { if (!out.error) { out.error = error; out.line = line; } };
   const warn = (text) => { if (!out.warnings.includes(text)) out.warnings.push(text); };
   const answer = async ({ id, op, args }) => {
+    did++;
     out.calls.push({ after, op, ...args });
     const use = tidy.uses.find((u) => u.connector === args.connector);
     if (op === 'use' && !use?.tools.includes(args.tool)) {
@@ -40,6 +41,7 @@ export async function tryApp({ code, about = { name: 'App' }, lang = 'en', steps
         if (/<\/?(?:b|i|br|p|div|span|h\d)\b[^>]*>|\*\*\w/.test(all)) warn('A screen has HTML or Markdown in it. The glasses show it as it is written.');
         if (screen.bottom && seen(screen.bottom).trim() && !l.lines.at(-1).includes(seen(screen.bottom).replace(/\s+/g, ' ').trim())) warn(`The bottom line is too long and is cut: "${l.lines.at(-1)}".`);
         if (screen.top && l.lines[0].endsWith('...') && !seen(screen.top).trim().endsWith('...')) warn(`The top line is too long and is cut: "${l.lines[0]}".`);
+        did += key !== last;
         if (key !== last) out.screens.push({ after, lines: l.lines, page: l.page + 1, pages: l.pages });
         last = key;
         if (out.screens.length > 200) out.screens.shift();
@@ -65,6 +67,7 @@ export async function tryApp({ code, about = { name: 'App' }, lang = 'en', steps
     for (const step of steps) {
       if (over || lates || (out.error && !out.screens.length)) break;
       after = typeof step === 'string' ? step : step.say !== undefined ? 'say' : 'wait';
+      if (['tap', 'up', 'down'].includes(step)) out.touches.push({ touch: step, on: last, did });            // for the builder: a touch that does nothing
       if (typeof step === 'string') { if (['tap', 'up', 'down', 'tick'].includes(step)) await (step === 'tick' ? box.wait(1000) : box.event(step)); }
       else if (step.say !== undefined) { said.push(String(step.say)); continue; }                     // for the next g.listen
       else if (step.wait) await box.wait(Number(step.wait) || 1000);

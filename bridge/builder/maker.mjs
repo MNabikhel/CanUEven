@@ -22,15 +22,22 @@ const NOT_RUNNING = 'The model could not get this app to work. Say it in other w
 const OPEN_QUESTION = { en: 'What should the app do?', zh: '这个应用要做什么？', 'zh-Hant': '這個應用要做什麼？' };
 
 /** store: the glasses apps (glassapps/store.mjs). connected(): what is connected, [{ id, name, tools }].
+ *  runner: runs them (glassapps/runner.mjs); an open app is closed before it is changed.
  *  builder(): { provider, service } (model.mjs). inTurn(fn): one build at a time. before(): run first, such as
  *  giving a local model more room. told(e): an error in plain words. */
-export function makeMaker({ store, connected = async () => [], builder, inTurn, before = async () => {}, told = (e) => e.message, log = () => {}, check = checkApp, now = Date.now }) {
+export function makeMaker({ store, runner, connected = async () => [], builder, inTurn, before = async () => {}, told = (e) => e.message, log = () => {}, check = checkApp, now = Date.now }) {
   const jobs = new Map();                  // id -> what is being made, waits for an answer, or did not work
   const done = new Map();                  // id -> { name, change, note, at }: finished a moment ago, for the glasses
   let current = { id: '', at: 0 }, waiting = { id: '', until: 0 };
 
+  // "Make the text shorter" is about the app that was open last
+  for (const [what, appOf] of [['open', (id) => id], ['close', (s) => runner.openNow().find((o) => o.session === s)?.app]]) {
+    const does = runner[what];
+    runner[what] = (first, ...more) => { const app = appOf(first); if (app) look(app); return does(first, ...more); };
+  }
+
   const busy = (job) => job && (job.state === 'building' || job.state === 'asking');
-  const look = (id) => { current = { id, at: now() }; };
+  function look(id) { current = { id, at: now() }; }
   const currentId = () => {
     if (!current.id || now() - current.at > CURRENT_FOR) return '';
     try { store.get(current.id); return current.id; } catch { return ''; }
@@ -43,7 +50,9 @@ export function makeMaker({ store, connected = async () => [], builder, inTurn, 
     const was = id ? store.get(id) : null;                                  // "not here any more" if it was deleted
     if (id && busy(jobs.get(id))) throw fail('It is being changed right now. Wait for that to finish, then ask for the next change.', 409);
     if ([...jobs.values()].filter((j) => j.state === 'building').length >= MOST_JOBS) throw fail('Three apps are being built already. Wait for one to finish.', 429);
-    const job = { id: id || newId(), wish, lang, from, change: Boolean(id), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
+    // One that came with CanUEven is not changed: the change becomes an app of the owner's own
+    const mine = was && !was.included;
+    const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
       question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController() };
     jobs.set(job.id, job); done.delete(job.id);
     if (unclear) { job.state = 'asking'; job.question = OPEN_QUESTION[lang] ?? OPEN_QUESTION.en; job.open = true; } else queue(job);
@@ -82,8 +91,8 @@ export function makeMaker({ store, connected = async () => [], builder, inTurn, 
     try {
       await before();
       const there = await connected();
-      const was = job.change ? store.get(job.id) : null;
-      const talk = [{ role: 'user', content: firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.id) } }) }];
+      const was = job.base ? store.get(job.base) : null;
+      const talk = [{ role: 'user', content: firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.base) } }) }];
       const used = { in: 0, out: 0 };
       let best = null, model = '';
       for (job.round = 0; job.round <= CORRECTIONS; job.round++) {
@@ -118,9 +127,9 @@ export function makeMaker({ store, connected = async () => [], builder, inTurn, 
         if (talk.length > 5) talk.splice(1, talk.length - 5);                // the wish, and the last two tries: a local model has little room
       }
       if (!best || best.broken) throw new Error(NOT_RUNNING);
-      if (job.change) store.get(job.id);                                   // deleted meanwhile: it stays deleted
+      if (job.change) { store.get(job.id); runner.drop(job.id); }                                   // deleted meanwhile: it stays deleted
       const name = freeName(best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
-      store.save(job.id, { ...best.about, name, request: was?.request ?? job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang }, best.code);
+      store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang }, best.code);
       jobs.delete(job.id);
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
       done.set(job.id, { name, change: job.change, note, at: now() });
@@ -151,15 +160,23 @@ export function makeMaker({ store, connected = async () => [], builder, inTurn, 
     names: () => store.list().map(({ id, name }) => ({ id, name })),
     undo(id) {
       if (busy(jobs.get(id))) throw fail('It is being changed right now. Undo when that is done.', 409);
-      store.undo(id); jobs.delete(id); done.delete(id); look(id);
+      runner.drop(id); store.undo(id); jobs.delete(id); done.delete(id); look(id);
       return store.get(id);
     },
     /** The apps for the screen, newest first. */
-    list: () => store.list().map(({ id, name, about, uses, request, asked, model, cost, preview, lang, updated, canUndo, versions }) => ({
-      id, name, about, uses, request, asked, model, cost, preview, lang, updated, canUndo: canUndo ?? Boolean(versions?.length ?? versions) })),
+    list: () => store.list().map(({ id, name, about, uses, included, request, asked, model, cost, preview, lang, updated, canUndo }) => ({
+      id, name, about, uses, included, request, asked, model, cost, preview, lang, updated, canUndo, kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.allowed(id).yes.map(({ connector, name }) => ({ connector, name })) })),
+    /** It stopped with a mistake while it was really used. The model hears where and what kind, never the
+     *  message: that can quote what a connector sent. */
+    repair(id, lang) {
+      const f = runner.fault(id), line = f?.line > 0 ? store.code(id).split('\n')[f.line - 1]?.trim().slice(0, 200) : '';
+      if (!f) throw fail('This app has not stopped with a mistake.');
+      const kind = String(f.message).match(/\b([A-Z][a-z]+Error)\b/)?.[1] ?? 'an error';
+      return begin(`Correct the mistake that stopped the app while it was used: ${kind}${/^[a-z]{2,12}$/i.test(f.what ?? '') ? ` in ${f.what}` : ''}${line ? `, line ${f.line}: ${line}` : ''}`.slice(0, MAX_REQUEST), { id, lang });
+    },
     remove(id) {
       if (busy(jobs.get(id))) throw fail('It is being changed right now. Delete it when that is done.', 409);
-      store.remove(id); jobs.delete(id); done.delete(id);
+      runner.drop(id); store.remove(id); jobs.delete(id); done.delete(id);
     },
     /** Stop making it, or take a failed one off the list. An app that is there stays. */
     drop(id) { jobs.get(id)?.stop.abort(); jobs.delete(id); done.delete(id); },

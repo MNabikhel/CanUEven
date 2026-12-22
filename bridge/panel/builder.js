@@ -11,8 +11,8 @@ const dayOf = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { mon
 /** get, post: the addresses for this computer ("pc/name"). call: any other. say: read out. buildPage(text): build a
  *  page for this computer. tryIt(text): ask it on Try it. typedEnter(e): an Enter that sends. */
 export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEnter }) {
-  let apps = [], jobs = [], builder = null, ideas = [], watching = '', turn = 0;
-  let drawn = '', details = new Map(), asking = '', changing = '', draft = '';
+  let apps = [], jobs = [], connectors = [], builder = null, ideas = [], watching = '', turn = 0;
+  let putAway = 0, drawn = '', details = new Map(), asking = '', changing = '', forgetting = '', draft = '';
   const note = (text, kind = '') => { const n = $('app-note'); n.hidden = !text; n.textContent = text; n.className = `note ${kind}`; };
 
   // ---- building ----
@@ -31,6 +31,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     await refresh();
   }
   $('app-build-glasses').onclick = () => build('glasses');
+  $('own-back').onclick = () => act('glassapps-back', {}, 'They are back.');
   $('app-build').onclick = () => build('computer');
   $('app-want').onkeydown = (e) => { if (typedEnter(e)) build(''); };        // Enter: where such an app belongs
 
@@ -45,9 +46,11 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     const doing = j.step === 'fixing' ? 'the trial found a fault, and the model is correcting it' : j.written ? 'the model is writing it' : 'the model is planning it';
     return `${what}: ${doing}${j.written ? `, ${count(j.written)} characters` : ''}${minutes(j)}.`;
   }
-  const usesOf = (a) => (a.uses ?? []).map((u) => `Uses ${u.name || u.connector}${u.why ? ` ${u.why}` : ''}. It asks you on the glasses first.`).join(' ');
+  const usesOf = (a) => (a.uses ?? []).map((u) => `It uses ${connectors.find((c) => c.id === u.connector)?.name ?? u.connector}${u.why ? ` ${u.why}` : ''}${a.allowed.length ? '' : ', and asks you on the glasses first'}.`).join(' ');
+  const size = (n) => (n < 1024 ? `${n} bytes` : `${Math.ceil(n / 1024)} KB`);
   const sentence = (t) => (!t || /[.!?。！？]$/.test(t) ? t : `${t}.`);
-  const about = (a) => [sentence(a.about), usesOf(a), `Built by ${a.model || 'a model'}${a.cost ? ` for about ${a.cost}` : ''}.`].filter(Boolean).join(' ');
+  const about = (a) => [a.fault ? 'It stopped with a mistake the last time it was used.' : '', sentence(a.about), usesOf(a), a.kept ? `It has kept ${size(a.kept)} here.` : '',
+    a.included ? 'Came with CanUEven.' : a.model ? `Built by ${a.model}${a.cost ? ` for about ${a.cost}` : ''}.` : ''].filter(Boolean).join(' ');
   const button = (text, kind, id, act, press, label = '') => {
     const b = make('button', { type: 'button', className: `${kind} small`, textContent: text, onclick: press });
     b.dataset.app = id; b.dataset.act = act; if (label) b.setAttribute('aria-label', label);
@@ -75,13 +78,14 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     details.set(id, detail);
     const buttons = make('div', { className: 'row-buttons' }), name = a?.name ?? j.name;
     if (asking === id) {
-      buttons.setAttribute('role', 'group'); buttons.setAttribute('aria-label', `Delete "${name}" for good? What it has saved goes too.`);
+      buttons.setAttribute('role', 'group'); buttons.setAttribute('aria-label', `Delete "${name}" for good? What it has kept goes too.`);
       buttons.append(button('Delete', 'plain', id, 'delete-yes', async () => { asking = ''; if (await act('own-apps-delete', { id }, `"${name}" is deleted.`)) $('app-want').focus(); }),
         button('Keep it', 'act', id, 'keep', () => { asking = ''; draw(); find(id, 'delete')?.focus(); }));
     } else if (a) {
-      buttons.append(button('Try it', 'act', id, 'open', () => tryIt(a.lang?.startsWith('zh') ? `打开${a.name}` : `open ${a.name}`), `Try "${name}" on this computer`));
+      if (a.fault && !working) buttons.append(button('Have it repaired', 'act', id, 'repair', async () => { if (await act('own-apps-repair', { id }, 'The model is repairing it.')) watching = id; }, `Have "${name}" repaired`));
+      buttons.append(button('Try it', a.fault ? 'plain' : 'act', id, 'open', () => tryIt(a.lang?.startsWith('zh') ? `打开${a.name}` : `open ${a.name}`), `Try "${name}" on this computer`));
       if (!working) {
-        buttons.append(button('Change', 'plain', id, 'change', () => { changing = changing === id ? '' : id; draft = ''; draw(); find(id, 'change-text')?.focus(); }, `Change "${name}"`));
+        buttons.append(button('Change', 'plain', id, 'change', () => { changing = changing === id ? '' : id; draft = ''; forgetting = ''; draw(); find(id, 'change-text')?.focus(); }, `Change "${name}"`));
         buttons.append(button('Delete', 'plain', id, 'delete', () => { asking = id; draw(); find(id, 'keep')?.focus(); }, `Delete "${name}"`));
       }
     } else if (j.state === 'failed') {
@@ -101,16 +105,20 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     if (a && changing === id && !working) {
       li.append(field(id, 'change', { label: 'What should be different?', value: draft, hint: 'Make the text shorter', go: 'Change it',
         send: async (text) => { if (await act('own-apps-change', { id, request: text }, 'The model is changing it. Until then the app stays as it is.')) { changing = ''; draft = ''; watching = id; draw(); } },
-        more: a.canUndo ? [make('div', { className: 'buttons', style: 'margin-top:8px' }, button('Undo the last change', 'plain', id, 'undo', async () => { changing = ''; await act('own-apps-undo', { id }, `"${name}" is as it was before the last change.`); }))] : [] }));
+        more: [make('div', { className: 'buttons', style: 'margin-top:8px' },
+          ...(a.canUndo ? [button('Undo the last change', 'plain', id, 'undo', async () => { changing = ''; await act('own-apps-undo', { id }, `"${name}" is as it was before the last change.`); })] : []),
+          ...a.allowed.map((x) => button(`Take back: ${x.name || x.connector}`, 'plain', id, `deny ${x.connector}`, () => act('glassapp-deny', { id, connector: x.connector }, `"${name}" has to ask again before it uses ${x.name || x.connector}.`))),
+          ...(a.kept ? [button(forgetting === id ? "Delete it? It can't be brought back" : 'Delete what it kept', 'plain', id, 'forget', async () => { if (forgetting !== id) { forgetting = id; draw(); return; } forgetting = ''; await act('glassapp-forget', { id }, `What "${name}" kept is deleted.`); })] : []))] }));
     }
     return li;
   }
-  const textOf = (a, j) => (asking === (a ?? j).id ? "Delete it for good? What it has saved goes too. It can't be brought back." : j ? status(j) : about(a));
+  const textOf = (a, j) => (asking === (a ?? j).id ? a?.included ? 'Put it away? What it has kept is deleted.' : "Delete it for good? What it has kept goes too. It can't be brought back." : j ? status(j) : about(a));
   function draw() {
     const rows = [...jobs.filter((j) => !apps.some((a) => a.id === j.id)).reverse().map((j) => [null, j]), ...apps.map((a) => [a, jobs.find((j) => j.id === a.id) ?? null])];
     $('own-none').hidden = rows.length > 0;
+    $('own-back').hidden = !putAway;
     // Rebuilt only when more than a counter has moved on, so that the keyboard and a screen reader keep their place
-    const key = JSON.stringify([rows.map(([a, j]) => [(a ?? j).id, a?.updated, a?.name, j?.state, j?.question]), asking, changing]);
+    const key = JSON.stringify([rows.map(([a, j]) => [(a ?? j).id, a?.updated, a?.name, j?.state, j?.question]), asking, changing, forgetting, apps.map((a) => [a.fault, Boolean(a.kept), a.allowed, a.canUndo])]);
     if (key !== drawn) {
       drawn = key;
       const had = $('own-list').contains(document.activeElement) ? document.activeElement : null, at = had && [had.dataset.app, had.dataset.act], spot = had?.selectionStart;
@@ -126,7 +134,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     let r;
     try { r = await get('own-apps'); } catch { return; }
     if (mine !== turn) return;
-    ({ apps, jobs, ideas } = r);
+    ({ apps, jobs, ideas, connectors, putAway } = r);
     draw(); drawIdeas(); drawModel(r.builder);
     if (!watching) return;
     const j = jobs.find((x) => x.id === watching), a = apps.find((x) => x.id === watching);

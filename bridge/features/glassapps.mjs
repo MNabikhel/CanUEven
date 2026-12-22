@@ -121,7 +121,7 @@ export default {
   },
   held: (ctx) => {
     const { store: apps } = glassApps(ctx), n = apps.list().filter((a) => apps.keptSize(a.id)).length;
-    return n ? { en: `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: My things.`, zh: `你的 ${n} 个应用保存的内容。在电脑上的 My things 里查看。` } : null;
+    return n ? { en: `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: Apps.`, zh: `你的 ${n} 个应用保存的内容。在电脑上的 Apps 里查看。` } : null;
   },
 
   phone: {
