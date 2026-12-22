@@ -14,8 +14,9 @@ const WORDS = {
   'zh-Hant': { keys: '輕點：提問   滑動：移動', ai: '由 AI 編寫，可能有錯', broken: '後面的沒有收到。', more: '後面還有，放不下。', writing: '後面的還在寫……', closed: '圖已關閉。' },
 };
 const MOST = 7, EDGE = 16, WIDE = 544;     // the left edge of everything, and what is right of it
-const NOW = 15, REST = 4, STEP = 80;       // the station we are at, the others; from one station of a row to the next
-const RING = { side: 216, mid: 108, r: 82, sign: 38 };
+const NOW = 15, REST = 4, WAY = 2, STEP = 80;   // the station we are at, the others, the way between them; from one station of a row to the next
+const BIG = 60, SMALL = 34;                     // the sign we are at is nearly twice the others: seen before anything is read
+const RING = { side: 216, mid: 108, r: 80, big: 52, small: 32 };
 
 const text = (x, y, w, h, words, dim = false) => ({ x, y, w, h: h * LINE + 2, text: words, dim });
 /** A sentence on lines of the display's own letters; no Chinese line begins with its full stop. */
@@ -30,10 +31,11 @@ function lay(words, dots, most) {
 const sign = (s, i, x, y, size, light, all) => (s.icon ? { icon: s.icon, at: [x, y], size, width: size / 12, light } : all.some((o) => o.icon) ? { circle: [x, y, size / 6], fill: light } : { text: String(i + 1), at: [x, y + 1], size: size * 0.9, bold: true, align: 'center', light });
 /** Three small dots: there is more to come. */
 const coming = (x, y) => [-9, 0, 9].map((d) => ({ circle: [x + d, y, 2.5], fill: REST }));
-const arrow = (x, y, turn, k = 1) => ({ group: [{ path: [-4 * k, -6 * k, 4 * k, 0, -4 * k, 6 * k], line: REST, width: 3 }], at: [x, y], turn });
+const arrow = (x, y, turn, light = WAY, k = 1) => ({ group: [{ path: [-4 * k, -6 * k, 4 * k, 0, -4 * k, 6 * k], line: light, width: light === NOW ? 4 : 3 }], at: [x, y], turn });
 
 function rowShapes({ stations, at, writing }) {
-  return [...stations.flatMap((s, i) => [...(i ? [arrow(44 + i * STEP - STEP / 2, 40, 0)] : []), sign(s, i, 44 + i * STEP, 40, 48, i === at ? NOW : REST, stations)]),
+  // the arrow that leads on from where we are is lit: what comes next
+  return [...stations.flatMap((s, i) => [...(i ? [arrow(44 + i * STEP - STEP / 2, 40, 0, i === at + 1 ? NOW : WAY)] : []), sign(s, i, 44 + i * STEP, 40, i === at ? BIG : SMALL, i === at ? NOW : REST, stations)]),
     ...(writing && stations.length < MOST ? coming(44 + stations.length * STEP - 8, 40) : [])];
 }
 /** What stands over a dot: a long date only as its year. The whole date is then said with the sentence. */
@@ -48,14 +50,16 @@ function lineShapes({ stations, at, writing }) {
   const ways = [[24, false], [20, false], [20, true]].map(([size, two]) => ({ size, two, row: dated(place(size)) }));
   const way = ways.find(({ row, two }) => (two ? [0, 1].every((k) => free(row.filter((p) => p.i % 2 === k))) : free(row))) ?? { size: 20, two: false, row: dated(place(20)).filter((p) => p.i === at) };
   const years = way.row.map(({ t, i, mid }) => ({ text: t, at: [mid, way.two && i % 2 ? 13 : 38], size: way.size, bold: true, align: 'center', light: i === at ? NOW : REST }));
-  return [...years, ...(n > 1 ? [{ path: [x(0), y, x(n - 1), y], line: REST, width: 3 }] : []), ...stations.map((_, i) => ({ circle: [x(i), y, i === at ? 8 : 5], fill: i === at ? NOW : REST })), ...(writing && n < MOST ? coming(x(n) - 8, y) : [])];
+  return [...years, ...(n > 1 ? [{ path: [x(0), y, x(n - 1), y], line: WAY, width: 3 }] : []), ...(at > 0 ? [{ path: [x(0), y, x(at), y], line: NOW, width: 6 }] : []),
+    ...stations.map((_, i) => ({ circle: [x(i), y, i === at ? 11 : 5], fill: i <= at ? NOW : REST })), ...(writing && n < MOST ? coming(x(n) - 8, y) : [])];
 }
 /** Signs round a ring with arrows between them. slots: for how many there is room; closed once all are there. all: evenly lit. */
 function ringShapes({ stations, at, writing, slots, all = false }) {
-  const n = stations.length, { mid, r, sign: size } = RING, each = 360 / slots, free = ((size / 2 + 8) / r) * (180 / Math.PI);
+  const n = stations.length, { mid, r, big, small } = RING, each = 360 / slots;
+  const size = (i) => (all ? 38 : i === at ? big : small), free = (i) => ((size(i % slots) / 2 + 8) / r) * (180 / Math.PI);
   const place = (deg) => [mid + r * Math.sin((deg * Math.PI) / 180), mid - r * Math.cos((deg * Math.PI) / 180)];
-  const between = (i) => { const from = i * each + free, to = (i + 1) * each - free, end = place(to); return [{ arc: [mid, mid, r, from, to - 2], line: REST, width: 3 }, arrow(end[0], end[1], to, 0.9)]; };
-  return [...stations.flatMap((s, i) => [...(i < n - 1 || !writing ? between(i) : []), sign(s, i, ...place(i * each), size, all || i === at ? NOW : REST, stations)]), ...(writing && n < slots ? coming(...place(n * each)) : [])];
+  const between = (i) => { const from = i * each + free(i), to = (i + 1) * each - free(i + 1), end = place(to), light = i === at ? NOW : WAY; return [{ arc: [mid, mid, r, from, Math.max(from, to - 2)], line: light, width: i === at ? 4 : 3 }, arrow(end[0], end[1], to, light, 0.9)]; };
+  return [...stations.flatMap((s, i) => [...(i < n - 1 || !writing ? between(i) : []), sign(s, i, ...place(i * each), size(i), all || i === at ? NOW : REST, stations)]), ...(writing && n < slots ? coming(...place(n * each)) : [])];
 }
 /** While it is written the ring keeps room for as many as the model said there will be, so that nothing jumps. */
 const slotsOf = ({ stations, writing, of }) => (writing ? Math.min(MOST, Math.max(stations.length + 1, of || 5)) : stations.length);

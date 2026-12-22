@@ -17,6 +17,16 @@ picture is shown as ordinary words. Health, medicine, emergencies and one's own 
   whole view, a reply cut off at its longest length, a question asked while the picture grew.
 - docs/glasses.md and docs/tested.md have their lines.
 
+## The look, made to read at a glance
+The station you are at is now nearly twice the size of the others, the arrow out of it is lit, the
+other arrows are faint, and a history's line is filled up to the year you are at.
+
+![before and after](shapes-pics/before-after.png)
+
+Before on the left, after on the right. Painted from the glasses' drawing code in Chromium, with a
+plain font for the display's words. The new look was also seen in Even's simulator, never on glasses:
+how faint the faint arrows are on real lenses is not known.
+
 ## Checked
 Full `npm test` on Linux, Node 22: 1719 pass, 0 fail, 3 skipped.
 
