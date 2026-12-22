@@ -354,7 +354,8 @@ function backAgain() {
   for (const el of document.querySelectorAll('main p, main span, main div, main pre')) {
     if (el.children.length || !/^CanUEven (has stopped\.|已经?停止)/.test(el.textContent)) continue;
     wrote.delete(el);
-    el.textContent = 'CanUEven is running again. If something did not work, try it once more.';
+    const back = 'CanUEven is running again. If something did not work, try it once more.';
+    el.textContent = el.id === 'lens' ? inScreen(back) : back;          // the display is not put into Chinese by itself
   }
   if (!$('settings').hidden) { loadSettings(); loadUpdate(); whenMay(); }
   if (!$('apps').hidden) refreshApps();
