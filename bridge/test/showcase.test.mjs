@@ -12,7 +12,7 @@ import { makeGlassStore } from '../glassapps/store.mjs';
 import { exampleDriver } from '../connectors/example.mjs';
 import { eventsAnswer } from '../connectors/events.mjs';
 import { standInConnectors } from './glassapps/connectors.mjs';
-import { open, aboutOf, codeOf, INCLUDED, aFewAtATime } from './fixtures/glassapp.mjs';
+import { open, aboutOf, codeOf, INCLUDED, aFewAtATime, clocksOf } from './fixtures/glassapp.mjs';
 
 const IDS = fs.readdirSync(INCLUDED, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const inBox = (x) => JSON.parse(JSON.stringify(x));                        // what comes out of another context, to compare it
@@ -177,6 +177,99 @@ test('Last Time: a wrong time can still be taken away later, and undo gives back
   await a.tap(); await a.wait(3); await a.many('down', 2); assert.match(a.text, /> Take back/); await a.tap(); await a.many('up', 1); await a.tap(); assert.match(a.text, /Last noted: today 17:00/); await a.up(); assert.equal(a.kept.things[0].times[0], times[0]);
 });
 
+// ---- the times people say, in Last Time
+const TUE = '2026-12-22 17:00', stamp = (t) => { const d = new Date(t), two = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+const moment = (s) => { const [y, mo, d, h, m] = s.match(/\d+/g).map(Number); return new Date(y, mo - 1, d, h, m); };
+/** What Last Time hears: "name | time"; "now", "?" (it asks when that was), or how long ago on the same day. */
+const lastTime = open('last-time', { inside: ['understand', 'meaning'] }).inside;
+const heardAs = (said, now) => { const u = lastTime.understand(said, +now); return `${u.name} | ${u.time === -1 ? '?' : !u.time ? 'now' : stamp(u.time)}`; };
+/** Each: [the clock, the name that is wanted, { what was said: the time that is wanted }]. "8:20" is that time today. */
+function timesHeard(all) {
+  const wrong = [];
+  for (const [clockIs, name, said] of all) for (const [when, want] of Object.entries(said)) {
+    const now = moment(clockIs), full = want === '?' || want === 'now' || want.length > 5 ? want : `${clockIs.slice(0, 10)} ${want}`, got = heardAs(when, now);
+    if (got !== `${name || (want === '?' ? got.split(' | ')[0] : '')} | ${full}`) wrong.push(`${clockIs}  ${when}  ->  ${got}, not ${name} | ${full}`);
+  }
+  assert.deepEqual(wrong, []);
+}
+test('Last Time: a time said in English is the time that is noted, under the plain name', () => timesHeard([
+  [TUE, 'Fed the baby', {
+    'fed the baby 2 hours and 10 minutes ago': '14:50', 'I fed the baby an hour and ten minutes ago': '15:50', 'fed the baby 1 hour 20 minutes ago': '15:40', 'fed the baby two hours and ten minutes ago': '14:50', 'fed the baby 2 h 10 min ago': '14:50', 'fed the baby about 1 hour, 5 minutes ago': '15:55',
+    'fed the baby an hour and a half ago': '15:30', 'fed the baby one and a half hours ago': '15:30', 'fed the baby 1.5 hours ago': '15:30', 'fed the baby half an hour ago': '16:30', 'fed the baby a quarter of an hour ago': '16:45', 'fed the baby three quarters of an hour ago': '16:15', 'fed the baby forty-five minutes ago': '16:15', 'fed the baby twenty five minutes ago': '16:35', 'fed the baby nineteen minutes ago': '16:41', 'fed the baby an hour or so ago': '16:00', 'An hour ago I fed the baby': '16:00',
+    'fed the baby two days ago at 8 pm': '2026-12-20 20:00', 'fed the baby three days ago': '2026-12-19 17:00', 'fed the baby a month ago': '2026-11-22 17:00', 'fed the baby a day and a half ago': '2026-12-21 05:00' }],
+  [TUE, 'Took the pill', {
+    'took the pill at ten past eight': '08:10', 'took the pill at twenty past eight': '08:20', 'took the pill at eight twenty': '08:20', 'took the pill at noon': '12:00', 'took the pill at midday': '12:00', 'took the pill at 12 noon': '12:00', 'took the pill at midnight': '00:00', 'took the pill at 8.20 this morning': '08:20', 'took the pill at 8:20': '08:20', 'took the pill at 8.20': '08:20', 'took the pill at 8 20': '08:20', 'took the pill at 0820': '08:20',
+    'took the pill at half past eight': '08:30', 'took the pill at half eight': '08:30', 'took the pill at quarter past eight': '08:15', 'took the pill at a quarter past eight': '08:15', 'took the pill at quarter to nine': '08:45', 'took the pill at a quarter to nine': '08:45', 'took the pill at ten to nine': '08:50', 'took the pill at twenty-five to nine': '08:35', 'took the pill at five minutes to nine': '08:55', 'took the pill at five minutes past nine': '09:05', 'took the pill at ten to noon': '11:50', 'took the pill at quarter to one': '12:45',
+    'took the pill at eight oh five': '08:05', 'took the pill at eight forty-five': '08:45', 'took the pill at eight forty five': '08:45', 'took the pill at ten fifteen': '10:15', 'took the pill at eleven': '11:00', "took the pill at eight o'clock": '08:00', 'took the pill at eight o’clock in the morning': '08:00',
+    'took the pill at 8 am': '08:00', 'took the pill at 8 a.m.': '08:00', 'took the pill at 8am today': '08:00', 'took the pill at 3 pm': '15:00', 'took the pill at 3 in the afternoon': '15:00', 'took the pill at 12 pm': '12:00', 'took the pill at 12 am': '00:00', 'took the pill at 8 p.m.': '2026-12-21 20:00', 'took the pill at 8 p.m. yesterday': '2026-12-21 20:00', 'took the pill yesterday at 8 pm': '2026-12-21 20:00', 'Yesterday I took the pill at 8 pm': '2026-12-21 20:00', 'yesterday at 8 pm I took the pill': '2026-12-21 20:00', 'took the pill at 8 yesterday morning': '2026-12-21 08:00', 'took the pill yesterday morning at 8': '2026-12-21 08:00', 'took the pill at eight in the evening': '2026-12-21 20:00', 'took the pill at 15:10': '15:10', 'took the pill at 20:15': '2026-12-21 20:15', 'took the pill at nineteen thirty': '2026-12-21 19:30', 'took the pill at 08:20': '08:20',
+    'This morning at 8 I took the pill': '08:00', 'At eight I took the pill': '08:00', 'took the pill 8:20 this morning': '08:20', 'took the pill 3 pm': '15:00', 'took the pill half past eight': '08:30', 'took the pill last night at 11': '2026-12-21 23:00', 'took the pill at 12 last night': '00:00', 'took the pill last night at half past midnight': '00:30', 'took the pill last night at one': '01:00', 'took the pill at 2 at night': '02:00', 'took the pill around eight': '08:00',
+    'took the pill the day before yesterday at 9 am': '2026-12-20 09:00', 'took the pill last Friday at 8 pm': '2026-12-18 20:00', 'took the pill at 8 pm on Friday': '2026-12-18 20:00', 'took the pill on Friday evening at 7:30': '2026-12-18 19:30', 'took the pill Tuesday at 9': '09:00', 'took the pill last Tuesday at 9 am': '2026-12-15 09:00', 'took the pill on Friday': '2026-12-18 12:00', 'took the pill yesterday evening': '2026-12-21 20:00' }],
+  [TUE, 'Fed the baby and changed him', { 'fed the baby at 8 and changed him': '08:00' }],
+]));
+test('Last Time: a time said in Chinese is the time that is noted, under the plain name', () => timesHeard([
+  [TUE, '喂了宝宝', { '二十分钟前喂了宝宝': '16:40', '两小时十分钟前喂了宝宝': '14:50', '1小时20分钟前喂了宝宝': '15:40', '1 小时 20 分钟前喂了宝宝': '15:40', '一个小时零五分钟前喂了宝宝': '15:55', '一个半小时前喂了宝宝': '15:30', '半小时前喂了宝宝': '16:30', '半个小时以前喂了宝宝': '16:30', '半个钟头前喂了宝宝': '16:30', '一刻钟前喂了宝宝': '16:45', '三刻钟前喂了宝宝': '16:15', '大概一个小时之前喂了宝宝': '16:00', '喂了宝宝，二十分钟前': '16:40', '廿分钟前喂了宝宝': '16:40', '一百二十分钟前喂了宝宝': '15:00' }],
+  [TUE, '吃了药', {
+    '四十五分钟前吃了药': '16:15', '八点二十分吃了药': '08:20', '早上八点四十五分吃了药': '08:45', '昨天二十一点吃了药': '2026-12-21 21:00', '八点零五分吃了药': '08:05', '八点〇五分吃了药': '08:05', '八点零五吃了药': '08:05', '八点五分吃了药': '08:05', '八点二十吃了药': '08:20', '八点二十五吃了药': '08:25', '八点二〇吃了药': '08:20', '八点半吃了药': '08:30', '八点一刻吃了药': '08:15', '八点三刻吃了药': '08:45', '差五分九点吃了药': '08:55', '九点差五分吃了药': '08:55', '差一刻九点吃了药': '08:45', '八点过五分吃了药': '08:05', '八点钟吃了药': '08:00', '八点整吃了药': '08:00', '八点左右吃了药': '08:00', '在八点吃了药': '08:00', '八点的时候吃了药': '08:00', '早八点吃了药': '08:00', '十点十分吃了药': '10:10', '十一点吃了药': '11:00', '十二点吃了药': '12:00', '两点吃了药': '14:00', '下午两点吃了药': '14:00', '下午三点二十吃了药': '15:20', '中午十二点半吃了药': '12:30', '中午一点吃了药': '13:00', '中午吃了药': '12:00', '今天中午吃了药': '12:00', '凌晨两点吃了药': '02:00', '零点十分吃了药': '00:10', '一点吃了药': '13:00', '今天早上八点吃了药': '08:00', '今早八点吃了药': '08:00', '8点20吃了药': '08:20', '8点20分吃了药': '08:20', '8:20吃了药': '08:20', '8：20吃了药': '08:20', '20:15吃了药': '2026-12-21 20:15',
+    '晚上八点吃了药': '2026-12-21 20:00', '昨晚十一点吃了药': '2026-12-21 23:00', '昨晚十二点吃了药': '00:00', '昨晚一点吃了药': '01:00', '昨天晚上九点半吃了药': '2026-12-21 21:30', '昨天我八点二十吃了药': '2026-12-21 20:20', '前天早上八点吃了药': '2026-12-20 08:00', '前天晚上吃了药': '2026-12-20 20:00', '大前天早上八点吃了药': '2026-12-19 08:00', '上周五吃了药': '2026-12-18 12:00', '上周五晚上八点吃了药': '2026-12-18 20:00', '上上周五早上吃了药': '2026-12-11 08:00', '两天前晚上八点吃了药': '2026-12-20 20:00', '昨天早上吃了药': '2026-12-21 08:00', '三天前吃了药': '2026-12-19 17:00', '一个月前吃了药': '2026-11-22 17:00', '两个礼拜前吃了药': '2026-12-08 17:00' }],
+  [TUE, '浇了花', { '二十五天前浇了花': '2026-11-27 17:00' }],
+  [TUE, '餵了寶寶', { '二十分鐘前餵了寶寶': '16:40', '兩個小時又十分鐘前餵了寶寶': '14:50', '一個半小時前餵了寶寶': '15:30', '半個鐘頭前餵了寶寶': '16:30', '我兩點四十五分餵了寶寶': '14:45', '早上八點一刻餵了寶寶': '08:15', '昨晚十點半餵了寶寶': '2026-12-21 22:30', '上禮拜五晚上八點餵了寶寶': '2026-12-18 20:00', '上個星期五餵了寶寶': '2026-12-18 12:00', '八點的時候餵了寶寶': '08:00' }],
+]));
+test('Last Time: every minute from 1 to 59, in words of both languages', () => {
+  const ONES = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = 'twenty thirty forty fifty'.split(' '), HAN = '一二三四五六七八九', now = moment(TUE);
+  const en = (n) => (n < 20 ? ONES[n - 1] : `${TENS[Math.floor(n / 10) - 2]}${n % 10 ? ` ${ONES[n % 10 - 1]}` : ''}`), zh = (n) => `${n < 10 ? '' : n < 20 ? '十' : `${HAN[Math.floor(n / 10) - 1]}十`}${n % 10 ? HAN[n % 10 - 1] : ''}`, wrong = [];
+  for (let n = 1; n < 60; n += 1) {
+    const before = stamp(+now - n * 60000), past = stamp(moment(`2026-12-22 08:${n}`)), to = stamp(+moment('2026-12-22 09:00') - n * 60000);
+    for (const [said, want] of [[`took the pill ${en(n)} minutes ago`, before], [`took the pill at ${en(n)} past eight`, past], [`took the pill at ${en(n)} to nine`, to], [`took the pill at eight ${n < 10 ? 'oh ' : ''}${en(n)}`, past], [`took the pill at 8:${String(n).padStart(2, '0')}`, past]]) { const got = heardAs(said, now); if (got !== `Took the pill | ${want}`) wrong.push(`${said} -> ${got}`); }
+    for (const [said, want] of [[`${zh(n)}分钟前吃了药`, before], [`${zh(n).replace(/^二$/, '两')}分鐘前吃了药`, before], [`八点${zh(n)}分吃了药`, past], [`八點${n < 10 ? '零' : ''}${zh(n)}吃了药`, past], [`${n}分钟前吃了药`, before]]) { const got = heardAs(said, now); if (got !== `吃了药 | ${want}`) wrong.push(`${said} -> ${got}`); }
+  }
+  assert.deepEqual(wrong, []);
+});
+test('Last Time: around midnight, at the turn of the year and in February, a time is never in the future', () => {
+  timesHeard([
+    ['2026-12-22 00:05', 'Took the pill', { 'took the pill at 11 pm': '2026-12-21 23:00', 'took the pill at eleven': '2026-12-21 23:00', 'took the pill at midnight': '00:00', 'took the pill ten minutes ago': '2026-12-21 23:55', 'took the pill tonight at 8': '2026-12-21 20:00', 'took the pill last night at 11': '2026-12-21 23:00', 'took the pill last night at 12': '00:00', 'took the pill at noon': '2026-12-21 12:00', 'took the pill at five to twelve': '2026-12-21 23:55' }],
+    ['2026-12-22 00:10', '吃了药', { '晚上十一点吃了药': '2026-12-21 23:00', '今晚八点吃了药': '2026-12-21 20:00', '零点吃了药': '00:00', '昨晚十二点吃了药': '00:00', '十一点五十吃了药': '2026-12-21 23:50', '二十分钟前吃了药': '2026-12-21 23:50' }],
+    ['2026-12-22 23:55', 'Took the pill', { 'took the pill at 11 pm': '23:00', 'took the pill at midnight': '00:00', 'took the pill tonight at 8': '20:00', 'took the pill at ten to twelve': '23:50', 'took the pill at five past twelve': '12:05' }],
+    ['2026-12-22 23:55', '吃了药', { '今晚八点吃了药': '20:00', '晚上十一点半吃了药': '23:30', '昨晚一点吃了药': '01:00' }],
+    ['2027-01-01 00:20', 'Took the pill', { 'took the pill at 11 pm': '2026-12-31 23:00', 'took the pill an hour ago': '2026-12-31 23:20', 'took the pill yesterday morning': '2026-12-31 08:00', 'took the pill a year ago': '2026-01-01 00:20' }],
+    ['2027-03-31 12:00', 'Changed the filter', { 'changed the filter a month ago': '2027-02-28 12:00' }], ['2028-03-01 09:00', '换了滤芯', { '昨天早上八点换了滤芯': '2028-02-29 08:00', '一天前换了滤芯': '2028-02-29 09:00' }], ['2028-03-31 09:00', '换了滤芯', { '一个月前换了滤芯': '2028-02-29 09:00' }],
+    ['2026-12-25 17:00', 'Changed the sheets', { 'changed the sheets last Friday': '2026-12-18 12:00', 'changed the sheets on Friday at 9 am': '09:00', 'changed the sheets last Friday at 9 am': '2026-12-18 09:00' }], ['2026-12-25 17:00', '换了床单', { '上周五换了床单': '2026-12-18 12:00', '周五早上九点换了床单': '09:00' }], ['2026-12-26 17:00', '换了床单', { '上周五换了床单': '2026-12-18 12:00', '周五换了床单': '2026-12-25 12:00' }],
+    [TUE, '', { 'took the pill today at 9 pm': '?', 'took the pill this morning at 11 pm': '?', '今天晚上九点吃了药': '?', '这周五早上吃了药': '?' }],
+  ]);
+  for (const hour of [0, 3, 8, 12, 17, 23]) for (let h = 0; h < 25; h += 1) for (const said of [`took it at ${h}:30`, `took it today at ${h}`, `took it last night at ${h}`, `昨晚${h}点吃了药`, `今天${h}点半吃了药`, `${h}点吃了药`]) { const now = +new Date(2027, 0, 1, hour, 5); assert.ok(lastTime.understand(said, now).time <= now, `${hour}:05 ${said}`); }
+});
+test('Last Time: a number that is no time leaves the name as it is, and it is asked about now', () => timesHeard([
+  'Took 2 pills', 'Drank it at one go', 'Did it at one time', 'Ate one apple', 'Read about 8 pages', 'Won 3 to 2', 'Ran 5 miles', 'Ran a mile in 8:20', 'Moved the clock back', "Read today's paper", 'Took vitamin B12', 'Slept eight hours', 'Fed the twins', 'Read the Sunday paper', 'Watched 24', 'Took the 8 pm pill',
+  '吃了二十片药', '买了三斤苹果', '喝了一点水', '跑了三点五公里', '提了三点建议', '喝了下午茶', '吃了中午饭', '吃了早饭', '锁了前门', '看了周报', '吃了早上的药', '做了十个俯卧撑', '喝了半杯水', '吃了八点的药', '吃了十分之一',
+].map((name) => [TUE, name, { [name]: 'now' }])));
+test('Last Time: a time that is not clear is asked about, and never taken as now', () => timesHeard([[TUE, '', Object.fromEntries([
+  'took the pill a few minutes ago', 'took the pill a couple of hours ago', 'took the pill this morning', 'took the pill last night', 'took the pill yesterday', 'took the pill tonight', 'took the pill at night', 'took the pill in the morning', 'took the pill after eight', 'took the pill before 9', 'took the pill between 8 and 9', 'took the pill at 7 or 8', 'took the pill at 25:10', 'took the pill at eight seventy', 'took the pill at lunchtime', 'took the pill last month', 'took the pill on 3 December', 'took the pill on December 3rd', 'took the pill on the 3rd', 'took the pill two hours before dinner', 'took the pill 1 hour 20 ago', 'took the pill at ten five', 'took the pill 99999999 weeks ago', 'slept from 10 pm to 6 am',
+  '几分钟前吃了药', '十几分钟前吃了药', '二十多分钟前吃了药', '两三个小时前吃了药', '半个多小时前吃了药', '前几天吃了药', '前两天吃了药', '今早吃了药', '昨晚吃了药', '前天吃了药', '晚上吃了药', '下午吃了药', '上个月换了滤芯', '去年换了滤芯', '八点多吃了药', '快八点吃了药', '八点以后吃了药', '八点前吃了药', '二十五点吃了药', '十二月三号吃了药', '12月3日吃了药', '半夜吃了药', '早些时候吃了药', '九千九百九十九年前吃了药', '這個週末換了床單',
+].map((said) => [said, '?']))]]));
+test('Last Time: what is on the list is found again, also when its name holds a time or an old gap', async () => {
+  const times = Array.from({ length: 12 }, (_, i) => +moment(TUE) - (i + 1) * 86400000), kept = (...names) => ({ things: names.map((name) => ({ name, times: [...times] })) });
+  for (const [name, said, shown] of [['喂了宝宝', '二十分钟前喂了宝宝', /今天 16:40做的吗/], ['餵了寶寶', '八點二十分餵了寶寶', /今天 8:20做的吗/], ['给宝宝 喂了奶', '给宝宝八点二十喂了奶', /今天 8:20做的吗/], ['Fed the baby', 'fed the baby 2 hours and 10 minutes ago', /today 14:50\?/], ['Took the pill at night', 'took the pill at night', /do it now\?/], ['Took the pill at noon', 'I took the pill at noon', /today 12:00\?/]]) {
+    const a = open('last-time', { lang: /[a-z]/i.test(said) ? 'en' : 'zh', kept: kept(name), says: [said] }); await a.start(); await a.down(); await a.tap(); assert.match(a.text, shown, said); await a.tap(); assert.deepEqual(a.kept.things.map((t) => [t.name, t.times.length]), [[name, 13]], said);
+  }
+  const both = open('last-time', { kept: kept('Took the pill at noon', 'Took the pill'), says: ['took the pill at noon'] }); await both.start(); await both.many('down', 2); await both.tap(); await both.tap(); assert.deepEqual(both.kept.things.map((t) => t.times.length), [12, 13], 'the plain name first');
+  const ask = open('last-time', { says: ['took the pill after eight'] }); await ask.start(); await ask.tap(); assert.match(ask.text, /When was that\?/); assert.equal(ask.kept.things, undefined);
+});
+test('Last Time and Promises where the clocks change', () => {
+  for (const [place, days] of [['Europe/Berlin', [[2026, 2, 29], [2026, 9, 25]]], ['America/New_York', [[2026, 2, 8], [2026, 10, 1]]]]) {
+    const back = clocksOf(place);
+    try {
+      const { understand } = open('last-time', { inside: ['understand'] }).inside, promise = open('promises', { inside: ['understand'] }).inside;
+      for (const [y, m, d] of days) {
+        const noon = new Date(y, m, d, 12), next = new Date(y, m, d + 1, 8), is = (said, now, want) => assert.equal(stamp(understand(said, +now).time), stamp(want), `${place} ${stamp(now)} ${said}`);
+        for (const [said, long] of [['took it 11 hours ago', 11], ['十二小时前吃了药', 12], ['took it 10 hours and 30 minutes ago', 10.5]]) assert.equal(+noon - understand(said, +noon).time, long * 3600000, `${place} ${said}`);
+        is('took it at 8', noon, new Date(y, m, d, 8)); is('took it yesterday at 9 pm', next, new Date(y, m, d, 21)); is('took it three days ago', next, new Date(y, m, d - 2, 8)); is('昨晚十一点吃了药', noon, new Date(y, m, d - 1, 23)); is('一周前吃了药', noon, new Date(y, m, d - 7, 12)); is('took it at midnight', noon, new Date(y, m, d));
+        // the hour that comes twice: the newest one that is over. Said as the clock shows it, so it holds in any zone
+        for (let now = +new Date(y, m, d); now < +noon; now += 15 * 60000) { const t = now - 10 * 60000, h = new Date(t); assert.equal(understand(`took it at ${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}`, now).time, t, `${place} ${stamp(now)}`); }
+        const due = (said, now) => promise.understand(said, now).due; assert.equal(due('send it tomorrow', new Date(y, m, d - 1, 23, 55)), stamp(noon).slice(0, 10)); assert.equal(due('三天内交报告', new Date(y, m, d - 1, 0, 5)), stamp(new Date(y, m, d + 2)).slice(0, 10)); assert.equal(due('send it in one week', new Date(y, m, d - 3)), stamp(new Date(y, m, d + 4)).slice(0, 10));
+      }
+    } finally { back(); }
+  }
+});
+
 // ---- Score
 test('Score follows the rules of each game', () => {
   const { inside } = open('score', { inside: ['rally', 'tennis', 'RULES'] }), play = (s) => [...s].map(Number), { rally, tennis, RULES } = inside;
@@ -308,6 +401,17 @@ test('Promises works out the day (this is a Tuesday)', () => {
     ['下周交报告', '交报告', '2027-01-01'], ['十二月二十五号交报告', '交报告', '2026-12-25'], ['明天请假', '请假', '2026-12-23'], ['周五请客', '请客', '2026-12-25'], ['要求退款', '要求退款', ''], ['在线付款', '在线付款', ''], ['周五前把预算发给小李', '把预算发给小李', '2026-12-25'], ['明天给学校打电话。', '给学校打电话', '2026-12-23'], ['下周三交报告', '交报告', '2026-12-30'], ['1月8号之前付账单', '付账单', '2027-01-08'], ['三天内回复老张', '回复老张', '2026-12-25'],
   ]) { const zh = open('promises', { lang: /[a-z]/i.test(said) ? 'en' : 'zh', inside: ['understand'] }); assert.deepEqual(inBox(zh.inside.understand(said, now)), { text, due }, said); }
   assert.equal(inside.understand('   ', now).text, '');
+});
+test('Promises: the days people say, on any day of the week and at the end of a month', () => {
+  const all = { en: open('promises', { inside: ['understand'] }).inside, zh: open('promises', { lang: 'zh', inside: ['understand'] }).inside }, wrong = [];
+  for (const [clockIs, text, said] of [
+    ['2026-12-25 10:00', '发给他', { '这周五发给他': '2026-12-25', '本周五之前发给他': '2026-12-25', '這週五發給他': '2026-12-25', '周五发给他': '2027-01-01', '下周五发给他': '2027-01-01', '下下周五发给他': '2027-01-08' }], ['2026-12-20 10:00', '发给他', { '这周日发给他': '2026-12-20', '下周日发给他': '2026-12-27' }], ['2026-12-25 10:00', 'Send it', { 'send it this Friday': '2026-12-25', 'send it on Friday': '2027-01-01' }],
+    ['2026-12-22 10:00', '交报告', { '下下周一交报告': '2027-01-04', '下下個禮拜一交报告': '2027-01-04', '下下周交报告': '2027-01-08', '下下周末交报告': '2027-01-09', '下下个月底交报告': '2027-02-28', '下下个月五号交报告': '2027-02-05', '二十五天后交报告': '2027-01-16', '两个礼拜后交报告': '2027-01-05', '两星期内交报告': '2027-01-05', '一百天后交报告': '2027-04-01', '100天后交报告': '2027-04-01', '廿五号交报告': '2026-12-25', '半个月后交报告': '2027-01-06', '半年后交报告': '2027-06-22', '一年后交报告': '2027-12-22', '2027年1月8日交报告': '2027-01-08', '二月二十九日交报告': '2028-02-29', '大后天交报告': '2026-12-25' }],
+    ['2026-01-31 10:00', '交报告', { '一个月后交报告': '2026-02-28', '一個月後交报告': '2026-02-28', '三个月内交报告': '2026-04-30', '下个月底交报告': '2026-02-28', '十三个月后交报告': '2027-02-28' }], ['2028-01-31 23:55', '交报告', { '一个月后交报告': '2028-02-29', '明天交报告': '2028-02-01' }], ['2027-12-31 23:55', '交报告', { '二月二十九号交报告': '2028-02-29', '明天交报告': '2028-01-01', '1月8号交报告': '2028-01-08' }], ['2028-02-29 00:05', '交报告', { '今天交报告': '2028-02-29', '一年后交报告': '2029-02-28', '月底交报告': '2028-02-29' }],
+    ['2026-01-31 10:00', 'Send it', { 'send it in one month': '2026-02-28', 'send it in twenty days': '2026-02-20', 'send it in twenty-five days': '2026-02-25', 'send it within fifteen days': '2026-02-15', 'send it in 100 days': '2026-05-11', 'send it in a year': '2027-01-31', 'send it on February 29': '2028-02-29', 'send it by 8 January 2027': '2027-01-08', 'send it on January 8th, 2027': '2027-01-08', "send it in two weeks' time": '2026-02-14' }],
+    ['2026-12-22 10:00', '买5号电池', { '买5号电池': '' }], ['2026-12-22 10:00', '两三天内交报告', { '两三天内交报告': '' }], ['2026-12-22 10:00', '买二十斤苹果', { '买二十斤苹果': '' }], ['2026-12-22 10:00', '十几天后交报告', { '十几天后交报告': '' }],
+  ]) for (const [words, due] of Object.entries(said)) { const got = all[/[a-z]/i.test(words) ? 'en' : 'zh'].understand(words, moment(clockIs)); if (got.text !== text || got.due !== due) wrong.push(`${clockIs} ${words} -> ${got.text} ${got.due}, not ${text} ${due}`); }
+  assert.deepEqual(wrong, []);
 });
 const theirs = (...list) => ({ items: list.map(([text, due = '']) => ({ text, due })) });
 test('Promises: one tap keeps it and shows it in the list, and from its menu it goes into the to-do list with its day', async () => {
