@@ -56,7 +56,7 @@ export const ZH = {
   'Do this once in a terminal on this computer, so that the program is signed in to Microsoft:': '在这台电脑的终端里做一次，让这个程序登录 Microsoft：',
   'If the second line answers, it will work here too. Saving starts the program. The first time it is downloaded, which can take a few minutes.': '如果第二行有回答，在这里也能用。保存时会启动这个程序。第一次要下载，可能需要几分钟。',
   "Its name in LM Studio's mcp.json": '它在 LM Studio 的 mcp.json 里的名称', 'Leave empty if it is called workiq there. Saving asks LM Studio whether it allows this, and tells you what to switch on if not.': '如果那里叫 workiq，就留空。保存时会问 LM Studio 是否允许；如果不允许，会告诉你要打开什么。',
-  Thinking: '思考', Off: '关', 'Think first: slower, can help with hard questions': '先思考：较慢，对难题可能有帮助', 'Think first, and show it': '先思考，并显示过程',
+  'Thinking\u200b': '思考', Off: '关', 'Think first: slower, can help with hard questions': '先思考：较慢，对难题可能有帮助', 'Think first, and show it': '先思考，并显示过程',
   'An https:// address for this computer, for example from Tailscale. Leave empty on the same Wi-Fi.': '这台电脑的 https:// 地址，例如来自 Tailscale。在同一个 Wi-Fi 时留空。', 'How to get one': '怎样得到一个地址',
   'Uses a program called Electron, about 100 MB, downloaded at the next start. Company computers often block it.': '使用名为 Electron 的程序，约 100 MB，下次启动时下载。公司电脑常常不允许。', 'Used from the next start': '下次启动时生效',
   'The program is here already, from an earlier version. Switching it on downloads nothing.': '这个程序已经在电脑上，是以前的版本留下的。开启时不会再下载。',

@@ -32,7 +32,7 @@ import { speechModelProblem, speechPartMessage } from '../lib.mjs';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const panel = read('panel.html'), screen = (id) => panel.slice(panel.indexOf(`<section class="screen" id="${id}"`), panel.indexOf('</section>', panel.indexOf(`<section class="screen" id="${id}"`)));
 /** The words a person sees or hears in a piece of a page: its texts, its hints and its labels. */
-const seenIn = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/>([^<]+)<|(?:placeholder|aria-label)="([^"]+)"/g)].map((m) => (m[1] ?? m[2]).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()).filter((x) => /[A-Za-z]{2}/.test(x));
+const seenIn = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/>([^<]+)<|(?:placeholder|aria-label)="([^"]+)"/g)].map((m) => (m[1] ?? m[2]).replace(/&amp;/g, '&').replace(/&#8203;/g, '\u200b').replace(/\s+/g, ' ').trim()).filter((x) => /[A-Za-z]{2}/.test(x));
 /** The first argument of each t('...') in a file, with every text in it. */
 function spokenIn(code) {
   const said = [];
@@ -517,4 +517,10 @@ test('pictures are drawn with twice the dots on the computer, and unchanged for 
   assert.deepEqual(scales(glasses), [['setTransform', 1, 0, 0, 1, 0, 0]]); assert.deepEqual(scales(computer), [['setTransform', 2, 0, 0, 2, 0, 0]]);
   // everything else is asked for at the same places: only the scale differs
   assert.deepEqual(glasses.did.filter(([k]) => k !== 'setTransform'), computer.did.filter(([k]) => k !== 'setTransform')); assert.ok(glasses.did.length > 8);
+});
+
+test('the line "Thinking" on Settings has its own Chinese, not the words for "the AI is thinking now"', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS);
+  assert.match(read('panel.html'), /<span>Thinking&#8203;<\/span>/);
+  assert.equal(t('Thinking\u200b'), '思考'); assert.equal(t('Thinking'), '正在思考');
 });
