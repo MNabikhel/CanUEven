@@ -29,7 +29,7 @@ function chinese(s, hide) {
   const n = '[\\d.]*[〇零一二两兩三四五六七八九十百千万萬]+(?:[\\d.]+[十百千万萬])?';
   return s
     // words with a number in them that count nothing
-    .replace(/[内內外][三四六八]角|[三四六八]角(?=[螺形扳头頭尺板铁鐵钢鋼])|清零|归零|歸零|[〇零一二两兩三四五六七八九十百\d]+[号號]|(?:周|週|星期|礼拜|禮拜)[一二三四五六日天]|第[一二三四五六七八九十]+|[一二三四五六七八九十\d]+月[一二三四五六七八九十\d]*[日号號]?|(?<![十百千万萬零〇二两兩三四五六七八九点點\d])一(?=[些下起直定般样樣共边邊旦切点點])(?!点[^\s，。,点]*[分半钟鐘])|(?:万|萬)一|千万别|[几幾][十百千万萬]*/g, hide)
+    .replace(/[内內外][三四六八]角|[三四六八]角(?=[螺形扳头頭尺板铁鐵钢鋼])|清零|归零|歸零|[〇零一二两兩三四五六七八九十百\d]+[号號]|(?:周|週|星期|礼拜|禮拜)[一二三四五六日天\d]|第[一二三四五六七八九十\d]+|[一二三四五六七八九十\d]+月[一二三四五六七八九十\d]*[日号號]?|(?<![十百千万萬零〇二两兩三四五六七八九点點\d])一(?=[些下起直定般样樣共边邊旦切点點])(?!点[^\s，。,点]*[分半钟鐘])|(?:万|萬)一|千万别|[几幾][十百千万萬]*/g, hide)
     .replace(/半打/g, ' 6 ')
     .replace(new RegExp(`(${n}|\\d+)[点點](?=(?:半|整|钟|鐘|一刻|三刻|[〇零一二三四五六七八九十\\d]+分|[零〇][一二三四五六七八九]|[二三四五]?十[一二三四五六七八九]?|\\d{2})|$|[^〇零一二三四五六七八九\\d])(半|整|钟|鐘|一刻|三刻|[〇零一二三四五六七八九十\\d]+分?)?`, 'g'), (all, h, m) => {
       const min = !m || /整|钟|鐘/.test(m) ? 0 : m === '半' ? 30 : m === '一刻' ? 15 : m === '三刻' ? 45 : readZh(m.replace(/分/, '')), hour = readZh(h);
@@ -168,11 +168,11 @@ export function parts(text, now = Date.now(), past = false) {
   const time = clockIn(s, now, past), long = lengths(time.left.replace(/ +/g, ' '));
   // the numbers of a length of time count too ("twenty" and "twenty minutes" are the same answer to "how many minutes?"), those of a clock do not
   const counted = time.plain.replace(/\u0004./gu, ' ').replace(/\bhalf (?:an )?hour\b/g, '0.5 h').replace(/\ban hour and (?:a )?half\b/g, '1.5 h').replace(/\bhalf\b(?! *\d)|(?<!\d *)半/g, ' 0.5 ');
-  const found = [...counted.matchAll(new RegExp(`(?<![\\d.\\p{L}])${N}`, 'gu'))], numbers = found.map((m) => Number(m[0])), units = found.map((m) => unitAfter(counted.slice(m.index + m[0].length)));
+  const found = [...counted.matchAll(new RegExp(`(?<![\\d.\\p{Script=Latin}])${N}`, 'gu'))], numbers = found.map((m) => Number(m[0])), units = found.map((m) => unitAfter(counted.slice(m.index + m[0].length)));
   // the price in it: what stands with a currency; else "twenty two fifty" is 22.50, and of several numbers it is the last one ("2 coffees 6")
   const last = numbers.at(-1), cents = found.length > 1 && last > 9 && last < 100 && Number.isInteger(last) && Number.isInteger(numbers.at(-2)) && !units.at(-1) && counted.slice(found.at(-2).index + found.at(-2)[0].length, found.at(-1).index) === ' ';
   const money = !numbers.length ? null : units.includes('money') ? numbers[units.indexOf('money')] : cents ? round(numbers.at(-2) + last / 100) : last;
-  let words = long.left.replace(/\u0003/g, ' ').replace(new RegExp(`(?<![\\d.\\p{L}])${N} *(?:%|(?:percent|kg|kilos?|km|pieces?|times)\\b|[个個只件箱盒瓶杯包袋张張本份条條斤次组組页頁位字]|公斤|公里)?`, 'gu'), ' ').replace(new RegExp(`(?<![\\p{L}])(?:euros?|dollars?|pounds?|bucks|quid|cents?|yuan)(?![\\p{L}])|[€$£¥]|块钱|塊錢|(?<=^|\\s)[块塊元]`, 'gu'), ' ')
+  let words = long.left.replace(/\u0003/g, ' ').replace(new RegExp(`(?<![\\d.\\p{Script=Latin}])${N} *(?:%|(?:percent|kg|kilos?|km|pieces?|times)\\b|[个個只件箱盒瓶杯包袋张張本份条條斤次组組页頁位字]|公斤|公里)?`, 'gu'), ' ').replace(new RegExp(`(?<![\\p{L}])(?:euros?|dollars?|pounds?|bucks|quid|cents?|yuan)(?![\\p{L}])|[€$£¥]|块钱|塊錢|(?<=^|\\s)[块塊元]`, 'gu'), ' ')
     .replace(/\u0004(.)/gu, (_, c) => days[c.charCodeAt(0) - 0xe000]).replace(/(?:嗯|呃)+[，,]?/g, '').replace(/\bhalf(?: a| an)?(?: kilo| pound)?\b/g, ' ');
   words = words.replace(/\s+/g, ' ').replace(/ (?=[,.!?，。！？、])/g, '').replace(/(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '');
   for (let was = ''; was !== words;) { was = words; words = words.replace(/^[\s,.;:!?，。、；：！？-]+|[\s,.;:!?，。、；：！？-]+$/g, '').replace(EMPTY, ''); }
