@@ -8,6 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ZH, FORMS, inWords } from '../panel/words.js';
+import * as screens from '../panel/screens.js';
+import { ZH as privacy, privacyOf } from '../glasses/privacy.js';
 import * as phone from '../glasses/phone.js';
 import { wordsIn, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
@@ -50,6 +52,25 @@ test('everything on the screens Apps and What to say has its Chinese words', () 
   for (const [en, zh] of [...Object.entries(ZH), ...Object.entries(FORMS)]) assert.deepEqual([...zh.matchAll(/\{\w+\}/g)].map(String).sort(), [...en.matchAll(/\{\w+\}/g)].map(String).sort(), en);
 });
 
+test('everything in the menu, on Home and on Try it has its Chinese words', () => {
+  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), menu = wordsIn('zh', { ...screens.ZH, ...screens.MENU }, screens.FORMS), js = read('panel.js'), setup = read('panel/setup.js');
+  const SAME = ['CanUEven', 'English', 'lmstudio.ai', 'hub.evenrealities.com', 'Work IQ', 'Even Hub', 'Scan QR', 'Away from this Wi-Fi', 'Click', 'Double Click'];   // names, and the words on somebody else's button
+  const has = (x, words = t) => chinese(words(x)) || Object.hasOwn(screens.ZH, x) || SAME.includes(x);
+  const nav = panel.slice(panel.indexOf('<nav'), panel.indexOf('</nav>')); assert.deepEqual(seenIn(nav).filter((x) => !has(x, menu)), []);
+  const seen = [...seenIn(screen('home')), ...seenIn(screen('try'))]; assert.ok(seen.length > 60, String(seen.length)); assert.deepEqual(seen.filter((x) => !has(x)), []);
+  // what the script writes there: whole sentences in quotes; those with something in them are lines of FORMS, tried below
+  const cut = (a, b) => js.slice(js.indexOf(a), js.indexOf(b)), code = (cut('let askedHealth', '// ---- LM Studio: what CanUEven') + cut('// ---- Home: the code', '// ---- Apps: small') + setup).replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '').replace(/ \/\/ .*$/gm, '').replace(/\/\*\*?.*?\*\//g, '').replace(/`(?:[^`\\]|\\.)*`/g, '``');
+  const said = [...code.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g)].map((m) => (m[1] ?? m[2]).replace(/\\(.)/g, '$1').trim()).filter((x) => /^[A-Z][^]* [^]*\w[.?"]?$/.test(x));
+  assert.ok(said.length > 50, String(said.length));
+  assert.deepEqual(said.filter((x) => !has(x) && !/^(?:Any other chat model works too|LM Studio is loading it now|Not loaded yet|On another computer in your network$)/.test(x)), []);
+  for (const x of ['Model A. LM Studio on this computer. Not loaded yet: the first question will be slow while LM Studio loads it.', 'Model A. OpenAI, over the internet.', 'Listens for English or Mandarin. Runs on this computer.', 'Ready. Uses the command you set up.', 'Version 1.2.3', 'Answered in 1.2 seconds.', 'Same Wi-Fi: 192.168.1.5 (Wi-Fi)',
+    'LM Studio is downloading Model A: 2.1 of 6.3 GB. It is loaded by itself when it is here.', 'Not connected now. It last reached this computer at 1:52 PM. If the app on the glasses has stopped, scan the code again.', "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port 8000."]) assert.ok(chinese(t(x)), x);
+  assert.equal(t('Listens for English or Mandarin. Runs on this computer.'), '能听英语和普通话。在这台电脑上运行。');
+  for (const [en, zh] of [...Object.entries(privacy), ...Object.entries(screens.FORMS)]) assert.deepEqual([...zh.matchAll(/\{\w+\}/g)].map(String).sort(), [...en.matchAll(/\{\w+\}/g)].map(String).sort(), en);
+  // where questions go is put together from sentences, each with its Chinese words
+  const { text, title } = privacyOf({ llm: { cloud: true, provider: 'OpenAI' }, stt: { at: 'here' }, services: { outside: ['Todoist'], told: false } }, 'Anthropic', wordsIn('zh', { ...screens.ZH, ...privacy })); assert.doesNotMatch(title + text, /[a-z]{3,} [a-z]{2,}/); assert.match(text, /OpenAI[^]*Todoist[^]*Anthropic/);
+});
+
 test('everything the phone page says itself has its Chinese words', () => {
   const app = read('app.html'), t = wordsIn('zh', phone.ZH, phone.FORMS);
   const body = app.slice(app.indexOf('<main>'), app.indexOf('</main>')).replace(/<section id="sayings"[\s\S]*?<\/section>/, ''), script = app.slice(app.indexOf('<script type="module">'));
@@ -68,6 +89,8 @@ test('what the computer answers when an app cannot be built or changed has its C
   assert.ok(said.length > 18, String(said.length));
   assert.deepEqual(said.filter((x) => !chinese(t(x))), []);
   // it names what really stands on the screen
+  const kept = /const kept = (\(n\) => .*);/.exec(read('panel/builder.js'))[1], sizes = new Function('t', `return ${kept}`)((text, v = {}) => text.replace('{size}', v.size));
+  assert.deepEqual([0, 74, 2.5e6].map(sizes), ['', 'Remembers what you entered.', 'Remembers what you entered (2.5 MB).']);   // the size only when it matters
   assert.match(NO_LOCAL, /press Change beside "Built by"/); assert.match(read('panel/builder.js'), /b\.cloud \? 'Change' : 'Choose'/);
   for (const lang of ['en', 'zh']) assert.equal(inWords(lang)('Counts {x} for you'), 'Counts {x} for you');
 });
@@ -141,7 +164,7 @@ test('Home offers an app to build and a choice of where answers come from, in pl
   assert.ok(home.indexOf('id="home-build"') > 0 && home.indexOf('id="home-build"') < home.indexOf('What is running'));
   assert.match(home, /What app do you want on your glasses\?/); assert.match(home, /data-go="connectors">Connect your calendar or to-do list/);
   assert.match(home, /Free and private/); assert.match(home, /https:\/\/lmstudio\.ai\//); assert.match(home, /id="use-cloud"/);
-  assert.match(js, /App wishes go to \$\{wishes\}/);
+  assert.match(read('glasses/privacy.js'), /App wishes go to \{c\}\./); assert.match(js, /privacyOf\(h, pc\?\.wishesTo/);
   assert.match(screen('settings'), /The model that builds apps/);
   // a company's model builds although none answers questions yet: the wish can be written on Home
   assert.match(js, /drawHomeApps\(Boolean\(h\?\.ok \|\| \(h && pc\?\.wishesTo\)\)\)/);

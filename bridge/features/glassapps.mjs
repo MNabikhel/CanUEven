@@ -164,7 +164,7 @@ const glassapps = {
     'POST app-sound': async (ctx, { body }) => {
       const b = need(body), sound = typeof b.sound === 'string' && b.sound ? Buffer.from(b.sound, 'base64') : null;
       if (sound && sound.length > MOST_SOUND) throw Object.assign(new Error('That recording is longer than 30 seconds.'), { status: 413 });
-      return glassApps(ctx).runner.sound(b.s, { hear: b.hear, sound, why: b.why }, lasting(ctx, langOf(b.lang)));
+      return glassApps(ctx).runner.sound(b.s, { hear: b.hear, sound, words: b.words, why: b.why }, lasting(ctx, langOf(b.lang)));
     },
     'POST app-close': async (ctx, { body }) => { glassApps(ctx).runner.close(need(body).s); return {}; },
     'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders(), home: await glassApps(ctx).runner.home(ctx) }),

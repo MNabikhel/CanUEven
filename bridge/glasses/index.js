@@ -27,6 +27,7 @@
 //                     what must not stay in the page.
 //   typed(text, side) a sentence typed on the phone while the tool is open, or covered by one that took
 //                     over: true when it was taken, false for not now, null when it is a question after all.
+//   wantsWords()      true while what is typed on the page is taken as said to this tool, so the page's box says so
 //   hold() letGo()    holding the touchpad and letting go, for a tool that listens. Without them a hold
 //                     asks a question, which closes the tool.
 //   talk()            the phone's Talk button, for the same tool: never more than starting and ending a turn
@@ -35,7 +36,8 @@
 //                     menu, so what it did is taken back. See sure().
 //   aside(on)         another tool covers this one (true), or it is back (false). Not for a timer that rings.
 //   note()            one line for the first screen about what runs on behind it, or ''
-//                     A swipe down opens the tool while the display shows this line, if swipes() is true
+//                     A swipe down opens the tool while the display shows this line, if swipes() is true;
+//                     one with last: true only when no other tool is meant
 //   about()           while this tool is on the display, a question is about something: an object that
 //                     goes to the computer with the question (ctx.about in features/index.mjs), or null
 //   empty()           true: there is nothing to show (any more), so do not go back to this tool
@@ -153,7 +155,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const does = (what) => {
     if (!open && what === 'tap' && more.talks?.()) return false;            // the page has just said that a tap talks
     if (!open && what === 'down' && free()) {
-      const left = Object.keys(tools).find((kind) => tools[kind].swipes?.() && tools[kind].note() && current().includes(tools[kind].note()));
+      // the list waits for as long as it is there: what runs on goes first
+      const left = Object.keys(tools).sort((a, b) => Boolean(tools[a].last) - Boolean(tools[b].last)).find((kind) => tools[kind].swipes?.() && tools[kind].note() && current().includes(tools[kind].note()));
       if (left) return openUp(left);
     }
     if (!open) {
@@ -187,6 +190,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get rings() { return Boolean(tools[open]?.holds?.()); },
     /** Would a tap switch the microphone on for a tool? */
     get listens() { return Boolean(tools[open]?.listens?.()); },
+    /** Is what is typed on the page said to the open tool? */
+    get wantsWords() { return Boolean(tools[open]?.wantsWords?.()); },
     /** A tap on the glasses, before anybody has a use for it: a hold after it takes back this one, not an older one. */
     clicked() { tapped = ''; },
     /** The last tap was the first half of Even's own menu: what it did on a tool is taken back. */

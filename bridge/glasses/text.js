@@ -87,3 +87,10 @@ export const inLanguage = (words, lang) => words[lang] ?? words.en;
 
 /** What close() and hushed() of a tool answer when it is to stay on the display (index.js). */
 export const STAY = 'stay';
+
+/** Of the lines an app left for the first screen, the one that holds now, or null: { text, until, then: [{ text, until }] }. until 0: it stays. */
+export function nextLine(line, now) {
+  let at = line;
+  while (at?.until && at.until <= now) { const [first, ...then] = at.then ?? []; at = first ? { ...at, ...first, then } : null; }
+  return at ?? null;
+}

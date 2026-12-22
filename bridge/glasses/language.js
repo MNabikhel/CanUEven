@@ -34,19 +34,21 @@ export function pageLanguage() {
 }
 export function keepLanguage(lang) { try { localStorage.setItem(KEY, lang); } catch { /* it holds until the page is closed */ } }
 
-/** Puts the words of a part of the page in the language of t: its texts as they came, their hints and their names. */
+/** Puts the words of a part of the page in the language of t: its texts as they came, their hints and their names.
+ *  skip(node): true for what is to stay as it is. */
 const came = new WeakMap();
-export function inPlace(part, t) {
+export function inPlace(part, t, skip = () => false) {
   if (!part?.ownerDocument?.createTreeWalker) return;
   const walk = part.ownerDocument.createTreeWalker(part, 5), first = (node, now) => { if (!came.has(node)) came.set(node, now()); return came.get(node); };
   for (let n = walk.currentNode; n; n = walk.nextNode()) {
+    if (skip(n)) continue;
     if (n.nodeType === 3) {
       const was = first(n, () => n.nodeValue);
       if (/[A-Za-z]{2}/.test(was)) { const words = t(was.replace(/\s+/g, ' ')); if (n.nodeValue !== words) n.nodeValue = words; }
     } else {
       // written anew by the page since then (the interpreter's box): that counts, not what stood there first
       const all = first(n, () => ({}));
-      for (const a of ['placeholder', 'aria-label']) {
+      for (const a of ['placeholder', 'aria-label', 'alt']) {
         const has = n.getAttribute(a);
         if (!has) continue;
         if (all[a]?.put !== has) all[a] = { was: has };

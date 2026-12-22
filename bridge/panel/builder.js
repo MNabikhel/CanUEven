@@ -3,13 +3,13 @@
 // file or the network is put on the page as text, never as HTML.
 import { paintOn } from './picture.js';
 import { inWords } from './words.js';
+import { KEYS_AT } from './keys.js';
 import { pageLanguage, keepLanguage, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
 
 const make = (tag, props = {}, ...inside) => { const el = Object.assign(document.createElement(tag), props); el.append(...inside); return el; };
 const count = (n) => Number(n || 0).toLocaleString('en-US');
 const COMPANY = { anthropic: 'Anthropic', openai: 'OpenAI' };
-const KEYS_AT = { anthropic: 'https://platform.claude.com/settings/keys', openai: 'https://platform.openai.com/api-keys' };
 const OTHER = '*';
 
 /** The ideas stand open while nothing was built yet: the apps that came with CanUEven do not count. */
@@ -73,10 +73,11 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     const doing = j.step === 'fixing' ? 'the trial found a fault, and the model is correcting it' : j.written ? 'the model is writing it' : 'the model is planning it';
     return `${what}${t(doing)}${j.written ? t(', {n} characters', { n: count(j.written) }) : ''}${minutes(j)}${dot()}${j.to ? t(' The wish was sent to {c}.', { c: j.to }) : ''}`;
   }
-  const size = (n) => (n < 1024 ? t('{n} bytes', { n }) : `${Math.ceil(n / 1024)} KB`);
+  /** How much an app has kept matters only when it is a lot. */
+  const kept = (n) => (!n ? '' : n > 1e6 ? t('Remembers what you entered ({size}).', { size: `${(n / 1e6).toFixed(1)} MB` }) : t('Remembers what you entered.'));
   const sentence = (text) => (!text || /[.!?。！？]$/.test(text) ? text : `${text}${/[\u3400-\u9fff]/.test(text) ? '。' : '.'}`);
   const nameOf = (a) => (a.included && zh() && a.zh?.name ? t(a.zh.name) : a.name);
-  const about = (a) => [a.fault ? t('It stopped with a mistake the last time it was used.') : '', sentence(a.included && zh() && a.zh?.about ? t(a.zh.about) : t(a.about)), a.kept ? t('It has kept {size} here.', { size: size(a.kept) }) : '',
+  const about = (a) => [a.fault ? t('It stopped with a mistake the last time it was used.') : '', sentence(a.included && zh() && a.zh?.about ? t(a.zh.about) : t(a.about)), kept(a.kept),
     !a.included && a.model ? t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }) : '', a.stays ? t('Only a model on this computer changes it, because it may hold company words from Work IQ.') : ''].filter(Boolean).reduce((all, one) => `${all}${all && !/[。！？]$/.test(all) ? ' ' : ''}${one}`, '');
   /** What it uses of the person's own things, as a small label; when that is not connected, the way there. */
   const KIND = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, CONNECT = { calendar: 'Connect your calendar', todos: 'Connect your to-do list' };

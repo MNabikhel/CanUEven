@@ -71,7 +71,7 @@ const word = (v, max, what) => {
   if (s.length > max || /[\s\u0000-\u001f\u007f]/.test(s)) fail(`${what} has characters that can't be used, or is too long. Check it and paste it again.`);
   return s;
 };
-const chosen = (env) => { const w = (env.BUILD_PROVIDER || '').toLowerCase(); return Object.hasOwn(SERVICES, w) ? w : ''; };
+export const chosen = (env) => { const w = (env.BUILD_PROVIDER || '').toLowerCase(); return Object.hasOwn(SERVICES, w) ? w : ''; };
 
 /** What the screen Apps sent about the model that builds, as changes for the settings file.
  *  input: { provider: '' | 'lmstudio' | 'openai' | 'anthropic', model, apiKey, cloudOk } */

@@ -317,7 +317,7 @@ test("a screen reader hears the screen's notes once, when they change", () => {
   assert.match(html, /\.sr-only \{[^}]*position: absolute/);
   // note() run against a small stand-in for the page
   const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
-  const part = panel.slice(panel.indexOf('function note('), panel.indexOf('const lens ='));
+  const part = panel.slice(panel.indexOf('const wrote ='), panel.indexOf('\n', panel.indexOf('const news ='))) + '\n' + panel.slice(panel.indexOf('function note('), panel.indexOf('const lens ='));
   const el = (role) => ({ hidden: true, textContent: '', className: '', hasAttribute: (n) => n === 'role' && Boolean(role) });
   const page = { say: el(), 'app-note': el(), 'sim-note': el(), saved: el('status') };
   const note = new Function('$', `${part}; return note;`)((id) => page[id]);
@@ -334,7 +334,10 @@ test("a screen reader hears the screen's notes once, when they change", () => {
   assert.equal(page.say.textContent, '');
   assert.equal(page['app-note'].hidden, true);
   // the headline is a live region: it is written only when its words change
-  assert.match(panel, /if \(el\[k\] !== \(now\[k\] \?\? ''\)\) el\[k\] = now\[k\] \?\? ''/);
+  assert.match(panel, /of \[\[\$\('headline'\), head\], \[\$\('lead'\), lead\]\]\) \{\s+news\(el, now\.textContent\)/);
+  const news = new Function(`${part}; return news;`)(); let writes = 0; const headline = { set textContent(v) { writes++; } };
+  for (const words of ['Starting...', 'Starting...', 'Ready.', 'Ready.']) news(headline, words);
+  assert.equal(writes, 2, 'the same words are not written again');
   assert.match(panel, /setAttribute\('aria-busy', 'true'\)[^]*finally \{ \$\('lens'\)\.setAttribute\('aria-busy', 'false'\)/);
 });
 
@@ -342,7 +345,7 @@ test("Home's standing notes are shown without being read out each time the scree
   // drawCode, refreshPc and note() run against a small stand-in for the page, as the screen opens
   const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
   const part = (from, to) => panel.slice(panel.indexOf(from), panel.indexOf(to));
-  const code = part('function drawCode(', "$('way').onchange") + part('async function refreshPc(', "$('start-lm').onclick")
+  const code = panel.slice(panel.indexOf('const wrote ='), panel.indexOf('\n', panel.indexOf('const news ='))) + '\n' + part('function drawCode(', "$('way').onchange") + part('async function refreshPc(', "$('start-lm').onclick")
     + part('function note(', 'const lens =');
   const el = () => ({ hidden: true, textContent: '', className: '', value: '0', disabled: false, hasAttribute: () => false });
   const open = async (data) => {
@@ -955,8 +958,9 @@ test('started again just after a new version was installed, while the old copy s
 });
 
 test('says so plainly when LM Studio is not running', async () => {
-  const deadPort = await freePort(), p2 = await freePort();
-  const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
+  const deadPort = await freePort(), p2 = await freePort(), home = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-lmhome-'));
+  fs.mkdirSync(path.join(home, '.lmstudio'));                              // it is installed, only not running
+  const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, HOME: home, USERPROFILE: home, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
   try {
     let r;
     for (let i = 0; i < 100; i++) {
@@ -966,7 +970,7 @@ test('says so plainly when LM Studio is not running', async () => {
     assert.match(r.json.error, /LM Studio's server isn't answering on the computer/);
     const h = (await request(p2, 'GET', k('health'), { headers: onPc(p2) })).json;
     assert.equal(h.llm.code, 'unreachable');                             // shows the Start LM Studio's server button
-  } finally { b2.kill(); }
+  } finally { b2.kill(); fs.rmSync(home, { recursive: true, force: true }); }
 });
 
 test("why LM Studio's server could not be started is kept for this PC's screen, not for the phone", async () => {

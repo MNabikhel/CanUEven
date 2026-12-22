@@ -138,7 +138,7 @@ cloud services, Microsoft's program and connected services.
 | `kept/my-words.txt` | Names and words it should hear correctly | You press Add on My things | My things |
 | `kept/connectors.json` | Addresses, keys and sign-ins of connected services | You connect a service | Connectors, **Disconnect** |
 | `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar | You ask for an app, or use one | Apps |
-| `.env` | Your settings and the cloud services' keys | You save Settings | By hand |
+| `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
 
 - **No model gets the notes, cards, talks and own words that you kept.** CanUEven's own code
@@ -295,9 +295,10 @@ else. The box is made so that:
   that uses connected services may ask it only after the tick under Connectors.
 - **An app can stay open behind a question or Help.** Its microphone is off then. It comes back
   afterwards.
-- **An app can leave one line on the first screen.** It is held in memory only, and goes at its time or
+- **An app can leave one line on the first screen**, and up to 12 more that follow it, each at its
+  time. They are held in memory only, and go at their time or
   with "forget everything". If the app has looked at a connected service and you ticked "only over an
-  encrypted connection", the line is not shown on plain Wi-Fi.
+  encrypted connection", no such line is shown on plain Wi-Fi.
 - **An app that hangs or uses too much is stopped.** Nothing apps show, hear or ask is in the log.
 - **Nobody has tried on purpose to break out of the box.** The checks were written by the maker of
   the box: endless loops, too much memory, floods of calls, and names an app must not see. An

@@ -18,7 +18,8 @@ import { appRequest } from '../apps.mjs';
 import { makeTools } from '../glasses/index.js';
 import { makeTiles } from '../glasses/tiles.js';
 import { linesThatFit } from '../glasses/paint.js';
-import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+import { LINES, LINE_WIDTH, widthOf, nextLine, pixelsOf } from '../glasses/text.js';
+import { questionShapes } from '../glassapps/question.mjs';
 import { standInConnectors } from './glassapps/connectors.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -254,7 +255,7 @@ test('"calendar" is what the owner has: their own before the sample, and of two 
   await page.shows(/Which one may My App look at\?\n[^]*> Home\n {2}Chess club/); assert.doesNotMatch(page.text(), /Example/);
   await page.touch('tap', 200); assert.match(page.text(), /Which one/);                          // too soon
   await page.touch('down'); assert.match(page.text(), /> Chess club/);
-  await page.touch('tap'); await page.shows(/wants to look at your calendar\.\n+It is called: Chess club\./); await page.touch('tap'); await page.shows(/read/);
+  await page.touch('tap'); await page.shows(/wants to look at your calendar\n+[^]*Calendar: Chess club\./); await page.touch('tap'); await page.shows(/read/);
   assert.equal(connectors.calls[0].id, 'club'); assert.doesNotMatch(page.text(), /Sample/);
   runner.close(page.view.id);
   await (await opened(code, { connectors, uses, dir, id })).page.shows(/read/);                   // neither asked again
@@ -391,7 +392,7 @@ test('the trial answers the shapes and the words, and names what a model gets wr
 test('a picture says "Sample", and a question before a change is never a picture', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['todos', 'finish_todo'] }];
   const { page } = await opened(`app({ async start(g) { g.show('wait'); await g.use('todos', 'todos'); g.draw({ shapes: [{ circle: [1, 2, 3] }], bottom: 'Tap: tick', words: 'Two to-dos' }); }, async tap(g) { await g.use('todos', 'finish_todo', { id: 't1' }).catch(() => {}); } });`, { connectors, uses });
-  await page.shows(/wants to look/); assert.equal(page.view.picture, undefined); await page.touch('tap'); await page.shows(/Two to-dos/);
+  await page.shows(/wants to look/); assert.equal(page.view.picture.shapes[0].icon, 'list', 'before a look it is drawn, with all its words'); await page.touch('tap'); await page.shows(/Two to-dos/);
   assert.equal(page.view.picture.bottom, 'Sample   Tap: tick'); assert.match(page.view.picture.words, /^Sample\. Two/);
   await page.touch('tap'); await page.shows(/tick this off in your to-do list/); assert.equal(page.view.picture, undefined);
 });
@@ -553,6 +554,25 @@ test('through the real box: a line for the first screen stays after the app is c
   await page.touch('tap'); await until(async () => (await runner.home())?.text === 'half done');
   runner.forgetReminders(); assert.equal(await runner.home(), null);
 });
+test('through the real box: the lines after the first take its place on time, also with the app closed, here and on the phone', async () => {
+  const { runner, page } = await opened(`app({ start(g) { g.home('write', g.now() + 900, [{ text: 'walk', until: g.now() + 1800 }]); g.show('plan'); }, tap(g) { g.close(); } });`);
+  await page.shows(/plan/); assert.equal((await runner.home()).text, 'write'); await page.touch('tap');
+  await until(async () => (await runner.home())?.text === 'walk'); await until(async () => (await runner.home()) === null);
+  const line = { app: 'a', text: 'write', until: 10, then: [{ text: 'walk', until: 20 }, { text: 'rest', until: 30 }] };
+  assert.deepEqual([5, 10, 25, 30].map((t) => nextLine(line, t)?.text ?? ''), ['write', 'walk', 'rest', '']); assert.equal(nextLine({ text: 'stays', until: 0 }, 99).text, 'stays');
+});
+test('the question before the first look is drawn, with every word of it; what does not fit is shown as text', async () => {
+  const connectors = standInConnectors(), code = `app({ async start(g) { g.show('x'); await g.use('calendar', 'events'); g.show('read'); } });`, uses = [{ connector: 'calendar', tools: ['events'], why: 'to show how full your next seven days are' }];
+  connectors.connected.push({ id: 'club', name: 'Chess club', kind: 'calendar', made: 1 });
+  const { page } = await opened(code, { connectors, uses }); await page.shows(/wants to look/);
+  const { shapes, bottom, words } = page.view.picture, texts = shapes.filter((s) => s.text), said = texts.map((s) => s.text).join(' ');
+  assert.equal(shapes[0].icon, 'calendar'); assert.equal(said, 'My App wants to look at your calendar Why: to show how full your next seven days are. Calendar: Chess club. It may look from now on and keep what it finds on this computer.');
+  assert.ok(texts[0].size >= 26 && texts[0].bold, 'the question itself is large'); assert.equal(bottom, "Tap: allow   Double tap: don't"); assert.match(words, /^My App wants to look at your calendar .*this computer\.$/);
+  await page.touch('tap'); await page.shows(/read/); assert.ok(!page.view.picture);
+  // every line as it stands: nothing is left to the painter to cut
+  for (const why of ['to show it '.repeat(9), '用来显示接下来的会议和待办'.repeat(4)]) { const d = questionShapes({ icon: 'calendar', head: '“日程”想查看你的日历', body: [`Why: ${why}`, 'Calendar: Home.', 'It may look from now on.'] }); for (const s of d ?? []) if (s.text) assert.ok(pixelsOf(s.text) * s.size / 17.4 <= 530 && s.at[1] < 252, s.text); }
+  assert.equal(questionShapes({ icon: 'calendar', head: 'x', body: ['a long reason '.repeat(60)] }), null);
+});
 test('a trial run names what is wrong, for the model that repairs it', async () => {
   const run = (code, more) => tryApp({ code, ...more });
   assert.match((await run('app({ start(g) { } });')).error, /shows nothing/);
@@ -709,18 +729,18 @@ test('the names of the apps that come with CanUEven, as the speech recognition w
 
 // ---- the phone ------------------------------------------------------------------------------------------------------
 /** The page's tools with the runner behind them, as over the network. */
-function phone(runner, ctx, { mic = true } = {}) {
+function phone(runner, ctx, { mic = true, voice } = {}) {
   const it = { shown: '', mic: null, clock: 0, online: true };
   const route = {
     'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => { runner.close(b.s); return {}; }, 'app-due': async (b) => runner.due(b.id, ctx),
-    'app-sound': (b) => runner.sound(b.s, { hear: b.hear, why: b.why, sound: b.sound ? Buffer.from(b.sound, 'base64') : null }, ctx),
+    'app-sound': (b) => runner.sound(b.s, { hear: b.hear, why: b.why, words: b.words, sound: b.sound ? Buffer.from(b.sound, 'base64') : null }, ctx),
   };
   const wire = async (fn) => { if (!it.online) throw new Error("Can't reach the computer."); return structuredClone(await fn()); };
   it.tools = makeTools({
     draw: (t) => { it.shown = t; }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => Date.now() + it.clock, free: () => true,
     get: (name) => wire(() => { const q = new URL(`http://x/${name}`); return q.pathname === '/app-reminders' ? { reminders: runner.reminders() } : runner.look(q.searchParams.get('s'), q.searchParams.get('n'), ctx); }),
     post: (name, body) => wire(() => route[name](body)),
-    hear: async (fn) => { if (!mic) return false; it.mic = fn; return true; }, deaf: () => { it.mic = null; },
+    hear: async (fn) => { if (!mic) return false; it.mic = fn; return true; }, deaf: () => { it.mic = null; }, ...(voice ? { voice } : {}),
   });
   it.shows = (re) => until(() => re.test(it.shown)); it.wait = (ms) => { it.clock += ms; };
   return it;
@@ -758,6 +778,15 @@ test('on the phone: another screen switches the microphone off, and the app is b
   assert.equal(p.tools.goBack(), true); await p.shows(/heard/); assert.equal(p.mic, null, 'and it stays off'); p.tools.close(); await until(() => runner.openNow().length === before - 1);
   const q = phone(runner, ctx, { mic: false }); q.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
   q.tools.tap(); await q.shows(/microphone did not start/);
+});
+test('on a page without a microphone the box answers an app that listens: what is typed is what was heard', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + (await g.listen('Say the task') || 'nothing')); } });`);
+  const p = phone(runner, ctx, { mic: false, voice: () => false }); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  await p.shows(/hi/); assert.equal(p.tools.wantsWords, false); assert.equal(p.tools.typed('Why is the sky blue?'), null, 'nothing listens: a question');
+  p.tools.tap(); await p.shows(/Type it in the box below/); assert.match(p.shown, /Say the task/); assert.doesNotMatch(p.shown, /microphone|Listening/); assert.equal(p.tools.wantsWords, true);
+  p.tools.tap(); await sleep(30); assert.match(p.shown, /Type it in the box/, 'a tap does not end it: nothing was typed yet');
+  assert.equal(p.tools.typed('buy tea'), true); await p.shows(/heard buy tea/); assert.equal(p.tools.wantsWords, false);
+  p.tools.tap(); await p.shows(/Type it in the box/); p.tools.close(); await p.shows(/heard nothing/); assert.equal(p.tools.open, 'app', 'a double tap skips it');
 });
 test('on the phone: the computer goes away and comes back, and a forgotten app opens again', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { this.n = 0; g.show('fresh'); }, tap(g) { g.show('n ' + ++this.n); } });`);

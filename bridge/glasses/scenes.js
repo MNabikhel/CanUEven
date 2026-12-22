@@ -60,13 +60,14 @@ export function questionScene({ head, ask, choices, at, keys, page, words }) {
     }))],
   };
 }
-/** Right or wrong: a large tick or cross beside what the answer is. */
-export function answerScene({ head, right, lines, keys, page, words }) {
-  const S = 128;
+/** Right or wrong: the question stays, dim; the right answer is the largest thing, beside a tick or a cross. yours: "You said: Saturn", or ''. */
+export function answerScene({ head, ask, right, said, answer, yours, keys, page, words }) {
+  const asked = wrapDots(ask, 552, 2), [size, lines] = sizeFor(answer, 456, [[46, 1], [34, 2], [27, 3]]), top = 96;
   return {
     words, page,
-    texts: [text(8, 4, 560, [cutDots(head)], true), text(168, 72, 400, lines.flatMap((l) => wrapDots(l, 390, 2)).slice(0, 6)), text(8, EDGE, 560, [keys], true)],
-    pictures: [picture(16, 72, S, S, [{ circle: [64, 64, 60], line: right ? 15 : 7, width: 4 }, { icon: right ? 'check' : 'cross', at: [64, 64], size: 84, width: 9, light: right ? 15 : 11 }])],
+    texts: [text(8, 4, 560, [cutDots(head), ...asked], true), text(112, top, 456, [said]), text(112, top + 30, 456, wrapDots(answer, 446, 3)), ...(yours ? [text(112, top + 126, 456, [cutDots(yours, 446)], true)] : []), text(8, EDGE, 560, [keys], true)],
+    pictures: [picture(16, top + 36, 80, 72, [{ circle: [40, 36, 32], line: right ? 15 : 7, width: 3 }, { icon: right ? 'check' : 'cross', at: [40, 36], size: 44, width: 5, light: right ? 15 : 11 }]),
+      picture(112, top + 28, 456, 92, [large(answer, 2, 46, size || 27, 452, lines || 3)])],
   };
 }
 /** The end of a quiz: the score in a ring that is as full as the score, beside what can be done next. */
@@ -89,5 +90,28 @@ export function talkScene({ time, late, count, now, done, next, mic, keys, words
       text(8, EDGE - LINE, 560, [cutDots(mic, 548), keys], true)],
     pictures: [picture(0, 4, 288, 64, [large(time, 8, 34, sizeFor(time, 272, [[46, 1], [36, 1], [28, 1]])[0] || 24, 272, 1, { light: late ? 15 : 12 })]),
       picture(0, 76, 576, 72, [large(now, 8, 37, size || 28, 548, lines || 2, { light: done ? 8 : 15 })])],
+  };
+}
+
+/** A stretch of time as a ring that empties: share is what is left of it, 0 to 1. big and small stand inside, title large beside it, lines under that. */
+export function ringScene({ share, big = '', small = '', icon = '', title, lines = [], dim = false, keys, words, page = 'ring' }) {
+  const S = 208, c = S / 2, [size, most] = sizeFor(title, 328, [[36, 1], [32, 2], [26, 3]]), part = Math.max(0, Math.min(1, share)), light = dim ? 7 : 15;
+  return {
+    words, page,
+    texts: [text(240, 50, 328, wrapDots(title, 318, 3)), ...(lines.length ? [text(240, 150, 328, lines.slice(0, 3).map((l) => cutDots(l, 318)), true)] : []), text(8, EDGE, 560, [keys], true)],
+    pictures: [picture(12, 24, S, S, [{ circle: [c, c, 90], line: 3, width: 12 }, ...(part >= 1 ? [{ circle: [c, c, 90], line: light, width: 12 }] : part ? [{ arc: [c, c, 90, 360 * (1 - part), 360], line: light, width: 12 }] : []),
+      ...(icon ? [{ icon, at: [c, c], size: 84, width: 5, light: 13 }] : [{ text: big, at: [c, c - (small ? 12 : 0)], size: big.length > 3 ? 48 : 72, bold: true, align: 'center', room: 156, light: dim ? 9 : 15 }, ...(small ? [{ text: small, at: [c, c + 42], size: 24, align: 'center', light: 11, room: 120 }] : [])])]),
+    picture(240, 44, 328, 104, [large(title, 2, 52, size || 26, 322, most || 3)])],
+  };
+}
+
+/** Something the wearer said or was told, large, beside a sign. top: a dim line over it, note: one under it. null: too long for this, show the words. */
+export function saidScene({ icon, light = 15, top, said, note = '', keys, page, words }) {
+  const [size, lines] = sizeFor(said, 448, [[36, 1], [32, 2], [28, 3], [24, 4]]), plain = wrapDots(said, 440, 99);
+  if (!size || plain.length > 4 || /\n/.test(said)) return null;
+  return {
+    words, page,
+    texts: [text(8, 4, 560, [cutDots(top)], true), text(112, 66, 456, plain), ...(note ? [text(112, 196, 456, wrapDots(note, 446, 2), true)] : []), text(8, EDGE, 560, [keys], true)],
+    pictures: [picture(16, 76, 80, 80, [{ circle: [40, 40, 36], line: light > 10 ? 9 : 5, width: 3 }, { icon, at: [40, 40], size: 46, width: 4, light }]), picture(112, 56, 456, 130, [large(said, 2, 65, size, 452, lines)])],
   };
 }

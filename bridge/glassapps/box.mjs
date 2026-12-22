@@ -25,7 +25,7 @@ export const LIMITS = {
 };
 
 /** on: show(screen) save(changed) call({ id, op, args }) failed({ what, message, hint, line, ours, code })
- *  settled(what) remind({ at, text } | { none }) home({ text, until } | { none }) log(line) close() late() ended(why)
+ *  settled(what) remind({ at, text } | { none }) home({ lines: [{ text, until }] } | { none }) log(line) close() late() ended(why)
  *  ended is called once, when the box is over other than by end(): 'slow', 'broken' or 'memory'. */
 export function openBox({ code, lang = 'en', hour12, kept = {}, trial = false, limits = {}, on = {} }) {
   const L = { ...LIMITS, ...limits };

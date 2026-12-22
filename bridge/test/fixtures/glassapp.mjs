@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { ICON_NAMES } from '../../glasses/paint.js';
-import { wrap, widthOf, timeText, LINE_WIDTH } from '../../glasses/text.js';
+import { wrap, widthOf, timeText, LINE_WIDTH, nextLine } from '../../glasses/text.js';
 
 export const INCLUDED = new URL('../../glassapps/included/', import.meta.url);
 export const aboutOf = (id) => JSON.parse(fs.readFileSync(new URL(`${id}/about.json`, INCLUDED), 'utf8'));
@@ -35,7 +35,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
   vm.runInContext(`${codeOf(id)}\n;globalThis.inside = { ${inside.join(', ')} };`, context, { filename: `${id}/app.js` });
   const g = {
     lang, now: () => new Date(now), time: (t) => { assert.ok(Number.isFinite(+t), `${id}: a time that is none`); return timeText(+t, { hour12 }); },
-    home(text, until = null) { if (text === null) { home = null; return; } assert.ok(typeof text === 'string' && text && widthOf(text) <= 40 && (until === null || +until > now), `${id}: a line for the first screen that would be refused: ${text}`); home = { text, until }; },
+    home(text, until = null, then = []) { for (const x of then) assert.ok(widthOf(x.text) <= 40 && +x.until > +until, `${id}: a line for later that would be refused: ${x.text}`); if (text === null) { home = null; return; } assert.ok(typeof text === 'string' && text && widthOf(text) <= 40 && (until === null || +until > now), `${id}: a line for the first screen that would be refused: ${text}`); home = { text, until, ...(then.length ? { then: [...then].map((x) => ({ ...x })) } : {}) }; },
     show({ top = 'name', body = '', bottom = 'Double tap: close' }) {
       const lines = (Array.isArray(body) ? body : String(body).split('\n')).flatMap((l) => (widthOf(l) <= LINE_WIDTH ? [l] : wrap(l, LINE_WIDTH, 9)));
       const text = [top, ...lines, bottom].join('\n');
@@ -69,7 +69,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
   };
   const does = async (what) => { await app[what]?.(g); await new Promise(setImmediate); return screen; };
   return {
-    kept, drawn, hints, reminders, used, get home() { return home; }, inside: context.inside, get text() { return screen.text; }, get screen() { return screen; }, get now() { return now; },
+    kept, drawn, hints, reminders, used, get home() { return nextLine(home, now); }, inside: context.inside, get text() { return screen.text; }, get screen() { return screen; }, get now() { return now; },
     start: () => does('start'), tap: () => does('tap'), up: () => does('up'), down: () => does('down'), say: (t) => { heard.push(t); return does('tap'); },
     /** Lets time pass; the app is asked to draw once a second at the end of it. */
     async wait(minutes) { pass(minutes * 60000); await does('tick'); return screen; },

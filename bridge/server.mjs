@@ -37,7 +37,7 @@ import {
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
-import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES } from './settings.mjs';
+import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioHere, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
@@ -48,7 +48,7 @@ import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker } from './builder/maker.mjs';
 import { whoBuilds } from './builder/stays.mjs';
-import { makeBuilder, buildChanges, builderView, bestOf, nameOf } from './builder/model.mjs';
+import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
@@ -972,11 +972,17 @@ function removeLeftRecordings() {
 }
 
 // ---- status -------------------------------------------------------------------------
+/** Which connected services get words from a question (names only), and may a cloud model be told what the services answer?
+ *  While Work IQ is on, no question is looked up at a service (features/connect.mjs). */
+function servicesNow() {
+  try { const c = connectorsFor(paths.kept); return { outside: cfg.workIq ? [] : c.outside(), told: c.mayTell(cfg) }; } catch { return { outside: [], told: false }; }   // a damaged file: its screen says so
+}
 async function health() {
   const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, chinese, showThinking, workIq, sendAfterPause } = cfg;
   const out = {
     ok: false, showThinking,
     off: FEATURES.flatMap((f) => (f.ready && !f.ready(featureContext()) ? [f.name] : f.lacks?.(featureContext()) ?? [])),      // features and single examples that cannot be used now, for the examples of what to say (glasses/sayings.js)
+    services: servicesNow(),
     workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl, at: whereIs(llmUrl) }), ok: false },
     stt: { mode: sttMode, at: sttMode === 'server' ? whereIs(sttUrl) : 'here', model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
@@ -984,7 +990,7 @@ async function health() {
   try {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
-  } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; }   // code: "token", "no model", "model gone" or "unreachable", for the screen
+  } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) lmStartWhy = '';   // its server answered: why it could not be started is out of date
   try {
     if (sttMode === 'built-in') {
@@ -1086,7 +1092,7 @@ async function applySettingsNow(input, overtaken) {
   called.catch(() => {});
   const unlessOvertaken = (check) => Promise.race([check, called]);
   // the model that builds apps is chosen on the screen Apps, apart from everything else
-  const { changes, cloud } = input.build ? { changes: buildChanges(input.build, env), cloud: false } : settingsChanges(input, env);
+  const { changes, cloud } = input.build ? { changes: buildChanges(input.build, env), cloud: false } : input.removeKey !== undefined ? { changes: keyRemoval(input.removeKey, env, readSettings(paths.settings), chosenBuilder(env)), cloud: false } : settingsChanges(input, env);
   // the window: only a change is written down, so that "never chose" stays what it is
   const wantsWindow = typeof input.ownWindow === 'boolean' && input.ownWindow !== windowNow().on ? input.ownWindow : null;
   if (wantsWindow !== null) changes.OWN_WINDOW = wantsWindow ? '1' : '0';
@@ -1528,6 +1534,7 @@ async function api(req, res, route, query) {
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
       if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
+      else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code });
       return fromQuestion(e);
     });
     if (refusedLater) {                                                   // Work IQ was switched on while the question waited

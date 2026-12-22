@@ -1,6 +1,8 @@
 // What the wearer asked to keep: "Keep this?" with the exact words, the words shown again with
 // their day, and "Forget this?". A tap says yes, a double tap says no (features/kept.mjs).
 import { cut, wrap, inLanguage, timeText, LINE_WIDTH } from './text.js';
+import { saidScene } from './scenes.js';
+import { canPaint } from './pick.js';
 
 const PASS = 'pass', STAY = 'stay';        // as in index.js, which imports this file and so cannot be imported here
 
@@ -8,7 +10,7 @@ const WORDS = {
   en: {
     keep: 'Keep this?', keepKeys: "Tap: keep   Double tap: don't", asked: 'You asked: ',
     forget: 'Forget this?', forgetKeys: "Tap: forget   Double tap: don't", said: 'You said, {t}', answer: 'From the AI, {t}', none: 'Nothing is kept about that.', task: 'I cannot remind you of it by myself.',
-    busy: 'One moment...', kept: 'Kept.', undo: 'Not right? Down: undo', no: 'Not kept.', stays: 'It stays kept.', keepAll: "Tap: keep all {n} pages   Double tap: don't",
+    busy: 'One moment...', kept: 'Kept.', undo: 'Tap: talk   Down: undo   Double tap: close', no: 'Not kept.', stays: 'It stays kept.', keepAll: "Tap: keep all {n} pages   Double tap: don't",
     older: 'Tap: talk   Swipe: older', olderAi: 'Tap: ask the AI   Swipe: older', back: 'Tap: talk   Up: back', backAi: 'Tap: ask the AI   Up: back', forgotten: 'Forgotten.',
     talk: 'Tap: talk   Double tap: close', next: 'Tap: talk   Swipe: more', askAi: 'Tap: ask the AI   Double tap: close', nextAi: 'Tap: ask the AI   Swipe: more',
     more: 'swipe for more', slow: 'The computer does not answer, so this may not be done.', again: 'Tap: try again   Double tap: close',
@@ -17,7 +19,7 @@ const WORDS = {
   zh: {
     keep: '要记下这个吗？', keepKeys: '轻点：记下   点两下：不记', asked: '你问的是：',
     forget: '要忘掉这个吗？', forgetKeys: '轻点：忘掉   点两下：不忘', said: '你说过，{t}', answer: 'AI 的回答，{t}', none: '没有记过这件事。', task: '我不会主动提醒你。',
-    busy: '请稍等……', kept: '记下了。', undo: '不对？下滑：撤回', no: '没有记下。', stays: '还留着。', keepAll: '轻点：记下全部 {n} 页   点两下：不记',
+    busy: '请稍等……', kept: '记下了。', undo: '轻点：说话   下滑：撤回   点两下：关闭', no: '没有记下。', stays: '还留着。', keepAll: '轻点：记下全部 {n} 页   点两下：不记',
     older: '轻点：说话   滑动：更早的', olderAi: '轻点：问 AI   滑动：更早的', back: '轻点：说话   上滑：返回', backAi: '轻点：问 AI   上滑：返回', forgotten: '忘掉了。',
     talk: '轻点：说话   点两下：关闭', next: '轻点：说话   滑动：更多', askAi: '轻点：问 AI   点两下：关闭', nextAi: '轻点：问 AI   滑动：更多',
     more: '滑动看更多', slow: '电脑没有回复，可能没有完成。', again: '轻点：再试一次   点两下：关闭',
@@ -26,7 +28,7 @@ const WORDS = {
   'zh-Hant': {
     keep: '要記下這個嗎？', keepKeys: '輕點：記下   點兩下：不記', asked: '你問的是：',
     forget: '要忘掉這個嗎？', forgetKeys: '輕點：忘掉   點兩下：不忘', said: '你說過，{t}', answer: 'AI 的回答，{t}', none: '沒有記過這件事。', task: '我不會主動提醒你。',
-    busy: '請稍等……', kept: '記下了。', undo: '不對？下滑：撤回', no: '沒有記下。', stays: '還留著。', keepAll: '輕點：記下全部 {n} 頁   點兩下：不記',
+    busy: '請稍等……', kept: '記下了。', undo: '輕點：說話   下滑：撤回   點兩下：關閉', no: '沒有記下。', stays: '還留著。', keepAll: '輕點：記下全部 {n} 頁   點兩下：不記',
     older: '輕點：說話   滑動：更早的', olderAi: '輕點：問 AI   滑動：更早的', back: '輕點：說話   上滑：返回', backAi: '輕點：問 AI   上滑：返回', forgotten: '忘掉了。',
     talk: '輕點：說話   點兩下：關閉', next: '輕點：說話   滑動：更多', askAi: '輕點：問 AI   點兩下：關閉', nextAi: '輕點：問 AI   滑動：更多',
     more: '滑動看更多', slow: '電腦沒有回覆，可能沒有完成。', again: '輕點：再試一次   點兩下：關閉',
@@ -115,14 +117,23 @@ export default {
         };
         return open();
       },
+      /** The words large beside a sign, where all of them fit; else as lines of text. */
       screen() {
+        const words = this.lines();
+        if (!canPaint() || !it.pages.length || it.pages.length > 1 && it.pages.some((p) => p.item === it.pages[0].item && p !== it.pages[0]) || !['ask', 'busy', 'done', 'not'].includes(it.step)) return words;
+        const { item } = here(), done = it.step === 'done' || it.step === 'not', top = words[0];
+        const icon = done ? (it.step === 'done' && it.mode === 'keep' ? 'check' : it.step === 'not' && it.mode !== 'keep' ? 'check' : 'cross') : it.mode === 'keep' ? 'pin' : it.mode === 'forget' ? 'cross' : 'speech';
+        return saidScene({ icon, light: icon === 'cross' ? 9 : 15, top, said: item.text, note: done ? (it.task && it.step === 'done' ? words[1] : '') : item.question ? `${w().asked}${item.question}` : '', keys: words.at(-1), page: `${it.mode} ${it.step === 'busy' ? 'ask' : it.step} ${it.page}`, words }) ?? words;
+      },
+      /** The same in lines: for a screen reader, for the phone, and where nothing can be painted. */
+      lines() {
         if (it.hidden) { it.hidden = false; it.at = now(); }              // back after a timer: a tap for that is not a yes
         const t = w();
         if (!it.pages.length) return [t.none, '', it.step === 'busy' ? t.busy : it.step === 'ask' ? t.askAi : it.why, ...(it.step === 'over' ? [t.talk] : [])];
         const { item, lines } = here(), many = it.pages.length > 1, count = many ? `   ${it.page + 1}/${it.pages.length}` : '';
         if (it.step === 'over' || it.step === 'failed') return [...wrap(it.why, LINE_WIDTH, 6), '', it.step === 'over' ? t.talk : t.again];
         if (it.step === 'not') return [it.mode === 'keep' ? t.no : t.stays, '', ...wrap(item.text, LINE_WIDTH, 3), '', t.talk];
-        if (it.step === 'done') return [it.mode === 'keep' ? t.kept : t.forgotten, ...(it.task ? [t.task] : []), '', ...wrap(item.text, LINE_WIDTH, 3), '', ...(it.mode === 'keep' ? [t.undo] : []), t.talk];
+        if (it.step === 'done') return [it.mode === 'keep' ? t.kept : t.forgotten, ...(it.task ? [t.task] : []), '', ...wrap(item.text, LINE_WIDTH, 3), '', it.mode === 'keep' ? t.undo : t.talk];
         const after = it.pages[it.page + 1], swipes = !many ? '' : !after ? 'back' : after.item === item ? 'next' : 'older';
         const question = item.question ? [cut(`${t.asked}${item.question}`)] : [];
         const words = lines.length + question.length < 6 ? ['', ...question, ...lines, ''] : [...question, ...lines, ''];

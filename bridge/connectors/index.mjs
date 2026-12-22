@@ -218,6 +218,10 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
      *  cloud service only after the owner said so for that one service. cfg: the settings (ctx.cfg). */
     mayTell: (cfg) => (!cfg?.provider?.cloud && isLocalUrl(cfg?.llmUrl)) || (Boolean(cfg?.provider?.cloud) && store.read().cloudOk === cfg.provider.name),
 
+    /** The names of the services that are asked with words from a question and are not on this computer. A calendar is only
+     *  read, and a program runs here. Never an address. */
+    outside: () => store.read().list.filter((c) => c.kind === 'web' && !/^(?:localhost|127(?:\.\d+){3}|\[::1\])$/.test(new URL(c.secret.address).hostname)).map((c) => c.name),
+
     /** The made-up calendar and to-do list. */
     async addExample() {
       if (store.read().list.some((c) => c.kind === 'example')) return 'example';

@@ -283,6 +283,15 @@ test('glasses: a page that is opened again says that a picture is in use, with t
   assert.match(g.phone.at(-1).note, /still in use/); assert.equal(g.phone.at(-1).held, true); assert.deepEqual(g.drawn, []);
   const none = setUp({ answers: { photo: { id: 0 } } }); none.tools.take({ kind: 'photo', do: 'check' }); await settled(); assert.deepEqual(none.phone, []);
 });
+test('phone: the note under the picture button follows the language of the page, also what the computer said', async (t) => {
+  const kept = new Map(), before = globalThis.localStorage; t.after(() => { if (before === undefined) delete globalThis.localStorage; else globalThis.localStorage = before; });
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) }; kept.set('canueven-language', 'zh');
+  const why = { zh: '这个模型不能看图片。', en: 'This model cannot look at pictures.' }, answers = { photo: { id: 0 } };
+  Object.defineProperty(answers, 'photo-ready', { enumerable: true, get: () => ({ why: why[kept.get('canueven-language')], lang: 'en' }) });
+  const g = setUp({ answers }); g.tools.tick(); await settled(); await g.send(); assert.match(g.phone.at(-1).note, /不能看图片/);
+  kept.set('canueven-language', 'en'); g.tools.take({ kind: 'photo', do: 'language' }); await settled(); assert.equal(g.phone.at(-1).note, why.en);
+  kept.set('canueven-language', 'zh'); g.tools.take({ kind: 'photo', do: 'language' }); await settled(); assert.equal(g.phone.at(-1).note, why.zh);
+});
 test('glasses: after an answer the first double tap forgets the picture, the next one is the app\'s; the first screen shows one is in use', async () => {
   let free = true; const g = setUp({ free: () => free }); assert.equal(g.tools.close(), false); assert.equal(g.tools.note, '');
   await g.send(); g.tools.away();                                          // a question was asked: its answer is on the display

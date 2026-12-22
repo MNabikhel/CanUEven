@@ -13,7 +13,7 @@ const WORDS = {
     listKeys: 'Tap: open   Swipe: move', theyRunOn: 'Double tap: close, all run on', backKeys: 'Tap: back to the steps   Up: +1 min', downPause: 'Down: pause the timer', downGo: 'Down: go on', downAll: 'Down: all {n} timers', backList: 'Double tap: back to the steps', now: 'just now',
     stop: 'Which one should stop?', pause: 'Which one should pause?', resume: 'Which one should go on?', restart: 'Which one from the start?', add: 'Which one gets {t} more?', pickKeys: 'Tap: choose   Swipe: move',
     noTimer: 'No timer is running.\nSay "set a timer for five minutes".', noSuch: 'There is no {n}. These are running:', timerOff: '{n}: stopped.', allOff: 'All timers stopped.',
-    tooMany: '{n} timers at once is the most. Stop one first.', tooLong: 'A timer can run for 24 hours at most.', until: '{n}: up at {t}', untilMany: '{k} timers. Next: {n}, up at {t}', pausedAt: '{n}: paused at {t}',
+    tooMany: '{n} timers at once is the most. Stop one first.', tooLong: 'A timer can run for 24 hours at most.', minutes: '{m} min timer', until: '{n}: up at {t}', untilMany: '{k} timers. Next: {n}, up at {t}', pausedAt: '{n}: paused at {t}',
   },
   zh: {
     timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', timeUp: '时间到！', ago: '{t} 前', oneMore: '还有一个也到了。', more: '还有 {n} 个也到了。',
@@ -22,7 +22,7 @@ const WORDS = {
     listKeys: '轻点：打开   滑动：移动', theyRunOn: '点两下：关闭，继续计时', backKeys: '轻点：回到步骤   上滑：加1分钟', downPause: '下滑：暂停', downGo: '下滑：继续', downAll: '下滑：全部 {n} 个计时', backList: '点两下：回到步骤', now: '刚刚',
     stop: '停止哪一个？', pause: '暂停哪一个？', resume: '继续哪一个？', restart: '哪一个重新开始？', add: '哪一个加 {t}？', pickKeys: '轻点：选择   滑动：移动',
     noTimer: '现在没有计时。\n可以说“五分钟计时”。', noSuch: '没有{n}。正在计时的有：', timerOff: '{n}：已停止。', allOff: '所有计时都已停止。',
-    tooMany: '最多同时 {n} 个计时，请先停止一个。', tooLong: '计时最长 24 小时。', until: '{n}：{t} 到时', untilMany: '{k} 个计时，下一个：{n}，{t} 到时', pausedAt: '{n}：暂停在 {t}',
+    tooMany: '最多同时 {n} 个计时，请先停止一个。', tooLong: '计时最长 24 小时。', minutes: '{m}分钟计时', seconds: '{s}秒计时', both: '{m}分{s}秒计时', until: '{n}：{t} 到时', untilMany: '{k} 个计时，下一个：{n}，{t} 到时', pausedAt: '{n}：暂停在 {t}',
   },
   'zh-Hant': {
     timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', timeUp: '時間到！', ago: '{t} 前', oneMore: '還有一個也到了。', more: '還有 {n} 個也到了。',
@@ -31,7 +31,7 @@ const WORDS = {
     listKeys: '輕點：打開   滑動：移動', theyRunOn: '點兩下：關閉，繼續計時', backKeys: '輕點：回到步驟   上滑：加1分鐘', downPause: '下滑：暫停', downGo: '下滑：繼續', downAll: '下滑：全部 {n} 個計時', backList: '點兩下：回到步驟', now: '剛剛',
     stop: '停止哪一個？', pause: '暫停哪一個？', resume: '繼續哪一個？', restart: '哪一個重新開始？', add: '哪一個加 {t}？', pickKeys: '輕點：選擇   滑動：移動',
     noTimer: '現在沒有計時。\n可以說「五分鐘計時」。', noSuch: '沒有{n}。正在計時的有：', timerOff: '{n}：已停止。', allOff: '所有計時都已停止。',
-    tooMany: '最多同時 {n} 個計時，請先停止一個。', tooLong: '計時最長 24 小時。', until: '{n}：{t} 到時', untilMany: '{k} 個計時，下一個：{n}，{t} 到時', pausedAt: '{n}：暫停在 {t}',
+    tooMany: '最多同時 {n} 個計時，請先停止一個。', tooLong: '計時最長 24 小時。', minutes: '{m}分鐘計時', seconds: '{s}秒計時', both: '{m}分{s}秒計時', until: '{n}：{t} 到時', untilMany: '{k} 個計時，下一個：{n}，{t} 到時', pausedAt: '{n}：暫停在 {t}',
   },
 };
 const MOST = 8;                            // timers at once (features/timers.mjs)
@@ -48,6 +48,8 @@ export default {
     const w = () => inLanguage(WORDS, lang);
     const left = (t) => (t.end - (t.pausedAt || now())) / 1000;
     const nameOf = (t) => (t.label ? big(t.label) : fill(w().named, { t: clock(t.seconds) }));
+    /** On the first screen a time of day follows: "20:00 timer" would read as another one. */
+    const lasts = (t) => { const m = Math.floor(t.seconds / 60), s = t.seconds % 60, words = !s ? w().minutes : m ? w().both : w().seconds; return t.label || !words ? nameOf(t) : fill(words, { m, s }); };
     const sorted = () => [...timers].sort((a, b) => left(a) - left(b));
     const ringing = () => timers.find((t) => t.rang);
     const due = () => sorted().find((t) => !t.pausedAt && !t.rang && left(t) <= 0);
@@ -202,9 +204,9 @@ export default {
       note() {
         const t = w(), all = sorted().filter((each) => !each.rang), next = all.find((each) => !each.pausedAt) ?? all[0];
         if (!next) return '';
-        if (next.pausedAt) return cut(fill(t.pausedAt, { n: nameOf(next), t: clock(left(next)) }));
+        if (next.pausedAt) return cut(fill(t.pausedAt, { n: lasts(next), t: clock(left(next)) }));
         // the time it is up, not what is left: this line is not drawn again as time goes by
-        const values = { n: cut(nameOf(next), 22), k: all.length, t: timeText(next.end) };
+        const values = { n: cut(lasts(next), 22), k: all.length, t: timeText(next.end) };
         return cut(fill(all.length > 1 ? t.untilMany : t.until, values), LINE_WIDTH + 4);
       },
       tick() {

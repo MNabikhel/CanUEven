@@ -1,7 +1,7 @@
 // An own app on the glasses. The app runs on the computer (glassapps/runner.mjs); this file shows the
 // lines it sends and tells it about touches. Also the list of apps, "Delete it?", "It is ready", and
 // the reminders that apps set.
-import { cut, wrap, inLanguage, atTheEnd, twelve, LINE_WIDTH, LINES, STAY } from './text.js';
+import { cut, wrap, inLanguage, atTheEnd, twelve, LINE_WIDTH, LINES, STAY, nextLine } from './text.js';
 import { listenShapes, thinkShapes, voiceWords } from './voice.js';
 import { canPaint, pickOne } from './pick.js';
 
@@ -42,10 +42,10 @@ function asText(chunks) {
 
 export default {
   kind: 'app',
-  create({ now, open, leave, redraw, tell, isOpen, takeOver, get, post, hear, deaf, sure, closing = { known: () => true, done() {} }, confirms = false }) {
+  create({ now, open, leave, redraw, tell, isOpen, takeOver, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
     let reminders = [], asked = false, under = null;   // under: the app that a reminder has covered
-    let line = null;                       // what an app left for the first screen: { app, name, text, lang, until }
+    let line = null;                       // what an app left for the first screen: { app, name, text, lang, until, then }
     const w = () => inLanguage(WORDS, it?.lang), name = (s, n) => s.replace('{n}', cut(n, 30));
     const quietly = (route, body) => { Promise.resolve().then(() => post(route, body)).catch(() => {}); };
     /** What is on the display counts from the moment it is there: not from when it came, for another tool may have covered it. */
@@ -67,7 +67,7 @@ export default {
       if (view) arrived(run, view); else openThere(run);
     }
     const runApp = (...a) => { begin(...a); return open(); };
-    const lineNow = () => { if (line?.until && line.until <= now()) line = null; return line; };
+    const lineNow = () => (line = nextLine(line, now()));
     /** Ask the computer to open it: from the list, or once more when the computer has forgotten it (it was started again). */
     function openThere(run) {
       run.view = null; run.fails = 0; run.opening = true;
@@ -124,8 +124,14 @@ export default {
     // the microphone, for one answer: on only while the screen says "Listening"
     function startHearing(run, id) {
       stopHearing(run, false);
+      run.heard = id;
+      if (!voice()) {                                                      // no microphone on this screen: the box under the picture answers
+        run.hearing = { id, types: true };
+        sound(run, { hear: id, why: 'types' });
+        return;
+      }
       const h = { id, chunks: [], bytes: 0, timer: setTimeout(() => stopHearing(run, true), HEAR_MS) };
-      run.hearing = h; run.heard = id;
+      run.hearing = h;
       Promise.resolve(hear((pcm) => { if (run.hearing === h && h.bytes < HEAR_BYTES) { h.chunks.push(pcm); h.bytes += pcm.length; } })).then((on) => {
         if (on || run.hearing !== h) return;
         clearTimeout(h.timer); run.hearing = null;
@@ -202,7 +208,7 @@ export default {
         if (it.mode === 'run') {
           const run = it;
           if (run.fails >= 2 || (run.fails && !run.view)) { run.fails = 0; run.retryAt = 0; if (run.view) look(run); else openThere(run); return undefined; }
-          if (run.hearing) { stopHearing(run, true); return undefined; }
+          if (run.hearing) { if (!run.hearing.types) stopHearing(run, true); return undefined; }
           touch(run, 'tap');
           return undefined;
         }
@@ -230,6 +236,14 @@ export default {
         if (it?.mode === 'remind' && under) { it = under; under = null; it.shownAt = now(); look(it); return STAY; }
         it = null;
         return undefined;
+      },
+      /** Does the open app wait for words that are typed? Then the box on the page is for them. */
+      wantsWords: () => Boolean(it?.mode === 'run' && it.hearing?.types),
+      typed(text) {
+        if (!this.wantsWords()) return null;
+        const { id } = it.hearing;
+        it.hearing = null; sound(it, { hear: id, words: text });
+        return true;
       },
       covered() { const run = session(); if (run) { run.drawn = ''; if (run.hearing) stopHearing(run, false, true); } },
       /** The glasses' own menu, or the phone locked: nothing is recorded there, and the app stays. */

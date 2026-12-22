@@ -16,6 +16,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { openAiCompatible } from '../providers.mjs';
+import { privacyOf, privacyOnPhone } from '../glasses/privacy.js';
 import { workIqConfig, transcript, workIqProblem, fromOutput, withSource, WORK_IQ_SYSTEM, NEEDS_ENCRYPTION, writtenToolCall } from '../workiq.mjs';
 import { settingsChanges, settingsView, readSettings } from '../settings.mjs';
 
@@ -669,22 +670,53 @@ test('Work IQ and a speech server on the internet: refused at the start and when
 });
 
 test('the program\'s own screen says where questions and speech really go', async () => {
-  const panel = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), page = vm.createContext({});
-  vm.runInContext(panel.slice(panel.indexOf('/** Where speech is turned into text, for'), panel.indexOf('let askedHealth')), page);
-  const says = (llm, stt = 'here', workIq = false) => { page.h = llm && { llm: { cloud: false, provider: 'LM Studio', ...llm }, stt: { mode: 'x', at: stt }, workIq: { on: workIq } }; const { title, text } = vm.runInContext('privacyOf(h)', page); return `${title}: ${text}`; };
+  const says = (llm, stt = 'here', workIq = false) => { const h = llm && { llm: { cloud: false, provider: 'LM Studio', ...llm }, stt: { mode: 'x', at: stt }, workIq: { on: workIq } }, { title, text } = privacyOf(h); return `${title}: ${text}`; };
   assert.equal(says({ at: 'here' }), 'Private: Questions and answers stay on this computer.');
   assert.match(says({ at: 'network' }), /another computer in your network/); assert.match(says({ at: 'llm.example.com' }), /over the internet to llm\.example\.com/);
   for (const at of ['network', 'llm.example.com']) assert.doesNotMatch(says({ at }), /Private|this computer/);
   assert.match(says({ at: 'here' }, 'speech.example.com'), /^Speech goes to the internet: .*speech\.example\.com/); assert.match(says({ at: 'here' }, 'network'), /another computer in your network/);
-  assert.match(says({ cloud: true, provider: 'OpenAI' }), /sent to OpenAI/); assert.match(says(null), /Not running/); assert.match(says({ at: 'here' }, 'here', true), /^Work IQ is on/);
+  assert.match(says({ cloud: true, provider: 'OpenAI' }), /go to OpenAI/); assert.match(says(null), /Not running/); assert.match(says({ at: 'here' }, 'here', true), /^Work IQ is on/);
   // a wish for an app that goes to a company is added to it, unless that company gets the questions anyway
-  const wish = (llm, to) => { page.h = { llm: { cloud: false, provider: 'LM Studio', at: 'here', ...llm }, stt: { at: 'here' } }; page.to = to; const { title, text } = vm.runInContext('privacyOf(h, to)', page); return `${title}: ${text}`; };
+  const wish = (llm, to) => { const { title, text } = privacyOf({ llm: { cloud: false, provider: 'LM Studio', at: 'here', ...llm }, stt: { at: 'here' } }, to); return `${title}: ${text}`; };
   assert.equal(wish({}, 'Anthropic'), 'Private questions: Questions and answers stay on this computer. App wishes go to Anthropic.');
   assert.match(wish({ at: 'network' }, 'OpenAI'), /in your network\. App wishes go to OpenAI\.$/);
   assert.doesNotMatch(wish({ cloud: true, provider: 'OpenAI' }, 'OpenAI'), /App wishes/);
+  // a service that is not on this computer gets words from questions: said by name, on the phone's page too
+  const h = (more = {}, llm = {}) => ({ llm: { cloud: false, provider: 'LM Studio', at: 'here', ...llm }, stt: { at: 'here' }, services: { outside: [], told: false, ...more } });
+  const asks = 'To look something up, words from your question can go to Todoist, Notion.';
+  assert.deepEqual(privacyOf(h()), { title: 'Private', text: 'Questions and answers stay on this computer.', kind: '' }); assert.deepEqual(privacyOnPhone(h()), []);
+  assert.deepEqual(privacyOf(h({ outside: ['Todoist', 'Notion'] })), { title: 'Private questions', text: `The model runs on this computer. ${asks}`, kind: '' });
+  assert.deepEqual(privacyOnPhone(h({ outside: ['Todoist', 'Notion'] })), ['The model runs on the computer.', asks]);
+  // a company's model: the calendar and the to-dos stay away from it unless that was allowed, and papers always do
+  for (const say of [(x) => privacyOf(x).text, (x) => privacyOnPhone(x).join(' ')]) {
+    const cloud = { cloud: true, provider: 'OpenAI', at: undefined };
+    assert.match(say(h({}, cloud)), /go to OpenAI\. Your papers never do\. Your calendar and to-dos do not, unless you allow it under Connectors\. .*unless that is approved/);
+    assert.match(say(h({ told: true }, cloud)), /Your papers never do\. What your calendar and services answer can go there too: you allowed it/);
+    assert.match(say(h({ outside: ['Todoist'] }, cloud)), /can go to Todoist\./);
+  }
   // before the program has answered, nothing is promised
   const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy"><b>Checking\.\.\./); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
   // and the program tells it
   const b = await startBridge({ LLM_URL: 'https://llm.example.com/v1', ALLOW_REMOTE: '1' }), near = await startBridge({ LLM_URL: 'http://192.168.1.50:1234/v1' });
   assert.deepEqual([(await request(b.port, 'GET', 'health')).json.llm.at, (await request(near.port, 'GET', 'health')).json.llm.at], ['llm.example.com', 'network']);
+});
+test('the status names the services that get words from questions: not the calendar, the sample or what runs here, and no address', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-services-')); dataDirs.push(dir);
+  fs.mkdirSync(path.join(dir, 'kept'), { recursive: true });
+  const one = (id, name, kind, address) => ({ id, name, kind, made: 1, off: [], seen: {}, ...(address ? { secret: { address } } : {}) });
+  const write = (list, more = {}) => fs.writeFileSync(path.join(dir, 'kept', 'connectors.json'), JSON.stringify({ encryptedOnly: false, cloudOk: '', list, ...more }));
+  const b = await startBridge({ DATA_DIR: dir }), services = async () => (await request(b.port, 'GET', 'health')).json.services;
+  assert.deepEqual(await services(), { outside: [], told: true });
+  write([one('example', 'Sample', 'example'), one('cal', 'My calendar', 'calendar', 'https://calendar.example/secret-1'), one('own', 'Own tool', 'web', 'http://127.0.0.1:9/mcp'), one('todoist', 'Todoist', 'web', 'https://todo.example/secret-2')]);
+  const got = await services(); assert.deepEqual(got, { outside: ['Todoist'], told: true }); assert.doesNotMatch(JSON.stringify(got), /secret|example/);
+});
+test('without LM Studio on this computer it says that no AI is chosen, not to press a button that is not there; a Chinese question gets it in Chinese', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-nohome-')); dataDirs.push(home);
+  const nowhere = { LLM_URL: `http://127.0.0.1:${await freePort()}/v1`, HOME: home, USERPROFILE: home, LOCALAPPDATA: home, ProgramFiles: home, PATH: '' };
+  const b = await startBridge(nowhere), ask = async (text) => (await request(b.port, 'POST', 'ask-text', { headers: json, body: JSON.stringify({ text }) })).json.error;
+  const words = 'No AI is chosen yet. Open Home and choose where the answers come from.', { llm } = (await request(b.port, 'GET', 'health')).json;
+  assert.equal(llm.error, words); assert.equal(llm.code, 'unreachable'); assert.match(llm.none.zh, /还没有选择 AI/);
+  assert.equal(await ask('Why is the sky blue?'), words); assert.match(await ask('天空为什么是蓝色的？'), /^还没有选择 AI。/);
+  fs.mkdirSync(path.join(home, '.lmstudio'));                                                       // installed meanwhile
+  assert.match((await request(b.port, 'GET', 'health')).json.llm.error, /Press Start LM Studio's server/);
 });

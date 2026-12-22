@@ -154,6 +154,7 @@ test('Try it on the computer: a closed timer shows when it is up, and one that r
   const els = {}, $ = (id) => (els[id] ??= { textContent: '', hidden: false, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, contains: () => false, focus() {} });
   $('try-news').hidden = true;
   const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, call() {}, post() {}, tryIt() {}, build() {} });
+  assert.equal(typeof look.asking.hour12, 'boolean', 'the computer writes times as this page does'); assert.match(read('panel.js'), /'X-Tools': btoa\([^\n]*look\.asking/);
   assert.ok(look.open({ kind: 'timer', do: 'start', seconds: 20, label: '', lang: 'en' }));
   assert.equal($('tool-row').hidden, false);
   assert.equal($('lens').attrs['aria-live'], 'off', 'every second of a timer is not read out');

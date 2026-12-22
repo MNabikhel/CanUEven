@@ -103,7 +103,7 @@ take no pictures.
 | `g.load(key, otherwise)` | the value kept before; `otherwise` (or `null`) when there is none |
 | `g.now()` | the time now, a `Date`. `g.now() - start` gives milliseconds. |
 | `g.time(when)` | a moment as the time of day, the way the wearer's phone writes it: `15:07` or `3:07 PM`. `when` is a `Date` or milliseconds. Use it for every time of day, so that all screens agree. |
-| `g.home(text, until)` | leaves one line on the first screen of the glasses, behind the app's name: `g.home('until ' + g.time(end), end)` shows "Focus Tree: until 3:12 PM". Up to 40 letters. A swipe down there opens the app. For something that goes on while the app is closed. It goes away at `until` (a moment, may be left out) or with `g.home(null)`; only the newest line of all apps is shown. |
+| `g.home(text, until)` | leaves one line on the first screen of the glasses, behind the app's name: `g.home('until ' + g.time(end), end)` shows "Focus Tree: until 3:12 PM". Up to 40 letters. A swipe down there opens the app. For something that goes on while the app is closed. It goes away at `until` (a moment, may be left out) or with `g.home(null)`. What comes after it, up to 12 lines: `g.home('Write until ' + g.time(a), a, [{ text: 'Walk until ' + g.time(b), until: b }])`; only the newest line of all apps is shown. |
 | `g.lang` | the wearer's language: `'en'`, `'zh'` or `'zh-Hant'` |
 | `g.remind(when, text)` | shows one line on the glasses later, also when the app is closed. `when` is a moment, not yet over: `g.now() + 10 * 60000` is in ten minutes. Works while CanUEven is running and open on the phone. `g.remind(null)` calls off all of this app's reminders. |
 | `g.close()` | closes the app |

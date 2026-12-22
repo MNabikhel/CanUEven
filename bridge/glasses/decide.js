@@ -80,6 +80,7 @@ export default {
       screen: () => spaced(screen()),
       tap() { if (!over()) speaker.tap(); else if (d.check) d.check = false; else if (!d.summed) { const item = d.items[d.at]; item.star = !item.star; } },
       listens: () => !over() && speaker.wouldListen,
+      wantsWords: () => !over() && speaker.byHand,
       /** Holding, and the phone's Talk button, answer too. Under the finished list they are for a question. */
       hold() { if (!over()) speaker.hold(); else if (!d.check) return PASS; },
       letGo: () => speaker.letGo(),
