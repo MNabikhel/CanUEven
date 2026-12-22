@@ -1,8 +1,11 @@
-// Unfinished (lane-steady): one sweep of dates for TZ=<zone>; run from bridge/ (copy it there first).
-import { nextTime } from './features/hours.mjs';
-import { daysOf } from './features/connect.mjs';
-import { dayOf } from './glasses/kept.js';
-const zone = process.env.TZ; let bad = {}, n = 0;
+// The dates people say and see, asked at every 47th minute of a year, in one time zone:
+//   TZ=Australia/Sydney node test/measure/week/clock-sweep.mjs
+// Prints what did not fit. "none" at the two clock-change nights is right: that time is more than
+// twelve hours of real time away, or does not exist that night.
+import { nextTime } from '../../../bridge/features/hours.mjs';
+import { daysOf } from '../../../bridge/features/connect.mjs';
+import { dayOf } from '../../../bridge/glasses/kept.js';
+const zone = process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone; let bad = {}, n = 0;
 const add = (k, v) => { (bad[k] ??= []).length < 3 && bad[k].push(v); };
 const dstr = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 for (let now = new Date(2026, 11, 25).getTime(); now < new Date(2028, 0, 10).getTime(); now += 47 * 60000) {
