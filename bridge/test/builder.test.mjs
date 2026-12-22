@@ -259,7 +259,7 @@ for (const [service, model] of [['anthropic', 'claude-opus-5-6'], ['openai', 'gp
     seen.length = 0; answers = [reply(`Cloud ${service}`)];
     const { id } = await page('pc/own-apps-build', { request: 'count my water', where: 'glasses' });
     await until(async () => { const n = await page(`do/builder-news?id=${id}`); assert.notEqual(n.state, 'failed', n.error); return n.state === 'ready'; });
-    assert.deepEqual(seen.map((s) => s.who), [service]);
+    assert.deepEqual(seen.filter((s) => /smart glasses\. The wearer/.test(s.raw)).map((s) => s.who), [service]);
     const shown = await page('pc/own-apps'), a = shown.apps.find((x) => x.id === id);
     assert.equal(a.model, model); assert.match(a.cost, /cents/); assert.equal(shown.builder.company, service === 'openai' ? 'OpenAI' : 'Anthropic');
     await page('ask-text', { text: 'Why is the sky blue?' }); assert.equal(seen.at(-1).who, 'local', 'a question stays on this computer');

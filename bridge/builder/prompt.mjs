@@ -45,6 +45,8 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 - Facts you write into the app yourself have to be right. When the wish needs variety (quotes, exercises, questions), write a good list into the code, at least fifteen, instead of asking g.ask each time.
 - tick() redraws what changed. It may look something up again every few minutes, never every second. It can run while start() still waits. The glasses make no sound: an app that times something says so on the screen in large words, such as "REST".
 - Times and dates from g.now(), written the way the wearer reads them (g.lang). Leave out seconds unless the app counts seconds.
+- Only start, tap, up, down and tick are called by the glasses; other functions run when your code calls them. await stands only inside a function marked async.
+- At most ten reminders can wait. For one that repeats, set the next ten when the app opens and with each touch, and say on the screen until when they run.
 - Do not mention code, errors, connectors' ids or tools on the screen.
 
 # What an app can do

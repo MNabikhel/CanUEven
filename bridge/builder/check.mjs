@@ -139,6 +139,12 @@ export async function checkApp({ code, about, lang = 'en', connected = [], run =
     walks.push(r); problems.push(...screenProblems(r.screens, ' and a number of taps and swipes'));
   }
   problems.push(...deadTouches([good, ...walks], speaks));
+  // Written, and never reached: a "listen(g)" that nothing calls, a calendar in USES that is not asked
+  const did = [good, ...walks].flatMap((r) => r.calls ?? []);
+  if (walks.length === 5) {
+    if (speaks && !did.some((c) => c.op === 'listen')) problems.push('The code has g.listen, but no touch ever led to it. The glasses only call start, tap, up, down and tick: call g.listen from one of them.');
+    for (const u of about.uses ?? []) if (!did.some((c) => c.op === 'use' && c.connector === u.connector)) problems.push(`USES names "${u.connector}", but the app never asked it for anything, neither at the start nor after many touches. Get what it shows with g.use, or leave USES out.`);
+  }
   const changes = new Set(connected.flatMap((c) => c.tools.filter((t) => !t.reads).map((t) => `${c.id} ${t.name}`)));
 
   // 2. Nothing there, nothing said; 3. everything refused

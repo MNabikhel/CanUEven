@@ -321,13 +321,13 @@ export default {
   async match(text, ctx) {
     let c, all;
     // a file that cannot be read must not stand in the way of ordinary questions
-    try { c = connectorsFor(ctx.folder); all = c.list(); } catch { const cal = ctx.cfg.workIq ? null : calendarRequest(text); return cal?.sure ? cal : null; }
+    try { c = connectorsFor(ctx.folder); all = c.list(); } catch { const cal = ctx.cfg?.workIq ? null : calendarRequest(text); return cal?.sure ? cal : null; }
     const next = Date.now() - followable < FOLLOW_MS ? followUp(text) : '';
     if (next) return { do: 'day', when: next };
     const named = namedRequest(text, all.map(({ id, name }) => ({ id, name })));
     if (named) return { do: 'service', ...named };
     // While Work IQ is on, "my next meeting" is a question for Work IQ, as before.
-    if (ctx.cfg.workIq) return null;
+    if (ctx.cfg?.workIq) return null;
     const cal = calendarRequest(text);
     if (cal?.do === 'find') {
       if (!calendars(c).length) return null;

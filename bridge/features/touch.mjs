@@ -89,9 +89,9 @@ export function helpItems(ctx, features = ctx.features ?? []) {
   }
   if (!zh && (!languages.length || languages.includes('zh'))) items.push({ say: '法国的首都是哪里？', about: 'Mandarin works too. Just speak it.' });
   if (zh && (!languages.length || languages.includes('en'))) items.push({ say: 'What is the capital of France?', about: '也可以说英语，直接说就行。' });
-  items.push({ say: zh ? '做一个乒乓球游戏' : 'Create a ping pong game', about: zh ? '在电脑上做一个小应用。' : 'Builds a small app on the computer.',
-    lines: zh ? ['说“做一个乒乓球游戏”，或者你想要的其他小应用。', '模型需要几分钟。做好后在电脑上的 CanUEven 里，打开 Apps 就能用。']
-      : ['Say "create a ping pong game", or name another small app.', 'It takes some minutes. Then open Apps in CanUEven on the computer.'] });
+  items.push({ say: zh ? '给我做一个应用，……' : 'Make me an app that ...', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.',
+    lines: zh ? ['说“给我做一个应用”，再用自己的话说它要做什么，比如“记我的俯卧撑”。', '做好了眼镜会告诉你。']
+      : ['Say "make me an app that", and in your own words what it should do, like "counts my push-ups".', 'The glasses say when it is ready.'] });
   items.push({ say: zh ? '触摸板怎么用' : 'How to use the touchpad', about: zh ? '点、按住、滑动。' : 'Tap, hold and swipe.', heading: true,
     lines: zh ? ['点一下：开始说话。再点一下：发送。', '按住：按着说话，松开就发送。', '滑动：在清单和这样的页面里移动。', '点两下：关闭打开的东西；没有打开的东西时，离开应用。']
       : ['Tap: start talking. Tap again: send.', 'Hold: talk while you hold, let go to send.', 'Swipe: move in lists and pages like this.', 'Double tap: close what is open. With nothing open, leave the app.'] });

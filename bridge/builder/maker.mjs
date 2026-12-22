@@ -157,7 +157,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     begin, answer, expect, answering, look, currentId,
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
     jobs: () => [...jobs.values()].map(view),
-    names: () => store.list().map(({ id, name }) => ({ id, name })),
+    names: () => store.list().map(({ id, name, included }) => ({ id, name, included })),
     undo(id) {
       if (busy(jobs.get(id))) throw fail('It is being changed right now. Undo when that is done.', 409);
       runner.drop(id); store.undo(id); jobs.delete(id); done.delete(id); look(id);

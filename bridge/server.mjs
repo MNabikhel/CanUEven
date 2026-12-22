@@ -248,7 +248,7 @@ function featureContext({ text = '', typed = true, encrypted = false, here = fal
     script: (t) => inChosenScript(t, chinese),
     talk: () => history.map((m) => ({ ...m })),
     forget: forgetAll,
-    apps: () => appList().length + maker.names().length,
+    apps: () => appList().length + maker.names().filter((a) => !a.included).length,
     maker, builderView: () => builderView(env, now.builder),
     model: async () => (await now.provider.model()).id,
     // in turn, so that it does not land between another question and its answer; not after a Reset meanwhile

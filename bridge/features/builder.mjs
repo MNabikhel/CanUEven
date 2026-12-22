@@ -27,7 +27,6 @@ const words = (ctx) => WORDS[ctx.lang] ?? WORDS.en;
 
 export default {
   name: 'builder',
-  says: [{ en: 'Make me an app that counts my push-ups', zh: '给我做一个记俯卧撑的应用', command: true, about: { en: 'The AI builds it, and the glasses say when it is ready.', zh: '由 AI 来做，做好了眼镜会告诉你。' } }],
   async match(text, ctx) {
     const { maker } = ctx;
     if (!maker) return null;

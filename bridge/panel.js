@@ -546,14 +546,6 @@ async function build(request, failedId = '') {
   $('app-build').disabled = false;
   await refreshApps();
 }
-// Apps for the glasses, and the model that builds: panel/builder.js, which also has the field and its buttons.
-let ownApps = null;
-import('./panel/builder.js').then((m) => {
-  ownApps = m.makeOwnApps({ $, call: post, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: build,
-    say(text) { $('say').textContent = text; }, tryIt: tryThis });
-  if (!$('apps').hidden) ownApps.refresh();
-});
-
 function closeApp() {
   const id = openApp?.id;
   frame?.remove();
@@ -564,6 +556,14 @@ function closeApp() {
   (appButton(id, 'open') ?? $('app-want')).focus();
 }
 $('player-close').onclick = closeApp;
+
+// Apps for the glasses, and the model that builds: panel/builder.js, which also has the field and its buttons.
+let ownApps = null;
+import('./panel/builder.js').then((m) => {
+  ownApps = m.makeOwnApps({ $, call: post, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: build,
+    say(text) { $('say').textContent = text; }, tryIt: tryThis });
+  if (!$('apps').hidden) ownApps.refresh();
+});
 
 async function showApp(id) {
   const a = apps.find((x) => x.id === id);
