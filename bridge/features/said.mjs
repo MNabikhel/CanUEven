@@ -26,7 +26,7 @@ export function number(text) {
   const s = String(text).toLowerCase().trim();
   const part = s.match(/^(\d+)?\s*(?:(\d)\/(\d)|([½¼¾]))$/);                // "1 1/2", "½"
   if (part) return Number(part[1] ?? 0) + (part[4] ? { '½': 0.5, '¼': 0.25, '¾': 0.75 }[part[4]] : part[2] / part[3]);
-  if (/^\d/.test(s)) return Number(s.replace(',', '.'));
+  if (/^\d/.test(s)) return Number(/^[1-9]\d{0,2},\d{3}$/.test(s) ? s.replace(',', '') : s.replace(',', '.'));      // "1,200 seconds", but "2,5 minutes"
   const hundred = s.match(/^(?:(.+?)\s+)?hundred(?:(?:\s+and)?\s+(.+))?$/);
   if (hundred) return (hundred[1] ? number(hundred[1]) : 1) * 100 + (hundred[2] ? number(hundred[2]) : 0);
   if (s === 'a' || s === 'an') return 1;

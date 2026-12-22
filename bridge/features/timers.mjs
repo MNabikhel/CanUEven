@@ -18,7 +18,7 @@
 // A start or a stop can have instead: [{ seconds, label }] (server.mjs adds it): the timers of a
 // misheard request. A start takes their place; a stop only takes them away, and the page shows the reply.
 import { isChinese } from '../lib.mjs';
-import { lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
+import { lengthOfTime, number, short, tidy, bare, bareZh } from './said.mjs';
 import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn } from './hours.mjs';
 import connect from './connect.mjs';
 
@@ -184,6 +184,8 @@ function enTimer(text) {
     if (/^count down(?: from)? ~$/i.test(m)) return start([one(times[0])]);
     const add = m.match(new RegExp(`^(?:add|put) (?:another |an extra )?~(?: more)?(?: (?:to|on) ${THE})?$`, 'i')) ?? m.match(new RegExp(`^(?:give|extend|increase|lengthen|prolong) ${THE} (?:by |another )?~(?: more)?$`, 'i'));
     if (add) return { kind: 'timer', do: 'add', seconds: times[0], ...meantIn(add) };
+    const same = m.match(new RegExp(`^${VERB}(two|three|four|five|six|seven|eight|[2-8]) ${TIMER} (?:for|of) ~(?: each)?$`, 'i'));
+    if (same) return start(Array.from({ length: number(same[1]) }, () => one(times[0])));
     const name = enOne(m);
     if (name !== null) return start([one(times[0], name)]);
   } else {
@@ -196,7 +198,7 @@ function enTimer(text) {
     if (pieces.length !== times.length || !(list || new RegExp(TIMER, 'i').test(pieces[0]))) return null;
     const names = pieces.map((p, i) => {
       if (i === 0 && !list) return new RegExp(`^${VERB}`, 'i').test(p) ? enOne(p) : null;
-      const plain = p.match(/^(?:(?:one|another|a second)\s+)?(?:for\s+|of\s+)?~(?:\s+(?:for|called|named)?\s*(?:the\s+|my\s+)?([^~]+))?$/i) ?? p.match(/^(?:for\s+)?(?:the\s+|my\s+)?([^~]{1,30}?)\s+(?:for|in|at)\s+~$/i);
+      const plain = p.match(/^(?:(?:one|another|a second)\s+)?(?:for\s+|of\s+)?~(?:\s+(?:for|called|named)?\s*(?:the\s+|my\s+|an?\s+)?([^~]+))?$/i) ?? p.match(/^(?:for\s+)?(?:the\s+|my\s+|an?\s+)?([^~]{1,30}?)\s+(?:for|in|at)\s+~$/i);
       return enOne(p) ?? (plain ? tidy(plain[1] ?? '').replace(new RegExp(`\\s*${TIMER}$`, 'i'), '') : null);
     });
     if (names.every((n) => n !== null)) return start(names.map((n, i) => one(times[i], n)));

@@ -38,11 +38,11 @@ const WORD_GAME = /\b(?:word|text|trivia|quiz|riddles?|guess(?:ing)?|twenty ques
 // What only the internet knows. An app has none, so a wish for it is answered at once, before a
 // model writes something that can only make it up. Not when the wearer says or keeps it themselves
 // ("a diary for the weather", "keep the score of our game", "guess the price").
-const OWN = /\b(?:keep|keeps|keeping|count|counts|counting|track|tracks|log|logs|note|notes|write down|writes down|remember|remembers|record|records|diary|journal|quiz|learn|words?|games?|guess|compare|compares|add up|adds up|i (?:say|tell|type|enter|paid|pay|saw)|my own|our)\b|记|記|日记|日記|猜|测验|測驗|单词|單詞|學|学|游戏|遊戲|比较|比較|我说|我說/iu;
+const OWN = /\b(?:keep|keeps|keeping|count|counts|counting|track|tracks|log|logs|note|notes|write down|writes down|remember|remembers|record|records|diary|journal|quiz|learn|words?|games?|guess|compare|compares|add up|adds up|i (?:say|tell|type|enter|paid|pay|saw|set|choose|pick|add|give)|splits?|divides?|packing|checklist|flash ?cards?|practi[cs]e|per person|my own|our)\b|我自己|记|記|日记|日記|猜|测验|測驗|单词|單詞|學|学|游戏|遊戲|比较|比較|我说|我說/iu;
 const SPORT = String.raw`(?:football|soccer|basketball|baseball|hockey|cricket|rugby|tennis|sports?|nba|nfl|mlb|nhl|f1|formula 1|(?:premier|champions) league|bundesliga|world cup|olympics?)`;
 const LIVE = String.raw`(?:live|latest|newest|current|real[- ]?time|today'?s|up[- ]to[- ]date)`;
 const OUTSIDE = [
-  ['weather', /\b(?:weather|forecast|chance of rain|temperature outside|(?:will|if) it(?:'ll| will)? rains?)\b|天气|天氣|气温|氣溫|下不下雨|会不会下雨|會不會下雨/iu],
+  ['weather', /(?<!\b(?:cold|hot|warm|wet|bad|any) )\bweather\b|(?<!\b(?:sales|cash|revenue|budget|savings|burndown|pipeline|demand) )\bforecast\b|\b(?:chance of rain|temperature outside|(?:will|if) it(?:'ll| will)? rains?)\b|天气|天氣|气温|氣溫|下不下雨|会不会下雨|會不會下雨/iu],
   ['scores', new RegExp(String.raw`\blive (?:[\w-]+ ){0,2}(?:scores?|results?)\b|\b(?:${LIVE} (?:[\w-]+ ){0,2})?${SPORT} (?:[\w-]+ )?(?:scores|results)\b|\b(?:scores|results) (?:of|from|for|in) (?:the |all |today'?s )*(?:[\w-]+ )?${SPORT}\b|(?:实时|實時|即时|即時|直播|最新|今天的?)[^，。]{0,6}(?:比分|赛果|賽果)|(?:足球|篮球|籃球|网球|網球|棒球|球赛|球賽|联赛|聯賽|世界杯|世界盃)[^，。]{0,5}(?:比分|赛果|賽果)`, 'iu')],
   ['prices', new RegExp(String.raw`\b${LIVE} (?:[\w-]+ ){0,3}(?:prices?|rates?|quotes?)\b|\b(?:stocks?|shares?|bitcoin|crypto(?:currency)?|gold|silver|oil|petrol|gas|fuel|currency|exchange|flight|ticket) (?:market )?(?:prices?|rates?|quotes?|market)\b|\bprices? of (?:[\w-]+ )?(?:stocks?|shares|bitcoin|gold|silver|oil|petrol|gas|fuel)\b|(?:实时|實時|即时|即時|最新|今天的?)[^，。]{0,6}(?:价格|價格|价钱|價錢)|股价|股價|股市|股票行情|金价|金價|油价|油價|汇率|匯率|币价|幣價`, 'iu')],
 ];
@@ -83,10 +83,12 @@ export function offerFor(text) {
 // ---- the answer to the one question ----
 const NEVER = /^(?:never ?mind|cancel(?: (?:it|that|this|the app))?|stop(?: (?:it|that|this))?|forget (?:it|that|about it)|no,? thanks?(?: you)?|not now|don't (?:build|make) (?:it|that|one)|算了(?:吧)?|取消|不用了|不要了|不做了|不要做了|别做了|別做了|别制作了|別製作了|停(?:下|下来|下來|止)?(?:吧)?)$/i;
 const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
+// "How many glasses I drink" says what to count; "how many glasses did I drink" asks
+const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?: (?!(?:is|are|was|were|do|does|did|can|could|will|would|shall|should|may|might|must|have|has|had)\b)[\w'-]+){0,3})?) (?:i|we)\b[^?？]*$/i;
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
 export function answerKind(text) {
   const s = tidy(text);
-  return NEVER.test(bare(s)) ? 'stop' : ASKS.test(s) ? 'other' : 'answer';
+  return NEVER.test(bare(s)) ? 'stop' : TELLS.test(s) ? 'answer' : ASKS.test(s) ? 'other' : 'answer';
 }
 
 // ---- an end to it: to one that is being made, or to one that is there ----
