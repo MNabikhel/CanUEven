@@ -292,7 +292,9 @@ function zhTimer(text) {
     if (/^定时\s*~$/u.test(m)) return start([one(times[0])]);
     if (remind) return start([one(times[0], cut(remind, 1))]);
     const add = m.match(new RegExp(`^(?:给|把|在)?${ZH_WHICH}(?:${ZH_TIMER})?(?:上)?(?:再|多)?加(?:上)?~$`, 'du'));
-    if (add && (/^[再多]?$/u.test(add[1]) || new RegExp(ZH_TIMER, 'u').test(m))) return { kind: 'timer', do: 'add', seconds: times[0], ...zhWhich(cut(add, 1).replace(/^[再多]$/u, '')) };
+    // "给我加一分" is a point in a game: a minute is said with 钟, or with the timer
+    const point = /分(?![钟鐘])/u.test(s) && !new RegExp(ZH_TIMER, 'u').test(s);
+    if (add && !point && (/^[再多]?$/u.test(add[1]) || new RegExp(ZH_TIMER, 'u').test(m))) return { kind: 'timer', do: 'add', seconds: times[0], ...zhWhich(cut(add, 1).replace(/^[再多]$/u, '')) };
     const SET = '(?:设定|设置?|开始|定|来|启动|开|做|加)?(?:一)?(?:个)?\\s*';
     for (const shape of [`^${SET}~\\s*的?([^~，,。]{0,10}?)的?${ZH_TIMER}$`, `^${SET}([^~，,。]{0,10}?)的?${ZH_TIMER}\\s*[，,:：]?\\s*~$`]) {
       const got = m.match(new RegExp(shape, 'du'));
