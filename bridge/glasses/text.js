@@ -44,5 +44,5 @@ export const PASS = 'pass';
 /** The words of a tool in the language of the question; English when it has none in that one. */
 export const inLanguage = (words, lang) => words[lang] ?? words.en;
 
-/** What close() of a tool answers when it is to stay on the display (index.js). */
+/** What close() and hushed() of a tool answer when it is to stay on the display (index.js). */
 export const STAY = 'stay';

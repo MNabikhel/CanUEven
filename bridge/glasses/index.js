@@ -17,8 +17,8 @@
 //                     answers true
 //   rest()            the app went to the background (the phone locked, the glasses' own menu). A tool
 //                     that has it switches off what it has switched on and stays; others get away().
-//   typed(text, side) a sentence typed on the phone while the tool is open, for a tool that wants it
-//                     instead of a question. Answers whether it was taken.
+//   typed(text, side) a sentence typed on the phone while the tool is open, or covered by one that took
+//                     over: true when it was taken, false for not now, null when it is a question after all.
 //   note()            one line for the first screen about what runs on behind it, or ''
 //   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
 //                     this tool, which then says so with tell()
@@ -45,6 +45,9 @@
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import practice from './practice.js';
+import cards from './cards.js';
+import decide from './decide.js';
 import interpreter from './interpreter.js';
 import kept from './kept.js';
 import photo from './photo.js';
@@ -53,7 +56,7 @@ import stage from './stage.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, interpreter, kept, photo, touch, stage];
+const TOOLS = [timer, list, quiz, practice, cards, decide, interpreter, kept, photo, touch, stage];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
@@ -122,8 +125,15 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     rest() { const t = open && tools[open]; if (!t?.rest) { this.away(); return false; } deaf(); t.rest(); return true; },
     /** It is back: what is open is drawn again, whatever was drawn meanwhile. */
     wake() { last = ''; show(); },
-    /** A sentence typed on the phone: true or false (not now) from the open tool, null when it is a question. */
-    typed(text, side) { return tools[open]?.typed ? Boolean(tools[open].typed(text, side)) : null; },
+    /** A sentence typed on the phone: true or false (not now) from the open tool, or from the one a ringing
+     *  timer covers; null when it is a question. */
+    typed(text, side) {
+      for (const tool of [tools[open], tools[covered?.which]]) if (tool?.typed) {
+        const took = tool.typed(text, side);
+        if (took !== null) { show(); return Boolean(took); }
+      }
+      return null;
+    },
     /** Called every second. */
     tick() { for (const t of Object.values(tools)) t.tick?.(); show(); },
   };

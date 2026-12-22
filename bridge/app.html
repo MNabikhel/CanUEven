@@ -645,7 +645,7 @@ async function askText(text) {
   touched = true;
   text = String(text || '').trim();
   if (!text || busy) return;
-  const taken = tools.typed(text);         // the interpreter is open: this is something to say, not a question
+  const taken = tools.typed(text);         // a tool is open that wants it: something to say, not a question
   if (taken !== null) { if (taken) $('q').value = ''; else st('Wait a moment, then try again.'); return; }
   // A typed question while the microphone is on would keep the page busy past the time limit,
   // and two questions would cross. It stays in the box until the spoken one is done.
