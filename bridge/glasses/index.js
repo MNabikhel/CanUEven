@@ -172,8 +172,12 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     up: () => touch('up'), down: () => touch('down'),
     /** These are the open tool's only when it has a use for them. */
     hold: () => Boolean(meant()?.hold) && touch('hold'), letGo: () => Boolean(meant()?.letGo) && touch('letGo'), talk: () => Boolean(meant()?.talk) && touch('talk'),
+    /** Is a timer ringing on the display? */
+    get rings() { return Boolean(tools[open]?.holds?.()); },
     /** Would a tap switch the microphone on for a tool? */
     get listens() { return Boolean(tools[open]?.listens?.()); },
+    /** A tap on the glasses, before anybody has a use for it: a hold after it takes back this one, not an older one. */
+    clicked() { tapped = ''; },
     /** The last tap was the first half of Even's own menu: what it did on a tool is taken back. */
     untap() { const t = tools[tapped]; tapped = ''; t?.untap?.(); show(); },
     /** A double tap: back to the page's own screen. */
@@ -189,6 +193,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get about() { return about; },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() {
+      tapped = '';
       // a timer that rings only covers what was there: the question is about that, and goes back to it
       let from = open, below = covered;
       while (from && tools[from].holds?.() && below?.which) { from = below.which; below = below.then; }
