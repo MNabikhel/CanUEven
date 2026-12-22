@@ -24,12 +24,12 @@ const WORDS = {
     what: 'What is in this picture?', check: '(Can be misread. Check what matters.)', checkIq: '(Can be misread. Not from Work IQ.)', from: '(A picture is in use. It can be misread.)', risk: '(Do not rely on this for allergies or medicine. Read the paper itself, or ask.)', leave: 'Double tap: forget the picture',
   },
   zh: {
-    cloud: '图片只由你自己电脑上的模型来看，而现在选用的是云服务，所以图片不会发送。要使用图片，请在电脑上的“设置”里选择 LM Studio。',
+    cloud: '图片只由你自己电脑上的模型来看，而现在选用的是云端服务，所以图片不会发送。要使用图片，请在电脑上的“设置”里选择 LM Studio。',
     other: (model, can) => `现在用的模型（${model}）看不了图片。这台电脑上的 ${can} 可以：请在电脑上的“设置”里选用它。`,
     none: (model, get) => `现在用的模型（${model}）看不了图片。请在 LM Studio 里下载一个标有 Vision 的模型，例如 ${get}，然后在电脑上的“设置”里选用它。`,
     blind: '电脑上的模型看不了这张图片。需要一个在 LM Studio 里标有 Vision 的模型。图片已忘掉。',
     odd: '这张图片用不了，请再拍一次。', gone: '图片还在发送时，对话已经结束。请再发一次。',
-    take: '眼镜没有摄像头。请在手机上按“拍照或选择图片”，然后轻点提问。',
+    take: '眼镜没有摄像头。请在手机上按“拍照或选图片”，然后轻点提问。',
     done: '图片已忘掉。', noMore: '图片已经忘掉，不能再多讲了。想继续问，请再拍一次。', noPicture: '现在没有图片。', empty: '（模型没有回答关于图片的问题，请再问一次。）',
     stillHeld: '这个没有忘掉，图片也还在使用。\n要忘掉图片，请说“忘掉这张图片”。\n要把问题、计时和清单也清除，请说“忘掉一切”。',
     what: '这张图片里有什么？', check: '（可能看错，重要的请自己核对。）', checkIq: '（可能看错。未使用 Work IQ。）', from: '（正在使用图片，可能看错。）', risk: '（过敏和用药不要只靠这个回答。请看原件，或者问人。）', leave: '点两下：忘掉图片',
@@ -254,7 +254,7 @@ export default {
   group: 'ask',
   says: [{ en: 'What does this say?', zh: '这上面写了什么？', command: true, about: { en: 'Take a picture with the phone. It stays with your own computer.', zh: '用手机拍一张图片，只交给你自己的电脑。' } }, { en: 'Forget the picture', zh: '忘掉这张图片', command: true, about: { en: 'Questions are no longer about it.', zh: '之后的问题就和它无关了。' } }],
   ready: (ctx) => isPrivate(ctx.cfg),
-  held: (ctx) => (held ? { en: 'In memory: the picture you asked about.', zh: '内存里：你问过的那张图片。', memory: true, gone: { en: 'The picture is gone too.', zh: '图片也清除了。' },
+  held: (ctx) => (held ? { en: 'In memory: the picture you asked about.', zh: '暂存中：你问过的那张图片。', memory: true, gone: { en: 'The picture is gone too.', zh: '图片也清除了。' },
     questions: ctx?.cfg?.workIq ? held.turns.length : 0 } : null),         // otherwise they are in the conversation, and counted there
   last: true,                              // with a picture held it wants every question, so the others are asked first
   forget,

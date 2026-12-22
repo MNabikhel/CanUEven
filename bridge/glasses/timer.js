@@ -23,7 +23,7 @@ const WORDS = {
     listKeys: '轻点：打开   滑动：移动', theyRunOn: '点两下：关闭，继续计时', backKeys: '轻点：回到步骤   上滑：加1分钟', backHere: '轻点：返回   上滑：加1分钟', downPause: '下滑：暂停', downGo: '下滑：继续', downAll: '下滑：全部 {n} 个计时', backList: '点两下：回到步骤', now: '刚刚',
     stop: '停止哪一个？', pause: '暂停哪一个？', resume: '继续哪一个？', restart: '哪一个重新开始？', add: '哪一个加 {t}？', pickKeys: '轻点：选择   滑动：移动',
     noTimer: '现在没有计时。\n可以说“五分钟计时”。', noSuch: '没有{n}。正在计时的有：', timerOff: '{n}：已停止。', allOff: '所有计时都已停止。',
-    tooMany: '最多同时 {n} 个计时，请先停止一个。', tooLong: '计时最长 24 小时。', minutes: '{m}分钟计时', seconds: '{s}秒计时', both: '{m}分{s}秒计时', until: '{n}：{t} 到时', untilMany: '{k} 个计时，下一个 {t} 到时', pausedAt: '{n}：暂停在 {t}',
+    tooMany: '最多同时 {n} 个计时，请先停止一个。', tooLong: '计时最长 24 小时。', minutes: '{m}分钟计时', seconds: '{s}秒计时', both: '{m}分{s}秒计时', until: '{n}：{t} 到点', untilMany: '{k} 个计时，下一个 {t} 到点', pausedAt: '{n}：暂停在 {t}',
     reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', atKeys: '上滑：加1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
   },
   'zh-Hant': {
@@ -33,7 +33,7 @@ const WORDS = {
     listKeys: '輕點：打開   滑動：移動', theyRunOn: '點兩下：關閉，繼續計時', backKeys: '輕點：回到步驟   上滑：加1分鐘', backHere: '輕點：返回   上滑：加1分鐘', downPause: '下滑：暫停', downGo: '下滑：繼續', downAll: '下滑：全部 {n} 個計時', backList: '點兩下：回到步驟', now: '剛剛',
     stop: '停止哪一個？', pause: '暫停哪一個？', resume: '繼續哪一個？', restart: '哪一個重新開始？', add: '哪一個加 {t}？', pickKeys: '輕點：選擇   滑動：移動',
     noTimer: '現在沒有計時。\n可以說「五分鐘計時」。', noSuch: '沒有{n}。正在計時的有：', timerOff: '{n}：已停止。', allOff: '所有計時都已停止。',
-    tooMany: '最多同時 {n} 個計時，請先停止一個。', tooLong: '計時最長 24 小時。', minutes: '{m}分鐘計時', seconds: '{s}秒計時', both: '{m}分{s}秒計時', until: '{n}：{t} 到時', untilMany: '{k} 個計時，下一個 {t} 到時', pausedAt: '{n}：暫停在 {t}',
+    tooMany: '最多同時 {n} 個計時，請先停止一個。', tooLong: '計時最長 24 小時。', minutes: '{m}分鐘計時', seconds: '{s}秒計時', both: '{m}分{s}秒計時', until: '{n}：{t} 到點', untilMany: '{k} 個計時，下一個 {t} 到點', pausedAt: '{n}：暫停在 {t}',
     reminder: '提醒', inMinutes: '還有{m}分鐘', inHours: '還有{h}小時', inBoth: '還有{h}小時{m}分', soon: '不到1分鐘', atKeys: '上滑：加1分鐘', talk: '輕點：說話', whileOpen: '手機上開著 CanUEven 時才會提醒。',
   },
 };

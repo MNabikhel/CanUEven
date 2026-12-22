@@ -14,7 +14,7 @@ import { ZH as privacy, privacyOf } from '../glasses/privacy.js';
 import * as phone from '../glasses/phone.js';
 import { wordsIn, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
-import { convert, simplifiedTexts } from './make-traditional.mjs';
+import { screenConvert, simplifiedTexts } from './make-traditional.mjs';
 import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { sentencesIn } from './fixtures/said.mjs';
 import { ADVICE, builderView, makeBuilder, nameOf } from '../builder/model.mjs';
@@ -233,7 +233,7 @@ test('a hint that the page has written anew is not put back to the old one when 
 });
 
 test('the Traditional characters are those of the converter', async () => {
-  for (const text of await simplifiedTexts()) assert.equal(traditional(text), convert(text), 'run: node test/make-traditional.mjs');
+  for (const text of await simplifiedTexts()) assert.equal(traditional(text), screenConvert(text), 'run: node test/make-traditional.mjs');
   // the sample pictures too: a page in Traditional characters does not show them in Simplified ones
   const { zh } = JSON.parse(read('glassapps/included/habits/sample.json')); assert.ok((await simplifiedTexts()).includes(zh.words));
   assert.match(read('panel/builder.js'), /lang === 'zh-Hant' \? JSON\.parse\(traditional\(JSON\.stringify\(s\)\)\)/);

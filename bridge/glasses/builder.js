@@ -15,13 +15,13 @@ const WORDS = {
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', goesOn: '点两下：隐藏', canStop: '点两下：隐藏   说“停”就取消', sent: '你的要求会发送给 {c}',
-    ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '轻点：打开   点两下：以后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：你来决定', openAskKeys: '轻点：回答   点两下：算了',
+    ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '轻点：打开   点两下：稍后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：让它决定', openAskKeys: '轻点：回答   点两下：算了',
     failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
     offer: '要做成应用吗？', offerKeys: '轻点：开始制作   点两下：直接回答', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', goesOn: '點兩下：隱藏', canStop: '點兩下：隱藏   說「停」就取消', sent: '你的要求會發送給 {c}',
-    ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '輕點：打開   點兩下：以後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：你來決定', openAskKeys: '輕點：回答   點兩下：算了',
+    ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '輕點：打開   點兩下：稍後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：讓它決定', openAskKeys: '輕點：回答   點兩下：算了',
     failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
     offer: '要做成應用嗎？', offerKeys: '輕點：開始製作   點兩下：直接回答', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
   },

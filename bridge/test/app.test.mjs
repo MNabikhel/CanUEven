@@ -1904,7 +1904,7 @@ test('glasses: a tool has its line with the touches dim at the lower edge, alway
 test('glasses: in a Chinese conversation, silence is answered in Chinese', async () => {
   const r = await runPage({ asks: [[[{ ...Q1, heard: '月亮是什么', lang: 'zh' }, 0], [done('一块石头。', { heard: '月亮是什么', lang: 'zh' }), 0]], [[{ done: true, heard: '', silent: true, reply: "I didn't hear anything." }, 0]]],
     steps: steps(`${speak} await page.until('the answer', () => page.screen().main === '一块石头。'); await page.until('free', idle); await page.wait(450); page.tap(); await page.until('listening', () => page.screen().main === '正在听……\\n轻点发送。' && page.screen().bottom === '点两下：取消'); page.audio([1]); page.tap(); await page.until('nothing heard', () => page.screen().main === '没有听到声音。\\n轻点再试一次。');`) });
-  assert.equal(askedAs(r).length, 2); assert.ok(drawn(r).includes('正在想...'), 'and the wait is in Chinese');
+  assert.equal(askedAs(r).length, 2); assert.ok(drawn(r).includes('正在想……'), 'and the wait is in Chinese');
 });
 
 test('glasses: the tip for someone new stands on the last page only, is not read out, and goes when the answer is changed', async () => {

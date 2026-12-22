@@ -4,7 +4,7 @@
 /** The Chinese of every sentence here. {c}: a company or an address, {s}: the services that are connected. */
 export const ZH = {
   'Not running': '没有运行', 'CanUEven has stopped. Nothing is sent.': 'CanUEven 已停止，不会发送任何内容。',
-  'Cloud model in use': '正在使用云端模型', 'Model on the internet': '模型在互联网上', 'Work IQ is on': 'Work IQ 已打开', 'Speech goes to the internet': '语音会发送到互联网', 'In your network': '在你的网络里', Private: '私密', 'Private questions': '提问私密',
+  'Cloud model in use': '正在使用云端模型', 'Model on the internet': '模型在互联网上', 'Work IQ is on': 'Work IQ 已打开', 'Speech goes to the internet': '语音会发送到互联网', 'In your network': '在局域网内', Private: '私密', 'Private questions': '提问不外传',
   'Questions for the AI, and its answers, go to {c}.': '给 AI 的问题和它的回答会发送给 {c}。',
   'Questions for the AI, and its answers, go over the internet to {c}.': '给 AI 的问题和它的回答会通过互联网发送到 {c}。',
   'Your papers never do.': '你的文件绝不会发送。', 'Your calendar and to-dos do not, unless you allow it under Connectors.': '你的日历和待办事项也不会，除非你在“连接”里允许。',

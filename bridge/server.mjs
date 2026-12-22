@@ -968,6 +968,9 @@ async function languageGuess({ tf, asr }, audio, allowed) {
  *  Simplified and Traditional as they please. Other text is returned unchanged, and so is
  *  Japanese (kana next to the kanji): converting it would change its kanji into Chinese ones. */
 let scripts = null;
+// Where the converter writes a wrong or unusual character. Answers and a person's own notes pass through here: only what
+// cannot change what a sentence means belongs in this list, never one word for another (the screens have their own list).
+const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面']];
 async function loadScripts() {
   try {
     scripts ??= await import('opencc-js').then((o) => ({
@@ -978,7 +981,7 @@ async function loadScripts() {
 // the converter is loaded once, so a streamed answer can be converted piece by piece without waiting
 function scriptNow(text, chinese) {
   if (!scripts || !/[㐀-鿿]/.test(text) || /[\u3040-\u30ff]/.test(text)) return text;
-  try { return scripts[chinese](text); } catch { return text; }
+  try { const out = scripts[chinese](text); return chinese === 'traditional' ? CHARACTERS.reduce((t, [a, b]) => t.replace(a, b), out) : out; } catch { return text; }
 }
 async function inChosenScript(text, chinese) {
   if (!/[㐀-鿿]/.test(text)) return text;                                 // nothing to convert: the converter takes a tenth of a second to load
@@ -1631,7 +1634,7 @@ async function api(req, res, route, query) {
         const started = last?.timers;                                     // it must not ring for something that was never said
         lastAsked = null;
         aside = true;
-        const reply = await inChosenScript(isChinese(text) ? '好的，请再说一遍。' : 'Sorry. Please say it again.', cfg.chinese);
+        const reply = await inChosenScript(isChinese(text) ? '抱歉，请再说一遍。' : 'Sorry. Please say it again.', cfg.chinese);
         log(`${route === 'ask-text' ? 'typed' : how} -> misheard`);
         // the page takes them away without a word and shows the reply (glasses/timer.js)
         const wrong = started && tools.tools ? { tool: { kind: 'timer', do: 'stop', instead: started, lang: featureContext({ text }).lang } } : {};
@@ -1690,7 +1693,7 @@ async function api(req, res, route, query) {
     }
     if (spokenAgain(text) === 'new') {                                    // the ways to say it that touch.mjs does not know
       forgetAll('new');
-      const reply = await inChosenScript(isChinese(text) ? '新的对话。' : 'New conversation.', cfg.chinese);
+      const reply = await inChosenScript(isChinese(text) ? '新对话。' : 'New conversation.', cfg.chinese);
       log(`${route === 'ask-text' ? 'typed' : how} -> new conversation`);
       return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
     }

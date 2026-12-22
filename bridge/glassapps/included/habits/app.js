@@ -13,14 +13,14 @@ const WORDS = {
     open: '今天还没做', done: '今天完成了', first: '第一颗星在等你', row: '连续 {n} 天', stars: '五周里有 {n} 颗星', star: '五周里有 1 颗星', days: ['一', '二', '三', '四', '五', '六', '日'],
     sky: '今天', skyAll: '今天全部完成', of: '完成 {n} / {m}', hello: '一个小习惯', helloMore: '每做一天，就点亮一颗星', hint: '说一个习惯，比如：读十页书', hintOne: '说一个新的，比如：读十页书。或者说：放下它', more: '新习惯', moreText: '还能加 {n} 个', moreOne: '还能加一个', idea: '这个怎么样？', keep: '是这个吗？', silent: '没听清', twice: '已经有这个了',
     rest: '放下一个习惯', restText: '给新的留点地方', restAsk: '放下这个吗？', gone: '先放下了', goneMore: '它的 {n} 颗星为你留着', goneNone: '随时可以找回来', old: '它还有 {n} 颗星', oldNone: '以前有过的习惯',
-    keysOpen: '轻点：完成   滑动：下一个', keysDone: '轻点：撤回   滑动：下一个', keysSky: '轻点：去做下一个   滑动：看每一个', keysSkyAll: '滑动：看每一个', keysHello: '轻点：说出来   滑动：看点子', keysIdea: '轻点：就它   滑动：换一个', keysAdd: '轻点：说出来   滑动：下一个', keysKeep: '轻点：留下   滑动：不要', keysRest: '轻点：选一个   滑动：下一个', keysPick: '轻点：放下   上滑：留着   下滑：下一个', keysPickOne: '轻点：放下   滑动：留着', keysGone: '轻点：找回来   滑动：继续', keysOld: '轻点：找回来   滑动：下一个', keysClosing: '滑动：下一个', hearing: '正在听', keysHear: '请说',
+    keysOpen: '轻点：完成   滑动：下一个', keysDone: '轻点：撤回   滑动：下一个', keysSky: '轻点：去做下一个   滑动：看每一个', keysSkyAll: '滑动：看每一个', keysHello: '轻点：说出来   滑动：看点子', keysIdea: '轻点：就这个   滑动：换一个', keysAdd: '轻点：说出来   滑动：下一个', keysKeep: '轻点：留下   滑动：不要', keysRest: '轻点：选一个   滑动：下一个', keysPick: '轻点：放下   上滑：留着   下滑：下一个', keysPickOne: '轻点：放下   滑动：留着', keysGone: '轻点：找回来   滑动：继续', keysOld: '轻点：找回来   滑动：下一个', keysClosing: '滑动：下一个', hearing: '正在听', keysHear: '请说',
     ideas: ['喝一杯水', '读十页书', '散散步', '给喜欢的人打电话', '收拾五分钟', '听听音乐'],
   },
   'zh-Hant': {
     open: '今天還沒做', done: '今天完成了', first: '第一顆星在等你', row: '連續 {n} 天', stars: '五週裡有 {n} 顆星', star: '五週裡有 1 顆星', days: ['一', '二', '三', '四', '五', '六', '日'],
     sky: '今天', skyAll: '今天全部完成', of: '完成 {n} / {m}', hello: '一個小習慣', helloMore: '每做一天，就點亮一顆星', hint: '說一個習慣，比如：讀十頁書', hintOne: '說一個新的，比如：讀十頁書。或者說：放下它', more: '新習慣', moreText: '還能加 {n} 個', moreOne: '還能加一個', idea: '這個怎麼樣？', keep: '是這個嗎？', silent: '沒聽清', twice: '已經有這個了',
     rest: '放下一個習慣', restText: '給新的留點地方', restAsk: '放下這個嗎？', gone: '先放下了', goneMore: '它的 {n} 顆星為你留著', goneNone: '隨時可以找回來', old: '它還有 {n} 顆星', oldNone: '以前有過的習慣',
-    keysOpen: '輕點：完成   滑動：下一個', keysDone: '輕點：撤回   滑動：下一個', keysSky: '輕點：去做下一個   滑動：看每一個', keysSkyAll: '滑動：看每一個', keysHello: '輕點：說出來   滑動：看點子', keysIdea: '輕點：就它   滑動：換一個', keysAdd: '輕點：說出來   滑動：下一個', keysKeep: '輕點：留下   滑動：不要', keysRest: '輕點：選一個   滑動：下一個', keysPick: '輕點：放下   上滑：留著   下滑：下一個', keysPickOne: '輕點：放下   滑動：留著', keysGone: '輕點：找回來   滑動：繼續', keysOld: '輕點：找回來   滑動：下一個', keysClosing: '滑動：下一個', hearing: '正在聽', keysHear: '請說',
+    keysOpen: '輕點：完成   滑動：下一個', keysDone: '輕點：撤回   滑動：下一個', keysSky: '輕點：去做下一個   滑動：看每一個', keysSkyAll: '滑動：看每一個', keysHello: '輕點：說出來   滑動：看點子', keysIdea: '輕點：就這個   滑動：換一個', keysAdd: '輕點：說出來   滑動：下一個', keysKeep: '輕點：留下   滑動：不要', keysRest: '輕點：選一個   滑動：下一個', keysPick: '輕點：放下   上滑：留著   下滑：下一個', keysPickOne: '輕點：放下   滑動：留著', keysGone: '輕點：找回來   滑動：繼續', keysOld: '輕點：找回來   滑動：下一個', keysClosing: '滑動：下一個', hearing: '正在聽', keysHear: '請說',
     ideas: ['喝一杯水', '讀十頁書', '散散步', '給喜歡的人打電話', '收拾五分鐘', '聽聽音樂'],
   },
 };

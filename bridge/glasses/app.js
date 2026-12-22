@@ -16,14 +16,14 @@ const WORDS = {
     ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', reminder: 'Reminder', busy: 'One moment...', notBack: 'Not taken back. Open the app to see.', holds: 'the app "{n}"', fun: 'With friends, and for fun', close: 'Double tap: close',
   },
   zh: {
-    apps: '你的应用', open: '轻点：打开   滑动：移动   点两下：关闭', pick: '轻点：选择   滑动：移动   点两下：关闭', opening: '正在打开……', gone: '电脑没有回复。', again: '轻点：再试一次   点两下：关闭',
-    remove: '要删除这个应用吗？', removeAll: '它保存的内容也会删除，不能恢复。', removeKeys: '轻点：删除   点两下：不删', removed: '“{n}”已删除。', putAway: '要收起这个应用吗？', putAwayAll: '它保存的内容会删除。这是 CanUEven 自带的应用，可以在电脑上恢复。', putAwayKeys: '轻点：收起   点两下：不收', isAway: '“{n}”已收起。', stays: '“{n}”还留着。', late: '时间过了，请再说一次。',
-    ready: '“{n}”做好了。', readyKeys: '轻点：打开   点两下：关闭', remindKeys: '轻点：知道了', reminder: '提醒', busy: '请稍等……', notBack: '没有撤回。请打开应用看看。', holds: '应用“{n}”', fun: '和朋友一起玩', close: '点两下：关闭',
+    apps: '你的应用', open: '轻点：打开   滑动：移动   点两下：关闭', pick: '轻点：选择   滑动：移动   点两下：关闭', opening: '正在打开……', gone: '电脑没有回应。', again: '轻点：再试一次   点两下：关闭',
+    remove: '要删除这个应用吗？', removeAll: '它保存的内容也会删除，不能恢复。', removeKeys: '轻点：删除   点两下：不删', removed: '“{n}”已删除。', putAway: '要收起这个应用吗？', putAwayAll: '它保存的内容会删除。这是 CanUEven 自带的应用，可以在电脑上恢复。', putAwayKeys: '轻点：收起   点两下：不收', isAway: '“{n}”已收起。', stays: '“{n}”还留着。', late: '时间太久了，请再说一次。',
+    ready: '“{n}”做好了。', readyKeys: '轻点：打开   点两下：关闭', remindKeys: '轻点：知道了', reminder: '提醒', busy: '请稍等……', notBack: '撤回失败。请打开应用查看。', holds: '应用“{n}”', fun: '和朋友一起玩', close: '点两下：关闭',
   },
   'zh-Hant': {
-    apps: '你的應用', open: '輕點：打開   滑動：移動   點兩下：關閉', pick: '輕點：選擇   滑動：移動   點兩下：關閉', opening: '正在打開……', gone: '電腦沒有回覆。', again: '輕點：再試一次   點兩下：關閉',
-    remove: '要刪除這個應用嗎？', removeAll: '它儲存的內容也會刪除，不能復原。', removeKeys: '輕點：刪除   點兩下：不刪', removed: '「{n}」已刪除。', putAway: '要收起這個應用嗎？', putAwayAll: '它儲存的內容會刪除。這是 CanUEven 內建的應用，可以在電腦上恢復。', putAwayKeys: '輕點：收起   點兩下：不收', isAway: '「{n}」已收起。', stays: '「{n}」還留著。', late: '時間過了，請再說一次。',
-    ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', notBack: '沒有撤回。請打開應用看看。', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
+    apps: '你的應用', open: '輕點：打開   滑動：移動   點兩下：關閉', pick: '輕點：選擇   滑動：移動   點兩下：關閉', opening: '正在打開……', gone: '電腦沒有回應。', again: '輕點：再試一次   點兩下：關閉',
+    remove: '要刪除這個應用嗎？', removeAll: '它儲存的內容也會刪除，不能復原。', removeKeys: '輕點：刪除   點兩下：不刪', removed: '「{n}」已刪除。', putAway: '要收起這個應用嗎？', putAwayAll: '它儲存的內容會刪除。這是 CanUEven 內建的應用，可以在電腦上恢復。', putAwayKeys: '輕點：收起   點兩下：不收', isAway: '「{n}」已收起。', stays: '「{n}」還留著。', late: '時間太久了，請再說一次。',
+    ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', notBack: '撤回失敗。請打開應用查看。', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
   },
 };
 const EARLY_MS = 800;                      // a tap this soon was meant for what was on the display before

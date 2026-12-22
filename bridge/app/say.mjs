@@ -1,5 +1,5 @@
-// The start window's words in the computer's language: English, or Chinese in either writing. Only what a first
-// day shows. A sentence with no Chinese here stays English. {0}, {1}: what is put in (an address, say).
+// The start window's words in the computer's language: English, or Chinese in either writing. What a first day
+// shows, and the words of the app's own window: the starting screen and the two questions (app/main.cjs). A sentence with no Chinese here stays English. {0}, {1}: what is put in (an address, say).
 import { traditional } from '../glasses/traditional.js';
 
 export const ZH = {
@@ -12,12 +12,28 @@ export const ZH = {
   'No screen? Copy this address into a browser on this computer:': '没有看到页面？把这个地址复制到这台电脑的浏览器里：',
   'Keep that address to yourself: it holds the key to CanUEven.': '不要把这个地址给别人，里面有 CanUEven 的密钥。',
   'Windows may now ask whether Node.js may be reached over the network. That is CanUEven, for your phone.': 'Windows 现在可能会询问是否允许通过网络访问 Node.js。这就是 CanUEven，是给你的手机用的。',
-  'Allow it for Private networks. On a company computer where you may not, press Cancel:': '请允许用于“专用网络”。如果是公司电脑、你没有权限，请按“取消”：',
+  'Allow it for Private networks. On a company computer where you may not, press Cancel:': '请允许用于“专用网络”。如果是公司电脑而你没有权限，请按“取消”：',
   'everything on this computer still works.': '在这台电脑上的一切功能照常可用。',
   "LM Studio's server is running.": 'LM Studio 的服务器已经在运行。',
-  'The app will notice by itself when the server is on.': '服务器打开后，应用会自己发现。',
+  'The app will notice by itself when the server is on.': '服务器打开后，CanUEven 会自己发现。',
   'Getting LM Studio to load the model. This can take a minute...': '正在让 LM Studio 载入模型，可能要一分钟……',
   'The model is loaded.': '模型已载入。',
+  // the app's own window
+  'Starting CanUEven': '正在启动 CanUEven',
+  'Getting the model and speech-to-text ready. The first start downloads a speech model, which can take a minute.': '正在准备模型和语音识别。第一次启动要下载语音模型，可能需要一分钟。',
+  'Starting': '正在启动',
+  'Try again': '再试一次',
+  'Quit': '退出',
+  "CanUEven couldn't start": 'CanUEven 启动失败',
+  'Another copy seems to be running already, perhaps in a terminal window. Close it, then try again.': '似乎已经有一个 CanUEven 在运行，可能在某个终端窗口里。请关闭它，再试一次。',
+  'The bridge stopped.': 'CanUEven 停止运行了。',
+  'Keep running': '继续运行',
+  'Quit CanUEven?': '要退出 CanUEven 吗？',
+  'The glasses stop getting answers until you start it again.': '退出后眼镜收不到回答，直到你再次启动。',
+  'Leave without saving': '不保存并离开',
+  'Go back': '返回',
+  'Settings has a change that is not saved.': '设置里有改动还没有保存。',
+  'Go back and press Save to keep it.': '要保留改动，请返回后按“保存”。',
 };
 
 export function startLanguage(locale = Intl.DateTimeFormat().resolvedOptions().locale) {

@@ -124,8 +124,8 @@ export const SAYINGS = [
     id: 'timer', group: 'time', by: 'basics',
     words: {
       en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Set a timer for ten minutes', 'Remind me at three to call home', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
-      zh: { title: '计时', about: '问别的问题时它继续走，时间到了会自己出现。', say: ['十分钟计时', '三点提醒我打电话回家', '一小时后提醒我打电话回家', '计时还剩多久'] },
-      'zh-Hant': { title: '計時', about: '問別的問題時它繼續走，時間到了會自己出現。', say: ['十分鐘計時', '三點提醒我打電話回家', '一小時後提醒我打電話回家', '計時還剩多久'] },
+      zh: { title: '计时', about: '问别的问题时照常计时，时间到会提示。', say: ['十分钟计时', '三点提醒我打电话回家', '一小时后提醒我打电话回家', '计时还剩多久'] },
+      'zh-Hant': { title: '計時', about: '問別的問題時照常計時，時間到會提示。', say: ['十分鐘計時', '三點提醒我打電話回家', '一小時後提醒我打電話回家', '計時還剩多久'] },
     },
   },
   {
@@ -212,8 +212,8 @@ export const SAYINGS = [
     id: 'help', group: 'about', by: 'touch',
     words: {
       en: { title: 'Ask about CanUEven itself', about: 'Answered at once, without the AI. "Forget everything" clears it all.', say: ['What can you do?', 'What do you know about me?', 'Which model is this?'] },
-      zh: { title: '问 CanUEven 自己', about: '马上回答，不经过 AI。说“忘掉一切”就会全部清除。', say: ['你能做什么？', '你知道我什么？', '你是什么模型？'] },
-      'zh-Hant': { title: '問 CanUEven 自己', about: '馬上回答，不經過 AI。說「忘掉一切」就會全部清除。', say: ['你能做什麼？', '你知道我什麼？', '你是什麼模型？'] },
+      zh: { title: '关于 CanUEven', about: '马上回答，不经过 AI。说“忘掉一切”就会全部清除。', say: ['你能做什么？', '你知道我什么？', '你是什么模型？'] },
+      'zh-Hant': { title: '關於 CanUEven', about: '馬上回答，不經過 AI。說「忘掉一切」就會全部清除。', say: ['你能做什麼？', '你知道我什麼？', '你是什麼模型？'] },
     },
   },
 ];

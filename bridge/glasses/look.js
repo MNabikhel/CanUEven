@@ -6,7 +6,7 @@ import { keepKeyboard } from './keyboard.js';
 import { pageLanguage } from './language.js';
 
 const $ = (id) => document.getElementById(id);
-const HEAD = { en: 'Tap one, or say it', zh: '点一句，或者直接说', 'zh-Hant': '點一句，或者直接說' };
+const HEAD = { en: 'Tap one, or say it', zh: '轻点一句，或直接说出来', 'zh-Hant': '輕點一句，或直接說出來' };
 
 function draw(health) {
   const lang = sayingsLanguage(health.stt?.languages, [pageLanguage()], health.stt?.chinese), some = sayingsFor(health).filter((s) => s.needs !== 'picture');

@@ -49,9 +49,9 @@ const WORDS = {
     alongKeys: '轻点：看最近 30 秒   点两下：结束', writing: '正在写出最近 30 秒……', nothing: '最近一分钟没有听到有人说话。', heardKeys: '轻点：问了我什么？   滑动：移动',
     missed: '刚才错过了什么', thinking: '正在找重点……', lastSaid: '刚才说的话：', needsModel: '（总结需要本机上的模型。）', back: '轻点：返回', byAi: '（AI 写的，可能有错）',
     asked: '别人问了你什么', askThinking: '正在找问题……', notAsked: '没有听到明确的问题。', noSummary: '（这次没有总结。）', heard: '听到：', askedIt: '有人问：', theirWords: '原话：', noWords: '还没有人说话。',
-    noAnswer: '电脑没有回答。', retry: '轻点：再试一次   下滑：返回', olderLost: '（再前面的话没有写出来。）',
+    noAnswer: '电脑没有回应。', retry: '轻点：再试一次   下滑：返回', olderLost: '（再前面的话没有写出来。）',
     off: '麦克风已关', again: '轻点：重新开始   点两下：关闭',
-    why: { time: '满 30 分钟会自动停止。', quiet: '已经 5 分钟没有听到有人说话。', sound: '眼镜不再传来声音。', lost: '连不上电脑。电脑上的 CanUEven 开着吗？', mic: '麦克风没有打开。需要连接眼镜，并在 Even 应用里允许使用麦克风。', covered: '屏幕被别的内容占用了。', timer: '计时器响了，所以麦克风关了。', left: '你离开了这个画面。', worn: '眼镜被摘下了。', display: '眼镜没有显示出麦克风已开。' },
+    why: { time: '满 30 分钟会自动停止。', quiet: '已经 5 分钟没有听到有人说话。', sound: '收不到眼镜传来的声音了。', lost: '连不上电脑。电脑上的 CanUEven 开着吗？', mic: '麦克风没有打开。需要连接眼镜，并在 Even 应用里允许使用麦克风。', covered: '屏幕被别的内容占用了。', timer: '计时器响了，所以麦克风关了。', left: '你离开了这个画面。', worn: '眼镜被摘下了。', display: '眼镜没能显示提示，麦克风已关。' },
   },
   'zh-Hant': {
     captions: '字幕', along: '旁聽',
@@ -61,9 +61,9 @@ const WORDS = {
     alongKeys: '輕點：看最近 30 秒   點兩下：結束', writing: '正在寫出最近 30 秒……', nothing: '最近一分鐘沒有聽到有人說話。', heardKeys: '輕點：問了我什麼？   滑動：移動',
     missed: '剛才錯過了什麼', thinking: '正在找重點……', lastSaid: '剛才說的話：', needsModel: '（總結需要本機上的模型。）', back: '輕點：返回', byAi: '（AI 寫的，可能有錯）',
     asked: '別人問了你什麼', askThinking: '正在找問題……', notAsked: '沒有聽到明確的問題。', noSummary: '（這次沒有總結。）', heard: '聽到：', askedIt: '有人問：', theirWords: '原話：', noWords: '還沒有人說話。',
-    noAnswer: '電腦沒有回答。', retry: '輕點：再試一次   下滑：返回', olderLost: '（再前面的話沒有寫出來。）',
+    noAnswer: '電腦沒有回應。', retry: '輕點：再試一次   下滑：返回', olderLost: '（再前面的話沒有寫出來。）',
     off: '麥克風已關', again: '輕點：重新開始   點兩下：關閉',
-    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '眼鏡不再傳來聲音。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', timer: '計時器響了，所以麥克風關了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒有顯示出麥克風已開。' },
+    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '收不到眼鏡傳來的聲音了。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', timer: '計時器響了，所以麥克風關了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒能顯示提示，麥克風已關。' },
   },
 };
 

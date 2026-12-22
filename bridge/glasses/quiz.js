@@ -13,11 +13,11 @@ const WORDS = {
   },
   zh: {
     question: '问题', quizKeys: '轻点：回答   滑动：移动', right: '答对了！', wrong: '不对，答案是：', next: '轻点：下一题', yours: '你选了：',
-    score: '得分', all: '全部答对，真棒！', ended: '题目由 AI 编写，可能有错。', missed: '再答错过的题', more: '出新题', close: '关闭', writing: '正在出新题……', coming: '正在出第 {n} 题，共 {k} 题', shut: '点两下：关闭',
+    score: '得分', all: '全部答对，真棒！', ended: '题目由 AI 编写，可能有错。', missed: '重做错题', more: '出新题', close: '关闭', writing: '正在出新题……', coming: '正在出第 {n} 题，共 {k} 题', shut: '点两下：关闭',
   },
   'zh-Hant': {
     question: '問題', quizKeys: '輕點：回答   滑動：移動', right: '答對了！', wrong: '不對，答案是：', next: '輕點：下一題', yours: '你選了：',
-    score: '得分', all: '全部答對，真棒！', ended: '題目由 AI 編寫，可能有錯。', missed: '再答錯過的題', more: '出新題', close: '關閉', writing: '正在出新題……', coming: '正在出第 {n} 題，共 {k} 題', shut: '點兩下：關閉',
+    score: '得分', all: '全部答對，真棒！', ended: '題目由 AI 編寫，可能有錯。', missed: '重做錯題', more: '出新題', close: '關閉', writing: '正在出新題……', coming: '正在出第 {n} 題，共 {k} 題', shut: '點兩下：關閉',
   },
 };
 

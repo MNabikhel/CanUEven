@@ -15,7 +15,7 @@ const WORDS = {
     winds: ['北方', '东北方', '东方', '东南方', '南方', '西南方', '西方', '西北方'], low: '刚刚高过地面', overhead: '几乎在头顶', fist1: '高1拳', fists: '高{n}拳', look: '看{d}，{h}',
     fist: '伸直手臂，一个拳头就是一拳高。', notUp: '{n}还没升起，{t} 升起。', sets: '{t} 落下', allNight: '整夜可见', near: '现在就在{o}旁边', keys: '轻点：换地方   滑动：下一个', keysLast: '轻点：换地方   滑动：返回',
     day: '太阳还没下山，{t} 日落。', dusk: '天还不够黑。', tonight: '滑动：看今晚 {t} 的天空', at: '{t}', none: '现在没有行星。滑动看亮星。', here: '现在可见：{l}', then: '那时可见：{l}', light: '今晚这里天不会全黑。', rise: '{t} 日出。', bright: '太亮，看不到行星和星星。',
-    atWord: '', nowWord: '现在', inTime: '{h}小时{m}分后', place: '地点：{p}', clouds: '我看不到云、房子和树。', phase: ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'], lit: '亮面{n}%', more: '还有{n}个',
+    atWord: '', nowWord: '现在', inTime: '{h}小时{m}分后', place: '地点：{p}', clouds: '有没有云或房子挡住，我看不到。', phase: ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'], lit: '亮面{n}%', more: '还有{n}个',
     names: { moon: '月亮', mercury: '水星', venus: '金星', mars: '火星', jupiter: '木星', saturn: '土星' },
     tell: { mercury: '太阳余光里一点稳定的小光。', venus: '除月亮外最亮，纯白色。', mars: '橙红色，不闪烁。', jupiter: '很亮，乳白色，不闪烁。', saturn: '安静的淡黄色，不闪烁。' },
   },
