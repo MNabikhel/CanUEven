@@ -1085,7 +1085,7 @@ function drawHearing() {
   $('better-part').hidden = Boolean(own);
   $('after-pause-note').hidden = !$('after-pause').disabled;
   $('licence').hidden = !box.checked || settings.betterHearing;                // what to know before saying yes
-  const text = own ? ''                                        // the box is not there, and where the sound goes is the line below
+  const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'   // else "Send by itself" asks for a box that is not there
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
       : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
   news(note, text);                                                       // a screen reader says it only when it changes

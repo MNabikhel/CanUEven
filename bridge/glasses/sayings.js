@@ -35,7 +35,7 @@ export const SAYINGS = [
   {
     id: 'apps', group: 'apps', by: 'apps',
     words: {
-      en: { title: 'Have an app built', about: 'Say what you wish for. In a few minutes it is on your glasses.To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that tracks my time per project', 'Make me an app that shows my day at a glance', 'Make me an app that picks who pays tonight'] },
+      en: { title: 'Have an app built', about: 'Say what you wish for. In a few minutes it is on your glasses. To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that tracks my time per project', 'Make me an app that shows my day at a glance', 'Make me an app that picks who pays tonight'] },
       zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。想改的话，打开它再说，例如“改一下：数字大一点”。', say: ['给我做一个记录项目时间的应用', '给我做一个显示今天安排的应用', '给我做一个抽签决定谁请客的应用'] },
       'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。想改的話，打開它再說，例如「改一下：數字大一點」。', say: ['給我做一個記錄專案時間的應用', '給我做一個顯示今天安排的應用', '給我做一個抽籤決定誰請客的應用'] },
     },

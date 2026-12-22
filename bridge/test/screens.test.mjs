@@ -689,6 +689,8 @@ test('a download on a Chinese Home says how far it is in Chinese too', () => {
   for (const p of ['starting', 'paused in LM Studio', '2.1 of 6.3 GB', '2.1 of 6.3 GB, about a minute left', '2.1 of 6.3 GB, about 4 minutes left']) {
     const said = t(`LM Studio is downloading Model A: ${p}. It is loaded by itself when it is here.`);
     assert.doesNotMatch(said.replace(/LM Studio|Model A|GB/g, ''), /[A-Za-z]{2}/, said);
+    const home = t(`LM Studio is downloading Model A: ${p}`);                                // Home says the shorter line
+    assert.doesNotMatch(home.replace(/LM Studio|Model A|GB/g, ''), /[A-Za-z]{2}/, home);
   }
 });
 

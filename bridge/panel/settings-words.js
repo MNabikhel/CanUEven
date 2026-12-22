@@ -38,7 +38,7 @@ export const ZH = {
   'Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.': '只需下载一次，243 MB。许可写明“仅供参考和学习”：用于工作前请先阅读。',
   'Read the licence': '阅读许可', 'SenseVoice Small, made by FunAudioLLM (Alibaba Group)': 'SenseVoice Small，由 FunAudioLLM（阿里巴巴集团）制作',
   'Send by itself': '自动发送', 'After two seconds of quiet. It can cut you off if you pause to think.': '安静两秒后发送。停下来想的时候可能会被打断。', 'Needs "Hears better".': '需要先选“听得更准”。',
-  'It does not hear every language chosen above, so the standard speech model goes on doing the work.': '它听不懂上面选的所有语言，所以仍然使用标准的语音识别模型。', 'In use.': '正在使用。',
+  'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.': '设置文件里设定了别的语音识别模型，所以这里不能选“听得更准”。', 'It does not hear every language chosen above, so the standard speech model goes on doing the work.': '它听不懂上面选的所有语言，所以仍然使用标准的语音识别模型。', 'In use.': '正在使用。',
   // the lines
   On: '开', 'On, and shown': '开，并显示过程', 'Set up': '已设置', 'Not set up': '未设置', 'Away from this Wi-Fi': '不在同一个 Wi-Fi 时', 'A window of its own': '独立窗口', 'Two lines for the terminal': '在终端里输入的两行',
   'What the assistant may use': '助手可以使用的内容', 'Switch off what it should leave alone.': '不想让它使用的，可以关掉。', 'All on': '全部开启',
