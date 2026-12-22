@@ -52,9 +52,11 @@ export const STYLE = `
 body.has-chat main { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 0; }
 body.has-chat .chat { margin-top: auto; flex: none; }
 body.has-chat .save { bottom: var(--chat-h, 0px); }
-body.has-chat #home-build > :is(label, .field):not(:has(input:not(:placeholder-shown))), body.has-chat #home-build > label:has(+ .field input:placeholder-shown) { display: none; }
-body.has-chat:not(.chat-cloud-build) #wish > :is(label, .field:has(input:placeholder-shown)) { display: none; }
-body.has-chat #glasses:has(#tool-row[hidden]) > .field:has(input:placeholder-shown) { display: none; }
+/* a field somebody is typing in never goes, also when it is emptied */
+body.has-chat #home-build > :is(label, .field:has(input:placeholder-shown:not(:focus))):not(:has(~ .field input:focus)) { display: none; }
+body.has-chat:not(.chat-cloud-build) #wish:has(#app-want:placeholder-shown:not(:focus)) > :is(label, .field) { display: none; }
+body.has-chat:not(.chat-cloud-build) #wish:has(#app-want:placeholder-shown) > #app-ideas:has(li) { display: block !important; }
+body.has-chat #glasses:has(#tool-row[hidden]) > .field:has(input:placeholder-shown:not(:focus)) { display: none; }
 @media (max-width: 800px) { body.has-chat main { min-height: calc(100vh - 60px); } }
 /* the pointer of the menu, upright, beside the place meant */
 .chat-here { position: relative; }

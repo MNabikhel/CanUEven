@@ -250,16 +250,16 @@ test('on the computer\'s page every place has a mark, on an element the page has
   }
 });
 
-test('picking the company a sentence names shows its key field, and saves nothing', async (t) => {
+test('the company a sentence names is marked as a choice until the person has picked it: nothing is picked for them', async (t) => {
   const s = await screen(t, { places: ['answers.cloud'] });
-  const radio = s.page.createElement('input'); let clicked = 0;
-  radio.click = () => { clicked += 1; radio.checked = true; };
+  const label = s.page.createElement('label'), radio = s.page.createElement('input'); let clicked = 0;
+  radio.click = () => { clicked += 1; }; label.append(radio); s.main.append(label);
   const find = s.page.querySelector;
   s.page.querySelector = (q) => (q === 'input[value="anthropic"]' ? radio : find(q));
-  await show('answers.cloud', { company: 'anthropic' }, () => {});
-  assert.equal(clicked, 1); assert.deepEqual(s.said(), []);
-  await show('answers.cloud', { company: 'anthropic' }, () => {});
-  assert.equal(clicked, 1);
+  assert.equal(await show('answers.cloud', { company: 'anthropic' }, () => {}), label);
+  assert.equal(clicked, 0); assert.notEqual(radio.checked, true); assert.deepEqual(s.said(), []);
+  radio.checked = true;
+  assert.equal(await show('answers.cloud', { company: 'anthropic' }, () => {}), s.marks['answers.cloud']);
 });
 
 test('only text is put on the page, and nothing is loaded from anywhere or kept in the browser', () => {

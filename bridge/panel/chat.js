@@ -439,7 +439,8 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     draw();
     if (!open) { toField(); return; }
     top.querySelector('h1')?.focus({ preventScroll: true });
-    field.scrollIntoView?.({ block: 'end' });
+    // the newest is at the bottom (the field sticks there, so scrolling to it would not move)
+    globalThis.scrollTo?.(0, document.documentElement?.scrollHeight ?? 0);
   }
 
   // ---- the page around it ----

@@ -51,7 +51,7 @@ import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
 import { whoBuilds } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, chosenModel as chosenBuildModel } from './builder/model.mjs';
-import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
+import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
@@ -522,15 +522,19 @@ async function chatRules(text, at = {}) {
   };
 }
 /** An ordinary question, as one typed on this computer. */
-async function chatAsk(text, { signal = null, onWords, language } = {}) {
+async function chatAsk(text, { signal = null, onWords, language, came = chatMark() } = {}) {
+  // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
+  if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
   aside = true;
-  const got = await chat(text, { onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: forgotten, turn: newTurn() }).catch((e) => {
+  const got = await chat(text, { onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn() }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
     throw Object.assign(e, { said: true, question: true });
   });
   return { text: got.reply, usedWorkIq: got.usedWorkIq };
 }
+const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
+const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
   async settings() {
@@ -541,7 +545,8 @@ const helper = makeChat({
   pages: { list: appList, build: (wish) => startBuild(wish), undo: undoPage },
   feature: chatFeature, rules: chatRules, ask: chatAsk,
   write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
-  where: () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far'),
+  where: chatWhere, mark: chatMark,
+  wish: (text) => { const w = wishFor(text), want = w ? (w.where === 'computer' && !w.unclear ? w.wish : '') : appRequest(text); return want && whereFor(want) === 'computer' ? want : ''; },
   log: (line) => log(line),
   forgetAll: (why) => { forgetAll(why); if (why === 'new') listening.clear(); },
   forgetAfterMs: () => cfg.forgetAfterMs,
