@@ -17,7 +17,7 @@ import { makeBuilder, buildChanges, builderView, bestOf, costOf, ADVICE } from '
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeTools } from '../glasses/index.js';
 import { LINES, LINE_WIDTH, widthOf, twelve } from '../glasses/text.js';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 const COUNTER = `app({
@@ -507,13 +507,13 @@ async function twoModels(settings) {
     return Object.assign(it, { url: `http://127.0.0.1:${server.address().port}/v1` });
   };
   const says = (body) => (/one complete HTML file/.test(body) ? `<!doctype html><html><head><title>Page ${body.length}</title></head><body><p>hi</p><script>let a = 1;</script></body></html>` : reply());
-  const lm = await model('here-model', says), cloud = await model('gpt-6.3-astra', says), key = 'try-key-0123456789abcdefgh', port = 20000 + Math.floor(Math.random() * 20000);
+  const lm = await model('here-model', says), cloud = await model('gpt-6.3-astra', says), key = 'try-key-0123456789abcdefgh', port = await freePort();
   const { fileURLToPath } = await import('node:url'), file = fileURLToPath(new URL('../server.mjs', import.meta.url));
   async function start(env) {
     const child = spawn(process.execPath, [file], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', LLM_URL: lm.url, OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: cloud.url, ...env }) });
     let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     await until(async () => (await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok, 15000).catch(() => { throw new Error(out); });
-    return { stop: () => new Promise((r) => { child.once('exit', r); child.kill(); }), log: () => out };
+    return { stop: () => stopped(child), log: () => out };
   }
   const call = async (name, body) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
   return { dir, lm, cloud, start, call, url: (name) => `http://127.0.0.1:${port}/k/${key}/${name}`, end: () => { for (const k of kids) k(); fs.rmSync(dir, { recursive: true, force: true }); }, settings };

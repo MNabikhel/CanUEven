@@ -49,3 +49,10 @@ export function cleanEnv(extra = {}) {
   }
   return env;
 }
+
+// Ends a program a check has started, and waits until it is gone. One that ended by itself is gone already: waiting
+// for its 'exit' then would never end, and the reason it stopped would stay unsaid.
+export async function stopped(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const gone = new Promise((r) => { child.once('exit', r); }); child.kill(); await gone;
+}

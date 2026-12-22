@@ -16,7 +16,7 @@ import { phraseCutter } from '../glasses/stage-sound.js';
 import { linesOf } from '../glasses/stage.js';
 import { makeTools } from '../glasses/index.js';
 import { LINES, pixelsOf } from '../glasses/text.js';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 // ---- what is said ----------------------------------------------------------------------
@@ -319,7 +319,7 @@ before(async () => {
   for (let i = 0; i < 200; i++) { try { await fetch(`http://127.0.0.1:${port}/`); return; } catch { await new Promise((r) => setTimeout(r, 50)); } }
   throw new Error(`the bridge did not start:\n${log}`);
 });
-after(async () => { const over = new Promise((r) => { child.once('exit', r); }); child.kill(); await over; speech.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(async () => { await stopped(child); speech.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 // asked as the phone: a request that came through a proxy is not taken for this computer's own
 const call = async (route, body, { phone = false } = {}) => {
   const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, { headers: { ...(phone ? { 'X-Forwarded-For': '192.168.1.9' } : {}), ...(body ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json' } : {}) }, ...(body ? { method: 'POST', body: Buffer.isBuffer(body) ? body : JSON.stringify(body) } : {}) });

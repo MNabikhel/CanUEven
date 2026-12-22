@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, stopped } from './helpers.mjs';
 import captions, { captionsRequest, worthHolding, looped, lastAsked, readMissed, madeUpNumber } from '../features/captions.mjs';
 import { makePhrases, BYTES_A_SECOND, MOST_WAITING } from '../glasses/phrases.js';
 import { LONGEST_ON, QUIET_OFF } from '../glasses/captions.js';
@@ -417,8 +417,9 @@ test('the bridge: "start captions" opens the tool, sound comes back as text, and
   const child = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'fake-transformers-hook.mjs')).href, path.join(here, '..', 'server.mjs')], {
     env: cleanEnv({ SETTINGS_FILE: path.join(dir, 'settings.env'), DATA_DIR: dir, HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, LLM_URL: `http://127.0.0.1:${model.address().port}/v1`, FAKE_ASR_LOG: callLog }) });
   for (const from of [child.stdout, child.stderr]) from.on('data', (d) => { log += d; });
-  t.after(async () => { const gone = new Promise((r) => child.on('exit', r)); child.kill(); await gone; model.closeAllConnections(); model.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-  for (let i = 0; i < 300 && !log.includes('Privacy:'); i++) await new Promise((r) => setTimeout(r, 100));
+  t.after(async () => { await stopped(child); model.closeAllConnections(); model.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  for (let i = 0; i < 300 && !log.includes('Privacy:') && child.exitCode === null; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(log, /Privacy:/, `the bridge did not start:\n${log}`);
   const go = async (route, body, type = 'application/json') => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${route}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': type }, body }); return { status: r.status, body: await r.json().catch(() => null) }; };
 
   const opened = await go('ask-text', JSON.stringify({ text: 'Start captions.' }));

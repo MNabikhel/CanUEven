@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, stopped } from './helpers.mjs';
 import { stepsRequest, duringSteps, readSteps, timeIn, aboutStep, STEPS_RULES } from '../features/steps.mjs';
 import { lengthOfTime } from '../features/said.mjs';
 import { timerRequest } from '../features/timers.mjs';
@@ -421,7 +421,7 @@ before(async () => {
   throw new Error(`the bridge did not start:\n${log}`);
 });
 after(async () => {
-  const gone = new Promise((r) => bridge.on('exit', r)); bridge.kill(); await gone;
+  await stopped(bridge);
   fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true });
 });
 const ask = async (text, about) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', body: JSON.stringify({ text }),
@@ -576,5 +576,5 @@ test('forgetting at once (FORGET_AFTER_MIN=0) does not take away steps on their 
     const offer = await post('ask-text', { text: 'Remember that the door is red' }); await new Promise((r) => setTimeout(r, 200));
     await post('ask-text', { text: 'Why is the sky blue?' });
     assert.deepEqual(await post('do/kept-yes', { id: offer.tool.id }), { ok: true });
-  } finally { const gone = new Promise((r) => own.on('exit', r)); own.kill(); await gone; fs.rmSync(folder, { recursive: true, force: true }); }
+  } finally { await stopped(own); fs.rmSync(folder, { recursive: true, force: true }); }
 });
