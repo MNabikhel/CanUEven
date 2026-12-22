@@ -254,3 +254,15 @@ test('a question too large for the account is not to be "tried again in a moment
   assert.match(message, /too much.*Ask something shorter/);
   assert.doesNotMatch(message, TECHNICAL);
 });
+
+test('the new sentences about a company account are in Chinese too', async () => {
+  const { inWords } = await import('../panel/words.js');
+  const chinese = inWords('zh');
+  for (const said of ['OpenAI sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.',
+    'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.', 'Anthropic stopped in the middle of its reply.',
+    'OpenAI says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at OpenAI.',
+    'OpenAI had a problem answering (error 503). Try again in a minute.', 'That is too much for this OpenAI account to take at once. Ask something shorter.']) {
+    assert.match(chinese(said), /[\u4e00-\u9fff]/, said);
+    assert.doesNotMatch(chinese(said), /something|too much|middle/, said);
+  }
+});
