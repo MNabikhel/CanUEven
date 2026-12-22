@@ -1,5 +1,6 @@
 // A clock with large digits. It is drawn again only when the minute changes.
-import { bigTime } from './draw.js';
+import { clockScene } from './scenes.js';
+import { canPaint } from './pick.js';
 import { inLanguage, timeText, twelve, PASS } from './text.js';
 import { keys } from './menu.js';
 
@@ -21,7 +22,8 @@ export default {
         const time = timeText(date, { short: true });
         const day = date.toLocaleDateString(lang === 'en' ? 'en-GB' : t.locale, { weekday: 'long', day: 'numeric', month: 'long' });
         const half = twelve() ? (date.getHours() < 12 ? 'AM' : 'PM') : '', behind = others() ? [others()] : [];   // a timer that runs on
-        return bigTime(time, { top: [day], beside: half, bottom: [...behind, t.keys], words: [day, '', `      ${time}${half ? ` ${half}` : ''}`, '', ...behind, t.keys] });
+        const whole = `${time}${half ? ` ${half}` : ''}`, words = [day, '', `      ${whole}`, '', ...behind, t.keys];
+        return canPaint() ? clockScene({ time: whole, lines: [{ text: day, lit: true }, ...behind], foot: [t.keys], words }) : words;
       },
       tap: () => PASS,
     };

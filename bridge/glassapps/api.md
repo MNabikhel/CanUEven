@@ -35,16 +35,18 @@ brightness; no HTML, no Markdown.
 
     g.draw({
       shapes: [
-        { circle: [288, 126, 104], line: 3, width: 12 },
-        { arc: [288, 126, 104, 0, 360 * left / total], width: 12 },
-        { text: '17:42', at: [288, 122], size: 64, bold: true, align: 'center' },
-        { icon: 'leaf', at: [60, 60], size: 48, light: 6 },
+        { text: 'Focus', at: [16, 18], size: 20, light: 4 },
+        { circle: [108, 138, 88], line: 1, width: 8 },
+        { arc: [108, 138, 88, 0, 360 * left / total], line: 15, width: 8 },
+        { text: '17', at: [108, 128], size: 60, bold: true, align: 'center' },
+        { text: 'min left', at: [108, 172], size: 20, light: 4, align: 'center' },
+        { text: 'Write the report', at: [232, 120], size: 36, bold: true, room: 328 },
       ],
       bottom: 'Tap: pause   Swipe: your week',
-      words: 'Focus, 17 minutes 42 left',
+      words: 'Focus, 17 minutes left. Write the report',
     });
 
-It replaces the whole screen. The display has 576 x 288 dots, `0, 0` is the top left corner. **Stay above y 256**: the
+The screen is 576 x 288 dots, `0, 0` is the top left corner. **Stay above y 256**: the
 lowest 32 dots are the line `bottom`, what the touches do. Left out: `'Double tap: close'`.
 
 `words` is **required**: the same screen in one or two short lines. It is read out, and shown when the glasses
@@ -57,16 +59,27 @@ take no pictures.
 | `{ arc: [x, y, r, from, to] }` | part of a ring, in degrees: 0 is up, 90 is right. With `fill` a slice of a pie |
 | `{ path: [x1, y1, x2, y2, ...], smooth: true, dash: [4, 6] }` | a line through points; `smooth` makes it a curve |
 | `{ area: [x1, y1, x2, y2, ...], fill: 4 }` | a closed shape. With `smooth` its corners are round too: for a hill with a flat foot, leave `smooth` out |
-| `{ text: '24', at: [x, y], size: 84, bold: true, align: 'center', light: 15, room: 260, lines: 2 }` | `y` is the middle of the letters. `align`: `left`, `center`, `right`. `room`: the most it may be wide, then it is broken into `lines`, made a little smaller, and at last cut |
+| `{ text: '24', at: [x, y], size: 84, bold: true, align: 'center', light: 15, room: 260, lines: 2 }` | `y` is the middle of the letters. `align`: `left`, `center`, `right`. `room`: its most width; past it, broken into `lines`, made a little smaller, at last cut |
 | `{ icon: 'heart', at: [x, y], size: 28, light: 15 }` | `x, y` is the middle |
 | `{ group: [ ... ], at: [x, y], turn: 30, scale: 1.2 }` | shapes that move, turn and grow together, drawn around `0, 0` |
 
-- Every shape but text and icons takes `line: 0-15` (brightness) with `width`, `fill: 0-15`, or both. Without either: a bright line.
+**One set of numbers**, for every screen:
+
+- **Light**: 15 for what counts now, 4 for the rest, 1 for a track or a thin line.
+- **Sizes**: 20 and 24 for lines, 36 bold for a title, 60, 96 or 120 bold for one number.
+- **Columns** at x 16, 64, 128 or 232; right-hand text ends at x 560. Nothing below y 250.
+- **Top line**: y 18, size 20, light 4: what this is, at x 16 (`'Plan   1/3'`); on a screen that stays, the time right-aligned at x 560.
+- **Lines** 3 wide, 8 for a ring or a bar. A ring that runs out or fills: `[108, 138, 88]`, a number or a size-88 icon in it, words from x 232.
+  A question: a size-44 icon in `{ circle: [60, 88, 40], line: 1, width: 3 }`, words from x 128.
+- **A choice**: one per line, `{ circle: [28, y, 8], line: 4, width: 3 }` before each, words from x 64; the chosen one bright, bold, its dot filled.
+- No frames, cards, filled buttons or page dots. A game's picture may break a rule.
+
+- Shapes but text and icons take `line: 0-15` (brightness) with `width`, `fill: 0-15`, or both; neither: a bright line.
 - Icons: `heart`, `star`, `check`, `cross`, `plus`, `bell`, `clock`, `calendar`, `person`, `people`, `speech`, `pin`, `sun`, `moon`, `cloud`, `drop`, `flame`, `leaf`, `bolt`, `music`, `cup`, `gift`, `home`, `flag`, `play`, `pause`, `left`, `right`, `up`, `down`.
-- Later shapes are painted over earlier ones. 0 is off and see-through: a box with `fill: 0` clears what is under it.
-- **One hero**: a large number, a ring, a face, a curve, seen at the first glance. Text at size 18 or more, three sizes at most.
-- Large areas at 1 to 4, only thin lines and few spots at 15: bright areas dazzle.
-- Draw when something changed, and let most of the picture stay the same: pictures take time to reach the glasses. They are
+- Later shapes cover earlier ones. 0 is off and see-through: a box with `fill: 0` clears what is under it.
+- **One hero**: a number, ring, face or curve, seen at once. Text size 20 or more, three sizes at most.
+- Large areas at 1: bright areas dazzle.
+- Draw when something changed, keeping most of the picture: pictures are slow to reach the glasses. They are
   sent in quarters, with edges at x 288 and y 144, and only the changed ones: keep what changes often inside one quarter.
 - The picture that answers a touch goes out at once. After it, at most one a second: of several `g.draw` within a second only
   the last is shown. So an animation after a touch is two or three pictures a second apart, not a film.
@@ -98,9 +111,9 @@ A few words are drawn large, in the middle, when the app draws elsewhere.
 | --- | --- |
 | `g.draw({ shapes, bottom, words })` | draws a picture |
 | `g.show({ top, body, bottom })` | shows text |
-| `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put everything it needs into `text`, and say how short the answer must be. For JSON: ask for JSON only, and use `try` around `JSON.parse`. |
-| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown large while listening, up to four lines: what to say, and an example (`'A name, like: Anna'`). When `''` comes back, say so: "I did not hear anything. Tap to try again." The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Read it with `g.parts`. |
-| `g.parts(said)` | what was said, taken apart, in English and Chinese: `g.parts('Lunch twelve euros fifty')` is `{ words: 'Lunch', numbers: [12.5], units: ['money'], money: 12.5, minutes: null, times: [], instead: false }`. `units`: what each number counts (`'money'`, `'kg'`, `'km'`, `'percent'`, or the word behind it, `'reps'`), or `''`. `money`: the price among them. `minutes`: a length of time ("an hour and a half" is 90). `times`: times of day, each a `Date`, the next one there is; "at 8" is in `numbers` too. `instead: true`: the wearer corrects ("no, 14"). |
+| `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put all it needs into `text`, and say how short. For JSON: ask for JSON only, `try` around `JSON.parse`. |
+| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown large while listening, up to four lines: what to say, and an example (`'A name, like: Anna'`). When `''` comes back, say so: "I did not hear anything. Tap to try again." The microphone needs the wearer's own tap: call it from `tap`, once per tap, never in a loop (elsewhere, the glasses ask for a tap first). Read it with `g.parts`. |
+| `g.parts(said)` | what was said, in English or Chinese, taken apart: `g.parts('Lunch twelve euros fifty')` is `{ words: 'Lunch', numbers: [12.5], units: ['money'], money: 12.5, minutes: null, times: [], instead: false }`. `units`: what each number counts (`'money'`, `'kg'`, `'percent'`, `'reps'`...) or `''`. `money`: the price. `minutes`: a length of time ("an hour and a half" is 90). `times`: times of day, as the next such `Date`; "at 8" is in `numbers` too. `instead`: the wearer corrects ("no, 14"). |
 | `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). `args` is always an object: `{ id: 't1' }`. Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
 | `await g.has(connector)` | `true` when that connector of `uses` is there. It asks the wearer nothing: offer what needs it only then. |
 | `g.save(key, value)` | keeps a value (anything JSON can hold, and a `Date`) on the computer, for this app only |

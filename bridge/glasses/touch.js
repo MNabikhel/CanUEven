@@ -99,7 +99,7 @@ export default {
         if (now.groups) {
           const { icon, title, about } = now.groups[now.at], of = now.groups.length;
           const words = [`${t.help}  ${now.at + 1}/${of}`, ...(of < 7 ? [''] : []), ...now.groups.map((g, i) => `${i === now.at ? '>' : '  '} ${g.title}`), can('open', 'move', 'close')];
-          return canPaint() ? pickOne({ top: t.help, icon, name: title, about, at: now.at, of, bottom: can('open', 'move', 'close'), words }) : words;
+          return canPaint() ? pickOne({ title: t.help, count: `${now.at + 1}/${of}`, icon, name: title, about, bottom: can('open', 'move', 'close'), words }) : words;
         }
         const item = now.items[now.at], all = now.items.length;
         if (now.inside) return [cut(item.say), '', ...item.lines.flatMap((l) => wrap(l, LINE_WIDTH, 4)).slice(0, LINES - 4), '', can('goBack')];
