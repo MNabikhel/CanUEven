@@ -31,7 +31,7 @@ export function mountConnect(box, { get, post, say, tryIt }) {
 
   function row(c) {
     const ready = c.state === 'ready', name = make('span', { className: 'title', textContent: c.name });
-    const li = make('li', { className: ready ? 'ok' : 'bad' }, make('span', { className: 'mark' }), name, make('span', { className: 'detail', textContent: !ready ? 'Sign in again: the service does not accept the old sign-in any more.' : c.kind === 'example' ? 'Made up, to try things with. Everything from it says "Sample".' : c.kind === 'calendar' ? `A calendar, only to look at. From ${c.where}.` : c.where }));
+    const li = make('li', { className: ready ? 'ok' : 'bad' }, make('span', { className: 'mark' }), name, make('span', { className: 'detail', textContent: !ready ? (c.again ? 'Sign in again: the service does not accept the old sign-in any more.' : `Its ${c.kind === 'calendar' ? 'address' : 'key'} does not work any more. Disconnect it, and connect it anew below.`) : c.kind === 'example' ? 'Made up, to try things with. Everything from it says "Sample".' : c.kind === 'calendar' ? `A calendar, only to look at. From ${c.where}.` : c.where }));
     li.dataset.id = c.id;
     const buttons = make('div', { className: 'buttons' }), fix = make('div', { className: 'fix' }, buttons);
     li.append(fix);
@@ -55,7 +55,7 @@ export function mountConnect(box, { get, post, say, tryIt }) {
     const named = (b, what) => { b.dataset.name = what; return b; };
     const shows = opened.has(c.id), more = named(button(shows ? 'Hide what it can do' : 'What it can do', 'plain small', () => { if (shows) { opened.delete(c.id); draw(); focusOn(c.id, 'tools'); } else openTools(c.id); }, `${shows ? 'Hide what' : 'What'} ${c.name} can do`), 'tools');
     more.setAttribute('aria-expanded', String(shows));
-    if (!ready) buttons.append(button('Sign in again', 'act small', () => signIn('connect-again', { id: c.id }, c.name), `Sign in to ${c.name} again`)); else buttons.append(more);
+    if (!ready && c.again) buttons.append(button('Sign in again', 'act small', () => signIn('connect-again', { id: c.id }, c.name), `Sign in to ${c.name} again`)); else if (ready) buttons.append(more);
     buttons.append(named(button('Rename', 'plain small', () => { renaming = c.id; draw(); list.querySelector(`[data-id="${c.id}"] input`)?.focus(); }, `Rename ${c.name}`), 'name'),
       named(button('Disconnect', 'plain small', () => { asking = c.id; draw(); list.querySelector(`[data-id="${c.id}"] .act`)?.focus(); }, `Disconnect ${c.name}`), 'off'));
     if (shows) fix.append(toolsOf(c));

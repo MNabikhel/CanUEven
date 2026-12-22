@@ -37,7 +37,7 @@ test('a tool that changes something is used only after a yes to exactly what is 
   assert.ok(!(await all()).includes('Buy tea'));
   let plan;
   await add({ by: { app: 'a1', name: 'Shopping' }, confirm: async (p) => { plan = p; return true; } });
-  assert.deepEqual([plan.connector, plan.title, plan.by, plan.lines], ['Sample calendar and to-dos', 'Add to the to-do list', 'Shopping', ['text: Buy tea', 'due: 2026-12-24']]);
+  assert.deepEqual([plan.connector, plan.title, plan.by, plan.lines], ['Sample', 'Add to the to-do list', 'Shopping', ['text: Buy tea', 'due: 2026-12-24']]);
   assert.ok((await all()).includes('Buy tea'), 'what was shown is what was sent, without the invisible marks');
   await assert.rejects(add(), code('needs-yes'), 'a yes is good for one use');
   await assert.rejects(c.call('example', 'add_todo', { text: 'x' }, { confirm: async () => { c.remove('example'); return true; } }), code('not-connected'), 'disconnected while it was asked');

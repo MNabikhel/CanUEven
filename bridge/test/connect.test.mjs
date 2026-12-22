@@ -98,8 +98,8 @@ test('to-dos: read by code; adding one waits for a tap, and is done once', async
   const today = (await say('what do I have to do today', ctx)).reply;
   assert.match(today, /Buy oat milk/); assert.doesNotMatch(today, /plants/); assert.match(today, /3 more on the list/);
   const { reply, tool } = await say('Add call mum to my to-do list', ctx);
-  assert.match(reply, /^Do this\?\nSample calendar and to-dos: Add to the to-do list\ntext: Call mum/);
-  assert.deepEqual([tool.kind, tool.connector, tool.lines], ['connect', 'Sample calendar and to-dos', ['text: Call mum']]);
+  assert.match(reply, /^Do this\?\nSample: Add to the to-do list\ntext: Call mum/);
+  assert.deepEqual([tool.kind, tool.connector, tool.lines], ['connect', 'Sample', ['text: Call mum']]);
   assert.ok(!(await all()).includes('Call mum'));
   const tap = (id) => feature.phone['POST connect-yes'](ctx, { body: { id } });
   assert.deepEqual(await Promise.all([tap(tool.id), tap(tool.id)]), [{ ok: true }, { ok: true }]);

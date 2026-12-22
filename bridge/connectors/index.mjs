@@ -209,14 +209,14 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     /** The made-up calendar and to-do list. */
     async addExample() {
       if (store.read().list.some((c) => c.kind === 'example')) return 'example';
-      return (await add({ id: 'example', name: 'Sample calendar and to-dos', kind: 'example' })).id;
+      return (await add({ id: 'example', name: 'Sample', kind: 'example' })).id;
     },
 
     // ---- for the screen Connectors only (features/connect.mjs) ----
     /** For the screen: list() and where each one is. Never a whole address: it can be the key. */
     view() {
       const d = store.read();
-      return { encryptedOnly: d.encryptedOnly, cloudOk: d.cloudOk, list: d.list.map((c, i) => ({ ...api.list()[i], service: c.service ?? '', where: c.kind === 'program' ? 'A program on this computer' : c.secret?.address ? new URL(c.secret.address).host : '' })) };
+      return { encryptedOnly: d.encryptedOnly, cloudOk: d.cloudOk, list: d.list.map((c, i) => ({ ...api.list()[i], service: c.service ?? '', again: c.kind === 'web' && !c.secret?.key, where: c.kind === 'program' ? 'A program on this computer' : c.secret?.address ? new URL(c.secret.address).host : '' })) };
     },
     /** A calendar by its private address. */
     async addCalendar({ address, name = '' }) {
