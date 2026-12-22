@@ -265,7 +265,7 @@ function featureContext({ text = '', typed = true, encrypted = false, here = fal
     folder: paths.kept, appsFolder: paths.apps,
     later: (more = {}) => featureContext({ text, typed, encrypted, here, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
-    hear: hearIn,
+    hear: (pcm, languages) => hearIn(pcm, languages, cancel),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false }) => inTurn(async () => {
       const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
       if (off.aborted) throw new Error('The question was cancelled.');
@@ -301,7 +301,7 @@ async function featureAnswer(where, req, res, name, query) {
   if (!fn) return notFound(res);
   let body = null;
   if (req.method === 'POST') {
-    const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
+    const raw = await readBody(req, fn.most ?? MAX_BODY, 'That is too big to send.');
     try { body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw; }    // an object, or the bytes as they came
     catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }              // its own message would put what was sent in the log
   }
@@ -632,8 +632,9 @@ function transcribe(pcm) {
 }
 /** A recording for a feature, in one of these languages whatever Settings says: { text, language, ahead }.
  *  Only the built-in speech model can tell which of several it is; language is then null elsewhere. */
-function hearIn(pcm, languages) {
+function hearIn(pcm, languages, cancel = null) {
   return oneRecording(async () => {
+    if (cancel?.aborted) throw new Error('The phone has gone away.');     // nobody waits for this any more
     const now = cfg;
     let guess = { language: languages.length === 1 ? languages[0] : null, ahead: 0 };
     if (!guess.language && now.sttMode === 'built-in') guess = await languageGuess(await builtInAsr(now.sttModel, { force: true }), pcmToFloat32(pcm), languages);
@@ -960,7 +961,7 @@ function readBody(req, max = MAX_BODY, tooLong = 'That recording is too long.') 
       size += c.length;
       if (size <= max) { parts.push(c); return; }
       parts.length = 0;                                    // over the limit: nothing is kept
-      if (size > MAX_BODY) { refuse(); req.destroy(); }
+      if (size > Math.max(max, MAX_BODY)) { refuse(); req.destroy(); }
     });
     // Up to MAX_BODY the rest is read to the end and dropped, so that the refusal and its
     // reason reach the phone instead of a cut connection.

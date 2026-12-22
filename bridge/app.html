@@ -342,14 +342,19 @@ const errorNote = (message) => {
   const own = [CANT_REACH, KEY_WRONG, TOO_SLOW, LOST].includes(message) || /^The bridge answered \d+\.$/.test(message);
   return 'error: ' + (inSimulator || own ? message : `${message.length} chars`);
 };
-async function show(content) {
+let draws = 0;                             // counts what was put on the display, so that a repeat never covers something newer
+/** Answers whether the glasses took it. limit: how many ms they may take to say so (0: any time). */
+async function show(content, limit = 0) {
+  draws++;
   $('lens').textContent = content;
   markChinese($('lens'), content);
-  if (!glasses) return;
-  const ok = await bridge.textContainerUpgrade({ ...TEXT, content: fit(glassesText(content)) }).catch(() => false);
+  if (!glasses) return true;
+  const taken = bridge.textContainerUpgrade({ ...TEXT, content: fit(glassesText(content)) }).catch(() => false);
+  const ok = await (limit ? Promise.race([taken, sleep(limit).then(() => false)]) : taken);
   // The display holds questions and answers: on a phone only their length goes to the console.
   // The simulator's console shows the text, which the simulator test reads.
   console.log('[app] display <-', inSimulator ? JSON.stringify(content) : `${content.length} chars`, ok);
+  return Boolean(ok);
 }
 
 // Text that changes while the model works. Only the newest text is drawn, never two
@@ -400,23 +405,37 @@ const report = (news) => {
 // ---- tools: a timer, a checklist, a quiz ------------------------------------------------
 // The computer recognises what was asked for and sends the tool's contents; the files in
 // glasses/ run it here, with taps and swipes. Only the newest screen is drawn, one at a time.
+// A screen the glasses did not take is drawn again. When a tool has the microphone on and the
+// glasses do not take the screen that says so, the microphone goes off.
+const DRAW_MS = 3000, DRAW_TRIES = 3, DRAW_AGAIN_MS = 300, DRAW_GIVE_UP = 40;
 let toolText = null, toolLoop = null;
 function drawTool(text) {
   toolText = text;
   toolLoop ??= (async () => {
-    while (toolText !== null) { const t = toolText; toolText = null; await show(t); }
+    for (let lost = 0; toolText !== null;) {
+      const t = toolText; toolText = null;
+      if (await show(t, DRAW_MS)) { lost = 0; continue; }
+      if (++lost >= DRAW_TRIES && onSound) { tools.rest('display'); toolButtons(); }
+      if (lost >= DRAW_GIVE_UP) break;     // the display is away; the app coming back to the front draws again
+      const drawn = draws;
+      if (toolText === null) await sleep(Math.min(DRAW_AGAIN_MS * lost, 2000));
+      if (draws === drawn) toolText ??= t;
+    }
     toolLoop = null;
   })();
 }
+/** The page needs the display: the tool on it makes way (a running timer runs on), and nothing of it is drawn any more. */
+function endTool() { tools.away(); toolButtons(); toolText = null; draws++; }
 const homeText = () => `${tools.note ? `${tools.note}\n\n` : ''}${readyScreen()}`;
 const toolButtons = () => { $('tool-row').hidden = !tools.open; };
 let started = false;                       // the start-up text has been decided: before that no tool may take the display
 const tools = makeTools({
   draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => { const text = under || homeText(); drawTool(text); say(text); },
-  free: () => started && !listening && !starting && !busy && !closed && !onSound,   // never over the microphone or a question
-  get: (name, limit) => call(`do/${name}`, {}, limit), post: (name, body, signal) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
-    : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }),
+  // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
+  free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
+  get: (name, limit) => call(`do/${name}`, {}, limit), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+    : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit),
   ask: (text) => askText(text), hear, deaf, voice: () => glasses, sheet: (what) => sheet(what),
   again: () => glasses && first.again(), forgot: () => { $('q').value = ''; },
   photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
@@ -437,18 +456,24 @@ $('photo-done').onclick = () => { touched = true; tools.take({ kind: 'photo', do
 // The microphone for a tool that listens while it is open. Not the one for questions: a tap
 // that asks a question closes the tool first, and this goes off with it.
 let onSound = null, hearGen = 0;
+const HEAR_START_MS = 10000;               // a start that has not answered by then is called off
 async function hear(gets) {
-  if (!glasses || listening || starting) return false;
+  if (!glasses || listening || starting || closed) return false;
   const gen = ++hearGen;
   onSound = gets;
-  const on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
-  if (gen !== hearGen) {                   // called off while it was starting
-    if (on && !onSound) { if (!micWanted()) await micOff(); else if (!listening) lateOn = true; }     // see lateOn: a question's own start is under way
-    return false;
-  }
-  // refused: an earlier start that was called off may have said yes meanwhile, so it is switched off
-  if (!on) { onSound = null; if (!micWanted()) await micOff(); }
-  return on;
+  const start = bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
+  // A yes that comes when nobody wants it any more switches the microphone off again. While a
+  // question's own start is under way that one decides (lateOn, see toggle).
+  start.then((on) => {
+    if (!on || gen === hearGen || onSound || listening) return;
+    if (micWanted()) lateOn = true; else micOff();
+  });
+  let giveUp;
+  const on = await Promise.race([start, new Promise((r) => { giveUp = setTimeout(() => r(null), HEAR_START_MS); })]);
+  clearTimeout(giveUp);
+  if (gen !== hearGen) return false;       // called off while it was starting
+  if (!on) deaf();                         // refused, or never answered: it may be on all the same
+  return Boolean(on);
 }
 function deaf() {
   if (!onSound) return;
@@ -488,7 +513,8 @@ const micWanted = () => listening || (starting && startGen === micGen);
 // the microphone is switched off then. (Switching it off at once could cut off the recording
 // the newer start is about to begin.) Any microphone-off sent after the late yes settles it.
 let lateOn = false;
-const micOff = () => { lateOn = false; return bridge.audioControl(false).catch(() => false); };
+let offAt = -Infinity;
+const micOff = () => { lateOn = false; offAt = performance.now(); return bridge.audioControl(false).catch(() => false); };
 let touched = false;                       // the person has tapped or asked since the page opened
 // The Ask button is greyed out whenever a typed question can't go out: while a question is
 // on its way, and while the microphone is starting or on (see askText).
@@ -564,7 +590,7 @@ async function toggle() {
       await show('The glasses are not being worn.\nTap once more to talk anyway.');
       return st('The glasses are not being worn. Tap once more to talk anyway.', 'not worn');
     }
-    tools.away(); toolButtons();           // a tool on the display makes way; a running timer runs on
+    endTool();
     chunks = []; bytes = 0;
     const gen = micGen, askedAt = Date.now(), askedTick = performance.now();
     startGen = gen; starting = true; askState();
@@ -582,7 +608,7 @@ async function toggle() {
       // ends without a recording. A newer start that was already called off wants nothing, so
       // the microphone goes off at once and does not wait for that start's answer.
       start.then((late) => {
-        if (!late || listening) return;
+        if (!late || listening || onSound) return;   // a tool that listens now keeps it
         if (starting && startGen === micGen) lateOn = true; else micOff();
       });
       if (gen !== micGen) {                // already stopped while it was starting
@@ -610,6 +636,7 @@ async function toggle() {
     const gone = Math.max(0, Date.now() - askedAt, performance.now() - askedTick);
     listenTimer = setTimeout(timeUp, Math.max(0, MAX_LISTEN_MS - gone));
     st('Listening. Tap again to send.', 'listening');
+    if (toolLoop) { await toolLoop; if (!listening) return; }               // as in askText
     if (held) $('st').textContent = 'Listening. Let go to send.';
     await show(first.listening(held));
     return;
@@ -653,9 +680,10 @@ async function askText(text) {
     return st(listening ? 'The microphone is on. Tap "Listening. Tap to send" or the glasses to send what you said first, then ask your typed question.'
       : 'The microphone is starting. Wait until the button says Listening, speak, then tap it to send; ask your typed question after that.');
   }
-  tools.away(); toolButtons();
+  endTool();
   working(true); st('Asking the model...', 'asking');
   try {
+    await toolLoop;                        // a screen of the tool may still be on its way to the glasses
     await show('Thinking...');
     const r = await ask('ask-text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }, text);
     // the person typed the question: only the answer is read out
@@ -700,6 +728,8 @@ $('s').onclick = () => askText($('q').value);
 const typedEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
 $('q').onkeydown = (e) => { if (typedEnter(e)) askText($('q').value); };
 window.askText = askText; window.toggleMic = toggle;
+// The page is closed or loaded again: the microphone of the glasses must not stay on without it.
+window.addEventListener('pagehide', () => { if (onSound || micWanted()) micOff(); });
 
 // ---- status -------------------------------------------------------------------------
 let health = null;
@@ -743,6 +773,8 @@ if (glasses) {
   bridge.onEvenHubEvent((ev) => {
     if (ev.audioEvent) {
       if (onSound) { const pcm = ev.audioEvent.audioPcm; onSound(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm), ev.audioEvent.speakerRole); return; }
+      // sound that nobody wants: the microphone was to go off and did not, so it is told again
+      if (!micWanted() && performance.now() - offAt > 1000) micOff();
       if (!listening || bytes >= MAX_AUDIO_BYTES) return;
       const pcm = ev.audioEvent.audioPcm;
       chunks.push(pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm));
@@ -768,7 +800,7 @@ if (glasses) {
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) toolDoes('up');
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) toolDoes('down');
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { held = 0; tools.away(); toolButtons(); dropRecording(); }
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { held = 0; const on = onSound; tools.away(); toolButtons(); if (on) drawTool(homeText()); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
     else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { held = 0; if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
@@ -812,7 +844,7 @@ if (glasses) {
     if (!offHead) toldOffAt = -Infinity;
     if (!stop) return;
     held = 0;
-    if (onSound) { tools.rest(); toolButtons(); }
+    if (onSound) { tools.rest(away ? 'sound' : 'worn'); toolButtons(); }
     if (!listening && !starting) return;
     dropRecording().then(() => {
       if (listening || starting || busy) return;
