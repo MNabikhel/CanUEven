@@ -74,6 +74,9 @@ test('a first start, the next one, and an app that stops with a problem', { skip
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [1, 1, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +not on this (PC|computer), fetching[^]*App parts: +not here yet[^]*App parts: +downloaded\./);
   assert.deepEqual(c.local(), ['deps-5', 'node'], 'no download is left over');
+  r = await copy().run({ NODE_OLD: '1' });
+  assert.deepEqual([r.curl, r.npm, r.launched, r.code], [1, 1, 1, 0], r.out);
+  assert.match(r.out, /Node\.js: +the one on this (PC is|computer does not fit \()too old/);
   r = await c.run();
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [0, 0, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +already here[^]*App parts: +already here, nothing to download/);
