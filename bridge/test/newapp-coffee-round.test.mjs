@@ -124,3 +124,44 @@ test('the one in hand is a solid bright mug, and initials are large', async () =
   const solid = a.screen.shapes.filter((s) => s.circle?.[2] === 26 && s.fill === 15), initials = a.screen.shapes.filter((s) => ['S', 'A', 'J'].includes(s.text));
   assert.equal(solid.length, 1); assert.ok(initials.every((s) => s.size >= 24)); assert.equal(initials.find((s) => s.text === 'A').light, 0);
 });
+
+test('a round said as made in Chinese counts, and only for someone at the table', () => {
+  for (const words of ['小王泡了茶', '小王冲了咖啡', '小王泡好了茶', '小王泡好茶了', '小王冲好咖啡了']) {
+    const a = closed(table(P('小王'), P('小张', 0, 1)), 'zh');
+    assert.equal(a.said(words, { ask: false, name: '小王' }), '谢谢你，小王. 这一轮小张来泡', words);
+    assert.equal(a.kept.round.people[0].made, 1, words);
+    assert.equal(a.said(words.replace('小王', '小李'), { ask: false, name: '小李' }), false, words);
+  }
+});
+
+test('milk or sugar said on its own changes the order of someone at the table, and nobody else', () => {
+  const a = closed(table(P('Sam'), P('Alex')));
+  assert.equal(a.said('Sam takes oat milk', { ask: false, name: 'Sam', text: 'oat milk' }), 'Got it: Sam');
+  assert.equal(a.said('Alex takes one sugar', { ask: false, name: 'Alex', text: 'one sugar' }), 'Got it: Alex');
+  assert.deepEqual(a.kept.round.people.map((p) => [p.drink, p.milk, p.sugar]), [['tea', 'oat', 2], ['tea', 'milk', 1]]);
+  const before = JSON.stringify(a.kept);
+  for (const [name, text] of [['Sam', 'the bus'], ['Sam', 'soy sauce'], ['Sam', 'oat biscuits'], ['Bo', 'oat milk'], ['Bo', 'two sugars']]) assert.equal(a.said(`${name} takes ${text}`, { ask: false, name, text }), false, name + text);
+  assert.equal(JSON.stringify(a.kept), before);
+});
+
+test('when nothing was heard the words say to tap once', async () => {
+  for (const [lang, again] of [['en', /Tap to try again\./g], ['zh', /轻点再试一次。/g]]) {
+    const a = open('coffee-round', { lang, says: [''] }); await a.start(); await a.tap();
+    assert.equal(a.text.match(again)?.length, 1);
+  }
+});
+
+test('the crown never lies over the empty seat', async () => {
+  for (let n = 1; n <= 7; n += 1) for (let turn = 0; turn < n; turn += 1) {
+    const a = open('coffee-round', { kept: table(...Array.from({ length: n }, (_, i) => P(`P${i}`, i === turn ? 0 : 1))) });
+    await a.start(); for (let i = turn; i < n; i += 1) await a.down();
+    const plus = a.screen.shapes.find((s) => s.circle && s.dash?.[0] === 6);
+    assert.ok(plus, `${n} people: the add screen`);
+    const [x, y, r] = plus.circle;
+    for (const c of a.screen.shapes.filter((s) => s.area?.length === 14)) {
+      const xs = c.area.filter((_, i) => !(i % 2)), ys = c.area.filter((_, i) => i % 2);
+      const near = (v, list) => Math.max(Math.min(...list), Math.min(v, Math.max(...list)));
+      assert.ok(Math.hypot(near(x, xs) - x, near(y, ys) - y) > r + 1.5, `${n} people, turn of seat ${turn}`);
+    }
+  }
+});

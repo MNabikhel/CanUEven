@@ -77,7 +77,7 @@ const DEEDS = [
   ['remove', /^(?:remove|delete|drop) (.+)$|^(.+) (?:has left|is leaving)$|^(?:删掉|刪掉|删除|刪除|去掉)(.+)$/i],
   ['away', /^no (?:tea|coffee) for (.+?)(?: today)?$|^(.+?)(?: is|'s) (?:away|out|off|not here|not in)(?: today)?$|^(?:今天)?(.+?)(?:今天)?(?:不在|请假|請假|没来|沒來|不喝(?:茶|咖啡)?)(?:了)?$/i],
   ['back', /^(.+?)(?: is|'s) (?:back|here|in)(?: again)?$|^(.+?)(?:回来了|回來了|来了|來了|在了)$/i],
-  ['made', /^(.+?) made (?:it|(?:the |a )?(?:tea|coffee|round|drinks))$|^(.+?)(?:泡|冲|沖|买|買)(?:好)?(?:了)?(?:茶|咖啡)?(?:了)$|^(.+?)(?:泡好|冲好)了?$/i],
+  ['made', /^(.+?) made (?:it|(?:the |a )?(?:tea|coffee|round|drinks))$|^(.+?)(?:泡|冲|沖|买|買)好?(?:了(?:茶|咖啡)|(?:茶|咖啡)?了)$|^(.+?)(?:泡好|冲好)了?$/i],
 ];
 
 // ---- the table and who is at it
@@ -177,7 +177,11 @@ function table(w, t, away, { chosen = -1, crowned = -1, filling = false, plus = 
     // the crown on its way from the one who made to the next
     const [a, b] = flight.map((i) => spot(i, n)), mid = [r1((a[0] + b[0]) / 2 + ((a[0] + b[0]) / 2 - CX) * 0.4), r1(Math.max(20, (a[1] + b[1]) / 2 - 36))];
     out.push({ path: [a[0], a[1] - 34, ...mid, b[0], b[1] - 34].map((v, k) => (k % 2 ? Math.max(6, v) : v)), smooth: true, dash: [3, 9], line: 11, width: 3 }, ...crown(...mid));
-  } else if (crowned >= 0) { const [x, y] = spot(crowned, n); out.push(...crown(x, y - 36)); }
+  } else if (crowned >= 0) {
+    // beside the empty seat there is not always room for the crown; the pot still points at whose turn it is
+    const [x, y] = spot(crowned, n), [px, py] = spot(n - 1, n);
+    if (!plus || Math.hypot(Math.max(0, Math.abs(px - x) - 19), Math.max(0, y - 49 - py, py - (y - 28))) > 26) out.push(...crown(x, y - 36));
+  }
   return out;
 }
 /** A sugar lump, seen a little from the side. */
@@ -220,7 +224,7 @@ function paint(g, t, view) {
     // what was heard is set smaller, so that the whole example stays on the screen under it
     const words = view.name === 'unsure' && view.heard ? [T(w.heard, X, 20, 20, { light: 9, room: ROOM }), T(top, X, 62, 24, { bold: true, room: ROOM, lines: 2 }),
       T(w.unsure, X, 128, 24, { light: 10, room: ROOM, lines: 2 }), { path: [X, 164, 556, 164], line: 3, width: 2 }, ...w.sample.map((s, i) => T(s, X, 192 + i * 32, 24, { room: ROOM }))] : say(top, sub);
-    return put([...shapes, ...words], [view.name === 'deaf' ? `${w.deaf} ${w.again}` : top, ...sub], w.keys.deaf);
+    return put([...shapes, ...words], [top, ...sub], w.keys.deaf);
   }
   if (!n) {
     const shapes = [...table(w, sample(lang), away, { chosen: 0, crowned: 0 }), T(w.example, 556, 22, 20, { align: 'right', light: 6 }), T(w.sayWho, X, 58, 24, { light: 10, room: ROOM }), ...w.sample.map((s, i) => T(s, X, 106 + i * 34, 24, { bold: true, room: ROOM })), ...cube(X, 190), ...cube(X + 36, 190), { icon: 'mic', at: [532, 196], size: 44, light: 10 }];
@@ -339,8 +343,8 @@ app({
     const before = found.text === undefined ? t.people.length : -1;
     if (found.text !== undefined) {
       const o = order(found.name === undefined ? found.text : `${found.name}, ${found.text}`);
-      // "I love tea" said to nobody in particular seats no one
-      if (!o.name || !o.drink || o.rest || (o.name === '我' && find(t, o.name) < 0)) return false;
+      // "I love tea" said to nobody in particular seats no one; milk or sugar alone is for someone who already sits
+      if (!o.name || o.rest || (!o.drink && find(t, o.name) < 0) || (o.name === '我' && find(t, o.name) < 0)) return false;
     }
     const did = change(g, t, found.name !== undefined && found.text !== undefined ? `${found.name}, ${found.text}` : found.text ?? words);
     if (!did || did.kind === 'full' || t.people.length > before && before >= 0) return false;
