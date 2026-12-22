@@ -1,7 +1,7 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, startAgain, HOME_PARTS } from './panel/setup.js';
+import { homeState, homeFacts, inFewWords, startAgain, HOME_PARTS } from './panel/setup.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
 import { KEYS_AT } from './panel/keys.js';
@@ -180,10 +180,9 @@ function drawGlass() {
 function drawPrivacy(state) {
   const h = health, box = $('privacy'), goes = privacyOf(h, pc?.wishesTo, inScreen);
   $('speech-goes').textContent = speechGoes(h); $('speech-goes').hidden = !h || / no audio is sent\.$/.test(speechGoes(h));      // as usual: said where a cloud service is chosen
-  const away = goes.kind === 'cloud', to = h?.llm.cloud ? h.llm.provider : h?.llm.at;
   box.hidden = state === 'choose' && !pc?.wishesTo;
   box.classList.toggle('away', Boolean(goes.kind)); box.classList.toggle('soft', !goes.kind);
-  news($('privacy-short'), away && to && !['here', 'network'].includes(to) ? `Questions go to ${to}` : goes.kind === 'work' ? 'Work IQ is on. Its answers pass through the Even app.' : h && !goes.kind && goes.title === inScreen('Private') ? 'Private, on this computer' : goes.title);
+  news($('privacy-short'), inFewWords(h, privacyOf(h, pc?.wishesTo)));
   if ($('privacy-all').textContent !== goes.text) $('privacy-all').textContent = goes.text;
 }
 for (const b of document.querySelectorAll('.show-code')) {

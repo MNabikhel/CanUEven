@@ -694,7 +694,7 @@ test('the program\'s own screen says where questions and speech really go', asyn
     assert.match(say(h({ outside: ['Todoist'] }, cloud)), /can go to Todoist\./);
   }
   // before the program has answered, nothing is promised
-  const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy"><b>Checking\.\.\./); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
+  const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy" hidden><summary id="privacy-short"><\/summary><div class="in" id="privacy-all"><\/div>/); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
   // and the program tells it
   const b = await startBridge({ LLM_URL: 'https://llm.example.com/v1', ALLOW_REMOTE: '1' }), near = await startBridge({ LLM_URL: 'http://192.168.1.50:1234/v1' });
   assert.deepEqual([(await request(b.port, 'GET', 'health')).json.llm.at, (await request(near.port, 'GET', 'health')).json.llm.at], ['llm.example.com', 'network']);
