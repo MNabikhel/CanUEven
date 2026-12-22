@@ -11,7 +11,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { pages as pagesForAll } from '../glasses/pages.js';
-import { spokenAgain, correction, straight, askAgain, nothingNew, rightLanguage } from '../answers.mjs';
+import { spokenAgain, correction, straight, askAgain, nothingNew, onlyNew, rightLanguage } from '../answers.mjs';
 import { pagesOf, linesOf, widthOf, oneLine, PAGE_WIDTH, PAGE_LINES, WORDS, menuFor, menuDoes, newCard, cardScreen, splitMark } from '../glasses/card.js';
 
 // ---- pages --------------------------------------------------------------------------------
@@ -61,9 +61,9 @@ test("the glasses' menu keeps to what Even allows, in each language, and each it
 // ---- what the wearer says -----------------------------------------------------------------
 test('a few words about the last answer are understood', () => {
   for (const [what, said] of Object.entries({
-    shorter: ['Shorter.', 'Make it shorter, please.', 'Can you say that in one sentence?', 'Too long.', '短一点。', '说短一点', '一句话说'],
+    shorter: ['Shorter.', 'Short.', 'Make it shorter, please.', 'Can you say that in one sentence?', 'Too long.', '短一点。', '说短一点', '一句话说'],
     simply: ['Explain that simply.', 'Simpler.', 'Explain it in simple words', "Explain that like I'm five.", '简单一点说', '说简单点', '能简单一点说吗？', '简单一点说，好吗？', 'Explain that like I’m five.'],
-    mandarin: ['In Mandarin.', 'Say that in Chinese.', 'Translate it into Mandarin', '用中文说。'],
+    mandarin: ['In Mandarin.', "Say that's in Mandarin.", 'Say that in Chinese.', 'Translate it into Mandarin', '用中文说。'],
     english: ['In English, please.', 'Say it again in English.', '用英文再说一遍', '翻译成英文'],
     more: ['Tell me more.', 'More.', 'Go on.', 'Continue', '继续', '再多说一点', '说详细一点'],
     new: ['New conversation.', 'Start over.', '新的对话', '重新开始'],
@@ -88,6 +88,8 @@ test('"No, I said Australia" puts the misheard question right', () => {
     ['No, I said Bordeaux.', 'Tell me about board oh wine.', 'Tell me about Bordeaux wine.'],
     ['I said Priya.', "When is Freya's birthday?", "When is Priya's birthday?"],
     ['No, I said banana.', AUSTRIA, 'What is the capital of Austria (I said: banana)'],
+    ['No, Australia.', AUSTRIA, 'What is the capital of Australia?'],
+    ['No, 30.', 'Set a timer for 13 minutes.', 'Set a timer for 30 minutes.'],
     ['No, I said 30.', 'Set a timer for 13 minutes.', 'Set a timer for 30 minutes.'],
     ['No, I said 30 minutes.', 'Set a timer for 13 minutes.', 'Set a timer for 30 minutes.'],
     ['No, I said thirty minutes.', 'Set a timer for 13 minutes.', 'Set a timer for thirty minutes.'],
@@ -105,7 +107,7 @@ test('"No, I said Australia" puts the misheard question right', () => {
   ]) assert.equal(correction(said, last), meant, said);
 });
 test('sentences that are not a correction are left alone', () => {
-  for (const s of ['No, thank you.', 'No.', 'I said yes to the job offer. Is that wise?', 'I said hello to my boss.', 'What did I say?', 'Not now, later.', 'I meant to ask about dinner recipes for tonight with my family.', '我说的是不是对的？', '不是吧，真的吗？'])
+  for (const s of ['No, thank you.', 'No, thanks.', 'No, never mind.', 'No, why?', 'No, the capital.', 'No, banana.', 'No.', 'I said yes to the job offer. Is that wise?', 'I said hello to my boss.', 'What did I say?', 'Not now, later.', 'I meant to ask about dinner recipes for tonight with my family.', '我说的是不是对的？', '不是吧，真的吗？'])
     assert.equal(correction(s, AUSTRIA), null, s);
   for (const [s, last] of [['Not May, what about June?', 'Is it cold in Oslo in May?'], ['Not Oslo, how about Bergen?', 'Is it cold in Oslo in May?'], ['Not the moon, tell me about the sun.', 'How far away is the moon?'], ['I said a lot.', 'Is a lute old?']]) assert.equal(correction(s, last), null, s);
   assert.equal(correction('No, I said Australia.', ''), null, 'there is nothing to put right');
@@ -251,3 +253,23 @@ test('a stopped answer: the model stops, and what was read stays in the conversa
 });
 
 test('none of the words are in the log', () => { assert.doesNotMatch(log, /moon|Australia|Austria|rock/); assert.match(log, /menu -> shorter/); });
+
+test('"more" leaves out what was said already, also on its way, and goes on where a stopped answer broke off', async () => {
+  await fresh(); lm.reply = 'The moon is a big rock. It goes around the Earth.'; const { turn } = await ask('what is the moon');
+  lm.stream = [['The moon is a ', 350], ['big rock. It', 350], [' has craters', 350], [' and 27.3 dusty days.', 0]];
+  const all = await events('ask-again?stream=live', { how: 'more', turn });
+  assert.equal(all.find((e) => e.answer).answer, 'It has craters', 'nothing of the first answer is shown again');
+  assert.equal(all.at(-1).reply, 'It has craters and 27.3 dusty days.');
+  assert.equal(onlyNew('It takes 27.3 days.', 'It takes 27.5 days.'), 'It takes 27.5 days.', 'a number is not a sentence of its own');
+  assert.match(askAgain('more', { question: 'q', answer: 'It is a rock th...' }).want, /broken off/);
+  assert.match(askAgain('more', { question: 'q', answer: '月亮是一块...' }).want, /中断/);
+});
+
+test('with nothing said yet, "shorter" and "that is not what I said" are answered without the model', async () => {
+  await fresh();
+  for (const text of ['Shorter.', 'Tell me more.']) assert.match((await ask(text)).reply, /no answer yet/);
+  assert.match((await ask("That's not what I said.")).reply, /say it again/);
+  assert.equal(lm.requests.length, 0);
+});
+
+test('an answer that was stopped is not noted as a fault', () => { assert.match(log, /stopped before the answer was finished/); assert.doesNotMatch(log, /code 500\).*cancelled/); });

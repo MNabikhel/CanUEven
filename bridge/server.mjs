@@ -45,7 +45,7 @@ import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
 import { featureFor, featureRoute } from './features/index.mjs';
-import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, spokenAgain, correction, straight, opening } from './answers.mjs';
+import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -257,7 +257,8 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
     let sofar = '';
     try {
       await loadScripts();
-      const progress = (p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress?.({ ...p, answer: sofar }); };
+      const said = (words, partial) => { const s = scriptNow(straight(words), chinese); return more ? onlyNew(old.content, s, partial) : s; };
+      const progress = (p) => { sofar = p.answer && !opening(p.answer) ? said(p.answer, true) : ''; onProgress?.({ ...p, answer: sofar }); };
       const send = (extra = '') => provider.ask({
         system: more ? system : rules,
         history: [...(more ? forModel(talk.slice(0, at + 1)) : []), { role: 'user', content: want + extra }],
@@ -271,7 +272,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
         text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
       }
       if (!text) throw new Error('The model wrote no answer this time. Try again.');
-      const reply = scriptNow(straight(text), chinese) + (text && message?.stopped === 'length' ? '...' : '');
+      const words = said(text, false), reply = words + (words && message?.stopped === 'length' ? '...' : '');
       if (nothingNew(how, old.content, reply) || !rightLanguage(how, reply)) return { nothing: true, reply: scriptNow(nothingText(how, question), chinese), model, question };
       // company information stays marked as that, however often it is put in other words
       const looked = Boolean(tools?.used?.length) || Boolean(old.workIq);
@@ -1137,7 +1138,7 @@ async function api(req, res, route, query) {
     if (route === 'ask-audio') {
       const { speech, seconds, peak } = hasSpeech(body);
       how = `audio ${seconds.toFixed(1)}s, level ${peak.toFixed(3)}`;
-      const heardNothing = (why) => { log(`${how}: ${why}`); return finish({ heard: '', reply: "I didn't hear anything." }); };
+      const heardNothing = (why) => { log(`${how}: ${why}`); return finish({ heard: '', reply: "I didn't hear anything.", ...(page ? { silent: true } : {}) }); };
       if (!speech) return heardNothing('no speech');
       text = cleanTranscript(await transcribe(body).catch(fromQuestion));
       if (!text) return heardNothing('no words recognised');
@@ -1152,11 +1153,16 @@ async function api(req, res, route, query) {
         log(`${route === 'ask-text' ? 'typed' : how} -> new conversation`);
         return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
       }
-      if (said === 'wrong' && last) {
-        await dropTurn(last.turn); lastAsked = null;
+      if (said === 'wrong') {
+        if (last) await dropTurn(last.turn);
+        lastAsked = null;
         const reply = await inChosenScript(isChinese(text) ? '好的，请再说一遍。' : 'Sorry. Please say it again.', cfg.chinese);
         log(`${route === 'ask-text' ? 'typed' : how} -> misheard`);
         return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
+      }
+      if (said && !(Date.now() - lastUsed <= cfg.forgetAfterMs && history.length)) {   // "shorter", with no answer to shorten
+        log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: no answer yet`);
+        return finish({ heard: text, reply: await inChosenScript(isChinese(text) ? '还没有回答。' : 'There is no answer yet.', cfg.chinese), ...(page ? { forget: true, lang: about(text).lang } : {}) });
       }
       if (said && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
@@ -1242,7 +1248,8 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     // Why a question failed can repeat the question, or what Work IQ found: the asker gets the
     // reason, the window only says that it happened (the details need LOG_TEXT=1, Work IQ off).
-    if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, `| ${e.message}`);
+    if (res.destroyed) log('a question was stopped before the answer was finished');
+    else if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, `| ${e.message}`);
     else log(`error: ${e.message}`);
     if (!res.headersSent) json(res, e.status || 500, { error: e.message });
     else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message }) + '\n');   // a live reply that failed part-way

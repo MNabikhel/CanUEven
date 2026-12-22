@@ -32,11 +32,17 @@ const MORE = {
   zh: '请再多讲一些，最多三句短句，只讲你有把握、还没有说过的内容。不用列表。（请用中文回答）',
 };
 
+// An answer that ends in "..." was stopped, or ran out of room.
+const GO_ON = {
+  en: 'Your last answer was broken off. Go on exactly where it stopped, in at most 3 short sentences, without starting again or repeating anything. Plain text, no lists.',
+  zh: '你上一个回答中断了。请从中断的地方接着说，最多三句短句，不要重新开始，也不要重复。不用列表。（请用中文回答）',
+};
+
 /** What to ask the model to change an answer: { system, want }, or for "more" { want }, which
  *  goes at the end of the conversation. */
 export function askAgain(how, { question, answer }) {
   const chinese = isChinese(answer);
-  if (how === 'more') return { want: chinese ? MORE.zh : MORE.en };
+  if (how === 'more') return { want: (answer.endsWith('...') ? GO_ON : MORE)[chinese ? 'zh' : 'en'] };
   const words = REWRITE[how === 'mandarin' || (chinese && how !== 'english') ? 'zh' : 'en'];
   const translating = how === 'mandarin' || how === 'english';
   const latin = /^[\u0000-\u024f\u2000-\u206f\u20a0-\u20cf]*$/.test(answer);
@@ -49,6 +55,18 @@ const ENGLISH = /\b(?:the|is|are|was|were|of|and|to|in|it|you|a|an|yes|no|for|wi
 export const rightLanguage = (how, reply) => (how === 'mandarin' ? isChinese(reply) : how === 'english' ? !/[\u3400-\u9fff]/.test(reply) || !isChinese(reply) : true);
 
 const bare = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** "More" without the sentences at its start that say again what the answer said. partial: it is
+ *  still being written, so an unfinished sentence that may be one of those is held back. */
+export function onlyNew(before, after, partial = false) {
+  const was = bare(before);
+  let rest = String(after ?? '').trim();
+  for (;;) {
+    const sentence = rest.match(/^[\s\S]*?(?:[.!?]["”’)]*\s+|[。！？]["”』」]*\s*|\n+)/)?.[0] ?? '', words = bare(sentence);
+    if (words.length < (isChinese(sentence) ? 5 : 12) || !was.includes(words)) break;
+    rest = rest.slice(sentence.length);
+  }
+  return partial && was.includes(bare(rest)) ? '' : rest;
+}
 /** True when a reply adds nothing: "more" that says the same again, "shorter" that is not. */
 export function nothingNew(how, before, after) {
   const was = bare(before), now = bare(after);
@@ -70,9 +88,9 @@ export const nothingText = (how, question) => NOTHING[isChinese(question) ? 'zh'
 // sentences that begin this way ("say that in English" but not "how do I say that in English").
 const POLITE = /^(?:(?:please|ok|okay|hey|can you|could you|would you)[\s,]+)+/i;
 const tidy = (s) => String(s ?? '').replace(/’/g, "'").trim().replace(/[\s.!?,。！？，、]+$/u, '').replace(/\s+/g, ' ');
-const IT = '(?:it|that|this|the answer|that answer|your answer)';
+const IT = "(?:it|that's|that|this|the answer|that answer|your answer)";
 const SAID = [
-  ['shorter', new RegExp(`^(?:(?:(?:make|say|keep) ${IT} )?(?:a (?:bit|little) |much )?(?:shorter|more briefly|briefer)|(?:say|put) ${IT} in (?:one sentence|a few words|fewer words)|shorten ${IT}|too long|(?:the )?short version)$`, 'i')],
+  ['shorter', new RegExp(`^(?:(?:(?:make|say|keep) ${IT} )?(?:a (?:bit|little) |much )?(?:shorter|short|more briefly|briefer)|(?:say|put) ${IT} in (?:one sentence|a few words|fewer words)|shorten ${IT}|too long|(?:the )?short version)$`, 'i')],
   ['simply', new RegExp(`^(?:(?:explain|say|put) (?:${IT} )?(?:(?:more |a bit more )?simply|(?:in )?(?:a )?simpler(?: words| terms| way)?|in (?:simple|plain|easy) (?:words|terms|english|language))|(?:make ${IT} )?simpler|simplify(?: ${IT})?|explain ${IT} (?:to me )?like i(?:'?m| am) (?:five|5|ten|10|a child))$`, 'i')],
   ['mandarin', new RegExp(`^(?:(?:say|repeat|translate|give me|show me|put)?(?: ?${IT})?(?: again)? ?(?:in|into|to) (?:mandarin|chinese)(?: chinese)?)$`, 'i')],
   ['english', new RegExp(`^(?:(?:say|repeat|translate|give me|show me|put)?(?: ?${IT})?(?: again)? ?(?:in|into|to) english)$`, 'i')],
@@ -178,6 +196,8 @@ function putRight(question, meant, enough) {
   return [...words.slice(0, best.i), meant.replace(/(?:'s)?$/, '') + end, ...words.slice(best.i + best.n)].join(' ');
 }
 
+const CHAT = /^(?:an?|the|so|yes|no|not|it|that|this|to|i|we|you|hi|hello|nothing|never|too|sorry|thanks?|please|ok|okay|stop|wait)\b/i;
+
 /** The question the wearer meant, when a sentence puts the last one right; else null.
  *  "No, I said Australia" after "What is the capital of Austria?" -> "What is the capital of Australia?" */
 export function correction(text, last) {
@@ -194,7 +214,11 @@ export function correction(text, last) {
   const not = s.match(/^(?:no[\s,.]+)?(?:i (?:said|meant) )?not (.{1,60}?)(?:[,.;]\s*|\s+but\s+)(?:i (?:said|meant) )?(.{1,60})$/i);
   if (not) { const right = swap(not[1], not[2]); if (right) return right; }
   const said = s.match(/^(no[\s,.]+(?:no[\s,.]+)?)?(?:sorry[\s,.]+)?(?:that'?s not what i said[\s,.]+)?i (?:said|meant|was saying|was asking(?: about)?|asked(?: about)?)[\s,:]+(.+)$/i);
-  if (!said) return null;
+  if (!said) {                                                            // just "No, Australia": only for what sounds a lot like it
+    const [, word] = s.match(/^(?:no[\s,.]+)+(.{1,40})$/i) ?? [];
+    if (!word || word.split(' ').length > 3 || ASKS.test(word) || CHAT.test(word)) return null;
+    return rightNumber(was, word) ?? putRight(was, word, 0.6);
+  }
   const but = said[2].match(/^(.{1,60}?)[,.;]?\s+not\s+(.{1,60})$/i);
   if (but) { const right = swap(but[2], but[1]); if (right) return right; }
   const meant = said[2].replace(/^["“]|["”]$/g, '').replace(/^(?:about|the word) /i, '');
@@ -203,7 +227,7 @@ export function correction(text, last) {
   // "I said yes to the job, is that wise?" is a question of its own.
   if (count >= 4 && ASKS.test(meant) && (sure || alike(meant, was) >= SOUNDS_LIKE)) return meant.charAt(0).toUpperCase() + meant.slice(1) + (/\?$/.test(was) ? '?' : '');
   // without "no" in front, everyday talk ("I said a lot", "I said yes") is not a correction
-  if (!sure && (count > 3 || /^(?:an?|so|yes|no|it|that|this|to|hi|hello|nothing|too|sorry|thanks?|please|the same)\b/i.test(meant))) return null;
+  if (!sure && (count > 3 || CHAT.test(meant))) return null;
   if (count > 6) return sure && alike(meant, was) >= SOUNDS_LIKE ? meant : null;
   const right = rightNumber(was, meant) ?? putRight(was, meant, sure ? SOUNDS_LIKE : 0.6);
   if (right) return right;

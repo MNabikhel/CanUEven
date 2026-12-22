@@ -68,5 +68,38 @@ rely on most.
 - "Great question!" and "Okay, here is the explanation:" are left out in front of an answer.
 - Help asks "help". What it answers is the lane "touch".
 
+- "Shorter" and the other changes, chosen while the answer is still being written, wait until it is
+  there; the bottom line says which one is coming. A tap calls both off.
+- "More" leaves out sentences the answer had already, and goes on where a stopped answer broke off.
+
 For other lanes: `pages(text)` in `glasses/pages.js` cuts a long text into pages. `show(text)` in `app.html` shows a message, `ctx.keepInTalk(q, a)` makes a feature's
 answer one that "Shorter" works on, and an answer with `forget: true` makes the page drop the last card.
+
+## What was tried, and what was not
+
+- **Checks:** `test/answers.test.mjs`, and new ones in `app.test.mjs` and `workiq.test.mjs`, with stand-ins for
+  the model, the Even app and Work IQ.
+- **Even's simulator 0.9.5, real Whisper (base) and a real small model (Qwen 2.5 1.5B on a processor
+  only), questions spoken by a computer voice:** a question appearing before its answer, stopping while
+  thinking and while writing, more, every item of the menu, "No, I meant Australia", "tell me more" and others
+  said aloud, silence, a timer and then a question. With a stand-in model that writes a lot: an answer of five
+  pages, turning pages while it is still being written, and the thinking shown.
+- **Chromium:** the page on the phone and "Try it".
+- **Two reviewers who did not write it** (one hunting faults, one wearing the simulator) found about 25 things.
+  Fixed, most with a check that failed before the fix, except those below.
+- **Waiting** on that slow computer: the question shows about 2 s after the tap, the first words of the answer about
+  half a second later.
+
+Known, and left as it is:
+
+- The computer voice is often misheard. "No, I said Australia" became "No, I'm not really a..." in all five
+  tries in the simulator; "No, I meant Australia" worked in one try and was misheard in another. What is misheard that badly is
+  answered as a question. The menu's "That's not what I said" always works. Nobody has tried it with a real voice.
+- A running timer is not shown while an answer is on the display. Its alarm still comes.
+- A last page can hold only a few words.
+- Small models repeat themselves, get facts wrong, and write "238, 000".
+- Error messages are in English only.
+- Help gives whatever the model says, until the lane "touch" answers it.
+
+Not tried: real glasses, a real voice, spoken Mandarin with the usual settings, a cloud service, Work IQ in the
+simulator or for real, a lost connection outside the checks, LM Studio itself, Windows and Mac.

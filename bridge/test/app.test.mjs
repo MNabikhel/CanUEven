@@ -1645,3 +1645,29 @@ test('glasses: a late tap after an answer that came in one piece does not start 
   const r = await runPage({ asks: [FIRST_ASK], steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); page.tap(); await page.wait(150);`) });
   assert.deepEqual(mic(r), [true, false]);
 });
+
+// ---- found by wearing it --------------------------------------------------------------------
+test('glasses: "Shorter" chosen while the answer is on its way waits for it, and a tap calls both off', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [{ answer: 'The moon is' }, 400], [done('The moon is a big rock.'), 400]], [[{ ...Q1, again: 'shorter' }, 100], [done('A rock.', { again: 'shorter' }), 100]], [[Q2, 0], [done('never'), 5000]]],
+    steps: steps(`${speak} await page.until('the question', () => page.screen().top === 'what is the moon'); page.menu(1);
+      await page.until('it says what comes next', () => page.screen().main === 'The moon is' && page.screen().bottom.includes('Shorter'));
+      await page.until('shorter', () => page.screen().main === 'A rock.'); await page.until('free', idle); await page.wait(450);
+      ${speak} await page.until('the second', () => page.screen().top === 'what is a baboon'); page.menu(1); await page.wait(50); page.tap(); await page.until('stopped', () => page.screen().main.startsWith('Stopped')); await page.wait(200);`) });
+  assert.deepEqual(askedAs(r), ['ask-audio', 'ask-again', 'ask-audio']);
+});
+
+test('glasses: when "more" has nothing to add, the page being read stays', async () => {
+  await runPage({ asks: [[[Q1, 0], [done(LONG), 0]], [[{ ...Q1, again: 'more' }, 0], [{ answer: 'Something' }, 100], [done('That is all.', { again: 'more', nothing: true }), 1500]]],
+    steps: steps(`${speak} await page.until('page 1', () => page.screen().bottom.startsWith('1/')); await page.until('free', idle); const first = page.screen().main;
+      let n = 1; while (!page.screen().bottom.includes('more')) { page.swipeDown(); n++; await page.until('next', () => page.screen().bottom.startsWith(n + '/')); }
+      await page.wait(650); page.swipeDown(); await page.until('more', () => page.screen().main === 'Something');
+      while (n >= 1) { page.swipeUp(); n--; await page.wait(30); } await page.until('page 1 again', () => page.screen().main === first);
+      await page.until('the end', () => document.getElementById('st').textContent === 'That is all.'); await page.wait(100);
+      if (page.screen().main !== first || !page.screen().bottom.startsWith('1/')) throw new Error('the page moved: ' + page.screen().bottom);`) });
+});
+
+test('glasses: in a Chinese conversation, silence is answered in Chinese', async () => {
+  const r = await runPage({ asks: [[[{ ...Q1, heard: '月亮是什么', lang: 'zh' }, 0], [done('一块石头。', { heard: '月亮是什么', lang: 'zh' }), 0]], [[{ done: true, heard: '', silent: true, reply: "I didn't hear anything." }, 0]]],
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().main === '一块石头。'); await page.until('free', idle); await page.wait(450); ${speak} await page.until('nothing heard', () => page.screen().main === '没有听到声音。\\n点一下再试一次。');`) });
+  assert.equal(askedAs(r).length, 2);
+});

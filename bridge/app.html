@@ -42,7 +42,7 @@
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
 import { makeTools } from './glasses/index.js';
-import { linesOf, ROOM_LINES, isChinese, wordsFor, menuFor, menuDoes, splitMark, newCard, cardPages, cardText, cardScreen, oneLine } from './glasses/card.js';
+import { linesOf, ROOM_LINES, isChinese, wordsFor, menuFor, menuDoes, menuLabel, splitMark, newCard, cardPages, cardText, cardScreen, oneLine } from './glasses/card.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -364,6 +364,7 @@ async function ask(route, init, { question = '', again = '' } = {}) {
         if (!card.fresh && card.parts.length) card.at = cardPages(card).length;
         card.thinking = ''; card.note = ''; card.fresh = ev.answer;
       } else return;
+      if (next && card !== before) card.note = menuLabel(card.lang, next);
       cardChanged();
     });
   } catch (e) { problem = e; }
@@ -388,7 +389,7 @@ async function ask(route, init, { question = '', again = '' } = {}) {
   if (r.gone && before) { card = { ...before, turn: '' }; return r; }
   if (r.tool || r.forget || !(r.heard || question) || (r.nothing && !before)) { if (card !== null) card = before; return r; }
   if (r.nothing) {                                                         // nothing to add, or no shorter way to say it
-    card = { ...before, writing: false, fresh: '', note: r.reply, ended: how === 'more' };
+    card = { ...before, at: Math.min(card.at, cardPages(before).length - 1), writing: false, fresh: '', note: r.reply, ended: how === 'more' };
     answered(true);
     return { ...r, shown: true };
   }
@@ -410,16 +411,18 @@ async function turn(route, init, { question = '', again = '', retry = '' } = {})
   const typedIt = Boolean(question);
   try {
     const r = await ask(route, init, { question, again });
-    if (!closed && openTool(r)) { /* a tool opened: it has drawn itself */ }
-    else if (!closed && (r.card || r.shown)) {
+    if (closed || !(r.card || r.shown)) next = '';
+    if (closed || openTool(r)) { /* closed, or a tool opened: it has drawn itself */ }
+    else if (r.card || r.shown) {
       await showCard({ same: false });
       say(r.shown || typedIt || again ? r.reply : `Q: ${r.heard}\n\n${r.reply}`);
-    } else if (!closed) {
-      const text = r.forget ? `${r.reply}\n${wordsFor(r.lang ?? menuLang).talk}` : `${r.reply}${r.heard || typedIt ? '' : retry}`;
+    } else {
+      const text = r.silent && menuLang !== 'en' ? wordsFor(menuLang).silent : r.forget ? `${r.reply}\n${wordsFor(r.lang ?? menuLang).talk}` : `${r.reply}${r.heard || typedIt ? '' : retry}`;
       await show(text, { rest: true }); say(text);
     }
     if (r.nothing) st(r.reply, 'answered'); else st('Answered.', 'answered');
   } catch (e) {
+    next = '';
     const stopped = e.message === STOPPED;
     if (!closed && !e.shown) {
       if (card && again) { if (stopped) await showCard(); else await show(e.message, { bottom: wordsFor(card.lang).problem }); }
@@ -430,7 +433,9 @@ async function turn(route, init, { question = '', again = '', retry = '' } = {})
   }
 }
 /** Stops the answer that is on its way. The computer stops the model. */
-function stopAsking() { if (busy) asking?.abort(); }
+function stopAsking() { next = ''; if (busy) asking?.abort(); }
+// "Shorter" and the like, chosen while the answer is still on its way: done as soon as it is there.
+let next = '';
 
 const MAX_LISTEN_MS = 30000;               // the microphone never stays on longer than this
 const MAX_AUDIO_BYTES = 32000 * 30;        // 16 kHz, 16-bit, mono
@@ -456,6 +461,7 @@ const askState = () => { $('s').disabled = busy || micWanted(); };
 const working = (on) => {
   busy = on; asking = on ? new AbortController() : null;
   lensBusy(on); askState(); talkButton(listening); answerButtons();
+  if (!on && next) { const does = next; next = ''; setTimeout(() => change(does)); }
   if (state === 'browser' || state === 'refused') $('talk-row').hidden = !on;   // no microphone here, but there is an answer to stop
 };
 // The Talk button says whether the microphone is on, also to a screen reader.
@@ -615,6 +621,11 @@ function swipe(by) {
 async function menu(does) {
   if (!does || closed) return;
   touched = true;
+  if (busy && !['wrong', 'new', 'help'].includes(does)) {
+    next = does;
+    if (cardShown && card?.writing) { card.note = menuLabel(card.lang, does); cardChanged(); }
+    return;
+  }
   if (busy) {                                                              // the answer makes way for what was chosen
     stopAsking();
     for (let i = 0; i < 100 && busy; i++) await sleep(30);
