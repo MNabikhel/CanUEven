@@ -1651,6 +1651,7 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}), ...(ctx.kept() ? about(text) : {}) });
     }
     if (spokenAgain(text) === 'new') {                                    // the ways to say it that touch.mjs does not know
+      noteSaid(null);
       forgetAll('new');
       const reply = await inChosenScript(isChinese(text) ? '新的对话。' : 'New conversation.', cfg.chinese);
       log(`${route === 'ask-text' ? 'typed' : how} -> new conversation`);

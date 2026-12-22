@@ -17,6 +17,13 @@ const EN_WHEN = [
   [/\b(?:this|the) (morning|afternoon|evening)\b|\btonight\b/i, (m, now) => span(now, 0, ...PART[m[1]?.toLowerCase() ?? 'night'])],
   [/\byesterday(?: (morning|afternoon|evening|night))?\b/i, (m, now) => span(now, 1, ...(m[1] ? PART[m[1].toLowerCase()] : [0, 24]))],
   [/\blast night\b/i, (m, now) => span(now, 1, 18, 29)],
+  [/\b(one|two|three|four|five|six|seven|\d+) days? ago\b/i, (m, now) => span(now, Number(m[1]) || ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].indexOf(m[1].toLowerCase()) + 1)],
+  [/\b(?:last|at the|over the) weekend\b/i, (m, now) => ({ from: weekStart(now) - 2 * DAY, to: weekStart(now) })],
+  [/\bin (january|february|march|april|may|june|july|august|september|october|november|december)\b/i, (m, now) => {
+    const month = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'].indexOf(m[1].toLowerCase()), d = new Date(now);
+    const year = month > d.getMonth() ? d.getFullYear() - 1 : d.getFullYear();
+    return { from: new Date(year, month, 1).getTime(), to: new Date(year, month + 1, 1).getTime() };
+  }],
   [/\bthe day before yesterday\b/i, (m, now) => span(now, 2)],
   [/\b(?:earlier )?today\b|\bearlier\b/i, (m, now) => span(now, 0)],
   [/\blast week\b/i, (m, now) => ({ from: weekStart(now) - 7 * DAY, to: weekStart(now) })],
@@ -31,6 +38,7 @@ const EN_WHEN = [
   }],
 ];
 const ZH_WHEN = [
+  [/大前天/u, (m, now) => span(now, 3)],
   [/前天/u, (m, now) => span(now, 2)],
   [/昨天?晚上?|昨晚/u, (m, now) => span(now, 1, 17, 29)],
   [/昨天(早上|早晨|上午|中午|下午)?/u, (m, now) => span(now, 1, ...(m[1] ? PART[m[1]] : [0, 24]))],
@@ -132,11 +140,14 @@ const OF_ME = /\b(?:i|my|mine|me|we|our|i'm|i've|i'll|i'd)\b|我|咱/iu;
 /** Something the person said about themselves or their world, not something they asked. */
 export const isStatement = (said) => !QUESTION.test(said);
 
+const PEOPLE = /\b(?:wife|husband|partner|mum|mom|mother|dad|father|son|daughter|sister|brother|boss|friend|grandma|grandpa)\b|妈|媽|爸|老婆|老公|儿子|兒子|女儿|女兒|姐|妹|哥|弟|朋友|老板|老闆/giu;
 // names in a question: capitalised words that do not start it
 const names = (text) => [...String(text).matchAll(/(?<=[\p{L}\p{N},] )\p{Lu}\p{Ll}{2,}/gu)].map((m) => m[0]);
 /** Up to `most` things the person said that plainly help with this question; [] for most questions. */
 export function helpful(lines, question, { most = 3, skip = null } = {}) {
-  if (!OF_ME.test(question)) return [];
+  if (!OF_ME.test(question) || isStatement(question)) return [];            // only a question is helped
+  // about somebody else's ring size, my shoes say nothing
+  const who = [...question.matchAll(PEOPLE)].map((m) => m[0].toLowerCase());
   const zh = isChinese(question), wanted = queryWords(question);
   if (!wanted.length) return [];
   const low = simple(question.toLowerCase());
@@ -145,7 +156,7 @@ export function helpful(lines, question, { most = 3, skip = null } = {}) {
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];
     // only what is surely the person's own matter: a wrong memory in an answer is worse than none
-    if (line === skip || line.said === question || !isStatement(line.said) || !(OF_ME.test(line.said) || names(question).some((n) => line.said.includes(n)))) continue;
+    if ((who.length && !who.some((w) => line.said.toLowerCase().includes(w))) || line === skip || line.said === question || !isStatement(line.said) || !(OF_ME.test(line.said) || names(question).some((n) => line.said.includes(n)))) continue;
     const p = prep(line);
     const onSubject = subjects.some((t) => (zh ? t.zhLine.some((w) => p.zh.includes(w)) : [...p.mine].some((w) => t.line.has(w))));
     let score = onSubject ? 2 : 0;

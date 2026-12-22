@@ -145,6 +145,47 @@ test('an app the builder writes may name the memory', () => {
   assert.equal(found.some((p) => /not there/.test(p)), false, found.join(' '));
 });
 
+test('as a wearer says it: the usual ways to ask, to forget and to stop', () => {
+  for (const [said, what] of [
+    ['Delete my memories', 'forgetAll'], ['Delete all my memories', 'forgetAll'], ['把记忆删掉', 'forgetAll'], ['Forget about the kitchen', 'forget'], ['Delete everything about Priya', 'forget'], ['Forget Priya', 'forget'], ['忘掉厨房', 'forget'], ['忘掉关于厨房的内容', 'forget'],
+    ['Forget the last thing I said', 'forgetLast'], ['忘掉刚才那句', 'forgetLast'], ['帮我忘掉刚才那句话', 'forgetLast'], ['忘了刚才说的话', 'forgetLast'],
+    ['Turn off memory', 'stop'], ["Don't remember anything I say", 'stop'], ['Stop recording', 'stop'], ['别再记了', 'stop'], ['不要再记了', 'stop'], ['停止记住', 'stop'], ['关闭记忆', 'stop'],
+    ['Do you remember what I said about the kitchen?', 'recall'], ['Remind me what I said about the kitchen', 'recall'], ['Tell me what I said about the kitchen', 'recall'], ['What was it I said about the kitchen?', 'recall'], ['What did I say to you yesterday', 'recall'], ['What did we talk about yesterday?', 'recall'],
+    ['Which restaurant did I mention?', 'recall'], ['What was that restaurant called?', 'recall'], ['Where did I say I put the keys?', 'recall'], ['What time did I say the dentist was?', 'recall'], ['Have I mentioned the dentist?', 'recall'], ['What was the last thing I said?', 'recall'],
+    ['who is priya', 'who'], ['Do you know who Priya is?', 'who'], ['What did I say two days ago?', 'recall'], ['What did I say last weekend?', 'recall'], ['What did I say in November?', 'recall'],
+    ['大前天我说了什么', 'recall'], ['小李是谁啊', 'who'], ['你还记得我说过什么吗', 'recall'], ['我上週關於廚房講過什麼', 'recall'],
+  ]) assert.equal(memoryRequest(said)?.do, what, said);
+  for (const said of ['Forget about it', 'Forget about the timer', 'Who is the president of France?', '忘掉这个吧算了不说了']) assert.equal(memoryRequest(said), null, said);
+  for (const said of ['My passport expires in March 2027', 'My flight code is BA 2490', 'I got a gift card worth 2000 yen', 'The dress code is smart, party is at 1900']) assert.equal(isSecret(said), false, said);
+});
+
+test('forgetting takes what was just said or shown, never an older line by guess; a late tap says so', async (t) => {
+  const w = await watched(t, { before: (dir) => { const f = path.join(dir, 'kept'); store.setSettings(f, { on: true }); for (const said of ['The kitchen tap drips', 'We want green kitchen tiles', 'I love Taylor Swift', 'Priya is my manager']) store.add(f, { said }); } });
+  const there = (part) => memoryText(w.dir).includes(part);
+  await w.ask('I hid the spare key in the shed');
+  await w.ask('Remember that the bins go out on Thursday');
+  assert.match((await w.ask('Forget that')).reply, /nothing from just now/i, 'the sentence before left no line');
+  assert.ok(there('spare key'));
+  await w.ask('How tall is Mount Fuji?');
+  assert.match((await w.ask('Forget that')).reply, /Fuji/);
+  assert.match((await w.ask('Forget that')).reply, /nothing from just now/i, 'once');
+  assert.ok(there('spare key') && !there('Fuji'));
+  // two lines shown: "forget that" asks
+  await w.ask('What did I say about the kitchen?');
+  const offer = await w.ask('Forget that');
+  assert.equal(offer.tool.do, 'forget');
+  assert.ok(there('tap drips'));
+  await w.ask('New conversation');
+  assert.equal((await w.post('do/kept-forget', { id: offer.tool.items[0].id }, { headers: json })).json.ok, true);
+  assert.equal(there('tap drips') || there('green kitchen'), false);
+  assert.equal((await w.post('do/kept-forget', { id: 'mem:000000000000' }, { headers: json })).json.ok, false, 'nothing deleted is not "forgotten"');
+  // liking somebody does not say who they are
+  assert.equal((await w.ask('Who is Taylor Swift?')).reply.startsWith('Four.'), true);
+  assert.match((await w.ask('Who is Priya?')).reply, /Priya is my manager/);
+  await w.ask('Stop remembering');
+  assert.match((await w.ask('What did I say about the shed?')).reply, /not remembering/);
+});
+
 test('what asks the memory, and what stays an ordinary question', () => {
   for (const [said, what, about] of [
     ['What did I say about the kitchen last week?', 'recall', 'the kitchen'], ['What was that restaurant I mentioned?', 'recall', 'restaurant'], ['What did I ask you this morning?', 'recall', ''], ['Who is Priya?', 'who'],

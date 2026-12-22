@@ -1,6 +1,7 @@
 // What goes into the memory, and who may get it. One place, so that the rules hold for every way in.
 import { settings, all, add, remove } from './store.mjs';
 import { notToKeep } from './sentences.mjs';
+import { turnDone } from './shown.mjs';
 import { isSecret } from './secrets.mjs';
 import { mayUse, cloudMemory } from '../assistant/allowed.mjs';
 
@@ -57,10 +58,12 @@ export function fromFeature(feature, said, reply, tool) {
   return OWN_ANSWERS.has(feature) ? { said, answer: reply } : { said };
 }
 
+// said, but nothing anybody would ask for again
+const NOISE = /^\s*(?:(?:oh |um+ |uh+ )?(?:never ?mind|scratch that|forget it|no|nope|yes|yeah|okay|ok|thanks|thank you|stop|cancel)|好的?|算了|不用了?|没事|沒事|谢谢|謝謝|嗯+)[\s.!?,。！？，]*$/i;
 let latest = null;                         // { turn, id, at }: so that a misheard sentence does not stay
 export function rememberTurn(folder, cfg, turn, what, more) {
-  if (!what || notToKeep(what.said)) return null;
-  const line = remember(folder, cfg, what, more);
+  const line = what && !notToKeep(what.said) && !NOISE.test(what.said) ? remember(folder, cfg, what, more) : null;
+  turnDone(line?.id ?? null);
   if (line) latest = { turn, id: line.id, at: line.at };
   return line;
 }

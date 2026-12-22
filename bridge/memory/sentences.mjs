@@ -11,40 +11,58 @@ const WHICH = '(?:that|the|those)';
 
 function en(text, now) {
   const whole = text.replace(/[’‘]/g, "'").replace(/[.!?\s]+$/u, '').replace(/,?\s*(?:please|thanks|thank you)$/i, '').replace(POLITE, '').trim();
-  if (/^(?:don't|do not) (?:remember|save|keep|record) (?:this|that|it|what i (?:just )?said)$/i.test(whole)
+  if (/^(?:forget|delete|erase) (?:the )?last (?:thing|one|sentence)(?: (?:i said|i told you))?$/i.test(whole)
+    || /^(?:don't|do not) (?:remember|save|keep|record) (?:this|that|it|what i (?:just )?said)$/i.test(whole)
     || /^(?:forget|delete|erase) (?:that|this|what i (?:just )?said)$/i.test(whole)) return { do: 'forgetLast', plain: /^(?:forget|delete|erase) (?:that|this)$/i.test(whole) };
-  if (/^(?:forget|delete|erase|clear|wipe)(?: all(?: of)?)? (?:my |your |the )(?:whole |entire )?memory(?: of me)?$|^(?:forget|delete|erase) (?:everything|all(?: that)?) (?:you remember|i(?:'ve| have)? (?:ever )?(?:said|told you))(?: to you)?$/i.test(whole)) return { do: 'forgetAll' };
-  if (/^(?:stop|quit) remembering(?: what i say| things| me| this)?$|^(?:don't|do not) remember what i say(?: any ?more)?$/i.test(whole)) return { do: 'stop' };
+  if (/^(?:forget|delete|erase|clear|wipe)(?: all(?: of)?| every(?: one of)?)?(?: (?:my|your|the))?(?: whole| entire)? memor(?:y|ies)(?: of me)?$|^(?:forget|delete|erase) (?:everything|all(?: that)?) (?:you remember|i(?:'ve| have)? (?:ever )?(?:said|told you))(?: to you)?$/i.test(whole)) return { do: 'forgetAll' };
+  if (/^(?:stop|quit) (?:remembering|recording)(?: what i say| things| me| this)?$|^(?:don't|do not) remember (?:what i say|anything(?: i say)?)(?: any ?more)?$|^(?:turn|switch) (?:off (?:the |your )?memory|(?:the |your )?memory off)$/i.test(whole)) return { do: 'stop' };
   if (/^(?:start remembering(?: what i say)?|remember what i say(?: from now on)?)$/i.test(whole)) return { do: 'start' };
   const t = when(whole, now), s = t.rest.replace(/[.,\s]+$/u, ''), time = t.from === undefined ? {} : { from: t.from, to: t.to };
   let m = s.match(new RegExp(`^(?:forget|delete|erase|remove) (?:everything |all |what )?(?:(?:that )?i(?:'ve| have)? ${SAID}|my (?:words|questions))(?: to you)?(?: (?:about|on|regarding) (.+))?$`, 'i'));
   if (m && (m[1] || time.from !== undefined)) return { do: 'forget', about: m[1] ?? '', ...time };
+  m = s.match(/^(?:forget about|(?:forget|delete|erase|remove) everything (?:about|on)) (.+)$/i) ?? s.match(/^[Ff]orget (\p{Lu}[\p{L}'-]+)$/u);
+  if (m && !/^(?:it|that|this|me|them|him|her|all|everything)\b|\b(?:timers?|alarms?|reminders?|lists?|pictures?|photos?)\b/i.test(m[1])) return { do: 'forget', about: m[1], loose: true, ...time };
+  if (/^what was the last thing i (?:said|told you|asked(?: you)?)$/i.test(s)) return { do: 'recall', about: '', last: true, sure: true };
+  m = s.match(/^(?:do you (?:still )?(?:remember|know) )?what (?:was it )?(?:i|we) (?:said|told you|mentioned|talked about|asked(?: you)?)(?: to you)?(?: (?:about|on) (.+))?$/i)
+    ?? s.match(/^(?:which|what) (.+?) did (?:i|we) (?:mention|talk about|tell you about)$/i)
+    ?? s.match(/^what (?:was|is) that (.+?) (?:called|named)$/i)
+    ?? s.match(/^(?:where|when|what time) did i say (?:that )?i (?:put|left|parked|hid|kept)(?: (?:the|my))? (.+)$/i)
+    ?? s.match(/^(?:where|when|what time) did i say (?:that )?(?:the |my )?(.+?) (?:was|is|were|are)$/i)
+    ?? s.match(/^have i (?:ever )?(?:mentioned|said anything about|told you about) (.+)$/i);
+  if (m && !/\bto (?:remember|keep|save)\b/i.test(s)) return { do: 'recall', about: m[1] ?? '', sure: true, ...time };
+  m = s.match(/^do you know who (.+?) is$/i);
+  if (m && !/^(?:the|a|an|this|that|my|i)\b/i.test(m[1])) return { do: 'who', name: m[1] };
   m = s.match(/^what (?:do|did) you (?:still )?remember(?: about (?!me$)(.+?))?(?: about me)?$/i);
   if (m) return m[1] ? { do: 'recall', about: m[1], ...time } : { do: 'count' };
   // "what did I ask you to remember" is for the notes
   if (/\bto (?:remember|keep|save)\b/i.test(s)) return null;
-  m = s.match(new RegExp(`^(?:what|which)(?: things?| questions?)? (?:did|have) (?:i|we) (?:just |last |already )?${SAID}(?: you| me)?(?: (?:about|on|regarding) (.+))?$`, 'i'));
+  m = s.match(new RegExp(`^(?:what|which)(?: things?| questions?)? (?:did|have) (?:i|we) (?:just |last |already )?${SAID}(?: to you| you| me)?(?: about| (?:about|on|regarding) (.+))?$`, 'i'));
   if (m) return { do: 'recall', about: m[1] ?? '', asked: /\bask/i.test(s), sure: true, ...time };
   m = s.match(new RegExp(`^(?:did|have) i (?:ever )?${SAID}(?: you)?(?: (?:anything|something))? (?:about|on) (.+)$`, 'i'))
     ?? s.match(new RegExp(`^when did i (?:last )?${SAID}(?: you)?(?: (?:about|of))? (.+)$`, 'i'));
   if (m) return { do: 'recall', about: m[1], sure: true, ...time };
   m = s.match(new RegExp(`^(?:what|who|which)(?:'s| is| was| were)(?: the name of)? ${WHICH} (.+?) (?:that |which )?(?:i|we) (?:mentioned|told you about|talked about|said|was talking about|were talking about)(?: (?:before|earlier))?$`, 'i'));
   if (m) return { do: 'recall', about: m[1], sure: true, ...time };
-  m = s.match(/^[Ww]ho(?:'s| is| was) (\p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)?)$/u);
-  if (m) return { do: 'who', name: m[1] };
+  m = s.match(/^[Ww]ho(?:'s| is| was) ([\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)?)$/u);
+  if (m && !/^(?:the|a|an|this|that|my|i|he|she|it|there|here)$/i.test(m[1])) return { do: 'who', name: m[1] };
   return null;
 }
 
 const ZH_SAID = '(?:说|讲|提(?:到|过)?|告诉(?:过)?你|跟你说|问(?:过)?你?)';
+const ZH_FORMS = Object.fromEntries('記记 說说 這这 個个 問问 憶忆 誰谁 麼么 講讲 週周 關关 於于 廚厨 別别 刪删 閉闭 還还 嗎吗 剛刚 話话 內内 幫帮 過过'.split(' ').map((p) => [...p]));
+const simple = (s) => plainZh([...s].map((c) => ZH_FORMS[c] ?? c).join(''));
 function zh(text, now) {
-  const whole = plainZh(text.replace(/[.!?。！？\s]+$/u, '').replace(ZH_POLITE, '')).replace(/記/g, '记').replace(/說/g, '说').replace(/這/g, '这').replace(/個/g, '个').replace(/問/g, '问').replace(/憶/g, '忆').replace(/誰/g, '谁').replace(/麼/g, '么');
-  if (/^(?:别|不要|不用)(?:记|记住|保存)(?:这个|这句|这条|它|刚才的|我刚才说的)(?:话)?$|^(?:忘掉|忘了|删掉|删除)(?:这个|这句|这条|那句|刚才的话|我刚才说的话?)$/u.test(whole)) return { do: 'forgetLast', plain: !/别|不要|不用/u.test(whole) };
-  if (/^(?:(?:清除|清空|删除|删掉)(?:所有的?|全部的?)?(?:我的|你的)?记忆|(?:忘掉|忘记)(?:所有|全部)?我(?:说过|告诉你)的(?:所有)?(?:话|事))$/u.test(whole)) return { do: 'forgetAll' };
-  if (/^(?:别|不要|停止)(?:再)?记(?:住)?我(?:说的话|说的)(?:了)?$|^停止记忆$/u.test(whole)) return { do: 'stop' };
+  const whole = simple(text.replace(/[.!?。！？\s]+$/u, '').replace(ZH_POLITE, '')).replace(/[啊呀呢]$/u, '');
+  if (/^(?:别|不要|不用)(?:记|记住|保存)(?:这个|这句|这条|它|刚才的|我刚才说的)(?:话)?$|^(?:忘掉|忘了|删掉|删除)(?:这个|这句|这条|那句|(?:我)?刚才(?:说)?(?:的)?(?:那|这)?(?:个|句|条)?(?:话)?)$|^别记下来$/u.test(whole)) return { do: 'forgetLast', plain: /^(?:忘掉|忘了|删掉|删除)(?:这个|这句|这条)$/u.test(whole) };
+  if (/^(?:把(?:我的|你的)?记忆(?:都|全部)?(?:删掉|删除|清除|清空)|(?:清除|清空|删除|删掉)(?:所有的?|全部的?)?(?:我的|你的)?记忆|(?:忘掉|忘记)(?:所有|全部)?我(?:说过|告诉你)的(?:所有)?(?:话|事))$/u.test(whole)) return { do: 'forgetAll' };
+  if (/^(?:别|不要|停止)(?:再)?记(?:住|录)?我(?:说的话|说的)(?:了)?$|^(?:别|不要)再(?:记|记住|记录)了$|^停止(?:记忆|记住|记录)$|^(?:关闭|关掉)记忆$/u.test(whole)) return { do: 'stop' };
   if (/^(?:开始)?记住我说的(?:话)?$/u.test(whole)) return { do: 'start' };
   const t = when(whole, now), s = t.rest.replace(/^[，, ]+|[，, ]+$/gu, ''), time = t.from === undefined ? {} : { from: t.from, to: t.to };
   let m = s.match(new RegExp(`^(?:忘掉|忘记|删掉|删除)(?:我)?${ZH_SAID}(?:过|的)*(?:关于|有关)?(.*?)(?:的)?(?:话|事情?|内容|东西)?$`, 'u'));
   if (m && (m[1] || time.from !== undefined)) return { do: 'forget', about: m[1], ...time };
+  m = s.match(/^(?:忘掉|忘记|删掉|删除)(?:关于|有关)?(.{1,10}?)(?:的(?:内容|事情?|话|东西))?$/u);
+  if (m && !/这|那|它|一切|所有|全部|密码|记忆|计时|闹钟|提醒|清单|图片|照片|对话|聊天|刚才/u.test(m[1])) return { do: 'forget', about: m[1], loose: true, ...time };
+  if (/^(?:你(?:还)?记得)?我(?:都)?(?:跟你)?(?:说|讲|提)(?:过|了)(?:些)?(?:什么|啥)(?:吗)?$/u.test(s)) return { do: 'recall', about: '', sure: true, ...time };
   if (/^你(?:都)?(?:记得|记住了)(?:我)?(?:什么|些什么|哪些事?)$/u.test(s)) return { do: 'count' };
   if (/让你记|叫你记/u.test(s)) return null;                                     // for the notes
   m = s.match(new RegExp(`^(?:我)?(?:关于|有关)(.+?)[，, ]*(?:我)?(?:都)?${ZH_SAID}(?:过|了)?(?:些)?什么$`, 'u'))
