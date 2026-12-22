@@ -60,6 +60,10 @@ export const ZH = {
   'Only a model on this computer changes it, because it may hold company words from Work IQ.': '只有这台电脑上的模型可以修改它，因为它可能含有来自 Work IQ 的公司内容。',
   'Uses {n}': '会用到 {n}', 'Uses your calendar': '会用到你的日历', 'Uses your to-do list': '会用到你的待办清单', 'Connect your calendar': '连接日历', 'Connect your to-do list': '连接待办清单',
   'A damaged app': '损坏的应用', 'Its files cannot be read. It can only be deleted.': '它的文件无法读取，只能删除。',
+  'Its files are damaged, but the version before the last change is still there.': '它的文件已损坏，但上次修改之前的版本还在。', 'Bring back the version before': '恢复之前的版本', 'The version before is back.': '之前的版本已恢复。',
+  'An app that cannot be opened now': '暂时打不开的应用', 'Its files could not be opened just now. Another program may be using them, such as a virus scanner or a backup. Nothing is lost.': '它的文件暂时打不开，可能正被另一个程序使用，比如杀毒软件或备份程序。什么都没有丢失。',
+  'A file of this app could not be opened just now. Another program may be using it, such as a virus scanner or a backup. Nothing was changed. Try again in a moment.': '这个应用的一个文件暂时打不开，可能正被另一个程序使用，比如杀毒软件或备份程序。什么都没有改动，请稍后再试。',
+  'The files of this app are damaged. The screen Apps on the computer says what can be done.': '这个应用的文件已损坏。电脑上的“应用”里写着可以怎么办。',
   // changing one
   'A change makes a version of your own. The one that came with CanUEven stays.': '修改后会成为你自己的版本，CanUEven 自带的那个不变。',
   'What should be different?': '要改什么？', 'Make the text shorter': '把文字改短一点', Cancel: '取消',
