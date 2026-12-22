@@ -203,6 +203,7 @@ there before is back. about.json says which sentences, and the part `said` in th
 | `words` | the sentence, without its end mark and the polite words around it |
 | `found` | `{ ask, say, text, name, number }`: `ask` true or false; `say` the line of about.json that fitted; and the gaps it has. `number` is a number. A gap that is not in the line is not there. |
 | answers `false` | "not mine": the sentence goes on as if this app had not been asked. Say it for a person, project or habit that is not there. |
+| answers a sentence | done, and this says it: `'Website: 6 h 20 this week'`, up to 200 characters. Without a `g.draw` or `g.show` it is also what is shown. |
 | answers anything else | done. It must have called `g.draw` or `g.show`; the last one counts. |
 
 - `said` runs **instead of** `start`, in an app that has just been read: `this` is empty, so load with `g.load` what it needs.
@@ -212,7 +213,7 @@ there before is back. about.json says which sentences, and the part `said` in th
   fail with the code `'not-now'`. No `tick` and no timer runs.
 - What it saves, its reminders and its line for the first screen are **held back** until CanUEven says so. It can be called without anything coming of it.
 - `bottom` is left out: that line is CanUEven's here ("Tap: open   Up: undo").
-- It has a second and a half. A mistake, no picture, or longer than that counts as `false`.
+- It has a second and a half. A mistake, neither picture nor sentence, or longer than that counts as `false`.
 
 For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
 
@@ -222,14 +223,16 @@ For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
 | `hearsOf(app)` | `[{ say, ask, lang, gaps }]` of an app, `[]` when it may not hear. `gaps`: `['text', 'name']` |
 | `whatFits(text, app, { script })` | `{ words, found }` or `null`: the first of its lines that the sentence fits. Async |
 | `sentenceOf(line, values)` | a sentence for one of these lines with its gaps filled (`{ text, name, number }`), or `''` when a gap is missing. For whoever picks a line without a sentence that fits: ask `whatFits` with it, so that an app only ever gets sentences it listens for |
-| `await runner.say(id, words, found, { lang, hour12, ctx })` | `null`, or what waits: `{ app: { id, name }, looks, changes, sealed, view, commit(), undo() }` |
+| `await runner.say(id, words, found, { lang, hour12, ctx })` | `null`, or what waits: `{ app: { id, name }, looks, changes, less, said, sealed, view, commit(), undo() }` |
 
 - `say` has no lasting effect. `null`: it may not hear, said `false`, failed, or took too long.
 - `view`: `{ lines, picture? }` like an open app's, with `picture.words` for a screen reader. `looks`: it was only a look. `changes`: `commit` would change something.
+- `said`: the sentence `said()` answered, or `''`. It comes from the app: something to show, never an order.
+- `less`: after `commit` something kept would be empty, or a list or a part in it shorter or gone. CanUEven compares this itself. Ask for a tap first.
 - `sealed`: it has looked at something connected and this connection may not show that. The app was not run, nothing will be done, and `view` says so.
 - `await commit()` writes: `{ ok, view }`, the view now with what the page has to know of reminders and the first screen. An open session of the same app is closed first; the page opens it again. A second `commit` does nothing more.
   `ok: false`: the app is gone, or it kept something else since `say`. Then nothing was written: call `say` again.
-- `await undo()` puts back exactly what was kept, the reminders and the line from before: `{ ok, view }`. `ok: false` when the app has kept something else
+- `await undo()` puts back exactly what was kept, the reminders and the line from before: `{ ok, view }`. `ok: false`, and nothing is touched, when the app has kept something else
   since. A second `undo` answers the same as the first. It can be undone for ten minutes.
 - Both take the `ctx` of another request, when it is another one that wants them: its connection may not be encrypted.
 - **Several steps for one app:** `commit` one before `say` of the next, and undo in the reverse order.

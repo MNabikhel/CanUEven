@@ -26,7 +26,7 @@ export const LIMITS = {
 
 /** on: show(screen) save(changed) call({ id, op, args }) failed({ what, message, hint, line, ours, code })
  *  settled(what) remind({ at, text } | { none }) home({ lines: [{ text, until }] } | { none }) log(line) close() late() ended(why)
- *  notMine() after said() answered false. said: true for a box that takes one sentence and nothing else (api.md, "hears").
+ *  notMine() after said() answered false, sentence({ text }) after it answered one. said: true for a box that takes one sentence and nothing else (api.md, "hears").
  *  ended is called once, when the box is over other than by end(): 'slow', 'broken' or 'memory'. */
 export function openBox({ code, lang = 'en', hour12, kept = {}, trial = false, said = false, limits = {}, on = {} }) {
   const L = { ...LIMITS, ...limits };

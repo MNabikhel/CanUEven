@@ -151,7 +151,7 @@
     try {
       const r = fn();
       // "not mine", the answer of said(g, words, found) to a sentence that is for another app
-      const end = (v) => { if (what === 'said' && v === false) ask('notMine'); ask('settled', what); };
+      const end = (v) => { if (what === 'said' && v === false) ask('notMine'); else if (what === 'said' && typeof v === 'string') ask('sentence', v.slice(0, 1000)); ask('settled', what); };
       if (r && typeof r.then === 'function') r.then(end, (e) => { host('failed', str({ what, error: parse(told(e)) })); });
       else end(r);
     } catch (e) { host('failed', str({ what, error: parse(told(e)) })); }
