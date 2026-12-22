@@ -1,0 +1,14 @@
+{
+  "kind": "glasses",
+  "name": "Promises",
+  "about": "What you said you would do, with the day worked out, and one tap to your to-do list",
+  "uses": [
+    {
+      "connector": "todo",
+      "tools": [
+        "add_todo"
+      ],
+      "why": "to put a promise in your to-do list when you ask for it"
+    }
+  ]
+}
