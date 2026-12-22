@@ -83,7 +83,7 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
       }
       if ([301, 302, 303, 307, 308].includes(r.status)) throw plain(`${name} sent CanUEven on to another address. It was not followed, so that your sign-in goes nowhere else. Check the address in the help pages of the service.`, 'refused', 502);
       if (r.status === 429) throw plain(`${name} is asked too often. Wait a few minutes, then try again.`, 'too-many', 429);
-      if (expect && !answer && r.status >= 200 && r.status < 300) throw Object.assign(plain(/^text\/html/.test(kind) ? `There is a web page at ${home.host}, not a connector. Look in the help pages of the service for the word "MCP" and paste the address you find there.` : `${name} gave no proper answer. Try again later.`, 'failed', 502), { sent: true, odd: true });
+      if (expect && !answer && r.status >= 200 && r.status < 300) throw Object.assign(plain(/^text\/html/.test(kind) ? `There is a web page at ${home.host}, not a connector. Look in the help pages of the service for the word "MCP" and paste the address you find there.` : `${name} gave no proper answer. Try again later.`, 'failed', 502), { sent: true, odd: true, unsure: true });
       return { status: r.status, headers: r.headers, answer };
     }
   }
@@ -143,7 +143,7 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
       if (error && method !== 'tools/call') throw Object.assign(plain(`${name} could not say what it offers. Try again later. If it stays so, ask the support of the service.`, 'failed', 502), { rpc: error.code });
       if (error) throw Object.assign(plain(`${name} said no: ${oneLine(error.message, 200) || 'an error without words'}`, 'failed', 502), { rpc: error.code });
       const result = r.answer?.result;
-      if (!result || typeof result !== 'object') throw r.status >= 500 ? broken() : plain(`${name} gave no proper answer. Try again later.`, 'failed', 502);
+      if (!result || typeof result !== 'object') throw r.status >= 500 ? broken() : Object.assign(plain(`${name} gave no proper answer. Try again later.`, 'failed', 502), { unsure: true });
       if (result.resultType !== undefined && result.resultType !== 'complete') throw plain(`${name} asked something back that CanUEven cannot answer.`, 'failed', 502);
       return result;
     }

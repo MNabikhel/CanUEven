@@ -20,6 +20,7 @@ import { makeTiles } from '../glasses/tiles.js';
 import { linesThatFit } from '../glasses/paint.js';
 import { LINES, LINE_WIDTH, widthOf, nextLine, pixelsOf } from '../glasses/text.js';
 import { questionShapes } from '../glassapps/question.mjs';
+import { fullDisk } from './helpers.mjs';
 import { standInConnectors } from './glassapps/connectors.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -65,7 +66,7 @@ test('code that does not end is stopped, and cannot catch that', async () => {
     box('for (;;);'),
     box(`app({ start(g) { /^(a+)+$/.test('a'.repeat(40) + 'b'); } });`),
   ]);
-  for (const r of [loop, jobs, regex]) { assert.ok(r.late >= 1); assert.equal(r.ended, ''); }
+  for (const [name, r] of Object.entries({ loop, jobs, regex })) { assert.ok(r.late >= 1, `${name}: ${JSON.stringify(r)}`); assert.equal(r.ended, '', name); }
   assert.equal(load.ready.ok, false);
 });
 
@@ -994,12 +995,42 @@ test('Disconnect also takes what an app kept whose yes was taken back before', a
   store.allow(id, { ...store.allowed(id), yes: [] });                              // what "Stop it using Mine" does
   list.length = 0; removed({ id: 'mine', made: 1 }); assert.deepEqual(store.kept(id), {});
 });
+test('the glasses say when what an app keeps cannot be saved', async (t) => {
+  const { page, runner } = await opened("app({ start(g) { this.n = 0; g.show('n 0'); }, tap(g) { this.n++; g.save('n', this.n); g.show('n ' + this.n); } });");
+  const restore = fullDisk(t); t.after(restore);
+  await page.touch('tap'); await page.shows(/n 1/); await page.shows(/Not saved/);
+  restore(); await page.touch('tap'); runner.flush(); const again = fullDisk(t); t.after(again);      // saved once, then full again: said again
+  await page.touch('tap'); await page.touch('tap'); await page.shows(/Not saved/);
+});
+test('the same app on two pages: what one kept is not undone by the other', async () => {
+  const code = `app({ start(g) { this.n = g.load('n', 0); this.draw(g); }, draw(g) { g.show({ body: 'n is ' + this.n }); }, tap(g) { this.n++; g.save('n', this.n); this.draw(g); } });`;
+  const { page, runner, ctx, id, store } = await opened(code), other = (await runner.open(id, { lang: 'en', ctx })).view.id;
+  await page.touch('tap'); await page.shows(/n is 1/);
+  // the other page reads anew by itself, and counts on from there
+  const see = () => runner.look(other, -1, ctx), text = async () => (await see()).lines.join('\n');
+  await until(async () => /n is 1/.test(await text()));
+  await runner.touch(other, { what: 'tap', n: (await see()).n, seen: 5000 }, ctx); await until(async () => /n is 2/.test(await text()));
+  await page.shows(/n is 2/); runner.end(); assert.deepEqual(store.kept(id), { n: 2 });
+});
 test('what an app kept in a file that is damaged counts as kept', () => {
   const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");
   fs.writeFileSync(path.join(dir, id, 'data.json'), '{"half'); assert.deepEqual(store.kept(id), {}); assert.equal(store.keptSize(id), 6);
   store.forgetKept(id); assert.equal(store.keptSize(id), 0);
 });
-
+test('a yes written before there was a list of sources still counts when it is taken back', () => {
+  const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");
+  fs.writeFileSync(path.join(dir, id, 'allowed.json'), JSON.stringify({ looked: true, yes: [{ connector: 'calendar', made: 1, tools: ['events'] }] }));
+  store.allow(id, { ...store.allowed(id), yes: [] });
+  assert.deepEqual(store.allowed(id).from, [{ connector: 'calendar', made: 1 }]);
+});
+test('Disconnect takes what an app kept also when the file that says what it may see is damaged', async (t) => {
+  const dir = folder(), store = makeGlassStore(dir); let removed = null;
+  const runner = makeRunner({ store, connectors: () => ({ list: () => [], onRemoved(f) { removed = f; } }) }); t.after(() => runner.end());
+  const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ start(g) {} });");
+  store.keep(id, { k: 'Kranichfeld' }); fs.writeFileSync(path.join(dir, id, 'allowed.json'), '{"loo');
+  await runner.watchSources(); assert.deepEqual(store.kept(id), { k: 'Kranichfeld' }, 'nothing was removed yet');
+  removed({ id: 'calendar', made: 1 }); assert.deepEqual(store.kept(id), {});
+});
 test('a yes written before `from` was: taken back, and Disconnect still takes what the app kept', () => {
   const dir = folder(), code = `const [{ makeGlassStore }, { default: feature }, fs] = await Promise.all([import(${JSON.stringify(new URL('../glassapps/store.mjs', import.meta.url).href)}), import(${JSON.stringify(new URL('../features/glassapps.mjs', import.meta.url).href)}), import('node:fs')]);
     const dir = ${JSON.stringify(dir)}, store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ start(g) {} });");

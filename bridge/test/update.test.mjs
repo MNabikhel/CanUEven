@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import {
@@ -688,6 +688,64 @@ test('installing: an install cut off at its very end is finished at the next sta
   for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
 });
 
+test('installing: a disk that is full at the very last step does not turn an installed version into "nothing was changed"', async (t) => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  const write = fs.writeFileSync;
+  t.mock.method(fs, 'writeFileSync', (file, ...rest) => {
+    if (String(file).endsWith('installed.json.new')) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+    return write(file, ...rest);
+  });
+  let done;
+  try { done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }); } finally { t.mock.restoreAll(); }
+  assert.deepEqual(done, { applied: true, version: '0.5.0', from: '0.4.0' });
+  assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.5.0\n');
+  // with room again, the next start writes what was left to write
+  assert.equal(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts, log: () => {} }).applied, true);
+  assert.equal(JSON.parse(read(copy.local, 'installed.json')).version, '0.5.0');
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, true);
+  assert.equal(fs.existsSync(path.join(copy.local, 'update', 'ready.json')), false);
+});
+
+test('installing: when a file cannot be put back either, the install is not called undone, and the next start finishes it', async (t) => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  const { renameSync, copyFileSync } = fs;
+  const busy = () => Object.assign(new Error('EBUSY: busy'), { code: 'EBUSY' });
+  t.mock.method(fs, 'renameSync', (from, to) => { if (String(from).endsWith('server.mjs.updating')) throw busy(); return renameSync(from, to); });
+  t.mock.method(fs, 'copyFileSync', (from, to) => {
+    if (String(from).includes(path.join('previous', 'files')) && String(to).endsWith('README.md')) throw busy();   // replaced, and now busy
+    return copyFileSync(from, to);
+  });
+  let done;
+  try { done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }); } finally { t.mock.restoreAll(); }
+  assert.equal(read(copy.dir, 'README.md'), 'CanUEven 0.5.0\n', 'one file is still the new one');
+  assert.equal(done.applied, false);
+  assert.equal(done.half, true);
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, false);
+  assert.ok(fs.existsSync(path.join(copy.local, 'update', 'ready.json')), 'still waiting');
+  assert.equal(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }).applied, true);
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+  assert.equal(read(copy.local, 'previous/files/README.md'), 'CanUEven 0.4.0\n');
+});
+
+test('installing: a file held by another program, which therefore never changed, does not count as not put back', async (t) => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  const { renameSync, copyFileSync } = fs;
+  const held = () => Object.assign(new Error('EPERM: held'), { code: 'EPERM' });
+  t.mock.method(fs, 'renameSync', (from, to) => { if (String(from).endsWith('server.mjs.updating')) throw held(); return renameSync(from, to); });
+  t.mock.method(fs, 'copyFileSync', (from, to) => { if (String(to) === path.join(copy.dir, 'bridge', 'server.mjs')) throw held(); return copyFileSync(from, to); });
+  let done;
+  try { done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }); } finally { t.mock.restoreAll(); }
+  assert.equal(done.half, undefined);
+  assert.equal(updateState(copy.local).failed.version, '0.5.0');
+  for (const [p, data] of version('0.4.0')) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), `${p} is back`);
+});
+
 test('installing: a Git checkout is never changed', async () => {
   reset();
   const copy = installed();
@@ -802,6 +860,24 @@ test('at the next start, a version that cannot be installed is said in one line,
   const again = launch(copy);
   assert.doesNotMatch(again.stdout, /Update:/, 'it is said once, not at every start');
   assert.match(again.stdout, /THE APP OF 0\.4\.0 STARTED/);
+});
+
+test('the launcher does not say "nothing was changed" when a file could not be put back, and does not start', async () => {
+  const copy = copyWithLauncher();
+  reset(version('0.5.0', { 'bridge/app/launch.mjs': "console.log('THE LAUNCHER OF 0.5.0 RUNS');\n" }));
+  await download(copy);
+  const busy = path.join(tempDir('busy'), 'busy.mjs');
+  fs.writeFileSync(busy, `import fs from 'node:fs';
+    const { renameSync, copyFileSync } = fs;
+    const no = () => { throw Object.assign(new Error('EBUSY: busy'), { code: 'EBUSY' }); };
+    fs.renameSync = (from, to) => String(from).endsWith('server.mjs.updating') ? no() : renameSync(from, to);
+    fs.copyFileSync = (from, to) => String(from).includes('previous') && String(to).endsWith('README.md') ? no() : copyFileSync(from, to);`);
+  const r = launch(copy, { NODE_OPTIONS: `--import ${pathToFileURL(busy)}` });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /Update: +version 0\.5\.0 is only partly installed: a file could not be replaced .*\[EBUSY\]\./);
+  assert.match(r.stdout, /start CanUEven again/);
+  assert.doesNotMatch(r.stdout, /Nothing was changed|STARTED|RUNS/);
+  assert.match(launch(copy).stdout, /THE LAUNCHER OF 0\.5\.0 RUNS/, 'with nothing in the way, the next start finishes it');
 });
 
 test('a start while CanUEven is still running leaves the waiting version for the next start', async () => {

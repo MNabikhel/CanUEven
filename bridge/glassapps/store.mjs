@@ -136,6 +136,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     remove(id) {
       broken(id);                                                          // gone, or held by another program: said before anything is deleted
       const others = isOwn(id) ? [] : hiddenForSure();
+      // what it kept goes first: if something cannot be deleted, the app is still listed and can be deleted again
+      for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
       away(folder(id));
       if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...others, id])]));
     },
@@ -163,9 +165,10 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
-      if (!isObject(a)) return { looked: text !== null, yes: [] };                  // damaged: it may have looked, so the rule for cloud models stays
-      return { looked: a.looked === true, yes: (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools)),
-        from: (Array.isArray(a.from) ? a.from : []).filter((y) => y && typeof y.connector === 'string') };
+      if (!isObject(a)) return { looked: text !== null, damaged: text !== null, yes: [], from: [] };   // damaged: it may have looked, so the rule for cloud models stays
+      const yes = (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools));
+      // every yes is in from, also in a file written before there was a from: one that is taken back now stays there
+      return { looked: a.looked === true, yes, from: [...(Array.isArray(a.from) ? a.from : []), ...yes].filter((y) => y && typeof y.connector === 'string') };
     },
     /** What it may use, for the screens: they do without for a moment when the file cannot be opened. */
     mayUse(id) { try { return this.allowed(id).yes.map(({ connector, name }) => ({ connector, name })); } catch { return []; } },

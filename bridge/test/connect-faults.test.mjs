@@ -10,7 +10,8 @@ import { makeConnectors, connectorsFor } from '../connectors/index.mjs';
 import { calendarDriver, calendarAddress } from '../connectors/calendar.mjs';
 import { serviceClient } from '../connectors/service.mjs';
 import { readCalendar } from '../connectors/ics.mjs';
-import connect, { daysOf } from '../features/connect.mjs';
+import connect, { daysOf, connectedTodos } from '../features/connect.mjs';
+import { FILE } from '../connectors/store.mjs';
 import { dayText } from '../connectors/events.mjs';
 import { aboutShown, shownLines } from '../features/connect-service.mjs';
 import { digest } from '../connectors/digest.mjs';
@@ -257,4 +258,17 @@ test('wearer: a connected service that does not answer is named by its name', as
   const s = await service(), c = makeConnectors(folder()), { id } = await c.addService({ address: s.address, name: 'Todoist' });
   s.close();
   await assert.rejects(c.call(id, 'find-tasks', { query: 'x' }), (e) => { assert.match(e.message, /^Todoist did not answer/); return true; });
+});
+
+test('a file of connections that cannot be read: a to-do sentence is not given to the model', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unread-'));
+  fs.writeFileSync(path.join(dir, FILE), '{ not json');
+  for (const [text, words] of [['add eggs to my to do list', /to-do list could not be read/], ['what are my to-dos', /to-do list could not be read/], ['我的待办清单上有什么', /无法读取你的待办清单/]]) {
+    const ctx = { folder: dir, text, zh: /[\u4e00-\u9fff]/.test(text), tools: true, encrypted: true, cfg: { provider: { cloud: false }, workIq: false }, script: (s) => s, talk: () => [] };
+    for (const f of [connectedTodos, connect]) {
+      const got = await f.match(text, ctx);
+      assert.ok(got, text);
+      assert.match((await f.run(got, ctx)).reply, words, text);
+    }
+  }
 });
