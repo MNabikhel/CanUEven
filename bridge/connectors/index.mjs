@@ -41,7 +41,7 @@ function webDriver({ connection, saveAuth }) {
   const client = serviceClient(secret.address, {
     name: connection.name,
     async key({ again }) {
-      if (!auth && again) throw plain(`${connection.name} does not accept its key any more. On the computer, under Connectors, disconnect it and connect it again with a new key.`, 'sign-in', 401);
+      if (!auth && again) throw Object.assign(plain(`${connection.name} does not accept its key any more. On the computer, under Connectors, disconnect it and connect it again with a new key.`, 'sign-in', 401), { sent: false });
       if (!auth) return secret.key ?? '';
       if (again || stale(auth.keys)) {
         // one at a time: a service takes back both keys when an old one is used twice
@@ -223,6 +223,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
 
     /** Use a tool: { text, data }. See api.md. */
     async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false, onSlow = null } = {}) {
+      let asked = false;
+      try {
       api.mayShow({ encrypted });
       let { c, tool } = await usable(id, name, signal, false, onSlow);
       // before a change the list is asked for again: the service may have changed the tool since the owner was shown it
@@ -238,6 +240,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       }
       if (signal?.aborted) throw plain('Stopped.', 'stopped');
       let r;
+      asked = true;
       try { r = await at(c, (o) => within(c, signal, onSlow, (s) => o.driver.call(name, sent, { signal: s }))); }
       catch (e) {
         // Asked to change something, and no answer: nobody knows. Say so, and do not try again by yourself.
@@ -253,6 +256,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       if (no && !no.later) throw plain(`${c.name} did not do that.${no.why ? ` It said: ${oneLine(secretsIn(seen(no.why), true), 300)}` : ` Look in ${c.name}.`}`, 'failed', 502);
       if (r?.failed) throw plain(`${c.name} could not do that. It said: ${whyNot(seenAll(r.data ?? null, secretsIn), text) || 'nothing'}`, 'failed', 502);
       return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, (x) => secretsIn(x)) };
+      // unchanged: nothing can have happened there, and the person may be told so
+      } catch (e) { if (!asked || e.sent === false) e.unchanged = true; throw e; }
     },
 
     /** What a tool that changes something would do, without doing it: the same plan confirm() is given. */

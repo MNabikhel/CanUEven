@@ -47,3 +47,33 @@ test('a calendar address that ended stays marked, also after its page under Conn
   await c.tools(id);
   assert.equal(c.list()[0].state, 'sign-in');
 });
+
+test('the tap: when nothing was sent, that is said first', async () => {
+  const gone = await tasks(), offer = await gone.offered();
+  gone.s.close();
+  const r = await tap(ctxOf(gone.dir), offer);
+  assert.match(r.en, /^Nothing was changed\. Tasks did not answer\./); assert.match(r.zh, /^没有做任何更改。Tasks /);
+  for (const [status, words] of [[401, /does not accept its key/], [429, /asked too often/], [403, /does not let you in/]]) {
+    const x = await tasks({ key: 'abc123456' }), id = await x.offered();
+    x.s.twist.call = (m, res) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end('{}'); };
+    const out = await tap(ctxOf(x.dir), id);
+    assert.match(out.en, /^Nothing was changed\. /, `${status}: ${out.en}`); assert.match(out.en, words);
+  }
+  // cut off after it was sent: nobody knows, and it must not say that nothing was changed
+  const cut = await tasks(), id = await cut.offered();
+  cut.s.twist.call = (m, res) => res.socket.destroy();
+  const out = await tap(ctxOf(cut.dir), id);
+  assert.match(out.en, /^Tasks gave no proper answer\. It may have been done/);
+});
+
+test('the tap: a tool that is gone, and a service that was disconnected, are said in words', async () => {
+  const x = await tasks(), offer = await x.offered();
+  x.s.tools = [TOOLS[0]];
+  const r = await tap(ctxOf(x.dir), offer);
+  assert.equal(r.en, 'Nothing was changed. Tasks no longer offers that. Say it again, or do it in Tasks itself.');
+  assert.equal(r.zh, '没有做任何更改。Tasks 现在不提供这个功能了。请再说一次，或者直接在 Tasks 里操作。');
+  const y = await tasks(), other = await y.offered();
+  await y.c.remove(y.id);
+  const d = await tap(ctxOf(y.dir), other);
+  assert.equal(d.en, 'Not done: this was disconnected or switched off meanwhile.');
+});

@@ -566,11 +566,16 @@ const connect = {
       const c = connectorsFor(ctx.folder);
       o.doing ??= (async () => {
         try {
-          if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: await ctx.script(SAY.zh.late) };
+          if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: 'Not done: this was disconnected or switched off meanwhile.', zh: await ctx.script(chineseError('Not done: this was disconnected or switched off meanwhile.')) };
           const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, confirm: async (plan) => plan.mark === o.mark });
           if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, en: SAY.en.later(n), zh: await ctx.script(SAY.zh.later(n)) }; }
           return { ok: true };
-        } catch (e) { return { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) }; }
+        } catch (e) {
+          // what was not sent is said first: the glasses have few lines, and the rest is why
+          const n = c.list().find((x) => x.id === o.conn)?.name ?? '', why = e.code === 'no-tool' ? `${n} no longer offers that. Say it again, or do it in ${n} itself.` : told(e);
+          const none = e.unchanged && e.status && !why.startsWith('Not done');
+          return { ok: false, en: `${none ? 'Nothing was changed. ' : ''}${why}`, zh: await ctx.script(e.status ? `${none ? '没有做任何更改。' : ''}${chineseError(why)}` : SAY.zh.failed) };
+        }
       })();
       return o.doing;
     },

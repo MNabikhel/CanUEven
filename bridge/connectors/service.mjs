@@ -73,16 +73,16 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
       if (!answer && whole) try { const m = JSON.parse(whole); if (m?.error && (m.id === null || m.id === undefined)) answer = m; } catch { /* same */ }
       if (r.status === 401) {
         if (token && !again) continue;                                    // a new key, once
-        throw Object.assign(plain(`${name} wants you to sign in${token ? ' again' : ''}, under Connectors on the computer.`, 'sign-in', 401), { challenge: challengeOf(r.headers['www-authenticate']) });
+        throw Object.assign(plain(`${name} wants you to sign in${token ? ' again' : ''}, under Connectors on the computer.`, 'sign-in', 401), { challenge: challengeOf(r.headers['www-authenticate']), sent: false });
       }
       if (r.status === 403) {
         const c = challengeOf(r.headers['www-authenticate']);
-        if (c.error === 'insufficient_scope') throw Object.assign(plain(`${name} needs a further permission for that. Sign in again under Connectors on the computer.`, 'sign-in', 403), { challenge: c });
+        if (c.error === 'insufficient_scope') throw Object.assign(plain(`${name} needs a further permission for that. Sign in again under Connectors on the computer.`, 'sign-in', 403), { challenge: c, sent: false });
         // a tool may say in its own words why not; to everything else the answer is the account, the plan or the company
-        if (expect && (!answer?.error || message.method !== 'tools/call')) throw plain(`${name} does not let you in here. Your plan may not include it, or your company has not allowed it: look in your account there, or ask your company's administrator.`, 'failed', 403);
+        if (expect && (!answer?.error || message.method !== 'tools/call')) throw Object.assign(plain(`${name} does not let you in here. Your plan may not include it, or your company has not allowed it: look in your account there, or ask your company's administrator.`, 'failed', 403), { sent: false });
       }
       if ([301, 302, 303, 307, 308].includes(r.status)) throw plain(`${name} sent CanUEven on to another address. It was not followed, so that your sign-in goes nowhere else. Check the address in the help pages of the service.`, 'refused', 502);
-      if (r.status === 429) throw plain(`${name} is asked too often. Wait a few minutes, then try again.`, 'too-many', 429);
+      if (r.status === 429) throw Object.assign(plain(`${name} is asked too often. Wait a few minutes, then try again.`, 'too-many', 429), { sent: false });
       if (expect && !answer && r.status >= 200 && r.status < 300) throw Object.assign(plain(/^text\/html/.test(kind) ? `There is a web page at ${home.host}, not a connector. Look in the help pages of the service for the word "MCP" and paste the address you find there.` : `${name} gave no proper answer. Try again later.`, 'failed', 502), { sent: true, odd: true, unsure: true });
       return { status: r.status, headers: r.headers, answer };
     }

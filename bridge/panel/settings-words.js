@@ -293,6 +293,7 @@ Object.assign(ZH, {
 
 // ---- connect-more: a service that does not answer in time
 Object.assign(FORMS, {
+  '{h} no longer offers that. Say it again, or do it in {n} itself.': '{h} 现在不提供这个功能了。请再说一次，或者直接在 {n} 里操作。',
   '{h} is slow and did not answer. Try again in a few minutes.': '{h} 回应太慢，没有回答。请几分钟后再试。',
 });
 
