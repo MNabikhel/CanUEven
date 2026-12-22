@@ -44,6 +44,11 @@ export function isLocalUrl(url) {
   try { return isLocalHost(new URL(url).hostname); } catch { return false; }
 }
 
+/** The computer an address leads to when that is on the internet; '' for this computer and the private network. */
+export function hostOnInternet(url) {
+  try { return isLocalUrl(url) ? '' : new URL(url).hostname; } catch { return ''; }
+}
+
 /** The Host header must name this machine by IP address, "localhost", or a name the
  *  owner listed. This stops a web page from reaching the bridge through a look-alike
  *  domain that resolves to this PC (DNS rebinding). */

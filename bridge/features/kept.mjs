@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { isChinese, plainSaveError } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { dayOf } from '../glasses/kept.js';
+import { photoRequest, pictureHeld } from './photo.mjs';
 
 export const FILE = 'remembered.json';
 export const LONGEST = 1500;               // characters in one thing kept
@@ -295,6 +296,7 @@ const SAY = {
   en: {
     off: 'Not kept: keeping things is switched off.\n\nTo use it, open CanUEven on the computer, go to My things and tick "Keep what I ask it to keep".',
     noAnswer: 'There is no answer to keep yet. Ask a question first, then say "keep that".',
+    notAnswer: 'That cannot be kept: only an answer from the AI can.\n\nTo keep something in your own words, say "remember that ..."',
     workIq: 'Not kept: Work IQ is on, and an answer can hold company information. You can still say "remember that ..." with your own words.',
     long: `That is too long to keep. ${LONGEST} characters is the most.`,
     none: 'Nothing is kept about that.\n\nTo keep something, say "remember that ..."', empty: 'Nothing is kept yet.\n\nTo keep something, say "remember that ..."',
@@ -307,6 +309,7 @@ const SAY = {
   zh: {
     off: '没有记下：这个功能还没有打开。\n\n请在电脑上打开 CanUEven，进入 My things，勾选“Keep what I ask it to keep”。',
     noAnswer: '还没有可以保存的回答。先问一个问题，再说“记住这个”。',
+    notAnswer: '这个不能保存，只能保存 AI 的回答。\n\n想用自己的话记下什么，可以说“记住……”。',
     workIq: '没有保存：Work IQ 已打开，回答里可能有公司信息。你仍然可以用自己的话说“记住……”。',
     long: `太长了，最多可以记 ${LONGEST} 个字。`,
     none: '没有记过这件事。\n\n想记下什么，可以说“记住……”。', empty: '还没有记下任何东西。\n\n想记下什么，可以说“记住……”。',
@@ -353,6 +356,7 @@ export default {
   /** Only what is meant for this feature. A question becomes one for the things kept only when
    *  something kept answers to all of it, or when it says so in as many words. */
   async match(text, ctx) {
+    if (pictureHeld() && photoRequest(text) === 'done') return null;       // "forget the picture" is the one in use, not a note about one
     const asked = keptRequest(text), before = fresh(last), sentOn = passOn && passOn === text;
     passOn = '';
     if (!asked || !asked.do.startsWith('forget')) meant('');               // "forget that" is about the thing just before it
@@ -379,8 +383,9 @@ export default {
     const items = ctx.zh ? await Promise.all(kept.items.map(async (i) => ({ ...i, text: await ctx.script(i.text), question: i.question && await ctx.script(i.question), was: i }))) : kept.items;
     const found = find(items, asked.about, { part: Boolean(asked.sure), others: Boolean(asked.others), parking: Boolean(asked.parking) }).map((i) => i.was ?? i);
     if (!found.length && !asked.sure) return null;
-    const toAi = asked.do === 'show' && (asked.others || (asked.own ? !asked.sure && !asked.plain : !found.length) || (asked.own && ctx.cfg.workIq));
-    // not said in as many words: a tap sends the question on to the AI. The same while Work IQ is on, which may know more.
+    const toAi = asked.do === 'show' && (pictureHeld() || asked.others || (asked.own ? !asked.sure && !asked.plain : !found.length) || (asked.own && ctx.cfg.workIq));
+    // not said in as many words: a tap sends the question on to the AI. The same while Work IQ is on, which may know more, and
+    // while a picture is held, which may be what was meant.
     return { ...asked, hidden, items: found, ...(toAi ? { ask: text } : {}) };
   },
 
@@ -395,10 +400,11 @@ export default {
         if (ctx.cfg.workIq) return { reply: say.workIq };                  // what an answer said is not written down while it is on
         const talk = ctx.talk(), at = talk.findLastIndex((m) => m.role === 'assistant');
         if (at === -1) return { reply: say.noAnswer };
+        if (ctx.aside) return { reply: say.notAnswer, still: true };       // a list or a timer came after it: not that older answer
         what = { kind: 'answer', text: String(talk[at].content).trim(), question: String(talk[at - 1]?.content ?? '').slice(0, 300) };
       }
-      if ([...what.text].length > LONGEST) return { reply: say.long };
-      return { reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id: offer(what), text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
+      if ([...what.text].length > LONGEST) return { reply: say.long, still: true };
+      return { still: asked.do === 'keepLast', reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id: offer(what), text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
     }
     if (asked.hidden) return { reply: say.hidden };
     if (!asked.items.length && asked.ask) return { reply: say.none, tool: { kind: 'kept', do: 'show', items: [], ask: asked.ask } };

@@ -8,6 +8,7 @@
 //                     feature. Narrow on purpose: an ordinary question must stay one. May be async.
 //   run(asked, ctx)   -> { reply, tool? }: reply is plain text, for a screen without the tools
 //                     and for a screen reader; tool opens on the glasses (see glasses/index.js)
+//                     still: true when the answer before it is still the one "keep that" means
 //   says              what "help" lists for it, at most three: [{ en, zh, command, about }], or a function
 //                     of ctx that answers this list. command: true for a complete sentence that works as it
 //                     stands (a tap on it asks it); without it the person has to fill something in
@@ -17,6 +18,8 @@
 //   claims(text, ctx) true when a sentence that touch.mjs would answer is meant for this feature after all
 //   held(ctx)         { en, zh }: one line about what it keeps on this computer and where to delete it,
 //                     or null: for "what do you hold?" and "forget everything". May be async, and left out.
+//                     For something in memory only: { en, zh, memory: true, gone: { en, zh }, questions },
+//                     with what to say once it is forgotten, and how many questions it holds outside the conversation
 //   quiet             true: its sentences are left out of the log, also with LOG_TEXT=1
 //   passed()          another feature took the question; forget(): the conversation was forgotten
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
@@ -32,7 +35,8 @@
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
-//   write({ system, want, enough, most, history })  asks the model, in turn with other questions;
+//   write({ system, want, enough, most, history })  asks the model, in turn with other questions; does not start
+//                     the idle time again, which keepInTalk and stay do;
 //                     answers its text. enough(sofar): true stops it early, a small model rambles on.
 //                     picture: a data: address that goes with the first message, never to a cloud
 //                     service. show: true lets the phone show the answer while it is written.
@@ -43,7 +47,8 @@
 //                     ("es", "en"): { text, language, ahead }; language is null when it cannot be told
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
-//   keepInTalk(q, a)  makes a question and its answer part of the conversation
+//   keepInTalk(q, a)  makes a question and its answer part of the conversation, unless that was forgotten since
+//   aside             true when the last thing answered is not in the conversation (a list, a timer)
 //   features          FEATURES, for the one that lists what can be said
 //   forget(), apps()  forget the conversation; how many apps are under Apps, those being built too
 //   model()           the name of the model that answers now; fails when there is none

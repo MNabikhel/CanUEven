@@ -20,7 +20,8 @@ const WORDS = {
     odd: 'That picture could not be used. Take it again.', gone: 'The conversation ended while the picture was on its way. Send it again.',
     take: 'The glasses have no camera. On the phone, press "Take or choose a picture". Then tap and ask.',
     done: 'The picture is forgotten.', noPicture: 'There is no picture to forget.', empty: '(The model gave no answer about the picture. Ask again.)',
-    what: 'What is in this picture?', check: '(Can be misread. Check what matters.)', from: '(A picture is in use. It can be misread.)', risk: '(Do not rely on this for allergies or medicine. Read the paper itself, or ask.)', leave: 'Double tap: forget the picture',
+    stillHeld: 'That was not forgotten, and the picture is still in use.\nTo forget it, say "forget the picture".\nTo clear your questions, the timer and the list too, say "forget everything".',
+    what: 'What is in this picture?', check: '(Can be misread. Check what matters.)', checkIq: '(Can be misread. Not from Work IQ.)', from: '(A picture is in use. It can be misread.)', risk: '(Do not rely on this for allergies or medicine. Read the paper itself, or ask.)', leave: 'Double tap: forget the picture',
   },
   zh: {
     cloud: '图片只由您自己电脑上的模型来看，而现在选用的是云服务，所以图片不会发送。要使用图片，请在电脑上的设置里选择 LM Studio。',
@@ -30,7 +31,8 @@ const WORDS = {
     odd: '这张图片用不了，请再拍一次。', gone: '图片还在发送时，对话已经结束。请再发一次。',
     take: '眼镜没有摄像头。请在手机上按“拍照或选择图片”，然后点一下提问。',
     done: '图片已忘掉。', noPicture: '现在没有图片。', empty: '（模型没有回答关于图片的问题，请再问一次。）',
-    what: '这张图片里有什么？', check: '（可能看错，重要的请自己核对。）', from: '（正在使用图片，可能看错。）', risk: '（过敏和用药不要只靠这个回答。请看原件，或者问人。）', leave: '点两下：忘掉图片',
+    stillHeld: '这个没有忘掉，图片也还在使用。\n要忘掉图片，请说“忘掉这张图片”。\n要把问题、计时和清单也清除，请说“忘掉一切”。',
+    what: '这张图片里有什么？', check: '（可能看错，重要的请自己核对。）', checkIq: '（可能看错。未使用 Work IQ。）', from: '（正在使用图片，可能看错。）', risk: '（过敏和用药不要只靠这个回答。请看原件，或者问人。）', leave: '点两下：忘掉图片',
   },
 };
 const words = (zh) => (zh ? WORDS.zh : WORDS.en);
@@ -52,6 +54,9 @@ const SEEN = `(?:${PICTURE}|menu|sign|label|receipt|poster|notice|ticket)`;     
 const DONE = new RegExp(`^(?:(?:please|ok|okay|i'?m|i am|can you|you can)[\\s,]+)*(?:(?:close|forget|remove|delete|clear|discard|throw away|get rid of)(?: about)? (?:the|this|that|my) ${PICTURE}|(?:done|finished) with (?:the|this|that|my) ${PICTURE})(?:[\\s,]+(?:now|please))*$`, 'i');
 // Only while a picture is held: shorter ways to say it, and what speech recognition makes of them ("forget the big joke")
 const DONE_HELD = /^(?:(?:please|ok|okay)[\s,]+)*(?:forget(?: about)?(?: (?:it|this|that|the)(?: \w+){0,2})?|(?:i'?m |i am )?(?:done|finished) with (?:it|this|that)|no more pictures?)(?:[\s,]+(?:now|please))*$/i;
+// "Forget the timer", "forget my locker code": not the picture, and not something this feature can forget
+const OTHER_THING = /^(?:(?:please|ok|okay)[\s,]+)*forget(?: about)? (?:the|my|this|that)(?: [\w'-]+){0,2} (?:timers?|countdown|alarms?|(?:check)?lists?|notes?|codes?|passwords?|meetings?|appointments?|reminders?)(?:[\s,]+(?:now|please))*$/i;
+const ZH_OTHER_THING = /^(?:请|請)?(?:忘掉|忘了|忘记|忘記)(?!(?:图片|圖片|照片)).{0,8}(?:计时器?|計時器?|闹钟|鬧鐘|清单|清單|列表|笔记|筆記|密码|密碼|会议|會議|预约|預約|提醒)(?:吧|了)*$/u;
 const ZH_DONE_HELD = /^(?:请|請)?(?:忘掉|忘了|忘记|忘記)(?:它|这个|這個|那个|那個|吧|了)*$/u;
 // Being wrong is dangerous here: a stronger reminder. Every other answer still has the ordinary one.
 const RISK = /allerg|intoleran|gluten|coeliac|celiac|\bnuts?\b|peanut|medic(?:ine|ation)|\bdos(?:e|age)|tablets?\b|\bpills?\b|pregnan|过敏|過敏|吃药|吃藥|药|藥|剂量|劑量|怀孕|懷孕/iu;
@@ -61,7 +66,7 @@ const LOOK_AT = new RegExp('^(?:(?:please|ok|okay|hey|can you|could you)[\\s,]+)
 const ZH_PICTURE = '(?:图片|圖片|照片|相片|图|圖)', ZH_WHICH = '(?:这张|這張|那张|那張|这个|這個|刚才的|剛才的)?';
 const ZH_DONE = new RegExp(`^(?:请|請|帮我|幫我)*(?:(?:忘掉|忘记|忘記|关掉|關掉|关闭|關閉|删除|刪除|删掉|刪掉|清除|不要)${ZH_WHICH}${ZH_PICTURE}|把${ZH_WHICH}${ZH_PICTURE}(?:忘掉|忘了|关掉|關掉|关闭|關閉|删除|刪除|删掉|刪掉|删了|刪了))(?:了|吧)?$`, 'u');
 const ZH_TAKE = /^(?:请|請|帮我|幫我|我要|我想)*(?:再)?拍(?:一)?[张張个個]?(?:新的?)?(?:照片|相片|照)$/u;
-const ZH_LOOK_AT = /^(?:请|請|帮我|幫我)*(?:(?:看看?|看一下|读一下|讀一下|念一下)[这這](?:个|個|张|張|封|份)?(?:信|菜单|菜單|标签|標籤|牌子|通知|账单|帳單|图片|圖片|照片)?|[这這](?:上面|里面|裡面)?写(?:的是|了|着|著)?什么|[这這](?:上面|裡面)?寫(?:的是|了|著)?什麼|我在看什[么麼]|你看[到见見]了?什[么麼])$/u;
+const ZH_LOOK_AT = /^(?:请|請|帮我|幫我)*(?:(?:看看?|看一下|读一下|讀一下|念一下)[这這](?:个|個|张|張|封|份)?(?:信|菜单|菜單|标签|標籤|牌子|通知|账单|帳單|图片|圖片|照片)?|[这這](?:上面|里面|裡面)?写(?:的是|了|着|著)?什么|[这這](?:上面|裡面)?寫(?:的是|了|著)?什麼|我在看什[么麼]|你看[到见見]了?什[么麼]|把[这這](?:个|個|张|張|份)?(?:菜单|菜單|牌子|标牌|標牌|标签|標籤|海报|海報|收据|收據|图片|圖片|照片)(?:上的字)?(?:翻译|翻譯|译|譯)成.{1,6})$/u;
 
 const plain = (text) => String(text ?? '').replace(/[’‘]/g, "'").trim().replace(/[.!?。！？\s]+$/u, '');
 /** What a sentence asks for, whole sentences only: 'done' (forget the picture), 'take' (a new one), 'look' (at this), or ''. */
@@ -70,6 +75,20 @@ export function photoRequest(text) {
   if (DONE.test(s) || ZH_DONE.test(s)) return 'done';
   if (TAKE.test(s) || ZH_TAKE.test(s)) return 'take';
   return LOOK_AT.test(s) || ZH_LOOK_AT.test(s) ? 'look' : '';
+}
+
+const THING = '(?:pictures?|photos?|photographs?|images?|menus?|signs?|labels?|letters?|pages?|receipts?|notices?|tickets?|posters?|dish(?:es)?|lines?|bills?|recipes?)';
+const NO_VERB = "(?!(?:is|are|was|were|has|had|have|will|can|does|did|needs?|costs?)(?:n't)?\\b)[\\w'-]+";      // "this lunch menu", not "that is my ticket"
+const POINTS = new RegExp(`^(?:(?:the|all|everything|what|what's|what is)(?: ${NO_VERB}){0,3} (?:of|on|in|from) )?(the|this|that|these|those)(?: (?:whole|entire|first|second|third|last|next|top|bottom))?(?: ${NO_VERB})? ${THING}(?: here| (?:for|to) me)*$`, 'i');
+const ZH_LONG = '(?:图片|圖片|照片|相片|菜单|菜單|牌子|标牌|標牌|标签|標籤|收据|收據|小票|通知|海报|海報|账单|賬單|帳單|菜谱|菜譜|食谱|食譜|信)', ZH_NTH = '(?:第[一二三四五六七八九十\\d]+(?:个|個|道|条|條)?(?:页|頁|行|菜)|最后一行|最後一行)';
+const ZH_ON_IT = '(?:(?:上|里|裡|裏|中)(?:面|边|邊)?)?的?(?:文字|字|内容|內容)?';
+const ZH_POINTS = new RegExp(`^(?:([这這那])一?(?:个|個|张|張|份|封|块|塊|条|條|道|些|幅|本)?(?:${ZH_LONG}|[图圖票菜页頁行])(?:(?:上|里|裡|裏)?(?:面)?的?${ZH_NTH})?|${ZH_LONG}|${ZH_NTH})${ZH_ON_IT}$`, 'u');
+/** Words that only point at something seen: 'this' ("this menu", 这张菜单), 'the' ("the first line", 第一行), or ''. */
+export function pointsAt(text) {
+  const s = plain(text).replace(/\s+/g, ' '), m = s.match(POINTS) ?? s.match(ZH_POINTS);
+  if (!m) return '';
+  // "the bill" is what one says to a waiter, "this bill" is on paper
+  return m[1] && !/^the$/i.test(m[1]) ? 'this' : /(?:\bbills?|[账賬帳][单單])$/iu.test(s) ? '' : 'the';
 }
 
 /** The lines of the first look out of the model's reply, without marks, repeats and chatter. */
@@ -85,6 +104,9 @@ export function readLook(reply) {
 let held = null;                           // { id, picture (a data: address), turns: [{ q, a }], gone, asked: AbortControllers }
 let made = 0, forgotten = 0;
 function forget() { held?.gone.abort(); held = null; forgotten++; }     // a request that has it, or waits to send it, is called off
+
+/** Is there a picture in use? For the other features: "this" can then be what is in it. */
+export const pictureHeld = () => Boolean(held);
 
 /** Which language to look in when nothing was asked: that of the last question, else the phone's. */
 function chineseFor(ctx, phone) {
@@ -109,6 +131,24 @@ function explain(e, zh, now) {
   if (e.code || /context|token/i.test(e.message) || !CANNOT_SEE.test(e.message)) return e;
   if (held === now) forget();
   return new Error(words(zh).blind);
+}
+/** Asks about the picture held: ask({ picture, unless }) hands both to ctx.write. Answers { raw, now }, or
+ *  { reply } when that was not to be. Also for another feature ("quiz me on this page"), with check:
+ *  the reminder to put under what comes out. */
+export async function withPicture(ctx, ask) {
+  const t = words(ctx.zh), now = held;
+  if (!now) return { reply: t.take };                                      // forgotten since match() looked
+  if (!isPrivate(ctx.cfg)) { forget(); return { reply: t.cloud }; }
+  now.asked.abort();                                                       // the first look makes way
+  ctx.stay(AT_LEAST_MS);
+  try {
+    const raw = await ask({ picture: now.picture, unless: now.gone.signal });
+    if (held === now) ctx.stay(AT_LEAST_MS);                               // not after Reset: what it forgot stays forgotten
+    return { raw, now, check: await ctx.script(ctx.cfg.workIq ? t.checkIq : t.check) };
+  } catch (e) {
+    if (now.gone.signal.aborted) return { reply: t.done };                 // forgotten, or another one taken, meanwhile
+    throw explain(e, ctx.zh, now);
+  }
 }
 /** While Work IQ is on, the conversation goes along with questions that may look things up at
  *  Microsoft: what was read in a picture stays out of it. */
@@ -135,6 +175,7 @@ const phone = {
     if (era !== forgotten) return { error: await ctx.script(t.gone) };     // Reset, or another model was chosen, meanwhile
     held?.gone.abort();                                                    // the one before it
     held = { id: made = Math.max(made + 1, Date.now()), picture, turns: [], gone: new AbortController(), asked: new AbortController() };
+    for (const f of ctx.features ?? []) if (f.name !== 'photo') f.passed?.();   // "forget it" is about the picture now, not about a note shown before
     ctx.stay(AT_LEAST_MS);
     return { id: held.id };
   }),
@@ -162,12 +203,14 @@ export default {
   name: 'photo',
   says: [{ en: 'What does this say?', zh: '这上面写了什么？', command: true }, { en: 'Forget the picture', zh: '忘掉这张图片', command: true }],
   ready: (ctx) => isPrivate(ctx.cfg),
-  held: () => (held ? { en: 'In memory: the picture you asked about.', zh: '内存里：你问过的那张图片。' } : null),
+  held: (ctx) => (held ? { en: 'In memory: the picture you asked about.', zh: '内存里：你问过的那张图片。', memory: true, gone: { en: 'The picture is gone too.', zh: '图片也清除了。' },
+    questions: ctx?.cfg?.workIq ? held.turns.length : 0 } : null),         // otherwise they are in the conversation, and counted there
   last: true,                              // with a picture held it wants every question, so the others are asked first
   forget,
   match(text) {
     const what = photoRequest(text);
     if (what === 'done' || what === 'take') return { do: what };
+    if (held && (OTHER_THING.test(plain(text)) || ZH_OTHER_THING.test(plain(text)))) return { do: 'other' };
     if (held) return { do: DONE_HELD.test(plain(text)) || ZH_DONE_HELD.test(plain(text)) ? 'done' : 'ask' };
     return what ? { do: 'take' } : null;
   },
@@ -175,24 +218,14 @@ export default {
     const t = words(ctx.zh);
     if (asked.do === 'done') { const had = held; forget(); return { reply: had ? t.done : t.noPicture, tool: { kind: 'photo', do: 'gone', text: await ctx.script(had ? t.done : t.noPicture) } }; }
     if (asked.do === 'take') return { reply: (await whyNot(ctx, ctx.zh)) || t.take };
-    const now = held;
-    if (!now) return { reply: t.take };                                    // forgotten since match() looked
-    if (!isPrivate(ctx.cfg)) { forget(); return { reply: t.cloud }; }
-    now.asked.abort();                                                     // the first look makes way
-    ctx.stay(AT_LEAST_MS);
-    let raw;
-    try {
-      raw = await ctx.write({ system: PHOTO_RULES, want: ctx.text, picture: now.picture, most: 1024, show: true, unless: now.gone.signal,
-        history: now.turns.slice(-TURNS).flatMap(({ q, a }) => [{ role: 'user', content: q }, { role: 'assistant', content: a }]) });
-    } catch (e) {
-      if (now.gone.signal.aborted) return { reply: t.done };               // forgotten, or another one taken, meanwhile
-      throw explain(e, ctx.zh, now);
-    }
+    if (asked.do === 'other') return { reply: t.stillHeld };
+    const { reply: not, raw, now } = await withPicture(ctx, (it) => ctx.write({ system: PHOTO_RULES, want: ctx.text, most: 1024, show: true, ...it,
+      history: held.turns.slice(-TURNS).flatMap(({ q, a }) => [{ role: 'user', content: q }, { role: 'assistant', content: a }]) }));
+    if (not) return { reply: not };
     const reply = tidyForGlasses(raw).trim();
     if (reply && held === now) {                                           // not after Reset: what it forgot stays forgotten
       now.turns.push({ q: ctx.text, a: reply });
       keepInTalk(ctx, ctx.text, reply);
-      ctx.stay(AT_LEAST_MS);
     }
     return { reply: `${reply ? `${reply}\n${RISK.test(ctx.text) ? t.risk : t.from}\n${t.leave}` : t.empty}${ctx.mark ? `\n${ctx.mark}` : ''}` };
   },

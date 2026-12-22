@@ -2,7 +2,7 @@
 // they do with taps and swipes (glasses/), and that their screens fit on the display.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toolRequest, lengthOfTime, readList, readQuiz, toolText } from '../features/basics.mjs';
+import basics, { toolRequest, lengthOfTime, readList, readQuiz, toolText } from '../features/basics.mjs';
 import { makeTools } from '../glasses/index.js';
 import { wrap, cut, clock, LINES, LINE_WIDTH } from '../glasses/text.js';
 
@@ -29,6 +29,15 @@ test('a clear request opens a tool, with what it is for', () => {
     ['購物清單：牛奶、雞蛋和麵包', { kind: 'list', do: 'start', title: '購物清單', items: ['牛奶', '雞蛋', '麵包'] }], ['把黄油加到购物清单', { kind: 'list', do: 'add', title: '', items: ['黄油'] }],
     ['做一个去海边的行李清单', { kind: 'list', do: 'make', topic: '去海边的行李清单' }], ['考考我太阳系的知识', { kind: 'quiz', do: 'make', topic: '太阳系' }],
   ]) assert.deepEqual(toolRequest(said), want, said);
+});
+
+test('a word that only points is no line for a list: the thing has to be named', async () => {
+  for (const said of ['Add this to the list', 'put that on my shopping list', 'add it to my list', 'add this one to the list', 'shopping list: this', '把这个加到清单里', '把這個加到購物清單']) {
+    const asked = toolRequest(said); assert.equal(asked.do, 'unnamed', said);
+    const r = await basics.run(asked, { zh: /[\u3400-\u9fff]/.test(said) }); assert.match(r.reply, /Name what to add|说出要加什么/); assert.equal(r.tool, undefined);
+  }
+  assert.deepEqual(toolRequest('add this weekend plans to my list').items, ['this weekend plans']);
+  assert.deepEqual(toolRequest('Forget the timer'), { kind: 'timer', do: 'stop' }); assert.equal(toolRequest('forget the timer code'), null);
 });
 
 test('a question that only mentions a timer, a list or a time stays a question', () => {

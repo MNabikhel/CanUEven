@@ -23,7 +23,7 @@ test('taking, looking at and forgetting a picture are recognised as whole senten
     ['忘掉这张图片。', 'done'], ['把照片删掉吧', 'done'], ['關掉圖片', 'done'],
     ['Take a picture.', 'take'], ['Can you take a photo of this?', 'take'], ['take another picture please', 'take'], ['拍一张照片', 'take'], ['再拍一張照片', 'take'],
     ['What does this say?', 'look'], ['Look at this.', 'look'], ['what does this sign say', 'look'], ['Read this menu to me', 'look'], ['Translate this menu into English', 'look'],
-    ['What am I looking at?', 'look'], ['看看这个', 'look'], ['这上面写了什么？', 'look'], ['這上面寫了什麼', 'look'],
+    ['What am I looking at?', 'look'], ['看看这个', 'look'], ['把这张菜单翻译成英语', 'look'], ['把這個牌子上的字翻譯成英語', 'look'], ['这上面写了什么？', 'look'], ['這上面寫了什麼', 'look'],
   ]) assert.equal(photoRequest(said), want, said);
 });
 test('a question that only mentions a picture stays a question', () => {
@@ -48,6 +48,104 @@ test('the first look comes out as plain lines, without marks, repeats and chatte
   assert.deepEqual(readLook('First line: Parking ticket'), ['Parking ticket']);
   assert.equal(readLook(Array.from({ length: 40 }, (_, i) => `line number ${i}`).join('\n')).length, 12);
   assert.deepEqual(readLook(''), []);
+});
+
+// ---- with a picture held, as the features themselves see it -----------------------------------
+/** What a feature gets; a picture is held for as long as fn runs, unless picture is false. */
+async function withHeld(fn, { picture = true, ...more } = {}) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-held-')), talk = [], asked = [];
+  const ctxOf = (text) => ({ text, zh: /[\u3400-\u9fff]/.test(text), lang: 'en', typed: true, mark: '', folder, features: FEATURES, talk: () => talk, keepInTalk: (q) => talk.push({ role: 'user', content: q }), stay() {}, forget() { photo.forget(); talk.length = 0; }, script: async (t) => t,
+    cfg: { workIq: null, llmUrl: 'http://127.0.0.1:1/v1', sttMode: 'built-in', forgetAfterMs: 600000, provider: { cloud: false, name: 'LM Studio', sees: async () => ({ can: true }) }, ...more }, write: async (p) => { asked.push(p); return '- Flour\n- Eggs'; } });
+  const h = { ctxOf, asked, talk, remember: (...texts) => fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true, items: texts.map((text, n) => ({ id: `n${n}`, at: 1, kind: 'said', text })) })),
+    take: () => photo.phone['POST photo'](ctxOf(''), { body: { picture: 'data:image/jpeg;base64,/9j/AAAA' } }),
+    to: async (text) => { const w = await featureFor(text, ctxOf(text)); return w ? `${w.feature.name} ${w.asked.do}` : ''; },
+    say: async (text) => { const ctx = ctxOf(text), w = await featureFor(text, ctx); return w.feature.run(w.asked, ctx); } };
+  try { photo.forget(); if (picture) assert.ok((await h.take()).id); return await fn(h); } finally { photo.forget(); fs.rmSync(folder, { recursive: true, force: true }); }
+}
+test('with a picture held, "how do I use this?" and "which model is this?" are about what is in it', async () => {
+  const about = ['How do I use this?', 'How does it work?', '这个怎么用', '這個怎麼用？', 'Which model is this?', 'what model is this', '这是什么型号', '这是哪个模型？'];
+  for (const more of [{}, { workIq: {} }]) await withHeld(async (h) => {
+    for (const said of about) assert.equal(await h.to(said), 'photo ask', said);
+    for (const [said, want] of [['help', 'help'], ['What can you do?', 'help'], ['What do you hold?', 'hold'], ['Is this private?', 'hold'], ['Which model are you?', 'model'], ['What model do you use?', 'model'], ['Which model is this using?', 'model'], ['Which language model is this?', 'model'], ['你用的是什么模型', 'model'], ['How do I leave?', 'leave'], ['forget everything', 'forget']]) assert.equal(await h.to(said), `touch ${want}`, said);
+  }, more);
+  await withHeld(async (h) => { for (const said of ['How do I use this?', '这个怎么用']) assert.equal(await h.to(said), 'touch help', said); assert.equal(await h.to('Which model is this?'), 'touch model'); }, { picture: false });
+});
+test('"translate this menu" is about the menu, not the two words; other sentences are still said in that language', async () => {
+  const THIS = ['Translate this menu into Spanish', 'Translate this sign to French.', 'Please translate this lunch menu into German', 'translate the first line of this letter into Spanish', "Translate what's on this label into Italian", 'Translate this bill into French', '把这张菜单翻译成英语', '把這張菜單翻譯成英語', '把这个牌子上的字翻译成英语', '把这封信的第一行翻译成法语'];
+  const HELD = ['Translate the menu into Spanish', 'Translate the second dish into French', 'How do you say this menu in French?', 'How do you say the menu in French', '把第一行翻译成英语', '把菜单翻译成英语', '这张菜单用英语怎么说'];
+  const WORDS = ['Translate that is my ticket into Spanish', 'Translate I am allergic to peanuts into Spanish', 'How do I say in Mandarin: where is the menu?', 'How do you say can I see the menu in Spanish?', 'How do I say in Spanish: the bill please', 'How do you say the bill in Spanish?', 'How do I say in Spanish: the menu please', '把我不吃猪肉翻译成法语', '谢谢用日语怎么说？', '用英语说：我要看菜单'];
+  await withHeld(async (h) => {
+    for (const said of [...THIS, ...HELD]) assert.equal(await h.to(said), 'photo ask', said);
+    for (const said of WORDS) assert.equal(await h.to(said), 'interpreter phrase', said);
+  });
+  await withHeld(async (h) => {
+    for (const said of THIS) assert.notEqual(await h.to(said), 'interpreter phrase', said);
+    for (const said of [THIS[0], '把这张菜单翻译成英语']) assert.equal(await h.to(said), 'photo take', 'how to send a picture');
+    for (const said of [...HELD, ...WORDS]) assert.equal(await h.to(said), 'interpreter phrase', said);
+  }, { picture: false });
+});
+test('a list or a quiz about the picture is written from it, and says that it can be misread', async () => {
+  await withHeld(async (h) => {
+    for (const said of ['Make a shopping list for this recipe', 'make a checklist for this', '做一个这个菜谱的购物清单']) {
+      const r = await h.say(said), sent = h.asked.at(-1);
+      assert.match(sent.picture ?? '', /^data:image/, said); assert.ok(sent.unless instanceof AbortSignal); assert.match(sent.system, /from what it shows/);
+      assert.deepEqual(r.tool.items, ['Flour', 'Eggs']); assert.match(r.reply + r.tool.mark, /misread[\s\S]*misread|可能看错[\s\S]*可能看错/);
+    }
+    for (const said of ['Quiz me on this page', 'quiz me on it', 'Test me on the first page', '考考我这张图片', '考考我這個']) { await h.say(said); assert.match(h.asked.at(-1).picture ?? '', /^data:image/, said); assert.match(h.asked.at(-1).system, /only about what the picture shows/); assert.doesNotMatch(h.asked.at(-1).system, /well-known/); }
+    for (const said of ['Quiz me on the planets', 'Quiz me', 'Make a packing list for this weekend', 'Make a packing list for the beach', '考考我太阳系', '做一个周末行李清单']) { await h.say(said); assert.equal(h.asked.at(-1).picture, undefined, said); }
+  });
+  await withHeld(async (h) => { await h.say('Make a shopping list for this recipe'); assert.equal(h.asked.at(-1).picture, undefined); }, { picture: false });
+  await withHeld(async (h) => { assert.match((await h.say('Make a checklist for this')).tool.mark, /misread\. Not from Work IQ/); }, { workIq: {} });
+  // forgotten while it is written: said so, and no list comes of it
+  await withHeld(async (h) => {
+    const ctx = { ...h.ctxOf('quiz me on this'), write: async () => { photo.forget(); throw new Error('The question was cancelled.'); } }, w = await featureFor(ctx.text, ctx);
+    assert.deepEqual(await w.feature.run(w.asked, ctx), { reply: 'The picture is forgotten.' });
+  });
+});
+test('with a picture held, a note that was found leaves a way on to the picture', async () => {
+  await withHeld(async (h) => {
+    h.remember('My appointment at the dentist is on Tuesday', 'I parked on level 3');
+    for (const said of ['When is my appointment?', 'Where did I park?']) {
+      assert.equal((await h.say(said)).tool.ask, said);
+      FEATURES.find((f) => f.name === 'kept').phone['POST kept-ask'](h.ctxOf(''), { body: { text: said } }); assert.equal(await h.to(said), 'photo ask', said);
+    }
+    photo.forget(); assert.equal((await h.say('When is my appointment?')).tool.ask, undefined, 'as before without one');
+  });
+});
+test('"forget it" and "forget the picture" are about the picture that came last, not about a note', async () => {
+  await withHeld(async (h) => {
+    h.remember("Grandma's picture is in the attic", 'I parked on level 3');
+    assert.equal(await h.to('Forget the picture'), 'kept forget', 'without one in use it is the note');
+    await h.say('Where did I park?'); await h.take(); assert.equal(await h.to('Forget it'), 'photo done');
+    for (const said of ['Forget the picture', 'forget about that picture', 'Delete the picture', '忘掉这张图片', '把图片删掉']) assert.equal(await h.to(said), 'photo done', said);
+    await h.say('Where did I park?'); assert.equal(await h.to('Forget it'), 'kept forgetLast', 'shown after the picture came');
+    await h.say('Where did I park?'); await photo.phone['POST photo'](h.ctxOf(''), { body: { picture: 'no picture' } }); assert.equal(await h.to('Forget it'), 'kept forgetLast', 'a picture that was refused changes nothing');
+  }, { picture: false });
+});
+test('"forget the timer" and other things with a name leave the picture alone', async () => {
+  await withHeld(async (h) => {
+    for (const said of ['Forget the timer', 'forget about the countdown', 'Forget my timer', '忘掉计时器', '忘掉計時器']) assert.equal(await h.to(said), 'basics stop', said);
+    for (const said of ['Forget the shopping list', 'Forget the locker code', 'forget my notes', 'please forget about the meeting', '忘掉购物清单', '忘掉密码']) {
+      assert.equal(await h.to(said), 'photo other', said); assert.match((await h.say(said)).reply, /still in use|还在使用/); assert.equal(await h.to('and now?'), 'photo ask');
+    }
+    for (const said of ['Forget the big joke.', 'Forget it', 'forget this one', '忘掉它']) assert.equal(await h.to(said), 'photo done', said);
+  });
+});
+test('what is held says how many questions about the picture there are, and forgetting names them', async () => {
+  for (const workIq of [{}, null]) await withHeld(async (h) => {
+    await h.say('What is it?'); await h.say('When is it due?');
+    const held = (await h.say('What do you hold?')).reply;
+    assert.match(held, /your last 2 questions and the answers/, 'counted once'); assert.match(held, /the picture you asked about/); assert.match(held, /On disk: nothing you said/);
+    h.remember('My hat is green');
+    const gone = (await h.say('forget everything')).reply;
+    assert.match(gone, /last 2 questions and the answers are gone\.\nThe picture is gone too\.\nStill on the computer[^\n]*\nOn disk: 1 thing/); assert.doesNotMatch(gone, /In memory/);
+  }, { workIq });
+});
+test('how to leave: with a picture in use, the first double tap forgets it', async () => {
+  await withHeld(async (h) => {
+    for (const said of ['How do I leave?', 'How do I close this app?']) assert.match((await h.say(said)).reply, /Double tap twice: the first forgets the picture/, said);
+    assert.match((await h.say('怎么退出')).reply, /先忘掉图片/); photo.forget(); assert.doesNotMatch((await h.say('How do I leave?')).reply, /picture/);
+  });
 });
 
 // ---- on the glasses -----------------------------------------------------------------------
@@ -229,12 +327,12 @@ async function startBridge(name, more = {}, node = '') {
   assert.match(b.log, /Privacy:/, b.log);
   return b;
 }
-let b, cloud, brief, sleeper;
+let b, cloud, brief, sleeper, short;
 before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-photo-'));
   await listen(fake);
   const clock = `import fs from 'node:fs'; const now = Date.now; Date.now = () => now() + (fs.existsSync(${JSON.stringify(path.join(dir, 'slept'))}) ? 3600000 : 0);`;
-  [b, cloud, brief, sleeper] = await Promise.all([startBridge('local'), startBridge('cloud', { PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1` }), startBridge('brief', { FORGET_AFTER_MIN: '0' }), startBridge('sleeper', {}, `data:text/javascript,${encodeURIComponent(clock)}`)]);
+  [b, cloud, brief, sleeper, short] = await Promise.all([startBridge('local'), startBridge('cloud', { PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1` }), startBridge('brief', { FORGET_AFTER_MIN: '0' }), startBridge('sleeper', {}, `data:text/javascript,${encodeURIComponent(clock)}`), startBridge('short', { FORGET_AFTER_MIN: '0.07' })]);
 });
 after(() => { for (const x of bridges) x.child.kill(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 const pictures = (r) => r.messages.flatMap((m) => (Array.isArray(m.content) ? m.content.filter((p) => p.type === 'image_url').map((p) => [m.role, p.image_url.url]) : []));
@@ -305,11 +403,47 @@ test('bridge: what was forgotten while it waited for its turn is not sent any mo
   await first; assert.deepEqual((await look).json.lines, []); assert.match((await asked).reply, /forgotten/); lm.slow = 0;
   assert.equal(lm.requests.length, 1, 'only the first question');
 });
+test('bridge: a picture that arrives while a turn is being translated is still forgotten in its time', async () => {
+  Object.assign(lm, { slow: 300, pieces: ['Buenos.'] });
+  const turn = sleeper.call('POST', 'do/interpret-say', { text: 'Good morning', from: 'en', to: 'es' }); await new Promise((r) => setTimeout(r, 100));
+  assert.ok((await sleeper.send()).id); await turn; lm.slow = 0; assert.ok((await sleeper.call('GET', 'do/photo')).json.id, 'not before');
+  fs.writeFileSync(path.join(dir, 'slept'), ''); await sleeper.ask('what comes after three'); fs.rmSync(path.join(dir, 'slept'));
+  assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /image_url/);
+});
 test('bridge: a picture does not outlive the idle time when the computer slept through it', async () => {
   lm.pieces = ['A letter.']; await sleeper.send(); await sleeper.ask('What is it?');
   fs.writeFileSync(path.join(dir, 'slept'), '');                            // the clock is an hour on, and no timer has run
   await sleeper.ask('what comes after three');
   assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /image_url|What is it/); assert.equal((await sleeper.call('GET', 'do/photo')).json.id, 0);
+});
+test('bridge: interpreting for someone does not keep the earlier conversation in memory; a question does', async () => {
+  const said = () => short.ask('what do you know about me'), turn = () => short.call('POST', 'do/interpret-say', { text: 'Good morning', from: 'en', to: 'es' }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  lm.pieces = ['Buenos.'];
+  await short.ask('I have a migraine. What helps?'); assert.match((await said()).reply, /last question/);
+  for (let i = 0; i < 9; i++) { await wait(500); assert.equal((await turn()).json.text, 'Buenos.'); }
+  assert.match((await said()).reply, /no questions/, '4.2 seconds without a question');
+  // the time runs out while a turn is being translated
+  await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await turn(); lm.slow = 0; await wait(100); assert.match((await said()).reply, /no questions/);
+  // one sentence to translate is a question of the wearer's: it starts the time again, also when that ran out meanwhile
+  await wait(100); await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await short.ask('How do I say in Spanish: good morning'); lm.slow = 0;
+  assert.match((await said()).reply, /last 2 questions/); await wait(2500); assert.match((await said()).reply, /last 2 questions/);
+});
+test('bridge: a sentence that was being translated when everything was forgotten stays forgotten', async () => {
+  Object.assign(lm, { slow: 400, pieces: ['Buenos.'] });
+  const phrase = b.ask('How do I say in Spanish: my clinic is closed'); await new Promise((r) => setTimeout(r, 150));
+  await b.ask('forget everything'); assert.match((await phrase).reply, /Buenos/); lm.slow = 0;
+  assert.match((await b.ask('what do you know about me')).reply, /no questions/);
+  await b.ask('what comes after three'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /clinic/);
+});
+test('bridge: "keep that" after a list does not offer an older answer', async () => {
+  await b.call('POST', 'pc/kept-switch', { on: true }); await b.call('POST', 'reset', {});
+  lm.pieces = ['Paris.']; await b.ask('What is the capital of France?');
+  assert.equal((await b.ask('Keep that')).tool.text, 'Paris.'); assert.equal((await b.ask('Save this')).tool.text, 'Paris.', 'asked twice');
+  lm.pieces = ['- Towel\n', '- Hat\n']; assert.equal((await b.ask('Make a packing list for a weekend')).tool.items.length, 2);
+  for (const said of ['Save this', 'Keep that']) { const r = await b.ask(said); assert.equal(r.tool, undefined, said); assert.match(r.reply, /only an answer from the AI/); }
+  lm.pieces = ['Buenos.']; await b.ask('How do I say in Spanish: good morning'); assert.match((await b.ask('Keep that')).tool.text, /^Buenos/);
+  await b.send(); lm.pieces = ['Pay 86 pounds.']; await b.ask('How much is it?'); assert.equal((await b.ask('Keep that')).tool.text, 'Pay 86 pounds.');
+  await b.ask('What is 15 plus 8?'); assert.match((await b.ask('Keep that')).tool.text, /23/); await b.ask('forget the picture'); await b.call('POST', 'pc/kept-switch', { on: false });
 });
 test('bridge: with Work IQ on, what was read in a picture stays out of the conversation', async () => {
   const kept = [], never = new AbortController().signal;

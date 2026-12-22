@@ -8,7 +8,8 @@
 // and back again so that the wearer notices a mistake. With a cloud service, or such a server, the other person's
 // words would leave the computer, so nothing is sent until the wearer has said yes to that on the
 // glasses, each time (agreed() below). Nothing that was said is kept, not even in the conversation.
-import { isChinese, hasSpeech, cleanTranscript, isLocalUrl } from '../lib.mjs';
+import { isChinese, hasSpeech, cleanTranscript, hostOnInternet } from '../lib.mjs';
+import { pictureHeld, pointsAt } from './photo.mjs';
 import { LANGUAGES, TYPE, languageOf, codeOf, simplify, EN_NAMES, ZH_NAMES } from './languages.mjs';
 import { pieces, hasReading } from './readings.mjs';
 
@@ -24,18 +25,21 @@ const POINTS_BACK = new RegExp('^(?:(?:it|this|that|these|those|them|so)(?: agai
   + '|(?:再|就|请问|那么?|它|用|你|一下|一遍|一次|一句话?)|(?:你|我)?(?:刚才|刚刚|上面|之前|前面).*|[这那](?:[个段句篇些]|几句)?(?:内容|话|词|字|句子|句|段|答案|回答|文字|文章|意思)?|(?:一)?[个首段]?(?:笑话|故事|诗|绕口令))$', 'i');
 
 /** { do: 'start', to } | { do: 'choose' } | { do: 'phrase', to, text } | null for an ordinary question.
- *  to: a language code, or '' for a language that is known by name but cannot be done. */
-export function interpreterRequest(text) {
+ *  to: a language code, or '' for a language that is known by name but cannot be done. picture: one is held,
+ *  so "the menu" is what is in it, not two words to say in another language. */
+export function interpreterRequest(text, picture = false) {
   const whole = String(text ?? '').slice(0, 1000).replace(/\s+/g, ' ').trim().replace(/[ .!。！]{1,20}$/u, '');
   if (!whole || whole.length > 600) return null;
-  return isChinese(whole) ? zhRequest(whole) : enRequest(whole);
+  return isChinese(whole) ? zhRequest(whole, picture) : enRequest(whole, picture);
 }
-function phrase(name, said, mine) {
+function phrase(name, said, mine, { picture, translate }) {
   const to = codeOf(name);
   let what = trim(said.replace(/[?？]+$/u, (q) => (trim(said.slice(0, -q.length)).length ? '?' : '')));
   if (mine === 'en') what = what.replace(/^that (?=(?:i|i'm|we|he|she|they|you|my|the|it|there)\b)/i, '');
   if (new RegExp(`\\bin (?:${EN_NAMES}) (?:and|or)$`, 'i').test(what)) return null;       // two languages at once
   if (!what || POINTS_BACK.test(likeSimple(what).replace(/\?$/, '')) || to === mine) return null;
+  const seen = pointsAt(what);                                             // "translate this menu": photo.mjs has that, or says how to
+  if (seen && (picture || (translate && seen === 'this'))) return null;
   return { do: 'phrase', to, name, text: what };
 }
 
@@ -59,7 +63,7 @@ const PHRASE = [
   [`what(?:'s| is) the ${N} (?:word|phrase|expression) for[\\s,:]+(.+)`, 1, 2],
 ].map(([s, language, said]) => [new RegExp(`^${s}$`, 'i'), language, said]);
 
-function enRequest(whole) {
+function enRequest(whole, picture) {
   const s = whole.replace(/[’]/g, "'").replace(POLITE, '');
   const bare = s.replace(/[?,]+/g, '').trim();
   for (const r of START) { const m = bare.match(r); if (m) return codeOf(m[1]) === 'en' ? null : { do: 'start', to: codeOf(m[1]), name: m[1] }; }
@@ -72,7 +76,7 @@ function enRequest(whole) {
     if (!m) continue;
     // the question mark belongs to the sentence only where the sentence came last and asks something itself
     const asks = said > language && /\?$/.test(s) && /^(?:where|what|when|who|why|how|which|is|are|do|does|did|can|could|may|will|would|have|has)\b/i.test(trim(m[said]));
-    return phrase(m[language], m[said] + (asks || /^(?:where|what|when|who|why|how|which)\b/i.test(trim(m[said])) ? '?' : ''), 'en');
+    return phrase(m[language], m[said] + (asks || /^(?:where|what|when|who|why|how|which)\b/i.test(trim(m[said])) ? '?' : ''), 'en', { picture, translate: /^translate\b/i.test(t) });
   }
   return null;
 }
@@ -94,7 +98,7 @@ const ZH_PHRASE = [
 /** Only for finding what is asked for: each character is replaced by one, so places stay the same. */
 const ZH_SIMPLE = { 請: '请', 麻: '麻', 煩: '烦', 幫: '帮', 給: '给', 開: '开', 啟: '启', 動: '动', 進: '进', 當: '当', 個: '个', 譯: '译', 傳: '传', 員: '员', 說: '说', 説: '说', 講: '讲', 與: '与', 對: '对', 談: '谈', 剛: '刚', 這: '这', 內: '内', 詞: '词', 話: '话', 麼: '么', 們: '们', 謝: '谢' };
 const likeSimple = (s) => simplify(s).replace(/./gu, (c) => ZH_SIMPLE[c] ?? c);
-function zhRequest(whole) {
+function zhRequest(whole, picture) {
   const like = likeSimple(whole).replace(/[?？吗吧\s]+$/u, ''), skip = like.match(ZH_POLITE)?.[0].length ?? 0;
   const s = like.slice(skip), original = whole.slice(skip);
   for (const r of ZH_START) { const m = s.match(r); if (m) return codeOf(m[1]) === 'zh' ? null : { do: 'start', to: codeOf(m[1]), name: m[1] }; }
@@ -104,7 +108,7 @@ function zhRequest(whole) {
     if (!m) continue;
     const [from, to] = m.indices[said];
     const words = original.slice(from, to), more = /[吗?？]/u.test(whole.slice(skip + to)) && to === s.length ? whole.slice(skip + to).trim() : '';
-    return phrase(m[language], words + more, 'zh');
+    return phrase(m[language], words + more, 'zh', { picture, translate: /译成/u.test(s) });
   }
   return null;
 }
@@ -246,8 +250,7 @@ const mineOf = (ctx) => (ctx.zh ? 'zh' : 'en');
 /** Where on the internet what the two say would go: the cloud service, or the address of a model or
  *  speech server that is not on this network (ALLOW_REMOTE). '' when it stays here. */
 function online({ cfg: { provider, llmUrl, sttMode, sttUrl } }) {
-  const host = (url) => (url && !isLocalUrl(url) ? new URL(url).hostname : '');
-  return [...new Set([provider.cloud ? provider.name : host(llmUrl), sttMode === 'server' ? host(sttUrl) : ''])].filter(Boolean).join(' + ');
+  return [...new Set([provider.cloud ? provider.name : hostOnInternet(llmUrl), sttMode === 'server' ? hostOnInternet(sttUrl) : ''])].filter(Boolean).join(' + ');
 }
 /** It goes there only after the wearer's yes to exactly that. */
 const agreed = (ctx, yes) => !online(ctx) || yes === online(ctx);
@@ -275,7 +278,11 @@ export const unlooped = (text) => text.slice(0, 2000).replace(/((?=[^\p{L}]{0,5}
 
 export default {
   name: 'interpreter',
-  match: (text) => interpreterRequest(text),
+  match: (text) => interpreterRequest(text, pictureHeld()),
+  says: [
+    { en: 'Interpret Spanish', zh: '英语翻译', command: true, about: { en: 'Two people, two languages: you take turns.', zh: '两个人，两种语言，轮流说。' } },
+    { en: 'How do I say in Mandarin: ...', zh: '用英语怎么说：……', about: { en: 'One sentence in another language.', zh: '把一句话说成另一种语言。' } },
+  ],
   async run(asked, ctx) {
     const { zh } = ctx, mine = mineOf(ctx), small = await isSmall(ctx.cfg);
     if (asked.do === 'choose') {
