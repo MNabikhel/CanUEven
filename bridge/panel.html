@@ -200,6 +200,14 @@
   .apps .failed .detail, .apps .detail.bad { color: var(--stop); }
   .apps .row-buttons { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
   button.small { min-height: 36px; padding: 5px 14px; font-size: 14px; }
+  .own-field, .own-preview { grid-column: 1 / -1; margin: 10px 0 0; }
+  .own-field label.field { margin-top: 0; }
+  .own-lens { margin: 0; width: fit-content; min-width: min(100%, 320px); max-width: 100%; padding: 12px 18px; border-radius: 16px; background: #000; color: var(--lens); font: 15px/1.4 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ideas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+  .ideas button { text-align: left; }
+  .facts { margin: 14px 0 0; }
+  .facts dt { font-weight: 600; }
+  .facts dd { margin: 0 0 10px; color: var(--soft); font-size: 14px; max-width: 64ch; }
   .player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .player-head h2 { margin: 0; overflow-wrap: anywhere; }
   #apps:has(#player:not([hidden])) { max-width: 940px; }
@@ -387,8 +395,8 @@
   <!-- ================= Apps: small apps and games the AI builds ================= -->
   <section class="screen" id="apps" hidden>
     <h1 tabindex="-1">Apps</h1>
-    <p class="lead">Describe a small app or game and the AI builds it. You can also say it to the glasses, for example
-      <q>create a ping pong game</q>, and find it here.</p>
+    <p class="lead">Say what you want, and the AI builds an app for your glasses. You can also say it to the glasses:
+      <q>make me an app that counts my push-ups</q>.</p>
 
     <div class="box" id="player" hidden>
       <div class="player-head">
@@ -412,15 +420,59 @@
     <div class="box">
       <h2>Build something new</h2>
       <div class="ask wide" style="margin-top:0">
-        <input type="text" id="app-want" maxlength="600" placeholder="A ping pong game for two players" autocomplete="off" aria-label="What to build">
-        <button class="act" id="app-build">Build it</button>
+        <input type="text" id="app-want" maxlength="600" placeholder="An app that counts my push-ups" autocomplete="off" aria-label="What to build">
       </div>
+      <div class="buttons" style="margin-top:12px">
+        <button class="act" id="app-build-glasses">Build it for the glasses</button>
+        <button class="plain" id="app-build">Build it as a page here</button>
+      </div>
+      <p class="help">A page here is for games that move, drawing, and anything that needs a keyboard or a big screen.</p>
       <p class="help" id="app-help"></p>
       <p class="note" id="app-note" hidden></p>
+      <details><summary>Ideas to start from</summary><ul class="ideas" id="app-ideas"></ul></details>
     </div>
 
     <div class="box">
-      <h2>Your apps</h2>
+      <h2>Apps on your glasses</h2>
+      <ul class="apps" id="own-list"></ul>
+      <p class="help" id="own-none" style="margin:0">Nothing has been built yet.</p>
+    </div>
+
+    <div class="box" id="build-box">
+      <h2>The model that builds</h2>
+      <p style="margin:0" id="build-now"></p>
+      <p class="warn" id="build-problem" hidden></p>
+      <div id="build-advice">
+        <h3 id="build-title"></h3>
+        <p style="margin:0" id="build-why"></p>
+        <dl class="facts" id="build-points"></dl>
+        <p class="help" id="build-local"></p>
+      </div>
+      <div class="buttons"><button class="plain" id="build-choose">Choose the model that builds</button></div>
+      <div id="build-form" hidden>
+        <div class="choices" role="radiogroup" aria-label="The model that builds" style="margin-top:16px">
+          <label class="choice"><input type="radio" name="build" value=""><b>The model that answers my questions</b><span>Whatever is chosen in Settings.</span></label>
+          <label class="choice"><input type="radio" name="build" value="lmstudio"><b>LM Studio on this computer</b><span>Private and at no charge. Best for simple apps.</span></label>
+          <label class="choice cloud"><input type="radio" name="build" value="anthropic"><b>Claude (Anthropic)</b><span>A frontier model. Needs your own Anthropic API key.</span></label>
+          <label class="choice cloud"><input type="radio" name="build" value="openai"><b>GPT (OpenAI)</b><span>A frontier model. Needs your own OpenAI API key.</span></label>
+        </div>
+        <div id="build-cloud" hidden>
+          <label class="field" for="build-key">API key</label>
+          <input type="password" id="build-key" autocomplete="off" spellcheck="false">
+          <p class="help" id="build-key-help"></p>
+          <label class="field" for="build-model">Model</label>
+          <select id="build-model"></select>
+          <input type="text" id="build-model-name" aria-label="The model's name" autocomplete="off" spellcheck="false" style="margin-top:8px" hidden>
+          <p class="help" id="build-price"></p>
+          <div class="warn" id="build-ok-row"><label style="margin:0"><input type="checkbox" id="build-ok"><span id="build-ok-text"></span></label></div>
+        </div>
+        <p class="note" id="build-note" role="status" hidden></p>
+        <div class="buttons"><button class="act" id="build-save">Save</button><button class="plain" id="build-cancel">Cancel</button></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Pages on this computer</h2>
       <ul class="apps" id="app-list"></ul>
       <p class="help" id="app-none" style="margin:0">Nothing has been built yet.</p>
     </div>

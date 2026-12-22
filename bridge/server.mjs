@@ -44,6 +44,11 @@ import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, 
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
+import { makeGlassStore } from './glassapps/store.mjs';
+import { connectorsFor } from './connectors/index.mjs';
+import { makeMaker } from './builder/maker.mjs';
+import { makeBuilder, buildChanges, builderView, bestOf } from './builder/model.mjs';
+import { wishFor } from './builder/wish.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -102,7 +107,7 @@ function readConfig(env) {
   const workIq = workIqConfig(env, { cloud: provider.cloud, llmUrl });      // null, or { via, tools, server or command }
 
   return {
-    provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
+    provider, builder: makeBuilder(env, provider, { workIq: Boolean(workIq) }), llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
     system: env.SYSTEM || DEFAULT_SYSTEM,
     nameLanguage: !env.SYSTEM,                                           // with our own instruction, a Chinese question asks for a Chinese answer
     sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : DEFAULT_SPEECH_MODEL),
@@ -243,7 +248,8 @@ function featureContext({ text = '', typed = true, encrypted = false, here = fal
     script: (t) => inChosenScript(t, chinese),
     talk: () => history.map((m) => ({ ...m })),
     forget: forgetAll,
-    apps: () => appList().length,
+    apps: () => appList().length + maker.names().length,
+    maker, builderView: () => builderView(env, now.builder),
     model: async () => (await now.provider.model()).id,
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); idleFrom(now.forgetAfterMs); },
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
@@ -300,6 +306,25 @@ let buildQueue = Promise.resolve();
 // (its context length) would not help with that, and a cloud service has no such setting.
 const RAN_OUT = 'The model ran out of room before the app was finished. Ask for something simpler, or choose a model that thinks less before it answers.';
 
+/** One build at a time, whichever kind of app it is. */
+function buildInTurn(fn) { const mine = buildQueue.then(fn); buildQueue = mine.catch(() => {}); return mine; }
+
+// Apps that run on the glasses themselves (builder/ makes them, glassapps/ runs them)
+const glassStore = makeGlassStore(paths.apps);
+const maker = makeMaker({
+  store: glassStore, inTurn: buildInTurn, before: () => roomForBuilding(), log: (...said) => log(...said), builder: () => cfg.builder,
+  told: (e) => (SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps) : e.message),
+  // what is connected, by name only: nothing in a connector is read for this
+  async connected() {
+    const all = connectorsFor(paths.kept), there = [];
+    for (const c of all.list()) {
+      try { there.push({ id: c.id, name: c.name, tools: (await all.tools(c.id)).filter((t) => t.on) }); }
+      catch (e) { log(`the connector "${c.name}" does not answer, so the app is built without it`, `| ${e.message}`); }
+    }
+    return there;
+  },
+});
+
 /** Start building an app, or changing the app with this id. Returns at once. */
 function startBuild(request, id = '') {
   const want = String(request ?? '').replace(/\s+/g, ' ').trim();
@@ -317,19 +342,20 @@ function startBuild(request, id = '') {
   }
   const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id) };
   jobs.set(job.id, job);
-  buildQueue = buildQueue.then(async () => {
+  buildInTurn(async () => {
+    const { provider } = cfg.builder;
     job.waiting = false; job.began = Date.now();                          // its turn: until now it waited for the builds before it
     const t0 = Date.now();
     try {
       await roomForBuilding();
       const current = before ? appStore.html(job.id) : '';
-      const write = (messages) => cfg.provider.ask({
+      const write = (messages) => provider.ask({
         system: BUILDER, history: messages,
         // streamed, so a long build doesn't look stuck; a model that thinks first writes no code for a while
         onProgress: ({ thinking, answer }) => { job.thinking = thinking?.length || 0; job.written = answer?.length || 0; },
-        most: cfg.provider.cloud ? 16000 : 8000, timeoutMs: 15 * 60000, effort: 'medium',
+        most: provider.cloud ? 16000 : 8000, timeoutMs: 15 * 60000, effort: 'medium',
       });
-      const local = !cfg.provider.cloud;
+      const local = !provider.cloud;
       const { message, model } = await write(buildMessages({ request: want, current }));
       if (message?.stopped === 'length') throw new Error(RAN_OUT);
       let html = extractHtml(message?.content, { local });
@@ -360,7 +386,7 @@ function startBuild(request, id = '') {
     } catch (e) {
       job.state = 'failed';
       job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
-        : /context|token/i.test(e.message) && !cfg.provider.cloud
+        : /context|token/i.test(e.message) && !provider.cloud
           ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
       log(`app not built: ${e.message}`);
     }
@@ -417,7 +443,7 @@ export async function loadModel({ again = false } = {}) {
  *  are built with what there is. LLM_CONTEXT=0 leaves the room to LM Studio altogether. */
 const roomTried = new Set();
 async function roomForBuilding() {
-  const { provider } = cfg, want = wantedContext(env);
+  const { provider, own } = cfg.builder, want = wantedContext(env);
   if (provider.cloud || !provider.look || !want) return;
   const m = (await provider.look().catch(() => null))?.model;
   if (!m || m.loaded !== true || !m.context) return;
@@ -425,7 +451,7 @@ async function roomForBuilding() {
   if (m.context >= more || roomTried.has(m.id)) return;
   roomTried.add(m.id);
   log(`"${m.id}" is in memory with room for ${m.context} tokens; loading it again with room for ${more}, for building an app`);
-  await loadModel({ again: true }).catch((e) => log(`it could not be loaded again (${e.message}); the app is built with the room there is`));
+  await (own ? provider.load({ again: true }) : loadModel({ again: true })).catch((e) => log(`it could not be loaded again (${e.message}); the app is built with the room there is`));
 }
 
 // ---- LM Studio, looked after from here --------------------------------------------------
@@ -767,7 +793,8 @@ async function applySettingsNow(input, overtaken) {
   const called = new Promise((_, no) => overtaken.addEventListener('abort', () => no(tooLate()), { once: true }));
   called.catch(() => {});
   const unlessOvertaken = (check) => Promise.race([check, called]);
-  const { changes, cloud } = settingsChanges(input, env);
+  // the model that builds apps is chosen on the screen Apps, apart from everything else
+  const { changes, cloud } = input.build ? { changes: buildChanges(input.build, env), cloud: false } : settingsChanges(input, env);
   // the window: only a change is written down, so that "never chose" stays what it is
   const wantsWindow = typeof input.ownWindow === 'boolean' && input.ownWindow !== windowNow().on ? input.ownWindow : null;
   if (wantsWindow !== null) changes.OWN_WINDOW = wantsWindow ? '1' : '0';
@@ -788,6 +815,9 @@ async function applySettingsNow(input, overtaken) {
   // Only when the service, its key or the model changes: a new language is saved even while the
   // service cannot be reached.
   if (cloud && (otherModel || cloud.keyName in changes)) { try { await unlessOvertaken(fresh.provider.model()); } catch (e) { throw bad(e); } }
+  if (input.build && fresh.builder.own) {
+    try { await unlessOvertaken(fresh.builder.provider.model()); } catch (e) { throw bad(e); }
+  }
   // So is Work IQ, when it is switched on or something it depends on changes: does Microsoft's
   // program start and have the tool, or does LM Studio allow it?
   const otherWorkIq = JSON.stringify(fresh.workIq) !== JSON.stringify(cfg.workIq);
@@ -830,7 +860,8 @@ async function cloudChoices(input) {
   const { which, service, key } = keyToTry(input, env);
   try {
     const provider = makeProvider({ ...env, PROVIDER: which, [service.keyName]: key, LLM_MODEL: '' });
-    return { models: await provider.choices(), usual: service.usual };
+    const models = await provider.choices();
+    return { models, usual: service.usual, best: bestOf(which, models.map((m) => m.id)) };
   } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
 }
 
@@ -1094,7 +1125,8 @@ async function api(req, res, route, query) {
       if (!text) return heardNothing('no words recognised');
     }
     live?.write({ heard: text });
-    const want = appRequest(text);
+    // An app for the glasses is made by features/builder.mjs. One for the computer (a game that moves, for example) is a page here.
+    const wish = maker.answering() ? null : wishFor(text), want = maker.answering() || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
       let reply;
       try {

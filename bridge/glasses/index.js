@@ -37,11 +37,12 @@ import list from './list.js';
 import quiz from './quiz.js';
 import kept from './kept.js';
 import photo from './photo.js';
+import builder from './builder.js';
 import touch from './touch.js';
 import { PASS } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, kept, photo, touch];
+const TOOLS = [timer, list, quiz, kept, photo, touch, builder];
 export { PASS };
 export const STAY = 'stay';
 

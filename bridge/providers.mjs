@@ -162,11 +162,11 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       .map((m) => ({ id: m.id, name: m.id }));
   }
 
-  function body(id, messages, stream, most, effort = '') {
+  function body(id, messages, stream, most, effort = '', count = false) {
     // OpenAI's own models take max_completion_tokens and may refuse a temperature; local servers take the older names.
     const limit = most || maxTokens;
     return cloud
-      ? { model: id, messages, stream, ...(limit ? { max_completion_tokens: limit } : {}) }
+      ? { model: id, messages, stream, ...(stream && count ? { stream_options: { include_usage: true } } : {}), ...(limit ? { max_completion_tokens: limit } : {}) }
       // effort: a model that can skip its thinking is asked to, and one that can only think less is
       // asked for the least. On a laptop, thinking turns a few seconds into most of a minute, for
       // the two sentences the glasses show.
@@ -178,7 +178,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // this bridge started, and a 5xx from the local server is tried once more after a moment.
   let loadingNow = null;
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true, count = false }) {
     if (loadingNow) await loadingNow.catch(() => {});
     let id, effort = '', canThinkLess = false;
     if (cloud) ({ id } = await model({ retry: true }));
@@ -200,7 +200,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     }
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, effort)),
+      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, effort, count)),
     }, timeoutMs, cancel);
     let r = await send();
     if (!cloud && r.status >= 500) {
@@ -219,13 +219,14 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     if (!r.ok) throw new Error(await problem(r));
     const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
     try {
-      let message;
-      if (streamed) message = await readChatStream(r.body, onProgress);
+      let message, spent;
+      if (streamed) { ({ usage: spent, ...message } = await readChatStream(r.body, onProgress)); }
       else {
-        const choice = (await r.json()).choices?.[0];
+        const said = await r.json(), choice = said.choices?.[0];
+        spent = said.usage;
         message = choice?.finish_reason === 'length' && choice.message ? { ...choice.message, stopped: 'length' } : choice?.message;
       }
-      return { message, model: id, canThinkLess };
+      return { message, model: id, canThinkLess, ...(count && spent ? { usage: { in: Number(spent.prompt_tokens) || 0, out: Number(spent.completion_tokens) || 0 } } : {}) };
     } catch (e) {
       throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : brokeOff(e));
     }
@@ -530,7 +531,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
       .map((m) => ({ id: m.id, name: m.display_name || m.id }));
   }
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, effort = 'low' }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, effort = 'low', count = false }) {
     await start();
     const base = { model: id, max_tokens: most || maxTokens || 16000, system, messages: history.map(({ role, content }) => ({ role, content })) };
     // The short answers wanted here need little effort (building an app asks for more). If the
@@ -568,10 +569,11 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
       }
     } catch (e) { throw explain(e, cancel, deadline); }
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
-    if (reply.stop_reason === 'refusal') return { message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };
+    const u = reply.usage ?? {}, usage = count ? { usage: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 } } : {};
+    if (reply.stop_reason === 'refusal') return { refused: true, ...usage, message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };
     // max_tokens: the answer was cut off by the length limit, marked the way the other services' are
     const stopped = reply.stop_reason === 'max_tokens' ? { stopped: 'length' } : {};
-    return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking'), ...stopped }, model: reply.model || id };
+    return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking'), ...stopped }, model: reply.model || id, ...usage };
   }
 
   return { name, cloud: true, model, ask, load: async () => id, list: async () => [], choices };

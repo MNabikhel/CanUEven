@@ -46,12 +46,14 @@
 //   stay(atLeast)     starts the idle time before the conversation is forgotten again (at least so many ms)
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
+import builder from './builder.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
 
 export const FEATURES = [
+  builder,                                 // first: it may be waiting for the answer to its question
   touch,
   basics,
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it

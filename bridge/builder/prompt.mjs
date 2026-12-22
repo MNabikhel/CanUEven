@@ -1,0 +1,127 @@
+// What the model that builds is told, and how its reply is read. The description of what an app can do
+// is the runtime's own (glassapps/api.md), so the two never say different things.
+//
+// The reply is plain lines and one block of code, not JSON: a small model gets that right too.
+import fs from 'node:fs';
+import { splitReply } from '../lib.mjs';
+
+export const MAX_CODE = 100 * 1024;
+let api = '';
+const theApi = () => (api ||= fs.readFileSync(new URL('../glassapps/api.md', import.meta.url), 'utf8').trim());
+
+const RULES = `You write small personal apps for smart glasses. The wearer said in one sentence what they want. You answer with a finished app that works the first time. They are not a developer and never see the code.
+
+# How to answer
+
+Answer in exactly this form and write nothing else:
+
+NAME: Next Up
+ABOUT: Your next two meetings, with a countdown
+USES: calendar | list_events | to show your next meetings
+\`\`\`js
+app({ ... });
+\`\`\`
+
+- NAME: two or three plain words that are easy to say and to hear, in the language of the wish.
+- ABOUT: one sentence in the language of the wish.
+- USES: one line for each connector tool the code calls (two tools of one connector are two lines), with | between the connector's id, the tool's name, and why, as the end of the sentence "Next Up wants to look at your calendar ...". Leave USES out when the code calls none. Only connectors and tools from the list in the request exist. These lines take the place of about.json.
+- The code is one complete app.js that calls app({ ... }) once. Constants and helper functions may stand before it. No placeholders, no "rest of the code here".
+
+Two other answers are possible, each one line and nothing else:
+
+QUESTION: one short question, when the wish can be read in ways that lead to clearly different apps and a wrong guess would be useless. Prefer to decide yourself: most wishes need no question.
+CANNOT: one sentence for the wearer, when the app would need something that is not there: a connector that is not in the list (a calendar, mail, a to-do service), live facts from the internet (weather, news, prices, scores, traffic), a picture, a sound, the phone's sensors or place, or something that moves many times a second. Say what is missing. Do not build an app that pretends. If the wish still makes a useful app without it, because the wearer can tell the app what it needs or the app can keep it itself, build that instead.
+
+# What makes the app good
+
+- start() shows the finished first screen at once from what the app knows. When it must wait for something, it first shows a line that says so, then the result.
+- Every touch the bottom line offers changes the screen, also at an end (the last item goes on to the first) and when nothing new was found (say so). Only while the app waits for an answer it may ignore touches. The bottom line fits in 44 letters: name the most useful touches, and leave out the double tap, which the wearer knows. Do not offer a swipe where the body can be longer than one page: there it turns the page.
+- Speaking is the only way to enter words or large numbers: g.listen, called from tap. It can answer '' or something misheard, so read numbers leniently ("twenty", "20 dollars", "about 20") and say what was understood. Small numbers and choices are quicker with swipes.
+- Keep with g.save what the wearer would be annoyed to lose, and save it when it changes, not when the app closes: there is no closing step.
+- Everything can fail or be empty: g.use and g.ask in try/catch with a sentence the wearer can act on, a screen for "nothing there", and a tap that tries again.
+- Call a tool that changes something only from a tap that says so on the bottom line, never from start or tick. Leave out optional arguments you do not need.
+- Read what a tool answers by its description. Where the description does not say what the answer looks like, accept both text and data: hand it to g.ask with the exact line format you want back, and read those lines leniently.
+- g.ask is for words: a summary, an idea, a translation. It does not know today's facts, the time or the wearer's things. Its answer comes from a small model: ask for one simple form, check it, and have a plain fallback. Never use it for arithmetic, dates or anything code can do.
+- Facts you write into the app yourself have to be right. When the wish needs variety (quotes, exercises, questions), write a good list into the code, at least fifteen, instead of asking g.ask each time.
+- tick() redraws what changed. It may look something up again every few minutes, never every second. It can run while start() still waits. The glasses make no sound: an app that times something says so on the screen in large words, such as "REST".
+- Times and dates from g.now(), written the way the wearer reads them (g.lang). Leave out seconds unless the app counts seconds.
+- Do not mention code, errors, connectors' ids or tools on the screen.
+
+# What an app can do
+
+`;
+
+export const instructions = () => RULES + theApi();
+
+const oneLine = (s, most) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return [...t].length > most ? `${[...t].slice(0, most - 3).join('')}...` : t; };
+const words = (s) => new Set(String(s).toLowerCase().match(/[a-z]{3,}|[\u3400-\u9fff]/g) ?? []);
+
+/** What is connected, as text for the model: names, tools and their fields, never what is in them.
+ *  connected: [{ id, name, tools: [{ name, title, about, reads, on, args }] }]. most: characters. */
+export function connectorText(connected, wish = '', most = 24000) {
+  const all = connected.map((c) => ({ ...c, tools: c.tools.filter((t) => t.on !== false) })).filter((c) => c.tools.length);
+  if (!all.length) return 'Connectors: none is connected. The app cannot use g.use.';
+  const wanted = words(wish), close = (c, t) => [...words(`${c.name} ${t.name} ${t.title} ${t.about}`)].filter((w) => wanted.has(w)).length;
+  const field = (a) => `${a.name}${a.needed ? '' : '?'}: ${a.choices?.length ? a.choices.map((x) => JSON.stringify(x)).join(' | ') : a.type}${a.about ? ` (${oneLine(a.about, 120)})` : ''}`;
+  const blocks = all.flatMap((c) => c.tools.map((t) => ({ c, near: close(c, t),
+    text: `- ${c.id} | ${t.name}: ${oneLine(t.about || t.title, 500)} ${t.reads ? 'Only looks.' : 'Changes something.'}\n  arguments: ${t.args?.length ? t.args.map(field).join('; ') : 'none'}` })));
+  // Too many for the room there is: the ones that sound like the wish first, and the order kept
+  let room = most;
+  const kept = new Set([...blocks].sort((a, b) => b.near - a.near).filter((b) => (room -= b.text.length) > 0));
+  const left = blocks.length - kept.size;
+  return ['Connectors that are there (id | tool: what it does):',
+    ...all.flatMap((c) => { const mine = blocks.filter((b) => b.c === c && kept.has(b)); return mine.length ? [`${c.id} is called "${oneLine(c.name, 60)}"`, ...mine.map((b) => b.text)] : []; }),
+    ...(left ? [`(${left} more tools are left out here.)`] : [])].join('\n');
+}
+
+const LANGUAGE = { en: 'English', zh: 'Simplified Chinese', 'zh-Hant': 'Traditional Chinese' };
+/** The conversation for a new app, or for a change to one. */
+export function firstMessage({ wish, lang = 'en', connected = [], current = null, asked = null, most }) {
+  const lines = [connectorText(connected, wish, most), `The wearer's language: ${LANGUAGE[lang] ?? 'English'}.`, ''];
+  if (current) {
+    lines.push('Here is an app that exists:', '', `NAME: ${current.name}`, `ABOUT: ${current.about}`,
+      ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), '```js', current.code.trim(), '```', '',
+      `The wearer wants this changed: ${wish}`, '',
+      'Change only that and what follows from it, and keep the name unless they ask for another. Keep reading what the app has already saved: the same keys, the same form. Answer with the complete new app in the same form as before.');
+  } else lines.push(`The wearer's wish: ${wish}`);
+  if (asked) {
+    lines.push('', asked.answer ? `You asked: ${asked.question}\nThe wearer answered: ${asked.answer}` : `You asked: ${asked.question}\nThe wearer said: you decide.`,
+      'Do not ask again.');
+  }
+  return lines.join('\n');
+}
+/** What the trial run found, sent back to the model. */
+export const fixMessage = (problems) => `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, code).`;
+
+/** Read a reply: { question } | { cannot } | { about: { kind, name, about, uses }, code }, or { problem }: what
+ *  is wrong with its form, as a sentence for the model. known: the app as it is, for a change. */
+export function readReply(reply, { wish = '', known = null } = {}) {
+  // a thinking model's notes come first; the same marks further on belong to the app's own code
+  const whole = String(reply ?? ''), text = (/^\s*<(?:think|\|channel)/i.test(whole) || (/<\/think>/i.test(whole) && !/<think>/i.test(whole)) ? splitReply(whole, '', { tidy: false }).answer || whole : whole).replace(/\r\n?/g, '\n').trim();
+  const fences = [...text.matchAll(/```[ \t]*(?:js|javascript|jsx|mjs)?[ \t]*\n([\s\S]*?)(?:\n```|$)/gi)].map((m) => ({ code: m[1], at: m.index }));
+  // more than one block (a small model may repeat about.json): the one that holds the app
+  const block = fences.filter((f) => /\bapp\s*\(/.test(f.code)).sort((a, b) => b.code.length - a.code.length)[0];
+  const bare = block ? null : text.match(/^\s*(?:(?:const|let|var|function|class|\/\/|\/\*).*\n[\s\S]*?)?app\s*\(\s*\{[\s\S]*\}\s*\)\s*;?/m);
+  const code = (block?.code ?? bare?.[0] ?? '').trim();
+  const head = code ? text.slice(0, block ? block.at : bare.index) : text;
+  const line = (name) => head.match(new RegExp(`^[\\s*#>-]*${name}[*\\s]*[:：][*\\s]*(.+?)[*\\s]*$`, 'im'))?.[1]?.trim() ?? '';
+  if (!code) {
+    if (line('CANNOT')) return { cannot: oneLine(line('CANNOT'), 300) };
+    if (line('QUESTION')) return { question: oneLine(line('QUESTION'), 200) };
+    return { problem: 'Your answer held no code block with app({ ... }). Answer in the form that was asked for: NAME, ABOUT, USES and one ```js block.' };
+  }
+  const uses = [];
+  for (const [, said] of head.matchAll(/^[\s*#>-]*USES[*\s]*[:：][*\s]*(.+?)[*\s]*$/gim)) {
+    const [connector, tool, ...why] = said.split('|').map((s) => s.trim().replace(/^[`"']+|[`"']+$/g, ''));
+    if (!connector || /^(?:none|nothing|no|n\/a|-)\b/i.test(connector) || !tool) continue;
+    const mine = uses.find((u) => u.connector === connector) ?? (uses.push({ connector, tools: [], why: oneLine(why.join(' '), 120) }), uses.at(-1));
+    // "add_todo: to put it on your list": the reason written after a colon instead of a line
+    const [, names, rest] = tool.match(/^([\w.\/-]+(?:\s*,\s*[\w.\/-]+)*)(?:\s*[:(]\s*(.*?)\)?)?$/) ?? [null, tool, ''];
+    if (!mine.why && rest) mine.why = oneLine(rest, 120);
+    for (const t of names.split(/\s*,\s*/)) if (t && !mine.tools.includes(t)) mine.tools.push(t);
+  }
+  const clean = (s) => s.replace(/^["'“”`]+|["'“”`.。]+$/g, '').trim();
+  const guess = wish.replace(/^(?:an?|the)\s+/i, '').replace(/^(?:app|tool)\s+(?:that|which|to|for)\s+/i, '');
+  const name = oneLine(clean(line('NAME')) || known?.name || guess, 40);
+  return { about: { kind: 'glasses', name: name.charAt(0).toUpperCase() + name.slice(1), about: oneLine(line('ABOUT') || known?.about || wish, 160), uses }, code };
+}
