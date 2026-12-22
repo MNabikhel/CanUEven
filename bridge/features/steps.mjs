@@ -11,14 +11,14 @@ import { photoRequest } from './photo.mjs';
 import { spokenAgain } from '../answers.mjs';
 import { randomUUID } from 'node:crypto';
 import { isChinese, tidyForGlasses } from '../lib.mjs';
-import { lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
+import { papersWant } from './papers.mjs';
+import { BY_STEP, ZH_STEPWISE, lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
 
 export const MOST_STEPS = 15;
 const LONGEST_STEP = 200;                  // in Latin letters; a Chinese character counts as two
 const SHORTEST_TIMER = 20, LONGEST_TIMER = 4 * 3600;   // seconds: what a step offers a timer for
 
 // ---- what was asked for ---------------------------------------------------------------
-const BY_STEP = /[\s,:]*\b(?:one step at a time|step[\s-]*by[\s-]*step|step for step)\b[\s,:]*/i;
 // words that end in -ing without being something to do
 const NOT_DOING = /^(?:any|every|some|no)?thing\b|^(?:during|king|ring|spring|string|morning|evening|building|ceiling|wedding|meeting|marketing|housing|nursing|shipping|clothing|farming|gaming|accounting|pricing|banking|engineering|manufacturing|advertising|funding|staffing|training|earning|earnings|beijing|sterling|sibling|existing|following|upcoming|remaining|ongoing|being|having|according|interesting|amazing)\b/i;
 const doing = (s) => /^[a-z]{2,}ing\b/.test(s) && (!NOT_DOING.test(s) || (/^(?:building|training|painting|manufacturing|wiring|lighting) (?:an?|the|my|your|our|some)\b/.test(s)));
@@ -104,7 +104,6 @@ function enBreathing(s) {
   return /^breathe with me$/i.test(m) ? breathe(CALM, time?.seconds) : null;
 }
 
-const ZH_STEPWISE = /(?:一步一步|一步步|分步骤?|手把手|逐步)(?:地|的|来)?/u;
 function zhRequest(whole) {
   const { s, said } = bareZh(whole);
   const STEPS = '(?:步骤|教程)';
@@ -273,9 +272,10 @@ export default {
     { en: 'Start a focus session', zh: '开始专注', command: true, about: { en: '25 minutes of work, 5 of rest, and again.', zh: '专注 25 分钟，休息 5 分钟，然后重复。' } },
     { en: 'Start a breathing exercise', zh: '开始呼吸练习', command: true, about: { en: 'Breathe with a hill that rises and sinks, for about two minutes.', zh: '跟着起伏的小山呼吸，大约两分钟。' } },
   ],
-  match(text, ctx) {
+  async match(text, ctx) {
     const asked = stepsRequest(text);
-    return asked?.do === 'make' && asWork(text, ctx) ? null : asked;
+    // "according to my papers, step by step": what stands there is shown (papers.mjs), not steps the model makes up
+    return asked?.do === 'make' && (asWork(text, ctx) || await papersWant(text, ctx)) ? null : asked;
   },
   async run(asked, ctx) {
     // asking anything takes the exercise off the display, and that ends it (glasses/breathe.js): only say so
