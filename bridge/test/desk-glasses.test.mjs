@@ -85,7 +85,7 @@ test('a tap puts the draft on the computer, once; a swipe takes it off, and it c
   g.tools.down(); g.tools.down(); await settle(); assert.deepEqual(g.names(), ['desk-put', 'desk-off']);
   assert.match(g.screen, /^Taken off the computer\. Not sent\.\n\nYes, but only/); g.t += 1000;
   await g.do('tap'); assert.deepEqual(g.names(), ['desk-put', 'desk-off', 'desk-put']); assert.match(g.screen, /^On your computer/);
-  assert.equal(g.tools.tap(), false, 'the next tap talks'); g.tools.away(); assert.equal(g.tools.about, null, 'what is on the computer is not changed from here'); assert.equal(g.tools.waiting, false);
+  assert.equal(g.tools.tap(), false, 'the next tap talks'); g.tools.away(); assert.equal(g.tools.about?.step, 'there', 'what is on the computer is not changed from here'); assert.equal(g.tools.waiting, false);
 });
 
 test('a long draft: any page can be put there, and what nobody said stands on each of them', async () => {

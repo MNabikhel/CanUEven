@@ -194,7 +194,7 @@ test('"Changed." is not said when nothing changed or "shorter" came back longer'
   const { tool } = await ask('Write a reply to Priya: yes, from March'), about = { kind: 'desk', step: 'draft', id: tool.id };
   for (const said of ['friendlier', 'shorter']) {
     const got = await ask(said, { about });
-    assert.equal(got.tool.text, 'Yes, from March.'); assert.equal(got.tool.changed, undefined); assert.match(got.tool.check, /Not changed/);
+    assert.equal(got.tool.text, 'Yes, from March.'); assert.equal(got.tool.changed, undefined); assert.match(got.tool.note, /Not changed/);
   }
 });
 
@@ -255,6 +255,14 @@ test('the same words to two people are two texts, and a name it goes to is not "
   await press('desk-put', { id: one.id }); await press('desk-put', { id: two.id });
   assert.deepEqual(waiting().map((x) => x.to), ['Tom', 'April']);
   await press('desk-drop', { id: two.id }); assert.deepEqual(waiting().map((x) => x.to), ['April'], 'dropped after a lost answer: off the computer too');
+});
+
+test('a timer set in between does not take what "that" means; "shorter" after the tap says how', async () => {
+  deskSaw({ feature: 'connect', reply: 'Dentist at nine.' }, context());
+  deskSaw({ feature: 'basics', reply: 'Timer set.', tool: { kind: 'timer', do: 'start' } }, context('', { aside: true }));
+  await ask('Put that on my computer', { aside: true }); assert.equal(waiting()[0].text, 'Dentist at nine.');
+  assert.match((await ask('shorter', { about: { kind: 'desk', step: 'there', id: 'x' } })).reply, /swipe down/);
+  assert.match((await ask('send it')).reply, /send it yourself/); assert.equal(wrote.length, 0);
 });
 
 // ---- the whole program ----------------------------------------------------------------------

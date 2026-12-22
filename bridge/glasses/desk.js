@@ -105,6 +105,7 @@ export default {
       work('desk-off', { id: it.id }, SLOW_MS, (r) => {
         if (!r.ok) return end('over', say(r));
         if (!it.draft) return end('gone');
+        it.check = it.warn; it.checks = wrap(it.check, LINE_WIDTH, 3); it.pages = pagesOf(it.text, LINES - 2 - it.checks.length);
         it.title = 'off'; it.page = 0; return end('draft');
       }, lost, () => lost(w().slowOff));
     }
@@ -113,9 +114,9 @@ export default {
     function set(tool) {
       const was = it, same = was?.id === tool.id && was.draft ? was : {};
       stopJob(); speaker.stop(); speaker.drop(); speaker.speak(tool.lang);
-      it = { id: tool.id, lang: tool.lang ?? 'en', to: String(tool.to ?? same.to ?? '').trim(), text: String(tool.text ?? ''), check: tool.check ?? '', page: 0, at: now(), words: '', note: '', why: '',
+      it = { id: tool.id, lang: tool.lang ?? 'en', to: String(tool.to ?? same.to ?? '').trim(), text: String(tool.text ?? ''), check: [tool.note, tool.check].filter(Boolean).join(' '), warn: tool.check ?? '', page: 0, at: now(), words: '', note: '', why: '',
         step: { ask: 'ask', there: 'there' }[tool.do] ?? 'draft', draft: tool.do === 'draft' || Boolean(same.draft), title: tool.changed ? 'changed' : 'draft' };
-      if (tool.do === 'there' && same.draft) it.check = same.check;
+      if (tool.do === 'there' && same.draft) it.check = it.warn = same.warn;
       it.checks = wrap(it.check, LINE_WIDTH, 3);
       it.pages = pagesOf(it.text, LINES - 2 - it.checks.length);
     }
@@ -205,7 +206,7 @@ export default {
         if (!live() && it.step !== 'taking' && !it.news) drop();
       },
       comesBack: () => Boolean(it) && (live() || it.step === 'taking' || Boolean(it.news)),
-      about: () => (it && (['draft', 'refused'].includes(it.step) || redoesPut() || it.waits) ? { kind: 'desk', step: 'draft', id: it.id } : null),
+      about: () => (it?.step === 'there' && it.draft ? { kind: 'desk', step: 'there', id: it.id } : it && (['draft', 'refused'].includes(it.step) || redoesPut() || it.waits) ? { kind: 'desk', step: 'draft', id: it.id } : null),
       tick: () => speaker.tick(),
       rest() { speaker.stop(); redraw(); },
       keeps: () => (it?.draft ? named('keeps') : ''),
