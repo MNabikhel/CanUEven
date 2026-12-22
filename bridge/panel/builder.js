@@ -17,6 +17,15 @@ const place = (a) => ORDER.indexOf(a.id) + 1 || ORDER.length + 1;
 /** Their pictures show made-up people, meetings or to-dos, and say so. */
 const PEOPLE = new Set(['next-meeting', 'day-board', 'promises', 'my-week', 'meeting-pilot', 'friend-sky']);
 const NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+/** The line under the list, while some of these wait for something to be connected: [one of them, several]. */
+const NEEDS = {
+  calendar: ['{n} of these uses your calendar.', '{n} of these use your calendar.'],
+  todos: ['{n} of these uses your to-do list.', '{n} of these use your to-do list.'],
+  both: ['{n} of these uses your calendar or to-do list.', '{n} of these use your calendar or to-do list.'],
+};
+/** What happened to a build that is gone: [a build, a change]. */
+export const STOPPED = { closed: ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'], other: ['The build was stopped.', 'The change was stopped.'] };
+const USES = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, CONNECT = { calendar: 'Connect your calendar', todos: 'Connect your to-do list' };
 
 /** Whose key is this? Anthropic's begin with sk-ant-, OpenAI's with sk-. '': not known. */
 export const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : '');
@@ -119,6 +128,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const now = [does, ...next].map((d) => find(box, app, d)).find(Boolean);
     now?.focus({ preventScroll: true }); if (now?.setSelectionRange && spot != null) now.setSelectionRange(spot, spot);
   }
+  /** What an app remembers, and how much only when it matters. */
+  const kept = (n) => (!n ? '' : n > 1e6 ? t('Remembers what you entered ({size}).', { size: `${(n / 1e6).toFixed(1)} MB` }) : t('Remembers what you entered.'));
   const nameOf = (a) => (a.included && zh() && a.zh?.name ? t(a.zh.name) : a.name);
   const sentence = (text) => (!text || /[.!?。！？]$/.test(text) ? text : `${text}${/[\u3400-\u9fff]/.test(text) ? '。' : '.'}`);
   const aboutOf = (a) => sentence(a.included && zh() && a.zh?.about ? t(a.zh.about) : t(a.about));
@@ -211,7 +222,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     $('came-all').hidden = !more; $('came-all').textContent = t('Show all {n}', { n: came.length });
     const missing = ['calendar', 'todos'].filter((k) => !has.includes(k)), need = came.filter((a) => a.uses?.some((u) => missing.includes(u.connector))), kinds = missing.filter((k) => need.some((a) => a.uses.some((u) => u.connector === k)));
     $('came-needs').hidden = !need.length; $('came-end').hidden = !more && !need.length;
-    if (need.length) $('came-needs-text').textContent = t(`{n} of these ${need.length > 1 ? 'use' : 'uses'} your ${kinds.length > 1 ? 'calendar or to-do list' : kinds[0] === 'todos' ? 'to-do list' : 'calendar'}.`, { n: t(NUMBERS[need.length] ?? String(need.length)) });
+    const needs = NEEDS[kinds.length > 1 ? 'both' : kinds[0]];
+    if (need.length) $('came-needs-text').textContent = t(needs[need.length > 1 ? 1 : 0], { n: t(NUMBERS[need.length] ?? String(need.length)) });
     if (changedSince('lists', [lang, all, Boolean(samples), [...own, ...shown, ...(more ? [] : fun)].map((a) => [a.id, a.updated, a.name, a.fault])])) for (const [box, some] of [['own-list', own], ['came-list', shown], ['fun-list', more ? [] : fun]]) renew(box, some.map((a) => card(a, later)));
     for (const paint of later) paint();
   }
@@ -274,8 +286,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const id = a.id, facts = [], ways = [];
     if (!a.included && a.model) facts.push(t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }));
     if (a.stays) facts.push(t('Only a model on this computer changes it, because it may hold company words from Work IQ.'));
-    if (a.kept) facts.push(a.kept > 1e6 ? t('Remembers what you entered ({size}).', { size: `${(a.kept / 1e6).toFixed(1)} MB` }) : t('Remembers what you entered.'));
-    for (const u of a.uses ?? []) { const n = connectors.find((c) => c.id === u.connector)?.name; facts.push(t(u.connector === 'calendar' ? 'Uses your calendar' : u.connector === 'todos' ? 'Uses your to-do list' : 'Uses {n}', { n: n ?? u.connector }) + dot()); }
+    if (a.kept) facts.push(kept(a.kept));
+    for (const u of a.uses ?? []) { const n = connectors.find((c) => c.id === u.connector)?.name ?? u.connector; facts.push((Object.hasOwn(USES, u.connector) ? t(USES[u.connector]) : t('Uses {n}', { n })) + dot()); }
     if (a.canUndo) ways.push(button(t('Undo the last change'), 'text', id, 'undo-last', undoLast)); if (a.canRedo) ways.push(button(t('Put the undone change back'), 'text', id, 'redo', async () => { if (await act('own-apps-redo', { id }, t('"{n}" has the change again.', { n: nameOf(a) }))) begin(); }));
     for (const x of a.allowed ?? []) ways.push(button(t('Stop it using {x}', { x: x.name || x.connector }), 'text', id, `deny ${x.connector}`, () => act('glassapp-deny', { id, connector: x.connector }, t('"{n}" has to ask again before it uses {x}.', { n: nameOf(a), x: x.name || x.connector }))));
     if (a.kept) ways.push(button(t(forgetting ? "Delete it? It can't be brought back" : 'Delete what it kept'), 'text', id, 'forget', async () => { if (!forgetting) { forgetting = true; draw(); return; } forgetting = false; if (await act('glassapp-forget', { id }, t('What "{n}" kept is deleted.', { n: nameOf(a) }))) begin(); }));
@@ -300,7 +312,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       box.append(group); kids.push(box);
     } else {
       if (a.fault && !busy) kids.push(make('p', { textContent: t('It stopped with a mistake the last time it was used.') }), button(t('Have it repaired'), 'btn next', id, 'repair', async () => { const r = await act('own-apps-repair', { id }); if (r) { from = r.id === id ? '' : id; watching = r.id; wish = t('repaired'); seen = { id: r.id, request: wish, change: true, updated: a.updated }; await refresh(); } }));
-      if (missing.length) kids.push(button(t(missing[0] === 'calendar' ? 'Connect your calendar' : 'Connect your to-do list'), 'text', id, 'connect', () => go('connectors')));
+      if (missing.length) kids.push(button(t(CONNECT[missing[0]]), 'text', id, 'connect', () => go('connectors')));
       if (!busy && !a.broken) { const b = button(t(a.included ? 'Make it my own' : 'Change'), 'text', id, 'change', () => { part = part === 'ask' ? '' : 'ask'; draft = ''; draw(); find('app-part', id, 'change-text')?.focus(); }); b.setAttribute('aria-expanded', String(part === 'ask')); kids.push(b); }
       if (!busy) kids.push(button(t(a.included ? 'Put away' : 'Delete'), 'text', id, 'delete', () => { asking = true; draw(); find('app-end', id, 'keep')?.focus(); }));
       const d = detailsOf(a);
@@ -336,12 +348,13 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const j = jobs.find((x) => x.id === watching), a = apps.find((x) => x.id === watching), closed = out; out = false;
     if (j) seen = { ...j, updated: seen?.updated };
     const lost = watching && !j && (!a || (seen?.change && seen.updated !== undefined && a.updated === seen.updated));
-    if (watching && a && !j && !lost && one !== from && one !== a.id) fresh = seen?.change ? fresh : watching;
+    if (watching && a && !j && !lost && !(one && (one === from || one === a.id)) && !seen?.change) fresh = watching;        // finished while its own screen is not open
     drawModel(r.builder);
     if (one && first) begin();
     if (one && loaded && !here()) go('apps');
     if (lost) {                                                            // nobody is building it any more, and it is not there
-      const { request, change: ofApp, stays: marked } = seen ?? {}, why = closed ? 'CanUEven was closed meanwhile, so the {what} stopped.' : 'The {what} was stopped.', said = `${t(why.replace('{what}', ofApp ? 'change' : 'build'))}${zh() ? '' : ' '}`;
+      const { request, change: ofApp, stays: marked } = seen ?? {}, gone = STOPPED[closed ? 'closed' : 'other'];
+      const said = `${t(gone[ofApp ? 1 : 0])}${zh() ? '' : ' '}`;
       watching = ''; seen = null;
       if (ofApp) { part = one ? 'ask' : ''; draft = request ?? ''; draw(); note(`${said}${t('The app is as it was.')}`); } else {
         const free = !$('app-want').value.trim(); if (free && request) putWish(request, marked === true);
@@ -485,7 +498,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       saving = false; turn++; await refresh(); shut(true); say($('build-now').textContent);
     } catch (err) { saving = false; note2(t(err.message), 'bad'); say(t(err.message)); drawSave(); }
   };
-  addEventListener?.('pagehide', () => { $('build-key').value = ''; });
+  globalThis.addEventListener?.('pagehide', () => { $('build-key').value = ''; });
   speak(lang);
   return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed,
     /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language

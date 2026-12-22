@@ -192,7 +192,7 @@ test('what the computer answers when an app cannot be built or changed has its C
   // it names what really stands on the screen
   const kept = /const kept = (\(n\) => .*);/.exec(read('panel/builder.js'))[1], sizes = new Function('t', `return ${kept}`)((text, v = {}) => text.replace('{size}', v.size));
   assert.deepEqual([0, 74, 2.5e6].map(sizes), ['', 'Remembers what you entered.', 'Remembers what you entered (2.5 MB).']);   // the size only when it matters
-  assert.match(NO_LOCAL, /press Change beside "Built by"/); assert.match(read('panel/builder.js'), /b\.cloud \? 'Change' : 'Choose'/);
+  assert.match(NO_LOCAL, /press Change beside "Built by"/); assert.match(read('panel/builder.js'), /b\.cloud \? 'Change' : 'Want better apps\?'/);
   for (const lang of ['en', 'zh']) assert.equal(inWords(lang)('Counts {x} for you'), 'Counts {x} for you');
 });
 
@@ -302,7 +302,7 @@ test('Home offers an app to build and a choice of where answers come from, in pl
   // a picture keeps its shape: the black around it is not taken from its height
   assert.match(panel, /\.own-picture \{[^}]*box-sizing: content-box;[^}]*aspect-ratio: 2;/); assert.match(panel, /\.shot \{[^}]*aspect-ratio: 2/);
   // one button that builds; the other kind has one name everywhere
-  assert.equal((screen('apps').slice(0, screen('apps').indexOf('id="app-now"')).match(/class="act"[^>]*>Build/g) ?? []).length, 1);
+  assert.equal((screen('apps').match(/<button[^>]*>Build[^<]*</g) ?? []).length, 1);
   assert.doesNotMatch(all + js + read('panel/builder.js'), /Pages on this computer|frontier/i);
   assert.doesNotMatch(all.slice(all.indexOf('<body')), /Speech-to-text|STT_CMD|claude-(?:opus|sonnet)/);
 });
@@ -370,41 +370,45 @@ test('the screen shows the app that was just finished, also when an older answer
   const { makeOwnApps } = await import('../panel/builder.js'), els = {}, was = globalThis.document;
   const el = () => { const kids = []; return { value: '', textContent: '', dataset: {}, style: {}, kids, childNodes: kids, contains: () => false, append(...x) { kids.push(...x); }, replaceChildren(...x) { kids.splice(0, kids.length, ...x); }, setAttribute() {}, addEventListener() {}, querySelectorAll: () => [], focus() {}, scrollIntoView() {}, add() {}, options: [], classList: { add() {}, remove() {}, toggle() {} } }; };
   const $ = (id) => (els[id] ??= el()), words = (e) => [e.textContent, ...(e.kids ?? []).map((k) => (typeof k === 'string' ? k : words(k)))].join(' ');
+  const option = globalThis.Option; globalThis.Option = class { constructor(text, value) { Object.assign(this, { text, value }); } };
   globalThis.document = { createElement: (tag) => Object.assign(el(), { tag }), getElementsByName: () => [], querySelector: () => null, activeElement: null, body: null };
   try {
     const mine = { id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }, came = { id: 'score', name: 'Score', about: 'Keeps score', included: true, uses: [], allowed: [] };
     let jobs = [], apps = [came], hold = [], ideas = [], has = [], now = builderView({}, makeBuilder({}, { cloud: false }));
     const answer = () => ({ apps: [...apps], jobs: [...jobs], putAway: 0, builder: now, ideas, connectors: [], has });
     const get = (name) => (name === 'own-apps' ? Promise.resolve(answer()) : new Promise((r) => { hold.push(() => r({ samples: {} })); }));
-    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, post: async (name) => { if (name === 'own-apps-build') jobs = [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, post: async (name) => { if (name === 'own-apps-build') jobs = [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'building', began: Date.now() }]; return { id: 'push' }; }, go: () => {}, play: () => {}, stop: () => {} });
     const early = own.refresh(); await new Promise((r) => { setTimeout(r); });       // it waits for the pictures
     const building = own.build('push-ups'); await new Promise((r) => { setTimeout(r); });
     for (const go of hold.splice(0)) go();
     await early; await new Promise((r) => { setTimeout(r); }); for (const go of hold.splice(0)) go(); await building;
-    assert.match(words($('app-now')), /Being built/); assert.equal(own.busy(), true);
+    assert.match(words($('app-now')), /Building: push-ups/); assert.equal(own.busy(), true);
     jobs = []; apps = [mine, came]; await own.refresh();
-    assert.match(words($('app-now')), /"Push-up Count" is ready[\s\S]*Try it[\s\S]*Change it/);
-    // a change that is done before the screen asks again is still called a change
-    const changeIt = (e) => [e, ...(e.kids ?? []).flatMap((k) => (typeof k === 'string' ? [] : changeIt(k)))], press = (name) => changeIt($('app-now')).find((e) => e.dataset?.act === name).onclick();
-    press('change'); const box = changeIt($('app-now')).find((e) => e.dataset?.act === 'change-text'); box.value = 'bigger'; press('change-go'); for (let i = 0; i < 5; i++) await new Promise((r) => { setTimeout(r); }); await own.refresh();
-    assert.match(words($('app-now')), /"Push-up Count" is changed/);
-    assert.doesNotMatch(words($('own-list')), /Push-up Count/); assert.match(words($('came-list')), /Score/);
-    jobs = [{ id: 'x', name: 'x', request: 'x', state: 'failed', noModel: true, why: 'No answer.' }, { id: 'y', name: 'y', request: 'y', state: 'failed', why: 'Too hard.' }]; await own.refresh();
+    assert.match(words($('app-now')), /Push-up Count is ready[\s\S]*Try it[\s\S]*Details/);
+    // on its own screen it is changed; a change that is done before the screen asks again is still called a change
+    const all = (e) => [e, ...(e.kids ?? []).flatMap((k) => (typeof k === 'string' ? [] : all(k)))], press = (box, name) => all($(box)).find((e) => e.dataset?.act === name).onclick();
+    own.show('push'); press('app-end', 'change'); const box = all($('app-part')).find((e) => e.dataset?.act === 'change-text'); box.value = 'bigger'; box.oninput(); press('app-part', 'change-go');
+    for (let i = 0; i < 5; i++) await new Promise((r) => { setTimeout(r); }); await own.refresh();
+    assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/);
+    own.show('');
+    assert.doesNotMatch(words($('came-list')), /Push-up Count/); assert.match(words($('own-list')), /Push-up Count/); assert.match(words($('came-list')), /Score/);
+    jobs = [{ id: 'x', name: 'x', request: 'x', state: 'failed', kind: 'noModel', noModel: true, why: 'No answer.' }, { id: 'y', name: 'y', request: 'y', state: 'failed', kind: 'cannot', why: 'Too hard.' }]; await own.refresh();
     assert.match(words($('app-now')), /Try again/); assert.match(words($('app-now')), /Say it differently/);
     // those for work first, those for fun under a heading of their own, which goes away when there are none
-    assert.equal($('fun-head').hidden, true); apps = [came, { ...came, id: 'spin-it', name: 'Spin It', fun: true }]; await own.refresh();
-    assert.equal($('fun-head').hidden, false); assert.match(words($('fun-list')), /Spin It/); assert.doesNotMatch(words($('came-list')), /Spin It/);
-    // an idea that needs two connected things names what is missing: both, then only the other one
-    ideas = [{ en: 'My day', zh: '我的一天', 'zh-Hant': '我的一天', needs: 'calendar and to-dos' }]; await own.refresh();
-    assert.match(words($('app-ideas')), /Connect your calendar[\s\S]*Connect your to-do list/);
-    has = ['calendar']; await own.refresh(); assert.doesNotMatch(words($('app-ideas')), /Connect your calendar/); assert.match(words($('app-ideas')), /Connect your to-do list/);
+    jobs = []; await own.refresh();
+    assert.equal($('fun-box').hidden, true); apps = [came, { ...came, id: 'spin-it', name: 'Spin It', fun: true }]; await own.refresh();
+    assert.equal($('came-all').hidden, false, 'those for fun wait behind "Show all"'); $('came-all').onclick();
+    assert.equal($('fun-box').hidden, false); assert.match(words($('fun-list')), /Spin It/); assert.doesNotMatch(words($('came-list')), /Spin It/);
+    // the ideas are the words to build from
+    ideas = [{ en: 'My day', zh: '我的一天', 'zh-Hant': '我的一天', needs: '' }]; await own.refresh();
+    assert.match(words($('app-ideas-list')), /“My day”/);
     // another model is chosen and saved: the line under the field names the one that builds from now on
-    assert.match($('build-now').textContent, /the model on this computer/);
-    own.choose('lmstudio'); const env = { BUILD_PROVIDER: 'anthropic', BUILD_MODEL: 'claude-opus-5-6', ANTHROPIC_API_KEY: 'made-up' };
+    assert.match($('build-now').textContent, /Built on this computer/);
+    own.choose('cloud'); $('build-key').value = 'sk-ant-made-up'; $('build-ok').checked = true; const env = { BUILD_PROVIDER: 'anthropic', BUILD_MODEL: 'claude-opus-5-6', ANTHROPIC_API_KEY: 'made-up' };
     now = builderView(env, makeBuilder(env, { cloud: false })); assert.equal(now.cloud, true);
-    await $('build-save').onclick();
+    await $('build-form').onsubmit();
     assert.match($('build-now').textContent, /Claude Opus 5\.6[\s\S]*sent to Anthropic/);
-  } finally { globalThis.document = was; }
+  } finally { globalThis.document = was; globalThis.Option = option; }
 });
 
 // ---- Home: one state at a time ----

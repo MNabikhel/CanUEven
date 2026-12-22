@@ -100,8 +100,15 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     $('q').value = '';                                          // the question before it is not what is said to the app
     if (!$('try').hidden) $('q').focus();
   };
+  let playing = null;                                          // { left, words, asks }: an app that runs on its own screen
   const buttons = () => {
     box();
+    if (playing) {
+      if (playing.asks !== answers) { playing.asks = answers; playing.words(answers); }
+      // closed on the display, by a double tap or by the app itself
+      if (playing.shown && !tools.open) { const { left } = playing; playing = null; left(true); }
+      else if (tools.open) playing.shown = true;
+    }
     const row = $('tool-row'), had = row.contains(document.activeElement);
     row.hidden = !tools.open;
     // A tool says itself what matters: a timer's every second is not read out, and nothing twice.
@@ -117,11 +124,17 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     ask: tryIt, hear: async () => false, deaf() {}, voice: () => false,             // there is no microphone on this screen
   });
   for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { tools[what](); buttons(); };
+  // the same touches by the keyboard, while the display has it; Escape is the screen's own (it leaves an app)
+  $('lens').onkeydown = (e) => {
+    const what = { Enter: 'tap', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+    if (!what || !tools.open) return;
+    e.preventDefault(); tools[what](); buttons();
+  };
   setInterval(() => {
     const was = tools.open;
     if (!was && atHome() && home !== nothing()) drawHome();
     tools.tick(); buttons();
-    if (tools.open !== was && $('try').hidden) $('try-news').hidden = false;   // it rang while another screen was open
+    if (tools.open !== was && $('try').hidden && !playing) $('try-news').hidden = false;   // it rang while another screen was open
     if (!$('try').hidden) $('try-news').hidden = true;
   }, 1000);
 
@@ -137,6 +150,22 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
         draw(text); say(text); return true;
       }
       $('lens').setAttribute('aria-live', 'off'); const done = tools.take(tool); buttons(); return done;
+    },
+    /** Runs an app on the display, which stands on that app's screen. left: called when it was closed there.
+     *  words: called with whether the app waits for words that are typed. */
+    play(app, lang, left, words = () => {}) {
+      playing = null;
+      $('lens').setAttribute('aria-live', 'off');
+      tools.take({ kind: 'app', do: 'run', app, lang });
+      playing = { left, words, asks: false, shown: Boolean(tools.open) };
+      buttons();
+    },
+    /** That screen is left: the app is closed, and the display is Try it's again. */
+    stop() {
+      playing = null;
+      tools.take({ kind: 'app', do: 'end' });
+      $('q').value = '';
+      buttons();
     },
     /** What was typed, for an app or a tool that waits for words: true when it was taken, null when it is a question. */
     typed(text) { const took = tools.typed(text); buttons(); return took; },
