@@ -101,14 +101,14 @@ const PIECES = /[,.;:!…，。；：！、]+|(?<=[?？])|\s+(?=(?:because|'?cau
 const ZH_ASKS = /多少|多[久长大高热]|为什么|为啥|怎么|吗|哪|是不是|要不要|能不能|可不可以|什么时候|几/u;
 const OTHERS = /\b(?:timers?|alarm|lists?|apps?|calendar|music|photo|picture)\b|计时|闹钟|清单|单子|日历|应用|照片/iu;
 /** Where a sentence wants to go from the step on the display, or null: a question about it. */
+// "I don't want to do step three" goes nowhere; what else is said with it still counts
+const REFUSED = /\b(?:don't|do not|doesn't|won't) (?:\w+ )?(?:want|need|like|have)\b[^,.;!?]{0,25}\b(?:step|part|number)\b|(?:不想|不要|不用|不需要|别)(?:做|看|去|跳到|看到)?第[\d一二两三四五六七八九十]+步/i;
 export function moveOf(raw) {
-  // "I don't want to do step three" goes nowhere
-  if (/\b(?:don't|do not|doesn't|won't) (?:\w+ )?(?:want|need|like|have)\b[^,.;!?]{0,25}\b(?:step|part|number)\b|(?:不想|不要|不用|不需要|别)(?:做|看|去|跳到|看到)?第[\d一二两三四五六七八九十]+步/i.test(String(raw).replace(/’/g, "'"))) return null;
   const moves = [];
   let asks = false, other = '';                                          // other: the pieces that are no move
   for (const piece of String(raw).normalize('NFC').replace(/[’‘`]/g, "'").split(PIECES)) {
     const p = piece?.trim().replace(/^(?:sorry|no wait|i mean|because|but)(?=\s)\s*/i, ''), zh = /[\u3400-\u9fff]/u.test(p ?? '');
-    if (!p || !/[\p{L}\p{N}]/u.test(p)) continue;
+    if (!p || !/[\p{L}\p{N}]/u.test(p) || REFUSED.test(p)) continue;
     const got = zh ? zhMove(p) : enMove(p), corrected = !got.length && moves.at(-1)?.to && p.toLowerCase().match(only(`(?:no |number |wait )*(${NUMBER}|${ZN})`));
     if (corrected) got.push({ do: 'go', to: /^[a-z\d]/.test(corrected[1]) ? number(corrected[1]) : zhNumber(corrected[1]) });       // "step six, sorry, seven"
     if (!got.length || (got.every((m) => m.done) && /[?？]$/u.test(p) && !moves.length)) {                                           // "it's done?"

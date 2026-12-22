@@ -82,6 +82,8 @@ export function again(said, now) {
   return how === 'wrong' && tale ? null : how;                            // what was meant may be in there: putRight looks
 }
 
+/** A remark that wants nothing: after an answer it is about the answer, and not about what runs on behind it. */
+export const REMARK = /^(?:(?:oh|ok|okay|no|nah|yeah)[,\s]+)*(?:never ?mind|forget (?:it|that)|cancel that|scratch that|no thanks?(?: you)?|i'?m good|(?:that'?s )?enough|that'?s all|算了|不用了|不要了|没事了|够了)[吧啦了]?[.!。！\s]*$/iu;
 // ---- nothing is wanted ---------------------------------------------------------------------------
 const THING = `(?:${IT}|(?:(?:the|this|my|that) )?(?:display|screen|lens|lenses|view|window|glasses|glass))`;
 const PRESS = '(?:tap|touch|press|hit|push|click|bump|brush|activate|trigger|open|start|knock|pressing|touching|tapping)(?:ed|d|ped)?';
@@ -110,7 +112,7 @@ const HERE = /\bthat was (?:just |only )?(?:me|my \w+)$|\bi (?:just |only )?(?:t
 export function means(said, now) {
   const all = parts(said.raw.replace(/\bpeace and quiet\b/gi, 'peace')), found = new Set();      // not told to be quiet
   // after an answer, "never mind" is about the answer, whatever timer waits behind it
-  const about = now?.last?.answered && [undefined, 'timer'].includes(now.about?.kind) ? null : now?.about;
+  const about = now?.last?.answered && [undefined, 'timer'].includes(now.about?.kind) && REMARK.test(said.raw.trim()) ? null : now?.about;
   let tale = false, asked = false;
   if (/^(?:ok(?:ay)?|fine|good|great|cool|right|all right)$/.test(said.s) || /没事儿?[吧吗]/u.test(said.raw)) return null;                       // "okay" may be the answer to what the model asked
   for (const p of all) {
@@ -127,7 +129,7 @@ export function means(said, now) {
   if (!about && all.every((p) => /^(?:please |just |oh |ok |okay )?(?:forget(?: about)? (?:it|that|this)|忘[掉了]?它?[吧啦]?)(?: please)?$/u.test(p.s))) return null;
   const clear = has('accident') || (has('nothing') && about?.kind !== 'app' && !tale);
   // with a tool on the display the others know what "stop" and "never mind" are for, and so when a timer was only just asked for
-  const leave = about || (now?.last?.timers && !has('stop')) ? clear : clear || has('nothing', 'never', 'stop') || (!tale && (has('weak') || (has('thanks') && now?.last?.answered)));
+  const leave = about || (now?.last?.timers && !now.last.ordered && !has('stop')) ? clear : clear || has('nothing', 'never', 'stop') || (!tale && (has('weak') || (has('thanks') && now?.last?.answered)));
   // a timer and steps have their own words for "I don't want it": they stop
   return leave && !['timer', 'steps'].includes(about?.kind) ? { leave: true, reply: isChinese(said.raw) || said.zh ? '好的。' : 'OK.' } : null;
 }

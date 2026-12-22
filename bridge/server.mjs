@@ -1577,7 +1577,7 @@ async function api(req, res, route, query) {
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const forApp = route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
     const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
-    const cameBefore = last && { text: last.text, timers: last.timers, answered: Boolean(answerOf(last.turn)) };
+    const cameBefore = last && { text: last.text, timers: last.timers, ordered: last.ordered, answered: Boolean(answerOf(last.turn)) };
     if (route !== 'ask-again' && !forApp) {
       let said = spokenAgain(text) ?? againIn(text, featureContext({ text, ...tools, last: cameBefore }));
       if (onStep(tools.about) && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step on the display (aboutStep), not an older answer
@@ -1653,6 +1653,7 @@ async function api(req, res, route, query) {
         const text = answered.refused ? NEEDS_ENCRYPTION : answered.reply;
         looked = Boolean(answered.usedWorkIq);
         if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
+        if (lastAsked?.turn === turn) lastAsked.ordered = true;          // "undo" right after is about the order (talk/)
       }
       const did = [wanted.asked.two?.order ?? wanted.asked].filter((d) => d?.feature), which = did.map((d) => d.feature.name).join(' and ') || wanted.feature.name, more = also ? { also: also.map((a) => ({ ...a, tool: { ...a.tool, ...(COMES_BACK.includes(a.tool.kind) ? { since: ctx.since } : {}) } })) } : {};
       log(`${route === 'ask-text' ? 'typed' : how} -> ${which}`, secret || did.some((d) => d.feature.quiet || d.feature.secret?.(d.asked, ctx)) ? '' : `| "${text}"`);

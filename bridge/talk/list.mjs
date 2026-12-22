@@ -102,9 +102,9 @@ export function means(said, now) {
   /** As it was said: with its capitals and in its own characters. */
   const back = (x) => { const at = s.indexOf(x); return at === -1 || lines.some((l) => l.text === x) ? x : spoken.slice(at, at + x.length); };
   // "no eggs for me, thanks" declines an offer and "got milk?" asks; emptying and filling in one breath is two orders
-  if (/^(?:oh )?no\b[^,.]{0,30}\bfor me\b|^(?:oh |hey |so )?got [a-z' ]+\?$|\b(?:clear|empty|wipe|delete|scrap)\b[^,.]{0,20}\blist\b.*(?:\band\b|\bthen\b|,).*\b(?:add|put)\b|(?:清空|清掉|删掉).*[，,].*(?:加|放)/i.test(whole)) return null;
+  if (/^(?:oh )?no\b[^,.]{0,30}\bfor me\b(?!.*\b(?:take|remove|delete|cross)\b)|^(?:oh |hey |so )?got [a-z' ]+\?$|\b(?:clear|empty|wipe|delete|scrap)\b[^,.]{0,20}\blist\b.*(?:\band\b|\bthen\b|,).*\b(?:add|put)\b|(?:清空|清掉|删掉).*[，,].*(?:加|放)/i.test(whole)) return null;
   // after an answer, "undo" does not take a whole new list away
-  if (last?.did === 'start' && now.last?.answered && (UNDO.test(loose) || ZH_UNDO.test(loose))) return null;
+  if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (UNDO.test(loose) || ZH_UNDO.test(loose))) return null;
   if (last && (UNDO.test(loose) || ZH_UNDO.test(loose))) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
   if (about && (ENOUGH.test(loose) || ZH_ENOUGH.test(loose))) return { leave: true, reply: zh ? '好的，清单还在。' : 'OK. The list is still there.' };
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };

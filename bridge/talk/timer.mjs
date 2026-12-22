@@ -2,6 +2,7 @@
 // features/timers.mjs knows the plain sentences and glasses/timer.js the timers. A new one is said again in
 // plain words; what is about a timer that runs goes to the page, for "that" is settled there (it: true).
 import { loosen } from './words.mjs';
+import { REMARK } from './answers.mjs';
 import { measured, putRight, inWords } from './times.mjs';
 
 const LONGEST = 24 * 3600;                 // seconds, as in features/timers.mjs
@@ -163,7 +164,7 @@ function running(said, now, here) {
   if (does('resume') && (!here || timers.some((t) => t.paused))) return { say: zh ? '继续计时器' : 'Resume the timer' };
   if (does('stop')) {
     // after an answer, "never mind" is about the answer: the timer behind it stays
-    if (now.last?.answered && last?.did !== 'rang' && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;
+    if (now.last?.answered && last?.did !== 'rang' && REMARK.test(said.raw.trim())) return null;
     // right after a second one was started, it is that one
     if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1) return to('undo', {}, zh ? '已恢复。' : 'Back as it was.');
     return { say: zh ? '停止计时器' : 'Stop the timer' };
@@ -215,19 +216,28 @@ const HAN = new Map([...'銷錯應該換對過減長時間總結醒響關閉謝�
 // "别停计时器" keeps it running
 const ZH_KEEP = /(?:别|不要|不用|不能|不准|不许|甭)[^，,。；;！!了]{0,6}?(?:停|取消|关|删|清)/u;
 // two orders about timers in one breath: one of them would be lost, so it goes on whole
-const TWO_HERE = /\b(?:and|then|plus)\b[^.?!]*\b(?:(?:a|an|another|new) (?:[\w-]+ ){0,2}(?:timer|countdown|alarm)\b|another one\b)|\b(?:stop|cancel|clear|kill|delete|remove)\b.*\b(?:and|then)\b.*\b(?:start|set|another|new)\b|(?:取消|停掉?|关掉|删掉?).*(?:重新|再|另)(?:计时|定|设|开)/u;
+const TWO_HERE = /\b(?:and|then|plus)\b[^.?!]*\b(?:(?:a|an|another|new) (?:[\w-]+ ){0,2}(?:timer|countdown|alarm)\b|another one\b)|\b(?:stop|cancel|clear|kill|delete|remove)\b.*\b(?:and|then)\b.*(?:\b(?:start|set|make)\b.*\b(?:timer|countdown|alarm|one|minutes?|seconds?|hours?)\b|\b(?:another|new) one\b)|(?:取消|停掉?|关掉|删掉?).*(?:重新计时|(?:再|另)(?:计时|定|设|开))/u;
 
-export function means(all, now) {
+export function means(heard, now) {
+  // what is to be kept running is left out; "不要停，加五分钟" still adds
+  let all = heard;
+  if (ZH_KEEP.test(heard.s)) {
+    const rest = heard.s.split(/[，,。；;！!]+/u).filter((p) => p.trim() && !ZH_KEEP.test(p)).join('，');
+    if (!rest) return null;
+    all = { ...heard, s: rest, text: rest, raw: rest };
+  }
   const said = all.zh ? { ...all, s: [...all.s].map((c) => HAN.get(c) ?? c).join('') } : all;
   const last = now.about?.last?.kind === 'timer' ? now.about.last : null, kind = now.about?.kind;
   const here = kind === 'timer' || (last && !kind && (last.did === 'rang' || now.has.includes('timer'))), runs = here || now.has.includes('timer');
   if (/^(?:打开|启动|开启|open|launch)/i.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;      // 打开两小时计划 is an app
   if (FOCUS.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;
-  if (ZH_KEEP.test(said.s) || TWO_HERE.test(said.s)) return null;
+  if (TWO_HERE.test(said.s)) return null;
+  // after an answer, "undo" does not take a timer away that was only just started
+  if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (said.zh ? ZH_UNDO : UNDO).test(said.s)) return null;
   const each = parts(said.s), only = each.filter((c) => !THIS.test(c));
   if (only.length === 1) {
     const [c] = only, tool = (what, reply) => ({ tool: { kind: 'timer', do: what }, reply });
-    if (last && last.did !== 'rang' && !(last.did === 'start' && now.last?.answered) && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', said.zh ? '已恢复。' : 'Back as it was.');
+    if (last && last.did !== 'rang' && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', said.zh ? '已恢复。' : 'Back as it was.');
     if ((last && !['start', 'rang'].includes(last.did)) || (kind === 'timer' && now.about.timers?.length > 1)) if ((said.zh ? ZH_OTHER : OTHER).test(c)) return tool('other', said.zh ? '换成另一个。' : 'The other one.');
   }
   return (runs ? running(said, now, Boolean(here)) : null) ?? several(said) ?? starts(said, now);

@@ -82,3 +82,13 @@ test('a countdown nobody called an app is offered, and built only after the tap'
   }
   for (const t of ['write me a poem', 'countdown to Christmas', 'how long is the countdown to Christmas']) assert.equal(offerFor(t), '', t);
 });
+
+test('a second look: the same guards still obey ordinary orders', () => {
+  const timer = { kind: 'timer', timers: [{ seconds: 600 }] }, list = { kind: 'list', items: [{ text: 'milk' }, { text: 'eggs' }] };
+  const on = (about, more = {}) => ({ about, has: about ? [about.kind] : [], apps: [], ...more });
+  for (const t of ['stop', 'stop it', 'cancel it', 'turn it off', '取消吧', '停掉吧']) assert.equal(meaning(t, on(timer, { last: { answered: true } }))?.say?.length > 0, true, t);
+  for (const t of ['I don\'t want to do step one, go to step three', 'I don\'t need that step, skip it', '不用第二步了，下一步']) assert.ok(meaning(t, on({ kind: 'steps' })), t);
+  for (const t of ['不要停，加五分钟', '取消计时，别删清单', 'stop the timer and start cooking', '取消计时，重新定五分钟']) assert.ok(meaning(t, on(timer)), t);
+  assert.ok(meaning('undo', on({ ...timer, last: { kind: 'timer', did: 'start', label: '' } }, { last: { answered: true, ordered: true } })));
+  assert.deepEqual(meaning('no milk for me, take it off', on(list))?.tool?.off, ['milk']);
+});
