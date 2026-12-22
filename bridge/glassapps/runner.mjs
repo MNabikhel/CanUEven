@@ -190,6 +190,16 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     }
     return null;
   }
+  /** Whether what an app names in "uses" is there and can do that. It asks the wearer nothing, and is no look at it. */
+  async function hasConnector(s, { connector }) {
+    const use = s.about.uses.find((u) => u.connector === connector), all = await connectors();
+    if (!use) throw fail(`"uses" in about.json does not name "${oneLine(connector)}".`, 'not-allowed');
+    for (const c of all?.find?.(connector) ?? all?.list().filter((x) => x.id === connector) ?? []) {
+      const tools = await all.tools(c.id).catch(() => []);
+      if (use.tools.every((t) => tools.some((x) => x.name === t && x.on !== false))) return true;
+    }
+    return false;
+  }
   // "id: t2" tells the wearer nothing. What the connector itself called that entry in this session is
   // put beside it. It comes from the connector's own answers, never from the app.
   const TITLES = ['title', 'name', 'text', 'subject', 'summary'];
@@ -308,7 +318,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (words && s.ctx.cfg?.workIq) store.heardWork(s.app);                      // before the app has them
     return words ?? '';
   }
-  const DOES = { use: useConnector, ask: askModel, listen };
+  const DOES = { use: useConnector, has: hasConnector, ask: askModel, listen };
   function call(s, box, { id, op, args }) {
     s.waits.add(id);
     const { waits } = s;

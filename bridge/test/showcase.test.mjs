@@ -223,7 +223,7 @@ test('Mind Reader is right every time', async () => {
 // ---- Next Meeting
 const T = (h, m = 0) => +new Date(2026, 11, 22, h, m), event = (title, start, end, where = '') => ({ title, start, end, allDay: false, day: '', time: '', until: '', where });
 test('Next Meeting without a calendar says so at once, and shows nothing made up', async () => {
-  for (const [lang, says, how, again] of [['en', /^No calendar connected yet/, /open Connectors in CanUEven/, /Still no calendar[^]*Tap: look again/], ['zh', /^还没有连接日历/, /“连接”，添加日历/, /还是没有日历[^]*轻点：再看一次/]]) {
+  for (const [lang, says, how, again] of [['en', /^No calendar connected yet/, /open Connectors in CanUEven/, /Still no calendar[^]*Tap: look again/], ['zh', /^还没有连接日历/, /打开 Connectors，\s*添加你的日历/, /还是没有日历[^]*轻点：再看一次/]]) {
     const a = open('next-meeting', { lang }); await a.start(); assert.match(a.text, says); assert.match(a.text, how); await a.down(); assert.match(a.text, says); await a.tap(); assert.match(a.text, again); assert.deepEqual([a.hints.length, a.home, a.used.length], [0, null, 2]);
   }
   let there = false; const b = open('next-meeting', { use: async () => { if (!there) throw Object.assign(new Error('None.'), { code: 'not-connected' }); return { events: [event('Budget', T(18), T(19))] }; } });
@@ -304,16 +304,33 @@ test('Promises works out the day (this is a Tuesday)', () => {
   ]) { const zh = open('promises', { lang: /[a-z]/i.test(said) ? 'en' : 'zh', inside: ['understand'] }); assert.deepEqual(inBox(zh.inside.understand(said, now)), { text, due }, said); }
   assert.equal(inside.understand('   ', now).text, '');
 });
-test('Promises: one tap keeps it, another puts it in the to-do list with its day', async () => {
+const theirs = (...list) => ({ items: list.map(([text, due = '']) => ({ text, due })) });
+test('Promises: one tap keeps it and shows it in the list, and from its menu it goes into the to-do list with its day', async () => {
   const a = open('promises', { says: ['send Priya the budget by Friday'], use: async () => ({ added: {} }) });
   await a.start(); await a.tap(); assert.match(a.text, /Send Priya the budget\nby Fri 25 Dec, in 3 days/); assert.equal(a.kept.items, undefined); await a.up(); assert.match(a.text, /Sat 26 Dec/); await a.down();
-  await a.tap(); assert.equal(a.kept.items.length, 1); assert.deepEqual(a.reminders.map((r) => [clock(r.when), r.text]), [['9:00', 'Today: Send Priya the budget']]);
-  await a.tap(); assert.deepEqual(inBox(a.used), [{ connector: 'todos', tool: 'add_todo', args: { text: 'Send Priya the budget', due: '2026-12-25' } }]); assert.match(a.text, /in your to-do list/);
-  await a.tap(); await a.tap(); await a.tap(); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0); await a.down(); assert.equal(a.kept.items.length, 1);
+  await a.tap(); assert.equal(a.kept.items.length, 1); assert.match(a.text, /> Send Priya the budget\n.*in 3 days\nKEPT/); assert.deepEqual(a.reminders.map((r) => [clock(r.when), r.text]), [['9:00', 'Today: Send Priya the budget']]);
+  await a.wait(0.1); assert.doesNotMatch(a.text, /KEPT/, 'the stamp goes by itself');
+  await a.tap(); assert.match(a.text, /^Send Priya the budget\n> Done\n   Another day\n   Into my to-do list\n   Delete it\n   Back/); await a.many('down', 2); await a.tap();
+  assert.deepEqual(inBox(a.used), [{ connector: 'todos', tool: 'add_todo', args: { text: 'Send Priya the budget', due: '2026-12-25' } }]); assert.match(a.text, /ADDED/); await a.wait(0.1); assert.match(a.text, /in your to-dos/);
+  await a.tap(); assert.doesNotMatch(a.text, /Into my/, 'not twice'); await a.tap(); assert.match(a.text, /Done\. Well kept/); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0); await a.down(); assert.equal(a.kept.items.length, 1); assert.match(a.text, /> Send Priya/);
   const b = open('promises', { kept: a.kept, at: new Date(2026, 11, 28, 9) }); await b.start(); await b.down(); assert.match(b.text, /3 days late/);
 });
-test('Promises: with no to-do list connected it is still kept', async () => {
-  const a = open('promises', { says: ['call the school'] }); await a.start(); await a.tap(); await a.tap(); await a.tap(); assert.match(a.text, /It is kept here/); assert.equal(a.kept.items.length, 1);
+test('Promises: what is late or due today stands on the first screen, under the row for a new one', async () => {
+  const late = ['Send Priya the budget', '2026-12-20'], older = ['Pay the bill', '2026-12-19'], today = ['Call the school', '2026-12-22'], far = ['Send the report', '2026-12-30'], none = ['Water the plants'];
+  const first = async (list, lang = 'en') => { const a = open('promises', { lang, kept: theirs(...list) }); await a.start(); return a; };
+  let a = await first([far, today, ['Book the room', '2026-12-22'], late, none]); assert.match(a.text, /> \+ Make a promise\n {3}Send Priya the budget\n {6}2 days late\n {3}\+2 today\nTap: talk {3}Down: open it/); assert.deepEqual(a.kept.items.at(-1).text, 'Water the plants');
+  await a.down(); assert.match(a.text, /> Send Priya the budget/); await a.many('tap', 2); assert.doesNotMatch(JSON.stringify(a.kept.items), /Priya/, 'three touches, and it is done');
+  a = await first([late, older, today]); assert.match(a.text, /Pay the bill\n {6}3 days late\n {3}\+1 late, \+1 today/);
+  a = await first([late, far]); assert.match(a.text, /2 days late\nTap/); a = await first([['Call', '2026-12-21']]); assert.match(a.text, /1 day late/); a = await first([today, far]); assert.match(a.text, /Call the school\n {6}today\nTap: talk {3}Down: open it/);
+  a = await first([far, none]); assert.match(a.text, /> Make a promise\n {3}Send the report\n {3}Water the plants\nTap: talk {3}Swipe: your promises/);
+  a = await first([late, today, today], 'zh'); assert.match(a.text, /> \+ 许个承诺\n[^]*晚了2天\n {3}今天还有2个\n轻点：说话 {3}下滑：打开/);
+  a.say('明天给妈妈打电话'); await new Promise(setImmediate); assert.match(a.text, /给妈妈打电话/, 'a tap there still makes a new one');
+});
+test('Promises: without a to-do list none is offered, and no way leads to a page about one', async () => {
+  const a = open('promises', { says: ['call the school'] }), seen = []; const go = async (what) => { await a[what](); seen.push(a.text); };
+  await a.start(); for (const what of ['tap', 'tap', 'tap', 'down', 'down', 'down', 'down', 'up', 'up', 'tap', 'down', 'tap', 'tap', 'down', 'tap', 'up', 'tap']) await go(what);
+  assert.equal(a.kept.items.length, 1); assert.equal(a.used.length, 0); assert.match(seen[2], /> Done\n {3}Another day\n {3}Delete it\n {3}Back/); assert.doesNotMatch(seen.join('\n'), /to-do|Connectors/i);
+  assert.doesNotMatch(codeOf('promises'), /Connectors/);
 });
 
 // ---- what someone who wore them for an evening stumbled over
@@ -332,10 +349,12 @@ test('The evening of the wearer: what was misunderstood is understood', async ()
     assert.deepEqual(inBox(open('promises', { inside: ['understand'] }).inside.understand(said, now)), { text, due }, said);
   const far = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 1, 0)), says: ['Where can I see Jupiter from Sydney?'] }); await far.start(); await far.tap(); assert.match(far.text, /sets in \d+:\d\d h/); assert.doesNotMatch(far.text, /at \d/, 'the time of a computer elsewhere says nothing there'); assert.match(far.text, /Jupiter/);
 });
-test('Promises: one that is kept can still be moved and deleted', async () => {
-  const a = open('promises', { says: ['send the budget by Friday'] }); await a.start(); await a.tap(); await a.tap(); await a.down(); await a.tap();
-  await a.up(); assert.match(a.text, /> Another day/); await a.tap(); await a.up(); await a.tap(); assert.equal(a.kept.items[0].due, '2026-12-26'); assert.equal(a.kept.items.length, 1); assert.deepEqual(a.reminders.map((r) => new Date(r.when).getDate()), [26]);
-  await a.up(); await a.many('down', 2); assert.match(a.text, /> Delete it/); await a.tap(); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0);
+test('Promises: one that is kept can still be moved and deleted, and what was deleted comes back', async () => {
+  const a = open('promises', { says: ['send the budget by Friday'] }); await a.start(); await a.many('tap', 3);
+  await a.down(); assert.match(a.text, /> Another day/); await a.tap(); await a.up(); await a.tap(); assert.equal(a.kept.items[0].due, '2026-12-26'); assert.equal(a.kept.items.length, 1); assert.match(a.text, /> Send the budget/); assert.deepEqual(a.reminders.map((r) => new Date(r.when).getDate()), [26]);
+  const had = structuredClone(a.kept.items); await a.tap(); await a.many('up', 2); assert.match(a.text, /> Delete it/); await a.tap(); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0); assert.match(a.text, /^Deleted\nSend the budget\nTap: my list {3}Down: bring it back/);
+  await a.down(); assert.deepEqual(a.kept.items, had); assert.equal(a.reminders.length, 1); assert.match(a.text, /> Send the budget/);
+  await a.tap(); await a.up(); assert.match(a.text, /> Back/); await a.tap(); assert.match(a.text, /> Send the budget/); assert.deepEqual(a.kept.items, had);
 });
 test('Look Up: the lit side of the moon looks at the sun, on the map and in the view, north, south and at the equator', async () => {
   const moon = (shapes) => { const i = shapes.findIndex((s, k) => s.circle && s.fill === 2 && shapes[k + 1]?.group); return i < 0 ? null : Math.cos((shapes[i + 1].turn * Math.PI) / 180); };
@@ -394,6 +413,6 @@ test('Ready Together: nothing heard keeps the plan, and the next tap asks for th
   await a.say(''); await a.down(); assert.match(a.text, /Chicken  75 min/); assert.doesNotMatch(a.text, /EXAMPLE/);
 });
 test('Promises: a no to the question adds nothing, and says only that', async () => {
-  const a = open('promises', { says: ['call the school'], use: () => { throw Object.assign(new Error('You said no to that.'), { code: 'said-no' }); } }); await a.start(); await a.tap(); await a.tap(); await a.tap();
+  const a = open('promises', { says: ['call the school'], use: () => { throw Object.assign(new Error('You said no to that.'), { code: 'said-no' }); } }); await a.start(); await a.many('tap', 3); await a.many('down', 2); await a.tap();
   assert.match(a.text, /Nothing was added\./); assert.doesNotMatch(a.text, /said no/);
 });

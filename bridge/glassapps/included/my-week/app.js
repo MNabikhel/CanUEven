@@ -24,7 +24,7 @@ const ZH = {
   keys: '轻点：看这一天   滑动：换一天', keysDay: '轻点：回到一周   滑动：下一天', keysMore: '轻点：回到一周   滑动：更多', keysAgain: '轻点：再看一次',
   empty: '7天都空闲', emptySay: '到{d}为止，日历上没有安排。{t}看过。', nothing: '这一天没有安排。', notRead: '还没有读到这一天的日历。', noTitle: '没有标题', until: '到{t}', from: '{t}起', more: '还有{n}项',
   silent: ['日历没有回应', '轻点再试一次。每2分钟也会自动再试。'], still: '还是没有回应',
-  missing: ['还没有连接日历', '在电脑上打开 CanUEven 的“连接”，添加日历。'], stillMissing: '还是没有日历',
+  missing: ['还没有连接日历', '请在电脑上的 CanUEven 里打开 Connectors，添加你的日历。'], stillMissing: '还是没有日历',
   refused: ['你没有同意查看日历', '没关系，只是画不出你的一周。想重新选择，请关闭这个应用，再打开一次。'],
 };
 const HANT = {
@@ -36,7 +36,7 @@ const HANT = {
   keys: '輕點：看這一天   滑動：換一天', keysDay: '輕點：回到一週   滑動：下一天', keysMore: '輕點：回到一週   滑動：更多', keysAgain: '輕點：再看一次',
   empty: '7天都有空', emptySay: '到{d}為止，行事曆上沒有行程。{t}看過。', nothing: '這一天沒有行程。', notRead: '還沒有讀到這一天的行事曆。', noTitle: '沒有標題', until: '到{t}', from: '{t}起', more: '還有{n}個',
   silent: ['行事曆沒有回應', '輕點再試一次。每2分鐘也會自動再試。'], still: '還是沒有回應',
-  missing: ['還沒有連接行事曆', '在電腦上打開 CanUEven 的「連接」，加入行事曆。'], stillMissing: '還是沒有行事曆',
+  missing: ['還沒有連接行事曆', '請在電腦上的 CanUEven 裡打開 Connectors，加入你的行事曆。'], stillMissing: '還是沒有行事曆',
   refused: ['你沒有同意查看行事曆', '沒關係，只是畫不出你的一週。想重新選擇，請關閉這個應用程式，再打開一次。'],
 };
 const MIN = 60000, DAYS = 7, MOST = 100;                                   // MOST: more the calendar does not answer at once

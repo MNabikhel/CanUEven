@@ -1,20 +1,20 @@
 // Promises: "send Priya the budget by Friday", said while walking out of the room. It works out the
-// day, shows it before it is kept, and can put it in your to-do list.
+// day, shows it before it is kept, and can put it in your to-do list. What is late or due today is on the first screen.
 const WORDS = {
   en: {
     title: 'Promises', hello: ['What did you say you would do?', '', '"send Priya the budget by Friday"', '"call the school tomorrow"'], keysHello: 'Tap: talk', hint: 'What will you do, and by when? Like:\n"send Priya the budget by Friday"', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', noAdd: 'Nothing was added.', make: 'Make a promise',
-    keysNew: 'Tap: talk   Swipe: your promises', keysItem: 'Tap: open   Swipe: move', noDay: 'no day', by: 'by {d}', today: 'today', tomorrow: 'tomorrow', inDays: '{d}, in {n} days', late: '{d}, {n} days late', yesterday: 'yesterday',
-    check: 'Is this right?', keysCheck: 'Tap: keep it   Swipe: another day', kept: 'Kept.', keysKept: 'Tap: add to to-dos   Down: my list', keysOne: 'Tap: done   Up: change   Down: back', more: ['Another day', 'Into my to-do list', 'Delete it'], keysMore: 'Tap: choose   Swipe: move', leave: 'Leave it as it is', gone: 'Deleted.', done: 'Done. Well kept!', keysDone: 'Tap: my list   Down: not done yet', sending: 'One moment...', sent: 'It is in your to-do list.', inList: 'also in your to-do list', keysBack: 'Tap: my list',
-    noList: 'It is kept here. To have it in your to-do list too, connect one on the computer, under Connectors.', full: 'That is 40 promises. Finish one first.', remind: 'Today: {t}', others: ' and {n} more', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), stampKept: 'KEPT', stampDone: 'DONE',
+    keysNew: 'Tap: talk   Swipe: your promises', keysDue: 'Tap: talk   Down: open it', keysItem: 'Tap: done or change   Swipe: move', lateBy: '{n} days late', lateOne: '1 day late', moreToday: '+{n} today', moreLate: '+{n} late', and: ', ', noDay: 'no day', by: 'by {d}', today: 'today', tomorrow: 'tomorrow', inDays: '{d}, in {n} days', late: '{d}, {n} days late', yesterday: 'yesterday',
+    check: 'Is this right?', keysCheck: 'Tap: keep it   Swipe: another day', menu: { done: 'Done', day: 'Another day', list: 'Into my to-do list', drop: 'Delete it', back: 'Back' }, keysMore: 'Tap: choose   Swipe: move', gone: 'Deleted', keysGone: 'Tap: my list   Down: bring it back', done: 'Done. Well kept!', keysDone: 'Tap: my list   Down: not done yet', sending: 'One moment...', inList: 'in your to-dos', keysBack: 'Tap: my list',
+    full: 'That is 40 promises. Finish one first.', remind: 'Today: {t}', others: ' and {n} more', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), stampKept: 'KEPT', stampSent: 'ADDED', stampDone: 'DONE',
   },
   zh: {
-    title: '承诺', hello: ['你答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '轻点：说话', hint: '要做什么？什么时候之前？比如：\n“周五前把预算发给小李”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', noAdd: '没有添加任何内容。', make: '记一个承诺',
-    keysNew: '轻点：说话   滑动：看承诺', keysItem: '轻点：打开   滑动：移动', noDay: '没有日期', by: '期限：{d}', today: '今天', tomorrow: '明天', inDays: '{d}，还有{n}天', late: '{d}，晚了{n}天', yesterday: '昨天',
-    check: '对吗？', keysCheck: '轻点：记下   滑动：换日期', kept: '记下了。', keysKept: '轻点：也放进待办清单   下滑：列表', keysOne: '轻点：完成   上滑：更改   下滑：返回', more: ['换日期', '放进待办清单', '删除'], keysMore: '轻点：选择   滑动：移动', leave: '不更改', gone: '已删除。', done: '做完了，说到做到！', keysDone: '轻点：列表   下滑：还没做完', sending: '请稍等……', sent: '已放进你的待办清单。', inList: '也在待办清单里', keysBack: '轻点：列表',
-    noList: '已记在这里。想同时放进待办清单，请在电脑上的 Connectors 里添加一个。', full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampDone: '做到了',
+    title: '承诺', hello: ['你答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '轻点：说话', hint: '要做什么？什么时候之前？比如：\n“周五前把预算发给小李”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', noAdd: '没有添加任何内容。', make: '许个承诺',
+    keysNew: '轻点：说话   滑动：看承诺', keysDue: '轻点：说话   下滑：打开', keysItem: '轻点：完成或更改   滑动：移动', lateBy: '晚了{n}天', lateOne: '晚了1天', moreToday: '今天还有{n}个', moreLate: '还有{n}个晚了', and: '，', noDay: '没有日期', by: '期限：{d}', today: '今天', tomorrow: '明天', inDays: '{d}，还有{n}天', late: '{d}，晚了{n}天', yesterday: '昨天',
+    check: '对吗？', keysCheck: '轻点：记下   滑动：换日期', menu: { done: '完成', day: '改天', list: '加到待办清单', drop: '删掉', back: '返回' }, keysMore: '轻点：选择   滑动：移动', gone: '已删除', keysGone: '轻点：我的清单   下滑：恢复', done: '做完了，说到做到！', keysDone: '轻点：列表   下滑：还没做完', sending: '请稍等……', inList: '已在待办里', keysBack: '轻点：列表',
+    full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampSent: '已加入', stampDone: '做到了',
   },
 };
-let w, zh, items = [], at = 0, view = 'list', one = null, pick = 0, moving = '', message = '', busy = false;
+let w, zh, items = [], at = 0, view = 'list', one = null, pick = 0, moving = false, message = '', busy = false, connected = false, flash = null;      // connected: there is a to-do list. flash: { one, text }, the stamp on a card for two seconds
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const two = (n) => String(n).padStart(2, '0');
 
@@ -138,8 +138,16 @@ async function setReminders(g) {
     for (const [when, texts] of [...days].sort((a, b) => a[0] - b[0]).slice(0, 10)) await g.remind(when, say(w.remind, { t: `${cut(texts[0], 80)}${texts.length > 1 ? say(w.others, { n: texts.length - 1 }) : ''}` }));
   } catch { /* without reminders the list still works */ }
 }
-/** What can be changed about a promise: 0 the day, 1 the to-do list, 2 delete, 3 nothing. */
-const choices = () => [0, ...(one.sent ? [] : [1]), 2, 3];
+const choices = () => ['done', 'day', ...(connected && !one.sent ? ['list'] : []), 'drop', 'back'];
+/** What is late or due today; the list is in the order of the days, so these are its first. */
+const pressing = (now) => items.filter((i) => i.due && i.due <= key(now));
+/** The list with this promise in front, and for two seconds a stamp on it. */
+function front(g, text) {
+  const mine = flash = { one, text }; toRows(); draw(g);
+  setTimeout(() => { if (flash === mine) { flash = null; if (view === 'list') draw(g); } }, 2000);
+}
+/** Whether there is a to-do list to offer. Asked again whenever the menu opens: one can be connected meanwhile. */
+const askList = (g) => g.has('todos').then((yes) => { if (yes === connected) return; const chosen = view === 'more' ? choices()[pick] : ''; connected = yes; if (view === 'more') { pick = Math.max(0, choices().indexOf(chosen)); draw(g); } }, () => { /* then it is not offered */ });
 const keep = (g) => { order(); g.save('items', items); return remind(g); };
 const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
 /** The picture, and the same screen in words: for a screen reader, and for glasses that take no pictures. */
@@ -151,53 +159,61 @@ function leaf(due, x, y, l = 15) {
   return { group: [box, { area: [-43, -26, 43, -26, 43, -46, 38, -51, -38, -51, -43, -46], fill: Math.max(3, l - 5) }, T(zh ? `${d.getMonth() + 1}月` : w.months[d.getMonth()], 0, -38, 20, { align: 'center', light: 0, bold: true }), T(d.getDate(), 0, 3, 46, { align: 'center', bold: true, light: l }), T(w.week[d.getDay()], 0, 37, 18, { align: 'center', light: Math.max(4, l - 5) })], at: [x, y] };
 }
 /** The promise as a card with its calendar leaf. */
-const paper = (i, y, high, now) => { const wide = [...i.text].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0), [size, lines] = wide <= 44 ? [32, 2] : wide <= 84 ? [24, 3] : [20, high < 150 ? 3 : 5]; return [{ box: [10, y - high / 2, 556, high], round: 18, line: 12, width: 2, fill: 0 }, leaf(i.due, 72, y), T(i.text, 138, y - 18, size, { bold: true, room: 416, lines }), T(dueText(i.due, now), 138, y + (lines > 2 ? high / 2 - 18 : Math.min(50, high / 2 - 24)), 22, { light: 9, room: 412 })]; };
+const paper = (i, y, high, now, when = '') => { const wide = [...i.text].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0), [size, lines] = wide <= 44 ? [32, 2] : wide <= 84 ? [24, 3] : [20, high < 150 ? 3 : 5]; return [{ box: [10, y - high / 2, 556, high], round: 18, line: 12, width: 2, fill: 0 }, leaf(i.due, 72, y), T(i.text, 138, y - 18, size, { bold: true, room: 416, lines }), T(when || dueText(i.due, now), 138, y + (lines > 2 ? high / 2 - 18 : Math.min(50, high / 2 - 24)) - (when ? 5 : 0), when ? 26 : 22, { light: when ? 15 : 9, room: 412 })]; };
 const stamp = (text, x, y, l = 15, scale = 1) => ({ group: [{ box: [-88, -30, 176, 60], round: 10, line: l, width: 4, fill: 0 }, { box: [-81, -23, 162, 46], round: 6, line: l, width: 1 }, T(text, 0, 1, 34, { align: 'center', bold: true, light: l, room: 150 })], at: [x, y], turn: -9, scale });
 function draw(g) {
   const now = g.now();
   if (view === 'check') return put(g, { top: w.check, body: [cut(one.text, 160), '', one.due ? say(w.by, { d: dueText(one.due, now) }) : w.noDay], bottom: w.keysCheck }, [T(w.check, 288, 26, 28, { align: 'center', light: 10 }), ...paper(one, 146, 190, now), { icon: 'up', at: [72, 74], size: 26, light: 8 }, { icon: 'down', at: [72, 218], size: 26, light: 8 }]);
-  if (view === 'kept') return put(g, { top: w.kept, body: [cut(one.text, 160), '', dueText(one.due, now)], bottom: w.keysKept }, [...paper(one, 162, 180, now), stamp(w.stampKept, 456, 38, 15, 0.85)]);
-  if (view === 'one') return put(g, { top: w.title, body: [cut(one.text, 160), '', dueText(one.due, now), ...(one.sent ? [w.inList] : [])], bottom: w.keysOne }, [...paper(one, 128, 190, now), ...(one.sent ? [{ icon: 'check', at: [404, 243], size: 22, light: 9 }, T(w.inList, 390, 243, 18, { light: 8, align: 'right', room: 370 })] : [])]);
   if (view === 'more') {
-    const all = choices(), icons = { 0: 'calendar', 1: 'plus', 2: 'cross', 3: 'left' };
-    return put(g, { top: cut(one.text), body: all.map((n, i) => `${i === pick ? '> ' : '   '}${n === 3 ? w.leave : w.more[n]}`), bottom: w.keysMore }, [T(one.text, 288, 24, 22, { align: 'center', light: 9, room: 540 }), ...all.flatMap((n, i) => { const y = 74 + i * 50, on = i === pick; return [{ box: [60, y - 21, 456, 43], round: 14, line: on ? 15 : 4, width: 2, fill: on ? 1 : 0 }, { icon: icons[n], at: [92, y], size: 28, light: on ? 15 : 6 }, T(n === 3 ? w.leave : w.more[n], 126, y, 26, { bold: on, light: on ? 15 : 7, room: 380 })]; })]);
+    const all = choices(), icons = { done: 'check', day: 'calendar', list: 'plus', drop: 'cross', back: 'left' };
+    return put(g, { top: cut(one.text), body: all.map((n, i) => `${i === pick ? '> ' : '   '}${w.menu[n]}`), bottom: w.keysMore }, [T(one.text, 288, 22, 22, { align: 'center', light: 9, room: 540 }), ...all.flatMap((n, i) => { const y = 62 + i * 43, on = i === pick; return [{ box: [60, y - 19, 456, 38], round: 13, line: on ? 15 : 4, width: 2, fill: on ? 1 : 0 }, { icon: icons[n], at: [92, y], size: 24, light: on ? 15 : 6 }, T(w.menu[n], 126, y, 25, { bold: on, light: on ? 15 : 7, room: 380 })]; })]);
   }
+  if (view === 'gone') return put(g, { top: w.gone, body: [cut(one.text, 160)], bottom: w.keysGone }, [T(w.gone, 288, 36, 34, { align: 'center', bold: true }), ...paper(one, 154, 160, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s))]);
   if (view === 'done') return put(g, { top: w.done, body: [cut(one.text, 160)], bottom: w.keysDone }, [...paper(one, 162, 180, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s)), stamp(w.stampDone, 420, 38, 15, 0.85), ...[[532, 30, 26], [556, 62, 18], [310, 32, 20]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 11 }))]);
-  if (view === 'message') return put(g, { top: w.title, body: message === w.deaf ? [message, '', w.hello[2]] : message, bottom: message === w.deaf ? w.keysDeaf : w.keysBack }, [{ icon: message === w.deaf ? 'mic' : one?.sent ? 'check' : 'speech', at: [288, 66], size: 84, light: 13 }, T(message, 288, message === w.deaf ? 158 : 176, 28, { align: 'center', bold: true, room: 550, lines: 4 }), ...(message === w.deaf ? [T(w.hello[2], 288, 224, 22, { align: 'center', light: 9, room: 550 })] : [])]);
+  if (view === 'message') return put(g, { top: w.title, body: message === w.deaf ? [message, '', w.hello[2]] : message, bottom: message === w.deaf ? w.keysDeaf : w.keysBack }, [{ icon: message === w.deaf ? 'mic' : 'speech', at: [288, 66], size: 84, light: 13 }, T(message, 288, message === w.deaf ? 158 : 176, 28, { align: 'center', bold: true, room: 550, lines: 4 }), ...(message === w.deaf ? [T(w.hello[2], 288, 224, 22, { align: 'center', light: 9, room: 550 })] : [])]);
   if (!items.length) return put(g, { top: w.title, body: w.hello, bottom: w.keysHello }, [{ group: [{ box: [-128, -60, 256, 120], round: 16, line: 5, width: 2 }], at: [430, 96], turn: 5 }, { group: [{ box: [-128, -60, 256, 120], round: 16, line: 14, width: 2, fill: 0 }, ...[-24, 0].map((y, i) => ({ path: [-40, y, 100 - i * 30, y], line: 6, width: 4 })), { box: [-108, -34, 50, 60], round: 6, line: 10, width: 2 }], at: [420, 98], turn: -3 }, stamp(w.stampKept, 470, 148), T(w.hello[0], 20, 90, 32, { bold: true, room: 235, lines: 4 }), T(w.hello[2], 288, 226, 22, { align: 'center', light: 9, room: 540 })]);
+  const due = at ? [] : pressing(now);
+  if (due.length) {                                                                        // what cannot wait stands under the row for a new one
+    const [first, ...rest] = due, n = between(dayOf(first.due), now), when = n > 1 ? say(w.lateBy, { n }) : n ? w.lateOne : w.today, late = rest.filter((i) => i.due < key(now)).length;
+    const others = [late && say(w.moreLate, { n: late }), rest.length > late && say(w.moreToday, { n: rest.length - late })].filter(Boolean).join(w.and);
+    return put(g, { top: `${w.title}   ${items.length}`, body: [`> + ${w.make}`, `   ${cut(first.text)}`, `      ${when}`, ...(others ? [`   ${others}`] : [])], bottom: w.keysDue }, [{ box: [10, 6, 556, 46], round: 14, line: 15, width: 2, fill: 1 }, { icon: 'plus', at: [40, 29], size: 26 }, T(w.make, 66, 29, 25, { bold: true, room: 480 }),
+      ...paper(first, others ? 134 : 146, 140, now, when), ...(others ? [T(others, 288, 232, 22, { align: 'center', light: 9, room: 540 })] : [])]);
+  }
   const from = Math.max(0, Math.min(at - 2, items.length - 4));
   const body = [w.make, ...items.map((i) => cut(i.text))].slice(from, from + 5).flatMap((t, i) => (from + i !== at ? [`   ${t}`] : at ? [`> ${t}`, `      ${dueText(items[at - 1].due, now)}`] : [`> ${t}`]));
   // the chosen card in front, the ones before and after it peeping out
   const peep = (n, y) => (n < 0 || n > items.length ? [] : [{ box: [38, y - 21, 500, 42], round: 12, line: 4, width: 2 }, T(n ? items[n - 1].text : w.make, 288, y, 20, { align: 'center', light: 6, room: 470 })]);
   const mine = at ? paper(items[at - 1], 128, 142, now) : [{ box: [10, 57, 556, 142], round: 18, line: 12, width: 2, fill: 0 }, { icon: 'plus', at: [76, 128], size: 64 }, T(w.make, 138, 128, 36, { bold: true, room: 400 })];
-  return put(g, { top: `${w.title}   ${items.length}`, body, bottom: at ? w.keysItem : w.keysNew }, [...peep(at - 1, 28), ...peep(at + 1, 228), ...mine]);
+  const it = items[at - 1], marks = flash && flash.one === it ? [stamp(flash.text, 456, 62, 15, 0.8)] : it?.sent ? [{ icon: 'check', at: [548, 180], size: 20, light: 9 }, T(w.inList, 534, 180, 18, { light: 8, align: 'right', room: 180 })] : [];
+  if (it) body.push(...(flash?.one === it ? [flash.text] : it.sent ? [w.inList] : []));
+  return put(g, { top: `${w.title}   ${items.length}`, body, bottom: at ? w.keysItem : w.keysNew }, [...peep(at - 1, 28), ...peep(at + 1, 228), ...mine, ...marks]);
 }
 async function toList(g) {
   busy = true; const it = one;
   put(g, { top: w.title, body: [w.sending], bottom: '' }, [{ icon: 'right', at: [288, 80], size: 72, light: 9 }, T(w.sending, 288, 170, 28, { align: 'center' })]);
   try {
     await g.use('todos', 'add_todo', { text: it.text, ...(it.due ? { due: it.due } : {}) });
-    it.sent = true; g.save('items', items); message = w.sent;
-  } catch (error) { message = error.code === 'not-connected' ? w.noList : error.code === 'said-no' ? w.noAdd : error.message; } finally { busy = false; }
-  view = 'message'; draw(g);
+    it.sent = true; busy = false; g.save('items', items); return front(g, w.stampSent);
+  } catch (error) { message = ['said-no', 'not-connected'].includes(error.code) ? w.noAdd : error.message; } finally { busy = false; }
+  view = 'message'; return draw(g);
 }
-const toRows = () => { at = Math.max(0, items.indexOf(one) + 1); view = 'list'; };
+function toRows() { at = Math.max(0, items.indexOf(one) + 1); view = 'list'; }
 
 app({
-  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; items = g.load('items', []); draw(g); if (items.length) return remind(g); return undefined; },
+  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; items = g.load('items', []); order(); askList(g); draw(g); if (items.length) return remind(g); return undefined; },
   async tap(g) {
     if (busy) return undefined;
-    if (view === 'check') { if (moving) { moving = ''; view = 'one'; } else { items.push(one); view = 'kept'; } draw(g); return keep(g); }
+    if (view === 'check') { if (!moving) items.push(one); moving = false; const done = keep(g); front(g, w.stampKept); return done; }
     if (view === 'more') {
       const what = choices()[pick];
-      if (what === 1) return toList(g);
-      if (what === 0) { moving = one.due || 'none'; view = 'check'; } else if (what === 2) { items = items.filter((i) => i !== one); one = null; message = w.gone; view = 'message'; draw(g); return keep(g); } else view = 'one';
+      if (what === 'list') return toList(g);
+      if (what === 'back') toRows();
+      if (what === 'day') { moving = true; view = 'check'; }
+      if (what === 'done' || what === 'drop') { items = items.filter((i) => i !== one); view = what === 'done' ? 'done' : 'gone'; draw(g); return keep(g); }
       return draw(g);
     }
-    if (view === 'kept') return toList(g);
-    if (view === 'one') { items = items.filter((i) => i !== one); view = 'done'; draw(g); return keep(g); }
-    if (view === 'done' || (view === 'message' && message !== w.deaf)) { toRows(); return draw(g); }
-    if (at) { one = items[at - 1]; view = 'one'; return draw(g); }
+    if (view === 'done' || view === 'gone' || (view === 'message' && message !== w.deaf)) { toRows(); return draw(g); }
+    if (at && view === 'list') { one = items[at - 1]; view = 'more'; pick = 0; flash = null; askList(g); return draw(g); }
     if (items.length >= 40) { message = w.full; view = 'message'; return draw(g); }
     busy = true;
     let text = '';
@@ -209,17 +225,16 @@ app({
   },
   up(g) {
     if (busy) return undefined;
-    if (view === 'one') { view = 'more'; pick = 0; return draw(g); }
-    if (view === 'more') { pick = Math.max(0, pick - 1); return draw(g); }
+    if (view === 'more') { pick = (pick || choices().length) - 1; return draw(g); }
     if (view === 'check') one.due = one.due ? key(plus(dayOf(one.due), 1)) : key(g.now());
     else if (view === 'list') at = Math.max(0, at - 1);
     return draw(g);
   },
   down(g) {
     if (busy) return undefined;
-    if (view === 'more') { pick = Math.min(choices().length - 1, pick + 1); return draw(g); }
+    if (view === 'more') { pick = (pick + 1) % choices().length; return draw(g); }
     if (view === 'check') one.due = !one.due ? key(g.now()) : between(g.now(), dayOf(one.due)) > 0 ? key(plus(dayOf(one.due), -1)) : '';
-    else if (view === 'done') { items.push(one); view = 'one'; draw(g); return keep(g); } else if (view === 'list') at = Math.min(items.length, at + 1); else toRows();
+    else if (view === 'done' || view === 'gone') { items.push(one); order(); toRows(); draw(g); return keep(g); } else if (view === 'list') at = Math.min(items.length, at + 1); else toRows();
     return draw(g);
   },
 });
