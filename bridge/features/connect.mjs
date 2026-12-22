@@ -573,7 +573,7 @@ const connect = {
       return await serviceAnswer(c, conn, asked, ctx, lentTo(ctx));
     } catch (e) {
       // the model's own trouble. Its server can repeat what it was given, so only the plain cases keep their words.
-      if (!e.status) throw ctx.cancel?.aborted || ['unreachable', 'token'].includes(e.code) ? e : Object.assign(new Error(ctx.zh ? await ctx.script('这个问题 AI 没有答上来。请再试一次，或说得短一些。') : 'The AI could not answer that. Try again, or ask it in fewer words.'), { code: e.code });
+      if (!e.status) throw ctx.cancel?.aborted || e.noCredit || ['unreachable', 'token'].includes(e.code) ? e : Object.assign(new Error(ctx.zh ? await ctx.script('这个问题 AI 没有答上来。请再试一次，或说得短一些。') : 'The AI could not answer that. Try again, or ask it in fewer words.'), { code: e.code });
       return { reply: (e.code === 'not-encrypted' && say.notSafe) || problem(ctx, e.message) };
     }
   },

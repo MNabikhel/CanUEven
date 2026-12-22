@@ -9,6 +9,9 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeProvider } from '../providers.mjs';
+import feature from '../features/connect.mjs';
+import { connectorsFor } from '../connectors/index.mjs';
+import { fakeService } from './fixtures/connect-servers.mjs';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
@@ -161,4 +164,16 @@ test('the chat on the computer says what is wrong with the account, not that no 
   await say();                                                             // the first question finds out
   const got = await say();
   assert.match(got.line?.text ?? got.error ?? '', /out of credit/);
+});
+
+test('no credit while a connected service is asked: said so, not "ask it in fewer words"', async (t) => {
+  const notes = await fakeService(); t.after(() => notes.close());
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-goes-wrong-notes-')); t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  await connectorsFor(folder).addService({ address: notes.address, name: 'Notes box' });
+  service = 'asked:credit';
+  const provider = makeProvider(env('openai')), history = question.history;
+  const ctx = { folder, cfg: { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', workIq: false }, lang: 'en', encrypted: true, script: (x) => x, keepInTalk() {},
+    write: () => provider.ask({ system: 's', history }) };
+  const asked = await feature.match('Ask Notes Box for the wifi note', ctx);
+  assert.match(await said(feature.run(asked, ctx)), /out of credit/);
 });
