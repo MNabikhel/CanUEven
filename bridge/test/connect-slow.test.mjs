@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeConnectors } from '../connectors/index.mjs';
-import { chineseError } from '../features/connect.mjs';
+import { makeConnectors, connectorsFor } from '../connectors/index.mjs';
+import connect, { chineseError } from '../features/connect.mjs';
 import { fakeService } from './fixtures/connect-servers.mjs';
 
 const running = [];
@@ -49,4 +49,26 @@ test('what a connector says when it fails is Chinese on a Chinese display', () =
     assert.match(chineseError(said), /[\u4e00-\u9fff]/, said);
     assert.doesNotMatch(chineseError(said), /Try again|did not|could not|translated/, said);
   }
+});
+
+test('a change that was received and answered with nothing is unsure, not a plain failure', async () => {
+  for (const empty of [(m, res) => { res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.end(); }, (m, res, answer) => answer()]) {
+    const s = await service(), c = makeConnectors(folder()), { id } = await c.addService({ address: s.address, name: 'Tasks' });
+    s.twist.call = empty;
+    await assert.rejects(c.call(id, 'add-task', { content: 'milk' }, { confirm: async () => true }), /may have been done all the same/);
+    c.stop();
+  }
+});
+
+test('after a tap on a Chinese display, what comes back is Chinese words', async () => {
+  const s = await service(), dir = folder(), c = connectorsFor(dir), { id } = await c.addService({ address: s.address, name: 'Tasks' });
+  const ctx = { folder: dir, encrypted: true, zh: true, tools: true, cfg: { provider: { cloud: false }, workIq: false }, script: async (t) => t };
+  const gone = await connect.phone['POST connect-yes'](ctx, { body: { id: 'nothing' } });
+  assert.match(gone.zh, /[\u4e00-\u9fff]/);
+  s.twist.call = (m, res) => res.destroy();
+  const plan = await c.plan(id, 'add-task', { content: 'milk' });
+  const told = chineseError(await c.call(id, 'add-task', { content: 'milk' }, { confirm: async () => true }).catch((e) => e.message));
+  assert.ok(plan.mark);
+  assert.match(told, /它可能还是执行了/);
+  assert.doesNotMatch(told, /before|look|answer/);
 });

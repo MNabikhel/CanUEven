@@ -553,7 +553,7 @@ const connect = {
       return await serviceAnswer(c, conn, asked, ctx, lentTo(ctx));
     } catch (e) {
       // the model's own trouble. Its server can repeat what it was given, so only the plain cases keep their words.
-      if (!e.status) throw ctx.cancel?.aborted || ['unreachable', 'token'].includes(e.code) ? e : Object.assign(new Error(ctx.zh ? ctx.script('这个问题 AI 没有答上来。请再试一次，或说得短一些。') : 'The AI could not answer that. Try again, or ask it in fewer words.'), { code: e.code });
+      if (!e.status) throw ctx.cancel?.aborted || ['unreachable', 'token'].includes(e.code) ? e : Object.assign(new Error(ctx.zh ? await ctx.script('这个问题 AI 没有答上来。请再试一次，或说得短一些。') : 'The AI could not answer that. Try again, or ask it in fewer words.'), { code: e.code });
       return { reply: (e.code === 'not-encrypted' && say.notSafe) || problem(ctx, e.message) };
     }
   },
@@ -562,15 +562,15 @@ const connect = {
     /** The tap on "Do this?". What is sent waits here; the page only names it. Sent twice, it is done once. */
     'POST connect-yes': async (ctx, { body }) => {
       const o = fresh(offers.get(String(body?.id ?? '')));
-      if (!o) return { ok: false, en: SAY.en.late, zh: ctx.script(SAY.zh.late) };
+      if (!o) return { ok: false, en: SAY.en.late, zh: await ctx.script(SAY.zh.late) };
       const c = connectorsFor(ctx.folder);
       o.doing ??= (async () => {
         try {
-          if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: SAY.zh.late };
+          if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: await ctx.script(SAY.zh.late) };
           const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, confirm: async (plan) => plan.mark === o.mark });
-          if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, en: SAY.en.later(n), zh: ctx.script(SAY.zh.later(n)) }; }
+          if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, en: SAY.en.later(n), zh: await ctx.script(SAY.zh.later(n)) }; }
           return { ok: true };
-        } catch (e) { return { ok: false, en: told(e), zh: e.status ? ctx.script(chineseError(e.message)) : SAY.zh.failed }; }
+        } catch (e) { return { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) }; }
       })();
       return o.doing;
     },

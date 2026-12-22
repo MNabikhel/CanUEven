@@ -235,7 +235,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       try { r = await at(c, (o) => within(c, signal, onSlow, (s) => o.driver.call(name, sent, { signal: s }))); }
       catch (e) {
         // Asked to change something, and no answer: nobody knows. Say so, and do not try again by yourself.
-        if (!reads && ['slow', 'unreachable', 'too-big'].includes(e.code) && e.sent !== false) throw plain(`${c.name} gave no proper answer. It may have been done all the same: look in ${c.name} before you ask for it again.`, e.code, 502);
+        if (!reads && (e.unsure || ['slow', 'unreachable', 'too-big'].includes(e.code)) && e.sent !== false) throw plain(`${c.name} gave no proper answer. It may have been done all the same: look in ${c.name} before you ask for it again.`, e.code, 502);
         throw e;
       }
       if (store.find(c.id)?.made !== c.made) throw plain('This was disconnected meanwhile.', 'not-connected', 409);
