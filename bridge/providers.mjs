@@ -25,7 +25,7 @@
 //   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
 //   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
-import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords } from './lib.mjs';
+import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
 import { memoryHere, wantedContext, lmStudioHere } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
@@ -210,6 +210,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     } catch (e) {
       if (e.name === 'TimeoutError') throw tooSlow(says.slow);
       if (cancel?.aborted) throw new Error('The question was cancelled.');
+      if (cloud && looksOutOfDate(e)) throw Object.assign(new Error(outOfDateWords(name)), { code: 'unreachable' });
       if (cloud && badCertificate(e)) throw Object.assign(new Error(NOT_PROVEN(name)), { code: 'unreachable' });
       throw unreachable();
     }
@@ -676,6 +677,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${reason}`.slice(0, 300));
     if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check the model name in the settings.`);
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
+    if (e instanceof sdk.APIConnectionError && looksOutOfDate(e)) return notReached(outOfDateWords('Anthropic'));   // before: the clock is the likelier cause
     if (e instanceof sdk.APIConnectionError && badCertificate(e)) return notReached(NOT_PROVEN(name));
     if (e instanceof sdk.APIConnectionError) return notReached("Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);

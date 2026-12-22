@@ -122,6 +122,8 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
     // "redirect: error": a reply that points somewhere else is not followed
     r = await fetch(url, { headers: { 'User-Agent': 'CanUEven-updater', ...(accept ? { Accept: accept } : {}) }, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
+    // a certificate that is not yet or no longer good is most often this computer's clock
+    if (/^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(e.cause?.code ?? '')) throw new Error("GitHub could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.");
     if (/redirect/i.test(e.cause?.message ?? '')) throw new Error(SIGN_IN_PAGE);      // GitHub sends nobody elsewhere here
     throw new Error(e.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again later.'
       : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it.");

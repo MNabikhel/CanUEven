@@ -8,7 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
-import { openAiCompatible } from '../providers.mjs';
+import { openAiCompatible, anthropic } from '../providers.mjs';
+import { checkForUpdate } from '../update.mjs';
 
 const folders = [], runners = [], servers = [];
 const folder = () => { const f = fs.mkdtempSync(path.join(os.tmpdir(), 'clock-')); folders.push(f); return f; };
@@ -53,4 +54,18 @@ test('the computer clock set back a day does not keep an old "can not be reached
   const passed = performance.now.bind(performance);
   t.mock.method(performance, 'now', () => passed() + 31000);              // half a minute later, as time really passes
   assert.equal((await ai.model()).id, 'gpt-x');
+});
+
+test('a clock so wrong that certificates fail: the date and time are named, not the internet connection', async (t) => {
+  for (const code of ['CERT_NOT_YET_VALID', 'CERT_HAS_EXPIRED']) {
+    t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('certificate'), { code }) }); });
+    const ai = openAiCompatible({ name: 'OpenAI', cloud: true, url: 'https://api.openai.example/v1', apiKey: 'sk-made-up', wanted: 'gpt-x', maxTokens: 100 });
+    await assert.rejects(ai.model(), /date and time on the computer/);
+    await assert.rejects(checkForUpdate({ current: '0.1.0' }), /date and time on the computer/);
+    const claude = anthropic({ wanted: 'claude-x', maxTokens: 100, apiKey: 'sk-ant-made-up' });
+    await assert.rejects(claude.model(), /date and time on the computer/);
+  }
+  // what a company network does to the traffic is something else
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed', { cause: { code: 'SELF_SIGNED_CERT_IN_CHAIN' } }); });
+  await assert.rejects(checkForUpdate({ current: '0.1.0' }), /company network/);
 });

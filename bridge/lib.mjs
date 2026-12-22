@@ -231,6 +231,14 @@ export function forgetAfterMs(setting) {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 60000) : 600000;
 }
 
+/** A certificate that is not yet or no longer good: far more often this computer's clock than the other end.
+ *  fetch and the service libraries keep the reason in "cause". */
+export function looksOutOfDate(error) {
+  for (let e = error; e; e = e.cause) if (/^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(e.code ?? '')) return true;
+  return false;
+}
+export const outOfDateWords = (name) => `${name} could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.`;
+
 /** Calls forget once the bridge has been idle for the given time, so a conversation leaves
  *  memory when the time runs out, not only when the next question comes.
  *  busy(): a question has started, so no earlier timer cuts it. idle(ms): it has ended.
