@@ -241,3 +241,14 @@ test('found by the review: the kind may be named before "app", and 记俯卧撑 
   for (const [say, kind] of [['make me a countdown app to June 5', 'countdown'], ['make me a picker app: pizza, sushi', 'picker'], ['make me an interval timer app, 8 rounds of 20 seconds work and 10 seconds rest', 'rounds'],
     ['make me a checklist app: meditate, read, stretch', 'daily'], ['做一个倒计时应用，倒数到6月5日我的婚礼', 'countdown'], ['做一个打卡应用：喝水、背单词、跑步', 'daily'], ['给我做一个记俯卧撑的应用', 'count']]) assert.deepEqual([say, recipeFor(say, 'en', NOW)?.kind], [say, kind]);
 });
+
+test('found by the second reading of those repairs', () => {
+  nothing(`countdown to the eve of my wedding on June 5
+    countdown to the day prior to my birthday on June 5
+    countdown to Christmas 2025
+    countdown to Halloween 2024`, 'en');
+  for (const say of ['have 10 rounds', 'have it 10 rounds']) assert.equal(changedRecipe(APPS.rounds, say, 'en', NOW)?.fields.rounds, 10, say);
+  assert.equal(changedRecipe(APPS.count, '改名俯卧撑王', 'zh', NOW)?.fields.name, '俯卧撑王');
+  for (const say of ['call it a week', 'call it nothing']) assert.equal(changedRecipe(APPS.count, say, 'en', NOW), null, say);
+  nothing('做一个打勾应用：护照、充电器', 'zh');
+});

@@ -207,7 +207,7 @@ function zhUnwrap(text) {
   const named = off(ZH_NAMED); if (named) name ||= named[1];
   if (off(ZH_NOUN)) app = true;
   off(ZH_LEAD); off(ZH_END);
-  if (app) s = s.replace(/^(?:倒计时|倒数日?)[,:](?=倒数|倒计时)/u, '').replace(/^(打卡|打勾)[,:]/u, '每天$1:');
+  if (app) s = s.replace(/^(?:倒计时|倒数日?)[,:](?=倒数|倒计时)/u, '').replace(/^打卡[,:]/u, '每天打卡:');
   return { body: s, app, name };
 }
 
@@ -444,7 +444,7 @@ function dateOf(text, now) {
 }
 const EN_MONTH_NAMES = MONTHS.map((m) => m[0].toUpperCase() + m.slice(1));
 const dayText = ({ month, day }, lang) => (lang === 'en' ? `${EN_MONTH_NAMES[month - 1]} ${day}` : `${month}月${day}日`);
-const NOT_AN_EVENT = /\b(?:after|before|since|following|and|or|by|leave|we|he|she|they|days?(?= (?:until|to|on))|full moon|easter|train|bus|flight number|event|show|countdown|\d+)\b/iu;
+const NOT_AN_EVENT = /\b(?:after|before|since|following|eve of|prior|previous|and|or|by|leave|we|he|she|they|days?(?= (?:until|to|on))|full moon|easter|train|bus|flight number|event|show|countdown|\d+)\b/iu;
 /** The name of the day, '' for none, null when it says something else as well. */
 const NOT_A_DAY_NAME = /\b(?:sunset|sunrise|dawn|dusk|noon|midnight|morning|evening|night|in|as|with|are|is|long|am|pm)\b/i;
 function eventOf(text, before = false) {
@@ -458,7 +458,7 @@ function targetOf(text, now) {
   const always = match(s, /^每年的?|,? (?:every|each) year$/iu);
   if (always) { yearly = true; s = tidy(s.slice(0, always.index) + s.slice(always.index + always[0].length)); }
   const feast = match(s, /^(?:the )?(?:next )?(.{2,20}?)(?:节?)(?:,? (\d{4}))?$/iu), plainFeast = feastOf(s) ? [s, s] : feast && feastOf(feast[1]) ? feast : null;
-  if (plainFeast) { const [, month, day] = feastOf(plainFeast[1]), at = nextDay(month, day, Number(plainFeast[2] ?? 0), now); return at && { event: plainFeast[1], at, yearly: true }; }
+  if (plainFeast) { const [, month, day] = feastOf(plainFeast[1]), at = nextDay(month, day, Number(plainFeast[2] ?? 0), now); return at && !(plainFeast[2] && at.year !== Number(plainFeast[2])) ? { event: plainFeast[1], at, yearly: true } : null; }
   let m = match(s, rx(`^(${DATE}|${ZH_DATE})$`)), event = '', date = m?.[1];
   if (!date && (m = match(s, rx(`^(.{1,60}?)(?:,? is on |,? on |, | is |: ?| \\(| |是|在|,|\\()(${DATE})\\)?$`)) ?? match(s, rx(`^(.{1,60}?)(?:是|在|,|:|\\()*(${ZH_DATE})\\)?$`)))) [, event, date] = m;
   else if (!date && (m = match(s, rx(`^(${DATE}|${ZH_DATE})(?:,? for |,? is |, ?|: ?| - | |的|是)?(.{1,60})$`)))) [, date, event] = m;
@@ -574,7 +574,7 @@ const SET = '(?:(?:make|set|change|let|put|move|have)(?: it| that)?(?: to| be)? 
 const ADD = /^(?:and |also )*(?:add|include)(?: also)? (.+?)(?: to (?:it|(?:the|my) (?:daily )?(?:check|tick)?list|the (?:choices|names|options)))?(?:,? (?:too|as well))?$/i, DROP = /^(?:and |also )*(?:remove|delete|drop|leave out|take out|take off|without)(?: the| my)? (.+?)(?: from (?:it|(?:the|my) (?:daily )?(?:check|tick)?list|the (?:choices|names|options)))?$/i;
 const SWAP = /^(?:replace|swap) (.+?) (?:with|for|by) (.+)$|^change (.+?) (?:to|into) (.+)$/i, ZH_ADD = /^(?:再|也|还要|还)?(?:加上|加入|添加|增加|加)(?:一个|一项|个)?(.+?)$/u;
 const ZH_DROP = /^(?:去掉|删掉|删除|移除|去除|拿掉|不要)(.+?)了?$|^把(.+?)(?:去掉|删掉|删除|移除|拿掉)$/u, ZH_SWAP = /^把(.+?)(?:换成|改成|改为)(.+)$/u;
-const RENAME = /^(?:(?:re)?name it(?: to)?|rename (?:it|this|the app|this app)(?: to| as)?|call (?:it|this app)|change (?:the|its) name to|the name (?:should be|is)) "?([\p{L}\d][\p{L}\d' &-]{0,39})"?$/iu, ZH_RENAME = /^(?:把?(?:它的)?名字(?:改成|改为|换成|叫)|改名(?:为|叫|成)|(?:把它)?改叫(?:它|做|作)?|叫它(?:做|作))"?([\p{L}\d ·-]{1,20})"?$/u;
+const RENAME = /^(?:(?:re)?name it(?: to)?|rename (?:it|this|the app|this app)(?: to| as)?|call (?:it|this app)|change (?:the|its) name to|the name (?:should be|is)) "?([\p{L}\d][\p{L}\d' &-]{0,39})"?$/iu, ZH_RENAME = /^(?:把?(?:它的)?名字(?:改成|改为|换成|叫)|改名(?:为|叫|成|(?![字单單册冊额額次]))|(?:把它)?改叫(?:它|做|作)?|叫它(?:做|作))"?([\p{L}\d ·-]{1,20})"?$/u;
 /** Which line is meant: the same words, or the only one that holds them. */
 function meant(list, text) {
   const s = simple(tidy(text).toLowerCase()), low = list.map((t) => simple(t.toLowerCase())), at = low.indexOf(s);
@@ -612,7 +612,7 @@ const CHANGES = {
   },
   rounds(f, s) {
     const zh = HAN.test(s), t = simple(s);
-    if (!(zh ? /改|换|设|变|每|加|减|多|少|不休息|不要休息|取消休息/u.test(t) : /^(?:make|set|change|let|put|move)\b|^(?:add|do) .*\brounds?\b|^(?:no|without) rest\b|\b(?:more|fewer|less) rounds?\b/i.test(s))) return null;
+    if (!(zh ? /改|换|设|变|每|加|减|多|少|不休息|不要休息|取消休息/u.test(t) : /^(?:make|set|change|let|put|move)\b|^(?:add|do|have) .*\brounds?\b|^(?:no|without) rest\b|\b(?:more|fewer|less) rounds?\b/i.test(s))) return null;
     if (!zh && /^add (?:a|one|another) (?:more )?round$/i.test(s)) return goodRounds(f.rounds + 1) ? { rounds: f.rounds + 1 } : null;
     const more = zh ? t.match(rx(`^(?:再加|再来|加|多|少|减)(${ZN})${ZH_ROUND}$`)) : s.match(rx(`^(?:add |do )?(${NUM}) (?:(?:more|fewer|less) rounds?|rounds? (?:more|fewer|less))$`));
     if (more) { const by = (zh ? zhNumber : numberOf)(more[1]) * (/^[少减]|fewer|less/iu.test(t) ? -1 : 1); return goodRounds(f.rounds + by) ? { rounds: f.rounds + by } : null; }
@@ -644,7 +644,7 @@ export function changedRecipe(was, said, lang = 'en', now = new Date(), { alread
   const called = s.match(RENAME) ?? match(s, ZH_RENAME);
   if (called) {
     const next = cut(HAN.test(called[1]) ? called[1] : title(tidy(called[1])), NAME);
-    if (/^(?:a day|quits|off|even|a night|sick|in|out|up|back|later|now|soon|today|tonight|tomorrow|done|good|fine|that|this|it|again|here|over|first|last|wrong|right|whatever|anything|something|when\b.*)$/i.test(called[1]) || wordsIn(next) > 5 || next === name) return null;
+    if (/^(?:a (?:day|night|week|wrap|draw|tie)|nothing|quits|off|even|sick|in|out|up|back|later|now|soon|today|tonight|tomorrow|done|good|fine|that|this|it|again|here|over|first|last|wrong|right|whatever|anything|something|when\b.*)$/i.test(called[1]) || wordsIn(next) > 5 || next === name) return null;
     return recipe(was.kind, { ...was.fields, name: next });
   }
   const next = CHANGES[was.kind](was.fields, s, now);
