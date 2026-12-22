@@ -46,13 +46,18 @@ the lane that owns the file has it; look there before repairing.
 - lane-talk: "forget everything I told you" and "delete my notes" go to the model; 记住…方法有哪些 is
   taken as a note; "remember the gate code 4471" keeps nothing; 给我加一分 goes to the timer.
 
-## Open, nobody's yet
+## Being repaired
 
-- While a talk runs with the microphone no timer or reminder rings until the talk is paused
-  (app.html `free`, glasses/stage.js). Seen by one helper only. The owner's choice how: cover the
-  notes, or only mark "time up" on them.
+- A timer or reminder due while a talk runs with the microphone said nothing until the talk was
+  paused. To repeat: save a talk, "set a timer for 10 seconds", "open my talk", start with the
+  microphone, wait 30 s. Decided (main chat): never cover the notes; a small line at their edge
+  until the next page turn, the whole message when the talk is paused or over.
+
+## Round 3 (running from 22:55 UTC)
+
+Looked at: the chat, connecting services, the computer's screens, two windows and two phones,
+cards, papers and steps, the assistant.
 
 ## Not looked at, or not tried
 
 - Real glasses, Even's simulator, a real model, real services, Windows and macOS.
-- The computer's screens (they get their own hunt).
