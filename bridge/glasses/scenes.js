@@ -114,7 +114,7 @@ export function answerScene({ title, count, ask, right, said, answer, yours, key
   const room = L.right - L.sign, asked = wrapDots(ask, 540, 2), now = fitted(answer, room, [[Z.title, 2], [Z.text, 3], [Z.small, 3]]), y = now.rows > 2 ? 142 : 148, top = 96;
   return scene({ title, count, words, page, from: top, foot: [keys], ask: text(L.left, BODY - 2, WIDE, asked), under: [L.sign, 100, [said, cutDots(answer, 420), ...(yours ? [cutDots(yours, 420)] : [])]], shapes: [
     ...sign(right ? 'check' : 'cross', right, L.on, { ...SIGN, y }), quiet(said, L.sign, 112, Z.text, { room }), from(T, answer, L.sign, y, now, room),
-    ...(yours ? [from(quiet, yours, L.sign, y + (now.rows - 1) * lineOf(now.size) + 34, fitted(yours, room, [[Z.text, 1], [Z.small, 2]]), room)] : [])] });
+    ...(yours ? [from(quiet, yours, L.sign, y + (now.rows - 1) * lineOf(now.size) + 38, fitted(yours, room, [[Z.text, 1], [Z.small, 2]]), room)] : [])] });
 }
 /** The end of a quiz or a round of cards: the score in a ring that is as full as the score, beside what can be done next. */
 export function scoreScene({ title, score, of, lines, keys, words }) {
