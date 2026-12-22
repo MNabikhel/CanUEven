@@ -13,7 +13,8 @@
 //                     of ctx that answers this list. command: true for a complete sentence that works as it
 //                     stands (a tap on it asks it); without it the person has to fill something in
 //                     ("Remember that ..."). about: { en, zh }, one line on what it does. Leave out what
-//                     these settings can't do. lines: { en: [], zh: [] }, what a tap shows instead of asking. May be left out.
+//                     these settings can't do. lines: { en: [], zh: [] }, what a tap shows instead of
+//                     asking. like: { en, zh }, an example of how a sentence that ends in ... can end. May be left out.
 //   group             under which heading of help they stand: an id of GROUPS in glasses/sayings.js. One sentence
 //                     can have a group of its own. Without one: with the questions
 //   lacks(ctx)        the ids of its examples in glasses/sayings.js that cannot be used yet, such as with nothing connected
@@ -91,6 +92,7 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
+import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
@@ -117,6 +119,7 @@ export const FEATURES = [
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   talk,                                    // what no feature knows word for word, said the way people talk
+  lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,

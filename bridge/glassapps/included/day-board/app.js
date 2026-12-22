@@ -1,16 +1,16 @@
-// Day Board: the to-dos of the day as a stack of cards. Swipe up: now, swipe down: later, tap: not
-// today. Then one card fills the screen; done, it is stamped and flies off to the pile of the day.
+// Day Board: the to-dos of the day, sorted by itself into now and later. A tap shows the first card alone; done,
+// it is stamped and flies off to the pile of the day. A swipe up on the board deals the cards as a stack, to sort them by hand.
 // The cards come from the to-do list; without one they are said by voice and kept in the app.
 // Own cards that still wait lie under those of the list. What comes from the list is never written down: only a number
 // for each card, and where it lies. The line below stays short: CanUEven may put the word Sample before it.
 const EN = {
   name: 'Day Board', wait: 'Getting your cards...',
   hello: 'What is on\nyour mind?', helloSay: 'Say a few things to do, with "next" between them.', keysHello: 'Tap: say your tasks', keysReturn: 'Swipe: back', helloWords: 'No cards yet. Tap and say what you want to do.', nothing: 'I heard nothing. Tap to try again.',
-  hint: 'Say "next" between them: call Mum, next, buy milk', hintOne: 'Say it again, or say "delete"', heard: 'cards', heardOne: 'card', wrong: 'Is one wrong? Swipe to it and say it again.', keysHeard: 'Tap: sort them   Swipe: change one', keysChange: 'Tap: say it again   Swipe: next', over: '{n} did not fit', full: 'That is plenty for one day.',
+  hint: 'Say "next" between them: call Mum, next, buy milk', hintOne: 'Say it again, or say "delete"', heard: 'cards', heardOne: 'card', wrong: 'Is one wrong? Swipe to it and say it again.', keysHeard: 'Tap: my day   Swipe: change one', keysChange: 'Tap: say it again   Swipe: next', over: '{n} did not fit', full: 'That is plenty for one day.',
   clear: 'All clear', clearSay: 'Nothing on your list. Lovely.', keysClear: 'Tap: look again   Swipe: your own',
   trouble: 'Your list did not answer', keysTrouble: 'Tap: try again   Swipe: your own',
   now: 'Now', later: 'Later', no: 'Not today', keysSort: 'Tap: not today   Swipe: now, later', sortWords: 'Card {a} of {b}: {t}',
-  board: 'Your day', keysGo: 'Tap: start', keysBack: 'Up: undo', keysAdd: 'Down: add', keysFinish: 'Tap: end',
+  board: 'Your day', keysGo: 'Tap: start', keysSortAll: 'Up: sort', keysBack: 'Up: undo', keysAdd: 'Down: add', keysFinish: 'Tap: end',
   hero: 'NOW', stamp: 'DONE', next: 'Then', last: 'The last one', keysNow: 'Tap: done   Up: board   Down: later', asking: 'Ticking it off...', left: 'Still here, as it was', failed: 'Not ticked off. Tap to try again.', only: 'It is the only card left', keysWait: 'One moment',
   ends: 'done', endLine: 'Look at that pile.', endOne: 'And it counts.', endNone: 'A free day', endNoneLine: 'Nothing has to happen today.', rest: '{n} waiting for another day', more: '{n} more on your list', keysEndOwn: 'Tap: add a card', keysEnd: 'Tap: look for new ones',
   today: 'due today', tomorrow: 'due tomorrow', due: 'due {d}', late: 'was due {d}', months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
@@ -18,23 +18,23 @@ const EN = {
 const ZH = {
   name: '今日卡片', wait: '正在取你的卡片……',
   hello: '今天想做\n什么？', helloSay: '说几件事，中间说“下一个”。', keysHello: '轻点：说出任务', keysReturn: '滑动：返回', helloWords: '还没有卡片。轻点，说出想做的事。', nothing: '没有听到。轻点再试。',
-  hint: '中间说“下一个”：给妈妈打电话，下一个，买牛奶', hintOne: '重新说一遍，或者说“删掉”', heard: '张卡片', heardOne: '张卡片', wrong: '不对？滑到那张，重新说。', keysHeard: '轻点：开始分   滑动：改一张', keysChange: '轻点：重新说   滑动：下一张', over: '还有{n}件放不下', full: '一天有这些就够了。',
+  hint: '中间说“下一个”：给妈妈打电话，下一个，买牛奶', hintOne: '重新说一遍，或者说“删掉”', heard: '张卡片', heardOne: '张卡片', wrong: '不对？滑到那张，重新说。', keysHeard: '轻点：看今天   滑动：改一张', keysChange: '轻点：重新说   滑动：下一张', over: '还有{n}件放不下', full: '一天有这些就够了。',
   clear: '全部完成', clearSay: '清单上没有事了，真好。', keysClear: '轻点：再看一次   滑动：自己说',
   trouble: '清单没有回应', keysTrouble: '轻点：再试一次   滑动：自己说',
   now: '现在', later: '稍后', no: '今天不做', keysSort: '轻点：今天不做   滑动：现在、稍后', sortWords: '第{a}张，共{b}张：{t}',
-  board: '你的一天', keysGo: '轻点：开始', keysBack: '上滑：撤回', keysAdd: '下滑：添加', keysFinish: '轻点：结束',
+  board: '你的一天', keysGo: '轻点：开始', keysSortAll: '上滑：整理', keysBack: '上滑：撤回', keysAdd: '下滑：添加', keysFinish: '轻点：结束',
   hero: '现在', stamp: '完成', next: '接着', last: '最后一张', keysNow: '轻点：完成   上滑：总览   下滑：稍后', asking: '正在勾掉……', left: '还在这里，没有改动', failed: '没有勾掉。轻点再试。', only: '只剩这一张了', keysWait: '请稍等',
   ends: '张完成', endLine: '看看这一叠。', endOne: '一张也算数。', endNone: '自由的一天', endNoneLine: '今天没有非做不可的事。', rest: '{n}张留到以后', more: '清单上还有{n}件', keysEndOwn: '轻点：添加卡片', keysEnd: '轻点：看看有没有新的',
   today: '今天到期', tomorrow: '明天到期', due: '{d}到期', late: '原定{d}',
 };
 const HANT = {
   ...ZH, hello: '今天想做\n什麼？', helloSay: '說幾件事，中間說「下一個」。', keysHello: '輕點：說出任務', keysReturn: '滑動：返回', helloWords: '還沒有卡片。輕點，說出想做的事。', nothing: '沒有聽到。輕點再試。',
-  hint: '中間說「下一個」：給媽媽打電話，下一個，買牛奶', hintOne: '重新說一遍，或者說「刪掉」', heard: '張卡片', heardOne: '張卡片', wrong: '不對？滑到那張，重新說。', keysHeard: '輕點：開始分   滑動：改一張', keysChange: '輕點：重新說   滑動：下一張', over: '還有{n}件放不下', full: '一天有這些就夠了。', clearSay: '清單上沒有事了，真好。', keysClear: '輕點：再看一次   滑動：自己說', trouble: '清單沒有回應', keysTrouble: '輕點：再試一次   滑動：自己說',
+  hint: '中間說「下一個」：給媽媽打電話，下一個，買牛奶', hintOne: '重新說一遍，或者說「刪掉」', heard: '張卡片', heardOne: '張卡片', wrong: '不對？滑到那張，重新說。', keysHeard: '輕點：看今天   滑動：改一張', keysChange: '輕點：重新說   滑動：下一張', over: '還有{n}件放不下', full: '一天有這些就夠了。', clearSay: '清單上沒有事了，真好。', keysClear: '輕點：再看一次   滑動：自己說', trouble: '清單沒有回應', keysTrouble: '輕點：再試一次   滑動：自己說',
   now: '現在', later: '稍後', no: '今天不做', keysSort: '輕點：今天不做   滑動：現在、稍後', sortWords: '第{a}張，共{b}張：{t}', keysGo: '輕點：開始', keysAdd: '下滑：新增', keysFinish: '輕點：結束',
   hero: '現在', next: '接著', last: '最後一張', keysNow: '輕點：完成   上滑：總覽   下滑：稍後', asking: '正在勾掉……', left: '還在這裡，沒有改動', failed: '沒有勾掉。輕點再試。', only: '只剩這一張了', keysWait: '請稍等',
   ends: '張完成', endLine: '看看這一疊。', endOne: '一張也算數。', endNoneLine: '今天沒有非做不可的事。', rest: '{n}張留到以後', more: '清單上還有{n}件', keysEndOwn: '輕點：新增卡片', keysEnd: '輕點：看看有沒有新的', today: '今天到期', tomorrow: '明天到期', due: '{d}到期',
 };
-const MOST = 12, STEP = 350;
+const MOST = 12, FIRST = 3, STEP = 350;
 /** The words of a screen, for glasses that take no pictures: lines of 44 letters, seven at most. */
 const inLines = (words) => {
   const room = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0), out = [];
@@ -42,9 +42,9 @@ const inLines = (words) => {
   const kept = out.map((l) => l.trim()).filter(Boolean); if (kept.length > 7) kept.splice(6, kept.length, '...');
   return kept.join('\n');
 };
-let w, zh, screen = 'wait', own = false, more = 0, cards = [], past = [], busy = false, stamping = false, note = '', message = '', day = '', film = 0, heard = [], at = -1, waits = [];
+let w, zh, screen = 'wait', own = false, more = 0, cards = [], past = [], busy = false, stamping = false, note = '', message = '', day = '', film = 0, heard = [], at = -1, waits = [], stack = [];
 // a card: { id, text, due, mine: said here, pile: '' | 'now' | 'later' | 'no' | 'done' }; own: there is no list, only cards said here;
-// past: what a swipe up on the board takes back; heard: the ids of the cards just said, at: the one to change;
+// stack: the ids still to be sorted by hand, each lying where it was until then; past: what a swipe up on the board takes back; heard: the ids of the cards just said, at: the one to change;
 // waits: numbers of the to-dos of the list beyond the twelve, so that they are not taken for new ones
 
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
@@ -72,31 +72,40 @@ function keep(g) {
   g.save('own', { day, cards: mine.map(({ id, text, pile: p }) => ({ id, text, pile: p })) });
   if (!own) g.save('piles', { day, at: cards.filter((c) => !c.mine && c.pile !== 'done').map((c) => [mark(c.id), c.pile]), waits, done: done(cards) - done(mine) });
 }
-/** The cards said here; on a new day all of them are to be sorted again, and the finished ones are gone. */
+/** The cards said here; on a new day the finished ones are gone, and "not today" is over. */
 function ownCards(g) {
   const kept = g.load('own', null);
-  return (Array.isArray(kept?.cards) ? kept.cards : []).filter((c) => c.text && (kept.day === day || c.pile !== 'done')).map((c) => ({ ...c, due: '', mine: true, pile: kept.day === day ? c.pile : '' }));
+  return (Array.isArray(kept?.cards) ? kept.cards : []).filter((c) => c.text && (kept.day === day || c.pile !== 'done')).map((c) => ({ ...c, due: '', mine: true, pile: kept.day !== day && c.pile === 'no' ? '' : c.pile }));
 }
-function openOwn(g) { own = true; more = 0; past = []; cards = ownCards(g); settle(); }
+function openOwn(g) { own = true; more = 0; past = []; cards = ownCards(g); deal(g.load('own', null)?.day !== day); keep(g); settle(); }
 /** Which screen fits the cards. */
-function settle() { screen = cards.some((c) => !c.pile) ? 'sort' : queue().length ? 'now' : cards.length || more ? 'end' : own ? 'hello' : 'clear'; }
+function settle() { screen = queue().length ? 'board' : cards.length || more ? 'end' : own ? 'hello' : 'clear'; }
 
-/** The cards of the day. Before the cut to twelve: what is due first, then what has a day, then the rest. During the day
- * only something new on the list comes in by itself; what waited beyond the twelve comes with the wearer's tap (more_). */
+const pressing = (c) => /^\d{4}-\d{2}-\d{2}$/.test(c.due) && c.due <= day;                // late, or due today
+/** Puts the cards without a place where they belong: what presses into Now, then others until three lie there, the rest into Later. */
+function deal(newDay) {
+  const open = cards.filter((c) => !c.pile); let room_ = FIRST - pile('now').length - open.filter(pressing).length;
+  for (const c of open) c.pile = pressing(c) || room_-- > 0 ? 'now' : 'later';
+  if (newDay && !pile('now').length) for (const c of pile('later').slice(0, FIRST)) c.pile = 'now';      // a new day does not begin with nothing
+}
+/** The cards of the day. Before the cut to twelve: what presses, then what lay in Now or Later the day before, then what has a day, then the rest.
+ * During the day only something new on the list comes in by itself; what waited beyond the twelve comes with the wearer's tap (more_). */
 async function look(g, more_ = false) {
-  busy = true; day = dayText(g.now()); screen = 'wait'; note = ''; past = []; draw(g);
+  busy = true; day = dayText(g.now()); screen = 'wait'; note = ''; past = []; stack = []; draw(g);
   try {
     const answer = await g.use('todos', 'todos', {});
     if (!Array.isArray(answer?.todos)) throw new Error('');
-    const kept = g.load('piles', null), same = kept?.day === day ? kept : null, at = new Map(same?.at ?? []), order = [...at.keys()], waited = new Set(same?.waits ?? []), date = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : '9999');
+    const kept = g.load('piles', null), same = kept?.day === day ? kept : null, at = new Map((kept?.at ?? []).filter(([, p]) => same || p !== 'no')), order = [...at.keys()], waited = new Set(same?.waits ?? []), date = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : '9999');
     const all = answer.todos.filter((t) => t && !t.done && clean(t.text ?? t.title)).map((t) => ({ id: String(t.id), text: clean(t.text ?? t.title), due: String(t.due ?? '') }));
+    if (!same) for (const c of all) if (pressing(c) && c.due > (kept?.day ?? '')) at.delete(mark(c.id));      // its day has come since: no longer Later
     const known = all.filter((c) => at.has(mark(c.id))).sort((a, b) => order.indexOf(mark(a.id)) - order.indexOf(mark(b.id)));
     const fresh = all.filter((c) => !at.has(mark(c.id))).sort((a, b) => date(a).localeCompare(date(b))), may = fresh.filter((c) => !same || more_ || (waited.size < 400 && !waited.has(mark(c.id))));
-    const dealt = may.slice(0, Math.max(0, MOST - known.filter((c) => at.get(mark(c.id)) !== 'no').length)), rest = fresh.filter((c) => !dealt.includes(c));
+    const urgent = same ? [] : fresh.filter(pressing), lay = same ? known : known.slice(0, Math.max(0, MOST - urgent.length));
+    const dealt = may.slice(0, Math.max(0, MOST - lay.filter((c) => at.get(mark(c.id)) !== 'no').length)), rest = [...known, ...fresh].filter((c) => !lay.includes(c) && !dealt.includes(c));
     own = false; more = rest.length; waits = rest.slice(0, 400).map((c) => mark(c.id));
-    cards = [...known, ...dealt].map((c) => ({ ...c, pile: at.get(mark(c.id)) || '' }));
+    cards = [...urgent.filter((c) => dealt.includes(c)), ...lay, ...dealt.filter((c) => !urgent.includes(c))].map((c) => ({ ...c, pile: at.get(mark(c.id)) || '' }));
     for (let i = 0; i < Math.min(60, same?.done ?? 0); i++) cards.push({ id: `done ${i}`, text: '', due: '', pile: 'done' });
-    if (!all.length && !same?.done && ownCards(g).some((c) => c.pile !== 'done')) openOwn(g); else { cards.push(...ownCards(g)); settle(); }
+    if (!all.length && !same?.done && ownCards(g).some((c) => c.pile !== 'done')) openOwn(g); else { cards.push(...ownCards(g)); deal(!same); keep(g); settle(); }
   } catch (error) {
     if (error.code === 'not-connected' || error.code === 'said-no') openOwn(g); else { screen = 'trouble'; message = clean(error.message); }
   } finally { busy = false; }
@@ -163,7 +172,7 @@ const RAYS = Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6 
 function places(hot) {
   const out = [];
   [['now', w.now, 'up', 66], ['no', w.no, 'moon', 137], ['later', w.later, 'down', 208]].forEach(([name, label, icon, y]) => {
-    const n = pile(name).length, on = hot === name;
+    const n = pile(name).filter((c) => !stack.includes(c.id)).length, on = hot === name;
     if (on) out.push({ box: [388, y - 32, 176, 64], round: 14, line: 9, width: 2 });
     out.push({ icon, at: [408, y], size: 26, light: on ? 15 : 10 }, text(label, 430, y - (n ? 12 : 0), 22, { light: on || name === 'now' ? 15 : 10, room: 134 }));
     for (let i = 0; i < Math.min(n, 9); i++) out.push({ box: [431 + i * 13, y + 8, 18, 13], round: 3, fill: 0 }, { box: [431 + i * 13, y + 8, 18, 13], round: 3, fill: 2, line: i === n - 1 ? 15 : 8, width: 1.5 });
@@ -172,7 +181,7 @@ function places(hot) {
 }
 /** The stack to sort; with `flying` the card that was just put away is on its way. */
 function sortScreen(g, flying) {
-  const open = cards.filter((c) => !c.pile), first = open[0], n = cards.filter((c) => c.pile !== 'done').length, shapes = [], due = first && dueText(g, first.due), CARD = [[34, 2], [28, 3], [24, 4]];
+  const open = stack.map((id) => cards.find((c) => c.id === id)), first = open[0], n = cards.filter((c) => c.pile !== 'done').length, shapes = [], due = first && dueText(g, first.due), CARD = [[34, 2], [28, 3], [24, 4]];
   if (!first) return boardScreen(g);
   const roomy = CARD.some(([v, n]) => broken(first.text, v, 172).length <= n && !/-$/m.test(broken(first.text, v, 172).slice(0, -1).join('\n')));      // a long one gets the whole card, without a picture
   for (let i = Math.min(3, open.length - 1); i > 0; i--) shapes.push({ group: card(300, 158, 7 - i), at: [190 + i * 7, 128 + i * 9], turn: i * 2.2 });
@@ -182,19 +191,20 @@ function sortScreen(g, flying) {
   if (flying) { const y = { now: 70, no: 137, later: 202 }[flying.pile]; shapes.push({ group: card(300, 158, 13, 0, [picture(flying.text, 0, 0, 104)]), at: [358, y], turn: { now: -14, no: 6, later: 16 }[flying.pile], scale: 0.42 }); }
   return { shapes, bottom: w.keysSort, words: say(w.sortWords, { a: n - open.length + 1, b: n, t: first.text }) + (due ? `, ${due}` : '') };
 }
-/** All cards in three columns, before the first one is started. */
+/** All cards in three columns: what the app opens on. */
 function boardScreen() {
+  const next = queue()[0];
   const shapes = [text(w.board, 18, 24, 24, { bold: true }), ...(more ? [text(say(w.more, { n: more }), 150, 25, 18, { light: 9, room: 300 })] : [])], columns = [['now', w.now, 15], ['later', w.later, 10], ['no', w.no, 7]];
   const most = Math.max(...columns.map(([name]) => pile(name).length)), tall = most < 3, high = tall ? 68 : 46;      // few cards may be large
   columns.forEach(([name, label, light], i) => {
     const x = 18 + i * 184, list = pile(name), shown = list.slice(0, 3), more_ = Math.min(2, list.length - shown.length);
     shapes.push(text(label, x + 4, 62, 20, { light: Math.max(9, light), room: 120 }), text(String(list.length), x + 166, 62, 20, { light: Math.max(9, light), align: 'right', bold: true }), { path: [x, 80, x + 172, 80], line: Math.max(3, light - 4) });
-    shown.forEach((c, k) => { const hot = name === 'now' && k === 0; shapes.push({ box: [x, 90 + k * (high + 6), 172, high], round: 10, fill: hot ? 1 : 0, line: hot ? 15 : Math.max(4, light - 5) }, picture(c.text, x + 22, 90 + high / 2 + k * (high + 6), tall ? 26 : 20, hot ? 15 : Math.max(8, light - 3)), ...words(c.text, x + 42, 91 + high / 2 + k * (high + 6), 136, [[18, 2]], { bold: false, room: 128, light: hot ? 15 : Math.max(9, light - 2) })); });
+    shown.forEach((c, k) => { const hot = c === next; shapes.push({ box: [x, 90 + k * (high + 6), 172, high], round: 10, fill: hot ? 1 : 0, line: hot ? 15 : Math.max(4, light - 5) }, picture(c.text, x + 22, 90 + high / 2 + k * (high + 6), tall ? 26 : 20, hot ? 15 : Math.max(8, light - 3)), ...words(c.text, x + 42, 91 + high / 2 + k * (high + 6), 136, [[18, 2]], { bold: false, room: 128, light: hot ? 15 : Math.max(9, light - 2) })); });
     for (let k = 1; k <= more_; k++) shapes.push({ path: [x + 6 + k * 5, 240 + k * 5, x + 166 - k * 5, 240 + k * 5], line: 8 - k * 2 });   // the edges of the cards below
     if (!list.length) shapes.push({ box: [x, 90, 172, high], round: 10, line: 3, dash: [5, 7] });
   });
   if (pile('done').length) shapes.push({ icon: 'check', at: [520, 24], size: 24 }, text(String(pile('done').length), 538, 24, 22, { bold: true }));
-  return { shapes, bottom: [queue().length ? w.keysGo : w.keysFinish, past.length ? w.keysBack : '', w.keysAdd].filter(Boolean).join('   '), words: columns.map(([name, label]) => `${label}: ${pile(name).map((c) => c.text).join(', ') || '-'}`).join('\n') + (more ? `\n${say(w.more, { n: more })}` : '') };
+  return { shapes, bottom: [queue().length ? w.keysGo : w.keysFinish, past.length ? w.keysBack : w.keysSortAll, w.keysAdd].filter(Boolean).join('   '), words: columns.map(([name, label]) => `${label}: ${pile(name).map((c) => c.text).join(', ') || '-'}`).join('\n') + (more ? `\n${say(w.more, { n: more })}` : '') };
 }
 /** The small row under the card for now: stamped ones, this one, the ones to come. */
 function row() {
@@ -271,13 +281,14 @@ function play(g, pictures) {
 
 // ---- touches
 function sort(g, to) {
-  const c = cards.find((x) => !x.pile); past.push({ id: c.id, was: '', at: cards.indexOf(c) });
-  c.pile = to; cards = [...cards.filter((x) => x !== c), c]; keep(g);                     // each pile stays in the order it was made
-  if (cards.some((x) => !x.pile)) play(g, [() => sortScreen(g, c)]); else { screen = 'board'; draw(g); }
+  const c = cards.find((x) => x.id === stack[0]); past.push({ id: c.id, was: c.pile, at: cards.indexOf(c), sorted: true }); stack.shift();
+  c.pile = to; cards = cards.filter((x) => x !== c);                                      // each pile stays in the order it was made, before what is not yet sorted
+  const next = cards.findIndex((x) => stack.includes(x.id)); cards.splice(next < 0 ? cards.length : next, 0, c); keep(g);
+  if (stack.length) play(g, [() => sortScreen(g, c)]); else { screen = 'board'; draw(g); }
 }
 function back(g) {
   const last = past.pop(), c = last && cards.find((x) => x.id === last.id);
-  if (c) { c.pile = last.was; cards = cards.filter((x) => x !== c); cards.splice(last.at, 0, c); screen = c.pile ? 'now' : 'sort'; keep(g); }
+  if (c) { c.pile = last.was; cards = cards.filter((x) => x !== c); cards.splice(last.at, 0, c); if (last.sorted) stack.unshift(c.id); screen = last.sorted ? 'sort' : 'now'; keep(g); }
   note = ''; draw(g);
 }
 async function done(g) {
@@ -353,7 +364,7 @@ app({
   start(g) { zh = g.lang.startsWith('zh'); w = !zh ? EN : g.lang === 'zh' ? ZH : HANT; return look(g); },
   tap(g) {
     if (busy) return undefined;
-    if (screen === 'heard') { if (at >= 0) return change(g); note = ''; settle(); return draw(g); }
+    if (screen === 'heard') { if (at >= 0) return change(g); note = ''; deal(); keep(g); settle(); return draw(g); }
     if (screen === 'sort') return sort(g, 'no');
     if (screen === 'board') return start(g);
     if (stamping) return draw(g);
@@ -368,6 +379,7 @@ app({
     if (screen === 'sort') return sort(g, 'now');
     if (screen === 'now') { note = ''; screen = 'board'; return draw(g); }
     if ((screen === 'board' || screen === 'end') && past.length) return back(g);
+    if (screen === 'board') { stack = cards.filter((c) => c.pile !== 'done').map((c) => c.id); screen = 'sort'; return draw(g); }
     return this.other(g);
   },
   down(g) {
@@ -393,5 +405,5 @@ app({
     if (screen === 'hello') note = note ? '' : w.helloWords;
     return draw(g);
   },
-  tick(g) { return !busy && day && dayText(g.now()) !== day ? look(g) : undefined; },      // a new day: a new stack
+  tick(g) { return !busy && day && dayText(g.now()) !== day ? look(g) : undefined; },      // a new day: sorted anew
 });

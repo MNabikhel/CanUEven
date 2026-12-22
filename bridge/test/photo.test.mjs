@@ -164,7 +164,7 @@ test('what is held says how many questions about the picture there are, and forg
   for (const workIq of [{}, null]) await withHeld(async (h) => {
     await h.say('What is it?'); await h.say('When is it due?');
     const held = (await h.say('What do you hold?')).reply;
-    assert.match(held, /your last 2 questions and the answers/, 'counted once'); assert.match(held, /the picture you asked about/); assert.match(held, /On disk: nothing you said/);
+    assert.match(held, /Your last 2 questions and answers are remembered/, 'counted once'); assert.match(held, /the picture you asked about/); assert.match(held, /Nothing you said is saved/);
     h.remember('My hat is green');
     const gone = (await h.say('forget everything')).reply;
     assert.match(gone, /last 2 questions and the answers are gone\.\nThe picture is gone too\.\nStill on the computer: 1 note\. Delete it there: My things\./); assert.doesNotMatch(gone, /In memory/);
@@ -206,7 +206,7 @@ test('glasses: "Got it", then what it says and what matters, page by page; a tap
   assert.equal(g.tools.tap(), false, 'a tap belongs to the page: it asks a question');
   read.go({ lines: Array.from({ length: 11 }, (_, i) => `Line ${i + 1} of the letter`), check: '(Check it.)' });
   await settled();
-  assert.match(g.screen, /Line 1 of the letter[\s\S]*1\/2 {3}Tap: ask/);
+  assert.match(g.screen, /Line 1 of the letter[\s\S]*1\/2 {3}Tap: talk/);
   g.tools.down(); g.tools.down(); assert.match(g.screen, /Line 11 of the letter\n\(Check it\.\)\n\n2\/2/);
   g.tools.up(); assert.match(g.screen, /\(Check it\.\)\n(?:\n)?1\/2/, 'the reminder is on every page');
   g.tools.up(); assert.match(g.screen, /1\/2/);
@@ -496,9 +496,9 @@ test('bridge: interpreting for someone does not keep the earlier conversation in
   lm.pieces = ['Buenos.'];
   await short.ask('I have a migraine. What helps?'); assert.match((await said()).reply, /last question/);
   for (let i = 0; i < 9; i++) { await wait(500); assert.equal((await turn()).json.text, 'Buenos.'); }
-  assert.match((await said()).reply, /no questions/, '4.2 seconds without a question');
+  assert.match((await said()).reply, /No questions are remembered/, '4.2 seconds without a question');
   // the time runs out while a turn is being translated
-  await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await turn(); lm.slow = 0; await wait(100); assert.match((await said()).reply, /no questions/);
+  await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await turn(); lm.slow = 0; await wait(100); assert.match((await said()).reply, /No questions are remembered/);
   // one sentence to translate is a question of the wearer's: it starts the time again, also when that ran out meanwhile
   await wait(100); await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await short.ask('How do I say in Spanish: good morning'); lm.slow = 0;
   assert.match((await said()).reply, /last 2 questions/); await wait(2500); assert.match((await said()).reply, /last 2 questions/);
@@ -507,7 +507,7 @@ test('bridge: a sentence that was being translated when everything was forgotten
   Object.assign(lm, { slow: 400, pieces: ['Buenos.'] });
   const phrase = b.ask('How do I say in Spanish: my clinic is closed'); await new Promise((r) => setTimeout(r, 150));
   await b.ask('forget everything'); assert.match((await phrase).reply, /Buenos/); lm.slow = 0;
-  assert.match((await b.ask('what do you know about me')).reply, /no questions/);
+  assert.match((await b.ask('what do you know about me')).reply, /No questions are remembered/);
   await b.ask('what comes after three'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /clinic/);
 });
 test('bridge: a sentence still being turned into text when everything was forgotten is not remembered', async () => {
@@ -515,13 +515,13 @@ test('bridge: a sentence still being turned into text when everything was forgot
   lm.pieces = ['Buenos.'];
   const spoken = fetch(b.url('ask-audio'), { method: 'POST', body: tone }).then((r) => r.json()); await new Promise((r) => setTimeout(r, 400));
   await b.ask('forget everything'); const r = await spoken; assert.match(r.heard, /clinic/); assert.match(r.reply, /Buenos/);
-  assert.match((await b.ask('what do you know about me')).reply, /no questions/);
+  assert.match((await b.ask('what do you know about me')).reply, /No questions are remembered/);
 });
 test('bridge: once the first look was read, "how do I leave?" and "is this private?" are still answered from facts', async () => {
   for (const lang of ['en', 'zh']) {
     await b.call('POST', 'reset', {}); lm.pieces = ['A letter.\n'];
     const { id } = await b.send(); assert.deepEqual((await b.call('GET', `do/photo-read?id=${id}&lang=${lang}`)).json.lines, ['A letter.']);
-    assert.match((await b.ask('Is this private?')).reply, /Microphone:/); assert.match((await b.ask('How do I use this app?')).reply, /You can say/); assert.match((await b.ask('How do I leave?')).reply, /forgets the picture first/);
+    assert.match((await b.ask('Is this private?')).reply, /The microphone is on only/); assert.match((await b.ask('How do I use this app?')).reply, /You can say/); assert.match((await b.ask('How do I leave?')).reply, /forgets the picture first/);
     await b.ask('What is it?'); assert.match((await b.ask('How do I leave?')).reply, /forgets the picture first/); assert.match((await b.ask('Is this private?')).reply, /^A letter/);
   }
   await b.call('POST', 'reset', {});

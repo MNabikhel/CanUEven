@@ -47,6 +47,8 @@ function open(file, env) {
   return () => { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* gone already */ } };
 }
 
+/** Windows may name one folder in two ways (RUNNER~1 and runneradmin): the name of the file itself, which has to be there. */
+const real = (file) => fs.realpathSync.native(file).toLowerCase();
 /** What Windows itself reads in a shortcut. */
 const readBack = (file) => JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
   "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:CUE_LINK); ConvertTo-Json @{target=$s.TargetPath;folder=$s.WorkingDirectory}"],
@@ -87,7 +89,7 @@ export async function tryShortcut({ project, temp, say, minutes = 12 }) {
     return Math.round((Date.now() - at) / 1000);
   }
   const check = (at) => {
-    if (windows) { const link = readBack(file); assert.deepEqual([link.target, link.folder].map((x) => x.toLowerCase()), [path.join(at, 'windows-start.bat'), at].map((x) => x.toLowerCase()), 'Windows reads the right file in it'); }
+    if (windows) { const link = readBack(file); assert.deepEqual([link.target, link.folder].map(real), [path.join(at, 'windows-start.bat'), at].map(real), 'Windows reads the right file in it'); }
     if (mac) { execFileSync('/usr/bin/plutil', ['-lint', path.join(file, 'Contents', 'Info.plist')]); assert.ok(fs.readFileSync(path.join(file, 'Contents', 'MacOS', 'start'), 'utf8').includes(at.replace(/'/g, `'\\''`)), 'it asks for the right file'); }
   };
   try {

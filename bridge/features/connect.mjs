@@ -16,6 +16,7 @@ import { connectorsFor } from '../connectors/index.mjs';
 import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { dayText, timeText } from '../connectors/events.mjs';
 import { timeText as phoneTime } from '../glasses/text.js';
+import { T, ZH_HOUR, clockOf, zhClockOf } from './hours.mjs';
 
 const WAITS_MS = 3 * 60000;                // how long "Do this?" is good for
 const FOLLOW_MS = 5 * 60000;               // how long "and tomorrow?" is about the calendar
@@ -88,7 +89,9 @@ const CAL = '(?:calendar|agenda|schedule|diary)', KIND = '(?:meetings?|appointme
 const EN = [
   [new RegExp(`^my (?:own )?${CAL}(?: (?:for|on))?(?: (${WHEN}))?$`, 'i'), 'day', true],           // "show me" is gone by now
   [new RegExp(`^(?:what(?:'s| is| do i have| have i got)|show|open|read|check|look at)(?: me)?(?: (?:on|in|at))? (?:my|the) (?:own )?${CAL}(?: (?:for|on|look like))?(?: (${WHEN}))?$`, 'i'), 'day', true],
-  [new RegExp(`^(?:what|how)(?:'s| is| does) my (?:day|week|${CAL})(?: (?:for|look|looking|look like|looking like))*(?: (${WHEN}))?$`, 'i'), 'day', true],
+  [new RegExp(`^(?:what|how)(?:'s| is| does) my (?:day|week|${CAL})(?: (?:for|look|looking|like))*(?: (${WHEN}))?$`, 'i'), 'day', true],
+  [new RegExp(`^(?:(?:show|open|read|check) )?my day(?: (?:for )?(${WHEN}))?$`, 'i'), 'day', true],
+  [/^what(?:'s| is) on (?:for )?(today|tomorrow)$/i, 'day', 'connected'],
   [new RegExp(`^(?:do i have|have i got|is there|are there)(?: (?:anything|something|any ${KIND}|a meeting|an appointment|${KIND}))(?: (?:on|in) my ${CAL})(?: (?:for )?(${WHEN}))?$`, 'i'), 'day', true],
   [new RegExp(`^(?:do i have|have i got)(?: (?:anything|any ${KIND}|a meeting|an appointment|${KIND}))(?: (?:on|planned|scheduled|going on))? (?:for )?(${WHEN})$`, 'i'), 'day'],
   [new RegExp(`^any (?:meetings|appointments) (?:for )?(${WHEN})$`, 'i'), 'day', true],
@@ -100,6 +103,7 @@ const EN = [
   [new RegExp(`^(?:what|when|what time|where)(?:'s| is| does) my first (?:meeting|appointment|event)(?: start| begin)? (${WHEN})$`, 'i'), 'day', true],
   [/^(?:what|when|what time|where)(?:'s| is| does) (?:my )?next (?:meeting|appointment|event)(?: start| begin)?$/i, 'next', true],
   [new RegExp(`^(?:what|when)(?:'s| is) (?:next|coming up)(?: (?:on|in) my ${CAL})$`, 'i'), 'next', true],
+  [/^what(?:'s| is) (?:up )?next(?: for me| today)?$|^what(?:'s| is) coming up$/i, 'next', 'connected'], [/^what (?:do i have|have i got) (?:next|coming up)$/i, 'next', true],
   [new RegExp(`^(?:what(?:'s| is| do i have)|show|check|look at)(?: (?:on|in|at))? my ${CAL} (?:for|on) .{2,40}$`, 'i'), 'which', true],       // a day that is not understood is not today
   [/^(?:when|what time|where)(?:'s| is| are) my ((?:next )?[\p{L}\p{N}' -]{2,50}?)( (?:appointment|meeting|lesson|class|call))?$/iu, 'find'],
 ];
@@ -107,20 +111,36 @@ const ZH = [
   [new RegExp(`^(?:查看|看看?|看一下|显示|打开|查一?下?)?(?:我)?(${ZH_WHEN})?(?:我)?(?:的)?(?:日历|日程|行程|安排)(?:安排)?(?:上|里)?(?:还)?(?:有(?:什么|哪些)(?:安排|事情?|活动)?|是什么|怎么样)?$`, 'u'), 'day', true],
   [new RegExp(`^(?:我)?(${ZH_WHEN})(?:我)?(?:都|还)?有(?:什么|哪些|没有)(?:安排|日程|行程|会议?|活动|约会?|会要开)(?:吗)?$`, 'u'), 'day', true],
   [new RegExp(`^(?:我)?(${ZH_WHEN})(?:我)?有(?:会议?|安排|空)吗$`, 'u'), 'day', true],
+  [new RegExp(`^我(${ZH_WHEN})(?:会|很)?忙(?:不忙|吗)$`, 'u'), 'day', true], [/^(今天|明天)(?:会|很)?忙(?:不忙|吗)$/u, 'day', 'connected'],
+  [/^(?:我)?接下来(?:我)?(?:还)?(?:有(?:什么|哪些)(?:事情?)?|是什么|要做什么)$/u, 'next', 'connected'], [/^(?:我)?接下来(?:我)?(?:还)?有(?:什么|哪些)(?:安排|会议?|日程|活动)$/u, 'next', true],
   [/^(?:我(?:的)?)?下一?(?:个|场|次)(?:会议?|安排|日程|约会|活动)(?:是|在)?(?:什么时候|几点|什么|在几点|哪里|哪儿)?(?:开始)?$/u, 'next', true],
   [/^(?:我的?)(.{1,12}?)(预约|会议?|课)?(?:是|在)?(?:什么时候|几点)$/u, 'find'],
 ];
+// "Am I free at three?" says an hour; clockOf reads it
+const FREE = new RegExp(`^(?:(?:am i|will i be) (?:free|busy|available)|do i have (?:any )?time)(?: (?<before>${WHEN}))? (?:at|by|around|from|between) ${T}(?: (?:to|and|until|till) (?<end>.+?))?(?: (?<after>${WHEN}))?(?: for .+)?$`, 'i'), FREE_NOW = /^am i (?:free|busy|available)(?:(?: right)? now)?$/i;
+const END = new RegExp(`^${T}$`, 'i'), ZH_END = new RegExp(`^${ZH_HOUR}$`, 'u');
+const ZH_FREE = new RegExp(`^(?:我)?(?<before>${ZH_WHEN})?(?:我)?${ZH_HOUR}(?:到(?<end>[^我有忙空]{2,8}?))?(?:的时候|钟)?(?:我)?(?:有没有空|有空吗|有时间吗|有没有时间|忙吗|忙不忙|空闲吗)$`, 'u');
+/** To connect something is done on the computer, whether it is connected already or not. */
+const LINK = new RegExp(`^(?:how (?:do|can) i |i want to )?(?:connect|link|hook up|set up|sync)(?: to)? (?:(?:my|the) )?(?:own )?(?:(?:(?:google|outlook|apple|icloud|work|family) )?(?:calendars?|to-?\\s?do(?: list)?s?)|google calendar|outlook(?:\\.com)?|${SERVICES.map((x) => x.name.replace('.', '[. ]?')).join('|')})(?: (?:account|app))?$`, 'i');
+const ZH_LINK = new RegExp(`^(?:怎么|如何)?(?:连接|连上|绑定|接入|关联)(?:一下)?(?:我的?)?(?:谷歌|google|outlook|苹果|icloud)?(?:日历|待办(?:清单|事项)?|${SERVICES.map((x) => x.name.replace('.', '[. ]?').replace(/ /g, '')).join('|')})$`, 'iu');
 /** To change the calendar itself: it can only be looked at, and an order must not be answered with a list as if it was done. */
 const ALTER = new RegExp(`^(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write) .*\\b(?:to|in|into|on|onto|from|out of) my ${CAL}\\b|^(?:in|on|from) my ${CAL} (?:please )?(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write)\\b`, 'i');
 const ZH_ALTER = /(?:加到|加进|添加到|放到|写进|写到|记到|记在|存到).*日历|日历(?:里|上|中)?(?:添加|加上|加|新建|删除|删掉|取消|记下|改)|^(?:从|把).*日历.*(?:删|取消|改|移)/u;
-const plainZh = (s) => [...s].map((c) => ({ 曆: '历', 會: '会', 議: '议', 麼: '么', 時: '时', 幾: '几', 點: '点', 個: '个', 這: '这', 後: '后', 週: '周', 禮: '礼', 們: '们', 開: '开', 顯: '显', 場: '场', 動: '动', 約: '约', 裡: '里', 樣: '样', 嗎: '吗', 請: '请', 問: '问', 辦: '办', 單: '单', 還: '还', 歷: '历', 號: '号', 閒: '闲', 幫: '帮', 給: '给', 訴: '诉', 務: '务', 買: '买', 進: '进', 寫: '写', 加: '加', 檢: '检', 沒: '没', 課: '课', 預: '预' }[c] ?? c)).join('');
+const plainZh = (s) => [...s].map((c) => ({ 曆: '历', 會: '会', 議: '议', 麼: '么', 時: '时', 幾: '几', 點: '点', 個: '个', 這: '这', 後: '后', 週: '周', 禮: '礼', 們: '们', 開: '开', 顯: '显', 場: '场', 動: '动', 約: '约', 裡: '里', 樣: '样', 嗎: '吗', 請: '请', 問: '问', 辦: '办', 單: '单', 還: '还', 歷: '历', 號: '号', 閒: '闲', 幫: '帮', 給: '给', 訴: '诉', 務: '务', 買: '买', 進: '进', 寫: '写', 加: '加', 檢: '检', 沒: '没', 課: '课', 預: '预', 來: '来', 間: '间', 鐘: '钟', 連: '连', 綁: '绑', 關: '关', 聯: '联', 裏: '里' }[c] ?? c)).join('');
 
-/** What a sentence asks of a calendar: { do: 'day' | 'next' | 'find', when, about, sure }, or null. sure: it says so in as many words. */
+/** What a sentence asks of a calendar: { do: 'day' | 'next' | 'find' | 'free', when, about, at, sure }, or null. sure: it says so in as many
+ *  words. connected: only somebody with a calendar can mean it ("what is next"); for all others it stays an ordinary question. */
 export function calendarRequest(text) {
   const said = String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '').replace(/[’‘]/g, "'");
   if (!said || said.length > 200) return null;
-  const zh = isChinese(said), s = zh ? plainZh(said).replace(/^(?:请问?|帮我|给我|告诉我|[，, ])+/u, '').replace(/\s+/g, '') : said.replace(POLITE, '').replace(/,/g, '').replace(/(?: please| then)+$/i, '').replace(/\bcal[ae]nd[ae]rs?\b/gi, 'calendar').replace(/ {2,}/g, ' ');
+  const zh = isChinese(said), s = zh ? plainZh(said).replace(/^(?:请问?|帮我|给我|告诉我|[，, ])+/u, '').replace(/\s+/g, '').replace(/^(我)?(?=(?:早上|上午|中午|下午|晚上)(?:我)?有空吗$)/u, '$1今天') : said.replace(POLITE, '').replace(/,/g, '').replace(/^whats\b/i, "what's").replace(/(?: please| then)+$/i, '').replace(/\bcal[ae]nd[ae]rs?\b/gi, 'calendar').replace(/ {2,}/g, ' ');
   if ((zh ? ZH_ALTER : ALTER).test(s)) return { do: 'alter', sure: true };
+  if ((zh ? ZH_LINK : LINK).test(s)) return { do: 'link', sure: true };
+  // "from three to four" is not four o'clock less three minutes
+  const free = (zh ? s : s.replace(/\bfrom ((?:(?:a )?quarter to )?.+?) to /i, 'from $1 till ')).match(zh ? ZH_FREE : FREE), at = free && (zh ? zhClockOf : clockOf)(free.groups);
+  const till = free?.groups.end, ends = till?.match(zh ? ZH_END : END), end = ends && (zh ? zhClockOf : clockOf)(ends.groups);
+  if (at && !(till && !end)) return { do: 'free', when: free.groups.before ?? free.groups.after ?? '', at, ...(end ? { end } : {}), sure: true };
+  if (FREE_NOW.test(s) || /^我?现在(?:有空吗|有没有空|忙吗|有时间吗)$/u.test(s)) return { do: 'free', when: '', at: null, sure: true };
   // "what is on in town" is not about the wearer, and one word is not a question
   if (zh && ((/活动/.test(s) && !/我|日历|日程/.test(s)) || /^(?:安排|行程)$/.test(s) || /怎么(?!样)/.test(s))) return null;
   for (const [pattern, what, sure] of zh ? ZH : EN) {
@@ -128,7 +148,7 @@ export function calendarRequest(text) {
     if (!m) continue;
     if (what === 'find') return /^(?:next|birthday|name|car|keys?|phone|wallet|house|home|locker)$/i.test(m[1]) ? null : { do: 'find', about: m[1].replace(/^next /i, '').replace(/'s\b/g, '').replace(/\b(?:with|the|a|an|to|at|for|of|my|and)\b/gi, ' ').replace(/\s+/g, ' ').trim(), ...(m[2] ? { surely: true } : {}) };
     if (what === 'day' && !daysOf(m[1])) return { do: 'which', sure: true };
-    return { do: what, when: m[1] ?? '', ...(sure ? { sure: true } : {}) };
+    return { do: what, when: m[1] ?? '', ...(sure === 'connected' ? { connected: true } : sure ? { sure: true } : {}) };
   }
   return null;
 }
@@ -203,7 +223,8 @@ function easyTodo(want) {
 const SAY = {
   en: {
     noTodos: 'No to-do list is connected yet.\n\nOn the computer, open CanUEven, go to Connectors and add one.',
-    none: 'No calendar is connected yet.\n\nOn the computer, open CanUEven, go to Connectors and add your calendar. It takes a minute.',
+    none: "I can't see your calendar. Add it on the computer, under Connectors.", link: 'That is done on the computer: open CanUEven, then Connectors.',
+    isFree: (t, e) => `Yes. Free until ${t}, then ${e}.`, restFree: 'Yes. Nothing after that on this day.', isBusy: (all) => `No. ${all.map(([e, t]) => `${e} until ${t}`).join(', then ')}.`, wholeDay: (e) => `All day: ${e}`,
     free: (d) => `Nothing in your calendar ${d}.`, onlyLook: 'CanUEven can only look at your calendar, not change it. Nothing was done.', which: 'Which day? Say it like "on my calendar on Friday" or "on my calendar on December 24th".', elsewhen: 'The rest of that day:', online: 'Online', broken: (m) => `Your calendar could not be read. ${m}`, slow: 'It is slow to answer. Ask again in a moment.', then: 'After that:', more: (n) => `and ${n} more`, allDay: 'All day', now: 'now', until: (t) => `until ${t}`, inMin: (n) => `in ${n} min`, old: (n) => `(as of ${n} min ago)`,
     noNext: 'Nothing in your calendar in the next two months.',
     cloud: (c, p) => `To answer from ${c}, what it finds would be sent to ${p}. If you want that, tick it under Connectors in CanUEven on the computer.`,
@@ -212,11 +233,12 @@ const SAY = {
     sample: 'Sample: this is made up.', todos: (n) => `${n} more on the list`, clear: 'Nothing is due by then.',
   },
   zh: {
-    noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入 Connectors 添加一个。',
-    none: '还没有连接日历。\n\n请在电脑上打开 CanUEven，进入 Connectors 添加你的日历，一分钟就好。',
+    noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入“连接”添加一个。',
+    none: '看不到你的日历。请在电脑上的“连接”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
+    isFree: (t, e) => `有空。到${t}，然后是${e}。`, restFree: '有空。这天之后没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}到${t}`).join('，然后')}。`, wholeDay: (e) => `全天：${e}`,
     free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', which: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
-    noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。',
-    cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开 Connectors 勾选。`,
+    noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
+    cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开“连接”勾选。`,
     unsure: (c) => `我不确定要向 ${c} 查什么。请换个说法，例如“在 ${c} 里找……”。`, noReads: (c) => `${c} 里能回答这个问题的功能都已关闭。`,
     source: (c) => `来自 ${c}`, nothing: (c) => `${c} 没有找到内容。`, offer: (p) => `要这样做吗？\n${p.text}\n（轻点才会执行。）`, late: '没有执行：时间太久了，请再说一次。', done: '完成了。', failed: '没有成功，请再试一次。', empty: '清单上没有内容。', due: '截止',
     sample: '示例：内容是虚构的。', todos: (n) => `清单上还有 ${n} 项`, clear: '到那时没有要做的事。',
@@ -260,8 +282,38 @@ function timeOf(e, say, zh, on = e.day) {
   return `${at} ${zh ? '至' : 'to'} ${zh ? `周${'日一二三四五六'[new Date(`${last}T12:00`).getDay()]}` : dayName(last, false).replace(/^(?:Today|Tomorrow), /, '').slice(0, 3)} ${till}`;
 }
 const placeOf = (e, say) => (/^\s*(?:https?:\/\/|www\.)\S+\s*$/i.test(e.where) ? say.online : cut(e.where, 80));
+const allDayLong = (e) => e.allDay || (e.end - e.start >= 23 * HOUR && e.time === '00:00' && e.until === '00:00');
+/** The moment that is asked about. Without "am" or "pm" it is the next one that comes, but nobody asks about three in the night. */
+export function askedMoment({ at, when }, now = Date.now()) {
+  if (!at) return now;
+  const day = daysOf(when, now), d = new Date(day?.from ? `${day.from}T00:00` : now), night = /night|evening|晚/i.test(when), hours = [];
+  if (at.half) hours.push(at.half === 'am' ? at.h % 12 : at.half === 'pm' ? (at.h % 12) + 12 : at.h);
+  else hours.push(...[at.h % 12, (at.h % 12) + 12].filter((h) => h >= (night || /afternoon|下午/i.test(when) ? 12 : 7)));
+  const on = (h, more = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + more, h, at.m).getTime();
+  if (day?.from) return on(hours[0]);
+  // past three, "at three" is tomorrow's; "at nine this morning" stays this morning's
+  return hours.map((h) => on(h)).find((t) => t + 60000 > now) ?? on(hours[0], when ? 0 : 1);
+}
+/** "From three to four": the first time after the start that a clock shows it, or the start itself. */
+function endMoment(end, at) {
+  const d = new Date(at), hours = !end ? [] : end.half ? [end.half === 'am' ? end.h % 12 : end.half === 'pm' ? (end.h % 12) + 12 : end.h] : [end.h % 12, (end.h % 12) + 12];
+  return hours.map((h) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, end.m).getTime()).find((t) => t > at) ?? at;
+}
+async function freeAnswer(c, asked, ctx, tail) {
+  const say = words(ctx), now = Date.now(), at = askedMoment(asked, now), day = dayText(at), got = await eventsFrom(c, { from: day, days: 1 }, ctx);
+  const timed = got.events.filter((e) => !allDayLong(e)), whole = got.events.filter((e) => allDayLong(e) && e.start <= at && e.end > at), busy = [];
+  // back to back: free only when the last of them is over
+  for (let t = at, e; (e = timed.find((x) => x.start <= t && x.end > t && !busy.includes(x))) && busy.length < 3; t = e.end) busy.push(e);
+  const next = timed.find((e) => e.start > at);
+  if (!busy.length && next?.start < endMoment(asked.end, at)) busy.push(next);
+  const name = (e) => cut(e.title, 60);
+  return [...(day === dayText(now) ? [] : [`${dayName(day, ctx.zh)}${ctx.zh ? ' ' : ', '}${phoneTime(at, { hour12: Boolean(ctx.hour12) })}`]),
+    busy.length ? say.isBusy(busy.map((e) => [name(e), e.till ?? e.until])) : next ? say.isFree(next.at ?? next.time, name(next)) : say.restFree,
+    ...(whole.length ? [say.wholeDay(whole.map(name).join(', '))] : []), ...tail(got)].join('\n');
+}
 async function calendarAnswer(c, asked, ctx) {
   const say = words(ctx), now = Date.now(), tail = ({ old, missing, sample }) => [...(sample ? [say.sample] : []), ...(old ? [say.old(old)] : []), ...(missing ? [missing] : [])];
+  if (asked.do === 'free') return freeAnswer(c, asked, ctx, tail);
   if (asked.do === 'next' || asked.do === 'find') {
     const got = asked.found ?? await eventsFrom(c, { days: 62 }, ctx, asked), timed = got.events.filter((e) => asked.do === 'find' || (!e.allDay && e.start > now)), e = timed[0];
     if (!e) return [say.noNext, ...tail(got)].join('\n');
@@ -406,6 +458,7 @@ function theList(c) {
 }
 async function wanted(text, ctx) {
   let c, all;
+  if (calendarRequest(text)?.do === 'link') return { do: 'link' };
   // a file that cannot be read must not stand in the way of ordinary questions
   try { c = connectorsFor(ctx.folder); all = c.list(); } catch { const cal = ctx.cfg?.workIq ? null : calendarRequest(text); return cal?.sure ? cal : null; }
   const next = Date.now() - followable < FOLLOW_MS ? followUp(text) : '';
@@ -421,6 +474,7 @@ async function wanted(text, ctx) {
     try { const found = await eventsFrom(c, { days: 62, search: cal.about }, ctx, { signal: AbortSignal.any([AbortSignal.timeout(FIND_MS), ...(ctx.cancel ? [ctx.cancel] : [])]) }); return found.events.length ? { ...cal, found } : null; }
     catch (e) { return cal.surely && !ctx.cancel?.aborted ? { do: 'broken', code: e.code, why: e.status ? e.message : '' } : null; }
   }
+  if (cal?.connected && (ctx.about?.kind === 'steps' || !calendars(c).length)) return null;      // "what is next" in a recipe
   if (cal) return calendars(c).length ? cal : cal.sure ? { do: 'none' } : null;
   const one = theList(c), todo = todoRequest(text);
   if (todo && one) return { do: 'service', id: one.id, ...todo };
@@ -449,7 +503,7 @@ const connect = {
     try {
       const c = connectorsFor(ctx.folder), all = c.list(), other = all.find((x) => x.kind !== 'calendar' && x.kind !== 'example' && x.id !== theList(c)?.id);
       if (!all.length) return [{ group: 'about', en: 'Your own calendar and to-dos', zh: '用上你自己的日历和待办', about: { en: 'Connect them first, on the computer.', zh: '先在电脑上连接。' },
-        lines: { en: ['On the computer, open CanUEven and go to Connectors. Add your calendar or another service there.', 'Then ask here: "What is on my calendar tomorrow?"'], zh: ['在电脑上打开 CanUEven，进入 Connectors，添加你的日历或别的服务。', '然后就可以在这里问：“我明天有什么安排？”'] } }];
+        lines: { en: ['On the computer, open CanUEven and go to Connectors. Add your calendar or another service there.', 'Then ask here: "What is on my calendar tomorrow?"'], zh: ['在电脑上打开 CanUEven，进入“连接”，添加你的日历或别的服务。', '然后就可以在这里问：“我明天有什么安排？”'] } }];
       return [
         ...(!ctx.cfg?.workIq && calendars(c).length ? [{ en: 'What is on my calendar tomorrow?', zh: '我明天有什么安排？', command: true, about: { en: 'Looked up in your calendar, never changed.', zh: '在你的日历里查看，不会修改。' } }] : []),
         ...(!ctx.cfg?.workIq && theList(c) ? [{ en: 'What is on my to-do list?', zh: '我的待办清单上有什么？', command: true, about: { en: 'You can add to it too: "add milk to my to-do list".', zh: '也可以添加：“把买牛奶加到我的待办清单”。' } }] : []),
@@ -460,7 +514,7 @@ const connect = {
   /** For "what do you know about me?" */
   held(ctx) {
     const n = connectorsFor(ctx.folder).list().filter((c) => c.kind !== 'example').length;
-    return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在 Connectors 里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的连接方式`, at: 'Connectors' } } : null;
+    return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在“连接”里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的连接方式`, at: 'Connectors' } } : null;
   },
   passed() { followable = 0; },
   forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
@@ -474,6 +528,7 @@ const connect = {
   async run(asked, ctx) {
     const say = words(ctx), c = connectorsFor(ctx.folder);
     if (asked.do === 'none') return { reply: say.none };
+    if (asked.do === 'link') return { reply: say.link };
     if (asked.do === 'no-todos') return { reply: say.noTodos };
     if (asked.do === 'alter') return { reply: say.onlyLook };
     if (asked.do === 'which') return { reply: say.which };
@@ -516,7 +571,7 @@ const connect = {
 
   // The screen Connectors (panel/connect.js), only on this computer.
   pc: {
-    'GET connect': screen((c, _, ctx) => ({ ...c.view(), cloud: cloudOf(ctx), workIq: Boolean(ctx.cfg?.workIq), calendars: CALENDARS.map(({ from, ...x }) => x), services: SERVICES.map(({ id, name, about, address, typed, steps }) => ({ id, name, about, steps, typed, where: address ? new URL(address).host : '' })) })),
+    'GET connect': screen((c, _, ctx) => ({ ...c.view(), todos: c.find('todos').map((x) => x.id), cloud: cloudOf(ctx), workIq: Boolean(ctx.cfg?.workIq), calendars: CALENDARS.map(({ from, ...x }) => x), services: SERVICES.map(({ id, name, about, address, typed, steps }) => ({ id, name, about, steps, typed, where: address ? new URL(address).host : '' })) })),
     'GET connect-tools': screen(async (c, _, ctx, query) => ({ tools: (await c.tools(query.get('id'), { fresh: query.get('fresh') === '1' })).filter((t) => !t.via) })),
     'GET connect-flow': screen((c, _, ctx, query) => ({ ...c.flow(query.get('flow')) })),
     'POST connect-calendar': screen((c, b) => c.addCalendar({ address: b.address, name: b.name })),

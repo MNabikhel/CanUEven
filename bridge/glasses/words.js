@@ -1,11 +1,12 @@
 // A few words as large as they fit: how something is spelled, or written in another language.
 import { around, bigWords, LINE } from './draw.js';
 import { cut, wrap, inLanguage, PASS } from './text.js';
+import { keys } from './menu.js';
 
 const WORDS = {
-  en: { byAi: 'The AI translated this and can be wrong.', heard: 'Spelled as the computer heard it.', keys: 'Tap: ask   Double tap: close' },
-  zh: { byAi: '由 AI 翻译，可能有错。', heard: '按电脑听到的拼写。', keys: '轻点：提问   点两下：关闭' },
-  'zh-Hant': { byAi: '由 AI 翻譯，可能有錯。', heard: '按電腦聽到的拼寫。', keys: '輕點：提問   點兩下：關閉' },
+  en: { byAi: 'The AI translated this and can be wrong.', heard: 'Spelled as the computer heard it.', keys: keys('en', 'talk', 'close') },
+  zh: { byAi: '由 AI 翻译，可能有错。', heard: '按电脑听到的拼写。', keys: keys('zh', 'talk', 'close') },
+  'zh-Hant': { byAi: '由 AI 翻譯，可能有錯。', heard: '按電腦聽到的拼寫。', keys: keys('zh-Hant', 'talk', 'close') },
 };
 
 export default {
