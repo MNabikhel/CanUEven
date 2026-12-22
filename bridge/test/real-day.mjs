@@ -42,12 +42,15 @@ async function day() {
 const { cleanEnv } = await import('./helpers.mjs');
 const { freePort } = await import('./fixtures/port.mjs');
 const { fakeService, fakeCalendar } = await import('./fixtures/connect-servers.mjs');
+const { watchEnv, readLog } = await import('./fixtures/watch.mjs');       // watches the app from outside: every file, connection and program
 
 const keep = process.argv.includes('--keep'), verbose = process.argv.includes('--verbose');
 const temp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'canueven-day-'));
 const data = path.join(temp, "José's data & more"), home = path.join(temp, 'home');
 fs.mkdirSync(data); fs.mkdirSync(home);
-const saidFile = path.join(temp, 'said.txt'), internet = path.join(temp, 'internet.txt');
+const saidFile = path.join(temp, 'said.txt'), watchedLog = path.join(temp, 'watched.jsonl');
+// Made-up words that must never be on disk (questions and answers are not saved), and some that are kept on purpose.
+const UNSAVED = ['zumbrella', 'tamarind', 'marzipan', 'marigold', 'sassafras'], KEPT = 'Quokkalane';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const began = Date.now();
 
@@ -118,12 +121,13 @@ const env = cleanEnv({
   PORT: String(port), HOST: '127.0.0.1', DATA_DIR: data, SETTINGS_FILE: path.join(data, '.env'), OPEN_BROWSER: '0', OWN_WINDOW: '0',
   START_LM_STUDIO: '0', LLM_URL: `${lmUrl}/v1`, OPENAI_BASE_URL: `${cloudUrl}/v1`, HOME: home, USERPROFILE: home,
   APPDATA: path.join(home, 'AppData'), LOCALAPPDATA: path.join(home, 'Local'),
-  STT_CMD: `"${process.execPath}" "${me}" say`, DAY_SAID: saidFile, NO_INTERNET_LOG: internet,
+  STT_CMD: `"${process.execPath}" "${me}" say`, DAY_SAID: saidFile,
+  ...watchEnv(watchedLog, [...UNSAVED, KEPT]),
 });
 let app = null, key = '', printed = '', clockAhead = 0;
 /** also, extra: further stand-ins to load into it, and settings that differ (undefined: not set). */
 async function startApp({ also = [], extra = {} } = {}) {
-  const hooks = [path.join(here, 'fixtures', 'no-internet.mjs'), me, ...also.map((f) => path.join(here, 'fixtures', f))].flatMap((f) => ['--import', pathToFileURL(f).href]);
+  const hooks = [me, ...also.map((f) => path.join(here, 'fixtures', f))].flatMap((f) => ['--import', pathToFileURL(f).href]);
   const set = Object.fromEntries(Object.entries({ ...env, ...extra }).filter(([, v]) => v !== undefined));
   const at = Date.now();
   const child = spawn(process.execPath, [...hooks, path.join(here, '..', 'start.mjs')], { env: set, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
@@ -210,8 +214,6 @@ function files(dir = data) {
 const holding = (word) => files().filter((f) => fs.readFileSync(f).includes(word)).map((f) => path.relative(data, f));
 const leftOvers = () => files().filter((f) => /\.(tmp|new|part|partial)$/.test(f)).map((f) => path.relative(data, f));
 function tidy(when) { expect(!leftOvers().length, `half-written files ${when}: ${leftOvers().join(', ')}`); }
-// Made-up words that must never be on disk (questions and answers are not saved), and some that are kept on purpose.
-const UNSAVED = 'zumbrella', KEPT = 'Quokkalane';
 
 // =============================================================================================
 console.log(`A day with CanUEven on ${os.type()} ${os.release()}, ${process.arch}, Node.js ${process.versions.node}`);
@@ -264,6 +266,12 @@ await step('the phone page connects', async () => {
   expect((await phone('health')).ok === true, 'the phone is told the computer is ready');
   expect((await ok('pc')).phoneSeenAt > 0, 'Home notices the phone');
   expect((await call('settings', undefined, { from: 'phone' })).status === 404, 'the phone cannot read Settings');
+  // a phone that still holds the code of an earlier time: it is told, and so is Home
+  const mine = key;
+  key = 'an-old-code-0000000000000000000';
+  const old = await call('', undefined, { from: 'phone', headers: { Accept: 'text/html' } }).finally(() => { key = mine; });
+  expect(old.status === 404 && /scan|code/i.test(old.text), `a phone with an old code sees: ${JSON.stringify(old.text.slice(0, 120))}`);
+  expect((await ok('pc')).phoneOldCodeAt > 0, 'Home is told that a phone came with an old code');
 });
 
 await step('questions and orders, typed and spoken, English and Chinese', async () => {
@@ -271,7 +279,7 @@ await step('questions and orders, typed and spoken, English and Chinese', async 
   const MODEL = /The model says|这是模型的回答|這是模型的回答/;
   const day = [
     ['ask', 'Why is the sky blue?', MODEL], ['ask', 'Why is that?', MODEL], ['ask', '天为什么是蓝色的？', MODEL], ['speak', 'What goes well with roast fennel?', MODEL], ['speak', '烤茴香配什么好吃？', MODEL],
-    ['ask', `Tell me something about a ${UNSAVED}`, MODEL],
+    ['ask', `Tell me something about a ${UNSAVED[0]}`, MODEL],
     ['ask', 'What is a 20% tip on $64?', /12\.80/], ['speak', 'What is 15 times 12?', /180/], ['ask', '120块四个人平分每人多少钱？', /30/], ['ask', 'What time is it in Tokyo?', /Tokyo/i], ['ask', '东京现在几点？', /东京/], ['ask', 'How many days until Christmas?', /\d|today|tomorrow/i],
     ['ask', 'Set a timer for ten minutes', { kind: 'timer' }], ['speak', 'Set a timer for five minutes', { kind: 'timer' }], ['ask', '十分钟计时', { kind: 'timer' }], ['ask', 'Remind me in an hour to call home', { kind: 'timer' }], ['ask', '一小时后提醒我打电话回家', { kind: 'timer' }],
     ['ask', 'Shopping list with milk, eggs and bread', { kind: 'list' }], ['speak', 'Shopping list with rice and tea', { kind: 'list' }], ['ask', '购物清单，牛奶、鸡蛋和面包', { kind: 'list' }],
@@ -297,7 +305,7 @@ await step('questions and orders, typed and spoken, English and Chinese', async 
   }
   current = 'questions and orders';
   note(`${day.length} said; ${Math.round(total / day.length)} ms on average, the slowest ${slowest} ms`);
-  expect(!holding(UNSAVED).length, `a question was saved, in ${holding(UNSAVED).join(', ')}`);
+  expect(!holding(UNSAVED[0]).length, `a question was saved, in ${holding(UNSAVED[0]).join(', ')}`);
   tidy('after the questions');
 });
 
@@ -474,10 +482,17 @@ await step('the screens in a browser', async () => { await browser(); });
 await step('the evening', async () => {
   shows((await ask('What a day. Tell me a short poem.')).reply, /The model says/, 'the last question');
   await endApp();
-  expect(!fs.existsSync(internet) || !fs.readFileSync(internet, 'utf8').trim(), `the app tried to reach the internet: ${fs.existsSync(internet) ? fs.readFileSync(internet, 'utf8') : ''}`);
+  const watched = readLog(watchedLog);
+  const out = [...new Set(watched.filter((e) => e.outside).map((e) => `${e.host}${e.port ? `:${e.port}` : ''}`))];
+  expect(!out.length, `the app tried to reach the internet: ${out.join(', ')}`);
+  expect(watched.some((e) => e.did === 'write'), 'the watcher saw no file being written, so it did not watch');
+  // every write of the whole day, also of files that are gone again
+  for (const word of UNSAVED) expect(!watched.some((e) => e.marks?.includes(word)), `a question ("${word}") was written to disk or given to a program`);
+  const strays = [...new Set(watched.filter((e) => e.did === 'write' && e.marks.includes(KEPT)).map((e) => path.relative(data, e.file).replaceAll('\\', '/')).filter((f) => !f.startsWith('kept/')))];
+  expect(!strays.length, `a note was written outside the folder for kept things: ${strays.join(', ')}`);
   const bad = printed.split('\n').filter((l) => /TypeError|ReferenceError|RangeError|SyntaxError|Unhandled|^\s+at .+:\d+:\d+/.test(l));
   expect(!bad.length, `the start window showed a program error: ${bad.slice(0, 5).join(' | ')}`);
-  expect(!printed.includes(UNSAVED), 'the start window printed a question');
+  expect(![...UNSAVED, KEPT].some((w) => printed.includes(w)), 'the start window printed a question or a note');
   tidy('in the evening');
 });
 } finally {
