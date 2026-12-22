@@ -548,3 +548,8 @@ test('nothing in the frame jumps or is squeezed: room is kept while things load,
   assert.match(panel, /#home-wait \{[^}]*flex-wrap: nowrap/);
   assert.match(panel, /\.menu \.news \{[^}]*display: inline-block/, 'read out as two words, not "Try itnew"');
 });
+
+test('Settings does not move when the saved settings arrive: the line under "Send by itself" has its room, as most will see it', () => {
+  assert.match(read('panel.html'), /<small id="after-pause-note">/, 'there from the start; drawHearing takes it away only with "Hears better" ticked');
+  assert.match(read('panel.html'), /id="speech-goes" hidden>/, 'an empty line takes no room before the computer has answered');
+});
