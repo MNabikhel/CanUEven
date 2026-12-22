@@ -1,3 +1,0 @@
-import { touch, last, until, shot, play, dump, wait } from './w.mjs';
-let n = await last(); await play('w1.clean'); const t0 = Date.now(); await touch('tap'); const q = await until(/What you were asked/, n, 50000); await wait(1200); await shot('en-question'); await dump(n); console.log('tap -> question', q && q.t - t0);
-n = await last(); await touch('down'); await wait(1500); await shot('en-other'); await touch('down'); await wait(1300); await touch('up'); await wait(1300); await touch('up'); await wait(1300); await shot('en-allwords'); await touch('up'); await wait(1300); await touch('down'); await wait(1300); await touch('tap'); await wait(1300); await dump(n);

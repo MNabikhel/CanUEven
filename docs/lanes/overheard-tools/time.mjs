@@ -1,6 +1,0 @@
-import { takeApart, find } from '/home/user/CanUEven/bridge/papers/find.mjs';
-const V=[];let r=7;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;
-for(let i=0;i<20000;i++){let w='';const n=3+Math.floor(rnd()*8);for(let k=0;k<n;k++)w+='etaoinshrdlucmfwypvbgkjqxz'[Math.floor(rnd()*rnd()*26)];V.push(w);}
-V.push('notice','period','lease','office','months');
-const mk=(chars)=>{let t='';while(t.length<chars){let s='';const n=8+Math.floor(rnd()*15);for(let k=0;k<n;k++)s+=V[Math.floor(rnd()**2*V.length)]+' ';if(rnd()<0.01)s+='notice of three months for the office ';t+=s.trim()+'. ';if(rnd()<0.2)t+='\n';}return t;};
-for(const [n,c] of [[5,100000],[200,40000],[1,4000000]]){const texts=Array.from({length:n},()=>mk(c));let t=performance.now(),worst=0;const ps=texts.map((x,i)=>{const a=performance.now();const p=takeApart({id:String(i),name:'P'+i,text:x});worst=Math.max(worst,performance.now()-a);return p;});const a=performance.now()-t;t=performance.now();const f=find(ps,'how much notice do we have to give on the office');const b=performance.now()-t;t=performance.now();find(ps,'how much novice do we have to give on the ofice');console.log(n,c,'apart',a|0,'worst',worst|0,'find',b|0,'misheard',(performance.now()-t)|0,f.length);}
