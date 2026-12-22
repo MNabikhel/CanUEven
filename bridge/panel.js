@@ -17,12 +17,14 @@ let inScreen = (text, values = {}) => text.replace(/\{(\w+)\}/g, (all, name) => 
 const wrote = new WeakMap();                                   // the English last written: only news touches the page
 const news = (el, text) => { if (wrote.get(el) === text) return false; wrote.set(el, text); el.textContent = text; return true; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let away = false;                                              // CanUEven did not answer, and a screen may say so
 
 async function call(route, init = {}) {
   let r;
-  try { r = await fetch(route, init); } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
+  try { r = await fetch(route, init); } catch { away = true; throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
   const body = await r.json().catch(() => (r.ok ? null : {}));
   // "all is well" with nothing CanUEven would say: another program answers at its address
+  if (!body) away = true;
   if (!body) throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open.");
   if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
   return body;
@@ -336,8 +338,23 @@ async function refreshHealth() {
   try { health = await call('health'); } catch { health = null; }
   if (!health?.llm) health = null;
   askedHealth = true;
+  if (health && away) backAgain();
   if (!$('try').hidden) showSayings();                          // Work IQ or the language may have changed
   if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) await refreshLm(); else drawStatus();
+}
+
+/** CanUEven was away and is back: what was written about that is no longer so, and the open screen is read again. */
+function backAgain() {
+  away = false;
+  for (const el of document.querySelectorAll('main p, main span, main div, main pre')) {
+    if (el.children.length || !/^CanUEven (has stopped\.|已经?停止)/.test(el.textContent)) continue;
+    wrote.delete(el);
+    el.textContent = 'CanUEven is running again. If something did not work, try it once more.';
+  }
+  if (!$('settings').hidden) { loadSettings(); loadUpdate(); whenMay(); }
+  if (!$('apps').hidden) refreshApps();
+  if (!$('connectors').hidden) whenConnect();
+  if (!$('things').hidden) for (const fn of whenThings) fn();
 }
 
 // ---- LM Studio: what CanUEven looks after in it ------------------------------------------

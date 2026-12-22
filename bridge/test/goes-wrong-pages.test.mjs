@@ -57,3 +57,29 @@ test('both pages: the language buttons work where the browser keeps nothing (sto
   store({ getItem: () => held, setItem: (k, v) => { held = v; } });               // and keeps again
   keepLanguage('zh'); held = 'en'; assert.equal(pageLanguage(), 'en', 'what another window chose counts');
 });
+
+test('the computer\'s screens: when CanUEven is back, no screen goes on saying it has stopped', async () => {
+  const leaf = (textContent) => ({ textContent, children: [] }), ran = [];
+  const stale = leaf('CanUEven has stopped. Double-click the start file again and leave its window open.'), zh = leaf('CanUEven 已经停止。请再次双击启动文件，并让它的窗口一直开着。'),
+    papers = leaf('CanUEven has stopped. Start it again with the start file.'), other = leaf('CanUEven has stopped being new.');
+  const src = `let away = false, health = null, askedHealth = false, lm = null;
+    ${cut('async function call(', 'const post = ')}${cut('async function refreshHealth()', '// ---- LM Studio: what')}
+    return { call, refreshHealth };`;
+  let up = false;
+  const fetch = async () => { if (!up) throw new TypeError('Failed to fetch'); return new Response('{"llm":{"ok":true,"cloud":true},"stt":{}}'); };
+  const $ = (id) => ({ hidden: id !== 'connectors' });
+  const make = new Function('fetch', '$', 'document', 'wrote', 'showSayings', 'refreshLm', 'drawStatus', 'loadSettings', 'loadUpdate', 'refreshApps', 'whenConnect', 'whenThings', 'whenMay', src);
+  const wrote = new WeakMap([[stale, stale.textContent]]);
+  const s = make(fetch, $, { querySelectorAll: () => [stale, zh, papers, other] }, wrote, () => {}, async () => {}, () => {}, () => ran.push('settings'), () => {}, () => {}, () => ran.push('connectors'), [], () => {});
+  await s.refreshHealth();
+  assert.match(stale.textContent, /^CanUEven has stopped/, 'it has not come back yet');
+  up = true;
+  await s.refreshHealth();
+  for (const el of [stale, zh, papers]) assert.equal(el.textContent, 'CanUEven is running again. If something did not work, try it once more.');
+  assert.equal(other.textContent, 'CanUEven has stopped being new.');
+  assert.ok(!wrote.has(stale), 'the same news can be written there again');
+  assert.deepEqual(ran, ['connectors'], 'the screen that is open is read again');
+  await s.refreshHealth();
+  assert.equal(ran.length, 1, 'once');
+});
+
