@@ -50,10 +50,11 @@ function copy(files = PARTS) {
         base, mostMs: Infinity, free: () => 5e9, say: (line) => { said += `${line}\n`; }, ...more,
         install(dir, { withWindow }) {
           const fresh = path.join(dir, 'node_modules');
-          c.asked.push({ withWindow, empty: !fs.existsSync(fresh), told: fs.readdirSync(dir).sort(), stillHere: c.read('one/lib/more.js') });
+          const had = !fs.existsSync(fresh) ? [] : fs.readdirSync(fresh, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => fs.statSync(path.join(fresh, f)).isFile()).sort();
+          c.asked.push({ withWindow, had, stillHere: c.read('one/lib/more.js') });
           c.during?.();
           if (c.npm === 'throws') throw new Error('no npm');
-          if (c.npm !== 'works') { fs.mkdirSync(fresh); fs.writeFileSync(path.join(fresh, 'half'), ''); return c.npm === 'half'; }
+          if (c.npm !== 'works') { fs.mkdirSync(fresh, { recursive: true }); fs.writeFileSync(path.join(fresh, 'half'), ''); return c.npm === 'half'; }
           write(fresh, { ...PARTS, ...(withWindow ? WINDOW : {}) });
           return true;
         },
@@ -80,18 +81,50 @@ test('parts that are whole: nothing is said or fetched, and the list names each 
   assert.deepEqual(c.asked, []);
 });
 
-test('a file cut short, or files that are gone: all parts are fetched again, once', async () => {
-  for (const [hurt, how] of [[(c) => c.cut('one/lib/more.js'), 'one file is'], [(c) => c.lose('@scope'), '2 files are']]) {
+/** What npm is handed of a copy that is whole: everything but the parts named, and npm's record. */
+const without = (...gone) => [...Object.keys(PARTS).filter((f) => !f.includes(`/${other}/`) && !gone.some((part) => f.startsWith(`${part}/`))), '.package-lock.json'].sort();
+
+test('a file cut short, or files that are gone: what is whole is used again, only the rest is fetched', async () => {
+  for (const [hurt, how, gone] of [[(c) => c.cut('one/lib/more.js'), 'one file is', ['one']], [(c) => c.lose('@scope'), '2 files are', ['@scope/two']]]) {
     const c = await started();
     hurt(c);
     const { answer, said } = await c.look();
     assert.equal(answer, 'repaired');
     assert.match(said, new RegExp(`^  App parts:   ${how} damaged or gone\\.\\n +Fetching the parts again \\(one time, can take a few minutes\\)\\.\\.\\.\\n  App parts:   repaired\\.\\n$`));
-    assert.deepEqual(c.asked.map(({ stillHere, ...a }) => a), [{ withWindow: false, empty: true, told: ['.npmrc', 'package-lock.json', 'package.json'] }], 'npm starts from an empty place: it does not see a file that was cut short');
+    const [asked] = c.asked;
+    assert.deepEqual(asked.had.filter((f) => !f.includes(`/${other}/`)), without(...gone), 'npm does not see a damaged part, not even its whole files: it fetches all of that part');
     for (const [name, text] of Object.entries(PARTS)) assert.equal(c.read(name), text);
     assert.deepEqual(fs.readdirSync(path.join(c.base, '.local')), ['parts.json'], 'nothing else stays');
     assert.equal((await c.look()).answer, 'whole');
   }
+});
+
+test('a file of the right size that holds nothing (after a power cut) is not used again in a repair', async () => {
+  const c = await started();
+  fs.writeFileSync(path.join(c.modules, '@scope', 'two', 'index.js'), Buffer.alloc(PARTS['@scope/two/index.js'].length));
+  c.cut('one/lib/more.js');
+  assert.equal((await c.look()).answer, 'repaired');
+  assert.deepEqual(c.asked[0].had.filter((f) => !f.includes(`/${other}/`)), without('one', '@scope/two'));
+  assert.equal(c.read('@scope/two/index.js'), PARTS['@scope/two/index.js']);
+});
+
+test('a file that changed and kept its size is not used again: the repair fetches its part too', async () => {
+  const c = await started();
+  fs.writeFileSync(path.join(c.modules, '@scope', 'two', 'index.js'), 'X'.repeat(PARTS['@scope/two/index.js'].length));
+  c.cut('one/lib/more.js');
+  assert.equal((await c.look()).answer, 'repaired');
+  assert.deepEqual(c.asked[0].had.filter((f) => !f.includes(`/${other}/`)), without('one', '@scope/two'));
+  assert.equal(c.read('@scope/two/index.js'), PARTS['@scope/two/index.js']);
+});
+
+test('with a list that holds no notes of the contents (an earlier version wrote it), a repair fetches everything', async () => {
+  const c = await started();
+  const { sums, ...old } = JSON.parse(fs.readFileSync(c.list, 'utf8'));
+  assert.ok(Object.values(sums).every(Boolean));
+  fs.writeFileSync(c.list, JSON.stringify(old));
+  c.cut('one/lib/more.js');
+  assert.equal((await c.look()).answer, 'repaired');
+  assert.deepEqual(c.asked[0].had, []);
 });
 
 test('files that are damaged again right after a repair are not fetched at every start', async () => {

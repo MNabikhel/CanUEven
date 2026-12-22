@@ -3,7 +3,7 @@
 //
 // The words that recommend one of the strongest models stand here once and are shown wherever it is offered.
 import { makeProvider } from '../providers.mjs';
-import { isLocalUrl, isLoopbackAddress } from '../lib.mjs';
+import { isLocalUrl, isLoopbackAddress, oddKey, oddKeyWords } from '../lib.mjs';
 import { SERVICES, serviceOf } from '../settings.mjs';
 
 /** What the services ask for each million tokens in and out, in US dollars, from their published pages. */
@@ -81,6 +81,7 @@ export function buildChanges(input, env) {
   const service = SERVICES[provider], changes = { BUILD_PROVIDER: provider, BUILD_MODEL: provider ? word(input.model, 200, 'The model name') : '' };
   if (!service?.cloud) return changes;
   const key = word(input.apiKey, 400, 'The API key');
+  if (oddKey(key)) fail(oddKeyWords());                                    // see lib.mjs
   if (key) changes[service.keyName] = key;
   else if (!env[service.keyName]) fail(`Paste your ${service.company} API key first.`);
   // descriptions leave this computer from now on: asked for in so many words

@@ -33,5 +33,8 @@
   "devDependencies": {
     "electron": "45.7.0",
     "jsqr": "1.4.0"
+  },
+  "overrides": {
+    "onnxruntime-web": "npm:onnxruntime-common@1.30.0"
   }
 }

@@ -192,7 +192,7 @@ const glassapps = {
     'POST glassapp-forget': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id); apps.forgetKept(id); return {}; },
     'POST glassapp-deny': async (ctx, { body }) => {
       const { store: apps, runner: run } = glassApps(ctx), { id, connector } = need(body), a = apps.allowed(id);
-      apps.get(id); run.drop(id); apps.allow(id, { ...a, yes: a.yes.filter((y) => y.connector !== connector) });
+      apps.get(id); run.drop(id); apps.allow(id, { ...a, from: [...(a.from ?? []), ...a.yes], yes: a.yes.filter((y) => y.connector !== connector) });   // a yes from before `from` was written counts too
       return {};
     },
     'POST glassapps-back': async (ctx) => { glassApps(ctx).store.bringBack(); return {}; },

@@ -114,8 +114,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
       return id;
     },
-    /** Back to the version before the last change. */
-    undo(id) {
+    /** Back to the version before the last change. named: gives the name it comes back with, since another app can have its old one now. */
+    undo(id, named = (name) => name) {
       const last = isOwn(id) && versionsForSure(id).at(-1), stays = broken(id) || get(id).stays;      // damaged: its mark is not known, so it stays here
       if (!last) throw plain('There is no earlier version to go back to.', 409);
       const from = path.join(folder(id), 'before', last);
@@ -123,7 +123,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       try { if (files[0][1] === null) throw gone(); checkAbout(JSON.parse(files[1][1])); }
       catch { throw plain('The earlier version is damaged, so the app stays as it is.', 409); }
       // what was made while Work IQ was on may have gone into what the app kept or was called: the mark stays
-      const old = JSON.parse(files[1][1]); files[1][1] = `${JSON.stringify({ ...old, stays: joined(old.stays, stays) }, null, 1)}\n`;
+      const old = JSON.parse(files[1][1]); files[1][1] = `${JSON.stringify({ ...old, name: named(old.name), stays: joined(old.stays, stays) }, null, 1)}\n`;
       for (const [f, text] of files) write(path.join(folder(id), f), text);
       away(from);
     },

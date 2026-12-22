@@ -421,10 +421,12 @@ test('"open Tea Timer" opens the app of that name, not the timer; without such a
   for (const said of ['show the timer', 'open the kitchen timer', 'start a quiz about birds', 'how long is the timer?']) assert.equal(await byName.match(said, ctx), null, said);
   fs.rmSync(dir, { recursive: true, force: true });
 });
-test('drawn screens: the three examples the model gets run as they are, and what cannot be read is found', async () => {
+test('drawn screens: the four examples the model gets run as they are, and what cannot be read is found', async () => {
   const { EXAMPLES, instructions } = await import('../builder/prompt.mjs'), { drawingProblems } = await import('../builder/drawing.mjs');
   const parts = EXAMPLES.split(/The wish: /).slice(1);
-  assert.equal(parts.length, 3); assert.ok(instructions().endsWith(EXAMPLES)); assert.doesNotMatch(instructions(), /\r/, 'one kind of line ending, also from a copy that git fetched on Windows'); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
+  assert.equal(parts.length, 4); assert.ok(instructions().endsWith(EXAMPLES)); assert.doesNotMatch(instructions(), /\r/, 'one kind of line ending, also from a copy that git fetched on Windows'); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
+  for (const wish of ['I say what I spend', '我说名字，它记下来']) assert.match(instructions({ short: true, wish }), /# A complete answer\n\nThe wish: "the wines I taste[\s\S]*\n```\s*$/, 'the one that listens, for a wish to tell something');
+  assert.ok(instructions({ short: true, wish: 'I say it' }).length < 26000, 'small models read it too');
   const example = [{ id: 'x', name: 'Example', kind: 'example', tools: (await (await import('../connectors/example.mjs')).exampleDriver({ now: Date.now }).tools()).map((t) => ({ name: t.name, about: t.description, reads: t.name === 'events', on: true, args: Object.entries(t.inputSchema.properties ?? {}).map(([name, a]) => ({ name, type: a.type, needed: Boolean(t.inputSchema.required?.includes(name)), about: '' })) })) }];
   for (const part of parts) {
     const r = readReply(part), seen = await checkApp({ code: r.code, about: r.about, connected: example, draws: true });
@@ -792,4 +794,38 @@ test('forgetting stops a build under way: nothing is kept of it when the model a
   w.maker.forget('settings'); assert.equal(w.maker.jobs().length, 1, 'a change in Settings leaves it');
   w.maker.forget('everything'); assert.equal(w.maker.jobs().length, 0);
   answer(); await new Promise((r) => setTimeout(r, 200)); assert.equal(w.store.list().length, 0);
+});
+
+// ---- faults that people met ----
+test('window or document in a comment, or as a name the app gives something of its own, breaks no app', () => {
+  const bad = (code) => readProblems(code, { uses: [] }).join(' '), app = (body) => `app({ ${body} });`;
+  for (const fine of ['/* Draws the glass near the window. */ start(g) { g.show("a"); }', '/* the document (as it was)\n window.name */ start(g) { g.show("a"); }',
+    'start(g) { g.show(String([{ minutes: 40 }].filter((window) => window.minutes > 30).length)); }', 'start(g) { g.show([{ n: "a" }].map(document => document.n).join()); }',
+    'line(g, window) { return window.from; }, start(g) { g.show(this.line(g, { from: "9" })); }', 'start(g) { const f = function (i, window) { return window.a; }; g.show(f(1, { a: "b" })); }']) assert.equal(bad(app(fine)), '', fine);
+  for (const wrong of ['start(g) { /* window */ g.show(window.name); }', 'start(g) { g.show("const window"); document.write("x"); }', 'start(g) { if (window.a) { g.show("a"); } }', 'start(g) { const u = "a/*b"; window.open(u); /* c */ }'])
+    assert.match(bad(app(wrong)), /uses (window|document)/, wrong);
+});
+test('the cost of an app counts the request that asked the question too', async () => {
+  const cost = async (replies) => { const w = workshop(replies); w.provider.ask = ((ask) => async (q) => ({ ...await ask(q), model: 'claude-opus-5-5', usage: { in: 1e5, out: 1e4 } }))(w.provider.ask);
+    const { id } = w.maker.begin('count my water'); if ((await w.settled(id)).state === 'asking') { w.maker.answer(id, 'glasses'); await w.settled(id); } return Number(w.store.get(id).cost.match(/[\d.]+/)[0]) * (/cent/.test(w.store.get(id).cost) ? 1 : 100); };
+  const one = await cost([reply()]), two = await cost(['QUESTION: Glasses or litres?', reply()]);
+  assert.ok(one > 0 && Math.abs(two - 2 * one) <= 0.1 * two, `${one} and ${two} cents`);
+});
+test('an undo, or an undone change put back, never leaves two apps with one name', async () => {
+  const w = workshop([reply('Timer'), reply('Clock'), reply('Timer'), reply('Clock')]), names = () => w.maker.names().map((a) => a.name).sort();
+  const { id } = w.maker.begin('a timer'); await w.settled(id); w.maker.begin('call it Clock', { id }); await w.settled(id);
+  await w.settled(w.maker.begin('another timer').id);
+  assert.equal(w.maker.undo(id).name, 'Timer 2'); assert.deepEqual(names(), ['Timer', 'Timer 2']);
+  await w.settled(w.maker.begin('a clock').id);
+  assert.equal(w.maker.redo(id).name, 'Clock 2'); assert.deepEqual(names(), ['Clock', 'Clock 2', 'Timer']);
+});
+test('room is made in the model that does the work, not in the one of the settings', async () => {
+  const w = workshop([reply()]), here = [], local = LOCAL_ONE(w, here), room = [];
+  const maker = makeMaker({ store: w.store, runner: w.runner, builder: () => w.builder(), inTurn: (fn) => fn(), before: async (p) => { room.push(p); } });
+  const ready = (id) => until(() => maker.news(id).state !== 'building');
+  w.builder = () => ({ provider: w.provider, service: 'anthropic', local });
+  const { id } = maker.begin('count my water'); await ready(id);
+  w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local }); maker.begin('bigger', { id }); await ready(id);
+  w.builder = () => ({ provider: w.provider, service: 'anthropic', local }); maker.begin('smaller', { id }); await ready(id);
+  assert.deepEqual(room.map((p) => p === local), [false, true, true]); assert.equal(w.asked.length, 1);
 });
