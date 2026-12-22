@@ -16,6 +16,7 @@
 //                     anything the tool has switched on.
 //   back()            a swipe while nothing is open: a tool that waits behind (a paused talk) opens and
 //                     answers true
+//   fromHome()        the first screen's swipe down is about to open it: show what its line was about
 //   rest(why)         the app went to the background (the phone locked, the glasses' own menu). A tool
 //                     that has it switches off what it has switched on and stays; others get away(). why: 'left', 'worn' (the glasses came off), 'sound' (they are
 //                     out of reach) or 'display' (they do not take the screen that says it is on)
@@ -35,9 +36,9 @@
 //   untap()           Even's own menu opens with a tap and then a hold: the tap just made was meant for the
 //                     menu, so what it did is taken back. See sure().
 //   aside(on)         another tool covers this one (true), or it is back (false). Not for a timer that rings.
-//   note()            one line for the first screen about what runs on behind it, or ''
-//                     A swipe down opens the tool while the display shows this line, if swipes() is true;
-//                     one with last: true only when no other tool is meant
+//   note()            one line for the first screen about what runs on behind it, or '': how it stands, not
+//                     what a touch does. FIRST below says whose line comes first.
+//   swipes()          true: a swipe down on the first screen opens the tool when its line is the first one
 //   about()           while this tool is on the display, a question is about something: an object that
 //                     goes to the computer with the question (ctx.about in features/index.mjs), or null
 //   empty()           true: there is nothing to show (any more), so do not go back to this tool
@@ -57,9 +58,11 @@
 //   others()          one line about what runs on behind this tool, or ''
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
-//   waiting()         is there a tool that gets the display back when this one leaves (comesBack)
+//   waiting()         the tool that gets the display back when this one leaves (comesBack), or ''
 //   other(kind)       another tool, to use what it offers (the timer: start, leftOf)
 //   ask(text)         asks a question as if it had been typed
+//   finish(what)      records the end of a sentence that was begun (touch.js), null: not any more. unfinished(): is one
+//                     being said now, or still to be said
 //   sheet(what)       words in large letters over the whole phone, to hold out (sheet.js); null: gone
 //   voice()           is there a microphone (glasses or the simulator)
 //   hear(onSound) deaf()                 the microphone for as long as the tool is open: onSound gets
@@ -95,7 +98,9 @@ import words from './words.js';
 import face from './clock.js';
 import { PASS, STAY } from './text.js';
 
-export { makeFirst } from './touch.js';
+export { makeFirst, finished, inTheBox } from './touch.js';
+// The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
+const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
 const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app, write, bars, shape, words, face, builder];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
@@ -138,9 +143,17 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     if (back?.which) openUp(back.which); else if (!all && !back && waits()) openUp(under); else home(back?.text ?? '');
     return true;
   };
-  const notes = (but) => Object.entries(tools).filter(([kind]) => kind !== but).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n');
+  /** What runs on behind the display: [{ kind, text, opens, ends }]. ends: a double tap on the first screen is for this one
+   *  (a picture in use), and its line says so: it is never left out. */
+  const notes = (but) => {
+    const place = (kind) => (FIRST.indexOf(kind) + 1 || FIRST.length + 1);
+    const all = Object.entries(tools).filter(([kind]) => kind !== but).map(([kind, t]) => ({ kind, text: t.note?.() ?? '', opens: Boolean(t.swipes?.()), ends: Boolean(t.dismiss) }))
+      .filter((n) => n.text).sort((a, b) => b.opens - a.opens || place(a.kind) - place(b.kind));
+    const kept = all.filter((n) => n.ends).slice(0, 1);
+    return [...all.filter((n) => !n.ends).slice(0, MOST_LINES - kept.length), ...kept];
+  };
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
-    sure: () => true, ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return Boolean(which) && which !== kind; }, isOpen: () => open === kind, others: () => notes(kind).split('\n')[0],
+    sure: () => true, ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return which && which !== kind ? which : ''; }, isOpen: () => open === kind, others: () => notes(kind)[0]?.text ?? '',
     redraw: () => { if (open === kind) show(); },
     keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
@@ -156,9 +169,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const does = (what) => {
     if (!open && what === 'tap' && more.talks?.()) return false;            // the page has just said that a tap talks
     if (!open && what === 'down' && free()) {
-      // the list waits for as long as it is there: what runs on goes first
-      const left = Object.keys(tools).sort((a, b) => Boolean(tools[a].last) - Boolean(tools[b].last)).find((kind) => tools[kind].swipes?.() && tools[kind].note() && current().includes(tools[kind].note()));
-      if (left) return openUp(left);
+      const [line] = notes();              // the first one, and only while the display shows it
+      if (line?.opens && current().includes(line.text)) { tools[line.kind].fromHome?.(); return openUp(line.kind); }
     }
     if (!open) {
       // after a question the display goes back to the tool it was asked from
@@ -179,10 +191,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     /** A tool from the computer. True when this page knows it and has shown it. */
     take(tool) { tapped = ''; return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
     get open() { return open; },
-    /** One line for each tool that runs on while something else is on the display, or ''. */
-    get note() { return notes(open); },
-    /** The line that says that a swipe opens a tool which waits behind (a paused talk), or ''. */
-    get backNote() { return Object.values(tools).filter((t) => t.back).map((t) => t.note?.() ?? '').find(Boolean) ?? ''; },
+    /** The lines of the first screen: what runs on while something else is on the display, two at most. */
+    get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
+    get note() { return notes(open).map((n) => n.text).join('\n'); },
     tap() { const was = open, done = does('tap'); tapped = done ? was : ''; return done; },
     up: () => touch('up'), down: () => touch('down'),
     /** These are the open tool's only when it has a use for them. */

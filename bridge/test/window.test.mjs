@@ -244,8 +244,10 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
         wc.emit('will-navigate', { preventDefault: () => { stopped = true; } }, name.startsWith('app/') ? local(name) : name);
         prevented[name] = stopped;
       }
+      // a change in Settings that is not saved: the page asks to stay, and the person is asked (this stand-in says: go back)
+      const { dialog } = require('electron'); const leaves = [1, 0].map((said) => { let gone = false; dialog.showMessageBoxSync = () => said; wc.emit('will-prevent-unload', { preventDefault: () => { gone = true; } }); return gone; });
       const answers = ['media', 'geolocation', 'notifications'].map((p) => { let a; seen.permissionHandler(wc, p, (v) => { a = v; }); return a; });
-      console.log(JSON.stringify({ webPreferences: win.options.webPreferences, opens, openedFromLinks, openedFromNavigation: seen.opened, prevented, answers, paths: seen.paths, loaded: seen.loaded }));
+      console.log(JSON.stringify({ webPreferences: win.options.webPreferences, opens, openedFromLinks, openedFromNavigation: seen.opened, prevented, leaves, answers, paths: seen.paths, loaded: seen.loaded }));
     });`;
   const r = spawnSync(process.execPath, ['-r', path.join(fixtures, 'electron-preload.cjs'), '-e', script], {
     encoding: 'utf8', timeout: 30000, env: { ...process.env, DATA_DIR: dataDir },
@@ -268,6 +270,7 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
     'app/splash.html?x=1#y': false,
   }, 'the window stays on the bridge it started and on its own start page, and never shows other files of this computer');
   assert.deepEqual(facts.openedFromNavigation, ['https://evil.example/'], 'a web page it was steered to opens in the normal browser instead');
+  assert.deepEqual(facts.leaves, [false, true], 'an unsaved change is left behind only when the person says so');
   assert.deepEqual(facts.answers, [false, false, false], 'camera, microphone, location and notifications are refused');
   assert.ok(facts.loaded.includes('http://127.0.0.1:8787/k/x/panel'), 'the bridge screen was shown once it was ready');
   assert.ok(facts.paths.length > 0, 'the window was told where to keep its data');

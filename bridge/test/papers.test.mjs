@@ -518,7 +518,7 @@ test('glasses: under a long sentence the plain line stands on the first screen, 
   const before = g.screen.split('\n').slice(1, 4); assert.match(g.screen, /AI: \.\.\./); await sleep(5);
   assert.match(g.screen, /AI: In short: words\./); assert.deepEqual(g.screen.split('\n').slice(1, 4), before);
   for (let i = 0; i < 5; i++) g.tools.down();
-  assert.match(g.screen, /Up: back/); for (let i = 0; i < 60; i++) assert.match(g.drawn.join('\n'), new RegExp(`word${i}\\b`));
+  assert.match(g.screen, /Swipe: move$/); for (let i = 0; i < 60; i++) assert.match(g.drawn.join('\n'), new RegExp(`word${i}\\b`));
 });
 test('glasses: a line that comes too late, or not at all, leaves the screen alone', async () => {
   let answer; const g = glasses(() => new Promise((r) => { answer = r; }));

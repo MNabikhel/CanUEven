@@ -1,10 +1,10 @@
 {
   "kind": "glasses",
   "name": "Day Board",
-  "about": "Your to-dos as a stack of cards: sort them with a swipe, then see only the one for now",
+  "about": "Your to-dos, sorted into now and later. One tap, and you see only the one for now",
   "zh": {
     "name": "今日卡片",
-    "about": "待办像一叠卡片：滑动来分好，然后只看现在这一件"
+    "about": "待办已分成现在和稍后；轻点一下，只看现在这一件"
   },
   "uses": [
     {

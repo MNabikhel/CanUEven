@@ -60,7 +60,7 @@ export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
 const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
 
 /** Said on the computer, the phone and the glasses while neither LM Studio nor a company's model was set up. */
-const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开 Home，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開 Home，選擇由誰來回答。' };
+const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开“主页”，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開「主頁」，選擇由誰來回答。' };
 
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
@@ -206,7 +206,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (picked.loaded === false) await load();
       const quick = modelFacts(native, id)?.quickEffort || '';
       effort = think ? '' : quick;
-      canThinkLess = Boolean(quick);                                     // so a note can say whether unticking thinking would help
+      canThinkLess = Boolean(quick);                                     // so a note can say whether switching the thinking off would help
     }
     if (workIq && !cloud) {
       const more = { id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq };

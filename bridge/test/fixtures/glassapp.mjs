@@ -53,6 +53,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
     },
     listen: async (hint) => { hints.push(hint ?? ''); return heard.shift() ?? ''; },
     ask: async (t) => { if (!ask) throw new Error('no model here'); return ask(t); },
+    async has(connector) { assert.ok(aboutOf(id).uses.some((u) => u.connector === connector), `${id} did not name ${connector}`); return Boolean(use); },
     async use(connector, tool, args) {
       assert.ok(aboutOf(id).uses.some((u) => u.connector === connector && u.tools.includes(tool)), `${id} did not name ${connector}.${tool}`);
       used.push({ connector, tool, args });

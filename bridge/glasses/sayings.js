@@ -20,7 +20,7 @@ export const GROUPS = [
   { id: 'time', icon: 'clock', words: { en: ['Time and lists', 'Timers, focus, the clock and lists to tick off.'], zh: ['时间和清单', '计时、专注、时钟和打勾的清单。'], 'zh-Hant': ['時間和清單', '計時、專注、時鐘和打勾的清單。'] } },
   { id: 'learn', icon: 'list', words: { en: ['Learn, step by step', 'Steps to follow, a quiz, cards and large pictures.'], zh: ['一步一步学', '跟着步骤做、测验、卡片和大图。'], 'zh-Hant': ['一步一步學', '跟著步驟做、測驗、卡片和大圖。'] } },
   { id: 'people', icon: 'people', words: { en: ['With other people', 'Other languages, captions, talks and practice.'], zh: ['和别人在一起', '翻译、字幕、演讲和练习。'], 'zh-Hant': ['和別人在一起', '翻譯、字幕、演講和練習。'] } },
-  { id: 'about', icon: 'lock', words: { en: ['Help and privacy', 'The touchpad, what is kept, and how to forget it.'], zh: ['帮助和隐私', '触摸板怎么用，保存了什么，怎么忘掉。'], 'zh-Hant': ['說明和隱私', '觸控板怎麼用，保存了什麼，怎麼忘掉。'] } },
+  { id: 'about', icon: 'lock', words: { en: ['Help and privacy', 'The touchpad, what is kept, and how to forget it.'], zh: ['帮助和隐私', '触控板怎么用，保存了什么，怎么忘掉。'], 'zh-Hant': ['說明和隱私', '觸控板怎麼用，保存了什麼，怎麼忘掉。'] } },
 ];
 
 export const SAYINGS = [
@@ -35,9 +35,9 @@ export const SAYINGS = [
   {
     id: 'apps', group: 'apps', by: 'apps',
     words: {
-      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses.', say: ['Make me an app that shows my day at a glance', 'Make me an app that tracks my time per project', 'Make me an app that picks who pays tonight'] },
-      zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。', say: ['给我做一个显示今天安排的应用', '给我做一个记录项目时间的应用', '给我做一个抽签决定谁请客的应用'] },
-      'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。', say: ['給我做一個顯示今天安排的應用', '給我做一個記錄專案時間的應用', '給我做一個抽籤決定誰請客的應用'] },
+      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses. To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that shows my day at a glance', 'Make me an app that tracks my time per project', 'Make me an app that picks who pays tonight'] },
+      zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。想改的话，打开它再说，例如“改一下：数字大一点”。', say: ['给我做一个显示今天安排的应用', '给我做一个记录项目时间的应用', '给我做一个抽签决定谁请客的应用'] },
+      'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。想改的話，打開它再說，例如「改一下：數字大一點」。', say: ['給我做一個顯示今天安排的應用', '給我做一個記錄專案時間的應用', '給我做一個抽籤決定誰請客的應用'] },
     },
   },
   {
@@ -68,16 +68,16 @@ export const SAYINGS = [
     id: 'kept', group: 'mine', by: 'kept',
     words: {
       en: { title: 'Have something kept', about: 'It stays on your computer. See and delete it on My things.', say: ['Remember that I parked on level 3', 'Where did I park?'] },
-      zh: { title: '记下一件事', about: '只留在你的电脑上。可以在 My things 里查看和删除。', say: ['记住我把车停在三楼', '我把车停在哪里了？'] },
-      'zh-Hant': { title: '記下一件事', about: '只留在你的電腦上。可以在 My things 裡查看和刪除。', say: ['記住我把車停在三樓', '我把車停在哪裡了？'] },
+      zh: { title: '记下一件事', about: '只留在你的电脑上。可以在“我的内容”里查看和删除。', say: ['记住我把车停在三楼', '我把车停在哪里了？'] },
+      'zh-Hant': { title: '記下一件事', about: '只留在你的電腦上。可以在「我的內容」裡查看和刪除。', say: ['記住我把車停在三樓', '我把車停在哪裡了？'] },
     },
   },
   {
     id: 'papers', group: 'mine', by: 'papers',
     words: {
       en: { title: 'Ask your papers', about: 'Shows the sentence from the papers you added on My things.', say: ['In my papers, when is the rent due?', 'What do my papers say about the deposit?', 'What papers do I have?'] },
-      zh: { title: '问你的文件', about: '显示你在 My things 里添加的文件中的原句。', say: ['在我的文件里，通知期是多久？'] },
-      'zh-Hant': { title: '問你的文件', about: '顯示你在 My things 裡添加的文件中的原句。', say: ['在我的文件裡，通知期是多久？'] },
+      zh: { title: '问你的文件', about: '显示你在“我的内容”里添加的文件中的原句。', say: ['在我的文件里，通知期是多久？'] },
+      'zh-Hant': { title: '問你的文件', about: '顯示你在「我的內容」裡添加的文件中的原句。', say: ['在我的文件裡，通知期是多久？'] },
     },
   },
   {
@@ -115,9 +115,9 @@ export const SAYINGS = [
   {
     id: 'timer', group: 'time', by: 'basics',
     words: {
-      en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Set a timer for ten minutes', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
-      zh: { title: '计时', about: '问别的问题时它继续走，时间到了会自己出现。', say: ['十分钟计时', '一小时后提醒我打电话回家', '计时还剩多久'] },
-      'zh-Hant': { title: '計時', about: '問別的問題時它繼續走，時間到了會自己出現。', say: ['十分鐘計時', '一小時後提醒我打電話回家', '計時還剩多久'] },
+      en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Set a timer for ten minutes', 'Remind me at three to call home', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
+      zh: { title: '计时', about: '问别的问题时它继续走，时间到了会自己出现。', say: ['十分钟计时', '三点提醒我打电话回家', '一小时后提醒我打电话回家', '计时还剩多久'] },
+      'zh-Hant': { title: '計時', about: '問別的問題時它繼續走，時間到了會自己出現。', say: ['十分鐘計時', '三點提醒我打電話回家', '一小時後提醒我打電話回家', '計時還剩多久'] },
     },
   },
   {
@@ -156,8 +156,8 @@ export const SAYINGS = [
     id: 'cards', group: 'learn', by: 'cards',
     words: {
       en: { title: 'Learn with flash cards', about: 'The AI makes the cards and can be wrong. You can also write your own, on My things on your computer.', say: ['Teach me ten Spanish words', 'Practise my flash cards'] },
-      zh: { title: '用卡片学习', about: '卡片由 AI 制作，可能有错。也可以在电脑上的 My things 里自己写。', say: ['教我十个西班牙语单词', '复习我的卡片'] },
-      'zh-Hant': { title: '用卡片學習', about: '卡片由 AI 製作，可能有錯。也可以在電腦上的 My things 裡自己寫。', say: ['教我十個西班牙語單詞', '複習我的卡片'] },
+      zh: { title: '用卡片学习', about: '卡片由 AI 制作，可能有错。也可以在电脑上的“我的内容”里自己写。', say: ['教我十个西班牙语单词', '复习我的卡片'] },
+      'zh-Hant': { title: '用卡片學習', about: '卡片由 AI 製作，可能有錯。也可以在電腦上的「我的內容」裡自己寫。', say: ['教我十個西班牙語單詞', '複習我的卡片'] },
     },
   },
   {
@@ -196,8 +196,8 @@ export const SAYINGS = [
     id: 'talk', group: 'people', by: 'stage',
     words: {
       en: { title: 'Speak without notes', about: 'Write your points or a script on My things on your computer. Points tick themselves off as you say them.', say: ['Open my talk', 'Rehearse my talk'] },
-      zh: { title: '不用稿子演讲', about: '先在电脑上的 My things 里写好要点或讲稿。说到的要点会自动打勾。', say: ['打开我的演讲', '排练我的演讲'] },
-      'zh-Hant': { title: '不用稿子演講', about: '先在電腦上的 My things 裡寫好要點或講稿。說到的要點會自動打勾。', say: ['打開我的演講', '排練我的演講'] },
+      zh: { title: '不用稿子演讲', about: '先在电脑上的“我的内容”里写好要点或讲稿。说到的要点会自动打勾。', say: ['打开我的演讲', '排练我的演讲'] },
+      'zh-Hant': { title: '不用稿子演講', about: '先在電腦上的「我的內容」裡寫好要點或講稿。說到的要點會自動打勾。', say: ['打開我的演講', '排練我的演講'] },
     },
   },
   {
