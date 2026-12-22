@@ -108,7 +108,9 @@ const SMALL_LEAVE = /手指?|袖子|头发|这?[一]?段|屏幕|画面|眼镜|�
 const ONLY_ASKED = /^(?:i (?:was|am|'m) (?:just )?(?:going|about) to (?:ask|say)(?: (?:you )?(?:something|that))?|i (?:wanted|was) to ask(?: (?:you )?something)?|i have pressed|it's nothing)$/;
 const HERE = /\bthat was (?:just |only )?(?:me|my \w+)$|\bi (?:just |only )?(?:touched|pressed|tapped|bumped|hit) (?:it|that|something|my \w+|the \w+)\b|\b(?:i was|i'm|i am) (?:just )?(?:talking|speaking|chatting) (?:to|with) (?!you\b)/;                 // "sorry, I was talking with my friend"
 export function means(said, now) {
-  const all = parts(said.raw.replace(/\bpeace and quiet\b/gi, 'peace')), found = new Set(), about = now?.about;      // not told to be quiet
+  const all = parts(said.raw.replace(/\bpeace and quiet\b/gi, 'peace')), found = new Set();      // not told to be quiet
+  // after an answer, "never mind" is about the answer, whatever timer waits behind it
+  const about = now?.last?.answered && [undefined, 'timer'].includes(now.about?.kind) ? null : now?.about;
   let tale = false, asked = false;
   if (/^(?:ok(?:ay)?|fine|good|great|cool|right|all right)$/.test(said.s) || /没事儿?[吧吗]/u.test(said.raw)) return null;                       // "okay" may be the answer to what the model asked
   for (const p of all) {

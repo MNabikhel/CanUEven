@@ -102,6 +102,8 @@ const ZH_ASKS = /多少|多[久长大高热]|为什么|为啥|怎么|吗|哪|是
 const OTHERS = /\b(?:timers?|alarm|lists?|apps?|calendar|music|photo|picture)\b|计时|闹钟|清单|单子|日历|应用|照片/iu;
 /** Where a sentence wants to go from the step on the display, or null: a question about it. */
 export function moveOf(raw) {
+  // "I don't want to do step three" goes nowhere
+  if (/\b(?:don't|do not|doesn't|won't) (?:\w+ )?(?:want|need|like|have)\b[^,.;!?]{0,25}\b(?:step|part|number)\b|(?:不想|不要|不用|不需要|别)(?:做|看|去|跳到|看到)?第[\d一二两三四五六七八九十]+步/i.test(String(raw).replace(/’/g, "'"))) return null;
   const moves = [];
   let asks = false, other = '';                                          // other: the pieces that are no move
   for (const piece of String(raw).normalize('NFC').replace(/[’‘`]/g, "'").split(PIECES)) {

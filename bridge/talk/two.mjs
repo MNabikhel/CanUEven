@@ -29,7 +29,7 @@ const NOT_SO = /(?:^|[\s,.!?])(?:no|nope|nah|wait|sorry|wrong|not|i mean|or|well
 // "a timer, ten minutes": the length belongs to it
 const LENGTH = new RegExp(`^(?:for |about )?${TIME}|^[一二两三四五六七八九十半\\d]+个?半?(?:分|秒|小时|钟头|刻)`, 'i'), NO_LENGTH = /timers?|session|countdown|focus$|计时|定时|闹钟|专注|番茄/i;
 // what is asked of the model: it begins like a question ("how to" and "what to" are part of an order)
-const ASKS = /^(?:(?:what|why|how|who|whose|where|when|which)\b(?!\s+to\b)|(?:what|how|who|where|why)'s\b|(?:is|are|am|was|were|do|does|did|can|could|should|will|would|has|have)\b|explain\b|tell me (?:what|why|how|who|where|when|about|if|whether)\b)/i;
+const ASKS = /^(?:(?:what|why|how|who|whose|where|when|which)\b(?!\s+to\b)|(?:what|how|who|where|why)'s\b|(?:is|are|am|was|were|do|does|did|can|could|should|will|would|has|have)\b|explain\b|tell me (?:a|an|something)\b|tell me (?:what|why|how|who|where|when|about|if|whether)\b)/i;
 // Chinese asks in the middle, so what begins like an order is one: 提醒我问他为什么
 const ZH_ORDERS = /^(?:帮我|请|给我)?(?:设|定|开|打开|启动|关|停|取消|暂停|继续|加|添|把|放|提醒|叫我|列|写|做|记|看|查|显示|翻译|倒?计时)/u;
 const ZH_ASKS = /为什么|为何|什么|怎么|怎样|哪|[谁]|多少|几[点个天岁]|是不是|能不能|有没有|要不要|会不会|多[久大高远长]|请问|[吗呢][?？]?$|[?？]$/u;

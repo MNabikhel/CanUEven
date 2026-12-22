@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { nextTime } from '../features/hours.mjs';
 import { clockAnswer, timerRequest } from '../features/timers.mjs';
 import { featureFor } from '../features/index.mjs';
+import { meaning } from '../features/talk.mjs';
 import { loosen } from '../talk/words.mjs';
 import { wishFor, needsInternet, answerKind } from '../builder/wish.mjs';
 
@@ -57,4 +58,19 @@ test('"stop" with nothing to stop is a short OK, and does not sound as if an app
   const of = async (text, state) => { const ctx = { text, zh: /[\u3400-\u9fff]/u.test(text), lang: 'en', typed: true, about: null, cfg: {}, script: (t) => t, maker: { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], look() {}, passed() {}, jobs: () => (state ? [{ id: 'j', name: 'Water', state }] : []), job: () => null, news: () => ({ state: 'gone' }) } }; const got = await featureFor(text, ctx); return got.feature.run(got.asked, ctx); };
   assert.equal((await of('stop')).reply, 'OK.');
   assert.match((await of('stop', 'building')).reply, /still being built.*stop building the app/); assert.match((await of('算了', 'building')).reply, /还在制作/);
+});
+
+test('what a reviewer said as a wearer: a "don\'t", a refusal, a question in between', () => {
+  const timer = { kind: 'timer', timers: [{ seconds: 600 }] }, list = { kind: 'list', items: [{ text: 'milk' }, { text: 'eggs' }] };
+  const on = (about, more = {}) => ({ about, has: about ? [about.kind] : [], apps: [], ...more }), answered = { answered: true };
+  const none = (text, there) => assert.equal(meaning(text, there), null, text);
+  for (const t of ['别停计时器', '计时器不要关', '不要取消计时']) none(t, on(timer));
+  for (const t of ['Set a pasta timer for ten minutes and a rice timer for twenty', 'cancel the timer and start a new one for five minutes', '取消计时，重新计时五分钟']) none(t, on(timer));
+  for (const t of ['clear the list and add apples', '把清单清空，加苹果', 'no eggs for me thanks, I\'m vegan', 'got milk?']) none(t, on(list));
+  for (const t of ['I don\'t want to do step three', '我不想做第三步', 'I don\'t need step two']) none(t, on({ kind: 'steps' }));
+  // after an answer: "never mind" is about the answer, and "undo" takes no new list or timer away
+  for (const t of ['never mind', 'cancel that', '算了']) assert.equal(meaning(t, on(timer, { last: answered }))?.leave, true, t);
+  for (const kind of ['list', 'timer']) none('undo', on({ kind, last: { kind, did: 'start', label: '' } }, { last: answered }));
+  assert.equal(meaning('stop the timer', on(timer, { last: answered }))?.say, 'Stop the timer');
+  assert.equal(timerRequest('Set a timer for ten minutes and tell me a joke'), null);
 });
