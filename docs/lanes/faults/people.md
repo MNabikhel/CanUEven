@@ -37,3 +37,19 @@ eight" for what was just set (about 6); a tally counter by voice (5); bigger wri
 
 ## Good
 Sums, dates and conversions at once; big clear timers; "Keep this?" and finding the note again.
+
+## Round 2 (new people; lane-joined 8cdb989 with talk's head beside it)
+Pharmacist, delivery driver, hairdresser, farmer, journalist, wedding planner, night guard, gym coach (more to come).
+First wording did what was meant: 39 of 127.
+
+| fault | whose | state |
+|---|---|---|
+| "stop the steak timer" stops the one called "tea" (letters matched, not words) | people | repaired de238d6 |
+| "give me a minute thirty rest timer" sets 1:00; "an hour twenty nap timer" sets 1 hour (talk head too) | talk | open |
+| "how long's left on Mrs Kelly", "add five minutes to Mrs Kelly", "put a timer on for ..." set nothing | talk | sent |
+| paused timer says "Tap: go on", but "go on" / "resume" / "unpause" go to the model | talk | open |
+| inside an included app, "close this" or "set a timer for ten minutes" become content | keeping | open |
+| "how do you spell, um, Siobhan" shows "um Siobhan" in large letters | talk | open |
+| "remind me every hour" answers "When?" instead of saying it cannot repeat | talk | open |
+| a "Keep this?" offer is dropped without a word if the person holds to ask something else | keeping | sent |
+| "look at this letter", "take a picture, is this ivory or white": a model with no picture, no word that there is none | people | open |
