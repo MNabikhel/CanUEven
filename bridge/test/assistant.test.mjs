@@ -149,6 +149,14 @@ test('taking something away waits for a tap, in an app that came with CanUEven t
   const [way] = await byApp('drop b', ctx, { may: () => true, app, named: namedApps(['open Shelf'], [app]) });
   assert.equal((await way.go()).less, true); store.remove(id);
 });
+test('an app a model wrote takes its own reminders back only after a tap', async () => {
+  const { byApp, namedApps, usable } = await import('../assistant/apps.mjs');
+  const id = store.save('', { name: 'Nudge', stays: false, hears: { en: ['nudge me', 'stop nudging'] } }, `app({ start(g) { g.show('x'); }, said(g, w) { if (w.startsWith('stop')) g.remind(null); else g.remind(g.now() + 3600000, 'up'); g.show('ok'); } });`);
+  const way = async (words) => { const ctx = ctxOf(words); const [w] = await byApp(words, ctx, { may: () => true, named: namedApps(['open Nudge'], usable(ctx, () => true)) }); return w.go(); };
+  const none = await way('stop nudging'); assert.equal(none.less, false);        // nothing was going to come
+  const set = await way('nudge me'); assert.equal(set.less, false); await set.commit();
+  assert.equal((await way('stop nudging')).less, true); store.remove(id);
+});
 test('"what do I have about ...?" with a note that fits still looks in the apps', async () => {
   const wide = assistant.planWide;
   store.keep(pushups, { note: 'Rome trip: train at ten' });
