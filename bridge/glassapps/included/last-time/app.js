@@ -10,7 +10,7 @@ const WORDS = {
     full: '20 things fit. Remove one first.', not: ['Nothing was noted.', 'Say what you did, not what you did not.'], vague: ['When was that? Say it with the time:', '"took the pill at eight" or', '"took the pill two hours ago"'], unknown: 'Nothing noted for:', keysBack: 'Tap: my list',
   },
   zh: {
-    title: '上一次', hello: ['我上次是什么时候做的？', '', '说一件刚做的事：', '“喂了宝宝”，“吃了药”，', '“一小时前浇了花”'], helloKeys: '点一下：说话', hint: '您做了什么？',
+    title: '上一次', hello: ['我上次是什么时候做的？', '', '说一件刚做的事：', '“喂了宝宝”，“吃了药”，', '“一小时前浇了花”'], helloKeys: '点一下：说话', hint: '你做了什么？',
     fresh: '添加新的', remove: '撤回或删除', which: '哪一项？', keysList: '点一下：打开   滑动：移动', keysRemove: '点一下：这一项   滑动：移动', stop: '都不动',
     cut: '最近一次：{t}', keysCut: '上滑：只删这次  下滑：全删  点一下：不删',
     never: '还没有记录', now: '刚刚', ago: '{t}前', today: '今天', yesterday: '昨天', before: '再之前：', about: '多数相隔{t}',

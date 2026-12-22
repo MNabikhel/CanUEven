@@ -9,7 +9,7 @@ const WORDS = {
     samples: [['Budget with Priya', 'Room 4'], ['Design review', 'Room 4'], ['Lunch with Sam', 'Corner Café']], said: 'Tom waits for legal, I owe him dates',
   },
   zh: {
-    title: '下个会议', sample: '示例', wait: '正在看您的日历……', connect: ['这些会议是编的，只为演示。', '想看自己的：在电脑上打开“连接”，', '添加您的日历。'], keysSample: '滑动：返回',
+    title: '下个会议', sample: '示例', wait: '正在看你的日历……', connect: ['这些会议是编的，只为演示。', '想看自己的：在电脑上打开“连接”，', '添加你的日历。'], keysSample: '滑动：返回',
     in: '还有{t}', soon: '现在开始', left: '进行中   还剩{t}', wrap: '还剩{t}：谁做什么，何时完成？', over: '结束了。', min: '{n}分钟', day: '{n}天', after: '紧接着：{e}', free: '之后空闲{t}', same: '同时还有：{e}', read: '日历上次读取：{t}', last: '上次：“{s}”', noted: '留给下次：“{s}”',
     keys: '滑动：下一个   点一下：给下次留一句', keysOver: '点一下：给下次留一句话', hint: '下次想看到的一句话', none: '未来7天没有会议。', keysAgain: '点一下：再看一次', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], tomorrow: '明天', allDay: '{d}全天：{e}', today: '今天',
     samples: [['和小李谈预算', '4号会议室'], ['设计评审', '4号会议室'], ['和小王吃午饭', '街角咖啡馆']], said: '老张在等法务，我欠他日期',
@@ -23,8 +23,15 @@ const clock = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d
 const span = (t) => { const m = Math.max(1, Math.ceil(t / MIN)); return m < 60 ? say(w.min, { n: m }) : m < 48 * 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h` : say(w.day, { n: Math.round(m / 1440) }); };
 /** Cut to a width: a Chinese character is as wide as two letters. */
 const short = (s, n = 42) => { let out = '', wide = 0; for (const c of s) { wide += c > '\u2e7f' ? 2 : 1; if (wide > n) return `${out.slice(0, -2).trim()}...`; out += c; } return out; };
+/** A number for a text. What comes from the calendar is not written down: a line is kept under the number of its meeting's name. */
+function mark(text) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (const c of text) { const n = c.codePointAt(0); a = Math.imul(a ^ n, 2654435761); b = Math.imul(b ^ n, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
 /** "Budget with Priya (3)" and "budget with Priya" are the same meeting, again. */
-const nameKey = (title) => title.toLowerCase().replace(/[\d\s().,:;#/_-]+/g, ' ').trim() || title;
+const nameKey = (title) => mark(title.toLowerCase().replace(/[\d\s().,:;#/_-]+/g, ' ').trim() || title);
 const id = (e) => `${e.start} ${e.title}`;
 
 function samples(now) {
@@ -41,7 +48,7 @@ async function look(g) {
     days = all.filter((e) => e.allDay); read = ms(g); events = [...old.filter((o) => !fresh.some((e) => id(e) === id(o))), ...fresh].sort((x, y) => x.start - y.start);
     sample = false; trouble = '';
   } catch (error) {
-    if (error.code === 'not connected') { if (!sample || !events.some((e) => e.start > ms(g))) { events = samples(ms(g)); days = []; } sample = true; trouble = ''; } else if (!read || sample) { trouble = error.message; events = []; sample = false; }
+    if (error.code === 'not-connected') { if (!sample || !events.some((e) => e.start > ms(g))) { events = samples(ms(g)); days = []; } sample = true; trouble = ''; } else if (!read || sample) { trouble = error.message; events = []; sample = false; }
   } finally { busy = false; loaded = true; }
   draw(g);
 }
@@ -66,10 +73,10 @@ function draw(g) {
   for (const x of events) if (x !== e && x.start < until - MIN && x.end > e.start + MIN) { if (x.end > e.end) until = Math.max(until, x.end); if (x.start < e.end - MIN) same ??= x; }
   const next = events.find((x) => x !== e && x.start >= until - MIN), key = nameKey(e.title), note = sample ? { text: w.said, on: 0 } : Object.hasOwn(notes, key) ? notes[key] : null;
   const day = dayName(e.start) === w.today || new Date(now).toDateString() === new Date(e.start).toDateString() ? '' : `${dayName(e.start)} `;
-  const left = e.end - now, first = left <= 0 ? w.over : e.start > now ? say(w.in, { t: span(e.start - now) }) : now - e.start < MIN ? w.soon : left <= 5 * MIN ? say(w.wrap, { t: span(left) }) : say(w.left, { t: span(left) });
-  const body = [first, short(e.title, note ? 42 : 80), `${day}${clock(e.start)} - ${clock(e.end)}${e.where ? `, ${short(e.where, 28)}` : ''}`];
+  const left = e.end - now, first = left <= 0 ? w.over : e.start > now + 12 * 60 * MIN ? `${dayName(e.start)} ${clock(e.start)}` : e.start > now ? say(w.in, { t: span(e.start - now) }) : now - e.start < MIN ? w.soon : left <= 5 * MIN ? say(w.wrap, { t: span(left) }) : say(w.left, { t: span(left) });
+  const body = [first.charAt(0).toUpperCase() + first.slice(1), short(e.title, note ? 42 : 80), `${day}${clock(e.start)} - ${clock(e.end)}${e.where ? `, ${short(e.where, 28)}` : ''}`];
   // said during or just after this one: for next time; said before it: from last time
-  if (note) body.push(short(say(note.about === id(e) ? w.noted : w.last, { s: note.text }), 86));
+  if (note) body.push(short(say(note.about === mark(id(e)) ? w.noted : w.last, { s: note.text }), 86));
   if (same) body.push(short(say(w.same, { e: same.title })));
   if (next && next.start < until + 12 * 60 * MIN) body.push(next.start - until < 10 * MIN ? short(say(w.after, { e: next.title })) : say(w.free, { t: span(next.start - until) }));
   if (!sample && read && now - read > 11 * MIN) body.splice(1, 0, say(w.read, { t: clock(read) }));
@@ -95,7 +102,7 @@ app({
     try { text = String(await g.listen(w.hint) ?? '').trim().slice(0, 160); } finally { busy = false; }
     if (text && sample) w = { ...w, said: text };                          // to try it out: a made-up meeting is not written down
     else if (text) {
-      if (/^(forget (it|that)|delete (it|that)|忘掉|删掉|刪掉)[.。!]?$/i.test(text)) delete notes[nameKey(e.title)]; else notes[nameKey(e.title)] = { text: text.replace(/[.。]$/, ''), on: ms(g), about: id(e) };
+      if (/^(forget (it|that)|delete (it|that)|忘掉|删掉|刪掉)[.。!]?$/i.test(text)) delete notes[nameKey(e.title)]; else notes[nameKey(e.title)] = { text: text.replace(/[.。]$/, ''), on: ms(g), about: mark(id(e)) };
       const newest = Object.entries(notes).sort((a, b) => b[1].on - a[1].on).slice(0, 60);
       notes = Object.fromEntries(newest); g.save('notes', notes);
     }

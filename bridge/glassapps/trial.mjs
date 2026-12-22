@@ -2,7 +2,7 @@
 // connector, no model, nothing kept. The time goes by at once, so a minute takes no minute. At the
 // end it is opened a second time with what it kept: many an app breaks on its own notes.
 import { openBox } from './box.mjs';
-import { layout, seen } from './screen.mjs';
+import { layout, seen, spacedLine } from './screen.mjs';
 import { checkAbout } from './store.mjs';
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -58,7 +58,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
         if (!screen.body.join('').trim()) warn(`A screen after "${after}" has an empty body. g.show takes { top, body, bottom }.`);
         if ([...all].some((c) => /\p{Extended_Pictographic}/u.test(c) && !seen(c))) warn('A screen uses emoji. The glasses cannot draw them, so they are left out.');
         if (/<\/?(?:b|i|br|p|div|span|h\d)\b[^>]*>|\*\*\w/.test(all)) warn('A screen has HTML or Markdown in it. The glasses show it as it is written.');
-        if (screen.bottom && seen(screen.bottom).trim() && !l.lines.at(-1).replace(/\s+/g, ' ').includes(seen(screen.bottom).replace(/\s+/g, ' ').trim())) warn(`The bottom line is too long and is cut: "${l.lines.at(-1)}".`);
+        if (screen.bottom && seen(screen.bottom).trim() && !l.lines.at(-1).includes(spacedLine(screen.bottom, Infinity))) warn(`The bottom line is too long and is cut: "${l.lines.at(-1)}".`);
         if (screen.top && l.lines[0].endsWith('...') && !seen(screen.top).trim().endsWith('...')) warn(`The top line is too long and is cut: "${l.lines[0]}".`);
         did += key !== last;
         if (key !== last) out.screens.push({ after, lines: l.lines, page: l.page + 1, pages: l.pages });

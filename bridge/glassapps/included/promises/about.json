@@ -8,7 +8,7 @@
       "tools": [
         "add_todo"
       ],
-      "why": "to put a promise in your to-do list when you ask for it"
+      "why": "to add a promise when you ask for it"
     }
   ]
 }

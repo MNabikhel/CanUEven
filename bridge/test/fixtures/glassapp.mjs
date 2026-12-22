@@ -30,7 +30,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
     async use(connector, tool, args) {
       assert.ok(aboutOf(id).uses.some((u) => u.connector === connector && u.tools.includes(tool)), `${id} did not name ${connector}.${tool}`);
       used.push({ connector, tool, args });
-      if (!use) throw Object.assign(new Error('No calendar is connected.'), { code: 'not connected' });
+      if (!use) throw Object.assign(new Error('No calendar is connected.'), { code: 'not-connected' });
       return use(tool, args, now);
     },
     save(key, value) { kept[key] = JSON.parse(JSON.stringify(value)); },
