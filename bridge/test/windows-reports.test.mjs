@@ -79,7 +79,14 @@ test('asked of Windows: the source "Microsoft.ML.ONNXRuntime" is there without t
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; });
     try {
       for (const end = Date.now() + 30000; !out.includes('ready'); await new Promise((r) => setTimeout(r, 100))) assert.ok(Date.now() < end && child.exitCode === null, out);
-      return spawnSync('logman', ['query', 'providers', '-pid', String(child.pid)], { encoding: 'utf8', timeout: 30000 });
+      // Windows error 4200 (ERROR_WMI_GUID_NOT_FOUND, "The GUID passed was not recognized..."): seen once on GitHub's
+      // machines, probably a source that ended between being listed and being asked about. Asked again only then; a
+      // question that keeps failing is a failed check, never "not there".
+      for (let tries = 1; ; tries++) {
+        const asked = spawnSync('logman', ['query', 'providers', '-pid', String(child.pid)], { encoding: 'utf8', timeout: 30000 });
+        if (tries === 5 || asked.status >>> 0 !== 0x80071068) return asked;
+        await new Promise((r) => setTimeout(r, 500));
+      }
     } finally { await stopped(child); }
   };
   const without = await signedUp(undefined);
