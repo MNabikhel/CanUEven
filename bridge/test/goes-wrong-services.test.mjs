@@ -4,6 +4,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { connectorsFor } from '../connectors/index.mjs';
@@ -163,4 +164,18 @@ test('one of two cannot be read and the other has no such thing: not said that t
   const en = (await say('When is my flight appointment?', ctxOf(dir))).reply;
   assert.match(en, /^Found no "flight" in the calendars that could be read\.\nNot all is here: "Work"/);
   assert.match((await say('我下一个会议是什么时候？', ctxOf(dir, [], { zh: true })))?.reply ?? '', /内容不全/);
+});
+
+test('one of two is slow past the short wait of a search: it is said to be slow, not "Stopped."', async (t) => {
+  const a = await calendar(gives('Dentist')), b = await calendar(gives('Flight')), dir = folder(), c = connectorsFor(dir);
+  await c.addCalendar({ address: a.address, name: 'Home' }); await c.addCalendar({ address: b.address, name: 'Work' });
+  c.stop();
+  b.give = () => [200, {}, ''];
+  const hang = http.createServer(() => {}); await new Promise((r) => hang.listen(0, '127.0.0.1', r));
+  t.after(() => { hang.closeAllConnections(); hang.close(); });
+  const file = path.join(dir, 'connectors.json'), kept = JSON.parse(fs.readFileSync(file));
+  kept.list[1].secret.address = `http://127.0.0.1:${hang.address().port}/private-0123456789/basic.ics`; fs.writeFileSync(file, JSON.stringify(kept));
+  const { reply } = await say('When is my dentist appointment?', ctxOf(dir));
+  assert.match(reply, /\nNot all is here: "Work" could not be read\. It is slow to answer\. Ask again in a moment\.$/);
+  c.stop();
 });

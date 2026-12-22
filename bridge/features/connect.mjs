@@ -316,7 +316,9 @@ export async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } 
   if (!good.length) throw all[0].reason;
   const seen = new Set(), events = good.flatMap((g) => g.events).sort((a, b) => a.start - b.start || a.end - b.end).filter((e) => { const k = `${e.title}|${e.start}|${e.end}`; return !seen.has(k) && seen.add(k); });   // the same meeting in two calendars
   // one of several did not answer: what the others say is shown, and that it is not all
-  const out = all.findIndex((r) => r.status === 'rejected'), missing = out < 0 ? '' : ctx.zh ? `内容不全：无法读取“${from[out].name}”。${chineseError(all[out].reason.message)}` : `Not all is here: "${from[out].name}" could not be read. ${all[out].reason.message}`;
+  const out = all.findIndex((r) => r.status === 'rejected'), why = out < 0 ? null : all[out].reason;
+  // the short wait of a search ends as "Stopped.", which says nothing: it is slow
+  const missing = !why ? '' : ctx.zh ? `内容不全：无法读取“${from[out].name}”。${why.code === 'stopped' ? SAY.zh.slow : chineseError(why.message)}` : `Not all is here: "${from[out].name}" could not be read. ${why.code === 'stopped' ? SAY.en.slow : why.message}`;
   // the time as the phone writes it
   for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true }); e.till = phoneTime(e.end, { hour12: true }); }
   return { events, sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing, more: good.reduce((n, g) => n + (g.more ?? 0), 0), silent: from.filter((_, i) => all[i].status === 'rejected').map((x) => x.name) };
