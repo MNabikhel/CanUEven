@@ -54,6 +54,7 @@
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import captions from './captions.mjs';
 import stage from './stage.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
@@ -66,6 +67,7 @@ import photo from './photo.mjs';
 export const FEATURES = [
   touch,
   basics,
+  captions,
   stage,
   practice,
   cards,
