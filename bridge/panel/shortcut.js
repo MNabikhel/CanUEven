@@ -9,6 +9,8 @@ const WORDS = {
     done: 'Done. Next time, look for CanUEven in the app menu.', kept: 'This computer did not allow that, so the shortcut is still there. You can delete the file canueven.desktop from the folder of your app menu yourself.' },
 };
 const MOVED = 'The CanUEven shortcut points to another folder. Point it to this one?';
+// the other folder is still there: two copies, and the person should know before choosing
+const COPY = 'There is a second copy of CanUEven on this computer, and the shortcut starts the other one. Point it to this one? The other copy keeps its own settings.';
 const SAID = {
   refused: 'This computer did not allow the shortcut. Nothing was changed. Start CanUEven from its folder, as before.',
   foreign: 'There is already something called CanUEven there. Nothing was changed. Start CanUEven from its folder, as before.',
@@ -28,12 +30,12 @@ export function shortcutBox({ now, said = '', problem = '', home, ready = true }
     if (said === 'kept') return show([[w.kept, 'note bad']]);
     if (said === 'removed') return show([[SAID.removed, 'note']]);
     if (said === 'made' && now.state === 'here') return show([[w.done, 'note good']], [remove]);
-    if (now.ask === 'point' || said === 'elsewhere') return show([[MOVED, 'now']], [point, no]);
+    if (now.ask === 'point' || said === 'elsewhere') return show([[now.copy ? COPY : MOVED, 'now']], [point, no]);
     return now.ask === 'make' && ready ? show([[w.what, 'help']], [make, no]) : hide;
   }
   const last = said === 'kept' ? [[w.kept, 'note bad']] : SAID[said] ? [[SAID[said], said === 'removed' ? 'note' : 'note bad']] : [];
   if (now.state === 'here') return show([[said === 'made' ? w.done : w.done.replace('Done. ', ''), 'now'], ...last], [remove]);
-  if (now.state === 'elsewhere') return show([[MOVED, 'now'], ...last], [point, remove]);
+  if (now.state === 'elsewhere') return show([[now.copy ? COPY : MOVED, 'now'], ...last], [point, remove]);
   return show([[w.what, 'help'], ...last], [make]);
 }
 

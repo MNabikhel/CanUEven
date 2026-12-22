@@ -20,7 +20,8 @@ const [cmd, ...rest] = process.argv.slice(2);
 const port = Number(process.env.PORT || 8787);
 
 function token() {
-  const key = process.env.BRIDGE_TOKEN || savedKey(paths.token);
+  let key;
+  try { key = process.env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(e.message); process.exit(1); }
   if (!key) { console.error('No bridge key yet. Start the bridge once first.'); process.exit(1); }
   return key;
 }
