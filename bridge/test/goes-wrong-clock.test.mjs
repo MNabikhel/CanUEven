@@ -15,6 +15,7 @@ import { openAiCompatible, anthropic } from '../providers.mjs';
 import { runPage } from './page.mjs';
 import steps from '../features/steps.mjs';
 import { fetchProgram } from '../app/window.mjs';
+import { calendarDriver } from '../connectors/calendar.mjs';
 import { checkForUpdate } from '../update.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits } from '../glasses/blocks.js';
@@ -216,4 +217,18 @@ test('the computer clock set back a day, with the bridge running: the answer sti
   await sleep(4000);                                                    // more than the idle time
   await ask('why is that');
   assert.equal(asked.at(-1), asked[0], 'nothing of the old conversation goes to the model');
+});
+
+test('the computer clock set back a day: the calendar is read again, not taken from before as if it were new', async (t) => {
+  let title = 'Dentist';
+  const server = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/calendar' }); res.end(`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261223T160000\r\nDTEND:20261223T164500\r\nSUMMARY:${title}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`); });
+  servers.push(server);
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+  let now = new Date(2026, 11, 22, 12).getTime();
+  const driver = calendarDriver({ connection: { secret: { address: `http://127.0.0.1:${server.address().port}/a.ics` } }, now: () => now });
+  t.after(() => driver.stop());
+  assert.match((await driver.call('events', { from: '2026-12-23', days: 1 })).text, /Dentist/);
+  title = 'Haircut';
+  now -= 86400e3;
+  assert.match((await driver.call('events', { from: '2026-12-23', days: 1 })).text, /Haircut/);
 });

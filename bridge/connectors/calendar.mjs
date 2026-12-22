@@ -43,7 +43,7 @@ export function calendarDriver({ connection, now = Date.now }) {
   }
   /** { at, calendar }: the time goes with it, for the day can be over before the answer is made. */
   async function calendar(signal) {
-    if (held && now() - held.at < FRESH_MS) return held;
+    if (held && now() >= held.at && now() - held.at < FRESH_MS) return held;          // read "later than now": the clock was set back
     const copy = held && now() - held.at < KEEP_MS ? held : null;
     // already being read and there is a copy: answered from the copy, not waited for again
     if (asking && slow && copy) return copy;
