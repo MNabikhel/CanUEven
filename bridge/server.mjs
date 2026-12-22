@@ -40,6 +40,7 @@ import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioHere, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
+import { runningText, stateText } from './app/print.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
@@ -1662,6 +1663,10 @@ function answerSecondStart() {
   log(opened ? 'CanUEven was started again, so its screen opens again in the web browser.' : 'CanUEven was started again while it is running here.');
 }
 
+/** start.mjs says how the screen is shown in the web browser: what the window prints depends on whether that was tried. */
+let openScreen = null;
+export const showScreenWith = (open) => { openScreen = open; };
+
 /** Resolves once the bridge is listening and has checked the model and speech-to-text. */
 export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
@@ -1669,32 +1674,15 @@ export const ready = new Promise((resolve) => {
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();
-    const { provider, llmUrl, sttMode, sttModel, logText, workIq } = cfg;
-    console.log('\nCanUEven is running.\n');
-    console.log(`  App screen:     ${startPage}`);
-    console.log('                  (on this computer only; it shows the QR code for the phone and the settings)');
-    ways.forEach((w, i) => console.log(`  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`));
-    if (!ways.length) console.log(LOCAL_ONLY ? '  For the phone:  none. CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it.'
-      : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC');
+    const { provider, llmUrl, workIq } = cfg;
+    const opened = Boolean(openScreen?.(startPage));
+    console.log(runningText({ opened, screen: startPage, ways, localOnly: LOCAL_ONLY, workIq }));
     const h = await health();
     // LM Studio being asked to start its server just now (by start.mjs) is not something to press a button for
     const lmComing = !provider.cloud && h.llm.code === 'unreachable' && lmStudioStarting(llmUrl);
-    console.log(`\n  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})`
-      : lmComing ? 'LM Studio is starting its server. This can take a minute, and there is nothing to press: the app notices by itself when it is on.' : `NOT READY. ${h.llm.error}`}`);
-    console.log(`  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : h.stt.loading ? 'being downloaded, this window says when it is ready.' : `NOT READY. ${h.stt.error}`}`);
-    if (provider.cloud) {
-      console.log(`  CLOUD:          every question and answer is sent to ${provider.name} over the internet.`);
-      console.log('                  Do not use it for company or confidential information unless that is approved.');
-      console.log('                  Speech is still turned into text on this PC; no audio is sent.');
-    }
-    if (workIq) {
-      console.log(`  WORK IQ:        on. Questions can use company information from Microsoft 365, through ${workIq.via === 'program'
-        ? `Microsoft's Work IQ program (${workIq.command.join(' ')})` : `"${workIq.server}" in LM Studio`} (tools: ${workIq.tools.join(', ')}).`);
-      console.log('                  Answers go to the phone only over an encrypted connection, and are never printed here.');
-    }
-    console.log(`  Privacy:        questions and replies are ${logText ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this PC' : 'not logged or saved'}.`);
-    console.log('                  Keep the addresses above private: they hold the key to this bridge.\n');
+    const state = stateText({ ...cfg, opened, lmComing, health: h });
+    if (state) console.log(state);
     lookUpFor(workIq)?.offered().catch(() => {});                         // start the Work IQ program now, not at the first question
-    resolve({ port: PORT, health: h, startPage, appPage, targets: ways });
+    resolve({ port: PORT, health: h, startPage, appPage, targets: ways, opened });
   });
 });

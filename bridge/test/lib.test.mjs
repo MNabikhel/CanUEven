@@ -846,7 +846,7 @@ test("the web browser is opened without CanUEven's keys or the bridge key", { sk
   const r = spawnSync(process.execPath, ['--input-type=module', '-e',
     `process.stdout.isTTY = true; const { openInBrowser } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL('../lib.mjs', import.meta.url))).href)}); openInBrowser('http://localhost:18998/k/x/panel');`], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, OPEN_BROWSER: '', BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', OPEN_TEST_NOTE: 'kept' },
+    env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, DISPLAY: ':0', OPEN_BROWSER: '', BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', OPEN_TEST_NOTE: 'kept' },
   });
   assert.equal(r.status, 0, r.stderr);
   let names = null;                                                        // the opener runs on its own

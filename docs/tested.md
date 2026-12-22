@@ -49,6 +49,7 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 | The Chinese words | Checks for left-out words, and for one word for each touch | Nobody who grew up with Chinese has read them |
 | Screens on the computer and the phone | Chromium on Linux, light and dark, wide and narrow, with the keyboard. Saving and removing a cloud key: with a made-up key and a stand-in for the company | Safari, Firefox, a real phone, a screen reader |
 | Start files | On Linux, and by a program on GitHub's Windows machine and Mac: first start, second start, an update | Double-clicking them on a person's own Mac or PC |
+| A start window that stands still | On Linux, in a made terminal held with Ctrl+S: questions were answered, and closing it left no program behind | The click in a real Windows console that holds it; a Mac's own Terminal |
 
 **Hearing, measured.** The share of words (English) or characters (Mandarin) that came out wrong, with the
 same 40 recordings of people for each line:

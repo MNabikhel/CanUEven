@@ -928,9 +928,10 @@ export function qrTerminal(text, { color = true } = {}) {
 }
 
 /** Opens an address in the computer's web browser, only for a person at a terminal window and
- *  unless OPEN_BROWSER=0. Says whether it tried; with no browser to open, the caller prints the address. */
+ *  unless OPEN_BROWSER=0. Says whether it tried; with nothing to open it with, the caller prints the address. */
 export function openInBrowser(url, env = process.env) {
   if (env.OPEN_BROWSER === '0' || !process.stdout.isTTY) return false;
+  if (process.platform === 'linux' && !['DISPLAY', 'WAYLAND_DISPLAY', 'BROWSER'].some((name) => process.env[name])) return false;   // no desktop, over SSH for one
   const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   try {
@@ -938,6 +939,6 @@ export function openInBrowser(url, env = process.env) {
     const p = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true, env: withoutSecrets(process.env) });
     p.on('error', () => {});                                              // no browser to open: the address is printed
     p.unref();
-  } catch { /* same */ }
-  return true;
+    return Boolean(p.pid);
+  } catch { return false; }
 }

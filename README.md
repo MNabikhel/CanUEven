@@ -122,7 +122,8 @@ Double-click the start file in the project folder:
 | Windows | `windows-start.bat` |
 
 A small start window lists what it checks, then CanUEven opens in your web browser.
-Leave the start window open while you use CanUEven: closing it stops the app.
+Leave the start window open while you use CanUEven: closing it stops the app. It also gives
+the address to copy, should the browser not open.
 
 **Each start checks what is already on the computer and downloads only what is missing.**
 The first start takes a few minutes; later starts take a few seconds and download nothing.
@@ -921,6 +922,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `mac-start.command`, `windows-start.bat` | The start files |
 | `bridge/app/` | `launch.mjs` opens the app in the browser or, when the window is switched on, finds or fetches Electron; `window.mjs` holds those rules; `main.cjs` is the window, `splash.html` its starting screen, and `preload.cjs` passes that starting screen its lines (and nothing to the bridge's own screens) |
 | `bridge/start.mjs` | Starts LM Studio's server and the bridge |
+| `bridge/app/print.mjs` | What the start window says, and the small helper that prints it, so that a window that stands still does not hold up the answers |
 | `bridge/server.mjs` | The bridge |
 | `bridge/panel.html`, `bridge/panel.js` | The app's screens |
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |

@@ -90,7 +90,7 @@ sequenceDiagram
 5. **For the glasses**, set up the encrypted connection ([From anywhere](../README.md#from-anywhere))
    and scan the code on **Home** again. With Work IQ on, Home (and `npm run qr` and
    `npm run url` in a terminal) offers only the encrypted ways in, and a phone on plain
-   Wi-Fi gets no answers. When no encrypted way is set up, they and the start window say
+   Wi-Fi gets no answers. When no encrypted way is set up, they say
    so and point to [From anywhere](../README.md#from-anywhere).
 
 To switch it off, untick the box in Settings and save. CanUEven stops the program,

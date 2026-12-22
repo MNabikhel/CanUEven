@@ -6,7 +6,7 @@
 //   2. Start the bridge.
 //   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow
 //      (when LM Studio had to be started, once it has started).
-//   4. Show the app's screen (and, in a terminal, the QR code for the phone).
+//   4. Show the app's screen (and, where no browser opens, the QR code for the phone in the terminal).
 // With a cloud service chosen in the settings, steps 1 and 3 are skipped.
 //
 // Settings (in ".env", all optional): START_LM_STUDIO=0 skips step 1, OPEN_BROWSER=0 skips the browser.
@@ -20,10 +20,11 @@ if (major < 20 || (major === 20 && minor < 17)) {
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { dataPaths, loadSettings, serviceOf } = await import('./settings.mjs');
+const { dataPaths, loadSettings, serviceOf, withoutSecrets } = await import('./settings.mjs');
 loadSettings(dataPaths(here).settings);
 const { isLocalUrl, qrTerminal, openInBrowser, isLocalOnlyHost } = await import('./lib.mjs');
 const { serverAnswers, startLmStudio } = await import('./lmstudio.mjs');
+const { printApart } = await import('./app/print.mjs');
 
 const env = process.env;
 const inAppWindow = env.APP_WINDOW === '1';                               // started by the app, which shows the screen itself
@@ -49,12 +50,13 @@ if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
 
 // ---- 2. the bridge ------------------------------------------------------------------
 console.log('Starting the bridge and speech-to-text...');
-const { ready, loadModel, noteLmStart } = await import('./server.mjs');
-const { health, startPage, targets } = await ready;
+const { ready, loadModel, noteLmStart, showScreenWith } = await import('./server.mjs');
+if (!inAppWindow) showScreenWith((url) => openInBrowser(url, env));
+const { health, startPage, targets, opened } = await ready;
 
 // ---- 4. the screen (before the model has loaded: the screen shows that it is loading) ----
 if (inAppWindow) process.parentPort?.postMessage({ type: 'ready', screen: startPage });
-else {
+else if (!opened) {                                                       // with the browser open, the screen shows all this
   if (targets.length) {
     console.log('Scan this with the Even app (Even Hub tab, then Scan QR) to put the app on the glasses.');
     console.log(`It is for: ${targets[0].label}.${targets.length > 1 ? ' The app screen offers the other ways too.' : ''}\n`);
@@ -69,12 +71,11 @@ else {
   } else {
     console.log('This computer has no network connection, so the phone cannot reach it. Connect to Wi-Fi; the app screen will show the code.\n');
   }
-  // Say it opens by itself only when the browser was really asked to (not with OPEN_BROWSER=0, or with no window to show it).
-  console.log(openInBrowser(startPage, env)
-    ? `The app screen opens in your web browser now. If it does not, copy this into a browser on this computer:\n  ${startPage}\n`
-    : `Open the app screen by copying this into a browser on this computer:\n  ${startPage}\n`);
+  console.log(`Open the app screen by copying this into a browser on this computer:\n  ${startPage}\n`);
   console.log('Leave this window open while you use the glasses. Close it, or press Ctrl+C, to stop.\n');
 }
+// From here on a window that stands still must not hold up the answers (app/print.mjs).
+if (!inAppWindow && process.stdout.isTTY) printApart(withoutSecrets(env), { streams: [process.stdout, process.stderr].filter((s) => s.isTTY) });
 
 // ---- 3. a loaded model --------------------------------------------------------------
 if (lmStarting) {
