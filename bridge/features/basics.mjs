@@ -10,6 +10,7 @@ import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short,
 import { timerRequest, timerText, clockAnswer } from './timers.mjs';
 import { apart, thing } from '../talk/things.mjs';
 import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
+import { toolOff, offSaid } from './off.mjs';
 export { lengthOfTime, NUMBER, number, zhNumber };
 
 export const MOST_ITEMS = 20;              // lines in a list
@@ -242,6 +243,8 @@ export default {
     { group: 'learn', en: 'Quiz me on the planets', zh: '考考我太阳系', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
   ],
   async run(asked, ctx) {
+    const off = toolOff(ctx, asked);
+    if (off) return offSaid(ctx, off);
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
     if (asked.do === 'unnamed') return { reply: ctx.zh ? '请说出要加什么，例如“把牛奶加到清单里”。' : 'Name what to add, for example "add milk to the list".' };
     const at = asked.kind === 'timer' && clockAnswer(asked, ctx);           // "remind me at three": the hour is looked up on the phone's clock

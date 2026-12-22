@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { wishFor, offerFor, changeFor, answerKind, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
+import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { IDEAS } from '../builder/ideas.mjs';
 import { isChinese } from '../lib.mjs';
@@ -94,6 +95,9 @@ export default {
   secret: (asked, ctx) => Boolean(asked.id) && ctx.maker.marked(asked.id),
   async run(asked, ctx) {
     const { maker } = ctx, w = words(ctx), watch = (id) => ({ kind: 'builder', do: 'watch', id, lang: ctx.lang });
+    // an app that is switched off for the assistant is not changed or deleted by saying so; stopping what is being made goes on
+    const at = ['change', 'delete'].includes(asked.do) && maker.names().find((a) => a.id === asked.id);
+    if (at && appOff(ctx, at)) return offSaid(ctx, appOff(ctx, at));
     try {
       if (asked.do === 'stop') { maker.drop(asked.id); return { reply: asked.name ? w.kept(asked.name) : w.stopped }; }
       if (asked.do === 'idle') return { reply: w.nothing };

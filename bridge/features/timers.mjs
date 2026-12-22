@@ -21,6 +21,7 @@ import { isChinese } from '../lib.mjs';
 import { lengthOfTime, number, short, tidy, bare, bareZh } from './said.mjs';
 import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn } from './hours.mjs';
 import connect from './connect.mjs';
+import { toolOff, offSaid } from './off.mjs';
 
 const LONGEST_TIMER = 24 * 3600;           // seconds
 const LONGEST_NAME = 40;                   // characters
@@ -359,7 +360,7 @@ export const lostReminder = {
     const s = order(bare(text)), rest = (s.match(/^(?:(?:in the (?:morning|afternoon|evening)|later|(?:after|before|when|once|as soon as) .{2,40}?),? (?<!\b(?:would|could|did|said|to) )(?=remind me (?:to|about)\b))?remind me\b[\s,]*(.*)$/i) ?? s.match(new RegExp(`^${VERB}${A}reminder\\b(?! app)[\\s,]*(.*)$`, 'i')))?.[1];
     return rest === undefined || TELLS.test(rest) ? null : { kind: 'timer', do: 'when' };
   },
-  run: async (asked, ctx) => clockAnswer(asked, ctx),
+  run: async (asked, ctx) => { const off = toolOff(ctx, asked); return off ? offSaid(ctx, off) : clockAnswer(asked, ctx); },
 };
 
 // ---- as plain text --------------------------------------------------------------------

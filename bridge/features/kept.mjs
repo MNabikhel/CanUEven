@@ -13,6 +13,7 @@ import { isChinese, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { dayOf } from '../glasses/kept.js';
 import { photoRequest, pictureHeld } from './photo.mjs';
+import { ownOff, offSaid, OFF } from './off.mjs';
 
 export const FILE = 'remembered.json';
 export const LONGEST = 1500;               // characters in one thing kept
@@ -383,6 +384,11 @@ export default {
     passOn = '';
     if (!asked || !asked.do.startsWith('forget')) meant('');               // "forget that" is about the thing just before it
     if (!asked || sentOn) return null;
+    // Switched off for the assistant: nothing is read. Only what is surely meant for the notes is answered; any other question stays one.
+    if (ownOff(ctx, 'own:notes')) {
+      const surely = ['keep', 'keepLast', 'deleteAll', 'empty', 'all'].includes(asked.do) || asked.sure || (asked.do === 'forgetLast' ? Boolean(before) : asked.own && asked.plain) || /\bnotes?\b|笔记|筆記/i.test(text);
+      return surely ? { off: true } : null;
+    }
     let kept;
     // a file that cannot be read must not stand in the way of ordinary questions
     try { kept = readKept(ctx.folder); } catch (e) { if (['keep', 'keepLast', 'all', 'forget'].includes(asked.do) || asked.sure) return { ...asked, problem: e }; return null; }
@@ -413,7 +419,8 @@ export default {
   },
 
   async run(asked, ctx) {
-    const say = wordsFor(ctx);
+    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes');
+    if (off) return offSaid(ctx, off);
     if (asked.problem) throw asked.problem;
     if (asked.do === 'empty') return { reply: asked.on ? say.inOneGo : say.off };
     if (asked.do === 'deleteAll') return { reply: say.allStays };
@@ -441,7 +448,9 @@ export default {
   // From the page on the phone. It names a thing by its id and never sends words to keep: those
   // wait here, so what is written down is what was offered.
   phone: {
-    'POST kept-yes': (ctx, { body }) => {
+    'POST kept-yes': async (ctx, { body }) => {
+      const off = ownOff(ctx, 'own:notes');                                 // switched off between the question and the tap
+      if (off) return { ok: false, en: OFF.en(off.en), zh: await ctx.script(OFF.zh(off.zh)) };
       const id = String(body?.id ?? ''), kept = readKept(ctx.folder);
       const no = (why) => ({ ok: false, en: SAY.en[why], zh: SAY.zh[why] });
       if (kept.items.some((i) => i.id === id)) { meant(id); return { ok: true }; }   // the answer to the first tap was lost on the way
@@ -464,7 +473,9 @@ export default {
       if (was) change(ctx.folder, (kept) => { if (kept.items.some((i) => i.id === id)) kept.items = [...kept.items.filter((i) => i.id !== id), ...was.again]; });
       return { ok: true };
     },
-    'POST kept-forget': (ctx, { body }) => {
+    'POST kept-forget': async (ctx, { body }) => {
+      const off = ownOff(ctx, 'own:notes');
+      if (off) return { ok: false, en: OFF.en(off.en), zh: await ctx.script(OFF.zh(off.zh)) };
       const id = String(body?.id ?? '');
       if (readKept(ctx.folder).items.some((i) => i.id === id)) change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== id); });
       meant('');

@@ -114,12 +114,14 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   // ---- a sentence -------------------------------------------------------------------------
+  /** What is switched off for the assistant is not named to a model. */
+  const mayName = (s) => (s.names ? { ...s, names: { ...s.names, apps: s.names.apps.filter((a) => !s.off.includes(`app:${a.id}`)), services: s.names.services.filter((c) => !s.off.includes(`service:${c.id}`)) } } : s);
   async function modelPick(text, state, signal) {
     const near = state.ai === 'here';
     const passages = found(text, state, 3).map((f) => ({ id: f.id, ...words(f.id, state, 'en') }));
     const actions = Object.entries(ACTIONS).filter(([id]) => kindOf(id, state) !== 'press').map(([id, a]) => ({ id, kind: a.kind, about: a.about, values: a.values }));
     try {
-      const prompt = understand.pickPrompt({ text, state: near ? state : forCloud(state), actions, passages });
+      const prompt = understand.pickPrompt({ text, state: near ? mayName(state) : forCloud(state), actions, passages });
       return understand.pickFrom(await hands.write(prompt, { signal }), text);
     } catch (e) {
       if (signal?.aborted) throw e;
