@@ -32,7 +32,7 @@ export function readKept(folder, tries = 0) {
   catch (e) { if (e.code === 'ENOENT') return { on: false, encryptedOnly: false, items: [], strange: [] }; throw plain(`The file with what you kept cannot be opened: ${file}. Close other programs that use it, then try again.`); }
   let data = null;
   try { data = JSON.parse(text); } catch { /* said below, without the text */ }
-  if (!data || !Array.isArray(data.items)) throw plain(`The file with what you kept is damaged: ${file}. Nothing was changed in it. Move it somewhere else to start again with an empty one.`);
+  if (!data || !Array.isArray(data.items)) throw Object.assign(plain(`The file with what you kept is damaged: ${file}. Nothing was changed in it. Move it somewhere else to start again with an empty one.`), { damaged: true });
   // Someone may have written in the file by hand: what misses its number or its day gets one, and
   // what cannot be read at all is put back as it was at the next save (strange).
   const items = [], strange = [];
@@ -349,7 +349,7 @@ export default {
   claims(text, ctx) { const what = keptRequest(text)?.do; return what === 'all' ? this.ready(ctx) : what === 'forgetLast' && Boolean(fresh(last)); },
   /** For "what do you hold?": how much, never what. */
   held(ctx) {
-    let n; try { n = readKept(ctx.folder).items.length; } catch { return { en: 'On disk: what you asked it to keep. The file cannot be read: see My things.', zh: '磁盘上：你让它记住的东西。文件无法读取，请看“我的内容”。' }; }
+    let n; try { n = readKept(ctx.folder).items.length; } catch (e) { return e.damaged ? { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '磁盘上：你让它记住的东西。文件已损坏，请看“我的内容”。' } : { en: 'On disk: what you asked it to keep. The file cannot be read: see My things.', zh: '磁盘上：你让它记住的东西。文件无法读取，请看“我的内容”。' }; }
     return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在“我的内容”里删除。`, few: { en: `${n} ${n === 1 ? 'note' : 'notes'}`, zh: `${n} 条记事`, at: 'My things' } } : null;
   },
   /** Another feature took the question: "forget that" no longer means the thing shown before it. */

@@ -882,7 +882,7 @@ test('on the phone: a reminder comes also when the app that set it closed itself
   const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.close(); }, down(g) { g.remind(g.now() + 60000, 'Tea is cold'); } });`);
   for (const [touch, says] of [['tap', /Tea is ready/], ['down', /Tea is cold/]]) {
     const p = phone(runner, ctx); p.tools.tick(); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); await p.shows(/hi/); await sleep(30);
-    p.tools[touch](); if (touch === 'down') p.tools.close();
+    p.tools[touch](); if (touch === 'down') { await sleep(5); p.tools.close(); }           // the touch is on its way, its answer is not here yet
     await until(() => runner.reminders().length === 1); await p.shows(/HOME/); await until(() => runner.openNow().every((o) => o.session === 'none' || o.app !== id) || runner.openNow().length === 1); await sleep(50);
     p.wait(70000); p.tools.tick(); await p.shows(says); p.wait(1000); p.tools.tap(); runner.forgetReminders();
   }

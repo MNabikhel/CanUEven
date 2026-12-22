@@ -782,7 +782,7 @@ test('"forget everything" takes the reminders and first-screen lines of apps wit
     const { view } = await w.call('do/app-open', { id: 'focus-tree', lang: 'en' }); let now = view;
     await until(async () => { now = await w.call('do/app-touch', { s: view.id, what: 'tap', n: now.n, seen: 5000, lang: 'en' }); const h = await held(); return h.reminders.length && h.home; });
     const { reply } = await w.call('ask-text', { text: 'Forget everything' }); assert.doesNotMatch(reply, /reminders? from your apps/);
-    assert.deepEqual(await held(), { reminders: [], home: null });
+    assert.deepEqual(await held(), { reminders: [], home: null, status: 200 });
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
 test('forgetting stops a build under way: nothing is kept of it when the model answers later', async () => {

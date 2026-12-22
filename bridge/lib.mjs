@@ -76,7 +76,7 @@ export function newToken() {
 export function savedKey(file) {
   let key;
   try { key = readText(file).trim(); } catch (e) {
-    if (e.code === 'ENOENT') return '';
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return '';         // a file in the way: making the folder says so
     throw new Error(`The file with the key to CanUEven cannot be opened: ${file}. Close other programs that use it, then start CanUEven again.`);
   }
   return /^[\w-]{16,}$/.test(key) ? key : '';
