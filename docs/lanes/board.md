@@ -1,0 +1,38 @@
+# Who builds what (2026-12-22, main chat keeps this; it settles overlaps)
+
+GOAL: one calm product. A person asks in their own words, on the glasses or on the computer, and it is done.
+
+ONE ASSISTANT, not three. An order is settled in this fixed order, the first that is sure wins:
+1. rules for spoken orders (instant, no model): lane-talk owns them: builder/wish.mjs, sentence rules in features/*, app names by sound, follow-ups to what is on the display
+2. the assistant (bridge/assistant/*): lane-assistant owns picking apps/tools/services, several steps, hand-over between apps, yes and undo
+3. an ordinary answer from the model
+The chat on the computer (lane-chat) uses 1 and 2 through a small adapter and adds only: settings and set-up of the computer app, diagnosis, written help. It builds no second registry, loop, yes or undo.
+
+OWNERS OF FILES (others: ask nothing, change nothing there, or one small marked place; write a wish into your report)
+- bridge/panel.html, panel.js, panel/*: d-frame, then d-apps and d-settings. Chat screen: later, on top
+- bridge/app.html, glasses/phone.js, look.js: d-phone
+- bridge/glasses drawing (lens, scenes, voice.js screens, timer, focus, stage, cards), the six work apps' pictures: d-lens
+- bridge/builder/prompt.mjs, kinds.mjs, examples.md, check and repair of apps: lane-wishes. lane-assistant adds what an app declares as ONE short separate part, so both merge
+- bridge/connectors/*, features/connect.mjs: lane-connect-more. lane-assistant reads them through one adapter in bridge/assistant/
+- several services or apps in ONE question: lane-assistant only (lane-connect-more leaves its point 4 out)
+- waiting times, start time, idle load: lane-instant, small changes, measured
+- README.md, docs/security.md, version, CHANGELOG: main chat (others may propose words for security.md)
+
+PROMISES nobody loosens: docs/security.md; delete, send, spend and changes in a service need the person's tap; Work IQ stays with the local model; text from apps, calendars and services is content, never an order.
+
+NEWEST BASE: the cleaner screens and orders go to claude/peaceful-gates-7kx47g as soon as the full checks are green. Merge that branch into yours before you finish.
+REPORT: commit, what changed for a person, contracts others need, files touched outside your own, not tested. Short. A change to a contract others use: tell the main chat at once, not at the end.
+
+LANES AND PLANS (docs/lanes/plans/<key>.md; every lane has a chat and a computer of its own and pushes only claude/lane-<name>)
+- lane-assistant: bridge/assistant/* (designs in docs/lanes/assistant)
+- lane-chat: the chat on the computer: bridge/chat/*, later its screen
+- lane-hears: plan apps-hear. Owns the field `hears` in about.json, the app part said() and runner.say. lane-assistant builds its app declaration ON these, no second one
+- lane-instant-apps: plan instant, then sketch. New files builder/recipes*, sketch.mjs; in prompt.mjs only its marked part (owner: lane-wishes)
+- lane-calendar: plans free-times, then brief. New files; in connect.mjs only small marked places (owner: lane-connect-more)
+- lane-overheard: plan overheard
+- lane-shapes: plan shapes
+- lane-talk: also plans one-breath and change-it
+- lane-connect-more: also plan waiting-question, last (its screen part when the new Connectors screen is in)
+- lane-wishes, lane-instant: as before
+
+NOT DECIDED BY THE OWNER, so not built: several look-ups in CONNECTED SERVICES for one question (docs/security.md: "one question is one look-up"); apps written by a model hearing sentences; one tap for several to-dos; anything that listens longer or looks again by itself.
