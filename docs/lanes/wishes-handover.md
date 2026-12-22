@@ -61,8 +61,8 @@ Copy it to a scratch folder and work there; delete it from the repository when t
 ## Not run, not tried
 
 - The whole suite has not been run to its end since the changes. It was stopped part way: 201 checks had
-  passed and none had failed. Whole files that passed: `lmstudio` (30) and `cloud` (17 in all, the new one
-  on its own first). `builder` passed (72) before the instructions and the fourth example; after them only
+  passed and none had failed. Whole files that passed: `lmstudio` (30) and `cloud` (16, the new
+  one among them). `builder` passed (72) before the instructions and the fourth example; after them only
   the checks on examples and instructions were run by themselves.
 - No real cloud or local model, no simulator, no glasses. A small helper is only a stand-in for a small
   local model. Helpers may also have seen CLAUDE.md, which a model does not get.
