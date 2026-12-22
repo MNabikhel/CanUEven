@@ -133,6 +133,17 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     return { state: 'sign-in', flow, url: s.url, host: s.host };
   }
 
+  const planOf = (c, tool, sent, by) => {
+    const lines = Object.freeze(linesOf(sent)), title = viewOf(c, tool).title;
+    return Object.freeze({ connector: c.name, title, tool: tool.name, by: by?.name ? oneLine(by.name, 60) : '', removes: removes(tool), lines, text: [`${c.name}: ${title}`, ...lines].join('\n') });
+  };
+  async function usable(id, name, signal) {
+    const c = connected(id), tool = (await rawTools(c, { signal })).find((t) => t.name === name);
+    if (!tool) throw plain(`"${c.name}" has nothing called "${oneLine(name, 60)}".`, 'no-tool', 404);
+    if (!isOn(c, tool)) throw plain(`"${viewOf(c, tool).title}" is switched off for ${c.name}, under Connectors on the computer.`, 'off', 403);
+    return { c, tool };
+  }
+
   const api = {
     /** What is connected: [{ id, name, kind, made, state }]; state: 'ready', or 'sign-in' when the owner has to sign in again. */
     list: () => store.read().list.map(({ id, name, kind, made, needs }) => ({ id, name, kind, made, state: needs ? 'sign-in' : 'ready' })),
@@ -145,17 +156,13 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
 
     /** Use a tool: { text, data }. See api.md. */
     async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false } = {}) {
-      const c = connected(id);
       api.mayShow({ encrypted });
-      const tool = (await rawTools(c, { signal })).find((t) => t.name === name);
-      if (!tool) throw plain(`"${c.name}" has nothing called "${oneLine(name, 60)}".`, 'no-tool', 404);
-      if (!isOn(c, tool)) throw plain(`"${viewOf(c, tool).title}" is switched off for ${c.name}, under Connectors on the computer.`, 'off', 403);
+      const { c, tool } = await usable(id, name, signal);
       const sent = checkArgs(tool, args), who = by?.app ? `app ${by.app}` : 'questions', reads = readsNow(c, tool);
       count(who);
       if (!reads) {
         if (typeof confirm !== 'function') throw plain('This changes something, so it needs a yes on the glasses first.', 'needs-yes', 403);
-        const lines = linesOf(sent);
-        const plan = Object.freeze({ connector: c.name, title: viewOf(c, tool).title, tool: name, by: by?.name ? oneLine(by.name, 60) : '', removes: removes(tool), lines: Object.freeze(lines), text: [`${c.name}: ${viewOf(c, tool).title}`, ...lines].join('\n') });
+        const plan = planOf(c, tool, sent, by);
         if (await confirm(plan) !== true) throw plain('Not done: there was no yes.', 'said-no', 403);
         const still = store.find(c.id);                                    // it may have been disconnected, or switched off, meanwhile
         if (!still || still.made !== c.made || !isOn(still, tool)) throw plain('Not done: this was disconnected or switched off meanwhile.', 'not-connected', 409);
@@ -173,6 +180,9 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       if (r?.failed) throw plain(`${c.name} could not do that. It said: ${oneLine(text, 300) || 'nothing'}`, 'failed', 502);
       return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data) };
     },
+
+    /** What a tool that changes something would do, without doing it: the same plan confirm() is given. */
+    async plan(id, name, args = {}, { by = null, signal = null } = {}) { const { c, tool } = await usable(id, name, signal); return planOf(c, tool, checkArgs(tool, args), by); },
 
     /** Throws when the owner wants what is connected shown only over an encrypted connection, and this one is not. */
     mayShow({ encrypted = false } = {}) {
