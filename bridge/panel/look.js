@@ -32,9 +32,23 @@ const make = (tag, cls = '', text = '') => Object.assign(document.createElement(
  *  unless something other than one of the examples is written there. */
 export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, go = () => {} }) {
   keepKeyboard();
+  // The display is not read out by itself while a tool is on it (a timer would be, every second). What a tap or
+  // typed words change there is said once: right away, or when it comes from the computer a moment later.
+  let owed = null, ticking = false, spoke = false;             // owed: { was: what stood there, until }
+  const heard = (act) => {
+    const was = $('lens').textContent;
+    owed = null; spoke = false;
+    const result = act();
+    const is = $('lens').textContent;
+    // not changed yet: an app's next screen comes from the computer, whatever was said of the old one
+    if (is === was) owed = { was, until: Date.now() + 60000 }; else if (!spoke) say(is);
+    return result;
+  };
   /** An app that draws is painted; its words stay in the box for a screen reader. */
-  const draw = (text, now, picture) => {
+  const draw = (text, now, picture, drawn, voice) => {
     write(text);
+    // the change that was waited for after something typed or a tap; not a sign that the model listens or thinks
+    if (owed && !ticking && !voice && text !== owed.was && Date.now() < owed.until) { owed = null; say(text); }
     if (picture && paintOn($('lens-picture'), picture)) { $('lens-picture').hidden = false; $('lens').parentElement.classList.add('drawn'); }
   };
   for (const id of ['lens', 'say']) {
@@ -76,7 +90,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     $('said-first').replaceChildren(...begin.map((s) => press(s, s.words[lang].say[0])));
     $('sayings-list').replaceChildren(...GROUPS.flatMap(({ id, words }) => {
       const here = some.filter((s) => s.group === id).flatMap(said), off = later.filter((s) => s.group === id).map((s) => { const p = make('p'); p.append(toSetUp(s)); return p; });
-      return here.length + off.length ? [make('h3', '', words[lang][0]), ...here, ...off] : [];
+      return here.length + off.length ? [make('h2', '', words[lang][0]), ...here, ...off] : [];
     }));
   }
 
@@ -117,7 +131,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     if (row.hidden && had) $('q').focus();                      // the button just pressed is gone
   };
   const tools = makeTools({
-    draw, say, free: () => !busy(),
+    draw, say: (text) => { spoke = true; say(text); }, free: () => !busy(),
     current: () => (atHome() ? '' : $('lens').textContent),     // the empty box is drawn afresh, not put back: its time has moved on
     home(under) { if (under) draw(under); else drawHome(); say($('lens').textContent); },
     get: (name) => call(`do/${name}`),
@@ -125,17 +139,18 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     post: (name, body) => (name === 'stage-got' ? Promise.resolve({}) : post(`do/${name}`, body)),
     ask: tryIt, hear: async () => false, deaf() {}, voice: () => false,             // there is no microphone on this screen
   });
-  for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { tools[what](); buttons(); };
+  const touch = (what) => { if (what === 'tap') heard(() => tools.tap()); else { owed = null; tools[what](); } buttons(); };
+  for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => touch(what);
   // the same touches by the keyboard, while the display has it; Escape is the screen's own (it leaves an app)
   $('lens').onkeydown = (e) => {
     const what = { Enter: 'tap', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
     if (!what || !tools.open) return;
-    e.preventDefault(); tools[what](); buttons();
+    e.preventDefault(); touch(what);
   };
   setInterval(() => {
     const was = tools.open;
     if (!was && atHome() && home !== nothing()) drawHome();
-    tools.tick(); buttons();
+    ticking = true; tools.tick(); ticking = false; buttons();
     if (tools.open !== was && $('try').hidden && !playing) $('try-news').hidden = false;   // it rang while another screen was open
     if (!$('try').hidden) $('try-news').hidden = true;
   }, 1000);
@@ -158,22 +173,24 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     play(app, lang, left, words = () => {}) {
       playing = null;
       $('lens').setAttribute('aria-live', 'off');
+      owed = null;
       tools.take({ kind: 'app', do: 'run', app, lang });
+      owed = { was: $('lens').textContent, until: Date.now() + 60000 };      // its first screen comes from the computer
       playing = { left, words, asks: false, shown: Boolean(tools.open) };
       buttons();
     },
     /** That screen is left: the app is closed, and the display is Try it's again. */
     stop() {
-      playing = null;
+      playing = null; owed = null;
       tools.take({ kind: 'app', do: 'end' });
       $('q').value = '';
       buttons();
     },
     /** What was typed, for an app or a tool that waits for words: true when it was taken, null when it is a question. */
-    typed(text) { const took = tools.typed(text); buttons(); return took; },
+    typed(text) { const took = heard(() => tools.typed(text)); if (!took) owed = null; buttons(); return took; },
     /** What the computer wants to know with a question: what is on the display, and how the time is written here. */
     get asking() { return { about: tools.about, hour12: twelve() }; },
     /** A question takes the black box; a running timer runs on. */
-    away() { tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
+    away() { owed = null; tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
   };
 }

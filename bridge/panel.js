@@ -215,7 +215,7 @@ function drawHomeApps() {
     if (homeApps !== lang) return;                              // another language was chosen meanwhile
     $('home-apps').replaceChildren(...some.map(({ name, open, person, canvas, paint }) => {
       const li = el('li', 'card'), b = el('button'), title = el('span', 'title');
-      b.type = 'button'; b.setAttribute('aria-label', inScreen('Try {n} on this computer', { n: name })); b.translate = false;
+      b.type = 'button'; b.setAttribute('aria-label', `${inScreen('Try {n} on this computer', { n: name })}${person ? `${lang === 'en' ? ', ' : '，'}${inScreen('Example')}` : ''}`); b.translate = false;
       title.append(el('b', '', name), ...(person ? [el('small', 'small soft', inScreen('Example'))] : []));
       b.append(canvas, title); b.onclick = () => tryThis(open);
       li.append(b); setTimeout(paint);
@@ -324,8 +324,7 @@ $('use-cloud').onclick = async () => {
   go('settings', true);
   await loadSettings();
   if (!SERVICES[chosen()]) { form.elements.provider.value = 'anthropic'; drawProviderPart(); drawLm(); changed(); }
-  form.elements.provider[2].closest('.box').scrollIntoView({ block: 'start' });
-  document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
+  document.querySelector('[name=provider]:checked').focus();
 };
 
 async function refreshHealth() {
@@ -727,6 +726,7 @@ async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
   let going = false;
+  if (document.activeElement === $('app-build') || document.activeElement === $('app-build-glasses')) $('app-want').focus();      // the button is switched off, and then goes
   $('app-build').disabled = true;
   try {
     if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
@@ -754,7 +754,11 @@ $('player-close').onclick = closeApp;
 // player, and it runs the same code as the glasses.
 function playOnScreen(app, lang, left) {
   $('app-display').prepend($('glasses'));
-  lookFile().then((l) => l.play(app, lang, left, (words) => { $('app-display').classList.toggle('words', words); if (words) $('q').focus(); })).catch(() => {});
+  lookFile().then((l) => l.play(app, lang, left, (words) => {
+    const inField = $('q').parentElement.contains(document.activeElement);      // the field goes, and the keyboard with it
+    $('app-display').classList.toggle('words', words);
+    if (words) $('q').focus(); else if (inField) $('t-tap').focus();
+  })).catch(() => {});
 }
 function stopPlaying() {
   $('try-stage').prepend($('glasses'));
@@ -1089,6 +1093,8 @@ function drawHearing() {
   const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
       : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
+  const figures = (s) => s?.replace(/[\d.,]+/g, '0'), was = wrote.get(note);      // a download moves on: its percentage is not read out each time
+  if (was !== undefined && was !== text) note.setAttribute('aria-live', figures(was) === figures(text) ? 'off' : 'polite');
   news(note, text);                                                       // a screen reader says it only when it changes
   note.hidden = !text;
 }
@@ -1145,7 +1151,14 @@ async function showOtherSave(sent) {
 
 form.addEventListener('input', changed);
 form.addEventListener('change', changed);                      // after the listeners below have drawn what a choice brings with it
-$('undo').addEventListener('click', () => { dirty = false; note('saved', ''); drawSettings(); loadSettings(); });
+let lastField = null;                                          // where the keyboard was before it went to Save or Undo
+form.addEventListener('focusin', (e) => { if (!$('save-bar').contains(e.target)) lastField = e.target; });
+$('undo').addEventListener('click', () => {
+  const near = lastField;
+  dirty = false; note('saved', ''); drawSettings(); loadSettings();
+  // Undo has just gone: back to what was changed, rather than to the top of the screen
+  (near?.type === 'radio' ? form.querySelector(`[name="${near.name}"]:checked`) : near)?.focus();
+});
 $('settings-build-go').addEventListener('click', () => { go('apps', true); ownApps?.refresh().then(() => ownApps.choose()); });
 $('key-check').addEventListener('click', checkKey);
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
@@ -1184,6 +1197,10 @@ form.addEventListener('submit', async (e) => {
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;
+  // a button that is switched off, and then hidden, takes the keyboard with it: the title has it meanwhile
+  const had = $('save-bar').contains(document.activeElement), title = $('settings').querySelector('h1');
+  if (had) title.focus({ preventScroll: true });
+  const again = () => { $('save').disabled = $('undo').disabled = false; if (had && dirty && document.activeElement === title) $('save').focus(); };
   $('save').disabled = $('undo').disabled = true;           // Undo could not call this save back
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
@@ -1207,11 +1224,11 @@ form.addEventListener('submit', async (e) => {
     waysKey = '';
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
   } catch (err) {
-    if (err.status === 409) { $('save').disabled = $('undo').disabled = false; await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
+    if (err.status === 409) { again(); await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
     note('saved', err.message, 'bad');
   }
-  $('save').disabled = $('undo').disabled = false;
   drawUnsaved();
+  again();
 });
 
 // ---- Settings: updates ----------------------------------------------------------------
