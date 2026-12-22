@@ -16,6 +16,8 @@ const ARTICLE = /\b(for|a|an|the|my|our|of|with|and|or)(?:\s*(?:,|\.{2,}|…|—
 const TWICE = /\b((?:can|could|would|will) you|i (?:want|need|would)|set an?|add an?|open (?:the|my)|put (?:the|an?)|for (?:the|an?)|what(?:'s| is)|how (?:many|much|long|do)|a|an|the|my|to|for|of|on|in|at|and|is|i|i'm|it's|we|set|open|add|put|start|make|show|give|me|what|how|from|some|please|ok|okay)(?:(?:\s*[,…—-]+\s*|\s+)\1\b)+(?!-)/gi;
 // between two commas: only filling
 const ASIDE = /,\s*(?:like|you know|i mean|you see|let me (?:see|think)|how to say|how do you say|how (?:do you|it's|is it|it is) called|what(?:'s| is) it called|what do you call it|what's the word|sort of|kind of|i dunno|i don't know|if possible|please|kindly),\s*/gi;
+// remembering aloud in the middle of a list: "bread and, what was the other thing, tomatoes"
+export const LOST = /\b(and),?\s+(?:what (?:was|is) (?:the other (?:thing|one)|it again)|what else)\s*,\s*/gi;
 const PLEASE = /\b(set|open|start|stop|add|put|show|give me|tell me|make|check|close|cancel|pause),? please\b,?(?! please)/gi;
 // said before the wish, any number of them
 const PAUSE = '(?=\\s*[,.!;:—…])';
@@ -78,7 +80,7 @@ export function loosen(said) {
     if (first || t.length < 4 * NEAR) {
       t = t.replace(GOES_ON, '$1 ').replace(HUM, '');                     // these alone are nothing: then nothing is left
       if (zh) t = without(ZH_HUM);
-      keep(t.replace(ASIDE, ', ').replace(PLEASE, '$1').replace(TWICE, '$1').replace(ARTICLE, '$1 '));
+      keep(t.replace(LOST, '$1 ').replace(ASIDE, ', ').replace(PLEASE, '$1').replace(TWICE, '$1').replace(ARTICLE, '$1 '));
       if (zh) keep(without(ZH_TWICE));
     }
     const lead = zh ? simplified(t.slice(0, NEAR)).match(ZH_LEAD)?.[0].length ?? 0 : 0;

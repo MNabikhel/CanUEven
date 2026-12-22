@@ -1,6 +1,6 @@
 // Lists, the way people ask for them: "uh, new list: tape, sandpaper", "can you write me up a list of what we need for
 // the beach", "where's my list gone?". What is said about the list on the display is read in on-list.mjs.
-import { loosen } from './words.mjs';
+import { LOST, loosen } from './words.mjs';
 import { plain, thing } from './things.mjs';
 import { ASKS, FIX, SMALL_TALK, TYPE, ZH, ZH_ASKS, ZH_LIST, changes, clean, things } from './on-list.mjs';
 import { findLine } from '../glasses/list.js';
@@ -96,7 +96,7 @@ function wish(raw, zh, back) {
 
 export function means(said, now) {
   const whole = String(said.raw).normalize('NFC').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(), zh = ZH.test(whole);
-  const spoken = whole.replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').trim();
+  const spoken = whole.replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
   const s = plain(spoken), loose = plain(said.s), about = now.about?.kind === 'list' ? now.about : null, lines = (Array.isArray(about?.items) ? about.items : []).filter((i) => typeof i?.text === 'string').slice(0, 60);
   const last = now.about?.last?.kind === 'list' ? now.about.last : null, has = Boolean(about) || now.has.includes('list');
   /** As it was said: with its capitals and in its own characters. */

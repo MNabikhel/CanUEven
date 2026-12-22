@@ -35,7 +35,7 @@ export function timerRequest(text) {
   return two ? null : asked;
 }
 // what no name of a timer holds, though "fish and chips" and "wash and dry" do
-const TWO_ORDERS = /(?:^|\s)(?:and|then|plus)(?:\s+(?:also|then))?\s+(?:(?:set|start|run|give|make|create|add|put|open)\b|(?:a|an)$)|然后|接着|[并並](?:且)?[定设設开開]|再[定设設开開来來]/i;
+const TWO_ORDERS = /(?:^|\s)(?:and|then|plus)(?:\s+(?:also|then))?\s+(?:(?:set|start|run|give|make|create|add|put|open)\b|(?:a|an)$)|[.!?]\s+(?:and|also|then)\b|^please\b|然后|接着|[并並](?:且)?[定设設开開]|再[定设設开開来來]/i;
 
 /** The sentence with every length of time as "~", and the lengths. */
 function masked(s) {

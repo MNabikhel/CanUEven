@@ -32,8 +32,10 @@ const LENGTH = new RegExp(`^(?:for |about )?${TIME}|^[一二两三四五六七�
 const ASKS = /^(?:(?:what|why|how|who|whose|where|when|which)\b(?!\s+to\b)|(?:what|how|who|where|why)'s\b|(?:is|are|am|was|were|do|does|did|can|could|should|will|would|has|have)\b|explain\b|tell me (?:what|why|how|who|where|when|about|if|whether)\b)/i;
 // Chinese asks in the middle, so what begins like an order is one: 提醒我问他为什么
 const ZH_ORDERS = /^(?:帮我|请|给我)?(?:设|定|开|打开|启动|关|停|取消|暂停|继续|加|添|把|放|提醒|叫我|列|写|做|记|看|查|显示|翻译|倒?计时)/u;
-const ZH_ASKS = /为什么|为何|什么|怎么|怎样|哪|[谁]|多少|几[点个天岁]|是不是|能不能|有没有|请问|[吗呢][?？]?$|[?？]$/u;
-const asksModel = (part) => { const s = simplified(loosen(part).text).toLowerCase(); return ASKS.test(s) || (/[\u3400-\u9fff]/u.test(s) && ZH_ASKS.test(s) && !ZH_ORDERS.test(s)); };
+const ZH_ASKS = /为什么|为何|什么|怎么|怎样|哪|[谁]|多少|几[点个天岁]|是不是|能不能|有没有|要不要|会不会|多[久大高远长]|请问|[吗呢][?？]?$|[?？]$/u;
+// "bread and, what was the other thing, tomatoes" is remembering aloud
+const ASIDE = /^what (?:(?:was|is) (?:the other (?:thing|one)|it again)|else)\b/;
+const asksModel = (part) => { const s = simplified(loosen(part).text).toLowerCase(); if (ASIDE.test(s)) return false; return ASKS.test(s) || (/[\u3400-\u9fff]/u.test(s) && ZH_ASKS.test(s) && !ZH_ORDERS.test(s)); };
 // "help", "forget everything", a coin, an app that is not there: no half of a sentence like this
 const fits = (it) => Boolean(it) && !it.leave && it.feature?.name !== 'touch' && !it.asked?.chance && !['none', 'unnamed', 'several', 'delete'].includes(it.asked?.do);
 
@@ -75,7 +77,7 @@ export async function orderAndQuestion(text, order) {
       if (!question || !wish || !asksModel(question) || asksModel(wish)) continue;
       // nothing in the question's half may be an order itself: it would be lost
       let free = true;
-      for (const p of [asked, ...(asked.has.length > 1 ? asked.has : [])]) free &&= !(await order(part(p.from, p.to) || question));
+      for (const p of [asked, ...(asked.has.length > 1 ? asked.has : [])]) { const taken = await order(part(p.from, p.to) || question); free &&= !taken || taken.feature?.name === 'sure'; }       // "how many cups in a quart" is a question, whoever knows it
       const it = free && await order(wish);
       if (fits(it)) return { order: { ...it, said: wish }, question };
     }
