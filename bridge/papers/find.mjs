@@ -130,11 +130,11 @@ const KINDS = {
 const ZH_EMPTY = /(?:是|有|要|需要|可以|能|能不能|可不可以|会|會)?(?:多久|多长时间|多長時間|多少钱|多少錢|多少天|多少|几个月|幾個月|几天|幾天|几点|幾點|什么时候|什麼時候|什么|什麼|怎么样|怎麼樣|怎么|怎麼|怎样|怎樣|哪里|哪裡|哪天|哪个|哪個|谁|誰|为什么|為什麼|如何|是否|有没有|有沒有|吗|嗎|呢|吧)|[的了是在和与與就把被]|需要|可以|关于|關於|我们|我們|他们|我|你|您|请|請|告诉|告訴|规定|規定|提到|写|寫|说|說/gu;
 
 const alikeOf = (w) => ALIKE.filter((g) => g.split(' ').some((x) => stem(x) === w)).flatMap((g) => g.split(' ').map(stem));
-/** What a question looks for: { terms: [{ word, weight, also }], kinds }. simple: turns Chinese into Simplified. */
-export function lookFor(question, simple = (t) => t) {
+/** What a question looks for: { terms: [{ word, weight, also }], kinds }. simple: turns Chinese into Simplified. more: further words for the same thing. */
+export function lookFor(question, simple = (t) => t, more = () => []) {
   const asked = simple(question), kinds = Object.keys(KINDS).filter((k) => KINDS[k][0].test(asked)), terms = new Map();
   if (kinds.includes('length')) { const i = kinds.indexOf('money'); if (i >= 0 && !/\bhow much\b/i.test(asked)) kinds.splice(i, 1); }
-  const add = (word, weight, also = []) => { if (word && !terms.has(word)) terms.set(word, { word, weight, also: also.filter((w) => w !== word) }); };
+  const add = (word, weight, also = []) => { if (word && !terms.has(word)) terms.set(word, { word, weight, also: [...also, ...more(word)].filter((w) => w !== word) }); };
   for (const m of plain(asked).matchAll(/\d+(?:[.,:]\d+)*|\p{Script=Latin}[\p{Script=Latin}\p{M}]*(?:'\p{L}+)?|[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Devanagari}\p{M}]+/gu)) {
     const w = m[0].replace(/'\p{L}+$/u, '');
     if (STOP.has(w)) continue;
@@ -174,9 +174,10 @@ const ENOUGH = 0.52;                       // the share of the question that has
 const MOST = 3;                            // places shown
 
 /** The best places for a question: [{ id, name, page, at, key, text, score }], the best first; [] when it is not there.
- *  other: words the model suggests for the same thing; what is found with them is marked loose. */
-export function find(papers, question, { simple, other = [] } = {}) {
-  const { terms, kinds } = lookFor(question, simple);
+ *  other: words the model suggests for the same thing; what is found with them is marked loose.
+ *  why, enough, most, more: for overheard.mjs, which looks wider, sees which words of the question each place was found by, and then asks for more. */
+export function find(papers, question, { simple, other = [], why = false, enough = ENOUGH, most = MOST, more } = {}) {
+  const { terms, kinds } = lookFor(question, simple, more);
   if (!terms.length || !papers.length) return [];
   const total = papers.reduce((n, p) => n + p.all.length, 0) || 1;
   const spread = (w) => papers.reduce((n, p) => n + (p.where.get(w)?.length ?? 0), 0);
@@ -228,7 +229,7 @@ export function find(papers, question, { simple, other = [] } = {}) {
         has += Math.max(mine, (head?.[i] ?? 0) * 0.8, inName[i] * 0.6, ...beside.map(([h, worth]) => (h?.[i] ?? 0) * worth)) * w.weight;
       });
       const share = has / sum, inside = itself / sum;
-      if (share < (extra.length ? ENOUGH * 0.8 : fits.length ? ENOUGH - 0.06 : ENOUGH) || (inside < 0.12 && !(head && share >= 0.6))) continue;
+      if (share < (extra.length ? enough * 0.8 : fits.length ? enough - 0.06 : enough) || (inside < 0.12 && !(head && share >= 0.6))) continue;
       // the words stand only in the heading: which of the sentences under it matters is not known, so the section is the answer
       let more = 0;                                                       // of the words the model suggested, a sentence with several is the better place
       for (const [w, rare] of helps) if (s.words.includes(` ${w} `)) more += rare * 0.2;
@@ -239,18 +240,18 @@ export function find(papers, question, { simple, other = [] } = {}) {
       const whole = s.heading || (!itself && !fits.length && head);
       if (whole && asks && !kinds.some((k) => KINDS[k][1].test(keyOf(p, s.heading ? n : s.head)))) continue;       // a title does not say how long
       if (asks && !fits.length) more -= 0.25;
-      found.push({ p, n: whole && !s.heading ? s.head : n, score: share + inside * 0.35 + (fits.length ? 0.35 : 0) + Math.min(pairs, 2) * 0.12 + more - (s.heading ? 0.6 : 0) - (s.text.length < 12 ? 0.2 : 0) - Math.max(0, s.text.length - 500) / 5000 });
+      found.push({ p, n: whole && !s.heading ? s.head : n, ...(why ? { why: { share, inside, fits, words: wanted.map((w, i) => ({ word: w.word, df: w.df, weight: terms[i].weight, counts: w.weight, own: own?.[i] ?? 0, head: head?.[i] ?? 0, name: inName[i], beside: Math.max(0, ...beside.map(([h]) => h?.[i] ?? 0)) })) } } : {}), score: share + inside * 0.35 + (fits.length ? 0.35 : 0) + Math.min(pairs, 2) * 0.12 + more - (s.heading ? 0.6 : 0) - (s.text.length < 12 ? 0.2 : 0) - Math.max(0, s.text.length - 500) / 5000 });
     }
   }
   found.sort((a, b) => b.score - a.score || a.n - b.n);
   const out = [], held = [];                                              // held: what the places so far have shown, copies of it too
   for (const f of found) {
-    if (out.length >= MOST || f.score < found[0].score * 0.68) break;
+    if (out.length >= most || f.score < found[0].score * (enough < ENOUGH ? 0.3 : 0.68)) break;
     const place = around(f.p, f.n), key = dated(f.p, f.n, kinds);
     if (held.some((o) => o.id === f.p.id && f.n >= o.from && f.n <= o.to)) continue;                 // the place shown already holds it
     held.push({ id: f.p.id, from: place.from, to: place.to });
     if (out.some((o) => o.key === key)) continue;                                                     // the same sentence in another copy of the paper
-    out.push({ id: f.p.id, name: f.p.name, page: f.p.all[f.n].page, at: f.n, key, score: f.score, ...place });
+    out.push({ id: f.p.id, name: f.p.name, page: f.p.all[f.n].page, at: f.n, key, score: f.score, ...place, ...(why ? { why: f.why } : {}) });
   }
   return out;
 }

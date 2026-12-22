@@ -7,6 +7,7 @@
 // of it goes to a model or a speech service on the internet, whatever the settings say: the
 // wearer agreed to send their own questions there, not what others say.
 import { isChinese, isLocalUrl, cleanTranscript } from '../lib.mjs';
+import { bestPlaces } from './papers.mjs';
 
 const MOST_SOUND = 32000 * 30;             // the speech model takes 30 seconds at most
 const MOST_TEXT = 6000;                    // characters of what was said that the model gets: the newest
@@ -241,6 +242,16 @@ async function model(ctx, rules, text, enough) {
   return ctx.write({ system: zh ? rules.zh : rules.en, want: `${zh ? '说的话：' : 'What was said:'}\n${text}`, enough, most: 300 }).catch(() => '');
 }
 
+const PLACES_MS = 300;                      // the question is shown at once: the papers may not hold it up for longer
+/** The sentence out of the owner's papers for a question that was heard: { places }. Whatever goes wrong, the question stands alone.
+ *  With Work IQ on, a question asked over plain Wi-Fi gets no answer (server.mjs), so no paper goes out there either. */
+const placesFor = (ctx, words) => Promise.resolve().then(() => (words && !(ctx.cfg.workIq && !ctx.encrypted) ? bestPlaces(ctx, words) : [])).then((places) => ({ places }), () => ({ places: [] }));
+/** The same, or { places: [], late: true } when opening the papers takes longer: the page then asks once more, with captions-places. */
+async function soon(found) {
+  let timer;
+  return Promise.race([found, new Promise((r) => { timer = setTimeout(r, PLACES_MS, { places: [], late: true }); })]).finally(() => clearTimeout(timer));
+}
+
 const REPLY = {
   captions: { en: 'Captions open on the glasses.', zh: '字幕会在眼镜上打开。' },
   listen: { en: 'Listening along opens on the glasses.', zh: '旁听会在眼镜上打开。' },
@@ -277,11 +288,15 @@ export default {
      *  ([] when it has nothing to use). here: is there such a model? */
     async 'POST captions-missed'(ctx, { body }) {
       const text = textOf(body), here = modelIsHere(ctx.cfg), words = lastAsked(newest(text));
-      if (!text) return { lines: [], words, here };
+      if (!text) return { lines: [], words, here, places: [] };
+      const found = placesFor(ctx, words);                                  // while the model writes there is time for it
       const reply = await model(ctx, MISSED, text, (sofar) => sofar.split('\n').slice(0, -1).filter((l) => l.trim()).length >= 4);
-      return { lines: readMissed(reply, text), words, here, mark: ctx.mark };
+      return { lines: readMissed(reply, text), words, here, mark: ctx.mark, ...await soon(found) };
     },
-    /** What was said -> { words, after }: the last request as it was said, and what followed it. '' when there is no plain one. */
-    'POST captions-asked': (ctx, { body }) => findAsked(textOf(body)),
+    /** What was said -> { words, after, places }: the last request as it was said, what followed it ('' when there is no
+     *  plain one), and the sentence of the owner's papers that answers it, if one surely does. No model is asked. */
+    async 'POST captions-asked'(ctx, { body }) { const asked = findAsked(textOf(body)); return { ...asked, ...await soon(placesFor(ctx, asked.words)) }; },
+    /** The same places for a question the page has already, when the papers took too long to open. */
+    'POST captions-places': (ctx, { body }) => placesFor(ctx, String(body?.words ?? '').slice(0, 600).trim()),
   },
 };
