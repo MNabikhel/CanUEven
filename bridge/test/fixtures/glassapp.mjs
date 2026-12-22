@@ -10,8 +10,8 @@ export const INCLUDED = new URL('../../glassapps/included/', import.meta.url);
 export const aboutOf = (id) => JSON.parse(fs.readFileSync(new URL(`${id}/about.json`, INCLUDED), 'utf8'));
 export const codeOf = (id) => fs.readFileSync(new URL(`${id}/app.js`, INCLUDED), 'utf8');
 
-/** Does it for each, a few at a time. With 30 real boxes at once Node.js 24 can stand still for good; CanUEven itself never has more than a handful. */
-export async function aFewAtATime(list, does, most = 8) {
+/** Does it for each, a few at a time. With 30 real boxes at once Node.js 24 can stand still for good, and a check with 12 may have done so on a Mac; CanUEven itself never has more than a handful. */
+export async function aFewAtATime(list, does, most = 4) {
   const left = [...list.entries()];
   await Promise.all(Array.from({ length: most }, async () => { while (left.length) { const [i, x] = left.shift(); await does(x, i); } }));
 }
