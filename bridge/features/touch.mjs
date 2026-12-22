@@ -14,7 +14,7 @@ const EN = [
   ['guide', /^(?:(?:show|start|repeat|open)(?: me)? )?(?:the )?(?:first steps?|tour|tutorial|introduction)(?: again)?$/i],
   ['hold', new RegExp(`^(?:what (?:do|did|have) you (?:hold|held|fold|keep|kept|store|stored|save|saved|remember|remembered|record|recorded)(?: (?:about|on|of) me)?|what do you (?:know about|have on) me|do you (?:keep|store|save|record|remember) (?:me|this|anything|everything|my ${MINE}|what i (?:say|said|ask))|are you (?:recording|listening)(?: to)?(?: me)?(?: now| right now)?|is (?:the |your )?(?:microphone|mic) on(?: now| right now)?|where do my ${MINE} go|who can (?:see|hear|read) (?:my ${MINE}|what i (?:say|ask)))$`, 'i')],
   ['forget', new RegExp(`^(?:${DROP} (?:everything|it all|all of it|all of this|everything (?:(?:that )?you (?:know|have|hold|keep|kept|saved|stored|remember) )?(?:about|on|of|from) me|(?:everything|all) (?:i|we)(?: have|'ve)?(?: just)? (?:said|asked|talked about)|(?:all )?(?:of )?my data|your memory)|forget all)(?: now)?$`, 'i')],
-  ['new', new RegExp(`^(?:(?:${DROP}|end|reset) (?:${TALK}|what (?:i|we)(?: have|'ve)?(?: just)? (?:said|asked|talked about))|(?:(?:start|begin)(?: a)? )?(?:new|fresh) (?:conversation|chat)|start over)$`, 'i')],
+  ['new', new RegExp(`^(?:(?:${DROP}|end|reset) (?:${TALK}|what we(?: have|'ve)?(?: just)? (?:said|talked about))|(?:(?:start|begin)(?: a)? )?(?:new|fresh) (?:conversation|chat)|start over)$`, 'i')],
   ['model', /^(?:which|what) (?:ai |language )?model (?:is this|are you|do you use|are you using|is (?:this|it) using|am i (?:using|talking to))$/i],
   ['leave', new RegExp(`^how (?:do|can) i (?:leave|close|quit|exit|stop|get out of) ${APP}$`, 'i')],
 ];
@@ -79,6 +79,7 @@ export function helpItems(ctx, features = ctx.features ?? []) {
         : (zh ? '什么都可以问，由你网络里的模型回答。' : 'Ask anything. The model on your own network answers.') }];
   if (cfg.workIq) items.push({ say: zh ? '我的下一个会议是什么时候？' : 'When is my next meeting?', about: zh ? '在 Microsoft 365 里查找。' : 'Looked up in Microsoft 365 with Work IQ.' });
   for (const feature of features) {
+    if (feature.ready && !feature.ready(ctx)) continue;
     for (const { en, zh: chinese, command, about } of (typeof feature.says === 'function' ? feature.says(ctx) : feature.says ?? []).slice(0, MOST_EACH)) {
       const say = zh ? chinese : en, more = (zh ? about?.zh : about?.en) ?? '';
       if (!say) continue;
@@ -163,7 +164,10 @@ export function furthest(now = Date.now()) {
 
 export default {
   name: 'touch',
-  match: (text, ctx) => touchRequest(text, Boolean(ctx?.talk?.().length), ctx?.typed === false),
+  match(text, ctx) {
+    const asked = touchRequest(text, Boolean(ctx?.talk?.().length), ctx?.typed === false);
+    return asked && ctx?.features?.some((f) => f.claims?.(text, ctx)) ? null : asked;
+  },
   async run(asked, ctx, features = ctx.features ?? []) {
     const zh = inChinese(ctx), lang = langOf(ctx), script = async (v) => (typeof v === 'string' ? ctx.script(v)
       : Array.isArray(v) ? Promise.all(v.map(script)) : v && typeof v === 'object' ? Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await script(x)]))) : v);

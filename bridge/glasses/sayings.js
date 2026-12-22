@@ -1,0 +1,78 @@
+// What can be said to the glasses: the one list behind the examples on the phone page and the
+// screen "What to say" on the computer. A feature that is asked for with words of its own has a
+// line here. test/look.test.mjs says every sentence to the features, in each language, so an
+// example that would not work is found before anyone reads it.
+//
+// A line is { id, by, words: { en, zh, 'zh-Hant' } }, and in each language { title, about, say }:
+// title is what it is for, about one short sentence (or ''), say the sentences, the best first.
+//   by      which feature it is for: its name in features/, 'apps' (an app is built), or ''
+//           for an ordinary question
+//   needs   'workiq': only shown while Work IQ is on
+export const SAYINGS = [
+  {
+    id: 'ask', by: '',
+    words: {
+      en: { title: 'Ask anything', about: 'A follow-up can lean on the answer before it.', say: ['Explain inflation in simple words', 'What goes well with roast fennel?', 'Why is that?'] },
+      zh: { title: '随便问', about: '可以接着上一个回答继续问。', say: ['用简单的话解释通货膨胀', '烤茴香配什么好吃？', '为什么呢？'] },
+      'zh-Hant': { title: '隨便問', about: '可以接著上一個回答繼續問。', say: ['用簡單的話解釋通貨膨脹', '烤茴香配什麼好吃？', '為什麼呢？'] },
+    },
+  },
+  {
+    id: 'timer', by: 'basics',
+    words: {
+      en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Set a timer for ten minutes', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
+      zh: { title: '计时', about: '问别的问题时它继续走，时间到了会自己出现。', say: ['十分钟计时', '一小时后提醒我打电话回家', '计时还剩多久'] },
+      'zh-Hant': { title: '計時', about: '問別的問題時它繼續走，時間到了會自己出現。', say: ['十分鐘計時', '一小時後提醒我打電話回家', '計時還剩多久'] },
+    },
+  },
+  {
+    id: 'list', by: 'basics',
+    words: {
+      en: { title: 'Tick off a list', about: 'Name the things yourself, or let the AI write the list.', say: ['Make a packing list for a weekend at the beach', 'Shopping list with milk, eggs and bread', 'Add butter to the list'] },
+      zh: { title: '清单打勾', about: '自己说要写什么，或者让 AI 来写。', say: ['做一个海边周末的行李清单', '购物清单，牛奶、鸡蛋和面包', '把黄油加到清单里'] },
+      'zh-Hant': { title: '清單打勾', about: '自己說要寫什麼，或者讓 AI 來寫。', say: ['做一個海邊週末的行李清單', '購物清單，牛奶、雞蛋和麵包', '把奶油加到清單裡'] },
+    },
+  },
+  {
+    id: 'quiz', by: 'basics',
+    words: {
+      en: { title: 'Be quizzed', about: 'Up to five questions, one at a time. The AI writes them and can be wrong.', say: ['Quiz me on the planets', 'Test me on world capitals'] },
+      zh: { title: '小测验', about: '最多五道题，一次一题。题目由 AI 编写，可能有错。', say: ['考考我行星的知识', '考考我世界各国的首都'] },
+      'zh-Hant': { title: '小測驗', about: '最多五道題，一次一題。題目由 AI 編寫，可能有錯。', say: ['考考我行星的知識', '考考我世界各國的首都'] },
+    },
+  },
+  {
+    id: 'apps', by: 'apps',
+    words: {
+      en: { title: 'Have an app built', about: 'It takes a few minutes and is then on the screen Apps on your computer.', say: ['Create a ping pong game'] },
+      zh: { title: '做一个小程序', about: '需要几分钟，做好后在电脑上的 Apps 页面里。', say: ['做一个乒乓球游戏'] },
+      'zh-Hant': { title: '做一個小程式', about: '需要幾分鐘，做好後在電腦上的 Apps 頁面裡。', say: ['做一個乒乓球遊戲'] },
+    },
+  },
+  {
+    id: 'help', by: 'touch',
+    words: {
+      en: { title: 'Ask about CanUEven itself', about: 'Answered at once, without the AI. "Forget everything" clears it all.', say: ['What can you do?', 'What do you know about me?', 'Which model is this?'] },
+      zh: { title: '问 CanUEven 自己', about: '马上回答，不经过 AI。说“忘掉一切”就会全部清除。', say: ['你能做什么？', '你知道我什么？', '你是什么模型？'] },
+      'zh-Hant': { title: '問 CanUEven 自己', about: '馬上回答，不經過 AI。說「忘掉一切」就會全部清除。', say: ['你能做什麼？', '你知道我什麼？', '你是什麼模型？'] },
+    },
+  },
+  {
+    id: 'workiq', by: '', needs: 'workiq',
+    words: {
+      en: { title: 'Ask about your work', about: 'Looked up in your Microsoft 365. Each answer says whether it came from there.', say: ['When is my next meeting?'] },
+      zh: { title: '问工作上的事', about: '在你的 Microsoft 365 里查找。每个回答都会注明是否来自那里。', say: ['我的下一个会议是什么时候？'] },
+      'zh-Hant': { title: '問工作上的事', about: '在你的 Microsoft 365 裡查找。每個回答都會註明是否來自那裡。', say: ['我的下一個會議是什麼時候？'] },
+    },
+  },
+];
+
+/** The language the examples are shown in. heard: what the computer listens for (['en', 'zh'], or
+ *  empty for any); wanted: the languages the reader's browser asks for; chinese: the characters
+ *  chosen in Settings ('simplified' or 'traditional'). */
+export function sayingsLanguage(heard, wanted = [], chinese = '') {
+  const has = (l) => !heard?.length || heard.includes(l), first = String(wanted[0] ?? '');
+  if (!has('zh') || (has('en') && !/^zh\b/i.test(first))) return 'en';
+  if (chinese) return chinese === 'traditional' ? 'zh-Hant' : 'zh';
+  return /^zh-(?:hant|tw|hk|mo)\b/i.test(first) ? 'zh-Hant' : 'zh';
+}

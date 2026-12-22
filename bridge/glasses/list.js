@@ -46,7 +46,7 @@ export default {
         if (next !== -1) list.at = next;                                  // on to the next one that is open
       },
       note: () => (list ? inLanguage(WORDS, list.lang).again : ''),
-      holds: () => (list ? `${list.title || inLanguage(WORDS, list.lang).list} (${list.items.length})` : ''),
+      keeps: () => (list ? `${list.title || inLanguage(WORDS, list.lang).list} (${list.items.length})` : ''),
       forget() { list = null; },
       up() { list.at = Math.max(0, list.at - 1); },
       down() { list.at = Math.min(list.items.length - 1, list.at + 1); },

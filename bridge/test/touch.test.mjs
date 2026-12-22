@@ -145,6 +145,21 @@ test("another feature's sentences are listed: a whole one is asked by a tap, one
   assert.ok(a && !a.lines && a.about === 'What you kept.'); assert.ok(b.lines.length && b.about); assert.ok(helpItems(context('帮助'), [other]).some((i) => i.say === '读我的笔记'));
 });
 
+test('what other features keep is named by number, and help leaves out what is switched off', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-held-')), kept = FEATURES.find((f) => f.name === 'kept'), file = path.join(folder, 'remembered.json');
+  try {
+    const ctx = Object.assign(context(), { folder }), offers = () => helpItems(ctx).map((i) => i.say).join();
+    assert.doesNotMatch(offers(), /park/); assert.equal(kept.held(ctx), null);
+    fs.writeFileSync(file, JSON.stringify({ on: true, items: [{ id: 'a1', text: 'my secret', at: 1 }] }));
+    assert.match(offers(), /Where did I park/); const said = (await heldLines(ctx)).join('\n'); assert.match(said, /1 thing you asked it to keep/); assert.doesNotMatch(said, /secret|nothing you said/);
+    assert.equal((await featureFor('What do you remember?', ctx)).feature.name, 'kept'); assert.equal((await featureFor('What do you hold?', ctx)).feature.name, 'touch');
+    fs.rmSync(file); assert.equal((await featureFor('What do you remember?', ctx)).feature.name, 'touch', 'with keeping switched off');
+    fs.writeFileSync(file, '{'); assert.match((await heldLines(ctx)).join('\n'), /damaged/);
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+  const cloud = helpItems(context('help', CLOUD)).map((i) => i.say).join(); assert.doesNotMatch(cloud, /picture/, 'pictures are not sent to a cloud service');
+  assert.equal(touchRequest('forget what I just said', true), null, 'that is the last thing kept: another feature');
+});
+
 test('which model this is and how to leave are answered from facts', async () => {
   const said = async (what, more, text = 'x') => (await touch.run({ do: what }, context(text, more))).reply;
   assert.match(await said('model'), /small-model, on your own computer/); assert.match(await said('model', CLOUD), /small-model from OpenAI[\s\S]*over the internet/); assert.match(await said('model', { llmUrl: 'http://192.168.1.9:1/v1' }), /own network/);

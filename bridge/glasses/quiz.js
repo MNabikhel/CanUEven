@@ -39,7 +39,7 @@ export default {
       up: () => move(-1),
       down: () => move(1),
       close() { quiz = null; },
-      holds: () => (quiz ? quiz.title : ''),
+      keeps: () => (quiz ? quiz.title : ''),
       forget() { quiz = null; },
     };
   },

@@ -58,12 +58,12 @@ export function pagesOf(sentences, room) {
 
 export default {
   kind: 'touch',
-  create({ open, leave, tell, ask, holds = () => [], forget = () => {}, again = () => false }) {
+  create({ open, leave, tell, ask, keeps = () => [], forget = () => {}, again = () => false }) {
     let now = null;                                         // { do: 'help', items, at, inside } or { title, pages, at }
     const text = (title, sentences, lang) => { now = { title, pages: pagesOf(sentences, LINES - 3), at: 0, lang }; return open(); };
     return {
       take(tool) {
-        const t = inLanguage(WORDS, tool.lang), mine = (words) => holds().map((h) => words.replace('{t}', h));
+        const t = inLanguage(WORDS, tool.lang), mine = (words) => keeps().map((h) => words.replace('{t}', h));
         if (tool.do === 'help') { now = { items: tool.items, at: 0, inside: false, lang: tool.lang }; return open(); }
         if (tool.do === 'guide') return again() ? leave() : tell(tool.text);
         if (tool.do === 'tell') return tell(tool.text);

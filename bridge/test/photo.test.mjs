@@ -1,0 +1,365 @@
+// Look at this: a picture from the phone (features/photo.mjs, glasses/photo.js). The real bridge runs
+// against a stand-in for LM Studio that notes what it was sent; the picture is a made-up one.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { cleanEnv } from './helpers.mjs';
+import { FEATURES, featureFor } from '../features/index.mjs';
+import photo, { photoRequest, readLook } from '../features/photo.mjs';
+import { makeTools } from '../glasses/index.js';
+import { asPages } from '../glasses/photo.js';
+import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+
+// ---- what is asked for ------------------------------------------------------------------
+test('taking, looking at and forgetting a picture are recognised as whole sentences', () => {
+  for (const [said, want] of [
+    ['Forget the picture.', 'done'], ["I'm done with this photo", 'done'], ['please close the picture', 'done'], ['delete that image now', 'done'],
+    ['忘掉这张图片。', 'done'], ['把照片删掉吧', 'done'], ['關掉圖片', 'done'],
+    ['Take a picture.', 'take'], ['Can you take a photo of this?', 'take'], ['take another picture please', 'take'], ['拍一张照片', 'take'], ['再拍一張照片', 'take'],
+    ['What does this say?', 'look'], ['Look at this.', 'look'], ['what does this sign say', 'look'], ['Read this menu to me', 'look'], ['Translate this menu into English', 'look'],
+    ['What am I looking at?', 'look'], ['看看这个', 'look'], ['这上面写了什么？', 'look'], ['這上面寫了什麼', 'look'],
+  ]) assert.equal(photoRequest(said), want, said);
+});
+test('a question that only mentions a picture stays a question', () => {
+  for (const said of ['Who took the first picture of the moon?', 'How do I delete a photo on my phone?', 'What is the picture of Dorian Gray about?', 'How do I take a picture of the stars?',
+    'take a picture book to school', 'What does this mean?', 'Translate this', 'Explain that again', 'What is this?', 'What does it say about the weather?', 'Explain this recipe to me', 'Summarize this book', 'Read this to me', 'What does this book say?', 'Translate this letter into French', 'What does this say about our society?', 'Is it rude to take a photo of someone?',
+    'forget it', 'close the door', 'Read me a poem', 'Look at this from another angle, is tax fair?', 'I want to forget the picture I saw yesterday, how?', '怎么删除手机里的照片？', '第一张照片是谁拍的？', '这是什么意思？', '不要忘记买牛奶', '拍照片用什么相机好？', '', '  ']) assert.equal(photoRequest(said), '', said);
+});
+test('the examples it offers for Help are sentences it understands', () => {
+  for (const { en, zh } of photo.says) { assert.ok(photoRequest(en), en); assert.equal(photoRequest(zh), photoRequest(en), zh); }
+});
+test('without a picture an ordinary question passes this feature by, and it is asked last', async () => {
+  assert.equal(photo.match('what is the capital of France'), null);
+  const order = [], other = (name, more = {}) => ({ name, match: () => { order.push(name); return null; }, ...more });
+  await featureFor('x', {}, [other('late', { last: true }), other('a'), other('b')]);
+  assert.deepEqual(order, ['a', 'b', 'late'], 'wherever its line stands');
+  assert.equal(FEATURES.filter((f) => f.last).length, 1);
+});
+test('the first look comes out as plain lines, without marks, repeats and chatter', () => {
+  assert.deepEqual(readLook('Here is what I see:\n- **Water bill** from Brookvale\n- Pay £86.40\n- Pay £86.40\n\n'), ['Water bill from Brookvale', 'Pay £86.40']);
+  assert.deepEqual(readLook('1. Menu\n2. Lunch 12 to 3'), ['Menu', 'Lunch 12 to 3']);
+  assert.deepEqual(readLook('Water off\n12. May, 9 to 4'), ['Water off', '12. May, 9 to 4'], 'a date is not a numbered line');
+  assert.deepEqual(readLook('First line: Parking ticket'), ['Parking ticket']);
+  assert.equal(readLook(Array.from({ length: 40 }, (_, i) => `line number ${i}`).join('\n')).length, 12);
+  assert.deepEqual(readLook(''), []);
+});
+
+// ---- on the glasses -----------------------------------------------------------------------
+const later = () => { let go, fail; const p = new Promise((a, b) => { go = a; fail = b; }); return { p, go, fail }; };
+const settled = () => new Promise((r) => setTimeout(r, 5));
+/** The tools with the computer's answers held in answers[name]: a value, or a promise. */
+function setUp({ answers = {}, free = () => true, shrink = async () => 'data:image/jpeg;base64,/9j/AAAA', ...more } = {}) {
+  const g = { drawn: [], home: [], phone: [], sent: [], t: 1_000_000 };
+  const reply = async (how, name, body) => {
+    g.sent.push([how, name.split('?')[0], body]);
+    const a = { 'photo-ready': { why: '', lang: 'en' }, photo: { id: 7 }, 'photo-read': { lines: [] }, 'photo-done': {}, ...answers }[name.split('?')[0]];
+    if (a instanceof Error) throw a;
+    return a;
+  };
+  g.tools = makeTools({ draw: (s) => g.drawn.push(s), home: (under) => g.home.push(under), now: () => g.t, free, current: () => 'before', shrink,
+    get: (n) => reply('GET', n), post: (n, b) => reply('POST', n, b), photo: (p) => g.phone.push(p), ...more });
+  g.send = async () => { g.tools.take({ kind: 'photo', do: 'send', file: {} }); await settled(); };
+  Object.defineProperty(g, 'screen', { get: () => g.drawn.at(-1) });
+  return g;
+}
+const did = (g, name) => g.sent.filter(([, n]) => n === name).length;
+
+test('glasses: "Got it", then what it says and what matters, page by page; a tap asks', async () => {
+  const read = later(), g = setUp({ answers: { 'photo-read': read.p } });
+  await g.send();
+  assert.match(g.drawn[0], /Sending/);
+  assert.match(g.screen, /^Got it\. Tap and ask\./);
+  assert.match(g.phone.at(-1).url, /^data:image\/jpeg/, 'the phone shows the picture');
+  assert.equal(g.tools.tap(), false, 'a tap belongs to the page: it asks a question');
+  read.go({ lines: Array.from({ length: 11 }, (_, i) => `Line ${i + 1} of the letter`), check: '(Check it.)' });
+  await settled();
+  assert.match(g.screen, /Line 1 of the letter[\s\S]*1\/2 {3}Tap: ask/);
+  g.tools.down(); g.tools.down(); assert.match(g.screen, /Line 11 of the letter\n\(Check it\.\)\n\n2\/2/);
+  g.tools.up(); assert.match(g.screen, /\(Check it\.\)\n(?:\n)?1\/2/, 'the reminder is on every page');
+  g.tools.up(); assert.match(g.screen, /1\/2/);
+});
+test('glasses: a question asked meanwhile is not covered by what was read', async () => {
+  const read = later(), g = setUp({ answers: { 'photo-read': read.p } });
+  await g.send(); g.tools.away();
+  const before = g.drawn.length;
+  read.go({ lines: ['A letter'] }); await settled(); g.tools.tick();
+  assert.equal(g.drawn.length, before);
+});
+test('glasses: a picture sent while the microphone is on draws nothing over it, now or after', async () => {
+  const g = setUp({ free: () => false, answers: { 'photo-read': { lines: ['A letter'] } } });
+  await g.send();
+  assert.deepEqual(g.drawn, []);
+  assert.match(g.phone.at(-1).note, /picture is ready/, 'the phone says it is there');
+});
+test('glasses: a double tap forgets the picture, also one still on its way', async () => {
+  const g = setUp({ answers: { 'photo-read': { lines: ['A letter'] } } });
+  await g.send(); g.tools.close(); await settled();
+  assert.deepEqual(g.sent.at(-1), ['POST', 'photo-done', { id: 7 }]); assert.equal(g.phone.at(-1).url, undefined); assert.equal(g.home.length, 1);
+  const up = later(), h = setUp({ answers: { photo: up.p } });
+  await h.send(); assert.match(h.screen, /Sending/); assert.equal(h.tools.tap(), true, 'a tap while it is on its way waits');
+  h.tools.close(); up.go({ id: 9 }); await settled();
+  assert.deepEqual(h.sent.at(-1), ['POST', 'photo-done', { id: 9 }]); assert.equal(did(h, 'photo-read'), 0);
+});
+test('glasses: when no picture can be read, it says why and the picture does not leave the phone', async () => {
+  let shrunk = 0;
+  const g = setUp({ shrink: async () => { shrunk++; return 'x'; }, answers: { 'photo-ready': { why: 'This model cannot see.', lang: 'en' } } });
+  await g.send();
+  assert.match(g.screen, /This model cannot see\.\n\nTap: go back/); assert.equal(did(g, 'photo'), 0); assert.equal(shrunk, 0);
+  g.tools.tap(); assert.deepEqual(g.home, [''], 'the first screen, not an old answer');
+  const bad = setUp({ shrink: async () => { throw new Error('EncodingError'); } });
+  await bad.send(); assert.match(bad.screen, /could not be opened/); assert.equal(did(bad, 'photo'), 0);
+  const off = setUp({ answers: { 'photo-ready': new Error("Can't reach the computer.") } });
+  await off.send(); assert.match(off.screen, /Can't reach the computer/);
+});
+test('glasses: a first look that fails leaves the picture for questions, unless the model cannot see', async () => {
+  const slow = setUp({ answers: { 'photo-read': { lines: [], why: 'The model took too long to answer.', gone: false } } });
+  await slow.send(); assert.match(slow.screen, /took too long/); assert.ok(slow.phone.at(-1).url, 'still shown'); assert.equal(did(slow, 'photo-done'), 0);
+  const blind = setUp({ answers: { 'photo-read': { lines: [], why: 'It cannot see.', gone: true } } });
+  await blind.send(); assert.match(blind.screen, /cannot see/); assert.equal(blind.phone.at(-1).url, undefined);
+});
+test('glasses: when the computer has forgotten the picture, the phone stops showing it', async () => {
+  const g = setUp();
+  await g.send();
+  g.t += 31_000; g.tools.tick(); await settled(); assert.ok(g.phone.at(-1).url, 'still held');
+  const h = setUp({ answers: {} }); await h.send();
+  h.sent.length = 0; const real = h.phone.length;
+  h.tools.take({ kind: 'photo', do: 'gone', text: 'The picture is forgotten.' });
+  assert.equal(h.screen, 'The picture is forgotten.'); assert.equal(h.phone.length, real + 1); assert.equal(h.phone.at(-1).url, undefined);
+  let id = 7; const k = setUp({ answers: { get photo() { return { id }; } } }); await k.send();
+  id = 0; k.t += 31_000; k.tools.tick(); await settled();
+  assert.equal(k.phone.at(-1).url, undefined); assert.equal(k.tools.open, '');
+});
+test('glasses: a second picture that fails leaves the first one in use, and the button works again', async () => {
+  let n = 0; const g = setUp({ shrink: async () => { if (n++) throw new Error('x'); return 'data:image/jpeg;base64,/9j/ONE'; } });
+  await g.send(); await g.send();
+  assert.match(g.screen, /could not be opened/); assert.match(g.phone.at(-1).url, /ONE/); assert.equal(g.phone.at(-1).busy, undefined);
+});
+test('glasses: a ringing timer is not covered; the picture shows once it is stopped', async () => {
+  const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 5, lang: 'en' }); g.t += 6000; g.tools.tick(); assert.match(g.screen, /Time's up/);
+  await g.send(); assert.match(g.screen, /Time's up/); g.tools.tap(); g.tools.tick(); assert.match(g.screen, /Got it/);
+});
+test('glasses: the look whether a picture is still held does not call off a new one on its way', async () => {
+  const slow = later(), answers = { photo: { id: 7 } }; let n = 0;
+  const g = setUp({ answers, shrink: async () => { if (n++) await slow.p; return 'data:image/jpeg;base64,/9j/A'; } });
+  g.tools.take({ kind: 'photo', do: 'send', file: {} }); await settled(); answers.photo = { id: 0 };   // the computer has forgotten the first one
+  g.tools.take({ kind: 'photo', do: 'send', file: {} }); await settled();
+  g.t += 31_000; g.tools.tick(); await settled(); assert.match(g.phone.at(-1).note, /Sending/); assert.match(g.screen, /Sending/); slow.go();
+});
+test('glasses: a page that is opened again says that a picture is in use, with the button to forget it', async () => {
+  const g = setUp(); g.tools.take({ kind: 'photo', do: 'check' }); await settled();
+  assert.match(g.phone.at(-1).note, /still in use/); assert.equal(g.phone.at(-1).held, true); assert.deepEqual(g.drawn, []);
+  const none = setUp({ answers: { photo: { id: 0 } } }); none.tools.take({ kind: 'photo', do: 'check' }); await settled(); assert.deepEqual(none.phone, []);
+});
+test('glasses: after an answer the first double tap forgets the picture, the next one is the app\'s; the first screen shows one is in use', async () => {
+  let free = true; const g = setUp({ free: () => free }); assert.equal(g.tools.close(), false); assert.equal(g.tools.note, '');
+  await g.send(); g.tools.away();                                          // a question was asked: its answer is on the display
+  assert.match(g.tools.note, /A picture is in use/);
+  free = false; assert.equal(g.tools.close(), false, 'not over the microphone'); free = true;
+  assert.equal(g.tools.close(), true); assert.equal(g.screen, 'The picture is forgotten.'); assert.equal(did(g, 'photo-done'), 1); assert.equal(g.phone.at(-1).url, undefined);
+  assert.equal(g.tools.note, ''); assert.equal(g.tools.close(), false);
+});
+test('glasses: every screen fits, in each language, with the longest lines the computer sends', async () => {
+  const zh = '很长的一行字，一直写下去，写到电脑把它截断为止，所以这里已经很长很长了，还要再长一点点才行，这样才够长';
+  for (const lang of ['en', 'zh', 'zh-Hant']) for (const text of ['x'.repeat(160), 'many words in a long line '.repeat(6).trim(), zh]) {
+    const g = setUp({ answers: { 'photo-ready': { why: '', lang }, 'photo-read': { lines: Array.from({ length: 12 }, (_, i) => `${i} ${text}`), check: '(Check it.)', mark: '(not from Work IQ)' } } });
+    await g.send(); for (let i = 0; i < 15; i++) g.tools.down();
+    const no = setUp({ answers: { 'photo-ready': { why: text.repeat(3), lang } } }); await no.send();
+    for (const s of [...g.drawn, ...no.drawn]) {
+      const l = s.split('\n');
+      assert.ok(l.length <= LINES && l.every((x) => widthOf(x) <= LINE_WIDTH), `${lang}: ${s}`); assert.ok(Buffer.byteLength(s) <= 999);
+    }
+  }
+  assert.ok(asPages(['a', 'x '.repeat(150)]).every((p) => p.length <= LINES - 1));
+});
+
+// ---- the bridge ---------------------------------------------------------------------------
+const KEY = 'photo-key-0123456789abcdefghijklm', SECRET = 'ZEBRA-4471';
+const PICTURE = `data:image/jpeg;base64,/9j/${Buffer.from('a made-up picture '.repeat(20)).toString('base64').replace(/=+$/, '')}`;
+const VISION = { type: 'llm', key: 'sees', display_name: 'Sees 4B', size_bytes: 1e9, capabilities: { vision: true }, loaded_instances: [{ id: 'sees' }] };
+const lm = { requests: [], models: [VISION], pieces: [`Letter ${SECRET}\n`, 'Pay 86.40\n'], pause: 0, slow: 0, refuse: '' };
+test("the phone's button to forget the picture also takes 'a picture is in use' off the glasses", async () => {
+  const g = setUp();
+  await g.send();
+  g.tools.away(); g.drawn.push('Q: Can I park here?\n\n(A picture is in use. It can be misread.)');   // an answer is on the display
+  g.tools.take({ kind: 'photo', do: 'forget' });
+  assert.match(g.screen, /forgotten/i);
+  assert.equal(did(g, 'photo-done'), 1);
+  g.tools.tap();
+  assert.equal(g.tools.open, '', 'one tap and it is gone');
+});
+
+const fake = http.createServer((req, res) => {
+  const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', async () => {
+    const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (req.url === '/api/v1/models') return out(200, { models: lm.models });
+    if (req.url !== '/v1/chat/completions') return out(404, {});
+    lm.requests.push(JSON.parse(Buffer.concat(parts)));
+    await new Promise((r) => setTimeout(r, lm.slow));
+    if (lm.refuse) return out(400, { error: { message: lm.refuse } });
+    if (!lm.requests.at(-1).stream) return out(200, { choices: [{ message: { role: 'assistant', content: lm.pieces.join('') } }] });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    for (const p of lm.pieces) { if (res.destroyed) return; res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`); await new Promise((r) => setTimeout(r, lm.pause)); }
+    res.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: lm.finish ?? 'stop' }] })}\n\ndata: [DONE]\n\n`);
+  });
+});
+let dir; const bridges = [];
+const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
+async function startBridge(name, more = {}, node = '') {
+  const probe = net.createServer(), port = await listen(probe); await new Promise((r) => probe.close(r));
+  const home = path.join(dir, name); fs.mkdirSync(home);
+  const child = spawn(process.execPath, [...(node ? ['--import', node] : []), fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({
+    SETTINGS_FILE: path.join(home, 'none.env'), DATA_DIR: home, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_CMD: 'no-such-program', ...more }) });
+  const b = { child, home, log: '' };
+  child.stdout.on('data', (d) => { b.log += d; }); child.stderr.on('data', (d) => { b.log += d; });
+  bridges.push(b);
+  b.call = async (method, route, body) => {
+    const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+    return { status: r.status, text: await r.clone().text(), json: await r.json().catch(() => null) };
+  };
+  b.url = (route) => `http://127.0.0.1:${port}/k/${KEY}/${route}`;
+  b.ask = async (text) => (await b.call('POST', 'ask-text', { text })).json;
+  b.send = async (lang = 'en') => (await b.call('POST', 'do/photo', { picture: PICTURE, lang })).json;
+  for (let i = 0; i < 150 && !b.log.includes('Privacy:'); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(b.log, /Privacy:/, b.log);
+  return b;
+}
+let b, cloud, brief, sleeper;
+before(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-photo-'));
+  await listen(fake);
+  const clock = `import fs from 'node:fs'; const now = Date.now; Date.now = () => now() + (fs.existsSync(${JSON.stringify(path.join(dir, 'slept'))}) ? 3600000 : 0);`;
+  [b, cloud, brief, sleeper] = await Promise.all([startBridge('local'), startBridge('cloud', { PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1` }), startBridge('brief', { FORGET_AFTER_MIN: '0' }), startBridge('sleeper', {}, `data:text/javascript,${encodeURIComponent(clock)}`)]);
+});
+after(() => { for (const x of bridges) x.child.kill(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+const pictures = (r) => r.messages.flatMap((m) => (Array.isArray(m.content) ? m.content.filter((p) => p.type === 'image_url').map((p) => [m.role, p.image_url.url]) : []));
+
+test('bridge: the picture goes with every question until it is forgotten, and other tools still work', async () => {
+  lm.requests.length = 0;
+  const { id } = await b.send();
+  assert.ok(id > 0);
+  const look = (await b.call('GET', `do/photo-read?id=${id}&lang=en`)).json;
+  assert.deepEqual(look.lines, [`Letter ${SECRET}`, 'Pay 86.40']); assert.match(look.check, /misread/);
+  lm.pieces = ['By 28 March.'];
+  assert.match((await b.ask('When must I pay?')).reply, /^By 28 March\./);
+  assert.equal((await b.ask('set a timer for five minutes')).tool.kind, 'timer');
+  await b.ask('And how much?');
+  assert.equal(lm.requests.length, 3);
+  for (const r of lm.requests) { assert.deepEqual(pictures(r), [['user', PICTURE]], 'once, with the first message'); assert.equal(r.messages[0].role, 'system'); }
+  assert.deepEqual(lm.requests[2].messages.map((m) => m.role), ['system', 'user', 'assistant', 'user', 'assistant', 'user']);
+  const gone = await b.ask('Forget the picture.');
+  assert.match(gone.reply, /forgotten/); assert.equal(gone.tool.do, 'gone');
+  await b.ask('what is two plus two');
+  assert.deepEqual(pictures(lm.requests.at(-1)), []);
+  assert.equal((await b.call('GET', 'do/photo')).json.id, 0);
+});
+test('bridge: a question asked during the first look ends it and is answered', async () => {
+  const { id } = await b.send();
+  Object.assign(lm, { pieces: Array.from({ length: 200 }, (_, i) => `row ${i} `), pause: 25 });
+  const look = b.call('GET', `do/photo-read?id=${id}`); await new Promise((r) => setTimeout(r, 200));
+  lm.pieces = ['A letter.'];                                               // for the question; the look goes on with its own
+  const t0 = Date.now(), asked = b.ask('What is it?');
+  assert.match((await asked).reply, /^A letter\./); assert.ok(Date.now() - t0 < 3000); assert.deepEqual((await look).json.lines, []);
+  lm.pause = 0;
+});
+test('bridge: Reset forgets the picture, also when an answer about it is on its way', async () => {
+  await b.send();
+  Object.assign(lm, { pieces: ['slow ', 'answer'], pause: 150 });
+  const asked = b.ask('What is it?'); await new Promise((r) => setTimeout(r, 100));
+  await b.call('POST', 'reset', {}); await asked; Object.assign(lm, { pieces: ['Four.'], pause: 0 });
+  assert.equal((await b.call('GET', 'do/photo')).json.id, 0);
+  await b.ask('what is two plus two');
+  assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /What is it|slow answer|image_url/);
+});
+test('bridge: every answer says that it is from the picture and can be misread; one that is cut off shows it', async () => {
+  await b.send(); lm.pieces = ['Every 6 hours.'];
+  assert.equal((await b.ask('How often can I take this?')).reply, 'Every 6 hours.\n(A picture is in use. It can be misread.)\nDouble tap: forget the picture');
+  for (const q of ['I am allergic to hurts. What can I eat?', 'How many tablets a day?', '我对花生过敏，能吃什么？']) assert.match((await b.ask(q)).reply, /Do not rely on this for allergies|过敏和用药不要只靠/);
+  assert.doesNotMatch((await b.ask('When is it due?')).reply, /allergies/);
+  assert.match((await b.ask('我能吃什么？')).reply, /可能看错/);
+  lm.finish = 'length'; lm.pieces = ['Take one, but never more than'];
+  assert.match((await b.ask('How many?')).reply, /never more than\.\.\.\n/); lm.finish = undefined;
+  await b.ask('forget the picture');
+});
+test('bridge: with a picture held, "forget it" is enough, also misheard; without one it is an ordinary sentence', async () => {
+  lm.pieces = ['An answer.'];
+  for (const said of ['Forget the big joke.', 'Forget it', 'please forget about it', "I'm done with it", '忘掉它', '忘了吧。']) {
+    await b.send(); assert.equal((await b.ask(said)).tool?.kind, 'photo', said); assert.equal((await b.call('GET', 'do/photo')).json.id, 0, said);
+  }
+  assert.match((await b.ask('Forget it')).reply, /^An answer/);
+  await b.send();
+  for (const said of ['Did I forget anything on this list?', 'Forget the soup, which main dishes have nuts?', 'What happens if I forget to pay?']) assert.match((await b.ask(said)).reply, /^An answer/, said);
+  assert.match(JSON.stringify(lm.requests.at(-1)), /nothing to do with the picture, answer it from what you know/);
+  await b.ask('forget the picture');
+});
+test('bridge: what was forgotten while it waited for its turn is not sent any more', async () => {
+  Object.assign(lm, { slow: 400, pieces: ['Four.'] }); lm.requests.length = 0;
+  const first = b.ask('what is two plus two'); await new Promise((r) => setTimeout(r, 100));
+  const { id } = await b.send(), look = b.call('GET', `do/photo-read?id=${id}`), asked = b.ask('What is it?');
+  await new Promise((r) => setTimeout(r, 100)); await b.call('POST', 'reset', {});
+  await first; assert.deepEqual((await look).json.lines, []); assert.match((await asked).reply, /forgotten/); lm.slow = 0;
+  assert.equal(lm.requests.length, 1, 'only the first question');
+});
+test('bridge: a picture does not outlive the idle time when the computer slept through it', async () => {
+  lm.pieces = ['A letter.']; await sleeper.send(); await sleeper.ask('What is it?');
+  fs.writeFileSync(path.join(dir, 'slept'), '');                            // the clock is an hour on, and no timer has run
+  await sleeper.ask('what is two plus two');
+  assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /image_url|What is it/); assert.equal((await sleeper.call('GET', 'do/photo')).json.id, 0);
+});
+test('bridge: with Work IQ on, what was read in a picture stays out of the conversation', async () => {
+  const kept = [], never = new AbortController().signal;
+  const ctx = { text: 'What is it?', cfg: { workIq: {}, llmUrl: 'http://127.0.0.1:1/v1', provider: { cloud: false, sees: async () => ({ can: true }) } }, cancel: never, mark: '(not from Work IQ)',
+    talk: () => [], stay() {}, script: async (t) => t, keepInTalk: (q) => kept.push(q), write: async () => `Letter ${SECRET}` };
+  const { id } = await photo.phone['POST photo'](ctx, { body: { picture: PICTURE } });
+  await photo.phone['GET photo-read'](ctx, { query: new URLSearchParams({ id }) });
+  assert.match((await photo.run(photo.match(ctx.text), ctx)).reply, /misread\.\)\nDouble tap: forget the picture\n\(not from Work IQ\)$/);
+  assert.deepEqual(kept, []); photo.forget();
+});
+test('bridge: a model that cannot see is named before anything is sent, with one that can', async () => {
+  const blind = { type: 'llm', key: 'blind', display_name: 'Blind 1B', capabilities: { vision: false }, loaded_instances: [{ id: 'blind' }] };
+  lm.models = [blind];
+  assert.match((await b.call('GET', 'do/photo-ready?lang=en')).json.why, /Blind 1B\) cannot see pictures\. In LM Studio, get one marked Vision, for example Gemma/);
+  assert.match((await b.send()).error, /cannot see/); assert.equal((await b.call('GET', 'do/photo')).json.id, 0);
+  assert.match((await b.ask('What does this say?')).reply, /cannot see/);
+  lm.models = [blind, { ...VISION, loaded_instances: [] }];
+  assert.match((await b.call('GET', 'do/photo-ready')).json.why, /Sees 4B on this computer can: choose it in Settings/);
+  // a server that does not say: tried, and its refusal is put in plain words and does not stick
+  lm.models = [{ ...blind, capabilities: undefined }]; lm.refuse = `Model does not support images ${SECRET}`;
+  const { id } = await b.send(); const r = (await b.call('GET', `do/photo-read?id=${id}`)).json;
+  assert.match(r.why, /marked Vision/); assert.equal(r.gone, true);
+  // other trouble keeps its own words, and the picture stays
+  lm.models = [VISION]; lm.refuse = 'the image and text need 5000 tokens, more than the context length of 4096, which is not enough';
+  const kept = await b.send(); assert.match((await b.call('GET', `do/photo-read?id=${kept.id}`)).json.why, /5000 tokens/); assert.equal((await b.call('GET', 'do/photo')).json.id, kept.id);
+  await b.call('POST', 'do/photo-done', {});
+  Object.assign(lm, { models: [VISION], refuse: '', pieces: ['Four.'] });
+  assert.equal((await b.ask('two plus two')).reply, 'Four.');
+  assert.match((await b.ask('What does this say?')).reply, /Take or choose a picture/);
+});
+test('bridge: with a cloud service chosen no picture is held or sent', async () => {
+  lm.requests.length = 0;
+  assert.match((await cloud.call('GET', 'do/photo-ready')).json.why, /no picture is sent/);
+  assert.match((await cloud.send()).error, /cloud service/); assert.equal((await cloud.call('GET', 'do/photo')).json.id, 0);
+  assert.equal(lm.requests.length, 0);
+});
+test('bridge: where conversations are not kept, a picture still waits for its questions', async () => {
+  Object.assign(lm, { slow: 200, pieces: ['A letter.'] });
+  const before = brief.ask('what is two plus two'); await new Promise((r) => setTimeout(r, 80));
+  await brief.send(); await before; lm.slow = 0; await new Promise((r) => setTimeout(r, 50));
+  await brief.ask('What is it?'); await brief.ask('Who sent it?');
+  assert.equal(pictures(lm.requests.at(-1)).length, 1);
+});
+test('bridge: only a JPEG is taken, and an old number ends nothing', async () => {
+  const raw = await fetch(b.url('do/photo'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: SECRET }); assert.equal(raw.status, 400);   // and its words are not in the log, below
+  for (const picture of ['', 'hello', 'data:text/html;base64,/9j/AAAA', 'data:image/svg+xml;base64,PHN2Zz4=', `${PICTURE}"><b>`, 5]) assert.match((await b.call('POST', 'do/photo', { picture })).json.error, /could not be used/);
+  const one = await b.send(), two = await b.send(); assert.ok(two.id > one.id);
+  await b.call('POST', 'do/photo-done', { id: one.id }); assert.equal((await b.call('GET', 'do/photo')).json.id, two.id);
+});
+test('bridge: nothing of a picture, or of what was read in it, is in the log or on disk', () => {
+  const files = fs.readdirSync(b.home, { recursive: true }).map((f) => path.join(b.home, f)).filter((f) => fs.statSync(f).isFile());
+  for (const text of [b.log, ...files.map((f) => fs.readFileSync(f, 'utf8'))]) assert.doesNotMatch(text, new RegExp(`${SECRET}|${SECRET.slice(0, 5)}|/9j/|made-up picture`));
+});

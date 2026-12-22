@@ -13,6 +13,7 @@
 #   say <words>     tap, speak the words (computer voice, or VOICE=zh say ...), tap, wait for the answer
 #   play <file>     the same with a recording
 #   sound <file>    only play a recording into the microphone, with no taps, and wait until it is over
+#   picture <file>  chooses this picture on the phone page (see picture-proxy.mjs)
 #   tap  double  up  down  menu      one touch (menu is the glasses' own menu)
 #   hold <words>    press and hold, speak the words, let go, wait for the answer
 #   press  release  the two halves of a hold, on their own
@@ -58,7 +59,9 @@ wait_for "[ -p '$WORK/mic.fifo' ]" 10
 python3 "$HERE/feeder.py" "$WORK/mic.fifo" "$WORK/queue.pcm" > "$OUT/feeder.log" 2>&1 & PIDS+=($!)
 
 # 4. simulator, loading the app the way the phone would
-"$SIM" "http://127.0.0.1:$PORT/k/$KEY/" --aid alsa:pulse --no-glow --automation-port $SIM_PORT > "$OUT/sim.log" 2>&1 & PIDS+=($!)
+PAGE_PORT=$PORT
+if grep -q '^picture ' "$WORK/steps"; then PAGE_PORT=8798; node "$HERE/picture-proxy.mjs" $PAGE_PORT $PORT & PIDS+=($!); wait_for "curl -s http://127.0.0.1:$PAGE_PORT/picture" 20; fi
+"$SIM" "http://127.0.0.1:$PAGE_PORT/k/$KEY/" --aid alsa:pulse --no-glow --automation-port $SIM_PORT > "$OUT/sim.log" 2>&1 & PIDS+=($!)
 wait_for "curl -sf $API/ping"
 wait_for "logged 'ready'" 60
 if logged 'not ready'; then echo "FAIL: the app reports:"; console; exit 1; fi
@@ -85,6 +88,7 @@ while read -r what more <&3; do
     release) tap long_press_release; sleep .5 ;;
     play) speak "$more" ;;
     sound) sound "$more" ;;
+    picture) curl -sf -T "$more" "http://127.0.0.1:$PAGE_PORT/picture" ;;
     tap) tap click; sleep .5 ;;
     double) tap double_click; sleep .8 ;;
     up|down) tap "$what"; sleep .5 ;;

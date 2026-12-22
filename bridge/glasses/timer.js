@@ -54,8 +54,9 @@ export default {
       },
       close() { if (timer.ringing || timer.pausedAt) timer = null; },
       away() { if (timer?.ringing) timer = null; },
+      holds: () => Boolean(timer?.ringing),
       note: () => (timer && !timer.ringing ? w().left.replace('{t}', clock(Math.ceil(left() / 5) * 5)) : ''),
-      holds: () => (timer ? `${w().timer} ${clock(left())}${timer.label ? ` (${timer.label})` : ''}` : ''),
+      keeps: () => (timer ? `${w().timer} ${clock(left())}${timer.label ? ` (${timer.label})` : ''}` : ''),
       forget() { timer = null; },
       tick() { if (timer && !timer.pausedAt && !timer.ringing && left() <= 0 && takeOver(() => { timer.ringing = true; })) return; },
     };

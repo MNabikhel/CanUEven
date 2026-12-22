@@ -67,8 +67,8 @@ In the table of touches, add: *Hold the touchpad* | Listens for as long as you h
 - "Forget everything" asks for no confirmation: someone who says it wants it gone now, and the words
   must be the whole sentence. Files are never deleted by voice. In the help list a tap on it only
   explains it: it is the last one in the list, and one tap too many must not wipe anything.
-- "Forget everything I said" is taken as "everything" (the timer and the list too), "forget what I said" as
-  a new conversation.
+- "Forget everything I said" is taken as "everything" (the timer and the list too), "forget what we talked about"
+  as a new conversation. "Forget what I just said" is left to the lane "kept".
 - Holding to talk stays, beside Even's menu gesture (a tap, then a hold): a hold within 1.5 seconds after a
   tap never starts the microphone, and drops a recording that the tap began: in the simulator the page
   is told nothing when the menu covers "Listening...".
@@ -94,11 +94,21 @@ In the table of touches, add: *Hold the touchpad* | Listens for as long as you h
   to delete it. "What do you hold?" and "forget everything" say it.
 - `FEATURES` has touch first. ctx has new parts: `forget()`, `apps()`, `model()`, `features`, `here`.
 - An answer to a refused question now carries `refused: true`.
-- A tool on the glasses can have `holds()` and `forget()`, for "what do you hold?" and "forget everything".
+- `ready(ctx)` answering false leaves a feature's sentences out of help (keeping switched off, a cloud
+  service for pictures). `claims(text, ctx)` answering true takes a sentence back from touch: "What do you
+  remember?" shows what was kept while that is on.
+- A tool on the glasses can have `keeps()` and `forget()`, for "what do you hold?" and "forget everything".
 - Showing answers belongs to "answers": the tip is added in one place in `toggle()` in `app.html`,
   `first.answered(text, { heard, zh })`; with pages it belongs on the last page or the dim bottom line.
 - `first.ready()` and `first.listening()` are the first screen and the listening screen.
 - `test/try-glasses.sh` has new steps: `hold <words>`, `press`, `release`.
+
+## Merged with other lanes
+
+The development branch at 546c755 (look, kept, photo) is merged in. For it: `holds()` of a tool is now
+`keeps()`, because "photo" uses `holds()` for something else; `kept.mjs` and `photo.mjs` got `held` and
+`ready`; "forget everything" also drops the picture on the phone; `glasses/sayings.js` got a line for help.
+There are still two lists of sentences, `says` (help on the glasses) and `sayings.js` (the pages).
 
 ## What was tried, and what was not
 
