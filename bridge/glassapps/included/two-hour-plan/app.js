@@ -1,21 +1,21 @@
-// Time Plan: say what you want to do, and the next two hours become blocks. While they run, the time left in the block
-// of now is the largest thing on the display. Minutes that were said are kept; blocks without minutes share what is left,
-// again after every change. All is worked out from kept moments: the plan goes on while the app is closed.
+// Time Plan: say what you want to do, and the next two hours become blocks. Said minutes are kept; blocks without minutes
+// share what is left, again after every change. A tap brings a block forward, words take one off. All is worked out from
+// kept moments: the plan goes on while the app is closed.
 const EN = {
   ask: 'What do you\nwant to do?', like: 'Like: "email 20 minutes, then a walk, then write the report"', ended: 'Your last plan ended at {t}.', older: 'Your last plan was on another day.', waited: 'Your last plan was not started.',
-  hint: 'What do you want to do? Like:\n"emails 20 minutes, then a walk"', hintMore: 'Say what to add, or "walk 40 minutes"', nothing: 'I heard nothing. Tap to try again.', failed: 'That did not work. Tap to try again.', what: 'I heard no activity. Tap to try again.', full: '{n} blocks are the most. The rest is left out.',
-  start: 'Start', goOn: 'Go on', more: 'Say more', anew: 'Start over', next: 'Your next two hours', free: '{t} free at the end', over: '{a} in all: {t} more than two hours',
+  hint: 'What do you want to do? Like:\n"emails 20 minutes, then a walk"', hintMore: 'Say what to add, "walk 40 minutes",\nor "skip the walk"', nothing: 'I heard nothing. Tap to try again.', failed: 'That did not work. Tap to try again.', what: 'I heard no activity. Tap to try again.', full: '{n} blocks are the most. The rest is left out.',
+  start: 'Start', goOn: 'Go on', more: 'Say more', anew: 'Start over', next: 'Your next two hours', ends: 'Until {t}', stays: '{t} left', free: '{t} free at the end', over: '{a} in all: {t} more than two hours',
   now: 'NOW', left: 'left', until: 'until {t}', then: 'until {t}, then {b}', last: 'until {t}, the last block', done: 'All done', up: 'Time is up', upSay: 'That was the last block.', freeUntil: 'Free until {t}',
-  keysAsk: 'Tap: talk', keysAskAgain: 'Tap: talk   Up: last plan again', keysStart: 'Tap: start   Swipe: change', keysGoOn: 'Tap: go on   Swipe: change', keysOff: 'Tap: take it off   Swipe: move', keysMore: 'Tap: talk   Swipe: move', keysAnew: 'Tap: start over   Swipe: move',
+  keysAsk: 'Tap: talk', keysAskAgain: 'Tap: talk   Up: last plan again', keysStart: 'Tap: start   Swipe: change', keysGoOn: 'Tap: go on   Swipe: change', keysNow: 'Tap: do this now   Swipe: move', keysFirst: 'Tap: do this first   Swipe: move', keysMove: 'Swipe: move', keysMore: 'Tap: talk   Swipe: move', keysAnew: 'Tap: start over   Swipe: move',
   keysRun: 'Tap: done   Up: 5 min more   Down: plan', keysNew: 'Tap: done   Up: back   Down: plan', keysSoon: 'Up: back   Down: plan', keysDone: 'Tap: new plan   Up: back', keysOver: 'Up: back',
   home: '{b} until {t}', remind: 'Now: {b}, {t}', remindDone: 'Time is up: that was your last block', min: '{m} min', hour: '{h} h', both: '{h} h {m}', comma: ', ',
 };
 const ZH = {
   ask: '接下来两小时\n想做什么？', like: '比如：“回邮件20分钟，然后散步，再写报告”', ended: '上一个计划在{t}结束了。', older: '上一个计划不是今天的。', waited: '上一个计划还没有开始。',
-  hint: '你想做什么？比如：\n“回邮件20分钟，然后散步”', hintMore: '说要加什么，或者“散步40分钟”', nothing: '没有听到。轻点再试。', failed: '没有成功。轻点再试。', what: '没听出要做什么。轻点再试。', full: '最多{n}段，其余的没有加进去。',
-  start: '开始', goOn: '继续', more: '再加', anew: '重来', next: '接下来的两小时', free: '最后还空{t}', over: '一共{a}，比两小时多{t}',
+  hint: '你想做什么？比如：\n“回邮件20分钟，然后散步”', hintMore: '说要加什么，“散步40分钟”，\n或者“去掉散步”', nothing: '没有听到。轻点再试。', failed: '没有成功。轻点再试。', what: '没听出要做什么。轻点再试。', full: '最多{n}段，其余的没有加进去。',
+  start: '开始', goOn: '继续', more: '再加', anew: '重来', next: '接下来的两小时', ends: '到{t}', stays: '剩{t}', free: '最后还空{t}', over: '一共{a}，比两小时多{t}',
   now: '现在', left: '剩余', until: '到{t}', then: '到{t}，接着：{b}', last: '到{t}，最后一段', done: '都做完了', up: '时间到了', upSay: '这是最后一段。', freeUntil: '{t}之前都有空',
-  keysAsk: '轻点：说话', keysAskAgain: '轻点：说话   上滑：再用上次的', keysStart: '轻点：开始   滑动：修改', keysGoOn: '轻点：继续   滑动：修改', keysOff: '轻点：去掉   滑动：移动', keysMore: '轻点：说话   滑动：移动', keysAnew: '轻点：重来   滑动：移动',
+  keysAsk: '轻点：说话', keysAskAgain: '轻点：说话   上滑：再用上次的', keysStart: '轻点：开始   滑动：修改', keysGoOn: '轻点：继续   滑动：修改', keysNow: '轻点：现在做这个   滑动：移动', keysFirst: '轻点：先做这个   滑动：移动', keysMove: '滑动：移动', keysMore: '轻点：说话   滑动：移动', keysAnew: '轻点：重来   滑动：移动',
   keysRun: '轻点：做完   上滑：加5分   下滑：计划', keysNew: '轻点：做完   上滑：返回   下滑：计划', keysSoon: '上滑：返回   下滑：计划', keysDone: '轻点：新计划   上滑：返回', keysOver: '上滑：返回',
   home: '{b}，到{t}', remind: '现在：{b}，{t}', remindDone: '时间到了，这是最后一段', min: '{m}分钟', hour: '{h}小时', both: '{h}小时{m}分', comma: '，',
 };
@@ -146,9 +146,9 @@ function understand(text) {
 }
 
 // ---- the plan
-// blocks: [{ title, said (minutes, or 0), from (a moment), min, was (its end, when it was done early) }]; begin: 0 while it is only planned
-// pick: what the frame in the list is on: 'go', 'more', 'anew' or a block. seen: the time of the last look, to notice a clock that was put back
-let w, plan, view = 'main', pick = 'go', seen = 0, note = '', busy = false, touched = 0, shown = '';
+// blocks: [{ title, said (minutes, or 0), from (a moment), min, was (its end, when it was done early), part (the done piece of one that was put back), whole (what was said for it then) }]; begin: 0 while only planned
+// pick: what the frame in the list is on: 'go', 'more', 'anew' or a block. seen: the time of the last look, to notice a clock that was put back. came: when a tap left the list, for a double press
+let w, plan, view = 'main', pick = 'go', seen = 0, note = '', busy = false, touched = 0, came = 0, shown = '';
 const ms = (g) => g.now().getTime(), minute = (g) => Math.floor(ms(g) / MIN) * MIN;
 const end = (b) => b.from + b.min * MIN;
 const nowAt = (g) => Math.max(0, plan.blocks.findLastIndex((b) => b.from <= ms(g)));
@@ -179,14 +179,14 @@ function phase(g) {
   return now < over ? 'run' : 'done';
 }
 function putAside(g, ended, waited = false) {
-  plan = { blocks: [], begin: 0, until: 0, at: 0, last: { items: plan.blocks.map(({ title, said }) => ({ title, said })), ended, waited } };
+  plan = { blocks: [], begin: 0, until: 0, at: 0, last: { items: plan.blocks.filter((b) => !b.part).map(({ title, said, whole }) => ({ title, said: whole ?? said })), ended, waited } };
   view = 'main'; pick = 'go'; g.save('plan', plan); remind(g);
 }
 function changed(g) { plan.at = ms(g); g.save('plan', plan); remind(g); }
 /** Tells the wearer at the end of each block. CanUEven takes 300 such calls in ten minutes:
  * near that the old reminders stay until all the new ones can be set, and tick tries again. */
 let calls = [], set = '', again = 0, left = null;
-/** The first screen says what is on now, block after block, also while the app is closed. */
+/** The first screen of the glasses says what is on now. */
 function leave(g) {
   const now = ms(g), all = plan.begin ? plan.blocks.filter((b) => end(b) > now).map((b) => ({ text: fill(w.home, { b: short(b.title, 10), t: clock(end(b)) }), until: end(b) })) : [], key = JSON.stringify(all), [first, ...then] = all;
   if (key === left) return;
@@ -213,7 +213,7 @@ const long = (m) => fill(m < 60 ? w.min : m % 60 ? w.both : w.hour, { h: Math.fl
 const text = (t, x, y, size, more) => ({ text: t, at: [x, y], size, room: WIDE, ...more });
 const width = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0);
 const short = (s, most) => { let n = 0; const kept = [...s].filter((c) => (n += c > '\u2e7f' ? 1 : 0.56) <= most).join(''); return kept === s ? s : `${kept.trim()}...`; };
-/** The two hours as a bar, longer when more was said. chosen: the bright block; past: how far it is gone. */
+/** The two hours as a bar, longer when more was said. */
 function bar(g, chosen, running) {
   const { blocks } = plan, now = minute(g), from = running ? plan.begin : now, until = running ? plan.until : from + SPAN * MIN, to = Math.max(until, blocks.length ? end(blocks.at(-1)) : 0), x = (t) => LEFT + WIDE * Math.max(0, Math.min(1, (t - from) / (to - from)));
   const shapes = [{ box: [LEFT, 190, WIDE, 28], round: 5, line: 3, width: 2 }];
@@ -238,7 +238,8 @@ function askScreen(g) {
   const shapes = [{ icon: 'speech', at: [78, 72], size: 86, width: 5 }, ...w.ask.split('\n').map((l, i) => text(l, 144, 48 + i * 48, 40, { bold: true, room: 402 })), text(note || old || w.like, LEFT, 152, 21, { light: note ? 14 : 10, lines: 2 }), ...bar(g, -1, false)];
   return { shapes, bottom: last?.items.length ? w.keysAskAgain : w.keysAsk, words: `${w.ask.replace('\n', w === EN ? ' ' : '，')}\n${note || old || w.like}` };
 }
-/** What can be chosen in the list: go, each block that is not over, say more, start over. */
+const stays = (g, b) => Math.max(1, Math.min(b.min, Math.ceil((end(b) - ms(g)) / MIN)));
+/** What can be chosen in the list. */
 function rows(g, running) {
   const first = running ? nowAt(g) : 0, blocks = plan.blocks.map((_, i) => ({ is: 'block', i })).slice(first);
   return [{ is: 'go' }, ...blocks, { is: 'more' }, { is: 'anew' }];
@@ -247,32 +248,32 @@ const framed = (all) => all.find((r) => (r.is === 'block' ? plan.blocks[r.i] : r
 const frame = (r) => { pick = r.is === 'block' ? plan.blocks[r.i] : r.is; };
 function listScreen(g, running) {
   const all = rows(g, running), on = framed(all), it = plan.blocks[on.i], blocks = all.filter((r) => r.is === 'block'), from = running ? plan.begin : minute(g);
-  const sum = Math.round((end(plan.blocks.at(-1)) - from) / MIN), spare = SPAN - sum, head = note || (spare < 0 ? fill(w.over, { a: long(sum), t: long(-spare) }) : spare ? fill(w.free, { t: long(spare) }) : w.next);
+  const sum = Math.round((end(plan.blocks.at(-1)) - from) / MIN), spare = SPAN - sum, head = note || (running ? fill(w.ends, { t: clock(end(plan.blocks.at(-1))) }) : spare < 0 ? fill(w.over, { a: long(sum), t: long(-spare) }) : spare ? fill(w.free, { t: long(spare) }) : w.next);
   const shapes = [];
   let x = LEFT;
   for (const { is } of all.filter((r) => r.is !== 'block')) {
     const chosen = on.is === is, name = is === 'go' ? (running ? w.goOn : w.start) : w[is], wide = is === 'go' ? 180 : 156;
-    shapes.push({ box: [x, 12, wide, 36], round: 10, line: chosen ? 15 : 4, width: chosen ? 4 : 2 }, { icon: { go: 'play', more: 'speech', anew: 'cross' }[is], at: [x + 24, 30], size: 20, light: chosen ? 15 : 7 }, text(name, x + 44, 30, is === 'go' ? 26 : 20, { bold: chosen, light: chosen ? 15 : 8, room: wide - 50 }));
+    shapes.push({ box: [x, 12, wide, 36], round: 10, line: chosen ? 15 : 4, width: chosen ? 4 : 2 }, { icon: { go: 'play', more: 'speech', anew: 'left' }[is], at: [x + 24, 30], size: 20, light: chosen ? 15 : 7 }, text(name, x + 44, 30, is === 'go' ? 26 : 20, { bold: chosen, light: chosen ? 15 : 8, room: wide - 50 }));
     x += wide + 12;
   }
-  shapes.push(text(head, LEFT, 68, 20, { light: note || spare < 0 ? 14 : 9 }));
-  const two = blocks.length > 4, size = two ? 20 : 22, wide = two ? 242 : WIDE, high = 25, much = (b) => (two ? fill(w.min, { m: b.min }) : long(b.min));
+  shapes.push(text(head, LEFT, 68, 20, { light: note || (spare < 0 && !running) ? 14 : 9 }));
+  const two = blocks.length > 4, size = two ? 20 : 22, wide = two ? 242 : WIDE, high = 25, now = running ? plan.blocks[nowAt(g)] : null, much = (b) => { const m = b === now ? stays(g, b) : b.min, t = two ? fill(w.min, { m }) : long(m); return b === now ? fill(w.stays, { t }) : t; };
   if (it && !note && width(it.title) * size > (two ? 135 : 370)) shapes.at(-1).text = it.title; // a name that is cut in the list
   blocks.forEach((r, k) => {
-    const b = plan.blocks[r.i], x0 = LEFT + (k > 3 ? 274 : 0), y = 96 + (k % 4) * high, chosen = r === on, light = chosen ? 15 : 12, room = two ? 74 : 110;
+    const b = plan.blocks[r.i], x0 = LEFT + (k > 3 ? 274 : 0), y = 96 + (k % 4) * high, chosen = r === on, light = chosen ? 15 : 12, room = b === now ? (two ? 116 : 160) : two ? 74 : 110;
     if (chosen) shapes.push({ box: [x0 - 6, y - 12, wide + 12, 25], round: 6, line: 15, width: 2 });
-    shapes.push(chosen ? { icon: 'cross', at: [x0 + 7, y], size: 18 } : text(String(r.i + 1), x0, y, size, { light: 7, room: 24 }), text(b.title, x0 + 26, y, size, { light, bold: chosen, room: wide - 30 - room }), text(much(b), x0 + wide, y, size, { light, align: 'right', room }));
+    shapes.push(text(String(r.i + 1), x0, y, size, { light: chosen ? 15 : 7, bold: chosen, room: 24 }), text(b.title, x0 + 26, y, size, { light, bold: chosen, room: wide - 30 - room }), text(much(b), x0 + wide, y, size, { light, align: 'right', room }));
   });
   shapes.push(...bar(g, it ? on.i : running ? nowAt(g) : -1, running));
-  const bottom = { go: running ? w.keysGoOn : w.keysStart, block: w.keysOff, more: w.keysMore, anew: w.keysAnew }[on.is];
-  return { shapes, bottom, words: `${head}\n${it ? `> ${short(it.title, 18)}, ${long(it.min)}` : short(blocks.map((r) => `${short(plan.blocks[r.i].title, 11)} ${long(plan.blocks[r.i].min)}`).join(', '), 88)}` };
+  const bottom = { go: running ? w.keysGoOn : w.keysStart, block: running ? (it === now ? w.keysGoOn : w.keysNow) : on.i ? w.keysFirst : w.keysMove, more: w.keysMore, anew: w.keysAnew }[on.is];
+  return { shapes, bottom, words: `${head}\n${it ? `> ${short(it.title, 18)}, ${much(it)}` : short(blocks.map((r) => `${short(plan.blocks[r.i].title, 11)} ${long(plan.blocks[r.i].min)}`).join(', '), 88)}` };
 }
 /** A block that has just begun, after another one: its name is the news. The block before can still go on. */
 const isNew = (g) => { const i = nowAt(g); return i > 0 && ms(g) - plan.blocks[i].from < 1.5 * MIN && !plan.blocks[i].seen; };
 /** Just after a block ended by itself: a "done" that comes now was meant for that one. */
 const justOver = (g, b) => Boolean(b) && !b.was && ms(g) >= end(b) && ms(g) - end(b) < 3000;
 function runScreen(g) {
-  const i = nowAt(g), b = plan.blocks[i], next = plan.blocks[i + 1], left = long(Math.max(1, Math.min(b.min, Math.ceil((end(b) - ms(g)) / MIN)))), many = width(b.title), lasts = `${long(b.min)}${w.comma}${fill(w.until, { t: clock(end(b)) })}`, big = w === EN ? `${left} ${w.left}` : `${w.left}${left}`;
+  const i = nowAt(g), b = plan.blocks[i], next = plan.blocks[i + 1], left = long(stays(g, b)), many = width(b.title), lasts = `${long(b.min)}${w.comma}${fill(w.until, { t: clock(end(b)) })}`, big = w === EN ? `${left} ${w.left}` : `${w.left}${left}`;
   if (isNew(g)) return {
     shapes: [{ icon: 'bell', at: [44, 32], size: 28 }, text(w.now, 68, 32, 24, { bold: true }), text(b.title, LEFT, 94, many > 17 ? 34 : 54, { bold: true, lines: many > 9 ? 2 : 1 }), text(lasts, LEFT, 160, 26, { light: 12 }), ...bar(g, i, true)],
     bottom: justOver(g, plan.blocks[i - 1]) ? w.keysSoon : w.keysNew, words: `${w.now}: ${short(b.title, 15)}\n${lasts}`,
@@ -329,7 +330,7 @@ function read(there, piece, last, by = '') {
   if (fresh !== s) return { add: true, text: fresh };
   return !off && goesOn && !begins(name) && /and|[和、]/i.test(by) ? null : { text: piece };
 }
-/** Reads a sentence as a correction: { fixes, rest, added }, the last two being the words for new things. null: all of it is something to do. */
+/** A sentence as a correction: { fixes, rest, added }, the last two for new things. null: all of it is something to do. */
 function correction(there, words) {
   const s = words.replace(/ more (min(?:ute)?s?)\b/i, ' $1 more').replace(/\btake (?!off)(.+) off(?=[.!]?$)/i, 'remove $1').replace(/(?:把|将|將)?([^,，。]+?)(?:去掉|删掉|刪掉|取消|不要了)(?=$|[,，。])/, '去掉$1');
   const bits = markTimes(s).split(/([,;!?\n，；。！？、]+|\.(?!\d)|\s+(?:and|then)\s+|和|然[后後])/i), fixes = [];
@@ -356,7 +357,6 @@ async function speak(g) {
   if (OVER.test(said ?? '')) { if (['draft', 'run'].includes(phase(g))) putAside(g, 0); } else if (said && !NEVER.test(said)) add(g, said);
   draw(g);
 }
-/** What was said: corrections of blocks that are there, and new things to do. */
 function add(g, words) {
   const at = phase(g), running = at === 'run', now = running ? nowAt(g) : -1, there = running || at === 'draft' ? plan.blocks.slice(Math.max(0, now)) : [], off = new Set();
   const minutes = (b, n) => { b.said = Math.max(1, Math.min(720, n)); if (running && b === plan.blocks[now]) b.min = Math.max(b.said, Math.floor((ms(g) - b.from) / MIN) + 1); };
@@ -376,6 +376,21 @@ function add(g, words) {
   pick = 'go'; changed(g);
   for (const b of off) if (plan.blocks.includes(b)) takeOff(g, plan.blocks.indexOf(b));
 }
+/** This one now, the block of now behind it with the minutes it has left. All others keep theirs. */
+function doNow(g, i) {
+  const m = minute(g), k = nowAt(g), on = plan.blocks[k], it = plan.blocks[i], gone = Math.round((m - on.from) / MIN);
+  plan.blocks.splice(i, 1);
+  if (gone) {
+    plan.blocks.splice(k, 0, { title: on.title, said: gone, min: gone, from: on.from, was: end(on), part: true });
+    on.whole ??= on.said; on.said = on.min -= gone;
+  }
+  const at = gone ? k + 1 : k, before = plan.blocks[at - 1];
+  plan.blocks.splice(at, 0, it); it.seen = true; delete on.seen;
+  let from = m;
+  if (before?.part && before.title === it.title) { plan.blocks.splice(at - 1, 1); it.said = it.min += before.min; from = before.from; }
+  for (const b of plan.blocks.slice(plan.blocks.indexOf(it))) { b.from = from; from = end(b); }
+  changed(g);
+}
 function takeOff(g, i) {
   const running = plan.begin > 0, now = running ? nowAt(g) : -1;
   if (plan.blocks.length === 1) { putAside(g, 0); return; }
@@ -393,6 +408,7 @@ function back(g, i) {
 }
 async function use(g, what, at) {
   touched = ms(g);
+  if (what === 'tap' && at === 'run' && view === 'main' && Math.abs(touched - came) < 1000) return draw(g);
   if (what === 'tap' && (at === 'done' || (at === 'run' && view === 'main')) && justOver(g, at === 'done' ? plan.blocks.at(-1) : plan.blocks[nowAt(g) - 1])) return draw(g);
   if (what === 'tap' && (at === 'ask' || at === 'done')) return speak(g);
   note = '';
@@ -404,9 +420,10 @@ async function use(g, what, at) {
     const all = rows(g, at === 'run'), on = framed(all);
     if (what !== 'tap') { frame(all[(all.indexOf(on) + (what === 'down' ? 1 : all.length - 1)) % all.length]); plan.at = Math.max(plan.at, at === 'draft' ? ms(g) : 0); }
     else if (on.is === 'more') return speak(g);
-    else if (on.is === 'block') { frame(all[all.indexOf(on) + 1]); takeOff(g, on.i); }
+    else if (on.is === 'block' && at === 'draft') { if (on.i) { frame(on); plan.blocks.unshift(...plan.blocks.splice(on.i, 1)); lay(0, minute(g)); changed(g); } }
+    else if (on.is === 'block') { if (on.i !== nowAt(g)) doNow(g, on.i); view = 'main'; came = ms(g); }
     else if (on.is === 'anew') putAside(g, 0);
-    else { if (at === 'draft') { plan.begin = minute(g); changed(g); } view = 'main'; }
+    else { if (at === 'draft') { plan.begin = minute(g); changed(g); } view = 'main'; came = ms(g); }
   } else {
     const i = nowAt(g), b = plan.blocks[i];
     if (what === 'down') { view = 'list'; pick = 'go'; }

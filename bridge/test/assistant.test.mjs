@@ -21,7 +21,7 @@ const asked = [];
 let model = () => 'NONE';
 const ctxOf = (text, more = {}) => {
   const zh = /\p{Script=Han}/u.test(text), c = { text, zh, lang: zh ? 'zh' : 'en', cfg: NEAR, script: async (t) => t, encrypted: true, tools: true, typed: true, about: null, mark: '', zone: '', folder, appsFolder: folder,
-    talk: () => [], keepInTalk() { throw new Error('nothing found may enter the conversation'); }, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, current: () => ({}) },
+    talk: () => [], keepInTalk() { throw new Error('nothing found may enter the conversation'); }, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) },
     write: async (q) => { asked.push(q); return model(q); }, ...more };
   c.later = () => c; return c;
 };

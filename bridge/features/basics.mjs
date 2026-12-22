@@ -7,7 +7,7 @@
 // is recognised here by its wording, so a timer starts at once and needs no model at all.
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short, settingsChanged } from './said.mjs';
-import { timerRequest, timerText } from './timers.mjs';
+import { timerRequest, timerText, clockAnswer } from './timers.mjs';
 import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
 export { lengthOfTime, NUMBER, number, zhNumber };
 
@@ -231,7 +231,8 @@ export default {
   async run(asked, ctx) {
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
     if (asked.do === 'unnamed') return { reply: ctx.zh ? '请说出要加什么，例如“把牛奶加到清单里”。' : 'Name what to add, for example "add milk to the list".' };
-    if (asked.do === 'clock') return { reply: toolText(asked, ctx.zh) };      // only words: the glasses have nothing to open
+    const at = asked.kind === 'timer' && clockAnswer(asked, ctx);           // "remind me at three": the hour is looked up on the phone's clock
+    if (at) return at;
     if (asked.do !== 'make') return done(asked);
     // about the picture in use: it goes along, and what comes out says that it can be misread
     const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });

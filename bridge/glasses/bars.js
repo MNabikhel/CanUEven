@@ -1,11 +1,12 @@
 // "Compare the calories of rice, bread and potatoes": a bar for each.
 import { bars } from './draw.js';
 import { cut, inLanguage, LINE_WIDTH, PASS } from './text.js';
+import { keys } from './menu.js';
 
 const WORDS = {
-  en: { ai: 'AI estimate: ', byAi: 'Numbers from the AI, can be wrong.', keys: 'Tap: ask   Double tap: close' },
-  zh: { ai: 'AI 估计：', byAi: '数字来自 AI，可能有错。', keys: '轻点：提问   点两下：关闭' },
-  'zh-Hant': { ai: 'AI 估計：', byAi: '數字來自 AI，可能有錯。', keys: '輕點：提問   點兩下：關閉' },
+  en: { ai: 'AI estimate: ', byAi: 'Numbers from the AI, can be wrong.', keys: keys('en', 'talk', 'close') },
+  zh: { ai: 'AI 估计：', byAi: '数字来自 AI，可能有错。', keys: keys('zh', 'talk', 'close') },
+  'zh-Hant': { ai: 'AI 估計：', byAi: '數字來自 AI，可能有錯。', keys: keys('zh-Hant', 'talk', 'close') },
 };
 
 export default {

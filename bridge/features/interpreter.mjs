@@ -284,7 +284,7 @@ export default {
   group: 'people',
   says: [
     { en: 'Interpret Spanish', zh: '英语翻译', command: true, about: { en: 'Two people, two languages: you take turns.', zh: '两个人，两种语言，轮流说。' } },
-    { en: 'How do I say in Mandarin: ...', zh: '用英语怎么说：……', about: { en: 'One sentence in another language.', zh: '把一句话说成另一种语言。' } },
+    { en: 'How do I say in Mandarin: ...', zh: '用英语怎么说：……', about: { en: 'One sentence in another language.', zh: '把一句话说成另一种语言。' }, like: { en: 'where is the station?', zh: '车站在哪里？' } },
   ],
   async run(asked, ctx) {
     const { zh } = ctx, mine = mineOf(ctx), small = await isSmall(ctx.cfg);

@@ -11,7 +11,7 @@ const cloudOf = (ctx) => (ctx.cfg.provider.cloud ? ctx.cfg.provider.name : '');
 const list = (ctx) => rows({ folder: ctx.folder, apps: glassApps(ctx).store.list(), cloud: cloudOf(ctx) });
 
 export const several = {
-  name: 'assistant', quiet: true,
+  name: 'assistant', quiet: true, talks: true,                              // talks: talk.mjs does not ask it for half a sentence
   /** "Undo that" while a result is on the display means that result, and not the last change of an app's code. */
   onDisplay: (text, ctx) => ctx.about?.kind === 'did' && BACK.test(text.trim()),
   match: (text, ctx) => (ctx.about?.kind === 'did' && BACK.test(text.trim()) ? { back: String(ctx.about.id ?? '') } : planEarly(text, ctx)),
@@ -35,4 +35,4 @@ export const several = {
     },
   },
 };
-export default { name: 'assistant', quiet: true, match: planLate, run: several.run };
+export default { name: 'assistant', quiet: true, talks: true, match: planLate, run: several.run };
