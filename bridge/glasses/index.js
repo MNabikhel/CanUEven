@@ -18,6 +18,8 @@
 //   rest(why)         the app went to the background (the phone locked, the glasses' own menu). A tool
 //                     that has it switches off what it has switched on and stays; others get away(). why: 'left', 'worn' (the glasses came off), 'sound' (they are
 //                     out of reach) or 'display' (they do not take the screen that says it is on)
+//   picture()         shapes instead of the text of screen(): { shapes, bottom, words } for glasses/paint.js, or null
+//   shown()           what screen() or picture() answered last is on the display now (a page with confirms: true)
 //   covered(by)       another tool took the display, and the microphone went off with it
 //   words()           what a screen reader on the phone says instead of screen(). For a tool that shows
 //                     what must not stay in the page.
@@ -70,10 +72,11 @@ import kept from './kept.js';
 import photo from './photo.js';
 import touch from './touch.js';
 import stage from './stage.js';
+import app from './app.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
@@ -86,17 +89,20 @@ export { makeSheet } from './sheet.js';      // words in large letters over the 
 export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, now = Date.now, kinds = TOOLS, ...more }) {
   let open = '';                           // the kind of the tool on the display, or ''
   let last = '';                           // what was drawn last, so that nothing is drawn twice
+  let there = '';                          // what the page has said is really on the display (confirms)
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
   const deaf = () => more.deaf?.();
   const waits = () => (under && tools[under].comesBack?.() ? under : (under = ''));   // it can have been closed by the question
+  const keyOf = (text, picture) => (picture ? `${text}\n${JSON.stringify(picture)}` : text);
   const show = () => {
     if (!open) return;
-    const screen = tools[open].screen(), text = Array.isArray(screen) ? screen.join('\n') : screen;
-    if (text !== last) { last = text; draw(text); }
+    const screen = tools[open].screen(), text = Array.isArray(screen) ? screen.join('\n') : screen, picture = tools[open].picture?.() ?? null, key = keyOf(text, picture);
+    if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else draw(text); }
+    else if (there === key) tools[open].shown?.();
   };
-  const aloud = () => say(tools[open]?.words?.() ?? last);
+  const aloud = () => say(tools[open]?.words?.() ?? tools[open]?.picture?.()?.words ?? last);
   const openUp = (which) => {
     if (open && open !== which) { const was = tools[open]; open = ''; deaf(); was.covered?.(which); }
     open = which; last = ''; show(); aloud(); if (under === which) under = ''; return true;
@@ -153,6 +159,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (tools[open].close?.() !== STAY) return leave();
       show(); aloud(); return true;
     },
+    /** The page tells that this is on the display now, for a page that was made with confirms: true. */
+    shown(text, picture) { const key = keyOf(text, picture); if (open && key === last) { there = key; tools[open].shown?.(); } },
     /** What the question asked now is about (a step, for example), or null. */
     get about() { return about; },
     /** Another screen has taken the display (a question, for example): nothing here is open. */

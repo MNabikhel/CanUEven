@@ -19,6 +19,7 @@ import words from './speech.js';
 import { talks, send } from './stage.js';
 import cards from './cards.js';
 import papers from './papers.js';
+import glassapps from './glassapps.js';
 
 export const PARTS = [
   kept,
@@ -27,4 +28,5 @@ export const PARTS = [
   send,
   cards,
   papers,
+  glassapps,
 ];

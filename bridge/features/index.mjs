@@ -54,6 +54,9 @@
 //   here              did the request come from this computer itself (the simulator, Try it)
 //   stay(atLeast)     starts the idle time before the conversation is forgotten again (at least so many ms)
 //   folder            the folder for what the person asks to keep (made when first written to)
+//   appsFolder        the folder with the apps
+//   later(more)       a ctx like this one that outlives the request (no cancel), with the settings as they are when it is called
+//   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import touch from './touch.mjs';
 import basics from './basics.mjs';
@@ -69,12 +72,14 @@ import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
+import glassapps from './glassapps.mjs';
 
 export const FEATURES = [
   touch,
   steps,
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
+  glassapps,
   captions,
   stage,
   practice,

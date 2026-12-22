@@ -8,7 +8,7 @@ cd "$(dirname "$0")/bridge" || exit 1
 printf '\033]0;CanUEven\007'
 
 NODE_VERSION=v22.24.0
-DEPS=3                                   # raised whenever the parts the app needs change
+DEPS=4                                   # raised whenever the parts the app needs change
 export npm_config_cache="$PWD/.local/npm-cache"
 export npm_config_update_notifier=false
 
