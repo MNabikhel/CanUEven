@@ -113,3 +113,20 @@ test("an app's reminder comes after the right time although the computer's date 
     assert.match(p.screen(), /tea is ready/, `${year}`);
   }
 });
+
+test('the phone clock set back an hour does not stop a timer or a focus session', () => {
+  const p = phone();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 300, label: 'egg' });
+  p.pass(60);
+  p.t -= HOUR;
+  p.pass(2);
+  assert.match(p.screen(), /3:5\d|4:00/, 'still counting down from where it was');
+  p.pass(4 * 60);
+  assert.match(p.screen(), /Time's up/);
+  const f = phone();
+  f.tools.take({ kind: 'focus', do: 'start', work: 25, rest: 5 });
+  f.pass(60);
+  f.t -= HOUR;
+  f.pass(24 * 60 + 5);
+  assert.match(f.screen(), /rest/i, 'the rest begins after 25 minutes of work');
+});

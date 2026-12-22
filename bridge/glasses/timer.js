@@ -52,6 +52,14 @@ export default {
   kind: 'timer',
   create({ now, open, isOpen, leave, tell, takeOver, waiting, voice = () => false }) {
     let timers = [], nextId = 1, lang = 'en', before = null;   // before: as they were when one was last tapped
+    let seenAt = 0;                        // the clock when it was last looked at
+    /** The phone's clock was set back: a length of time goes on from where it was. (A time of day stays with the clock.) */
+    function steady() {
+      const by = now() - seenAt;
+      seenAt = now();
+      if (by > -10000) return;
+      for (const t of timers) { if (!t.at || t.pausedAt) t.end += by; if (t.pausedAt) t.pausedAt += by; if (t.rang) t.rang += by; }
+    }
     const ranOut = new Set();             // the numbers of those that were up: any other that is gone was taken away before
     let view = { at: 0, one: true };       // at: the id of the timer that is meant; one: shown by itself; pick: what the list is choosing for
     const w = () => inLanguage(WORDS, lang);
@@ -121,6 +129,7 @@ export default {
 
     return {
       take(tool) {
+        steady();
         lang = tool.lang ?? lang;
         const t = w();
         for (const { seconds, label } of tool.instead ?? []) {             // misheard: just those, not another one like it
@@ -254,6 +263,7 @@ export default {
         return cut(fill(all.length > 1 ? t.untilMany : t.until, values), LINE_WIDTH + 4);
       },
       tick() {
+        steady();
         for (const t of timers) if (!t.pausedAt && left(t) <= 0) ranOut.add(t.id);
         const next = ringing() ? null : due(), back = isOpen() ? view : null;
         if (next) takeOver(() => { next.rang = now(); view = { ...view, back }; });

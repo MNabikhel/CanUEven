@@ -30,6 +30,8 @@ export default {
   create({ now, open, leave, tell, takeOver, other }) {
     let before = null;                     // as it was when it was last tapped
     let it = null;                         // phase: 'work', 'rest' or 'ready' (rested, waiting for a tap)
+    let seenAt = 0;                        // the clock when it was last looked at: set back, the session goes on from where it was
+    const steady = () => { const by = now() - seenAt; if (seenAt && by < -10000 && it) { it.end += by; it.since += by; if (it.pausedAt) it.pausedAt += by; } seenAt = now(); };
     const w = () => inLanguage(WORDS, it?.lang);
     const left = () => (it.end - (it.pausedAt || now())) / 1000;
     const begin = (phase, minutes) => { it.phase = phase; it.end = now() + minutes * 60000; it.since = now(); it.pausedAt = 0; };
@@ -42,6 +44,7 @@ export default {
       keeps() { return this.note(); },
       forget() { it = null; },
       take(tool) {
+        steady();
         if (tool.do === 'start') { it = { lang: tool.lang, work: tool.work, rest: tool.rest, round: 1 }; begin('work', it.work); return open(); }
         if (!it) return tell(inLanguage(WORDS, tool.lang).none);
         it.lang = tool.lang ?? it.lang;
@@ -86,6 +89,7 @@ export default {
         return fill(it.phase === 'work' ? t.noteWork : t.noteRest, { t: timeText(it.end) });
       },
       tick() {
+        steady();
         if (!it || it.pausedAt || it.phase === 'ready' || left() > 0) return;
         if (other('timer').ringing()) return;                              // it waits for a timer that is up
         // work ends in rest, rest in waiting for a tap; both show themselves as soon as the display is free
