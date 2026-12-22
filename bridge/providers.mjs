@@ -151,6 +151,12 @@ const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers
 // Models that were in memory since CanUEven started: whatever their size says, this computer can load them (a graphics
 // card has memory of its own), so nobody is told that they are too big once LM Studio has put them away.
 const didLoad = new Set();
+// A hotel or company network that has not let the person in answers in the service's place: with its own page, by
+// sending the request on to it, or with a certificate of its own. Said as that, not as the service's fault.
+const NETWORK_PAGE = (name) => `This network answered in place of ${name} with a web page of its own, as sign-in pages do. Open any website in your browser, sign in, then try again.`;
+const NOT_PROVEN = (name) => `${name} could not prove who it is, so nothing was sent. A hotel network does this until you sign in: open any website in your browser, sign in, then try again.`;
+const badCertificate = (e) => { for (let x = e; x; x = x.cause) if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(x.code ?? '')) return true; return false; };
+
 export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const nativeBase = url.replace(/\/v1$/, '');
@@ -195,11 +201,17 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     } catch (e) {
       if (e.name === 'TimeoutError') throw tooSlow(says.slow);
       if (cancel?.aborted) throw new Error('The question was cancelled.');
+      if (cloud && badCertificate(e)) throw Object.assign(new Error(NOT_PROVEN(name)), { code: 'unreachable' });
       throw unreachable();
     }
     if ((r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect') {
       await r.body?.cancel().catch(() => {});
-      throw new Error(says.passedOn);
+      // OpenAI's own address never sends a request on: that is the network. Another address may be set wrongly.
+      throw new Error(cloud && url === 'https://api.openai.com/v1' ? NETWORK_PAGE(name) : says.passedOn);
+    }
+    if (cloud && (r.ok || r.status === 511) && /^text\/html/i.test(r.headers.get('content-type') ?? '')) {
+      await r.body?.cancel().catch(() => {});
+      throw Object.assign(new Error(NETWORK_PAGE(name)), { code: 'unreachable' });
     }
     if (!plain && (r.status === 401 || r.status === 403)) throw Object.assign(new Error(says.denied), { code: 'token' });
     return r;
@@ -606,7 +618,16 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   const name = 'Anthropic';
   const id = wanted || 'claude-opus-5-5';
   let sdk = null, client = null;
+  const A_PAGE = 'canueven: a web page';
 
+  /** fetch, with a network's page turned into an answer the library passes on: it would otherwise try to read it. */
+  const seen = async (input, init) => {
+    const r = await fetch(input, init);
+    const redirected = !baseURL && r.status >= 300 && r.status < 400;
+    if (!redirected && !(r.status === 511 || (r.ok && /^text\/html/i.test(r.headers.get('content-type') ?? '')))) return r;
+    await r.body?.cancel().catch(() => {});
+    return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: A_PAGE } }), { status: 400, headers: { 'content-type': 'application/json' } });
+  };
   async function start() {
     if (apiKey && oddKey(apiKey)) throw new Error(oddKeyWords());           // see lib.mjs
     if (client) return;
@@ -617,7 +638,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // "ant auth login" sign-in on this PC.
     // A redirect is not followed: it would carry the question and the key (sent in a header
     // that fetch keeps across sites) to an address nobody chose. explain() says so.
-    client = new sdk({ timeout: 180000, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
+    client = new sdk({ timeout: 180000, fetch: seen, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
   }
 
   /** A message a person can act on, from the SDK's error classes. */
@@ -631,6 +652,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.APIError && e.status >= 300 && e.status < 400) return new Error("Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.");
     // Only the service's own sentence is shown: the SDK's message adds the status, request id
     // and address, which mean nothing on the glasses.
+    if (reasonOf(e) === A_PAGE) return new Error(NETWORK_PAGE(name));
     const reason = (reasonOf(e) || 'no reason given').slice(0, 200);
     if (outOfCredit(e)) return Object.assign(new Error('The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.'), { noCredit: true });
     // A streamed answer that breaks off reports the trouble without a status, only its type.
@@ -639,6 +661,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${reason}`.slice(0, 300));
     if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check the model name in the settings.`);
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
+    if (e instanceof sdk.APIConnectionError && badCertificate(e)) return new Error(NOT_PROVEN(name));
     if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');

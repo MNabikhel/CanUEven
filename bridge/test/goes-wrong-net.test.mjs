@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
+import { makeProvider } from '../providers.mjs';
 import { fetchModel, MODEL } from '../speech.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +27,24 @@ async function server(t, answer) {
 }
 const page = (status = 200) => [status, { 'content-type': 'text/html; charset=utf-8' }, PAGE];
 const redirect = [302, { location: 'http://10.0.0.1/login' }, ''];
+
+test('a cloud service behind a sign-in page: not "ready", and each question says what stands in between', async (t) => {
+  let answer;
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    if (answer === 'certificate') throw new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' }) });
+    assert.match(String(input?.url ?? input), /^https:\/\/api\.(openai|anthropic)\.com\//);
+    return new Response(answer[2] || null, { status: answer[0], headers: answer[1] });
+  });
+  const question = { system: 's', history: [{ role: 'user', content: 'hi' }] };
+  for (const [env, company] of [[{ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up' }, 'OpenAI'], [{ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up' }, 'Anthropic']]) {
+    for (answer of [page(), redirect, page(511), 'certificate']) {
+      const ai = makeProvider(env);
+      for (const call of [() => ai.model({ retry: true }), () => ai.ask(question), () => ai.ask({ ...question, onProgress: () => {} }), () => ai.choices()]) {
+        await says(call(), WHAT_NOW, new RegExp(company));
+      }
+    }
+  }
+});
 
 test('the better speech model: a sign-in page is not kept, and is named', async (t) => {
   const folder = temp(t);
