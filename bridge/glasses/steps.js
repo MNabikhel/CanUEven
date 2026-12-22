@@ -3,7 +3,7 @@
 // the next one. The first steps are shown while the model still writes the others.
 import { stepScene } from './scenes.js';
 import { canPaint } from './pick.js';
-import { cut, wrap, clock, page, STAY, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, clock, timeText, page, STAY, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
   en: {
@@ -45,7 +45,8 @@ export default {
     /** The first screen says what is needed; with nothing to say there, the steps begin at once. */
     const first = () => (it.need.length || it.urgent ? 0 : 1);
     const go = (n) => { it.at = Math.max(first(), Math.min(last(), n)); it.offer = false; it.answer = null; };
-    const timerOf = () => it.timers[it.at];                                // the number of the timer started for this step
+    /** The number of the timer started for this step. One that was stopped before it ran out is offered again. */
+    const timerOf = () => { const id = it.timers[it.at]; if (id && other('timer').leftOf(id) === null && !other('timer').ranOut(id)) delete it.timers[it.at]; return it.timers[it.at]; };
     const offers = () => Boolean(step()?.seconds) && !timerOf();
     /** "8 min", "1 h 15 min": a length, which "8:00" could also be a time of day. */
     const long = (seconds) => { const t = w(), h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = seconds % 60, gap = it.lang === 'en' ? ' ' : ''; return [h && `${h}${gap}${t.h}`, m && `${m}${gap}${t.m}`, s && `${s}${gap}${t.s}`].filter(Boolean).join(gap); };
@@ -132,8 +133,8 @@ export default {
         const foot = [...(it.mark ? [it.mark] : []), ...hints, keys];
         const text = wrap(step().text, LINE_WIDTH, LINES - 1 - foot.length);
         const words = page([head, ...(text.length < LINES - 1 - foot.length ? [''] : []), ...text], foot);
-        // while the others are still being written nobody knows how many dots there are
-        return (canPaint() && stepScene({ at: it.at, of: it.writing ? 0 : many, title: it.title, step: step().text, foot, words })) || words;
+        // while the others are still being written nobody knows how many there will be
+        return (canPaint() && stepScene({ at: it.at, of: it.writing ? 0 : many, title: it.title, clock: timeText(now()), step: step().text, foot, words })) || words;
       },
       /** Closed at the end; everywhere else a tap asks. */
       tap() {

@@ -97,7 +97,7 @@ const stump = (x, y, k) => [{ group: [
 
 // ---- the land and the sky ----
 // Filled areas are bright on the glasses, so the far hills are a line and only the ground glows a little.
-const land = [{ path: [0, 214, 90, 206, 210, 216, 330, 204, 460, 214, 576, 202], line: 2, width: 1.5 }, { area: [0, 256, 0, 232, 70, 224, 150, 221, 250, 225, 400, 233, 576, 226, 576, 256], fill: 1 }, { path: [0, 232, 70, 224, 150, 221, 250, 225, 400, 233, 576, 226], line: 7, width: 2 }];
+const land = [{ path: [0, 214, 90, 206, 210, 216, 330, 204, 460, 214, 576, 202], line: 2, width: 1.5 }, { area: [0, 250, 0, 232, 70, 224, 150, 221, 250, 225, 400, 233, 576, 226, 576, 250], fill: 1 }, { path: [0, 232, 70, 224, 150, 221, 250, 225, 400, 233, 576, 226], line: 7, width: 2 }];
 /** The meadow wakes up with the tree: grass, then small flowers. */
 const meadow = (seed, grown, light) => Array.from({ length: 16 }, (_, i) => {
   const x = round(14 + i * 36 + 20 * chance(seed, i + 40)), y = round(236 + 14 * chance(seed, i + 60)), high = 4 + 9 * clamp(grown * 2.2 - chance(seed, i + 80)), line = Math.round(7 * light);
@@ -136,6 +136,16 @@ function plant(g, entry) {
   if (!entry.stump) forest.all += 1;
   g.save('forest', forest);
 }
+/** What was kept, as far as it can be read: a damaged tree is left out, and a time from a clock that was wrong begins now. */
+function read(g) {
+  const seed = (n) => Number.isInteger(n) && n >= 0, time = (t) => t > 0 && t < 8e15 && typeof t === 'number', f = g.load('forest'), r = g.load('run');
+  const list = (Array.isArray(f?.list) ? f.list : []).filter((t) => time(t?.t) && t.m >= 0 && t.m <= 1440 && typeof t.m === 'number' && (t.stump || seed(t.s)));
+  forest = { all: seed(f?.all) ? f.all : list.filter((t) => !t.stump).length, list, next: seed(f?.next) ? f.next : 0 };
+  run = time(r?.start) && Number.isInteger(r.minutes) && r.minutes > 0 && r.minutes <= 1440 && seed(r.seed) && (!r.paused || time(r.paused)) ? r : null;
+  if (run) run.start = Math.min(run.start, run.paused || now(g));
+}
+/** Set again when the app is opened: reminders are gone when CanUEven was closed. */
+function remind(g) { g.remind(null); if (run && !run.done && !run.paused) g.remind(new Date(run.start + run.minutes * MINUTE), w.remind); }
 /** Is the time over, also while the app was closed? Then the tree stands in the forest. */
 function settle(g) {
   if (!run || run.done || run.paused || gone(g) < run.minutes * MINUTE) return false;
@@ -154,7 +164,7 @@ function home(g) {
   const at = TIMES.indexOf(minutes), size = [118, 145, 172, 196][at], s = [...land, ...tree({ seed: forest.next, x: 150, y: GROUND, size, light: 0.55 })];
   s.push({ circle: [150, 226, 17], line: 5, width: 1.5 }, { circle: [150, 226, 10], line: 9, width: 1.5 }, { area: [150, 217, 155, 226, 150, 233, 145, 226], smooth: true, fill: 15 });
   s.push({ arc: [...DIAL, -80, 80], line: 4, width: 2 });
-  TIMES.forEach((t, i) => { const p = [0.06, 0.35, 0.65, 0.94][i], [x, y] = onDial(p); s.push({ circle: [x, y, i === at ? 17 : 14], fill: i === at ? 15 : 0, line: i === at ? 15 : 7, width: 2 }, { text: String(t), at: [x, y + 1], size: 18, bold: i === at, light: i === at ? 0 : 10, align: 'center' }); });
+  TIMES.forEach((t, i) => { const p = [0.06, 0.35, 0.65, 0.94][i], [x, y] = onDial(p); s.push({ circle: [x, y, i === at ? 17 : 14], fill: i === at ? 15 : 0, line: i === at ? 15 : 7, width: 2 }, { text: String(t), at: [x, y + 1], size: 20, bold: i === at, light: i === at ? 0 : 4, align: 'center' }); });
   s.push(middle(minutes, 140, 88, { bold: true }), middle(w.minutes, 194, 24, { light: 10 }));
   g.draw({ shapes: s, bottom: w.keysHome, words: inLines(`${w.name}. ${minutes} ${w.minutes}`) });
 }
@@ -179,20 +189,20 @@ function done(g, glow = 3) {
   s.push(...tree({ seed: run.seed, x: 150, y: GROUND, size: 200 }));
   sparks.slice(0, 2 + glow * 2).forEach(([x, y], i) => { const r = 5 + ((i + glow) % 3) * 3; s.push({ path: [x - r, y, x + r, y], width: 1.6 }, { path: [x, y - r, x, y + r], width: 1.6 }); });
   s.push({ circle: [DIAL[0], 68, 32], line: 15, width: 3 }, { icon: 'check', at: [DIAL[0], 69], size: 38, width: 4 });
-  s.push({ text: w.grown, at: [DIAL[0], 131], size: 36, bold: true, align: 'center', room: 270 }, { text: fillIn(w.planted, run.minutes), at: [DIAL[0], 178], size: 22, light: 10, align: 'center', room: 230, lines: 2 });
+  s.push({ text: w.grown, at: [DIAL[0], 131], size: 36, bold: true, align: 'center', room: 270 }, { text: fillIn(w.planted, run.minutes), at: [DIAL[0], 178], size: 20, light: 4, align: 'center', room: 230, lines: 2 });
   g.draw({ shapes: s, bottom: w.keysDone, words: inLines(`${w.grown}. ${fillIn(w.planted, run.minutes)}`) });
 }
 function stopped(g) {
   const s = [...stars(5, 30), ...land], [title, more] = undo.short ? [w.pocket, w.pocketMore] : [w.stump, w.stumpMore];
   if (undo.short) s.push({ circle: [150, 150, 50], line: 6, width: 2 }, { circle: [150, 150, 64], line: 3, width: 2 }, { area: [150, 118, 168, 152, 150, 182, 132, 152], smooth: true, fill: 13 });
   else s.push(...stump(150, 224, 2.4), { path: [194, 218, 197, 200, 194, 182], smooth: true, line: 15, width: 3 }, { area: [194, 183, 206, 180, 220, 166, 202, 167], smooth: true, fill: 15 }, { area: [194, 183, 181, 174, 181, 160, 192, 168], smooth: true, fill: 15 });
-  s.push({ text: title, at: [DIAL[0], 104], size: 34, bold: true, align: 'center', room: 280 }, { text: more, at: [DIAL[0], 164], size: 22, light: 10, align: 'center', room: 250, lines: 3 });
+  s.push({ text: title, at: [DIAL[0], 104], size: 36, bold: true, align: 'center', room: 280 }, { text: more, at: [DIAL[0], 164], size: 20, light: 4, align: 'center', room: 250, lines: 3 });
   g.draw({ shapes: s, bottom: w.keysStop, words: inLines(`${title}. ${more}`) });
 }
 function week(g) {
   if (seen >= inWeek(g, ago).length) seen = null;                           // a new week has begun
   const all = inWeek(g, ago), earlier = before(g, ago), trees = all.filter((t) => !t.stump), total = trees.reduce((n, t) => n + t.m, 0), today = ago ? -1 : (g.now().getDay() + 6) % 7, s = [...stars(11, 34, 120), { circle: [528, 40, 17], fill: 11 }, { circle: [535, 35, 15], fill: 0 }];
-  s.push({ path: [0, 168, 80, 146, 170, 170, 280, 140, 390, 168, 480, 144, 576, 166], smooth: true, line: 2, width: 1.5 }, { area: [0, 256, 0, 214, 140, 206, 300, 212, 440, 205, 576, 212, 576, 256], fill: 1 }, { path: [0, 214, 140, 206, 300, 212, 440, 205, 576, 212], line: 6, width: 2 });
+  s.push({ path: [0, 168, 80, 146, 170, 170, 280, 140, 390, 168, 480, 144, 576, 166], smooth: true, line: 2, width: 1.5 }, { area: [0, 250, 0, 214, 140, 206, 300, 212, 440, 205, 576, 212, 576, 250], fill: 1 }, { path: [0, 214, 140, 206, 300, 212, 440, 205, 576, 212], line: 6, width: 2 });
   if (!trees.length) for (const [i, x] of [[0, 90], [4, 205], [1, 330], [2, 460]]) s.push(...tree({ seed: 40 + i, x, y: 214, size: 92, deep: 4, light: 0.3 }));
   const deep = all.length > 30 ? 2 : all.length > 14 ? 3 : all.length > 4 ? 4 : 5, day = (t) => (new Date(t.t).getDay() + 6) % 7;
   const placed = all.map((t, i) => {                                        // each day has its own strip of land
@@ -206,13 +216,13 @@ function week(g) {
     if (chosen) s.push({ group: [oval(46, 9, { fill: 2, line: 9, width: 2 })], at: [x, y + 1] });
     s.push(...(t.stump ? stump(x, y, chosen ? 0.9 : 0.55) : tree({ seed: t.s, x, y, size, deep, light: seen === null || chosen ? 1 : 0.4 })));
   }
-  w.days.forEach((d, i) => s.push({ text: d, at: [44 + i * 81, 242], size: 18, light: i === today ? 15 : 7, bold: i === today, align: 'center' }));
+  w.days.forEach((d, i) => s.push({ text: d, at: [44 + i * 81, 239], size: 20, light: i === today ? 15 : 9, bold: i === today, align: 'center' }));
   const one = seen === null ? null : all[seen];
   const name = ago === 0 ? w.forest : ago === 1 ? w.lastWeek : fillIn(w.weeksAgo, ago), last = inWeek(g, 1).filter((t) => !t.stump).length;
   const title = one ? (one.stump ? w.aStump : `${one.m} ${w.minutes}`) : trees.length ? count(trees.length) : ago ? w.aStump : forest.all ? w.newWeek : w.noTree;
   const more = one ? `${w.days[day(one)]} ${g.time(one.t)}` : trees.length ? `${name}, ${long(total)}` : ago ? name : !forest.all ? w.noTreeMore : last ? `${w.lastWeek}: ${count(last)}` : fillIn(w.all, forest.all);
-  s.push({ text: title, at: [22, 30], size: 34, bold: true, room: 460 }, { text: more, at: [22, 64], size: 22, light: 10, room: 420 });
-  if (!one && more !== fillIn(w.all, forest.all) && forest.all > trees.length) s.push({ text: fillIn(w.all, forest.all), at: [494, 40], size: 18, light: 8, align: 'right' });
+  s.push({ text: title, at: [16, 30], size: 36, bold: true, room: 460 }, { text: more, at: [16, 64], size: 20, light: 4, room: 420 });
+  if (!one && more !== fillIn(w.all, forest.all) && forest.all > trees.length) s.push({ text: fillIn(w.all, forest.all), at: [494, 40], size: 20, light: 4, align: 'right' });
   g.draw({ shapes: s, bottom: all.length ? (earlier ? w.keysWeeks : w.keysForest) : earlier ? w.keysNewWeek : w.keysEmpty, words: inLines(`${title}. ${more}`) });
 }
 /** The line on the first screen of the glasses while a tree grows behind it. */
@@ -232,22 +242,23 @@ function finish(g) { leave(g); view = 'done'; play(g, 0, 3, (i) => done(g, i)); 
 
 app({
   start(g) {
-    w = WORDS[g.lang] ?? WORDS.en; forest = g.load('forest') ?? { all: 0, list: [] }; minutes = g.load('minutes', 25); run = g.load('run'); seen = null;
+    w = WORDS[g.lang] ?? WORDS.en; read(g); minutes = g.load('minutes', 25); seen = null;
     if (!TIMES.includes(minutes)) minutes = 25;
     if (!run && !forest.next) forest.next = 100 + newSeed(g);
     if (settle(g)) return finish(g);
     if (run?.done) fresh(g);                                                // seen before: a new seed is ready
+    if (run) remind(g);
     view = back(); draw(g);
   },
   tap(g) {
     if (settle(g)) return finish(g);
     if (view === 'home') {
-      run = { start: now(g), minutes, seed: forest.next }; g.save('run', run); g.save('minutes', minutes); g.remind(new Date(run.start + minutes * MINUTE), w.remind); view = 'run'; drawn = null; leave(g);
+      run = { start: now(g), minutes, seed: forest.next }; g.save('run', run); g.save('minutes', minutes); remind(g); view = 'run'; drawn = null; leave(g);
       return play(g, 0, 3, (i) => growing(g, i < 3 ? i : undefined));
     }
     if (view === 'forest') { const n = inWeek(g, ago).length; seen = n && seen !== 0 ? (seen ?? n) - 1 : null; }       // the newest first, then the whole forest again
     else if (view === 'run' && run.paused) go(g);
-    else if (view === 'run') { run.paused = now(g); g.save('run', run); g.remind(null); }
+    else if (view === 'run') { run.paused = now(g); g.save('run', run); remind(g); }
     else if (view === 'done') fresh(g);
     else if (view === 'stopped') { run = undo.run; if (!undo.short) { forest.list = forest.list.filter((t) => t !== undo.entry); g.save('forest', forest); } undo = null; go(g); view = 'run'; }
     draw(g);
@@ -261,7 +272,7 @@ app({
   },
 });
 /** Goes on after a rest: the start moves by as long as the rest was. */
-function go(g) { run.start += now(g) - run.paused; run.paused = null; g.save('run', run); g.remind(new Date(run.start + run.minutes * MINUTE), w.remind); }
+function go(g) { run.start += now(g) - run.paused; run.paused = null; g.save('run', run); remind(g); }
 function swipe(g, up) {
   if (settle(g)) return finish(g);
   if (view === 'home' && up) { minutes = TIMES[(TIMES.indexOf(minutes) + 1) % TIMES.length]; g.save('minutes', minutes); }

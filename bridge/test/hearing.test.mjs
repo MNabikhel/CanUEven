@@ -12,11 +12,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, held, fullDisk, utf16 } from './helpers.mjs';
 import { fbank, BANDS, readVocab, readScores, fetchModel, modelHere, removeDamaged, whereToCut, openModel, hearsAll, MODEL } from '../speech.mjs';
 import { makeListening, finished, steady, soFar } from '../listening.mjs';
 import { makeLive } from '../glasses/live.js';
 import speech, { readLine, readWords, putRight, MOST_WORDS } from '../features/speech.mjs';
+import * as feature from '../features/speech.mjs';
 import { FILES } from './fixtures/fake-model.mjs';
 import { Tensor, InferenceSession } from './fixtures/fake-runtime.mjs';
 import { freePort } from './fixtures/port.mjs';
@@ -188,6 +189,33 @@ test('My words can be added, put right, removed one by one or all at once, and s
   for (let i = 0; i < MOST_WORDS; i++) post({ add: `word${i}` });
   assert.throws(() => post({ add: 'one more' }), /room for 200/);
   assert.equal(readWords(ctx.folder).length, MOST_WORDS);
+});
+
+test('My words: a file that is there and cannot be read is said, never written over, and stops no question', (t) => {
+  const ctx = { folder: path.join(tmp, 'words-held') }, file = path.join(ctx.folder, 'my-words.txt'), post = (body) => speech.pc['POST words'](ctx, { body }), all = 'Priya = prayer\nZed\n';
+  fs.mkdirSync(ctx.folder); fs.writeFileSync(file, all);
+  const free = held(t, file), closed = (e) => e.status === 500 && /cannot be opened: .*my-words\.txt\. Close other programs that use it, then try again\.$/.test(e.message);
+  assert.throws(() => speech.pc['GET words'](ctx), closed); assert.throws(() => post({ add: 'Nova' }), closed);
+  assert.match(speech.held(ctx).en, /cannot be read/); assert.deepEqual(feature.wordsToHear(ctx.folder), [], 'a question goes on without them');
+  free(); assert.equal(fs.readFileSync(file, 'utf8'), all);
+  const soon = held(t, file, { times: 2, code: 'EBUSY' }); assert.deepEqual(post({ add: 'Nova' }).words.map((w) => w.word), ['Priya', 'Zed', 'Nova'], 'busy for a moment only'); soon();
+  assert.deepEqual(feature.wordsToHear(ctx.folder).map((w) => w.word), ['Priya', 'Zed', 'Nova']);
+});
+test('My words: a file from a Windows editor is read, a damaged one is left alone, and what a person wrote in it stays', () => {
+  const ctx = { folder: path.join(tmp, 'words-kinds') }, file = path.join(ctx.folder, 'my-words.txt'), post = (body) => speech.pc['POST words'](ctx, { body }), text = () => fs.readFileSync(file, 'utf8');
+  fs.mkdirSync(ctx.folder); fs.writeFileSync(file, utf16('Priya = prayer\r\n周小川\r\n'));
+  post({ add: 'Nova' }); assert.equal(text(), 'Priya = prayer\n周小川\nNova\n');
+  fs.writeFileSync(file, 'Priya\n\0\0\0\0'); assert.throws(() => post({ add: 'Nova' }), /is damaged: .* Nothing was changed/); assert.equal(text(), 'Priya\n\0\0\0\0');
+  fs.writeFileSync(file, Buffer.alloc(30)); assert.deepEqual(post({ add: 'Nova' }).words, [{ word: 'Nova', says: [] }], 'zero bytes only: there is nothing to lose');
+  fs.writeFileSync(file, `# my family\n${Array.from({ length: MOST_WORDS + 2 }, (_, i) => `word${i}`).join('\n')}\n`);
+  post({ remove: 'word0' }); assert.match(text(), /^# my family\nword1\n/); assert.match(text(), new RegExp(`\nword${MOST_WORDS + 1}\n$`), 'more than fit were not thrown away');
+  post({ removeAll: true }); assert.equal(fs.existsSync(file), false);
+});
+test('My words: a full disk is said in plain words, and nothing half-written stays', (t) => {
+  const ctx = { folder: path.join(tmp, 'words-full') }, post = (body) => speech.pc['POST words'](ctx, { body });
+  post({ add: 'Priya' }); const free = fullDisk(t);
+  assert.throws(() => post({ add: 'Zed' }), { status: 500, message: 'The disk is full. Free some space, then try again.' }); free();
+  assert.deepEqual(fs.readdirSync(ctx.folder), ['my-words.txt']); assert.deepEqual(readWords(ctx.folder).map((w) => w.word), ['Priya']);
 });
 
 // ---- listening along --------------------------------------------------------------------------

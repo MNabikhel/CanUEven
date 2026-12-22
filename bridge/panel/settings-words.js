@@ -5,10 +5,10 @@
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
   'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
-  'A cloud service. Needs your own OpenAI API key.': '云端服务。需要你自己的 OpenAI API 密钥。', 'A cloud service. Needs your own Anthropic API key.': '云端服务。需要你自己的 Anthropic API 密钥。',
+  'Needs the internet and your own key from OpenAI.': '需要网络，以及你自己在 OpenAI 的密钥。', 'Needs the internet and your own key from Anthropic.': '需要网络，以及你自己在 Anthropic 的密钥。', 'The model that answers': '回答问题的模型',
   'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'Model in memory': '载入内存的模型', 'LM Studio API token': 'LM Studio 的 API 令牌',
   'Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.': '在 LM Studio 里创建：Developer 页，Server Settings，Manage Tokens。它只保存在这台电脑上，以后不会再显示。',
-  'Choose the model that builds apps': '选择制作应用的模型', 'Whichever model is loaded in LM Studio': 'LM Studio 里载入的那个模型',
+  'Choose the model that builds apps': '选择制作应用的模型', 'Whichever is loaded in LM Studio': 'LM Studio 里已加载的模型',
   "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.": '列表是空的：LM Studio 的服务器没有回应，或者还没有下载聊天模型。',
   // LM Studio, when something is needed
   'Asking LM Studio to start it...': '正在让 LM Studio 启动它……', 'Running.': '正在运行。', 'Ready.': '已就绪。', 'Not running. Press the button, or open LM Studio.': '没有运行。请按这个按钮，或者打开 LM Studio。',
@@ -24,23 +24,26 @@ export const ZH = {
   'LM Studio is not in use: a cloud service is chosen in Settings.': '现在没有使用 LM Studio：“设置”里选的是云端服务。', 'LM Studio could not start the download. Download a chat model in its Discover tab instead.': 'LM Studio 无法开始下载。请在它的 Discover 页里下载一个聊天模型。',
   'LM Studio could not finish the download. Check the internet connection and the free disk space, then try again.': 'LM Studio 没能下载完。请检查网络连接和磁盘空间，然后再试。',
   // a cloud service
-  '1. API key': '1. API 密钥', '2. Model': '2. 模型', 'Check the key': '检查密钥', 'Remove this key': '移除这个密钥', 'Paste the key here': '把密钥粘贴到这里', 'Paste the token here': '把令牌粘贴到这里',
-  "The model's name": '模型的名称', "The model's name, as the service writes it": '模型的名称，照服务网站上的写法', 'The key is saved on this computer only and is never shown again. Create one here:': '密钥只保存在这台电脑上，以后不会再显示。在这里创建：',
+  'A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码，在你那边的账户里创建。ChatGPT 或 Claude 的订阅不是密钥。', 'It is saved on this computer only and is never shown again.': '它只保存在这台电脑上，以后不会再显示。', 'Create a key': '创建密钥',
+  'To save, add your key and tick the box.': '要保存，请填写密钥并勾选。', 'To save, add your key.': '要保存，请填写密钥。', 'To save, tick the box.': '要保存，请勾选。',
+  'Check the key': '检查密钥', 'Remove this key': '移除这个密钥', 'Paste the token here': '把令牌粘贴到这里',
+  "The model's name": '模型的名称', "The model's name, as the service writes it": '模型的名称，照服务网站上的写法',
   'The usual one': '常用的那个', 'Another model: type its name': '别的模型：输入它的名称',
-  'Check the key to choose from the models it can use. Until then the usual one is used.': '检查密钥后，可以从它能用的模型里选择。在那之前使用常用的那个。', 'Check the key to choose from the models it can use, once you have pasted it. Until then the usual one is used.': '粘贴密钥并检查后，可以从它能用的模型里选择。在那之前使用常用的那个。',
+  'Check the key to choose from the models it can use. Until then the usual one is used.': '检查密钥后，可以从它能用的模型里选择。在那之前使用常用的那个。',
   'The key works. Choose a model below, then save.': '密钥可以用。请在下面选择模型，然后保存。', 'Choose ChatGPT or Claude first.': '请先选择 ChatGPT 或 Claude。',
   'This key answers your questions now. Choose something else above and save, then remove the key.': '现在正用这个密钥回答你的问题。请先在上面选择别的并保存，再移除密钥。', 'This key builds your apps. Under Apps, choose something else that builds them, then remove the key.': '现在正用这个密钥制作你的应用。请先在“应用”里选择别的，再移除密钥。',
   // hearing
-  'The questions are spoken in': '提问用的语言', 'English or Mandarin': '英语或普通话', 'English only': '只有英语', 'Mandarin only': '只有普通话', 'Any language (set in the settings file)': '任何语言（在设置文件里设定）',
+  'Questions are spoken in': '提问用的语言', 'Questions in English or Mandarin': '用英语或普通话提问', 'Questions in English only': '只用英语提问', 'Questions in Mandarin only': '只用普通话提问', 'Any language (set in the settings file)': '任何语言（在设置文件里设定）',
   'Write Chinese in': '中文显示为', 'Simplified characters (简体)': '简体字', 'Traditional characters (繁體)': '繁体字', 'Hears better': '听得更准',
-  'Fewer mistakes, above all in Mandarin and noise. Shows your words while you speak: for that, the sound goes to this computer as you speak.': '错误更少，尤其是普通话和嘈杂环境。说话时就显示文字：为此，声音会边说边传到这台电脑。',
-  'Downloads 243 MB once. Its licence says "for reference and learning purposes only": read it before using it for work.': '只需下载一次，243 MB。许可写明“仅供参考和学习”：用于工作前请先阅读。',
-  'The licence': '许可', 'SenseVoice Small, made by FunAudioLLM (Alibaba Group)': 'SenseVoice Small，由 FunAudioLLM（阿里巴巴集团）制作', 'Its files': '它的文件',
-  'Send the question by itself': '自动发送问题', 'After two seconds of quiet. It can cut you off if you pause to think.': '安静两秒后发送。停下来想的时候可能会被打断。', 'Needs "Hears better".': '需要先选“听得更准”。',
+  'Fewer mistakes, above all in Mandarin and noise.': '错误更少，尤其是普通话和嘈杂环境。', 'It also shows your words while you speak: for that, the sound goes to this computer as you speak.': '说话时还会显示文字：为此，声音会边说边传到这台电脑。',
+  'Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.': '只需下载一次，243 MB。许可写明“仅供参考和学习”：用于工作前请先阅读。',
+  'Read the licence': '阅读许可', 'SenseVoice Small, made by FunAudioLLM (Alibaba Group)': 'SenseVoice Small，由 FunAudioLLM（阿里巴巴集团）制作', 'Its files': '它的文件',
+  'Send by itself': '自动发送', 'After two seconds of quiet. It can cut you off if you pause to think.': '安静两秒后发送。停下来想的时候可能会被打断。', 'Needs "Hears better".': '需要先选“听得更准”。',
   'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.': '设置文件里设定了别的语音识别模型，所以这里不能选“听得更准”。', 'It does not hear every language chosen above, so the standard speech model goes on doing the work.': '它听不懂上面选的所有语言，所以仍然使用标准的语音识别模型。', 'In use.': '正在使用。',
   // the lines
-  'Work IQ: off': 'Work IQ：关', 'Work IQ: on': 'Work IQ：开', 'Thinking: off': '思考：关', 'Thinking: on': '思考：开', 'Thinking: on, and shown': '思考：开，并显示过程', 'Away from this Wi-Fi: not set up': '不在同一个 Wi-Fi 时：未设置', 'Away from this Wi-Fi: set up': '不在同一个 Wi-Fi 时：已设置',
-  'A window of its own: off': '独立窗口：关', 'A window of its own: on': '独立窗口：开',
+  On: '开', 'On, and shown': '开，并显示过程', 'Set up': '已设置', 'Not set up': '未设置', 'Away from this Wi-Fi': '不在同一个 Wi-Fi 时', 'A window of its own': '独立窗口', 'Two lines for the terminal': '在终端里输入的两行',
+  'What the assistant may use': '助手可以使用的内容', 'All of it is on. Switch off what it should leave alone.': '全部已开启。不想让它使用的，可以关掉。', 'Switch off what it should leave alone.': '不想让它使用的，可以关掉。', 'All on': '全部开启',
+  'What you chose here cannot be read any more, so the assistant uses nothing until you set one switch.': '无法读取你在这里的选择，所以在你重新设置一个开关之前，助手什么都不会使用。',
   'Let questions use Work IQ': '允许提问时使用 Work IQ', 'The Work IQ guide': 'Work IQ 说明',
   "Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats. The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.": 'Work IQ 根据你自己在 Microsoft 365 里的工作内容回答：邮件、日历、会议、文件和聊天。Microsoft 的登录只留在 Microsoft 的程序或 LM Studio 里，CanUEven 看不到。',
   'Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.': '选了云端服务时不能使用：公司信息绝不会发送给 OpenAI 或 Anthropic。要使用 Work IQ，请在上面选择 LM Studio。',
@@ -53,10 +56,10 @@ export const ZH = {
   'Do this once in a terminal on this computer, so that the program is signed in to Microsoft:': '在这台电脑的终端里做一次，让这个程序登录 Microsoft：',
   'If the second line answers, it will work here too. Saving starts the program. The first time it is downloaded, which can take a few minutes.': '如果第二行有回答，在这里也能用。保存时会启动这个程序。第一次要下载，可能需要几分钟。',
   "Its name in LM Studio's mcp.json": '它在 LM Studio 的 mcp.json 里的名称', 'Leave empty if it is called workiq there. Saving asks LM Studio whether it allows this, and tells you what to switch on if not.': '如果那里叫 workiq，就留空。保存时会问 LM Studio 是否允许；如果不允许，会告诉你要打开什么。',
-  Thinking: '思考', Off: '关', 'Think first: slower, can help with hard questions': '先思考：较慢，对难题可能有帮助', 'Think first, and show it': '先思考，并显示过程',
-  'An encrypted address for this computer': '这台电脑的加密地址', 'An https:// address for this computer, for example from Tailscale. Leave empty on the same Wi-Fi.': '这台电脑的 https:// 地址，例如来自 Tailscale。在同一个 Wi-Fi 时留空。', 'How to get one': '怎样得到一个地址',
-  'Open CanUEven in a window of its own, not in the web browser': '在独立窗口里打开 CanUEven，不用浏览器', 'Uses a program called Electron, about 100 MB, downloaded at the next start. Company computers often block it.': '使用名为 Electron 的程序，约 100 MB，下次启动时下载。公司电脑常常不允许。', 'Used from the next start': '下次启动时生效',
-  'The program is here already, from an earlier version. Ticking the box downloads nothing.': '这个程序已经在电脑上，是以前的版本留下的。勾选不会下载什么。',
+  'Thinking\u200b': '思考', 'Away from this Wi-Fi\u200b': '不在同一个 Wi-Fi 时', Off: '关', 'Think first: slower, can help with hard questions': '先思考：较慢，对难题可能有帮助', 'Think first, and show it': '先思考，并显示过程',
+  'An https:// address for this computer, for example from Tailscale. Leave empty on the same Wi-Fi.': '这台电脑的 https:// 地址，例如来自 Tailscale。在同一个 Wi-Fi 时留空。', 'How to get one': '怎样得到一个地址',
+  'Uses a program called Electron, about 100 MB, downloaded at the next start. Company computers often block it.': '使用名为 Electron 的程序，约 100 MB，下次启动时下载。公司电脑常常不允许。', 'Used from the next start': '下次启动时生效',
+  'The program is here already, from an earlier version. Switching it on downloads nothing.': '这个程序已经在电脑上，是以前的版本留下的。开启时不会再下载。',
   // why the window could not be used (app/window.mjs)
   'it could not be used on this computer': '在这台电脑上用不了', 'what arrived was not the program (most likely a page saying that it is blocked)': '收到的不是这个程序（多半是一个说明被阻止的页面）', 'the disk is full': '磁盘已满', "this computer's Node.js is too old for it": '这台电脑的 Node.js 太旧',
   'this computer did not allow it to be saved or unpacked': '这台电脑不允许保存或解压它', 'the download address could not be reached from this computer': '这台电脑连不上下载地址', 'the download stopped arriving': '下载中断了', 'it did not arrive whole': '没有下载完整',
@@ -81,7 +84,7 @@ export const ZH = {
   'LM Studio did not let CanUEven use Work IQ. In LM Studio\'s Server Settings, switch on "Require Authentication" and "Allow calling servers from mcp.json", and use an API token that is allowed to use them.': 'LM Studio 不允许 CanUEven 使用 Work IQ。请在 LM Studio 的 Server Settings 里打开 “Require Authentication” 和 “Allow calling servers from mcp.json”，并使用有权使用它们的 API 令牌。',
   'This LM Studio is too old for Work IQ. Update LM Studio to version 0.4 or newer.': '这个 LM Studio 太旧，不能使用 Work IQ。请把 LM Studio 更新到 0.4 或更新的版本。', 'The Work IQ program did not start in time. The first start downloads it, which needs the internet and can take a few minutes. Try again.': 'Work IQ 程序没有及时启动。第一次启动要下载它，需要网络，可能要几分钟。请再试一次。',
   // updates
-  Updates: '更新', 'Check for a new version': '检查新版本', "Don't install it": '不安装', 'What changed in each version': '每个版本的变化', 'CanUEven asks GitHub only when you press a button here. An update keeps your settings, keys, apps and speech model.': '只有你在这里按下按钮，CanUEven 才会询问 GitHub。更新会保留你的设置、密钥、应用和语音识别模型。',
+  Updates: '更新', 'Look for an update': '检查更新', "Don't install it": '不安装', 'What changed in each version': '每个版本的变化', 'CanUEven asks GitHub only when you press a button here. An update keeps your settings, keys, apps and speech model.': '只有你在这里按下按钮，CanUEven 才会询问 GitHub。更新会保留你的设置、密钥、应用和语音识别模型。',
   'Asking GitHub...': '正在询问 GitHub……', 'This is the newest version.': '已经是最新版本。', "Downloading the new version and comparing every file with GitHub's copy. This can take a minute...": '正在下载新版本，并把每个文件和 GitHub 上的核对。可能要一分钟……',
   'This copy is a Git checkout, so the app leaves its files alone: update it with "git pull".': '这份 CanUEven 是用 Git 取得的，所以应用不会改动它的文件：请用 “git pull” 更新。', 'This copy of CanUEven is a Git checkout, so the app leaves its files alone. Update it with "git pull".': '这份 CanUEven 是用 Git 取得的，所以应用不会改动它的文件。请用 “git pull” 更新。',
   'GitHub took too long to answer. Try again later.': 'GitHub 太久没有回应。请稍后再试。', "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it.": '这台电脑连不上 GitHub。请检查网络连接。公司网络可能不允许。',
@@ -98,21 +101,21 @@ export const FORMS = {
   'The usual one ({m})': '常用的那个（{m}）', 'As set in the settings file ({l})': '按设置文件里的设定（{l}）',
   'A key is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个密钥，结尾是 ...{n}。留空就继续用它。', 'A key is saved. Leave empty to keep it.': '已保存一个密钥。留空就继续用它。', 'A token is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个令牌，结尾是 ...{n}。留空就继续用它。', 'A token is saved. Leave empty to keep it.': '已保存一个令牌。留空就继续用它。',
   'These are the models {s} offers this key. The usual one is a good choice if you are unsure.': '这些是 {s} 为这个密钥提供的模型。不确定的话，选常用的那个就好。', 'Asking {s} which models this key can use...': '正在询问 {s} 这个密钥能用哪些模型……', 'The key works, but {s} listed no models for it.': '密钥可以用，但 {s} 没有列出它能用的模型。',
-  'The key is gone from this computer. It still works elsewhere: to end it, delete it at {a}.': '密钥已从这台电脑上移除。它在别处仍然有效：要停用它，请在 {a} 删除。', 'Paste your {c} API key first.': '请先粘贴你的 {c} API 密钥。',
+  'The key is gone from this computer. It still works elsewhere: to end it, delete it at {a}.': '密钥已从这台电脑上移除。它在别处仍然有效：要停用它，请在 {a} 删除。', 'Your key from {c}': '你在 {c} 的密钥', '{c} may read what my apps hold, when I ask about them': '我问到时，{c} 可以读取我的应用里的内容', 'Paste your {c} API key first.': '请先粘贴你的 {c} API 密钥。',
   'This key was not saved here: it is set on this computer as {k}, outside CanUEven, and is removed there.': '这个密钥不是在这里保存的：它在 CanUEven 之外设定在这台电脑上，名称是 {k}，要在那里移除。',
   "The model name has characters that can't be used, or is too long.": '模型的名称里有不能用的字符，或者太长。', "The API token has characters that can't be used, or is too long.": 'API 令牌里有不能用的字符，或者太长。', "The server name has characters that can't be used, or is too long.": '服务器的名称里有不能用的字符，或者太长。', "The language has characters that can't be used, or is too long.": '语言里有不能用的字符，或者太长。', "The address has characters that can't be used, or is too long.": '地址里有不能用的字符，或者太长。',
   'LM Studio is loading {m}, which can take a minute...': 'LM Studio 正在载入 {m}，可能要一分钟……', '{m} is not in memory. CanUEven loads it at the next question, or now.': '{m} 还没有载入内存。CanUEven 会在下一个问题时载入，也可以现在载入。',
   "LM Studio has no chat model yet. {m} is a good fit for this computer's {n} GB of memory. Any other chat model works too.": 'LM Studio 还没有聊天模型。{m} 适合这台电脑的 {n} GB 内存。别的聊天模型也可以。',
   "LM Studio didn't start its server (it said: {w}). Open LM Studio, go to the Developer tab and switch the server on.": 'LM Studio 没有启动服务器（它说：{w}）。请打开 LM Studio，在 Developer 页里打开服务器。', "LM Studio didn't start its server. Open LM Studio, go to the Developer tab and switch the server on.": 'LM Studio 没有启动服务器。请打开 LM Studio，在 Developer 页里打开服务器。', 'The model server at {a} is on another computer. Start it there.': '{a} 的模型服务器在另一台电脑上。请在那里启动它。',
   "LM Studio's catalogue has no \"{m}\" any more. Download a chat model in LM Studio's Discover tab instead; any works.": 'LM Studio 的目录里已经没有“{m}”。请在 LM Studio 的 Discover 页里下载一个聊天模型，哪个都可以。',
-  'It could not be used on this computer: {w}. Ticking the box and saving tries once more at the next start.': '在这台电脑上用不了：{w}。勾选并保存，下次启动时会再试一次。', 'The window cannot be fetched yet: {w}. Until then CanUEven opens in the web browser.': '还不能下载这个窗口的程序：{w}。在那之前，CanUEven 会在浏览器里打开。', 'Saved, but the window cannot be fetched yet: {w}. Until then CanUEven opens in the web browser.': '已保存，但还不能下载这个窗口的程序：{w}。在那之前，CanUEven 会在浏览器里打开。',
+  'It could not be used on this computer: {w}. Switching it on and saving tries once more at the next start.': '在这台电脑上用不了：{w}。开启并保存，下次启动时会再试一次。', 'The window cannot be fetched yet: {w}. Until then CanUEven opens in the web browser.': '还不能下载这个窗口的程序：{w}。在那之前，CanUEven 会在浏览器里打开。', 'Saved, but the window cannot be fetched yet: {w}. Until then CanUEven opens in the web browser.': '已保存，但还不能下载这个窗口的程序：{w}。在那之前，CanUEven 会在浏览器里打开。',
   '{w}, on {y}-{m}-{d}': '{w}（{y}-{m}-{d}）', 'the download was refused ({c})': '下载被拒绝（{c}）', 'it needs Node.js {a} or newer, and this computer has {b}. Install the current LTS version of Node.js from https://nodejs.org, then start CanUEven again': '它需要 Node.js {a} 或更新的版本，而这台电脑上是 {b}。请从 https://nodejs.org 安装最新的 LTS 版本，再重新启动 CanUEven',
   'LM Studio could not use the server "{s}" from its mcp.json. Check that Work IQ is listed there under that name, is switched on, and is signed in. LM Studio said: {w}': 'LM Studio 无法使用它的 mcp.json 里的服务器“{s}”。请检查 Work IQ 是否以这个名称写在那里、已经打开并且已经登录。LM Studio 说：{w}',
   'LM Studio could not use the server "{s}" from its mcp.json. Check that Work IQ is listed there under that name, is switched on, and is signed in.': 'LM Studio 无法使用它的 mcp.json 里的服务器“{s}”。请检查 Work IQ 是否以这个名称写在那里、已经打开并且已经登录。',
   'LM Studio does not have that model. LM Studio said: {w}': 'LM Studio 没有这个模型。LM Studio 说：{w}', 'LM Studio answered {n}. LM Studio said: {w}': 'LM Studio 回应了 {n}。LM Studio 说：{w}', 'LM Studio answered {n}.': 'LM Studio 回应了 {n}。',
   'The Work IQ program has no tool called "{t}". It offers: {l}.': 'Work IQ 程序里没有名为“{t}”的工具。它提供的是：{l}。', 'Could not start the Work IQ program: "{p}" was not found on this computer. It needs Node.js (nodejs.org).': '无法启动 Work IQ 程序：在这台电脑上找不到“{p}”。它需要 Node.js (nodejs.org)。', 'Could not start the Work IQ program ({c}): {w}': '无法启动 Work IQ 程序（{c}）：{w}',
   'The Work IQ program stopped (code {n}). It said: {w}': 'Work IQ 程序停止了（代码 {n}）。它说：{w}', 'The Work IQ program stopped (code {n}).': 'Work IQ 程序停止了（代码 {n}）。', 'The Work IQ program stopped. It said: {w}': 'Work IQ 程序停止了。它说：{w}', 'The Work IQ program stopped.': 'Work IQ 程序停止了。', 'The Work IQ program took too long to answer.': 'Work IQ 程序太久没有回应。',
-  'This is version {v}.': '当前版本：{v}。', "Downloading version {v} and comparing every file with GitHub's copy. This can take a minute...": '正在下载版本 {v}，并把每个文件和 GitHub 上的核对。可能要一分钟……', 'Version {v} is available. {r}': '有新版本 {v}。{r}', 'Version {v} is available.': '有新版本 {v}。', 'Download version {v}': '下载版本 {v}',
+  "Downloading version {v} and comparing every file with GitHub's copy. This can take a minute...": '正在下载版本 {v}，并把每个文件和 GitHub 上的核对。可能要一分钟……', 'Version {v} is available. {r}': '有新版本 {v}。{r}', 'Version {v} is available.': '有新版本 {v}。', 'Download version {v}': '下载版本 {v}',
   'Version {v} is downloaded and checked. It is installed the next time CanUEven starts: close CanUEven, then start it again the way you always do.': '版本 {v} 已下载并核对。CanUEven 下次启动时会安装它：请关闭 CanUEven，再像平常那样启动。',
   'Version {v} was not installed at the last start: {w}. Nothing was changed. You can download it again.': '上次启动时没有安装版本 {v}：{w}。什么都没有改动。可以再下载一次。', 'a file could not be replaced because another program had it open or this folder may not be changed (close other CanUEven windows first) [{c}]': '有一个文件不能替换，因为别的程序正在使用它，或者这个文件夹不允许更改（请先关闭其他 CanUEven 窗口）[{c}]', 'a file could not be replaced ({c})': '有一个文件不能替换（{c}）',
   'GitHub answered {n}. Try again later.': 'GitHub 回应了 {n}。请稍后再试。', 'There is nothing newer than version {v}.': '没有比 {v} 更新的版本。', "The new version could not be kept in CanUEven's folder ({c}). Nothing was changed. Download it again.": '新版本不能保存在 CanUEven 的文件夹里（{c}）。什么都没有改动。请再下载一次。',
@@ -142,7 +145,7 @@ Object.assign(ZH, {
 Object.assign(ZH, {
   Close: '收起', Change: '更改', Connect: '连接', 'Your calendar': '你的日历', 'Just looking? Use a made-up calendar': '只想看看？用一个示例日历', 'Add one more calendar': '再添加一个日历', 'Which calendar': '哪个日历',
   'Google Calendar': 'Google 日历', 'iCloud (Apple)': 'iCloud（Apple）', 'Another calendar': '别的日历', "Open Google Calendar's settings": '打开 Google 日历的设置', "Open Outlook's calendar": '打开 Outlook 的日历', "Open iCloud's calendar": '打开 iCloud 的日历',
-  'On the left, under "Settings for my calendars", choose your calendar.': '在左边的“Settings for my calendars”（我的日历的设置）下面，选择你的日历。', 'Go down to "Secret address in iCal format" and press the copy button.': '往下找到“Secret address in iCal format”（iCal 格式的私密地址），按复制按钮。', 'Come back here and paste it below.': '回到这里，粘贴到下面。',
+  'On the left, under "Settings for my calendars", choose your calendar.': '在左边的“Settings for my calendars”（我的日历的设置）下面，选择你的日历。', 'Go down to "Secret address in iCal format" and press the copy button.': '往下找到“Secret address in iCal format”（iCal 格式的私密地址），按复制按钮。', 'Paste it here.': '粘贴到这里。', Other: '其他',
   'A work or school account may not have it: then your company does not allow it.': '工作或学校的账号可能没有这一项：说明你的公司不允许。', 'Press "Reset" beside it at Google.': '在 Google 那里按它旁边的“Reset”（重置）。',
   'Open Settings, then Calendar, then "Shared calendars".': '打开“设置”，再选“日历”，再选“Shared calendars”（共享日历）。', 'Under "Publish a calendar", choose your calendar and how much is shown, and press Publish.': '在“Publish a calendar”（发布日历）下面，选择你的日历和显示多少内容，然后按 Publish（发布）。', 'Copy the ICS link (not the HTML one), come back here and paste it below.': '复制 ICS 链接（不是 HTML 链接），回到这里，粘贴到下面。',
   'Outlook makes a link that anyone who has it can read.': 'Outlook 会生成一个链接，谁有它，谁就能查看。', '"Unpublish" in the same place ends it.': '在同一个地方按“Unpublish”（取消发布）就会失效。', 'Point at your calendar in the list on the left and press the share icon.': '在左边的列表里指向你的日历，按共享图标。', 'Switch on "Public Calendar" and press Copy.': '打开“Public Calendar”（公开日历），然后按 Copy（复制）。',
@@ -267,3 +270,33 @@ Object.assign(FORMS, {
   '{n} was removed.': '已移除 {n}。', '{n} is on the list. Try it: ask something with it on the glasses.': '{n} 已在列表里。试一试：在眼镜上问一个含有它的问题。', 'Keep it under {n} characters: a name or a word, not a sentence.': '请少于 {n} 个字符：写名字或词语，不要写句子。', 'There is room for {n} words. Remove one you no longer need first.': '最多可以有 {n} 个词。请先移除一个不再需要的。',
 });
 Object.assign(ZH, { 'pictures of text': '文字的图片', 'unusual letters or pictures of text': '特殊的字或文字的图片' });
+// files that are busy, damaged or cannot be written
+Object.assign(FORMS, {
+  'The settings file is damaged, so nothing was changed. Correct it in a text editor, or move it somewhere else to start with new settings: {f}': '设置文件已损坏，所以什么都没有改动。请用文本编辑器改正，或把它移到别处以使用新的设置：{f}',
+  'The file with these cards cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开这组卡片的文件：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file with these cards is damaged: {f}. Nothing was changed in it. Delete it here, or put it right in a text editor.': '这组卡片的文件已损坏：{f}。里面什么都没有改动。请在这里删除，或用文本编辑器改正。',
+  'The folder with your cards cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开存放卡片的文件夹：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file with your names and words cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开保存名字和词语的文件：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file with your names and words is damaged: {f}. Nothing was changed in it. Move it somewhere else to start again with an empty list.': '保存名字和词语的文件已损坏：{f}。里面什么都没有改动。把它移到别处，就会从空的重新开始。',
+  'The file with this talk cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开这个演讲的文件：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The folder with your talks cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开存放演讲的文件夹：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The folder with your papers cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开存放文件的文件夹：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file with this paper cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开这份文件：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file cannot be opened: {f}. Close other programs that use it, then open this page again.': '无法打开文件：{f}。请关闭正在使用它的其他程序，然后重新打开本页。',
+  'The file could not be saved ({n}). Try again. If it happens again, restart this computer.': '无法保存文件（{n}）。请再试一次。如果还是这样，请重启这台电脑。',
+});
+Object.assign(ZH, {
+  'The damaged file is deleted.': '损坏的文件已删除。', 'The file could not be deleted. Close any program that has it open, then try again.': '无法删除文件。请关闭正在使用它的程序，然后再试。',
+  'Damaged cards': '已损坏的卡片', 'Cards that cannot be opened now': '现在无法打开的卡片', 'A paper that cannot be opened now': '现在无法打开的文件', 'Damaged paper': '已损坏的文件',
+  'The file in CanUEven’s folder was changed or cut off. Delete this and add your paper again.': 'CanUEven 文件夹里的这个文件被改动过或不完整。请删除它，再重新添加你的文件。',
+  'There is no more room for your files on this computer. Free some space, then try again.': '这台电脑上已经没有地方存放你的文件。请腾出一些空间，然后再试。', 'Another program is using the file. Close it or wait a moment, then try again.': '另一个程序正在使用这个文件。请关闭它或稍等一下，然后再试。',
+});
+// My things and Connectors
+Object.assign(ZH, {
+  'Let the glasses look at your calendar, to-dos and notes.': '让眼镜可以查看你的日历、待办和笔记。', 'The service, your phone and the AI': '服务、手机和 AI',
+  'What you give the glasses. It stays on this computer.': '你给眼镜的内容，只留在这台电脑上。', 'What you ask it to remember is kept in a file on this computer.': '你让它记住的内容保存在这台电脑的一个文件里。',
+  'I understand. Switch notes on.': '我明白，开启记事。', 'Write a talk': '写讲稿', 'A text to read on the glasses': '要在眼镜上读的文字',
+  'Delete this set of cards?': '删除这组卡片？', 'Delete all cards?': '删除所有卡片？', 'Remove all of them?': '全部移除吗？',
+});
+// short ones, which would also fit the beginning or the end of a longer line: after all the others
+Object.assign(FORMS, { 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });

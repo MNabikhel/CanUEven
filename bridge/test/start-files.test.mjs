@@ -21,7 +21,7 @@ test('Windows: a Node.js that is still too old after a failed fetch stops the st
   const gates = lines.map((l, i) => [l.match(/^call node -e "([^"]+)" >nul 2>nul$/)?.[1], i]).filter(([g]) => g);
   const install = lines.findIndex((l) => /^call node app\\fetch-parts\.mjs start %DEPS%$/.test(l));
   assert.ok(install > 0, 'the file still downloads the app parts');
-  assert.ok(!lines.some((l) => /^call node --version\b/.test(l)), 'any Node.js at all is no longer enough to go on');
+  assert.deepEqual(lines.filter((l) => /node --version\b/.test(l)), ['call node --version >nul 2>nul && set "SEEN=1"'], 'any Node.js at all is no longer enough to go on: it only chooses the words');
   assert.equal(gates.length, 2, 'the version is checked before and again after the fetch');
   assert.equal(gates[0][0], gates[1][0], 'both checks ask for the same version');
   const fetch = lines.findIndex((l) => /nodejs\.org\/dist/.test(l));
@@ -262,7 +262,7 @@ test('The checks on GitHub can only read the repository, are handed none of the 
 // parts in package-lock.json without a raised DEPS never reaches a computer that already has
 // parts. The fingerprint leaves out the app's own version, as partsNeeded in update.mjs does,
 // so raising the version alone changes nothing here.
-const PARTS = { deps: '4', lock: '8f120ebdaf5f9ed910836bb5dcfbbf957e7d07d3e17e4b5a68f297850cf59f97' };
+const PARTS = { deps: '5', lock: '35065250e862bcc33250f4539a006369a2f7884a3f430021206159019bb95371' };
 test('A change to the app parts in package-lock.json comes with a raised DEPS', () => {
   const deps = read('mac-start.command').match(/^DEPS=(\d+)/m)?.[1];
   const lock = JSON.parse(read('bridge/package-lock.json'));

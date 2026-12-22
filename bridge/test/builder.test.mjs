@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { needsInternet, wishFor, changeFor } from '../builder/wish.mjs';
-import { IDEAS } from '../builder/ideas.mjs';
+import { IDEAS, ideasFor } from '../builder/ideas.mjs';
 import { instructions, firstMessage, readReply } from '../builder/prompt.mjs';
 import { readProblems, checkApp } from '../builder/check.mjs';
 import { makeMaker } from '../builder/maker.mjs';
@@ -37,7 +37,7 @@ test('a wish for an app is one, for the glasses or for the computer; a question 
   assert.equal(wishFor('make me an app')?.unclear, true);
   for (const said of ['Make me an app that\'s a tea timer', 'make an app that’s for counting laps', 'I want an app that\'s a tea timer']) assert.equal(wishFor(said)?.where, 'glasses', said);
   for (const i of IDEAS) for (const lang of ['en', 'zh', 'zh-Hant']) assert.ok(i[lang], 'every idea in three scripts');
-  assert.equal(IDEAS.length, 12);
+  assert.equal(IDEAS.length, 4);
 });
 test('a change names its app, or is about the one that was open; an ordinary sentence is neither', () => {
   const names = [{ id: 'a1', name: 'Next Up' }, { id: 'b2', name: 'Tip Helper' }];
@@ -421,10 +421,12 @@ test('"open Tea Timer" opens the app of that name, not the timer; without such a
   for (const said of ['show the timer', 'open the kitchen timer', 'start a quiz about birds', 'how long is the timer?']) assert.equal(await byName.match(said, ctx), null, said);
   fs.rmSync(dir, { recursive: true, force: true });
 });
-test('drawn screens: the three examples the model gets run as they are, and what cannot be read is found', async () => {
+test('drawn screens: the four examples the model gets run as they are, and what cannot be read is found', async () => {
   const { EXAMPLES, instructions } = await import('../builder/prompt.mjs'), { drawingProblems } = await import('../builder/drawing.mjs');
   const parts = EXAMPLES.split(/The wish: /).slice(1);
-  assert.equal(parts.length, 3); assert.ok(instructions().endsWith(EXAMPLES)); assert.doesNotMatch(instructions(), /\r/, 'one kind of line ending, also from a copy that git fetched on Windows'); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
+  assert.equal(parts.length, 4); assert.ok(instructions().endsWith(EXAMPLES)); assert.doesNotMatch(instructions(), /\r/, 'one kind of line ending, also from a copy that git fetched on Windows'); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
+  for (const wish of ['I say what I spend', '我说名字，它记下来']) assert.match(instructions({ short: true, wish }), /# A complete answer\n\nThe wish: "the wines I taste[\s\S]*\n```\s*$/, 'the one that listens, for a wish to tell something');
+  assert.ok(instructions({ short: true, wish: 'I say it' }).length < 26000, 'small models read it too');
   const example = [{ id: 'x', name: 'Example', kind: 'example', tools: (await (await import('../connectors/example.mjs')).exampleDriver({ now: Date.now }).tools()).map((t) => ({ name: t.name, about: t.description, reads: t.name === 'events', on: true, args: Object.entries(t.inputSchema.properties ?? {}).map(([name, a]) => ({ name, type: a.type, needed: Boolean(t.inputSchema.required?.includes(name)), about: '' })) })) }];
   for (const part of parts) {
     const r = readReply(part), seen = await checkApp({ code: r.code, about: r.about, connected: example, draws: true });
@@ -483,7 +485,7 @@ test('Work IQ: an app made while it was on is changed only by the model on this 
   w.maker.undo(id); w.maker.redo(id); w.maker.undo(id); w.faults.set(id, { message: 'TypeError: x', line: 2, what: 'tap' }); w.maker.repair(id); await w.settled(id);
   assert.equal(here.length, 3); assert.equal(w.asked.length, 0, 'nothing went to the cloud service'); assert.equal(w.store.get(id).stays, true);
   w.builder = () => ({ provider: cloud, service: 'anthropic', workIq: false, local: null });      // and no model here at all
-  assert.throws(() => w.maker.begin('smaller', { id }), (e) => e.code === 'stays' && e.status === 409 && /LM Studio/.test(e.message));
+  assert.throws(() => w.maker.begin('smaller', { id }), (e) => e.code === 'stays' && e.status === 409 && /On this computer/.test(e.message));
   assert.throws(() => w.maker.begin('the words of a try that failed', { stays: true }), { code: 'stays' });
   assert.equal(w.asked.length, 0); assert.equal(w.maker.jobs().length, 0);
 });
@@ -709,9 +711,14 @@ test('two tools of one connector: the wearer reads both reasons before the yes, 
   assert.ok(readReply(reply('to look', 'x'.repeat(119))).about.uses[0].why === 'to look');
 });
 
-test('the ideas are open for someone who has built nothing yet, not once there is an app of their own', async () => {
-  const { openIdeas } = await import('../panel/builder.js'), came = { id: 'a', included: true };
-  assert.equal(openIdeas([]), true); assert.equal(openIdeas([came]), true); assert.equal(openIdeas([came, { id: 'b' }]), false);
+test('three ideas, none that an app which came with CanUEven does already; the calendar one only with a calendar, and first', () => {
+  const folder = new URL('../glassapps/included/', import.meta.url), skip = /^(a|an|the|i|my|your|of|to|and|or|in|on|with|for|is|are|it|one|that|you|each|how|per|before|go|through|when|what|who|be|at|so)$/;
+  const words = (t) => new Set(t.toLowerCase().split(/[^a-z]+/).filter((w) => w && !skip.test(w)));
+  const about = fs.readdirSync(folder).map((id) => { const a = JSON.parse(fs.readFileSync(new URL(`${id}/about.json`, folder), 'utf8')); return [id, words(`${a.name} ${a.about}`)]; });
+  assert.ok(about.length > 15);
+  for (const idea of IDEAS) for (const [id, has] of about) assert.ok([...words(idea.en)].filter((w) => has.has(w)).length < 3, `${idea.en} is close to ${id}`);
+  assert.equal(ideasFor().length, 3); assert.ok(ideasFor().every((i) => !i.needs));
+  assert.equal(ideasFor(['calendar'])[0].needs, 'calendar'); assert.equal(ideasFor(['calendar']).length, 3); assert.ok(ideasFor(['todos']).every((i) => !i.needs));
 });
 
 test('an app may call a function of its own fetch; the one of the browser is still named', () => {
@@ -767,6 +774,24 @@ test('"forget everything" takes a wish that waits for an answer, and a build und
     await w.call('ask-text', { text: 'the blue ones' }); await new Promise((r) => setTimeout(r, 300)); assert.equal(w.cloud.sent.length, 0); assert.equal((await jobs()).length, 1);
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
+test('an own app with a damaged about.json: Undo brings the earlier version back, and one whose file is busy counts as one that stays here', async () => {
+  const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more'))]), { id } = w.maker.begin('count my water'); await w.settled(id); w.maker.begin('shorter', { id }); await w.settled(id);
+  const about = path.join(w.dir, id, 'about.json'), real = fs.readFileSync;
+  fs.readFileSync = (f, ...more) => { if (String(f) === about) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return real(f, ...more); };
+  try { assert.equal(w.maker.marked(id), true); assert.equal(w.maker.list()[0].broken, true); assert.throws(() => w.maker.undo(id), /could not be opened/); } finally { fs.readFileSync = real; }
+  assert.equal(w.maker.marked(id), false);
+  fs.writeFileSync(about, '{"ki'); assert.deepEqual([w.maker.list()[0].broken, w.maker.list()[0].canUndo], [true, true]);
+  w.maker.undo(id); assert.equal(w.store.code(id), COUNTER); assert.deepEqual([w.maker.list()[0].broken, w.maker.list()[0].canRedo, w.maker.list()[0].stays], [undefined, false, true]);
+});
+test('"forget everything" takes the reminders and first-screen lines of apps with it on the computer, also when the page sends nothing after it', async () => {
+  const w = await twoModels(), run = await w.start({ PROVIDER: 'lmstudio' }), held = () => w.call('do/app-reminders');
+  try {
+    const { view } = await w.call('do/app-open', { id: 'focus-tree', lang: 'en' }); let now = view;
+    await until(async () => { now = await w.call('do/app-touch', { s: view.id, what: 'tap', n: now.n, seen: 5000, lang: 'en' }); const h = await held(); return h.reminders.length && h.home; });
+    const { reply } = await w.call('ask-text', { text: 'Forget everything' }); assert.doesNotMatch(reply, /reminders? from your apps/);
+    assert.deepEqual(await held(), { reminders: [], home: null, status: 200 });
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});
 test('forgetting stops a build under way: nothing is kept of it when the model answers later', async () => {
   let answer; const w = workshop([reply()]), ask = w.provider.ask;
   w.provider.ask = (q) => new Promise((r) => { answer = () => r(ask(q)); });
@@ -774,4 +799,38 @@ test('forgetting stops a build under way: nothing is kept of it when the model a
   w.maker.forget('settings'); assert.equal(w.maker.jobs().length, 1, 'a change in Settings leaves it');
   w.maker.forget('everything'); assert.equal(w.maker.jobs().length, 0);
   answer(); await new Promise((r) => setTimeout(r, 200)); assert.equal(w.store.list().length, 0);
+});
+
+// ---- faults that people met ----
+test('window or document in a comment, or as a name the app gives something of its own, breaks no app', () => {
+  const bad = (code) => readProblems(code, { uses: [] }).join(' '), app = (body) => `app({ ${body} });`;
+  for (const fine of ['/* Draws the glass near the window. */ start(g) { g.show("a"); }', '/* the document (as it was)\n window.name */ start(g) { g.show("a"); }',
+    'start(g) { g.show(String([{ minutes: 40 }].filter((window) => window.minutes > 30).length)); }', 'start(g) { g.show([{ n: "a" }].map(document => document.n).join()); }',
+    'line(g, window) { return window.from; }, start(g) { g.show(this.line(g, { from: "9" })); }', 'start(g) { const f = function (i, window) { return window.a; }; g.show(f(1, { a: "b" })); }']) assert.equal(bad(app(fine)), '', fine);
+  for (const wrong of ['start(g) { /* window */ g.show(window.name); }', 'start(g) { g.show("const window"); document.write("x"); }', 'start(g) { if (window.a) { g.show("a"); } }', 'start(g) { const u = "a/*b"; window.open(u); /* c */ }'])
+    assert.match(bad(app(wrong)), /uses (window|document)/, wrong);
+});
+test('the cost of an app counts the request that asked the question too', async () => {
+  const cost = async (replies) => { const w = workshop(replies); w.provider.ask = ((ask) => async (q) => ({ ...await ask(q), model: 'claude-opus-5-5', usage: { in: 1e5, out: 1e4 } }))(w.provider.ask);
+    const { id } = w.maker.begin('count my water'); if ((await w.settled(id)).state === 'asking') { w.maker.answer(id, 'glasses'); await w.settled(id); } return Number(w.store.get(id).cost.match(/[\d.]+/)[0]) * (/cent/.test(w.store.get(id).cost) ? 1 : 100); };
+  const one = await cost([reply()]), two = await cost(['QUESTION: Glasses or litres?', reply()]);
+  assert.ok(one > 0 && Math.abs(two - 2 * one) <= 0.1 * two, `${one} and ${two} cents`);
+});
+test('an undo, or an undone change put back, never leaves two apps with one name', async () => {
+  const w = workshop([reply('Timer'), reply('Clock'), reply('Timer'), reply('Clock')]), names = () => w.maker.names().map((a) => a.name).sort();
+  const { id } = w.maker.begin('a timer'); await w.settled(id); w.maker.begin('call it Clock', { id }); await w.settled(id);
+  await w.settled(w.maker.begin('another timer').id);
+  assert.equal(w.maker.undo(id).name, 'Timer 2'); assert.deepEqual(names(), ['Timer', 'Timer 2']);
+  await w.settled(w.maker.begin('a clock').id);
+  assert.equal(w.maker.redo(id).name, 'Clock 2'); assert.deepEqual(names(), ['Clock', 'Clock 2', 'Timer']);
+});
+test('room is made in the model that does the work, not in the one of the settings', async () => {
+  const w = workshop([reply()]), here = [], local = LOCAL_ONE(w, here), room = [];
+  const maker = makeMaker({ store: w.store, runner: w.runner, builder: () => w.builder(), inTurn: (fn) => fn(), before: async (p) => { room.push(p); } });
+  const ready = (id) => until(() => maker.news(id).state !== 'building');
+  w.builder = () => ({ provider: w.provider, service: 'anthropic', local });
+  const { id } = maker.begin('count my water'); await ready(id);
+  w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local }); maker.begin('bigger', { id }); await ready(id);
+  w.builder = () => ({ provider: w.provider, service: 'anthropic', local }); maker.begin('smaller', { id }); await ready(id);
+  assert.deepEqual(room.map((p) => p === local), [false, true, true]); assert.equal(w.asked.length, 1);
 });
