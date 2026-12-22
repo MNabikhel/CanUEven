@@ -81,11 +81,11 @@ test('all four places: the next date on top, then to-dos, notes and papers, each
   const { tool, reply, asked } = await ask('Brief me on Priya', ALL);
   assert.deepEqual(asked.map((a) => a.id), ['calendar', 'todos', 'notes', 'papers'], 'each once');
   assert.deepEqual(texts(tool), ['Coffee with Priya\nCorner Café', 'Send Priya the offer', 'Priya prefers calls to mail', 'Priya Shah signs for the buyer.']);
-  assert.deepEqual([tool.title, tool.sub, tool.done, tool.more, tool.notes], ['Priya', 'Coffee with Priya, tomorrow 2:00 PM, Corner Café', true, '', '']); assert.deepEqual(tool.rows, [1, 2, 3]);
+  assert.deepEqual([tool.title, tool.sub, tool.done, tool.more, tool.notes], ['Priya', 'tomorrow 2:00 PM, Coffee with Priya, Corner Café', true, '', '']); assert.deepEqual(tool.rows, [1, 2, 3]);
   assert.deepEqual(tool.items.map((i) => i.head), ['In your calendar, tomorrow 2:00 PM', 'On your to-do list, was due 8 Jan', 'You noted on 2 Jan', 'Offer, page 3']);
   for (const t of ['Send Priya the offer', 'You noted on 2 Jan', 'Offer, page 3']) assert.ok(reply.includes(t), reply);
   const zh = await ask('说说小陈的事', { calendar: [event('和小陈开会', at('14', '14:00'))], todos: [todo('给小陈发报价', '2027-01-15')], notes: [note('小陈喜欢喝茶'), note('参观小陈列室')] });
-  assert.deepEqual(zh.tool.items.map((i) => i.head), ['在你的日历里，周四14:00', '在待办清单上，周五到期', '你在1月2日记下']); assert.equal(zh.tool.sub, '和小陈开会，周四14:00');
+  assert.deepEqual(zh.tool.items.map((i) => i.head), ['在你的日历里，周四14:00', '在待办清单上，周五到期', '你在1月2日记下']); assert.equal(zh.tool.sub, '周四14:00，和小陈开会');
 });
 test('each place can be missing, and is then not spoken of', async () => {
   for (const id of Object.keys(ALL)) {
@@ -128,8 +128,8 @@ test('a title: a name in it, or two of its words', () => {
 // ---- the clock --------------------------------------------------------------------------------------
 test('days and times are those of the phone, wherever the computer is', async () => {
   const has = { calendar: [event('Call with Priya', at('12', '00:30'))] };
-  assert.equal((await ask('Brief me on Priya', has)).tool.sub, 'Call with Priya, tomorrow 12:30 AM'); assert.equal((await ask('Brief me on Priya', has, { zone: 'America/New_York' })).tool.sub, 'Call with Priya, 6:30 PM');
-  assert.equal((await ask('Brief me on Priya', has, { zone: 'Asia/Tokyo', hour12: false })).tool.sub, 'Call with Priya, tomorrow 8:30'); assert.equal((await ask('Brief me on Priya', { calendar: [wholeDay('Priya away', '2027-01-14')] })).tool.sub, 'Priya away, Thu');
+  assert.equal((await ask('Brief me on Priya', has)).tool.sub, 'tomorrow 12:30 AM, Call with Priya'); assert.equal((await ask('Brief me on Priya', has, { zone: 'America/New_York' })).tool.sub, '6:30 PM, Call with Priya');
+  assert.equal((await ask('Brief me on Priya', has, { zone: 'Asia/Tokyo', hour12: false })).tool.sub, 'tomorrow 8:30, Call with Priya'); assert.equal((await ask('Brief me on Priya', { calendar: [wholeDay('Priya away', '2027-01-14')] })).tool.sub, 'Thu, Priya away');
 });
 
 // ---- slow, silent, switched off -------------------------------------------------------------------------
@@ -137,7 +137,7 @@ test('a slow place holds nobody up, is named, and what it brings goes under what
   const began = Date.now(), one = await ask('Brief me on Priya', { ...ALL, calendar: async () => { await sleep(500); return ALL.calendar; }, todos: () => new Promise(() => {}) });
   assert.ok(Date.now() - began < 450, 'the first find is shown at once'); assert.equal(one.tool.done, false); assert.equal(one.tool.notes, 'Still looking: calendar and to-do list'); assert.ok(one.f.held().memory);
   const first = texts(one.tool); assert.deepEqual(first, ['Priya prefers calls to mail', 'Priya Shah signs for the buyer.']);
-  await sleep(700); const two = await one.more(); assert.deepEqual(texts(two).slice(0, 2), first, 'nothing moves'); assert.equal(two.items[2].text, 'Coffee with Priya\nCorner Café'); assert.deepEqual(two.rows, one.tool.rows); assert.match(two.sub, /^Coffee with Priya/);
+  await sleep(700); const two = await one.more(); assert.deepEqual(texts(two).slice(0, 2), first, 'nothing moves'); assert.equal(two.items[2].text, 'Coffee with Priya\nCorner Café'); assert.deepEqual(two.rows, one.tool.rows); assert.match(two.sub, /^tomorrow 2:00 PM, Coffee with Priya/);
   await sleep(2400); const end = await one.more(); assert.equal(end.done, true); assert.equal(end.notes, 'To-do list did not answer.'); assert.ok(one.asked.find((a) => a.id === 'todos').signal.aborted, 'it is told to stop'); assert.ok(Date.now() - began < 4500);
   assert.deepEqual(await one.more({ encrypted: false }), { gone: true }, 'asked for over an encrypted connection, shown over one only');
   one.f.forget('idle'); assert.ok((await one.more()).gone); assert.equal(one.f.held(), null);
@@ -264,13 +264,27 @@ test('more ways of asking for the next meeting, and Chinese things that are nobo
   assert.ok(await about('说说小陈的事', { notes: [note('牛奶没有了')] }), 'nothing about 小陈 is said, not made up');
 });
 
+test('wearer: many to-dos do not crowd out the notes, and what is left out is counted', async () => {
+  const has = { todos: Array.from({ length: 12 }, (_, i) => todo(`Call Priya ${i}`)), notes: [note('Priya prefers calls')] }, { tool } = await ask('Brief me on Priya', has);
+  assert.deepEqual(tool.rows.map((i) => tool.items[i].icon), ['check', 'pin', 'check']); assert.equal(tool.more, '+10 more');
+});
+test('wearer: a thing with capitals after "the" is for the AI, and a name one letter off is said to be one', async () => {
+  assert.equal(await about('Brief me on the French Revolution', { notes: [note('Buy milk')] }), null);
+  assert.match((await ask('Brief me on Prija', { notes: [note('Priya likes tea')] })).tool.notes, /one letter off/);
+  assert.equal((await ask('Brief me on Priya', { notes: [note('Priya likes tea')] })).tool.notes, '');
+});
+test('wearer: a long note is one find over several screens, and the first says that it goes on', async () => {
+  const { tool } = await ask('Brief me on Priya', { notes: [note('Priya said that the team was late. '.repeat(20)), note('Priya likes tea')] }), w = worn({ ...tool, lang: 'en' });
+  w.it.down(); assert.ok(shown(w).includes('1/2')); assert.ok(shown(w).at(-1).endsWith('...')); w.it.down(); assert.ok(shown(w).includes('1/2'), 'the same find'); for (let i = 0; i < 9; i++) w.it.down(); assert.ok(shown(w).includes('2/2'));
+});
+
 // ---- on the glasses ---------------------------------------------------------------------------------------
 function worn(tool, { get = async () => ({ gone: true }) } = {}) {
   const w = { time: 0, left: 0, drawn: 0 }; w.it = briefTool.create({ open: () => true, leave() { w.left++; }, redraw() { w.drawn++; }, isOpen: () => true, now: () => w.time, get }); w.it.take(tool); return w;
 }
 const words = (w) => w.it.picture().words, shown = (w) => w.it.picture().shapes.filter((s) => s.text !== undefined).map((s) => s.text);
 test('a swipe shows each find in full and says which; a tap is for the microphone', async () => {
-  const { tool } = await ask('Brief me on Priya', ALL), w = worn({ ...tool, lang: 'en' }); assert.match(words(w), /^Priya\nCoffee with Priya, tomorrow 2:00 PM[\s\S]*To-do: Send Priya the offer[\s\S]*Note: Priya prefers[\s\S]*Paper: Priya Shah/); assert.equal(w.it.tap(), PASS);
+  const { tool } = await ask('Brief me on Priya', ALL), w = worn({ ...tool, lang: 'en' }); assert.match(words(w), /^Priya\ntomorrow 2:00 PM, Coffee with Priya[\s\S]*To-do: Send Priya the offer[\s\S]*Note: Priya prefers[\s\S]*Paper: Priya Shah/); assert.equal(w.it.tap(), PASS);
   w.it.up(); w.it.down(); assert.ok(shown(w).includes('1/4')); w.it.down(); assert.ok(shown(w).includes('2/4')); assert.ok(shown(w).includes('On your to-do list, was due 8 Jan')); for (let i = 0; i < 9; i++) w.it.down(); assert.ok(shown(w).includes('4/4')); assert.match(w.it.picture().bottom, /Swipe: move/); w.it.up(); assert.ok(shown(w).includes('3/4'));
   w.time = 10 * MIN; w.it.tick(); assert.equal(w.left, 1); assert.ok(w.it.empty(), 'nothing stays after ten minutes');
 });

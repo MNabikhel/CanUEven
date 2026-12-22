@@ -201,13 +201,13 @@ const SAY = {
   en: {
     calendar: 'calendar', todos: 'to-do list', notes: 'notes', papers: 'papers', todosShort: 'to-dos', today: 'today', tomorrow: 'tomorrow', yesterday: 'yesterday', now: 'now', soon: `in ${LEFT_MIN} min`, allDay: 'all day', until: (d) => `until ${d}`, online: 'Online',
     due: (d) => `due ${d}`, wasDue: (d) => `was due ${d}`, inCalendar: (w) => `In your calendar, ${w}`, onList: 'On your to-do list', noted: (d) => `You noted ${/^\d/.test(d) ? `on ${d}` : d}`, page: (n) => `, page ${n}`, sampleCalendar: (w) => `Sample calendar, ${w}`, sampleList: 'Sample to-do list',
-    more: (n) => `+${n} more`, none: (x) => `Nothing here about ${x}`, searched: (l) => `Searched: ${l}`, silent: (l) => `${big(l)} did not answer.`, hidden: (l, many) => `${big(l)} ${many ? 'need' : 'needs'} the encrypted way.`, looking: (l) => `Still looking: ${l}`, part: 'Not all of your calendar could be read.', old: (t) => `Calendar as of ${t}.`, sample: 'Sample: this is made up.',
+    more: (n) => `+${n} more`, none: (x) => `Nothing here about ${x}`, searched: (l) => `Searched: ${l}`, silent: (l) => `${big(l)} did not answer.`, hidden: (l, many) => `${big(l)} ${many ? 'need' : 'needs'} the encrypted way.`, looking: (l) => `Still looking: ${l}`, part: 'Not all of your calendar could be read.', old: (t) => `Calendar as of ${t}.`, sample: 'Sample: this is made up.', close: 'No exact match. This name is one letter off.',
     connect: 'Connect your calendar, or say: remember that ...', until24: (w, t) => `Nothing in your calendar until ${w}: ${t}.`, never: 'Nothing in your calendar in the next two months.', noCalendar: 'Your calendar did not answer. Ask again in a moment.', offCalendar: 'Your calendar is switched off. Switch it on under Connectors on the computer.', shutCalendar: 'Your calendar is switched off for questions. On the computer, switch it on under "What the assistant may use".', rowTodo: 'To-do', rowNote: 'Note', rowPaper: 'Paper', rowEvent: 'Calendar',
   },
   zh: {
     calendar: '日历', todos: '待办清单', notes: '笔记', papers: '文件', todosShort: '待办', today: '今天', tomorrow: '明天', yesterday: '昨天', now: '正在进行', soon: `${LEFT_MIN}分钟后`, allDay: '全天', until: (d) => `到${d}`, online: '线上',
     due: (d) => `${d}到期`, wasDue: (d) => `${d}已到期`, inCalendar: (w) => `在你的日历里，${w}`, onList: '在待办清单上', noted: (d) => (/^\d/.test(d) ? `你在${d}记下` : `你${d}记下`), page: (n) => `，第 ${n} 页`, sampleCalendar: (w) => `示例日历，${w}`, sampleList: '示例待办清单',
-    more: (n) => `还有${n}条`, none: (x) => `这里没有关于${x}的内容`, searched: (l) => `查过：${l}`, silent: (l) => `${l}没有回应。`, hidden: (l) => `${l}需要加密连接。`, looking: (l) => `还在查：${l}`, part: '日历没有全部读到。', old: (t) => `日历截至 ${t}。`, sample: '示例：内容是虚构的。',
+    more: (n) => `还有${n}条`, none: (x) => `这里没有关于${x}的内容`, searched: (l) => `查过：${l}`, silent: (l) => `${l}没有回应。`, hidden: (l) => `${l}需要加密连接。`, looking: (l) => `还在查：${l}`, part: '日历没有全部读到。', old: (t) => `日历截至 ${t}。`, sample: '示例：内容是虚构的。', close: '没有完全相同的名字，这是相近的。',
     connect: '请先连接日历，或者说：记住……', until24: (w, t) => `到${w}的“${t}”之前没有安排。`, never: '接下来两个月日历上没有安排。', noCalendar: '你的日历没有回应，请稍后再问。', offCalendar: '日历已关闭，可在“连接”里重新打开。', shutCalendar: '日历已关闭，不能用来回答问题。请在电脑上的“助手可以使用什么”里打开。', rowTodo: '待办', rowNote: '笔记', rowPaper: '文件', rowEvent: '日历',
   },
 };
@@ -282,9 +282,9 @@ const CALENDAR = {
     const some = all.filter((e) => { const t = flat(e.title).toLowerCase(); return !titles.has(t) && titles.add(t); }).slice(0, MOST.calendar);      // "1:1 with Priya" every week is one thing
     return some.map((e, i) => {
       const near = Boolean(e.near), when = whenOf(e, env), where = whereOf(e, env.say), sep = env.zh ? '，' : ', ', title = env.asked.do === 'next' ? [] : [q(e.title)], today = env.clock.day(e.start) === env.today || whole(e);
-      const say = (w) => [...title, w, ...(where ? [where] : [])].join(sep);
+      const say = (w) => [w, ...title, ...(where ? [where] : [])].join(sep);      // the time first: a long title is cut, never that
       return {
-        near, icon: 'calendar', row: env.say.rowEvent, line: `${q(e.title)}${sep}${when}`, head: got.sample ? env.say.sampleCalendar(when) : env.say.inCalendar(when), text: clean(`${flat(e.title)}${flat(e.where) ? `\n${flat(e.where)}` : ''}`),
+        near, icon: 'calendar', row: env.say.rowEvent, line: `${when}${sep}${q(e.title)}`, head: got.sample ? env.say.sampleCalendar(when) : env.say.inCalendar(when), text: clean(`${flat(e.title)}${flat(e.where) ? `\n${flat(e.where)}` : ''}`),
         ...(i ? {} : { top: true, sub: say(when), ...(whole(e) || !today && e.start - env.now > 60 * MIN ? {} : { start: e.start, live: say(env.say.soon), on: say(env.say.now) }) }),
       };
     });
@@ -301,18 +301,23 @@ const TODOS = {
   },
   finds({ todos, sample }, env) {
     const { say, zh, today } = env, on = sample ? say.sampleList : say.onList;
-    return best(todos, (t) => t.text, env).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, MOST.todos).map((t) => {
+    const fit = best(todos, (t) => t.text, env).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
+    const out = fit.slice(0, MOST.todos).map((t) => {
       const due = /^\d{4}-\d\d-\d\d$/.test(t.due) ? (t.due < today ? say.wasDue(dayWord(t.due, env, { past: true })) : say.due(dayWord(t.due, env))) : '', more = due ? `${zh ? '，' : ', '}${due}` : '';
       return { near: t.near, icon: 'check', row: say.rowTodo, line: `${q(t.text)}${more}`, head: `${on}${more}`, text: clean(t.text) };
     });
+    return Object.assign(out, { left: fit.length - out.length });
   },
 };
 const NOTES = {
   id: 'notes',
   there(env) { if (!may(env, 'own:notes')) return 'shut'; env.kept = readKept(env.ctx.folder); return !env.kept.on || !env.kept.items.some((i) => i.kind === 'said') ? 'no' : env.kept.encryptedOnly && !env.ctx.encrypted ? 'hidden' : 'yes'; },
   read: (env) => env.kept.items.filter((i) => i.kind === 'said'),
-  finds: (items, env) => best(items, (i) => clean(i.text), env).sort((a, b) => b.at - a.at).slice(0, MOST.notes)
-    .map((i) => ({ near: i.near, icon: 'pin', row: env.say.rowNote, line: q(i.text), head: env.say.noted(dayWord(env.clock.day(i.at), env, { past: true })), text: clean(i.text) })),
+  finds(items, env) {
+    const fit = best(items, (i) => clean(i.text), env).sort((a, b) => b.at - a.at);
+    const out = fit.slice(0, MOST.notes).map((i) => ({ near: i.near, icon: 'pin', row: env.say.rowNote, line: q(i.text), head: env.say.noted(dayWord(env.clock.day(i.at), env, { past: true })), text: clean(i.text) }));
+    return Object.assign(out, { left: fit.length - out.length });
+  },
 };
 const PAPERS = {
   id: 'papers',
@@ -351,7 +356,7 @@ const newId = () => crypto.randomBytes(8).toString('hex');
 /** Begins to look in all places at once. */
 function begin(asked, ctx, sources, simple, clockNow, mayUse) {
   const now = clockNow(), zh = Boolean(ctx.zh), clock = wallClock(ctx.zone), env = { ctx, mayUse, asked, now, zh, clock, today: clock.day(now), hour12: ctx.hour12, say: zh ? SAY.zh : SAY.en, simple, want: asked.do === 'about' ? wantAbout(asked.about) : null, next: null };
-  const job = { id: newId(), env, now: clockNow, encrypted: Boolean(ctx.encrypted), until: now + KEEP_MS, places: [], items: [], came: [], big: '', under: '', title: big(clean(asked.about)), over: false, done: false, held: [] };
+  const job = { id: newId(), env, now: clockNow, encrypted: Boolean(ctx.encrypted), until: now + KEEP_MS, places: [], items: [], came: [], big: '', under: '', title: big(clean(asked.about)), over: false, done: false, held: [], rows: [], left: 0, close: false };
   let known, first;
   const meeting = new Promise((r) => { known = (yes) => { if (!yes) { job.over = true; first(); } r(yes); }; });     // what the others are compared with is known: at once, or with the calendar
   job.first = new Promise((r) => { first = r; });
@@ -371,7 +376,7 @@ function begin(asked, ctx, sources, simple, clockNow, mayUse) {
       p.data = p.data && { sample: p.data.sample, old: p.data.old, more: p.data.more, silent: p.data.silent };      // only what was found is held
       if (p.id === 'notes') env.kept = null;
       p.state = 'done';
-      if (found.length) { job.came.push({ order: p.order, found }); if (found.some((f) => !f.near)) first(); }
+      if (found.length) { job.came.push({ order: p.order, found }); job.left += found.left ?? 0; if (found.some((f) => !f.near)) first(); }
     } catch (e) {
       p.state = e.code === 'off' ? 'off' : 'silent';                       // switched off under Connectors: as if it was not there
       if (p.id === 'calendar' && asked.do === 'next') known(false);
@@ -401,15 +406,17 @@ async function view(job) {
   const done = job.done || job.over;
   // a name one letter off waits until every place has answered: with the very name anywhere, it is somebody else
   job.items.push(...came.filter((x) => !x.near)); job.held.push(...came.filter((x) => x.near));
-  if (done) { const off = job.held.splice(0); if (!job.items.length) job.items.push(...off); }
+  if (done) { const off = job.held.splice(0); if (!job.items.length && off.length) { job.items.push(...off); job.close = true; } }
   const places = job.over ? job.places.filter((p) => p.id === 'calendar') : job.places;       // over: no meeting to compare the others with
   const names = (state, short) => places.filter((p) => p.state === state).map((p) => (short && p.id === 'todos' ? say.todosShort : say[p.id])), hidden = names('hidden'), silent = names('silent'), looking = names('looking');
   const calendar = job.places.find((p) => p.id === 'calendar')?.data, sample = places.some((p) => p.data?.sample), one = [...(calendar?.silent ?? []), ...(places.find((p) => p.id === 'todos')?.data?.silent ?? [])];
-  const top = job.items.find((i) => i.top), rows = [];
-  for (const [i, x] of job.items.entries()) if (!x.top && rows.length < ROWS && !(x.paper && rows.some((r) => job.items[r].paper))) rows.push(i);
-  const more = job.items.length - rows.length - (top ? 1 : 0);
+  const top = job.items.find((i) => i.top), rows = job.rows;
+  for (const each of [true, false]) for (const [i, x] of job.items.entries()) {      // first one of each kind, so that to-dos do not crowd out the notes
+    if (!x.top && rows.length < ROWS && !rows.includes(i) && !rows.some((r) => (each || x.paper) && job.items[r].icon === x.icon)) rows.push(i);
+  }
+  const more = job.items.length - rows.length - (top ? 1 : 0) + job.left;
   const notes = [
-    ...(looking.length ? [say.looking(list(looking, zh))] : []), ...(silent.length || one.length ? [say.silent(list([...silent, ...one.map(q)], zh))] : []),
+    ...(job.close ? [say.close] : []), ...(looking.length ? [say.looking(list(looking, zh))] : []), ...(silent.length || one.length ? [say.silent(list([...silent, ...one.map(q)], zh))] : []),
     ...(hidden.length ? [say.hidden(list(hidden, zh), hidden.length > 1 || hidden[0] === say.notes)] : []), ...(calendar?.more && !top ? [say.part] : []), ...(calendar?.old ? [say.old(timeWord(env.now - calendar.old * MIN, env))] : []), ...(sample ? [say.sample] : []),
   ];
   let { big: large, under } = job;
@@ -475,7 +482,7 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
       const job = await look(asked, ctx, !ctx.tools);
       if (none(job)) {
         // An AI must not make a person up. Work IQ does not: it looks her up at work.
-        if (!surely(asked.about) || ctx.cfg?.workIq || ctx.cancel?.aborted) return null;
+        if (!surely(asked.about) || /\b(?:on|about|for) (?:the|an?) /i.test(text) || ctx.cfg?.workIq || ctx.cancel?.aborted) return null;
         job.title = clean(asked.about);
       }
       return { ...asked, job };

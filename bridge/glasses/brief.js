@@ -18,6 +18,9 @@ const KEEP_MS = 10 * 60000, MISSES = 5, LINES_EACH = 6, HOLE = '\uE002';        
 const wideAt = (text, size) => [...text].reduce((n, ch) => n + (/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60]/.test(ch) ? size * 1.02 : (pixelsOf(ch) * size) / 15.6), 0);
 const linesAt = (text, size, room) => text.split('\n').flatMap((l) => linesThatFit(l.replace(/[^\s\u2e80-\u9fff\uff00-\uffef]{22}(?=\S)/gu, '$& '), (t) => wideAt(t, size) <= room));
 
+/** The last line of a page that goes on. */
+function goesOn(line) { let t = [...line]; while (t.length && wideAt(`${t.join('')} ...`, 24) > WIDE) t = t.slice(0, -1); return `${t.join('').trimEnd()} ...`; }
+
 function ring(minutes, [x, y, r], number, [up, down], unit) {
   return [{ circle: [x, y, r], line: EMPTY, width: 8 }, { arc: [x, y, r, 0, Math.max(6, Math.min(360, minutes * 6))], line: NOW, width: 8 },
     { text: String(minutes), at: [x, y - up], size: number, bold: true, light: NOW, align: 'center' }, { text: unit, at: [x, y + down], size: 20, light: QUIET, align: 'center' }];
@@ -57,15 +60,19 @@ export default {
     const spoken = () => { const n = minutes(); return n === null ? it.sub : n ? it.live.replace(HOLE, n) : it.on; };
     const first = () => ({ ...it, sub: minutes() === 0 ? it.on : it.sub, rows: it.rows.map((i) => it.items[i]) });
     /** Every find, over as many screens as it needs. The meeting that stands on the first screen in full is not shown twice. */
-    const finds = () => it.items.filter((i) => !(it.large && i.text.split('\n')[0] === it.title && linesAt(it.title, 36, RIGHT - 232).length <= 3)).flatMap((i) => {
+    const finds = () => it.items.filter((i) => !(it.large && i.text.split('\n')[0] === it.title && linesAt(it.title, 36, RIGHT - 232).length <= 3)).flatMap((i, n, all) => {
       const lines = linesAt(i.text, 24, WIDE), large = linesAt(i.text, 36, WIDE), out = [];
-      for (let k = 0; k < lines.length; k += LINES_EACH) out.push({ ...i, lines: lines.slice(k, k + LINES_EACH), short: large.length <= 3 ? large : null });
+      for (let k = 0; k < lines.length; k += LINES_EACH) {
+        const page = lines.slice(k, k + LINES_EACH);
+        if (k + LINES_EACH < lines.length) page[page.length - 1] = goesOn(page.at(-1));
+        out.push({ ...i, lines: page, short: large.length <= 3 ? large : null, count: all.length > 1 ? `${n + 1}/${all.length}` : '' });      // the pages of one find have one number
+      }
       return out;
     });
     const bottom = (n) => (n ? keys(it.lang, 'talk', 'move') : keys(it.lang, 'talk', 'close'));
     const lines = () => {
       const all = finds();
-      if (it.at) { const p = all[it.at - 1], count = all.length > 1 ? `   ${it.at}/${all.length}` : ''; return [`${cut(p.head, LINE_WIDTH - 8)}${count}`, '', ...p.lines]; }
+      if (it.at) { const p = all[it.at - 1]; return [`${cut(p.head, LINE_WIDTH - 8)}${p.count ? `   ${p.count}` : ''}`, '', ...p.lines]; }
       if (it.big) return [...wrap(it.big, LINE_WIDTH, 3), ...wrap(it.under, LINE_WIDTH, 2), ...wrap(it.notes, LINE_WIDTH, 2)];
       const foot = wrap([it.more, it.notes].filter(Boolean).join('   '), LINE_WIDTH, 2), sub = spoken();
       return [cut(it.title, LINE_WIDTH), ...(sub ? [cut(sub, LINE_WIDTH)] : []), ...(it.rows.length && foot.length < 2 ? [''] : []), ...it.rows.map((i) => cut(`${it.items[i].row}: ${it.items[i].line}`, LINE_WIDTH)), ...foot];
@@ -89,7 +96,7 @@ export default {
       screen: inWords,
       picture() {
         const all = finds();
-        return { shapes: it.at ? findShapes(all[it.at - 1], all.length > 1 ? `${it.at}/${all.length}` : '') : briefShapes(first(), minutes() || null, t().min), bottom: bottom(all.length), words: inWords() };
+        return { shapes: it.at ? findShapes(all[it.at - 1], all[it.at - 1].count) : briefShapes(first(), minutes() || null, t().min), bottom: bottom(all.length), words: inWords() };
       },
       words: () => lines().filter(Boolean).join('. '),
       tap: () => PASS,
