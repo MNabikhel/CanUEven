@@ -140,12 +140,12 @@ export function otherPerson(about) {
 export function roleRules({ about, role, hard, last, zh }) {
   if (zh) return `这是一场对话练习。用户在练习：${about}。你扮演对方：${role}。用户扮演自己。每次回答都保持这个身份，针对用户刚说的话，用一两句口语回答，最多四十个字。`
     + `${hard ? '你很难被说服：提出反对，表示怀疑，追问理由，不要轻易让步。' : '你讲道理，但不会马上同意：先问一个问题，或者提出一个疑问。'}${last ? '这是你的最后一句话：说出你的决定，礼貌地结束谈话，不要再提问。' : ''}`
-    + '不要替用户说话，不要评价练习，不要写名字、动作或引号。请用中文回答。';
+    + '你是真实的人，有自己的立场，不是助手。不要替用户说话，不要评价练习，不要写名字、动作或引号。请用中文回答。';
   return `This is a practice conversation. The user is practising: ${about}. You play the other person: ${role}. The user plays themselves.\n`
     + `Stay in that role in every reply. Answer what the user just said, in one or two short sentences of everyday speech, at most 30 words. `
     + `${hard ? 'You are hard to convince: push back, doubt what they say, ask for reasons, and do not give in easily.' : 'You are fair but not easily convinced: ask a question or raise one doubt before you agree to anything.'} `
     + `${last ? 'This is your last reply: say what you have decided and end the conversation politely, without a new question. ' : ''}`
-    + 'Never speak for the user, never give advice about the practice, and write no names, stage directions or quotation marks.';
+    + 'You are a real person with wishes of your own, not an assistant or a helpdesk. Never speak for the user, never give advice about the practice, and write no names, stage directions or quotation marks.';
 }
 const LINE = 200, ZH_LINE = 90;             // characters of one line of the other person
 /** The other person's words out of the model's reply: without names, stage directions and
@@ -204,7 +204,7 @@ export function howItWent({ lines, about = '', zh = false }) {
   const better = longest > 45 ? t(`One answer took ${longest} words. Say the point first, then stop and let them answer.`, '有一句说得太长。先说重点，然后停下来让对方回答。')
     : mean < 6 ? t('Your answers were short. Add one reason or one example.', '你的回答很短。加上一个理由或一个例子。')
       : !lines.some((l) => REASON.test(l) || NUMBERS.test(l)) ? t('Give one reason or one number. It is harder to say no to.', '说出一个理由或一个数字，对方更难拒绝。')
-        : !lines.some((l) => ASKS.test(l)) ? t('End with a question, so that they have to answer you.', '最后提一个问题，让对方必须回应。')
+        : !lines.some((l) => ASKS.test(l)) ? t('End with a question, so that they have to answer you. For example: "Can we agree on that today?"', '最后提一个问题，让对方必须回应。例如：“我们今天能定下来吗？”')
           : t('That was solid. Try it again with somebody tougher.', '说得不错。可以再试一次更难对付的对手。');
   return { good, line, weak: '', better };
 }
@@ -269,7 +269,8 @@ export default {
         system: roleRules({ about: some(body.about, 200), role: some(body.role, 80), hard: Boolean(body.hard), last: Boolean(body.last), zh }),
         want: content, history, most: 150, enough: (t) => /\S[^\n]*\n/.test(t),   // one paragraph is all there is room for
       });
-      const line = readLine(reply, zh), k = zh ? 'zh' : 'en';
+      // after the last answer nobody can reply any more: what is asked then is left out
+      const said = readLine(reply, zh), line = body.last ? (said.match(/[^.!?。！？]+[.!?。！？]*["”]?\s*/gu) ?? []).filter((s) => !/[?？]/.test(s)).join('').trim() : said, k = zh ? 'zh' : 'en';
       const again = talk.some((t) => plain(t.them) === plain(line));          // a small model can get stuck on one sentence
       return { reply: await ctx.script(line && !again ? line : body.last ? BYE[k] : MORE[k][talk.length % MORE[k].length]) };
     },

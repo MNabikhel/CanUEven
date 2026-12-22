@@ -20,8 +20,8 @@ your own there.
 
 **Help with a decision.** Say "help me decide about the job offer", or "help me decide
 between the red car and the blue car". You get seven short questions (with two choices, five),
-and at the end your own words, for and against. Tap the ones that matter most. The AI takes no
-part in this and gives no advice.
+and at the end your own words, for and against. Tap the ones that matter most, and swipe down past the last one to
+see just those. The AI takes no part in this and gives no advice.
 
 **A better quiz.** "Quiz me on the planets", or "make a hard quiz about birds". At the end: the
 missed ones again, or new questions. The AI writes the questions and still gets some wrong.
@@ -31,7 +31,9 @@ missed ones again, or new questions. The AI writes the questions and still gets 
 - **Practice conversations.** What the wearer says is turned into words on the computer and goes
   to the chosen model, as a question does; with a cloud service the first screen says so. The
   conversation is held in the page on the phone, sent along with each answer, and gone when the
-  practice closes. It does not become part of the ordinary conversation.
+  practice closes. It does not become part of the ordinary conversation. LM Studio can write what
+  it is asked to log files of its own, as it can with every question: a practised conversation may
+  then stand there. CanUEven does not write or clear those files.
 - **Decisions** use no model. The words are turned into text on the computer and are nowhere but
   in the page on the phone, until it closes.
 - **The microphone** in these tools is on only between two taps, while the display says
@@ -42,6 +44,8 @@ missed ones again, or new questions. The AI writes the questions and still gets 
   things: plain files in `bridge/kept/cards/`, seen and deleted on that screen, never in the log.
   While Work IQ is on, cards from the glasses cannot be kept. Cards that are kept are not sent
   to a model.
+- A line typed on the phone while a practice or a decision asks for an answer is that answer, not
+  a question to the model. On the last screen of a decision it is an ordinary question again.
 - What goes wrong at a feature's own address is told to the asker and never written to the log,
   and the model is told to stop when the phone goes away.
 
@@ -55,8 +59,44 @@ missed ones again, or new questions. The AI writes the questions and still gets 
 - The quiz asks for the right answer first and code shuffles; a model on this computer is then
   asked its own questions again, and those it answers differently are left out.
 - "Practise my Spanish", a speech or a presentation are not taken: the last two are the lane "stage".
-- Added to the shared files: `ctx.heard` (sound to words); a tool's `rest()` and `typed()`; `post`
-  sends bytes; a timer no longer takes the display while a tool has the microphone.
+- Ordinary sentences stay questions: "the best credit cards", "a decision tree", "help me prepare
+  for an interview". "My biology cards" are ours only when a set of that name is kept.
+- Closing a practice while the other person is thinking does not call the request back; its answer
+  is thrown away when it arrives.
+- Shared files: `ctx.hear`, `hushed()`, `hush()`, `again()` and `post` with bytes and a time limit
+  are word for word those of the lane "stage". New here is a tool's `typed()`. A timer no longer
+  takes the display while a tool has the microphone.
+- `cards.mjs` and `practice.mjs` take `number`, `zhNumber`, `NUMBER` and `unbold` from `basics.mjs`;
+  a lane that moves them has to change those two lines.
 
 ## What was tried
 
+- **The checks** (`npm test`), with stand-ins: `test/practice.test.mjs`, and additions to the app,
+  server and tools checks.
+- **Even's simulated glasses**, with a computer voice, the built-in Whisper base and a real model of
+  1.5 billion parameters (Qwen2.5 1.5B, run by a stand-in for LM Studio): a practice for a raise, an
+  interview and a talk with a landlord, with feedback, redo and early finish; a decision about one
+  thing and between two, to the last screen; Spanish and Japanese cards, a round with missed ones,
+  "Keep these cards" and "practise my cards"; a quiz to its score and the missed ones again;
+  silence, and a double tap while speaking. Two helper agents who had not written it reviewed it,
+  one reading the code and one as a wearer in the simulator; what they found is corrected, except
+  what stands below. The second tried the version before the corrections. After them the author
+  tried the decision, the cards, the silence and the first screen of an interview again there.
+- **The page in Chromium, typing**, with the same model: a practice, a decision and cards in
+  Chinese; a whole practice of five answers, a hard quiz with new questions, periodic-table cards.
+- **The screen My things in Chromium**: write, change and delete cards, wide and narrow.
+
+Not tried: real glasses, a person's voice, the real LM Studio, a bigger model or a cloud service,
+Windows and macOS. Chinese was not spoken, because Whisper base did not understand the computer
+voice's Mandarin, and nobody who reads Chinese every day has read the Chinese words.
+
+What does not work well:
+
+- With so small a model the other person sometimes sounds like a helpdesk, gives in quickly even
+  when "tougher", and cards and quiz answers can be wrong (one Chinese card said hydrogen is
+  "water"). Fewer cards than asked for can come; the first card then says so. "New questions"
+  once brought a single one.
+- Writing cards or a quiz took 8 to 23 seconds here, and the glasses only say "Thinking...".
+- When the request itself is misheard ("Help me decide" became "Hell, me decide"), it goes to the
+  model as an ordinary question. The first screen names what is practised, so a misheard scene can
+  be seen.

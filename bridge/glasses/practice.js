@@ -7,15 +7,15 @@ import { makeSpeaker, SPEAK } from './speak.js';
 const WORDS = {
   en: {
     hint: 'Answer out loud, as you would for real.', first: 'Tap: speak', keys: 'Tap: speak   Up: redo   Down: finish', you: 'You', thinks: '{who} is thinking...', bye: 'Tap: how did it go?', wait: 'Looking at how it went...',
-    again: 'Tap: try again', next: 'Tap: next', title: 'How did that feel?', once: 'Once more', tougher: 'Once more, but tougher', goOn: 'Go on talking', close: 'Close', say: 'Try:',
+    again: 'Tap: try again', next: 'Tap: next', title: 'How did that feel?', scene: 'You practise:', tough: 'tougher', toughHello: "I only have a minute. What is it?", once: 'Once more', tougher: 'Once more, but tougher', goOn: 'Go on talking', close: 'Close', say: 'Try:',
   },
   zh: {
     hint: '大声回答，就像真的一样。', first: '点一下：说话', keys: '点一下：说话  上滑：重说  下滑：结束', you: '你', thinks: '{who}正在想……', bye: '点一下：看看表现如何', wait: '正在看刚才的表现……',
-    again: '点一下：再试一次', next: '点一下：继续', title: '感觉怎么样？', once: '再来一次', tougher: '再来一次，更难一点', goOn: '继续谈', close: '关闭', say: '试试：',
+    again: '点一下：再试一次', next: '点一下：继续', title: '感觉怎么样？', scene: '你在练习：', tough: '更难', toughHello: '我只有一分钟。什么事？', once: '再来一次', tougher: '再来一次，更难一点', goOn: '继续谈', close: '关闭', say: '试试：',
   },
   'zh-Hant': {
     hint: '大聲回答，就像真的一樣。', first: '點一下：說話', keys: '點一下：說話  上滑：重說  下滑：結束', you: '你', thinks: '{who}正在想……', bye: '點一下：看看表現如何', wait: '正在看剛才的表現……',
-    again: '點一下：再試一次', next: '點一下：繼續', title: '感覺怎麼樣？', once: '再來一次', tougher: '再來一次，更難一點', goOn: '繼續談', close: '關閉', say: '試試：',
+    again: '點一下：再試一次', next: '點一下：繼續', title: '感覺怎麼樣？', scene: '你在練習：', tough: '更難', toughHello: '我只有一分鐘。什麼事？', once: '再來一次', tougher: '再來一次，更難一點', goOn: '繼續談', close: '關閉', say: '試試：',
   },
 };
 const REPLY_MS = 180000;                   // the model may have to be loaded first
@@ -29,7 +29,7 @@ export default {
     let p = null;                          // the practice; a new one is a new object, so that a late answer to an old one is seen as such
     const w = () => inLanguage(WORDS, p.lang);
     const speaker = makeSpeaker(page, (text) => said(text));
-    const begin = (scene, hard = false) => { speaker.stop(); speaker.drop(); speaker.speak(scene.lang); p = { ...scene, hard, talk: [], them: scene.opener, last: scene.turns, at: 'talk', problem: '', menu: null, result: null }; };
+    const begin = (scene, hard = false) => { speaker.stop(); speaker.drop(); speaker.speak(scene.lang); p = { ...scene, hard, talk: [], them: hard ? inLanguage(WORDS, scene.lang).toughHello : scene.opener, last: scene.turns, at: 'talk', problem: '', menu: null, result: null }; };
 
     /** The wearer has answered: what does the other person say to that? */
     function said(text) {
@@ -63,11 +63,11 @@ export default {
       p.at = 'menu';
       p.menu = makeMenu([
         { text: t.once, do: () => begin(scene, scene.hard) }, { text: t.tougher, do: () => begin(scene, true) },
-        p.talk.length && p.talk.length < p.last ? { text: t.goOn, do: () => { p.at = 'talk'; } } : null,
+        p.talk.length ? { text: t.goOn, do: () => { if (p.talk.length >= p.last) p.last = p.talk.length + p.turns; p.at = 'talk'; } } : null,
         { text: t.close, do: () => { p = null; leave(); } },
       ]);
     }
-    const head = () => { const n = `   ${Math.min(p.talk.length + (p.at === 'reply' ? 0 : 1), p.last)}/${p.last}`; return cut(p.who, LINE_WIDTH - n.length) + n; };
+    const head = () => { const n = `   ${Math.min(p.talk.length + (p.at === 'reply' ? 0 : 1), p.last)}/${p.last}`; return cut(p.hard ? `${p.who} (${w().tough})` : p.who, LINE_WIDTH - n.length) + n; };
     const drop = () => { speaker.stop(); p = null; };
     function screen() {
       const t = w(), s = inLanguage(SPEAK, p.lang), them = wrap(p.them, LINE_WIDTH, 5), me = p.talk.at(-1)?.me ?? '';
@@ -77,13 +77,13 @@ export default {
       if (p.at === 'bye') return [cut(p.who), '', ...them, p.mark || '', t.bye];
       if (p.at === 'menu') return [t.title, '', ...p.menu.lines(), '', inLanguage(MENU_KEYS, p.lang)];
       if (p.at === 'result') return p.result.next
-        ? [...wrap(p.result.better, LINE_WIDTH, 3), '', ...(p.result.say ? wrap(`"${p.result.say}"`, LINE_WIDTH, 3) : []), p.result.say && p.mark ? p.mark : '', t.next]
+        ? [...wrap(p.result.better, LINE_WIDTH, 3), ...(p.result.say ? ['', ...wrap(`"${p.result.say}"`, LINE_WIDTH, 3), ...(p.mark ? [p.mark] : [])] : []), t.next]
         : [...wrap(p.result.good, LINE_WIDTH, 2), '', ...wrap(`"${p.result.line}"`, LINE_WIDTH, 4), '', t.next];
       if (speaker.state === 'listening') return [head(), '', ...them, '', s.listening];
       if (speaker.state === 'starting') return [head(), '', ...them, '', s.starting];
       if (speaker.state === 'hearing') return [head(), '', ...them, '', s.hearing];
       if (speaker.note) return [head(), '', ...wrap(speaker.note, LINE_WIDTH, 4), '', speaker.canRetry ? s.retry : p.talk.length ? t.keys : t.first];
-      if (!p.talk.length) return [head(), '', ...wrap(p.them, LINE_WIDTH, 3), '', ...(p.cloud ? wrap(p.cloud, LINE_WIDTH, 2) : [t.hint]), t.first];
+      if (!p.talk.length) return [head(), ...wrap(`${t.scene} ${p.about}`, LINE_WIDTH, p.cloud ? 1 : 2), '', ...wrap(p.them, LINE_WIDTH, 2), '', ...(p.cloud ? wrap(p.cloud, LINE_WIDTH, 2) : [t.hint]), t.first];
       return [head(), '', ...them, p.mark || '', t.keys];
     }
     return {

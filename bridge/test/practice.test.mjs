@@ -256,7 +256,7 @@ test('practice: speak, get an answer, and after the last turn how it went', asyn
   g.tools.tap(); await settle(); assert.match(g.screen, /You gave a reason:\n\n"because I am good"/);
   assert.deepEqual(g.posts.at(-1)[1].lines, ['answer 1', 'answer 2']);
   g.tools.tap(); assert.match(g.screen, /"I want a raise\."/);
-  g.tools.tap(); assert.match(g.screen, /> Once more\n/); g.tools.down(); g.tools.tap(); assert.match(g.screen, /1\/2[\s\S]*You wanted to see me/);
+  g.tools.tap(); assert.match(g.screen, /> Once more\n/); g.tools.down(); g.tools.tap(); assert.match(g.screen, /1\/2[\s\S]*only have a minute/);
   await g.say(); assert.equal(g.posts.at(-1)[1].hard, true, 'tougher');
 });
 test('practice: an answer can be taken back, and a swipe down or "stop" ends it', async () => {
@@ -306,9 +306,9 @@ test('what is typed on the phone goes to the open practice, and to nothing else'
 test('what is typed during a decision never becomes a question to the model', async () => {
   const g = setUp({ 'practice-hear': new Promise(() => {}) }), job = { kind: 'decide', topic: 'The job', options: [], lang: 'en' };
   g.tools.take(job); await g.say(); assert.match(g.screen, /One moment/);
-  assert.equal(g.tools.typed('My secret'), true); assert.match(g.screen, /2\/7[\s\S]*You: My secret/);
+  assert.equal(g.tools.typed('My secret'), true); assert.match(g.screen, /2\/7[\s\S]*Noted: My secret/);
   g.tools.take({ kind: 'timer', do: 'start', seconds: 1, label: '', lang: 'en' }); g.tools.take(job); g.t += 5000; g.tools.tick(); assert.match(g.screen, /Time's up/);
-  assert.equal(g.tools.typed('Another secret'), true, 'also while a timer rings over it'); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /You: Another secret/);
+  assert.equal(g.tools.typed('Another secret'), true, 'also while a timer rings over it'); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /Noted: Another secret/);
 });
 test('a typed line in a practice: it replaces an answer that did not arrive, and waits its turn otherwise', async () => {
   const replies = [new Error('gone'), new Promise(() => {})], g = setUp({ 'practice-reply': () => replies.shift() });
@@ -324,14 +324,36 @@ test('decide: the wearer’s own words come back for and against, and what matte
   for (const s of ['The pay is better. I like the team.', 'It is far away.', 'nothing']) g.tools.typed(s);
   g.tools.up(); assert.match(g.screen, /3\/7/); for (let i = 0; i < 5; i++) g.tools.down();
   assert.match(g.screen, /^For 2 {3}Against 1\n- For -\n> \+ The pay is better\n {3}\+ I like the team/);
-  g.tools.tap(); assert.match(g.screen, /> \* The pay/); g.tools.down(); g.tools.down(); assert.match(g.screen, /- Against -[\s\S]*> - It is far away/);
+  g.tools.tap(); assert.match(g.screen, /> \+\* The pay/, 'marked, and still for'); g.tools.down(); g.tools.down(); assert.match(g.screen, /- For -\n {3}\+\* The pay[\s\S]*- Against -\n> - It is far away[\s\S]*Down: sum up/, 'each heading stands above its own lines');
+  g.tools.tap(); g.tools.down(); assert.match(g.screen, /^What matters most to you:\n- For -\n {3}\+ The pay is better\n- Against -\n {3}- It is far away/); g.tools.up(); assert.match(g.screen, /> -\* It/);
   assert.equal(g.posts.length, 0, 'typed: nothing is sent anywhere');
-  g.tools.take({ kind: 'decide', topic: '', options: ['Stay', 'Go'], lang: 'en' }); assert.match(g.screen, /good about: Stay/);
-  g.tools.typed('Home'); g.tools.typed('Sun'); g.tools.down(); g.tools.down(); g.tools.down(); assert.match(g.screen, /^Stay \+1 -0 {3}Go \+1 -0\n- Stay: For -/);
+  g.tools.take({ kind: 'decide', topic: '', options: ['Stay', 'Go'], lang: 'en' }); assert.match(g.screen, /good about "Stay"/);
+  g.tools.typed('Home'); assert.match(g.screen, /Noted: Home\n\nWhat/); g.tools.typed('Sun'); g.tools.down(); g.tools.down(); g.tools.typed('Everyone'); assert.match(g.screen, /Noted: Everyone[\s\S]*Up: say it again/, 'the last one can be checked too'); g.tools.up(); assert.match(g.screen, /5\/5/); g.tools.down(); assert.match(g.screen, /^Stay \+1 -0 {3}Go \+1 -0\n- Stay: For -/);
+  g.tools.take({ kind: 'decide', topic: '', options: ['The red car', 'The blue car'], lang: 'en' }); for (const a of 'abcde') g.tools.typed(a); g.tools.tap();
+  for (let i = 0; i < 5; i++) { const l = g.screen.split('\n').slice(1, -1).filter(Boolean); l.forEach((x, n) => assert.ok(!/^- .* -$/.test(x) || (l[n + 1] && !/^- .* -$/.test(l[n + 1])), `a heading without its lines:\n${g.screen}`)); g.tools.down(); }
   g.tools.take({ kind: 'decide', topic: 'x', options: [], lang: 'en' }); for (let i = 0; i < 7; i++) g.tools.down(); assert.match(g.screen, /nothing to weigh/); assert.equal(g.tools.open, '');
 });
 
 const DECK = { kind: 'cards', do: 'start', title: 'Spanish words', cards: [['gato', 'cat'], ['perro', 'dog'], ['pez', 'fish'], ['sol', 'sun'], ['pan', 'bread']], keep: true, lang: 'en' };
+test('practice: the first screen names the scene, "tougher" is another start, and one can go on after the last turn', async () => {
+  const g = setUp({ 'practice-reply': (b) => ({ reply: b.last ? 'Fine.' : 'Why?' }), 'practice-end': END });
+  g.tools.take({ ...SCENE, turns: 1 }); assert.ok(g.screen.includes(`You practise: ${SCENE.about}`));
+  g.tools.typed('More pay, please'); await settle(); g.tools.tap(); await settle(); g.tools.tap(); g.tools.tap(); g.tools.down(); g.tools.down(); assert.match(g.screen, /> Go on/);
+  g.tools.tap(); assert.match(g.screen, /2\/2/); g.tools.down(); await settle(); g.tools.tap(); g.tools.tap(); g.tools.down(); g.tools.tap(); assert.match(g.screen, /\(tougher\)[\s\S]*only have a minute/);
+  const ctx = context(['I can offer three percent. Is there anything else?', 'What else?']), ask = () => practice.phone['POST practice-reply'](ctx, { body: { about: 'x', role: 'y', last: true, talk: [{ them: 'a', me: 'b' }], lang: 'en' } });
+  assert.equal((await ask()).reply, 'I can offer three percent.', 'no question that nobody can answer'); assert.match((await ask()).reply, /think about it/);
+});
+test('cards and quiz: missing cards are asked for once, and a question in other words is the same question', async () => {
+  const ctx = context(['gato = cat\nperro = dog', 'gato = cat\npez = fish\nsol = sun']), asked = cardsRequest('teach me five Spanish words');
+  const { tool } = await cards.run(asked, ctx); assert.deepEqual(tool.cards.map(([f]) => f), ['gato', 'perro', 'pez', 'sol']); assert.equal(ctx.asked.length, 2); assert.match(ctx.asked[1].want, /gato, perro/);
+  const g = setUp(); g.tools.take({ ...tool, lang: 'en' }); assert.match(g.screen, /4 good ones out of 5/);
+  const q = (n, ask) => `Q${n}: ${ask}\nRIGHT: Saturn\nWRONG: Mars\nWRONG: Venus\n`;
+  assert.equal(readQuiz(q(1, 'Which planet is known for having the most moons?') + q(2, 'What planet has the most moons?') + q(3, 'Which planet has rings?')).length, 2);
+});
+test('cards in Chinese are asked for in Chinese, and the pattern written out as a title is no card', async () => {
+  const ctx = context(['单词 = 意思\nhola = 你好\nagua = 水\nsol = 太阳'], { zh: true, lang: 'zh' }), { tool } = await cards.run(cardsRequest('教我三个西班牙语单词'), ctx);
+  assert.deepEqual(tool.cards.map(([f]) => f), ['hola', 'agua', 'sol']); assert.match(ctx.asked[0].system, /单词 = 中文意思/); assert.match(ctx.asked[0].want, /西班牙语 = 中文/);
+});
 test('cards: turn over, know or miss, and what was missed comes back until it is known', async () => {
   const g = setUp({ 'cards-keep': { id: 'abc' }, 'cards-mark': { ok: true } });
   g.tools.take(DECK); assert.match(g.screen, /0\/5 known\n\ngato\n\nTap: turn over/); g.tools.up(); assert.match(g.screen, /gato/, 'a swipe before it is turned does nothing');
@@ -354,6 +376,7 @@ test('quiz: at the end the missed ones again, or five new ones', async () => {
   g.tools.take({ kind: 'quiz', title: 'T', about: 'T', questions: [q('One?'), q('Two?')], lang: 'en' });
   g.tools.down(); g.tools.tap(); assert.match(g.screen, /You said: b/); g.tools.tap(); g.tools.tap(); g.tools.tap();
   assert.match(g.screen, /Your score: 1\/2[\s\S]*missed ones again \(1\)/); g.tools.tap(); assert.match(g.screen, /1\/1\nOne\?/);
+  if (!/> [AB]\. a/.test(g.screen)) g.tools.down();                         // the answers are in a new order
   g.tools.tap(); g.tools.tap(); assert.match(g.screen, /well done/); g.tools.tap(); await settle();
   assert.deepEqual(g.posts[0][1].not, ['One?', 'Two?']); assert.match(g.screen, /New\?/);
 });

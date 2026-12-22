@@ -188,6 +188,7 @@ export function readList(reply) {
   return [...new Set(items.filter(Boolean))].slice(0, MOST_ITEMS);
 }
 
+const SMALL = /\b(?:what|which|who|is|are|was|were|the|an?|of|known|for|having|has|have|does|do|called|named)\b/g;      // "Which planet has the most moons" is "What planet is known for having the most moons"
 /** The questions out of the model's reply: [{ ask, choices: [two to four], right: 0..3 }], the
  *  answers in a new order. Choices marked A, B, C with the letter of the right one are read too, and
  *  stay in their order. A question without its choices or its right answer is left out, and so is
@@ -199,7 +200,7 @@ const answer = (s) => { const t = [...String(s).replace(/\s+/g, ' ').trim().repl
 const alike = (s) => answer(s).toLowerCase().replace(/[\s"'“”‘’]/gu, '');
 
 export function readQuiz(reply, { random = Math.random, not = [] } = {}) {
-  const out = [], same = (q) => q.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), seen = new Set(not.map(same));
+  const out = [], same = (q) => q.toLowerCase().replace(SMALL, ' ').replace(/[^\p{L}\p{N}]/gu, ''), seen = new Set(not.map(same));
   let now = null;
   const keep = () => {
     const q = now;

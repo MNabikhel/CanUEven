@@ -18,6 +18,10 @@ const WORDS = {
   },
 };
 
+/** The same questions in another order, and their answers too: it is not the letter that is to be learned. */
+const shuffle = (list) => { const out = [...list]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; };
+const mixed = (questions) => shuffle(questions).map((q) => { const order = shuffle(q.choices.map((_, i) => i)); return { ...q, choices: order.map((i) => q.choices[i]), right: order.indexOf(q.right) }; });
+
 export default {
   kind: 'quiz',
   create({ open, leave, post, redraw }) {
@@ -32,7 +36,7 @@ export default {
     function end() {
       const t = w(), { missed } = quiz;
       quiz.menu = makeMenu([
-        missed.length ? { text: `${t.missed} (${missed.length})`, do: () => begin(missed) } : null,
+        missed.length ? { text: `${t.missed} (${missed.length})`, do: () => begin(mixed(missed)) } : null,
         quiz.about ? { text: t.more, do: more } : null, { text: t.close, do: () => { quiz = null; leave(); } },
       ]);
     }

@@ -78,12 +78,13 @@ function zhAsked(s, known) {
 }
 
 // ---- what the model is asked to write, and how its reply is read ------------------------
-export const cardRules = (count) => `You write flash cards for a very small display. Write exactly ${count} different cards, one on each line, as: word = answer\n`
+// Asked in English for cards in Chinese, a small model writes Chinese on both sides.
+export const cardRules = (count, zh = false) => (zh ? `你为很小的屏幕写学习卡片。正好写 ${count} 张不同的卡片，每行一张，格式：词 = 答案\n先写一个词或简短的问题，再写答案，最多十五个字。只写你有把握的常识。不要标题，不要编号，不要其他内容。例如“欧洲国家的首都”：\n法国 = 巴黎\n意大利 = 罗马` : `You write flash cards for a very small display. Write exactly ${count} different cards, one on each line, as: word = answer\n`
   + 'First a word or a short question, then its answer in at most 8 words. Only well-known facts you are sure of. No title, no numbers, no explanation before or after. '
-  + 'Use the language of the request. For example, for "capitals of Europe":\nFrance = Paris\nItaly = Rome';
-export const wordRules = (count) => `You write flash cards that teach words, for a very small display. Write exactly ${count} different cards, one on each line, as: word = meaning\n`
+  + 'Use the language of the request. For example, for "capitals of Europe":\nFrance = Paris\nItaly = Rome');
+export const wordRules = (count, zh = false) => (zh ? `你为很小的屏幕写单词卡。正好写 ${count} 张不同的卡片，每行一张，格式：单词 = 中文意思\n先写要学的外语单词，再写它的中文意思。不要标题，不要编号，不要其他内容。如果单词不是拉丁字母写的，在后面的括号里写读音。例如“意大利语单词”：\ngrazie = 谢谢\nacqua = 水` : `You write flash cards that teach words, for a very small display. Write exactly ${count} different cards, one on each line, as: word = meaning\n`
   + 'First the word in the language to be learned, then what it means in the language of the request. No title, no numbers, nothing else. If the word is not written in Latin letters, '
-  + 'put how it is said in brackets after it. For example, for "Italian words":\ngrazie = thank you\nacqua = water';
+  + 'put how it is said in brackets after it. For example, for "Italian words":\ngrazie = thank you\nacqua = water');
 
 // a number that counts the cards, not one that is on the card: "1. gato", but "3.14" and "12:30" stay
 const BULLET = /^\s*(?:[-*•·–—]\s+|\(?\d{1,3}(?:[.)](?!\d)|:(?=\s)|、)\s*)/u;
@@ -110,6 +111,7 @@ export function readCards(reply, most = MOST) {
     const at = line.match(/\s+(?:=|→|=>)\s+/u) ?? line.match(mark);          // "a=b = c" is a card about a=b
     if (!at?.index) continue;
     const front = cut(line.slice(0, at.index), FRONT), back = cut(line.slice(at.index + at[0].length), BACK), key = front.toLowerCase();
+    if (/^(?:(?:中文)?意思|答案|meaning|answer)$/iu.test(back)) continue;       // the pattern itself, written out as a title
     if (!front || !back || key === back.toLowerCase() || seen.has(key)) continue;
     seen.add(key); out.push([front, back]);
   }
@@ -202,11 +204,21 @@ export default {
       return { reply: `${set.title}\n${open}`, tool: { kind: 'cards', do: 'start', id: set.id, title: set.title, cards, early: !due.length } };
     }
     const { count, topic, words } = asked;
-    const want = zh ? `${count}张卡片：${topic}。${words ? '意思用中文写。' : ''}` : `${count} cards${words ? '' : ' about'}: ${topic}`;
-    const cards = readCards(await ctx.write({ system: words ? wordRules(count) : cardRules(count), want, enough: (t) => enoughCards(t, count) }), count);
+    // "Spanish = Chinese" on each line: without it a small model wrote Chinese on both sides
+    const language = zh && words ? topic.match(new RegExp(ZH_LANGUAGES, 'u'))?.[0] : '';
+    const wish = (n) => (!zh ? `${n} cards${words ? '' : ' about'}: ${topic}` : language ? `写${n}个${topic}。每行：${language} = 中文` : `${n}张卡片：${topic}。`), want = wish(count);
+    const cards = readCards(await ctx.write({ system: words ? wordRules(count, zh) : cardRules(count, zh), want, enough: (t) => enoughCards(t, count) }), count);
+    // a small model stops early or repeats itself: it is asked once for what is missing
+    const missing = count - cards.length;
+    if (missing > 0) {
+      const other = `${wish(missing)}${cards.length ? `\n${zh ? '不要这些' : 'Other ones than these'}: ${cards.map(([f]) => f).join(', ')}` : ''}`;
+      const more = readCards(await ctx.write({ system: words ? wordRules(missing, zh) : cardRules(missing, zh), want: other, enough: (t) => enoughCards(t, missing) }).catch((e) => { if (ctx.cancel?.aborted) throw e; return ''; }));
+      const have = new Set(cards.flat().map((s) => s.toLowerCase()));
+      cards.push(...more.filter(([f, b]) => !have.has(f.toLowerCase()) && !have.has(b.toLowerCase())).slice(0, missing));
+    }
     if (cards.length < 2) return { reply: zh ? '模型没有写出卡片，请换个主题，或在电脑上换一个大一点的模型。' : 'The model could not write those cards. Try another subject, or a bigger model on the computer.' };
     const title = cut(big(topic), TITLE);
-    return { reply: `${title}\n${cards.map(([f, b]) => `${f} = ${b}`).join('\n')}\n${open}`, tool: { kind: 'cards', do: 'start', title, cards, mark: ctx.mark, keep: !ctx.cfg.workIq } };
+    return { reply: `${title}\n${cards.map(([f, b]) => `${f} = ${b}`).join('\n')}\n${open}`, tool: { kind: 'cards', do: 'start', title, cards, wanted: count, mark: ctx.mark, keep: !ctx.cfg.workIq } };
   },
   phone: {
     /** The wearer chose "Keep these cards". missed: the fronts that were missed the first time. */
