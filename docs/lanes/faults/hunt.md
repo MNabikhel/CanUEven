@@ -58,6 +58,51 @@ the lane that owns the file has it; look there before repairing.
 Looked at: the chat, connecting services, the computer's screens, two windows and two phones,
 cards, papers and steps, the assistant.
 
+### Round 3, repaired here (on claude/lane-hunt)
+
+- A walkthrough dropped what a step said after an empty line (amounts, waits, warnings).
+  `features/steps.mjs`.
+- "add that to my to-do list" offered a to-do called "That"; ticking off on "my to-do list" went to
+  the chat model, which said "Done."; "make it shorter" after a calendar answer rewrote an older one.
+  `features/connect.mjs`, `features/basics.mjs`, `server.mjs`.
+- Two starts that both found a left-over update turn could both take it. `update.mjs`.
+
+### Round 3, open (each with how to repeat it)
+
+Spoken orders that still reach the chat model, which says "Done." (Sample to-do list connected):
+"clear my to-do list"; "the first one" then "tick it off"; "remove milk from my shopping list".
+"add that task to my to-do list" offers "That task". `features/connect.mjs`.
+
+Connectors (being repeated):
+- A second "Another service" or program gets the same name as the first; "in Tasks, find milk"
+  only reaches the first. `connectors/index.mjs`, `add()` and `rename()`.
+- After one 403 a calendar's row keeps saying to disconnect it, though it works again.
+  `panel/connect.js`, `change()`.
+
+Two windows of the computer's screen (found twice, apart):
+- An older window saves a talk or a card set over a newer save; the newer text or cards are lost.
+  `features/stage.mjs`, `features/cards.mjs`, `panel/stage.js`, `panel/cards.js`.
+- "Undo the last change" twice on a glasses app, then "Put the undone change back": the newest
+  version is gone. `builder/maker.mjs`, `undone`.
+- "Delete everything (2)" at kept notes also deletes notes kept since the screen was opened.
+  `panel/kept.js`, `features/kept.mjs`.
+
+Unsaved work on the computer's screen (being repeated):
+- "Change" at another card set throws half-typed new cards away without a question. `panel/cards.js`.
+- A talk being written is lost on reload, with no warning. `panel/stage.js`.
+
+The chat on the computer, on claude/lane-chat (being repeated):
+- "use deepseek" with a long model name saves a name cut to 40 characters; then no AI.
+  `chat/state.mjs`.
+- "Do you mean this?" does not say which value a yes would set. `chat/engine.mjs`.
+- "thinking on?" changes the setting. `chat/understand.mjs`.
+- With a cloud service, "reload the model" says there is no AI. `chat/actions.mjs`.
+- A typed "yes" or "undo" goes to the model, and nothing is done. `chat/engine.mjs`.
+- "cancel the update" with nothing downloaded says it will not be installed. `chat/actions.mjs`.
+
+Papers: the "AI:" line accepts a wrong number that stood in the question (`features/papers.mjs`,
+`numbersAgree`; seen at function level only).
+
 ## Not looked at, or not tried
 
 - Real glasses, Even's simulator, a real model, real services, Windows and macOS.
