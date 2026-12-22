@@ -770,6 +770,9 @@ function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   const ready = (name === MODEL.name ? betterSpeech : whisper)(name, force, started).finally(() => downloading.delete(name));
   speechModels.set(name, ready);
   ready.catch(() => speechModels.delete(name));                           // try again next time
+  // week of use: once the better model is here the standard one is let go, or both would stay in memory
+  // (about 1 GB for Whisper after its first recording). Needed for another language, it is opened again.
+  if (name === MODEL.name) ready.then(() => { if (cfg.sttModel === name) speechModels.delete(WHISPER); }, () => {});
   return ready;
 }
 /** One download of a speech model: said in the start window, and tried again only after a pause. */

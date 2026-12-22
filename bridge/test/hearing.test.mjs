@@ -497,6 +497,25 @@ test('bridge: without the choice in Settings nothing of the other model is fetch
   assert.doesNotMatch(fs.readFileSync(path.join(b.dir, '.env'), 'utf8'), /BETTER_HEARING/);
 });
 
+test('bridge: once the other model is chosen and here, the standard one is let go, and is opened again only when needed', async () => {
+  const log = path.join(tmp, 'opened.jsonl');
+  const b = await bridge({ BETTER_HEARING: '', FAKE_ASR_LOG: log }, { model: false, whisper: true });
+  const opened = () => fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('"call":"pipeline"')).length;
+  const choose = async (betterHearing) => { await b.call('POST', 'settings', { betterHearing }); await ready(b, (stt) => stt.ok && !stt.note); };
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.equal(opened(), 1);
+  await choose(true);
+  for (let k = 0; k < 2; k++) assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello');
+  assert.equal(opened(), 2, 'it was let go, and for German it is opened once and kept');
+  await choose(false);
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.equal(opened(), 2, 'still there: it is the chosen one now');
+  await choose(true);
+  await choose(false);
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.equal(opened(), 3);
+});
+
 test('bridge: a choice that is taken back stops its download, and can be made again', async () => {
   files.way = 'held';
   const b = await bridge({ BETTER_HEARING: '' }, { model: false, whisper: true });
