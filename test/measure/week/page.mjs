@@ -1,6 +1,7 @@
 // A week on the phone's page, in Chromium with rig.mjs's stand-in for the Even app: apps opened and left, timers set and
 // stopped, the computer away and back. Prints what the page holds after each tenth: heap, DOM nodes, listeners, timers that
 // still run, requests under way. Needs Playwright.  APPS=300 TIMERS=200 node test/measure/week/page.mjs
+import fs from 'node:fs';
 import { standInModel, startBridge, openGlasses, sleep } from '../rig.mjs';
 
 const APPS = Number(process.env.APPS || 300), TIMERS = Number(process.env.TIMERS || 200);
@@ -18,12 +19,19 @@ await g.page.evaluate(() => {
   window.clearInterval = (id) => { w.intervals.delete(id); ci.call(window, id); };
   window.fetch = async (...a) => { w.busy++; try { return await f(...a); } finally { w.busy--; } };
 });
+// the memory of the tab's own process (Linux), found among this program's children
+const tabMB = () => {
+  const all = fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p)).map((p) => { try { return [Number(p), Number(fs.readFileSync(`/proc/${p}/stat`, 'utf8').split(') ')[1].split(' ')[1]), fs.readFileSync(`/proc/${p}/cmdline`, 'utf8')]; } catch { return [0, 0, '']; } });
+  const mine = new Set([process.pid]);
+  for (let k = 0; k < 6; k++) for (const [pid, parent] of all) if (mine.has(parent)) mine.add(pid);
+  return Math.round(Math.max(0, ...all.filter(([pid, , cmd]) => mine.has(pid) && cmd.includes('--type=renderer')).map(([pid]) => Number(fs.readFileSync(`/proc/${pid}/status`, 'utf8').match(/VmRSS:\s*(\d+)/)?.[1] ?? 0) / 1024)));
+};
 const look = async (label) => {
   await g.still(300);
   await cdp.send('HeapProfiler.collectGarbage');
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
   const w = await g.page.evaluate(() => ({ timeouts: window.week.timeouts.size, intervals: window.week.intervals.size, busy: window.week.busy, lens: document.getElementById('lens').textContent.slice(0, 60) }));
-  console.log(JSON.stringify({ label, heapMB: +(m.JSHeapUsedSize / 1048576).toFixed(1), nodes: m.Nodes, listeners: m.JSEventListeners, documents: m.Documents, timeouts: w.timeouts, newIntervals: w.intervals, busy: w.busy, errors: g.errors.length, lens: w.lens }));
+  console.log(JSON.stringify({ label, tabMB: tabMB(), heapMB: +(m.JSHeapUsedSize / 1048576).toFixed(1), nodes: m.Nodes, listeners: m.JSEventListeners, documents: m.Documents, timeouts: w.timeouts, newIntervals: w.intervals, busy: w.busy, errors: g.errors.length, lens: w.lens }));
   await g.page.evaluate(() => { window.rig.calls.length = 0; window.rig.lines.length = 0; });
 };
 const ask = async (text) => {
@@ -39,7 +47,7 @@ for (let i = 1; i <= APPS; i++) {
   await sleep(100);
   await g.do('double'); await g.still(150);
   await g.page.evaluate(() => { window.rig.calls.length = 0; window.rig.lines.length = 0; });        // the rig's own notes, not the page's
-  if (i % Math.ceil(APPS / 10) === 0) await look(`apps ${i}`);
+  if (i % Number(process.env.EVERY || Math.ceil(APPS / 10)) === 0) await look(`apps ${i}`);
 }
 for (let i = 1; i <= TIMERS; i++) {
   await ask(`set a timer for ${1 + (i % 50)} minutes`);
