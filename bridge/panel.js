@@ -299,7 +299,9 @@ for (const p of ['anthropic', 'openai']) $(`keys-${p}`).href = KEYS_AT[p];
 $('home-key').oninput = () => {
   const key = homeKey();
   $('home-key-ok').checked = false;                            // the yes was for the key and the company that stood there
-  note('home-key-note', whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
+  const stray = /[^\x00-\x7e]/.test(key);                     // a curly quote from a chat, say: before the key it hides whose it is
+  note('home-key-note', stray ? 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.'
+    : whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
   drawHomeKey();
 };
 $('home-key-ok').onchange = drawHomeKey;

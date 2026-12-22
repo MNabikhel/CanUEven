@@ -382,7 +382,7 @@ test('a key on Home: whose it is, a yes for that company only, one request, and 
   h.type('sk-ant-made-up'); page.lm = { missing: true, get: { can: true, url: '' } }; page.health = { workIq: { on: true } }; h.run('drawWaysToAnswer()'); assert.equal(els['home-key-box'].hidden, true); assert.equal(key(), '');
   assert.ok(screen('home').indexOf('id="home-key-box"') < screen('home').indexOf('id="use-cloud">More choices in Settings')); assert.match(screen('home'), /<\/div>\s*<p[^>]*><button[^>]*id="use-cloud">More choices in Settings/, 'outside the part that goes away');
   for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'I understand. Send questions to Anthropic.', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
-    'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`)]) assert.ok(chinese(t(x)), x);
+    'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.`)]) assert.ok(chinese(t(x)), x);
 });
 
 test('Home gives the way that works on this computer, and says how much a download needs', () => {
@@ -733,4 +733,10 @@ test('"More choices in Settings" goes to the chosen service on the screens as th
   const [, body] = /\$\('use-cloud'\)\.onclick = async \(\) => \{([^]*?)\n\};/.exec(read('panel.js'));
   assert.doesNotMatch(body, /closest\('\.box'\)/, 'Settings has no boxes any more: this failed, and the keyboard stayed behind');
   assert.match(body, /form\.elements\.provider\[2\]\.scrollIntoView\(\{ block: 'center' \}\)/);
+});
+
+test('a key pasted with a quote mark before it is told what is wrong, not that it is unknown', () => {
+  const h = homeChoice({ post: async () => ({}) });
+  h.type('“sk-proj-made-up'); assert.match(h.page.$('home-key-note').textContent, /character in it that no key has/);
+  h.type('hello'); assert.match(h.page.$('home-key-note').textContent, /does not recognise this key/);
 });
