@@ -111,7 +111,7 @@ test('forget, delete notes, a gate code, and a point that is not a minute', asyn
   const { touchRequest } = await import('../features/touch.mjs'), { keptRequest } = await import('../features/kept.mjs'), { timerRequest } = await import('../features/timers.mjs');
   assert.equal(touchRequest('Forget everything I told you')?.do, 'forget');
   assert.equal(touchRequest('忘掉我告诉你的一切')?.do, 'forget');
-  assert.equal(touchRequest('Forget what I just said', true)?.do, 'new');
+  assert.equal((await import('../answers.mjs')).spokenAgain('Forget what I just said'), 'new');   // after "the last note", which comes first
   for (const t of ['Delete all my notes', 'delete my notes', '删除所有笔记', '把我的笔记全部删掉']) assert.equal(keptRequest(t)?.do, 'deleteAll', t);
   for (const t of ['Remember the gate code 4471', 'remember my locker number 112']) assert.equal(keptRequest(t)?.do, 'keep', t);
   for (const t of ['记住单词的方法有哪些', 'remember the day we met', 'remember the Alamo']) assert.notEqual(keptRequest(t)?.do, 'keep', t);
