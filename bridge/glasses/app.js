@@ -49,7 +49,7 @@ export default {
   kind: 'app',
   create({ now, open, leave, redraw, tell, isOpen, takeOver, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'visit' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
-    let reminders = [], asked = false, under = null;   // under: the app that a reminder or a visit has covered
+    let reminders = [], asked = 0, under = null;   // under: the app that a reminder or a visit has covered
     let line = null;                       // what an app left for the first screen: { app, name, text, lang, until, then }
     let passing = false, passingAt = 0;    // a visit, or the list "Which one?" before it: what was there before comes back after it
     let since = 0;                         // counts "forget everything": an answer to something from before it brings nothing back
@@ -360,8 +360,9 @@ export default {
       note: () => (lineNow() && !(it?.mode === 'run' && isOpen()) ? `${cut(line.name, 20)}: ${line.text}` : ''),
       swipes: () => Boolean(lineNow()),
       tick() {
-        // the page was opened (again): what is still to come is asked for once
-        if (!asked) { asked = true; Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (r.home && !line) line = r.home; }).catch(() => { asked = 'no'; }); }
+        // what is still to come is asked for when the page is opened, and then once a minute: a reminder may be
+        // made somewhere else meanwhile (typed on the computer, another page). Lines for the first screen: once.
+        if (!asked || now() - asked >= 60000) { const first = !asked; asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (first && r.home && !line) line = r.home; }).catch(() => {}); }
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }
         else if (it?.mode === 'visit' && isOpen() && !it.busy && it.seenAt && now() - it.seenAt >= it.stays) { endVisit(); leave(); }

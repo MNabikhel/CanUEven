@@ -855,6 +855,14 @@ test('on the phone: open, touch, speak, answer a question, close', async () => {
   p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); const open = runner.openNow().length;
   p.tools.close(); assert.equal(p.shown, 'HOME'); await until(() => runner.openNow().length === open - 1);
 });
+test('on the phone: a reminder made somewhere else rings on a page that was already open', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('ok'); }, tap(g) { g.remind(g.now() + 3600000, 'water'); g.show('set'); } });`);
+  const p = phone(runner, ctx); p.tools.tick();                                                   // nothing to come yet
+  const other = await runner.open(id, { lang: 'en', ctx }); await runner.touch(other.view.id, { what: 'tap', n: other.view.n, seen: 5000 }, ctx);
+  await until(() => runner.reminders()[0]);
+  p.wait(61000); p.tools.tick(); await new Promise((r) => setTimeout(r, 50));
+  p.wait(3600000); await until(() => { p.tools.tick(); return /water/.test(p.shown); });
+});
 test('adding a to-do is asked in one sentence, with the words and the day', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['add_todo'] }];
   const { page } = await opened(`app({ start(g) { g.show('here'); }, async tap(g) { await g.use('todos', 'add_todo', { text: 'Buy tea', due: '2099-12-25' }).catch(() => {}); g.show('over'); } });`, { connectors, uses });
