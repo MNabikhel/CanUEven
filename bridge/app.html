@@ -198,9 +198,10 @@ import { makeTiles, imageObject, WIDTH, HEIGHT } from './glasses/tiles.js';
 import { mirror } from './glasses/blocks.js';
 import { VOICE, VOICE_TEXT, fewLines, listenShapes, thinkShapes, homePicture, firstPicture, shortPicture, homeKeys, voiceWords } from './glasses/voice.js';
 import { keys } from './glasses/menu.js';
-import { parted, timeText, twelve } from './glasses/text.js';
+import { cut, parted, timeText, twelve } from './glasses/text.js';
 import { privacyOnPhone } from './glasses/privacy.js';
-import { pageLanguage } from './glasses/language.js';
+import { pageLanguage, wordsIn } from './glasses/language.js';
+import { ZH, FORMS } from './glasses/phone.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -473,6 +474,10 @@ const errorNote = (message) => {
   const own = [CANT_REACH, KEY_WRONG, TOO_SLOW, LOST, STOPPED].includes(message) || /^Something went wrong on the computer \(\d+\)\. Try again\.$/.test(message);
   return 'error: ' + (inSimulator || own ? message : `${message.length} chars`);
 };
+/** What the page itself says, for the glasses in their language. What the computer says stays as it came. */
+const inOwn = (text) => wordsIn(menuLang, ZH, FORMS)(text), twoLines = (text) => text.replace(/\. |。/, (dot) => `${dot.trim()}\n`);
+/** What went wrong, and that a tap tries again: said once. */
+const problemText = (message) => `${inOwn(message).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${wordsFor(menuLang).retry}`;
 let leaving = false;                       // the glasses ask "exit?": nothing is drawn again until a touch shows that the person stays
 let draws = 0;                             // counts what was put on the display, so that a repeat never covers something newer
 /** Answers whether the glasses took it. One that stays (an answer, a message) is drawn again when they
@@ -612,13 +617,14 @@ const homeDrawn = () => {
   if (first.guides) return { home: true, ...firstPicture({ lang, kind, words }) };
   return { home: true, ...homePicture({ lang, kind, time: timeText(new Date()), notes: tools.notes, nth: Math.floor(Date.now() / 600000), answer: Boolean(card), words }) };
 };
-let homeKey = '';                          // what the painted first screen shows: painted again when the minute or a timer changes it
-const showHome = (options = {}) => { const picture = homeDrawn(); homeKey = picture ? JSON.stringify(picture) : ''; return show(homeText(), { talks: true, ...(picture ? { picture } : {}), ...options }); };
-const isHome = () => !cardShown && !tools.open && (/^(?:Not ready: |还没有选择 AI|還沒有選擇 AI|Work IQ is on, )/.test($('lens').textContent) || $('lens').textContent.includes(readyText()));
+let homeKey = '';                          // what the first screen shows: drawn again when the minute, a line or the language changes it
+const homeKeyOf = (picture) => (picture ? JSON.stringify(picture) : homeText());
+const showHome = (options = {}) => { const picture = homeDrawn(); homeKey = homeKeyOf(picture); return show(homeText(), { talks: true, ...(picture ? { picture } : {}), ...options }); };
+const isHome = () => !cardShown && !tools.open && (/^(?:Not ready: |还没有选择 AI|還沒有選擇 AI|Work IQ is on, )/.test($('lens').textContent) || saysReady($('lens').textContent));
 setInterval(() => {
   if (!homeKey || !isHome() || busy || micWanted() || closed || leaving || toolLoop) return;
   const picture = homeDrawn();
-  if (picture && JSON.stringify(picture) !== homeKey) showHome({ stays: false });
+  if (homeKeyOf(picture) !== homeKey && !notReady()) showHome({ stays: false });
 }, 1000);
 /** What is in the way of an answer, or '' when there is nothing. For the glasses in their language, where it has words in it. */
 const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? '' : health?.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
@@ -653,9 +659,10 @@ const tools = makeTools({
     notice = null;
     if (under && card && under === cardText(card)) { toolText = null; showCard(); return; }   // a timer had covered the answer
     // the first screen is drawn anew: what it said about a timer is old by now, and it never says "ready" when it is not
-    const why = under && !under.includes(readyText()) ? '' : notReady(menuLang), text = why || (under && !under.includes(readyText()) ? under : homeText());
-    drawTool(text, false, text === homeText() ? homeDrawn() : null, null, text === homeText() || text === promised); say(text);
-    if (toolText?.picture) homeKey = JSON.stringify(toolText.picture);
+    const why = under && !saysReady(under) ? '' : notReady(menuLang), text = why || (under && !saysReady(under) ? under : homeText()),
+      home = text === homeText(), picture = home ? homeDrawn() : null;
+    drawTool(text, false, picture, null, home || text === promised); say(text);
+    if (home) homeKey = homeKeyOf(picture);
     if (why && !under) st(notReady(), `not ready: ${notReady()}`);
   },
   talks: () => promised !== null && $('lens').textContent === promised,
@@ -813,7 +820,7 @@ let sentItself = false;                    // the question went out without a ta
 /** One question from start to end: what is shown and said, whatever comes of it. */
 async function turn(route, init, { question = '', again = '', spoken = false, whole = null, first: heard = null } = {}) {
   let typedIt = Boolean(question); cancelled = false;
-  const retry = spoken ? '\nTap to try again.' : '';
+  const retry = spoken ? `\n${wordsFor(menuLang).retry}` : '';
   try {
     if (heard) { question = await heard(); typedIt = Boolean(question); init = { ...init, body: JSON.stringify({ text: question }) }; }
     const r = heard && !question ? { silent: true } : await ask(route, init, { question, again, whole });
@@ -844,8 +851,8 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     const stopped = e.message === STOPPED;
     let back = stopped && cancelled && !closed; if (back && !goBack()) goHome(); cancelled = false;
     if (!closed && !e.shown && !back) {
-      if (card && again) { if (stopped) await showCard(); else await show(e.message, { bottom: wordsFor(card.lang).problem }); }
-      else await show(stopped ? wordsFor(menuLang).stoppedAll : `${retry ? e.message.replace(/ Try again\.$/, '') : e.message}${retry}`, { rest: true, talks: stopped || spoken, top: stopped ? oneLine(e.asked ?? '') : '' });
+      if (card && again) { if (stopped) await showCard(); else await show(inOwn(e.message), { bottom: wordsFor(card.lang).problem }); }
+      else await show(stopped ? wordsFor(menuLang).stoppedAll : retry ? problemText(e.message) : inOwn(e.message), { rest: true, talks: stopped || spoken, top: stopped ? oneLine(e.asked ?? '') : '' });
     }
     if (!closed && !stopped) arrived(e.shown ? LATE_MS : LATE_LONG_MS);      // whoever stopped it has had that tap
     if (spoken && !stopped && ![CANT_REACH, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
@@ -895,8 +902,8 @@ const toldOff = () => performance.now() - toldOffAt <= 10000;
 function notWorn() {
   if (!offHead || toldOff()) return false;
   toldOffAt = performance.now();
-  const text = 'The glasses are not being worn. Tap once more to talk anyway.';
-  if (tools.open) drawTool(text.replace('. ', '.\n')); else show(text.replace('. ', '.\n'), { talks: true });
+  const text = 'The glasses are not being worn. Tap once more to talk anyway.', shown = twoLines(inOwn(text));
+  if (tools.open) drawTool(shown); else show(shown, { talks: true });
   st(text, 'not worn'); sheet.note(text);
   return true;
 }
@@ -916,7 +923,7 @@ const listenText = () => (finishing && !held && !sends() ? hearing(voiceWords(me
 const listenVoice = () => {
   if (!paints()) return null;
   const w = voiceWords(menuLang), hint = replacing ? wordsFor(menuLang).again.split('\n')[0] : first.guides && !held ? listenText().split('\n').slice(1).join('\n') : '';
-  return { shapes: listenShapes(w.listening), hear: w.hear, main: words ? fewLines(finishing ? finished(finishing.start, words) : words, { end: true }) : finishing ? finishing.say : hint, tip: words ? '' : finishing?.like ?? '',
+  return { shapes: listenShapes(w.listening), hear: w.hear, main: words ? fewLines(finishing ? finished(finishing.start, words) : words, { end: true }) : finishing ? cut(finishing.say) : hint, tip: words ? '' : finishing?.like ?? '',
     bottom: keys(menuLang, held ? 'letGo' : sends() ? 'pause' : 'send', 'cancel') };
 };
 /** As much of the end of it as fits under the two lines and the gap: with more, the display would change its layout. */
@@ -1070,7 +1077,7 @@ async function toggle() {
       replacing = '';
       if (lateOn) await micOff();          // an older start said yes while this one was under way
       const why = "The microphone didn't start. Check the microphone permission in the Even app, then tap to try again.";
-      await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again.", { talks: true });
+      await show(twoLines(inOwn(why)), { talks: true });
       report({ asked: 'microphone' });
       say(why); return st(why, 'microphone did not start');
     }
@@ -1104,7 +1111,7 @@ async function toggle() {
       // the computer may have lost the pieces it had: then the whole recording goes, once more
       else await turn(`ask-audio${instead}${query ? `${instead ? '&' : '?'}${query}` : ''}`, sound(rest), { spoken: true, whole: { route: `ask-audio${instead}`, init: sound(whole) } });
     } finally { await off; }
-  } catch (e) { if (!closed) { await show(`${e.message.replace(/ Try again\.$/, '')}\nTap to try again.`, { talks: true }); arrived(LATE_LONG_MS); say(e.message); } st(e.message, errorNote(e.message)); }
+  } catch (e) { if (!closed) { await show(problemText(e.message), { talks: true }); arrived(LATE_LONG_MS); say(e.message); } st(e.message, errorNote(e.message)); }
   finally { if (sentItself) arrived(LATE_LONG_MS, coming); sentItself = false; working(false); }              // never left greyed out, whatever went wrong
 }
 
@@ -1321,6 +1328,8 @@ window.addEventListener('pagehide', () => { if (onSound || micWanted()) micOff()
 let health = null;
 const readyKind = () => (health?.llm.cloud || ![undefined, 'here', 'network'].includes(health?.llm.at) ? 1 : health?.workIq?.on ? 2 : 0);
 const readyText = () => voiceWords(menuLang).ready[readyKind()];
+/** Is this the first screen, in whatever language and with whichever AI it was drawn? */
+const READY = ['en', 'zh', 'zh-Hant'].flatMap((lang) => voiceWords(lang).ready), saysReady = (text) => READY.some((ready) => text.includes(ready));
 const readyScreen = () => (glasses ? first.ready(readyText(), menuLang) : readyText());
 /** The language of the glasses' own words: that of the last question. Before the first one it is the only one that is
  *  spoken, or with both the one this page is in. */
@@ -1332,9 +1341,9 @@ function ownLanguage() {
   menuLang = said.length !== 1 ? pageLanguage() : said[0] !== 'zh' ? 'en' : health.stt.chinese === 'traditional' ? 'zh-Hant' : 'zh';
 }
 addEventListener('page-language', () => {
-  const was = menuLang, home = started && health?.ok && isHome();
+  const was = menuLang, home = started && isHome();
   ownLanguage();
-  if (menuLang !== was && home && !busy && !micWanted() && !closed && !leaving) showHome();
+  if (menuLang !== was && home && !busy && !micWanted() && !closed && !leaving) { if (notReady()) goHome(); else showHome(); }
 });
 let goesTo = '';                           // the sentences about where questions go, as they stand on the page
 async function checkHealth() {

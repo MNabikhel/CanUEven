@@ -26,7 +26,7 @@ export function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js', 'menu.js', 'language.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
+  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js', 'menu.js', 'language.js', 'phone.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -107,7 +107,8 @@ const brush = () => {
 };
 globalThis.document = {
   readyState: 'complete', title: '', addEventListener() {}, createElement: built, head: built(), body: built(), activeElement: null,
-  getElementById: (id) => (els[id] ??= {
+  getElementById: (id) => (id === 'lang-zh' ? null : els[id] ??= {   // the words of the phone page (glasses/phone.js) are tried in screens.test.mjs
+
     textContent: '', className: '', hidden: false, attributes: {}, style: {},
     setAttribute(name, value) { this.attributes[name] = String(value); },
     removeAttribute(name) { delete this.attributes[name]; },

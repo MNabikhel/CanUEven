@@ -51,13 +51,14 @@ export function finished(start, said) {
   if (!head) return plain;
   const spaced = !/[\u3400-\u9fff]/.test(head), parts = (t) => (spaced ? t.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, '').split(/\s+/).filter(Boolean) : [...bare(t)]);
   const wanted = parts(head), first = parts(plain).slice(0, wanted.length + 1);
-  if (first.length >= wanted.length * 0.6 && wanted.filter((w) => first.includes(w)).length >= wanted.length * 0.6) return plain;
-  // "app that counts my push-ups": the end of the start is left out of what was said
+  // "an app that counts my push-ups": the end of the start is left out of what was said
   let rest = plain;
   for (let n = wanted.length - 1; n > 0; n--) {
     if (parts(plain).slice(0, n).join(' ') !== wanted.slice(-n).join(' ')) continue;
     rest = spaced ? plain.split(/\s+/).slice(n).join(' ') : [...plain].slice(n).join(''); break;
   }
+  // the whole start in other words ("Make an app which ...") stays as it was said
+  if (rest === plain && first.length >= wanted.length * 0.6 && wanted.filter((w) => first.includes(w)).length >= wanted.length * 0.6) return plain;
   rest = rest.replace(/^[\s,.:;，。：；]+/u, '');
   if (!rest) return plain;
   if (spaced && !head.endsWith(':')) rest = rest.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
@@ -105,7 +106,7 @@ export default {
         const room = 4, from = Math.max(0, Math.min(now.at - 1, all - room)), count = `  ${now.at + 1}/${all}`;
         return [cut(now.title, LINE_WIDTH - widthOf(count)) + count,
           ...now.items.slice(from, from + room).map((i, n) => `${from + n === now.at ? '>' : '  '} ${cut(i.say, LINE_WIDTH - 3)}`), '',
-          ...wrap(item.about, LINE_WIDTH, 2), can(item.lines ? 'show' : item.start !== undefined ? 'say' : !item.still && 'test', 'move', 'back')];
+          ...wrap(item.about, LINE_WIDTH, 2), can(item.lines ? 'show' : item.start !== undefined ? 'say' : 'test', 'move', 'back')];
       },
       tap() {
         before = { ...now };
@@ -115,7 +116,7 @@ export default {
         if (item.lines) now.inside = !now.inside;
         // "Make me an app that ...": the person says the rest of it. A double tap there comes back to this line
         else if (item.start !== undefined) finish({ say: item.say, start: item.start, like: item.like ? inLanguage(WORDS, now.lang).like.replace('{t}', item.like) : '' });
-        else if (!item.still) ask(item.say);
+        else ask(item.say);
         return undefined;
       },
       comesBack: () => Boolean(unfinished()), comesUp() { finish(null); },

@@ -80,9 +80,9 @@ const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 const MAX_SOUND = 32000 * 31;                              // 30 seconds of 16 kHz 16-bit sound, and a little
 const MOST_EACH = 3;                                        // sentences listed for one feature, so that a group stays short
-/** What can be said, in the groups help shows: [{ id, icon, title, about, items: [{ say, about, start?, like?, lines?, still?, heading? }] }], the best
+/** What can be said, in the groups help shows: [{ id, icon, title, about, items: [{ say, about, start?, like?, lines?, heading? }] }], the best
  *  first and only what these settings allow. One with start is said by the person, who ends the sentence ('': says all of
- *  it); like: an example of an end. lines: a tap shows them instead. still: a tap does nothing. Other features add theirs with says and group (index.mjs). */
+ *  it); like: an example of an end. lines: a tap shows them instead. Other features add theirs with says and group (index.mjs). */
 export function helpGroups(ctx, features = ctx.features ?? []) {
   const zh = inChinese(ctx), { cfg } = ctx, { languages = [] } = cfg, far = farAway(cfg), groups = new Map(GROUPS.map((g) => [g.id, []]));
   const add = (id, ...items) => (groups.get(id) ?? groups.get('ask')).push(...items);
@@ -103,7 +103,7 @@ export function helpGroups(ctx, features = ctx.features ?? []) {
     for (const { en, zh: chinese, command, about, lines, group, like } of (typeof feature.says === 'function' ? feature.says(ctx) : feature.says ?? []).slice(0, MOST_EACH)) {
       const say = zh ? chinese : en, more = (zh ? about?.zh : about?.en) ?? '';
       if (!say) continue;
-      add(group ?? feature.group, lines ? { say, about: (zh ? lines.zh : lines.en)[0], still: true, heading: true } : command ? { say, about: more || (zh ? '轻点试试，或者自己说。' : 'Tap to try it, or say it yourself.') }
+      add(group ?? feature.group, lines ? { say, about: more, lines: zh ? lines.zh : lines.en, heading: true } : command ? { say, about: more || (zh ? '轻点试试，或者自己说。' : 'Tap to try it, or say it yourself.') }
         : { say, about: more || (zh ? '用你自己的话说完。' : 'Finish it in your own words.'), start: /(?:\.\.\.|……)/.test(say) ? say : '', ...(like ? { like: zh ? like.zh : like.en } : {}) });
     }
   }

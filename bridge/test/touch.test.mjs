@@ -64,7 +64,7 @@ test('help fits the settings: what it lists can be asked, and it says who answer
     assert.equal(new Set(items.map((i) => i.say)).size, items.length, 'nothing twice');
     // every example is either understood by a feature, asks for an app, or is a plain question for the model
     const plainOnes = [];
-    for (const i of items.filter((x) => !x.lines && !x.still && x.start === undefined)) if (!await featureFor(i.say, { ...ctx, text: i.say })) plainOnes.push(i.say);
+    for (const i of items.filter((x) => !x.lines && x.start === undefined)) if (!await featureFor(i.say, { ...ctx, text: i.say })) plainOnes.push(i.say);
     // a sentence with a gap is understood once its example stands in it, said with or without the start of the sentence
     for (const i of items.filter((x) => x.start)) {
       assert.ok(i.like, i.say); const whole = finished(i.start, i.like); assert.equal(finished(i.start, whole), whole);
@@ -240,7 +240,6 @@ test('help on the glasses: swipes choose, a tap asks the example or lets its end
           g.tools.tap(); assert.equal(g.screen, inside); g.tools.close(); assert.ok(g.screen.includes(`> ${item.say}`), 'a double tap goes back to its group first'); assert.equal(g.home, 0);
         }
         if (item.start !== undefined) { assert.match(g.screen, /Tap: say it|轻点：说出来|輕點：說出來/); g.tools.tap(); assert.equal(g.begun.at(-1).say, item.say); assert.deepEqual(g.asked, []); }
-        if (item.still) { const was = g.screen; assert.doesNotMatch(was, /Tap:|轻点：|輕點：/); g.tools.tap(); assert.equal(g.screen, was); }
         g.tools.down(); fits(g.screen);
       }
       g.tools.close(); assert.equal(g.screen, list, 'a double tap goes back to the groups, at the same place'); assert.equal(g.home, 0); g.tools.down();

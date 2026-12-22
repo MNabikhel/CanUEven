@@ -8,6 +8,7 @@
 // taken it, "Listening..." stands in the line with the touches (hear): the microphone is never on without a word.
 import { WORDS, linesOf } from './card.js';
 import { keys } from './menu.js';
+import { widthOf } from './text.js';
 
 export const VOICE = [{ x: 0, y: 4, w: 288, h: 112, id: 21, name: 'sign' }];
 export const VOICE_TEXT = { yPosition: 122, height: 128 };
@@ -37,8 +38,9 @@ export function listenScreen(lang, main, ...by) {
   const w = voiceWords(lang);
   return { shapes: listenShapes(w.listening), main: fewLines(main), hear: w.hear, bottom: keys(lang, ...by) };
 }
-/** The moment before: the microphone is starting, so the sign is there but not lit. */
-export const startScreen = (lang, main, ...by) => ({ shapes: [{ circle: RING, line: 3, width: 3 }, { icon: 'mic', at: MIC, size: 60, width: 4, light: 6 }], main: fewLines(main), bottom: keys(lang, ...by) });
+/** The moment before: the microphone is starting and may be on already, which only a word says. No sign: the one of
+ *  "Listening" would have to wait until the glasses had taken this one. */
+export const startScreen = (lang, main, ...by) => ({ shapes: [], main: fewLines(main), bottom: `${voiceWords(lang).starting}   ${keys(lang, ...by)}` });
 /** And while something is worked out. word: 'thinking' or 'translating'. */
 export const thinkScreen = (lang, main, beat, word, ...by) => ({ shapes: thinkShapes(voiceWords(lang)[word], beat), main: fewLines(main), bottom: keys(lang, ...by) });
 
@@ -49,13 +51,14 @@ const quiet = (icon, light = 6) => [{ circle: down(RING), line: 3, width: 3 }, {
 /** The first screen: the time, what runs on behind it, and one thing to say. notes: [{ text, opens }], two at
  *  most. The first one is the one a swipe down opens: bright, with an arrow. */
 export function homeShapes({ time, status, notes = [], idea = '' }) {
-  const two = notes.length > 1, y = two ? 82 : notes.length ? 94 : 112;
+  // a long first line is smaller: its end says when, or how many
+  const two = notes.length > 1, high = widthOf(notes[0]?.text ?? '') > 33 ? 22 : 26, y = two ? 82 : notes.length ? 94 : 112;
   return [
     { text: status, at: [16, 22], size: 20, light: 6, room: 420 },
     { text: time, at: [14, y], size: two ? 76 : notes.length ? 88 : 104, bold: true, room: 548 },
     ...notes.flatMap(({ text, opens }, i) => {
       const at = two ? 170 + i * 40 : 186, first = i === 0 && opens;
-      return [first ? { icon: 'down', at: [24, at], size: 24, width: 3 } : { circle: [24, at, 4], fill: 6 }, { text, at: [46, at], size: first ? 26 : 22, light: first ? 15 : 7, room: 514 }];
+      return [first ? { icon: 'down', at: [24, at], size: 24, width: 3 } : { circle: [24, at, 4], fill: 6 }, { text, at: [46, at], size: first ? high : 22, light: first ? 15 : 7, room: 514 }];
     }),
     ...(idea ? [{ text: idea, at: [16, 226], size: 22, light: 8, room: 544 }] : []),
   ];
@@ -85,10 +88,10 @@ export function firstPicture({ lang, kind = 0, words }) {
     ...quiet('mic', 7), { text: w.tap, at: [128, kind ? 68 : 64], size: 46, bold: true, room: 440 }, { text: w.like, at: [128, 136], size: 28, light: 13, room: 440 },
   ] };
 }
-/** Two people, two languages, before the first word: names dim, what to do large, lines small under it. */
+/** Two people, two languages, before the first word: names dim, what to do large, one or two sentences small under it. */
 export const pairPicture = ({ lang, names, large, lines, words }) => ({ words, bottom: keys(lang, 'talk', 'end'), shapes: [
   { text: names, at: [16, 22], size: 20, light: 6, room: 544 }, { text: large, at: [16, 92], size: 38, bold: true, room: 544, lines: 2 },
-  ...lines.map((text, i) => ({ text, at: [16, 162 + i * 28], size: 22, light: 8, room: 544 })),
+  { text: lines[0], at: [16, 162], size: 22, light: 8, room: 544 }, ...(lines[1] ? [{ text: lines[1], at: [16, 214], size: 20, light: 8, room: 544, lines: 3 }] : []),
 ] });
 /** Nothing was heard, or there is nothing yet: one large line beside a microphone that is off. which: 'nothing', 'short' or
  *  'noAnswer' (card.js); hint: small text under it. */

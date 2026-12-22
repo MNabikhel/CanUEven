@@ -250,7 +250,7 @@ export default {
       picture() {
         if (!talk || phase !== 'ready' || says || turn?.text || !canPaint()) return null;
         const t = w();
-        return pairPicture({ lang: talk.lang, names: pair(), large: t.start, lines: [t.phone, ...wrap(talk.them.note, LINE_WIDTH + 4, 3)], words: `${pair()}. ${t.start}. ${t.phone}` });
+        return pairPicture({ lang: talk.lang, names: pair(), large: t.start, lines: [t.phone, talk.them.note], words: `${pair()}. ${t.start}. ${t.phone}` });
       },
       /** Under the sign: what the other person said last, which is what is being answered; then what is being translated. */
       voice() {

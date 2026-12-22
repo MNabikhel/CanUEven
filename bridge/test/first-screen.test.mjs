@@ -8,6 +8,9 @@ import { makeTools } from '../glasses/index.js';
 import { TOUCH, keys } from '../glasses/menu.js';
 import { homePicture, firstPicture, shortPicture, listenShapes, voiceWords } from '../glasses/voice.js';
 import { LINE_WIDTH, widthOf, pixelsOf } from '../glasses/text.js';
+import { finished } from '../glasses/touch.js';
+import { helpGroups } from '../features/touch.mjs';
+import { FEATURES } from '../features/index.mjs';
 import { LIST, TALK, drawn, mic, runPage } from './page.mjs';
 
 const at = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), LANGS = ['en', 'zh', 'zh-Hant'];
@@ -66,6 +69,40 @@ test('the painted first screen: the touches fit, the first line has the arrow, a
   }
 });
 
+test('the painted first screen: a long first line keeps its end, which says when', () => {
+  const size = (text) => homePicture({ lang: 'en', time: '1', notes: [{ text, opens: true }], words: '' }).shapes.find((s) => s.text === text).size;
+  // 514 dots are there; the letters of the glasses are measured at about 21 dots
+  for (const text of ['Tea: up at 14:05', 'The very long roast in the...: up at 10:59 PM', '西红柿炖牛腩小火慢炖一个...：14:05 到时']) assert.ok((pixelsOf(text) * size(text)) / 21.5 <= 514, `${text} ${size(text)}`);
+  assert.equal(size('Tea: up at 14:05'), 26);
+});
+
+test('glasses: the first screen in words changes with what runs, so that a swipe down does what it names', async () => {
+  const r = await runPage({ tool: STEPS, whileStarting: true, steps: async (page) => {
+    const now = Date.now; let later = 0; Date.now = () => now() + later;   // before the page has taken its clock
+    await page.until('ready', () => page.drawn().length > 0); await askText('pancakes'); await page.until('the steps', () => /Make pancakes/.test(page.last())); await page.wait(50);
+    page.doubleTap(); await page.until('their line', () => /^Make pancakes: step 1/.test(page.last())); await page.wait(50); if (page.screen().bottom !== 'Down: open') throw new Error(page.screen().bottom);
+    later = 864e5;                         // a day later the line is not shown any more
+    await page.until('the line is gone', () => /^Local AI ready/.test(page.last())); await page.wait(50); if (page.screen().bottom !== 'Down: apps') throw new Error(page.screen().bottom);
+  } });
+  assert.deepEqual(mic(r), []);
+});
+
+const chinesePhone = "Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: 'zh-CN', languages: ['zh-CN'] } });";
+const HEALTH = { ok: true, llm: { ok: true, model: 'x', cloud: false }, stt: { ok: true, languages: ['en', 'zh'] }, workIq: { on: false } };
+test('glasses: another language on the phone page changes the first screen, and never makes one that is not ready say that it is', async () => {
+  const steps = (first) => `async (page) => { await page.until('the first screen', () => page.drawn().length > 0 && ${first}.test(page.last())); await page.until('started', () => document.getElementById('st').textContent !== 'Starting...'); await page.wait(50);
+    ${chinesePhone} dispatchEvent(new CustomEvent('page-language')); await page.wait(200); }`;
+  const ready = await runPage({ healthAfterStarting: HEALTH, steps: steps('/Local AI ready/') }); assert.match(drawn(ready).at(-1), /^本地 AI 已就绪/);
+  const not = await runPage({ healthAfterStarting: { ...HEALTH, workIq: { on: true, needsEncryption: true } }, steps: steps('/not encrypted/') });
+  assert.ok(!drawn(not).some((t) => /已就绪|ready/.test(t)), drawn(not).join(' / '));
+});
+
+test('glasses: what went wrong is said in the language of the glasses, with what a tap does said once', async () => {
+  const r = await runPage({ healthAfterStarting: HEALTH, ask: 'refuse', phoneLang: 'zh-CN', steps: `async (page) => { ${chinesePhone} await page.until('ready', () => page.drawn().length > 0 && /AI/.test(page.last())); dispatchEvent(new CustomEvent('page-language'));
+    await page.until('in Chinese', () => /已就绪/.test(page.last())); page.tap(); await page.until('listening', () => /正在听/.test(page.last())); page.audio([1, 2]); page.tap(); await page.until('the message', () => /再试一次/.test(page.last())); }` });
+  assert.match(drawn(r).at(-1), /^连不上电脑。[^A-Z]*CanUEven/); assert.match(drawn(r).at(-1), /\n轻点再试一次。$/); assert.doesNotMatch(drawn(r).at(-1), /Tap|reach/);
+});
+
 // ---- one listening screen ----
 test('the interpreter, a practice, a decision and a question show the same sign and word while the microphone is on', async () => {
   const pen = { font: '', measureText: (t) => ({ width: (pixelsOf(t) * parseFloat(pen.font.match(/([\d.]+)px/)?.[1] ?? 17)) / 17 }) };
@@ -74,7 +111,7 @@ test('the interpreter, a practice, a decision and a question show the same sign 
     for (const lang of LANGS) for (const tool of [TALK, PRACTICE, DECIDE]) {
       const it = desk(), w = voiceWords(lang);
       it.tools.take({ ...tool, lang }); assert.equal(it.voice, null, 'nothing says that it listens before a tap');
-      it.tools.tap(); await new Promise((r) => { setTimeout(r, 0); }); it.tools.tick();
+      it.tools.tap(); assert.ok(it.voice.bottom.startsWith(`${w.starting}   `), 'the microphone can be on from here: a word says so'); await new Promise((r) => { setTimeout(r, 0); }); it.tools.tick();
       assert.deepEqual(it.voice?.shapes, listenShapes(w.listening), `${tool.kind} ${lang}`); assert.equal(it.voice.hear, w.hear);
       assert.equal(it.voice.bottom, keys(lang, tool === TALK ? 'translate' : 'send', tool === TALK ? 'end' : 'cancel')); assert.ok(it.voice.main.split('\n').length <= 4);
       assert.match(it.text, /Listening|正在听|正在聽/, 'and so do the words');
@@ -113,7 +150,29 @@ test('glasses: called off by the person ends on the first screen; taken off, it 
   for (const r of [own, off]) { assert.deepEqual(mic(r), [true, false]); assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0); }
 });
 
+test('the interpreter says what to know about a language in whole sentences', () => {
+  globalThis.document = { createElement: () => ({ getContext: () => ({ font: '', measureText: () => ({ width: 1 }) }) }) };
+  try {
+    const it = desk(), note = 'The speech model on this computer may not know this language well. Speak slowly, in short sentences.';
+    it.tools.take({ ...TALK, them: { ...TALK.them, note } }); assert.equal(it.picture.shapes.at(-1).text, note); assert.equal(it.picture.shapes.at(-1).lines, 3);
+  } finally { delete globalThis.document; }
+});
+
 // ---- a sentence that Help begins ----
+test('a sentence of Help and its spoken end become one, whatever part of the start was said again', () => {
+  for (const [start, said, whole] of [
+    ['Make me an app that ...', 'counts my push-ups', 'Make me an app that counts my push-ups'], ['Make me an app that ...', 'An app that counts my push-ups', 'Make me an app that counts my push-ups'],
+    ['Make me an app that ...', 'Make an app which counts', 'Make an app which counts'], ['Make me an app that ...', 'make me an app that counts', 'make me an app that counts'],
+    ['给我做一个……的应用', '一个数俯卧撑的应用', '给我做一个数俯卧撑的应用'], ['How do I say in Mandarin: ...', 'Where is it?', 'How do I say in Mandarin: Where is it?'],
+  ]) assert.equal(finished(start, said), whole);
+});
+test('Help says all of how to connect a calendar: a tap shows it', () => {
+  for (const lang of ['en', 'zh']) {
+    const ctx = { cfg: { languages: [], provider: {}, llmUrl: 'http://127.0.0.1:1' }, zh: lang === 'zh', lang, talk: () => [], folder: path.join(at, 'no-such-folder') };
+    const item = helpGroups(ctx, FEATURES).flatMap((g) => g.items).find((i) => /Connectors/.test(JSON.stringify(i.lines ?? i.about))); assert.equal(item.lines.length, 2);
+  }
+});
+
 const HELP = { kind: 'touch', do: 'help', lang: 'en', groups: [{ id: 'apps', icon: 'spark', title: 'Your apps', about: 'a', items: [{ say: 'Show my apps', about: 'b' }, { say: 'Make me an app that ...', start: 'Make me an app that ...', like: 'counts my push-ups', about: 'c' }] }] };
 const atLine = `await page.until('ready', () => page.drawn().length > 0); await askText('help'); await page.until('help', () => page.drawn().at(-1).includes('> Your apps')); await page.wait(50); page.tap(); await page.until('the group', () => page.drawn().at(-1).includes('> Show my apps')); page.swipeDown(); await page.until('the line', () => page.drawn().at(-1).includes('> Make me an app')); page.opts.tool = null;`;
 test('glasses: a sentence of Help that ends in "...": a tap records its end, which is sent with the start in front; a double tap goes back to that line', async () => {
