@@ -43,6 +43,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
   let version = 0;                      // counts what changed here: an older answer to "GET chat" is dropped
   let made = 0, loaded = false, shownFor = 0, screenWas = '';
   let poll = null, forgetting = null, drawn = '';
+  let opening = false;                  // the chat itself is changing the screen: that is not the person going on
   const known = new Set(), measured = new Set(), away = new Set();
 
   // ---- the parts that stay: the field is never made anew, so what is being typed stays ----
@@ -158,6 +159,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
   const where = () => { const now = at() ?? {}; return `${now.screen ?? ''} ${now.app ?? ''}`; };
   /** Gone on by hand: the line goes to Earlier and the mark goes. */
   function moved() {
+    if (opening) return;
     const now = where();
     if (screenWas && now !== screenWas && !busy) { current = null; whole = false; shownFor += 1; unmark(); screenWas = now; draw(); }
     screenWas = now;
@@ -167,8 +169,8 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     whole = false;
     draw();
     // the screen this opens is not the person's doing
-    const opening = (screen, more) => { go(screen, more); screenWas = where(); };
-    await show(place, values, opening, { at, wanted: () => turn === shownFor && !gone, below: host.offsetHeight ?? 0 });
+    const goThere = (screen, more) => { opening = true; try { go(screen, more); } finally { opening = false; } screenWas = where(); };
+    await show(place, values, goThere, { at, wanted: () => turn === shownFor && !gone, below: host.offsetHeight ?? 0 });
     if (turn === shownFor) screenWas = where();
   }
   /** A reply to a sentence, or to a press: shown, and the screen goes to its place. */
@@ -183,7 +185,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     screenWas = where();
     draw();
     announce(line.text);
-    if (move && line.tool) { tool(line.tool); screenWas = where(); }
+    if (move && line.tool) { opening = true; try { tool(line.tool); } finally { opening = false; } screenWas = where(); }
   }
   const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t('failed') }), { move: false });
 
@@ -437,7 +439,8 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     draw();
     if (!open) { toField(); return; }
     top.querySelector('h1')?.focus({ preventScroll: true });
-    field.scrollIntoView?.({ block: 'end' });
+    // the newest is at the bottom (the field sticks there, so scrolling to it would not move)
+    globalThis.scrollTo?.(0, document.documentElement?.scrollHeight ?? 0);
   }
 
   // ---- the page around it ----
