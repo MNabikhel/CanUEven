@@ -250,7 +250,8 @@ export default {
         due.busy = false;
         if (!text.text) { reminders = reminders.filter((r) => r !== due); return; }     // called off meanwhile
         due.text = text; show();
-      }, () => { due.busy = false; due.at = now() + 10000; if (now() > (due.first ??= now()) + 10 * 60000) reminders = reminders.filter((r) => r !== due); });
+        // The computer can sleep for hours: it is asked less often then, never given up on, so that the reminder is not lost.
+      }, () => { due.busy = false; due.at = now() + (now() > (due.first ??= now()) + 10 * 60000 ? 60000 : 10000); });
     }
 
     /** The list: a picture where there can be one, and always the same in lines. */
@@ -399,7 +400,7 @@ export default {
       swipes: () => Boolean(lineNow()),
       tick() {
         // the page was opened (again): what is still to come is asked for once
-        if (!asked) { asked = true; Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (r.home && !line) line = r.home; }).catch(() => { asked = 'no'; }); }
+        if (!asked || now() >= asked) { asked = true; Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (r.home && !line) line = r.home; }).catch(() => { asked = now() + 30000; }); }    // the computer can be asleep just now: asked again
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }
         else if (it?.mode === 'visit' && isOpen() && !it.busy && it.seenAt && now() - it.seenAt >= it.stays) { endVisit(); leave(); }

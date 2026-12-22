@@ -1,9 +1,11 @@
-// LM Studio quitting, updating or putting the model away while something is asked of it: what the person is
-// told. A made-up LM Studio stands in; nothing leaves this computer.
+// LM Studio quitting, updating or putting the model away while something is asked of it, and the computer
+// asleep when a reminder comes due: what the person is told. A made-up LM Studio stands in; nothing leaves
+// this computer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { makeProvider } from '../providers.mjs';
+import { makeTools } from '../glasses/index.js';
 
 /** A made-up LM Studio. chat(res) writes the answer; list: the status of its model list, 0 for no answer at all. */
 async function lmStudio(t, { chat = null, list = 200 } = {}) {
@@ -63,4 +65,32 @@ test('a model put away or crashed in the middle is said in plain words', async (
   const refuses = (error) => { lm.chat = (res, out) => out(400, { error }); return ask(lm); };
   await assert.rejects(refuses('Model was unloaded while the request was still in queue..'), /^Error: LM Studio put the model away/);
   await assert.rejects(refuses('Something else.'), /answered 400: Something else\./);
+});
+
+/** The glasses page's tools, with a computer that can be asleep and a clock that is moved by hand. */
+function page() {
+  const it = { shown: '', clock: Date.now(), awake: true };
+  const due = it.clock + 60000, wire = async (answer) => { if (!it.awake) throw new Error("Can't reach the computer."); return answer; };
+  const tools = makeTools({
+    draw: (t) => { it.shown = t; }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => it.clock, free: () => true,
+    get: () => wire({ reminders: [{ id: 'r', at: due }] }), post: () => wire({ name: 'Tea', text: 'Tea is ready', lang: 'en' }),
+  });
+  it.pass = async (minutes) => { for (let i = 0; i < minutes * 4; i++) { it.clock += 15000; tools.tick(); await new Promise((r) => setImmediate(r)); } };
+  return it;
+}
+
+test('a reminder that came due while the computer slept for long is still shown when it wakes', async () => {
+  const p = page();
+  await p.pass(0.25);
+  p.awake = false; await p.pass(45);
+  assert.doesNotMatch(p.shown, /Tea is ready/);
+  p.awake = true; await p.pass(2);
+  assert.match(p.shown, /Tea is ready/);
+});
+
+test('a page opened while the computer sleeps asks for the reminders again when it is back', async () => {
+  const p = page();
+  p.awake = false; await p.pass(3);
+  p.awake = true; await p.pass(2);
+  assert.match(p.shown, /Tea is ready/);
 });
