@@ -52,12 +52,13 @@ import interpreter from './interpreter.js';
 import kept from './kept.js';
 import photo from './photo.js';
 import touch from './touch.js';
+import stage from './stage.js';
 import app from './app.js';
-import { PASS } from './text.js';
+import { PASS, STAY } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, interpreter, kept, photo, touch, app, practice, cards, decide, stage, STAY];
-export { PASS };
+const TOOLS = [timer, list, quiz, practice, cards, decide, interpreter, kept, photo, touch, stage, app];
+export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
 /** The tools of one page.
