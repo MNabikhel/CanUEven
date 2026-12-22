@@ -394,6 +394,21 @@ test('a model this computer has no room for is not tried again at every sign of 
   assert.equal((await health()).llm.ok, true);
 });
 
+test('a model that a question could not load: the first screen does not stay ready', async () => {
+  const id = suggestModel().id;
+  find(id).loaded_instances = [];
+  lm.noRoom = true;
+  try {
+    assert.notEqual((await ask('Capital of France?')).status, 200);
+    const h = await health();
+    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded']);
+  } finally {
+    lm.noRoom = false;
+  }
+  assert.equal((await request('POST', 'lmstudio/reload')).status, 200);
+  assert.equal((await health()).llm.ok, true);
+});
+
 test('LM Studio that asks for an API token: the screens say what to do, and a saved token is tried', async () => {
   lm.token = 'sk-lm-right';
   let h = await health();

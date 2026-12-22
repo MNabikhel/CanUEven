@@ -286,6 +286,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // (it answers 500 at once, and the load fails too). So a question waits for a load that
   // this bridge started, and a 5xx from the local server is tried once more after a moment.
   let loadingNow = null;
+  let couldNotLoad = false;                  // the last load did not work, whoever asked for it: the screens do not say it is ready
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
     const began = Date.now();                                            // a load counts too: the phone's wait has begun
@@ -528,6 +529,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     loadingNow = run;
     const clear = () => { if (loadingNow === run) loadingNow = null; };
     run.then(clear, clear);
+    run.then(() => { couldNotLoad = false; }, (e) => { if (e.code !== 'unreachable') couldNotLoad = true; });   // LM Studio quit meanwhile: the load did not fail
     return run;
   }
 
@@ -593,7 +595,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return { state: String(said.status || 'failed'), got: Number(said.downloaded_bytes) || 0, total: Number(said.total_size_bytes) || 0, perSecond: Number(said.bytes_per_second) || 0 };
   }
 
-  return { name, cloud, model, ask, load, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit) : {}) };
+  return { name, cloud, model, ask, load, loadFailed: () => couldNotLoad, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit) : {}) };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
