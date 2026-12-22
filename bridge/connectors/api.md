@@ -22,6 +22,22 @@ same `events`, with the same fields: an app made with one works with the other.
 `fields` are the ones inside an object, or inside each thing of a list. A tool with `isNew: true` came after the
 owner connected the service: it is off until the owner switches it on.
 
+## What an app asks for
+
+    connectors.find('calendar')        -> like list(): what can be it, the owner's own before the sample
+    connectors.find('todos')           -> the same for a to-do list (the sample, and Todoist)
+    connectors.find(id)                -> that one, or nothing
+    const stop = connectors.onRemoved(({ id, made }) => { ... })     the owner disconnected it: what was kept of it goes
+
+| Name | Tools |
+| --- | --- |
+| `calendar` | `events`: `{ from?, days?, search?, most? }`. `add_event` only in the sample: a calendar connected by its address can only be read. |
+| `todos` | `todos` -> `{ todos: [{ id, text, due, done }] }`, `add_todo`: `{ text, due? }`, `finish_todo`: `{ id }` |
+
+An app that wants `add_event` has to do without it: ask `tools(id)` first. For Todoist the three are made from
+its own tools (`shared.mjs`); such a tool has `via`, the name of the one behind it. Something whose `kind` is
+`example` is made up: show the word "Sample" with everything that comes from it.
+
 ## call
 
 - `by`: `{ app: <the app's id>, name: <the app's name> }`; leave it out for a question. An app that has

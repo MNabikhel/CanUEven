@@ -80,7 +80,7 @@ test('every example of what to say does what it is listed under, in every langua
       assert.ok(words?.title && typeof words.about === 'string' && words.say.length, `${s.id}: words in ${lang}`);
       for (const text of words.say) {
         assert.equal(Boolean(appRequest(text)), s.by === 'apps', `${text}: an app`);
-        const got = await featureFor(text, { text, zh: lang !== 'en', lang, typed: true, cfg: {} });
+        const got = await featureFor(text, { text, zh: lang !== 'en', lang, typed: true, cfg: { workIq: s.needs === 'workiq' } });
         assert.equal(got?.feature.name ?? '', s.by === 'apps' ? '' : s.by, `${text}: which feature takes it`);
         if (s.by === 'basics') assert.equal(got.asked.kind, s.id, `${text}: which tool`);
       }
@@ -152,6 +152,9 @@ test('Try it on the computer: a closed timer shows the time it really has left, 
   assert.equal($('try-news').hidden, true);
   $('t-tap').onclick();
   assert.doesNotMatch($('lens').textContent, /0:\d\d|Time's up/, 'nothing of the timer is left');
+  look.open({ kind: 'interpreter', do: 'start', mine: 'en', them: { code: 'es', name: 'Spanish', intro: '', note: '' }, online: '', mark: '', lang: 'en' });
+  $('t-tap').onclick();
+  assert.match($('lens').textContent, /Voice needs the glasses/, 'not a word about a permission of the microphone: there is none here');
   look.away();
   assert.equal($('lens').attrs['aria-live'], 'polite');
 });

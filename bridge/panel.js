@@ -1,6 +1,9 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
+import { drawSetup } from './panel/setup.js';
+
+const openedAt = Date.now();
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -14,8 +17,9 @@ async function call(route, init = {}) {
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
 
 // ---- the menu -----------------------------------------------------------------------
-const screens = ['home', 'sayings', 'try', 'apps', 'things', 'settings'];
+const screens = ['home', 'sayings', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
+let whenConnect = () => {};
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 function go(name, fromPage = false) {
   if (!screens.includes(name)) name = 'home';
@@ -31,12 +35,13 @@ function go(name, fromPage = false) {
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
   if (name === 'apps') { drawAppHelp(); refreshApps(); }
   if (name === 'sayings') showSayings();
+  if (name === 'connectors') whenConnect();
   if (name === 'things') for (const fn of whenThings) fn();
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go, b.closest('main') !== null));
 
 // ---- Home: what is running ----------------------------------------------------------
-let health = null, pc = null, settings = null;
+let health = null, pc = null, settings = null, setup = null;   // setup: how far the phone got, by its own report
 let lm = null;                                                 // what LM Studio is doing: server, token, model, a download
 
 function check(id, state, detail) {
@@ -129,6 +134,9 @@ function drawStatus() {
   else if (!h.stt.ok && h.stt.loading) { head.textContent = 'Getting the speech model'; lead.textContent = h.stt.error; }
   else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
   else if (refused) { head.textContent = 'Not ready: the phone is on plain Wi-Fi'; head.className = 'bad'; lead.textContent = plainWifi; }
+  else if (seen && ['browser', 'refused', 'lost'].includes(setup?.glasses)) { head.textContent = 'The phone is connected, the glasses are not'; lead.textContent = 'First steps, on this screen, says what to do.'; }
+  else if (seen && setup && !setup.glasses) { head.textContent = 'The phone is connected'; lead.textContent = 'Waiting for the glasses. The display lights up when the page is open.'; }
+  else if (seen && ['failed', 'silent', 'microphone'].includes(setup?.asked)) { head.textContent = 'Connected, but the last question did not work'; lead.textContent = 'First steps, on this screen, says what to do.'; }
   else if (seen) { head.textContent = 'Ready. The phone is connected.'; lead.textContent = 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.'; }
   else if (pc?.localOnly && !pc.targets.length) { head.textContent = 'Ready on this computer only'; lead.textContent = "The phone can't reach this computer. See below."; }
   else if (pc?.encryptedOnly && !pc.targets.length) { head.textContent = 'Ready, but the phone has no encrypted way in'; lead.textContent = 'Work IQ is on, so the phone must reach this computer over an encrypted connection. See below.'; }
@@ -139,6 +147,8 @@ function drawStatus() {
   $('dot-home').className = `dot ${h?.ok ? 'ok' : 'bad'}`;
   $('dot-home').setAttribute('aria-label', h?.ok ? 'ready' : 'not ready');
 
+  drawSetup({ health, pc, setup, openFor: Date.now() - openedAt });
+
   // private or not: always in view
   const box = $('privacy');
   box.className = cloud ? 'privacy cloud' : work ? 'privacy work' : 'privacy';
@@ -148,7 +158,7 @@ function drawStatus() {
   box.append(b, cloud ? `Every question and answer is sent to ${cloud}. Don't use it for company or confidential information unless that is approved.`
     : work ? 'The model runs on this computer. Answers can hold company information: they reach the phone only over an encrypted connection.'
       : 'Questions and answers stay on this computer.');
-  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'} Tap to talk.`;
+  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'}`;
 }
 
 async function refreshHealth() {
@@ -278,7 +288,7 @@ function drawCode() {
 $('way').onchange = drawCode;
 
 async function refreshPc() {
-  try { pc = await call('pc'); } catch { return; }
+  try { pc = await call('pc'); setup = await call('pc/setup'); } catch { return; }
   $('version').textContent = `Version ${pc.version}`;
   $('sim').disabled = !pc.simulator.available;
   if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
@@ -963,6 +973,9 @@ async function mountThings() {
   }
 }
 await mountThings().catch(() => {});
+await import('./panel/connect.js').then(({ mountConnect }) => {
+  whenConnect = mountConnect($('connect-part'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, tryIt: () => go('try', true) });
+}).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
 lens('The answer appears here.');
 go(location.hash.slice(1) || 'home');
 await Promise.all([refreshPc(), refreshHealth()]);

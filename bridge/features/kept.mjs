@@ -337,6 +337,14 @@ export default {
     { en: 'What do I know about Priya?', zh: '关于小李我知道什么？' }, { en: 'Keep that', zh: '记住这个', command: true },
     { en: 'Forget that', zh: '忘掉这个', command: true }, { en: 'What did I ask you to remember?', zh: '我让你记住了什么？', command: true },
   ],
+  ready: (ctx) => { try { return readKept(ctx.folder).on; } catch { return false; } },
+  /** "What do you remember?" is about the things kept while that is on; "forget what I just said" is while one was just kept or shown. */
+  claims(text, ctx) { const what = keptRequest(text)?.do; return what === 'all' ? this.ready(ctx) : what === 'forgetLast' && Boolean(fresh(last)); },
+  /** For "what do you hold?": how much, never what. */
+  held(ctx) {
+    let n; try { n = readKept(ctx.folder).items.length; } catch { return { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '磁盘上：你让它记住的东西。文件已损坏，请看 My things。' }; }
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在 My things 里删除。` } : null;
+  },
   /** Another feature took the question: "forget that" no longer means the thing shown before it. */
   passed() { last = null; passOn = ''; },
   /** The conversation is forgotten: so is what was offered and not kept. */

@@ -161,6 +161,8 @@ const phone = {
 export default {
   name: 'photo',
   says: [{ en: 'What does this say?', zh: '这上面写了什么？', command: true }, { en: 'Forget the picture', zh: '忘掉这张图片', command: true }],
+  ready: (ctx) => isPrivate(ctx.cfg),
+  held: () => (held ? { en: 'In memory: the picture you asked about.', zh: '内存里：你问过的那张图片。' } : null),
   last: true,                              // with a picture held it wants every question, so the others are asked first
   forget,
   match(text) {

@@ -349,7 +349,7 @@ test('with Work IQ on: answered on this computer and over the encrypted address,
   const before = lm.chats.length;
   const wifi = await ask(b.port, 'what is in my inbox', onWifi(b.port));
   assert.equal(wifi.status, 200);
-  assert.deepEqual(wifi.json, { heard: '', reply: NEEDS_ENCRYPTION });
+  assert.deepEqual(wifi.json, { heard: '', reply: NEEDS_ENCRYPTION, refused: true });
   assert.equal(lm.chats.length, before);
   assert.equal((await request(b.port, 'GET', 'health', { headers: onWifi(b.port) })).json.workIq.needsEncryption, true);
   assert.equal((await request(b.port, 'GET', 'health', { headers: viaRemote })).json.workIq.needsEncryption, undefined);
@@ -441,7 +441,7 @@ test('Settings: Work IQ is switched on only after LM Studio allows it, shows a f
   assert.equal(off.json.workIq.on, false);
   assert.equal(readSettings(b.settingsFile).WORK_IQ, undefined);
   reset();
-  await ask(b.port, 'what is two plus two');
+  await ask(b.port, 'what comes after three');
   assert.equal(lm.chats.length, 0);
   assert.equal(lm.completions.length, 1);
   assert.doesNotMatch(JSON.stringify(lm.completions[0].messages), /Budget review/, 'what Work IQ answered earlier is not carried over');
@@ -490,7 +490,7 @@ async function everywhere(b, { on, server = 'workiq' }, what) {
   assert.equal(file.WORK_IQ_SERVER, server === 'workiq' ? undefined : server, `${what}: the server name in the settings file`);
   assert.equal((await request(b.port, 'GET', 'health')).json.workIq.on, on, `${what}: the running app`);
   const chats = lm.chats.length, completions = lm.completions.length;
-  const r = await ask(b.port, 'when is my next meeting');
+  const r = await ask(b.port, 'which meeting is about the budget');
   assert.equal(r.status, 200, `${what}: the next question is answered`);
   if (on) {
     assert.equal(lm.chats.length, chats + 1, `${what}: the next question goes to Work IQ`);

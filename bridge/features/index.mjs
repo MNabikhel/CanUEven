@@ -8,6 +8,15 @@
 //                     feature. Narrow on purpose: an ordinary question must stay one. May be async.
 //   run(asked, ctx)   -> { reply, tool? }: reply is plain text, for a screen without the tools
 //                     and for a screen reader; tool opens on the glasses (see glasses/index.js)
+//   says              what "help" lists for it, at most three: [{ en, zh, command, about }], or a function
+//                     of ctx that answers this list. command: true for a complete sentence that works as it
+//                     stands (a tap on it asks it); without it the person has to fill something in
+//                     ("Remember that ..."). about: { en, zh }, one line on what it does. Leave out what
+//                     these settings can't do. May be left out.
+//   ready(ctx)        false while these settings switch it off: then "help" leaves its sentences out
+//   claims(text, ctx) true when a sentence that touch.mjs would answer is meant for this feature after all
+//   held(ctx)         { en, zh }: one line about what it keeps on this computer and where to delete it,
+//                     or null: for "what do you hold?" and "forget everything". May be async, and left out.
 //   quiet             true: its sentences are left out of the log, also with LOG_TEXT=1
 //   passed()          another feature took the question; forget(): the conversation was forgotten
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
@@ -19,6 +28,7 @@
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
+//   zone              the time zone the phone says it is in ("Europe/Berlin"), or ''. Not checked
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
@@ -27,18 +37,34 @@
 //                     picture: a data: address that goes with the first message, never to a cloud
 //                     service. show: true lets the phone show the answer while it is written.
 //                     unless: an AbortSignal that calls it off, also while it waits for its turn
+//                     asIs: true leaves out the note "answer in Chinese" and keeps the characters as written
+//                     whole: true answers '' when the length limit cut the reply off, not half of it
+//   hear(pcm, languages)  a recording (16 kHz, 16-bit, mono) as text, in one of these languages
+//                     ("es", "en"): { text, language, ahead }; language is null when it cannot be told
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a)  makes a question and its answer part of the conversation
+//   features          FEATURES, for the one that lists what can be said
+//   forget(), apps()  forget the conversation; how many apps are under Apps, those being built too
+//   model()           the name of the model that answers now; fails when there is none
+//   here              did the request come from this computer itself (the simulator, Try it)
 //   stay(atLeast)     starts the idle time before the conversation is forgotten again (at least so many ms)
 //   folder            the folder for what the person asks to keep (made when first written to)
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
+import touch from './touch.mjs';
 import basics from './basics.mjs';
+import sure from './sure.mjs';
+import interpreter from './interpreter.mjs';
+import connect from './connect.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
 
 export const FEATURES = [
+  touch,
   basics,
+  sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
+  interpreter,
+  connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   photo,                                   // it says last: true, with a picture held it wants every question
 ];
