@@ -168,7 +168,10 @@
   /* a name and one line on the left, one button on the right, and under them what it opens (panel/rows.js) */
   .rows { list-style: none; margin: 14px 0 0; padding: 0; }
   .rows > li { display: grid; grid-template-columns: minmax(0, 205px) minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+  .rows:first-child { margin-top: -7px; }
   .rows > li:first-child { border-top: 0; }
+  .rows ul.apps { margin-top: 10px; }
+  .rows li .detail, .rows summary .detail { font-weight: 400; color: var(--soft); }
   .rows .title { font-weight: 600; overflow-wrap: anywhere; }
   .rows .many { color: var(--soft); font-size: 14px; margin-left: 10px; }
   .rows .about { color: var(--soft); font-size: 14px; line-height: 1.45; }
@@ -181,7 +184,7 @@
     .rows .about { grid-column: 1; }
     .rows .go { grid-column: 2; grid-row: 1 / span 2; }
   }
-  #connect-part .help { max-width: none; }
+  #connect-part .help, #things-parts .help { max-width: none; }
   #connect-part h2:focus { outline: none; }
   .box > details.whole { margin: -8px 0; padding: 0; border: 0; }
   details.small { margin: 6px 0 0; padding: 0; border: 0; font-size: 14px; }
@@ -274,7 +277,6 @@
   .home-apps button { all: unset; cursor: pointer; display: block; font-size: 13px; font-weight: 600; text-align: center; }
   .home-apps button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; border-radius: 12px; }
   .home-apps .own-picture { --rim: 7px; display: block; border-radius: 12px; margin-bottom: 4px; }
-  #things-parts .buttons .help { margin: 0; align-self: center; }
   #build-line { max-width: none; }
   #where-from { margin-bottom: 28px; }
   .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 28px 40px; }
@@ -606,7 +608,6 @@
   <!-- ================= My things: filled by the files in panel/ ================= -->
   <section class="screen" id="things" hidden>
     <h1 tabindex="-1">My things</h1>
-    <p class="lead">What you give the glasses, and what you asked CanUEven to keep. All of it stays on this computer.</p>
     <div id="things-parts"></div>
   </section>
 

@@ -294,7 +294,7 @@ export function find(items, about, { part = false, others = false, parking = fal
 // ---- what is said back --------------------------------------------------------------------------
 const SAY = {
   en: {
-    off: 'Not kept: keeping things is switched off.\n\nTo use it, open CanUEven on the computer, go to My things and tick "Keep what I ask it to keep".',
+    off: 'Not kept: keeping things is switched off.\n\nTo use it, open CanUEven on the computer, go to My things and switch on Notes.',
     noAnswer: 'There is no answer to keep yet. Ask a question first, then say "keep that".',
     notAnswer: 'That cannot be kept: only an answer from the AI can.\n\nTo keep something in your own words, say "remember that ..."',
     workIq: 'Not kept: Work IQ is on, and an answer can hold company information. You can still say "remember that ..." with your own words.',

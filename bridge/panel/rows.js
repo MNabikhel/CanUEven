@@ -1,7 +1,12 @@
 // Rows for the screens My things and Connectors: a name and one line on the left, one button on the right, and what
 // the button opens under it. One row is open at a time. Its button then says Close and stays where it is.
+import { pageLanguage } from '../glasses/language.js';
+
 export const make = (tag, props = {}, ...inside) => { const el = Object.assign(document.createElement(tag), props); el.append(...inside); return el; };
 export const help = (textContent) => make('p', { className: 'help', textContent });
+
+/** A day in the page's language; in English the way this person's browser writes it. */
+export const dateOf = (at, how) => new Date(at).toLocaleDateString(pageLanguage() === 'en' ? navigator.languages?.filter((l) => !/^zh/i.test(l)) : pageLanguage(), how);
 
 /** list: a <ul class="rows">. Answers what adds a row to it.
  *  add({ id, name, about, label, spoken, inside, press }): the button opens inside, or, without one, calls press.

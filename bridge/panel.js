@@ -1189,29 +1189,14 @@ await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScr
 
 // ---- start --------------------------------------------------------------------------
 // The parts of My things, a file each in panel/. One that fails leaves the others standing.
-async function mountThings() {
-  const { PARTS } = await import('./panel/index.js');
-  $('go-things').hidden = !PARTS.length;
-  for (const part of PARTS) {
-    const box = Object.assign(document.createElement('div'), { className: 'box', id: `things-${part.id}` });
-    box.append(Object.assign(document.createElement('h2'), { textContent: part.title }));
-    if (part.about) box.append(Object.assign(document.createElement('p'), { className: 'help', textContent: part.about }));
-    // closed until its button is pressed, so that the screen stays one row for each kind
-    const row = box.appendChild(Object.assign(document.createElement('div'), { className: 'buttons' })), many = Object.assign(document.createElement('span'), { className: 'help', textContent: '' });
-    const open = Object.assign(document.createElement('button'), { type: 'button', className: 'plain', textContent: part.open });
-    const inside = box.appendChild(Object.assign(document.createElement('div'), { id: `things-${part.id}-in`, hidden: true }));
-    open.setAttribute('aria-expanded', 'false'); open.setAttribute('aria-controls', inside.id);
-    open.onclick = () => {
-      inside.hidden = !inside.hidden; open.setAttribute('aria-expanded', String(!inside.hidden)); open.textContent = inside.hidden ? part.open : 'Close';
-      if (!inside.hidden) [...inside.querySelectorAll('input, textarea, button')].find((e) => e.offsetParent && !e.classList.contains('sr-only'))?.focus();
-    };
-    row.append(open, many);
-    $('things-parts').append(box);
-    try { part.mount(inside, { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn), count: (text) => { many.textContent = text; } }); }
-    catch (e) { inside.textContent = `This part did not open: ${e.message}`; }
-  }
+async function drawThings() {
+  const { mountThings } = await import('./panel/index.js');
+  mountThings($('things-parts'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn) });
+  $('go-things').hidden = false;
+  // the days in the lists are written in the page's language
+  addEventListener('page-language', () => { if (!$('things').hidden) for (const fn of whenThings) fn(); });
 }
-await mountThings().catch(() => {});
+await drawThings().catch(() => {});
 await import('./panel/connect.js').then(({ mountConnect }) => {
   whenConnect = mountConnect($('connect-part'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, tryIt: () => go('try', true), openApp: tryThis, words: (text) => inScreen(text) });
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });

@@ -440,9 +440,9 @@ question is in. The answer comes back in the language of the question.
   Mandarin characters came out wrong instead of 16. It also shows your words while you speak: for
   that, your voice goes to your computer as you speak, not only when you send. Its licence
   says "for reference and learning purposes only": read it before you use it for work.
-- Add names that are misheard under **My words** on the screen **My things**.
-- The glasses answer Mandarin in Chinese. The menu, **Home**, **Try it**, **What to say**, **Apps**
-  and the page on the phone can be read in Chinese too. **My things**, **Connectors** and **Settings** are in English. No native speaker has read the Chinese texts yet.
+- Add names that are misheard under **Names** on the screen **My things**.
+- The glasses answer Mandarin in Chinese. Every screen on the computer and
+  the page on the phone can be read in Chinese too. No native speaker has read the Chinese texts yet.
 - The quality of Chinese answers depends on the model in LM Studio. Qwen models handle
   Chinese well.
 - Speech is turned into text on the computer, also when a cloud model is in use. Only a speech
@@ -644,7 +644,7 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 | **What to say** | Sentences the glasses understand, in English or Mandarin, in seven groups. **Try** shows what happens. |
 | **Try it** | Answers a typed question and shows what the glasses would show, tools and apps too. It also opens Even's simulator: virtual glasses in a window that listen through the computer's microphone. |
 | **Apps** | Building new apps, all your apps with pictures, and the model that builds |
-| **My things** | What you asked it to keep, your papers, talks, flash cards, names it should hear correctly, and text to send to the glasses |
+| **My things** | Text to send to the glasses, your papers, notes it should remember, talks, flash cards, and names it should hear correctly |
 | **Connectors** | Your calendar, to-dos, notes and home |
 | **Settings** | See below |
 
@@ -655,7 +655,7 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 *Both with a stand-in for the AI model, and a made-up calendar.*
 
 The buttons **English** and **中文** in the menu choose the language. Chinese is Simplified or
-Traditional, as your browser asks. **My things**, **Connectors** and **Settings** are still in English.
+Traditional, as your browser asks.
 
 **Settings** changes things while the app runs. Only **A window of its own** waits for the
 next start. Nothing is saved until you press **Save**; until then the menu says so, and
@@ -825,7 +825,7 @@ Outside the folder, and not under CanUEven's control:
 | Glasses: `The bridge key is wrong or old` | Scan the code on Home again. |
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings, then tap to try again. It also shows when the microphone did not come on within 30 seconds. |
 | Glasses: `I didn't hear anything` | Speak after `Listening...` appears, then tap. The microphone stops by itself after 30 seconds. |
-| Names or Mandarin are misheard | Tick **Hears better** in Settings, and add names under **My words** on My things. |
+| Names or Mandarin are misheard | Tick **Hears better** in Settings, and add names under **Names** on My things. |
 | Glasses: `The computer took too long to answer` | It may still be loading the model, or the model is slow on this computer. Ask again in a moment. If it keeps happening, see **Answers are slow** below. |
 | Glasses: an answer ends with `...` | It was longer than the model may write. Swipe down on the last page for more, or ask for a shorter answer. |
 | The answer says the model used all its room for thinking | Do what it says: it names **Thinking** in Settings only when switching it off would help. Otherwise choose a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
@@ -953,7 +953,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
-| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer, and the Chinese words (`words.js`, and `screens.js` for the menu, **Home** and **Try it**) |
+| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer, and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
 | `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 19 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |
