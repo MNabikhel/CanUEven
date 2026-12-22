@@ -1334,6 +1334,8 @@ const json = (res, code, obj) => send(res, code, 'application/json; charset=utf-
 const notFound = (res) => send(res, 404, 'text/plain', 'not found');
 const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
 // The app's own screen loads nothing from anywhere but this bridge.
+/** The mark, a U filled to a level line, for the tab: the same as in the menu of panel.html, and light on a dark computer. */
+const MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#16181a" stroke-width="2"><style>@media (prefers-color-scheme:dark){svg{stroke:#eceeef}}</style><path d="M2 2v6a6 6 0 0 0 12 0V2M5 7h6"/></svg>';
 const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 
 function readBody(req, max = MAX_BODY, tooLong = 'That recording is too long.') {
@@ -1403,6 +1405,7 @@ function fromOwnScreen(req) {
 async function pcOnly(req, res, route, query) {
   if (req.method === 'GET') {
     if (route === 'panel') return page(res, 'panel.html', PANEL_RULES);
+    if (route === 'mark.svg') return send(res, 200, 'image/svg+xml', MARK);
     if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
     const thing = route.match(/^panel\/([a-z][a-z-]*\.js)$/);             // the parts of My things, one file each
     if (thing && fs.existsSync(path.join(here, 'panel', thing[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel', thing[1])));

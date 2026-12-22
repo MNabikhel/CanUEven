@@ -335,9 +335,10 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
   };
   speak(lang);
   return { refresh, choose, build: (text) => { $('app-want').value = text; return build(''); }, 
-    /** How some of the apps that came with CanUEven look, for Home: [{ name, canvas, paint }]. Not one that was put away. */
+    /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language
+     *  of the screen. open: what to say to open it; person: its picture shows made-up people. Not one that was put away. */
     async pictures(ids) {
-      const all = samples ?? (await get('own-apps-samples')).samples, { apps: there } = await get('own-apps');
-      return ids.map((id) => [there.find((a) => a.id === id), all[id]?.en]).filter(([a, s]) => a && s).map(([a, s]) => { const canvas = make('canvas', { className: 'own-picture' }); return { id: a.id, name: a.name, canvas, paint: () => paintOn(canvas, s) }; });
+      samples ??= (await get('own-apps-samples')).samples; const { apps: there } = await get('own-apps');
+      return ids.map((id) => [there.find((a) => a.id === id), sampleOf(id)]).filter(([a, s]) => a && s).map(([a, s]) => { const canvas = make('canvas', { className: 'shot', ariaHidden: 'true' }), name = nameOf(a); return { id: a.id, name, open: t('Open {n}', { n: name }), person: a.id === 'next-meeting', canvas, paint: () => paintOn(canvas, { shapes: s.shapes }, { asSeen: true }) }; });
     }, busy: () => Boolean(watching) || jobs.some((j) => j.state === 'building') };
 }
