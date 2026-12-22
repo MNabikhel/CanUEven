@@ -73,7 +73,7 @@ While nothing can answer yet, Home says **Choose where the answers come from** a
 LM Studio ([Step 3](#step-3-get-lm-studio-once)), or ChatGPT or Claude with a key of your own.
 
 When the Home screen says **Ready for the glasses**, the computer side is done. You can
-try it straight away: open **Try it**, type a question, press **Ask**. At the first
+try it straight away: type a question in the line at the foot of the screen and press **Send**. At the first
 start Home may say **Getting the speech model** for a few minutes; typed questions
 already work, and the start window says when the speech model is ready.
 
@@ -221,7 +221,7 @@ where the problem is.
 | Check | How | What it proves |
 | --- | --- | --- |
 | 1. The app | **Home** says **Ready for the glasses**, with a tick at Model and at Hearing. | The download, LM Studio's server, a model and the speech model are in place. |
-| 2. The model | Open **Try it**, type `What is the capital of France?`, press **Ask**. | The model answers, and how long it takes on this computer. (The AI writes this answer. A sum would not test it: CanUEven works those out itself.) |
+| 2. The model | Type `What is the capital of France?` in the line at the foot of the screen, press **Send**. | The model answers, and how long it takes on this computer. (The AI writes this answer. A sum would not test it: CanUEven works those out itself.) |
 | 3. The voice | On **Try it**, press **Open the simulator**. Press **Click**, ask out loud, press **Click** again. | The microphone, speech-to-text and the glasses display work together. If Mandarin will be used, ask once in Mandarin. |
 | 4. The phone | Put the phone on the same Wi-Fi. Scan the code on **Home** with the phone's **camera**, open the link, and type a question on the page. | The phone can reach the computer through the Wi-Fi and the firewall. **Home** shows the phone as connected. The card at the top of the page says how to go on to the glasses. |
 
@@ -439,7 +439,7 @@ anything up. The second line below tells you within a minute:
 2. In CanUEven's **Settings**, tick **Let questions use Work IQ**, confirm, leave
    **Microsoft's Work IQ program on this computer** chosen, and save. CanUEven starts
    the program and says what is missing if it cannot be used.
-3. Open **Try it** and ask "When is my next meeting?". This check stays on the computer:
+3. In the line at the foot of the screen, ask "When is my next meeting?". This check stays on the computer:
    no phone or glasses are needed.
 4. For the glasses, set up the encrypted connection ([From anywhere](#from-anywhere))
    and scan the code on Home again.
@@ -550,6 +550,10 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
    time. When it works, delete the old folder.
 
 ## The screens on the computer
+
+A line at the foot of every screen takes anything you want: a question, a timer, a change of
+settings, or what is wrong. It asks for your own press before anything that spends, deletes or
+changes a connected service.
 
 | Screen | What it is for |
 | --- | --- |
@@ -720,7 +724,7 @@ Outside the folder, and not under CanUEven's control:
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. Switch it off there (Developer tab, Server Settings), or create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
-| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched, a full disk for example, and what to do. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on **Try it** work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
+| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched, a full disk for example, and what to do. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
 | The start window says files `are damaged or gone` | Nothing to do: CanUEven fetches its parts again, once, and then opens. It needs the internet and about 1 GB of free room for that. If it did not work, connect to the internet and start CanUEven again. |
 | The start window says files `that were just repaired are damaged or gone again` | A security tool, or a program that synchronises the folder, may be changing them, so CanUEven does not fetch them at every start. On a company computer, ask IT. On your own computer, keep the folder out of the synchronised ones; then close CanUEven, delete the folder `bridge/node_modules` and start again. |
 | The start window says `A program file of CanUEven is gone` | A security tool may have removed it, so CanUEven does not fetch it again by itself. On a company computer, ask IT. On your own computer, once you know why it went: close CanUEven, delete the folder `bridge/node_modules` and start again. |

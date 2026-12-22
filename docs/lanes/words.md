@@ -6,7 +6,7 @@
 - `docs/security.md` was checked sentence by sentence (three helpers), and each finding was then attacked
   by a second helper. Sentences that needed truer words are changed: see the table below.
 - `docs/glasses.md`, `docs/apps.md`, `docs/tested.md` are brought up to the joined version.
-- Joined up to lane-joined with lane-calendar, the new look and lane-repair-answers.
+- Joined up to lane-joined with lane-calendar, the new look, lane-repair-answers and lane-chat on the page.
 
 ## Changed promises and statements in docs/security.md, for the owner to look at
 "(nothing)" means the sentence is new.
@@ -33,7 +33,17 @@
 | computer pages and files | The browser refuses it every connection, file, pop-up and look at the screen around it. | The browser refuses it every connection, pop-up and look at the screen around it. It gets no file unless you pick one in a box it opens, and it cannot send it anywhere. |
 | before company data | Without Work IQ or a connected work account, the bridge only passes along what the wearer says and what a general model answers. | Without Work IQ or a connected work account or calendar, CanUEven fetches nothing from your company. Company words get in only if you put them in: by saying or typing them, in a photo or in a paper. |
 | Work IQ read-only | 3. **Read-only.** Only the tool that asks is offered to the model. | 3. **Read-only.** Only the tool that asks is offered to the model, unless the settings file names others by hand (`WORK_IQ_TOOLS`). |
-| which answers name a service | An answer from a connected service names that service instead. | An answer that a model words from a connected service names that service instead; a calendar or to-do list read out as it stands names none. |
+| which answers name a service | An answer from a connected service names that service instead. | An answer that a model words from a connected service names that service instead; a calendar or to-do list read out as it stands names none. || the chat on the computer (new paragraph) | (nothing) | "The chat on the computer. The line at the foot of CanUEven's screens works on this computer only ... What came from Work IQ goes only to the model on this computer." (whole text under "Who can reach it"; lane-chat's proposed words said "not saved" and "names no data", which was not true) |
+| shortcut | made only when its button is pressed on this computer's own screen; removed by the button Remove it | made only when you ask for it on this computer, with its button or by typing it; removed by the button, or by typing that |
+| updates | looks only when its owner presses the button in Settings | looks only when its owner asks, with the button in Settings or by typing it on this computer |
+
+Also for the main chat: Settings and `glasses/privacy.js` say questions and answers "never leave this computer"; the
+answers go to the phone over the Wi-Fi (lane-chat's proposal: "Answered on this computer." / “在这台电脑上回答。”).
+The chat can remove the away-from-Wi-Fi address without a press or a way back (`chat/actions.mjs`, `away.off`).
+Two checks fail late in the evening by the clock (`builder.test.mjs` "drawn screens: the four examples...",
+`connectors.test.mjs` "nothing is connected until..."): the made-up calendar has nothing left today. With the clock
+at midday both files pass.
+
 ## Untrue sentences left as they are, because the code is to be repaired (sent to lane-promises and the main chat)
 1. A speech program's temporary file lasts "a minute at most": not if the program ignores being asked to stop (`server.mjs`, `execFile`).
 2. Programs that CanUEven starts get no key: `ANTHROPIC_AUTH_TOKEN` is passed on (`settings.mjs`, `KEPT_BACK`).
@@ -46,16 +56,6 @@
 If one of these is not repaired, its sentence has to change before a release.
 
 ## Waits for its team (not in the joined version, so not in any words)
-- The chat on the computer: its screen is not on the page. No paragraph for it until it is; then take the
-  checked wording in this list: "The line on CanUEven's own screens works on this computer only: not from the
-  phone, not from another web page. Its lines are not saved and are forgotten like your questions; what you
-  ask it to keep or change is saved, as from the glasses. It can change settings and tell you what is wrong. A
-  key, a tick, signing in, deleting apps or notes, paying to build an app and anything that changes a connected
-  service wait for your own press. A key it recognises is not sent or kept. To work out what you mean, a cloud
-  service or a model on another computer gets your sentence, the list of things the chat can do and passages
-  of the written help. An ordinary question goes to it like any other, with the conversation so far, the
-  phone's too. What came from Work IQ goes only to the model on this computer." (Also: "remove the away
-  address" needs no press today.)
 - lane-assistant: several services in one question, "What the assistant may use", several orders in a sentence.
 - lane-talk, lane-desk ("put that on my computer"), lane-instant-apps, lane-stepbystep, lane-overheard,
   lane-memory, lane-gallery, lane-chinese, lane-instant, lane-hunt, lane-steady: nothing of theirs is described.

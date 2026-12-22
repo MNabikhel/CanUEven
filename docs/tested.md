@@ -148,8 +148,9 @@ small model picks right. A slow service was checked with short times, not watche
   tried again by hand on the new look.
 - Not tried: Safari, Firefox, a real phone, a screen reader, and the question the CanUEven window asks when
   it is closed with a change not saved.
-- A chat line for the computer's page is being built. It is not on the screen yet, so there is nothing for
-  a person to try. Its helpers behind the screen are covered by checks with stand-ins only.
+- The chat line at the foot of the computer's page: tried in Chromium only, wide and narrow, in English and
+  Chinese, against stand-ins. No real model or LM Studio, no Safari, Firefox or screen reader. Its rules for
+  what is an order were written and counted by the same builder, so those figures flatter them.
 - **The way to the phone** (which connection comes first, the card on the phone's page, what Home says when
   no Even app follows): made-up lists of connections for Windows, Mac and Linux, and Chromium at phone and
   computer size, in English and Chinese. The steps on the card were not tried in the real Even app, nor was

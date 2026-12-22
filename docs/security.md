@@ -102,6 +102,15 @@ cloud services, Microsoft's program and connected services.
   itself. A phone that has the key still gets "not found". The phone has a few actions of its own,
   among them deleting a kept note it was shown, or an app on the glasses, after a tap. A request sent by another web page
   or another program's page is refused.
+- **The chat on the computer.** The line at the foot of CanUEven's screens works on this computer
+  only: not from the phone, and not from another web page. Its lines are not saved and are
+  forgotten like your questions; what you ask it to keep or change is saved, as from the glasses.
+  It can change settings and tell you what is wrong. A key, a tick, signing in, deleting apps or
+  notes, paying to build an app and anything that changes a connected service wait for your own
+  press. A key it recognises is not sent or kept. To work out what you mean, a cloud service or a
+  model on another computer gets your sentence, the list of things the chat can do and passages of
+  the written help. An ordinary question goes to it like any other, with the conversation so far,
+  the phone's too. What came from Work IQ goes only to the model on this computer.
 - **The app's screen can't be turned against you.** It loads scripts and pictures only from
   CanUEven itself. In the app's own window, pages get no access to files or programs, cannot be
   steered to another website, and get no camera, microphone or location.
@@ -419,14 +428,14 @@ service only for building. That takes your own key and a tick. Your questions do
 - **What is written outside the project folder.** Everything CanUEven saves is inside the project folder,
   except the shortcut if you ask for one: `CanUEven.lnk` on the desktop (Windows),
   `CanUEven.app` in `Applications` in your home folder (Mac), or
-  `~/.local/share/applications/canueven.desktop` (Linux; under `XDG_DATA_HOME` if that is set). It is made only when its button is
-  pressed on this computer's own screen, holds the place of the start file (on Windows, Windows itself can add
-  details such as this computer's name), and is removed by the button **Remove it** in Settings. A file of that name that CanUEven did not make is never
+  `~/.local/share/applications/canueven.desktop` (Linux; under `XDG_DATA_HOME` if that is set). It is made only when you ask for it on
+  this computer, with its button or by typing it in the line at the foot of the screen. It holds the place of the start file (on Windows, Windows itself can add
+  details such as this computer's name), and is removed by the button **Remove it** in Settings, or by typing that. A file of that name that CanUEven did not make is never
   replaced or removed. On Windows, Windows PowerShell writes it, without any switch that loosens the
   computer's rules; where a computer does not allow it, CanUEven says so and tries no other way.
   It does not start CanUEven when you sign in. If OneDrive or another service copies your desktop, it copies the shortcut too.
-- **Updates.** CanUEven looks for a new version only when its owner presses the button
-  in Settings, never by itself. It then asks GitHub (`raw.githubusercontent.com` and
+- **Updates.** CanUEven looks for a new version only when its owner asks, with the
+  button in Settings or by typing it on this computer, never by itself. It then asks GitHub (`raw.githubusercontent.com` and
   `codeload.github.com`) for this project's public files and sends nothing else. A
   download is used only if it names the exact version it is, that version has a higher
   number than the one installed, and every file in it is the same as GitHub's own copy

@@ -19,6 +19,9 @@ Mandarin.
 | "What is on my calendar today?", "When can we meet?" | After you [connect your calendar](docs/connect.md) |
 | "Brief me on Priya" | The next date, to-dos, notes and papers with that name, word for word, without the AI |
 
+On the computer you can type any of these in the line at the foot of the screen, also when something
+does not work.
+
 Ask **"What can you do?"** for the rest, or read [everything the glasses can do](docs/glasses.md).
 The AI can be wrong, a small model more often. Do not rely on it for medicine, contracts or an emergency.
 
