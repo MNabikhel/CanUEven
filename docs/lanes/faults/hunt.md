@@ -46,12 +46,12 @@ the lane that owns the file has it; look there before repairing.
 - lane-talk: "forget everything I told you" and "delete my notes" go to the model; 记住…方法有哪些 is
   taken as a note; "remember the gate code 4471" keeps nothing; 给我加一分 goes to the timer.
 
-## Being repaired
+## The talk's timers (repaired, on claude/lane-hunt)
 
-- A timer or reminder due while a talk runs with the microphone said nothing until the talk was
-  paused. To repeat: save a talk, "set a timer for 10 seconds", "open my talk", start with the
-  microphone, wait 30 s. Decided (main chat): never cover the notes; a small line at their edge
-  until the next page turn, the whole message when the talk is paused or over.
+A timer or reminder due during a talk is now a line at the edge of the notes; the whole message
+comes at the pause or the end. Checked in `test/stage.test.mjs` and in a browser (English only).
+Known: a focus timer's work or rest change also waits for the pause and gets no line, so its next
+phase starts late. A reminder waiting behind a talk is lost if CanUEven is closed first.
 
 ## Round 3 (running from 22:55 UTC)
 
