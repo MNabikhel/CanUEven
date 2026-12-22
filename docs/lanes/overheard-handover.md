@@ -53,6 +53,7 @@ the main chat asked for it. Nothing here is finished until the list under "Left"
 
 1. Merge `claude/peaceful-gates-7kx47g`: it has moved to `9c663df` and is **not** merged here (last merged: `75eaef8`).
    `scenes.js` may conflict at the marked block. Then `node test/make-traditional.mjs` in `bridge`.
+   Then the three failing checks under "Messages that came at the end".
 2. Tests for the heard forms of the tuning set; Whisper's forms, if they are to be made.
 3. The simulator trial, and a second read of what changed after the review (nobody but the builder has read it).
 4. Run the second set once, typed and heard, and report it as it comes. If a rule changes after that, say so.
@@ -86,3 +87,15 @@ the main chat asked for it. Nothing here is finished until the list under "Left"
   `generation_config.json`; the app said it was ready and wrote "Commission" for nearly every recording. With the file it was
   right. `whisperFiles()` in `server.mjs` would notice, but is only asked when loading fails.
 - Reviewer: 40 long papers held the server up for 386 ms at the first opening and 271 ms after. Not changed.
+
+## Messages that came at the end (read after the handover, nothing of it done)
+
+- **Three checks fail on this branch,** found by the joining team on `e6ac212` and seen again on `4b15466`: in
+  `test/voice.test.mjs` "every bottom line has one style" ("Swipe: move   Tap: back": tap stands first) and "the same touch for
+  the same thing has the same words" ("Tap: back   Swipe up: all words"); in `test/first-screen.test.mjs` "the touches have the
+  words of menu.js" ("Up: all words"). Use the words of `glasses/menu.js`; add one to that check's list only if this tool alone needs it.
+- **Proof that words stay where they belong:** the main chat asks to use `test/fixtures/watch.mjs` from `claude/lane-promises`
+  (`bebbaa2`, with `watch-hook.mjs` and `marks.mjs`, all three unchanged) for what is overheard and for the sentence shown.
+- **Papers switched off:** the joining team wants to have `bestPlaces()` ask `mayUse(folder)('own:papers')` from
+  `assistant/allowed.mjs` when lane-assistant is in, and does it at the join unless this lane objects.
+- `docs/lanes/overheard.md`, with the words for docs/security.md, and green full checks are the joining team's sign that this lane is finished.
