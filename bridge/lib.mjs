@@ -127,10 +127,13 @@ export function pcmToFloat32(pcm) {
 }
 
 /** The numbers Whisper reads, from the speech library's own part for them. Whisper wants 30 seconds, and the library
- *  works out the silence behind a short question as well. Silence is the same everywhere: one moment of it is enough. */
+ *  works out the silence behind a short question as well. Silence is the same everywhere: one moment of it is enough.
+ *  A moment is one column of 10 ms. With only a few hundred columns some numbers differ in their last digit from
+ *  the library's, so 8 seconds are always worked out (test/measure/hearing-features.mjs compares them). */
+const LEAST_FRAMES = 800;
 export async function whisperFeatures(extractor, audio) {
   const { hop_length: hop, n_samples: whole, nb_max_frames: most } = extractor.config;
-  const enough = Math.ceil(audio.length / hop) * hop + 10 * hop;           // 0.1 s behind the sound: the last moment holds none of it
+  const enough = Math.max(LEAST_FRAMES, Math.ceil(audio.length / hop) + 10) * hop;   // 0.1 s behind the sound: the last moment holds none of it
   const { input_features: short } = await extractor(audio, { max_length: Math.min(whole, enough) });
   const [, bands, frames] = short.dims;
   if (frames >= most) return short;
