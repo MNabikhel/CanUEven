@@ -252,6 +252,28 @@ test('a rehearsal says the pace and what was not heard', async () => {
   assert.doesNotMatch(g.screen, /Nothing was left out/); assert.match(g.screen, /^Rehearsal: Monday update\nTime: 0:30 of 1:00\n\d+ words a minute \((?:slow|good|fast)\)/); assert.match(g.screen, /Not heard:\n- That tells you/);
 });
 
+test('a timer or reminder that is up during a talk is a line at the edge of the notes, and comes in full at the pause', async () => {
+  for (const [lang, line, up] of [['en', 'Time is up: Pasta', /Time's up!/], ['zh', '时间到：Pasta', /时间到！/], ['zh-Hant', '時間到：Pasta', /時間到！/]]) for (const mic of [true, false]) {
+    const g = setUp({ free: () => !g.on });                                // the page: nothing is drawn over the microphone
+    g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: 'pasta', lang }); g.tools.close();
+    g.tools.take(start(POINTS, { lang })); if (!mic) g.tools.down(); g.tools.tap(); await g.pass(12);
+    assert.equal(g.tools.open, 'stage', 'the notes are not covered'); assert.match(g.screen, /Welcome everyone/); assert.ok(g.screen.split('\n').at(-1).endsWith(line), g.screen);
+    g.tools.down(); assert.ok(!g.screen.includes(line), 'gone with the next page turn'); await g.pass(30); assert.ok(!g.screen.includes(line), 'and does not come back');
+    g.tools.close(); await g.pass(2); assert.equal(g.tools.open, 'timer'); assert.match(g.screen, up, 'nothing is lost');
+    g.tools.tap(); assert.equal(g.tools.open, 'stage');
+  }
+});
+
+test('reminders that are due during a talk are said in that line, each with its time, and are shown after it', async () => {
+  const at = new Date(2026, 0, 5, 10, 0).getTime(), words = { sam: 'Call Sam', bo: 'Call Bo' };
+  const g = setUp({ answers: { 'app-reminders': { reminders: [{ id: 'sam', at }, { id: 'bo', at }] } }, post: async (name, body) => (name === 'app-due' ? { name: 'Calls', text: words[body.id], lang: 'en' } : {}) });
+  g.t = at - 5000; g.tools.take(start()); g.tools.down(); g.tools.tap(); await g.pass(10);
+  assert.equal(g.tools.open, 'stage'); assert.match(g.screen, /10:00( AM)? Call Sam +10:00( AM)? Call Bo$/);
+  g.tools.tap(); assert.match(g.screen, /1\/4[\s\S]*Call Sam/, 'a line that has only just come stays through a tap');
+  g.tools.close(); g.tools.down(); g.tools.tap(); assert.match(g.screen, /^Done/);
+  await g.pass(3); assert.equal(g.tools.open, 'app'); assert.match(g.screen, /Call Sam/); g.tools.tap(); await g.pass(3); assert.match(g.screen, /Call Bo/);
+});
+
 test('several talks: choose one; one that is gone says so', async () => {
   const g = setUp({ answers: { [`stage-talk?id=${POINTS.id}`]: { talk: POINTS } } });
   const list = { kind: 'stage', do: 'talks', talks: [{ id: 'b'.repeat(12), title: 'Other' }, { id: POINTS.id, title: 'Monday update' }], lang: 'en' };

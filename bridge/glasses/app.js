@@ -2,7 +2,7 @@
 // lines it sends and tells it about touches. Also the list of apps, "Delete it?", "It is ready", the
 // reminders that apps set, and the visit: an app did what was said without being opened (features/hears.mjs),
 // shows that for a moment, and what was on the display before is back.
-import { cut, wrap, inLanguage, atTheEnd, twelve, LINE_WIDTH, LINES, STAY, nextLine } from './text.js';
+import { cut, wrap, inLanguage, atTheEnd, twelve, timeText, LINE_WIDTH, LINES, STAY, nextLine } from './text.js';
 import { listenShapes, thinkShapes, voiceWords } from './voice.js';
 import { canPaint, pickOne } from './pick.js';
 
@@ -218,7 +218,8 @@ export default {
     }
 
     function remind() {
-      const due = reminders.find((r) => r.at <= now() && !r.busy);
+      // one that has no words yet comes first: a talk that keeps the display clear says them all in its line
+      const ready = (r) => r.at <= now() && !r.busy, due = reminders.find((r) => ready(r) && !r.text) ?? reminders.find(ready);
       if (!due || it?.mode === 'remind' || (it?.mode === 'visit' && isOpen())) return;   // a visit is over in a moment
       const show = () => {
         if (it?.mode === 'visit' && isOpen()) return;
@@ -230,11 +231,13 @@ export default {
       Promise.resolve().then(() => post('app-due', { id: due.id })).then((text) => {
         due.busy = false;
         if (!text.text) { reminders = reminders.filter((r) => r !== due); return; }     // called off meanwhile
-        due.text = text; show();
-      }, () => { due.busy = false; due.at = now() + 10000; if (now() > (due.first ??= now()) + 10 * 60000) reminders = reminders.filter((r) => r !== due); });
+        due.text = text; due.when = due.first ? due.was : due.at; show();
+      }, () => { due.busy = false; due.was ??= due.at; due.at = now() + 10000; if (now() > (due.first ??= now()) + 10 * 60000) reminders = reminders.filter((r) => r !== due); });
     }
 
     return {
+      /** Reminders that are due and not shown yet, as one line each (stage.js). */
+      due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when)} ${r.text.text.replace(/\s+/g, ' ')}` })),
       take(tool) {
         const lang = tool.lang ?? 'en';
         if (tool.do === 'run') return runApp(tool.app, lang, tool.view);

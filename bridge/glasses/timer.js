@@ -7,7 +7,7 @@ import { bigTime } from './draw.js';
 
 const WORDS = {
   en: {
-    timer: 'Timer', timers: '{n} timers', named: '{t} timer', paused: 'paused', timeUp: "Time's up!", ago: '{t} ago', oneMore: 'One more is up too.', more: '{n} more are up too.',
+    timer: 'Timer', timers: '{n} timers', named: '{t} timer', paused: 'paused', timeUp: "Time's up!", isUp: 'Time is up: {n}', ago: '{t} ago', oneMore: 'One more is up too.', more: '{n} more are up too.',
     timerKeys: 'Tap: pause   Up: +1 min', pausedKeys: 'Tap: go on   Up: +1 min', ringKeys: 'Tap: stop   Up: +1 min',
     leave: 'Double tap: remove', runsOn: 'Double tap: close, it runs on', others: 'Down: all {n}   Double tap: close, all run on', pausedOthers: 'Down: all {n}   Double tap: remove',
     listKeys: 'Tap: open   Swipe: move', theyRunOn: 'Double tap: close, all run on', backKeys: 'Tap: back to the steps   Up: +1 min', backHere: 'Tap: back   Up: +1 min', downPause: 'Down: pause the timer', downGo: 'Down: go on', downAll: 'Down: all {n} timers', backList: 'Double tap: back to the steps', now: 'just now',
@@ -17,7 +17,7 @@ const WORDS = {
     reminder: 'Reminder', inMinutes: 'in {m} min', inHours: 'in {h} h', inBoth: 'in {h} h {m}', soon: 'in less than a minute', atKeys: 'Up: +1 min', talk: 'Tap: talk', whileOpen: 'Works while CanUEven is open on the phone.',
   },
   zh: {
-    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', timeUp: '时间到！', ago: '{t} 前', oneMore: '还有一个也到了。', more: '还有 {n} 个也到了。',
+    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', timeUp: '时间到！', isUp: '时间到：{n}', ago: '{t} 前', oneMore: '还有一个也到了。', more: '还有 {n} 个也到了。',
     timerKeys: '轻点：暂停   上滑：加1分钟', pausedKeys: '轻点：继续   上滑：加1分钟', ringKeys: '轻点：停止   上滑：加1分钟',
     leave: '点两下：删除', runsOn: '点两下：关闭，继续计时', others: '下滑：全部 {n} 个   点两下：关闭，继续计时', pausedOthers: '下滑：全部 {n} 个   点两下：删除',
     listKeys: '轻点：打开   滑动：移动', theyRunOn: '点两下：关闭，继续计时', backKeys: '轻点：回到步骤   上滑：加1分钟', backHere: '轻点：返回   上滑：加1分钟', downPause: '下滑：暂停', downGo: '下滑：继续', downAll: '下滑：全部 {n} 个计时', backList: '点两下：回到步骤', now: '刚刚',
@@ -27,7 +27,7 @@ const WORDS = {
     reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', atKeys: '上滑：加1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
   },
   'zh-Hant': {
-    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', timeUp: '時間到！', ago: '{t} 前', oneMore: '還有一個也到了。', more: '還有 {n} 個也到了。',
+    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', timeUp: '時間到！', isUp: '時間到：{n}', ago: '{t} 前', oneMore: '還有一個也到了。', more: '還有 {n} 個也到了。',
     timerKeys: '輕點：暫停   上滑：加1分鐘', pausedKeys: '輕點：繼續   上滑：加1分鐘', ringKeys: '輕點：停止   上滑：加1分鐘',
     leave: '點兩下：刪除', runsOn: '點兩下：關閉，繼續計時', others: '下滑：全部 {n} 個   點兩下：關閉，繼續計時', pausedOthers: '下滑：全部 {n} 個   點兩下：刪除',
     listKeys: '輕點：打開   滑動：移動', theyRunOn: '點兩下：關閉，繼續計時', backKeys: '輕點：回到步驟   上滑：加1分鐘', backHere: '輕點：返回   上滑：加1分鐘', downPause: '下滑：暫停', downGo: '下滑：繼續', downAll: '下滑：全部 {n} 個計時', backList: '點兩下：回到步驟', now: '剛剛',
@@ -145,6 +145,8 @@ export default {
       },
       empty: () => !timers.length,
       ringing: () => Boolean(ringing()),
+      /** Up, and not on the display yet: a line for a tool that keeps the display clear. A time of day is said as that. */
+      due: () => sorted().filter((t) => !t.pausedAt && !t.rang && left(t) <= 0).map((t) => ({ id: `timer ${t.id} ${t.end}`, text: t.at ? `${timeText(t.end)} ${nameOf(t)}` : fill(w().isUp, { n: nameOf(t) }) })),
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,
        *  0 when there are too many. */
       start(seconds, label, language, detail) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail).id : 0; },

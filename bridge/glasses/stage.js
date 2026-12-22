@@ -6,7 +6,7 @@
 // the wearer taps "with the microphone", and every screen says "Mic on" for as long as it is.
 import { talkScene } from './scenes.js';
 import { canPaint } from './pick.js';
-import { cut, pixelsOf, clock, inLanguage, LINE_WIDTH, LINE_PIXELS, LINES, STAY } from './text.js';
+import { cut, cutDots, pixelsOf, clock, inLanguage, LINE_WIDTH, LINE_PIXELS, LINES, STAY } from './text.js';
 import { pointLines, readPoint, pointSpotter, scriptFollower, notHeard, countSpoken } from './stage-follow.js';
 import { phraseCutter } from './stage-sound.js';
 
@@ -85,7 +85,7 @@ function onLines(text, width, most) {
 export default {
   kind: 'stage',
   create(page) {
-    const { now, open, leave, tell, redraw, get, post, takeOver, isOpen } = page;
+    const { now, open, leave, tell, redraw, get, post, takeOver, isOpen, dues = () => [] } = page;
     let lang = 'en', screen = '', at = 0, choices = [];                     // the screen shown: talks, start, run, pause, report, text
     let talks = [], talk = null, run = null, ended = null, report = null, text = null;
     let gen = 0;                                                           // a talk that was fetched for another screen is not shown
@@ -155,7 +155,7 @@ export default {
       micOff(); ended = null;
       const script = talk.kind === 'script', known = talk.heardAs?.length === talk.text.length ? talk.heardAs : talk.text;
       const lines = script ? linesOf(talk.text) : pointLines(talk.text).map((l) => readPoint(l).show);
-      run = { how, script, lines, from: now(), pausedAt: 0, mic: 'off', lost: false, spoken: 0, done: lines.map(() => false), at: 0,
+      run = { how, script, lines, seen: new Map(), read: new Set(), from: now(), pausedAt: 0, mic: 'off', lost: false, spoken: 0, done: lines.map(() => false), at: 0,
         spotter: script ? null : pointSpotter(pointLines(known)), follower: script ? scriptFollower(known) : null, pace: mostlyChinese(known) ? 4 : 2.4, voicedAt: 0, found: false };
       screen = 'run';
       if (how !== 'silent') micOn();
@@ -196,9 +196,19 @@ export default {
     }
     const micNow = () => (run.mic === 'on' ? (run.lost ? t().lost : now() - run.soundAt > NO_SOUND_MS ? t().noSound : t().on) : { starting: t().starting, noMic: t().noMic, quietOff: t().quietOff, longOff: t().longOff }[run.mic] ?? t().off);
     function headLine(right) { const l = time(); return `${l}${' '.repeat(Math.max(3, Math.floor((LINE_PIXELS - pixelsOf(l) - pixelsOf(right)) / pixelsOf(' '))))}${right}`; }
+    // A timer or reminder that is due does not cover the notes: it is one line at their edge until the
+    // wearer turns on, and comes as a whole when the talk is paused or over (keepsClear).
+    function dueLine() {
+      const list = dues().filter((d) => !run.read.has(d.id));
+      for (const d of list) if (!run.seen.has(d.id)) run.seen.set(d.id, now());
+      return list.map((d) => d.text).join('   ');
+    }
+    /** A tap or a swipe in the talk: a line that could be read by then has been. */
+    function turned() { for (const [id, since] of run.seen) if (now() - since >= AGAIN_MS) run.read.add(id); }
     const reached = (r) => (r.lines.length < 2 ? 100 : Math.round((100 * r.at) / (r.lines.length - 1)));
     function runScreen() {
-      const { lines, done } = run, room = LINES - 2, keys = `${micNow()}   ${run.script ? t().scriptKeys : t().pointKeys}`;
+      const { lines, done } = run, room = LINES - 2, due = dueLine();
+      const keys = cutDots(`${micNow()}   ${due || (run.script ? t().scriptKeys : t().pointKeys)}`);      // "Mic on" stays
       if (run.script) {
         // the line to read is always the second one, so that the eye can stay there
         const from = run.at - 1;
@@ -211,7 +221,7 @@ export default {
       const words = pad([headLine(`${done.filter(Boolean).length}/${all}`), ...rows], keys);
       if (!canPaint()) return words;
       const plan = talk.minutes * 60;
-      return talkScene({ time: time(), late: Boolean(plan) && spent() / 1000 > plan, count: `${done.filter(Boolean).length}/${all}`, now: lines[run.at], done: done[run.at], mic: micNow(), keys: t().pointKeys,
+      return talkScene({ time: time(), late: Boolean(plan) && spent() / 1000 > plan, count: `${done.filter(Boolean).length}/${all}`, now: lines[run.at], done: done[run.at], mic: micNow(), keys: due ? cutDots(due, 548) : t().pointKeys,
         next: lines.map((l, i) => ({ l, i })).filter(({ i }) => i > run.at && !done[i]).map(({ l }) => l), words });
     }
     function pause(last = false) {
@@ -340,6 +350,7 @@ export default {
         if (screen === 'pause') { const what = choices[at][0]; if (what === 'later') return leave(true); if (what === 'end') finish(); else goOn(what === 'mic'); return; }
         if (screen === 'report') { this.move(1); return; }
         if (screen === 'run') {
+          turned();
           if (run.script) { moveScript(1); return; }
           // a second tap right after the first takes that tick back
           const i = run.tapped && now() - run.tapped.at < AGAIN_MS ? run.tapped.i : run.at;
@@ -353,6 +364,7 @@ export default {
       down() { this.move(1); },
       move(by) {
         if (screen === 'run') {
+          turned();
           if (run.script) moveScript(by * (run.mic === 'on' ? 1 : LINES - 4));
           else { run.at = between(run.at + by, run.lines.length - 1); run.tapped = null; }
           return;
@@ -373,6 +385,7 @@ export default {
       /** The app went to the background with the microphone on: it is off, and the talk waits. */
       rest() { pause(); redraw(); },
       away() { gen++; if (screen === 'run') pause(); micOff(); if (screen === 'opening') screen = ''; },
+      keepsClear: () => screen === 'run',
       note: () => (run?.pausedAt ? t().waits : ''),
       swipes: () => Boolean(run?.pausedAt), fromHome: () => showPause(),
       keeps: () => (run ? fill(t().kept, { t: talk.title }) : ''),
