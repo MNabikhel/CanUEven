@@ -95,6 +95,7 @@ import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import { inPlainChinese } from './chinese.mjs';
 
 export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
@@ -125,6 +126,12 @@ export const FEATURES = [
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
+  // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
+  const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features); if (got) return got; }
+  return first(text, ctx, here, features);
+}
+async function first(text, ctx, here, features) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
     if (asked) { for (const other of features) if (other !== feature) other.passed?.(); return { feature, asked }; }
