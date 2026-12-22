@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isChinese, plainSaveError } from '../lib.mjs';
+import { isChinese, plainSaveError, readText, removeFile } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { number, zhNumber, NUMBER, unbold } from './basics.mjs';
 
@@ -132,49 +132,61 @@ const ID = /^[0-9a-f]{12}$/;
 export function cardStore(folder, now = Date.now) {
   const dir = path.join(folder, 'cards');
   const file = (id) => { if (!ID.test(String(id))) throw problem('Those cards are not here any more.', 404); return path.join(dir, `${id}.json`); };
-  const read = (id) => {
-    let set;
-    try { set = JSON.parse(fs.readFileSync(file(id), 'utf8')); } catch { throw problem('Those cards are not here any more.', 404); }
-    // the owner can open and change the file: what is not a card is passed over
-    const cards = (Array.isArray(set?.cards) ? set.cards : []).filter((c) => c && typeof c.front === 'string' && typeof c.back === 'string')
+  const isCard = (c) => c && typeof c.front === 'string' && typeof c.back === 'string';
+  const read = (id, tries = 0) => {
+    let text, set = null;
+    try { text = readText(file(id), tries); } catch (e) {
+      if (e.status || e.code === 'ENOENT') throw problem('Those cards are not here any more.', 404);
+      throw Object.assign(problem(`The file with these cards cannot be opened: ${file(id)}. Close other programs that use it, then try again.`, 500), { held: true });
+    }
+    try { set = JSON.parse(text); } catch { /* said below */ }
+    if (!Array.isArray(set?.cards)) throw problem(`The file with these cards is damaged: ${file(id)}. Nothing was changed in it. Delete it here, or put it right in a text editor.`, 500);
+    // the owner can open and change the file: what is not a card is passed over, and put back at the next save (strange)
+    const cards = set.cards.filter(isCard)
       .map((c) => ({ front: c.front, back: c.back, box: Math.max(0, Math.min(DAYS.length, Number(c.box) || 0)), due: /^\d{4}-\d\d-\d\d$/.test(c.due) ? c.due : dayOf(now()) }));
-    return { id, title: cut(set?.title, TITLE) || 'Cards', cards };
+    return { id, title: cut(set?.title, TITLE) || 'Cards', cards, strange: set.cards.filter((c) => !isCard(c)) };
   };
-  const write = (id, { title, cards }) => {
+  const write = (id, { title, cards, strange = [] }) => {
     const to = file(id), part = `${to}.part`;
     try {
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(part, `${JSON.stringify({ title, cards }, null, 1)}\n`, { mode: 0o600 });
+      fs.writeFileSync(part, `${JSON.stringify({ title, cards: [...cards, ...strange] }, null, 1)}\n`, { mode: 0o600, flush: true });
       replaceFile(part, to);                                               // a full disk never leaves half a file
     } catch (e) { fs.rmSync(part, { force: true }); throw problem(plainSaveError(e, dir), 500); }
     return id;
   };
-  const ids = () => { try { return fs.readdirSync(dir).filter((f) => f.endsWith('.json') && ID.test(f.slice(0, -5))).map((f) => f.slice(0, -5)); } catch { return []; } };
-  const all = () => ids().flatMap((id) => { try { return [read(id)]; } catch { return []; } }).sort((a, b) => a.title.localeCompare(b.title));
+  const ids = () => {
+    try { return fs.readdirSync(dir).filter((f) => f.endsWith('.json') && ID.test(f.slice(0, -5))).map((f) => f.slice(0, -5)); }
+    catch (e) { if (e.code === 'ENOENT') return []; throw problem(`The folder with your cards cannot be opened: ${dir}. Close other programs that use it, then try again.`, 500); }
+  };
+  /** bad: with the sets that cannot be read too, so that each can be seen, and deleted, on My things. */
+  const all = (bad = false) => ids().flatMap((id) => {
+    try { return [read(id)]; } catch (e) { return bad && e.status !== 404 ? [{ id, title: e.held ? 'Cards that cannot be opened now' : 'Damaged cards', damaged: true, note: e.message, cards: [] }] : []; }
+  }).sort((a, b) => a.title.localeCompare(b.title));
   const due = (set) => set.cards.filter((c) => c.due <= dayOf(now()));
   return {
     all, read, due,
     /** Keep a set, new or in the place of an old one: cards that stay keep the day they are due. */
     save({ id = '', title, cards }) {
-      const before = id ? read(id).cards : [];
+      const { cards: before, strange } = id ? read(id, 5) : { cards: [] };
       if (!id && ids().length >= SETS) throw problem(`${SETS} sets of cards are kept already. Delete one first.`);
       const list = cards.slice(0, IN_A_SET).map(([front, back]) => {
         const old = before.find((c) => c.front === front);
         return { front, back, box: old?.box ?? 0, due: old?.due ?? dayOf(now()) };
       });
       if (!list.length) throw problem('Write at least one card, as: word = meaning');
-      return write(id || crypto.randomBytes(6).toString('hex'), { title: cut(title, TITLE) || 'Cards', cards: list });
+      return write(id || crypto.randomBytes(6).toString('hex'), { title: cut(title, TITLE) || 'Cards', cards: list, strange });
     },
     /** A card was known or missed. Known on a day it was not due yet changes nothing. */
     mark(id, front, knew) {
-      const set = read(id), card = set.cards.find((c) => c.front === front);
+      const set = read(id, 5), card = set.cards.find((c) => c.front === front);
       if (!card || (knew && card.due > dayOf(now()))) return;
       card.box = knew ? Math.min(DAYS.length, card.box + 1) : 0;
       card.due = dayOf(now(), knew ? DAYS[card.box - 1] : 1);
       write(id, set);
     },
-    remove(id) { fs.rmSync(file(id), { force: true }); },
-    removeAll() { for (const id of ids()) fs.rmSync(file(id), { force: true }); },
+    remove(id) { removeFile(file(id)); },
+    removeAll() { for (const id of ids()) removeFile(file(id)); },
   };
 }
 /** Does the title of a set have every word of this name? */
@@ -190,7 +202,7 @@ export function whichSet(sets, name, due) {
 
 // ---- the feature, as features/index.mjs wants it ------------------------------------------
 const NOT_KEPT = { en: 'While Work IQ is on, nothing from an answer is kept.', zh: 'Work IQ 打开时，不会保存任何回答内容。' };
-const summary = (store) => ({ today: dayOf(), sets: store.all().map((s) => ({ id: s.id, title: s.title, due: store.due(s).length, cards: s.cards.map(({ front, back, due }) => ({ front, back, due })) })) });
+const summary = (store) => ({ today: dayOf(), sets: store.all(true).map((s) => ({ id: s.id, title: s.title, ...(s.damaged ? { damaged: true, note: s.note } : {}), due: store.due(s).length, cards: s.cards.map(({ front, back, due }) => ({ front, back, due })) })) });
 export default {
   name: 'cards',
   group: 'learn',
@@ -198,13 +210,17 @@ export default {
     { en: 'Teach me ten Spanish words', zh: '教我十个西班牙语单词', command: true, about: { en: 'Flash cards to keep. The AI makes them and can be wrong.', zh: '可以保存的卡片。由 AI 制作，可能有错。' } },
     { en: 'Practise my flash cards', zh: '复习我的卡片', command: true, about: { en: 'The cards you kept, each on the day it is due.', zh: '你保存的卡片，到了该复习的那天出现。' } },
   ],
-  match: (text, ctx) => cardsRequest(text, (name) => Boolean(ctx?.folder) && cardStore(ctx.folder).all().some((set) => isNamed(set, name))),
+  // files that cannot be read must not stand in the way of ordinary questions
+  match: (text, ctx) => cardsRequest(text, (name) => { try { return Boolean(ctx?.folder) && cardStore(ctx.folder).all().some((set) => isNamed(set, name)); } catch { return false; } }),
   async run(asked, ctx) {
     const zh = ctx.zh, open = zh ? '（在眼镜上打开）' : '(Opens on the glasses.)';
     if (asked.do === 'open') {
       const store = cardStore(ctx.folder), sets = store.all(), set = whichSet(sets, asked.name, store.due);
+      const unread = store.all(true).length - sets.length;
+      const sorry = !unread ? '' : zh ? `有 ${unread} 组卡片无法读取。请看电脑上的“我的内容”。` : `${unread === 1 ? '1 set of cards' : `${unread} sets of cards`} cannot be read. Look under My things on the computer.`;
+      if (!sets.length && unread) return { reply: sorry };
       if (!sets.length) return { reply: zh ? '电脑上还没有保存的卡片。可以说“教我十个西班牙语单词”，最后选“保存这些卡片”。' : 'No cards are kept on the computer yet. Say "teach me ten Spanish words", and at the end choose "Keep these cards".' };
-      if (!set) return { reply: `${zh ? '没有找到这组卡片。现有：' : 'There are no cards by that name. You have: '}${sets.slice(0, 8).map((s) => s.title).join(', ')}` };
+      if (!set) return { reply: `${zh ? '没有找到这组卡片。现有：' : 'There are no cards by that name. You have: '}${sets.slice(0, 8).map((s) => s.title).join(', ')}${sorry && `\n${sorry}`}` };
       const due = store.due(set), cards = (due.length ? due : set.cards).slice(0, MOST).map((c) => [c.front, c.back]);
       return { reply: `${set.title}\n${open}`, tool: { kind: 'cards', do: 'start', id: set.id, title: set.title, cards, early: !due.length } };
     }
@@ -226,7 +242,7 @@ export default {
     return { reply: `${title}\n${cards.map(([f, b]) => `${f} = ${b}`).join('\n')}\n${open}`, tool: { kind: 'cards', do: 'start', title, cards, wanted: count, mark: ctx.mark, keep: !ctx.cfg.workIq } };
   },
   held(ctx) {
-    const n = cardStore(ctx.folder).all().length;
+    let n; try { n = cardStore(ctx.folder).all(true).length; } catch { return { en: 'On disk: flash cards. Their folder cannot be opened: see My things.', zh: '磁盘上：记忆卡片。文件夹无法打开，请看“我的内容”。' }; }
     return n ? { en: `On disk: ${n} ${n === 1 ? 'set' : 'sets'} of flash cards. Delete under My things.`, zh: `磁盘上：${n} 组记忆卡片。在“我的内容”里删除。` } : null;
   },
   phone: {

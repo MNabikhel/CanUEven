@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import practice, { practiceRequest, otherPerson, readLine, howItWent, hedges, isBetter, without, roleRules } from '../features/practice.mjs';
+import { held, utf16 } from './helpers.mjs';
 import cards, { cardsRequest, readCards, enoughCards, cardStore, whichSet, dayOf } from '../features/cards.mjs';
 import basics, { toolRequest, readQuiz, enough } from '../features/basics.mjs';
 import { featureFor } from '../features/index.mjs';
@@ -206,6 +207,29 @@ test('the computer: cards are kept only when that is chosen, and never while Wor
   fs.rmSync(folder, { recursive: true });
 });
 
+test('kept cards: a file from a Windows editor is read, and one that cannot be read is shown, left alone and can be deleted', async (t) => {
+  const folder = temp(), ctx = context([], { folder }), dir = path.join(folder, 'cards'), shown = async () => (await cards.pc['GET cards'](ctx)).sets;
+  const id = cardStore(folder).save({ title: 'Spanish', cards: [['gato', 'cat'], ['perro', 'dog']] }), file = path.join(dir, `${id}.json`), good = fs.readFileSync(file, 'utf8');
+  for (const as of [Buffer.from(`\ufeff${good}`), utf16(good)]) { fs.writeFileSync(file, as); assert.equal((await cards.run({ do: 'open', name: 'Spanish' }, ctx)).tool?.cards.length, 2); }
+  for (const bad of ['', Buffer.alloc(40), good.slice(0, 60), 'null', '{"title":"Spanish"}']) {
+    fs.writeFileSync(file, bad); const [set] = await shown();
+    assert.deepEqual([set?.id, set?.damaged, set?.due, set?.cards], [id, true, 0, []], JSON.stringify(String(bad)));
+    assert.match((await cards.run({ do: 'open', name: 'Spanish' }, ctx)).reply, /cannot be read.*My things/); assert.match(cards.held(ctx).en, /1 set /);
+    assert.throws(() => cardStore(folder).save({ id, title: 'x', cards: [['a', 'b']] }), /damaged/); assert.throws(() => cardStore(folder).mark(id, 'gato', true), /damaged/);
+    assert.deepEqual(fs.readFileSync(file), Buffer.from(bad), 'nothing is written over it');
+  }
+  assert.equal(await cards.match('Practise my French cards', ctx) === null, false); assert.equal(await cards.match('What is the capital of France?', ctx), null, 'other questions go on');
+  assert.deepEqual((await cards.pc['POST cards-delete'](ctx, { body: { id } })).sets, []); assert.deepEqual(fs.readdirSync(dir), []);
+  // one that another program holds is not called damaged
+  fs.writeFileSync(file, good); const free = held(t, file); const [busy] = await shown(); assert.match(busy.title, /cannot be opened/);
+  assert.throws(() => cardStore(folder).mark(id, 'gato', true), (e) => e.status === 500 && /cannot be opened/.test(e.message)); free();
+  assert.equal((await shown())[0].cards.length, 2); assert.equal(fs.readFileSync(file, 'utf8'), good);
+  // what a person wrote by hand and is no card stays in the file
+  fs.writeFileSync(file, JSON.stringify({ title: 'Years', cards: [{ front: 'a', back: 'b' }, { front: 1912, back: 'Titanic' }] }));
+  cardStore(folder).mark(id, 'a', true); assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).cards.at(-1), { front: 1912, back: 'Titanic' });
+  fs.rmSync(folder, { recursive: true });
+});
+
 const RIGHT_FIRST = 'Q1: Which planet is red?\nRIGHT: Mars\nWRONG: Venus\nWRONG: Saturn\n\nQ2: Which planet is red?\nRIGHT: Mars\nWRONG: Venus\nWRONG: Saturn\n\nQ3: How many moons has Earth?\nRIGHT: One\nWRONG: Two\nWRONG: one\n';
 test('quiz: the right answer comes first from the model and lands anywhere, and no question comes twice', () => {
   for (const [random, right] of [[0, 0], [0.5, 1], [0.99, 2]]) {
@@ -362,7 +386,7 @@ test('cards: turn over, know or miss, and what was missed comes back until it is
   const seen = []; for (let i = 0; i < 5; i++) { seen.push(g.screen.split('\n')[2]); g.tools.tap(); g.tools.up(); }
   assert.deepEqual(seen, ['perro', 'pez', 'sol', 'gato', 'pan']);
   assert.match(g.screen, /Done! 4 of 5[\s\S]*> The missed ones again \(1\)[\s\S]*Keep these cards/); assert.equal(g.posts.length, 0, 'nothing is kept by itself');
-  for (let i = 0; i < 3; i++) g.tools.down(); g.tools.tap(); await settle();
+  assert.doesNotMatch(g.screen, /All of them/, 'four lines at most'); for (let i = 0; i < 2; i++) g.tools.down(); g.tools.tap(); await settle();
   assert.deepEqual([g.posts[0][0], g.posts[0][1].missed], ['cards-keep', ['gato']]); assert.match(g.screen, /Kept on the computer/); assert.doesNotMatch(g.screen, /Keep these/);
   g.tools.tap(); assert.match(g.screen, /0\/1 known\n\ngato/);
   g.tools.tap(); g.tools.up(); g.tools.tap(); assert.match(g.screen, /\n\ncat\n/, 'the other way round');

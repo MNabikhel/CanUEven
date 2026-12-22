@@ -192,7 +192,7 @@ test('every kind of file that is kept has its line in "what do you hold?", in bo
     }
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
   // a new feature that keeps files needs a line, and an entry above
-  const writes = fs.readdirSync(path.join(here, '../features')).filter((f) => f.endsWith('.mjs') && f !== 'index.mjs' && /writeFileSync/.test(fs.readFileSync(path.join(here, '../features', f), 'utf8')));
+  const writes = fs.readdirSync(path.join(here, '../features')).filter((f) => f.endsWith('.mjs') && f !== 'index.mjs' && /writeFileSync|writeText\(/.test(fs.readFileSync(path.join(here, '../features', f), 'utf8')));
   assert.deepEqual(writes.sort(), ['cards.mjs', 'kept.mjs', 'papers.mjs', 'speech.mjs', 'stage.mjs']);
   for (const f of writes) assert.equal(typeof (await import(`../features/${f}`)).default.held, 'function', f);
 });

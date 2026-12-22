@@ -12,6 +12,7 @@ import { exampleDriver } from '../connectors/example.mjs';
 import { makeTools } from '../glasses/index.js';
 import { widthOf, LINES, LINE_WIDTH } from '../glasses/text.js';
 import { fakeService, fakeCalendar } from './fixtures/connect-servers.mjs';
+import { calendarDriver } from '../connectors/calendar.mjs';
 
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'connect-q-'));
 const LOCAL = { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', workIq: false };
@@ -103,7 +104,13 @@ test('to-dos: read by code; adding one waits for a tap, and is done once', async
   const { reply, tool } = await say('Add call mum to my to-do list', ctx);
   assert.match(reply, /^Do this\?\nSample: Add to the to-do list\ntext: Call mum/);
   assert.deepEqual([tool.kind, tool.connector, tool.lines], ['connect', 'Sample', ['text: Call mum']]);
+  assert.deepEqual([tool.todo, tool.sample], [{ do: 'add', text: 'Call mum' }, true], 'only its words are sent, so the glasses can ask it as a sentence');
   assert.ok(!(await all()).includes('Call mum'));
+  // ticking one off sends its number: the name is looked up for the sentence, and the number is shown with it
+  const list = (await c.call('example', 'todos')).data.todos, off = (await say('In Sample, tick off the oat milk', request(d, { replies: [`finish_todo\nid: ${list[0].id}`] }))).tool;
+  assert.deepEqual([off.todo, off.lines], [{ do: 'tick', text: list[0].text }, [`id: ${list[0].id}`]]); feature.phone['POST connect-no'](ctx, { body: { id: off.id } });
+  // an appointment is no to-do: the general question, with every field
+  const other = (await say('In Sample, book dinner at seven', request(d, { replies: ['add_event\ntitle: Dinner\nstart: 2026-12-24T19:00'] }))).tool; assert.equal(other?.todo, undefined); assert.ok(other.lines.length >= 2);
   const tap = (id) => feature.phone['POST connect-yes'](ctx, { body: { id } });
   assert.deepEqual(await Promise.all([tap(tool.id), tap(tool.id)]), [{ ok: true }, { ok: true }]);
   assert.equal((await all()).filter((x) => x === 'Call mum').length, 1);
@@ -315,4 +322,16 @@ test('the model\'s own error is not passed on: its server can repeat what a serv
 test('field names from a service cannot change the program', () => {
   const tool = { name: 'add-item', args: [{ name: 'constructor.prototype.leaked', type: 'boolean', needed: true }] };
   try { readChoice('add-item\nleaked: true', [tool]); assert.equal({}.leaked, undefined); } finally { delete Object.prototype.leaked; }
+});
+
+test('a calendar is held in memory for a day and no longer, also when nobody asks again', async (t) => {
+  const ics = 'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:1\nDTSTART:20261223T160000\nDTEND:20261223T164500\nSUMMARY:Dentist\nEND:VEVENT\nEND:VCALENDAR\n';
+  const server = await fakeCalendar((req) => (req.headers['if-none-match'] ? [304, {}, ''] : [200, { 'Content-Type': 'text/calendar', ETag: '"v1"' }, ics]));
+  let now = NOW; const driver = calendarDriver({ connection: { secret: { address: server.address } }, now: () => now }), day = 24 * 3600000;
+  t.mock.timers.enable({ apis: ['setTimeout'] }); t.after(() => { driver.stop(); server.close(); });
+  const read = async () => { await driver.call('events', {}); return server.headers['if-none-match'] ?? ''; };
+  assert.equal(await read(), '');
+  now += 3600000; t.mock.timers.tick(3600000); assert.equal(await read(), '"v1"', 'still held: only asked whether it changed');
+  now += day - 1000; t.mock.timers.tick(day - 1000); assert.equal(await read(), '"v1"', 'the day starts again with each reading');
+  now += day; t.mock.timers.tick(day); assert.equal(await read(), '', 'a day without a reading: gone, so it is fetched whole');
 });

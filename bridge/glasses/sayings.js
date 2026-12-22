@@ -1,5 +1,5 @@
-// What can be said to the glasses: the one list behind the examples on the phone page and the
-// screen "What to say" on the computer, and the one set of groups for these two and for help on the
+// What can be said to the glasses: the one list behind the examples on the phone page and on the
+// screen Try it on the computer, and the one set of groups for these two and for help on the
 // glasses. A feature that is asked for with words of its own has a line here. test/look.test.mjs says
 // every sentence to the features, in each language, so an example that would not work is found before
 // anyone reads it.
@@ -19,7 +19,7 @@ export const GROUPS = [
   { id: 'ask', icon: 'speech', words: { en: ['Ask and work out', 'Any question, sums, times and dates.'], zh: ['提问和计算', '什么都可以问，也能算账、算日子。'], 'zh-Hant': ['提問和計算', '什麼都可以問，也能算帳、算日子。'] } },
   { id: 'time', icon: 'clock', words: { en: ['Time and lists', 'Timers, focus, the clock and lists to tick off.'], zh: ['时间和清单', '计时、专注、时钟和打勾的清单。'], 'zh-Hant': ['時間和清單', '計時、專注、時鐘和打勾的清單。'] } },
   { id: 'learn', icon: 'list', words: { en: ['Learn, step by step', 'Steps to follow, a quiz, cards and large pictures.'], zh: ['一步一步学', '跟着步骤做、测验、卡片和大图。'], 'zh-Hant': ['一步一步學', '跟著步驟做、測驗、卡片和大圖。'] } },
-  { id: 'people', icon: 'people', words: { en: ['With other people', 'Other languages, captions, talks and practice.'], zh: ['和别人在一起', '翻译、字幕、演讲和练习。'], 'zh-Hant': ['和別人在一起', '翻譯、字幕、演講和練習。'] } },
+  { id: 'people', icon: 'people', words: { en: ['With other people', 'Other languages, captions, talks and practice.'], zh: ['和别人交流', '翻译、字幕、演讲和练习。'], 'zh-Hant': ['和別人交流', '翻譯、字幕、演講和練習。'] } },
   { id: 'about', icon: 'lock', words: { en: ['Help and privacy', 'The touchpad, what is kept, and how to forget it.'], zh: ['帮助和隐私', '触控板怎么用，保存了什么，怎么忘掉。'], 'zh-Hant': ['說明和隱私', '觸控板怎麼用，保存了什麼，怎麼忘掉。'] } },
 ];
 
@@ -35,9 +35,9 @@ export const SAYINGS = [
   {
     id: 'apps', group: 'apps', by: 'apps',
     words: {
-      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses. To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that shows my day at a glance', 'Make me an app that tracks my time per project', 'Make me an app that picks who pays tonight'] },
-      zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。想改的话，打开它再说，例如“改一下：数字大一点”。', say: ['给我做一个显示今天安排的应用', '给我做一个记录项目时间的应用', '给我做一个抽签决定谁请客的应用'] },
-      'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。想改的話，打開它再說，例如「改一下：數字大一點」。', say: ['給我做一個顯示今天安排的應用', '給我做一個記錄專案時間的應用', '給我做一個抽籤決定誰請客的應用'] },
+      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses. To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that tracks my time per project', 'Make me an app that shows my day at a glance', 'Make me an app that picks who pays tonight'] },
+      zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。想改的话，打开它再说，例如“改一下：数字大一点”。', say: ['给我做一个记录项目时间的应用', '给我做一个显示今天安排的应用', '给我做一个抽签决定谁请客的应用'] },
+      'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。想改的話，打開它再說，例如「改一下：數字大一點」。', say: ['給我做一個記錄專案時間的應用', '給我做一個顯示今天安排的應用', '給我做一個抽籤決定誰請客的應用'] },
     },
   },
   {
@@ -99,9 +99,9 @@ export const SAYINGS = [
   {
     id: 'sums', group: 'ask', by: 'sure',
     words: {
-      en: { title: 'Sums, times and dates', about: 'Worked out, not guessed.', say: ['What is a 20% tip on $64?', 'What time is it in Tokyo?', 'How many days until Christmas?'] },
-      zh: { title: '算账、时间和日期', about: '是算出来的，不是猜的。', say: ['120块四个人平分每人多少钱？', '东京现在几点？', '离春节还有几天？'] },
-      'zh-Hant': { title: '算帳、時間和日期', about: '是算出來的，不是猜的。', say: ['120塊四個人平分每人多少錢？', '東京現在幾點？', '離春節還有幾天？'] },
+      en: { title: 'Sums, times and dates', about: 'Worked out, not guessed.', say: ['What time is it in Tokyo?', 'What is a 20% tip on $64?', 'How many days until Christmas?'] },
+      zh: { title: '算账、时间和日期', about: '是算出来的，不是猜的。', say: ['东京现在几点？', '120块四个人平分每人多少钱？', '离春节还有几天？'] },
+      'zh-Hant': { title: '算帳、時間和日期', about: '是算出來的，不是猜的。', say: ['東京現在幾點？', '120塊四個人平分每人多少錢？', '離春節還有幾天？'] },
     },
   },
   {
@@ -115,25 +115,25 @@ export const SAYINGS = [
   {
     id: 'picture', group: 'ask', by: 'photo', needs: 'picture',
     words: {
-      en: { title: 'Ask about a picture', about: 'On the page on your phone, press "Take or choose a picture" first. Then ask about it.', say: ['What does this sign say?', 'What am I looking at?'] },
-      zh: { title: '问一张图片', about: '先在手机页面上按“拍照或选图片”，然后提问。', say: ['这上面写了什么？'] },
-      'zh-Hant': { title: '問一張圖片', about: '先在手機頁面上按「拍照或選圖片」，然後提問。', say: ['這上面寫了什麼？'] },
+      en: { title: 'Ask about a picture', about: 'On the page on your phone, press "Picture" first. Then ask about it.', say: ['What does this sign say?', 'What am I looking at?'] },
+      zh: { title: '问一张图片', about: '先在手机页面上按“图片”，然后提问。', say: ['这上面写了什么？'] },
+      'zh-Hant': { title: '問一張圖片', about: '先在手機頁面上按「圖片」，然後提問。', say: ['這上面寫了什麼？'] },
     },
   },
   {
     id: 'timer', group: 'time', by: 'basics',
     words: {
-      en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Set a timer for ten minutes', 'Remind me at three to call home', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
-      zh: { title: '计时', about: '问别的问题时它继续走，时间到了会自己出现。', say: ['十分钟计时', '三点提醒我打电话回家', '一小时后提醒我打电话回家', '计时还剩多久'] },
-      'zh-Hant': { title: '計時', about: '問別的問題時它繼續走，時間到了會自己出現。', say: ['十分鐘計時', '三點提醒我打電話回家', '一小時後提醒我打電話回家', '計時還剩多久'] },
+      en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Remind me at three to call home', 'Set a timer for ten minutes', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
+      zh: { title: '计时', about: '问别的问题时它继续走，时间到了会自己出现。', say: ['三点提醒我打电话回家', '十分钟计时', '一小时后提醒我打电话回家', '计时还剩多久'] },
+      'zh-Hant': { title: '計時', about: '問別的問題時它繼續走，時間到了會自己出現。', say: ['三點提醒我打電話回家', '十分鐘計時', '一小時後提醒我打電話回家', '計時還剩多久'] },
     },
   },
   {
     id: 'list', group: 'time', by: 'basics',
     words: {
-      en: { title: 'Tick off a list', about: 'Name the things yourself, or let the AI write the list.', say: ['Make a packing list for a weekend at the beach', 'Shopping list with milk, eggs and bread', 'Add butter to the list'] },
-      zh: { title: '清单打勾', about: '自己说要写什么，或者让 AI 来写。', say: ['做一个海边周末的行李清单', '购物清单，牛奶、鸡蛋和面包', '把黄油加到清单里'] },
-      'zh-Hant': { title: '清單打勾', about: '自己說要寫什麼，或者讓 AI 來寫。', say: ['做一個海邊週末的行李清單', '購物清單，牛奶、雞蛋和麵包', '把奶油加到清單裡'] },
+      en: { title: 'Tick off a list', about: 'Name the things yourself, or let the AI write the list.', say: ['Shopping list with milk, eggs and bread', 'Make a packing list for a weekend at the beach', 'Add butter to the list'] },
+      zh: { title: '清单打勾', about: '自己说要写什么，或者让 AI 来写。', say: ['购物清单，牛奶、鸡蛋和面包', '做一个海边周末的行李清单', '把黄油加到清单里'] },
+      'zh-Hant': { title: '清單打勾', about: '自己說要寫什麼，或者讓 AI 來寫。', say: ['購物清單，牛奶、雞蛋和麵包', '做一個海邊週末的行李清單', '把奶油加到清單裡'] },
     },
   },
   {
@@ -212,11 +212,14 @@ export const SAYINGS = [
     id: 'help', group: 'about', by: 'touch',
     words: {
       en: { title: 'Ask about CanUEven itself', about: 'Answered at once, without the AI. "Forget everything" clears it all.', say: ['What can you do?', 'What do you know about me?', 'Which model is this?'] },
-      zh: { title: '问 CanUEven 自己', about: '马上回答，不经过 AI。说“忘掉一切”就会全部清除。', say: ['你能做什么？', '你知道我什么？', '你是什么模型？'] },
-      'zh-Hant': { title: '問 CanUEven 自己', about: '馬上回答，不經過 AI。說「忘掉一切」就會全部清除。', say: ['你能做什麼？', '你知道我什麼？', '你是什麼模型？'] },
+      zh: { title: '关于 CanUEven', about: '马上回答，不经过 AI。说“忘掉一切”就会全部清除。', say: ['你能做什么？', '你知道我什么？', '你是什么模型？'] },
+      'zh-Hant': { title: '關於 CanUEven', about: '馬上回答，不經過 AI。說「忘掉一切」就會全部清除。', say: ['你能做什麼？', '你知道我什麼？', '你是什麼模型？'] },
     },
   },
 ];
+
+/** What Try it on the computer shows first, the first sentence of each: the calendar takes the place of the sums once one is connected. */
+export const FIRST = ['calendar', 'sums', 'timer', 'open', 'steps', 'list', 'apps'];
 
 const fits = (s, health) => !/workiq/.test(s.needs ?? '') || (s.needs === 'workiq') === Boolean(health?.workIq?.on);
 const isOff = (s, health) => Boolean(health?.off?.some((x) => x === s.by || x === s.id));

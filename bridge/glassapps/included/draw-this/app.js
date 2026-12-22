@@ -101,12 +101,13 @@ const PENCIL = { group: [A(-9, -64, 9, -64, 9, 24, 0, 46, -9, 24), L(-9, 24, 9, 
 app({
   start(g) {
     this.w = WORDS[g.lang] ?? (g.lang.startsWith('zh') ? WORDS.zh : WORDS.en);
-    this.secs = g.load('secs', 60);
-    this.deck = g.load('deck', []);                                  // the pictures not seen yet, so that the next party gets new ones
+    this.secs = g.load('secs', 60); if (![45, 60, 90].includes(this.secs)) this.secs = 60;
+    this.deck = [g.load('deck', [])].flat().filter((i) => Number.isInteger(i) && PICTURES[i]);                                  // the pictures not seen yet, so that the next party gets new ones
     const kept = g.load('game');
-    this.game = kept && g.now() - kept.when < 6 * 3600e3 ? kept : null;
+    const count = (n) => Number.isInteger(n) && n >= 0, whole = kept && kept.round > 0 && kept.round <= ROUNDS && [kept.round, kept.side, kept.add ?? 0].every(count) && kept.side < 2 && Array.isArray(kept.score) && kept.score.length === 2 && kept.score.every(count);
+    this.game = whole && Math.abs(g.now() - kept.when) < 6 * 3600e3 ? kept : null;                    // a damaged one is none
     this.ticks = 9; this.face = Math.floor(Math.random() * PICTURES.length);
-    if (this.game?.add === undefined) return this.go(g, this.game ? 'ready' : 'home');
+    if (typeof this.game?.add !== 'number') return this.go(g, this.game ? 'ready' : 'home');
     this.endTurn(g, this.game.add);                                  // closed while the pictures of a turn were up
   },
   go(g, view) { this.view = view; this.since = +g.now(); this[view](g); },
@@ -117,38 +118,38 @@ app({
   home(g) {
     const { w } = this, all = PICTURES[this.face].shapes, part = all.slice(0, Math.ceil((all.length * this.ticks) / 5)), [x, y] = this.ticks < 5 ? tip(part.at(-1)) : [120, 113];
     this.draw(g, [{ group: part, at: [128, 120], scale: 0.94 }, { ...PENCIL, at: [Math.min(218, 128 + x * 0.94) + 28, 120 + y * 0.94 - 34], scale: 0.9 },
-      text(w.title, 300, 76, 46, { bold: true, room: 262 }), text(w.how, 300, 142, 24, { light: 11, room: 250, lines: 2 }),
-      { icon: 'clock', at: [312, 208], size: 26, light: 9 }, text(say(w.secs, { n: this.secs }), 334, 208, 22, { light: 9, room: 226 })],
+      text(w.title, 300, 76, 36, { bold: true, room: 262 }), text(w.how, 300, 142, 24, { light: 4, room: 250, lines: 2 }),
+      { icon: 'clock', at: [312, 208], size: 26, light: 9 }, text(say(w.secs, { n: this.secs }), 334, 208, 20, { light: 4, room: 226 })],
     this.game && !this.fresh ? 'homeOn' : 'home', `${w.title}\n${w.how}\n${say(w.secs, { n: this.secs })}`);
   },
   ready(g) {
     const { w, game } = this, s = w.side[game.side];
     this.draw(g, [{ circle: [134, 128, 104], line: 4, width: 2 }, { icon: 'pencil', at: [134, 134], size: 128, width: 5, fill: 1 }, { icon: ICON[game.side], at: [214, 46], size: 44, width: 3, fill: 1 },
-      text(say(w.draws, { s }), 268, 74, 33, { bold: true, room: 294 }), text(w.ready, 268, 124, 24, { light: 11, room: 290 }),
-      ...this.scoreAt(268, 180, game.score), text(say(w.round, { n: game.round }), 268, 228, 20, { light: 8 })],
+      text(say(w.draws, { s }), 268, 74, 36, { bold: true, room: 294 }), text(w.ready, 268, 124, 24, { light: 4, room: 290 }),
+      ...this.scoreAt(268, 180, game.score), text(say(w.round, { n: game.round }), 268, 228, 20, { light: 4 })],
     'go', `${say(w.draws, { s })}. ${say(w.round, { n: game.round })}\n${w.side[0]} ${game.score[0]}, ${w.side[1]} ${game.score[1]}`);
   },
   scoreAt(x, y, score) {
-    return [0, 1].flatMap((i) => [{ icon: ICON[i], at: [x + 17 + i * 124, y], size: 34, light: 9 }, text(score[i], x + 46 + i * 124, y, 40, { bold: true })]);
+    return [0, 1].flatMap((i) => [{ icon: ICON[i], at: [x + 17 + i * 124, y], size: 34, light: 9 }, text(score[i], x + 46 + i * 124, y, 36, { bold: true })]);
   },
   play(g) {
     const { w } = this, left = Math.ceil(this.left / 1000), p = PICTURES[this.seen.at(-1).i], name = nameOf(p, g.lang), late = left <= 10;
     this.draw(g, [{ group: p.shapes, at: [288, 116], scale: 1.08 }, ...this.corner(),
       { circle: [524, 46, 34], line: 3, width: late ? 8 : 5 }, { arc: [524, 46, 34, 0, (360 * this.left) / (this.secs * 1000)], line: 15, width: late ? 8 : 5 },
-      text(left, 524, 47, late ? 38 : 30, { bold: true, align: 'center' }), text(say(w.never, { t: name }), 288, 238, 22, { light: 9, align: 'center', room: 540 })],
+      text(left, 524, 47, late ? 38 : 30, { bold: true, align: 'center' }), text(say(w.never, { t: name }), 288, 238, 20, { light: 4, align: 'center', room: 540 })],
     'play', `${say(w.never, { t: name })}\n${say(w.left, { n: left })}`);
   },
-  corner() { return [{ icon: ICON[this.game.side], at: [36, 36], size: 34, light: 9 }, text(this.points(), 64, 37, 34, { bold: true })]; },
+  corner() { return [{ icon: ICON[this.game.side], at: [36, 36], size: 34, light: 9 }, text(this.points(), 64, 37, 36, { bold: true })]; },
   points() { return this.seen.filter((s) => s.got).length; },
   got(g) {
     const p = PICTURES[this.seen.at(-1).i], name = nameOf(p, g.lang);
     this.draw(g, [...rays(288, 116, 124, 138, 9).filter((_, i) => i < 7 || i > 9), { group: dim(p.shapes), at: [288, 116], scale: 0.9 }, { icon: 'check', at: [288, 112], size: 190, width: 14 }, ...this.corner(),
-      text(this.w.got, 288, 238, 30, { bold: true, align: 'center' })], 'next', `${this.w.got} ${name}`);
+      text(this.w.got, 288, 238, 24, { bold: true, align: 'center' })], 'next', `${this.w.got} ${name}`);
   },
   over(g) {
     const { w, game } = this, shown = this.seen.slice(-12), n = shown.length, cols = n < 5 ? n : n < 9 ? 4 : 6, rows = Math.ceil(n / cols), wide = 552 / cols, high = 186 / rows, scale = Math.min((wide - 24) / 244, (high - 14) / 186);
     const score = game.score.map((v, i) => v + (i === game.side ? this.points() : 0));
-    this.draw(g, [text(w.time, 16, 34, 32, { bold: true, room: 290 }), ...this.scoreAt(334, 34, score),
+    this.draw(g, [text(w.time, 16, 34, 36, { bold: true, room: 290 }), ...this.scoreAt(334, 34, score),
       ...shown.flatMap((s, k) => {
         const row = Math.floor(k / cols), inRow = Math.min(cols, n - row * cols), x = 288 + ((k % cols) - (inRow - 1) / 2) * wide, y = 66 + (row + 0.5) * high, p = PICTURES[s.i], mark = [x + Math.min(wide / 2 - 16, 116 * scale), y + 78 * scale];
         return [{ group: s.got ? p.shapes : dim(p.shapes), at: [x, y], scale }, { circle: [...mark, 15], fill: 0 }, { icon: s.got ? 'check' : 'cross', at: mark, size: 28, light: s.got ? 15 : 7, width: 3 }];
@@ -160,7 +161,7 @@ app({
     this.draw(g, [...rays(146, 128, 90, 100, 12), { circle: [146, 128, 78], line: 4, width: 2 },
       ...(best < 0 ? [{ icon: 'sun', at: [112, 128], size: 74, width: 4 }, { icon: 'moon', at: [184, 128], size: 70, width: 4 }] : [{ icon: ICON[best], at: [146, 128], size: 124, width: 6, fill: 1 }]),
       ...Array.from({ length: 34 }, (_, i) => ({ group: [i % 3 ? { box: [-5, -3, 10, 6], fill: 5 + (i % 9) } : { circle: [0, 0, 4], fill: 5 + (i % 8) }], at: [286 + ((i * 97) % 280), i % 2 ? 10 + ((i * 29) % 48) : 206 + ((i * 17) % 44)], turn: i * 47 })),
-      text(title, 300, 98, 43, { bold: true, room: 264 }), ...this.scoreAt(306, 160, final)], 'end', `${title} ${w.side[0]} ${a}, ${w.side[1]} ${b}`);
+      text(title, 300, 98, 36, { bold: true, room: 264 }), ...this.scoreAt(306, 160, final)], 'end', `${title} ${w.side[0]} ${a}, ${w.side[1]} ${b}`);
   },
 
   // ---- what happens

@@ -10,7 +10,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, held, fullDisk, utf16 } from './helpers.mjs';
 import { pdf } from './fixtures/papers.mjs';
 import { readFile, readApart, readPasted } from '../papers/read.mjs';
 import { readPdf } from '../papers/pdf.mjs';
@@ -435,6 +435,23 @@ test('a paper deleted while the model reads is not shown and leaves nothing behi
   fs.writeFileSync(path.join(dir, 'cccccccccccc.txt'), 'no first line'); fs.writeFileSync(path.join(dir, 'dddddddddddd.txt.new'), 'half');
   assert.deepEqual(listPapers(ctx).map((p) => p.kind).sort(), ['damaged', 'text']);
   await pc['POST papers-clear'](ctx); assert.deepEqual(fs.readdirSync(dir), []);
+});
+test('a paper that another program holds is shown as such and not as gone, and nothing is lost by it', async (t) => {
+  const ctx = context(), dir = path.join(ctx.folder, 'papers'); await add(ctx, 'Lease.txt', LEASE);
+  const file = path.join(dir, `${listPapers(ctx)[0].id}.txt`), id = path.basename(file, '.txt'), before = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, `${before} `);                                    // changed since it was last looked at
+  const free = held(t, file), [p] = listPapers(ctx); assert.deepEqual([p?.id, p?.kind], [id, 'damaged']); assert.match(p.note, /cannot be opened.*Close other programs/);
+  assert.throws(() => pc['GET papers-text'](ctx, { query: q({ id }) }), (e) => e.status === 500 && /cannot be opened/.test(e.message));
+  assert.match((await askIt(ctx, 'In my papers, how much is the rent?')).reply, /1 paper could not be read/);
+  await add(ctx, 'Job.md', JOB); free();
+  assert.equal(listPapers(ctx).length, 2); assert.equal(listPapers(ctx).find((x) => x.id === id).name, 'Lease.txt'); assert.equal(fs.readFileSync(file, 'utf8'), `${before} `);
+  fs.writeFileSync(file, utf16(before)); assert.equal(listPapers(ctx).find((x) => x.id === id).name, 'Lease.txt', 'saved by a Windows editor');
+  assert.match(pc['GET papers-text'](ctx, { query: q({ id }) }).text, /^Rental agreement/);
+  const room = fullDisk(t); await assert.rejects(add(ctx, 'More.txt', 'Another text.'), /^Error: The disk is full\./); room(); assert.equal(fs.readdirSync(dir).length, 2);
+  // the folder itself cannot be looked into
+  fs.rmSync(dir, { recursive: true }); fs.writeFileSync(dir, 'a file in its place');
+  assert.throws(() => pc['GET papers'](ctx), /papers cannot be opened/); await assert.rejects(askIt(ctx, 'In my papers, how much is the rent?'), /papers cannot be opened/); assert.match(papersFeature.held(ctx).en, /cannot be opened/);
+  assert.equal(await askIt(ctx, 'What is the capital of France?'), null, 'other questions go on');
 });
 test('"documents" may mean something else: the question goes on to the model when the papers do not speak of it', async () => {
   const ctx = context(); await add(ctx, 'Lease.txt', LEASE);

@@ -57,3 +57,19 @@ export async function stopped(child) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const gone = new Promise((r) => { child.once('exit', r); }); child.kill(); await gone;
 }
+
+/** Until restored, this file cannot be opened: what a virus scanner, a backup or an editor that holds it does on Windows. (Taking away
+ *  the right to read it does nothing there, nor for an administrator elsewhere.) times: only so often, then it is free again. */
+export function held(t, file, { times = Infinity, code = 'EACCES' } = {}) {
+  const read = fs.readFileSync, open = fs.openSync, refuse = (p) => { if (String(p) === file && times-- > 0) throw Object.assign(new Error(`${code}: held, open`), { code, syscall: 'open' }); };
+  const mocks = [t.mock.method(fs, 'readFileSync', function (p, ...rest) { refuse(p); return read.call(this, p, ...rest); }), t.mock.method(fs, 'openSync', function (p, ...rest) { refuse(p); return open.call(this, p, ...rest); })];
+  return () => mocks.forEach((m) => m.mock.restore());
+}
+/** Until restored, the disk is full: a file is begun and nothing fits in it. */
+export function fullDisk(t, code = 'ENOSPC') {
+  const write = fs.writeFileSync;
+  const m = t.mock.method(fs, 'writeFileSync', (file, data, ...rest) => { write(file, '', ...rest); throw Object.assign(new Error(`${code}: no space left on device, write`), { code, syscall: 'write' }); });
+  return () => m.mock.restore();
+}
+/** What Windows calls "Unicode": UTF-16 with its mark. */
+export const utf16 = (text) => Buffer.from(`\ufeff${text}`, 'utf16le');
