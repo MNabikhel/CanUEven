@@ -374,14 +374,14 @@ async function look(ctx, question, only) {
   return { papers, loose: loose && places.length > 0, places: places.map(({ id, at, name, page, key, text, line, mark }) => ({ id, at, name, page, key, text, ...(line ? { line, mark } : {}) })) };
 }
 
-/** For a question somebody else asked (features/captions.mjs): the places that surely answer it, at most two
- *  { name, page, key }, mostly none. No model is asked, and nothing is remembered of it: "and in the other one?" is
+/** For a question somebody else asked (features/captions.mjs): up to three places that may answer it
+ *  { name, page, key }, for a model to judge before any is shown. Nothing is remembered of it: "and in the other one?" is
  *  not about this. */
 export async function bestPlaces(ctx, question) {
   // "What the assistant may use": with the papers switched off there, nothing is looked for in them
   if (!question || !mayUse(ctx.folder)('own:papers') || !listPapers(ctx).length) return [];
   await loadSimple();
-  return overheard(await openPapers(ctx), question, { simple: simple.of }).filter((p) => stillHere(ctx, p.id)).map(({ name, page, key }) => ({ name, page, key }));
+  return overheard(await openPapers(ctx), question, { simple: simple.of, loose: true }).filter((p) => stillHere(ctx, p.id)).map(({ name, page, key }) => ({ name, page, key }));
 }
 
 /** What a sentence wants from the papers, also one that asks for it step by step; null when it is not for them. */

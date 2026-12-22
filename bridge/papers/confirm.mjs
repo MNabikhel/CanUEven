@@ -3,13 +3,20 @@
 // plain yes counts: no model, another answer, a model that thinks too long or fails, and the question stands alone.
 
 export const CONFIRM_MS = 6000;             // for all the sentences of one question together
-const RULES = 'You check a sentence before it is shown to somebody who was just asked a question. The question was heard aloud, so words of it may be wrong. '
-  + 'Reply with one word: YES or NO.\n'
-  + 'YES only if the sentence itself states the thing that is asked, about the same person, thing, place, period and case.\n'
-  + 'NO if it is about another party, item, date or case, if it only mentions the subject, if the question is unclear, or if you are not certain.';
+// the examples matter: without them a small model (tried: a 3 billion one) refuses most right sentences. They are made up.
+const RULES = 'You check whether a sentence answers a question that somebody was just asked. The question was heard aloud, so words of it may be wrong. Reply with one word: YES or NO.\n'
+  + 'YES: the sentence gives the thing asked for, even in other words.\n'
+  + 'NO: it is about another person, thing, time or case, or it does not give what is asked for, or you are not certain.\n'
+  + 'Examples:\n'
+  + 'Sentence: Visitors must leave the building by 8 pm. Question: How late can guests stay? YES\n'
+  + 'Sentence: The annual fee is 60 euros for adults. Question: What do children pay a year? NO\n'
+  + 'Sentence: Members may borrow up to six books for three weeks. Question: How long can we keep a book? YES\n'
+  + 'Sentence: Payment is due within 14 days of the invoice. Question: When will the goods be delivered? NO\n'
+  + 'Sentence: 押金两千元，退房时退还。 Question: 押金是多少钱？ YES\n'
+  + 'Sentence: 周一至周五九点开门。 Question: 周末几点开门？ NO';
 const yes = (reply) => /^[\s\p{P}\p{S}]*(?:yes|是|是的)[\s\p{P}\p{S}]*$/iu.test(String(reply));     // "不是" is no yes
 
-/** Those of places ({ name, key, ... }) that the model confirms for the question, in their order. write: ctx.write of a
+/** The first of places ({ name, key, ... }) that the model confirms for the question: [it] or []. write: ctx.write of a
  *  feature. It is only ever called for a model on this computer: the caller sees to that. */
 export async function confirmed(write, question, places, ms = CONFIRM_MS) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms), late = stop.signal, out = [];
@@ -20,7 +27,7 @@ export async function confirmed(write, question, places, ms = CONFIRM_MS) {
       // the sentence first, the question after it and no name of the paper: put otherwise, a small model says NO to everything
       const want = `Sentence: ${place.key}\nQuestion: ${question}\nDoes the sentence answer the question? Answer YES or NO.`;
       const said = Promise.resolve().then(() => write({ system: RULES, want, most: 400, asIs: true, unless: late })).catch(() => '');
-      if (yes(await Promise.race([said, over]))) out.push(place);
+      if (yes(await Promise.race([said, over]))) { out.push(place); break; }
     }
   } finally { clearTimeout(timer); }
   return out;

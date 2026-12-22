@@ -193,6 +193,7 @@ const otherCase = (asked, key) => [...asked.matchAll(/\b(?:no|without(?: an?| th
 const BEFORE = /\b(?:it|that|those|these|them)\b|[这那它]/i;
 const inARow = (all, a, b) => all.some((x, i) => x === a && all[i + 1] === b);
 /** At most two places { name, page, key, ... }, the best first and the second out of another paper; [] in doubt.
+ *  loose: instead, up to three that only may answer it, for a model to judge.
  *  told: gets the numbers of the best place, for tuning. */
 export function overheard(papers, said, how = {}) {
   const whole = String(said ?? ''), turned = how.simple && HAN.test(whole) ? how.simple(whole) : whole;
@@ -211,7 +212,8 @@ function cutOff(said, core) {
 const ELSEWHERE = /\b(?:another|other|separate|their own|that was|that's|talking about|contract|agreement|policy|subscription|membership|warehouse|branch|flat|gym|phone|printer|cleaners|rented|storage)\b|另外|另一|那边|那個|那个|说的是|合同|租约|租的|仓库|宿舍|分公司|分店|健身房|手机|打印机/i;
 // "three months" is in every paper's clauses and says nothing about which one is meant (in Chinese it comes apart: 三个, 个月)
 const AMOUNT = /^(?:[\d一二两兩三四五六七八九十百千万几幾半]+(?:个|個)?(?:月|年|天|周|次|元)?|(?:个|個)(?:月|星期|小时|小時))$/u;
-function answerTo(papers, core, { simple, bar = BAR, told, cut = '' }) {
+const NEAR = 0.3;
+function answerTo(papers, core, { simple, bar = BAR, told, cut = '', loose }) {
   const kind = kindOf(core), wants = inPaperWords(core);
   if (kind && !kind[1]) return [];
   const asked1 = simple ? simple(core) : core, asked = wordsOf(simple ? simple(wants) : wants);
@@ -234,12 +236,16 @@ function answerTo(papers, core, { simple, bar = BAR, told, cut = '' }) {
   if (twin) sized.unshift(...sized.splice(sized.indexOf(twin), 1));
   const aside = wordsOf(inPaperWords(cut)).filter((w) => !EMPTY.has(w) && !TALKING.has(w));
   const elsewhere = ELSEWHERE.test(cut), named = (p) => { if (!elsewhere) return true; const its = new Set(wordsOf(`${p.plain} ${papers.find((x) => x.id === p.id).name}`)); return aside.every((w) => its.has(w)); };
-  const side = firstOf(asked1), sure = (p) => named(p) && !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && !opposed(asked1, p.plain) && !actionMissing(asked1, p.plain) && !otherPeriod(asked1, p.plain) && !otherCase(asked1, p.plain) && !otherOne(asked1, p.plain) && !p.uncounted && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 && !(BEFORE.test(core) && p.telling.filter((w) => Math.max(w.own, w.head) >= 0.5).length < 2) || (p.telling.length === 1 && !(HAN.test(core) && !kind) && p.telling[0].df <= 2 && !BEFORE.test(core)));
+  const side = firstOf(asked1), against = (p) => !named(p) || twisted(asked1, p.plain) || rateDiffers(asked1, p.plain) || leftOut(asked1, p.plain) || opposed(asked1, p.plain) || actionMissing(asked1, p.plain) || otherPeriod(asked1, p.plain) || otherCase(asked1, p.plain) || otherOne(asked1, p.plain) || p.uncounted  || !(side < 0 || side === firstOf(p.plain));
+  const sure = (p) => !against(p) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 && !(BEFORE.test(core) && p.telling.filter((w) => Math.max(w.own, w.head) >= 0.5).length < 2) || (p.telling.length === 1 && !(HAN.test(core) && !kind) && p.telling[0].df <= 2 && !BEFORE.test(core)));
   const [best] = sized, rival = best && sized.find((p) => p !== best && p.id === best.id);
   told?.({ core, wants, kind: Boolean(kind), sized });
+  const shown = (p) => ({ ...p, key: toItsEnd(papers.find((x) => x.id === p.id), p) });
+  // for a model to judge (confirm.mjs): the nearest few that no rule speaks against. Counting words alone shows none of these.
+  if (loose) return sized.filter((p) => p.has >= NEAR && !against(p)).map(shown).filter((p, i, all) => all.findIndex((x) => x.key === p.key) === i).slice(0, 3);
   if (!best || !sure(best) || (rival && best.total - rival.total < bar.ahead)) return [];
   const other = sized.find((p) => p.id !== best.id && sure(p) && best.total - p.total < 0.25 && p.has >= best.has && p.telling.length >= best.telling.length);
-  return (other ? [best, other] : [best]).map((p) => ({ ...p, key: toItsEnd(papers.find((x) => x.id === p.id), p) }));
+  return (other ? [best, other] : [best]).map(shown);
 }
 /** The whole of what is said: find.mjs takes a very long sentence apart, and "Within 48 hours; a leak on the same day." is
  *  one thing said too. What was left out can turn it round, so it is shown; when even that is too much, "..." says so. */
