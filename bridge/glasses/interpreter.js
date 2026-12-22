@@ -9,39 +9,40 @@ import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 const MAX_MS = 29000, MAX_BYTES = 32000 * 30;     // a turn is sent by itself after this
 const FORGET_MS = 600000;                        // the last turn is forgotten after this
 const START_MS = 10000;                          // the microphone that has not answered by then is given up
+const SHORT_MS = 400;                            // no words fit into a hold shorter than this
 const WORDS = {
   en: {
     you: 'English', title: 'Interpreter', start: 'Tap, let one of you speak, tap again.', phone: 'Your words show on the phone.',
     talk: 'Tap: talk   Double tap: end', keys: 'Tap: talk   Down: more', wasMe: 'Up: I spoke', wasThem: 'Up: they spoke',
-    starting: 'Wait...', listening: 'Listening...', send: 'Tap: translate   Double tap: end', hearing: 'Reading the words...', translating: 'Translating...',
+    starting: 'Wait...', listening: 'Listening...', send: 'Tap: translate   Double tap: end', letGo: 'Let go: translate', tooShort: 'That was too short.\nHold the touchpad, speak, then let go.', hearing: 'Reading the words...', translating: 'Translating...',
     means: 'Means:', heard: 'Heard:', end: 'Double tap: end', onPhone: '(The words are on the phone.)', checkBack: 'Checking what it means...', noBack: '(Could not check the meaning.)',
     nothing: 'No words were heard.\nSpeak close by, then tap.', failed: 'The model could not translate this.\nTry shorter words, or a bigger\nmodel on the computer.',
     noMic: "The microphone didn't start.\nCheck its permission in the Even app.", typeIt: 'Voice needs the glasses.\nType on the phone instead.', stopped: 'The microphone went off.\nWhat it heard was thrown away.',
     numbers: 'Numbers: ', lost: 'CHECK: ', same: 'Same in both: ', ask: 'What you both say will be sent to\n{name} over the internet.\nAsk the other person first.', yes: 'Tap: yes, go on   Double tap: no',
     which: 'Which language?', pick: 'Swipe: move   Tap: choose', answer: 'Tap: hear an answer', more: 'Down: more',
-    buttons: { sheet: 'For the other person', talk: 'Talk', send: 'Translate', turn: 'Turn around', hide: 'Hide', back: 'Show large words', yes: 'Yes, go on', type: 'Or type here' },
+    buttons: { sheet: 'For the other person', talk: 'Talk', send: 'Translate', turn: 'Turn around', hide: 'Hide', back: 'Show large words', yes: 'Yes, go on', type: 'Or type here', say: 'Say something in {name}' },
   },
   zh: {
     you: '中文', title: '翻译', start: '点一下，其中一人说话，再点一下。', phone: '你说的话会显示在手机上。',
     talk: '点一下：说话   点两下：结束', keys: '点一下：说话   下滑：更多', wasMe: '上滑：是我说的', wasThem: '上滑：是对方说的',
-    starting: '请稍等……', listening: '正在听……', send: '点一下：翻译   点两下：结束', hearing: '正在识别……', translating: '正在翻译……',
+    starting: '请稍等……', listening: 'Listening...', send: '点一下：翻译   点两下：结束', letGo: '松开：翻译', tooShort: '时间太短了。\n按住触摸板，说话，再松开。', hearing: '正在识别……', translating: '正在翻译……',
     means: '意思是：', heard: '听到的是：', end: '点两下：结束', onPhone: '（文字在手机上。）', checkBack: '正在核对意思……', noBack: '（无法核对意思。）',
     nothing: '没有听到说话。\n请靠近一点说，再点一下。', failed: '模型没能翻译这句话。\n请说短一点，或在电脑上换大一点的模型。',
     noMic: '麦克风没有打开。\n请在 Even 应用里检查麦克风权限。', typeIt: '语音需要眼镜。\n请在手机上打字。', stopped: '麦克风已关闭。\n刚才听到的已丢弃。',
     numbers: '数字：', lost: '请核对：', same: '没有翻译：', ask: '你们说的话会通过网络发送给\n{name}。\n请先问问对方。', yes: '点一下：同意   点两下：不同意',
     which: '哪种语言？', pick: '滑动：移动   点一下：选择', answer: '点一下：听对方回答', more: '下滑：更多',
-    buttons: { sheet: '给对方看', talk: '说话', send: '翻译', turn: '转过来', hide: '隐藏', back: '显示大字', yes: '同意', type: '也可以打字' },
+    buttons: { sheet: '给对方看', talk: '说话', send: '翻译', turn: '转过来', hide: '隐藏', back: '显示大字', yes: '同意', type: '也可以打字', say: '用{name}说一句话' },
   },
   'zh-Hant': {
     you: '中文', title: '翻譯', start: '點一下，其中一人說話，再點一下。', phone: '你說的話會顯示在手機上。',
     talk: '點一下：說話   點兩下：結束', keys: '點一下：說話   下滑：更多', wasMe: '上滑：是我說的', wasThem: '上滑：是對方說的',
-    starting: '請稍等……', listening: '正在聽……', send: '點一下：翻譯   點兩下：結束', hearing: '正在辨識……', translating: '正在翻譯……',
+    starting: '請稍等……', listening: 'Listening...', send: '點一下：翻譯   點兩下：結束', letGo: '放開：翻譯', tooShort: '時間太短了。\n按住觸控板，說話，再放開。', hearing: '正在辨識……', translating: '正在翻譯……',
     means: '意思是：', heard: '聽到的是：', end: '點兩下：結束', onPhone: '（文字在手機上。）', checkBack: '正在核對意思……', noBack: '（無法核對意思。）',
     nothing: '沒有聽到說話。\n請靠近一點說，再點一下。', failed: '模型沒能翻譯這句話。\n請說短一點，或在電腦上換大一點的模型。',
     noMic: '麥克風沒有打開。\n請在 Even 應用程式裡檢查麥克風權限。', typeIt: '語音需要眼鏡。\n請在手機上打字。', stopped: '麥克風已關閉。\n剛才聽到的已丟棄。',
     numbers: '數字：', lost: '請核對：', same: '沒有翻譯：', ask: '你們說的話會透過網路傳送給\n{name}。\n請先問問對方。', yes: '點一下：同意   點兩下：不同意',
     which: '哪種語言？', pick: '滑動：移動   點一下：選擇', answer: '點一下：聽對方回答', more: '下滑：更多',
-    buttons: { sheet: '給對方看', talk: '說話', send: '翻譯', turn: '轉過來', hide: '隱藏', back: '顯示大字', yes: '同意', type: '也可以打字' },
+    buttons: { sheet: '給對方看', talk: '說話', send: '翻譯', turn: '轉過來', hide: '隱藏', back: '顯示大字', yes: '同意', type: '也可以打字', say: '用{name}說一句話' },
   },
 };
 
@@ -78,7 +79,7 @@ export function lost(said, back, mine = 'en') {
 
 export default {
   kind: 'interpreter',
-  create({ now, open, leave, isOpen, redraw, hear, deaf, post, voice = () => true, sheet = () => {} }) {
+  create({ now, open, leave, isOpen, redraw, hear, deaf, post, sure, voice = () => true, sheet = () => {} }) {
     let talk = null;                         // { lang, mine, them, online, yes, mark }: who speaks what
     let phase = 'ready';                     // 'choose' 'consent' 'ready' 'starting' 'listening' 'hearing' 'translating'
     let turn = null;                         // the last one: { side, heard, text, parts, back, check, sound, role }
@@ -86,17 +87,20 @@ export default {
     let next = 'them';                       // whose turn it probably is
     let sound = [], bytes = 0, self = 0, other = 0, since = 0, round = 0, used = 0, asking = null;
     let choice = null, waiting = null;       // the languages to choose from; what goes on after the wearer's yes
+    let held = 0, hidden = false;            // the turn that a hold began, by its number (round); a picture covers the interpreter
+    let back = null;                         // takes the last tap back, while it can still be the first half of Even's menu
     const w = () => inLanguage(WORDS, talk?.lang ?? choice?.lang);
     const mic = () => phase === 'starting' || phase === 'listening';
 
     /** What the other person sees on the phone, in their own language. */
     function onPhone() {
+      if (hidden) return;
       const { them } = talk, b = w().buttons, first = { text: them.intro + (talk.online ? ` ${them.online}` : ''), quiet: true };
       const words = mic() ? { text: phase === 'listening' ? them.listening : '...', on: phase === 'listening' }
         : phase === 'hearing' || phase === 'translating' ? { text: '...' }
           : phase === 'consent' || !turn?.text || says ? first
             : turn.side === 'me' ? { text: turn.text, sound: sounds(turn.parts), parts: turn.parts } : { text: turn.heard };
-      sheet({ language: them.code, ...words, talk: phase === 'consent' ? b.yes : phase === 'listening' ? b.send : phase !== 'ready' ? '' : voice() ? b.talk : null,
+      sheet({ language: them.code, ...words, page: [b.say.replace('{name}', them.name), b.send], talk: phase === 'consent' ? b.yes : phase === 'listening' ? b.send : phase !== 'ready' ? '' : voice() ? b.talk : null,
         labels: { ...b, type: [...new Set([them.type, b.type])].filter(Boolean).join(' / ') },
         type: phase === 'ready' ? [{ side: 'them', name: them.own }, { side: 'me', name: w().you }] : [] });
     }
@@ -108,7 +112,12 @@ export default {
     const quiet = () => { if (mic()) { phase = 'ready'; deaf(); } };
     /** Ends it. The phone's sheet goes only if it was this tool's: every tool hears of away(). */
     const forget = () => { const had = talk || choice; clear(); if (had) sheet(null); };
-    const clear = () => { round++; asking?.abort(); quiet(); drop(); talk = turn = choice = waiting = null; phase = 'ready'; page = 0; says = ''; next = 'them'; };
+    const halt = () => { round++; asking?.abort(); quiet(); drop(); back = null; says = ''; };
+    /** Takes the last tap back. Also called here, when the hold of Even's menu did not come straight after the tap. */
+    const untap = () => { const b = back; back = null; b?.(); };
+    const clear = () => { halt(); talk = turn = choice = waiting = null; phase = 'ready'; page = 0; next = 'them'; hidden = false; };
+    /** The microphone goes off in the middle of a turn, and what it heard is thrown away. */
+    const stop = (why) => { round++; quiet(); drop(); says = why; show(); };
 
     async function listen() {
       if (!voice()) { says = w().typeIt; return show(); }
@@ -140,6 +149,9 @@ export default {
       const askFirst = (name, who) => { talk.online = name; talk.yes = ''; waiting = () => take({ sound: pcm, role, typed, side: who }); turn = null; phase = 'consent'; show(); };
       turn = { sound: pcm, typed, role, side, heard: typed, text: '' }; page = 0; says = '';
       phase = pcm ? 'hearing' : 'translating'; show();
+      const wait = !back || sure();                                      // typed or swiped: no tap to wait for
+      if (wait !== true) { const ok = await wait; if (off()) return; if (!ok) return untap(); }   // the tap opened Even's menu
+      back = null;
       try {
         if (pcm) {
           const r = await post(`interpret-hear?mine=${talk.mine}&them=${talk.them.code}&turn=${next}&role=${role}${side ? `&side=${side}` : ''}${talk.yes ? `&yes=${encodeURIComponent(talk.yes)}` : ''}`, pcm, signal);
@@ -220,7 +232,7 @@ export default {
         const both = names(talk.them.name, t.you);
         if (phase === 'consent') return whole(both, t.ask.replace('{name}', talk.online).split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 2)), t.yes);
         if (phase === 'starting') return whole(both, ['', t.starting], t.end);
-        if (phase === 'listening') return whole(both, ['', t.listening], t.send);
+        if (phase === 'listening') return whole(both, ['', t.listening], held === round ? t.letGo : t.send);
         if (phase === 'hearing') return whole(both, ['', t.hearing], t.end);
         if (phase === 'translating') return whole(turn.side === 'me' ? names(t.you, talk.them.name) : both, ['', ...(turn.side === 'them' && talk.them.dark ? [] : wrap(turn.heard, LINE_WIDTH, 4)), '', t.translating], t.end);
         if (says) return whole(both, says.split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 5)), turn?.failed ? `${t.talk.split('   ')[0]}   ${turn.side === 'me' ? t.wasThem : t.wasMe}` : t.talk);
@@ -231,12 +243,24 @@ export default {
         return whole(head, all[page], turn.phrase ? `${t.answer}${all.length > 1 ? `   ${t.more}` : ''}` : page === all.length - 1 && all.length > 1 ? `${t.talk.split('   ')[0]}   ${me ? t.wasThem : t.wasMe}` : t.keys);
       },
       tap() {
-        if (phase === 'choose') { const c = choice, them = c.all[c.at]; forget(); talk = { lang: c.lang, mine: c.mine, them, online: c.online, yes: '', mark: c.mark }; if (talk.online) phase = 'consent'; show(); }
-        else if (phase === 'consent') { talk.yes = talk.online; phase = 'ready'; const then = waiting; waiting = null; if (then) then(); else show(); }
-        else if (phase === 'ready') go(listen);
-        else if (phase === 'listening') send();
+        const was = turn, then = waiting;
+        if (phase === 'choose') { const c = choice, them = c.all[c.at]; forget(); back = () => { clear(); choice = c; phase = 'choose'; show(); }; talk = { lang: c.lang, mine: c.mine, them, online: c.online, yes: '', mark: c.mark }; if (talk.online) phase = 'consent'; show(); }
+        else if (phase === 'consent') {
+          back = () => { halt(); talk.yes = ''; turn = null; waiting = then; phase = 'consent'; show(); };
+          talk.yes = talk.online; phase = 'ready'; waiting = null; if (then) then(); else show();
+        } else if (phase === 'ready') { back = null; go(listen); }
+        else if (phase === 'listening') { back = () => { halt(); turn = was; phase = 'ready'; says = w().stopped; show(); }; send(); }
         // while it is at work a tap does nothing: the screen says what it is doing
       },
+      untap,
+      listens: () => Boolean(talk) && (phase === 'ready' || phase === 'consent' && waiting === listen),
+      /** Holding is a turn too. It is never a yes, and it chooses no language. */
+      hold() { if (talk && phase === 'ready') { go(listen); if (mic()) held = round; } },
+      letGo() {
+        if (!mic() || held !== round) return;                              // not begun by this hold, or over already
+        if (phase === 'listening' && now() - since >= SHORT_MS) send(); else stop(w().tooShort);
+      },
+      talk() { if (phase === 'ready' || phase === 'listening') this.tap(); },
       up() {
         if (phase === 'choose') { choice.at = Math.max(0, choice.at - 1); return; }
         if (phase !== 'ready' || !turn || !turn.failed && (!turn.text || says || page === 0)) return;
@@ -250,6 +274,7 @@ export default {
       },
       /** A sentence typed on the phone while the interpreter is open. */
       typed(text, side = 'me') {
+        if (hidden) return null;                                          // something else is on the display: a question
         if (!talk || phase !== 'ready' || !String(text).trim()) return false;
         go(() => take({ typed: String(text).trim(), side }));
         show();
@@ -258,12 +283,19 @@ export default {
       close: forget,
       away: forget,
       /** The app went to the background (Even's own menu, a locked phone): the microphone goes off, the rest stays. */
-      rest() { if (mic()) { round++; quiet(); drop(); says = w().stopped; show(); } },
+      rest() { if (mic()) stop(w().stopped); },
+      /** A picture covers it, or it is back: the phone's sheet goes and comes with it. */
+      aside(on) {
+        if (on === hidden || !talk) return;
+        if (on && mic()) stop(w().stopped);
+        hidden = on;
+        if (on) sheet(null); else onPhone();
+      },
       tick() {
         // like the conversation with the model, the last sentence is forgotten when nobody uses it any more
         if (phase === 'ready' && turn && now() - used > FORGET_MS) { turn = null; says = ''; show(); }
         if (!mic()) return;
-        if (!isOpen()) { round++; quiet(); drop(); says = w().stopped; show(); return; }   // a timer that rang took the display
+        if (!isOpen()) { stop(w().stopped); return; }   // a timer that rang took the display
         if (phase === 'starting' && now() - since > START_MS) { round++; deaf(); phase = 'ready'; says = w().noMic; show(); }
         else if (phase === 'listening' && (now() - since > MAX_MS || bytes >= MAX_BYTES)) send();
       },

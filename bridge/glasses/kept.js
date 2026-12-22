@@ -65,21 +65,28 @@ const SLOW_MS = 10000;                     // no answer from the computer for th
 
 export default {
   kind: 'kept',
-  create({ now, open, leave, redraw, isOpen, post, ask }) {
+  create({ now, open, leave, redraw, isOpen, post, ask, sure }) {
     let it = null;                         // { mode: 'keep' | 'show' | 'forget', step: 'ask' | 'busy' | 'done' | 'not' | 'undo' | 'over' | 'failed', pages, page, ... }
     const w = () => inLanguage(WORDS, it.lang), here = () => it.pages[it.page];
     const send = (name, body) => Promise.resolve().then(() => post(name, body));
     const quietly = (name, body) => { send(name, body).catch(() => {}); };
+    let back = null;                       // takes the last tap back, while it can still be the first half of Even's menu
+    const untap = () => { const b = back; back = null; b?.(); };
+    /** Waits until the tap was surely a yes. If it was not, and nobody has taken it back yet, that is done here. */
+    const settled = (undoes) => { back = undoes; return Promise.resolve(sure()).then((ok) => { if (back === undoes) { if (ok) back = null; else { untap(); redraw(); } } return ok; }); };
     /** Shown again after the computer has answered, and read out. */
     const again = (was) => { if (it === was && isOpen()) open(); };
 
-    /** Yes: ask the computer to do it. It may be sent twice: the computer does it once. */
+    /** Yes: ask the computer to do it. It may be sent twice: the computer does it once. What is kept can be
+     *  taken out again, what is forgotten is gone: that waits until the tap was surely a yes. */
     function yes() {
-      const was = it, id = it.mode === 'keep' ? it.id : here().item.id;
+      const was = it, keep = it.mode === 'keep', id = keep ? it.id : here().item.id;
       it.step = 'busy';
       const slow = setTimeout(() => { if (it === was && it.step === 'busy') { it.step = 'failed'; it.why = w().slow; again(was); } }, SLOW_MS);
       it.redo = yes;
-      send(it.mode === 'keep' ? 'kept-yes' : 'kept-forget', { id }).then((r) => {
+      const may = settled(() => { if (it !== was) return; if (!keep) was.step = 'ask'; else if (was.step !== 'undo' && was.step !== 'not') undo(); });
+      (keep ? send('kept-yes', { id }) : may.then((ok) => ok && was.step === 'busy' && send('kept-forget', { id }))).then((r) => {
+        if (!r) return;                                                    // it was not a yes, or a double tap called it off
         if (was.step === 'undo' || was.step === 'not') return;             // taken back meanwhile
         if (r.ok) was.step = 'done'; else { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; }
       }, (e) => { if (was.step === 'busy') { was.step = 'failed'; was.why = e.message; } }).then(() => { clearTimeout(slow); if (was.step !== 'undo' && was.step !== 'not') again(was); });
@@ -132,15 +139,17 @@ export default {
         if (it.mode !== 'show') return yes();
         const was = it, question = it.ask;                                 // the same question, to the AI this time
         it.step = 'busy';
-        send('kept-ask', { text: question }).then(() => { if (it === was && isOpen()) ask(question); }, (e) => { was.step = 'over'; was.why = e.message; again(was); });
+        settled(() => { was.step = 'ask'; }).then((ok) => ok && it === was && send('kept-ask', { text: question }).then(() => { if (it === was && isOpen()) ask(question); }, (e) => { was.step = 'over'; was.why = e.message; again(was); }));
         return undefined;
       },
+      untap,
       up: () => move(-1),
       down() { if (it.mode === 'keep' && it.step === 'done') undo(); else move(1); },
       /** A double tap is a no, and the display says what became of it. */
       close() {
         if (it.mode === 'keep' && (it.step === 'busy' || (it.step === 'failed' && it.redo === yes))) { undo(); return STAY; }
         if (it.mode !== 'show' && it.step === 'ask' && it.pages.length) { if (it.mode === 'keep') quietly('kept-no', { id: it.id }); it.step = 'not'; return STAY; }
+        if (it.mode === 'forget' && it.step === 'busy' && back) { back = null; it.step = 'not'; return STAY; }   // nothing was sent yet
         it = null;
         return undefined;
       },

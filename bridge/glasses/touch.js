@@ -91,6 +91,7 @@ export default {
         if (item.lines) now.inside = !now.inside; else ask(item.say);
         return undefined;
       },
+      untap() { if (now.items?.[now.at].lines) now.inside = !now.inside; },
       up() { if (!now.inside) now.at = Math.max(0, now.at - 1); },
       down() { if (!now.inside) now.at = Math.min((now.pages ?? now.items).length - 1, now.at + 1); },
     };
@@ -134,14 +135,16 @@ export function makeFirst({ load, save = () => {}, about = () => ({}) }) {
     ready: (text) => (state && !state.asked ? [text, ...words().first].join('\n') : `${text}\nTap to talk.`),
     listening: (held) => (held ? 'Listening...\nLet go to send.' : state && !state.asked ? words().listening.join('\n') : 'Listening...\nTap to send.'),
     /** A spoken question was answered: the answer with a line under it, if there is one to show and room for it. */
-    answered(text, { heard = '', zh = false, byHold = false } = {}) {
+    answered(text, { heard = '', zh = false, byHold = false, picture = false } = {}) {
       quiet = 0;
       if (!state || !heard) return text;
       if (/Work IQ[)）]$/.test(text)) return text;          // where an answer came from stays its last line
       const w = words(zh);
       if (zh && !about().chinese) used('mandarin');
       if (!state.asked) { state.asked = true; keep(); return add(text, byHold ? w.afterHold : w.after) ?? text; }
-      const could = Object.keys(w.tips).filter((k) => w.tips[k] && (state.tips[k] ?? 0) !== USED && (state.tips[k] ?? 0) < MOST && (k !== 'mandarin' || (about().mandarin && !about().chinese)));
+      // while a picture is in use a double tap forgets it, and an answer can say what a double tap does there
+      const leaves = !picture && !/double tap|点两下|點兩下/i.test(text);
+      const could = Object.keys(w.tips).filter((k) => w.tips[k] && (state.tips[k] ?? 0) !== USED && (state.tips[k] ?? 0) < MOST && (k !== 'leave' || leaves) && (k !== 'mandarin' || (about().mandarin && !about().chinese)));
       const tip = could.find((k) => !state.tips[k]) ?? could[0];   // each one once, before any of them again
       const whole = tip && add(text, w.tip + w.tips[tip]);
       if (!whole) return text;                              // not counted: it was not seen

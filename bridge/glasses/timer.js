@@ -43,7 +43,7 @@ const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export default {
   kind: 'timer',
   create({ now, open, isOpen, leave, tell, takeOver, waiting }) {
-    let timers = [], nextId = 1, lang = 'en';
+    let timers = [], nextId = 1, lang = 'en', before = null;   // before: as they were when one was last tapped
     let view = { at: 0, one: true };       // at: the id of the timer that is meant; one: shown by itself; pick: what the list is choosing for
     const w = () => inLanguage(WORDS, lang);
     const left = (t) => (t.end - (t.pausedAt || now())) / 1000;
@@ -121,6 +121,8 @@ export default {
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,
        *  0 when there are too many. */
       start(seconds, label, language, detail) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail).id : 0; },
+      /** A timer another tool has started is not wanted after all. */
+      drop(id) { timers = timers.filter((t) => t.id !== id); },
       /** The seconds left of a timer another tool has started, or null when it is over or gone. */
       leftOf(id) { const t = timers.find((each) => each.id === id && !each.rang); return t ? shown(t) : null; },
 
@@ -155,6 +157,7 @@ export default {
         return [view.head ?? (view.pick ? fill(t[view.pick], { t: clock(view.seconds ?? 0) }) : ''), ...sorted().map((each) => `${nameOf(each)}: ${clock(shown(each))}`)].filter(Boolean).join('\n');
       },
       tap() {
+        before = { timers: timers.map((t) => ({ ...t, rang: 0 })), view: { ...view } };
         const up = ringing();
         if (up) {
           remove(up);
@@ -172,6 +175,8 @@ export default {
         toggle(it);
         return undefined;
       },
+      /** They run on as if nothing was touched; one that rang rings again at the next tick. */
+      untap() { ({ timers, view } = before); },
       /** A minute more, also on a timer that has just run out; in the list, one up. */
       up() {
         const up = ringing();

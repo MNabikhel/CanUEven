@@ -1,7 +1,7 @@
 // Words over the whole phone in letters as large as fit, to hold out to somebody. The buttons under
 // them are for whoever holds the phone. Everything is set as text, never as HTML.
 const STYLE = `
-#sheet { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: #fff; color: #000; }
+#sheet { position: fixed; inset: 0; z-index: 10; margin: 0; padding: 0; display: flex; flex-direction: column; background: #fff; color: #000; }
 #sheet-words { flex: 1; min-height: 0; margin: max(12px, env(safe-area-inset-top)) 16px 8px; overflow: auto; display: flex; flex-direction: column; }
 #sheet-words > div { margin: auto 0; }
 #sheet-text:lang(ko), #sheet-text.cut { word-break: keep-all; }
@@ -11,6 +11,7 @@ const STYLE = `
 #sheet.on #sheet-text::before { content: ""; display: inline-block; width: .5em; height: .5em; margin-inline-end: .3em; border-radius: 50%; background: #c00; }
 #sheet.around #sheet-words { transform: rotate(180deg); }
 #sheet-foot { border-top: 1px solid #bbb; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; background: #f3f3f3; }
+#sheet-note { margin: 0; font: 16px system-ui, sans-serif; }
 #sheet-foot div { display: flex; gap: 8px; }
 #sheet button { flex: 1; min-width: 0; min-height: 48px; padding: 6px 10px; font: 16px system-ui, sans-serif; color: #000; background: #fff; border: 1px solid #666; border-radius: 8px; }
 #sheet #sheet-talk { flex: 2; font-weight: 600; color: #fff; background: #0a5c2b; border-color: #0a5c2b; }
@@ -24,7 +25,8 @@ const LARGEST = 160, SMALLEST = 22;        // pixels
  *    on: a red dot, the microphone is on; talk: the words on the button that does what a tap does, '' while it does
  *    nothing, null where there is no microphone
  *    parts: the text in pieces; a line ends between two of them, not inside a word
- *    type: [{ side, name }], a button for each of the two who may have typed; or null: away with it. */
+ *    type: [{ side, name }], a button for each of the two who may have typed; or null: away with it.
+ *  sheet.note(text): something for whoever holds the phone, above the buttons until the next sheet. */
 export function makeSheet({ tap, typed, doc = document, win = window }) {
   let root = null, el = null, hidden = '', last = null, before = null;
   const make = (tag, id, props = {}) => Object.assign(doc.createElement(tag), id ? { id } : {}, props);
@@ -34,13 +36,13 @@ export function makeSheet({ tap, typed, doc = document, win = window }) {
     root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
     el = {
       words: make('div', 'sheet-words'), inner: make('div', ''), text: make('p', 'sheet-text'), sound: make('p', 'sheet-sound'), foot: make('div', 'sheet-foot'),
-      keys: make('div', ''), talk: make('button', 'sheet-talk'), turn: make('button', 'sheet-turn'), hide: make('button', 'sheet-hide'),
+      note: make('p', 'sheet-note', { hidden: true }), keys: make('div', ''), talk: make('button', 'sheet-talk'), turn: make('button', 'sheet-turn'), hide: make('button', 'sheet-hide'),
       show: make('button', 'sheet-show', { hidden: true }), typing: make('div', ''), box: make('input', 'sheet-box', { type: 'text', autocomplete: 'off', maxLength: 500 }),
     };
-    el.text.setAttribute('aria-live', 'polite');
+    el.text.setAttribute('aria-live', 'polite'); el.note.setAttribute('role', 'status');
     el.sides = [0, 1].map((n) => make('button', `sheet-side-${n}`));
     el.inner.append(el.text, el.sound); el.words.append(el.inner);
-    el.keys.append(el.talk, el.turn, el.hide); el.typing.append(el.box, ...el.sides); el.foot.append(el.typing, el.keys);
+    el.keys.append(el.talk, el.turn, el.hide); el.typing.append(el.box, ...el.sides); el.foot.append(el.note, el.typing, el.keys);
     root.append(el.words, el.foot); doc.body.append(root, el.show);
     el.talk.onclick = () => tap();
     el.turn.onclick = () => { root.classList.toggle('around'); el.turn.setAttribute('aria-pressed', String(root.classList.contains('around'))); };
@@ -75,7 +77,8 @@ export function makeSheet({ tap, typed, doc = document, win = window }) {
     root.hidden = !on; if (on) el.show.hidden = true;
     if (on) { before = doc.activeElement; el.talk.hidden ? el.hide.focus() : el.talk.focus(); } else before?.focus?.();
   }
-  return function sheet(what) {
+  function sheet(what) {
+    note('');
     if (!what) { hidden = ''; last = null; if (root) { el.show.hidden = true; el.box.value = ''; root.classList.remove('around'); el.turn.setAttribute('aria-pressed', 'false'); el.text.textContent = el.sound.textContent = ''; put(false); } return; }
     if (!root) build();
     const { language, text, sound = '', parts = null, on = false, talk = '', type = [], labels } = last = what;
@@ -89,5 +92,7 @@ export function makeSheet({ tap, typed, doc = document, win = window }) {
     el.box.placeholder = labels.type; el.box.setAttribute('aria-label', labels.type);
     el.sides.forEach((b, n) => { b.disabled = !type[n]; if (type[n]) b.textContent = type[n].name; });
     if (text !== hidden) { hidden = ''; put(true); fit(); }
-  };
+  }
+  function note(text) { if (!root || el.note.textContent === text) return; el.note.textContent = text; el.note.hidden = !text; fit(); }
+  return Object.assign(sheet, { note });
 }

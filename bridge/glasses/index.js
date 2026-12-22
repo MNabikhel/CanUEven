@@ -26,6 +26,13 @@
 //                     what must not stay in the page.
 //   typed(text, side) a sentence typed on the phone while the tool is open, or covered by one that took
 //                     over: true when it was taken, false for not now, null when it is a question after all.
+//   hold() letGo()    holding the touchpad and letting go, for a tool that listens. Without them a hold
+//                     asks a question, which closes the tool.
+//   talk()            the phone's Talk button, for the same tool: never more than starting and ending a turn
+//   listens()         would a tap switch the microphone on now?
+//   untap()           Even's own menu opens with a tap and then a hold: the tap just made was meant for the
+//                     menu, so what it did is taken back. See sure().
+//   aside(on)         another tool covers this one (true), or it is back (false). Not for a timer that rings.
 //   note()            one line for the first screen about what runs on behind it, or ''
 //                     A swipe down opens the tool while the display shows this line, if swipes() is true
 //   about()           while this tool is on the display, a question is about something: an object that
@@ -56,6 +63,8 @@
 //                     pieces of 16 kHz 16-bit mono sound and who the glasses think is speaking ('self',
 //                     'other', 'unknown'); hear answers whether it is on. Closing the
 //                     tool or away() switches it off.
+//   sure()            true when a tap was surely not the first half of Even's menu; otherwise a promise of
+//                     true or, when it was, false: the tool then takes the tap back itself if untap() was not called. What cannot be taken back (words sent, a note deleted) waits for it.
 //   keeps() forget()                     what all the tools hold; have all of them forget it
 import timer from './timer.js';
 import list from './list.js';
@@ -92,6 +101,7 @@ export { makeSheet } from './sheet.js';      // words in large letters over the 
  *  home(under): nothing is open any more: show the page's own screen, or the text a tool that
  *  took over had covered (under). current(): the text on the display now.
  *  free(): may a tool take the display by itself now? now(): the time in milliseconds.
+ *  talks(): does the page's own screen say that a tap talks? Then it does, whatever waits behind.
  *  Anything else (get, post, ask, hear, deaf) is handed to the tools as it is. */
 export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, now = Date.now, kinds = TOOLS, ...more }) {
   let open = '';                           // the kind of the tool on the display, or ''
@@ -112,9 +122,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   };
   const aloud = () => say(tools[open]?.words?.() ?? tools[open]?.picture?.()?.words ?? last);
   const openUp = (which) => {
-    if (open && open !== which) { const was = tools[open]; open = ''; deaf(); was.covered?.(which); }
+    if (open && open !== which) { const was = tools[open]; open = ''; deaf(); was.covered?.(which); if (!tools[which].holds?.()) was.aside?.(true); }
     if (open !== which) tools[which].comesUp?.();
-    open = which; last = ''; show(); aloud(); if (under === which) under = ''; return true;
+    open = which; tools[which].aside?.(false); last = ''; show(); aloud(); if (under === which) under = ''; return true;
   };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */
   const leave = (all = false) => {
@@ -126,7 +136,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   };
   const notes = (but) => Object.entries(tools).filter(([kind]) => kind !== but).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n');
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
-    ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return Boolean(which) && which !== kind; }, isOpen: () => open === kind, others: () => notes(kind).split('\n')[0],
+    sure: () => true, ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return Boolean(which) && which !== kind; }, isOpen: () => open === kind, others: () => notes(kind).split('\n')[0],
     redraw: () => { if (open === kind) show(); },
     keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
@@ -140,7 +150,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     },
   })]));
   const does = (what) => {
-    if (!open && what === 'tap' && /Tap to try again\.$/.test(current())) return false;    // what the page has just promised
+    if (!open && what === 'tap' && more.talks?.()) return false;            // the page has just said that a tap talks
     if (!open && what === 'down' && free()) {
       const left = Object.keys(tools).find((kind) => tools[kind].swipes?.() && tools[kind].note() && current().includes(tools[kind].note()));
       if (left) return openUp(left);
@@ -155,16 +165,34 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     if (open === was) { show(); if (what !== 'close') aloud(); }
     return true;
   };
+  let tapped = '';                         // the tool that the last tap acted on
+  const touch = (what) => { tapped = ''; return does(what); };
+  /** The open tool, or the one it covers while it is only a timer that rings. */
+  const meant = () => tools[tools[open]?.holds?.() && covered?.which || open];
 
   return {
     /** A tool from the computer. True when this page knows it and has shown it. */
-    take(tool) { return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
+    take(tool) { tapped = ''; return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
     get open() { return open; },
     /** One line for each tool that runs on while something else is on the display, or ''. */
     get note() { return notes(open); },
-    tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
+    /** The line that says that a swipe opens a tool which waits behind (a paused talk), or ''. */
+    get backNote() { return Object.values(tools).filter((t) => t.back).map((t) => t.note?.() ?? '').find(Boolean) ?? ''; },
+    tap() { const was = open, done = does('tap'); tapped = done ? was : ''; return done; },
+    up: () => touch('up'), down: () => touch('down'),
+    /** These are the open tool's only when it has a use for them. */
+    hold: () => Boolean(meant()?.hold) && touch('hold'), letGo: () => Boolean(meant()?.letGo) && touch('letGo'), talk: () => Boolean(meant()?.talk) && touch('talk'),
+    /** Is a timer ringing on the display? */
+    get rings() { return Boolean(tools[open]?.holds?.()); },
+    /** Would a tap switch the microphone on for a tool? */
+    get listens() { return Boolean(tools[open]?.listens?.()); },
+    /** A tap on the glasses, before anybody has a use for it: a hold after it takes back this one, not an older one. */
+    clicked() { tapped = ''; },
+    /** The last tap was the first half of Even's own menu: what it did on a tool is taken back. */
+    untap() { const t = tools[tapped]; tapped = ''; t?.untap?.(); show(); },
     /** A double tap: back to the page's own screen. */
     close() {
+      tapped = '';
       if (!open) return does('close') || (free() && Object.values(tools).some((t) => t.dismiss?.()));
       if (tools[open].close?.() !== STAY) return leave();
       if (open) { show(); aloud(); } return true;
@@ -175,9 +203,13 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get about() { return about; },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() {
-      const from = open || waits();
+      tapped = '';
+      // a timer that rings only covers what was there: the question is about that, and goes back to it
+      let from = open, below = covered;
+      while (from && tools[from].holds?.() && below?.which) { from = below.which; below = below.then; }
+      if (from && tools[from].comesBack?.()) under = from;
+      if (!from || tools[from].holds?.()) from = waits();
       about = (from && tools[from].about?.()) || null;
-      if (open && tools[open].comesBack?.()) under = open;
       if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.();
     },
     /** The app went to the background. Answers whether a tool stays open there. */

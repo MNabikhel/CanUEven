@@ -151,11 +151,21 @@ test('Try it on the computer: a closed timer shows when it is up, and one that r
   assert.equal($('try-news').hidden, true);
   $('t-tap').onclick();
   assert.doesNotMatch($('lens').textContent, /0:\d\d|Time's up/, 'nothing of the timer is left');
-  look.open({ kind: 'interpreter', do: 'start', mine: 'en', them: { code: 'es', name: 'Spanish', intro: '', note: '' }, online: '', mark: '', lang: 'en' });
-  $('t-tap').onclick();
-  assert.match($('lens').textContent, /Voice needs the glasses/, 'not a word about a permission of the microphone: there is none here');
+  // the interpreter needs a microphone and a phone to hold out: this screen says where it works
+  const talk = { kind: 'interpreter', do: 'start', mine: 'en', them: { code: 'es', name: 'Spanish', intro: '', note: '' }, online: '', mark: '', lang: 'en' };
+  assert.equal(look.open(talk), true);
+  assert.match($('lens').textContent, /works on the glasses, and on the page that opens on your phone/);
+  assert.equal($('tool-row').hidden, true, 'no buttons that lead nowhere');
+  assert.ok(look.open({ ...talk, do: 'choose', languages: [], lang: 'zh' })); assert.match($('lens').textContent, /翻译在眼镜上/);
+  assert.equal(look.open({ ...talk, do: 'phrase', asked: 'Hello', text: 'Hola', parts: [] }), false, 'one sentence: the answer in words is shown');
+  look.away(); look.open(talk); assert.equal($('lens').attrs['aria-live'], 'off', 'read out once, not twice');
   look.away();
   assert.equal($('lens').attrs['aria-live'], 'polite');
+});
+
+test('the large letters cover the whole phone: the margins of the page around them do not count', () => {
+  assert.match(read('app.html'), /\n  section \{ padding: 0 24px; margin-top: 30px; \}/);
+  assert.match(read('glasses/sheet.js'), /\n#sheet \{[^}]*inset: 0;[^}]*margin: 0; padding: 0;/);
 });
 
 test('Apps: an example does not write over a description the person was typing', () => {
