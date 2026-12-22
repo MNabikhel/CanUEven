@@ -93,6 +93,8 @@ company, and it charges you for each app (the screen shows roughly how much).
 - **The first version of this check was wrong for every drawn app with a tap** (up to c99268b): it sent back ten of ten
   correct ways to write a water counter. Five of them are now a check of their own. A repair message names the touches
   and what the glasses showed; it does not give the clock.
+- **Round 6**, eight fresh wishes with the changed instructions: 7 of 8 ran without a remark the first time, all eight
+  after `name && { ... }` with an empty name was no longer counted as a broken shape. Helper agents played the model.
 - **The model may answer "NO FAULT"** and is believed, once, if the app runs without an error.
 - **No complaint is sent twice the same way.** If the app works and only the same small fault is left, the build ends; if
   the app is broken, the model is told that its correction changed nothing and to write that part anew.

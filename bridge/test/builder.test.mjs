@@ -620,3 +620,8 @@ test('a mistake after some touches is told with the way there; the instructions 
   const code = `app({ start(g) { this.n = 0; this.draw(g); }, draw(g) { g.show({ body: 'Count ' + this.n, bottom: 'Tap: more' }); }, tap(g) { if (++this.n > 4) missing.thing(); this.draw(g); } });`;
   assert.match((await checkApp({ code, about: { kind: 'glasses', name: 'X', about: 'x', uses: [] } })).problems[0], /missing[^]*Touches before it: .*tap\. Before the last of them the glasses showed "?.*Count 4/s);
 });
+test('what "name && { ... }" leaves without a name is no shape and no fault; other words in the list are', async () => {
+  const { checkShapes } = await import('../glassapps/picture.mjs'), t = { text: 'a', at: [9, 90] };
+  const r = checkShapes(['', 0, false, null, undefined, t]); assert.deepEqual(r.odd, []); assert.equal(r.shapes.length, 1);
+  assert.equal(checkShapes(['heart', t]).odd.length, 1);
+});

@@ -19,7 +19,7 @@ export function checkShapes(raw) {
     if (deep > MOST_DEEP) throw tooMuch(`Groups can be ${MOST_DEEP} deep at most.`);
     const out = [];
     for (const s of list) {
-      if (s === null || s === false || s === undefined) continue;             // cond && { ... } leaves these
+      if (s === null || s === false || s === undefined || s === '' || s === 0) continue;             // cond && { ... } leaves these
       if (Array.isArray(s)) { out.push(...walk(s, deep + 1)); continue; }     // a list made by map() and not spread
       const kind = typeof s === 'object' ? KINDS.find((k) => s[k] !== undefined && s[k] !== null) : null;
       if (!kind) { odd.add(`A shape is not known: ${JSON.stringify(s).slice(0, 80)}. There are: ${KINDS.join(', ')}.`); continue; }
