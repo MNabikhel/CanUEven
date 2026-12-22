@@ -28,6 +28,7 @@ const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-
 const screens = ['home', 'sayings', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 let whenConnect = () => {};
+let drawShortcut = () => {};
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 function go(name, fromPage = false) {
   if (!screens.includes(name)) name = 'home';
@@ -178,6 +179,7 @@ function drawStatus() {
   $('dot-home').setAttribute('aria-label', inScreen(h?.ok ? 'ready' : 'not ready'));
 
   drawSetup({ health, pc, setup, nowhere, openFor: Date.now() - openedAt });
+  drawShortcut(Boolean(h?.ok));
   drawHomeApps(Boolean(h?.ok || (h && pc?.wishesTo)));      // a company's model can build while none answers questions
 
   // private or not: always in view
@@ -1190,6 +1192,9 @@ await import('./panel/connect.js').then(({ mountConnect }) => {
     openApp: tryThis, build(wish) { go('apps', true); if ($('app-want').value.trim()) note('app-note', t('Your own description is still here, so the example was not filled in.')); else $('app-want').value = wish; $('app-want').focus(); },
     pictures: async (ids) => (ownApps ? ownApps.pictures(ids) : []) });
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
+await import('./panel/shortcut.js').then(({ mountShortcut }) => {
+  drawShortcut = mountShortcut({ boxes: [$('shortcut-home'), $('shortcut-settings')], get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } });
+}).catch(() => {});
 lens('The answer appears here.');
 go(location.hash.slice(1) || 'home');
 await Promise.all([refreshPc(), refreshHealth()]);

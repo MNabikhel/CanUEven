@@ -124,6 +124,26 @@ Object.assign(FORMS, {
   "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。',
 });
 
+// Home: a shortcut to CanUEven (panel/shortcut.js)
+Object.assign(ZH, {
+  'Start it more easily next time': '下次更方便地启动', 'No, thanks': '不用了', 'Remove it': '移除', 'Point it to this folder': '改为指向这个文件夹',
+  'Put CanUEven on this desktop': '把 CanUEven 放到桌面上', 'Put CanUEven in Applications': '把 CanUEven 放进“应用程序”', 'Put CanUEven in the app menu': '把 CanUEven 放进应用菜单',
+  'This saves one small file outside the CanUEven folder: the shortcut CanUEven on your desktop. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：桌面上的快捷方式 CanUEven。你随时可以在这里移除它。',
+  'This saves one small file outside the CanUEven folder: CanUEven in Applications in your home folder. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：个人文件夹里“应用程序”中的 CanUEven。你随时可以在这里移除它。',
+  'This saves one small file outside the CanUEven folder: canueven.desktop in the folder of your app menu. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：应用菜单文件夹里的 canueven.desktop。你随时可以在这里移除它。',
+  'Done. Next time, double-click CanUEven on the desktop.': '好了。下次请双击桌面上的 CanUEven。',
+  'Done. Next time, open CanUEven from Applications in your home folder, or search for it with Spotlight.': '好了。下次请从个人文件夹里的“应用程序”打开 CanUEven，或者用“聚焦”搜索它。',
+  'Done. Next time, look for CanUEven in the app menu.': '好了。下次请在应用菜单里找 CanUEven。',
+  'The CanUEven shortcut points to another folder. Point it to this one?': 'CanUEven 的快捷方式指向另一个文件夹。要改为指向这个文件夹吗？',
+  'This computer did not allow the shortcut. Nothing was changed. Start CanUEven from its folder, as before.': '这台电脑不允许创建快捷方式。什么都没有改变。请像以前一样从 CanUEven 的文件夹启动。',
+  'There is already something called CanUEven there. Nothing was changed.': '那里已经有一个叫 CanUEven 的东西。什么都没有改变。',
+  'Removed. The CanUEven folder is as it was.': '已移除。CanUEven 文件夹和原来一样。', 'You can still do this in Settings.': '以后还可以在 Settings 里这样做。',
+  'This computer did not allow that, so the shortcut is still there. You can delete CanUEven from the desktop yourself.': '这台电脑不允许这样做，所以快捷方式还在。你可以自己从桌面上删除 CanUEven。',
+  'This computer did not allow that, so the shortcut is still there. You can move CanUEven from Applications in your home folder to the Trash yourself.': '这台电脑不允许这样做，所以快捷方式还在。你可以自己把个人文件夹里“应用程序”中的 CanUEven 移到废纸篓。',
+  'This computer did not allow that, so the shortcut is still there. You can delete the file canueven.desktop from the folder of your app menu yourself.': '这台电脑不允许这样做，所以快捷方式还在。你可以自己从应用菜单文件夹里删除 canueven.desktop 文件。',
+  'This copy of CanUEven cannot make a shortcut.': '这份 CanUEven 不能创建快捷方式。',
+});
+
 /** Starts it: the two buttons in the menu, and the words. $: an element by its id. t: the words for what the page's
  *  script puts together itself. */
 export function makeScreens({ $, win = globalThis }) {

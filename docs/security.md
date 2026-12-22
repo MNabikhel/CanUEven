@@ -381,6 +381,15 @@ service only for building. That takes your own key and a tick. Your questions do
   two places, the npm registry and huggingface.co; a program file that is gone is not, because a security tool may have removed it. Two more downloads happen only when their owner asks for
   them in the app: the program that draws a window of its own (Electron, from GitHub),
   and a first chat model, which LM Studio fetches from its own catalogue.
+- **What is written outside the project folder.** Everything CanUEven saves is inside the project folder,
+  except the shortcut if you ask for one: `CanUEven.lnk` on the desktop (Windows),
+  `CanUEven.app` in `Applications` in your home folder (Mac), or
+  `~/.local/share/applications/canueven.desktop` (Linux; under `XDG_DATA_HOME` if that is set). It is made only when its button is
+  pressed on this computer's own screen, holds only the place of the start file, and is
+  removed by the button **Remove it** in Settings. A file of that name that CanUEven did not make is never
+  replaced or removed. On Windows, Windows PowerShell writes it, without any switch that loosens the
+  computer's rules; where a computer does not allow it, CanUEven says so and tries no other way.
+  It does not start CanUEven when you sign in.
 - **Updates.** CanUEven looks for a new version only when its owner presses the button
   in Settings, never by itself. It then asks GitHub (`raw.githubusercontent.com` and
   `codeload.github.com`) for this project's public files and sends nothing else. A

@@ -110,7 +110,8 @@ Step 3, open **Settings**, choose the service and paste the key. See
 On [this project's GitHub page](https://github.com/MNabikhel/CanUEven) choose the green
 **Code** button, then **Download ZIP**, and unzip it where you want to keep it, for
 example in Downloads. The download is about 4 MB: it holds the app only, no model.
-Everything CanUEven downloads or saves later stays inside that folder.
+Everything CanUEven downloads or saves later stays inside that folder, except the shortcut if you
+ask for one.
 
 ### Step 3. Start CanUEven
 
@@ -294,6 +295,14 @@ Then ask the glasses **"What can you do?"**, or go on with [Use it on the glasse
 Double-click the start file and scan the code. LM Studio does not have to be opened
 first: CanUEven starts its server and loads the model. Leave the start window open
 while the glasses are in use; closing it stops the answers.
+
+**Without looking for the folder.** Once the computer is ready, Home offers a button that puts
+CanUEven on the desktop (Windows), in Applications in your home folder (Mac) or in the app menu
+(Linux). It is made only when you press it, and the button **Remove it** in **Settings** takes it away.
+If you move the CanUEven folder, start CanUEven from the folder once: Home then asks whether the
+shortcut should point to the new place. On Windows you can also make one by hand: right-click
+`windows-start.bat`, choose **Send to**, then **Desktop (create shortcut)** (on Windows 11 under **Show more options**).
+If a company computer does not allow the shortcut, start CanUEven from its folder as before.
 
 The computer must not go to sleep while you use the glasses: a sleeping computer does not
 answer. On Windows, look in **Settings**, **System**, **Power** (on a laptop **Power & battery**)
@@ -743,9 +752,18 @@ sequenceDiagram
 
 ## Where everything is kept
 
-Everything CanUEven downloads or saves stays inside the project folder. To remove CanUEven
-completely, disconnect your services on the screen **Connectors** first (that tells them to end the
-sign-in, where they allow it), then delete that folder.
+Everything CanUEven downloads or saves stays inside the project folder, except the shortcut if you
+ask for one. To remove CanUEven completely, disconnect your services on the screen **Connectors** first
+(that tells them to end the sign-in, where they allow it), press **Remove it** in **Settings** if you made
+a shortcut, then delete that folder.
+
+**The shortcut**, only if you pressed its button. If the folder is gone already, delete it by hand:
+
+| Computer | What it is |
+| --- | --- |
+| Windows | `CanUEven.lnk` on your desktop (Windows shows it as **CanUEven**) |
+| Mac | `CanUEven.app` in `Applications` in your home folder, not the one all users share |
+| Linux | `~/.local/share/applications/canueven.desktop` (or `applications/canueven.desktop` in the folder that `XDG_DATA_HOME` names) |
 
 **Your own things.** Updates never touch them, and they are never part of the project on GitHub.
 Don't share them.
@@ -771,7 +789,7 @@ them, so keep no passwords or card numbers there.
 | --- | --- |
 | `bridge/node_modules/` | The app's parts, and the program that draws the window if you switched that on |
 | `bridge/models/` | The speech model. With **Hears better** also `sensevoice-small/`; untick it in Settings before you delete that folder |
-| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
+| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). What you answered about the shortcut, and where it is (`shortcut.json`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
 | `bridge/window-not-available.txt` | Only where the window of its own was switched on and the computer did not allow it: the reason, and what stops another try at every start |
 
 **On the phone**, the page keeps a small note of which first steps and tips it has shown. It holds
@@ -946,6 +964,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `mac-start.command`, `windows-start.bat` | The start files |
 | `bridge/app/` | `launch.mjs` opens the app in the browser or, when the window is switched on, finds or fetches Electron; `window.mjs` holds those rules; `main.cjs` is the window, `splash.html` its starting screen, and `preload.cjs` passes that starting screen its lines (and nothing to the bridge's own screens); `parts.mjs` looks for damaged parts at a start and fetches them again; `again.mjs` asks a CanUEven that is running already to show itself |
 | `bridge/start.mjs` | Starts LM Studio's server and the bridge |
+| `bridge/app/shortcut.mjs` | The shortcut on the desktop, in Applications or in the app menu: making it, finding it again, removing it |
 | `bridge/app/print.mjs` | What the start window says, and the small helper that prints it, so that a window that stands still does not hold up the answers |
 | `bridge/server.mjs` | The bridge |
 | `bridge/panel.html`, `bridge/panel.js` | The app's screens |
@@ -966,7 +985,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/update.mjs` | Updates from inside the app: the check, the download and its comparison with GitHub, and putting a version in place at the next start |
 | `CHANGELOG.md` | What changed in each version |
 | `docs/` | The guides: `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `tested.md`, `licences.md`, and the pictures |
-| `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs` |
+| `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs`. `real-shortcut.mjs` does the same for the shortcut |
 | `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on Windows and a Mac: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
