@@ -139,7 +139,7 @@ export default {
   held(ctx) {
     const n = allTalks(ctx, true).length, on = stillSent();
     const en = [n && `${n} ${n === 1 ? 'talk' : 'talks'} on disk, to delete under My things`, on && 'a text sent to the glasses, in memory for ten minutes at most'].filter(Boolean).join('; ');
-    const zh = [n && `磁盘上有 ${n} 份演讲，在 My things 里删除`, on && '内存里有一段发给眼镜的文字，最多留十分钟'].filter(Boolean).join('；');
+    const zh = [n && `磁盘上有 ${n} 份演讲，在“我的内容”里删除`, on && '内存里有一段发给眼镜的文字，最多留十分钟'].filter(Boolean).join('；');
     return en ? { en: `From the computer: ${en}.`, zh: `来自电脑：${zh}。`, ...(n ? { few: { en: `${n} ${n === 1 ? 'talk' : 'talks'}`, zh: `${n} 份演讲`, at: 'My things' } } : {}) } : null;
   },
   async match(text, ctx) {
@@ -157,7 +157,7 @@ export default {
     const { zh } = ctx, say = (en, cn) => (zh ? cn : en);
     if (asked.do === 'goOn') return { reply: say('(Opens on the glasses.)', '（在眼镜上打开）'), tool: { kind: 'stage', do: 'goOn' } };
     const { talks } = asked;
-    if (!talks.length) return { reply: say('There are no talks yet. In CanUEven on the computer, open My things, then Talks, and write your points or paste a script.', '还没有演讲。请在电脑上的 CanUEven 里打开“My things”，在“Talks”里写下要点或贴上讲稿。') };
+    if (!talks.length) return { reply: say('There are no talks yet. In CanUEven on the computer, open My things, then Talks, and write your points or paste a script.', '还没有演讲。请在电脑上的 CanUEven 里打开“我的内容”，在“演讲”里写下要点或贴上讲稿。') };
     if (talks.length === 1 && asked.do === 'open' && !asked.missed) {
       const talk = await forGlasses(ctx, talks[0]);
       return { reply: `${talk.title}\n${talk.text}`, tool: { kind: 'stage', do: 'open', rehearse: asked.rehearse, talk } };
