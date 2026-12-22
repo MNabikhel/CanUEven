@@ -46,21 +46,22 @@ function enough(file, most, pairs) {
 
 test('words can be read on every colour they stand on, light and dark (4.5 to 1)', () => {
   enough('panel.html', 4.5, {
-    ink: 'paper surface calm calm-over go-tint care-tint', soft: 'paper surface', stop: 'paper surface', go: 'paper surface', 'on-press': 'press press-over',
-    'care-ink': 'care-tint', 'work-ink': 'work-tint', lens: 'black',
+    ink: 'paper fill fill-over', soft: 'paper fill', stop: 'paper fill', 'on-next': 'next next-over', lens: 'black',
   });
   enough('app.html', 4.5, { ink: 'page surface calm', soft: 'page surface', good: 'page', bad: 'page', 'on-press': 'press', 'on-care': 'care', lens: 'black', 'lens-soft': 'black' });
   enough('app/splash.html', 4.5, { ink: 'paper calm', soft: 'paper', stop: 'paper', 'on-press': 'press' });
 });
 
-test('field borders, the focus ring, the marks and the menu dot can be seen (3 to 1)', () => {
-  enough('panel.html', 3, { edge: 'paper surface', ring: 'paper surface go-tint care-tint calm', go: 'paper surface go-tint', stop: 'paper surface', 'on-mark': 'go stop', 'care-line': 'care-tint' });
+test('field borders, the focus ring, and the marks can be seen (3 to 1)', () => {
+  enough('panel.html', 3, { edge: 'paper', ink: 'paper fill', paper: 'ink stop' });          // ink: the focus ring, the ring of a wait and a tick; paper: the sign in them
+  // the screens that are not rebuilt yet use their old names, each of them one of these colours
+  for (const [, name, is] of read('panel.html').match(/\.screen\[data-old\] \{([^}]*)\}/)[1].matchAll(/--([\w-]+): var\(--([\w-]+)\)/g)) assert.ok(['font', ...Object.keys(colours('panel.html')[0])].includes(is), `${name}: ${is}`);
   enough('app.html', 3, { edge: 'page surface', ring: 'page surface' });
   enough('app/splash.html', 3, { ring: 'paper', go: 'line' });
-  // "not ready" is an empty ring, not only another colour
-  assert.match(read('panel.html'), /\.rail \.dot\.bad \{ background: none;/);
+  // what is chosen in the menu has a line at the edge, not only another colour
+  assert.match(read('panel.html'), /\.menu::before \{[^}]*background: var\(--ink\)/);
   // the camera of a phone needs the code on white, also on a dark screen
-  assert.match(read('panel.html'), /#qr \{[^}]*background: #fff/);
+  assert.match(read('panel.html'), /\.code \{ background: #fff;/); assert.match(read('panel.html'), /#qr \{[^}]*background: #fff/);
 });
 
 test('the pages bring no colours of their own outside the two lists, so nothing is left light on a dark screen', () => {
