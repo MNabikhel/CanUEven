@@ -316,6 +316,7 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
   fs.mkdirSync(path.join(bridge, 'app'), { recursive: true });
   for (const file of ['app/launch.mjs', 'app/window.mjs', 'app/parts.mjs', 'app/again.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));
   fs.writeFileSync(path.join(bridge, 'package.json'), '{ "name": "canueven", "version": "0.5.0", "type": "module" }\n');
+  fs.copyFileSync(path.join(bridgeDir, 'app', 'fetch-parts.mjs'), path.join(bridge, 'app', 'fetch-parts.mjs'));
   // what the fetching parts ask of Node.js: any version, unless a check says otherwise
   fs.writeFileSync(path.join(bridge, 'package-lock.json'), JSON.stringify({ packages: {
     'node_modules/electron': { engines: { node: `>= ${needsNode}` } }, 'node_modules/@electron/get': { engines: { node: `>=${needsNode}` } } } }));
@@ -328,10 +329,10 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
     fs.writeFileSync(path.join(electron, 'dist', 'electron'), `#!/bin/sh\necho started >> "${root}/program-starts.txt"\nexit ${program === 'fails' ? 1 : 0}\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(electron, 'path.txt'), 'electron');
   }
-  // npm: notes how it was called, and brings the parts of the window (or fails to)
+  // npm: notes how it was called, and brings all the parts, the window's too (or fails to)
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "$@" >> "${root}/npm-calls.txt"\n${npm === 'works'
-    ? `mkdir -p node_modules/electron && cp "${fixture}" node_modules/electron/install.js` : 'echo "npm error code E403" >&2; exit 1'}\n`, { mode: 0o755 });
+    ? `mkdir -p node_modules/electron && cp "${fixture}" node_modules/electron/install.js && echo '{}' > node_modules/electron/package.json && cp -R "${bridgeDir}/node_modules/qrcode-generator" node_modules/ && echo '{ "packages": {} }' > node_modules/.package-lock.json` : 'echo "npm error code E403" >&2; exit 1'}\n`, { mode: 0o755 });
   const start = (how = 'refused') => {
     const r = spawnSync(process.execPath, [path.join(bridge, 'app', 'launch.mjs')], {
       encoding: 'utf8', timeout: 60000,

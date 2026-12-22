@@ -64,7 +64,7 @@ if (cmd === 'url') {
   console.log(`\n${t.url}`);
 } else if (cmd === 'sim') {
   try { await fetch(`http://127.0.0.1:${port}/k/${token()}/`, { signal: AbortSignal.timeout(5000) }); } catch {
-    console.error('The bridge is not running on this computer. Start the app first (windows-start.bat or\nmac-start.command, or "npm start"), and then open the simulator again.');
+    console.error('The bridge is not running on this computer. Start the app first (windows-start.bat, mac-start.command or\nlinux-start.sh, or "npm start"), and then open the simulator again.');
     process.exit(1);
   }
   console.log('Opening the simulator. It shows the phone page on the left and the glasses display on the right.');

@@ -17,7 +17,7 @@ G2** glasses an AI that runs on **your own computer**, in LM Studio.
 - **It all runs on your computer.** Nothing goes to an AI service on the internet unless you switch
   that on yourself.
 
-You need a Mac or Windows PC that can run LM Studio, G2 glasses, and a phone with the Even app.
+You need a Mac, a Windows PC or a Linux PC that can run LM Studio, G2 glasses, and a phone with the Even app.
 
 > **Nobody has tried it on real glasses yet.** It was tested with Even's own simulator on Linux: see
 > [What was tested, and what was not](#what-was-tested-and-what-was-not). The Even app on the
@@ -66,20 +66,128 @@ are for the person who owns the glasses.
 
 **You need**
 
-- A Mac or a Windows PC that can run LM Studio.
-- For spoken questions: a Mac with Apple silicon, or a Windows PC. On a Mac with an
-  Intel chip typed questions work, but spoken ones need a speech-to-text program of
+- A Mac with Apple silicon (M1 or newer) and macOS 14 or newer, a Windows PC, or a Linux PC,
+  that can run LM Studio. LM Studio does not run on a Mac with an Intel chip. The speech part
+  is made for macOS 14 or newer too; older versions were not tried.
+- On a Mac with an Intel chip, CanUEven works only with ChatGPT or Claude and a key of your
+  own, and only for typed questions. Spoken ones need a speech-to-text program of
   your own on the same computer (`STT_URL` or `STT_CMD` in `bridge/.env.example`).
 - About 1.5 GB of free disk space for CanUEven, plus room for a model in LM Studio.
-  "Hears better" in Settings needs about 250 MB more.
+  "Hears better" in Settings needs about 250 MB more. Some updates need about 1 GB free
+  while they are being installed.
 - An internet connection for the first start. After that it works without one.
 - For steps 4 to 6: G2 glasses, and a phone with the Even app.
-- On a company computer: read [On a company computer](#on-a-company-computer) before Step 3.
+- On a company computer: read [On a company computer](#on-a-company-computer) before Step 2.
 
-### Step 1. Install LM Studio (once)
+### Step 1. Download CanUEven (once)
 
-Install LM Studio from [lmstudio.ai](https://lmstudio.ai) and open it once. Already
-have it? Then this step is done. Nothing has to be set up inside LM Studio: CanUEven
+**[Download CanUEven (ZIP, 4 MB)](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)**, then
+unpack it where you want to keep it, for example in Documents:
+
+- **Windows:** right-click the ZIP and choose **Extract All**. Starting the file from inside the
+  ZIP does not work.
+- **Mac:** double-click the ZIP, if the browser has not unpacked it already.
+- **Linux:** right-click the ZIP and choose **Extract**.
+
+The download holds the app only, no model. Everything CanUEven downloads or saves later stays
+inside that folder, except the shortcut if you ask for one. Keep the start file in it too: for the
+desktop, Home has a button that makes a shortcut.
+
+### Step 2. Start CanUEven
+
+Double-click the start file in the project folder:
+
+| Computer | File |
+| --- | --- |
+| Mac | `mac-start.command` |
+| Windows | `windows-start.bat` |
+| Linux | `linux-start.sh` (see **First start on Linux** below) |
+
+A small start window lists what it checks, then CanUEven opens in your web browser.
+Leave the start window open while you use CanUEven: closing it stops the app. It also gives
+the address to copy, should the browser not open.
+
+**Each start checks what is already on the computer and downloads only what is missing.**
+The first start takes a few minutes; later starts take a few seconds and download nothing.
+If the window is closed or the internet goes before it is done, start the file again: it
+fetches what is still missing, and nothing half-done is used.
+
+| What it needs | How it checks | If it is missing |
+| --- | --- | --- |
+| Node.js, which runs the app | Looks for Node.js 20.17 or newer on the computer, then for a private copy in the project folder | Fetches a private copy into the project folder (35 to 50 MB) and checks it against Node.js's official checksum. Nothing is installed on the computer. |
+| The app's parts | Looks for them in `bridge/node_modules` | Downloads them once |
+| The speech model | Looks in `bridge/models` | Downloads it once (about 77 MB) |
+| LM Studio's server | Asks it | Starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
+| A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
+
+![Home: what is running, the first steps, and the code the phone scans](docs/app-home.png)
+
+While nothing can answer yet, Home says **Choose where the answers come from** and offers two ways:
+LM Studio ([Step 3](#step-3-get-lm-studio-once)), or ChatGPT or Claude with a key of your own.
+
+When the Home screen says **Ready for the glasses**, the computer side is done. You can
+try it straight away: open **Try it**, type a question, press **Ask**. At the first
+start Home may say **Getting the speech model** for a few minutes; typed questions
+already work, and the start window says when the speech model is ready.
+
+<details>
+<summary><b>First start on a Mac</b></summary>
+
+- macOS may refuse to open `mac-start.command` because it was downloaded. Press
+  **Done** (or **OK**), then open **System Settings**, **Privacy & Security**, scroll
+  down and choose **Open Anyway** next to `mac-start.command`. macOS asks once more: confirm it,
+  and type your Mac password if it asks. If CanUEven does not start then, double-click the file
+  again. The button is there for about an hour after the refused try; if it is gone,
+  double-click the file first. On macOS 14 and earlier you can instead right-click the file and choose
+  **Open**. On a work computer **Open Anyway** may be missing or switched off; then ask
+  whoever looks after the computer, and do not try another way round it.
+- If macOS asks whether **Terminal** may access files in your **Downloads** folder,
+  choose **Allow**: the start file runs from that folder. If you chose **Don't Allow**,
+  open **System Settings**, **Privacy & Security**, **Files and Folders**, and under
+  **Terminal** switch on **Downloads Folder**. Or move the CanUEven folder somewhere
+  else, such as your home folder, and start it from there.
+- If double-clicking opens the file in a text editor, open Terminal, type `bash ` (with
+  the space), drag the file into the Terminal window, and press Return.
+- If macOS asks whether **node** (or, with the window of its own, perhaps **Electron**)
+  may accept incoming connections, allow it. That is the program that runs CanUEven; the
+  phone can't reach the computer without this.
+
+</details>
+
+<details>
+<summary><b>First start on Windows</b></summary>
+
+- Windows may show "Windows protected your PC" for `windows-start.bat`. Choose
+  **More info**, then **Run anyway**.
+- If Windows says **Smart App Control** blocked the file, there is no **Run anyway**. Windows 11
+  does this on some PCs with every downloaded start file of this kind, and allows no exception
+  for one program. On your own PC it is your choice whether to switch it off, in **Windows
+  Security**, **App & browser control**, **Smart App Control settings**; that lowers the
+  protection for everything you download. On a work computer, ask whoever looks after it.
+- Windows Firewall asks whether **Node.js** may accept connections (with the window of
+  its own, it may name **Electron** instead). Allow it for **Private** networks, and make
+  sure your Wi-Fi is set to Private in Windows network settings. That is the program
+  that runs CanUEven; the phone can't reach the PC without this. The screens on the PC
+  itself work either way.
+
+</details>
+
+<details>
+<summary><b>First start on Linux</b></summary>
+
+- Right-click `linux-start.sh` and choose **Run as a Program** (the words differ from one Linux
+  to another). Many open the file in a text editor when it is double-clicked.
+- Or open a terminal, type `bash ` (with the space), drag `linux-start.sh` into the terminal
+  window, and press Return.
+- If a firewall such as ufw is on, it has to let port 8787 through; the phone can't reach the
+  computer without this.
+
+</details>
+
+### Step 3. Get LM Studio (once)
+
+Home leads you through this step. Install LM Studio from [lmstudio.ai](https://lmstudio.ai) and
+open it once. Already have it? Then this step is done. Nothing has to be set up inside LM Studio: CanUEven
 looks after it.
 
 | In LM Studio | Who does it |
@@ -101,86 +209,9 @@ CanUEven talks to LM Studio on the same computer, so nothing else needs to reach
 To send the glasses pictures and ask about them, pick a model that can see (marked Vision in
 LM Studio). The Gemma 4 models CanUEven offers can.
 
-Using an OpenAI or Anthropic key instead of a local model? Skip this step. After
-Step 3, open **Settings**, choose the service and paste the key. See
+Using an OpenAI or Anthropic key instead of a local model? Skip this step: open
+**Settings**, choose the service and paste the key. See
 [Use ChatGPT or Claude instead](#use-chatgpt-or-claude-instead-cloud) for what that sends over the internet.
-
-### Step 2. Download CanUEven (once)
-
-On [this project's GitHub page](https://github.com/MNabikhel/CanUEven) choose the green
-**Code** button, then **Download ZIP**, and unzip it where you want to keep it, for
-example in Downloads. The download is about 4 MB: it holds the app only, no model.
-Everything CanUEven downloads or saves later stays inside that folder, except the shortcut if you
-ask for one.
-
-### Step 3. Start CanUEven
-
-Double-click the start file in the project folder:
-
-| Computer | File |
-| --- | --- |
-| Mac | `mac-start.command` |
-| Windows | `windows-start.bat` |
-
-A small start window lists what it checks, then CanUEven opens in your web browser.
-Leave the start window open while you use CanUEven: closing it stops the app. It also gives
-the address to copy, should the browser not open.
-
-**Each start checks what is already on the computer and downloads only what is missing.**
-The first start takes a few minutes; later starts take a few seconds and download nothing.
-
-| What it needs | How it checks | If it is missing |
-| --- | --- | --- |
-| Node.js, which runs the app | Looks for Node.js 20.17 or newer on the computer, then for a private copy in the project folder | Fetches a private copy into the project folder (35 to 50 MB) and checks it against Node.js's official checksum. Nothing is installed on the computer. |
-| The app's parts | Looks for them in `bridge/node_modules` | Downloads them once |
-| The speech model | Looks in `bridge/models` | Downloads it once (about 77 MB) |
-| LM Studio's server | Asks it | Starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
-| A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
-
-![Home: what is running, the first steps, and the code the phone scans](docs/app-home.png)
-
-No LM Studio yet? Then Home says **Choose where the answers come from** and offers two ways: LM Studio, or
-ChatGPT or Claude with a key of your own.
-
-When the Home screen says **Ready for the glasses**, the computer side is done. You can
-try it straight away: open **Try it**, type a question, press **Ask**. At the first
-start Home may say **Getting the speech model** for a few minutes; typed questions
-already work, and the start window says when the speech model is ready.
-
-<details>
-<summary><b>First start on a Mac</b></summary>
-
-- macOS may refuse to open `mac-start.command` because it was downloaded. Press
-  **Done** (or **OK**), then open **System Settings**, **Privacy & Security**, scroll
-  down and choose **Open Anyway** next to `mac-start.command`, then double-click the
-  file again. On macOS 14 and earlier you can instead right-click the file and choose
-  **Open**. On a work computer **Open Anyway** may be missing or switched off; then ask
-  whoever looks after the computer, and do not try another way round it.
-- If macOS asks whether **Terminal** may access files in your **Downloads** folder,
-  choose **Allow**: the start file runs from that folder. If you chose **Don't Allow**,
-  open **System Settings**, **Privacy & Security**, **Files and Folders**, and under
-  **Terminal** switch on **Downloads Folder**. Or move the CanUEven folder somewhere
-  else, such as your home folder, and start it from there.
-- If double-clicking opens the file in a text editor, open Terminal, type `bash ` (with
-  the space), drag the file into the Terminal window, and press Return.
-- If macOS asks whether **node** (or, with the window of its own, perhaps **Electron**)
-  may accept incoming connections, allow it. That is the program that runs CanUEven; the
-  phone can't reach the computer without this.
-
-</details>
-
-<details>
-<summary><b>First start on Windows</b></summary>
-
-- Windows may show "Windows protected your PC" for `windows-start.bat`. Choose
-  **More info**, then **Run anyway**.
-- Windows Firewall asks whether **Node.js** may accept connections (with the window of
-  its own, it may name **Electron** instead). Allow it for **Private** networks, and make
-  sure your Wi-Fi is set to Private in Windows network settings. That is the program
-  that runs CanUEven; the phone can't reach the PC without this. The screens on the PC
-  itself work either way.
-
-</details>
 
 ### On a company computer
 
@@ -248,7 +279,7 @@ where the problem is.
 | 4. The phone | Put the phone on the same Wi-Fi. Scan the code on **Home** with the phone's **camera**, open the link, and type a question on the page. | The phone can reach the computer through the Wi-Fi and the firewall. **Home** shows the phone as connected. The card at the top of the page says how to go on to the glasses. |
 
 If check 4 fails and the first three pass, the cause is the network, not the app: see
-the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi).
+the first-start notes in [Step 2](#step-2-start-canueven) and [Same Wi-Fi](#same-wi-fi).
 When all four pass, what is left for the glasses is steps 4 to 6.
 
 ### Step 4. Prepare the phone (once)
@@ -609,7 +640,7 @@ How an update is handled:
   download away.
 - **On a company network** GitHub may be blocked. Settings then says so, and nothing is
   changed. CanUEven does not look for a way around that. Use a network that allows it,
-  or download the ZIP as in [Step 2](#step-2-download-canueven-once).
+  or download the ZIP as in [Step 1](#step-1-download-canueven-once).
 
 ### New after an update from 0.5.0 or earlier
 
@@ -628,7 +659,7 @@ How an update is handled:
 Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, once.
 
 1. Close CanUEven.
-2. Download the ZIP again, as in [Step 2](#step-2-download-canueven-once), and unzip it
+2. Download the ZIP again, as in [Step 1](#step-1-download-canueven-once), and unzip it
    next to the old folder.
 3. To keep what you had, copy these from the old `bridge` folder into the new `bridge`
    folder. Skip this to start fresh: the new copy works without them.
@@ -699,7 +730,7 @@ LM Studio.
 flowchart LR
   G["G2 glasses<br/>microphone, display, touchpad"]
   P["Even app on the phone<br/>shows the CanUEven page"]
-  subgraph PC["Your computer (Mac or Windows)"]
+  subgraph PC["Your computer (Mac, Windows or Linux)"]
     B["Bridge<br/>checks the key, carries questions"]
     W["CanUEven screens<br/>Home, Apps, Connectors, Settings ..."]
     A["Your apps<br/>each in a locked box"]
@@ -832,14 +863,20 @@ Outside the folder, and not under CanUEven's control:
 | The start window says `Another program on this computer is using the address CanUEven needs` | CanUEven keeps to a number that was chosen before (the line `PORT` in `bridge/.env`), or that your own address (`REMOTE_URL`) leads to. The other program can be a CanUEven that you started from another folder. Close it and start CanUEven again. Or change the line to another number, such as `PORT=8790`, start again, and scan the new code on Home with the phone. |
 | The start window says `This computer does not let CanUEven use its address` | No program holds the number, but the computer keeps it for itself, as Windows can. Do what the line says: it names the file and the line to change. Start CanUEven again, and scan the new code on Home with the phone. On a company computer, tell IT the new number. |
 | The start window says the file with the key `was damaged` or `is gone` | Damaged: CanUEven made a new key; scan the new code on Home with the phone. Gone, while CanUEven is running: close it (its start window too) and start it again for a new key. |
-| The start window says the download did not finish | Check the internet connection and double-click the start file again. It carries on with what is missing. |
+| The start window says `This file was started without the rest of CanUEven` | The ZIP was not unpacked, or the start file was moved or copied. Do [Step 1](#step-1-download-canueven-once) again, and start the file inside the unpacked folder. On Windows, a folder on a network drive has to be copied to the PC. |
+| The start window says the download did not finish or was cut off, or that it could not find the internet | Check the internet connection and that about 1.5 GB of disk space is free, then start the file again. Nothing half-done is used. |
+| The start window says that nodejs.org or registry.npmjs.org could not be reached, that the download was refused, or that a security check stands in between | On a company computer, ask IT whether the site it names is allowed. On your own network, try again later. |
+| The start window says `The disk is full`, or that CanUEven may not save in this folder | Free about 1 GB, or move the CanUEven folder to Documents, and start it there. If it happened during an update, CanUEven goes on as it was: free about 1 GB, then download the new version again in Settings. |
+| The start window says `Another program is holding a file` | Often a virus scanner that looks at the new files, or a CanUEven that still runs. Close CanUEven, wait a minute, then start again. |
+| The start window says `another start is fetching them` | Nothing to do: the start file was opened twice, and this window waits for the other one. |
+| Windows says `Smart App Control` blocked the start file | There is no **Run anyway** for it: see **First start on Windows** in [Step 2](#step-2-start-canueven). |
 | A security prompt or a block that names **Electron** | That is the program for the window of its own. From 0.5.0 it is fetched and started only when the box in **Settings**, **A window of its own** is ticked. Untick it, save and start again. |
 | The window of its own is switched on, but the app opens in the web browser | The program could not be fetched or started on this computer. Settings says why under **A window of its own**; tick the box and save to try once more. The browser shows the same screens. |
 | Settings, Updates: `GitHub is not answering this network right now` | The network does not let GitHub through, or too many people on it asked at once. Nothing was changed. Try later or on another network. |
 | Settings, Updates: `... is not the file GitHub holds`, or another reason ending in `so it was not used` | The download did not match GitHub's own copy, so nothing was installed. Press **Check for a new version** and download again. If it keeps happening on a company network, the network is changing the download: use another one. |
 | The start window says `Update: the downloaded version was not installed` | Everything was put back and CanUEven started as it was. **Settings > Updates** says why; download it again there. |
 | The simulator's display says `Closed with a double tap` | A double click is the double tap that closes an app on the glasses. Press **Click** once to open it again. |
-| The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi). Home names the port CanUEven listens on, under the code: on a company computer, that is the number IT needs. |
+| The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 2](#step-2-start-canueven) and [Same Wi-Fi](#same-wi-fi). Home names the port CanUEven listens on, under the code: on a company computer, that is the number IT needs. |
 | The computer has several network addresses | The likeliest one comes first. If the phone can't connect, pick another one under the code on Home. |
 | No **Scan QR** button in the Even app | Do [Step 4](#step-4-prepare-the-phone-once). |
 | Glasses or phone: `This code is old. Scan the one on CanUEven's Home screen.` | Scan the code on Home again. |
@@ -910,7 +947,7 @@ In short. The details, with dates and figures, are in [docs/tested.md](docs/test
 | --- | --- |
 | The rules above, and every tool | About 1,500 automated checks, with stand-ins for everything outside CanUEven. GitHub runs them on Linux, Windows and a Mac for every proposed change. |
 | Questions and most tools on the glasses | Even's simulator on Linux, with computer voices and recordings of people |
-| The start files and an update | For real, by a program, on GitHub's Windows machine and Mac. Nobody has double-clicked them there. |
+| The start files and an update | For real, by a program, on GitHub's Windows machine and Mac, and on Linux. Nobody has double-clicked them. Linux on an ARM chip was not tried. |
 | LM Studio | Its real server on Linux with small models, for version 0.5.0. Newer tools were tried with small models in another program, or with stand-ins. |
 | The screens on the computer, the page on the phone | Chromium on Linux, wide and narrow |
 | The 19 included apps | Their own checks, random touches, and painted pictures. The first seven were also used by voice in the simulator, and Spin It and My Week opened there. |
@@ -951,7 +988,7 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 
 | Command | What it does |
 | --- | --- |
-| `npm ci` | Downloads exactly the parts in `package-lock.json`, with those for the checks and for the window. The start files use `npm install --omit=dev`, which leaves those out. To add or change a part, use `npm install <part>`. |
+| `npm ci` | Downloads exactly the parts in `package-lock.json`, with those for the checks and for the window. The start files use `npm install --omit=dev` (in `app/fetch-parts.mjs`), which leaves those out. To add or change a part, use `npm install <part>`. |
 | `npm start` | What the start files run: the app in the web browser, or in its own window if that is switched on |
 | `npm run browser` | The same screens in the web browser, with the bridge in the terminal |
 | `npm run bridge` | Only the bridge |
@@ -964,8 +1001,8 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 
 | File | What it is |
 | --- | --- |
-| `mac-start.command`, `windows-start.bat` | The start files |
-| `bridge/app/` | `launch.mjs` opens the app in the browser or, when the window is switched on, finds or fetches Electron; `window.mjs` holds those rules; `main.cjs` is the window, `splash.html` its starting screen, and `preload.cjs` passes that starting screen its lines (and nothing to the bridge's own screens); `parts.mjs` looks for damaged parts at a start and fetches them again; `again.mjs` asks a CanUEven that is running already to show itself |
+| `mac-start.command`, `windows-start.bat`, `linux-start.sh` | The start files. The one for Linux runs the one for the Mac |
+| `bridge/app/` | `launch.mjs` opens the app in the browser or, when the window is switched on, finds or fetches Electron; `window.mjs` holds those rules; `main.cjs` is the window, `splash.html` its starting screen, and `preload.cjs` passes that starting screen its lines (and nothing to the bridge's own screens); `fetch-parts.mjs` fetches the app's parts for the start files and for an update, and says what went wrong; `parts.mjs` looks for damaged parts at a start and fetches them again; `again.mjs` asks a CanUEven that is running already to show itself |
 | `bridge/start.mjs` | Starts LM Studio's server and the bridge |
 | `bridge/app/shortcut.mjs` | The shortcut on the desktop, in Applications or in the app menu: making it, finding it again, removing it |
 | `bridge/app/print.mjs` | What the start window says, and the small helper that prints it, so that a window that stands still does not hold up the answers |
@@ -989,7 +1026,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `CHANGELOG.md` | What changed in each version |
 | `docs/` | The guides: `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `tested.md`, `licences.md`, and the pictures |
 | `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs`. `real-shortcut.mjs` does the same for the shortcut |
-| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on Windows and a Mac: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
+| `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on each of them: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
 `bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default

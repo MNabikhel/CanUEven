@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { npmInstall, replaceFile } from '../update.mjs';
+import { letGo } from './fetch-parts.mjs';
 
 const GAP = ' '.repeat(15);
 const ROOM = 1e9;                                                         // both sets of parts are here for a moment
@@ -101,21 +102,6 @@ function writeList(file, modules, again) {
 }
 
 const remove = (dir) => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
-/** The new parts are in place: the old ones go. The window's program (about 100 MB) is no part
- *  that npm brings, so it moves over when it belongs to the same version. */
-function letGo(before, modules) {
-  const [old, now] = [before, modules].map((dir) => path.join(dir, 'electron'));
-  const version = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version; } catch { return ''; } };
-  try {
-    if (version(now) && version(now) === version(old) && fs.existsSync(path.join(old, 'path.txt')) && !fs.existsSync(path.join(now, 'path.txt'))) {
-      remove(path.join(now, 'dist'));
-      replaceFile(path.join(old, 'dist'), path.join(now, 'dist'));
-      replaceFile(path.join(old, 'path.txt'), path.join(now, 'path.txt'));
-    }
-  } catch { /* the window is fetched again when it is wanted */ }
-  try { remove(before); } catch { /* a file is still in use: the next start removes it */ }
-}
-
 const inFolder = /^parts-(\d+)$/;                                         // .local/parts-<process>: parts that are being fetched
 /** Clear what a repair left behind whose window was closed. One that is still at work is left alone. */
 function clearLeftOver(local) {
@@ -145,7 +131,7 @@ async function fetchAgain({ base, modules, before, install, running }) {
     for (let tries = 0; ; tries++) {                                      // a virus scanner may still be reading the new files
       try { replaceFile(fresh, modules); break; } catch (e) { if (tries >= 9) { replaceFile(before, modules); throw e; } }
     }
-    letGo(before, modules);
+    await letGo(before, modules);
     return 'repaired';
   } catch { return 'failed'; } finally {
     for (const dir of [place, ...(hadCache ? [] : [cache])]) try { remove(dir); } catch { /* it only takes up room */ }
@@ -163,7 +149,7 @@ export async function lookAfterParts({ base, install = npmInstall, running = () 
   const modules = path.join(base, 'node_modules'), before = path.join(base, '.local', 'parts-before'), listFile = path.join(base, '.local', 'parts.json');
   if (fs.existsSync(before)) {                                            // the window was closed at the very end of a repair
     if (await running()) return 'running';
-    if (complete(modules)) letGo(before, modules);
+    if (complete(modules)) await letGo(before, modules);
     else { remove(modules); replaceFile(before, modules); }
   }
   if (!complete(modules)) return 'none';                                  // the start file fetches them
