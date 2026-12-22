@@ -187,7 +187,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     announce(line.text);
     if (move && line.tool) { opening = true; try { tool(line.tool); } finally { opening = false; } screenWas = where(); }
   }
-  const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t('failed') }), { move: false });
+  const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t(error?.status ? 'failed' : 'lost') }), { move: false });
 
   // ---- what a person does ----
   function catchKey() {

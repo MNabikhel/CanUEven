@@ -42,6 +42,7 @@ function answer(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
       for (const words of say.words ?? []) res.write(`${JSON.stringify({ t: 'words', text: words })}\n`);
       if (say.waits) return undefined;                                  // until the page breaks off
+      if (say.drops) return setTimeout(() => res.destroy(), 20);       // CanUEven is closed in the middle
       if (say.error) return res.end(`${JSON.stringify({ t: 'error', error: say.error })}\n`);
       const line = { said: body.text, ...say.line };
       c.lines.push(line);
@@ -264,4 +265,11 @@ test('the company a sentence names is marked as a choice until the person has pi
 
 test('only text is put on the page, and nothing is loaded from anywhere or kept in the browser', () => {
   for (const file of FILES) assert.doesNotMatch(fs.readFileSync(at(`panel/${file}`), 'utf8'), /innerHTML|insertAdjacentHTML|outerHTML|document\.write|localStorage|sessionStorage|https?:\/\/|@import|url\(/, file);
+});
+
+test('the connection lost in the middle: nobody is told that nothing was changed, since that is not known', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says.go = { words: ['Working'], drops: true };
+  await s.say('go');
+  await until(() => s.big() === 'CanUEven did not answer, so it is not known whether that was done. Look, before you try it again.', 'the true sentence');
 });

@@ -13,6 +13,7 @@ export const WORDS = {
     can: 'What can my glasses do?', mandarin: 'Only listen for Mandarin', pushups: 'Make me a push-up counter',
     keySaid: 'A key was pasted', key: 'That was a key. It was not sent or saved. Choose who it is from, then paste it there.',
     failed: 'That did not work. Nothing was changed.',
+    lost: 'CanUEven did not answer, so it is not known whether that was done. Look, before you try it again.',
     doIt: 'Do this', done: 'Done.',
   },
   zh: {
@@ -26,6 +27,7 @@ export const WORDS = {
     can: '我的眼镜能做什么？', mandarin: '只听普通话', pushups: '帮我做一个俯卧撑计数器',
     keySaid: '粘贴了一个密钥', key: '这是一个密钥，没有发送，也没有保存。请先选好是哪家的，再粘贴到那里。',
     failed: '没有成功，什么都没有改。',
+    lost: 'CanUEven 没有回应，所以不知道刚才是否做成了。请先看一看，再决定要不要重做。',
     doIt: '执行', done: '完成了。',
   },
 };
