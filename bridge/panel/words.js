@@ -191,7 +191,7 @@ export const ZH = {
 
 /** Whole sentences that the computer sends with something already in them. */
 export const FORMS = {
-  'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether {c} is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许访问 {c}。',
+  'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许使用这项服务。',
   '{c} could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.': '{c} 不能证明自己的身份，所以什么都没有发送。在酒店 Wi-Fi 上，请在浏览器里随便打开一个网站并登录。在公司网络上，请问 IT。',
   "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',

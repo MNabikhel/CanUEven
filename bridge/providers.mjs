@@ -158,7 +158,7 @@ const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers
 const didLoad = new Set();
 // A hotel or company network that has not let the person in answers in the service's place: with its own page, by
 // sending the request on to it, or with a certificate of its own. Said as that, not as the service's fault.
-const NETWORK_PAGE = (name) => `This network sent a web page of its own in place of ${name}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether ${name} is allowed.`;
+const NETWORK_PAGE = (name) => `This network sent a web page of its own in place of ${name}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.`;
 const NOT_PROVEN = (name) => `${name} could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.`;
 const badCertificate = (e) => { for (let x = e; x; x = x.cause) if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(x.code ?? '')) return true; return false; };
 
