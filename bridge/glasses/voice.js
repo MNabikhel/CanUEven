@@ -1,17 +1,19 @@
 // What CanUEven itself draws around a question: the first screen, "Listening" and "Thinking", as one
-// family. Shapes for paint.js and the places on the display. The words version of each stays in
+// family, with the numbers of lens.js. Shapes for paint.js and the places on the display. The words version of each stays in
 // app.html and card.js: it is shown where the glasses take no pictures, and on the phone.
 //
-// Listening and Thinking are one page: a sign and one large word in a single picture, ordinary text
+// Listening and Thinking are one page: a sign and one large word in a small picture, ordinary text
 // under it (the words heard so far, an app's question, the question asked) and the line with the
 // touches. The texts are there as fast as ever, and only the one picture follows. Until the glasses have
 // taken it, "Listening..." stands in the line with the touches (hear): the microphone is never on without a word.
 import { WORDS, linesOf } from './card.js';
 import { keys } from './menu.js';
-import { widthOf } from './text.js';
+import { L, T, quiet, ring, sign, SIGN, MARK } from './lens.js';
+import { linesOfBold } from './pick.js';
 
-export const VOICE = [{ x: 0, y: 4, w: 288, h: 112, id: 21, name: 'sign' }];
-export const VOICE_TEXT = { yPosition: 122, height: 128 };
+/** The sign with its word, and what of a long word does not fit beside it: that second one stays empty, and is not sent, for the others. */
+export const VOICE = [{ x: 16, y: 44, w: 288, h: 90, id: 21, name: 'sign' }, { x: 304, y: 44, w: 256, h: 90, id: 22, name: 'word' }];
+export const VOICE_TEXT = { yPosition: 138, height: 112 };
 export const VOICE_LINES = 4;              // lines of text under the sign
 
 /** The last lines of a text that still grows, or the first ones of a text that is read from its start. */
@@ -21,15 +23,14 @@ export function fewLines(text, { end = false } = {}) {
   return end ? `...${lines.slice(1 - VOICE_LINES).join('').trimStart()}` : `${lines.slice(0, VOICE_LINES).join('').trimEnd().replace(/[\s.,;:]+$/, '')}...`;
 }
 
-const RING = [64, 60, 46], MIC = [64, 60];
-/** A microphone in a ring: the sign that it is on. */
-export function listenShapes(word) {
-  return [{ circle: RING, line: 5, width: 3 }, { icon: 'mic', at: MIC, size: 60, width: 4 }, { text: word, at: [128, 60], size: 34, bold: true, room: 154 }];
-}
+const Z = L.size, ROOM = L.right - L.sign;
+const word = (text) => T(text, L.sign, L.row, Z.title, { room: ROOM });
+/** A microphone in a bright ring: the sign that it is on. */
+export const listenShapes = (text) => [...sign('mic'), word(text)];
 /** A ring that goes round slowly. beat: how many steps it has made. */
-export function thinkShapes(word, beat = 0) {
-  const from = (beat * 60) % 360;
-  return [{ circle: [64, 60, 40], line: 3, width: 8 }, { arc: [64, 60, 40, from, from + 80], line: 13, width: 8 }, { text: word, at: [128, 60], size: 34, bold: true, light: 13, room: 154 }];
+export function thinkShapes(text, beat = 0) {
+  const from = (beat * 60) % 360, { x, y, r } = SIGN;
+  return [...ring(0, SIGN), { arc: [x, y, r, from, from + 80], line: L.on, width: L.share }, word(text)];
 }
 export const voiceWords = (lang) => (WORDS[lang] ?? WORDS.en).voice;
 /** The screen while the microphone is on: the same in every tool. main: what the other person or CanUEven said.
@@ -44,23 +45,21 @@ export const startScreen = (lang, main, ...by) => ({ shapes: [], main: fewLines(
 /** And while something is worked out. word: 'thinking' or 'translating'. */
 export const thinkScreen = (lang, main, beat, word, ...by) => ({ shapes: thinkShapes(voiceWords(lang)[word], beat), main: fewLines(main), bottom: keys(lang, ...by) });
 
-// The first screen and the short messages are one picture over the whole display. Its sign stands exactly where
-// the one of "Listening" does (VOICE), so that a tap lights it up.
-const down = ([x, y, ...rest]) => [x, y + VOICE[0].y, ...rest];
-const quiet = (icon, light = 6) => [{ circle: down(RING), line: 3, width: 3 }, { icon, at: down(MIC), size: 60, width: 4, light }];
-/** The first screen: the time, what runs on behind it, and one thing to say. notes: [{ text, opens }], two at
- *  most. The first one is the one a swipe down opens: bright, with an arrow. */
-export function homeShapes({ time, status, notes = [], idea = '' }) {
-  // a long first line is smaller: its end says when, or how many
-  const two = notes.length > 1, high = widthOf(notes[0]?.text ?? '') > 33 ? 22 : 26, y = two ? 82 : notes.length ? 94 : 112;
+// The first screen and the short messages are one picture over the whole display. Their sign stands exactly where
+// the one of "Listening" does, so that a tap lights it up.
+const status = (text) => quiet(text, L.left, L.top, Z.small, { room: 420 });
+/** The first screen: the time, always at one place and of one size, what runs on behind it, and one thing to say. notes:
+ *  [{ text, opens }], two at most. The first one is the one a swipe down opens: bright, with an arrow. */
+export function homeShapes({ time, status: where, notes = [], idea = '' }) {
+  const room = L.right - L.mark;
   return [
-    { text: status, at: [16, 22], size: 20, light: 6, room: 420 },
-    { text: time, at: [14, y], size: two ? 76 : notes.length ? 88 : 104, bold: true, room: 548 },
+    status(where), T(time, L.left - L.ink.hero, 96, Z.hero, { room: 548 }),
     ...notes.flatMap(({ text, opens }, i) => {
-      const at = two ? 170 + i * 40 : 186, first = i === 0 && opens;
-      return [first ? { icon: 'down', at: [24, at], size: 24, width: 3 } : { circle: [24, at, 4], fill: 6 }, { text, at: [46, at], size: first ? high : 22, light: first ? 15 : 7, room: 514 }];
+      // a long line is smaller: its end says when, or how many
+      const y = 184 + i * 36, first = i === 0 && opens, size = linesOfBold(text, Z.text, room) > 1 ? Z.small : Z.text;
+      return [...(first ? [{ icon: 'down', at: [MARK, y], size: L.icon.mark, width: L.line, light: L.on }] : []), (first ? T : quiet)(text, L.mark, y, size, { room })];
     }),
-    ...(idea ? [{ text: idea, at: [16, 226], size: 22, light: 8, room: 544 }] : []),
+    ...(idea ? [quiet(idea, L.left, 220, Z.text, { room: L.wide })] : []),
   ];
 }
 
@@ -80,22 +79,23 @@ export function homePicture({ lang, kind = 0, time, notes = [], nth = 0, answer 
   return { words, bottom: homeKeys(lang, { notes, answer }), shapes: homeShapes({ time, status: w.status[kind], notes, idea: notes.length ? '' : w.ideas[nth % w.ideas.length] }) };
 }
 /** The very first screen, for someone who has not asked anything yet: what to do, and what to ask. Where the
- *  words go stands above it when that is not only this computer. */
+ *  words go stands above it when that is not only this computer. lit: here the touches are what there is to do. */
 export function firstPicture({ lang, kind = 0, words }) {
   const w = HOME[lang] ?? HOME.en;
-  return { words, bottom: keys(lang, 'talk', 'leave'), shapes: [
-    ...(kind ? [{ text: w.status[kind], at: [128, 15], size: 20, light: 6, room: 432 }] : []),
-    ...quiet('mic', 7), { text: w.tap, at: [128, kind ? 68 : 64], size: 46, bold: true, room: 440 }, { text: w.like, at: [128, 136], size: 28, light: 13, room: 440 },
-  ] };
+  return { words, lit: true, bottom: keys(lang, 'talk', 'leave'), shapes: [...(kind ? [status(w.status[kind])] : []), ...sign('mic'), word(w.tap), quiet(w.like, L.sign, 152, Z.text, { room: ROOM })] };
 }
 /** Two people, two languages, before the first word: names dim, what to do large, one or two sentences small under it. */
-export const pairPicture = ({ lang, names, large, lines, words }) => ({ words, bottom: keys(lang, 'talk', 'end'), shapes: [
-  { text: names, at: [16, 22], size: 20, light: 6, room: 544 }, { text: large, at: [16, 92], size: 38, bold: true, room: 544, lines: 2 },
-  { text: lines[0], at: [16, 162], size: 22, light: 8, room: 544 }, ...(lines[1] ? [{ text: lines[1], at: [16, 214], size: 20, light: 8, room: 544, lines: 3 }] : []),
-] });
+export const pairPicture = ({ lang, names, large, lines, words }) => {
+  const two = Math.min(2, linesOfBold(large, Z.title, L.wide)), y = 74 + two * 22;
+  return { words, bottom: keys(lang, 'talk', 'end'), shapes: [
+    quiet(names, L.left, L.top, Z.small, { room: L.wide }), T(large, L.left, y, Z.title, { room: L.wide, lines: 2 }),
+    quiet(lines[0], L.left, y + two * 22 + 20, Z.text, { room: L.wide }), ...(lines[1] ? [quiet(lines[1], L.left, 212, Z.small, { room: L.wide, lines: 3 })] : []),
+  ] };
+};
 /** Nothing was heard, or there is nothing yet: one large line beside a microphone that is off. which: 'nothing', 'short' or
  *  'noAnswer' (card.js); hint: small text under it. */
 export function shortPicture({ lang, which, hint = '', words }) {
-  return { words, home: true, bottom: keys(lang, which === 'noAnswer' ? 'talk' : 'again', 'close'), shapes: [...quiet('micOff'), { text: voiceWords(lang)[which], at: [128, 64], size: 36, bold: true, room: 440, lines: 2 },
-    ...(hint ? [{ text: hint, at: [16, 164], size: 22, light: 8, room: 544, lines: 2 }] : [])] };
+  const text = voiceWords(lang)[which], two = Math.min(2, linesOfBold(text, Z.title, ROOM));
+  return { words, home: true, bottom: keys(lang, which === 'noAnswer' ? 'talk' : 'again', 'close'), shapes: [...sign('micOff', false), T(text, L.sign, L.row + (two - 1) * 22, Z.title, { room: ROOM, lines: 2 }),
+    ...(hint ? [quiet(hint, L.sign, two > 1 ? 188 : 166, Z.text, { room: ROOM, lines: 3 })] : [])] };
 }

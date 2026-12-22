@@ -2,7 +2,7 @@
 // Everything is worked out here from the time and the place: no internet, no model.
 const WORDS = {
   en: {
-    title: 'Look Up', where: ['Which planets are out tonight?', '', 'Say the big city nearest to you.', 'It is kept for next time.'], keysWhere: 'Tap: talk', hint: 'A big city near you, like: Madrid', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again', unknown: 'I don\'t know a city in "{t}". Try a bigger one nearby.',
+    title: 'Look Up', where: ['Which planets are out tonight?', '', 'Say the big city nearest to you.', 'It is kept for next time.'], keysWhere: 'Tap: talk', hint: 'A big city near you, like: Madrid', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again', unknown: 'I don\'t know a city in "{t}". Try a bigger one nearby.', guess: 'Did you mean {p}?', keysGuess: 'Tap: yes   Swipe: no',
     winds: ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], low: 'just above the ground', overhead: 'almost straight up', fist1: 'one fist up', fists: '{n} fists up', look: 'Look {d}, {h}',
     fist: 'Measure with a fist at arm\'s length.', notUp: '{n} is not up. It rises {t}.', sets: 'Sets {t}', allNight: 'Up until morning', near: 'Close to {o} right now', keys: 'Tap: another place   Swipe: next', keysLast: 'Tap: another place   Swipe: back',
     day: 'The sun is still up. It sets {t}.', dusk: 'Not dark enough yet.', tonight: 'Swipe: the sky {t} tonight', at: '{t}', none: 'No planet is up. Swipe for the bright stars.', here: 'Up now: {l}', then: 'Up then: {l}', light: 'It does not get dark here tonight.', rise: 'The sun rises {t}.', bright: 'Too light for planets and stars.',
@@ -11,7 +11,7 @@ const WORDS = {
     tell: { mercury: 'A small steady light in the glow of the sun.', venus: 'The brightest light after the Moon. Pure white.', mars: 'Orange-red, and it does not twinkle.', jupiter: 'Very bright, creamy white, does not twinkle.', saturn: 'Quiet, yellowish, does not twinkle.' },
   },
   zh: {
-    title: '抬头看', where: ['今晚能看到哪些行星？', '', '请说离你最近的大城市。', '下次会记得。'], keysWhere: '轻点：说话', hint: '你附近的大城市，比如：广州', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次', unknown: '“{t}”里没有我认识的城市。请说附近更大的城市。',
+    title: '抬头看', where: ['今晚能看到哪些行星？', '', '请说离你最近的大城市。', '下次会记得。'], keysWhere: '轻点：说话', hint: '你附近的大城市，比如：广州', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次', unknown: '“{t}”里没有我认识的城市。请说附近更大的城市。', guess: '是{p}吗？', keysGuess: '轻点：是   滑动：不是',
     winds: ['北方', '东北方', '东方', '东南方', '南方', '西南方', '西方', '西北方'], low: '刚刚高过地面', overhead: '几乎在头顶', fist1: '高1拳', fists: '高{n}拳', look: '看{d}，{h}',
     fist: '伸直手臂，一个拳头就是一拳高。', notUp: '{n}还没升起，{t} 升起。', sets: '{t} 落下', allNight: '整夜可见', near: '现在就在{o}旁边', keys: '轻点：换地方   滑动：下一个', keysLast: '轻点：换地方   滑动：返回',
     day: '太阳还没下山，{t} 日落。', dusk: '天还不够黑。', tonight: '滑动：看今晚 {t} 的天空', at: '{t}', none: '现在没有行星。滑动看亮星。', here: '现在可见：{l}', then: '那时可见：{l}', light: '今晚这里天不会全黑。', rise: '{t} 日出。', bright: '太亮，看不到行星和星星。',
@@ -35,7 +35,7 @@ const STARS = [
   ['The North Star', '北极星', 2.5303, 89.264, 1.97, 'Not very bright, but it never moves: that is north.', '不太亮，但从不移动：那里是正北。'],
 ];
 // English name|Chinese name, latitude, longitude
-const CITIES = `London|伦敦,51.5,-.1;Birmingham|伯明翰,52.5,-1.9;Manchester|曼彻斯特,53.5,-2.2;Leeds|利兹,53.8,-1.5;Bristol|布里斯托,51.5,-2.6;Newcastle|纽卡斯尔,55,-1.6;Edinburgh|爱丁堡,55.9,-3.2;Glasgow|格拉斯哥,55.9,-4.3;Cardiff|加的夫,51.5,-3.2;Belfast|贝尔法斯特,54.6,-5.9;Dublin|都柏林,53.3,-6.3;Cork|科克,51.9,-8.5;Paris|巴黎,48.9,2.4;Lyon|里昂,45.8,4.8;Marseille|马赛,43.3,5.4;Toulouse|图卢兹,43.6,1.4;Bordeaux|波尔多,44.8,-.6;Brussels|布鲁塞尔,50.8,4.4;Amsterdam|阿姆斯特丹,52.4,4.9;Rotterdam|鹿特丹,51.9,4.5;Luxembourg|卢森堡,49.6,6.1;Berlin|柏林,52.5,13.4;Hamburg|汉堡,53.6,10;Munich|慕尼黑,48.1,11.6;Cologne|科隆,50.9,7;Frankfurt|法兰克福,50.1,8.7;Stuttgart|斯图加特,48.8,9.2;Leipzig|莱比锡,51.3,12.4;Zurich|苏黎世,47.4,8.5;Geneva|日内瓦,46.2,6.1;Bern|伯尔尼,46.9,7.4;Vienna|维也纳,48.2,16.4;Salzburg|萨尔茨堡,47.8,13;Prague|布拉格,50.1,14.4;Warsaw|华沙,52.2,21;Krakow|克拉科夫,50.1,19.9;Budapest|布达佩斯,47.5,19;Bucharest|布加勒斯特,44.4,26.1;Sofia|索非亚,42.7,23.3;Belgrade|贝尔格莱德,44.8,20.5;Zagreb|萨格勒布,45.8,16;Ljubljana|卢布尔雅那,46.1,14.5;Athens|雅典,38,23.7;Istanbul|伊斯坦布尔,41,29;Ankara|安卡拉,39.9,32.9;Rome|罗马,41.9,12.5;Milan|米兰,45.5,9.2;Naples|那不勒斯,40.9,14.3;Turin|都灵,45.1,7.7;Florence|佛罗伦萨,43.8,11.3;Madrid|马德里,40.4,-3.7;Barcelona|巴塞罗那,41.4,2.2;Valencia|瓦伦西亚,39.5,-.4;Seville|塞维利亚,37.4,-6;Lisbon|里斯本,38.7,-9.1;Porto|波尔图,41.2,-8.6;Copenhagen|哥本哈根,55.7,12.6;Malmo|马尔默,55.6,13;Stockholm|斯德哥尔摩,59.3,18.1;Gothenburg|哥德堡,57.7,12;Oslo|奥斯陆,59.9,10.8;Bergen|卑尔根,60.4,5.3;Helsinki|赫尔辛基,60.2,24.9;Tallinn|塔林,59.4,24.8;Riga|里加,56.9,24.1;Vilnius|维尔纽斯,54.7,25.3;Reykjavik|雷克雅未克,64.1,-21.9;Kyiv|基辅,50.5,30.5;Moscow|莫斯科,55.8,37.6;Saint Petersburg|圣彼得堡,59.9,30.3;Tbilisi|第比利斯,41.7,44.8;Tel Aviv|特拉维夫,32.1,34.8;Jerusalem|耶路撒冷,31.8,35.2;Beirut|贝鲁特,33.9,35.5;Amman|安曼,31.9,35.9;Cairo|开罗,30,31.2;Tunis|突尼斯,36.8,10.2;Algiers|阿尔及尔,36.8,3.1;Casablanca|卡萨布兰卡,33.6,-7.6;Lagos|拉各斯,6.5,3.4;Accra|阿克拉,5.6,-.2;Dakar|达喀尔,14.7,-17.4;Nairobi|内罗毕,-1.3,36.8;Addis Ababa|亚的斯亚贝巴,9,38.8;Johannesburg|约翰内斯堡,-26.2,28;Cape Town|开普敦,-33.9,18.4;Durban|德班,-29.9,31;Dubai|迪拜,25.2,55.3;Riyadh|利雅得,24.7,46.7;Doha|多哈,25.3,51.5;Tehran|德黑兰,35.7,51.4;Karachi|卡拉奇,24.9,67;Lahore|拉合尔,31.5,74.3;Delhi|德里,28.6,77.2;Mumbai|孟买,19.1,72.9;Bangalore|班加罗尔,13,77.6;Chennai|金奈,13.1,80.3;Kolkata|加尔各答,22.6,88.4;Hyderabad|海得拉巴,17.4,78.5;Dhaka|达卡,23.8,90.4;Colombo|科伦坡,6.9,79.9;Kathmandu|加德满都,27.7,85.3;Bangkok|曼谷,13.8,100.5;Hanoi|河内,21,105.8;Ho Chi Minh City|胡志明市,10.8,106.7;Kuala Lumpur|吉隆坡,3.1,101.7;Singapore|新加坡,1.4,103.8;Jakarta|雅加达,-6.2,106.8;Manila|马尼拉,14.6,121;Hong Kong|香港,22.3,114.2;Macau|澳门,22.2,113.5;Taipei|台北,25,121.6;Kaohsiung|高雄,22.6,120.3;Taichung|台中,24.1,120.7;Beijing|北京,39.9,116.4;Shanghai|上海,31.2,121.5;Guangzhou|广州,23.1,113.3;Shenzhen|深圳,22.5,114.1;Chengdu|成都,30.7,104.1;Chongqing|重庆,29.6,106.6;Wuhan|武汉,30.6,114.3;Xi'an|西安,34.3,108.9;Hangzhou|杭州,30.3,120.2;Nanjing|南京,32.1,118.8;Tianjin|天津,39.1,117.2;Shenyang|沈阳,41.8,123.4;Harbin|哈尔滨,45.8,126.5;Qingdao|青岛,36.1,120.4;Kunming|昆明,25,102.7;Changsha|长沙,28.2,112.9;Urumqi|乌鲁木齐,43.8,87.6;Lhasa|拉萨,29.7,91.1;Seoul|首尔,37.6,127;Busan|釜山,35.2,129.1;Tokyo|东京,35.7,139.7;Osaka|大阪,34.7,135.5;Kyoto|京都,35,135.8;Sapporo|札幌,43.1,141.4;Fukuoka|福冈,33.6,130.4;Sydney|悉尼,-33.9,151.2;Melbourne|墨尔本,-37.8,145;Brisbane|布里斯班,-27.5,153;Perth|珀斯,-32,115.9;Adelaide|阿德莱德,-34.9,138.6;Auckland|奥克兰,-36.8,174.8;Wellington|惠灵顿,-41.3,174.8;Christchurch|基督城,-43.5,172.6;Honolulu|檀香山,21.3,-157.9;Anchorage|安克雷奇,61.2,-149.9;Seattle|西雅图,47.6,-122.3;Portland|波特兰,45.5,-122.7;San Francisco|旧金山,37.8,-122.4;San Jose|圣何塞,37.3,-121.9;Sacramento|萨克拉门托,38.6,-121.5;Los Angeles|洛杉矶,34.1,-118.2;San Diego|圣地亚哥市,32.7,-117.2;Las Vegas|拉斯维加斯,36.2,-115.1;Phoenix|凤凰城,33.4,-112.1;Salt Lake City|盐湖城,40.8,-111.9;Denver|丹佛,39.7,-105;Albuquerque|阿尔伯克基,35.1,-106.6;Dallas|达拉斯,32.8,-96.8;Houston|休斯敦,29.8,-95.4;Austin|奥斯汀,30.3,-97.7;San Antonio|圣安东尼奥,29.4,-98.5;Kansas City|堪萨斯城,39.1,-94.6;Saint Louis|圣路易斯,38.6,-90.2;Minneapolis|明尼阿波利斯,45,-93.3;Chicago|芝加哥,41.9,-87.6;Detroit|底特律,42.3,-83;Cleveland|克利夫兰,41.5,-81.7;Columbus|哥伦布,40,-83;Pittsburgh|匹兹堡,40.4,-80;Nashville|纳什维尔,36.2,-86.8;New Orleans|新奥尔良,30,-90.1;Atlanta|亚特兰大,33.7,-84.4;Miami|迈阿密,25.8,-80.2;Orlando|奥兰多,28.5,-81.4;Charlotte|夏洛特,35.2,-80.8;Washington|华盛顿,38.9,-77;Baltimore|巴尔的摩,39.3,-76.6;Philadelphia|费城,40,-75.2;New York|纽约,40.7,-74;Boston|波士顿,42.4,-71.1;Toronto|多伦多,43.7,-79.4;Ottawa|渥太华,45.4,-75.7;Montreal|蒙特利尔,45.5,-73.6;Quebec|魁北克,46.8,-71.2;Halifax|哈利法克斯,44.6,-63.6;Winnipeg|温尼伯,49.9,-97.1;Calgary|卡尔加里,51,-114.1;Edmonton|埃德蒙顿,53.5,-113.5;Vancouver|温哥华,49.3,-123.1;Mexico City|墨西哥城,19.4,-99.1;Guadalajara|瓜达拉哈拉,20.7,-103.3;Havana|哈瓦那,23.1,-82.4;Panama|巴拿马,9,-79.5;Bogota|波哥大,4.7,-74.1;Quito|基多,-.2,-78.5;Lima|利马,-12,-77;Caracas|加拉加斯,10.5,-66.9;Santiago|圣地亚哥,-33.4,-70.7;Buenos Aires|布宜诺斯艾利斯,-34.6,-58.4;Montevideo|蒙得维的亚,-34.9,-56.2;Sao Paulo|圣保罗,-23.6,-46.6;Rio de Janeiro|里约热内卢,-22.9,-43.2;Brasilia|巴西利亚,-15.8,-47.9`
+const CITIES = `London|伦敦,51.5,-.1;Birmingham|伯明翰,52.5,-1.9;Manchester|曼彻斯特,53.5,-2.2;Leeds|利兹,53.8,-1.5;Bristol|布里斯托,51.5,-2.6;Newcastle|纽卡斯尔,55,-1.6;Edinburgh|爱丁堡,55.9,-3.2;Glasgow|格拉斯哥,55.9,-4.3;Cardiff|加的夫,51.5,-3.2;Belfast|贝尔法斯特,54.6,-5.9;Dublin|都柏林,53.3,-6.3;Cork|科克,51.9,-8.5;Paris|巴黎,48.9,2.4;Lyon|里昂,45.8,4.8;Marseille|马赛,43.3,5.4;Toulouse|图卢兹,43.6,1.4;Bordeaux|波尔多,44.8,-.6;Brussels|布鲁塞尔,50.8,4.4;Amsterdam|阿姆斯特丹,52.4,4.9;Rotterdam|鹿特丹,51.9,4.5;Luxembourg|卢森堡,49.6,6.1;Berlin|柏林,52.5,13.4;Hamburg|汉堡,53.6,10;Munich|慕尼黑,48.1,11.6;Cologne|科隆,50.9,7;Frankfurt|法兰克福,50.1,8.7;Stuttgart|斯图加特,48.8,9.2;Leipzig|莱比锡,51.3,12.4;Zurich|苏黎世,47.4,8.5;Geneva|日内瓦,46.2,6.1;Bern|伯尔尼,46.9,7.4;Vienna|维也纳,48.2,16.4;Salzburg|萨尔茨堡,47.8,13;Prague|布拉格,50.1,14.4;Warsaw|华沙,52.2,21;Krakow|克拉科夫,50.1,19.9;Budapest|布达佩斯,47.5,19;Bucharest|布加勒斯特,44.4,26.1;Sofia|索非亚,42.7,23.3;Belgrade|贝尔格莱德,44.8,20.5;Zagreb|萨格勒布,45.8,16;Ljubljana|卢布尔雅那,46.1,14.5;Athens|雅典,38,23.7;Istanbul|伊斯坦布尔,41,29;Ankara|安卡拉,39.9,32.9;Rome|罗马,41.9,12.5;Milan|米兰,45.5,9.2;Naples|那不勒斯,40.9,14.3;Turin|都灵,45.1,7.7;Florence|佛罗伦萨,43.8,11.3;Madrid|马德里,40.4,-3.7;Barcelona|巴塞罗那,41.4,2.2;Valencia|瓦伦西亚,39.5,-.4;Seville|塞维利亚,37.4,-6;Lisbon|里斯本,38.7,-9.1;Porto|波尔图,41.2,-8.6;Copenhagen|哥本哈根,55.7,12.6;Malmo|马尔默,55.6,13;Stockholm|斯德哥尔摩,59.3,18.1;Gothenburg|哥德堡,57.7,12;Oslo|奥斯陆,59.9,10.8;Bergen|卑尔根,60.4,5.3;Helsinki|赫尔辛基,60.2,24.9;Tallinn|塔林,59.4,24.8;Riga|里加,56.9,24.1;Vilnius|维尔纽斯,54.7,25.3;Reykjavik|雷克雅未克,64.1,-21.9;Kyiv|基辅,50.5,30.5;Moscow|莫斯科,55.8,37.6;Saint Petersburg|圣彼得堡,59.9,30.3;Tbilisi|第比利斯,41.7,44.8;Tel Aviv|特拉维夫,32.1,34.8;Jerusalem|耶路撒冷,31.8,35.2;Beirut|贝鲁特,33.9,35.5;Amman|安曼,31.9,35.9;Cairo|开罗,30,31.2;Tunis|突尼斯,36.8,10.2;Algiers|阿尔及尔,36.8,3.1;Casablanca|卡萨布兰卡,33.6,-7.6;Lagos|拉各斯,6.5,3.4;Accra|阿克拉,5.6,-.2;Dakar|达喀尔,14.7,-17.4;Nairobi|内罗毕,-1.3,36.8;Addis Ababa|亚的斯亚贝巴,9,38.8;Johannesburg|约翰内斯堡,-26.2,28;Cape Town|开普敦,-33.9,18.4;Durban|德班,-29.9,31;Dubai|迪拜,25.2,55.3;Riyadh|利雅得,24.7,46.7;Doha|多哈,25.3,51.5;Tehran|德黑兰,35.7,51.4;Karachi|卡拉奇,24.9,67;Lahore|拉合尔,31.5,74.3;Delhi|德里,28.6,77.2;Mumbai|孟买,19.1,72.9;Bangalore|班加罗尔,13,77.6;Chennai|金奈,13.1,80.3;Kolkata|加尔各答,22.6,88.4;Hyderabad|海得拉巴,17.4,78.5;Dhaka|达卡,23.8,90.4;Colombo|科伦坡,6.9,79.9;Kathmandu|加德满都,27.7,85.3;Bangkok|曼谷,13.8,100.5;Hanoi|河内,21,105.8;Ho Chi Minh City|胡志明市,10.8,106.7;Kuala Lumpur|吉隆坡,3.1,101.7;Singapore|新加坡,1.4,103.8;Jakarta|雅加达,-6.2,106.8;Manila|马尼拉,14.6,121;Hong Kong|香港,22.3,114.2;Macau|澳门,22.2,113.5;Taipei|台北,25,121.6;Kaohsiung|高雄,22.6,120.3;Taichung|台中,24.1,120.7;Beijing|北京,39.9,116.4;Shanghai|上海,31.2,121.5;Guangzhou|广州,23.1,113.3;Shenzhen|深圳,22.5,114.1;Chengdu|成都,30.7,104.1;Chongqing|重庆,29.6,106.6;Wuhan|武汉,30.6,114.3;Xi'an|西安,34.3,108.9;Hangzhou|杭州,30.3,120.2;Nanjing|南京,32.1,118.8;Tianjin|天津,39.1,117.2;Shenyang|沈阳,41.8,123.4;Harbin|哈尔滨,45.8,126.5;Qingdao|青岛,36.1,120.4;Kunming|昆明,25,102.7;Changsha|长沙,28.2,112.9;Urumqi|乌鲁木齐,43.8,87.6;Lhasa|拉萨,29.7,91.1;Seoul|首尔,37.6,127;Busan|釜山,35.2,129.1;Tokyo|东京,35.7,139.7;Osaka|大阪,34.7,135.5;Kyoto|京都,35,135.8;Sapporo|札幌,43.1,141.4;Fukuoka|福冈,33.6,130.4;Sydney|悉尼,-33.9,151.2;Melbourne|墨尔本,-37.8,145;Brisbane|布里斯班,-27.5,153;Perth|珀斯,-32,115.9;Adelaide|阿德莱德,-34.9,138.6;Auckland|奥克兰,-36.8,174.8;Wellington|惠灵顿,-41.3,174.8;Christchurch|基督城,-43.5,172.6;Honolulu|檀香山,21.3,-157.9;Anchorage|安克雷奇,61.2,-149.9;Seattle|西雅图,47.6,-122.3;Portland|波特兰,45.5,-122.7;San Francisco|旧金山,37.8,-122.4;San Jose|圣何塞,37.3,-121.9;Sacramento|萨克拉门托,38.6,-121.5;Los Angeles|洛杉矶,34.1,-118.2;San Diego|圣地亚哥市,32.7,-117.2;Las Vegas|拉斯维加斯,36.2,-115.1;Phoenix|凤凰城,33.4,-112.1;Salt Lake City|盐湖城,40.8,-111.9;Denver|丹佛,39.7,-105;Albuquerque|阿尔伯克基,35.1,-106.6;Dallas|达拉斯,32.8,-96.8;Houston|休斯敦,29.8,-95.4;Austin|奥斯汀,30.3,-97.7;San Antonio|圣安东尼奥,29.4,-98.5;Kansas City|堪萨斯城,39.1,-94.6;Saint Louis|圣路易斯,38.6,-90.2;Minneapolis|明尼阿波利斯,45,-93.3;Chicago|芝加哥,41.9,-87.6;Detroit|底特律,42.3,-83;Cleveland|克利夫兰,41.5,-81.7;Columbus|哥伦布,40,-83;Pittsburgh|匹兹堡,40.4,-80;Nashville|纳什维尔,36.2,-86.8;New Orleans|新奥尔良,30,-90.1;Atlanta|亚特兰大,33.7,-84.4;Miami|迈阿密,25.8,-80.2;Orlando|奥兰多,28.5,-81.4;Charlotte|夏洛特,35.2,-80.8;Washington|华盛顿,38.9,-77;Baltimore|巴尔的摩,39.3,-76.6;Philadelphia|费城,40,-75.2;New York|纽约,40.7,-74;Boston|波士顿,42.4,-71.1;Toronto|多伦多,43.7,-79.4;Ottawa|渥太华,45.4,-75.7;Montreal|蒙特利尔,45.5,-73.6;Quebec|魁北克,46.8,-71.2;Halifax|哈利法克斯,44.6,-63.6;Winnipeg|温尼伯,49.9,-97.1;Calgary|卡尔加里,51,-114.1;Edmonton|埃德蒙顿,53.5,-113.5;Vancouver|温哥华,49.3,-123.1;Hanover|汉诺威,52.4,9.7;Genoa|热那亚,44.4,8.9;Bologna|博洛尼亚,44.5,11.3;Nantes|南特,47.2,-1.6;Haifa|海法,32.8,35;Lusaka|卢萨卡,-15.4,28.3;Darwin|达尔文,-12.5,130.8;Santos|桑托斯,-24,-46.3;Mexico City|墨西哥城,19.4,-99.1;Guadalajara|瓜达拉哈拉,20.7,-103.3;Havana|哈瓦那,23.1,-82.4;Panama|巴拿马,9,-79.5;Bogota|波哥大,4.7,-74.1;Quito|基多,-.2,-78.5;Lima|利马,-12,-77;Caracas|加拉加斯,10.5,-66.9;Santiago|圣地亚哥,-33.4,-70.7;Buenos Aires|布宜诺斯艾利斯,-34.6,-58.4;Montevideo|蒙得维的亚,-34.9,-56.2;Sao Paulo|圣保罗,-23.6,-46.6;Rio de Janeiro|里约热内卢,-22.9,-43.2;Brasilia|巴西利亚,-15.8,-47.9`
   .split(';').map((c) => { const [names, lat, lon] = c.split(','), [en, cn] = names.split('|'); return { en, cn, lat: Number(lat), lon: Number(lon) }; });
 // a city may be said in Traditional characters: each stands above its Simplified one
 const OLD = '奧牙倫徹茲裡紐爾愛貝馬賽圖盧魯漢蘭萊錫蘇內維納薩華達亞羅靈奧陸輔聖開畢約買滿門臺廣慶陽濱島長烏齊東岡頓舊磯鳳鹽邁費溫諾熱', NEW = '奥牙伦彻兹里纽尔爱贝马赛图卢鲁汉兰莱锡苏内维纳萨华达亚罗灵奥陆辅圣开毕约买满门台广庆阳滨岛长乌齐东冈顿旧矶凤盐迈费温诺热';
@@ -45,7 +45,7 @@ function cityIn(text) {
   const said = ` ${plain(text)} `.replace(/ munchen /, ' munich ').replace(/ (?:nyc|n y c) /, ' new york ').replace(/ la /, ' los angeles ').replace('雪梨', '悉尼').replace('杜拜', '迪拜').replace('纽奥良', '新奥尔良').replace('圣地牙哥', '圣地亚哥市').replace('旧金山', ' san francisco ').replace(/ koln /, ' cologne ').replace(/ wien /, ' vienna ').replace(/ kiev /, ' kyiv ');
   return CITIES.filter((c) => said.includes(` ${plain(c.en)} `) || said.includes(c.cn)).sort((a, b) => b.en.length + b.cn.length - a.en.length - a.cn.length)[0] ?? sounds(plain(text).replace(/ /g, ''), (c) => plain(c.en).replace(/ /g, ''));
 }
-/** A single word that was misheard ("Edin Borov"): the one city it is nearest to, if any is near. */
+/** A single word that was misheard ("Edin Borov"): the one city it is nearest to, if any is near. It is only a guess, and marked as one. */
 function sounds(said, name) {
   if (said.length < 5 || said.length > 16) return null;
   const far = (a, b) => {
@@ -54,7 +54,7 @@ function sounds(said, name) {
     return row[b.length];
   };
   const [best, second] = CITIES.map((c) => ({ c, far: far(said, name(c)) / Math.max(said.length, name(c).length) })).sort((a, b) => a.far - b.far);
-  return best.far <= 0.34 && best.far < second.far ? best.c : null;
+  return best.far <= 0.34 && best.far < second.far ? { ...best.c, guess: true } : null;
 }
 
 // ---- where things are. Angles in degrees; good to a fraction of a degree, a fist is ten.
@@ -137,7 +137,7 @@ const FIGURES = 'Orion|猎户座|919 148 886 203 910 201 930 142 906 96 888 74 8
 const ms = (g) => g.now().getTime();
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const PLANET_WORDS = { moon: /\bmoon\b|月亮/i, mercury: /\bmercury\b|水星/i, venus: /\bvenus\b|金星/i, mars: /\bmars\b|火星/i, jupiter: /\bjupiter\b|木星/i, saturn: /\bsaturn\b|土星/i };
-let wanted = '', w, zh, sight = null, seenAt = 0, seenNow = 0, chosen = false, place = null, page = 0, cards = [], drawn = 0, wrong = '', busy = false;
+let wanted = '', w, zh, sight = null, seenAt = 0, seenNow = 0, chosen = false, place = null, page = 0, cards = [], drawn = 0, wrong = '', busy = false, guess = null;   // guess: a city that was only guessed, not yet taken: { city, said }
 /** Far from where the clock of the computer is: its time says nothing there, so "in 3:10 h" instead. */
 const abroad = () => { const d = new Date(seenNow), gap = Math.abs(place.lon / 15 + d.getTimezoneOffset() / 60); return Math.min(gap, 24 - gap) > 3; };
 const clock = (t) => { if (place && abroad()) { const m = Math.max(0, Math.round((t - seenNow) / MIN)); return m < 2 ? w.nowWord : say(w.inTime, { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }); } return `${w.atWord}${hour(t)}`; };
@@ -217,7 +217,7 @@ function dome() {
   for (const p of sight.all.stars) { const xy = at(p); if (xy && p.mag < 3.2) out.push(dot(...xy, p.mag, 13)); }
   if (sight.sun.high > 0) { const [x, y] = at(sight.sun).map(Math.round); out.push({ circle: [x, y, 15], fill: 0 }, { icon: 'sun', at: [x, y], size: 26 }); }
   for (const b of sight.up) { const [x, y] = at(b); out.push(...body(b, x, y, 0.85, at)); }
-  [[n, cx, cy - r], [e, cx - r, cy], [s1, cx, cy + r], [w1, cx + r, cy]].forEach(([t, x, y]) => out.push({ circle: [x, y, 13], fill: 0 }, T(t, x, y, 20, { align: 'center', bold: true, light: 11 })));
+  [[n, cx, cy - r], [e, cx - r, cy], [s1, cx, cy + r], [w1, cx + r, cy]].forEach(([t, x, y]) => out.push({ circle: [x, y, 13], fill: 0 }, T(t, x, y, 20, { align: 'center', bold: true, light: 4 })));
   return out;
 }
 /** Out of the window: the part of the sky around one thing, with the ground, the compass and the lines. */
@@ -232,7 +232,7 @@ function view(b) {
   };
   const out = [], [x0, y0] = at(b) ?? [W2, mid], taken = [[x0, y0, 32, 32]];
   // a name is written only where nothing else is
-  const name = (text, x, y, light) => { const half = [...text].reduce((n, c) => n + (c > '\u2e7f' ? 9 : 5), 4); x = Math.round(x); y = Math.round(y); if (x - half < 2 || x + half > 574 || y < 12 || y > high - 10 || taken.some(([a, c, d, e]) => Math.abs(a - x) < d + half && Math.abs(c - y) < e + 10)) return; taken.push([x, y, half, 10]); out.push(T(text, x, y, 18, { align: 'center', light })); };
+  const name = (text, x, y, light) => { const half = [...text].reduce((n, c) => n + (c > '\u2e7f' ? 9 : 5), 4); x = Math.round(x); y = Math.round(y); if (x - half < 2 || x + half > 574 || y < 12 || y > high - 10 || taken.some(([a, c, d, e]) => Math.abs(a - x) < d + half && Math.abs(c - y) < e + 10)) return; taken.push([x, y, half, 10]); out.push(T(text, x, y, 20, { align: 'center', light })); };
   const names = [];
   for (const f of sight.all.figures) {
     out.push(...strokes(f.lines, at, 5));
@@ -245,7 +245,7 @@ function view(b) {
   if (b.high < 66) for (const [x, y] of line) if (x > -500 && x < 1076) ground.push(Math.round(x), Math.round(Math.min(y, 400)));
   if (ground.length >= 4) {
     taken.push(...line.map(([x, y]) => [x, y + 10, 26, 14])); out.push({ area: [...ground, ground.at(-2), 420, ground[0], 420], fill: 1 }, { path: ground, line: 9, width: 2 });
-    (zh ? ['北', '东北', '东', '东南', '南', '西南', '西', '西北'] : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']).forEach((t, i) => { const xy = at({ wind: i * 45, high: 0 }); if (xy && xy[0] > 16 && xy[0] < 560 && xy[1] < high - 24) out.push(T(t, Math.round(xy[0]), Math.round(xy[1]) + 13, 18, { align: 'center', bold: true, light: 12 })); });
+    (zh ? ['北', '东北', '东', '东南', '南', '西南', '西', '西北'] : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']).forEach((t, i) => { const xy = at({ wind: i * 45, high: 0 }); if (xy && xy[0] > 16 && xy[0] < 560 && xy[1] < high - 24) out.push(T(t, Math.round(xy[0]), Math.round(xy[1]) + 13, 20, { align: 'center', bold: true, light: 15 })); });
   }
   for (const o of sight.up) if (o.id !== b.id) { const xy = at(o); if (xy && xy[1] < high) { out.push(...body(o, ...xy, 0.9, at)); taken.push([...xy, 10, 8]); names.unshift([nameOf(o), xy[0], xy[1] - 22, 11]); } }
   for (const [text, x, y, l = 6] of names) name(text, x, y, l);
@@ -255,19 +255,25 @@ function view(b) {
 }
 function picture() {
   const c = cards[page];
-  if (c.b) return [...view(c.b), T(`${nameOf(c.b)}${c.later}`, 12, 193, 32, { bold: true, room: 400 }), T(`${page} / ${cards.length - 2}`, 566, 193, 18, { align: 'right', light: 7 }), T(c.more, 12, 220, 20, { light: 13, room: 554 }), T(c.about, 12, 243, 18, { light: 9, room: 554 })];
+  if (c.b) return [...view(c.b), T(`${nameOf(c.b)}${c.later}`, 12, 193, 36, { bold: true, room: 400 }), T(`${page} / ${cards.length - 2}`, 566, 193, 20, { align: 'right', light: 4 }), T(c.more, 12, 220, 20, { light: 15, room: 554 }), T(c.about, 12, 243, 20, { light: 4, room: 554 })];
   if (page) {
     // the fist: a hand at arm's length covers ten degrees
     const fist = (y, l) => ({ box: [92, y - 28, 84, 54], round: 16, line: l, width: 3, fill: 1 }), folds = (y, l) => [112, 134, 156].map((x) => ({ path: [x, y - 26, x, y - 2], line: l, width: 2 }));
-    return [{ path: [20, 232, 250, 232], line: 9, width: 2 }, ...[[204, 14], [148, 9], [92, 5]].flatMap(([y, l], i) => [fist(y, l), ...folds(y, l), T(`${(i + 1) * 10}°`, 212, y, 22, { light: l })]), { icon: 'star', at: [134, 34], size: 30 }, T(c.body[0], 292, 50, 24, { bold: true, room: 276, lines: 2 }), T(w.fist, 292, 124, 22, { light: 12, room: 276, lines: 3 }), T(w.clouds, 292, 208, 20, { light: 8, room: 276, lines: 3 })];
+    return [{ path: [20, 232, 250, 232], line: 9, width: 2 }, ...[[204, 14], [148, 9], [92, 5]].flatMap(([y, l], i) => [fist(y, l), ...folds(y, l), T(`${(i + 1) * 10}°`, 212, y, 20, { light: l })]), { icon: 'star', at: [134, 34], size: 30 }, T(c.body[0], 292, 50, 24, { bold: true, room: 276, lines: 2 }), T(w.fist, 292, 124, 20, { light: 15, room: 276, lines: 3 }), T(w.clouds, 292, 208, 20, { light: 4, room: 276, lines: 3 })];
   }
   const [head, ...rest] = c.body.filter(Boolean);
-  return [...dome(), T(abroad() ? (seenAt - seenNow < MIN ? w.nowWord : clock(seenAt)) : hour(seenAt), 270, 40, abroad() ? (zh ? 25 : 34) : 52, { bold: true, room: 190 }), T(zh ? place.cn : place.en, 566, 46, 22, { align: 'right', light: 9, room: 150 }), T(chosen ? rest[0] ?? head : head, 270, 116, 24, { bold: true, room: 296, lines: 3 }), T((chosen ? rest.slice(1) : rest).map((l) => (/[.。！!]$/.test(l) ? l : `${l}${zh ? '。' : '.'}`)).join(zh ? '' : ' '), 270, 200, 20, { light: 9, room: 296, lines: 4 })];
+  return [...dome(), T(abroad() ? (seenAt - seenNow < MIN ? w.nowWord : clock(seenAt)) : hour(seenAt), 270, 40, abroad() ? (zh ? 25 : 34) : 52, { bold: true, room: 190 }), T(zh ? place.cn : place.en, 566, 46, 20, { align: 'right', light: 4, room: 150 }), T(chosen ? rest[0] ?? head : head, 270, 116, 24, { bold: true, room: 296, lines: 3 }), T((chosen ? rest.slice(1) : rest).map((l) => (/[.。！!]$/.test(l) ? l : `${l}${zh ? '。' : '.'}`)).join(zh ? '' : ' '), 270, 200, 20, { light: 4, room: 296, lines: 4 })];
 }
 const dark1 = () => [...[[60, 40, 3], [150, 90, 2], [250, 34, 4], [356, 70, 2], [446, 30, 3], [530, 84, 2], [98, 118, 2], [488, 128, 3]].map(([x, y, r]) => ({ circle: [x, y, r], fill: 9 })), { path: [150, 90, 250, 34, 356, 70, 446, 30], line: 4, width: 1.5 }, { icon: 'moon', at: [288, 92], size: 72, light: 13 }];
+/** Takes a city, keeps it for next time, and turns to the planet that was named with it. */
+function take(g, city, said) {
+  place = CITIES.find((c) => c.en === city.en); chosen = true; cards = []; page = 0; wrong = '';
+  wanted = Object.entries(PLANET_WORDS).find(([, r]) => r.test(said))?.[0] ?? ''; g.save('city', place.en);
+}
 function draw(g) {
   const t = ms(g);
-  if (!place) return put(g, { top: w.title, body: wrong ? [say(w.unknown, { t: wrong })] : w.where, bottom: w.keysWhere }, [...dark1(), T(wrong ? say(w.unknown, { t: wrong }) : w.where[0], 288, 166, 28, { align: 'center', bold: true, room: 550, lines: 3 }), ...(wrong ? [] : [T(`${w.where[2]} ${w.where[3]}`, 288, 224, 20, { align: 'center', light: 9, room: 550, lines: 2 })])]);
+  if (guess) { const ask = say(w.guess, { p: zh ? guess.city.cn : guess.city.en }); return put(g, { top: w.title, body: [ask], bottom: w.keysGuess }, [...dark1(), T(ask, 288, 186, 24, { align: 'center', bold: true, room: 550, lines: 2 })]); }
+  if (!place) return put(g, { top: w.title, body: wrong ? [say(w.unknown, { t: wrong })] : w.where, bottom: w.keysWhere }, [...dark1(), T(wrong ? say(w.unknown, { t: wrong }) : w.where[0], 288, 166, 24, { align: 'center', bold: true, room: 550, lines: 3 }), ...(wrong ? [] : [T(`${w.where[2]} ${w.where[3]}`, 288, 224, 20, { align: 'center', light: 4, room: 550, lines: 2 })])]);
   if (!cards.length || Math.abs(t - drawn) > 60000) { build(t); drawn = t; if (wanted) page = Math.max(0, cards.findIndex((c) => c.b?.id === wanted)); wanted = ''; }
   page = Math.max(0, Math.min(cards.length - 1, page));
   return put(g, { top: `${w.title}   ${hour(t)}   ${page + 1}/${cards.length}`, body: cards[page].body, bottom: page === cards.length - 1 ? w.keysLast : w.keys }, picture());
@@ -277,21 +283,22 @@ app({
   start(g) {
     hour = (t) => g.time(t);
     zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
-    place = CITIES.find((c) => c.en === g.load('city')) ?? null;
+    place = CITIES.find((c) => c.en === g.load('city')) ?? null; guess = null;
     draw(g);
   },
   async tap(g) {
     if (busy) return;
+    if (guess) { take(g, guess.city, guess.said); guess = null; return draw(g); }
     busy = true;
     let text = '';
     try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
     const city = text ? cityIn(text) : null;
-    if (city) { place = city; chosen = true; cards = []; page = 0; wrong = ''; wanted = Object.entries(PLANET_WORDS).find(([, r]) => r.test(text))?.[0] ?? ''; g.save('city', city.en); } else if (text && !place) wrong = text.slice(0, 40);
-    else if (text) return put(g, { top: w.title, body: [say(w.unknown, { t: text.slice(0, 40) })], bottom: w.keys }, [...dark1(), T(say(w.unknown, { t: text.slice(0, 40) }), 288, 186, 26, { align: 'center', bold: true, room: 540, lines: 3 })]);
-    else if (!text) return put(g, { top: w.title, body: [w.deaf, '', w.hint], bottom: w.keysDeaf }, [...dark1(), T(w.deaf, 288, 166, 28, { align: 'center', bold: true, room: 550, lines: 2 }), T(w.hint, 288, 224, 22, { align: 'center', light: 9, room: 550 })]);
+    if (city?.guess) guess = { city, said: text }; else if (city) take(g, city, text); else if (text && !place) wrong = text.slice(0, 40);
+    else if (text) return put(g, { top: w.title, body: [say(w.unknown, { t: text.slice(0, 40) })], bottom: w.keys }, [...dark1(), T(say(w.unknown, { t: text.slice(0, 40) }), 288, 186, 24, { align: 'center', bold: true, room: 540, lines: 3 })]);
+    else if (!text) return put(g, { top: w.title, body: [w.deaf, '', w.hint], bottom: w.keysDeaf }, [...dark1(), T(w.deaf, 288, 166, 24, { align: 'center', bold: true, room: 550, lines: 2 }), T(w.hint, 288, 224, 20, { align: 'center', light: 4, room: 550 })]);
     draw(g);
   },
-  up(g) { page -= 1; draw(g); },
-  down(g) { page += 1; draw(g); },
-  tick(g) { if (!busy && place && ms(g) - drawn > 60000) draw(g); },
+  up(g) { if (guess) guess = null; else page -= 1; draw(g); },
+  down(g) { if (guess) guess = null; else page += 1; draw(g); },
+  tick(g) { if (!busy && !guess && place && ms(g) - drawn > 60000) draw(g); },
 });

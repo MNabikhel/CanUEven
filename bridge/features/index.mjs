@@ -89,6 +89,7 @@ import steps, { aboutStep } from './steps.mjs';
 import stage from './stage.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
+import brief from './brief.mjs';
 import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
@@ -118,6 +119,7 @@ export const FEATURES = [
   cards,
   sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
   interpreter,
+  brief,                                   // before papers, connect and kept: it looks in all of them for "brief me on Priya"
   papers,                                  // before kept: "in my papers" names the papers
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it

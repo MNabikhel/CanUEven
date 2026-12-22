@@ -196,7 +196,7 @@ test('Meeting Pilot with a calendar: finds the meeting that runs, also over midn
 
 test('Meeting Pilot: above 59 minutes it counts hours, and never writes a length like a time of day', async () => {
   const at = async (minutes, lang = 'en') => { const a = open('meeting-pilot', { lang, kept: { meeting: { start: +day(22, 17), end: +day(22, 17) + minutes * MIN, plan: +day(22, 17) + minutes * MIN, from: +day(22, 17), points: ['Budget'], ticks: [], steps: [], key: '', ended: 0 } } }); await a.start(); return a; };
-  for (const [minutes, says] of [[59, '59 min left'], [60, '1 h left'], [61, '1 h 01 left'], [90, '1 h 30 left'], [120, '2 h left']]) { const a = await at(minutes); assert.ok(a.text.includes(`${says},`), a.text); assert.ok(painted(a).startsWith(says), painted(a)); }
+  for (const [minutes, says] of [[59, '59 min left'], [60, '1 h left'], [61, '1 h 01 left'], [90, '1 h 30 left'], [120, '2 h left']]) { const a = await at(minutes); assert.ok(a.text.includes(`${says},`), a.text); assert.ok(painted(a).includes(` ${says} `), painted(a)); }
   assert.match((await at(120, 'zh')).text, /2小时 剩余/); assert.match((await at(75, 'zh-Hant')).text, /1小時15分 剩餘/); assert.match((await at(45, 'zh')).text, /45 剩余分钟/);
   const a = await at(120); await a.wait(20); assert.match(a.text, /1 h 40 left/); await a.wait(41); assert.match(a.text, /59 min left/); await a.wait(134); assert.match(a.text, /75 min over/); await a.tap(); await a.tap(); assert.match(a.text, /3 h 15 in all, 75 min\s+over\nBudget: 3 h 15/);
 });
@@ -223,8 +223,8 @@ test('Meeting Pilot: undo goes back step by step, in the order it was done', asy
 });
 test('Meeting Pilot: the summary marks the longest point alone, and a bar shows each length', async () => {
   const s = +day(22, 16, 30), a = open('meeting-pilot', { kept: { meeting: { start: s, end: s + 30 * MIN, plan: s + 30 * MIN, from: s, points: ['Budget', 'Hiring', 'Dates'], ticks: [s + 17 * MIN, s + 26 * MIN], steps: [0, 0], key: '', ended: s + 30 * MIN } } }); await a.start();
-  const arcs = a.screen.shapes.filter((x) => x.arc), bars = a.screen.shapes.filter((x) => x.path && x.path[0] === 286); assert.deepEqual(arcs.map((x) => x.line), [15, 4, 4]); assert.ok(arcs.every((x, i) => x.width <= 12 && (!i || x.arc[3] - arcs[i - 1].arc[4] >= 5)));
-  assert.deepEqual(bars.map((x) => Math.round(((x.path[2] - 286) / 270) * 17)), [17, 9, 4]);
+  const arcs = a.screen.shapes.filter((x) => x.arc), bars = a.screen.shapes.filter((x) => x.path && x.path[0] === 234); assert.deepEqual(arcs.map((x) => x.line), [15, 4, 4]); assert.ok(arcs.every((x, i) => x.width <= 12 && (!i || x.arc[3] - arcs[i - 1].arc[4] >= 5)));
+  assert.deepEqual(bars.map((x) => Math.round(((x.path[2] - 234) / 324) * 17)), [17, 9, 4]);
 });
 
 // ---- My Habits
@@ -279,6 +279,21 @@ test('Focus Tree grows by the clock, also while it is closed, and is planted onc
   const b = open('focus-tree', { kept: a.kept, at: day(22, 17, 24) }); await b.start(); assert.match(b.text, /60 seconds left/); await b.wait(1); assert.match(b.text, /Fully grown. 25 minutes/); assert.equal(b.kept.forest.all, 1); await b.tap(); assert.match(b.text, /Tap: plant/);
   const c = open('focus-tree', { kept: { ...a.kept, forest: { all: 0, list: [] }, run: { start: +day(22, 17), minutes: 25, seed: 7 } }, at: day(22, 20) }); await c.start(); assert.match(c.text, /Fully grown/); assert.equal(c.kept.forest.list[0].t, +day(22, 17, 25), 'when it was done, not when it was seen');
   const d = open('focus-tree', { kept: c.kept, at: day(22, 21) }); await d.start(); assert.match(d.text, /Tap: plant/); assert.equal(d.kept.forest.all, 1);
+});
+/** Opened again after CanUEven was closed: what was kept is there, the reminders are not. */
+const restarted = async (id, a, minutes, more = {}) => { const b = open(id, { kept: structuredClone(a.kept), at: new Date(a.now + minutes * MIN), ...more }); await b.start(); return b; };
+test('Focus Tree and Meeting Pilot: after CanUEven was restarted, opening sets the reminder again', async () => {
+  const tree = open('focus-tree'); await tree.start(); await tree.tap();
+  const meeting = open('meeting-pilot', { says: ['budget next hiring'] }); await meeting.start(); await meeting.tap(); await meeting.tap();
+  for (const [id, a, due, words] of [['focus-tree', tree, day(22, 17, 25), [/fully grown/, /长成/]], ['meeting-pilot', meeting, day(22, 17, 25), [/5 minutes left/, /还剩5分钟/]]]) {
+    for (const [lang, said] of [['en', words[0]], ['zh', words[1]]]) { const b = await restarted(id, a, 10, { lang }); assert.deepEqual(b.reminders.map((r) => r.when), [+due], `${id} ${lang}`); assert.match(b.reminders[0].text, said); }
+    assert.deepEqual((await restarted(id, a, 31)).reminders, [], `${id}: over`);
+  }
+  assert.equal((await restarted('meeting-pilot', meeting, 24.5)).reminders.length, 1, '5 to 6 minutes before the end');
+  await tree.tap(); assert.deepEqual((await restarted('focus-tree', tree, 10)).reminders, [], 'paused');
+  await tree.tap(); await tree.wait(26); assert.deepEqual((await restarted('focus-tree', tree, 1)).reminders, [], 'grown');
+  while (!meeting.kept.meeting.ended) await meeting.tap();
+  assert.deepEqual((await restarted('meeting-pilot', meeting, 2)).reminders, [], 'ended');
 });
 test('Focus Tree: a pause does not count, stopping can be taken back, and a stray start leaves no stump', async () => {
   const a = open('focus-tree'); await a.start(); await a.up(); assert.match(a.text, /45 minutes/); await a.many('up', 3); await a.tap(); await a.wait(5); await a.tap(); assert.match(a.text, /Paused, 20 minutes left/); assert.equal(a.reminders.length, 0); await a.wait(30); await a.tap(); assert.match(a.text, /20 minutes left/); assert.equal(a.reminders[0].when - a.now, 20 * MIN);

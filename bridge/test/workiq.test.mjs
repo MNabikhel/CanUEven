@@ -566,7 +566,7 @@ test('Settings, two saves at once: the window whose change was not saved shows t
     let pressed;
     Object.assign(page, {
       form: { addEventListener: (kind, f) => { pressed = f; }, elements: {} }, $: (id) => (fields[id] ??= { value: '', checked: false }),
-      chosen: () => 'lmstudio', SERVICES: {}, windowSaved: '', asSaved: '', drawWindow() {}, drawLines() {}, drawUnsaved() {}, filledIn: () => ({ provider: 'lmstudio' }), setTimeout() {},
+      chosen: () => 'lmstudio', SERVICES: {}, windowSaved: '', asSaved: '', drawWindow() {}, drawLines() {}, drawUnsaved() {}, lacking: () => [], filledIn: () => ({ provider: 'lmstudio' }), setTimeout() {},
       post: async () => { if (typeMore) { page.dirty = true; page.edits += 1; } return outcome(); },
     });
     vm.runInContext(`${part}; ${submit}`, page);
@@ -694,7 +694,7 @@ test('the program\'s own screen says where questions and speech really go', asyn
     assert.match(say(h({ outside: ['Todoist'] }, cloud)), /can go to Todoist\./);
   }
   // before the program has answered, nothing is promised
-  const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy"><b>Checking\.\.\./); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
+  const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy" hidden><summary id="privacy-short"><\/summary><div class="in" id="privacy-all"><\/div>/); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
   // and the program tells it
   const b = await startBridge({ LLM_URL: 'https://llm.example.com/v1', ALLOW_REMOTE: '1' }), near = await startBridge({ LLM_URL: 'http://192.168.1.50:1234/v1' });
   assert.deepEqual([(await request(b.port, 'GET', 'health')).json.llm.at, (await request(near.port, 'GET', 'health')).json.llm.at], ['llm.example.com', 'network']);

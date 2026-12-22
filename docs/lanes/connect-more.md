@@ -173,8 +173,7 @@ simulator, Chromium). Each repair has a check in `bridge/test/connect-faults.tes
 
 ## Left
 
-- On the glasses in Chinese, what a connected service says when something fails is still English.
-- A service that hangs keeps "Thinking..." on the display for up to 90 seconds.
+- The words a service itself says when it refuses something stay in its own language.
 - "Do this?" shows the service's own numbers ("id: ..."), because it shows everything that is sent. The
   made-up list shows a due day without its weekday.
 - After Disconnect, "in Todoist, ..." goes to the AI as an ordinary question, which does not know it was
@@ -182,7 +181,16 @@ simulator, Chromium). Each repair has a check in `bridge/test/connect-faults.tes
 - On "Another service", Enter in the name field does nothing.
 - A to-do list that code showed can be followed up by place or name; other changes to it (move, rename,
   delete) are refused in plain words.
-- The two misses of the small model, and a question that waits until something is connected.
+
+## A service that is slow
+
+After 10 seconds the glasses say "<name> is slow. Still waiting..."; after 25 the look-up ends with what to do.
+A change with no answer is said to be unsure, and is never sent again by itself. On a Chinese display these
+and the other failures are in Chinese. Checks: `bridge/test/connect-slow.test.mjs`, with stand-ins and short
+times; the two times were not watched in the simulator with a real service.
+
+A question that waits until something is connected was built (commit e9dd99e) and taken out again, not
+reviewed, when the main chat dropped it for this release.
 
 ## Words for README.md and docs/security.md (they are the main chat's to change)
 
