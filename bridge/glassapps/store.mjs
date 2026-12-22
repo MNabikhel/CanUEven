@@ -11,6 +11,7 @@ import { replaceFile } from '../update.mjs';
 import { oneLine } from './screen.mjs';
 import { LIMITS } from './box.mjs';
 import { tidyCode } from './hints.mjs';
+import { checkHears } from './hears.mjs';
 import { joined } from '../builder/stays.mjs';
 
 // The order of those that come with CanUEven: for work and the day first. FUN stand after them, under a heading of their own.
@@ -38,7 +39,8 @@ export function checkAbout(about) {
     uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined });
   }
   const zh = about.zh && typeof about.zh === 'object' ? { name: oneLine(typeof about.zh.name === 'string' ? about.zh.name : '', 40), about: oneLine(typeof about.zh.about === 'string' ? about.zh.about : '', 160) } : null;
-  return { ...(zh?.name ? { zh } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
+  const hears = checkHears(about.hears);
+  return { ...(zh?.name ? { zh } : {}), ...(hears ? { hears } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
 }
 
 /** The same app as somebody who reads Chinese sees it: its Chinese name, sentence and reasons, where it has them. */
@@ -76,7 +78,9 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     if (!isOwn(id) && hidden().includes(id)) throw gone();
     const text = readKept(path.join(home(id), 'about.json')), raw = parsed(text);
     if (raw?.kind !== 'glasses') throw isOwn(id) && (text !== null || fs.existsSync(path.join(home(id), 'app.js'))) ? damaged() : gone();
-    return { ...raw, ...checkAbout(raw), id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
+    // a line of "hears" that cannot be used keeps no app from opening: it then hears nothing
+    let tidy; try { tidy = checkAbout(raw); } catch (e) { if (!raw.hears) throw e; tidy = checkAbout({ ...raw, hears: undefined }); }
+    return { ...raw, hears: undefined, ...tidy, id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
   }
   const names = (where, good) => { try { return fs.readdirSync(where, { withFileTypes: true }).filter((e) => e.isDirectory() && good.test(e.name)).map((e) => e.name); } catch { return []; } };
   return {
@@ -107,11 +111,12 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
         for (const [f, text] of [['app.js', readKept(path.join(at, 'app.js'))], ['about.json', was]]) { if (text === null) throw gone(); write(path.join(to, f), text); }
         for (const old of [...last, next].slice(0, -MOST_VERSIONS)) away(path.join(at, 'before', old));
       }
+      // hears and recipe (see hears.mjs) go with the code they were made for: a new version has them only when it brings them
       const stays = before || was !== null ? joined(before?.stays, about.stays) : about.stays;      // damaged: not known
       // the mark first: if the rest cannot be written, new code never stands beside an old "free"
       if (before && before.stays !== stays) write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, stays }, null, 1)}\n`);
       write(path.join(at, 'app.js'), code);
-      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
+      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, recipe: undefined, hears: undefined, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
       return id;
     },
     /** Back to the version before the last change. named: gives the name it comes back with, since another app can have its old one now. */
@@ -131,6 +136,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     remove(id) {
       broken(id);                                                          // gone, or held by another program: said before anything is deleted
       const others = isOwn(id) ? [] : hiddenForSure();
+      // what it kept goes first: if something cannot be deleted, the app is still listed and can be deleted again
+      for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
       away(folder(id));
       if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...others, id])]));
     },
@@ -151,14 +158,17 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       return {};
     },
     keep(id, data) { broken(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },
+    /** Nothing is kept any more, as before the first time. */
+    keepNothing(id) { away(path.join(folder(id), 'data.json')); },
     /** Of everything it kept, also what was set aside as damaged: that is kept too. */
     keptSize(id) { return ['data.json', 'data.damaged.json', 'data.damaged.2.json'].reduce((n, f) => { try { return n + fs.statSync(path.join(folder(id), f)).size; } catch { return n; } }, 0); },
     forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
-      if (!isObject(a)) return { looked: text !== null, yes: [] };                  // damaged: it may have looked, so the rule for cloud models stays
-      return { looked: a.looked === true, yes: (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools)),
-        from: (Array.isArray(a.from) ? a.from : []).filter((y) => y && typeof y.connector === 'string') };
+      if (!isObject(a)) return { looked: text !== null, damaged: text !== null, yes: [], from: [] };   // damaged: it may have looked, so the rule for cloud models stays
+      const yes = (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools));
+      // every yes is in from, also in a file written before there was a from: one that is taken back now stays there
+      return { looked: a.looked === true, yes, from: [...(Array.isArray(a.from) ? a.from : []), ...yes].filter((y) => y && typeof y.connector === 'string') };
     },
     /** What it may use, for the screens: they do without for a moment when the file cannot be opened. */
     mayUse(id) { try { return this.allowed(id).yes.map(({ connector, name }) => ({ connector, name })); } catch { return []; } },

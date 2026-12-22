@@ -1,0 +1,235 @@
+// The chat on the computer's screens (panel/chat.js) as a person uses it, on a page of stand-ins (fixtures/dom.mjs),
+// against a stand-in for the computer that answers as docs/lanes/chat/design.md 4.5 says.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fakePage } from './fixtures/dom.mjs';
+import { freePort } from './fixtures/port.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (file) => path.join(root, file);
+const FILES = ['chat.js', 'chat-places.js', 'chat-words.js', 'chat-style.js'];
+
+let startChat, PLACES, show, WORDS, server, base;
+before(async () => {
+  const load = (file) => import(pathToFileURL(at(`panel/${file}`)).href);
+  ({ startChat } = await load('chat.js')); ({ PLACES, show } = await load('chat-places.js')); ({ WORDS } = await load('chat-words.js'));
+  const port = await freePort();
+  server = http.createServer(answer);
+  await new Promise((r) => { server.listen(port, '127.0.0.1', r); });
+  base = `http://127.0.0.1:${port}/k/made-up/`;
+});
+after(() => { server?.closeAllConnections(); server?.close(); });
+
+// ---- the stand-in computer ----
+let computer;
+const fresh = () => ({ lines: [], work: [], state: { ai: 'here', company: '', step: 'daily' }, until: 0, asked: [], says: {}, does: {} });
+function answer(req, res) {
+  let sent = '';
+  req.on('data', (part) => { sent += part; });
+  req.on('end', () => {
+    const route = req.url.replace('/k/made-up/', ''), body = sent ? JSON.parse(sent) : undefined, c = computer;
+    c.asked.push([`${req.method} ${route}`, body]);
+    const json = (code, what) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(what)); };
+    const view = () => ({ lines: c.lines, work: c.work, state: c.state, until: c.until });
+    if (route === 'chat') return json(200, view());
+    if (route === 'chat/forget') { c.lines = []; c.until = 0; return json(200, view()); }
+    if (route === 'chat/say') {
+      const say = c.says[body.text];
+      if (!say) return json(409, { error: 'One sentence is still at work.' });
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+      for (const words of say.words ?? []) res.write(`${JSON.stringify({ t: 'words', text: words })}\n`);
+      if (say.waits) return undefined;                                  // until the page breaks off
+      if (say.error) return res.end(`${JSON.stringify({ t: 'error', error: say.error })}\n`);
+      const line = { said: body.text, ...say.line };
+      c.lines.push(line);
+      return res.end(`${JSON.stringify({ t: 'line', line })}\n`);
+    }
+    const reply = c.does[route]?.(body);
+    if (!reply) return json(409, { error: 'It is not so.' });
+    c.lines.push(reply);
+    return json(200, { line: reply });
+  });
+}
+
+const until = async (what, why = String(what)) => { for (let i = 0; i < 600; i++) { if (what()) return; await new Promise((r) => { setTimeout(r, 5); }); } assert.fail(`never came: ${why}`); };
+const rest = () => new Promise((r) => { setTimeout(r, 60); });
+
+/** A page with a menu, a screen and the chat at its foot. */
+async function screen(t, { lang = 'en', on = 'home', places = [] } = {}) {
+  const was = { document: globalThis.document, fetch: globalThis.fetch }, page = fakePage(), real = was.fetch;
+  const body = page.createElement('body'), menu = page.createElement('nav'), main = page.createElement('main'), host = page.createElement('div'), heard = {};
+  body.append(menu, main, host);
+  Object.assign(page, { body, head: page.createElement('head'), querySelector: (s) => body.querySelector(s), addEventListener: (type, run) => { (heard[type] ??= []).push(run); }, removeEventListener: (type, run) => { heard[type] = (heard[type] ?? []).filter((x) => x !== run); } });
+  globalThis.document = page;
+  globalThis.fetch = (route, init) => real(new URL(route, base), init);
+  computer = fresh();
+  const marks = {};
+  for (const name of places) { marks[name] = page.createElement('div'); marks[name].dataset.place = name; main.append(marks[name]); }
+  const s = { page, body, main, menu, host, marks, at: { screen: on }, went: [], tools: [], confirmed: [], changed: 0, yes: true, lang, computer };
+  const shown = () => host.querySelectorAll('button, p, span, h1').filter((e) => page.seen(e, host));
+  Object.assign(s, {
+    start: async () => {
+      s.chat = startChat({ host, go: (to, more) => { s.went.push([to, more]); s.at = { screen: to, ...more }; }, at: () => s.at, language: () => s.lang, tool: (x) => s.tools.push(x), confirm: async (x) => { s.confirmed.push(x); return s.yes; }, changed: () => { s.changed += 1; } });
+      s.field = host.querySelector('input');
+      s.send = host.querySelector('.chat-field button');
+      await until(() => computer.asked.some(([a]) => a === 'GET chat')); await rest();
+    },
+    button: (words) => shown().find((e) => e.tag === 'button' && e.textContent === words),
+    buttons: () => shown().filter((e) => e.tag === 'button' && !e.parentElement.className.includes('chat-field')).map((e) => e.textContent),
+    text: () => { const read = (e) => (e.hidden || e.className === 'chat-read' ? '' : e.words + e.children.map(read).join('\n')); return read(host); },
+    big: () => host.querySelector('.chat-big')?.textContent ?? '',
+    type: (words) => { s.field.value = words; s.field.say('input'); },
+    enter: (more) => s.field.say('keydown', { key: 'Enter', ...more }),
+    say: async (words) => { s.type(words); s.enter(); await until(() => computer.asked.some(([a, b]) => a === 'POST chat/say' && b.text === words)); },
+    said: () => computer.asked.filter(([a]) => a.startsWith('POST')),
+    pointer: (target) => { for (const run of heard.pointerdown ?? []) run({ target }); },
+    click: (target) => { for (const run of heard.click ?? []) run({ target }); },
+  });
+  t.after(() => { s.chat?.close(); Object.assign(globalThis, was); });
+  return s;
+}
+
+test('one field and one button: grey while empty, blue with words, and three sentences on Home only', async (t) => {
+  const s = await screen(t); await s.start();
+  assert.equal(s.field.placeholder, 'What do you need?'); assert.equal(s.send.textContent, 'Send'); assert.equal(s.send.className.includes('chat-next'), false);
+  assert.deepEqual(s.buttons(), ['What can my glasses do?', 'Only listen for Mandarin', 'Make me a push-up counter']);
+  s.type('hello'); assert.ok(s.send.className.includes('chat-next')); assert.ok(s.body.className.includes('chat-typing'));
+  s.type(''); assert.equal(s.body.className.includes('chat-typing'), false);
+  for (const [on, hint] of [['apps', 'What app do you want?'], ['settings', 'What should change?'], ['things', 'What do you need?']]) {
+    s.at = { screen: on }; await s.chat.look(); assert.equal(s.field.placeholder, hint); assert.deepEqual(s.buttons(), []);
+  }
+  s.at = { screen: 'apps', app: 'pushups' }; await s.chat.look(); assert.equal(s.field.placeholder, 'What should be different?');
+  s.at = { screen: 'home' }; computer.state = { ai: 'none', company: '', step: 'choose' }; await s.chat.look();
+  assert.equal(s.field.placeholder, 'Ask about setting up'); assert.equal(s.buttons()[0], 'What is LM Studio?');
+  computer.state = { ai: 'here', company: '', step: 'connect' }; await s.chat.look(); assert.equal(s.buttons()[0], 'Nothing happens after I scan');
+  assert.equal(s.page.head.children.filter((e) => e.tag === 'style').length, 1);
+});
+
+test('a sentence: what is sent, the words as they come, the place opened and marked, and Take back', async (t) => {
+  const s = await screen(t, { places: ['hearing.language'] }); await s.start();
+  computer.says['Only listen for Mandarin'] = { words: ['Questions'], line: { id: 'l3', text: 'Questions are heard in Mandarin only.', show: { place: 'hearing.language' }, back: true } };
+  computer.does['chat/back'] = (b) => ({ id: 'l4', said: '', text: `Both are heard again (${b.id}).` });
+  s.button('Only listen for Mandarin').press();
+  await until(() => s.marks['hearing.language'].className.includes('chat-here'));
+  const [, sent] = s.said()[0];
+  assert.deepEqual([sent.text, sent.language, sent.at, typeof sent.zone], ['Only listen for Mandarin', 'en', { screen: 'home' }, 'string']);
+  assert.deepEqual(s.went, [['settings', {}]]);
+  await until(() => s.button('Take back'));
+  assert.equal(s.big(), 'Questions are heard in Mandarin only.'); assert.equal(s.page.activeElement, s.field); assert.equal(s.host.querySelector('.chat-read').textContent, 'Questions are heard in Mandarin only.'); assert.ok(s.changed);
+  await s.chat.look(); const takeBack = s.button('Take back'); await s.chat.look(); assert.equal(s.button('Take back'), takeBack, 'a look that changes nothing leaves the buttons');
+  takeBack.press(); await until(() => s.big() === 'Both are heard again (l3).');
+  assert.equal(s.button('Take back'), undefined);
+  await rest(); s.button('Earlier').press(); assert.equal(s.button('Take back'), undefined, 'nor in the conversation');
+});
+
+test('a key is caught in the field: it is emptied at once and nothing of it goes anywhere', async (t) => {
+  const s = await screen(t, { places: ['answers.key'] }); await s.start();
+  const asked = computer.asked.length;
+  s.type('my key is sk-ant-api03-MadeUpMadeUp');
+  assert.equal(s.field.value, ''); assert.equal(s.send.className.includes('chat-next'), false);
+  await until(() => s.marks['answers.key'].className.includes('chat-here'));
+  assert.match(s.text(), /A key was pasted[\s\S]*That was a key/); assert.doesNotMatch(s.body.textContent, /MadeUp/);
+  await rest(); assert.doesNotMatch(JSON.stringify(computer.asked.slice(asked)), /MadeUp/); assert.equal(s.said().length, 0);
+  await s.chat.look(); assert.match(s.text(), /That was a key/, 'the line made here stays over a look');
+  // typed by hand: caught at its first letters, and the rest does not stay either
+  for (const letter of 'sk-ant-api03-ByHandByHand') { s.field.value += letter; s.field.say('input', { inputType: 'insertText', data: letter }); }
+  assert.equal(s.field.value, '');
+  s.field.value = 'sk-proj-MadeUpMadeUp'; s.enter(); await rest(); assert.equal(s.said().length, 0, 'also a key that came in without the field saying so');
+});
+
+test('Stop breaks off; Enter that ends a Chinese word does not send; nothing is sent while one is at work', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says.why = { words: ['Because'], waits: true };
+  s.type('why'); s.enter({ isComposing: true }); s.enter({ keyCode: 229 }); await rest(); assert.equal(s.said().length, 0);
+  await s.say('why'); await until(() => s.big() === 'Because');
+  assert.equal(s.send.textContent, 'Stop'); assert.equal(s.send.className.includes('chat-next'), false);
+  s.type('and'); s.enter(); await rest(); assert.equal(s.said().length, 1); assert.equal(s.field.value, 'and');
+  s.send.press(); await until(() => s.big() === 'Stopped.'); assert.equal(s.send.textContent, 'Send'); assert.match(s.text(), /why/);
+});
+
+test('when something goes wrong the line says so, in the computer\'s words when it gave some', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says.one = { error: 'No model answered.' };
+  await s.say('one'); await until(() => s.big() === 'No model answered.');
+  await s.say('two'); await until(() => s.big() === 'One sentence is still at work.');
+});
+
+test('what needs a press is only opened; a choice goes to chat/do; did() writes no line when it is not so', async (t) => {
+  const s = await screen(t, { on: 'settings', places: ['answers.cloud', 'answers.think'] }); await s.start();
+  computer.says.claude = { line: { id: 'p', text: 'Claude is a cloud service. Read this, then tick it yourself.', press: { place: 'answers.cloud', notice: 'N1' }, show: { place: 'answers.cloud', values: { company: 'anthropic' } } } };
+  computer.says.slow = { line: { id: 'c', text: 'Should it think first?', choose: [{ label: 'Think first', do: { action: 'answers.think', values: { on: 'yes' } } }] } };
+  computer.does['chat/do'] = (b) => ({ id: 'd', said: '', text: `${b.action} ${b.values.on}`, show: { place: 'answers.think' }, back: true });
+  await s.say('claude'); await until(() => s.marks['answers.cloud'].className.includes('chat-here'));
+  assert.deepEqual(s.buttons(), ['Close']); assert.notEqual(s.page.activeElement?.tag, 'button');
+  await rest(); s.pointer(s.marks['answers.cloud']); assert.ok(s.marks['answers.cloud'].className.includes('chat-here'));
+  s.pointer(s.main); assert.equal(s.marks['answers.cloud'].className.includes('chat-here'), false, 'the mark goes when the page is touched elsewhere');
+  await s.say('slow'); await until(() => s.button('Think first')); assert.equal(s.said().filter(([a]) => a === 'POST chat/do').length, 0);
+  s.button('Think first').press(); await until(() => s.big() === 'answers.think yes'); assert.equal(s.button('Think first'), undefined);
+  await rest(); const before = s.big(); await s.chat.did('answers.cloud'); await rest(); assert.equal(s.big(), before);
+  computer.does['chat/done'] = () => ({ id: 'e', said: '', text: 'Claude answers your questions now.' });
+  await s.chat.did('answers.cloud'); assert.equal(s.big(), 'Claude answers your questions now.'); assert.equal(s.went.length, 0, 'the screen did not move');
+});
+
+test('news offers Open and leaves the screen; a change of screen by hand sends the line to Earlier', async (t) => {
+  const s = await screen(t, { places: ['apps.list'] }); await s.start();
+  computer.says.build = { line: { id: 'j', text: 'It is being built.', work: { id: 'j1' } } }; computer.work = [{ id: 'j1', kind: 'app', name: 'Push-Up Counter', part: null }];
+  await s.say('build'); await until(() => s.big() === 'It is being built.');
+  await rest(); computer.work = []; computer.lines.push({ id: 'n', said: '', text: 'Push-Up Counter is ready.', open: { place: 'apps.list' } });
+  await until(() => s.button('Open'), 'it looks by itself while something is at work'); assert.equal(s.went.length, 0);
+  s.button('Open').press(); await until(() => s.marks['apps.list'].className.includes('chat-here')); assert.deepEqual(s.went, [['apps', {}]]);
+  s.at = { screen: 'things' }; s.click(s.menu); await until(() => !s.button('Open'));
+  assert.equal(s.marks['apps.list'].className.includes('chat-here'), false); assert.deepEqual(s.buttons(), ['Earlier']);
+});
+
+test('the conversation: opened by Earlier, the screen put away and the menu kept, forgotten on one press or in time', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.lines = [{ id: 'a', said: 'first', text: 'One.\nTwo.' }, { id: 'b', said: 'second', text: 'Three.', back: true }]; await s.chat.look();
+  s.button('Earlier').press();
+  assert.match(s.text(), /This conversation[\s\S]*first[\s\S]*second/); assert.ok(s.main.className.includes('chat-away')); assert.equal(s.menu.className.includes('chat-away'), false);
+  assert.equal(s.page.activeElement.tag, 'h1'); assert.ok(s.button('Take back'));
+  s.button('Close').press(); assert.equal(s.main.className.includes('chat-away'), false); assert.ok(s.button('Earlier')); assert.equal(s.page.activeElement, s.field);
+  s.button('Earlier').press(); s.button('Forget it now').press();
+  await until(() => s.said().some(([a]) => a === 'POST chat/forget')); await rest(); assert.equal(s.button('Earlier'), undefined); assert.doesNotMatch(s.body.textContent, /first|second/);
+  computer.lines = [{ id: 'c', said: 'third', text: 'Four.' }]; computer.until = Date.now() + 150; await s.chat.look(); assert.ok(s.button('Earlier'));
+  computer.lines = []; computer.until = 0;
+  await until(() => !s.button('Earlier'), 'the screen clears itself at "until"');
+});
+
+test('what waits for a yes is shown whole and runs only on its own press', async (t) => {
+  const s = await screen(t); await s.start();
+  const offer = { kind: 'connect', id: 'x', connector: 'Tasks', title: 'add a task', lines: ['text: buy milk'] };
+  computer.says.milk = { line: { id: 'm', text: 'Do this?', next: [offer] } };
+  await s.say('milk'); await until(() => s.button('Do this'));
+  assert.match(s.big(), /Tasks: add a task[\s\S]*buy milk/); assert.equal(s.confirmed.length, 0);
+  s.button('Do this').press(); await until(() => s.big() === 'Done.'); assert.deepEqual(s.confirmed, [offer]);
+  computer.says.again = { line: { id: 'm2', text: 'Do this?', next: [offer] } }; s.yes = false;
+  await s.say('again'); await until(() => s.button('Do this')); s.button('Do this').press(); await until(() => s.big() === 'That did not work. Nothing was changed.');
+  computer.says.timer = { line: { id: 'm3', text: 'A timer.', tool: { kind: 'timer', seconds: 60 } } };
+  await s.say('timer'); await until(() => s.tools.length); assert.deepEqual(s.tools, [{ kind: 'timer', seconds: 60 }]);
+});
+
+test('Chinese, both kinds; every sentence of its own in both languages', async (t) => {
+  assert.deepEqual(Object.keys(WORDS.zh), Object.keys(WORDS.en));
+  const s = await screen(t, { lang: 'zh' }); await s.start();
+  assert.equal(s.field.placeholder, '需要什么？'); assert.equal(s.send.textContent, '发送'); assert.ok(s.button('只听普通话'));
+  s.lang = 'zh-Hant'; await s.chat.look(); assert.equal(s.send.textContent, '發送'); assert.equal(s.field.placeholder, '需要什麼？');
+});
+
+test('every place of the design is known, marked where it is on the page, and only its screen opens where it is not', async (t) => {
+  const design = fs.readFileSync(at('../docs/lanes/chat/design.md'), 'utf8'), listed = /^`(home\.choose [^`]+)`$/m.exec(design.replace(/\r/g, ''))[1].split(' ');
+  assert.deepEqual(Object.keys(PLACES).sort(), [...listed].sort());
+  const s = await screen(t, { places: listed }), went = [], go = (to) => went.push(to);
+  for (const name of listed) assert.equal(await show(name, undefined, go), s.marks[name], name);
+  assert.equal(s.main.querySelectorAll('.chat-here').length, 1, 'one mark at a time');
+  const details = s.page.createElement('details'), inside = s.page.createElement('div'); inside.dataset.place = 'work.iq'; details.append(inside); s.marks['work.iq'].remove(); s.main.append(details);
+  await show('work.iq', undefined, go); assert.equal(details.open, true);
+  inside.remove(); went.length = 0; assert.equal(await show('work.iq', undefined, go), null); assert.deepEqual(went, ['settings']);
+  assert.equal(await show('no.such', undefined, go), null);
+});
+
+test('only text is put on the page, and nothing is loaded from anywhere or kept in the browser', () => {
+  for (const file of FILES) assert.doesNotMatch(fs.readFileSync(at(`panel/${file}`), 'utf8'), /innerHTML|insertAdjacentHTML|outerHTML|document\.write|localStorage|sessionStorage|https?:\/\/|@import|url\(/, file);
+});

@@ -6,5 +6,26 @@
     "name": "朋友星空",
     "about": "朋友就是星星：刚联系过的很亮，该打招呼的会变暗"
   },
-  "uses": []
+  "uses": [],
+  "hears": {
+    "en": [
+      "(I|we|yesterday I|today I) [just] (called|phoned|rang|texted|messaged|emailed|met|saw|visited) {name}",
+      "(I|we|yesterday I) [just] (talked to|talked with|spoke to|spoke with|chatted with|met with) {name}",
+      "(I|we|yesterday I) [just] (met up with|caught up with|ran into|bumped into|heard from|went to see) {name}",
+      "(I|we) [just] had (lunch|dinner|breakfast|coffee|a coffee|tea|drinks|a chat|a call) with {name}",
+      "{name} [just] (called|texted|messaged|emailed|visited) me [yesterday|today]",
+      { "say": "when did (I|we) last (see|meet|call|text|visit|talk to|talk with|speak to|speak with|hear from) {name}", "ask": true },
+      { "say": "when was (I|we) last in touch with {name}", "ask": true },
+      { "say": "when was the last time (I|we) (saw|met|called|texted|visited|talked to|talked with|spoke to|spoke with) {name}", "ask": true }
+    ],
+    "zh": [
+      "[我|我刚|我昨天|我今天|昨天|今天|昨天我|今天我|我们](见了|见到了|联系了|看望了|拜访了|遇到了|碰到了){name}",
+      "[我|我刚|我昨天|我今天|昨天|今天|昨天我|今天我]给{name}(打了电话|打了个电话|打电话了|发了消息|发了信息|发了微信)",
+      "[我|我刚|我昨天|我今天|昨天|今天|我们](和|跟){name}(吃了饭|吃饭了|喝了咖啡|聊了天|聊天了|见了面|见面了|通了电话)",
+      "{name}(给我打了电话|给我打电话了|给我发了消息|给我发消息了|来看我了|联系我了)",
+      { "say": "[我](上次|最后一次)(见到|见|联系|看望|拜访){name}是(什么时候|哪天)", "ask": true },
+      { "say": "[我](上次|最后一次)(和|跟|给){name}(打电话|通电话|联系|见面|吃饭|聊天|发消息)是(什么时候|哪天)", "ask": true },
+      { "say": "我[有]多久没(见到|见|联系){name}了", "ask": true }
+    ]
+  }
 }
