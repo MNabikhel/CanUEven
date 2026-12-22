@@ -171,10 +171,13 @@ test('the safety notices on Settings say everything they said, in both languages
 
 test('everything the phone page says itself has its Chinese words', () => {
   const app = read('app.html'), t = wordsIn('zh', phone.ZH, phone.FORMS);
-  const body = app.slice(app.indexOf('<main>'), app.indexOf('</main>')).replace(/<section id="sayings"[\s\S]*?<\/section>/, ''), script = app.slice(app.indexOf('<script type="module">'));
+  const body = app.slice(app.indexOf('<body'), app.indexOf('<script type="module"')).replace(/<section id="sayings"[\s\S]*?<\/section>/, ''), script = app.slice(app.indexOf('<script type="module">'));
   const said = [...script.matchAll(/\bst\((?:listening \? )?(?:'([^'\n]+)'|"([^"\n]+)")/g)].map((m) => m[1] ?? m[2]);
   assert.ok(said.length > 15, String(said.length));
-  assert.deepEqual([...seenIn(body), ...said].filter((x) => !['CanUEven', 'English', 'hub.evenrealities.com'].includes(x) && !chinese(t(x))), []);
+  // what glasses/phone.js writes by itself
+  const own = [...read('glasses/phone.js').matchAll(/'((?:What is|Everything|Back to|Ask something)[^']*)'(?!:)/g)].map((m) => m[1]);
+  assert.ok(own.length >= 5, String(own.length));
+  assert.deepEqual([...seenIn(body), ...said, ...own].filter((x) => !['CanUEven', 'English', 'hub.evenrealities.com'].includes(x) && !chinese(t(x))), []);
   assert.ok(chinese(t(/const CANT_REACH = "([^"]+)"/.exec(app)[1])));
   assert.equal(t('Not ready: The connection to the computer was lost. Try again.'), '还没有就绪：和电脑的连接断开了。请再试一次。');
   assert.equal(t('Model: small-model'), '模型：small-model');

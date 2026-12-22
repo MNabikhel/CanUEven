@@ -134,7 +134,7 @@ keeps, it does not remind: for that, say "Remind me at three to ...". No model s
 sentence that answers, word for word, with the paper's name and page. Scans (photographed
 paper) cannot be read. Your papers are never given to a cloud service.
 
-**Look at this.** On the phone's page, press **Take or choose a picture**: a letter, a menu, a
+**Look at this.** On the phone's page, press **Picture**: a letter, a menu, a
 label. The model has to be one that can see (marked Vision in LM Studio). It misreads now and
 then and sounds just as sure, so check amounts, dates, and above all medicine and allergies on
 the paper itself. Pictures are never given to a cloud service. A double tap forgets the picture.
@@ -160,9 +160,12 @@ Nothing of the old one was sent to the new model. Ask for it again.
 
 ## The page on the phone
 
-It shows the glasses' display, a large Talk button, a line to type in, buttons for the touches,
-and sentences to tap. Use it where you cannot speak. It follows the phone's light or dark
-setting.
+At the top is what the glasses show, at the bottom the buttons: **Talk**, and under it **Type**, for
+where you cannot speak, and **Picture**. While a tool or an app is open, the buttons are the touches
+of the glasses instead; **Ask something else** brings Talk back. Between them are sentences to tap, and
+after an answer what can be done with it. **Everything works** lists the model, the hearing and the
+glasses; it opens by itself when one of them is not ready. In an ordinary browser, without glasses,
+you type. The page follows the phone's light or dark setting.
 
 ## The screen My things
 

@@ -107,9 +107,9 @@ export const SAYINGS = [
   {
     id: 'picture', group: 'ask', by: 'photo', needs: 'picture',
     words: {
-      en: { title: 'Ask about a picture', about: 'On the page on your phone, press "Take or choose a picture" first. Then ask about it.', say: ['What does this sign say?', 'What am I looking at?'] },
-      zh: { title: '问一张图片', about: '先在手机页面上按“拍照或选图片”，然后提问。', say: ['这上面写了什么？'] },
-      'zh-Hant': { title: '問一張圖片', about: '先在手機頁面上按「拍照或選圖片」，然後提問。', say: ['這上面寫了什麼？'] },
+      en: { title: 'Ask about a picture', about: 'On the page on your phone, press "Picture" first. Then ask about it.', say: ['What does this sign say?', 'What am I looking at?'] },
+      zh: { title: '问一张图片', about: '先在手机页面上按“图片”，然后提问。', say: ['这上面写了什么？'] },
+      'zh-Hant': { title: '問一張圖片', about: '先在手機頁面上按「圖片」，然後提問。', say: ['這上面寫了什麼？'] },
     },
   },
   {
