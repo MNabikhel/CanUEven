@@ -719,3 +719,17 @@ test('without LM Studio on this computer it says that no AI is chosen, not to pr
   fs.mkdirSync(path.join(home, '.lmstudio'));                                                       // installed meanwhile
   assert.match((await request(b.port, 'GET', 'health')).json.llm.error, /Press Start LM Studio's server/);
 });
+
+test('with LOG_TEXT=1: a question asked while Work IQ was on is not printed, also when it is switched off before the answer is finished', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', LOG_TEXT: '1' });
+  lm.slow = 800;                                                            // the answer stops half-way for a moment
+  const asked = ask(b.port, 'when is my secret merger meeting');
+  for (let i = 0; i < 100 && !lm.chats.length; i++) await sleep(20);
+  assert.equal(lm.chats.length, 1, 'the question is with the model');
+  const off = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: false }) });
+  assert.equal(off.json.workIq.on, false);
+  await asked;
+  await sleep(100);
+  assert.doesNotMatch(b.log, /secret merger|Budget review/);
+});

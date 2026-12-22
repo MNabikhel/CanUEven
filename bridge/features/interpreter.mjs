@@ -269,9 +269,9 @@ export function whoSpoke({ language, ahead }, { mine, role, turn }) {
 }
 // A thank-you or a goodbye is dropped from questions, where it is noise that was misheard. Between two
 // people it is a sentence.
-const heardWords = (text) => {
+export const heardWords = (text) => {
   const t = String(text ?? '').replace(/\[[^\]]*\]|\([^)]*\)|（[^）]*）|【[^】]*】|[♪♫]/gu, ' ').replace(/\s+/g, ' ').trim();
-  return cleanTranscript(t) || (/^(?:thank you(?: very much| so much)?|bye(?: bye)?|谢谢|謝謝)[.!。！]?$/iu.test(t) ? t : '');
+  return cleanTranscript(t) || (/^(?:thank you(?: very much| so much)?|bye(?:[ ,-]+bye)?|谢谢|謝謝)[.!。！]?$/iu.test(t) ? t : '');
 };
 
 /** The speech model sometimes gets stuck and says the same words over and over: they are kept once.

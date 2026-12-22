@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import { instructions, firstMessage, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
-import { costOf, nameOf } from './model.mjs';
+import { costOf, nameOf, sameBuilder } from './model.mjs';
 import { whoBuilds } from './stays.mjs';
 import { needsInternet } from './wish.mjs';
 import { MAX_REQUEST } from '../apps.mjs';
@@ -84,7 +84,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
       question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
-    goesTo(job, whoBuilds(job, builder()));                                // refuses when it has to stay here and there is no model here
+    job.then = builder();                                                   // what was chosen when it was wished (sameBuilder)
+    goesTo(job, whoBuilds(job, job.then));                                // refuses when it has to stay here and there is no model here
     jobs.set(job.id, job); done.delete(job.id);
     if (unclear) { job.state = 'asking'; job.question = OPEN_QUESTION[lang] ?? OPEN_QUESTION.en; job.open = true; } else queue(job);
     return job;
@@ -138,7 +139,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     if (why === 'everything') { for (const id of [...jobs.keys()]) drop(id); done.clear(); undone.clear(); }
     if (why === 'everything' || why === 'new') waiting = { id: '', until: 0 };
   }
-  const modelFor = (job) => goesTo(job, whoBuilds(job, builder()));
+  const modelFor = (job) => goesTo(job, sameBuilder(job.then, whoBuilds(job, builder())));
   /** What is printed only when questions are printed too: never of an app that stays here. */
   const logOf = (job, line, text) => (job.stays ? log(line) : log(line, text));
 

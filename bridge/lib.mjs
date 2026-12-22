@@ -544,7 +544,8 @@ function tidyOnce(text) {
     // address: [2+3](4+5) and f[x](y) are sums, and taken for a link they would lose a factor.
     .replace(/!?\[([^[\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (all, words, address) => (LINK_ADDRESS.test(address) ? words : all))
     .replace(/\*\*\*([^*\n]+)\*\*\*/g, '$1')
-    .replace(/\*\*((?:[^*\n]|\*(?!\*))+(?:\n(?:[^*\n]|\*(?!\*))+)?)\*\*/g, '$1')    // bold, also across one line break
+    // bold, also across one line break. Two stars after a letter, a digit or a bracket, or before a space, are a power: 2**8
+    .replace(/(?<![\w)\]])\*\*(?=\S)((?:[^*\n]|\*(?!\*))+(?:\n(?:[^*\n]|\*(?!\*))+)?)\*\*(?!(?<=[\w)\]]\*\*)[\w(])/g, '$1')
     // *italic* only where the stars hug a word at both ends, so '2*3*4' and '* item' stay
     .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,;:!?]|$)/gm, '$1$2')
     .replace(/~~([^~\n]+)~~/g, '$1')
