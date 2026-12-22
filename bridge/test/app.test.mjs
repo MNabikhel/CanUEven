@@ -31,7 +31,7 @@ function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  src = replaceOnce(src, "from './glasses/index.js'", `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', 'index.js')).href)}`);
+  for (const file of ['index.js', 'card.js', 'blocks.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -48,6 +48,20 @@ function pageScript() {
   return src;
 }
 
+/** What stood on the display after each change of its middle text: "Q: <top line>\n\n<text>" for an
+ *  answer, the text alone for anything else. The bottom line is left out (see screens()). */
+function screens(calls) {
+  const now = { top: '', main: '', bottom: '' }, out = [];
+  for (const c of calls) {
+    if (c.method === 'textContainerUpgrade') now[c.data.containerName] = c.data.content.trim();
+    else if (c.method === 'rebuildPageContainer' && out.started) { now.top = now.bottom = ''; for (const t of c.data.textObject) now[t.containerName] = t.content.trim(); }
+    else { if (c.method === 'createStartUpPageContainer' || c.method === 'rebuildPageContainer') out.started = true; continue; }
+    if (c.method === 'rebuildPageContainer' && out.length === 0 && now.main.endsWith('Starting...')) continue;
+    if (c.method === 'rebuildPageContainer' || c.data.containerName === 'main') out.push({ ...now }); else if (out.length && c.data.containerName === 'bottom') out.at(-1).bottom = now.bottom;   // the top line is drawn before its text, the bottom line after it
+  }
+  return [...out];
+}
+const framesOf = (calls) => screens(calls).map((s) => (s.top ? `Q: ${s.top}\n\n${s.main}` : s.main));
 const STARTING_LM = 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.';
 // The stand-in for the phone: a page with the few elements app.html uses, the Even app's
 // side of the SDK's bridge (window.flutter_inappwebview), and the computer's answers (fetch).
@@ -55,6 +69,8 @@ const RUNNER = String.raw`
 const opts = JSON.parse(process.argv[2]);
 const nativeSetTimeout = setTimeout;                       // before the SDK replaces it
 const STARTING_LM = ${JSON.stringify(STARTING_LM)};
+${screens}
+const framesOf = ${framesOf};
 const wait = (ms) => new Promise((r) => nativeSetTimeout(r, ms));
 const record = { calls: [], fetches: [], elements: {}, errors: [], logs: [] };
 process.on('unhandledRejection', (e) => record.errors.push(String(e?.stack || e)));
@@ -80,7 +96,7 @@ const built = () => ({
 globalThis.document = {
   readyState: 'complete', title: '', addEventListener() {}, createElement: built, head: built(), body: built(), activeElement: null,
   getElementById: (id) => (els[id] ??= {
-    textContent: '', className: '', hidden: false, attributes: {},
+    textContent: '', className: '', hidden: false, attributes: {}, style: {},
     setAttribute(name, value) { this.attributes[name] = String(value); },
     removeAttribute(name) { delete this.attributes[name]; },
   }),
@@ -99,7 +115,9 @@ const evenAppSide = {
     if (opts.refuse && msg.method === 'createStartUpPageContainer') return 1;
     if (opts.refuse === 'page' && msg.method === 'rebuildPageContainer') return false;
     // a display update that is lost, slow or never answered, and a microphone-off that is refused (set by a step)
-    if (msg.method === 'textContainerUpgrade' && page.draw) { const ok = await page.draw(msg.data.content); if (ok) (page.arrived ??= []).push(msg.data.content); return Boolean(ok); }
+    // (a new page counts as an update of its main text; the small lines above and below are always taken)
+    const main = msg.method === 'rebuildPageContainer' ? msg.data.textObject.find((o) => o.containerName === 'main').content : msg.method === 'textContainerUpgrade' && msg.data.containerName === 'main' ? msg.data.content : null;
+    if (main !== null && page.draw) { const ok = await page.draw(main); if (ok) (page.arrived ??= []).push(main); return Boolean(ok); }
     if (msg.method === 'audioControl' && !msg.data?.isOpen && page.refuseOff) { page.refuseOff = false; return false; }
     // what the Even app keeps for the page (opts.store: what it holds at the start). Without it the
     // answer is not one the page can read, and then it shows no first steps and no tips.
@@ -146,6 +164,25 @@ globalThis.fetch = async (route, init = {}) => {
     return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
   }
   if (route.startsWith('do/captions')) return json({ ok: true, text: 'They said this.', lang: 'en', held: [] });   // captions (glasses/captions.js)
+  // answers written out by the scenario, one for each request in order: [[what arrives, pause before it in ms] ...];
+  // 'drop' in place of what arrives breaks the connection
+  if (opts.asks && route.startsWith('ask')) {
+    const plan = opts.asks[record.fetches.filter((f) => f.route.startsWith('ask')).length - 1] ?? [];
+    let over = false;
+    return new Response(new ReadableStream({
+      async start(c) {
+        init.signal.addEventListener('abort', () => { if (!over) { over = true; (record.stopped ??= []).push(route); c.error(new DOMException('This operation was aborted', 'AbortError')); } });
+        for (const [what, pause] of plan) {
+          if (pause) await wait(pause);
+          if (over) return;
+          if (what === 'drop') { over = true; c.error(new TypeError('network error')); return; }
+          c.enqueue(new TextEncoder().encode(JSON.stringify(what) + '\n'));
+        }
+        over = true; c.close();
+      },
+    }), { headers: { 'content-type': 'application/x-ndjson' } });
+  }
+  if (route === 'reset') return json({ ok: true });
   if (opts.sent && route === 'do/stage-wait') return json(opts.sent);      // something sent from the computer waits
   if (opts.askDelayMs) await wait(opts.askDelayMs);
   if (opts.ask) {
@@ -180,7 +217,9 @@ console.log = (...args) => { if (args[0] === '[app]' || String(args[0]).startsWi
 const evenApp = (type, jsonData) => window._listenEvenAppMessage({ type: 'listen_even_app_data', method: 'evenHubEvent', data: { type, jsonData } });
 const page = {
   calls: (method) => record.calls.filter((c) => c.method === method),
-  drawn: () => record.calls.filter((c) => c.method === 'textContainerUpgrade').map((c) => c.data.content),
+  drawn: () => framesOf(record.calls),
+  screen: () => screens(record.calls).at(-1),             // { top, main, bottom } as it is now
+  menu: (itemID) => evenApp('menuItemClickEvent', { itemID }),
   asked: () => record.fetches.filter((f) => f.route.startsWith('ask-audio')),
   sent: () => record.fetches.length,
   tap: () => evenApp('sysEvent', {}),                     // a click: the Even app may leave eventType out
@@ -237,13 +276,13 @@ function runPage({ evenApp = true, steps = async () => {}, ...more } = {}) {
       const line = stdout.split('\n').find((l) => l.startsWith('RESULT '));
       if (!line) return reject(new Error(`the page did not finish: ${err?.message || ''}\n${stderr}`));
       const result = JSON.parse(line.slice(7));
-      if (result.failed) return reject(new Error(`${result.failed}\nDrawn on the glasses: ${JSON.stringify(result.calls.filter((c) => c.method === 'textContainerUpgrade').map((c) => c.data.content))}`));
+      if (result.failed) return reject(new Error(`${result.failed}\nDrawn on the glasses: ${JSON.stringify(framesOf(result.calls))}`));
       assert.deepEqual(result.errors, [], 'the page had no errors nobody caught');
       resolve(result);
     });
   });
 }
-const drawn = (r) => r.calls.filter((c) => c.method === 'textContainerUpgrade').map((c) => c.data.content);
+const drawn = (r) => framesOf(r.calls);
 const mic = (r) => r.calls.filter((c) => c.method === 'audioControl').map((c) => c.data.isOpen);
 
 test('every name the page takes from the SDK is in the installed SDK', async () => {
@@ -829,6 +868,7 @@ test('glasses: a start that never answers is called off at the time limit; a typ
       if (document.getElementById('b').attributes['aria-pressed'] === 'true') throw new Error('Talk says it is listening');
       window.askText('what is two plus two');
       await page.until('the typed answer', () => page.drawn().some((t) => t.includes('Four.')));
+      await page.wait(450);                                 // a tap sooner than that is taken for a late "stop"
       page.tap();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
       page.releaseMic();                                    // the first start answers now, late
@@ -1075,60 +1115,59 @@ test('glasses: leaving and coming back with no recording on changes nothing', as
   assert.deepEqual(mic(r), []);
 });
 
-test('glasses: a long answer is cut to what the glasses take (999 bytes)', async () => {
-  const reply = 'é'.repeat(800);                                // 1,600 bytes
-  const r = await runPage({
-    reply,
-    steps: async (page) => {
-      page.tap();
-      await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
-      page.tap();
-      await page.until('the answer', () => page.drawn().some((t) => t.includes('éé')));
-    },
-  });
-  const answer = drawn(r).at(-1);
-  assert.ok(Buffer.byteLength(answer) <= 999, `drawn ${Buffer.byteLength(answer)} bytes`);
-  assert.ok(answer.startsWith('Q: what is two plus two\n\né') && answer.endsWith('...'), 'the start of the answer, and a sign that there is more');
-  assert.ok(!answer.includes('\ufffd'), 'no character cut in half');
-});
-
 // A typed question, as from the box on the phone; the steps run in the page's own process.
 const typed = (question) => `async (page) => {
   window.askText(${JSON.stringify(question)});
   await page.until('the answer', () => document.getElementById('st').textContent === 'Answered.');
 }`;
 
-test('glasses: a long Work IQ answer is cut before the line that says whether it came from Work IQ', async () => {
+// Turns every page, and gives back what stood on each.
+const everyPage = (question) => `async (page) => {
+  window.askText(${JSON.stringify(question)});
+  await page.until('the answer', () => document.getElementById('st').textContent === 'Answered.' && !document.getElementById('s').disabled);
+  const count = Number(page.screen().bottom.match(/^1\\/(\\d+)/)?.[1] ?? 1);
+  for (let n = 2; n <= count; n++) { page.swipeDown(); await page.until('page ' + n, () => page.screen().bottom.startsWith(n + '/')); }
+}`;
+const pagesSeen = (r) => { const all = screens(r.calls).filter((s) => s.top && s.main !== 'Thinking...'); return all.filter((s, i) => s.main !== all[i - 1]?.main); };
+
+test('glasses: a long answer is turned page by page, and nothing of it is cut off', async () => {
+  const many = (n, one) => Array.from({ length: n }, (_, i) => one(i)).join('');
+  for (const reply of [many(400, (i) => `é${i}`), many(40, (i) => `The meeting went over plan ${i} for the third quarter. `).trim(), many(40, (i) => `会议讨论了第${i}季度的路线图。`)]) {
+    const r = await runPage({ reply, steps: everyPage('what is two plus two') });
+    const pages = pagesSeen(r), bare = (t) => t.replace(/\s+/g, '');
+    assert.ok(pages.length >= 3, `${pages.length} pages`);
+    assert.equal(bare(pages.map((p) => p.main).join('')), bare(reply), 'the pages together are the whole answer');
+    for (const p of pages) { assert.ok(Buffer.byteLength(p.main) <= 999); assert.equal(p.top, 'what is two plus two'); }
+    assert.equal(r.elements.lens.textContent, `Q: what is two plus two\n\n${reply}`, 'the phone shows all of it');
+  }
+});
+
+test('glasses: every page of a Work IQ answer says whether it came from Work IQ', async () => {
   const chinese = withSource('会议讨论了第三季度的路线图。'.repeat(25), { used: ['ask'] }, true);
   const english = withSource('The meeting went over the plan for the third quarter. '.repeat(20), { used: [] }, true);
   // With Traditional characters chosen in Settings, the bridge turns the whole reply, its last line included, into Traditional.
   const traditional = chinese.replace('（来自 Work IQ）', '（來自 Work IQ）').replace(/会议讨论了第三季度的路线图。/g, '會議討論了第三季度的路線圖。');
-  for (const [reply, mark] of [[chinese, '（来自 Work IQ）'], [english, '(not from Work IQ)'], [traditional, '（來自 Work IQ）']]) {
-    const question = 'what did the meeting decide';
-    const r = await runPage({ reply, steps: typed(question) });
-    const answer = drawn(r).at(-1);
-    assert.ok(Buffer.byteLength(`Q: ${question}\n\n${reply}`) > 999, 'the whole text is too long for the glasses');
-    assert.ok(Buffer.byteLength(answer) <= 999, `drawn ${Buffer.byteLength(answer)} bytes`);
-    assert.ok(answer.startsWith(`Q: ${question}\n\n${reply.slice(0, 20)}`), 'the question and the start of the answer');
-    assert.ok(answer.endsWith(`...\n${mark}`), `ends with ${mark}: ${JSON.stringify(answer.slice(-40))}`);
-    assert.ok(!answer.includes('\ufffd'), 'no character cut in half');
-    assert.equal(r.elements.lens.textContent, `Q: ${question}\n\n${reply}`, 'the phone shows all of it');
+  for (const [reply, mark] of [[chinese, '（来自 Work IQ）'], [english, '(not from Work IQ)'], [traditional, '（來自 Work IQ）'], ['At three.\n(from Work IQ)', '(from Work IQ)']]) {
+    const r = await runPage({ reply, steps: everyPage('what did the meeting decide') });
+    const pages = pagesSeen(r);
+    for (const p of pages) { assert.ok(p.bottom.includes(mark), `the bottom line says ${mark}: ${p.bottom}`); assert.ok(!p.main.includes('Work IQ'), 'once is enough'); }
+    assert.equal(r.elements.lens.textContent, `Q: what did the meeting decide\n\n${reply}`, 'the phone shows all of it');
   }
 });
 
-test('glasses: a long typed question is shortened so that the answer still shows', async () => {
-  const question = 'x'.repeat(1200);
-  const r = await runPage({ reply: 'Paris.', steps: typed(question) });
-  const answer = drawn(r).at(-1);
-  assert.ok(Buffer.byteLength(answer) <= 999);
-  assert.equal(answer, `Q: ${'x'.repeat(117)}...\n\nParis.`);
-  assert.equal(r.elements.lens.textContent, `Q: ${question}\n\nParis.`, 'the phone shows the whole question');
+test('glasses: with Work IQ on, an answer says that its source is open while it is written and after a stop', async () => {
+  const r = await runPage({ asks: [[[{ ...Q1, source: 'open' }, 0], [{ answer: 'The moon is' }, 50], [done('never'), 5000]], [[{ ...Q1, source: 'open' }, 0], [{ answer: 'A rock.' }, 50], [done('A rock.\n(from Work IQ)'), 600]]],
+    steps: steps(`${speak} await page.until('some words', () => page.screen().main === 'The moon is' && page.screen().bottom.includes('(source not known yet)'));
+      page.tap(); await page.until('stopped', () => page.screen().bottom.includes('Stopped')); if (!page.screen().bottom.includes('(source not known')) throw new Error(page.screen().bottom);
+      await page.until('free', idle); await page.wait(450); ${speak} await page.until('the source', () => page.screen().bottom.includes('(from Work IQ)') && !page.screen().bottom.includes('not known'));`) });
+  assert.match(r.elements.lens.textContent, /A rock\.\n\(from Work IQ\)$/);
 });
 
-test('glasses: a question and answer that fit are drawn as they are', async () => {
-  const reply = withSource('At three.', { used: ['ask'] }, true);
-  const r = await runPage({ reply, steps: typed('x'.repeat(200)) });
-  assert.equal(drawn(r).at(-1), `Q: ${'x'.repeat(200)}\n\nAt three.\n(from Work IQ)`);
+test('glasses: a long typed question is cut to one line, so that the answer still shows', async () => {
+  const question = 'x'.repeat(1200);
+  const r = await runPage({ reply: 'Paris.', steps: typed(question) });
+  assert.match(drawn(r).at(-1), /^Q: x{40,60}\.\.\.\n\nParis\.$/);
+  assert.equal(r.elements.lens.textContent, `Q: ${question}\n\nParis.`, 'the phone shows the whole question');
 });
 
 test('phone: a screen reader reads out the answer once it is complete, and the status line is in plain words', async () => {
@@ -1186,6 +1225,7 @@ test('phone: the Talk button says when it is listening, and stops saying so howe
       page.tap();                                           // sent
       await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
       expect('false', 'Talk (tap again to send)', 'after sending');
+      await page.wait(450);                                 // a tap sooner than that is taken for a late "stop"
       page.tap();
       await page.until('listening again', () => page.drawn().filter((t) => t.startsWith('Listening')).length === 2);
       expect('true', 'Listening. Tap to send', 'listening again');
@@ -1311,6 +1351,7 @@ test('glasses: a plain reply that stops coming in time is reported as slow', asy
   assert.equal(drawn(r).at(-1), `${TOO_SLOW}\nTap to try again.`);
 });
 
+const LOST_TEXT = 'The connection to the computer was lost. Try again.';
 test('glasses: a connection that breaks while the answer comes in is still reported as lost', async () => {
   const r = await runPage({ ask: 'drop', steps: voiceQuestion });
   assert.equal(drawn(r).at(-1), 'The connection to the computer was lost. Try again.\nTap to try again.');
@@ -1396,14 +1437,26 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
   await runPage({ tool: { kind: 'timer', do: 'start', seconds: 2, label: 'tea', lang: 'en' }, steps: async (page) => {
     await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
     await askText('set a timer for two seconds');
-    await page.until('the timer', () => /tea[\s\S]*0:0/.test(page.drawn().at(-1)));
-    page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Timer: 0:0'));
+    await page.until('the timer', () => /^Tea[\s\S]*█/.test(page.drawn().at(-1)));
+    page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Tea: up at '));
     page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
     await page.wait(2500);
     if (!page.drawn().at(-1).startsWith('Listening')) throw new Error('the timer drew over the microphone');
     page.doubleTap();                                       // stops the recording: the display is free
     await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up!"));
     page.tap(); await page.until('what was there before', () => page.drawn().at(-1).startsWith('Recording stopped'));
+  } });
+});
+
+test('glasses: a timer that rang over the first screen gives back one that is true now', async () => {
+  await runPage({ tool: { kind: 'timer', do: 'start', seconds: 2, label: 'tea', lang: 'en' }, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('set a timer for two seconds');
+    await page.until('the timer', () => /█/.test(page.drawn().at(-1)));
+    page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Tea: up at '));
+    await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up!"));
+    page.tap(); await page.until('the first screen', () => page.drawn().at(-1).includes('Tap to talk'));
+    if (page.drawn().at(-1).includes('Tea')) throw new Error('it still says that the timer runs');
   } });
 });
 
@@ -1651,7 +1704,7 @@ test('tools: a caption still waiting to be drawn never covers what the page show
       await page.wait(900);
       const shown = page.arrived.at(-1); if (shown.includes('MIC ON') || document.getElementById('lens').textContent.includes('MIC ON')) throw new Error('still says: ' + shown);
     }, { how });
-    assert.match(drawn(r).at(-1), how === 'typed' ? /^Thinking/ : /^Listening/);
+    assert.match(drawn(r).at(-1), how === 'typed' ? /Thinking\.\.\.$/ : /^Listening/);
   }
 });
 test('tools: sound that comes when nobody wants it switches the microphone off again', async () => {
@@ -1673,6 +1726,280 @@ test('tools: taking the glasses off while captions listen switches the microphon
     page.glassesAre({ isWearing: true }); page.tap(); await page.shows('MIC ON'); page.glassesAre({ isWearing: false }); await page.shows('The glasses were taken off.');
   });
   assert.deepEqual(mic(r), [true, false]); assert.match(drawn(r).at(-1), /^Microphone off/);
+});
+// ---- the answer: written as it comes, stopped, turned, changed ------------------------------
+const noZone = (route) => route.replace(/&zone=[^&]*$/, '');
+const Q1 = { heard: 'what is the moon', turn: 't1', lang: 'en' };
+const done = (reply, more = {}) => ({ done: true, ...Q1, reply, ...more });
+const LONG = Array.from({ length: 60 }, (_, i) => `Fact number ${i} about the moon.`).join(' ');
+const idle = "() => !document.getElementById('s').disabled && document.getElementById('st').textContent !== 'Asking the model...'";
+const speak = `page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2, 3]); page.tap();`;
+const steps = (body) => `async (page) => { await page.until('ready', () => page.drawn().at(-1).endsWith('Tap to talk.')); const idle = ${idle}; ${body} }`;
+
+test('glasses: the question shows before the answer, the answer writes itself, and the bottom line says that a tap stops it', async () => {
+  const r = await runPage({ asks: [[[Q1, 50], [{ answer: 'The moon' }, 600], [{ answer: 'The moon is a rock' }, 600], [done('The moon is a rock.'), 600]]],
+    steps: steps(`${speak}
+      await page.until('the question', () => page.screen().top === 'what is the moon' && page.screen().main === 'Thinking...');
+      await page.until('the first words', () => page.screen().main === 'The moon');
+      if (page.screen().bottom !== 'Tap: stop') throw new Error('bottom: ' + page.screen().bottom);
+      await page.until('the end', () => page.screen().main === 'The moon is a rock.' && page.screen().bottom === 'Swipe: more');`) });
+  assert.ok(r.fetches.some((f) => /^ask-audio\?stream=live&zone=./.test(f.route)), 'with the time zone, for "what time is it"');
+});
+
+test('glasses: a tap stops the answer; what was written stays, and the microphone stays off', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [{ answer: 'The moon is' }, 50], [done('never'), 5000]]],
+    steps: steps(`${speak} await page.until('some words', () => page.screen().main === 'The moon is'); page.tap();
+      await page.until('stopped', () => page.screen().bottom.startsWith('Stopped'));`) });
+  assert.deepEqual(r.stopped.map(noZone), ['ask-audio?stream=live'], 'the computer is told');
+  assert.equal(drawn(r).at(-1), 'Q: what is the moon\n\nThe moon is');
+  assert.deepEqual(mic(r), [true, false]);
+  assert.equal(r.elements.st.textContent, 'Stopped.');
+});
+
+test('glasses: a tap while nothing has come yet stops too, and the next tap talks', async () => {
+  const r = await runPage({ asks: [[[Q1, 5000]]], steps: steps(`${speak} await page.until('thinking', () => page.drawn().at(-1) === 'Thinking...'); page.tap();
+    await page.until('stopped', () => page.drawn().at(-1) === 'Stopped.\\nTap to talk.'); await page.until('free', idle);
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));`) });
+  assert.deepEqual(mic(r), [true, false, true]);
+});
+
+test('glasses: a tap just after the last word does not start the microphone', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [{ answer: 'The moon is a rock.' }, 50], [done('The moon is a rock.'), 700]]],
+    steps: steps(`${speak} await page.until('the end', () => page.screen().bottom === 'Swipe: more'); page.tap(); await page.wait(150);`) });
+  assert.deepEqual(mic(r), [true, false]);
+});
+
+test('glasses: when the connection breaks, the part of the answer that arrived can still be read', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [{ answer: 'The moon is' }, 50], ['drop', 600]]],
+    steps: steps(`${speak} await page.until('cut off', () => page.screen().bottom.startsWith('Cut off'));`) });
+  assert.equal(drawn(r).at(-1), 'Q: what is the moon\n\nThe moon is');
+  assert.equal(r.elements.st.textContent, LOST_TEXT);
+});
+
+test('glasses: pages can be turned while the answer is still being written, and the page being read stays put', async () => {
+  await runPage({ asks: [[[Q1, 0], [{ answer: LONG.slice(0, 900) }, 50], [{ answer: LONG.slice(0, 1500) }, 700], [done(LONG), 700]]],
+    steps: steps(`${speak} await page.until('page 1', () => page.screen().bottom.startsWith('1/')); const first = page.screen().main;
+      page.swipeDown(); await page.until('page 2', () => page.screen().bottom.startsWith('2/')); const second = page.screen().main;
+      await page.until('the end', idle); await page.wait(50);
+      if (!page.screen().bottom.startsWith('2/')) throw new Error('moved: ' + page.screen().bottom);
+      if (!page.screen().main.startsWith(second.slice(0, 100)) || second === first) throw new Error('the page changed');`) });
+});
+
+test('glasses: only a swipe past the end asks for more; it comes on a new page, and once there is no more, no swipe asks again', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [done('The moon is a rock.'), 0]],
+    [[{ ...Q1, again: 'more' }, 0], [{ answer: 'It has' }, 50], [done('It has craters.', { again: 'more' }), 600]],
+    [[{ ...Q1, again: 'more' }, 0], [done('That is all.', { again: 'more', nothing: true }), 50]]],
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().bottom === 'Swipe: more'); await page.until('free', idle);
+      page.swipeUp(); await page.wait(50); if (page.calls('audioControl').length !== 2) throw new Error('mic');
+      page.swipeDown(); await page.until('more', () => page.screen().main === 'It has craters.' && page.screen().bottom.startsWith('2/2')); await page.until('free', idle);
+      page.swipeUp(); await page.until('back', () => page.screen().main === 'The moon is a rock.');
+      page.swipeDown(); page.swipeDown(); await page.wait(100);
+      if (page.screen().bottom.includes('That is all')) throw new Error('two quick swipes asked for more');
+      await page.wait(650); page.swipeDown(); await page.until('nothing more', () => page.screen().bottom.includes('That is all.')); await page.until('free', idle);
+      await page.wait(650); page.swipeDown(); await page.wait(100);`) });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-again')).map((f) => JSON.parse(f.body)), [{ how: 'more', turn: 't1' }, { how: 'more', turn: 't1' }]);
+});
+
+test('glasses: the menu changes the answer; a change that fails or is stopped leaves the answer as it was', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [done('The moon is a big rock far away.'), 0]],
+    [[{ ...Q1, again: 'shorter' }, 0], [done('A rock.', { again: 'shorter' }), 0]],
+    [[{ ...Q1, again: 'simply' }, 0], [{ error: 'The model fell over.' }, 0]],
+    [[{ ...Q1, again: 'simply' }, 0], [{ answer: 'Think of' }, 50], [done('never'), 5000]],
+    [[{ ...Q1, again: 'mandarin' }, 0], [done('一块石头。', { again: 'mandarin' }), 0]]],
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().main.startsWith('The moon')); await page.until('free', idle);
+      page.menu(1); await page.until('shorter', () => page.screen().main === 'A rock.'); await page.until('free', idle);
+      page.menu(2); await page.until('the problem', () => page.screen().main === 'The model fell over.'); await page.until('free', idle);
+      page.swipeUp(); await page.until('the answer again', () => page.screen().main === 'A rock.' && page.screen().top === 'what is the moon');
+      page.menu(2); await page.until('some words', () => page.screen().main === 'Think of'); page.tap(); await page.until('as it was', () => page.screen().main === 'A rock.'); await page.until('free', idle);
+      page.menu(3); await page.until('Mandarin', () => page.screen().main === '一块石头。');`) });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-again')).map((f) => JSON.parse(f.body).how), ['shorter', 'simply', 'simply', 'mandarin']);
+  const menus = r.calls.filter((c) => c.data?.menuObject).map((c) => c.data.menuObject.menuItems.map((i) => i.itemName));
+  assert.deepEqual(menus[0], ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help']);
+  assert.equal(menus.at(-1)[2], 'In English', 'an answer in Mandarin offers English');
+  assert.equal(menus.length, 2, 'the page is rebuilt only when the menu changes');
+});
+
+test("glasses: \"That's not what I said\" listens again, survives the menu closing, and the next question replaces the misheard one", async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [done('A rock.'), 0]], [[{ heard: 'what is a balloon', turn: 't2', lang: 'en' }, 0], [{ done: true, heard: 'what is a balloon', turn: 't2', lang: 'en', reply: 'A bag of air.' }, 0]], [[Q1, 0], [done('A rock.'), 0]]],
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); await page.until('free', idle);
+      page.foregroundEnter(); page.menu(4); await page.wait(200); page.foregroundExit();
+      await page.until('listening', () => page.screen().main === 'Listening...\\nSay it again.\\nTap to send.'); page.audio([4]); page.tap();
+      await page.until('the new answer', () => page.screen().main === 'A bag of air.'); await page.until('free', idle); await page.wait(450);
+      ${speak} await page.until('the third answer', () => page.screen().main === 'A rock.'); await page.until('free', idle);`) });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => noZone(f.route)), ['ask-audio?stream=live', 'ask-audio?instead=t1&stream=live', 'ask-audio?stream=live']);
+});
+
+test('glasses: opening the menu over a recording switches the microphone off', async () => {
+  const r = await runPage({ steps: steps(`page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.foregroundEnter();
+    await page.until('stopped', () => page.drawn().at(-1) === 'Recording stopped.\\nTap to talk.');`) });
+  assert.deepEqual(mic(r), [true, false]);
+});
+
+test('glasses: an answer covered by a recording that was thrown away comes back with a swipe up', async () => {
+  await runPage({ asks: [[[Q1, 0], [done('A rock.'), 0]]], steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); await page.until('free', idle); await page.wait(450);
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.doubleTap();
+    await page.until('stopped', () => page.screen().main.startsWith('Recording stopped')); if (page.screen().bottom !== 'Swipe up: last answer') throw new Error(page.screen().bottom);
+    page.swipeUp(); await page.until('the answer again', () => page.screen().main === 'A rock.' && page.screen().top === 'what is the moon');`) });
+});
+
+test('glasses: "New conversation" makes the computer and the page forget; Help asks "help"', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [done('A rock.'), 0]], [[{ ...Q1, heard: 'help' }, 0], [done('You can ask me things.'), 0]]],
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); await page.until('free', idle);
+      page.menu(5); await page.until('new', () => page.screen().main === 'New conversation.\\nTap to talk.'); await page.until('free', idle);
+      page.swipeUp(); await page.wait(50); if (page.screen().main === 'A rock.') throw new Error('it was not forgotten');
+      page.menu(1); await page.until('nothing there', () => page.screen().main.startsWith('There is no answer yet'));
+      page.menu(6); await page.until('help', () => page.screen().main === 'You can ask me things.');`) });
+  assert.ok(r.fetches.some((f) => f.route === 'reset' && f.method === 'POST'));
+  assert.equal(JSON.parse(r.fetches.find((f) => f.route.startsWith('ask-text')).body).text, 'help');
+});
+
+test('phone without the glasses: buttons change the answer, and a misheard question comes back into the box', async () => {
+  const r = await runPage({ evenApp: false, asks: [[[Q1, 0], [done('A big rock.'), 0]], [[{ ...Q1, again: 'shorter' }, 0], [done('A rock.', { again: 'shorter' }), 0]], [[Q1, 0], [done('Air.'), 0]]],
+    steps: `async (page) => { const $ = (id) => document.getElementById(id), idle = ${idle};
+      await page.until('ready', () => $('st').textContent === 'Ready.');
+      if (!$('answer-row').hidden) throw new Error('buttons without an answer');
+      await askText('what is the moon'); if ($('answer-row').hidden) throw new Error('no buttons');
+      await $('a-shorter').onclick(); if ($('lens').textContent !== 'Q: what is the moon\\n\\nA rock.') throw new Error($('lens').textContent);
+      await $('a-wrong').onclick(); if ($('q').value !== 'what is the moon') throw new Error('the question is not in the box');
+      await askText('what is a balloon'); }` });
+  assert.equal(noZone(r.fetches.filter((f) => f.route.startsWith('ask-text')).at(-1).route), 'ask-text?instead=t1&stream=live');
+});
+
+test('phone without the glasses: a Stop button is there while the answer is written, and "More" with nothing to add says so', async () => {
+  const r = await runPage({ evenApp: false, asks: [[[Q1, 0], [{ answer: 'A big' }, 50], [done('never'), 5000]], [[{ ...Q1, again: 'more' }, 0], [done('That is all.', { again: 'more', nothing: true }), 0]], [[{ ...Q1, turn: 't2' }, 0], [done('一块石头。', { turn: 't2' }), 0]], [[{ ...Q1, turn: 't3' }, 0], [{ answer: 'A big' }, 50], [done('never'), 5000]]],
+    steps: `async (page) => { const $ = (id) => document.getElementById(id);
+      await page.until('ready', () => $('st').textContent === 'Ready.');
+      const asked = askText('what is the moon'); await page.until('some words', () => $('lens').textContent.endsWith('A big'));
+      if ($('talk-row').hidden || $('b').textContent !== 'Stop') throw new Error('no way to stop');
+      $('b').onclick(); await asked;
+      if (!$('talk-row').hidden) throw new Error('a Talk button without a microphone');
+      if ($('st').textContent !== 'Stopped.') throw new Error($('st').textContent);
+      await $('a-more').onclick(); if ($('st').textContent !== 'That is all.') throw new Error($('st').textContent);
+      await askText('what is the moon'); if ($('a-other').textContent !== 'In English') throw new Error('the answer is Chinese');
+      const again = askText('what is the moon'); await page.until('some words', () => $('lens').textContent.endsWith('A big')); $('b').onclick(); await again;
+      if ($('a-other').textContent !== 'In Mandarin') throw new Error('the stopped answer is English');
+      await $('a-new').onclick(); }` });
+  assert.equal(r.elements.lens.textContent, 'New conversation.', 'no "Tap to talk" where nothing can be tapped');
+});
+
+// ---- found by a reviewer --------------------------------------------------------------------
+const Q2 = { heard: 'what is a baboon', turn: 't2', lang: 'en' };
+const answered1 = `${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); await page.until('free', idle); await page.wait(450);`;
+const FIRST_ASK = [[Q1, 0], [done('A rock.'), 0]];
+const notWhatISaid = `page.menu(4); page.foregroundExit(); await page.until('listening', () => page.screen().main.startsWith('Listening...\\nSay it again')); page.audio([4]); page.tap();`;
+const askedAs = (r) => r.fetches.filter((f) => f.route.startsWith('ask-')).map((f) => noZone(f.route).replace(/[?&]stream=live/, ''));
+
+test("glasses: \"That's not what I said\" replaces the misheard question, not the good one before it, also when that one was stopped or opened a tool", async () => {
+  const stopped = await runPage({ asks: [FIRST_ASK, [[Q2, 0], [done('never'), 5000]], [[{ ...Q2, heard: 'what is a balloon', turn: 't3' }, 0], [done('Air.', { turn: 't3' }), 0]]],
+    steps: steps(`${answered1} ${speak} await page.until('the question', () => page.screen().top === 'what is a baboon'); page.tap();
+      await page.until('stopped', () => page.screen().main === 'Stopped.\\nTap to talk.'); await page.until('free', idle);
+      if (page.screen().top !== 'what is a baboon' || page.screen().bottom !== 'Swipe up: last answer') throw new Error(JSON.stringify(page.screen()));
+      ${notWhatISaid} await page.until('the new answer', () => page.screen().main === 'Air.');`) });
+  assert.deepEqual(askedAs(stopped), ['ask-audio', 'ask-audio', 'ask-audio?instead=t2']);
+  const tool = await runPage({ asks: [FIRST_ASK, [[Q2, 0], [{ done: true, heard: 'set a timer', reply: 'Timer', tool: { kind: 'timer', do: 'start', seconds: 600, label: '', lang: 'en' } }, 0]], [[Q1, 0], [done('Air.'), 0]]],
+    steps: steps(`${answered1} ${speak} await page.until('the tool', () => !document.getElementById('tool-row').hidden); await page.until('free', idle);
+      ${notWhatISaid} await page.until('the new answer', () => page.screen().main === 'Air.');`) });
+  assert.deepEqual(askedAs(tool), ['ask-audio', 'ask-audio', 'ask-audio?instead=t2']);
+});
+
+test('glasses: leaving the app right after choosing "That\'s not what I said" does not start the microphone', async () => {
+  for (const leave of ['systemExit', 'doubleTap']) {
+    const r = await runPage({ asks: [FIRST_ASK], steps: steps(`${answered1} page.menu(4); await page.wait(100); page.${leave}(); await page.wait(900);`) });
+    assert.equal(mic(r).filter(Boolean).length, 1, leave);
+  }
+});
+
+test('the misheard question is still replaced when the second try heard nothing, and left alone when something else is chosen', async () => {
+  const silent = await runPage({ asks: [FIRST_ASK, [[{ done: true, heard: '', reply: "I didn't hear anything." }, 0]], [[Q2, 0], [done('Air.', Q2), 0]]],
+    steps: steps(`${answered1} ${notWhatISaid} await page.until('nothing heard', () => page.screen().main.startsWith("I didn't hear")); await page.until('free', idle); await page.wait(450);
+      ${speak} await page.until('the new answer', () => page.screen().main === 'Air.');`) });
+  assert.deepEqual(askedAs(silent), ['ask-audio', 'ask-audio?instead=t1', 'ask-audio?instead=t1']);
+  const other = await runPage({ evenApp: false, asks: [FIRST_ASK, [[{ ...Q1, again: 'shorter' }, 0], [done('Rock.', { again: 'shorter' }), 0]], [[Q2, 0], [done('Big.', Q2), 0]]],
+    steps: `async (page) => { const $ = (id) => document.getElementById(id); await page.until('ready', () => $('st').textContent === 'Ready.');
+      await askText('what is the moon'); await $('a-wrong').onclick(); await $('a-shorter').onclick(); await askText('how big is it'); }` });
+  assert.deepEqual(askedAs(other), ['ask-text', 'ask-again', 'ask-text']);
+});
+
+test('glasses: "shorter" after a reload with nothing to shorten says so, and does not go on "Thinking..."', async () => {
+  const r = await runPage({ asks: [[[{ ...Q1, again: 'shorter' }, 0], [done('It is already short.', { again: 'shorter', nothing: true }), 0]]],
+    steps: steps(`${speak} await page.until('answered', () => document.getElementById('st').textContent === 'It is already short.');`) });
+  assert.equal(drawn(r).at(-1), 'It is already short.');
+});
+
+test('glasses: a refusal is a message, not the answer; "more" that breaks off can still be shortened', async () => {
+  const r = await runPage({ asks: [FIRST_ASK, [[{ done: true, heard: '', reply: 'Work IQ needs an encrypted connection.' }, 0]], [[{ ...Q1, again: 'more' }, 0], [{ answer: 'It has' }, 50], [{ error: 'The model fell over.' }, 600]], [[{ ...Q1, again: 'shorter' }, 0], [done('Rock.', { again: 'shorter' }), 0]]],
+    steps: steps(`${answered1} page.menu(1); await page.until('the refusal', () => page.screen().main === 'Work IQ needs an encrypted connection.'); await page.until('free', idle);
+      if (page.screen().top || page.screen().bottom !== 'Swipe up: last answer') throw new Error(JSON.stringify(page.screen()));
+      page.swipeUp(); await page.until('the answer', () => page.screen().main === 'A rock.'); await page.wait(650);
+      page.swipeDown(); await page.until('broken off', () => page.screen().bottom.includes('Cut off')); await page.until('free', idle);
+      page.menu(1); await page.until('shorter', () => page.screen().main === 'Rock.');`) });
+  assert.equal(askedAs(r).length, 4);
+});
+
+test('glasses: a late tap after an answer that came in one piece does not start the microphone either', async () => {
+  const r = await runPage({ asks: [FIRST_ASK], steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); page.tap(); await page.wait(150);`) });
+  assert.deepEqual(mic(r), [true, false]);
+});
+
+// ---- found by wearing it --------------------------------------------------------------------
+test('glasses: "Shorter" chosen while the answer is on its way waits for it, and a tap calls both off', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [{ answer: 'The moon is' }, 400], [done('The moon is a big rock.'), 400]], [[{ ...Q1, again: 'shorter' }, 100], [done('A rock.', { again: 'shorter' }), 100]], [[Q2, 0], [done('never'), 5000]]],
+    steps: steps(`${speak} await page.until('the question', () => page.screen().top === 'what is the moon'); page.menu(1);
+      await page.until('it says what comes next', () => page.screen().main === 'The moon is' && page.screen().bottom.includes('Shorter'));
+      await page.until('shorter', () => page.screen().main === 'A rock.'); await page.until('free', idle); await page.wait(450);
+      ${speak} await page.until('the second', () => page.screen().top === 'what is a baboon'); page.menu(1); await page.wait(50); page.tap(); await page.until('stopped', () => page.screen().main.startsWith('Stopped')); await page.wait(200);`) });
+  assert.deepEqual(askedAs(r), ['ask-audio', 'ask-again', 'ask-audio']);
+});
+
+test('glasses: when "more" has nothing to add, the page being read stays', async () => {
+  await runPage({ asks: [[[Q1, 0], [done(LONG), 0]], [[{ ...Q1, again: 'more' }, 0], [{ answer: 'Something' }, 100], [done('That is all.', { again: 'more', nothing: true }), 1500]]],
+    steps: steps(`${speak} await page.until('page 1', () => page.screen().bottom.startsWith('1/')); await page.until('free', idle); const first = page.screen().main;
+      let n = 1; while (!page.screen().bottom.includes('more')) { page.swipeDown(); n++; await page.until('next', () => page.screen().bottom.startsWith(n + '/')); }
+      await page.wait(650); page.swipeDown(); await page.until('more', () => page.screen().main === 'Something');
+      while (n >= 1) { page.swipeUp(); n--; await page.wait(30); } await page.until('page 1 again', () => page.screen().main === first);
+      await page.until('the end', () => document.getElementById('st').textContent === 'That is all.'); await page.wait(100);
+      if (page.screen().main !== first || !page.screen().bottom.startsWith('1/')) throw new Error('the page moved: ' + page.screen().bottom);`) });
+});
+
+test('glasses: in a Chinese conversation, silence is answered in Chinese', async () => {
+  const r = await runPage({ asks: [[[{ ...Q1, heard: '月亮是什么', lang: 'zh' }, 0], [done('一块石头。', { heard: '月亮是什么', lang: 'zh' }), 0]], [[{ done: true, heard: '', silent: true, reply: "I didn't hear anything." }, 0]]],
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().main === '一块石头。'); await page.until('free', idle); await page.wait(450); ${speak} await page.until('nothing heard', () => page.screen().main === '没有听到声音。\\n点一下再试一次。');`) });
+  assert.equal(askedAs(r).length, 2);
+});
+
+test('glasses: the tip for someone new stands on the last page only, is not read out, and goes when the answer is changed', async () => {
+  const r = await runPage({ store: '', asks: [[[Q1, 0], [done('A rock.'), 0]], [[{ ...Q1, again: 'shorter' }, 0], [done('Rock.', { again: 'shorter' }), 0]], [[{ ...Q1, turn: 't2' }, 0], [done(LONG, { turn: 't2' }), 0]]],
+    steps: `async (page) => { const idle = ${idle}; await page.until('the guide', () => page.drawn().some((t) => t.includes('Your first question')));
+      ${speak} await page.until('the answer', () => page.screen().main === 'A rock.\\n\\nThat is all it takes: tap, speak, tap. Ask "what can you do?" to see more.'); await page.until('free', idle);
+      if (/That is all/.test(document.getElementById('say').textContent)) throw new Error('read out');
+      page.menu(1); await page.until('shorter, without the tip', () => page.screen().main === 'Rock.'); await page.until('free', idle); await page.wait(450);
+      ${speak} await page.until('the long answer', () => page.screen().bottom.startsWith('1/')); await page.until('free', idle);
+      if (page.screen().main.includes('Tip')) throw new Error('a tip on the first page'); }` });
+  assert.equal(askedAs(r).length, 3);
+});
+
+test('glasses: a new conversation, said out loud, leaves no old answer to swipe back to; a refused question leaves the answer', async () => {
+  const fresh = { done: true, heard: 'new conversation', reply: 'New conversation.', tool: { kind: 'touch', do: 'new', lang: 'en', lines: ['Your last question and its answer are gone.'] } };
+  await runPage({ asks: [FIRST_ASK, [[fresh, 0]]], steps: steps(`${answered1} ${speak} await page.until('the tool', () => !document.getElementById('tool-row').hidden); await page.until('free', idle);
+    page.doubleTap(); await page.until('home', () => page.drawn().at(-1).endsWith('Tap to talk.')); page.swipeUp(); await page.wait(100);
+    if (page.drawn().at(-1).includes('A rock.')) throw new Error('the old answer came back');`) });
+  await runPage({ asks: [FIRST_ASK, [[{ done: true, heard: '', reply: 'Only encrypted.', refused: true }, 0]]], steps: steps(`${answered1} ${speak} await page.until('refused', () => page.screen().main.startsWith('Only encrypted.')); await page.until('free', idle);
+    page.swipeUp(); await page.until('the answer is back', () => page.screen().main === 'A rock.');`) });
+});
+
+test('glasses: with a paused talk behind it, swipes turn the pages of an answer, and on the first screen they bring the talk back', async () => {
+  await runPage({ asks: [[[{ done: true, heard: 'open my talk', reply: 'Update', tool: MY_TALK }, 0]], [[Q1, 0], [done(LONG), 0]]],
+    steps: steps(`${speak} await page.until('the talk', () => page.drawn().at(-1).startsWith('Update')); await page.until('free', idle); await page.wait(450);
+      for (let i = 0; i < 6 && !/Welcome everyone/.test(page.drawn().at(-1)); i++) { page.tap(); await page.wait(60); }
+      page.doubleTap(); await page.until('paused', () => page.drawn().at(-1).includes('Paused'));
+      for (let i = 0; i < 6 && !page.drawn().at(-1).includes('> Leave it for now'); i++) { page.swipeDown(); await page.wait(60); }
+      page.tap(); await page.until('home', () => page.drawn().at(-1).includes('Talk paused.')); await page.wait(60);
+      page.swipeDown(); await page.until('the talk is back', () => page.drawn().at(-1).startsWith('Paused')); await page.wait(60);
+      for (let i = 0; i < 6 && !page.drawn().at(-1).includes('> Leave it for now'); i++) { page.swipeDown(); await page.wait(60); }
+      page.tap(); await page.until('home', () => page.drawn().at(-1).includes('Talk paused.')); await page.wait(60);
+      ${speak} await page.until('the answer', () => page.screen().bottom.startsWith('1/')); await page.until('free', idle);
+      page.swipeDown(); await page.until('page 2', () => page.screen().bottom.startsWith('2/'));
+      page.swipeUp(); await page.until('page 1', () => page.screen().bottom.startsWith('1/'));`) });
 });
 
 // ---- holding the touchpad, taking the glasses off, and the first steps ---------------------

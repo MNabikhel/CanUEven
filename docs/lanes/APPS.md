@@ -96,6 +96,43 @@ others can work. Until these exist, use your own stand-in with the same shape.
    An app that reads a connector says at its yes that it can keep some of it on this computer.
 5. The example connector is always recognisable: its data shows "Sample" on the glasses, on every screen.
 
+## Drawn screens (settled on 2026-12-22, the owner's wish: apps that show things, with a wow, not lists of text)
+
+**An app draws; text is what goes with the drawing.** Every included app opens on a drawn screen, and the builder
+asks the model for one. `g.show` stays for long text and for glasses that refuse pictures.
+
+    g.draw({
+      shapes: [ ... ],                       // on 576 x 288 dots, 0,0 is the top left corner
+      bottom: 'Tap: pause   Swipe: next',    // what the touches do; takes the lowest 32 dots, so draw above 256
+      words: 'Focus, 17 minutes 42 left',    // required: the same screen in words, one or two lines
+    });
+
+`words` is what a screen reader says, and what is shown when the glasses take no pictures. Data from the example
+connector says "Sample" in the drawing and in `words`.
+
+The shapes are plain objects, never code. `bridge/glasses/paint.js` on the development branch paints them, in the
+page on the phone, on "Try it" and in the checks. Brightness goes from 0 (off, see-through) to 15.
+
+    { circle: [x, y, r], fill: 3 }                       fill, or line: 15 with width: 2, or both
+    { box: [x, y, w, h], round: 12, line: 8 }
+    { arc: [x, y, r, from, to], line: 15, width: 18 }    part of a ring; 0 is up, 90 is right; with fill a slice of a pie
+    { path: [x1, y1, x2, y2, ...], smooth: true, dash: [4, 6] }     a line through points
+    { area: [x1, y1, x2, y2, ...], smooth: true, fill: 4 }          a closed shape
+    { text: '24', at: [x, y], size: 84, bold: true, align: 'center', light: 15, room: 260, lines: 2 }    y is the middle
+    { icon: 'heart', at: [x, y], size: 28 }              ICON_NAMES in paint.js; at is the middle
+    { group: [ ... ], at: [x, y], turn: 30, scale: 1.2 } shapes that move, turn and grow together
+
+- Who does what: **runtime** adds `g.draw` to the box, the tool on the page and `trial.mjs` (which answers `shapes` and
+  `words`), checks the size (600 shapes, 4,000 points, 60 KB), and describes it in `api.md`. **drawn** sends a painted canvas
+  to the glasses (four tiles of 288 x 144, one at a time, only the changed ones). **builder** teaches it to the model,
+  with two complete drawn examples, and shows the painted screens of the trial before the app is kept.
+  **showcase** redraws the seven included apps.
+- Nobody knows yet how fast pictures reach real glasses. Draw at most once a second in `tick`, and let most of
+  the picture stay the same: a tile that did not change is not sent.
+- Black is see-through. Large bright areas dazzle: thin lines and a few bright spots, large areas at 1 to 4.
+- One thing is the hero of the screen: large, bright, in the first glance. Text at 18 or larger. At most three sizes.
+- A game or a show may count down or move by itself; a screen for work moves only when something changed.
+
 ## Rules
 
 - **Connecting is off until the owner adds a connector, one at a time.** An app gets a connector only

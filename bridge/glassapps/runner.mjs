@@ -26,14 +26,14 @@ const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
 
 const WORDS = {
   en: {
-    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.',
+    sample: 'SAMPLE', close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.',
     again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', only: 'your connector', reads: 'It can look there from now on, and keep what it finds on this computer.', changes: 'It asks each time before it changes something.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
     speak: 'Tap: speak   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', said: 'You said no to that.',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
   },
   zh: {
-    close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
+    sample: '示例', close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
     again: '点一下：重新开始   点两下：关闭', on: '点一下：继续   点两下：关闭', look: '“{app}”想查看', only: '你连接的服务', reads: '以后它都可以查看，也可以把看到的内容保存在这台电脑上。', changes: '要改动内容时，每次都会先问你。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '点一下：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '点一下：执行   点两下：不要', rest: '点一下：继续看   点两下：不要',
     speak: '点一下：说话   点两下：跳过', hearing: '正在听……   点一下：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', said: '你没有同意。',
@@ -85,7 +85,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (s.problem) return layout({ top: name, body: s.problem.text, bottom: s.problem.soft ? w.on : w.again }, { more: w.more, close: w.close }).lines;
     // it has just been told something and thinks about it: the old screen would say "Tap: speak" again
     if (s.heardLast && s.waits.size) return layout({ top: name, body: w.moment, bottom: null }, { more: w.more, close: w.close }).lines;
-    const l = layout(s.screen ?? { top: null, body: s.started ? w.nothing : w.opening, bottom: null }, { page: s.page, follow: s.has.includes('up') && s.has.includes('down'), name, close: w.close, more: w.more, mark: s.mark });
+    const shown = s.sample && s.screen ? { ...s.screen, top: `${w.sample}   ${s.screen.top || name}` } : s.screen;     // made-up things say so, whatever the app shows
+    const l = layout(shown ?? { top: null, body: s.started ? w.nothing : w.opening, bottom: null }, { page: s.page, follow: s.has.includes('up') && s.has.includes('down'), name, close: w.close, more: w.more, mark: s.mark });
     s.page = l.page; s.pages = l.pages; s.marked = l.marked;
     return l.lines;
   }
@@ -178,6 +179,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     const a = store.allowed(s.app);
     if (!a.looked) store.allow(s.app, { ...a, looked: true });                   // from here on it can know something from a connector
     const r = await all.call(c.id, tool, args, { by: { app: s.app, name: app }, confirm, signal: s.stop.signal, encrypted: Boolean(s.ctx.encrypted) });
+    if (c.kind === 'example') s.sample = true;
     const value = r?.data ?? r?.text ?? '';
     learn(s, c.id, r?.data);
     if (JSON.stringify(value).length > MOST_ANSWER) throw fail('That was too much at once. Ask for less.', 'limit');

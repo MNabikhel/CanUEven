@@ -1,0 +1,442 @@
+// "Walk me through it" (features/steps.mjs, glasses/steps.js), several timers by name (features/timers.mjs,
+// glasses/timer.js), the focus session and the breathing exercise: what is asked for, what the
+// display shows, and that the steps arrive while the model still writes.
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { cleanEnv } from './helpers.mjs';
+import { stepsRequest, duringSteps, readSteps, timeIn, aboutStep, STEPS_RULES } from '../features/steps.mjs';
+import { lengthOfTime } from '../features/said.mjs';
+import { timerRequest } from '../features/timers.mjs';
+import { FEATURES, featureFor } from '../features/index.mjs';
+import { makeTools } from '../glasses/index.js';
+import { bigDigits, hill, mirror } from '../glasses/blocks.js';
+import { clock, LINES, LINE_WIDTH } from '../glasses/text.js';
+
+// ---- what is asked for ------------------------------------------------------------------
+const make = (topic, urgent = false) => ({ kind: 'steps', do: 'make', topic, urgent });
+const focus = (work, rest) => ({ kind: 'focus', do: 'start', work, rest });
+const breaths = (pattern, n) => ({ kind: 'breathe', do: 'start', pattern, breaths: n });
+test('a request for steps, a focus session or a breathing exercise is recognised, in English and Chinese', () => {
+  for (const [said, want] of [
+    ['Walk me through changing a tyre.', make('Changing a tyre')], ['Can you walk me through how to change a tire?', make('Change a tire')], ['How do I make pancakes, step by step?', make('Make pancakes')],
+    ['Step by step, how do I reset my router?', make('Reset my router')], ['Give me step-by-step instructions for making tea', make('Making tea')], ['walk me through a pancake recipe', make('A pancake recipe')],
+    ['walk me through CPR', make('CPR', true)], ['一步一步教我换轮胎', make('换轮胎')], ['怎麼換輪胎，一步一步教我', make('換輪胎')], ['手把手教我打领带', make('打领带')],
+    ['next step', { kind: 'steps', do: 'go', by: 1 }], ['go to step four', { kind: 'steps', do: 'go', to: 4 }], ['back to the steps', { kind: 'steps', do: 'show' }], ['第三步', { kind: 'steps', do: 'go', to: 3 }],
+    ['Start a focus session.', focus(25, 5)], ['Start a 50 minute focus session with 10 minute breaks', focus(50, 10)], ['focus for 45 minutes', focus(45, 10)], ['开始一个番茄钟', focus(25, 5)], ['专注五十分钟', focus(50, 10)],
+    ['stop the focus session', { kind: 'focus', do: 'stop' }], ['how much time is left in my focus session', { kind: 'focus', do: 'show' }],
+    ['guide me through a breathing exercise', breaths([4, 0, 6, 0], 12)], ['box breathing', breaths([4, 4, 4, 4], 8)], ['Bugs breathing.', breaths([4, 4, 4, 4], 8)], ['start at one minute breathing exercise', breaths([4, 0, 6, 0], 6)], ['带我做一个呼吸练习', breaths([4, 0, 6, 0], 12)],
+  ]) assert.deepEqual(stepsRequest(said), want, said);
+});
+
+test('an ordinary question that only sounds like it stays a question', () => {
+  for (const said of ['walk me through it', 'Walk me through the French Revolution', 'walk me through everything you know', 'walk me through marketing', 'walk me through the results', 'How do I make pancakes?',
+    'How does photosynthesis work step by step?', 'what is a step by step guide', 'what does step by step mean', 'solve 3x plus 5 equals 20 step by step', "what's the next step in my career", 'what is box breathing', 'how are bugs breathing', 'bugs breathing underwater',
+    "I can't breathe", 'help me breathe', 'how do I focus better', 'what is a pomodoro', 'focus on the second question', 'is a breathing exercise good for you', '什么是番茄钟', '怎么换轮胎', '下一步该怎么办',
+    '深呼吸', '呼吸困难怎么办', '一步一步是什么意思', '我们一步一步走到海边', '', '  ']) assert.equal(stepsRequest(said), null, said);
+});
+
+const T = (does, more = {}) => ({ kind: 'timer', do: does, ...more });
+test('timers by name: started, asked about, paused, stopped and given more time', () => {
+  for (const [said, want] of [
+    ['set a timer for 5 minutes for the eggs', T('start', { seconds: 300, label: 'eggs' })], ['start a 10 minute pasta timer', T('start', { seconds: 600, label: 'pasta' })], ['Set a timer for 4 minutes from the pasta', T('start', { seconds: 240, label: 'pasta' })], ['Timer, five minutes.', T('start', { seconds: 300, label: '' })],
+    ['set a timer for five minutes for eggs and ten minutes for pasta', T('start', { timers: [{ seconds: 300, label: 'eggs' }, { seconds: 600, label: 'pasta' }] })],
+    ['set timers for 5 and 10 minutes', T('start', { timers: [{ seconds: 300, label: '' }, { seconds: 600, label: '' }] })], ['set a timer for one hour and twenty minutes', T('start', { seconds: 4800, label: '' })],
+    ['stop the pasta timer', T('stop', { name: 'pasta' })], ['stop the five minute timer', T('stop', { length: 300 })], ['cancel all my timers', T('stop', { all: true })], ['pause the timer', T('pause')],
+    ['add two minutes to the pasta timer', T('add', { seconds: 120, name: 'pasta' })], ['give the pasta timer two more minutes', T('add', { seconds: 120, name: 'pasta' })], ['how long is left on the egg timer', T('show', { name: 'egg' })], ['show my timers', T('show')],
+    ['設一個五分鐘的煮麵計時器', T('start', { seconds: 300, label: '煮麵' })], ['煮面计时五分钟', T('start', { seconds: 300, label: '煮面' })], ['把煮面的计时器关掉', T('stop', { name: '煮面' })], ['停止所有计时器', T('stop', { all: true })],
+    ['再加两分钟', T('add', { seconds: 120 })], ['煮面计时器还剩多久', T('show', { name: '煮面' })], ['设两个计时器，五分钟煮蛋，十分钟煮面', T('start', { timers: [{ seconds: 300, label: '煮蛋' }, { seconds: 600, label: '煮面' }] })],
+  ]) assert.deepEqual(timerRequest(said), want, said);
+  for (const said of ['how long is an egg timer', 'how do I stop the timer on my oven', 'stop the timer app from crashing', 'add 5 minutes to 10:30', 'tell me about 5 minutes of fame', 'what is a timer', '计时器怎么用', '什么是计时器', '加班两小时有多少钱']) assert.equal(timerRequest(said), null, said);
+});
+
+test('while a step is on the display, short words move, and anything else is a question about it', async () => {
+  for (const [said, want] of [['Next.', { do: 'go', by: 1 }], ["I'm done", { do: 'go', by: 1 }], ['go back', { do: 'go', by: -1 }], ['repeat that', { do: 'show' }], ['the last step', { do: 'go', to: 'last' }], ['what do I need', { do: 'go', to: 0 }],
+    ['start the timer', { do: 'timer' }], ['好了', { do: 'go', by: 1 }], ['How hot should the pan be?', { do: 'ask' }], ['is it done when it is brown', { do: 'ask' }]]) assert.deepEqual(duringSteps(said), want, said);
+  const about = { kind: 'steps', title: 'Pancakes', steps: ['Mix.', 'Cook.'], at: 2 };
+  const wants = async (text, ctx) => (await featureFor(text, ctx))?.asked ?? null;
+  assert.deepEqual(await wants('set a timer for two minutes', { about }), T('start', { seconds: 120, label: '' }), 'a timer is still a timer');
+  assert.deepEqual(await wants('how hot should the pan be', { about }), { do: 'ask' });
+  assert.equal(await wants('how hot should the pan be', { about: null }), null, 'without a step it is an ordinary question');
+  assert.equal(await wants('when is my next meeting', { about, cfg: { workIq: {} } }), null, 'with Work IQ on, a question about work is looked up as always');
+});
+
+// ---- what the model writes ---------------------------------------------------------------
+test("the steps come out of a model's reply however it marks them", () => {
+  const texts = (s) => readSteps(s).steps.map((x) => x.text);
+  assert.deepEqual(readSteps('NEED: flour, 2 eggs, milk\n1. Mix.\n2. Cook 3 minutes.'), { need: ['flour', '2 eggs', 'milk'], steps: [{ text: 'Mix.', seconds: 0 }, { text: 'Cook 3 minutes.', seconds: 180 }], more: false });
+  const messy = readSteps('Here is how:\n\n**Ingredients:**\n1. 2 cups flour\n2. 1 egg\n\n**Instructions:**\n1. **Mix**: Combine them.\n2. **Cook**\n   - Heat the pan\n   - Cook for 2-3 minutes\n\nEnjoy!');
+  assert.deepEqual([messy.need, messy.steps.map((x) => x.text)], [['2 cups flour', '1 egg'], ['Mix: Combine them.', 'Cook: Heat the pan. Cook for 2-3 minutes']]);
+  assert.deepEqual(texts('### Step 1: Park safely\nPull over.\n\n### Step 2: Loosen the nuts\nTurn left.'), ['Park safely: Pull over.', 'Loosen the nuts: Turn left.']);
+  assert.deepEqual(readSteps('需要：面粉、鸡蛋\n第一步：混合。\n第二步：煎3分钟。'), { need: ['面粉', '鸡蛋'], steps: [{ text: '混合。', seconds: 0 }, { text: '煎3分钟。', seconds: 180 }], more: false });
+  assert.deepEqual(texts('- Fill the kettle\n- Boil it'), ['Fill the kettle', 'Boil it']);
+  // what a 1.5B model really wrote: NEED again in every step, or as the first step
+  assert.deepEqual(readSteps('1. NEED: flour, milk. Mix them.\n2. NEED: butter. Melt it.\n3. NEED: heat'), { need: ['flour', 'milk', 'butter', 'heat'], steps: [{ text: 'Mix them.', seconds: 0 }, { text: 'Melt it.', seconds: 0 }], more: false });
+  assert.deepEqual(readSteps('1. 需要大米、水和电。\n2. 洗米。\n3. 煮15分钟。'), { need: ['大米', '水和电'], steps: [{ text: '洗米。', seconds: 0 }, { text: '煮15分钟。', seconds: 900 }], more: false });
+  assert.deepEqual(readSteps('NEED: none\n1. Sit.\n2. Stand.').need, []);
+  assert.deepEqual(texts(''), []); assert.deepEqual(texts('Sorry, I cannot help with that.'), []);
+  assert.ok(texts(`1. ${'Do this thing with great care. '.repeat(20)}\n2. Stop.`).every((t) => t.length <= 200), 'a step too long for the display becomes several');
+  assert.equal(texts(Array.from({ length: 40 }, (_, i) => `${i + 1}. Step number ${i}`).join('\n')).length, 15);
+});
+
+test('a time in a step is one to wait for', () => {
+  for (const [text, want] of [['Boil for 8 to 10 minutes', 480], ['Bake 20-25 minutes', 1200], ['Simmer for twenty to twenty-five minutes', 1200], ['Bake for 1 hour and 15 minutes', 4500], ['煮8到10分钟', 480], ['Stir every 5 minutes for half an hour', 1800],
+    ['Stir every 5 minutes', 0], ['每隔5分钟翻一次', 0], ['Wait a few seconds', 0], ['Eat within 10 minutes', 0], ['Chill for 12 hours', 0], ['Turn it left', 0]]) assert.equal(timeIn(text), want, text);
+});
+
+// ---- on the display -------------------------------------------------------------------------
+function setUp(more = {}) {
+  const got = { drawn: [], home: [], said: [], t: 1_000_000 };
+  got.tools = makeTools({ draw: (s) => got.drawn.push(s), say: (s) => got.said.push(s), home: (under) => got.home.push(under), now: () => got.t, ...more });
+  got.pass = (s) => { for (let i = 0; i < s; i++) { got.t += 1000; got.tools.tick(); } };
+  Object.defineProperty(got, 'screen', { get: () => got.drawn.at(-1) });
+  return got;
+}
+const settle = () => new Promise((r) => setImmediate(r));
+const PANCAKES = { kind: 'steps', do: 'start', title: 'Pancakes', need: ['flour', 'milk'], steps: [{ text: 'Mix it all.', seconds: 0 }, { text: 'Cook for 2 minutes.', seconds: 120 }, { text: 'Turn it over.', seconds: 0 }], lang: 'en' };
+
+test('steps: one at a time, a timer is offered on the way past a step with a time, and the end says so', () => {
+  const g = setUp();
+  g.tools.take(PANCAKES); assert.match(g.screen, /^Pancakes[\s\S]*You need: flour, milk[\s\S]*can be wrong/);
+  g.tools.up(); assert.match(g.screen, /You need/, 'nothing before the first screen');
+  g.tools.down(); assert.match(g.screen, /^1 of 3 {3}Pancakes\n\nMix it all\./);
+  g.tools.down(); assert.match(g.screen, /^2 of 3[\s\S]*Down: 2 min timer {3}Up: back {3}Tap: ask/);
+  g.tools.down(); assert.match(g.screen, /Start a timer for 2 min\?/);
+  g.tools.up(); assert.match(g.screen, /Cook for 2 minutes/); g.tools.down();
+  g.tools.tap(); assert.match(g.screen, /Cook for 2 minutes[\s\S]*Timer: 2:00 left/, 'the step stays, with its timer');
+  g.pass(10); assert.match(g.screen, /Timer: 1:50 left/);
+  g.tools.down(); assert.match(g.screen, /^3 of 3[\s\S]*Step 2 timer: 1:50 left\nDown: finish/, 'no second offer, and the timer is still in view');
+  g.pass(111); assert.match(g.screen, /^Pancakes, step 2\nCook for 2 minutes[\s\S]*Time's up!/, 'the timer takes the display');
+  g.tools.tap(); assert.match(g.screen, /^3 of 3/, 'and gives it back');
+  g.tools.down(); assert.match(g.screen, /That was the last step/); g.tools.up(); g.tools.down();
+  g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '', 'finished steps are gone');
+});
+
+test('steps: with nothing to get ready, the first step is there at once', () => {
+  const g = setUp();
+  g.tools.take({ ...PANCAKES, need: [] }); assert.match(g.screen, /^1 of 3[\s\S]*Mix it all[\s\S]*can be wrong/);
+  g.tools.up(); assert.match(g.screen, /^1 of 3/); g.tools.down(); assert.doesNotMatch(g.screen, /can be wrong/);
+  g.tools.take({ kind: 'steps', do: 'go', to: 0, lang: 'en' }); assert.match(g.screen, /^1 of 3/);
+});
+
+test('steps: a tap asks about this step, the answer turns pages, and the display goes back to the step', () => {
+  const g = setUp();
+  g.tools.take(PANCAKES); g.tools.down(); g.tools.down();
+  assert.equal(g.tools.tap(), false, 'the tap is for the page, which asks');
+  g.tools.away();
+  assert.deepEqual([g.tools.about.kind, g.tools.about.at, g.tools.about.steps[1]], ['steps', 2, 'Cook for 2 minutes.']);
+  g.tools.take({ kind: 'steps', do: 'answer', ask: 'how hot', answer: 'Medium heat is right. '.repeat(30), lang: 'en' });
+  assert.match(g.screen, /^Q: how hot\nMedium[\s\S]*page 1 of 3 {3}Tap: back to step 2/);
+  g.tools.down(); g.tools.down(); g.tools.down(); assert.match(g.screen, /page 3 of 3/);
+  g.tools.tap(); assert.match(g.screen, /^2 of 3/);
+  g.tools.away(); assert.equal(g.tools.about.before.q, 'how hot', 'the next question knows the last one');
+});
+
+test('steps: after a question that something else answered, a tap goes back to the step, but never while the page is busy', () => {
+  let free = true;
+  const g = setUp({ free: () => free });
+  g.tools.take(PANCAKES); g.tools.down();
+  g.tools.away(); free = false;
+  assert.equal(g.tools.tap(), false, 'the tap that sends the question is not taken');
+  free = true;
+  g.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: '', lang: 'en' }); g.tools.close();
+  assert.match(g.screen, /^1 of 3/, 'closing the timer');
+  g.tools.away(); assert.equal(g.tools.tap(), true); assert.match(g.screen, /^1 of 3/, 'after a plain answer');
+  g.tools.away(); g.tools.take({ kind: 'steps', do: 'stop', lang: 'en' }); assert.match(g.screen, /The steps are closed/);
+  assert.equal(g.tools.tap(), false, 'steps that were closed do not come back');
+  g.tools.away(); assert.equal(g.tools.about, null);
+});
+
+test('steps: left halfway they are mentioned, asked for again, and gone to by number', () => {
+  const g = setUp();
+  g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /There are no steps yet/);
+  g.tools.take(PANCAKES); g.tools.down(); g.tools.down(); g.tools.close();
+  assert.match(g.tools.note, /Swipe down: back to step 2 \(Pancakes\)/);
+  g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /^2 of 3/);
+  g.tools.take({ kind: 'steps', do: 'go', to: 'last', lang: 'en' }); assert.match(g.screen, /^3 of 3/);
+  g.tools.take({ kind: 'steps', do: 'go', to: 9, lang: 'en' }); assert.match(g.screen, /There is no step 9/);
+  g.tools.close(); g.pass(31 * 60); assert.equal(g.tools.note, '');
+});
+
+test('steps: those still being written arrive by themselves, and a lost connection is said', async () => {
+  const replies = [{ steps: PANCAKES.steps.slice(0, 2), done: false }, { steps: PANCAKES.steps, done: true }], asked = [];
+  const g = setUp({ get: async (name) => { if (!name.startsWith('steps-')) return {}; asked.push(name); return replies.shift(); } });    // others ask for things of their own
+  g.tools.take({ ...PANCAKES, steps: PANCAKES.steps.slice(0, 1), id: 'x1' });
+  g.tools.down(); assert.match(g.screen, /^Step 1 {3}/, 'no total before it is known');
+  g.tools.down(); assert.match(g.screen, /Step 2 is still being written/);
+  g.pass(1); await settle(); assert.match(g.screen, /^Step 2[\s\S]*Cook/, 'it appears where the wearer waits');
+  g.pass(1); await settle(); assert.match(g.screen, /^2 of 3/);
+  g.pass(3); assert.deepEqual(asked, ['steps-more?id=x1', 'steps-more?id=x1'], 'nothing is asked once all is there');
+  const lost = setUp({ get: async () => { throw new Error('gone'); } });
+  lost.tools.take({ ...PANCAKES, steps: PANCAKES.steps.slice(0, 1), id: 'x2' }); lost.tools.down(); lost.tools.down();
+  for (let i = 0; i < 6; i++) { lost.pass(1); await settle(); }
+  assert.match(lost.screen, /did not arrive/);
+});
+
+const timer = (seconds, label = '') => ({ kind: 'timer', do: 'start', seconds, label, lang: 'en' });
+test('timers: several run at once, in a list with the next one first, and are found by name', () => {
+  const g = setUp(), say = (does, more) => g.tools.take({ kind: 'timer', do: does, lang: 'en', ...more });
+  g.tools.take(timer(600, 'pasta')); g.tools.take(timer(300, 'eggs'));
+  assert.match(g.screen, /^2 timers\n> 5:00 {3}Eggs\n {3}10:00 {3}Pasta/);
+  g.tools.down(); g.tools.tap(); assert.match(g.screen, /^Pasta/); g.tools.down(); assert.match(g.screen, /^2 timers/, 'and back to the list');
+  say('pause', { name: 'egg' }); assert.match(g.screen, /^Eggs {2}\(paused\)/, '"egg" finds "eggs"');
+  g.pass(60); say('add', { name: 'pasta', seconds: 120 }); assert.match(g.said.at(-1), /Pasta: 11:00/, 'the picture of digits is read out as a time');
+  say('stop', { name: 'rice' }); assert.match(g.screen, /There is no "rice timer"[\s\S]*Eggs[\s\S]*Pasta/);
+  say('stop'); assert.match(g.screen, /Which one should stop\?/); g.tools.tap(); assert.match(g.screen, /Eggs: stopped/);
+  assert.match(g.tools.note, /^Pasta: up at/);
+  g.tools.take(timer(300)); say('show', { length: 300 }); assert.match(g.said.at(-1), /5:00 timer: 5:00/);
+  say('stop', { all: true }); assert.match(g.screen, /All timers stopped/); assert.equal(g.tools.note, '');
+  for (let i = 0; i < 8; i++) g.tools.take(timer(300)); g.tools.take(timer(300)); assert.match(g.screen, /8 timers at once is the most/);
+});
+
+test('timers: two that are up at once ring one after the other, and a late one says how late', () => {
+  let free = false;
+  const g = setUp({ free: () => free });
+  g.tools.take(timer(60, 'eggs')); g.tools.take(timer(60, 'pasta')); g.tools.close();
+  g.pass(90); free = true; g.pass(1);
+  assert.match(g.screen, /Time's up![\s\S]*0:31 ago\nOne more is up too/);
+  g.tools.tap(); assert.match(g.screen, /Time's up!/); assert.equal(g.home.length, 1, 'the second at once');
+  g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '');
+  // one that was watched: the others stay on the display
+  g.tools.take(timer(5, 'tea')); g.tools.take(timer(500, 'cake')); g.pass(6); g.tools.tap(); assert.match(g.said.at(-1), /Cake/);
+  // one more minute
+  g.tools.take(timer(5, 'rice')); g.pass(6); g.tools.up(); assert.match(g.screen, /^Rice/); g.pass(61); assert.match(g.screen, /Time's up!/);
+});
+
+test('focus: work, a rest that starts by itself, and a next round only after a tap', () => {
+  const g = setUp({ current: () => 'an answer' });
+  g.tools.take({ ...focus(25, 5), lang: 'en' }); assert.match(g.screen, /Focus, round 1[\s\S]*25 min left/);
+  const drawn = g.drawn.length; g.pass(300); assert.equal(g.drawn.length - drawn, 5, 'one change a minute');
+  g.tools.close(); assert.match(g.tools.note, /^Focus until/);
+  g.pass(1201); assert.match(g.screen, /Round 1 is done/); g.tools.tap(); assert.equal(g.home.at(-1), 'an answer');
+  assert.match(g.tools.note, /^Rest until/);
+  g.pass(301); assert.match(g.screen, /The rest is over[\s\S]*Tap: start round 2/); g.pass(3600); assert.match(g.screen, /start round 2/, 'it waits');
+  g.tools.tap(); assert.match(g.screen, /round 2[\s\S]*25 min left/);
+  g.tools.take({ kind: 'focus', do: 'stop', lang: 'en' }); assert.match(g.screen, /Rounds done: 1/); assert.equal(g.tools.note, '');
+});
+
+test('breathing: a hill rises and sinks, a tap pauses, and it ends by itself', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const g = setUp(), pass = (s) => { for (let i = 0; i < s * 2; i++) { g.t += 500; t.mock.timers.tick(500); } };
+  const blocks = () => (g.screen.match(/[▁-█]/g) ?? []).length;
+  g.tools.take({ ...breaths([4, 0, 6, 0], 2), lang: 'en' }); assert.match(g.screen, /Stop if you feel dizzy/);
+  pass(4.5); assert.match(g.screen, /Breathe in {3}4/); const low = blocks(); pass(3); assert.ok(blocks() > low * 1.5, 'it rises');
+  pass(1); assert.match(g.screen, /Breathe out/);
+  g.tools.tap(); const at = g.drawn.length; pass(5); assert.equal(g.drawn.length, at, 'nothing moves while it is paused'); g.tools.tap();
+  pass(16); assert.match(g.screen, /Well done/); const end = g.drawn.length; pass(10); assert.equal(g.drawn.length, end);
+  g.tools.tap(); assert.equal(g.tools.open, '');
+});
+
+test('pictures of blocks: digits, and a hill of always the same height', () => {
+  assert.deepEqual(bigDigits('1:0').map((l) => l.length), [8, 8, 8, 8, 8].map((n, i) => bigDigits('1:0')[i].length));
+  assert.equal(new Set(Array.from({ length: 600 }, (_, s) => bigDigits(clock(s)).join('\n'))).size, 600, 'every time looks different');
+  assert.deepEqual([0, 0.5, 1].map((f) => hill(f).length), [5, 5, 5]);
+  const box = { style: {} };
+  mirror(box, '█\u3000█'); assert.equal(box.textContent, '█ █'); assert.match(box.style.fontFamily, /monospace/);
+  mirror(box, '你\u3000好'); assert.equal(box.textContent, '你\u3000好'); assert.equal(box.style.fontFamily, '', 'words keep the font of the page');
+});
+
+test('every screen of the new tools fits on the display, in each language', () => {
+  const long = 'a very long line that goes on and on until it has been cut off somewhere here and there', zh = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了还要再长一点点';
+  // a line of blocks is measured as the simulator draws it: 20 dots a block, 5 a space, 560 in all
+  const widthOf = (s) => (/^[▁-█\u3000 ]+$/.test(s) ? ([...s].reduce((n, ch) => n + (ch === ' ' ? 5 : 20), 0) / 560) * LINE_WIDTH
+    : [...s].reduce((n, ch) => n + (/[\u2e80-\ua4cf\uff00-\uff60▁-█]/.test(ch) ? 2 : 1), 0));
+  for (const lang of ['en', 'zh', 'zh-Hant']) for (const text of [long, zh]) {
+    const g = setUp(), mark = '(not from Work IQ)';
+    g.tools.take({ kind: 'steps', do: 'start', title: text, urgent: true, need: [text, `${text}2`, `${text}3`, `${text}4`], steps: [{ text: `${text} ${text}`, seconds: 120 }, { text: text.repeat(3), seconds: 0 }], mark, lang });
+    g.tools.down(); g.tools.down(); g.tools.tap(); g.tools.down(); g.tools.down();
+    g.tools.take({ kind: 'steps', do: 'answer', ask: text, answer: `${text}\n`.repeat(12), mark, lang }); g.tools.down(); g.tools.tap();
+    g.tools.close(); g.pass(125); g.tools.tap();
+    for (let i = 0; i < 8; i++) g.tools.take({ kind: 'timer', do: 'start', seconds: 86400 - i, label: text.slice(0, 40), lang });
+    for (const more of [{ do: 'stop' }, { do: 'stop', name: 'xyz' }, { do: 'add', seconds: 300 }, { do: 'show' }]) g.tools.take({ kind: 'timer', lang, ...more });
+    g.tools.tap(); g.tools.tap(); assert.ok(widthOf(g.tools.note) <= LINE_WIDTH + 4); g.pass(90000); g.tools.tap();
+    g.tools.take({ ...focus(25, 5), lang }); g.tools.tap(); g.tools.tap(); g.pass(1501); g.pass(301);
+    g.tools.take({ ...breaths([4, 0, 6, 0], 3), lang }); g.tools.away();
+    for (const s of g.drawn) {
+      const lines = s.split('\n');
+      assert.ok(lines.length <= LINES, `${lines.length} lines:\n${s}`);
+      for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH + 6, `${widthOf(l)} wide: ${l}`);
+      assert.ok(Buffer.byteLength(s) <= 999, `${Buffer.byteLength(s)} bytes: ${s}`);
+    }
+  }
+});
+
+test('what goes along with a question about a step fits in a header, also in Chinese', () => {
+  const g = setUp();
+  g.tools.take({ kind: 'steps', do: 'start', title: '字'.repeat(100), need: Array(20).fill('字'.repeat(60)), steps: Array(15).fill({ text: '字'.repeat(100), seconds: 0 }), lang: 'zh' });
+  g.tools.take({ kind: 'steps', do: 'answer', ask: '字'.repeat(4000), answer: '字'.repeat(4000), lang: 'zh' }); g.tools.away();
+  assert.ok(Buffer.from(JSON.stringify({ about: g.tools.about })).toString('base64').length < 8000);
+});
+
+// ---- faults a reviewer found ------------------------------------------------------------------
+test('amounts and times are read as they are written', () => {
+  assert.deepEqual(readSteps('Ingredients:\n- 1.5 cups flour\n- 2.5 tsp salt\n1. Mix.\n2. Bake.').need, ['1.5 cups flour', '2.5 tsp salt']);
+  assert.deepEqual(readSteps('1. Pour.\n1.5 ml is enough.\n2. Stop.').steps.map((s) => s.text), ['Pour. 1.5 ml is enough.', 'Stop.']);
+  for (const [text, want] of [['a quarter of an hour', 900], ['three quarters of an hour', 2700], ['an hour and a quarter', 4500], ['1/2 hour', 1800], ['1 1/2 hours', 5400], ['2 1/2 minutes', 150], ['½ hour', 1800], ['one hundred and twenty minutes', 7200], ['100 minutes', 6000],
+    ['一刻钟', 900], ['three quarters of an hour', 2700]]) assert.equal(lengthOfTime(text)?.seconds, want, text);
+});
+
+test('more sentences: some are requests, some are not', () => {
+  for (const [said, want] of [['Cancel the timer for the pasta', T('stop', { name: 'pasta' })], ['how much time is left on the timer for the eggs', T('show', { name: 'eggs' })], ['set a timer for five minutes. Thank you.', T('start', { seconds: 300, label: '' })],
+    ['extend the timer by 5 minutes', T('add', { seconds: 300 })], ['stop the first timer', T('stop', { order: 1 })], ['stop the other timer', T('stop')], ['再过五分钟提醒我', T('start', { seconds: 300, label: '' })], ['设定闹钟五分钟', T('start', { seconds: 300, label: '' })],
+    ['设一个一刻钟的计时器', T('start', { seconds: 900, label: '' })]]) assert.deepEqual(timerRequest(said), want, said);
+  for (const said of ['Tell me about the French Revolution in two minutes', 'Create a 10 minute presentation about timers', 'make a 5 minute video with a timer']) assert.equal(timerRequest(said), null, said);
+  for (const [said, want] of [['I want to make pancakes step by step', make('Make pancakes')], ['walk me through building a shed', make('Building a shed')], ['walk me through training a puppy', make('Training a puppy')], ['I want to focus for 30 minutes', focus(30, 5)]]) assert.deepEqual(stepsRequest(said), want, said);
+  for (const said of ['walk me through how you got that answer', 'show me the steps', 'walk me through housing prices', 'walk me through Wyoming', 'help me with my breathing', 'my breathing', '如何逐步提高英语水平', '罗马帝国是如何一步步衰落的', '他是怎么一步一步成功的']) assert.equal(stepsRequest(said), null, said);
+});
+
+test('with Work IQ on, a question about people or papers at work is not answered from the steps', async () => {
+  const about = { kind: 'steps', title: 'Pancakes', steps: ['Mix.'], at: 1 }, cfg = { workIq: {} };
+  for (const said of ['what did Priya say about the budget', 'who is on the Contoso account', 'walk me through preparing for my meeting with Priya']) assert.equal(await featureFor(said, { about, cfg }), null, said);
+  assert.equal((await featureFor('how hot should the pan be', { about, cfg })).asked.do, 'ask');
+});
+
+test('a tool that ended while two others covered it is not gone back to', () => {
+  const g = setUp();
+  g.tools.take({ ...focus(25, 5), lang: 'en' }); g.tools.take(timer(26 * 60, 'cake'));
+  g.pass(25 * 60 + 1); assert.match(g.screen, /Round 1 is done/); g.pass(60); assert.match(g.screen, /Time's up!/);
+  g.tools.tap(); assert.match(g.screen, /Round 1 is done/); g.tools.tap(); assert.equal(g.tools.open, ''); g.pass(2);
+});
+
+test('focus: a change waits while a timer is up', () => {
+  const g = setUp();
+  g.tools.take({ ...focus(1, 1), lang: 'en' }); g.tools.take(timer(55, 'tea')); g.pass(70);
+  assert.match(g.screen, /Time's up!/); g.tools.tap(); g.pass(1); assert.match(g.screen, /Round 1 is done/);
+});
+
+test('"Tap to try again" does, also with steps waiting', () => {
+  let shown = '';
+  const g = setUp({ current: () => shown });
+  g.tools.take(PANCAKES); g.tools.away(); shown = "I didn't hear anything.\nTap to try again.";
+  assert.equal(g.tools.tap(), false); g.tools.away(); assert.equal(g.tools.about.kind, 'steps', 'and it is still about the step');
+});
+
+test('steps that were cut off are never called the last ones', () => {
+  const g = setUp();
+  g.tools.take({ ...PANCAKES, need: [], steps: PANCAKES.steps.slice(0, 1), broken: true }); g.tools.down(); assert.match(g.screen, /did not arrive/);
+  assert.equal(readSteps(Array.from({ length: 20 }, (_, i) => `${i + 1}. Step number ${i}`).join('\n')).more, true);
+  assert.deepEqual(readSteps('# How to Make Pancakes\nHere is a recipe.\n', { partial: true }).steps, [], 'an introduction is not a step');
+  // a long step keeps its end: the hints make room
+  const text = `${'Take care with this. '.repeat(8)}The tray is very hot.`;
+  g.tools.take({ ...PANCAKES, need: [], mark: '(not from Work IQ)', steps: [{ text, seconds: 60 }, { text: 'x', seconds: 0 }] }); assert.match(g.screen.replace(/\n/g, ' '), /tray is very hot\.[\s\S]*not from Work IQ/);
+});
+
+// ---- with the other tools ---------------------------------------------------------------------
+test('"forget everything" lets go of the steps, the timers and the focus session, and says what they were', () => {
+  const g = setUp();
+  g.tools.take(PANCAKES); g.tools.take(timer(300, 'tea')); g.tools.take(timer(600, 'pasta')); g.tools.take(focus(25, 5));
+  g.tools.take({ kind: 'touch', do: 'forget', lines: ['Gone.'], lang: 'en' });
+  let all = '', was; do { was = g.screen; all += `${was} `; g.tools.down(); } while (g.screen !== was);
+  for (const what of ['2 timers: 5:00 (tea), 10:00 (pasta)', 'Pancakes (3)', 'Focus']) assert.ok(all.replace(/\s+/g, ' ').includes(what), `${what} in ${all}`);
+  assert.equal(g.tools.note, ''); assert.equal(g.tools.about, null); g.tools.close(); assert.equal(g.tools.tap(), false, 'no step comes back');
+  g.pass(700); assert.equal(g.tools.open, '', 'nothing rings');
+});
+
+test('on a step, "start over" and "the first step" are about the steps, not the conversation or the tour', async () => {
+  const about = { kind: 'steps', title: 'Pancakes', need: [], steps: ['Mix.', 'Cook it.'], at: 2 };
+  const goes = async (text, on) => { const f = await featureFor(text, { text, cfg: {}, about: on, features: FEATURES, talk: () => [] }); return [f?.feature.name, f?.asked.do, f?.asked.to]; };
+  for (const text of ['Start over.', 'the first step', 'Show the first step', 'Repeat the first step', '重新开始']) {
+    assert.deepEqual(await goes(text, about), ['steps', 'go', 1], text); assert.equal((await goes(text, null))[0], 'touch', text);
+  }
+  assert.deepEqual(await goes('How does it work?', about), ['steps', 'ask', undefined]);
+  for (const text of ['help', 'forget everything']) assert.equal((await goes(text, about))[0], 'touch', text);
+});
+
+// ---- what a wearer ran into --------------------------------------------------------------------
+test('a timer looked at from the steps: a tap goes back and does not stop it', () => {
+  const g = setUp();
+  g.tools.take(PANCAKES); g.tools.down(); g.tools.away(); g.tools.take(timer(300, 'tea'));
+  assert.match(g.screen, /Tap: back to the steps[\s\S]*Down: pause/);
+  g.tools.tap(); assert.match(g.screen, /^1 of 3/); g.pass(60);
+  g.tools.away(); g.tools.take({ kind: 'timer', do: 'show', lang: 'en' }); assert.match(g.said.at(-1), /^Tea: 4:00$/, 'it ran on');
+  g.tools.down(); g.tools.close(); assert.match(g.screen, /^1 of 3/); assert.match(g.tools.note, /^Tea: paused/, 'a double tap does not remove it here');
+});
+
+test('steps left by a stray double tap come back with a swipe, but only from the screen that says so', () => {
+  let shown = '';
+  const g = setUp({ current: () => shown });
+  g.tools.take(PANCAKES); g.tools.down(); g.tools.close();
+  shown = 'Q: why\n\nBecause.'; assert.equal(g.tools.down(), false);
+  shown = `${g.tools.note}\n\nLocal AI ready.`; assert.equal(g.tools.down(), true); assert.match(g.screen, /^1 of 3/);
+  assert.deepEqual([stepsRequest('Back to the stamps.'), stepsRequest('start at 1 minute focus session with 1 minute breaks')], [{ kind: 'steps', do: 'show' }, focus(1, 1)], 'as it was heard');
+});
+
+// ---- with the real bridge, and a stand-in for the model that writes slowly --------------------
+const KEY = 'test-key-0123456789abcdefghijklmn', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-'));
+const lm = { requests: [], lines: [], pause: 0, stopped: 0 };
+let bridge, port, log = '';
+const fake = http.createServer((req, res) => {
+  let body = ''; req.on('data', (c) => { body += c; });
+  req.on('end', async () => {
+    if (req.url === '/v1/models') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ data: [{ id: 'stand-in' }] })); }
+    if (req.url !== '/v1/chat/completions') { res.statusCode = 404; return res.end('{}'); }
+    lm.requests.push(JSON.parse(body));
+    res.on('close', () => { if (!res.writableEnded) lm.stopped++; });
+    if (!lm.requests.at(-1).stream) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: lm.lines.join('') } }] })); }
+    res.setHeader('Content-Type', 'text/event-stream');
+    for (const line of lm.lines) {
+      if (res.destroyed) return undefined;
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: line } }] })}\n\n`);
+      await new Promise((r) => setTimeout(r, lm.pause));
+    }
+    return res.end('data: [DONE]\n\n');
+  });
+});
+const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
+before(async () => {
+  const lmPort = await listen(fake), free = http.createServer();
+  port = await listen(free); await new Promise((r) => free.close(r));
+  bridge = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
+    DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lmPort}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x' }) });
+  for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/k/${KEY}/health`)).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
+  throw new Error(`the bridge did not start:\n${log}`);
+});
+after(async () => {
+  const gone = new Promise((r) => bridge.on('exit', r)); bridge.kill(); await gone;
+  fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true });
+});
+const ask = async (text, about) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', body: JSON.stringify({ text }),
+  headers: { 'Content-Type': 'application/json', ...(about === undefined ? {} : { 'X-Tools': Buffer.from(JSON.stringify({ about })).toString('base64') }) } })).json();
+const fetchMore = async (id) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/do/steps-more?id=${id}`)).json();
+
+test('the first step is there before the model has written the others; the page fetches those', async () => {
+  Object.assign(lm, { lines: ['NEED: a jack\n', '1. Park.\n', '2. Lift.\n', '3. Turn for 2 minutes.\n', '4. Lower.\n'], pause: 300 });
+  const first = await ask('Walk me through changing a tyre', null);
+  assert.deepEqual([first.tool.need, first.tool.steps, first.tool.lang], [['a jack'], [{ text: 'Park.', seconds: 0 }], 'en']); assert.ok(first.tool.id);
+  let got; for (let i = 0; i < 40 && !got?.done; i++) { got = await fetchMore(first.tool.id); await new Promise((r) => setTimeout(r, 100)); }
+  assert.deepEqual([got.steps.map((s) => s.text), got.steps[2].seconds, got.broken], [['Park.', 'Lift.', 'Turn for 2 minutes.', 'Lower.'], 120, false]);
+  assert.equal((await fetchMore(first.tool.id)).steps.length, 4, 'an answer that got lost can be fetched again');
+  assert.deepEqual(await fetchMore('nothing'), { need: [], steps: [], done: true, broken: true });
+  assert.equal(lm.requests.at(-1).messages[0].content, STEPS_RULES);
+  // a screen without the tools waits for all of them, as text
+  const plain = await ask('Walk me through changing a tyre');
+  assert.match(plain.reply, /You need: a jack\n1\. Park\.[\s\S]*4\. Lower\./); assert.equal(plain.tool.id, undefined);
+});
+
+test('a question about a step goes to the model with that step, and nothing of it is logged or kept', async () => {
+  Object.assign(lm, { lines: ['**Medium** heat.'], pause: 0 });
+  const about = { kind: 'steps', title: 'Pancakes', need: ['flour'], steps: ['Mix.', 'Cook it.'], at: 2, before: { q: 'why', a: 'because' } };
+  const got = await ask('How hot should the pan be?', about);
+  assert.deepEqual(got.tool, { kind: 'steps', do: 'answer', ask: 'How hot should the pan be?', answer: 'Medium heat.', mark: '', lang: 'en' });
+  const sent = lm.requests.at(-1).messages;
+  assert.match(sent[0].content, /The task: Pancakes[\s\S]*2\. Cook it\. {3}<- they are on this step/); assert.deepEqual(sent.slice(1, 3).map((m) => m.content), ['why', 'because']);
+  assert.deepEqual((await ask('next', about)).tool, { kind: 'steps', do: 'go', by: 1, lang: 'en' });
+  await ask('why is the sky blue'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /Pancakes|pan be/);
+  assert.doesNotMatch(log, /Pancakes|pan be|Cook it/); assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), []);
+  // a header that is not ours is an ordinary question
+  const odd = await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tools': 'nonsense' }, body: '{"text":"hello"}' });
+  assert.equal(odd.status, 200);
+  for (const bad of [{ kind: 'steps' }, { kind: 'steps', steps: [1, {}, null], need: 'x', at: 'y', before: 3 }, 7]) assert.ok((await ask('hello there', bad)).reply);
+});
+
+test('a model that gives no steps is said in plain words', async () => {
+  Object.assign(lm, { lines: ['Sorry, no.'], pause: 0 });
+  const got = await ask('walk me through changing a tyre', null);
+  assert.equal(got.tool, undefined); assert.match(got.reply, /did not come up with steps/);
+});

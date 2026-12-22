@@ -29,6 +29,9 @@
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
+//   tools             true when the screen that asked can open a tool (the phone page), not only show text
+//   about             what is on the glasses while the question is asked, when a tool said so (about() in
+//                     glasses/index.js): { kind, ... }, or null. It comes from the page: only words for the model
 //   zone              the time zone the phone says it is in ("Europe/Berlin"), or ''. Not checked
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
@@ -59,6 +62,7 @@ import builder from './builder.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import captions from './captions.mjs';
+import steps, { aboutStep } from './steps.mjs';
 import stage from './stage.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
@@ -74,17 +78,19 @@ export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
   touch,
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
+  steps,
   basics,
-  glassapps,
   captions,
   stage,
   practice,
   cards,
   sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
   interpreter,
-  connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
+  glassapps,
   papers,                                  // before kept: "in my papers" names the papers
+  connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
+  aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   photo,                                   // it says last: true, with a picture held it wants every question
 ];
 
