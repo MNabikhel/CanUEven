@@ -109,6 +109,7 @@ const EN = [
   [new RegExp(`^what are my (?:plans|meetings|appointments) (?:for )?(${WHEN})$`, 'i'), 'day', true],
   [new RegExp(`^(?:what|when|what time|where)(?:'s| is| does) my first (?:meeting|appointment|event)(?: start| begin)? (${WHEN})$`, 'i'), 'day', true],
   [/^(?:what|when|what time|where)(?:'s| is| does) (?:my )?next (?:meeting|appointment|event)(?: start| begin)?$/i, 'next', true],
+  [/^(?:what|when|what time|where)(?:'s| is| does) my first (?:meeting|appointment|event)(?: start| begin)?$/i, 'next', true],   // said with no day: the one that comes next
   [new RegExp(`^(?:what|when)(?:'s| is) (?:next|coming up)(?: (?:on|in) my ${CAL})$`, 'i'), 'next', true],
   [/^what do i have next$/i, 'next'],                                                                // not sure: what talk/calendar.mjs says for "what's next?"
   [/^what(?:'s| is) (?:up )?next(?: for me| today)?$|^what(?:'s| is) coming up$/i, 'next', 'connected'], [/^what (?:do i have|have i got) (?:next|coming up)$/i, 'next', true],
@@ -122,6 +123,7 @@ const ZH = [
   [new RegExp(`^我(${ZH_WHEN})(?:会|很)?忙(?:不忙|吗)$`, 'u'), 'day', true], [/^(今天|明天)(?:会|很)?忙(?:不忙|吗)$/u, 'day', 'connected'],
   [/^(?:我)?接下来(?:我)?(?:还)?(?:有(?:什么|哪些)(?:事情?)?|是什么|要做什么)$/u, 'next', 'connected'], [/^(?:我)?接下来(?:我)?(?:还)?有(?:什么|哪些)(?:安排|会议?|日程|活动)$/u, 'next', true],
   [/^(?:我(?:的)?)?下一?(?:个|场|次)(?:会议?|安排|日程|约会|活动)(?:是|在)?(?:什么时候|几点|什么|在几点|哪里|哪儿)?(?:开始)?$/u, 'next', true],
+  [/^我(?:的)?第一(?:个|场|次)(?:会议?|安排|日程|约会)(?:是|在)?(?:什么时候|几点|什么|在几点|哪里|哪儿)?(?:开始)?$/u, 'next', true],
   [new RegExp(`^我(${ZH_WHEN})有什么事$`, 'u'), 'day'],
   [/^我接下来有什么事$/u, 'next'],
   [/^(?:我的?)(.{1,12}?)(预约|会议?|课)?(?:是|在)?(?:什么时候|几点)$/u, 'find'],

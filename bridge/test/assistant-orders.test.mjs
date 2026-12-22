@@ -50,6 +50,7 @@ const ORDERS = [
   ['My list of reasons to travel is long, what would you add?', 'ask'],
   ['Skip the introduction and get to the point', /already short/],
   ['Give me a minute', 'ask'],
+  ['What is my first meeting?', /^(?!Four)[^]+/], ['我的第一个会议是什么？', /^(?!Four)[^]+/],
   // one part is sure and the other is nobody's: the sure one is done, the other is said
   ['Set a timer for ten minutes and add eggs to the pan', /Timer 10:00[^]*Not done: add eggs to the pan\./],
   ['Set a timer for five minutes and send an email to Bob', /Timer 5:00[^]*Not done: send an email to Bob\./],
