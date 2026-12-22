@@ -71,6 +71,8 @@ const word = (v, max, what) => {
   if (s.length > max || /[\s\u0000-\u001f\u007f]/.test(s)) fail(`${what} has characters that can't be used, or is too long. Check it and paste it again.`);
   return s;
 };
+/** The model picked for building, as the settings file has it (the chat puts it back with Take back). */
+export const chosenModel = (env) => env.BUILD_MODEL || '';   // chat:
 export const chosen = (env) => { const w = (env.BUILD_PROVIDER || '').toLowerCase(); return Object.hasOwn(SERVICES, w) ? w : ''; };
 
 /** What the screen Apps sent about the model that builds, as changes for the settings file.

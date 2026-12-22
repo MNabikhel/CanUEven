@@ -1,0 +1,300 @@
+// What happens to a sentence (design 4.3), and what the chat holds of it: the lines and the take-backs, in memory
+// only. Nothing here is written to a file, and the log gets "chat: <action id>" and nothing else.
+import { ACTIONS, WRONG, checked, kindOf } from './actions.mjs';
+import { makeAssistant } from './assistant.mjs';
+import { makeBacks } from './back.mjs';
+import { look, forCloud } from './state.mjs';
+import { caught } from '../panel/caught.js';
+import * as OpenCC from 'opencc-js';
+
+const MOST_LINES = 40, MOST_TEXT = 4000;
+const say = (en, zh) => ({ en, zh });
+// The sentences are written in simplified characters; a traditional page gets them turned. Not with the page's own
+// table (glasses/traditional.js): it only knows the words of the screens.
+let turn = null;
+const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(v) : v);
+/** The sentences of design section 3, which the engine holds. */
+export const FIXED = {
+  keySaid: say('A key was pasted', '粘贴了一个密钥'),
+  key: say('That was a key. It was not sent or saved. Paste it in the marked field.', '这是一个密钥，没有发送，也没有保存。请粘贴到标出的输入框。'),
+  dontKnow: say("I don't know that, and I won't guess.", '这个我不知道，也不乱猜。'),
+  setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
+  stopped: say('Stopped.', '已停止。'),
+  changed: say('It changed since then, so I left it.', '之后又改过，所以没有动。'),
+  failed: say('That did not work. Nothing was changed.', '没有成功，什么都没有改。'),
+  taken: say('Taken back.', '已撤回。'),
+  tooLate: say('That can no longer be taken back.', '这个已经不能撤回了。'),
+  meant: say('Do you mean this?', '是要这样做吗？'),
+  asks: say('One question before it is built.', '制作前有一个问题。'),
+  answerThere: say('The app builder asked you something. Answer it where the question stands.', '做应用时问了你一个问题，请在问题那里回答。'),
+  notYet: say('That is not built yet.', '这个还没有做好。'),
+  notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
+};
+const FALLBACK = { ...WRONG, 'not-yet': FIXED.notYet, 'not-better': FIXED.notBetter };
+const ABOUT_CANUEVEN = /can ?u ?even|lm ?studio|work ?iq|\bglasses\b|\bsettings?\b|眼镜|眼鏡|设置|設置|設定/i;
+/** Is it a question rather than a wish? With an app open, a wish changes the app. */
+const QUESTION = /[?？]\s*$|^(?:what|why|how|who|when|where|which|is|are|am|do|does|did|can|could|will|would|should)\b|(?:吗|嗎|么|麼)\s*$|^(?:为什么|為什麼|怎么|怎麼|什么|什麼|谁|誰)/i;
+
+/** A bare answer or thanks says nothing about what to change. */
+const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
+
+export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
+  const assistant = makeAssistant(hands), backs = makeBacks({ now });
+  let lines = [], work = [], seen = { ai: 'none', company: '', step: 'choose' };
+  let last = 0, until = 0, timer = null, busy = false, forgets = 0;
+  const taken = new Map();                  // line id -> { back: id in backs, change }
+  const jobs = new Map();                   // the builds this chat started: id -> { page, note, asked }
+
+  const pick = (lang, t, values) => { const v = lang === 'en' ? t.en : t.zh ?? t.en; return script(lang, typeof v === 'function' ? v(values) : v); };
+  /** An error as a sentence for the person. One that a screen would show is shown as it is. */
+  function sentence(e, lang) {
+    const made = e?.status || e?.said;
+    if (lang !== 'en' && e?.none) return e.none[lang] ?? script(lang, e.none.zh);
+    if (!made || !e.message) return pick(lang, FIXED.failed);
+    return lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`;
+  }
+
+  // ---- lines ----------------------------------------------------------------------------
+  const newLine = (fields) => ({ id: `l${++last}`, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) });
+  function keep(line) {
+    lines.push(line);
+    while (lines.length > MOST_LINES) taken.delete(lines.shift().id);
+    const ms = Math.max(0, hands.forgetAfterMs());
+    until = now() + ms;
+    clearTimeout(timer);
+    timer = setTimeout(() => forget('idle'), Math.min(ms, 2 ** 31 - 1));
+    timer.unref?.();
+    return line;
+  }
+  const add = (fields) => keep(newLine(fields));
+
+  function forget(why) {
+    forgets += 1;
+    lines = []; until = 0; taken.clear(); backs.clear(why); clearTimeout(timer);
+    if (why === 'new' || why === 'everything') jobs.clear();
+  }
+
+  // ---- the written help -------------------------------------------------------------------
+  const words = (id, state, language) => help.words(help.book, id, state, language);
+  const found = (text, state, n) => help.find(help.book, text, state, n) ?? [];
+  function helpLine(said, id, state, language) {
+    const w = words(id, state, language) ?? FALLBACK[id];
+    if (!w) return null;
+    const offer = w.do ? checked(w.do.action, w.do.values) : null;
+    const may = offer && kindOf(offer.id, state) === 'chat';
+    return {
+      said, text: pick(language, w), ...(w.long ? { long: true } : {}), ...(w.place ? { show: { place: w.place } } : {}),
+      ...(may ? { choose: [{ label: pick(language, ACTIONS[offer.id].label), do: { action: offer.id, values: offer.values } }] } : {}),
+    };
+  }
+
+  // ---- one action -------------------------------------------------------------------------
+  async function perform({ id, values }, { said, state, language, at }) {
+    const action = ACTIONS[id], kind = kindOf(id, state);
+    hands.log(`chat: ${id}`);
+    const shown = (place) => (place ? { place, ...(Object.keys(values).length ? { values } : {}) } : undefined);
+    if (kind === 'press') {
+      const place = action.pressPlace ?? action.place;
+      return add({ said, text: pick(language, action, values), press: { place, notice: action.notice ?? '' }, show: shown(place) });
+    }
+    if (kind === 'show') return add({ said, text: pick(language, action, values), show: shown(action.place) });
+    const can = action.can?.(state) ?? true;
+    if (can !== true) return keep(newLine(helpLine(said, can, state, language) ?? { said, text: pick(language, FIXED.failed) }));
+    let out;
+    try { out = await action.run({ ...hands, language, state, at }, values); } catch (e) { return add({ said, text: sentence(e, language) }); }
+    const own = out.help ? words(out.help, state, language) : null;
+    const place = own?.place ?? out.place ?? action.place;
+    const line = newLine({
+      said, text: pick(language, own ?? out), tool: out.tool, work: out.work, choose: out.choose,
+      show: out.tool || !place ? undefined : { place, ...(out.values ? { values: out.values } : {}) },
+    });
+    if (out.job) jobs.set(out.job.id, { page: Boolean(out.job.page), note: out.change?.note, language });
+    if (out.change) { line.back = true; taken.set(line.id, { back: backs.hold(out.change), change: out.change }); }
+    return keep(line);
+  }
+
+  // ---- a sentence -------------------------------------------------------------------------
+  async function modelPick(text, state, signal) {
+    const near = state.ai === 'here';
+    const passages = found(text, state, 3).map((f) => ({ id: f.id, ...words(f.id, state, 'en') }));
+    const actions = Object.entries(ACTIONS).filter(([id]) => kindOf(id, state) !== 'press').map(([id, a]) => ({ id, kind: a.kind, about: a.about, values: a.values }));
+    try {
+      const prompt = understand.pickPrompt({ text, state: near ? state : forCloud(state), actions, passages });
+      return understand.pickFrom(await hands.write(prompt, { signal }), text);
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      return { none: true };                                              // the answer below says what is wrong with the model
+    }
+  }
+
+  async function sentenceOf(text, { language, zone, at }, { signal, onWords }) {
+    const state = await look(hands, { language, now: now() });
+    const context = { said: text, state, language, at };
+    const rule = understand.rulesFor(text, state, at);
+    if (rule?.action) {
+      const c = checked(rule.action, rule.values);
+      if (c) return perform(c, context);
+    }
+    if (rule?.help) {
+      const line = helpLine(text, rule.help, state, language);
+      if (line) return keep(newLine(line));
+    }
+
+    // the glasses' own rules: timers, notes, the calendar, apps
+    const part = await assistant.order(text, { ...at, zone, signal, language, cloudBuilder: state.builder === 'cloud' });
+    // an answer to the builder's own question is typed where the question stands, and makes no new app
+    if (part?.spends === 'answer') return keep(newLine({ said: text, text: pick(language, FIXED.answerThere), show: { place: 'apps.building' } }));
+    if (part?.spends) {
+      // a change stays a change: the press must not build a second app
+      const wish = text.slice(0, 600);
+      return perform(part.app ? { id: 'apps.change', values: { app: part.app, change: wish } } : { id: 'apps.build', values: { wish } }, context);
+    }
+    if (part) {
+      const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
+      if (building) jobs.set(tool.id, { page: false, language });
+      const line = newLine({
+        said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
+      });
+      if (part.back) {
+        const change = { is: true, read: async () => true, undo: async () => { if (!await assistant.undo(part.undoId)) throw new Error('not undone'); } };
+        line.back = true; taken.set(line.id, { back: backs.hold(change), change });
+      }
+      return keep(line);
+    }
+
+    if (at.app && !QUESTION.test(text) && !NO_WISH.test(text)) {
+      const c = checked('apps.change', { app: at.app, change: text.slice(0, 600) });
+      if (c) return perform(c, context);
+    }
+
+    if (state.ai === 'none') {
+      const sure = found(text, state, 3).find((f) => f.sure);
+      return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: pick(language, FIXED.setUp) }));
+    }
+
+    const chosen = await modelPick(text, state, signal);
+    if (chosen.action) {
+      const c = checked(chosen.action, chosen.values);
+      const kind = c && kindOf(c.id, state);
+      // a model never runs anything and never opens a press; with a cloud builder a wish shows where to press
+      if (kind === 'show' || (kind === 'press' && ACTIONS[c.id].kind === 'chat')) return perform(c, context);
+      if (kind === 'chat') return add({ said: text, text: pick(language, FIXED.meant), choose: [{ label: pick(language, ACTIONS[c.id].label), do: { action: c.id, values: c.values } }] });
+    }
+    // a model that names nothing does not lose a question the written help answers for sure
+    // only a passage the model was shown: another one may say what is not so here
+    const id = (chosen.help && found(text, state, 3).some((f) => f.id === chosen.help) ? chosen.help : '') || (chosen.none || chosen.help ? found(text, state, 3).find((f) => f.sure)?.id : '');
+    if (id) {
+      const line = helpLine(text, id, state, language);
+      if (line) return keep(newLine(line));
+    }
+    if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow) });
+
+    // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
+    const era = forgets;
+    const got = await hands.ask(text, { signal, onWords, language });
+    const line = newLine({ said: text, text: got.text });
+    return forgets === era ? keep(line) : line;                           // forgotten meanwhile: answered, not kept
+  }
+
+  async function sayIt({ text, language = 'en', zone = '', at = {} }, { signal, onWords } = {}) {
+    const said = String(text ?? '').trim().slice(0, MOST_TEXT);
+    if (!said) throw Object.assign(new Error(language === 'en' ? 'Type something first.' : '请先输入内容。'), { status: 400 });
+    if (busy) throw Object.assign(new Error(language === 'en' ? 'One sentence at a time.' : '一次只能处理一句话。'), { status: 409 });
+    busy = true;
+    try {
+      // first of all: a key goes nowhere, not even to the rules
+      const key = caught(said);
+      if (key) {
+        const values = key === 'anthropic' || key === 'openai' ? { company: key } : null;
+        return add({ said: pick(language, FIXED.keySaid), text: pick(language, FIXED.key), press: { place: 'answers.key', notice: 'N1' }, show: { place: 'answers.key', ...(values ? { values } : {}) } });
+      }
+      const where = { screen: String(at?.screen ?? ''), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
+      try { return await sentenceOf(said, { language, zone: String(zone ?? '').slice(0, 64), at: where }, { signal, onWords }); }
+      catch (e) {
+        if (signal?.aborted) return add({ said, text: pick(language, FIXED.stopped) });
+        throw Object.assign(new Error(sentence(e, language)), { status: e?.status ?? 500 });
+      }
+    } finally { busy = false; }
+  }
+
+  // ---- what is being made, and the news ------------------------------------------------------
+  const quiet = async (ask, instead) => { try { return (await ask()) ?? instead; } catch { return instead; } };
+  let refreshing = Promise.resolve();
+  async function refreshNow(language) {
+    const state = await look(hands, { language, now: now() });
+    seen = { ai: state.ai, company: state.company, step: state.step };
+    const [own, pages, view, update] = await Promise.all([
+      quiet(() => hands.feature('GET', 'own-apps'), {}), quiet(() => hands.pages.list(), []), quiet(() => hands.lm.view(), {}), quiet(() => hands.updateView(), {}),
+    ]);
+    const making = own.jobs ?? [], apps = own.apps ?? [], building = (p) => p.state === 'building' || p.state === 'changing';
+    const name = (v) => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 40);
+    const d = view.download;
+    work = [
+      ...making.filter((j) => j.state === 'building').map((j) => ({ id: j.id, kind: 'app', name: name(j.name), part: null })),
+      ...pages.filter(building).map((p) => ({ id: p.id, kind: 'app', name: name(p.name), part: null })),
+      ...(d?.state === 'downloading' ? [{ id: 'model', kind: 'model', name: name(d.name), part: d.total ? Math.min(1, d.got / d.total) : null }] : []),
+      ...(state.hearing === 'downloading' ? [{ id: 'hearing', kind: 'hearing', name: '', part: null }] : []),
+      ...(update.busy ? [{ id: 'update', kind: 'update', name: '', part: null }] : []),
+    ];
+    for (const [id, job] of [...jobs]) {
+      const lang = job.language ?? language;
+      const own1 = job.page ? pages.find((p) => p.id === id) : making.find((j) => j.id === id);
+      if (job.page ? own1 && building(own1) : own1?.state === 'building') continue;
+      if (own1?.state === 'asking') {
+        if (!job.asked) { job.asked = true; add({ said: '', text: `${pick(lang, FIXED.asks)}\n${script(lang, own1.question)}`, open: { place: 'apps.building' } }); }
+        continue;
+      }
+      jobs.delete(id);
+      if (own1?.state === 'failed' || own1?.error) { add({ said: '', text: pick(lang, FIXED.failed), open: { place: 'apps.building' } }); continue; }
+      const app = job.page ? own1 : apps.find((a) => a.id === id);
+      if (!app) continue;                                                  // stopped
+      await job.note?.();                                                  // Take back notices a change made after this one
+      const called = name(app.name);
+      add({ said: '', text: pick(lang, say(`${called} is ready.`, `“${called}”做好了。`)), open: { place: 'apps.list' } });
+    }
+  }
+
+  return {
+    busy: () => busy,
+    /** Looks again at this computer and at what is being made: before GET chat. */
+    refresh(language = 'en') {
+      const mine = refreshing.then(() => refreshNow(language));
+      refreshing = mine.catch(() => {});
+      return mine;
+    },
+    view() {
+      if (until && now() >= until) forget('idle');
+      return { lines: [...lines], work: [...work], state: { ...seen }, until };
+    },
+    say: sayIt,
+    /** A button of the chat, or a control in Settings. Only what the chat may run. */
+    async act({ action, values, language = 'en' }) {
+      const state = await look(hands, { language, now: now() });
+      const c = checked(action, values);
+      if (!c || kindOf(c.id, state) !== 'chat') throw Object.assign(new Error(pick(language, FIXED.failed)), { status: 403, code: 'refused' });
+      return perform(c, { said: '', state, language, at: {} });
+    },
+    /** After a screen's own button did it: the line, if it is so now. Changes nothing. */
+    async done({ action, language = 'en' }) {
+      const state = await look(hands, { language, now: now() });
+      const a = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : null;
+      if (!a || kindOf(action, state) !== 'press' || !a.holds?.(state)) throw Object.assign(new Error(pick(language, FIXED.failed)), { status: 409, code: 'not-so' });
+      hands.log(`chat: ${action}`);
+      return add({ said: '', text: pick(language, a.done(state)) });
+    },
+    async back({ id, language = 'en' }) {
+      const one = taken.get(id);
+      taken.delete(id);
+      const line = lines.find((l) => l.id === id);
+      if (line) delete line.back;
+      if (!one) return add({ said: '', text: pick(language, FIXED.tooLate) });
+      hands.log('chat: back');
+      let got;
+      try { got = await backs.take(one.back); } catch (e) { return add({ said: '', text: sentence(e, language) }); }
+      if (got !== 'done') return add({ said: '', text: pick(language, got === 'changed' ? FIXED.changed : FIXED.tooLate) });
+      const how = one.change.now?.();
+      return add({ said: '', text: how ? `${pick(language, FIXED.taken)} ${pick(language, how)}` : pick(language, FIXED.taken) });
+    },
+    forget,
+  };
+}
