@@ -546,3 +546,10 @@ test('Promises: a no to the question adds nothing, and says only that', async ()
   const a = open('promises', { says: ['call the school'], use: () => { throw Object.assign(new Error('You said no to that.'), { code: 'said-no' }); } }); await a.start(); await a.many('tap', 3); await a.many('down', 2); await a.tap();
   assert.match(a.text, /Nothing was added\./); assert.doesNotMatch(a.text, /said no/);
 });
+
+test('Last Time: what is not surely one time asks when it was', () => {
+  const at = +new Date(2026, 11, 22, 17), last = open('last-time', { inside: ['understand'] }).inside, wrong = [];
+  for (const said of ['10 to 15 minutes ago fed the baby', 'took the pill two or three hours ago', 'took the pill more than an hour ago', 'called the pharmacy at 911', 'took the pill at 101']) { const u = last.understand(said, at); if (u.time !== -1) wrong.push(`${said} -> ${u.name} ${clock(u.time)}`); }
+  for (const [said, hour] of [['fed the baby at like eight', 8], ['fed the baby at approximately 3', 15], ['took the pill at 820 this morning', 8], ['took the pill at 1600', 16]]) { const u = last.understand(said, at); if (new Date(u.time).getHours() !== hour) wrong.push(`${said} -> ${u.name} ${u.time}`); }
+  assert.deepEqual(wrong, []);
+});

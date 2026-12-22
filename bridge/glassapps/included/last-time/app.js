@@ -77,7 +77,7 @@ function earlier(words, now) {
 }
 const ENDS = `(?=\\s*(?:$|[,.;!?]|(?:and(?! a (?:half|quarter)| ${HOURS})|but|with|for|because|before|after|so|then|when|while|i|we)\\b))`, NOON = 'noon|midday|midnight';
 // a time of day: 1 "at", 2 to 4 "ten past eight", 5 and 6 "half eight", 7 to 11 the hour with its minutes, 12 "noon", 13 "o'clock", 14 "pm"
-const CLOCK = new RegExp(`\\b(?:(at|around|about)(?: (?:about|around|exactly))? )?(?:(half|(?:a )?quarter|${HOURS}(?: minutes?)?) (past|after|to|before|till|of) (${HOURS}|${NOON})|(half) (${HOURS})|(\\d{1,2}|${W})(?:([:.])(\\d\\d)| ?(\\d\\d)|[ -]((?:oh|o)[ -]${ONE}|${FROM10}))?|(?:(?:12|twelve) )?(${NOON}))( ?o['’]?clock)?(?: ?([ap])\\.? ?m\\b\\.?)?(?: ?ish| sharp| exactly)?${ENDS}`, 'gi');
+const CLOCK = new RegExp(`\\b(?:(at|around|about)(?: (?:about|around|exactly|like|approximately|maybe))? )?(?:(half|(?:a )?quarter|${HOURS}(?: minutes?)?) (past|after|to|before|till|of) (${HOURS}|${NOON})|(half) (${HOURS})|(\\d{1,2}|${W})(?:([:.])(\\d\\d)| ?(\\d\\d)|[ -]((?:oh|o)[ -]${ONE}|${FROM10}))?|(?:(?:12|twelve) )?(${NOON}))( ?o['’]?clock)?(?: ?([ap])\\.? ?m\\b\\.?)?(?: ?ish| sharp| exactly)?${ENDS}`, 'gi');
 const HAN_CLOCK = `[点點](?:[钟鐘](?!头|頭))?`, NO_MORE = `(?![半多前后後来來过過差]|左近|[之以][前后後]|的(?![时時]候))`;
 // 1 and 2: 差五分 before it, 3 the hour, 4 半, 5 刻, 6 the minutes, 7 the same without 分, 8 and 9 差五分 behind it; 10 and 11 are 8:20
 const ZCLOCK = new RegExp(`(?:大概|大约|大約|差不多|约|約|就?在|于|於|是)*(?:(?:差(${ZN})(分[钟鐘]?|刻[钟鐘]?)(?:不?到)?)?(?<![第快])(${ZN}|(?<![.${ANY}])[零〇])(?:${HAN_CLOCK}|[时時](?=[${ANY}]{1,3}分))(?:[过過]?(?:(半)|([一三])刻[钟鐘]?|([二三四五][零〇]|${ZN})分[钟鐘]?|(\\d\\d|[二三四五]?十[${C}]?|廿[${C}]?|[零〇][${C}]|[二三四五][零〇])(?![${ANY}分%片粒颗顆个個杯瓶次斤块塊碗条條本只隻张張毫克公度])|差(${ZN})(分[钟鐘]?|刻[钟鐘]?))|(?![${ANY.replace(/两兩/, '')}]))|(?<![\\d:：.])(\\d{1,2})[:：](\\d\\d)(?![\\d:：])(?=\\s*(?:[\\u4e00-\\u9fff,，。]|$)))${NO_MORE}(?:左右|整|的?[时時]候)?`, 'g');
@@ -95,8 +95,9 @@ function timeIn(text, now) {
   let rest = text.replace(/(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff\d])|(?<=\d)\s+(?=[\u4e00-\u9fff])/g, ''), backs = null, part = '', exact = 0, plain = false, today = false, m;
   const take = (x) => { rest = `${rest.slice(0, x.index)} ${rest.slice(x.index + x[0].length)}`; }, unclear = [text, -1], weekday = new Date(now).getDay(), late = new Date(now).getHours() < 5 ? [0, 1] : [0];      // after midnight "tonight" is still the evening before
   if ((m = AGO.exec(rest) ?? ZAGO.exec(rest))) {
+    const open = /(?:\b(?:more than|less than|over)|\b(?:\d+|one|two|three|four|five|ten) (?:or|to))\s*$/i.test(rest.slice(0, m.index));      // "two or three hours ago": not one time
     const [t, days] = earlier(m[1], now); take(m);
-    if (!(t > 0)) return unclear;
+    if (open || !(t > 0)) return unclear;
     if (!days) return [rest, t];
     exact = t; backs = [daysAgo(t, now)];
   } else if ((m = DAY.exec(rest))) {
@@ -127,7 +128,7 @@ function timeIn(text, now) {
     let h = number(whole), minutes = half || /half/i.test(some ?? '') ? 30 : /quarter/i.test(some ?? '') ? 15 : number((some ?? m1 ?? m2 ?? m3 ?? '0').replace(/ min.*/i, '')), noonish = pm?.toLowerCase();
     if (/noon|mid/i.test(whole)) { h = 12; if (/night/i.test(whole)) part = 'night'; else noonish = 'p'; }
     if (/^(?:to|before|till|of)$/i.test(way ?? '')) minutes = -minutes;
-    if (h > 24 || Math.abs(minutes) > 59) return unclear;
+    if (h > 24 || Math.abs(minutes) > 59 || (/(?<!\d)\d{3}(?!\d)/.test(c[0]) && !pm && !part)) return unclear;      // "at 911" may be no time at all
     take(c); return ((m = upTo(h, minutes, noonish, /^0/.test(whole))) < 0 ? unclear : [rest, m]);
   }
   for (const c of rest.matchAll(ZCLOCK)) {
