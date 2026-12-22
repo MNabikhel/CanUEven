@@ -49,22 +49,12 @@ Home Assistant moved its address with version 2026.8; an older one is now found 
   to allow it, plan does not include it, program not approved, window closed, too late, service down, wrong address, sign-in
   run out. What the service itself writes is never shown there; it only helps to recognise the case.
 
-## Several services in one question: described, not built
+## Several services in one question
 
-"What do I need to know before my meeting with Priya?" would need the calendar, the notes and the mail.
-[security.md](../security.md) promises today: **one question is one look-up, and nothing is called after it.** This
-would break that promise, and it would send Priya's name to services the wearer did not name. So it needs the
-owner's yes first. A design that keeps as much of the promise as possible:
-
-1. Code reads the connected calendar, with no model.
-2. The name **as the wearer said it**, nothing out of an entry, goes to the search tool of at most three
-   services, which the owner ticked for this beforehand under Connectors. All look-ups are fixed before any
-   answer is seen, so that no text by a stranger can cause another one.
-3. They run side by side, for 8 seconds at most. What is not there by then is left out, and is named.
-4. One model writes one answer. The tick for a cloud model counts here too.
-5. The last line names every service that was asked. Nothing can be changed this way.
-
-**For the owner to decide:** may one question go to several services that were ticked for it?
+The owner has decided that one question may look in several services. lane-assistant builds that. What this
+branch adds for it is checked in `bridge/test/connect-together.test.mjs`: several services can be read at
+the same time, each with its own time limit and its own plain failure, and whatever does not clearly only
+read counts as a change.
 
 ## Left out, and why
 
@@ -171,10 +161,46 @@ Zoho [Mail](https://www.zoho.com/mail/help/mcp/getting-started.html) and [CRM](h
 
 ## Open for the owner
 
-1. May one question go to several services (above)?
-2. A public page that describes CanUEven, for Timely, Typeform and others that ask for one?
-3. An older Home Assistant may not say which of its functions only look. CanUEven then answers no question
+1. A public page that describes CanUEven, for Timely, Typeform and others that ask for one?
+2. An older Home Assistant may not say which of its functions only look. CanUEven then answers no question
    from it and says so. That was not loosened.
+
+## After the merge: what was repaired
+
+The ten faults of `faults/connect-more.md` and points 7 and 8 of `faults/privacy.md`; then what two helpers
+who built none of it found in the code, and a third found wearing it (made-up services and model, Even's
+simulator, Chromium). Each repair has a check in `bridge/test/connect-faults.test.mjs`.
+
+## Left
+
+- On the glasses in Chinese, what a connected service says when something fails is still English.
+- A service that hangs keeps "Thinking..." on the display for up to 90 seconds.
+- "Do this?" shows the service's own numbers ("id: ..."), because it shows everything that is sent. The
+  made-up list shows a due day without its weekday.
+- After Disconnect, "in Todoist, ..." goes to the AI as an ordinary question, which does not know it was
+  disconnected.
+- On "Another service", Enter in the name field does nothing.
+- A to-do list that code showed can be followed up by place or name; other changes to it (move, rename,
+  delete) are refused in plain words.
+- The two misses of the small model, and a question that waits until something is connected.
+
+## Words for README.md and docs/security.md (they are the main chat's to change)
+
+README.md, the table of what was tried:
+
+- "About 1,500 automated checks" -> "About 2,200 automated checks".
+- The row Connectors: "Stand-ins, and the made-up calendar. For each of the 17 services on the list, 15 or
+  more everyday questions and orders to a stand-in; what many real services send is a guess."
+
+docs/security.md, under "To the disk": "The titles and numbers of what was found last are held in memory for
+five minutes, or until your next question about something else, so that "the second one" and "move it to
+Friday" mean something."
+
+docs/security.md, about a service's answers: "An order that names a thing, such as "in Linear, move the offer
+to Friday", also uses one look-up: it finds the number of that thing (or of the list or project it goes into)
+by its title. CanUEven's own code compares the titles, no model does. Then you see the title and the change,
+and only your tap sends it." The sentence before it, "one question is one look-up", changes with
+lane-assistant.
 
 ## Two slips while reading
 

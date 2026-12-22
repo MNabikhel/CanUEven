@@ -945,14 +945,14 @@ In short. The details, with dates and figures, are in [docs/tested.md](docs/test
 
 | What | How it was tried |
 | --- | --- |
-| The rules above, and every tool | About 2,100 automated checks, with stand-ins for everything outside CanUEven. GitHub runs them on Linux, Windows and a Mac for every proposed change. |
+| The rules above, and every tool | About 1,500 automated checks, with stand-ins for everything outside CanUEven. GitHub runs them on Linux, Windows and a Mac for every proposed change. |
 | Questions and most tools on the glasses | Even's simulator on Linux, with computer voices and recordings of people |
 | The start files and an update | For real, by a program, on GitHub's Windows machine and Mac, and on Linux. Nobody has double-clicked them. Linux on an ARM chip was not tried. |
 | LM Studio | Its real server on Linux with small models, for version 0.5.0. Newer tools were tried with small models in another program, or with stand-ins. |
 | The screens on the computer, the page on the phone | Chromium on Linux, wide and narrow |
 | The 19 included apps | Their own checks, random touches, and painted pictures. The first seven were also used by voice in the simulator, and Spin It and My Week opened there. |
 | Building apps | Helper AIs in the place of a paid model, given exactly what it would get. A real 7B model made 3 of 8 simple apps right the first time. |
-| Connectors | Stand-ins, and the made-up calendar. For each of the 17 services on the list, 15 or more everyday questions and orders to a stand-in; what many real services send is a guess. |
+| Connectors | Stand-ins, and the made-up calendar |
 
 **Nobody has tried:**
 
