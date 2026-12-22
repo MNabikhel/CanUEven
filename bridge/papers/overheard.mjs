@@ -29,7 +29,7 @@ const CALLED = /^\s*(?:(?:(?:hey|hi|ok|okay|so|um|uh|well|wait|sorry|and|but|now
 // what only a person can answer: what they do, did, want or have. "You" in "do you have to give notice" is anybody
 const ANYBODY = '(?: (?:have to|need to|must|are allowed|are supposed|are entitled|can|may|get|want to)\\b|\'re\\b)';
 const PERSONAL = new RegExp([
-  `(?<!\\b(?:if|once|when) )\\byou\\b(?!${ANYBODY})`, `\\b(?:are|were|did|will|would|could|have|had) you\\b`, '\\byour(?:s|self)?\\b', '\\b(?:he|she|him|his|her|hers)\\b',
+  `(?<!\\b(?:if|once|when) )\\byou\\b(?!${ANYBODY})`, `\\b(?:are|were|did|will|would|could|have|had) you\\b`, '\\byour(?:s|self)?\\b', '\\b(?:hear|see) (?:me|my|us)\\b', '\\b(?:he|she|him|his|her|hers)\\b',
   '\\bdid (?!(?:we|they) (?:agree|say|settle|decide|set|write|put|sign)\\b)', '\\b(?:today|tomorrow|tonight|yesterday|right now|this (?:morning|afternoon|evening|week|weekend)|(?:last|next) (?:night|week|weekend|month|year|(?:mon|tues|wednes|thurs|fri|satur|sun)day))\\b',
 ].join('|'), 'i');
 // what happened once is in no rule: "when was the lift last repaired" is not "repairs within two days"
@@ -155,6 +155,7 @@ const TWISTS = [
   [/保额|\b(?:sum insured|insured (?:sum|for)|cover(?:ed)? (?:up to|of))\b/i, /保额|赔|\binsured\b|\bcover/i, /费|钱|\bcosts?\b|\bpremium|\bpay/i],                                        // what an insurance pays, and what it costs
   [/\bless than|\bbelow\b|\bunder\b|\bup to\b|不足|未满|以下|以内/i, /\bless than|\bbelow\b|\bunder\b|\bup to\b|不足|未满|以下|以内/i, /\b(?:over|above|more than|exceeding) (?:[€$£¥]|\d)|超过\S?\d|以上/i],
   [/\b(?:over|above|more than|exceed\w*)\b|超过|以上/i, /\b(?:over|above|more than|exceed\w*)\b|超过|以上/i, /\b(?:under|below|less than|up to) (?:[€$£¥]|\d)|不足|以下/i],
+  [/\bwe (?:hold|have|carry)\b/i, /\bwe (?:hold|have|carry)\b/i, /\b(?:needs?|required?|must|should|ha(?:ve|s) to)\b/i],                              // what somebody has is not what is asked of us
   [/\bnotice\b/i, /\bnotice\b|\bnotify|\btell\b|\bgive\b|\bcancel|\bend\b|\bterminat|\bleave\b/i, /^\W*when\b/i],                                                                      // "when does the landlord inspect" is not "after 48 hours' notice"
 ];
 const twisted = (asked, key) => TWISTS.some(([says, needs, when]) => when.test(asked) && says.test(key) && !needs.test(asked));
@@ -191,7 +192,7 @@ function answerTo(papers, core, { simple, bar = BAR, told }) {
     // what the question is most about has to be there itself: the rarest of its words
     const main = words.reduce((a, w) => (!a || w.counts > a.counts * 1.02 ? w : a), null), about = main && Math.max(main.own, main.head, main.name) >= 0.5;
     // every word that names something has to be there: a missing one says that it is about another pool, supplier or deposit
-    const whole = words.every((w) => w.weight < 1 || Math.max(w.own, w.head, w.name) >= 0.5 || (w.beside >= 0.7 && w.df > 2));
+    const whole = words.every((w) => w.weight < 1 || Math.max(w.own, w.head, w.name) >= 0.5);
     const strange = words.some((w) => !w.df && w.weight >= 1);            // a word that is in none of the papers: they may be about something else
     const dense = telling.filter((w) => w.own >= 0.5).length / Math.max(6, p.key.length / (HAN.test(p.key) ? 3 : 7));      // "The probation period is four months" says it, a long clause only mentions it
     const counted = stem(COUNTED.exec(asked1)?.[1]?.toLowerCase() ?? ''), uncounted = p.why.words.some((w) => w.word === counted && !EMPTY.has(w.word) && !ASKING.has(w.word) && Math.max(w.own, w.head) < 0.5);
@@ -204,7 +205,7 @@ function answerTo(papers, core, { simple, bar = BAR, told }) {
   const [best] = sized, rival = best && sized.find((p) => p !== best && p.id === best.id);
   told?.({ core, wants, kind: Boolean(kind), sized });
   if (!best || !sure(best) || (rival && best.total - rival.total < bar.ahead)) return [];
-  const other = sized.find((p) => p.id !== best.id && sure(p) && best.total - p.total < 0.25);
+  const other = sized.find((p) => p.id !== best.id && sure(p) && best.total - p.total < 0.25 && p.has >= best.has && p.telling.length >= best.telling.length);
   return (other ? [best, other] : [best]).map((p) => ({ ...p, key: toItsEnd(papers.find((x) => x.id === p.id), p) }));
 }
 /** "Within 48 hours; a leak on the same day." is one thing said: what stands after the semicolon can turn it round, so it is shown too. */

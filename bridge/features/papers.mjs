@@ -17,6 +17,7 @@ import { readApart } from '../papers/read.mjs';
 import { withoutStepwise } from './said.mjs';
 import { numbersAgree } from '../papers/numbers.mjs';
 import { overheard } from '../papers/overheard.mjs';
+import { mayUse } from '../assistant/allowed.mjs';
 import { answersKind, near, titleOf, takeApart, find, around, keyOf, lookFor, sentences, wordsOf } from '../papers/find.mjs';
 
 const MOST_FILE = 30 * 1024 * 1024;        // bytes of a file that is added
@@ -377,7 +378,8 @@ async function look(ctx, question, only) {
  *  { name, page, key }, mostly none. No model is asked, and nothing is remembered of it: "and in the other one?" is
  *  not about this. */
 export async function bestPlaces(ctx, question) {
-  if (!question || !listPapers(ctx).length) return [];
+  // "What the assistant may use": with the papers switched off there, nothing is looked for in them
+  if (!question || !mayUse(ctx.folder)('own:papers') || !listPapers(ctx).length) return [];
   await loadSimple();
   return overheard(await openPapers(ctx), question, { simple: simple.of }).filter((p) => stillHere(ctx, p.id)).map(({ name, page, key }) => ({ name, page, key }));
 }

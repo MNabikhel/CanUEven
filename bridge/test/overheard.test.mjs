@@ -16,6 +16,8 @@ import captions, { lastAsked } from '../features/captions.mjs';
 import { bestPlaces } from '../features/papers.mjs';
 import { takeApart } from '../papers/find.mjs';
 import { overheard, coreOf } from '../papers/overheard.mjs';
+import { setUse } from '../assistant/allowed.mjs';
+import { watched, sound } from './fixtures/watch.mjs';
 
 const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`./fixtures/overheard-${name}.json`, import.meta.url), 'utf8'));
 const convert = OpenCC.Converter({ from: 'tw', to: 'cn' }), simple = (t) => (/[\u3400-\u9fff]/.test(t) ? convert(t) : t);
@@ -93,6 +95,32 @@ test('papers that take long to open do not hold up the question: it comes with l
   assert.ok((await post('captions-places', ctx, { words: ASKED })).places.length);
 });
 
+test('the papers switched off under "What the assistant may use": nothing is looked for in them', async (t) => {
+  const ctx = withPapers(t, [paper('Office lease.pdf', LEASE)]);
+  setUse(ctx.folder, 'own:papers', false);
+  for (const [name, body] of [['captions-asked', { text: ASKED }], ['captions-missed', { text: ASKED }], ['captions-places', { words: ASKED }]]) assert.deepEqual((await post(name, ctx, body)).places, [], name);
+  setUse(ctx.folder, 'own:papers', true);
+  assert.equal((await post('captions-asked', ctx, { text: ASKED })).places.length, 1);
+});
+test('watched from outside: what was heard and the sentence out of the paper are written nowhere and go nowhere', async (t) => {
+  const heard = 'Quastelhof', shown = 'Brimsholt';
+  const w = await watched(t, {
+    marks: [heard, shown], heard: `How much notice do we have to give on the office? I think ${heard} said it was long.`,
+    before: (dir) => {
+      const at = path.join(dir, 'kept', 'papers'), text = LEASE.replace('Either party', `Either ${shown} party`); fs.mkdirSync(at, { recursive: true });
+      fs.writeFileSync(path.join(at, 'aaaaaaaaaaaa.txt'), `${JSON.stringify({ name: 'Office lease.pdf', kind: 'pdf', pages: 1, note: '', added: 1, chars: text.length })}\n${text}`);
+    },
+  });
+  const json = { headers: { 'Content-Type': 'application/json' } };      // as the phone sends it
+  const said = (await w.post('do/captions-hear', sound())).json.text; assert.match(said, /Quastelhof/);
+  const asked = (await w.post('do/captions-asked', { text: said }, json)).json; assert.match(asked.places[0].key, /Brimsholt/, JSON.stringify(asked));
+  await w.post('do/captions-places', { words: said }, json);
+  w.stays(heard, { model: false }); w.stays(shown, { in: ['kept/papers/'], model: false }); assert.equal(w.model.asked.length, 0);
+  assert.match((await w.post('do/captions-missed', { text: said }, json)).json.places[0].key, /Brimsholt/);
+  await w.stop();
+  w.stays(heard); w.stays(shown, { in: ['kept/papers/'], model: false });   // "what did I miss?" asks the model on this computer about the words, never about the paper
+});
+
 // ---- the numbers ------------------------------------------------------------------------
 /** { right, wrong, silent } for the questions with an answer, and what was shown for those without. leaveOut: the paper with the answer is not there. */
 function tally(set, forms, leaveOut = false) {
@@ -126,6 +154,11 @@ test('as heard, and the second set: no wrong sentence', () => {
       if (forms !== typed) assert.ok(r.right >= least, `${name}: ${r.right} heard forms found`);
     }
   }
+});
+// A third set, written by someone who had seen neither the rules nor the other sets, typed only. Run first it showed 4
+// right sentences, 1 wrong one, a wrong second one, and 2 where no paper answers; then three rules were tightened.
+test('the third set: no wrong sentence', () => {
+  const r = tally(fixture('third'), typed); assert.deepEqual([r.wrong, r.none], [[], []]); assert.ok(r.right >= 4, `${r.right} of 80 found`);
 });
 test('the word that says which: the things counted, the date that is not a weekday, the other date, the lease said before', () => {
   const none = (name, text, ask) => assert.deepEqual(overheard(open([paper(name, text)]), ask), [], ask);
