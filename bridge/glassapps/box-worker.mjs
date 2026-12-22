@@ -196,12 +196,13 @@ const send = (kind, value) => turn(L.turnMs, () => {
 });
 
 // ---- timers: one real timer for the next one that is due ---------------------------------------
-let ringing = null, notBefore = 0, seen = real();
-/** The computer's clock can be set back: the timers move back with it, or they would stand still for as long as the jump. */
+let ringing = null, notBefore = 0, seen = real(), ran = clock();
+/** The computer's clock can be set back: the timers move back with it, or they would stand still for as long as the jump.
+ *  The jump is what the clock did beyond the time that really went by: a quiet while does not hide it. */
 function caughtUp() {
-  const at = real();
-  if (at < seen - 2000) for (const t of timers.values()) t.at += at - seen;
-  seen = at;
+  const at = real(), t = clock(), by = (at - seen) - (t - ran);
+  seen = at; ran = t;
+  if (by < -2000) for (const each of timers.values()) each.at += by;
 }
 function due(at) {
   const ready = [...timers].filter(([, t]) => t.at <= at).sort((a, b) => a[1].at - b[1].at)[0];

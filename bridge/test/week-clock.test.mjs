@@ -112,3 +112,57 @@ test("a clock set back does not stop an app's own timers for as long as the jump
   Atomics.store(new Int32Array(ahead), 0, -HOUR);
   await beat(3);
 });
+
+test('a focus round that ended while the display was busy still gets its rest; only a phone that slept does not', () => {
+  let busy = false, t = new Date(2027, 0, 15, 12).getTime(), last = '';
+  const tools = makeTools({ draw: (s) => { last = s; }, home: () => {}, now: () => t, free: () => !busy });
+  const pass = (s) => { for (let i = 0; i < s; i++) { t += 1000; tools.tick(); } };
+  tools.take(focus); tools.close(); busy = true; pass(33 * 60); busy = false; pass(1);   // captions were on for longer than the rest
+  assert.match(last, /Time to rest/);
+
+  const rung = phone();                                                    // behind a timer nobody stops
+  rung.tools.take(focus); rung.tools.take(timer); rung.pass(33 * 60); rung.tools.tap(); rung.pass(1);
+  assert.match(rung.screen, /Time to rest/);
+
+  busy = false; tools.forget?.();
+  const slept = phone();                                                   // busy when it ended, and then asleep all night
+  let on = false;
+  const two = makeTools({ draw: (s) => { last = s; }, home: () => {}, now: () => slept.t, free: () => !on });
+  two.take(focus); two.close(); on = true; for (let i = 0; i < 26 * 60; i++) { slept.t += 1000; two.tick(); }
+  slept.t += 8 * HOUR; on = false; two.tick();
+  assert.match(last, /The rest is over/);
+});
+
+test('"at 23:30" from a computer whose summer time is an hour off stays 23:30 on the phone', () => {
+  for (const [at, wanted] of [[new Date(2027, 0, 16, 0, 30), new Date(2027, 0, 15, 23, 30)], [new Date(2027, 0, 15, 23, 30), new Date(2027, 0, 16, 0, 30)]]) {
+    const g = phone();
+    g.tools.take({ kind: 'timer', do: 'start', lang: 'en', timers: [{ seconds: 60, label: '', at: at.getTime(), clock: wanted.getHours() * 60 + wanted.getMinutes() }] });
+    g.t = wanted.getTime() - 2000; g.tools.tick();
+    assert.doesNotMatch(g.tools.note || g.screen, /Time's up!/);
+    g.pass(3); assert.match(g.screen, /Time's up!/);
+  }
+});
+
+test("a clock set back after a quiet while does not delay an app's own timer by that while", async (t) => {
+  const ahead = new SharedArrayBuffer(4);
+  const code = "app({ start(g) { setTimeout(() => console.log('first'), 6000); setTimeout(() => console.log('quiet'), 100); }, tick(g) { setTimeout(() => console.log('second'), 5000); } });";
+  const worker = new Worker(new URL('../glassapps/box-worker.mjs', import.meta.url), {
+    workerData: { code, lang: 'en', kept: {}, trial: false, said: false, limits: { ...LIMITS, atOnce: { ...LIMITS.atOnce } }, ahead },
+    env: {}, argv: [], execArgv: ['--import', new URL('./fixtures/moved-clock.mjs', import.meta.url).href],
+  });
+  t.after(() => worker.terminate());
+  const logs = [];
+  let heard = () => {};
+  worker.on('message', (m) => { if (m.t === 'ready') worker.postMessage({ t: 'event', name: 'start', turn: 1, id: 1 }); if (m.t === 'log') { logs.push(m.line); heard(); } });
+  const after = (n) => new Promise((ok, no) => {
+    const slow = setTimeout(() => no(new Error(`only ${logs}`)), 30000);
+    heard = () => { if (logs.length >= n) { clearTimeout(slow); heard = () => {}; ok(); } };
+    heard();
+  });
+  await after(1);                                                          // 'quiet': nothing more happens for a while
+  await new Promise((ok) => setTimeout(ok, 3000));
+  Atomics.store(new Int32Array(ahead), 0, -HOUR);
+  worker.postMessage({ t: 'event', name: 'tick', turn: 2, id: 2 });       // sets a timer of 5 s; 3 s are left of the first
+  await after(3);
+  assert.deepEqual(logs, ['quiet', 'first', 'second']);
+});
