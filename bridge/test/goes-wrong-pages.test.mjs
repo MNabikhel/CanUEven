@@ -41,3 +41,19 @@ test('the phone page: another program at CanUEven\'s address is said in plain wo
     assert.match(r.elements['c-llm'].textContent, /Can't reach the computer\./, what);
   }
 });
+
+test('both pages: the language buttons work where the browser keeps nothing (storage off or full)', async (t) => {
+  const { pageLanguage, keepLanguage } = await import('../glasses/language.js');
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage; });
+  const store = (value) => Object.defineProperty(globalThis, 'localStorage', { configurable: true, value });
+  const refuse = () => { throw new Error('not allowed'); };
+  store({ getItem: refuse, setItem: refuse });                                    // switched off
+  keepLanguage('zh'); assert.match(pageLanguage(), /^zh/);
+  keepLanguage('en'); assert.equal(pageLanguage(), 'en');
+  store({ getItem: () => 'en', setItem: refuse });                                // full: the old choice stays readable
+  keepLanguage('zh'); assert.match(pageLanguage(), /^zh/);
+  let held = 'en';
+  store({ getItem: () => held, setItem: (k, v) => { held = v; } });               // and keeps again
+  keepLanguage('zh'); held = 'en'; assert.equal(pageLanguage(), 'en', 'what another window chose counts');
+});

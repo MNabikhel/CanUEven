@@ -25,14 +25,15 @@ export function wordsIn(lang, list, forms = {}) {
 }
 
 const KEY = 'canueven-language';
+let unkept = '';                             // chosen where the browser keeps nothing (storage off or full)
 /** 'en', 'zh' or 'zh-Hant': what was chosen on the screen, or else what the browser is in. */
 export function pageLanguage() {
-  let kept = '';
-  try { kept = localStorage.getItem(KEY) ?? ''; } catch { /* not kept: the browser's own */ }
+  let kept = unkept;
+  try { kept ||= localStorage.getItem(KEY) ?? ''; } catch { /* not kept: the browser's own */ }
   const own = globalThis.navigator?.languages ?? [], chinese = own.find((l) => /^zh/i.test(l)) ?? 'zh', zh = /^zh-(?:hant|tw|hk|mo)/i.test(chinese) ? 'zh-Hant' : 'zh';
   return kept === 'en' ? 'en' : kept === 'zh' || /^zh/i.test(own.find((l) => /^(?:en|zh)/i.test(l)) ?? '') ? zh : 'en';
 }
-export function keepLanguage(lang) { try { localStorage.setItem(KEY, lang); } catch { /* it holds until the page is closed */ } }
+export function keepLanguage(lang) { try { localStorage.setItem(KEY, lang); unkept = ''; } catch { unkept = lang; /* it holds until the page is closed */ } }
 
 /** Puts the words of a part of the page in the language of t: its texts as they came, their hints and their names.
  *  skip(node): true for what is to stay as it is. */
