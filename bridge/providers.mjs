@@ -105,13 +105,14 @@ const notAnAnswer = (who) => `${who} sent something that is not an answer. Check
  *  saw may be over, and a question should never fail with an old error. */
 function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
   let value = null, error = null, at = 0, pending = null;
+  // performance.now, not Date.now: the computer's clock set back would keep an old failure for as long as it was set back
   const get = async ({ retry = false } = {}) => {
-    if (value && Date.now() - at < okMs) return value;
-    if (!retry && error && Date.now() - at < failMs) throw error;
+    if (value && performance.now() - at < okMs) return value;
+    if (!retry && error && performance.now() - at < failMs) throw error;
     pending ??= (async () => {
       try { value = await check(); error = null; return value; }
       catch (e) { value = null; error = e; throw e; }
-      finally { at = Date.now(); pending = null; }
+      finally { at = performance.now(); pending = null; }
     })();
     return pending;
   };

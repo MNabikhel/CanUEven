@@ -139,7 +139,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   function wake(s, at_once = false) {
     if (!s.lookers.size || s.bell) return;
     const go = () => { s.bell = null; for (const l of [...s.lookers]) l(); };
-    const wait = s.closed || at_once ? 0 : (s.picture ? DRAW_GAP_MS : GAP_MS) - (now() - s.sentAt);
+    // never more than the gap itself: the computer's clock set back would make this wait as long as it was set back
+    const gap = s.picture ? DRAW_GAP_MS : GAP_MS, wait = s.closed || at_once ? 0 : Math.min(gap, gap - (now() - s.sentAt));
     if (wait <= 0) go(); else { s.bell = setTimeout(go, wait); s.bell.unref?.(); }
   }
 
@@ -424,10 +425,10 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (!here && quiet > GONE_MS) { close(s.id); return; }
       if (here === s.paused) { s.paused = !here; box.pause(s.paused); if (!here) { s.asks.abort(); s.asks = new AbortController(); } }   // nobody waits for the answer: the model stops
       if (here && behind(s)) { await renew(s); return; }
-      const at = Date.now();
+      const at = performance.now();
       let ms = 0;
       if (here && s.has.includes('tick')) ({ ms } = await box.event('tick'));
-      if (s.box === box && !s.closed) beat(s, box, Math.max(50, 1000 - (Date.now() - at), ms * 5));
+      if (s.box === box && !s.closed) beat(s, box, Math.max(50, 1000 - (performance.now() - at), ms * 5));
     }, wait);
     s.beat.unref?.();
   }
