@@ -149,9 +149,10 @@ function running(said, now, here) {
         const t = zh ? inWords(sum, true) : inWords(sum).replace(/^1 minutes/, '1 minute');
         return to('add', { seconds: less ? -sum : sum }, zh ? `${less ? '减' : '加'}${t}。` : `${t} ${less ? 'less' : 'more'}.`, !zh && /\btimer\b/.test(said.s));
       }
-      const named = one.m.match(rx(`^(?:.*[,.] ?)?(?:make|change|set|adjust|switch) (?:the|my|that) (?:${NAME} )?timer (?:to |be |into )?~$`));
+      const named = one.m.match(zh ? /^把?(?!那个|这个|我的)([^，。,~]{1,8}?)的?(?:计时器?|定时器?|倒计时)(?:的时间)?(?:改|调|换|设)(?:成|为|到)?~$/u : rx(`^(?:.*[,.] ?)?(?:make|change|set|adjust|switch) (?:the|my|that) (?:${NAME} )?timer (?:to |be |into )?~$`));
+      const there = named?.[1] && (now.about?.timers ?? []).some((t) => t.label?.toLowerCase() === named[1].toLowerCase());   // "set the egg timer to 8": it is there already
       const again = !zh && (mine.some((c) => SAYS_IT.some((r) => r.test(c))) || mine.some((c) => CHANGE_LINE.test(c))) && (!read.times.at(-1).bare || parts(read.m).every((c) => !c.includes('~') || CHANGE_LINE.test(c) || SAYS_IT.some((r) => r.test(c)))) && (PUTS_RIGHT.test(said.raw.toLowerCase()) || read.times.length > 1 || mine.some((c) => SAYS_IT.some((r) => r.test(c))));
-      if ((here && (again || (zh && ZH_CHANGE.test(read.m) && read.m.length < 40 && !/再|另/u.test(read.m)))) || (named && !/\bset\b/.test(one.m))) {
+      if ((here && (again || (zh && ZH_CHANGE.test(read.m) && read.m.length < 40 && !/再|另/u.test(read.m)))) || (named && (there || !/\bset\b/.test(one.m)))) {
         if (sum > LONGEST) return start(sum, '', zh);
         return to('set', { seconds: Math.round(sum), ...(named?.[1] ? { name: named[1] } : {}) }, zh ? `已改成${inWords(sum, true)}。` : `Changed to ${inWords(sum)}.`, Boolean(named));
       }
@@ -188,7 +189,7 @@ const SAYS = {
   stop: { far: [rx(`^(?:you (?:may|can|could) |just |please |and |then )*(?:stop|cancel|kill|bin|been|scrap|ditch|drop|lose|end|finish|close|clear|delete|remove|off|turn off|switch off|shut off|shut|forget|silence|dismiss|quit|done with|i'm done with|we're done with|finished with|get rid of|no need for|no more|no) ${T}(?: (?:off|now|please|down|already|after all|anymore|any more|again|lah))*$`),
     rx(`^(?:let's not|not) (?:do |have |use |set )?${T}$`), rx(`^(?:turn|switch|shut|take) ${T} (?:off|down|away)(?: now| already| again)*$`), rx(`^${T} (?:(?:is|isn't|not|no|longer|off|done|finished|required|needed|necessary|stop|over|can|go|be|away|stopped|cancelled|canceled) ?)+(?:now|anymore|any more)?$`),
     rx(`^(?:i |we |you )?(?:do not|don't|dont|didn't|no longer|won't)(?: (?:really|actually|even))? (?:need|want|require|bother with|set)(?: to set)? ${T}(?: (?:any ?more|now|after all|already|at all))*$`)],
-    here: [rx(`^(?:you (?:may|can|could) |just |and |then |actually |no |nah )*(?:stop|cancel|kill|bin|scrap|ditch|drop|end|finish|close|clear|delete|remove|turn off|switch off|forget|forgett|scratch|leave|skip|allow|abort|undo|get rid of|quit|turn it|switch it|shut it)${IT}$`), /^(?:turn|switch|shut|take) (?:it|that|this|the thing) (?:off|down|away)(?: (?:now|again|already))*$/,
+    here: [rx(`^(?:you (?:may|can|could) |just |and |then |actually |no |nah )*(?:stop|cancel|kill|bin|scrap|ditch|drop|end|finish|close|clear|delete|remove|turn off|switch off|forget|forgett|scratch|leave|skip|allow|abort|get rid of|quit|turn it|switch it|shut it)${IT}$`), /^(?:turn|switch|shut|take) (?:it|that|this|the thing) (?:off|down|away)(?: (?:now|again|already))*$/,
       /^(?:(?:oh|ah|no|nah|actually|ain't) )*(?:never ?mind|forget it) (?:i'll|i|we|we'll|he|she|my|the|your) [\w' -]{2,60}$/, /^(?:stop|cancel|enough)(?: it| that| please)? (?:i'm|i|it's|we're|we|the food|dinner) [\w' -]{2,40}$/, /^(?:okay )?enough (?:of|with) (?:it|that|this)$/, /^let's not(?: do (?:it|that|this))?$/, /^stop (?:it )?(?:counting|timing|running|beeping|ringing|now)$/,
       /^(?:(?:oh|ah|no|nah|actually|ain't) )*never ?mind(?: (?:it|that|lah|law|then|about (?:it|that|the timer)))*$/, /^(?:no |it's |that's |is )*(?:no longer (?:needed|required|necessary)|not (?:needed|required|necessary)|no need|unnecessary)(?: (?:any ?more|now|already|for (?:it|that)))*$/,
       /^(?:i |we )?(?:do not|don't|dont|no longer|didn't) (?:need|want|bother|mean)(?: (?:it|that|this|to|do|say|start|set|one|with it))*(?: (?:any ?more|now|after all|already|more))*$/, /^(?:no )?(?:that's|that is|it's|it is|i'm|i am|we're|all|okay|enough|that'll)(?: (?:enough|it|all|done|good|fine|ready|finished|out|cooked|do|already|now|set))+$/, /^(?:done|enough|no thanks|no thank you|changed my mind|i changed my mind|i've changed my mind|my mistake|by mistake|that was (?:a mistake|an accident|by accident)|wrong button|call it off|done already|don't)$/] },
@@ -237,7 +238,7 @@ export function means(heard, now) {
   const each = parts(said.s), only = each.filter((c) => !THIS.test(c));
   if (only.length === 1) {
     const [c] = only, tool = (what, reply) => ({ tool: { kind: 'timer', do: what }, reply });
-    if (last && last.did !== 'rang' && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', said.zh ? '已恢复。' : 'Back as it was.');
+    if ((last || here) && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', said.zh ? '已恢复。' : 'Back as it was.');
     if ((last && !['start', 'rang'].includes(last.did)) || (kind === 'timer' && now.about.timers?.length > 1)) if ((said.zh ? ZH_OTHER : OTHER).test(c)) return tool('other', said.zh ? '换成另一个。' : 'The other one.');
   }
   return (runs ? running(said, now, Boolean(here)) : null) ?? several(said) ?? starts(said, now);

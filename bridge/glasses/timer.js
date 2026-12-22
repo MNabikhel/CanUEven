@@ -172,8 +172,16 @@ export default {
     return {
       take(tool) {
         lang = tool.lang ?? lang;
-        const t = w(), late = rangOut && now() - rangOut.at < RANG_MS ? rangOut.t : null;
+        const t = w(), rang = rangOut && now() - rangOut.at < RANG_MS ? rangOut : null, late = rang?.t ?? null;
         rangOut = null;
+        // "stop" while one rings means that one, and no other
+        if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.instead) {
+          const up = ringing();
+          if (up) over(up);
+          if (up ?? late) return tell(fill(t.timerOff, { n: nameOf(up ?? late) }));
+        }
+        // too much was taken off and it rang at once: "undo" brings the time back
+        if (tool.do === 'undo' && rang?.was?.was.has(late.id) && (rang.was.did === 'set' || (rang.was.did === 'add' && rang.was.how < 0))) done = rang.was;
         for (const { seconds, label } of tool.instead ?? []) {             // misheard: just those, not another one like it
           const was = asked.find((each) => each.seconds === seconds && each.label === label);
           if (was) { over(was); asked = asked.filter((each) => each !== was); }
@@ -235,6 +243,7 @@ export default {
           if (!paint) return words;
           return ringScene({ title: t.timer, clock: timeText(now()), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
         }
+        if (!view.one && timers.length === 1 && !view.pick && !view.head) view = { at: timers[0].id, one: true };   // one is left: no list of one
         if (view.one) {
           const it = at(), many = timers.length > 1, n = timers.length, name = nameOf(it);
           const said = view.said && now() < view.until ? view.said : '';    // "Back: Pasta", for a moment, where the top line is
@@ -302,7 +311,7 @@ export default {
         if (view.one) { if (all.length > 1) view = { at: at().id, one: false }; else if (at().at) return; else if (waiting()) toggle(at()); else if (left(at()) > 60) { changes('add', [at()], -60); at().end -= 60000; } } else view.at = all[Math.min(all.length - 1, all.indexOf(at()) + 1)].id;
       },
       close() { const up = ringing(); if (up) over(up); else if (view.one && at()?.pausedAt && !waiting()) { changes('stop', [at()]); remove(at()); } },
-      away() { const up = ringing(); if (up) { over(up); rangOut = { t: up, at: now() }; } },
+      away() { const up = ringing(); if (up) { const was = done; over(up); rangOut = { t: up, at: now(), was }; } },
       holds: () => Boolean(ringing()),
       keeps() {
         if (!timers.length) return '';

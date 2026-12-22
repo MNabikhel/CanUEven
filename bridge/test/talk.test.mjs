@@ -137,3 +137,17 @@ test('said as people say it: a correction, "um", half two, a remark after, the r
   assert.notEqual(keptRequest('note the difference between affect and effect is')?.do, 'keep');
   assert.deepEqual(saidItems('um, milk, eggs'), ['milk', 'eggs']);
 });
+
+test('timers and lists as a second wearer tried them', async () => {
+  let at = 1e12; let shown = '';
+  const { makeTools } = await import('../glasses/index.js');
+  const t = makeTools({ draw: (x) => { shown = x; }, home: (x) => { shown = x || 'home'; }, now: () => at });
+  const start = (seconds, label) => t.take({ kind: 'timer', do: 'start', seconds, label, lang: 'en' });
+  const pass = (s) => { for (let i = 0; i < s; i++) { at += 1000; t.tick(); } };
+  start(600, 'rice'); start(60, 'tea'); pass(62); t.away();
+  t.take({ kind: 'timer', do: 'stop', lang: 'en' });
+  t.away(); assert.deepEqual(t.about.timers.map((x) => x.label), ['rice'], '"stop" stops the one that rings');
+  t.take({ kind: 'timer', do: 'add', seconds: -900, lang: 'en' }); pass(2); t.away(); t.take({ kind: 'timer', do: 'undo', lang: 'en' });
+  t.away(); assert.deepEqual(t.about.timers.map((x) => x.label), ['rice'], 'taking off too much is taken back');
+  t.away(); assert.ok(t.about.timers[0].left > 400);
+});

@@ -256,4 +256,4 @@
 ["来个十分钟的",null,0,"10分钟计时"],
 ["could you kindly start twenty minutes for my nap",null,0,"Set a timer for 20 minutes for nap"],
 ["two minutes less","timer",0,"timer add"],
-["undo that","timer",0,"Stop the timer"]]
+["undo that","timer",0,"timer undo"]]
