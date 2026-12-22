@@ -234,6 +234,26 @@ test('a hint that the page has written anew is not put back to the old one when 
   at.placeholder = 'Type a question'; inPlace(box, zh); inPlace(box, en); assert.equal(at.placeholder, 'Type a question');
 });
 
+test('the touches and the field of an open app change language too: the display has left Try it then', () => {
+  const words = { nodeType: 3, nodeValue: 'Swipe up' }, button = { nodeType: 1, getAttribute: () => null, setAttribute() {}, parentElement: null, closest: () => null };
+  words.parentElement = button;
+  const fake = (nodes = []) => {
+    const el = { nodeType: 1, hidden: false, parentElement: null, contains: () => false, getAttribute: () => null, setAttribute() {}, focus() {}, closest: () => null };
+    el.ownerDocument = { createTreeWalker: () => { let i = 0; return { currentNode: el, nextNode: () => nodes[i++] ?? null }; } };
+    return el;
+  };
+  // Try it is empty here, as it is while an app's screen holds the display
+  const page = new Map([['glasses', fake([words])]]), $ = (id) => { if (!page.has(id)) page.set(id, fake()); return page.get(id); };
+  const win = new EventTarget(); win.Event = Event; win.MutationObserver = class { observe() {} };
+  const kept = new Map([['canueven-language', 'en']]), had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
+  try {
+    screens.makeScreens({ $, win });
+    $('menu-zh').onclick(); assert.equal(words.nodeValue, '上滑');
+    $('menu-en').onclick(); assert.equal(words.nodeValue, 'Swipe up');
+  } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; }
+});
+
 test('the Traditional characters are those of the converter', async () => {
   for (const text of await simplifiedTexts()) assert.equal(traditional(text), convert(text), 'run: node test/make-traditional.mjs');
   // the sample pictures too: a page in Traditional characters does not show them in Simplified ones
@@ -449,6 +469,13 @@ test('a game for this computer that CanUEven was closed during is said to have s
   assert.equal($('app-want').value, 'a ping pong game'); assert.equal(run.watched(), '');
   assert.equal(notes['app-note'], 'CanUEven was closed meanwhile, so the build stopped. Your wish is in the field again.');
 });
+
+test('a second failure of the same build is drawn anew: what is said is why it failed now', () => ownScreen(async ({ own, pc, $, words }) => {
+  const failed = (kind, why) => [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'failed', kind, why }];
+  pc.jobs = failed('cannot', 'No camera.'); await own.refresh(); assert.match(words($('app-now')), /This app cannot be built\.[\s\S]*No camera\./);
+  pc.jobs = failed('noModel', 'Its server is off.'); await own.refresh();                  // it was tried again on the glasses meanwhile
+  assert.match(words($('app-now')), /No model answered[\s\S]*Its server is off\./);
+}));
 
 test('a change that took a while is called Changed on the app\'s screen, with Undo, also when it made a new version', () => ownScreen(async ({ own, pc, $, words, act }) => {
   const app = { id: 'push', name: 'Push-up Count', about: 'Counts', included: true, uses: [], allowed: [] };

@@ -207,7 +207,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const later = [], first = apps.find((a) => a.id === fresh && !jobs.some((j) => j.id === a.id));
     if (first) met = fresh;
     const now = [...jobs].reverse();
-    if (changedSince('now', [lang, first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.question, j.step === 'waiting', Boolean(j.first)])])) {
+    if (changedSince('now', [lang, first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting', Boolean(j.first)])])) {
       details_.clear();
       renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local']);
     }
@@ -273,7 +273,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const was = from; stop(); if (await act('own-apps-delete', { id })) { open(was, true); find('app-end', was, 'change')?.focus(); }
   }
   function drawPart(a, j) {
-    if (!changedSince('part', [lang, one, part, j && [j.id, j.state, j.question, j.step === 'waiting'], a.included])) return;
+    if (!changedSince('part', [lang, one, part, j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included])) return;
     details_.clear();
     const id = j ? j.id : a.id, later = [], kids = j ? [making(j, later)]
       : part === 'ask' ? [field(id, 'change', { label: t('What should be different?'), hint: t('Make the text larger'), go: t('Change it'), send: change, under: [make('span', { textContent: a.included ? t('You get your own version. The original stays.') : t('You can undo it.') }), button(t('Cancel'), 'text', id, 'cancel', () => { part = draft = ''; draw(); find('app-end', id, 'change')?.focus(); })] })]
