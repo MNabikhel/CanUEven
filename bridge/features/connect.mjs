@@ -21,6 +21,7 @@ import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/settings-words.js';
 import { serviceAnswer, aboutShown, forgetThings, holdList, readChoice, ORDERS } from './connect-service.mjs';
 export { readChoice };
+import { slotsRequest, slotsAgain, slotsAnswer, slotsOver } from './connect-slots.mjs';     // "When can we meet?"
 import { T, ZH_HOUR, clockOf, zhClockOf } from './hours.mjs';
 
 const WAITS_MS = 3 * 60000;                // how long "Do this?" is good for
@@ -35,10 +36,10 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const COUNTS = ['two', 'three', 'four', 'five', 'six', 'seven'];
 const MONTH = `(?:${MONTHS.map((m) => (m.length > 4 ? `${m.slice(0, 3)}(?:${m.slice(3)})?` : m)).join('|')})`, NTH = '\\d{1,2}(?:st|nd|rd|th)?', PART = '(?:morning|afternoon|evening|night)';
 const DATE = `(?:on )?(?:the )?(?:${MONTH} (?:the )?${NTH}|${NTH} (?:of )?${MONTH}|\\d{1,2}(?:st|nd|rd|th)|christmas(?: eve| day)?|boxing day|new year'?s(?: eve| day)?)`;
-const WHEN = `(?:later )?today|tonight|this ${PART}|tomorrow(?: ${PART})?|the day after tomorrow|the rest of the week|this week|next week|this month|next month|the next (?:${COUNTS.join('|')}|[2-9]|1\\d) days|(?:this |the |at the |on the )?weekend|(?:on |this |next )?(?:${WEEK.join('|')})(?: ${PART})?|${DATE}(?: ${PART})?`;
+export const WHEN = `(?:later )?today|tonight|this ${PART}|tomorrow(?: ${PART})?|the day after tomorrow|the rest of the week|this week|next week|this month|next month|the next (?:${COUNTS.join('|')}|[2-9]|1\\d) days|(?:this |the |at the |on the )?weekend|(?:on |this |next )?(?:${WEEK.join('|')})(?: ${PART})?|${DATE}(?: ${PART})?`;
 const ZH_PART = '(?:早上|上午|中午|下午|晚上)', ZH_NUM = '[一二三四五六七八九十\\d]{1,3}';
-const ZH_WHEN = `(?:今天|明天|后天|(?:这|下)?(?:周|星期|礼拜)[一二三四五六日天]|(?:${ZH_NUM}月)?${ZH_NUM}[号日])${ZH_PART}?|今晚|明晚|这周末|这个周末|周末|这周|这个星期|这星期|本周|下周|下个星期|下星期|这个月|下个月`;
-const zhNumber = (t) => { if (/^\d+$/.test(t)) return Number(t); const m = t.match(/^([一二三四五六七八九])?(十)?([一二三四五六七八九])?$/), n = (c) => '一二三四五六七八九'.indexOf(c) + 1; return !m ? 0 : m[2] ? (m[1] ? n(m[1]) : 1) * 10 + (m[3] ? n(m[3]) : 0) : n(m[1] ?? ''); };
+export const ZH_WHEN = `(?:今天|明天|后天|(?:这|下)?(?:周|星期|礼拜)[一二三四五六日天]|(?:${ZH_NUM}月)?${ZH_NUM}[号日])${ZH_PART}?|今晚|明晚|这周末|这个周末|周末|这周|这个星期|这星期|本周|下周|下个星期|下星期|这个月|下个月`;
+export const zhNumber = (t) => { if (/^\d+$/.test(t)) return Number(t); const m = t.match(/^([一二三四五六七八九])?(十)?([一二三四五六七八九])?$/), n = (c) => '一二三四五六七八九'.indexOf(c) + 1; return !m ? 0 : m[2] ? (m[1] ? n(m[1]) : 1) * 10 + (m[3] ? n(m[3]) : 0) : n(m[1] ?? ''); };
 
 /** "December 24th", "the 24th", "christmas eve", "十二月二十四号" -> { m, d }; m: 0 when only the day was said. */
 function dateOf(w) {
@@ -89,7 +90,7 @@ export function daysOf(when, now = Date.now()) {
 }
 
 // ---- what was asked for -------------------------------------------------------------------
-const POLITE = /^(?:(?:hey|hi|um+|uh+|oh|ok|okay|please|so|well|and|now|can you|could you|would you|will you|tell me|show me|let me know)[\s,]+)*/i;
+export const POLITE = /^(?:(?:hey|hi|um+|uh+|oh|ok|okay|please|so|well|and|now|can you|could you|would you|will you|tell me|show me|let me know)[\s,]+)*/i;
 const CAL = '(?:calendar|agenda|schedule|diary)', KIND = '(?:meetings?|appointments?|events?|plans)';
 const EN = [
   [new RegExp(`^my (?:own )?${CAL}(?: (?:for|on))?(?: (${WHEN}))?$`, 'i'), 'day', true],           // "show me" is gone by now
@@ -131,7 +132,7 @@ const ZH_LINK = new RegExp(`^(?:怎么|如何)?(?:连接|连上|绑定|接入|�
 /** To change the calendar itself: it can only be looked at, and an order must not be answered with a list as if it was done. */
 const ALTER = new RegExp(`^(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write) .*\\b(?:to|in|into|on|onto|from|out of) my ${CAL}\\b|^(?:in|on|from) my ${CAL} (?:please )?(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write)\\b`, 'i');
 const ZH_ALTER = /(?:加到|加进|添加到|放到|写进|写到|记到|记在|存到).*日历|日历(?:里|上|中)?(?:添加|加上|加|新建|删除|删掉|取消|记下|改)|^(?:从|把).*日历.*(?:删|取消|改|移)/u;
-const plainZh = (s) => [...s].map((c) => ({ 曆: '历', 會: '会', 議: '议', 麼: '么', 時: '时', 幾: '几', 點: '点', 個: '个', 這: '这', 後: '后', 週: '周', 禮: '礼', 們: '们', 開: '开', 顯: '显', 場: '场', 動: '动', 約: '约', 裡: '里', 樣: '样', 嗎: '吗', 請: '请', 問: '问', 辦: '办', 單: '单', 還: '还', 歷: '历', 號: '号', 閒: '闲', 幫: '帮', 給: '给', 訴: '诉', 務: '务', 買: '买', 進: '进', 寫: '写', 加: '加', 檢: '检', 沒: '没', 課: '课', 預: '预', 來: '来', 間: '间', 鐘: '钟', 連: '连', 綁: '绑', 關: '关', 聯: '联', 裏: '里' }[c] ?? c)).join('');
+export const plainZh = (s) => [...s].map((c) => ({ 曆: '历', 會: '会', 議: '议', 麼: '么', 時: '时', 幾: '几', 點: '点', 個: '个', 這: '这', 後: '后', 週: '周', 禮: '礼', 們: '们', 開: '开', 顯: '显', 場: '场', 動: '动', 約: '约', 裡: '里', 樣: '样', 嗎: '吗', 請: '请', 問: '问', 辦: '办', 單: '单', 還: '还', 歷: '历', 號: '号', 閒: '闲', 幫: '帮', 給: '给', 訴: '诉', 務: '务', 買: '买', 進: '进', 寫: '写', 加: '加', 檢: '检', 沒: '没', 課: '课', 預: '预', 來: '来', 間: '间', 鐘: '钟', 連: '连', 綁: '绑', 關: '关', 聯: '联', 裏: '里' }[c] ?? c)).join('');
 
 /** What a sentence asks of a calendar: { do: 'day' | 'next' | 'find' | 'free', when, about, at, sure }, or null. sure: it says so in as many
  *  words. connected: only somebody with a calendar can mean it ("what is next"); for all others it stays an ordinary question. */
@@ -306,8 +307,8 @@ function dayName(day, zh, now = Date.now()) {
 // ---- the calendar, by code ------------------------------------------------------------------
 let followable = 0;
 /** Everything with a calendar in it: the owner's own, or, with none of those, the made-up one. */
-const calendars = (c) => { const all = c.find('calendar'), own = all.filter((x) => x.kind !== 'example'); return own.length ? own : all; };
-async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {
+export const calendars = (c) => { const all = c.find('calendar'), own = all.filter((x) => x.kind !== 'example'); return own.length ? own : all; };
+export async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {
   const from = calendars(c).filter((x) => !id || x.id === id);
   if (!from.length) throw Object.assign(new Error('That calendar is not connected any more.'), { status: 404 });
   const all = await Promise.allSettled(from.map(async (x) => (await c.call(x.id, 'events', { most: 100, ...args }, { signal, encrypted: ctx.encrypted })).data));
@@ -318,7 +319,7 @@ async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {
   const failed = all.find((r) => r.status === 'rejected')?.reason.message ?? '', missing = failed && problem(ctx, failed);
   // the time as the phone writes it
   for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true }); e.till = phoneTime(e.end, { hour12: true }); }
-  return { events, more: good.reduce((n, g) => n + (g.more ?? 0), 0), sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing };
+  return { events, sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing, more: good.reduce((n, g) => n + (g.more ?? 0), 0), silent: from.filter((_, i) => all[i].status === 'rejected').map((x) => x.name) };
 }
 const HOUR = 3600000, cut = (t, most) => { const all = [...String(t)]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : String(t); };
 /** The time of something as it is on the day it is shown under: one that began the evening before does not begin tonight. */
@@ -465,6 +466,8 @@ async function wanted(text, ctx) {
   if (byName) return { do: 'service', ...byName };
   // While Work IQ is on, "my next meeting" is a question for Work IQ, as before.
   if (ctx.cfg?.workIq) return null;
+  const slots = slotsRequest(text) ?? slotsAgain(text);         // free times (connect-slots.mjs)
+  if (slots) return calendars(c).length ? slots : { do: 'none' };
   const cal = calendarRequest(text);
   if (cal?.do === 'find') {
     if (!calendars(c).length || !cal.about) return null;
@@ -500,7 +503,7 @@ const connect = {
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
   group: 'mine',
   /** What of the examples cannot be asked before something is connected: ids of glasses/sayings.js. */
-  lacks(ctx) { try { const c = connectorsFor(ctx.folder); return [calendars(c).length ? '' : 'calendar', theList(c) ? '' : 'todos'].filter(Boolean); } catch { return []; } },
+  lacks(ctx) { try { const c = connectorsFor(ctx.folder); return [...(calendars(c).length ? [] : ['calendar', 'free']), theList(c) ? '' : 'todos'].filter(Boolean); } catch { return []; } },
   /** Only what is connected can be asked. With nothing connected, "Help and privacy" says how to. */
   says(ctx) {
     try {
@@ -519,12 +522,14 @@ const connect = {
     let n; try { n = connectorsFor(ctx.folder).list().filter((c) => c.kind !== 'example').length; } catch { return { en: 'On the computer: how to reach the services you connected. The file cannot be read: see Connectors.', zh: '电脑上：你连接的服务的连接方式。文件无法读取，请看“连接”。' }; }
     return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在“连接”里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的连接方式`, at: 'Connectors' } } : null;
   },
-  passed() { followable = 0; forgetThings(); },
-  forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); forgetThings(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
+  passed() { followable = 0; forgetThings(); slotsOver(); },
+  forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); forgetThings(); slotsOver(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
 
   async match(text, ctx) {
     const got = await wanted(text, ctx);
-    if (!got) { followable = 0; forgetThings(); }                                           // another question came between: "and tomorrow?" is about that one
+    if (!got) forgetThings();
+    if (!['slots', 'alter'].includes(got?.do)) slotsOver();
+    if (!got || got.do === 'slots') followable = 0;                                             // another question came between: "and tomorrow?" is about that one
     return got;
   },
 
@@ -539,6 +544,7 @@ const connect = {
     if (asked.do === 'which') return { reply: say.which };
     if (asked.do === 'broken') return { reply: (asked.list ? say.brokenList : say.broken)(asked.code === 'stopped' ? say.slow : problem(ctx, asked.why)) };
     try {
+      if (asked.do === 'slots' && calendars(c).length) { c.mayShow({ encrypted: ctx.encrypted }); return await slotsAnswer(c, asked, ctx, { slow: say.broken(say.slow) }); }
       c.mayShow({ encrypted: ctx.encrypted });
       if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx); followable = Date.now(); return { reply }; }
       const conn = c.list().find((x) => x.id === asked.id);

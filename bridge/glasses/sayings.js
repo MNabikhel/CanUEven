@@ -57,6 +57,22 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'free', group: 'mine', by: 'connect', needs: 'no workiq',
+    words: {
+      en: { title: 'Find a time to meet', about: 'Three free times out of your calendar. Then narrow it: "not on Friday", "only mornings".', say: ['Find an hour this week', 'When am I free tomorrow?', 'When can we meet next week?'] },
+      zh: { title: '找见面的时间', about: '从你的日历里找出三个空档。还可以接着说：“不要周五”“只要上午”。', say: ['这周哪里能空出一小时？', '我明天什么时候有空？', '我们下周什么时候能见面？'] },
+      'zh-Hant': { title: '找見面的時間', about: '從你的日曆裡找出三個空檔。還可以接著說：「不要週五」「只要上午」。', say: ['這週哪裡能空出一小時？', '我明天什麼時候有空？', '我們下週什麼時候能見面？'] },
+    },
+  },
+  {
+    id: 'brief', group: 'mine', by: 'brief', needs: 'no workiq',
+    words: {
+      en: { title: 'Get ready for somebody', about: 'The next date, to-dos, notes and papers with that name in them, word for word. Without the AI.', say: ['Brief me', 'Brief me on Priya', 'Get me ready for my next meeting'] },
+      zh: { title: '见面前先看一眼', about: '提到这个名字的日程、待办、笔记和文件，都是原句，不经过 AI。', say: ['帮我准备下一个会议', '说说小陈的事', '关于小陈我有什么？'] },
+      'zh-Hant': { title: '見面前先看一眼', about: '提到這個名字的日程、待辦、筆記和文件，都是原句，不經過 AI。', say: ['幫我準備下一個會議', '說說小陳的事', '關於小陳我有什麼？'] },
+    },
+  },
+  {
     id: 'workiq', group: 'mine', by: '', needs: 'workiq',
     words: {
       en: { title: 'Ask about your work', about: 'Looked up in your Microsoft 365. Each answer says whether it came from there.', say: ['When is my next meeting?'] },
