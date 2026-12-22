@@ -201,6 +201,9 @@ a question. A calendar's address pasted outside a field on Connectors goes into 
 A review found, and these are repaired (checked with tests only): a tap that was the first half of Even's menu
 acted; the news covered what was in use (it is now a line on the first screen, opened with a swipe down); a
 second request lost the question; the computer's "waiting" line stayed.
+The same reviewer saw the repairs hold (simulator and Chromium). Two limits are left: while a timer runs, a swipe
+down opens the timer, not the news (which is dropped after ten minutes; asking again works); and on the phone
+page without glasses the first screen has no swipe buttons, so the news line cannot be opened there.
 
 The small model's two misses ("delete the newsletter", "what is the email of Dana") are repaired in code and
 checked with stand-ins; no real small model was asked again.
