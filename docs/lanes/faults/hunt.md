@@ -22,3 +22,37 @@ the lane that owns the file has it; look there before repairing.
 - For whoever joins lane-instant-apps (2b45813): builder/recipes.mjs ZH_RENAME renames an open
   app to junk ("改名称为晨练" -> "称为晨练"; "改名了没有" -> "了没有"). Use 改名(?:称|稱)?(?:为|叫|成).
   And NOT_AN_EVENT misses "ahead of".
+
+## Round 1 and 2, repaired here (claude/lane-hunt)
+
+- A reminder made on the computer never rang on a phone page that was already open (e783773).
+- Drawn answers: wrong years and lost BC over a history line, a BC-to-AD time sorted by its end,
+  long names beside the wrong bars, grams under "kg", "1 hour 30 minutes" drawn as 30 (b4175c0).
+- Phone page: a screen reader heard the screen before the tap; the keyboard jumped to the top after
+  Shorter and the like; Tab went behind the interpreter's large words; an old error stayed (f1b4682).
+- "Stop the timer" over a ringing timer stopped another one that was running (c5e4f00).
+- Two starts while an update waits: the second said it was not installed (356b376).
+
+## Sent to owners, after the first list
+
+- lane-repair-keeping: the same app open on two pages, the second save wipes the first's; Work Time
+  "I stopped working" asks for a tap when a day older than four weeks is tidied, and then does nothing.
+- lane-repair-answers: a stream that ends early is shown as the whole answer; Anthropic's "stream
+  ended without producing a Message" reaches the person; a model's refusal becomes a list; the
+  reason in a 200 {"error"} is lost.
+- lane-connect-more: over 100 Todoist tasks, "Nothing is due" although something is; dated adds and
+  "next weekend" go to the model; "next appointment" denies an all-day one; an event marked free
+  blocks "am I free"; another time zone, no word of it.
+- lane-talk: "forget everything I told you" and "delete my notes" go to the model; 记住…方法有哪些 is
+  taken as a note; "remember the gate code 4471" keeps nothing; 给我加一分 goes to the timer.
+
+## Open, nobody's yet
+
+- While a talk runs with the microphone no timer or reminder rings until the talk is paused
+  (app.html `free`, glasses/stage.js). Seen by one helper only. The owner's choice how: cover the
+  notes, or only mark "time up" on them.
+
+## Not looked at, or not tried
+
+- Real glasses, Even's simulator, a real model, real services, Windows and macOS.
+- The computer's screens (they get their own hunt).
