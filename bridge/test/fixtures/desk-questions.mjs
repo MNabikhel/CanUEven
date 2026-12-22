@@ -67,19 +67,10 @@ Should I write a message to Priya?
 Did I write a reply to Priya?
 Who wrote the letter to the Corinthians?
 Why do people write emails to their boss at night?
-Tell Priya I'm late
-Tell Priya: yes, but only from March
-Tell my landlord that the boiler is broken
 Tell me what to reply to Priya
-Send Priya a message
-Send a message to Priya: yes
-Send a text to Mom saying I'm on my way
-Send an email to my boss
 Send this to Priya
 Send it to Priya
-Text Priya that I'm late
 Email Tom the report
-Message Priya: yes
 Call Priya
 Reply
 Reply in English
@@ -187,6 +178,58 @@ Stick to the plan on my computer
 Stick that on the fridge
 Pop music on my computer
 Pop up ads on my computer are annoying
+Tell me a joke
+Tell us about Rome
+Tell me that I am right
+Tell a joke
+Tell the difference between a frog and a toad
+Tell the truth: is it safe
+Tell Siri to set a timer
+Tell Alexa that I am home
+Tell them more
+Tell him that joke again
+Tell Tom a story
+Tell Priya about the boiler
+Tell my fortune
+How do I send Priya a message?
+Did Tom send me an email?
+Can you send emails?
+Can you send an email?
+Send emails
+Send me an email
+Send a message to me
+Send Priya money
+Send Priya 20 dollars
+Send Priya the file
+Send Priya a file
+Send Priya a calendar invite
+Send a calendar invite to Priya
+Send Priya a text file
+Send Priya an email address
+Send money to Mom
+Send a message to Siri: hello
+Send a message to the world
+Send a message to say sorry
+Send a message to my computer glasses
+Text file
+Text editors for Linux
+Text size is too small
+Text messages are slow today
+Email address
+Email Address
+Email is not working
+Email Tom the invoice
+Email me the report
+Text me when you are ready
+Text Tom a photo
+Email Tom tomorrow
+Message in a bottle
+Message from Priya: what does it mean
+Message received
+Message Passing
+Text Wrapping
+Email Etiquette
+Send a message to Priya and remind me at five
 `.trim().split('\n');
 
 export const ZH = `
@@ -218,12 +261,7 @@ export const ZH = `
 回复率是什么意思
 用英文回复
 用中文回复我
-告诉小李我晚点到
 告诉我怎么回复小李
-发消息给小李
-给小李发个消息
-给妈妈发个短信说我晚点到
-傳訊息給小李
 打电话给小李
 给小李打电话
 给小李写了什么
@@ -269,4 +307,18 @@ export const ZH = `
 写给爱丽丝，贝多芬的曲子
 给小李写个回复然后五点提醒我
 回复小李然后定个十分钟的闹钟
+告诉我一个笑话
+告诉我们怎么做
+告诉小爱开灯
+告诉小朋友一个故事
+告诉小李什么是黑洞
+告诉小李的话应该怎么说
+怎么给小李发消息
+给小李发消息了吗
+给小李发文件
+给小李发钱
+发邮件的技巧
+给我发一封邮件
+小李给我发消息了
+发消息给客户的技巧
 `.trim().split('\n');

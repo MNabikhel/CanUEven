@@ -96,6 +96,9 @@ export const onDraft = (about) => about?.kind === 'desk' && about.step === 'draf
 /** Is a draft's "On your computer" on the display? It is changed only after it is taken off. */
 const onPut = (about) => about?.kind === 'desk' && about.step === 'there';
 
+/** The place for a service that can really send (the assistant's, with its own tap): then the order is not ours. */
+const sentElsewhere = (asked, ctx) => Boolean(asked?.send && ctx.sends?.(asked));
+
 // ---- the words the model gets -----------------------------------------------------------------
 const FORMS = { reply: ['a reply', '回复'], message: ['a message', '消息'], text: ['a text message', '短信'], email: ['an email', '邮件'], note: ['a note', '便条'] };
 const RULES = {
@@ -136,25 +139,25 @@ export function readDraft(reply) {
 // ---- what is said back ---------------------------------------------------------------------
 const SAY = {
   en: {
-    draft: (to) => `Draft${to ? ` for ${to}` : ''}. Not sent.`, how: '(Say "put that on my computer", and you can copy it there.)', askWhat: (to) => `What should it say${to ? ` to ${to}` : ''}?`,
+    draft: (to) => `Draft${to ? ` for ${to}` : ''}. Not sent.`, unsent: (to) => `Not sent. Draft${to ? ` for ${to}` : ''}.`, how: '(Say "put that on my computer", and you can copy it there.)', askWhat: (to) => `What should it say${to ? ` to ${to}` : ''}?`,
     hint: (to) => `Say it in one sentence, for example: "Write a reply${to ? ` to ${to}` : ' to Priya'}: yes, but only from March."`,
     there: 'It waits on your computer, on Home in CanUEven, until you copy it there. Nothing was sent.',
     none: 'There is no answer to put on the computer. Ask a question first, or say "Put on my computer:" and then your own words.', own: 'Say "Put on my computer:" and then your own words.',
     workIq: 'Not done: Work IQ is on, so only your own words can be put on the computer. Say "Put on my computer:" and then what you want to find there.',
     full: `Not done: ${MOST} texts wait on the computer already. Copy or remove one there first.`, long: `Not done: that is too long. ${LONGEST} characters is the most.`,
     late: 'Not done: that was too long ago. Say it once more.', gone: 'It is not on your computer any more.', failed: 'The model did not write the whole message. Ask for something short and try again.', same: 'Not changed. Say what to change, like "leave out the first sentence".',
-    send: 'CanUEven sends nothing. Put it on your computer, then copy it there.', sendNot: 'CanUEven sends nothing. Copy it on your computer and send it yourself.', copied: 'It was copied on the computer already.', first: 'Not changed. It is on your computer: swipe down on that screen to take it off, then say it again.',
+    notSent: 'Not sent.', send: 'CanUEven sends nothing. Put it on your computer, then copy it there.', sendNot: 'CanUEven sends nothing. Copy it on your computer and send it yourself.', copied: 'It was copied on the computer already.', first: 'Not changed. It is on your computer: swipe down on that screen to take it off, then say it again.',
     check: (list) => `Check this, you did not say it: ${list}`,
   },
   zh: {
-    draft: (to) => `${to ? `给${to}的` : ''}草稿，没有发送。`, how: '（说“放到我的电脑上”，就可以在电脑上复制。）', askWhat: (to) => `想${to ? `对${to}` : ''}说什么？`,
+    draft: (to) => `${to ? `给${to}的` : ''}草稿，没有发送。`, unsent: (to) => `没有发送。${to ? `给${to}的` : ''}草稿。`, how: '（说“放到我的电脑上”，就可以在电脑上复制。）', askWhat: (to) => `想${to ? `对${to}` : ''}说什么？`,
     hint: (to) => `请用一句话说，例如：“给${to || '小李'}写个回复：可以，但要从三月开始。”`,
     there: '文字在你的电脑上等着：打开 CanUEven 的“主页”就能复制。没有发送给任何人。',
     none: '还没有可以放到电脑上的回答。先问一个问题，或者说“放到我的电脑上：”，再说你自己的话。', own: '请说“放到我的电脑上：”，再说你自己的话。',
     workIq: '没有放上去：Work IQ 已打开，只能放你自己说的话。请说“放到我的电脑上：”，再说你想放的内容。',
     full: `没有放上去：电脑上已经有 ${MOST} 段文字。请先在电脑上复制或移除一段。`, long: `没有放上去：太长了，最多 ${LONGEST} 个字。`,
     late: '没有放上去：时间太久了，请再说一次。', gone: '电脑上已经没有这段文字了。', failed: '模型没有写出完整的信息。请让它写短一点，再试一次。', same: '没有改动。请说出要改什么，例如“去掉第一句”。',
-    send: 'CanUEven 不会发送。请放到电脑上，再在那里复制。', sendNot: 'CanUEven 不会发送。请在电脑上复制，再自己发送。', copied: '已经在电脑上复制了。', first: '没有改动。它已在电脑上：请先在那个画面下滑拿掉，再说一次。',
+    notSent: '没有发送。', send: 'CanUEven 不会发送。请放到电脑上，再在那里复制。', sendNot: 'CanUEven 不会发送。请在电脑上复制，再自己发送。', copied: '已经在电脑上复制了。', first: '没有改动。它已在电脑上：请先在那个画面下滑拿掉，再说一次。',
     check: (list) => `请核对，这不是你说的：${list}`,
   },
 };
@@ -194,11 +197,11 @@ async function compose(ctx, id, draft, ask, lang, accept = () => true) {
 /** The draft as the glasses get it. */
 async function draftTool(ctx, id, changed = false, note = '') {
   const d = drafts.get(id), say = wordsFor(d.lang !== 'en'), check = d.odd?.length ? await ctx.script(say.check(d.odd.join(', '))) : '';
-  return { kind: 'desk', do: 'draft', id, to: d.to, text: d.text, ...(check ? { check } : {}), ...(note ? { note: await ctx.script(say[note]) } : {}), ...(changed ? { changed } : {}), lang: d.lang };
+  return { kind: 'desk', do: 'draft', id, to: d.to, text: d.text, ...(check ? { check } : {}), ...(note ? { note: await ctx.script(say[note]) } : {}), ...(changed ? { changed } : {}), ...(d.send ? { unsent: true } : {}), lang: d.lang };
 }
 async function showDraft(ctx, id, changed, note) {
   const tool = await draftTool(ctx, id, changed, note), say = wordsFor(tool.lang !== 'en');
-  return { reply: [say.draft(tool.to), '', tool.text, ...(tool.note ? ['', tool.note] : []), ...(tool.check ? ['', tool.check] : []), '', say.how].join('\n'), tool };
+  return { reply: [(tool.unsent ? say.unsent : say.draft)(tool.to), '', tool.text, ...(tool.note ? ['', tool.note] : []), ...(tool.check ? ['', tool.check] : []), '', say.how].join('\n'), tool };
 }
 /** Something is on the computer now: what the glasses say, and the way to take it off again. */
 function there(item, ctx) {
@@ -208,7 +211,7 @@ function there(item, ctx) {
   return { reply: say.there, still: true, tool: { kind: 'desk', do: 'there', id: item.id, text: item.from ? '' : item.text, lang: ctx.lang } };      // what a service said is not sent to the phone a second time: this question may have come unencrypted
 }
 async function write(ctx, asked, id = newId()) {
-  const say = wordsFor(ctx.zh), { form, to = '', say: words = '', tone = '' } = asked, draft = { form, to, words, tone, in: asked.in ?? '' };
+  const say = wordsFor(ctx.zh), { form, to = '', say: words = '', tone = '' } = asked, draft = { form, to, words, tone, in: asked.in ?? '', send: Boolean(asked.send) };
   const made = await compose(ctx, id, draft, askDraft(draft), ctx.lang);
   return made.text ? showDraft(ctx, id) : { reply: made.over ? say.late : say.failed };
 }
@@ -230,12 +233,14 @@ export default {
     if (sends(text) && (onDraft(ctx?.about) || ctx.before?.desk || texts.length)) return { do: 'send', id: onDraft(ctx?.about) ? ctx.about.id : '' };      // right after a text for the computer too
     if (onPut(ctx?.about) && (draftChange(text)?.how ?? 'words') !== 'words') return { do: 'first' };
     const change = onDraft(ctx?.about) ? draftChange(text) : null;
-    return change ? { do: 'change', id: ctx.about.id, ...change } : deskRequest(text);
+    if (change) return { do: 'change', id: ctx.about.id, ...change };
+    const asked = deskRequest(text);
+    return sentElsewhere(asked, ctx) ? null : asked;
   },
   async run(asked, ctx) {
     const say = wordsFor(ctx.zh), workIq = Boolean(ctx.cfg?.workIq);
     if (asked.do === 'own') return asked.text ? there({ id: newId(), kind: 'own', text: asked.text }, ctx) : { reply: say.own, still: true };
-    if (workIq) return { reply: say.workIq, still: true };
+    if (workIq) return { reply: asked.send ? `${say.notSent}\n${say.workIq}` : say.workIq, still: true };
     if (asked.do === 'first') return { reply: say.first, still: true };
     if (asked.do === 'send') return draftOf(asked.id) ? showDraft(ctx, asked.id, false, 'send') : { reply: say.sendNot, still: true };
     if (asked.do === 'that') {
@@ -255,7 +260,7 @@ export default {
       return made.text ? showDraft(ctx, asked.id, true) : { reply: say.failed };
     }
     if (asked.say) return write(ctx, asked);
-    const id = hold(newId(), { form: asked.form, to: asked.to ?? '', tone: asked.tone ?? '', in: asked.in ?? '', words: '', text: '', lang: ctx.lang });
+    const id = hold(newId(), { form: asked.form, to: asked.to ?? '', tone: asked.tone ?? '', in: asked.in ?? '', send: Boolean(asked.send), words: '', text: '', lang: ctx.lang });
     return { reply: `${say.askWhat(asked.to)}\n${say.hint(asked.to)}`, tool: { kind: 'desk', do: 'ask', id, to: asked.to ?? '', lang: ctx.lang } };
   },
   phone: {

@@ -265,6 +265,15 @@ test('a timer set in between does not take what "that" means; "shorter" after th
   assert.match((await ask('send it')).reply, /send it yourself/); assert.equal(wrote.length, 0);
 });
 
+test('an order that sounds like sending is written like any draft, and says first that it was not sent', async () => {
+  replies = ['Yes, but only from March.'];
+  const { tool, reply } = await ask('Send Priya a message saying yes, but only from March');
+  assert.equal(tool.do, 'draft'); assert.equal(tool.unsent, true); assert.match(reply, /^Not sent\. Draft for Priya\./); assert.deepEqual(waiting(), []);
+  assert.match((await ask('text Tom that I am late', { cfg: { provider: {}, workIq: {} } })).reply, /^Not sent\./);
+  const theirs = context('Send Priya a message saying hi', { sends: () => true });
+  assert.equal(desk.match(theirs.text, theirs), null, 'a service that can really send takes it');
+});
+
 // ---- the whole program ----------------------------------------------------------------------
 let port, bridge, log = '', model = 'Bananas are rich in potassium.';
 const bodies = [], dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-desk-'));

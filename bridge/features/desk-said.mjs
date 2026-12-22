@@ -3,8 +3,9 @@
 //
 // Speech-to-text writes the sentence, so a colon can be a comma, a full stop or missing. What is
 // not surely meant for Home stays an ordinary question: a miss costs a second try, a wrong catch
-// eats a question. So a reply needs somebody it goes to ("to Priya", not "to a rude email"), and
-// what sounds as if CanUEven would send something ("send Priya a message") is never taken.
+// eats a question. So a reply needs somebody it goes to ("to Priya", not "to a rude email"). An order
+// that sounds like sending ("send Priya a message", "tell Tom that ...") is taken too and marked
+// send: CanUEven never sends, it writes a draft the wearer reads.
 //
 // Only the first characters of a sentence are looked at closely: a long text costs no time.
 import { simplified } from './said.mjs';
@@ -204,6 +205,46 @@ function enWrite(s) {
   return got && !ASKS_THEM.test(`${got.say.slice(-HEAD).replace(/[.!?]+$/, '')}?`) ? got : null;        // "answer my friend's riddle: what is ..." asks something
 }
 
+// ---- "Send Priya a message", "Text Tom that ...", "Tell Priya ..." ------------------------------
+// Only a message, a text, an email or a reply: money, a file or an invitation is something else.
+const SENT = 'text message|reply|message|msg|text|sms|e-?mail';
+const SENT_TO = new RegExp(`^send (?:an?|another) (${LIKE}{0,5})(${SENT}) (?:back )?to (?!(?:say|tell|let) )`, 'i');
+const SENT_HIM = new RegExp(`^send (?!(?:me|us)\\b)((?:\\S+ ){1,4}?)(?:an?|another) (${LIKE}{0,5})(${SENT})(?![\\w'-])`, 'i');
+const VERB = /^(text|e-?mail|message|tell) (?!(?:me|us|it|this|that)\b)/i;
+// "on Slack" after the name is where it would go, not who it is for
+const VIA = /\s(?:in|on|via|through|over|using) (?:(?:my|the|our) )?(?:(?:microsoft|google) )?(?:slack|teams|gmail|outlook|whatsapp|wechat|telegram|signal|discord|messenger|imessage|instagram|linkedin|facebook)(?=\s*(?:[,.:;!?]|$)|\s+(?:a|an|saying|that|about|to|telling|asking|and|i|i'm|i'll)\b)/i;
+const HELPERS = /^(?:siri|alexa|google|claude|jarvis|cortana|copilot|chat ?gpt|gemini|bixby|can ?u ?even)\b/i;
+// "Text Size", "Email Address": with a capital they look like a name
+const NO_NAME = /^(?:address|file|box|editor|size|mode|format|signature|client|app|account|marketing|template|history|chain|board|center|centre|bubble|alignment|received|sent|etiquette|security)s?\b/i;
+const A_TIME = /^(?:tomorrow|tonight|today|when|later)(?: (?:morning|afternoon|evening|night))?[.!?]*$/i;
+/** After "text", "email", "message" or "tell" the name has to be surely a person. */
+function somebody(to) {
+  if (HELPERS.test(to) || NO_NAME.test(to)) return false;
+  const [first, ...rest] = straight(to).toLowerCase().replace(/[.,]/g, '').split(/\s+/);
+  return !/^(?:my|our|his|her|their|the)$/.test(first) || !rest.length || rest.some((w) => PEOPLE.has(w.replace(/'s$/, '')) || FAMILY.has(w));
+}
+function enSend(text) {
+  const via = text.slice(0, HEAD).match(VIA), colon = text.indexOf(':');
+  const s = via && (colon < 0 || via.index < colon) ? text.slice(0, via.index) + text.slice(via.index + via[0].length) : text;
+  const head = straight(s.slice(0, HEAD));
+  const marked = (is, got) => { const asked = got && !HELPERS.test(got.to) ? written(is, got) : null; return asked && { ...asked, send: true }; };
+  let m = head.match(SENT_TO);
+  if (m) return marked(shape(m[1], m[2]), toWhom(s.slice(m[0].length)));
+  m = head.match(SENT_HIM);
+  if (m) {
+    const at = m[0].indexOf(m[1]), to = person(s.slice(at, at + m[1].length).trim()), got = to && content(s.slice(m[0].length), '');
+    return got ? marked(shape(m[2], m[3]), { ...got, to }) : null;
+  }
+  m = head.match(VERB);
+  if (!m) return null;
+  const verb = m[1].toLowerCase(), tell = verb === 'tell', rest = s.slice(m[0].length);
+  // "tell Priya about the boiler" may ask the AI; "tell him that joke again" does
+  if (tell && /\bthat (?:joke|story|one|thing|again|song|poem|part|other|same)\b/i.test(head)) return null;
+  const got = toWhom(rest, { strict: true, open: !tell });
+  if (!got || !somebody(got.to) || A_TIME.test(got.say) || (tell && got.about) || (!got.say && NOUNISH.test(got.to))) return null;
+  return marked({ form: tell ? 'message' : formOf(verb), tone: '', in: '', kind: '' }, got);
+}
+
 // ---- "Put that on my computer" ----------------------------------------------------------------
 const COMPUTER = "(?:on|onto|on to|to|over to|in) (?:(?:my|the|this|our) )?(?:(?:home|work|own|other) )?(?:computer|pc|laptop|desktop|macbook|mac)(?: screen)?(?![\\w'])";
 const MOVE = 'put|send|copy|move|place|save|leave|transfer|get|bring|stick|pop', LAST = '(?:last|previous|latest) ';
@@ -305,6 +346,33 @@ const ZH_WRITE = [
   new RegExp(`^(?:用${ZH_LANGUAGE})?(?:写|草拟|起草|拟)${ZH_ONE}给(.{1,10}?)的${ZH_LIKE}${ZH_LANGUAGE}?的?${ZH_FORM}`, 'iu'),
   new RegExp(`^(?:用${ZH_LANGUAGE})?(?:写|草拟|起草|拟)(?:一?[个封条])${ZH_LIKE}${ZH_LANGUAGE}?的?${ZH_FORM}(?=[：:]|[，, ]*说(?!明|法))`, 'iu'),
 ];
+const ZH_SENT = '(短信|简讯|消息|信息|讯息|微信|电子邮件|邮件|电邮|email)';
+const ZH_SEND_HIM = new RegExp(`^(?:给|向)(.{1,12}?)(?:发送|发|传)${ZH_ONE}${ZH_LIKE}${ZH_LANGUAGE}?的?${ZH_SENT}`, 'iu');
+const ZH_SEND = new RegExp(`^(?:发送|发|传)${ZH_ONE}${ZH_LIKE}${ZH_LANGUAGE}?的?${ZH_SENT}给`, 'iu');
+// "告诉小李会议改到三点": nothing stands between the name and the words, so only names whose end is sure
+const ZH_TOLD = /^告诉((?:我的)?(?:妈妈|爸爸|老板|房东|房客|老婆|老公|妻子|丈夫|邻居|同事|大家)|[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾]?(?:老师|经理|医生|律师|先生|女士|小姐|太太|阿姨|叔叔|主任|教授|师傅|教练)|(?!小[爱度冰艺朋孩说]|老实)(?:小|老|阿)(\p{Script=Han})(?:\2(?![天年白]))?|[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)?)/u;
+const ZH_NOT_TOLD = /^(?:的|个|一[个下]|故事|笑话|什么|怎|如何|吗|呢)/u;
+const ZH_VIA = /(?:在|用|通过) ?(?:slack|teams|whatsapp|outlook|gmail|telegram) ?(?:上面?|里)?/iu;
+function zhSend(read, spoken) {
+  const via = read.slice(0, 40).match(ZH_VIA), cut = (t) => (via ? t.slice(0, via.index) + t.slice(via.index + via[0].length) : t);
+  const s = cut(read), said = cut(spoken), head = s.slice(0, HEAD), sent = (form, to, say, tone = '', language = '') => ({ do: 'write', form, to, say, tone, in: language, send: true });
+  const tone = (like) => Object.keys(ZH_TONES).find((t) => new RegExp(ZH_TONES[t], 'u').test(like)) ?? '';
+  let m = head.match(ZH_SEND_HIM);
+  if (m) {
+    const to = zhPerson(m[1], false), got = to && zhContent(s.slice(m[0].length), said.slice(m[0].length));
+    return got ? sent(zhForm(m[4]), said.slice(1, 1 + to.length), got.say, tone(m[2]), got.in || zhIn(m[3])) : null;
+  }
+  m = head.match(ZH_SEND);
+  if (m) {
+    const got = zhWhom(s.slice(m[0].length), said.slice(m[0].length));
+    return got && zhPerson(got.to, false) ? sent(zhForm(m[3]), got.to, got.say, tone(m[1]), got.in || zhIn(m[2])) : null;
+  }
+  m = head.match(ZH_TOLD);
+  if (!m) return null;
+  const after = s.slice(m[0].length), mark = after.match(/^[\s：:，,]*/u)[0], told = after.slice(mark.length, mark.length + HEAD);
+  if (!told || ZH_TAIL.test(told) || ZH_NOT_TOLD.test(told) || (!/[：:]/u.test(mark) && ZH_ASKS.test(told))) return null;
+  return sent('message', said.slice(2, 2 + m[1].length), words(said.slice(m[0].length + mark.length)));
+}
 function zhWrite(s, said) {
   const to = s.slice(0, HEAD).match(/^写给([^：:，,。]{1,10})([：:，,])[，, ]*(?=\S)/u);      // "写给小李：可以", only to somebody surely a person
   if (to && zhPerson(to[1], false) && (/[：:]/u.test(to[2]) || !ZH_ASKS.test(s.slice(to[0].length, HEAD)) && !/^(?:要|应该|该|用)/u.test(s.slice(to[0].length)))) {
@@ -354,20 +422,21 @@ const ASKS_THEM = /(?:^|[.,:;!?]\s+|\b(?:and|but|or|so) )(?:who|what|where|when|
 
 /** null (an ordinary question), or
  *    { do: 'write', form: 'reply' | 'message' | 'text' | 'email' | 'note', to, say, tone, in }   say: what it should say, as it was said, or ''
+ *      ... with send: true                the order sounded like sending: a draft all the same
  *    { do: 'that' }                       the answer that is there
  *    { do: 'own', text }                  the person's own words, as they were said, or '' */
 export function deskRequest(text) {
   const asked = requestIn(text);
-  if (asked?.do === 'write' && elsewhere(String(text))) return null;
+  if (asked?.do === 'write' && elsewhere(String(text), asked.send)) return null;
   return asked?.do === 'write' && asked.form === 'note' && !asked.say ? null : asked;              // "write a note to my boss" and no more: a note can be anything, the AI asks or writes one
 }
 // A letter for a service that is connected is not for Home, and two orders are another part's work.
 // Only what stands before a colon counts: after it every word is the person's own.
 const SERVICE = /\b(?:in|on|via|through|over|using) (?:(?:my|the|our) )?(?:(?:microsoft|google) )?(?:slack|teams|gmail|outlook|whatsapp|wechat|telegram|signal|discord|messenger|imessage|instagram|linkedin|facebook)(?=\s*(?:[,.]|$)|\s+(?:saying|that|about|to say|telling|asking|and)\b)/i;
 const TWO_ORDERS = /(?:\b(?:and|then|also)\b|[.;])[\s,]*(?:(?:then|also) )?(?:remind me|wake me|set (?:me )?(?:an?|the) (?:\S+[ -]){0,2}(?:timer|alarm|reminder))\b|(?:然后|然後|再|并|並|还|還|另外).{0,12}(?:提醒我|(?:闹钟|鬧鐘|计时|計時))/i;
-function elsewhere(text) {
+function elsewhere(text, send) {
   const before = text.slice(0, HEAD).split(/[:：]|\bcolon\b|冒[号號]/i)[0];
-  return SERVICE.test(before) || TWO_ORDERS.test(before);
+  return (!send && SERVICE.test(before)) || TWO_ORDERS.test(before);          // an order to send may name where: the draft says it was not sent
 }
 function requestIn(text) {
   const whole = String(text ?? '').trim().replace(SPOKEN, (m, before, mark, zhMark) => `${before}${/colon|冒/i.test(mark ?? zhMark) ? ':' : ','}`);
@@ -375,10 +444,10 @@ function requestIn(text) {
   const zh = plain(whole.slice(0, HEAD));
   if (/^[^A-Za-z]*\p{Script=Han}/u.test(zh)) {
     const from = zh.match(ZH_PLEASE)?.[0].length ?? 0, said = whole.slice(from), s = zh.slice(from) + whole.slice(HEAD);
-    return zhPut(s, said) ?? zhWrite(s, said);
+    return zhPut(s, said) ?? zhWrite(s, said) ?? zhSend(s, said);
   }
   const said = whole.slice(straight(whole.slice(0, HEAD)).match(PLEASE)[0].length), s = said.slice(0, HEAD).replace(/[^\S\n]+/g, ' ') + said.slice(HEAD);
-  const asked = (/^(?:write|draft|compose|reply|respond|answer)\b/i.test(s) ? enWrite(s) : null) ?? enPut(s);
+  const asked = (/^(?:write|draft|compose|reply|respond|answer)\b/i.test(s) ? enWrite(s) : null) ?? enPut(s) ?? enSend(s);
   // "Can you write to Tom that I am late?": the question mark belongs to "can you", not to the message
   if (asked?.say && /\byou\b/i.test(whole.slice(0, whole.length - said.length)) && asked.say.endsWith('?') && !ASKS_THEM.test(asked.say.slice(-HEAD))) asked.say = asked.say.slice(0, -1).trim();
   return asked;

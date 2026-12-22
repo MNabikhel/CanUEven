@@ -16,7 +16,7 @@ const WORDS = {
   en: {
     ask: 'What should it say?', askTo: 'What should it say to {to}?', eg: 'For example: "yes, but only from March"', first: 'You read it first. Nothing is sent.', askKeys: 'Tap: talk   Double tap: close', askTyped: 'Type it in the box   Double tap: close',
     letGo: 'Listening... Let go when you are done.', retry: 'Tap: try again   Up: say it again   Double tap: close', you: 'You said: ', writing: 'Writing the draft. Nothing is sent.', wait: 'This can take a minute or two.', stop: 'Double tap: stop', tooLong: 'The computer took too long to write it.', nothing: 'No draft came back.',
-    draft: 'Draft. Not sent.', draftTo: 'Draft for {to}. Not sent.', changed: 'Changed. Not sent.', changedTo: 'Changed, for {to}. Not sent.', off: 'Taken off the computer. Not sent.', page: '{n}/{k}', more: '{n}/{k}, swipe',
+    draft: 'Draft. Not sent.', draftTo: 'Draft for {to}. Not sent.', unsent: 'Not sent. Draft.', unsentTo: 'Not sent. Draft for {to}.', changed: 'Changed. Not sent.', changedTo: 'Changed, for {to}. Not sent.', off: 'Taken off the computer. Not sent.', page: '{n}/{k}', more: '{n}/{k}, swipe',
     keys: 'Tap: put on computer   Hold: change   Double tap: drop', keysTyped: 'Tap: put on computer   Double tap: drop', hint: 'To change it, hold and say "shorter".', hintTyped: 'To change it, type "shorter" in the box.', busy: 'One moment...',
     there: 'On your computer. Nothing was sent.', copy: 'To copy it, open Home in CanUEven there.', changeThere: 'To change it, swipe down first.', thereKeys: 'Tap: talk   Down: take it off   Double tap: close', gone: 'Taken off the computer. Nothing was sent.', dropped: 'Draft dropped. Nothing was sent.', talk: 'Tap: talk   Double tap: close',
     slowPut: 'The computer does not answer, so it may not be there yet.', slowOff: 'The computer does not answer, so it may still be there.', none: 'CanUEven sent nothing to anyone.', back: 'Tap: back to the draft', againBack: 'Tap: try again   Double tap: back to the draft', again: 'Tap: try again   Double tap: close',
@@ -25,7 +25,7 @@ const WORDS = {
   zh: {
     ask: '想说什么？', askTo: '想对{to}说什么？', eg: '例如：“可以，但要从三月开始”', first: '写好后你先看，不会发送。', askKeys: '轻点：说话   点两下：关闭', askTyped: '在框里输入   点两下：关闭',
     letGo: '正在听……说完就松开。', retry: '轻点：再试一次   上滑：重说   点两下：关闭', you: '你说的是：', writing: '正在写草稿，不会发送。', wait: '可能需要一两分钟。', stop: '点两下：停止', tooLong: '电脑写得太久了，没有写完。', nothing: '没有收到草稿。',
-    draft: '草稿，没有发送。', draftTo: '给{to}的草稿，没有发送。', changed: '改好了，没有发送。', changedTo: '给{to}的改好了，没有发送。', off: '已从电脑上拿掉，没有发送。', page: '{n}/{k}', more: '{n}/{k}，滑动',
+    draft: '草稿，没有发送。', draftTo: '给{to}的草稿，没有发送。', unsent: '没有发送。草稿。', unsentTo: '没有发送。给{to}的草稿。', changed: '改好了，没有发送。', changedTo: '给{to}的改好了，没有发送。', off: '已从电脑上拿掉，没有发送。', page: '{n}/{k}', more: '{n}/{k}，滑动',
     keys: '轻点：放到电脑   按住：修改   点两下：丢弃', keysTyped: '轻点：放到电脑   点两下：丢弃', hint: '想修改，就按住说“短一点”。', hintTyped: '想修改，就在框里输入“短一点”。', busy: '请稍等……',
     there: '已放到你的电脑上，没有发送。', copy: '复制：在电脑上的 CanUEven 打开“主页”。', changeThere: '想修改，先下滑拿掉。', thereKeys: '轻点：说话   下滑：拿掉   点两下：关闭', gone: '已从电脑上拿掉，没有发送。', dropped: '草稿已丢弃，没有发送。', talk: '轻点：说话   点两下：关闭',
     slowPut: '电脑没有回复，可能还没有放上去。', slowOff: '电脑没有回复，可能还没有拿掉。', none: 'CanUEven 没有发送给任何人。', back: '轻点：回到草稿', againBack: '轻点：再试一次   点两下：回到草稿', again: '轻点：再试一次   点两下：关闭',
@@ -34,7 +34,7 @@ const WORDS = {
   'zh-Hant': {
     ask: '想說什麼？', askTo: '想對{to}說什麼？', eg: '例如：「可以，但要從三月開始」', first: '寫好後你先看，不會傳送。', askKeys: '輕點：說話   點兩下：關閉', askTyped: '在框裡輸入   點兩下：關閉',
     letGo: '正在聽……說完就放開。', retry: '輕點：再試一次   上滑：重說   點兩下：關閉', you: '你說的是：', writing: '正在寫草稿，不會傳送。', wait: '可能需要一兩分鐘。', stop: '點兩下：停止', tooLong: '電腦寫得太久了，沒有寫完。', nothing: '沒有收到草稿。',
-    draft: '草稿，沒有傳送。', draftTo: '給{to}的草稿，沒有傳送。', changed: '改好了，沒有傳送。', changedTo: '給{to}的改好了，沒有傳送。', off: '已從電腦上拿掉，沒有傳送。', page: '{n}/{k}', more: '{n}/{k}，滑動',
+    draft: '草稿，沒有傳送。', draftTo: '給{to}的草稿，沒有傳送。', unsent: '沒有傳送。草稿。', unsentTo: '沒有傳送。給{to}的草稿。', changed: '改好了，沒有傳送。', changedTo: '給{to}的改好了，沒有傳送。', off: '已從電腦上拿掉，沒有傳送。', page: '{n}/{k}', more: '{n}/{k}，滑動',
     keys: '輕點：放到電腦   按住：修改   點兩下：丟棄', keysTyped: '輕點：放到電腦   點兩下：丟棄', hint: '想修改，就按住說「短一點」。', hintTyped: '想修改，就在框裡輸入「短一點」。', busy: '請稍等……',
     there: '已放到你的電腦上，沒有傳送。', copy: '複製：在電腦上的 CanUEven 打開「主頁」。', changeThere: '想修改，先下滑拿掉。', thereKeys: '輕點：說話   下滑：拿掉   點兩下：關閉', gone: '已從電腦上拿掉，沒有傳送。', dropped: '草稿已丟棄，沒有傳送。', talk: '輕點：說話   點兩下：關閉',
     slowPut: '電腦沒有回覆，可能還沒有放上去。', slowOff: '電腦沒有回覆，可能還沒有拿掉。', none: 'CanUEven 沒有傳送給任何人。', back: '輕點：回到草稿', againBack: '輕點：再試一次   點兩下：回到草稿', again: '輕點：再試一次   點兩下：關閉',
@@ -115,7 +115,7 @@ export default {
       const was = it, same = was?.id === tool.id && was.draft ? was : {};
       stopJob(); speaker.stop(); speaker.drop(); speaker.speak(tool.lang);
       it = { id: tool.id, lang: tool.lang ?? 'en', to: String(tool.to ?? same.to ?? '').trim(), text: String(tool.text ?? ''), check: [tool.note, tool.check].filter(Boolean).join(' '), warn: tool.check ?? '', page: 0, at: now(), words: '', note: '', why: '',
-        step: { ask: 'ask', there: 'there' }[tool.do] ?? 'draft', draft: tool.do === 'draft' || Boolean(same.draft), title: tool.changed ? 'changed' : 'draft' };
+        step: { ask: 'ask', there: 'there' }[tool.do] ?? 'draft', draft: tool.do === 'draft' || Boolean(same.draft), title: tool.changed ? 'changed' : tool.unsent ? 'unsent' : 'draft' };
       if (tool.do === 'there' && same.draft) it.check = it.warn = same.warn;
       it.checks = wrap(it.check, LINE_WIDTH, 3);
       it.pages = pagesOf(it.text, LINES - 2 - it.checks.length);

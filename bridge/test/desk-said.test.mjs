@@ -55,6 +55,23 @@ test('a reply, message, text, email or note to somebody, in English', () => take
   ['Write a Chinese reply to Priya: yes', write('reply', 'Priya', 'yes', { in: 'zh' })], ['Write a reply to Priya: yes, in Chinese', write('reply', 'Priya', 'yes', { in: 'zh' })],
 ]));
 
+const send = (form, to, say = '', more) => ({ ...write(form, to, say, more), send: true });
+
+test('an order that sounds like sending is taken and marked, so that it is written and never sent', () => takes([
+  ['Send Priya a message saying yes, but only from March', send('message', 'Priya', YES)], ['send a text to Mum: I\'m late', send('text', 'Mum', "I'm late")], ["Text Tom that I'll be ten minutes late", send('text', 'Tom', "I'll be ten minutes late")],
+  ['email my landlord about the boiler', send('email', 'my landlord', 'about the boiler')], ['message Sam saying thanks', send('message', 'Sam', 'thanks')], ['tell Priya that the meeting moved', send('message', 'Priya', 'the meeting moved')],
+  ['Can you send Priya a message?', send('message', 'Priya')], ['Send Priya a message', send('message', 'Priya')], ['send priya a message', send('message', 'priya')], ['Send a message to Priya: yes', send('message', 'Priya', 'yes')], ['Send a text to Mom saying I\'m on my way', send('text', 'Mom', "I'm on my way")],
+  ['Send an email to my boss', send('email', 'my boss')], ['Please send him a text.', send('text', 'him')], ['Send my boss an email: I\'m sick', send('email', 'my boss', "I'm sick")], ['Send a quick message to Priya: yes', send('message', 'Priya', 'yes', { tone: 'short' })],
+  ['Send a reply to Priya: yes', send('reply', 'Priya', 'yes')], ['Send a message to Priya in Chinese: yes', send('message', 'Priya', 'yes', { in: 'zh' })], ['Send an email to Tom about the budget', send('email', 'Tom', 'about the budget')], ['Send a WhatsApp message to Mom: hi', send('message', 'Mom', 'hi')],
+  ["Text Priya that I'm late", send('text', 'Priya', "I'm late")], ["Text Mum I'm on my way", send('text', 'Mum', "I'm on my way")], ['Message Priya: yes', send('message', 'Priya', 'yes')], ['Email Tom', send('email', 'Tom')], ['Text my sister happy birthday', send('text', 'my sister', 'happy birthday')],
+  ["Tell Priya I'm late", send('message', 'Priya', "I'm late")], ['Tell Priya: yes, but only from March', send('message', 'Priya', YES)], ['Tell my landlord that the boiler is broken', send('message', 'my landlord', 'the boiler is broken')], ["Can you tell Tom I'm late?", send('message', 'Tom', "I'm late")],
+  // the service is not part of the name
+  ['Send a message to Priya on WhatsApp: hi', send('message', 'Priya', 'hi')], ['Send Priya a message in Slack saying hi', send('message', 'Priya', 'hi')], ['message Sam on Teams saying thanks', send('message', 'Sam', 'thanks')], ['tell Priya on Slack that the meeting moved', send('message', 'Priya', 'the meeting moved')], ['Send Tom Smith a message on Microsoft Teams', send('message', 'Tom Smith')],
+  // Chinese
+  ['给小李发消息说我晚点到', send('message', '小李', '我晚点到')], ['发短信给妈妈：我到了', send('text', '妈妈', '我到了')], ['告诉小李会议改到三点', send('message', '小李', '会议改到三点')], ['告诉小明明天见', send('message', '小明', '明天见')], ['告诉小李我晚点到', send('message', '小李', '我晚点到')], ['发消息给小李', send('message', '小李')], ['给小李发个消息', send('message', '小李')],
+  ['给妈妈发个短信说我晚点到', send('text', '妈妈', '我晚点到')], ['傳訊息給小李', send('message', '小李')], ['帮我给王老师发一封邮件，说我明天请假', send('email', '王老师', '我明天请假')], ['能不能给小李发消息？', send('message', '小李')], ['请告诉我的房东：暖气坏了', send('message', '我的房东', '暖气坏了')], ['给小李发微信说到了', send('message', '小李', '到了')], ['在Slack上给小李发消息说好的', send('message', '小李', '好的')],
+]));
+
 test('the same in Chinese, simplified and traditional, in the characters as they were said', () => takes([
   ['给小李写个回复：可以，但要从三月开始', write('reply', '小李', '可以，但要从三月开始')], ['給小李寫個回覆：可以，但要從三月開始', write('reply', '小李', '可以，但要從三月開始')], ['给小李写个回复，可以，但要从三月开始', write('reply', '小李', '可以，但要从三月开始')],
   ['给小李写个回复', write('reply', '小李')], ['給小李寫個回覆。', write('reply', '小李')], ['帮我给房东写封邮件', write('email', '房东')], ['回复小李：可以', write('reply', '小李', '可以')], ['回覆小李：可以', write('reply', '小李', '可以')],
@@ -135,8 +152,8 @@ test('near misses that were once taken or missed', () => {
 });
 
 test('a long text costs no time', () => {
-  const pieces = [' ', 'a ', 'please ', 'can you ', 'write a reply to ', 'Priya ', 'Priya, ', 'short ', ', ', '.', '"', ':', '- ', 'add that ', 'to the ', 'Put on my computer ', '把', '放到电脑上', '给', '回复', '，', '的', '加上', '\n'];
-  const starts = ['', 'Write a reply to Priya: ', 'Write a reply to Priya ', 'Write a ', 'Put on my computer ', 'Put this on my computer: ', 'make it ', '给小李写个回复：', '给小李写个回复', '回复', '放到我的电脑上', '把'];
+  const pieces = ['send a message to ', 'tell ', 'on Slack ', '告诉', '发消息给', ' ', 'a ', 'please ', 'can you ', 'write a reply to ', 'Priya ', 'Priya, ', 'short ', ', ', '.', '"', ':', '- ', 'add that ', 'to the ', 'Put on my computer ', '把', '放到电脑上', '给', '回复', '，', '的', '加上', '\n'];
+  const starts = ['Send Priya a message ', 'Text Tom ', '告诉小李', '给小李发消息', '', 'Write a reply to Priya: ', 'Write a reply to Priya ', 'Write a ', 'Put on my computer ', 'Put this on my computer: ', 'make it ', '给小李写个回复：', '给小李写个回复', '回复', '放到我的电脑上', '把'];
   deskRequest('warm'); draftChange('up');
   for (const start of starts) for (const piece of pieces) for (const end of ['', 'x', '?']) {
     const text = (start + piece.repeat(Math.ceil(20000 / piece.length))).slice(0, 20000) + end, short = text.slice(0, 599) + end, from = performance.now();
