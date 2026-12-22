@@ -29,6 +29,10 @@ Node.js, the parts and the speech model, so they are not part of `npm test`; run
 program by hand (`cd bridge && node test/real-start.mjs`, a minute on Linux) after
 a change to the start files, `app/launch.mjs`, `start.mjs` or `update.mjs`.
 
+The same three runs then live a day with the app, with stand-ins (`bridge/test/real-day.mjs`):
+asking, an app, a calendar, sleep, a crash, forgetting. It needs no internet; by hand it takes
+a minute, and there it also presses the buttons in a browser.
+
 ## Rules, and why
 
 - **A push to the default branch is a release.** The updater inside the app installs
