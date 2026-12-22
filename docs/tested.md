@@ -252,7 +252,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   English and in Chinese (before, it ended with a program error). A port the system did not
   give, a wrong `PORT`, a `HOST` that is not there, a damaged key file and a second start were tried
   too, each with one sentence that says what to do. A disk or a security tool that refuses the file was tried
-  with a stand-in. That Windows keeps ports for itself, and an Apple silicon Mac with a Node.js for Intel
+  with a stand-in. Two first starts at the same moment were tried 12 times: the key in the file was the one of the copy that ran. That Windows keeps ports for itself, and an Apple silicon Mac with a Node.js for Intel
   chips, were not tried on a real computer: only the sentences were checked.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
   speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:

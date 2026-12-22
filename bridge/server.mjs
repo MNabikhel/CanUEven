@@ -69,8 +69,14 @@ const env = process.env;
 // ---- fixed while the bridge runs ------------------------------------------------------
 const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
+/** Given by the computer (an environment variable; some programs set HOST), which wins over the settings file. */
+const fromOutside = (name) => env[name] !== undefined && env[name] !== readSettings(paths.settings)[name];
+/** What to do about a wrong setting, where it really is: Settings cannot be opened when CanUEven does not start. */
+const correctIt = (name) => `${fromOutside(name)
+  ? `It does not come from CanUEven's settings file but from an environment variable of this computer, with the name ${name}. Remove that variable`
+  : `Correct the line that starts with ${name} in ${paths.settings}, or remove it`}, then start CanUEven again.`;
 if (!Number.isInteger(PORT) || PORT < 0 || PORT > 65535) {               // 0, any free one, is for the checks
-  console.error(`Refusing to start: PORT is "${env.PORT}", and it has to be a number from 1 to 65535. Correct the line that starts with PORT in ${paths.settings}, or remove it, then start CanUEven again.`);
+  console.error(`Refusing to start: PORT is "${env.PORT}", and it has to be a number from 1 to 65535. ${correctIt('PORT')}`);
   process.exit(1);
 }
 // HOST set to this computer's own address (a company laptop whose firewall question cannot be
@@ -1705,13 +1711,16 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-/** How to give CanUEven another port by hand: Settings cannot be opened when it does not start. */
+/** How to give CanUEven another port by hand. */
 function otherPort(port) {
-  const hidden = process.platform === 'darwin' ? ' (Finder shows it after Command-Shift-.)' : '';
-  const line = !fs.existsSync(paths.settings) ? `make the text file ${paths.settings} with the line PORT=${port} in it`
-    : `open ${paths.settings}${hidden} in a text editor, ${readSettings(paths.settings).PORT === undefined ? `add the line PORT=${port}` : `change the line that starts with PORT to PORT=${port}`}`;
-  return `${line}, save, and start CanUEven again. Then scan the new code on Home with the phone.`
+  const after = ', and start CanUEven again. Then scan the new code on Home with the phone.'
     + (cfg.remoteUrl ? ' Your own address (REMOTE_URL) has to lead to the new number too.' : '');
+  if (fromOutside('PORT')) return `change the environment variable PORT of this computer to ${port}${after}`;
+  const hidden = process.platform === 'darwin' ? ' (Finder shows it after Command-Shift-.)' : '';
+  const asIs = process.platform === 'win32' ? ' (in Notepad, choose "All files" when you save it, or its name gets .txt at the end)' : '';
+  const line = !fs.existsSync(paths.settings) ? `make the text file ${paths.settings} with the line PORT=${port} in it${asIs}`
+    : `open ${paths.settings}${hidden} in a text editor, ${readSettings(paths.settings).PORT === undefined ? `add the line PORT=${port}` : `change the line that starts with PORT to PORT=${port}`}`;
+  return `${line}, save${after}`;
 }
 
 server.on('error', async (e) => {
@@ -1720,7 +1729,7 @@ server.on('error', async (e) => {
     process.exit(1);
   }
   if (['EADDRNOTAVAIL', 'ENOTFOUND', 'EAI_AGAIN'].includes(e.code)) {
-    console.error(`Refusing to start: HOST is "${HOST}", and that is not an address of this computer now. Correct the line that starts with HOST in ${paths.settings}, or remove it, then start CanUEven again.`);
+    console.error(`Refusing to start: HOST is "${HOST}", and that is not an address of this computer now. ${correctIt('HOST')}`);
     process.exit(1);
   }
   if (e.code !== 'EADDRINUSE') { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
@@ -1747,7 +1756,7 @@ server.on('error', async (e) => {
     // start cannot tell: so promise nothing, only give the way in.
     if (wantsScreen) console.log('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:');
     else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
-    console.log(`  ${startPage.replace(TOKEN, key)}\n`);
+    console.log(`  ${startPage.replace(TOKEN, () => key)}\n`);
     process.exit(0);
   }
   console.error(`Another program on this computer is using the address CanUEven needs (port ${PORT}), so it is already in use. It may be a CanUEven that was started from another folder: close its start window, then start this one again. Or keep both: ${otherPort(PORT < 65535 ? PORT + 1 : 18787)}`);
