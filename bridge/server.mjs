@@ -32,13 +32,13 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
-  openInBrowser, plainSaveError,
+  openInBrowser, plainSaveError, fitsMemory,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES } from './settings.mjs';
-import { startLmStudio, lmStudioStarting, lmStudioHere, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
+import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
@@ -609,8 +609,8 @@ async function roomForBuilding() {
 
 // ---- LM Studio, looked after from here --------------------------------------------------
 // What the screens show about LM Studio, and the one download CanUEven can ask it for: a
-// chat model, when it has none. Which model is fixed in lmstudio.mjs (by this computer's
-// memory); nothing a page sends chooses it. LM Studio downloads it from its own catalogue.
+// chat model, when it has none that fits. Which model is fixed in lmstudio.mjs (by this computer's
+// memory); a page says only 'usual' or 'smaller'. LM Studio downloads it from its own catalogue.
 let lmFetch = null;                        // { id, name, gb, jobId, state, got, total, perSecond, error }
 // Why LM Studio's server could not be started, the last time that was tried (at start or by a
 // button), so the screen can keep saying it instead of asking again whether it is running. Kept
@@ -618,37 +618,63 @@ let lmFetch = null;                        // { id, name, gb, jobId, state, got,
 let lmStartWhy = '';
 export function noteLmStart(why) { lmStartWhy = why || ''; }
 const isHere = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
-let lmWasMissing = false;
+// LM Studio is installed, or opened for the first time, while Home is open: its server is started by itself, once.
+// Not when it could have been started from the first look on, and not after its server was on: a person who
+// switched it off wants it off.
+let lmWas = '', lmAwaited = null;          // the state at the last look; are we waiting for lms to appear? null: not looked yet
+function lmStudioNow(serverOn) {
+  if (!isHere(cfg.llmUrl)) return '';
+  const is = lmStudioState(), came = is === 'ready' && lmAwaited === true && !serverOn;
+  if (lmWas && is !== lmWas) lmStartWhy = '';      // why it could not be started before is out of date
+  lmWas = is;
+  lmAwaited = !serverOn && is !== 'ready' && lmAwaited !== false;
+  if (!came || env.START_LM_STUDIO === '0') return is;
+  log('LM Studio is here now: asking it to start its server');
+  startLmStudio(cfg.llmUrl).then((r) => { noteLmStart(r.running ? '' : r.why); if (r.running && !cfg.provider.cloud) return loadModel(); }).catch(() => {});
+  return is;
+}
+/** The models offered for a download: when LM Studio has none, or only ones too big for this computer and nothing was
+ *  chosen in Settings. Then only one that does fit. */
+function lmOffer(seen) {
+  const usual = suggestModel(), smaller = smallerModel();
+  return seen.server && (seen.code === 'no model' || (seen.model?.tooBig && fitsMemory(usual.gb * 1e9, memoryHere()))) ? { usual, smaller } : null;
+}
 async function lmStudioView() {
   const { provider } = cfg;
-  if (provider.cloud) return { inUse: false };
+  if (provider.cloud) { lmAwaited = null; return { inUse: false }; }
   const seen = await provider.look();
+  if (cfg.provider !== provider) return lmStudioView();        // a save finished meanwhile
   if (seen.server) lmStartWhy = '';                // it is running now: the reason is out of date
   const { name, gb, state, got, total, perSecond, error } = lmFetch ?? {};
   // nowhere to be found on this computer: the screens then offer the choice instead of a button that cannot work
-  const missing = !seen.server && isHere(cfg.llmUrl) && !lmStudioHere();
-  if (lmWasMissing && !missing) lmStartWhy = '';      // installed meanwhile: "Couldn't find LM Studio" is out of date
-  lmWasMissing = missing;
+  const is = lmStudioNow(seen.server), missing = !seen.server && is === 'none', unopened = !seen.server && is === 'unopened';
+  const offer = lmOffer(seen), free = offer && freeSpace();
   return {
-    inUse: true, ...seen, missing, loading: Boolean(seen.model && loading === seen.model.id),
+    inUse: true, ...seen, missing, unopened, get: missing || unopened ? await lmStudioForHere() : null, loading: Boolean(seen.model && loading === seen.model.id),
     memoryGb: Math.round(memoryHere() / 2 ** 30), wantedContext: wantedContext(env),
-    suggestion: seen.server && seen.code === 'no model' ? suggestModel() : null,
+    suggestion: offer?.usual ?? null, smaller: offer?.smaller ?? null,
+    // too little room for one of them: how much there is, and for which. CanUEven cannot know whether the models are
+    // on another disk, so this is said and stops nothing.
+    low: offer && tooFull(free, offer.usual.gb) ? { freeGb: free < 1e9 ? Number((free / 1e9).toFixed(1)) : Math.round(free / 1e9), smaller: Boolean(offer.smaller) && tooFull(free, offer.smaller.gb) } : null,
     download: lmFetch ? { name, gb, state, got, total, perSecond, error } : null,
     // asked to start its server (when CanUEven started, or by the button) and not done yet
     starting: !seen.server && lmStudioStarting(cfg.llmUrl),
     startWhy: seen.server ? '' : lmStudioStarting(cfg.llmUrl)
-      ? 'LM Studio is starting its server. This can take a minute; this screen notices by itself when it is on.' : lmStartWhy,
+      ? 'LM Studio is starting its server. This can take a minute; this screen notices by itself when it is on.' : unopened ? NOT_OPENED : lmStartWhy,
   };
 }
-async function startLmFetch() {
+async function startLmFetch(which = 'usual') {
   const stop = (message, status) => { throw Object.assign(new Error(message), { status }); };
   const { provider } = cfg;
   if (provider.cloud) stop('LM Studio is not in use: a cloud service is chosen in Settings.', 400);
+  if (which !== 'usual' && which !== 'smaller') stop('That is not one of the models offered.', 400);
   if (lmFetch?.state === 'downloading' || lmFetch?.state === 'paused') return;
   const seen = await provider.look();
   if (!seen.server) stop(seen.problem, 409);
-  if (seen.code !== 'no model') stop(seen.problem || 'LM Studio has a chat model already, so nothing is downloaded.', 409);
-  const pick = suggestModel();
+  const offer = lmOffer(seen);
+  if (!offer) stop(seen.problem || 'LM Studio has a chat model already, so nothing is downloaded.', 409);
+  const pick = offer[which];
+  if (!pick) stop('There is no smaller model than the one offered.', 400);
   let begun;
   try { begun = await provider.fetchModel(pick.id); } catch (e) { stop(e.message, 400); }
   const job = { ...pick, jobId: begun.jobId || '', state: begun.done ? 'completed' : 'downloading', got: 0, total: 0, perSecond: 0, error: '' };
@@ -991,7 +1017,7 @@ async function health() {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
-  if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) lmStartWhy = '';   // its server answered: why it could not be started is out of date
+  if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
     if (sttMode === 'built-in') {
       const speech = builtInAsr(sttModel);
@@ -1349,7 +1375,7 @@ async function pcOnly(req, res, route, query) {
     return json(res, 200, { ok: true, ...(await settingsNow()) });
   }
   if (route === 'simulator') return json(res, 200, { ok: true, ...openSimulator() });
-  if (route === 'lmstudio/download') { await startLmFetch(); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
+  if (route === 'lmstudio/download') { await startLmFetch((await readJson(req))?.which); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
   if (route === 'lmstudio/reload') {
     if (cfg.provider.cloud) throw Object.assign(new Error('LM Studio is not in use: a cloud service is chosen in Settings.'), { status: 400 });
     try { await loadModel({ again: true }); } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }

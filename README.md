@@ -446,17 +446,21 @@ see [above](#apps-included-and-made-for-you).)
    for OpenAI, or [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)
    for Anthropic. A key is separate from a ChatGPT or Claude subscription, and usage is
    billed to the account that owns it.
-2. In **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)** and paste
+2. While nothing answers your questions yet, paste the key on **Home**, under **Claude or
+   ChatGPT, with your own key**. CanUEven sees whose key it is. Tick the box that confirms you
+   understand questions will leave the computer, and press **Use Claude** or **Use ChatGPT**.
+   The key is tried, then saved, and you can go on with step 4. (With Work IQ on, or to choose
+   the model yourself, use Settings as in step 3.)
+3. At any other time: in **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)** and paste
    the key. It is checked with the company straight away (or press **Check the key**),
    and the **Model** list then shows the models that key can use. Leave it on **The
-   usual one** if you are unsure.
-3. Tick the box that confirms you understand questions will leave the computer, and
-   save.
+   usual one** if you are unsure. Tick the box that confirms you understand questions will
+   leave the computer, and save.
 4. The app now shows **Cloud model in use**, and the glasses show `Cloud AI ready.` A practice
    talk, steps or a quiz from before get no more answers from the AI: start them again.
 
 Checking a key only asks the company for its list of models. No question is sent, and
-nothing is saved until you press **Save settings**.
+nothing is saved until you press **Save settings** (on Home: **Use Claude** or **Use ChatGPT**).
 
 The key is saved only in `bridge/.env` on this computer. The app never shows it again
 and never sends it to the phone. To go back, choose **LM Studio on this computer** in

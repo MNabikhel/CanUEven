@@ -424,7 +424,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       out.models = chatModels(native).length;
       const facts = modelFacts(native, picked.id);
       out.model = { id: picked.id, loaded: picked.loaded, name: facts?.name ?? picked.id, context: facts?.context ?? 0, maxContext: facts?.maxContext ?? 0,
-        sizeBytes: facts?.sizeBytes ?? 0, canThink: facts?.canThink ?? false };
+        sizeBytes: facts?.sizeBytes ?? 0, canThink: facts?.canThink ?? false, ...(picked.tooBig ? { tooBig: true } : {}) };
     } catch (e) { out.problem = e.message; out.code = e.code || ''; }
     return out;
   }

@@ -102,9 +102,10 @@
   .checks .fix { grid-column: 2; margin-top: 8px; }
   .checks .busy .mark { background: none; border: 2.5px solid var(--go); border-right-color: transparent; animation: turn .9s linear infinite; }
 
-  button.act, button.plain { font: inherit; cursor: pointer; min-height: 42px; border-radius: 21px; padding: 8px 18px; border: 0; font-weight: 600; }
-  button.act { background: var(--press); color: var(--on-press); }
-  button.act:hover { background: var(--press-over); }
+  button.act, a.act, button.plain { font: inherit; cursor: pointer; min-height: 42px; border-radius: 21px; padding: 8px 18px; border: 0; font-weight: 600; }
+  a.act { display: inline-flex; align-items: center; text-decoration: none; }
+  button.act, a.act { background: var(--press); color: var(--on-press); }
+  :is(button, a).act:hover { background: var(--press-over); }
   button.plain { background: var(--calm); color: var(--ink); }
   button.plain:hover { background: var(--calm-over); }
   /* while something on Home needs putting right, the button that does it is the only dark one */
@@ -250,6 +251,9 @@
   #where-from { margin-bottom: 28px; }
   .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 28px 40px; }
   .ways .steps { margin: 12px 0 0; }
+  #home-key-box .help a { display: block; width: fit-content; margin-top: 2px; }
+  #lm-unopened { margin-top: 12px; font-weight: 600; }
+  #get-smaller { text-align: left; }
   details.more { margin-top: 4px; border-top: 0; padding-top: 0; }
   .facts { margin: 14px 0 0; }
   .facts dt { font-weight: 600; }
@@ -265,7 +269,7 @@
   @media (prefers-reduced-motion: reduce) { .busy::before, .checks .busy .mark { animation: none; } }
   /* Windows' high contrast takes the backgrounds away: edges and words say it then */
   @media (forced-colors: active) {
-    button.act, button.plain, .box, .warn, .rail .privacy, .display, #ready-text { border: 1px solid; }
+    button.act, a.act, button.plain, .box, .warn, .rail .privacy, .display, #ready-text { border: 1px solid; }
     .rail button.go[aria-current="page"], .langs button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
     .checks .ok .mark { border: 2px solid; } .checks .ok .mark::after { left: 5px; top: 2px; }
     .checks .bad .mark { border: 2px solid; } .checks .bad .mark::after { line-height: 16px; }
@@ -346,15 +350,35 @@
     <!-- LM Studio is nowhere on this computer: where the answers come from is a choice, not a fault -->
     <div class="box" id="where-from" hidden>
       <div class="ways">
-        <div>
+        <div id="way-local">
           <h2>Free and private</h2>
-          <p class="now">The AI runs on this computer, in a free program called LM Studio. Nothing you ask leaves it.</p>
-          <ol class="steps"><li><span>Get it from <a href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li><li><span>Come back here. This screen notices it, and says what is next.</span></li></ol>
+          <p class="now" id="lm-cannot" hidden></p>
+          <p class="now" id="lm-about">The AI runs on this computer, in a free program called LM Studio. Nothing you ask leaves it.</p>
+          <p class="now" id="lm-unopened" hidden>LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.</p>
+          <div id="lm-direct" hidden>
+            <div class="buttons"><a class="act" id="lm-get" target="_blank" rel="noopener">Download LM Studio for this computer</a></div>
+            <p class="help">About 700 MB, from lmstudio.ai. You install it yourself.</p>
+          </div>
+          <ol id="lm-steps" class="steps"><li><span>Get it from <a href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li><li><span>Come back here. This screen notices it, and says what is next.</span></li></ol>
         </div>
-        <div>
+        <div id="way-key">
           <h2>Claude or ChatGPT, with your own key</h2>
           <p class="now">Works at once and needs no strong computer. Your questions go to Anthropic or OpenAI, and the company charges your account for each one.</p>
-          <div class="buttons"><button class="plain" id="use-cloud">Use Claude or ChatGPT</button></div>
+          <div id="home-key-box">
+            <label class="field" for="home-key">Paste your API key</label>
+            <input type="password" id="home-key" autocomplete="new-password" spellcheck="false">
+            <div id="home-key-part" hidden>
+              <div class="warn">
+                <span id="home-key-warn"></span>
+                <label><input type="checkbox" id="home-key-ok"> <span id="home-key-ok-text"></span></label>
+              </div>
+              <div class="buttons"><button class="act" id="home-key-use" disabled></button></div>
+            </div>
+            <p class="note" id="home-key-note" role="status" hidden></p>
+            <p class="help">No key yet? Make one here: <a id="keys-anthropic" target="_blank" rel="noopener">Claude: platform.claude.com</a> <a id="keys-openai" target="_blank" rel="noopener">ChatGPT: platform.openai.com</a></p>
+            <p class="help">A ChatGPT or Claude subscription is not a key.</p>
+          </div>
+          <p class="help"><button class="link" id="use-cloud">More choices in Settings</button></p>
         </div>
       </div>
     </div>
@@ -374,6 +398,7 @@
             <li id="c-llm"><span class="mark"></span><span class="title">Model</span><span class="detail">Checking...</span>
               <span class="fix" id="fix-llm" hidden><button class="plain" id="start-lm">Start LM Studio's server</button></span>
               <span class="fix" id="fix-model" hidden><button class="act" id="get-model"></button>
+                <span id="get-smaller-row" style="display:block; margin-top:10px"><button class="link" id="get-smaller"></button></span>
                 <span class="help" id="get-model-help" style="display:block; margin-top:8px"></span></span></li>
             <li id="c-stt"><span class="mark"></span><span class="title">Hearing</span><span class="detail">Checking...</span></li>
             <li id="c-workiq" hidden><span class="mark"></span><span class="title">Work IQ</span><span class="detail"></span></li>

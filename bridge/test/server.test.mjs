@@ -986,12 +986,12 @@ test("why LM Studio's server could not be started is kept for this PC's screen, 
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, '');
     const started = (await request(p2, 'POST', k('start-lm-studio'), { headers: onPc(p2) })).json;
     assert.equal(started.running, false);
-    assert.match(started.why, /Couldn't find LM Studio/);
+    assert.match(started.why, /Couldn't find LM Studio|has not been opened yet/);                // the second where a real one is in /Applications
     // the next look still says why, so the screen does not fall back to asking whether it is running
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, started.why);
     // the reason can quote LM Studio's own program: it stays off the status the phone reads
     const health = (await request(p2, 'GET', k('health'), { headers: asPhone(p2) })).json;
-    assert.ok(!JSON.stringify(health).includes("Couldn't find LM Studio"));
+    assert.ok(!JSON.stringify(health).includes(started.why));
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: asPhone(p2) })).status, 404);
     // the server comes on (Home then only asks for the status), and goes off again: the old reason does not come back
     const up = http.createServer((q, s) => { s.setHeader('Content-Type', 'application/json'); s.end(JSON.stringify({ object: 'list', data: [{ id: 'm', type: 'llm', state: 'loaded' }] })); });

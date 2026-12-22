@@ -312,6 +312,7 @@ export function oneAtATime() {
  *  wanted: the model chosen in the settings (LLM_MODEL), if any
  *  memory: this computer's memory in bytes, if known. With nothing chosen and nothing loaded,
  *          a model that cannot fit in it is passed over.
+ *  tooBig in the answer: nothing is chosen or loaded, and none of the models fits in this memory.
  *  Returns { id, loaded, note } or throws with a message a person can act on, also when LM
  *  Studio no longer has the model chosen in the settings (code "model gone"). */
 export function pickModel({ native, openai, wanted, memory = 0 }) {
@@ -332,9 +333,9 @@ export function pickModel({ native, openai, wanted, memory = 0 }) {
     const loaded = llms.find((m) => m.loaded_instances?.length);
     if (loaded) return { id: loaded.loaded_instances[0].id || loaded.key, loaded: true, note: 'loaded in LM Studio' };
     if (llms.length) {
-      const first = llms.find((m) => fitsMemory(m.size_bytes, memory))
-        ?? llms.reduce((a, b) => ((b.size_bytes || Infinity) < (a.size_bytes || Infinity) ? b : a));   // none fits: the smallest
-      return { id: first.key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow' };
+      const fits = llms.find((m) => fitsMemory(m.size_bytes, memory));
+      const first = fits ?? llms.reduce((a, b) => ((b.size_bytes || Infinity) < (a.size_bytes || Infinity) ? b : a));   // none fits: the smallest
+      return { id: first.key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow', ...(fits ? {} : { tooBig: true }) };
     }
     throw Object.assign(new Error('LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.'), { code: 'no model' });
   }

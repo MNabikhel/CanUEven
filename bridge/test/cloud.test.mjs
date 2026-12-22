@@ -229,6 +229,23 @@ test('OpenAI: a wrong key and a wrong model name each give a message a person ca
   assert.match((await request(wrongModel.port, 'GET', k('health'))).json.llm.error, /no model called "no-such-model"/);
 });
 
+test('a key pasted on Home: refused without the tick, tried before it is saved, and shown nowhere afterwards', async () => {
+  const own = fs.mkdtempSync(path.join(dataDir, 'home-key-')), service = { OPENAI_BASE_URL: `http://127.0.0.1:${fakeOpenAi.server.address().port}/v1`, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakeClaude.server.address().port}` };
+  for (const [provider, company, key] of [['openai', 'OpenAI', OPENAI_KEY], ['anthropic', 'Anthropic', CLAUDE_KEY]]) {
+    const file = path.join(own, `${provider}.env`), b = await startBridge({ ...service, DATA_DIR: own, SETTINGS_FILE: file, HOME: own, USERPROFILE: own, LLM_URL: `http://127.0.0.1:${await freePort()}/v1`, START_LM_STUDIO: '0' });
+    const screen = { Host: `localhost:${b.port}`, 'Content-Type': 'application/json' }, stand = provider === 'openai' ? fakeOpenAi : fakeClaude, before = stand.seen.length;
+    const save = (more) => request(b.port, 'POST', k('settings'), { headers: screen, body: JSON.stringify({ provider, model: '', ...more }) });
+    const none = await save({ apiKey: key, cloudOk: false }); assert.equal(none.status, 400); assert.match(none.json.error, new RegExp(`^Tick the box .* sent to ${company}\\.$`)); assert.equal(stand.seen.length, before, 'the key went nowhere');
+    const wrong = await save({ apiKey: `${key.slice(0, 8)}wrong`, cloudOk: true }); assert.equal(wrong.status, 400); assert.match(wrong.json.error, new RegExp(`^${company} did not accept the API key`));
+    assert.equal((await save({ apiKey: 'sk-two words', cloudOk: true })).status, 400); assert.equal(fs.existsSync(file), false, 'nothing was saved');
+    const good = await save({ apiKey: key, cloudOk: true }); assert.equal(good.status, 200, good.text); assert.equal(good.json.provider, provider);
+    const health = await request(b.port, 'GET', k('health'), { headers: screen }); assert.equal(health.json.llm.ok, true); assert.equal(health.json.llm.cloud, true);
+    const page = await request(b.port, 'GET', k('panel'), { headers: screen }), lm = await request(b.port, 'GET', k('lmstudio'), { headers: screen });
+    for (const [what, text] of Object.entries({ saved: good.text, health: health.text, page: page.text, lm: lm.text, log: b.log })) assert.ok(!text.includes(key), what);
+    assert.ok(fs.readFileSync(file, 'utf8').includes(key));
+  }
+});
+
 test('OpenAI: a model that only answers through v1/responses is left out of the list, and picked by name it says what to do', async () => {
   for (const id of ['gpt-5-pro', 'o3-pro', 'gpt-5-codex', 'gpt-5.1-codex-mini']) assert.equal(isChatModel(id), false, id);
   for (const id of ['gpt-4.1', 'o4-mini', 'gpt-6.3-astra', 'gpt-x-promo']) assert.equal(isChatModel(id), true, id);

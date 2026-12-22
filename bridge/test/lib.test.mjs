@@ -95,6 +95,15 @@ test('pickModel prefers the chat model that is loaded and never picks an embeddi
   assert.throws(() => pickModel({ native: { models: [native.models[0]] } }), /no chat model/);
 });
 
+test('pickModel says so when nothing is chosen or loaded and every model is too big, and only then', () => {
+  const big = { type: 'llm', key: 'big', size_bytes: 12e9, loaded_instances: [] }, small = { type: 'llm', key: 'small', size_bytes: 4e9, loaded_instances: [] }, memory = 8 * 2 ** 30;
+  const p = pickModel({ native: { models: [big] }, memory }); assert.equal(p.id, 'big', 'it is tried all the same'); assert.equal(p.tooBig, true);
+  assert.equal('tooBig' in pickModel({ native: { models: [big, small] }, memory }), false); assert.equal(pickModel({ native: { models: [big, small] }, memory }).id, 'small');
+  assert.equal('tooBig' in pickModel({ native: { models: [big] }, wanted: 'big', memory }), false, 'chosen in Settings: never doubted');
+  assert.equal('tooBig' in pickModel({ native: { models: [{ ...big, loaded_instances: [{ id: 'big' }] }] }, memory }), false, 'it is in memory: it fits');
+  assert.equal('tooBig' in pickModel({ native: { models: [big] } }), false, 'memory not known');
+});
+
 test('pickModel falls back to the OpenAI-style list and honours LLM_MODEL', () => {
   const openai = { data: [{ id: 'text-embedding-nomic-embed-text-v1.5' }, { id: 'gemma-3-1b' }] };
   assert.equal(pickModel({ openai }).id, 'gemma-3-1b');

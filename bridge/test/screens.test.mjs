@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { ZH, FORMS, inWords } from '../panel/words.js';
 import * as screens from '../panel/screens.js';
@@ -19,7 +20,7 @@ import { checkShapes } from '../glassapps/picture.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { named } from '../features/glassapps.mjs';
 import { waitPicture } from '../glasses/builder.js';
-import { lmStudioHere } from '../lmstudio.mjs';
+import { lmStudioHere, NOT_OPENED } from '../lmstudio.mjs';
 import { NO_LOCAL } from '../builder/stays.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -175,6 +176,62 @@ test('Home offers an app to build and a choice of where answers come from, in pl
   assert.equal((screen('apps').slice(0, screen('apps').indexOf('id="app-now"')).match(/class="act"[^>]*>Build/g) ?? []).length, 1);
   assert.doesNotMatch(all + js + read('panel/builder.js'), /Pages on this computer|frontier/i);
   assert.doesNotMatch(all.slice(all.indexOf('<body')), /Speech-to-text|STT_CMD|claude-(?:opus|sonnet)/);
+});
+
+/** The part of panel.js about the choice on Home, with a page that only remembers what is written in it. */
+function homeChoice({ post = async () => ({}), lm = {}, health = {} } = {}) {
+  const js = read('panel.js'), cut = (a, b) => { const i = js.indexOf(a), j = js.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return js.slice(i, j); }, els = {}, events = {};
+  const el = (id) => ({ id, value: '', textContent: '', hidden: false, checked: false, disabled: false, readOnly: false, className: '', href: '', replaceChildren(...x) { this.textContent = x.join(''); }, hasAttribute: () => true, focus() {}, click() { if (!this.disabled) return this.onclick(); } });
+  const page = vm.createContext({ lm, health, settings: null, post, dirty: false, drawn: 0, drawSettings() { page.drawn++; }, drawProviderPart() {}, form: { elements: { provider: {} } }, KEYS_AT: { anthropic: 'https://a.example/', openai: 'https://o.example/' }, refreshHealth() {}, refreshPc() {}, refreshLm() {},
+    typedEnter: (e) => e.key === 'Enter', speechGoes: () => 'Speech is always turned into text on this computer: no audio is sent.', addEventListener: (name, f) => { events[name] = f; }, $: (id) => (els[id] ??= el(id)) });
+  const row = { kids: [], get firstElementChild() { return this.kids[0]; }, append(x) { this.kids = [...this.kids.filter((k) => k !== x), x]; } };
+  for (const id of ['way-local', 'way-key']) { page.$(id).parentElement = row; row.kids.push(page.$(id)); }
+  vm.runInContext(`const SERVICES = { openai: { company: 'OpenAI' }, anthropic: { company: 'Anthropic' } };\n${cut('const wrote =', 'const sleep')}${cut('function note(', 'const lens =')}${cut('// ---- Home: where the answers', "/** Settings, with the part for a key of one's own")}`, page);
+  return { page, els, events, row, run: (code) => vm.runInContext(code, page), type(text) { page.$('home-key').value = text; page.$('home-key').oninput(); }, tick() { page.$('home-key-ok').checked = true; page.$('home-key-ok').onchange(); } };
+}
+
+test('a key on Home: whose it is, a yes for that company only, one request, and nothing left behind', async () => {
+  const sent = []; let answer = async () => ({ provider: 'openai' });
+  const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;
+  h.type('sk-ant-made-up'); assert.equal(els['home-key-part'].hidden, false); assert.equal(els['home-key-use'].textContent, 'Use Claude'); assert.equal(els['home-key-ok-text'].textContent, 'I understand. Send questions to Anthropic.');
+  assert.match(els['home-key-warn'].textContent, /go to Anthropic over the internet, and Anthropic charges[^]*papers never do[^]*confidential[^]*no audio is sent/); assert.match(read('panel.js'), /\$\('cloud-warn-text'\)\.textContent = cloudWarning\(service\.company\)/, 'the same warning in Settings');
+  assert.equal(els['home-key-use'].disabled, true, 'not without the tick'); await els['home-key-use'].onclick(); assert.equal(sent.length, 0);
+  h.tick(); assert.equal(els['home-key-use'].disabled, false);
+  h.type('sk-made-up'); assert.equal(els['home-key-ok'].checked, false, 'another key: another yes'); assert.equal(els['home-key-use'].disabled, true); assert.equal(els['home-key-use'].textContent, 'Use ChatGPT'); assert.match(els['home-key-warn'].textContent, /go to OpenAI/);
+  h.type('sk-'); h.type('s'); assert.equal(said(), '', 'still being typed');
+  h.type('hello'); assert.equal(els['home-key-part'].hidden, true); assert.match(said(), /^CanUEven does not recognise this key\. Check that all of it was copied, or choose the service in Settings\.$/);
+  // refused by the company: its own sentence, and the key stays to be put right
+  answer = async () => { throw new Error('OpenAI did not accept the API key. Check it in the settings.'); };
+  h.type(' sk-wrong '); h.tick(); await els['home-key-use'].onclick(); assert.equal(said(), 'OpenAI did not accept the API key. Check it in the settings.'); assert.notEqual(key(), ''); assert.equal(els['home-key'].readOnly, false);
+  answer = async () => ({ provider: 'openai' }); h.type('sk-right'); h.tick(); const going = els['home-key-use'].onclick(); assert.equal(els['home-key'].readOnly, true); await els['home-key-use'].onclick(); await going;
+  assert.deepEqual(sent, [['settings', { provider: 'openai', model: '', apiKey: 'sk-wrong', cloudOk: true }], ['settings', { provider: 'openai', model: '', apiKey: 'sk-right', cloudOk: true }]]);
+  assert.equal(key(), ''); assert.equal(els['home-key-part'].hidden, true); assert.equal(said(), ''); assert.equal(page.drawn, 1);
+  for (const leave of [() => h.run('forgetHomeKey()'), () => h.events.pagehide()]) { h.type('sk-ant-left'); h.tick(); leave(); assert.equal(key(), ''); assert.equal(els['home-key-ok'].checked, false); }
+  assert.match(read('panel.js'), /if \(name !== 'home'\) forgetHomeKey\(\);/, 'when the screen is left');
+  assert.doesNotMatch(read('panel.js').replace(/localStorage\.[gs]etItem\('[^']*'/g, ''), /(?:localStorage|sessionStorage)[^\n]*key\b/i);
+  // with Work IQ on there is no field, only the way to Settings
+  h.type('sk-ant-made-up'); page.lm = { missing: true, get: { can: true, url: '' } }; page.health = { workIq: { on: true } }; h.run('drawWaysToAnswer()'); assert.equal(els['home-key-box'].hidden, true); assert.equal(key(), '');
+  assert.match(screen('home').replace(/<div id="home-key-box">[\s\S]*?<p class="help"><button class="link" id="use-cloud"/, '#'), /#>More choices in Settings/);
+  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'I understand. Send questions to Anthropic.', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.']) assert.ok(chinese(t(x)), x);
+});
+
+test('Home gives the way that works on this computer, and says how much a download needs', () => {
+  const h = homeChoice(), { page, els, row } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), draw = (lm) => { page.lm = lm; h.run('drawWaysToAnswer()'); }, first = () => row.kids[0].id;
+  assert.ok(screen('home').includes(`id="lm-unopened" hidden>${NOT_OPENED}<`), 'the words the computer uses too');
+  draw({ missing: true, get: { can: true, url: 'https://lmstudio.ai/download/latest/win32/x64' } }); assert.equal(first(), 'way-local'); assert.equal(els['lm-direct'].hidden, false); assert.equal(els['lm-get'].href, 'https://lmstudio.ai/download/latest/win32/x64'); assert.equal(els['lm-steps'].hidden, false); assert.equal(els['lm-unopened'].hidden, true);
+  draw({ missing: true, get: { can: true, url: '' } }); assert.equal(els['lm-direct'].hidden, true); assert.equal(els['lm-steps'].hidden, false);
+  draw({ unopened: true, get: { can: true, url: 'https://lmstudio.ai/x' } }); assert.equal(els['lm-direct'].hidden, true); assert.equal(els['lm-steps'].hidden, true); assert.equal(els['lm-unopened'].hidden, false);
+  for (const [why, says] of [['intel', /^LM Studio does not run on a Mac with an Intel chip\. Use Claude or ChatGPT/], ['macos', /^LM Studio needs macOS 14 or newer\. Use/]]) {
+    draw({ missing: true, get: { can: false, why } }); assert.equal(first(), 'way-key'); assert.match(els['lm-cannot'].textContent, says); assert.ok(chinese(t(els['lm-cannot'].textContent)));
+    for (const id of ['lm-direct', 'lm-steps', 'lm-unopened', 'lm-about']) assert.equal(els[id].hidden, true, id);
+  }
+  const E4B = { name: 'Gemma 4 E4B', gb: 6.3 }, E2B = { name: 'Gemma 4 E2B', gb: 4.4 }, words = (lm) => { page.lm = lm; return h.run('offerWords()'); };
+  assert.deepEqual({ ...words({ suggestion: E4B, smaller: E2B, low: null }) }, { button: 'Download Gemma 4 E4B (6.3 GB)', smaller: 'Quicker, but makes more mistakes: Gemma 4 E2B (4.4 GB)', low: '' });
+  const low = words({ suggestion: E4B, smaller: E2B, low: { freeGb: 8, smaller: false } }); assert.equal(low.button, 'Download anyway (6.3 GB)'); assert.equal(low.low, 'This computer has about 8 GB free, and Gemma 4 E4B needs 6.3 GB. Free some space first, or take the smaller one.');
+  const none = words({ suggestion: E4B, smaller: E2B, low: { freeGb: 5, smaller: true } }); assert.match(none.low, /Free some space first\.$/, 'the smaller one has no room either');
+  assert.equal(words({ suggestion: E2B, smaller: null, low: null }).smaller, '');
+  for (const x of [low.button, low.low, none.low, low.smaller, 'The model in LM Studio needs more memory than this computer has. Gemma 4 E2B (4.4 GB) fits.']) assert.ok(chinese(t(x)), x);
+  assert.equal(t(low.button), '仍然下载（6.3 GB）');
 });
 
 test('the screen shows the app that was just finished, also when an older answer comes in late', async () => {

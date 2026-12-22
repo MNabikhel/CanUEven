@@ -38,7 +38,7 @@ export const ZH = {
   // Home: where the answers come from
   'Free and private': '免费而且私密', 'The AI runs on this computer, in a free program called LM Studio. Nothing you ask leaves it.': 'AI 在这台电脑上运行，用的是免费程序 LM Studio。你问的内容不会离开电脑。',
   'and install it.': '，然后安装。', 'Open it once.': '打开一次。', 'Come back here. This screen notices it, and says what is next.': '回到这里。这个页面会自动发现它，并告诉你下一步。',
-  'Claude or ChatGPT, with your own key': 'Claude 或 ChatGPT，用你自己的密钥', 'Works at once and needs no strong computer. Your questions go to Anthropic or OpenAI, and the company charges your account for each one.': '马上能用，不需要性能强的电脑。你的问题会发送给 Anthropic 或 OpenAI，每个问题都会从你的账户收费。', 'Use Claude or ChatGPT': '使用 Claude 或 ChatGPT',
+  'Claude or ChatGPT, with your own key': 'Claude 或 ChatGPT，用你自己的密钥', 'Works at once and needs no strong computer. Your questions go to Anthropic or OpenAI, and the company charges your account for each one.': '马上能用，不需要性能强的电脑。你的问题会发送给 Anthropic 或 OpenAI，每个问题都会从你的账户收费。',
   'What app do you want on your glasses?': '想在眼镜上要一个什么应用？', 'Connect your calendar or to-do list': '连接日历或待办清单', 'Try a question': '试着问一个问题',
   // Home: what is running
   'What is running': '运行情况', Model: '模型', Hearing: '听写', 'Work IQ': 'Work IQ', Phone: '手机', 'CanUEven has stopped.': 'CanUEven 已停止。', 'Unknown.': '不清楚。', 'Connected.': '已连接。',
@@ -66,10 +66,31 @@ export const ZH = {
   "The microphone did not start. Allow the microphone for the Even app in the phone's settings, then tap the touchpad again.": '麦克风没有打开。请在手机设置里允许 Even 应用使用麦克风，再轻点触控板。', 'The microphone worked, but heard nothing. Wait until the display says "Listening...", then speak at your normal volume.': '麦克风打开了，但什么也没听到。等画面显示“正在听”，再用平常的音量说话。',
   'The question got no answer. Ask one under "Try it" on this computer: if that works, ask again on the glasses. If not, it says what is wrong.': '问题没有得到回答。请在这台电脑的 Try it 里问一个：如果成功，再到眼镜上问一次；如果不成功，那里会写出原因。', 'Tap the touchpad, ask "Why is the sky blue?", and tap again.': '轻点触控板，问“天空为什么是蓝色的？”，再轻点一下。',
   'All set: the phone, the glasses and your first question work. Ask the glasses "What can you do?" to see more.': '都好了：手机、眼镜和第一个问题都没问题。对眼镜说“你能做什么？”，可以了解更多。',
+  // Home: a model that works (LM Studio not opened yet, a key pasted there, a download that fits)
+  'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。',
+  'Download LM Studio for this computer': '下载适合这台电脑的 LM Studio', 'About 700 MB, from lmstudio.ai. You install it yourself.': '大约 700 MB，来自 lmstudio.ai。需要你自己安装。',
+  'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.': 'LM Studio 不能在 Intel 芯片的 Mac 上运行。请用你自己的密钥使用 Claude 或 ChatGPT。', 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.': 'LM Studio 需要 macOS 14 或更新的版本。请用你自己的密钥使用 Claude 或 ChatGPT。',
+  'CanUEven needs an AI model for its answers. On this computer that is Claude or ChatGPT, with your own key.': 'CanUEven 需要一个 AI 模型来回答。在这台电脑上，可以用你自己的密钥使用 Claude 或 ChatGPT。',
+  'Paste your API key': '粘贴你的 API 密钥', 'Use Claude': '使用 Claude', 'Use ChatGPT': '使用 ChatGPT', 'More choices in Settings': '在 Settings 里有更多选择',
+  'No key yet? Make one here:': '还没有密钥？在这里创建：', 'Claude: platform.claude.com': 'Claude: platform.claude.com', 'ChatGPT: platform.openai.com': 'ChatGPT: platform.openai.com', 'A ChatGPT or Claude subscription is not a key.': 'ChatGPT 或 Claude 的订阅不是密钥。',
+  'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.': 'CanUEven 认不出这个密钥。请检查是否复制完整，或者在 Settings 里选择服务。',
+  'Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors.': '你的文件绝不会发送；日历和待办也不会，除非你在 Connectors 里允许。', "Don't use it for company or confidential information unless that is approved.": '除非得到批准，请不要用于公司信息或机密信息。',
+  'Speech is always turned into text on this computer: no audio is sent.': '语音总是在这台电脑上转成文字：不会发送声音。', 'Speech is turned into text by the command you set up (STT_CMD).': '语音由你设置的命令（STT_CMD）转成文字。', 'Speech is turned into text on another computer in your network.': '语音在你网络里的另一台电脑上转成文字。',
+  'The disk is full. Free some space, then try again.': '磁盘已满。请先腾出一些空间，然后再试。', 'An API key has no spaces in it. Paste it again.': 'API 密钥里没有空格。请重新粘贴。', "The API key has characters that can't be used, or is too long.": 'API 密钥里有不能用的字符，或者太长。',
+  'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.': '检查这个更改时，另一个窗口又保存了设置，所以这个更改没有保存。请重新载入这个页面，查看现在的设置（或者关闭页面，再打开 CanUEven）。如果还缺什么，请再保存一次。',
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
   ...SHARED_FORMS,
+  // Home: a model that works. 'Download anyway' stands before 'Download {m}', which would take it for a model's name
+  'Download anyway ({n} GB)': '仍然下载（{n} GB）', 'Quicker, but makes more mistakes: {m} ({n} GB)': '更快，但错误更多：{m}（{n} GB）',
+  'This computer has about {f} GB free, and {m} needs {n} GB. Free some space first, or take the smaller one.': '这台电脑大约还有 {f} GB 空间，而 {m} 需要 {n} GB。请先腾出一些空间，或者选较小的那个。',
+  'This computer has about {f} GB free, and {m} needs {n} GB. Free some space first.': '这台电脑大约还有 {f} GB 空间，而 {m} 需要 {n} GB。请先腾出一些空间。',
+  'The model in LM Studio needs more memory than this computer has. {m} ({n} GB) fits.': 'LM Studio 里的模型需要的内存比这台电脑的多。{m}（{n} GB）合适。',
+  'With this choice, questions for the AI and its answers go to {c} over the internet, and {d} charges your account for each one.': '选择这一项后，给 AI 的问题和它的回答会通过互联网发送给 {c}，每个问题都由 {d} 从你的账户收费。',
+  'Tick the box to confirm that questions may be sent to {c}.': '请勾选方框，确认可以把问题发送给 {c}。', '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。',
+  'This computer did not let CanUEven save in its folder ({f}). Move the CanUEven folder somewhere you can save files, such as Documents.': '这台电脑不允许 CanUEven 在它的文件夹（{f}）里保存。请把 CanUEven 文件夹移到可以保存文件的地方，例如“文档”。',
+  'I understand. Send questions to {c}.': '我明白。把问题发送给 {c}。', 'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a} (STT_URL), to be turned into text.': '语音会通过互联网发送到 {a}（STT_URL），在那里转成文字。',
   'From anywhere: {a}': '在任何地方：{a}', 'From anywhere, with the VPN on: {a}': '在任何地方，打开 VPN：{a}', 'Same Wi-Fi: {a}': '同一个 Wi-Fi：{a}',
   'Version {v}': '版本 {v}', 'Try {n}': '试一试 {n}', 'Answered in {n} seconds.': '用了 {n} 秒。', 'Answered in {n} seconds, with Work IQ.': '用了 {n} 秒，查了 Work IQ。',
   'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动载入。', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
