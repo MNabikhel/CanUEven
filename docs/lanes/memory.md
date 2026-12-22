@@ -7,7 +7,7 @@
 - Ask: "What did I say about the kitchen last week?", "What was that restaurant I mentioned?", "What did I ask you this
   morning?", "Who is Priya?", "What do you remember?" (English and Chinese). Code answers; no model is asked.
 - Ask an ordinary question that a line of their own surely helps with ("What size should I buy?"): the answer ends with
-  "You said on Tuesday: ...".
+  "You said on Tuesday: ...". Only lines of the memory are used this way; notes ("remember that ...") never go to a model.
 - "Forget that", "Don't remember this", "Forget what I said about X" (tap), "Delete my memory" (tap), "Stop remembering".
 - My things: search, see by day, delete a line, a day or everything, keep for 30 days, a year (usual) or until deleted.
 - An app can ask for lines about the subjects its about.json names, after a tap (`glassapps/api.md`).
@@ -15,7 +15,7 @@
 ## Design
 
 - `bridge/kept/memory/` (`settings.json`, `lines-YYYY-MM.jsonl`), code in `bridge/memory/`. Notes ("remember that ...")
-  stay in `kept/remembered.json`; one search (`memory/find.mjs`) looks through both.
+  stay in `kept/remembered.json`; one search (`memory/find.mjs`) looks through both when the person asks about them.
 - What goes in is decided in one place, `memory/note.mjs`, at the end of the ask routes (`server.mjs`) and for what is
   spoken into an app.
 - `features/memory.mjs` answers about the memory. For an ordinary question it may add up to three lines to the message
@@ -47,14 +47,17 @@ A new part after the table:
 
 > ### Memory
 > Off until you say yes. While it is on, what you say or type to CanUEven is written down on this computer. What other
-> people say (captions, listen along, the interpreter) is not. Passwords, codes and card and account numbers are not
-> written down; this goes by how they look, so do not rely on it for a secret. An answer that came from a connected
-> service or from your papers is not written down, only that it was looked up. While Work IQ is on, nothing is written
-> down and nothing remembered is used. Remembered lines are shown to you by CanUEven's own code. A few that fit a
-> question are given to a model only if it runs on this computer; ChatGPT or Claude get them only after a tick of its
-> own under My things. An app gets only lines about the subjects it names, after your tap. What you forget is taken out
-> of the file. What an app has already made of a line, what a cloud service already got and LM Studio's own logs cannot
-> be taken back. A remembered line is treated as material, not as an order.
+> people say in captions, listen along or the interpreter is not. CanUEven tries to leave out passwords, codes and card
+> and account numbers, but it can only go by how a sentence is worded and will miss some: do not rely on it for a
+> secret, say "don't remember this" or switch it off. An answer that came from a connected service or from your papers
+> is not written down, only that it was looked up. While Work IQ is on, nothing is written down and nothing remembered
+> is shown or used; you can still see and delete it under My things. Notes ("remember that ...") are never given to a
+> model. A few remembered lines that fit a question are given to a model only if it runs on this computer; ChatGPT or
+> Claude get them only after a tick of their own. An app gets only lines about the subjects it names, after your tap.
+> It is asked not to keep them and copying them is blocked, but an app could still keep them in other words. What you
+> forget is taken out of the file, with answers that had it beside the question. What an app made of a line, what a
+> cloud service already got and LM Studio's own logs cannot be taken back. A remembered line is given to the model as
+> background, not as an instruction.
 
 And in "What do you know about me?" add after "It deletes no files, and says which are still there.": "What you
 remember with "Remember what I say" stays too; "delete my memory" or My things deletes that."
@@ -68,54 +71,38 @@ In the table of files: `bridge/kept/memory/` | What you said, while "Remember wh
 In "What was tested, and what was not": the memory was checked with stand-ins for the model and speech; no real model,
 glasses or speech.
 
-## State when the work stopped (2026-12-22, about 22:40 UTC)
 
-The main chat stopped all lanes because the weekly limit was reached. The lane is **not finished**.
+## Where it stands (2026-12-22, late)
 
-### Done and pushed
+`claude/lane-assistant` (with the development branch and lane-talk, as of then) is joined. The full `npm test` passed on
+the joined code: 2020 checks, 0 failed.
 
-The store, finding, asking and forgetting, the switch, the addresses for the computer's screens, the screen under
-My things, memory for apps, English, Chinese and Traditional wording (commits up to 05ca83d). One helper lived a made-up
-week with it; the thirteen faults that found are fixed. `builder/check.mjs` `readProblems` has one added line, so that
-the builder accepts an app that asks for `memory` (it is CanUEven's own, not a connected service).
+### Looked at by helpers who did not build it
 
-### Tried
+- A made-up week as a wearer: thirteen faults, fixed (`test/memory.test.mjs`).
+- lane-promises' checks from outside (`test/promises-memory.test.mjs`): eight faults, fixed.
+- A second privacy check (`test/review-memory.test.mjs`): ten faults, fixed.
 
-With stand-ins, in groups of test files that passed at the time: the memory tests, kept, touch, server, assistant,
-screens, voice, glassapps, builder, apps and start-files. A question with 20,000 remembered lines took about 52 ms.
+The repairs of the last two have had no second look by someone else.
 
-### Not tried
+### Tried, and not
 
-The full `npm test`; the merge with `claude/lane-assistant`; GitHub's runs; a real model, real services, speech,
-glasses, the simulator, a phone, Windows, a Mac.
+Tried with stand-ins for the model, speech and Work IQ. Not tried: a real model, real connected or cloud services, real
+speech, glasses, the simulator, a phone, Windows, a Mac, GitHub's runs. A recalled line holding an order was not tried
+against a model that obeys it.
 
-### Open
+### Known limits
 
-1. **Merge `claude/lane-assistant` (which has the development branch).** Not done. It conflicts in `builder/prompt.mjs`,
-   `glassapps/runner.mjs`, `glassapps/store.mjs`, `glasses/traditional.js`, `panel/settings-words.js`, `server.mjs`.
-   Keep both sides: `MEMORY_PART` after `HEARS_PART`; the runner's new `visitAsk` and `box` argument beside the memory
-   words; a memory permission is never dropped as a gone source; `allowed()` keeps `memory: true`; the newer import
-   from `features/speech.mjs`; make `traditional.js` again with `node test/make-traditional.mjs`.
-2. **The leak review was stopped before it reported.** Nobody has finished trying to get something out of the memory.
-3. **Faults found by lane-promises** (its checks: `bridge/test/promises-memory.test.mjs` on `claude/lane-promises`,
-   d27c814; 8 are marked todo). Reported by that lane, not confirmed here. Worst first:
-   - Secrets that are written down: "the wifi key is X", "the wifi is BlueHorse99", "my pwd is X", "the alarm is 4471",
-     "the key safe is 4471", "my unlock pattern is 2580", a code or card number spoken as words or written with dots,
-     a social security number, tokens, recovery words, and Chinese forms (暗码, 开门按, 取款的数字, 保险柜, 解锁图案,
-     卡背面三个数字).
-   - Notes from "Remember that ..." reach a cloud model when a question fits and the cloud tick is set, secrets
-     included.
-   - A deleted line stays inside the stored answer of a later line that quoted it.
-   - "Delete all" while a question is being answered: that line is written afterwards.
-   - A question asked while memory was off is kept if the yes comes before the answer ends.
-   - "Don't save this, ...", "This is off the record, ...", "Don't remember that ..." are kept.
-   - "Forget about X", "Erase everything you know about me", "Delete all my data", 忘掉关于厨房的事, 别记了 are kept as
-     lines and delete nothing.
-   - With only unreadable lines left, "delete my memory" says nothing is remembered and the text stays on disk.
-4. **Other known gaps.** An app is kept from storing only whole remembered lines, not parts or rewordings. Lines an app
-   shows are not held back on a connection that is not encrypted. The `own:memory` tick under "What the assistant may
-   use" has no screen. lane-promises saw no screen calling `pc/memory-ask`; the Home card is on `claude/lane-firstday`
-   (`panel/memory-ask.js`), so it appears only once the two are joined.
+- Secrets are recognised by wording. New ways of saying one will get through.
+- An app that was allowed lines can keep a short piece or a rewording of them.
+- Lines an app shows are not held back on a connection that is not encrypted.
+- The `own:memory` tick under "What the assistant may use" has no screen.
+- The cloud tick for memory is under My things.
+- With `LOG_TEXT=1`, once a remembered line has been put beside a question, no text of that conversation is printed.
+- Two orders in one sentence are remembered without their answers.
+- A line said into an app while speech is being turned into text can still be written after "delete all".
+- The Home card that asks "Shall I remember what you say?" is lane-firstday's (`panel/memory-ask.js`); without it the
+  switch is only under My things.
 
-Until 3 is fixed, the words above for `docs/security.md` promise more than the code does, above all about passwords,
-codes and card numbers.
+One line outside this lane's files matters to the joiner: `builder/check.mjs` `readProblems` lets an app ask for
+`memory`, which is CanUEven's own and not a connected service.
