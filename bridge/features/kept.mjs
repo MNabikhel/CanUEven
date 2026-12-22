@@ -310,7 +310,7 @@ const SAY = {
     forget: '(Only a tap on the glasses forgets it. On this computer, use My things.)', forgetHead: 'Forget this?', more: (n) => `(and ${n} more, under My things)`,
   },
   zh: {
-    off: '没有记下：记事功能没有打开。请在电脑上打开“我的内容”并开启。', inOneGo: '请一次说完：记一下，买墨水。',
+    off: '没有记下：记事功能没有打开。请在电脑上打开“我的内容 My things”并开启。', inOneGo: '请一次说完：记一下，买墨水。',
     noAnswer: '还没有可以保存的回答。先问一个问题，再说“记住这个”。',
     notAnswer: '这个不能保存，只能保存 AI 的回答。\n\n想用自己的话记下什么，可以说“记住……”。',
     workIq: '没有保存：Work IQ 已打开，回答里可能有公司信息。你仍然可以用自己的话说“记住……”。',
