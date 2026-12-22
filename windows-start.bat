@@ -13,7 +13,7 @@ if not exist "app\launch.mjs" goto alone
 
 set "NODE_VERSION=v22.24.0"
 rem DEPS is raised whenever the parts the app needs change
-set "DEPS=4"
+set "DEPS=5"
 set "npm_config_cache=%CD%\.local\npm-cache"
 set "npm_config_update_notifier=false"
 

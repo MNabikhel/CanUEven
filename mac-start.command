@@ -5,7 +5,7 @@
 # Everything this downloads or saves stays inside this project folder.
 # Each start first checks what is already here, and downloads only what is missing.
 NODE_VERSION=v22.24.0
-DEPS=4                                   # raised whenever the parts the app needs change
+DEPS=5                                   # raised whenever the parts the app needs change
 
 again="double-click this file again"
 if [ "$(uname -s)" = Linux ]; then again="start this file again"; fi
