@@ -19,12 +19,13 @@
 // A list: ul.apps > li > span.title, div.row-buttons, span.detail. Words of warning: class "warn".
 import { make, help, makeRows } from './rows.js';
 import kept from './kept.js';
+import memory from './memory.js';
 import names from './speech.js';
 import { talks, send } from './stage.js';
 import cards from './cards.js';
 import papers from './papers.js';
 
-export const PARTS = [papers, kept, talks, cards, names];
+export const PARTS = [papers, kept, memory, talks, cards, names];
 
 /** Draws the screen in box. A part that fails leaves the others standing. */
 export function mountThings(box, page) {

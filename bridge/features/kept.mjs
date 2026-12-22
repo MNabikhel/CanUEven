@@ -44,6 +44,10 @@ export function readKept(folder) {
   return { on: data.on === true, encryptedOnly: data.encryptedOnly === true, items, strange };
 }
 
+/** "Forget these?" from the memory is tapped on the same screen; memory.mjs, which imports this file, puts its two here. */
+export const fromMemory = {};
+/** Takes notes out, for the memory's "forget what I said about ...". */
+export const dropKept = (folder, ids) => change(folder, (kept) => { kept.items = kept.items.filter((i) => !ids.includes(i.id)); });
 /** Written next to the old file and then put in its place: a full disk or a crash leaves the old one whole. */
 function writeKept(folder, kept) {
   const file = path.join(folder, FILE), fresh = `${file}.${process.pid}.new`;
@@ -449,12 +453,13 @@ export default {
     },
     'POST kept-forget': (ctx, { body }) => {
       const id = String(body?.id ?? '');
+      if (id.startsWith('mem:')) return fromMemory.forget(ctx, id);                 // "Forget these?" from the memory
       if (readKept(ctx.folder).items.some((i) => i.id === id)) change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== id); });
       meant('');
       return { ok: true };
     },
     /** Which of several is on the display, for "forget that". */
-    'POST kept-seen': (ctx, { body }) => { meant(String(body?.id ?? '')); return { ok: true }; },
+    'POST kept-seen': (ctx, { body }) => { const id = String(body?.id ?? ''); if (id.startsWith('mem:')) { fromMemory.seen(id); meant(''); } else meant(id); return { ok: true }; },
     /** "Ask the AI instead": the same question comes once more, and is not for here. */
     'POST kept-ask': (ctx, { body }) => { passOn = String(body?.text ?? ''); return { ok: true }; },
   },

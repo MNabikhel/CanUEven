@@ -66,6 +66,7 @@
 //                     seen: { id, turn, note } of an answer from a picture (photo.mjs), so that "tell me more" looks again
 //   aside             true when the last thing answered is not in the conversation (a list, a timer)
 //   features          FEATURES, for the one that lists what can be said
+//   clearTalk()       the conversation so far is emptied, when something in it is forgotten
 //   forget(why), apps()  forget the conversation ('new' or 'everything'); how many apps are under Apps, those being built too
 //   model()           the name of the model that answers now; fails when there is none
 //   here              did the request come from this computer itself (the simulator, Try it)
@@ -90,6 +91,7 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
+import memory from './memory.mjs';
 import hears from './hears.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
@@ -99,6 +101,7 @@ import shortcut from './shortcut.mjs';
 
 export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
+  memory,                                  // before touch and the notes: what was said, and forgetting it
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,

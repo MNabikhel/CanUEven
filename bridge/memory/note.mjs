@@ -1,5 +1,6 @@
 // What goes into the memory, and who may get it. One place, so that the rules hold for every way in.
-import { settings, all, add } from './store.mjs';
+import { settings, all, add, remove } from './store.mjs';
+import { notToKeep } from './sentences.mjs';
 import { isSecret } from './secrets.mjs';
 import { mayUse, cloudMemory } from '../assistant/allowed.mjs';
 
@@ -35,4 +36,37 @@ export function remember(folder, cfg, what, { at = Date.now(), log = () => {} } 
     log(`what was said could not be remembered (${e.code ?? e.status ?? 'error'})`);       // never its words
     return null;
   }
+}
+
+// ---- the questions of the bridge (server.mjs) -------------------------------------------
+// Their answers are kept as they are: made by this program, or from the person's own lists and timers.
+const OWN_ANSWERS = new Set(['basics', 'sure', 'drawn', 'builder', 'captions', 'stage', 'timers', 'lostReminder']);
+// About the memory and the notes themselves, or about CanUEven: not something to remember.
+const NOT_KEPT = new Set(['memory', 'kept', 'touch', 'speech', 'shortcut']);
+const LOOKS = new Set(['connect', 'connectedTodos', 'papers', 'everywhere']);
+
+/** Is what this feature says part of the conversation something that may be written down later? */
+export const answerIsOwn = (feature) => OWN_ANSWERS.has(feature);
+
+/** What to write down for a sentence that a feature answered, or null. */
+export function fromFeature(feature, said, reply, tool) {
+  if (NOT_KEPT.has(feature)) return null;
+  if (LOOKS.has(feature)) return { said, looked: true };
+  // several orders: what was done. What an app or a service says about it can come from something connected.
+  if (tool?.kind === 'did') return { said, answer: (tool.lines ?? []).filter((l) => l.done).map((l) => (l.from ? `Done in ${l.from}.` : l.text)).join(' ') };
+  return OWN_ANSWERS.has(feature) ? { said, answer: reply } : { said };
+}
+
+let latest = null;                         // { turn, id, at }: so that a misheard sentence does not stay
+export function rememberTurn(folder, cfg, turn, what, more) {
+  if (!what || notToKeep(what.said)) return null;
+  const line = remember(folder, cfg, what, more);
+  if (line) latest = { turn, id: line.id, at: line.at };
+  return line;
+}
+/** "No, I said ...": the line of the sentence that was heard wrong goes. turn: only that one. */
+export function misheardTurn(folder, turn) {
+  if (!latest || (turn && latest.turn !== turn) || Date.now() - latest.at > 5 * 60000) return;
+  try { remove(folder, [latest.id]); } catch { /* it stays, and can be deleted under My things */ }
+  latest = null;
 }

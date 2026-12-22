@@ -267,3 +267,42 @@ Object.assign(FORMS, {
   '{n} was removed.': '已移除 {n}。', '{n} is on the list. Try it: ask something with it on the glasses.': '{n} 已在列表里。试一试：在眼镜上问一个含有它的问题。', 'Keep it under {n} characters: a name or a word, not a sentence.': '请少于 {n} 个字符：写名字或词语，不要写句子。', 'There is room for {n} words. Remove one you no longer need first.': '最多可以有 {n} 个词。请先移除一个不再需要的。',
 });
 Object.assign(ZH, { 'pictures of text': '文字的图片', 'unusual letters or pictures of text': '特殊的字或文字的图片' });
+// memory
+Object.assign(ZH, {
+  Memory: '记忆',
+  'What you said to it': '你对它说过的话',
+  'Remember what I say': '记住我说的话',
+  '30 days': '30 天',
+  '1 year': '1 年',
+  'Until I delete it': '直到我删除',
+  'How long it is kept': '保存多久',
+  'Choosing a shorter time deletes what is older at once.': '选择更短的时间，会立刻删除超过这个时间的内容。',
+  'With this ticked, those lines go over the internet to that service, together with your question.': '打勾后，这些记录会连同你的问题一起通过互联网发送给该服务。',
+  'Work IQ is on now, so nothing new is kept.': 'Work IQ 现在开着，所以不会记下新的内容。',
+  'The file with these memory choices cannot be read, so nothing new is kept. Tick "Remember what I say" to set it again.': '保存记忆设置的文件无法读取，所以不会记下新的内容。请勾选“记住我说的话”重新设置。',
+  'Search what is remembered': '查找记住的内容',
+  Day: '日期',
+  'All days': '所有日期',
+  'Only the newest 200 are shown here. Search or choose a day to see older ones.': '这里只显示最新的 200 条。要看更早的，请查找或选择日期。',
+  "It is kept only on this computer, in CanUEven's folder. Anyone who can use your account here can read it. What looks like a password, a code or a card number is not kept.": '只保存在这台电脑的 CanUEven 文件夹里。能使用你这台电脑账户的人都能看到。看起来像密码、验证码或银行卡号的内容不会记下。',
+  'Nothing is kept while Work IQ is on. Answers from your calendar, mail and notes are not kept, only that they were looked up.': 'Work IQ 开着时什么都不记。来自你的日历、邮件和笔记的回答不会保存，只记下查过。',
+  'To take something out, say "forget that" or "forget what I said about the party" to the glasses.': '要删掉某条内容，对眼镜说“forget that”或“forget what I said about the party”。',
+  'On. What you say to it is kept.': '已开启。你对它说的话会保存下来。',
+  'Off. Nothing new is kept. What is below stays until you delete it.': '已关闭。不会记下新的内容。下面的内容会一直保留，直到你删除。',
+  'Off. Nothing you say is kept.': '已关闭。你说的话不会保存。',
+  'The answer was looked up, and what it said is not kept.': '这个回答是查来的，内容没有保存。',
+  'Answered:': '回答：',
+  '1 line in the memory cannot be read. "Delete everything" removes it too.': '记忆里有 1 行无法读取。“全部删除”也会删掉它。',
+  'Nothing is remembered yet.': '还没有记住任何内容。',
+  'Delete this day': '删除这一天',
+  'Delete the 1 line from this day for good?': '要永久删除这一天的 1 条记录吗？',
+  'That day is deleted.': '这一天已删除。',
+  'Delete the whole memory for good? Only the memory goes: your notes, your papers and what apps keep stay.': '要永久删除全部记忆吗？只删除记忆：你的记事、文件和应用保存的内容都会保留。',
+  'Switched off. What was remembered is still here until you delete it.': '已关闭。记住的内容还在这里，直到你删除。',
+});
+Object.assign(FORMS, {
+  '{n} may get remembered lines that fit my question': '{n} 可以拿到与我的问题相关的记录',
+  'Said {d}.': '{d} 说的。',
+  '{n} lines in the memory cannot be read. "Delete everything" removes them too.': '记忆里有 {n} 行无法读取。“全部删除”也会删掉它们。',
+  'Delete all {n} lines from this day for good?': '要永久删除这一天的全部 {n} 条记录吗？',
+});

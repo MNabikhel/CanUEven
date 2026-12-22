@@ -56,6 +56,8 @@ import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
+import { material } from './features/memory.mjs';
+import { rememberTurn, misheardTurn, fromFeature, answerIsOwn } from './memory/note.mjs';
 import { readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
@@ -270,7 +272,10 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   try {
     const asBefore = forModel(talk);
     const note = nowNote(text, Date.now(), zone, chinese) + (nameLanguage ? languageNote(text, chinese) : '');     // for the model only: not shown, not kept
-    const asked = note ? [...asBefore.slice(0, -1), { role: 'user', content: text + note }] : asBefore;
+    // what the person said before and helps here: to a model on this computer only, never with Work IQ (memory/note.mjs)
+    const recalled = material(text, { folder: paths.kept, cfg: { provider, llmUrl: cfg.llmUrl, workIq }, lang: isChinese(text) ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en' });
+    const fromOutside = talk.some((m) => m.outside);                      // an earlier turn holds what something connected said
+    const asked = note || recalled ? [...asBefore.slice(0, -1), { role: 'user', content: text + note + (recalled?.note ?? '') }] : asBefore;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const progress = onProgress && ((p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
@@ -287,7 +292,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
-    return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length) };
+    const own = scriptNow(withSource(reply, tools, Boolean(workIq)), chinese);
+    return { reply: recalled && !noAnswer(message) ? `${own}\n\n${scriptNow(recalled.shown, chinese)}` : own, own, model, usedWorkIq: Boolean(tools?.used?.length), outside: fromOutside };
   } catch (e) {
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
@@ -379,6 +385,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
     talk: () => forModel(history),
+    clearTalk: () => inTurn(() => { history = []; lastAsked = null; }),   // something in it was forgotten
     kept: () => kept,
     forget: forgetAll,
     apps: () => appList().length + maker.names().filter((a) => !a.included).length,
@@ -387,11 +394,12 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     // in turn, so that it does not land between another question and its answer; not when the conversation
     // was forgotten after the question came in (cameIn)
     keepInTalk(q, a, seen = null) {
+      const outside = !answerIsOwn(this.from);                              // may hold what something connected said
       kept = true;
       aside = false;
       inTurn(async () => {
         if (cameIn !== forgotten) return;
-        history.push({ role: 'user', content: q, turn }, { role: 'assistant', content: a, turn, seen });
+        history.push({ role: 'user', content: q, turn }, { role: 'assistant', content: a, turn, seen, ...(outside ? { outside } : {}) });
         while (history.length > 10) history.shift();
         lastUsed = Date.now(); idleFrom(now.forgetAfterMs);
       });
@@ -1565,6 +1573,10 @@ async function api(req, res, route, query) {
       if (!text) return heardNothing('no words recognised');
     }
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
+    // what was said goes into the memory, when the person has switched it on (memory/note.mjs). Never anything
+    // of a question asked, or answered, while Work IQ was on.
+    const askedUnder = cfg, via = route === 'ask-text' ? (onThisPc(req) ? 'computer' : 'typed') : 'spoken';
+    const noteSaid = (what) => rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, what && { ...what, via }, { log });
     const tools = fromTools(req.headers['x-tools']);
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const forApp = route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
@@ -1573,7 +1585,7 @@ async function api(req, res, route, query) {
       let said = spokenAgain(text);
       if (onStep(tools.about) && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step on the display (aboutStep), not an older answer
       if (said === 'wrong') {
-        if (last) await dropTurn(last.turn);
+        if (last) { await dropTurn(last.turn); misheardTurn(paths.kept, last.turn); }
         const started = last?.timers;                                     // it must not ring for something that was never said
         lastAsked = null;
         aside = true;
@@ -1590,8 +1602,8 @@ async function api(req, res, route, query) {
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
         const meant = correction(text, last?.text);                       // "No, I said Australia"
-        if (meant) { instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
-        if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
+        if (meant) { instead = last.timers; misheardTurn(paths.kept, last.turn); await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
+        if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); misheardTurn(paths.kept, misheard); }
         lastAsked = { turn, text };
       }
     }
@@ -1618,6 +1630,7 @@ async function api(req, res, route, query) {
       } catch (e) { reply = e.message; }
       idleFromNow();
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
+      noteSaid({ said: text });
       return finish({ heard: text, reply });
     }
     const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn });
@@ -1625,7 +1638,9 @@ async function api(req, res, route, query) {
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
+      ctx.from = wanted.feature.name;
       const { reply, tool, still } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
+      noteSaid(fromFeature(wanted.feature.name, text, reply, tool));
       if (still) aside = ctx.aside;
       const started = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : [])].filter((t) => t?.kind === 'timer' && t.do === 'start');      // did: several orders in one sentence
       if (started.length) {
@@ -1642,19 +1657,21 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
-    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn }).catch((e) => {
+    const { reply, own, outside, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
       if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
       else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code });
+      if (!gone.signal.aborted) noteSaid({ said: text });                 // it was said, with or without an answer
       return fromQuestion(e);
     });
     if (refusedLater) {                                                   // Work IQ was switched on while the question waited
       log('a question was not answered: Work IQ is on, and it did not arrive over an encrypted connection');
       return finish({ heard: text, reply: NEEDS_ENCRYPTION, refused: true });
     }
-    log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`);
+    log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${own ?? reply}"`);      // never the remembered lines
+    noteSaid({ said: text, answer: own ?? reply, looked: usedWorkIq || outside });
     return finish({ heard: text, reply, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
   notFound(res);
