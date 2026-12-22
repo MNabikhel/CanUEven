@@ -25,12 +25,12 @@ The task: docs/lanes/faults/keeping.md. In that list, "done" means: a check fail
 
 ## Checks on the merged branch
 Before any repair, `npm test` was green (1682 passed, 3 skipped, none failed). On the merged branch the files were run in two halves. One half ran to its end:
-707 checks, 2 failed. The other half was stopped before its end, so more may fail there. Seen failing:
+707 checks, 2 failed. The other half was stopped after 817 checks with 5 failing, so more may fail there. Seen failing:
 1. builder.test: "forget everything" takes the reminders and first-screen lines of apps with it ... (promises-2)
 2. glassapps.test: on the phone: a reminder comes also when the app that set it closed itself ... (tools-1)
 3. server.test: a folder that cannot be used for the bridge key is told in plain words ... savedKey in lib.mjs gets ENOTDIR when DATA_DIR is a file. Likely repair: answer '' for ENOTDIR there, so the mkdir after it says the right sentence. Not tried.
 4. showcase.test: Promises: the days people say ... (apps-5)
-5. screens.test, Settings and My things: failed in the helper's own worktree, for the missing Chinese words.
+5. screens.test, three checks about Chinese words: Settings, My things, and "what the computer answers when an app cannot be built or changed".
 
 ## Left, in order
 1. The failing checks above. For 5: put the words into panel/settings-words.js (ZH, or FORMS with {f} for a path), then node test/make-traditional.mjs.
@@ -38,13 +38,13 @@ Before any repair, `npm test` was green (1682 passed, 3 skipped, none failed). O
    the check may not catch the new sentences in lib.mjs (EBUSY, EDQUOT, "could not be saved ({n})", "could not be deleted"), "Damaged cards", "Cards that cannot be opened now", and the note on a held paper.
 2. apps-5, in the grammar lines of promises/app.js only: 这周五 on that day, 下下周, 下下个月, month ends cut to the last day; 百, 廿, 礼拜, 星期, 年, 半个月, English numbers above twelve; 29 February;
    两三天内 and 100天后 must not be cut in half; "5号电池" is no date.
-3. Last Time, still wrong (tools/last-time-sentences.mjs tries them):
+3. Last Time, still wrong (repair-keeping-tools/last-time-sentences.mjs tries them):
    - should ask "When was that?": "10 to 15 minutes ago", "two or three hours ago", "a week ago on Sunday", "一小时前和两小时前都吃了药", "at a quarter to", "around half past", "in March", "两个小时多前", "饭后半小时", "八点一片药", "早一点吃了药" (now 1:00)
    - "at like eight" and "at approximately 3" are taken as now; "a nap for 20 minutes an hour ago" adds both lengths
    - "more than an hour ago" leaves a piece in the name; 是 or 的 stays in front of the name in "我是昨天晚上八点吃的药" and "两天前的晚上洗了车"
 4. apps-6: checks for exactly one reminder after opening again, none when past, paused, done or ended, in the right language, and Meeting Pilot opened 5 to 6 minutes before the end (its limit on opening again is 5 minutes, not 6).
 5. The damaged kept data, half done in 54aa64e: ready-together, focus-tree, meeting-pilot, fair-talk, mind-reader, draw-this, spin-it, three-cards now check what they read. Before that, all my nine apps but Look Up crashed or drew NaN on some of 17,241 damaged values.
-   Run tools/fuzz.mjs (over a minute) and add a short table as a check.
+   Run repair-keeping-tools/fuzz.mjs (over a minute) and add a short table as a check.
 6. apps-4 (zhNumber there does not know 〇, plainNumbers no full-width digits), apps-7 (readNumber), apps-8 (cityIn() gives exact names and guesses alike and tap() saves both at once: ask before a guess is kept, add the eight cities).
 7. promises-3: one unref'd timer, renewed at each read or 304, cleared in stop(). call() reads held.at after waiting: calendar() has to return the whole held object. Check with mock timers.
 8. keeping-10: as proposed in keeping.md. Also suspected from reading update.mjs: putBack() ignores copy errors and then marks the record finished, and launch.mjs says "Nothing was changed" for any error.
