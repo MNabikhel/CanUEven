@@ -59,6 +59,10 @@ app({
    *  other for a second. So it shows the coming one already, and from then on every number is on time. */
   look(g, ahead = false) {
     clearTimeout(this.timer);
+    // a clock that was set back takes the start with it: the rounds go on from where they were
+    const now = +g.now();
+    if (this.began && !this.paused && now < this.seen - 2000) { this.began -= this.seen - now; this.keep(g); }
+    this.seen = now;
     const gone = this.gone(g), runs = this.began && !this.paused;
     this.sec = Math.floor((gone + 40) / 1000);                  // a timer may ring a moment early
     if (ahead && runs && gone > 40 && gone % 1000 > 40) this.sec++;

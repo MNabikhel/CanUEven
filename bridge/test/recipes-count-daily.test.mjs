@@ -175,3 +175,9 @@ test('daily: what a sentence says is ticked, and anything else is left alone', (
   assert.deepEqual(done(en, 'whatever', { text: 'my stretching' }), ['Stretching']); assert.equal(done(en, 'I did my stretching', { text: 'taxes' }), false);
   const a = open('daily', { name: 'Day', items: ['Run'] }); a.said('I ran'); assert.ok(a.texts().includes('All done')); assert.equal(a.said('I did my run'), true); assert.deepEqual(a.store.kept.done, ['Run']);
 });
+
+test('daily: the ticks stay when the day goes back by one', () => {
+  const a = open('daily', { name: 'D', items: ['reading', 'yoga'] }, { at: new Date(2026, 5, 11, 1, 0) });
+  a.tap(); a.at = new Date(2026, 5, 10, 23, 0); a.tick();
+  assert.deepEqual(a.store.kept.done, ['reading']);
+});

@@ -18,7 +18,8 @@ const inYear = (y) => [y, FIELDS.month, Math.min(FIELDS.day, new Date(Date.UTC(y
 function target(now) {
   const today = number(now.getFullYear(), now.getMonth() + 1, now.getDate());
   let y = FIELDS.year;
-  if (FIELDS.yearly) { y = Math.max(y, now.getFullYear()); if (number(...inYear(y)) < today) y++; }
+  // 29 February carries the next leap year in its fields, and comes round every year all the same
+  if (FIELDS.yearly) { y = FIELDS.month === 2 && FIELDS.day === 29 ? now.getFullYear() : Math.max(y, now.getFullYear()); if (number(...inYear(y)) < today) y++; }
   return { on: inYear(y), left: number(...inYear(y)) - today };
 }
 

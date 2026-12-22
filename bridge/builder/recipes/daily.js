@@ -70,7 +70,8 @@ app({
   all() { return ITEMS.every((t) => this.done.has(t)); },
   /** A new day: every box is empty again. True when it began. */
   today(g) {
-    const day = dayOf(g.now()); if (day === this.day) return false;
+    const day = dayOf(g.now()), back = (Date.parse(this.day) - Date.parse(day)) / 86400000;
+    if (day === this.day || back === 1) return false;                         // a clock put back a day, or a flight west: the ticks stay
     this.day = day; this.done.clear(); this.begin(); this.save(g); return true;
   },
   // ticks of lines that are not in the list any more are kept for the day: they may come back

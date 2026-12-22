@@ -242,3 +242,14 @@ test('picker: every choice can be read whole in its card, 2 to 12, short and lon
     it.do('tap').go(3000); assert.equal(placed(it.last.shapes.find((s) => s.bold)).cut, false);
   }
 });
+
+test('rounds go on when the clock is set back', () => {
+  const a = open('rounds', { name: 'R', work: 40, rest: 20, rounds: 8 }); a.do('tap').go(30000);
+  const before = a.drawn.at(-1).words; a.now -= 600000; for (const t of a.timers.values()) t.at -= 600000; a.go(5000);      // a real timer counts on its own, whatever the clock says
+  assert.notEqual(a.drawn.at(-1).words, before, 'it counts on'); assert.match(a.drawn.at(-1).words, /Round 1 of 8/);
+});
+
+test('a birthday on 29 February comes every year', () => {
+  const a = open('countdown', { name: 'Birthday', year: 2028, month: 2, day: 29, yearly: true });
+  assert.match(a.do('start').drawn.at(-1).words, /February 28/);
+});
