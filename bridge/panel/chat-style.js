@@ -48,6 +48,14 @@ export const STYLE = `
 .chat .chat-field .chat-btn[aria-disabled="true"] { color: var(--c-soft); background: var(--c-fill); cursor: default; }
 /* while words stand in the field, its button is the one blue one */
 .chat-typing .btn.next { background: var(--c-fill, var(--fill, #eceeef)) !important; color: var(--c-ink, var(--ink, #16181a)) !important; }
+/* in the computer's page: the chat at the foot of the screen, and the only empty field for a wish */
+body.has-chat main { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 0; }
+body.has-chat .chat { margin-top: auto; flex: none; }
+body.has-chat .save { bottom: var(--chat-h, 0px); }
+body.has-chat #home-build > :is(label, .field):not(:has(input:not(:placeholder-shown))), body.has-chat #home-build > label:has(+ .field input:placeholder-shown) { display: none; }
+body.has-chat:not(.chat-cloud-build) #wish > :is(label, .field:has(input:placeholder-shown)) { display: none; }
+body.has-chat #glasses:has(#tool-row[hidden]) > .field:has(input:placeholder-shown) { display: none; }
+@media (max-width: 800px) { body.has-chat main { min-height: calc(100vh - 60px); } }
 /* the pointer of the menu, upright, beside the place meant */
 .chat-here { position: relative; }
 .chat-here::after { content: ""; position: absolute; left: -20px; top: 0; bottom: 0; width: 2px; background: var(--c-ink); transform-origin: top; animation: chat-grow 220ms cubic-bezier(.2, 0, 0, 1); }
