@@ -15,7 +15,7 @@ its own screens: your week as columns, a ring that empties, one large number.
 | To | Do this |
 | --- | --- |
 | Open one | Say "open" and its name: "open Time Plan" (打开两小时计划) |
-| See them all | Say "show my apps", swipe to one and tap |
+| See them all | Say "show my apps", swipe to one and tap. With more than seven, they stand in groups (yours, work, your day, friends and fun): tap a group, then an app. The three you used last are in front |
 | Close it | Double tap. Is an answer or Help in front of it? Then the first double tap brings the app back |
 | Delete your own | Say "delete" and its name, then tap; or use **Delete** on the screen **Apps** |
 | Try it without glasses | On the computer, open **Apps** and press **Try it** |
