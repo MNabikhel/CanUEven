@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { splitReply } from '../lib.mjs';
 import { kindsOf } from './kinds.mjs';
+import { SKETCH_RULE, withSketches, withoutSketch } from './sketch.mjs';
 import { keptForm } from './recipes.mjs';
 
 export const MAX_CODE = 100 * 1024;
@@ -64,11 +65,12 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 `;
 
+// ---- the sketch (lane-instant-apps) ---- SKETCH_RULE before the examples, and withSketches() adds one to each; readReply() reads the app without it: builder/sketch.mjs has the words
 /** short: for a model on this computer, which has less room: one of the examples. */
-export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Three complete answers', 'A complete answer') : EXAMPLES}`;
+export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${SKETCH_RULE}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Three complete answers', 'A complete answer') : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.
-export const EXAMPLES = ours('./examples.md').trim();
+export const EXAMPLES = withSketches(ours('./examples.md').trim());
 
 const oneLine = (s, most) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return [...t].length > most ? `${[...t].slice(0, most - 3).join('')}...` : t; };
 const words = (s) => new Set(String(s).toLowerCase().match(/[a-z]{3,}|[\u3400-\u9fff]/g) ?? []);
@@ -126,7 +128,7 @@ function unfenced(text) {
  *  is wrong with its form, as a sentence for the model. known: the app as it is, for a change. */
 export function readReply(reply, { wish = '', known = null } = {}) {
   // a thinking model's notes come first; the same marks further on belong to the app's own code
-  const whole = thin(String(reply ?? '')), text = (/^\s*<(?:think|\|channel)/i.test(whole) || (/<\/think>/i.test(whole) && !/<think>/i.test(whole)) ? splitReply(whole, '', { tidy: false }).answer || whole : whole).trim();
+  const whole = thin(withoutSketch(String(reply ?? ''))), text = (/^\s*<(?:think|\|channel)/i.test(whole) || (/<\/think>/i.test(whole) && !/<think>/i.test(whole)) ? splitReply(whole, '', { tidy: false }).answer || whole : whole).trim();
   const fences = [...text.matchAll(/```[ \t]*(?:js|javascript|jsx|mjs)?[ \t]*\n([\s\S]*?)(?:\n```|$)/gi)].map((m) => ({ code: m[1], at: m.index }));
   // more than one block (a small model may repeat about.json): the one that holds the app
   const block = fences.filter((f) => /\bapp\s*\(/.test(f.code)).sort((a, b) => b.code.length - a.code.length)[0] ?? unfenced(text);
