@@ -100,3 +100,26 @@ test('a sign-in page of the network in place of the service: said so, and a chan
   x.s.twist.call = (m, res) => { res.writeHead(302, { Location: 'http://portal.invalid/' }); res.end(); };
   assert.match((await tap(ctxOf(x.dir), again)).en, /It may have been done/);
 });
+
+test('a program that stops is named, without what it printed for programmers', async () => {
+  const dir = folder(), c = connectorsFor(dir), file = path.join(dir, 'box.mjs'), mode = path.join(dir, 'crash');
+  fs.writeFileSync(file, `import readline from 'node:readline'; import fs from 'node:fs';
+const say = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
+readline.createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); if (m.id === undefined) return;
+  if (m.method === 'initialize') return say({ jsonrpc: '2.0', id: m.id, result: {} });
+  if (m.method === 'tools/list') return say({ jsonrpc: '2.0', id: m.id, result: { tools: ${JSON.stringify(TOOLS)} } });
+  if (fs.existsSync(${JSON.stringify(mode)})) { console.error('TypeError: boom\\n    at file:///box.mjs:3:1'); process.exit(1); }
+  say({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'ok' }] } }); });`);
+  await c.addProgram({ command: `"${process.execPath}" "${file}"`, name: 'Box', agreed: true });
+  const stopped = 'The program "Box" stopped. Ask again. If it stops again, check on the computer that it is still installed.';
+  const offer = (await say('In Box, add buy milk', ctxOf(dir, ['add-task\ncontent: buy milk']))).tool.id;
+  fs.writeFileSync(mode, '');
+  assert.match((await tap(ctxOf(dir), offer)).en, /It may have been done/);
+  assert.equal((await say('In Box, find milk', ctxOf(dir, ['find-tasks\nquery: milk']))).reply, stopped);
+  fs.rmSync(mode);
+  assert.match((await say('In Box, find milk', ctxOf(dir, ['find-tasks\nquery: milk']))).reply, /Found/, 'it is started again by itself');
+  const next = (await say('In Box, add buy milk', ctxOf(dir, ['add-task\ncontent: buy milk']))).tool.id;
+  fs.rmSync(file);                                                        // uninstalled
+  assert.equal((await tap(ctxOf(dir), next)).en, `Nothing was changed. ${stopped}`);
+  c.stop();
+});
