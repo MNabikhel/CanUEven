@@ -183,6 +183,12 @@ test('a review\'s wrong sentences stay away', () => {
 test('a statement is no question, though it starts like one', () => {
   for (const s of ['What we will do is send the figures.', 'So what we have is a plan.', 'Which is why we are late.', 'Is what it is.', '什么时候有空再说。', '他问我什么时候走。']) assert.equal(lastAsked(s), '', s);
 });
+// A fourth set, written blind once the rules were as they are now, typed only. Run first: 2 right of 80, no wrong
+// sentence, and 1 shown where no paper answers (an arrival time asked, the departure shown), which a rule now stops.
+// That is what to expect of questions nobody tuned to: mostly the question stands alone.
+test('the fourth set: no wrong sentence', () => {
+  const r = tally(fixture('fourth'), typed); assert.deepEqual([r.wrong, r.none], [[], []]); assert.ok(r.right >= 2, `${r.right} of 80 found`);
+});
 test('the word that says which: the things counted, the date that is not a weekday, the other date, the lease said before', () => {
   const none = (name, text, ask) => assert.deepEqual(overheard(open([paper(name, text)]), ask), [], ask);
   none('Pallet wrapper manual.pdf', 'Delivery\nOne turntable, one loading ramp, two keys and one film roll for testing.', 'How many pallets do you get out of one roll of film?');
