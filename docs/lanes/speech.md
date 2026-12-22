@@ -103,7 +103,7 @@ ones count. The spellings under "What the glasses showed instead" work for every
 **Sending after a pause**: 2 seconds without a word, 3.5 after a word such as "the" or "is", 2 more where it is not
 quiet. A tap in the first 1.2 seconds of an answer that went out by itself is ignored: it was meant for the question.
 
-**Where it meets the other lanes** (merged and checked with 6b24963): while the touchpad is held, only letting go sends, never
+**Where it meets the other lanes** (merged and checked with 53868f1): while the touchpad is held, only letting go sends, never
 a pause. With "Hears better" the interpreter hears English, Mandarin, Cantonese, Japanese and Korean with that model, and any other language with
 Whisper. The hearing figures in `docs/lanes/interpreter.md` were measured with Whisper. `transcribe(pcm)` answers as before. With "Hears better" it is about nine times quicker, so captions can use it more often.
 
@@ -122,6 +122,8 @@ Whisper. The hearing figures in `docs/lanes/interpreter.md` were measured with W
   In the simulator, an English recording with each model: the words came while speaking with "Hears better", and nothing before the tap with
   Whisper. My words with the real Whisper over the bridge. The real start file on Linux once more (it downloads Whisper only).
   The two reviewers did not see this last change.
+- After the second merge (53868f1): `npm test` (797 checks), one English question in the simulator with "Hears better", and My things and
+  Settings in Chromium. The talks and the practice of the other lanes were not tried with the new model.
 
 Not tried: real glasses and a real phone, Windows and a Mac (the model was not run there), a slow or old computer, Cantonese, Japanese
 and Korean, one person speaking freely for half a minute (long questions were joined recordings), a full disk. Nobody who speaks

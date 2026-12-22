@@ -16,8 +16,15 @@
 // A list: ul.apps > li > span.title, div.row-buttons, span.detail. Words of warning: class "warn".
 import kept from './kept.js';
 import words from './speech.js';
+import { talks, send } from './stage.js';
+import cards from './cards.js';
+import papers from './papers.js';
 
 export const PARTS = [
   kept,
   words,
+  talks,
+  send,
+  cards,
+  papers,
 ];
