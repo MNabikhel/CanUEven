@@ -3,9 +3,9 @@ import { bars } from './draw.js';
 import { cut, inLanguage, LINE_WIDTH, PASS } from './text.js';
 
 const WORDS = {
-  en: { ai: 'AI estimate: ', byAi: 'Numbers from the AI, can be wrong.', keys: 'Tap: ask more   Double tap: close' },
-  zh: { ai: 'AI 估计：', byAi: '数字来自 AI，可能有错。', keys: '点一下：继续问   点两下：关闭' },
-  'zh-Hant': { ai: 'AI 估計：', byAi: '數字來自 AI，可能有錯。', keys: '點一下：繼續問   點兩下：關閉' },
+  en: { ai: 'AI estimate: ', byAi: 'Numbers from the AI, can be wrong.', keys: 'Tap: ask   Double tap: close' },
+  zh: { ai: 'AI 估计：', byAi: '数字来自 AI，可能有错。', keys: '轻点：提问   点两下：关闭' },
+  'zh-Hant': { ai: 'AI 估計：', byAi: '數字來自 AI，可能有錯。', keys: '輕點：提問   點兩下：關閉' },
 };
 
 export default {

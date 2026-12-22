@@ -118,6 +118,7 @@ const again = (text, before) => (/^(?:and )?(?:(?:flip|toss|throw|roll|pick|draw
 
 export default {
   name: 'sure',
+  group: 'sure',
   says: [
     { en: 'What is a 20% tip on $64?', zh: '120块四个人平分每人多少钱？', command: true, about: { en: 'Worked out, not guessed. Units too.', zh: '算账、小费、单位换算：是算出来的，不是猜的。' } },
     { en: 'What time is it in Tokyo?', zh: '东京现在几点？', command: true, about: { en: 'The time and the date, here and elsewhere.', zh: '这里和别处的时间、日期。' } },

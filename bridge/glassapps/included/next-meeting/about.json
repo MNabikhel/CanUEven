@@ -2,13 +2,18 @@
   "kind": "glasses",
   "name": "Next Meeting",
   "about": "What is next in your calendar, how much time is left, and what you said last time",
+  "zh": {
+    "name": "下个会议",
+    "about": "日历上接下来是什么，还有多久，上次你说了什么"
+  },
   "uses": [
     {
       "connector": "calendar",
       "tools": [
         "events"
       ],
-      "why": "to show your next meetings"
+      "why": "to show your next meetings",
+      "whyZh": "显示你接下来的会议"
     }
   ]
 }

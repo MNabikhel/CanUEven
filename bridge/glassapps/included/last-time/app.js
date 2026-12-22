@@ -2,20 +2,20 @@
 // It only says when. It never says that something is due or allowed.
 const WORDS = {
   en: {
-    title: 'Last Time', hello: ['When did I last do that?', '', 'Say something you did just now:', '"fed the baby", "took the pill",', '"watered the plants an hour ago"'], helloKeys: 'Tap: speak', hint: 'What did you do?',
-    fresh: 'Something new', remove: 'Take back or remove', which: 'Which one?', keysList: 'Tap: open   Swipe: move', keysRemove: 'Tap: this one   Swipe: move', stop: 'Leave all as it is',
-    cut: 'Last noted: {t}', keysCut: 'Up: only that time   Down: all   Tap: no',
+    title: 'Last Time', hello: ['When did I last do that?', '', 'Say something you did just now:', '"fed the baby", "took the pill",', '"watered the plants an hour ago"'], helloKeys: 'Tap: talk', hint: 'What did you do?',
+    fresh: 'Something new', remove: 'Take back or remove', which: 'Which one?', keysList: 'Tap: open   Swipe: move', keysRemove: 'Tap: choose   Swipe: move', stop: 'Leave all as it is',
+    cut: 'Last noted: {t}', keysCut: 'Tap: no   Up: only that time   Down: all',
     never: 'Not noted yet', now: 'just now', ago: '{t} ago', today: 'today', yesterday: 'yesterday', before: 'Before that:', about: 'Most often {t} apart',
-    ask: 'Did you do it now?', askEarlier: 'Did you do it {t}?', keysAsk: 'Tap: yes   Up: earlier   Down: back', noted: 'Noted: {t}', keysNoted: 'Tap: my list   Down: take it back', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '),
+    ask: 'Did you do it now?', askEarlier: 'Did you do it {t}?', keysAsk: 'Tap: yes   Up: earlier   Down: back', noted: 'Noted: {t}', keysNoted: 'Tap: my list   Down: undo', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '),
     full: '20 things fit. Remove one first.', not: ['Nothing was noted.', 'Say what you did, not what you did not.'], vague: ['When was that? Say it with the time:', '"took the pill at eight" or', '"took the pill two hours ago"'], unknown: 'Nothing noted for:', keysBack: 'Tap: my list',
   },
   zh: {
-    title: '上一次', hello: ['我上次是什么时候做的？', '', '说一件刚做的事：', '“喂了宝宝”，“吃了药”，', '“一小时前浇了花”'], helloKeys: '点一下：说话', hint: '你做了什么？',
-    fresh: '添加新的', remove: '撤回或删除', which: '哪一项？', keysList: '点一下：打开   滑动：移动', keysRemove: '点一下：这一项   滑动：移动', stop: '都不动',
-    cut: '最近一次：{t}', keysCut: '上滑：只删这次  下滑：全删  点一下：不删',
+    title: '上一次', hello: ['我上次是什么时候做的？', '', '说一件刚做的事：', '“喂了宝宝”，“吃了药”，', '“一小时前浇了花”'], helloKeys: '轻点：说话', hint: '你做了什么？',
+    fresh: '添加新的', remove: '撤回或删除', which: '哪一项？', keysList: '轻点：打开   滑动：移动', keysRemove: '轻点：选择   滑动：移动', stop: '都不动',
+    cut: '最近一次：{t}', keysCut: '轻点：不删   上滑：只删这次   下滑：全删',
     never: '还没有记录', now: '刚刚', ago: '{t}前', today: '今天', yesterday: '昨天', before: '再之前：', about: '多数相隔{t}',
-    ask: '是现在做的吗？', askEarlier: '是{t}做的吗？', keysAsk: '点一下：是   上滑：更早   下滑：返回', noted: '已记下：{t}', keysNoted: '点一下：列表   下滑：撤回', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
-    full: '最多20项，请先删除一项。', not: ['什么都没有记。', '请说做了什么，不要说没做什么。'], vague: ['是什么时候？请带上时间说：', '“八点吃了药”或', '“两小时前吃了药”'], unknown: '没有记录：', keysBack: '点一下：列表',
+    ask: '是现在做的吗？', askEarlier: '是{t}做的吗？', keysAsk: '轻点：是   上滑：更早   下滑：返回', noted: '已记下：{t}', keysNoted: '轻点：列表   下滑：撤回', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+    full: '最多20项，请先删除一项。', not: ['什么都没有记。', '请说做了什么，不要说没做什么。'], vague: ['是什么时候？请带上时间说：', '“八点吃了药”或', '“两小时前吃了药”'], unknown: '没有记录：', keysBack: '轻点：列表',
   },
 };
 const ms = (g) => g.now().getTime();

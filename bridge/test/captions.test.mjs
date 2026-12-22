@@ -355,7 +355,7 @@ test('starting again a while later asks about the others again', async () => {
   const g = setUp(); await g.begin(); g.tools.rest(); await g.pass(70000); g.tools.tap(); await settle(); assert.ok(!g.micOn); assert.match(g.screen, /Ask the people around you first/); g.tools.tap(); await settle(); assert.ok(g.micOn);
 });
 test('the first screen always says how to start, in each language', () => {
-  for (const [lang, key] of [['en', /^Tap: start/], ['zh', /^点一下：开始/], ['zh-Hant', /^點一下：開始/]]) for (const listen of [false, true]) { const g = setUp(); g.tools.take({ kind: 'captions', do: 'start', listen, lang }); assert.match(g.screen.split('\n').at(-1), key, g.screen); }
+  for (const [lang, key] of [['en', /^Tap: start/], ['zh', /^轻点：开始/], ['zh-Hant', /^輕點：開始/]]) for (const listen of [false, true]) { const g = setUp(); g.tools.take({ kind: 'captions', do: 'start', listen, lang }); assert.match(g.screen.split('\n').at(-1), key, g.screen); }
 });
 test('what was missed always holds the last request in its own words, also when the model leaves it out or fails', async () => {
   const g = setUp({ answer: { 'captions-missed': { lines: ['The soup was nice'], words: 'Maria, can you bring the copies to room 214?', here: true } } }); await g.begin(); await g.say('Hello.'); g.tools.tap(); await settle();

@@ -112,11 +112,11 @@ const recall = { kind: 'kept', do: 'show', lang: 'en', items: [{ id: 'n', at: NO
 test('keep: the exact words, a tap keeps them, and nothing is sent before it', async () => {
   const g = setUp();
   g.tools.take(offer);
-  assert.match(g.screen, /^Keep this\?\n\nI parked on level 3, row F\n\nTap: keep   Double tap: don't keep$/);
+  assert.match(g.screen, /^Keep this\?\n\nI parked on level 3, row F\n\nTap: keep   Double tap: don't$/);
   assert.deepEqual(g.sent, []);
   await g.later(); assert.equal(g.tools.tap(), true); await g.later();
   assert.deepEqual(g.sent, [['kept-yes', { id: 'a1' }]]);
-  assert.match(g.screen, /^Kept\.\n\nI parked on level 3, row F[\s\S]*Swipe down: undo/); assert.match(g.said.at(-1), /^Kept\./);
+  assert.match(g.screen, /^Kept\.\n\nI parked on level 3, row F[\s\S]*Down: undo/); assert.match(g.said.at(-1), /^Kept\./);
   assert.equal(g.tools.tap(), false, 'the next tap talks');
   g.tools.away(); await g.later(); assert.equal(g.sent.length, 1, 'what is kept stays kept');
 });
@@ -187,8 +187,8 @@ test('nothing found, or only a task: the glasses say what they can and cannot do
 test('show: the words with their day, a swipe to the next, and the computer knows which one is meant', async () => {
   const g = setUp();
   g.tools.take(recall);
-  assert.match(g.screen, /^You said, today 14:29 {3}1\/2\n\nI parked on level 5\n\nSwipe: older/);
-  g.tools.down(); assert.match(g.screen, /^You said, 12 December {3}2\/2\n\nI parked on level 3\n\nSwipe up: back/); g.tools.down(); await g.later();
+  assert.match(g.screen, /^You said, today 14:29 {3}1\/2\n\nI parked on level 5\n\nTap: talk {3}Swipe: older/);
+  g.tools.down(); assert.match(g.screen, /^You said, 12 December {3}2\/2\n\nI parked on level 3\n\nTap: talk {3}Up: back/); g.tools.down(); await g.later();
   assert.deepEqual(g.sent, [['kept-seen', { id: 'o' }]]);
   assert.equal(g.tools.tap(), false, 'a tap talks');
 });

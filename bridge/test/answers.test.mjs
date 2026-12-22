@@ -38,7 +38,7 @@ test('the question is one line, whatever its length or language', () => {
 test('the bottom line says where you are and what a touch does, and always fits', () => {
   const card = newCard('q', { parts: [EN], writing: false, turn: 't' });
   const count = pagesOf(EN).length;
-  assert.equal(cardScreen(card).bottom, `1/${count}   Swipe: next`);
+  assert.equal(cardScreen(card).bottom, `1/${count}   Swipe: turn the page`);
   assert.equal(cardScreen({ ...card, at: 1 }).bottom, `2/${count}`);
   assert.equal(cardScreen({ ...card, at: 99 }).bottom, `${count}/${count}   Swipe: more`);
   assert.equal(cardScreen({ ...card, at: 99, turn: '' }).bottom, `${count}/${count}`, 'an answer that cannot go on does not offer it');

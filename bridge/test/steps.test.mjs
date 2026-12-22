@@ -127,12 +127,12 @@ test('steps: one at a time, a timer is offered on the way past a step with a tim
   g.tools.take(PANCAKES); assert.match(g.screen, /^Pancakes[\s\S]*You need: flour, milk[\s\S]*can be wrong/);
   g.tools.up(); assert.match(g.screen, /You need/, 'nothing before the first screen');
   g.tools.down(); assert.match(g.screen, /^1 of 3 {3}Pancakes\n\nMix it all\./);
-  g.tools.down(); assert.match(g.screen, /^2 of 3[\s\S]*Down: 2 min timer {3}Up: back {3}Tap: ask/);
+  g.tools.down(); assert.match(g.screen, /^2 of 3[\s\S]*Tap: ask {3}Up: back {3}Down: 2 min timer$/);
   g.tools.down(); assert.match(g.screen, /Start a timer for 2 min\?/);
   g.tools.up(); assert.match(g.screen, /Cook for 2 minutes/); g.tools.down();
   g.tools.tap(); assert.match(g.screen, /Cook for 2 minutes[\s\S]*Timer: 2:00 left/, 'the step stays, with its timer');
   g.pass(10); assert.match(g.screen, /Timer: 1:50 left/);
-  g.tools.down(); assert.match(g.screen, /^3 of 3[\s\S]*Step 2 timer: 1:50 left\nDown: finish/, 'no second offer, and the timer is still in view');
+  g.tools.down(); assert.match(g.screen, /^3 of 3[\s\S]*Step 2 timer: 1:50 left\nTap: ask {3}Up: back {3}Down: finish/, 'no second offer, and the timer is still in view');
   g.pass(111); assert.match(g.screen, /^Pancakes, step 2\nCook for 2 minutes[\s\S]*Time's up!/, 'the timer takes the display');
   g.tools.tap(); assert.match(g.screen, /^3 of 3/, 'and gives it back');
   g.tools.down(); assert.match(g.screen, /That was the last step/); g.tools.up(); g.tools.down();
@@ -153,7 +153,7 @@ test('steps: a tap asks about this step, the answer turns pages, and the display
   g.tools.away();
   assert.deepEqual([g.tools.about.kind, g.tools.about.at, g.tools.about.steps[1]], ['steps', 2, 'Cook for 2 minutes.']);
   g.tools.take({ kind: 'steps', do: 'answer', ask: 'how hot', answer: 'Medium heat is right. '.repeat(30), lang: 'en' });
-  assert.match(g.screen, /^Q: how hot\nMedium[\s\S]*page 1 of 3 {3}Tap: back to step 2/);
+  assert.match(g.screen, /^Q: how hot\nMedium[\s\S]*Tap: back to step 2 {3}Swipe: page 1 of 3$/);
   g.tools.down(); g.tools.down(); g.tools.down(); assert.match(g.screen, /page 3 of 3/);
   g.tools.tap(); assert.match(g.screen, /^2 of 3/);
   g.tools.away(); assert.equal(g.tools.about.before.q, 'how hot', 'the next question knows the last one');
@@ -178,7 +178,7 @@ test('steps: left halfway they are mentioned, asked for again, and gone to by nu
   const g = setUp();
   g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /There are no steps yet/);
   g.tools.take(PANCAKES); g.tools.down(); g.tools.down(); g.tools.close();
-  assert.match(g.tools.note, /Swipe down: back to step 2 \(Pancakes\)/);
+  assert.match(g.tools.note, /^Down: back to step 2 \(Pancakes\)/);
   g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /^2 of 3/);
   g.tools.take({ kind: 'steps', do: 'go', to: 'last', lang: 'en' }); assert.match(g.screen, /^3 of 3/);
   g.tools.take({ kind: 'steps', do: 'go', to: 9, lang: 'en' }); assert.match(g.screen, /There is no step 9/);

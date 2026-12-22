@@ -248,7 +248,7 @@ const END = { good: 'You gave a reason:', line: 'because I am good', better: 'Yo
 test('practice: speak, get an answer, and after the last turn how it went', async () => {
   let n = 0;
   const g = setUp({ 'practice-hear': () => ({ heard: `answer ${++n}` }), 'practice-reply': (b) => ({ reply: b.last ? 'All right, you get it.' : 'Why?' }), 'practice-end': END });
-  g.tools.take(SCENE); assert.match(g.screen, /Your boss {3}1\/2[\s\S]*You wanted to see me\?[\s\S]*Tap: speak/); assert.equal(g.mic, false, 'the microphone waits for a tap');
+  g.tools.take(SCENE); assert.match(g.screen, /Your boss {3}1\/2[\s\S]*You wanted to see me\?[\s\S]*Tap: talk/); assert.equal(g.mic, false, 'the microphone waits for a tap');
   g.tools.tap(); await settle(); assert.equal(g.mic, true); assert.match(g.screen, /You wanted to see me\?[\s\S]*Listening/);
   g.sound(new Uint8Array(3200)); g.tools.tap(); assert.equal(g.mic, false); await settle(); await settle();
   assert.match(g.screen, /2\/2[\s\S]*Why\?/); assert.ok(g.drawn.some((s) => s.includes('You: answer 1') && s.includes('Your boss is thinking')));

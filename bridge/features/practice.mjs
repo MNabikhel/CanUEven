@@ -238,6 +238,11 @@ export function isBetter(now, was, about = '') {
 const lang = (ctx, body) => body?.lang === 'zh' || body?.lang === 'zh-Hant';
 export default {
   name: 'practice',
+  group: 'talk',
+  says: [
+    { en: 'Let me practise asking for a raise', zh: '我想练习面试', command: true, about: { en: 'The AI plays the other person, and you try your words.', zh: 'AI 扮演对方，你来练习怎么说。' } },
+    { en: 'Help me decide about the job offer', zh: '帮我决定要不要换工作', command: true, about: { en: 'It asks you short questions. You decide.', zh: '它问你几个简短的问题，由你来决定。' } },
+  ],
   match: (text) => practiceRequest(text),
   async run(asked, ctx) {
     const open = ctx.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)';

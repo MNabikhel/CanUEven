@@ -457,10 +457,10 @@ test('the question before a change names the entry, in the words of the connecto
 
 test('the microphone needs a touch for each recording', async () => {
   const { page, runner, ctx } = await opened(`app({ async start(g) { g.show(['got', await g.listen('Say a name')]); g.show(['then', await g.listen('Another')]); } });`);
-  await page.shows(/Say a name[^]*Tap: speak/); assert.equal(page.view.hear, '');
+  await page.shows(/Say a name[^]*Tap: talk/); assert.equal(page.view.hear, '');
   await page.touch('tap'); assert.ok(page.view.hear); assert.match(page.text(), /Listening/);
   await page.see(await runner.sound(page.view.id, { hear: page.view.hear, sound: Buffer.from('Priya') }, ctx));
-  await page.shows(/Another[^]*Tap: speak/); assert.equal(page.view.hear, '');
+  await page.shows(/Another[^]*Tap: talk/); assert.equal(page.view.hear, '');
   await page.touch('no'); await page.shows(/then/);
   const tap = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Now')); } });`);
   await tap.page.touch('tap'); await tap.page.shows(/Listening/);                                  // called from a tap: that tap is the one
@@ -594,7 +594,7 @@ test('the microphone: only after a tap the app got, and no app holds the wearer 
   const holds = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { for (let i = 0; i < 9; i++) { await g.listen('Say it'); } g.show('out'); } });`);
   await holds.page.touch('tap'); await holds.page.shows(/Listening/); await holds.page.touch('no'); await holds.page.shows(/out/);
   const swipe = await opened(`app({ start(g) { g.show('hi'); }, async down(g) { await g.listen('Say it'); } });`);
-  await swipe.page.touch('down'); await swipe.page.shows(/Tap: speak/); assert.equal(swipe.page.view.hear, '');
+  await swipe.page.touch('down'); await swipe.page.shows(/Tap: talk/); assert.equal(swipe.page.view.hear, '');
 });
 test('the phone goes away: the model stops', async () => {
   let off = null;
@@ -628,7 +628,7 @@ test('names: short ones have to fit, deleting takes no near miss, two of one nam
   const apps = ['Water', 'Talking', 'Notes', 'Tea Notes', 'The Tea-Notes'].map((name, i) => ({ id: String(i), name }));
   for (const said of ['start later', 'run later', 'delete later', 'stop walking', 'show me votes', 'delete the t notes', 'open an app', 'Open the app store', 'launch a mobile app', 'launch a successful app', 'open a web app', '打开一个应用', '打开手机应用']) assert.equal(appWish(said, apps, { heard: true }), null, said);
   for (const said of ['open tea notes', 'delete tea notes']) assert.equal(appWish(said, apps, { heard: true }).do, 'several', said);
-  for (const said of ['顯示我的應用程式', '我的应用程序', 'show my applications']) assert.equal(appWish(said, apps)?.do, 'list', said);
+  for (const said of ['顯示我的應用', '我的应用程序', 'show my applications']) assert.equal(appWish(said, apps)?.do, 'list', said);
 });
 test('what a hurried model writes, continued: other names, a class, fences, import, state on g', async () => {
   const same = [

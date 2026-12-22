@@ -7,10 +7,10 @@ import { cut, wrap, widthOf, inLanguage, LINE_WIDTH } from './text.js';
 const WORDS = {
   en: { keys: 'Tap: stroke by stroke', leave: 'Double tap: close', stroke: 'Stroke {n} of {all}', of: 'Character {n} of {all}',
     next: 'Tap: next stroke', nextOne: 'Tap: next character', done: 'Tap: back to the word', back: 'Up: one stroke back', down: 'Down: next character', byAi: 'The AI translated this and can be wrong.' },
-  zh: { keys: '点一下：看笔顺', leave: '点两下：关闭', stroke: '第 {n} 笔，共 {all} 笔', of: '第 {n} 个字，共 {all} 个',
-    next: '点一下：下一笔', nextOne: '点一下：下一个字', done: '点一下：回到整个词', back: '上滑：退回一笔', down: '下滑：下一个字', byAi: '由 AI 翻译，可能有错。' },
-  'zh-Hant': { keys: '點一下：看筆順', leave: '點兩下：關閉', stroke: '第 {n} 筆，共 {all} 筆', of: '第 {n} 個字，共 {all} 個',
-    next: '點一下：下一筆', nextOne: '點一下：下一個字', done: '點一下：回到整個詞', back: '上滑：退回一筆', down: '下滑：下一個字', byAi: '由 AI 翻譯，可能有錯。' },
+  zh: { keys: '轻点：看笔顺', leave: '点两下：关闭', stroke: '第 {n} 笔，共 {all} 笔', of: '第 {n} 个字，共 {all} 个',
+    next: '轻点：下一笔', nextOne: '轻点：下一个字', done: '轻点：回到整个词', back: '上滑：退回一笔', down: '下滑：下一个字', byAi: '由 AI 翻译，可能有错。' },
+  'zh-Hant': { keys: '輕點：看筆順', leave: '點兩下：關閉', stroke: '第 {n} 筆，共 {all} 筆', of: '第 {n} 個字，共 {all} 個',
+    next: '輕點：下一筆', nextOne: '輕點：下一個字', done: '輕點：回到整個詞', back: '上滑：退回一筆', down: '下滑：下一個字', byAi: '由 AI 翻譯，可能有錯。' },
 };
 const fill = (s, n, all) => s.replace('{n}', n).replace('{all}', all);
 

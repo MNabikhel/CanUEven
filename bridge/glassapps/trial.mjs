@@ -2,7 +2,7 @@
 // connector, no model, nothing kept. The time goes by at once, so a minute takes no minute. At the
 // end it is opened a second time with what it kept: many an app breaks on its own notes.
 import { openBox } from './box.mjs';
-import { layout, under, seen } from './screen.mjs';
+import { layout, under, underIsCut, seen } from './screen.mjs';
 import { wordsIn } from './picture.mjs';
 import { checkAbout } from './store.mjs';
 
@@ -32,7 +32,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     else if (wrongOne) out.error = `The connector "${u.connector}" has no tool "${wrongOne}". It has: ${has.join(', ')}.`;
     if (out.error) return out;
   }
-  const said = [], open = new Set();
+  const said = [], open = new Set(), tag = !tidy.uses.length ? '' : lang === 'en' ? 'Sample' : '示例';
   let after = 'start', last = '', stood = '', over = false, lates = 0, newest = null, page = 0, pages = 1, marked = false, has = [], did = 0;     // did: screens drawn and calls made so far
   const wrong = (error, line = 0) => { if (!out.error) { out.error = error; out.line = line; out.touched = out.touches.length; } };      // touched: how many touches came before it
   const warn = (text) => { if (!out.warnings.includes(text)) out.warnings.push(text); };
@@ -87,7 +87,8 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     if (EMPTY.test(all)) wrong(`A picture after "${after}" shows "${nameOf(all)}": a value is missing or is not text.`);
     if (!screen.shapes.length) wrong(`g.draw after "${after}" has no shapes.`);
     if (screen.mute) wrong(`g.draw after "${after}" has no words. Give words: the same screen in one or two short lines, for glasses that take no pictures.`);
-    if (screen.bottom && under(screen.bottom, '').endsWith('...') && !seen(screen.bottom).trim().endsWith('...')) warn('The bottom line under a picture is too long and is cut.');
+    // with the made-up calendar, "Sample" stands before it
+    if (screen.bottom && underIsCut(screen.bottom, tag)) warn(`The bottom line under a picture is too long and is cut${tag && !underIsCut(screen.bottom) ? ` when "${tag}" stands before it, as it does with the made-up calendar` : ''}: "${under(screen.bottom, '', tag)}".`);
     const low = lowest(screen.shapes); if (low) warn(`${low} is below y 256, where the bottom line stands. It will not be seen.`);
     did += key !== last;
     if (key !== last) out.screens.push({ after, shapes: screen.shapes, words: screen.words, bottom: under(screen.bottom, 'Double tap: close'), lines: layout({ top: null, body: screen.words, bottom: screen.bottom }, { name: tidy.name }).lines, page: 1, pages: 1 });

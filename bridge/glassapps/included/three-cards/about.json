@@ -2,5 +2,9 @@
   "kind": "glasses",
   "name": "Three Cards",
   "about": "Turn three drawn cards for yesterday, today and tomorrow, or read them for a friend. Just for fun",
+  "zh": {
+    "name": "三张牌",
+    "about": "翻开三张牌，看昨天、今天和明天，或者替朋友读牌。只是好玩"
+  },
   "uses": []
 }

@@ -6,7 +6,7 @@ const WORDS = {
   en: {
     days: ['Yesterday', 'Today', 'Tomorrow'], me: 'Three cards for you', friend: 'Read for a friend', fun: 'Just for fun', friendSay: 'A question on every card', met: '{n} of 24 met', none: '24 cards to meet', all: 'All 24 cards met', newCard: 'New',
     today: 'Your cards today', todayFriend: 'Cards of today', soon: 'Three new ones tomorrow', play: 'More cards, for play', playSay: 'These do not count',
-    keys: 'Tap: turn a card   Swipe: read for a friend', keysFriend: 'Tap: turn a card   Swipe: only for me', keysBack: 'Tap: turn   Down: for whom   Up: last cards', keysToday: 'Tap: more, for play   Swipe: see them again', keysTurn: 'Tap: faster',
+    keys: 'Tap: turn a card   Swipe: read for a friend', keysFriend: 'Tap: turn a card   Swipe: only for me', keysBack: 'Tap: turn   Up: last cards   Down: for whom', keysToday: 'Tap: more, for play   Swipe: see them again', keysTurn: 'Tap: faster',
     keysNext: 'Tap: next card', keysMore: 'Tap: next card   Swipe: look back', keysLast: 'Tap: all three together   Swipe: look back', keysWait: 'Tap: do not wait', keysDone: 'Tap: new cards   Swipe: see each card',
     ask: 'Ask', together: 'The three together', aloud: 'Read this out', wait: 'They are putting their heads together...', turning: 'Turning...',
     fixed: ['Yesterday gave you {a}. Today holds {b}. Tomorrow leaves room for {c}.', '{a}, {b}, {c}: put side by side, they make a good little story. Which part will you tell first?', 'Take {a} from yesterday, add {b} today, and keep a chair free for {c} tomorrow.'],
@@ -14,8 +14,8 @@ const WORDS = {
   zh: {
     days: ['昨天', '今天', '明天'], me: '给你的三张牌', friend: '为朋友翻牌', fun: '只是好玩', friendSay: '每张牌，问一个问题', met: '见过{n}张，共24张', none: '24张牌等你认识', all: '24张牌都见过了', newCard: '新牌',
     today: '你今天的牌', todayFriend: '今天的牌', soon: '明天再来三张', play: '再玩三张', playSay: '不算在24张里',
-    keys: '点一下：翻牌   滑动：为朋友翻', keysToday: '点一下：再玩三张   滑动：再看一遍', keysFriend: '点一下：翻牌   滑动：只给自己', keysBack: '点一下：翻牌   下滑：换人   上滑：刚才的牌', keysTurn: '点一下：快一点',
-    keysNext: '点一下：下一张', keysMore: '点一下：下一张   滑动：往回看', keysLast: '点一下：三张一起看   滑动：往回看', keysWait: '点一下：不等了', keysDone: '点一下：换新牌   滑动：逐张看',
+    keys: '轻点：翻牌   滑动：为朋友翻', keysToday: '轻点：再玩三张   滑动：再看一遍', keysFriend: '轻点：翻牌   滑动：只给自己', keysBack: '轻点：翻牌   上滑：刚才的牌   下滑：换人', keysTurn: '轻点：快一点',
+    keysNext: '轻点：下一张', keysMore: '轻点：下一张   滑动：往回看', keysLast: '轻点：三张一起看   滑动：往回看', keysWait: '轻点：不等了', keysDone: '轻点：换新牌   滑动：逐张看',
     ask: '问一问', together: '三张一起看', aloud: '念给朋友听', wait: '三张牌正在商量……', turning: '正在翻……',
     fixed: ['昨天给了你{a}。今天有{b}。明天留着位置给{c}。', '{a}、{b}、{c}，放在一起就是一个小故事。你想先讲哪一段？', '带上昨天的{a}，加上今天的{b}，再为明天的{c}留一把椅子。'],
   },

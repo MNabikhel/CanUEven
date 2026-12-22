@@ -2,5 +2,9 @@
   "kind": "glasses",
   "name": "Spin It",
   "about": "A wheel for your group: who starts, a question, what to eat, a small dare, or your own names",
+  "zh": {
+    "name": "转一转",
+    "about": "给大家用的转盘：谁先来、一个问题、吃什么、小挑战，或你们的名字"
+  },
   "uses": []
 }

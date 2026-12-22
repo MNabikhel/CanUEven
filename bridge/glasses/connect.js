@@ -6,9 +6,9 @@ import { pagesOf } from './kept.js';
 
 const STAY = 'stay', EARLY_MS = 600, SLOW_MS = 25000;
 const WORDS = {
-  en: { ask: 'Do this?', yes: 'Tap: do it   Double tap: no', read: 'Swipe down: read on   Double tap: no', removes: 'This can not be undone here.', busy: 'One moment...', done: 'Done.', no: 'Not done.', slow: 'No answer yet. It may have been done: look before you say it again.', talk: 'Tap: talk   Double tap: close' },
-  zh: { ask: '要这样做吗？', yes: '点一下：执行   点两下：不要', read: '下滑：继续看   点两下：不要', removes: '这里无法撤销。', busy: '请稍等……', done: '完成了。', no: '没有执行。', slow: '还没有回应，可能已经执行。再说一次之前请先看看。', talk: '点一下：说话   点两下：关闭' },
-  'zh-Hant': { ask: '要這樣做嗎？', yes: '點一下：執行   點兩下：不要', read: '下滑：繼續看   點兩下：不要', removes: '這裡無法復原。', busy: '請稍等……', done: '完成了。', no: '沒有執行。', slow: '還沒有回應，可能已經執行。再說一次之前請先看看。', talk: '點一下：說話   點兩下：關閉' },
+  en: { ask: 'Do this?', yes: "Tap: do it   Double tap: don't", read: "Down: read on   Double tap: don't", removes: 'This can not be undone here.', busy: 'One moment...', done: 'Done.', no: 'Not done.', slow: 'No answer yet. It may have been done: look before you say it again.', talk: 'Tap: talk   Double tap: close' },
+  zh: { ask: '要这样做吗？', yes: '轻点：执行   点两下：不要', read: '下滑：继续看   点两下：不要', removes: '这里无法撤销。', busy: '请稍等……', done: '完成了。', no: '没有执行。', slow: '还没有回应，可能已经执行。再说一次之前请先看看。', talk: '轻点：说话   点两下：关闭' },
+  'zh-Hant': { ask: '要這樣做嗎？', yes: '輕點：執行   點兩下：不要', read: '下滑：繼續看   點兩下：不要', removes: '這裡無法復原。', busy: '請稍等……', done: '完成了。', no: '沒有執行。', slow: '還沒有回應，可能已經執行。再說一次之前請先看看。', talk: '輕點：說話   點兩下：關閉' },
 };
 
 export default {

@@ -10,17 +10,17 @@ const CHECK_MS = 30000;                    // how often the page asks whether th
 const WORDS = {
   en: {
     sending: 'Sending the picture...', got: 'Got it. Tap and ask.', reading: 'Or wait: reading it for you...', keys: 'Tap: ask   Double tap: forget it',
-    back: 'Tap: go back', inUse: 'A picture is in use. Double tap: forget it.', still: 'A picture you sent before is still in use. Your questions are about it.', gotPhone: 'The picture is ready. Ask about it as often as you like.', gone: 'The picture is forgotten.',
+    back: 'Tap: back', inUse: 'A picture is in use. Double tap: forget it.', still: 'A picture you sent before is still in use. Your questions are about it.', gotPhone: 'The picture is ready. Ask about it as often as you like.', gone: 'The picture is forgotten.',
     cannotOpen: 'This picture could not be opened. Take it again, or choose another one.',
   },
   zh: {
-    sending: '正在发送图片……', got: '收到了。点一下提问。', reading: '或者等一下：正在看图……', keys: '点一下：提问   点两下：忘掉它',
-    back: '点一下：返回', inUse: '正在使用一张图片。点两下：忘掉它。', still: '之前发送的图片还在使用，您的问题会针对它。', gotPhone: '图片准备好了。可以一直问关于它的问题。', gone: '图片已忘掉。',
+    sending: '正在发送图片……', got: '收到了。轻点提问。', reading: '或者等一下：正在看图……', keys: '轻点：提问   点两下：忘掉它',
+    back: '轻点：返回', inUse: '正在使用一张图片。点两下：忘掉它。', still: '之前发送的图片还在使用，你的问题会针对它。', gotPhone: '图片准备好了。可以一直问关于它的问题。', gone: '图片已忘掉。',
     cannotOpen: '打不开这张图片。请再拍一次，或选另一张。',
   },
   'zh-Hant': {
-    sending: '正在傳送圖片……', got: '收到了。點一下提問。', reading: '或者等一下：正在看圖……', keys: '點一下：提問   點兩下：忘掉它',
-    back: '點一下：返回', inUse: '正在使用一張圖片。點兩下：忘掉它。', still: '之前傳送的圖片還在使用，您的問題會針對它。', gotPhone: '圖片準備好了。可以一直問關於它的問題。', gone: '圖片已忘掉。',
+    sending: '正在傳送圖片……', got: '收到了。輕點提問。', reading: '或者等一下：正在看圖……', keys: '輕點：提問   點兩下：忘掉它',
+    back: '輕點：返回', inUse: '正在使用一張圖片。點兩下：忘掉它。', still: '之前傳送的圖片還在使用，你的問題會針對它。', gotPhone: '圖片準備好了。可以一直問關於它的問題。', gone: '圖片已忘掉。',
     cannotOpen: '打不開這張圖片。請再拍一次，或選另一張。',
   },
 };

@@ -2,5 +2,9 @@
   "kind": "glasses",
   "name": "Focus Tree",
   "about": "A focus timer that grows a new tree each time, and plants it in your forest of the week",
+  "zh": {
+    "name": "专注树",
+    "about": "专注计时：每次长出一棵新树，种进这一周的森林"
+  },
   "uses": []
 }

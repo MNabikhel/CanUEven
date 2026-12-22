@@ -2,5 +2,9 @@
   "kind": "glasses",
   "name": "Ready Together",
   "about": "Says when to start each dish so that all of dinner is done at the same moment",
+  "zh": {
+    "name": "一起上桌",
+    "about": "告诉你每道菜什么时候开始做，让整顿饭同时做好"
+  },
   "uses": []
 }

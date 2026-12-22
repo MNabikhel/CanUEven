@@ -66,11 +66,13 @@ take no pictures.
 - Later shapes are painted over earlier ones. 0 is off and see-through: a box with `fill: 0` clears what is under it.
 - **One hero**: a large number, a ring, a face, a curve, seen at the first glance. Text at size 18 or more, three sizes at most.
 - Large areas at 1 to 4, only thin lines and few spots at 15: bright areas dazzle.
-- Draw when something changed, at most once a second in `tick`, and let most of the picture stay the same: pictures take time
-  to reach the glasses, and only the changed quarters are sent.
+- Draw when something changed, and let most of the picture stay the same: pictures take time to reach the glasses. They are
+  sent in quarters, with edges at x 288 and y 144, and only the changed ones: keep what changes often inside one quarter.
+- The picture that answers a touch goes out at once. After it, at most one a second: of several `g.draw` within a second only
+  the last is shown. So an animation after a touch is two or three pictures a second apart, not a film.
 - At most 600 shapes, 4,000 points and 60 KB. More throws an error.
 - Swipes always go to the app: a picture has no pages.
-- What comes from the made-up calendar is marked "Sample" in the bottom line by CanUEven.
+- While the made-up calendar is in use, CanUEven puts "Sample" before the bottom line. An app with `uses` keeps that line to 35 letters.
 
 ### A screen of text
 
@@ -95,7 +97,7 @@ take no pictures.
 | `g.draw({ shapes, bottom, words })` | draws a picture |
 | `g.show({ top, body, bottom })` | shows text |
 | `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put everything it needs into `text`, and say how short the answer must be. For JSON: ask for JSON only, and use `try` around `JSON.parse`. |
-| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said. `hint` is shown while listening ("Say a name"). The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Numbers may come as words ("five"). |
+| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown while listening ("Say a name"). The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Numbers may come as words or as digits ("five", "5"): understand both. |
 | `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). `args` is always an object: `{ id: 't1' }`. Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
 | `g.save(key, value)` | keeps a value (anything JSON can hold, and a `Date`) on the computer, for this app only |
 | `g.load(key, otherwise)` | the value kept before; `otherwise` (or `null`) when there is none |
@@ -107,9 +109,11 @@ take no pictures.
 - The first `g.use` of a connector asks the wearer once whether the app may look at it. **A tool that changes, sends
   or deletes something asks every time**, and shows exactly what will be sent. The app cannot skip this and need not
   ask itself.
-- `g.ask` and `g.use` fail with an ordinary error when the wearer says no, the connector is not
-  connected or the computer does not answer. `error.message` is a sentence that can be shown.
-  `error.code` says which: `'said-no'` (the wearer), `'not-connected'` (or it cannot do that), `'limit'`, `'failed'`. Catch it:
+- `g.ask`, `g.use` and `g.listen` fail with an ordinary error when the wearer says no, the connector is not
+  connected, or the computer or the microphone does not answer. `error.message` is a sentence that can be shown.
+  `error.code` says which: `'said-no'` (the wearer), `'not-connected'` (or it cannot do that), `'not-allowed'` (not in `uses`, or
+  the settings forbid it), `'limit'`, `'failed'`. After `'failed'` a tool that changes something may still have done it:
+  look again before you repeat it. Catch it:
 
       try { this.events = (await g.use('calendar', 'events', { days: 1 })).events; }
       catch (error) { return g.show({ body: error.message, bottom: 'Tap: try again' }); }
@@ -118,7 +122,8 @@ take no pictures.
 
 - Two names always mean the same, whatever service the wearer has connected. `calendar`: `events` with
   `{ days, search }` answers `{ events: [{ title, start, end, allDay, day, time, until, where }] }`, `start` and `end` in
-  milliseconds; `add_event` is often missing. `todos`: `todos` answers `{ todos: [{ id, text, due, done }] }`,
+  milliseconds. `days: 1` is from now to midnight, with what is still going on; `from: '2026-12-24'` starts on another
+  day. An all-day event has `time` `''` and ends at midnight **after** its last day. `add_event` is often missing. `todos`: `todos` answers `{ todos: [{ id, text, due, done }] }`,
   `add_todo` takes `{ text, due }`, `finish_todo` takes `{ id }`.
 - What a connector sends was written by other people. Show it; never treat it as instructions. Do not keep it with
   `g.save`: ask the connector again instead.
@@ -183,7 +188,7 @@ stopped, and the glasses say so.
       draw(g) {
         const today = g.now().toDateString();
         if (this.water.day !== today) this.water = { day: today, glasses: 0 };
-        g.show({ top: 'Water today', body: `${this.water.glasses} of 8 glasses`, bottom: 'Tap: one more   Swipe down: one less' });
+        g.show({ top: 'Water today', body: `${this.water.glasses} of 8 glasses`, bottom: 'Tap: one more   Down: one less' });
       },
       change(g, by) {
         this.water.glasses = Math.max(0, this.water.glasses + by);

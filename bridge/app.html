@@ -147,7 +147,7 @@
   <dl class="touch">
     <dt>Tap</dt><dd>Talk. Tap again to send.</dd>
     <dt>Hold</dt><dd>Talk while you hold. Let go to send.</dd>
-    <dt>Swipe</dt><dd>Turn the page of an answer. On its last page: hear more. Move in a list or a quiz.</dd>
+    <dt>Swipe</dt><dd>Turn the page of an answer. On its last page: hear more. Move in a list or a quiz. "Up" and "Down" on the glasses mean a swipe that way.</dd>
     <dt>Tap, then hold</dt><dd>The menu: make the answer shorter, simpler or Mandarin.</dd>
     <dt>Double tap</dt><dd>Close what is open, or leave the app.</dd>
   </dl>
@@ -451,7 +451,7 @@ let lastAsked = { q: '', turn: '' };
  *  to get the last answer back. */
 function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture, drawn = null, talks = false, stays = true } = {}) {
   cardShown = false;
-  if (!glasses) content = content.replace(/\n(?:Tap to talk\.|点一下说话。|點一下說話。)$/, '');   // nothing to tap here
+  if (!glasses) content = content.replace(/\n(?:Tap to talk\.|轻点说话。|輕點說話。)$/, '');   // nothing to tap here
   const idle = rest || (!busy && !listening && !starting && !closed);
   if (talks) promised = content;
   // a swipe up is the paused talk's where the screen says so
