@@ -655,7 +655,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   }
 
   /** A message a person can act on, from the SDK's error classes. */
-  function explain(e, cancel, deadline) {
+  function explain(e, cancel, deadline, began = false) {
     // Before the cancel line: when our own deadline aborts the request, the SDK reports it as
     // a user abort. A time-out is a connection error to the SDK, but nothing is wrong with
     // the internet connection, so it is not called one.
@@ -678,7 +678,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
-    return new Error(notAnAnswer(name));                                  // what is left comes from reading what arrived
+    return new Error(began ? `${name} stopped in the middle of its reply.` : notAnAnswer(name));   // what is left comes from reading what arrived
   }
   const reasonOf = (e) => String(e?.error?.error?.message ?? '');
   /** Anthropic says no credit with a 402, or with a 400 that names the credit balance. */
@@ -738,6 +738,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       ...(onProgress ? { thinking: { type: 'adaptive', display: 'summarized' } } : {}),
     };
+    let began = false;                                                   // some of the answer arrived
     const run = async (params) => {
       if (!onProgress) return client.beta.messages.create(params, how);
       const stream = client.beta.messages.stream(params, how);
@@ -748,6 +749,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
         else if (event.delta.type === 'text_delta') answer += event.delta.text;
         else continue;
         time.piece();
+        began = true;
         onProgress(splitReply(answer, thinking, { partial: true }));      // without the marks, like the finished answer
       }
       return stream.finalMessage();
@@ -760,7 +762,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
         reply = await run(base);
       }
       if (!Array.isArray(reply?.content)) throw new Error('not a reply');
-    } catch (e) { throw explain(e, cancel, deadline); }
+    } catch (e) { throw explain(e, cancel, deadline, began); }
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
     const u = reply.usage ?? {}, usage = count ? { usage: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 } } : {};
     if (reply.stop_reason === 'refusal') return { refused: true, ...usage, message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };

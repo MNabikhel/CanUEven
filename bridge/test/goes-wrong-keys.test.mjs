@@ -216,3 +216,10 @@ test('a reply with no answer in it is said as that; a model server on this compu
     }
   }
 });
+
+test("Claude's answer that only stops is said to have stopped, not blamed on the Wi-Fi", async (t) => {
+  const events = [{ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', content: [], stop_reason: null, usage: {} } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'The capital is' } }];
+  const url = await standIn(t, () => [200, 'text/event-stream', events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('')]);
+  assert.equal(await said(makeProvider(both(url)[1]).ask({ ...question, onProgress: () => {} })), 'Anthropic stopped in the middle of its reply.');
+});
