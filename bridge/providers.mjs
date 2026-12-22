@@ -209,7 +209,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       // OpenAI's own address never sends a request on: that is the network. Another address may be set wrongly.
       throw new Error(cloud && url === 'https://api.openai.com/v1' ? NETWORK_PAGE(name) : says.passedOn);
     }
-    if (cloud && (r.ok || r.status === 511) && /^text\/html/i.test(r.headers.get('content-type') ?? '')) {
+    // an address of your own may be set wrongly, or label its answers oddly: it is read as it is
+    if (cloud && url === 'https://api.openai.com/v1' && (r.ok || r.status === 511) && /^text\/html/i.test(r.headers.get('content-type') ?? '')) {
       await r.body?.cancel().catch(() => {});
       throw Object.assign(new Error(NETWORK_PAGE(name)), { code: 'unreachable' });
     }
@@ -623,7 +624,8 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   /** fetch, with a network's page turned into an answer the library passes on: it would otherwise try to read it. */
   const seen = async (input, init) => {
     const r = await fetch(input, init);
-    const redirected = !baseURL && r.status >= 300 && r.status < 400;
+    if (baseURL) return r;                                                // an address of your own is read as it is
+    const redirected = r.status >= 300 && r.status < 400;
     if (!redirected && !(r.status === 511 || (r.ok && /^text\/html/i.test(r.headers.get('content-type') ?? '')))) return r;
     await r.body?.cancel().catch(() => {});
     return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: A_PAGE } }), { status: 400, headers: { 'content-type': 'application/json' } });
