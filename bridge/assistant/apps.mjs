@@ -10,13 +10,15 @@ import { HAN, plain } from './phrases.mjs';
 import { near, mayTellApps } from './allowed.mjs';
 
 const ofApp = (a) => ({ id: `app:${a.id}`, kind: 'app', name: a.name, zh: a.zh?.name ?? '' });
+const read = new WeakMap();                // may -> the apps, read once for a question: it is asked for them several times
 /** May the assistant use this app now: switched on, and not one that works with something that is switched off. */
 export function usable(ctx, may) {
-  const { store } = glassApps(ctx);
-  return store.list().filter((a) => {
-    if (a.broken || !may(`app:${a.id}`)) return false;
-    return !store.allowed(a.id).yes.some((y) => !may(`service:${y.connector}`));
-  });
+  let apps = read.get(may);
+  if (!apps) {
+    const { store } = glassApps(ctx);
+    read.set(may, apps = store.list().filter((a) => !a.broken && may(`app:${a.id}`) && !store.allowed(a.id).yes.some((y) => !may(`service:${y.connector}`))));
+  }
+  return apps;
 }
 /** The app that a part of a sentence names, and the rest: "add ten to Push-ups", "in Water, one more glass". */
 export function namedIn(part, apps) {
