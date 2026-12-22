@@ -113,6 +113,8 @@ export default {
     /** Ends it. The phone's sheet goes only if it was this tool's: every tool hears of away(). */
     const forget = () => { const had = talk || choice; clear(); if (had) sheet(null); };
     const halt = () => { round++; asking?.abort(); quiet(); drop(); back = null; says = ''; };
+    /** Takes the last tap back. Also called here, when the hold of Even's menu did not come straight after the tap. */
+    const untap = () => { const b = back; back = null; b?.(); };
     const clear = () => { halt(); talk = turn = choice = waiting = null; phase = 'ready'; page = 0; next = 'them'; hidden = false; };
     /** The microphone goes off in the middle of a turn, and what it heard is thrown away. */
     const stop = (why) => { round++; quiet(); drop(); says = why; show(); };
@@ -147,8 +149,8 @@ export default {
       const askFirst = (name, who) => { talk.online = name; talk.yes = ''; waiting = () => take({ sound: pcm, role, typed, side: who }); turn = null; phase = 'consent'; show(); };
       turn = { sound: pcm, typed, role, side, heard: typed, text: '' }; page = 0; says = '';
       phase = pcm ? 'hearing' : 'translating'; show();
-      const wait = sure();
-      if (wait !== true && (!(await wait) || off())) return;             // the tap opened Even's menu: untap() has taken it back
+      const wait = !back || sure();                                      // typed or swiped: no tap to wait for
+      if (wait !== true) { const ok = await wait; if (off()) return; if (!ok) return untap(); }   // the tap opened Even's menu
       back = null;
       try {
         if (pcm) {
@@ -250,7 +252,7 @@ export default {
         else if (phase === 'listening') { back = () => { halt(); turn = was; phase = 'ready'; says = w().stopped; show(); }; send(); }
         // while it is at work a tap does nothing: the screen says what it is doing
       },
-      untap() { const b = back; back = null; b?.(); },
+      untap,
       listens: () => Boolean(talk) && (phase === 'ready' || phase === 'consent' && waiting === listen),
       /** Holding is a turn too. It is never a yes, and it chooses no language. */
       hold() { if (talk && phase === 'ready') { go(listen); if (mic()) held = round; } },

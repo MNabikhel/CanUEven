@@ -46,7 +46,7 @@
 //                     'other', 'unknown'); hear answers whether it is on. Closing the
 //                     tool or away() switches it off.
 //   sure()            true when a tap was surely not the first half of Even's menu; otherwise a promise of
-//                     true or, when it was, false. What cannot be taken back (words sent, a note deleted) waits for it.
+//                     true or, when it was, false: the tool then takes the tap back itself if untap() was not called. What cannot be taken back (words sent, a note deleted) waits for it.
 //   keeps() forget()                     what all the tools hold; have all of them forget it
 import timer from './timer.js';
 import list from './list.js';
@@ -72,7 +72,7 @@ export const STAY = 'stay';
 export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, now = Date.now, kinds = TOOLS, ...more }) {
   let open = '';                           // the kind of the tool on the display, or ''
   let last = '';                           // what was drawn last, so that nothing is drawn twice
-  let covered = null;                      // what a tool that took over has covered: { which } or { text }
+  let covered = null;                      // what a tool that took over has covered: { which, under: what that one had covered } or { text }
   const deaf = () => more.deaf?.();
   const show = () => {
     if (!open) return;
@@ -87,7 +87,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */
   const leave = () => {
     const back = covered;
-    deaf(); open = ''; last = ''; covered = null;
+    deaf(); open = ''; last = ''; covered = back?.under ?? null;
     if (back?.which) openUp(back.which); else home(back?.text ?? '');
     return true;
   };
@@ -100,7 +100,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && !free()) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
-      if (open !== kind) covered = open ? { which: open } : bringBack ? { text: current() } : null;
+      if (open !== kind) covered = open ? { which: open, under: covered } : bringBack ? { text: current() } : null;
       before();
       return openUp(kind);
     },
@@ -133,6 +133,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     untap() { const t = tools[tapped]; tapped = ''; t?.untap?.(); show(); },
     /** A double tap: back to the page's own screen. */
     close() {
+      tapped = '';
       if (!open) return free() && Object.values(tools).some((t) => t.dismiss?.());
       if (tools[open].close?.() !== STAY) return leave();
       show(); say(last); return true;

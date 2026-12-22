@@ -94,6 +94,7 @@ export function makeLook({ $, draw, say, busy, call, post, tryIt, build }) {
       if (tool?.kind === 'interpreter') {
         if (tool.do === 'phrase') return false;                 // the answer in words says all of it
         const text = ELSEWHERE[tool.lang] ?? ELSEWHERE.en;
+        $('lens').setAttribute('aria-live', 'off');              // as for the tools: say() reads it out, once
         draw(text); say(text); return true;
       }
       $('lens').setAttribute('aria-live', 'off'); const done = tools.take(tool); buttons(); return done;

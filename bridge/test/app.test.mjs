@@ -53,7 +53,7 @@ const opts = JSON.parse(process.argv[2]);
 const nativeSetTimeout = setTimeout;                       // before the SDK replaces it
 const STARTING_LM = ${JSON.stringify(STARTING_LM)};
 const wait = (ms) => new Promise((r) => nativeSetTimeout(r, ms));
-const record = { calls: [], fetches: [], elements: {}, errors: [], logs: [] };
+const record = { calls: [], fetches: [], elements: {}, errors: [], logs: [], overtook: [] };
 process.on('unhandledRejection', (e) => record.errors.push(String(e?.stack || e)));
 // answers held back until a step lets them go, so a scenario does not depend on how fast this computer is
 const gate = () => { let open; const shut = new Promise((r) => { open = r; }); return { shut, open: () => open() }; };
@@ -85,6 +85,7 @@ window.addEventListener = (name, f) => { (handlers[name] ??= []).push(f); };
 window.removeEventListener = (name, f) => { handlers[name] = (handlers[name] || []).filter((g) => g !== f); };
 window.dispatchEvent = (e) => { for (const f of handlers[e.type] || []) f(e); return true; };
 window.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
+let drawing = 0;
 const evenAppSide = {
   callHandler: async (name, raw) => {
     const msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -108,7 +109,10 @@ const evenAppSide = {
     }
     // (holdMic 'first': only the first start waits, a later one answers at once)
     if (msg.method === 'audioControl' && !msg.data?.isOpen && opts.offDelayMs) await wait(opts.offDelayMs);   // so does stopping it
-    if (msg.method === 'textContainerUpgrade' && opts.drawDelayMs) await wait(opts.drawDelayMs);   // a slow connection to the glasses
+    if (msg.method === 'textContainerUpgrade' && opts.drawDelayMs) {   // a slow connection to the glasses
+      if (drawing++) record.overtook.push(msg.data.content);           // sent while an older screen was still on its way
+      await wait(opts.drawDelayMs); drawing--;
+    }
     const firstStart = starts === 1;
     if (msg.method === 'audioControl' && msg.data?.isOpen && opts.holdMic && (opts.holdMic !== 'first' || firstStart)) await micGate.shut;
     else if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micDelayMs) await wait(opts.micDelayMs);
@@ -1735,11 +1739,12 @@ test('glasses: a screen of a tool that is still on its way does not cover "Liste
     await page.until('the pages', () => last().includes('1/')); page.swipeDown(); page.swipeDown(); page.swipeDown(); ${then}
   }`);
   const r = await runPage({ tool: HELP, drawDelayMs: 150, steps: swiped("page.tap(); await page.wait(700);") });
-  assert.equal(drawn(r).at(-1), 'Listening...\nTap to send.');
+  assert.equal(drawn(r).at(-1), 'Listening...\nTap to send.'); assert.deepEqual(r.overtook, [], 'it waits for the older screen');
   const off = await runPage({ tool: HELP, drawDelayMs: 150, steps: swiped("page.tap(); await page.wait(60); page.doubleTap(); await page.wait(700);") });
   assert.equal(drawn(off).at(-1), 'Recording stopped.\nTap to talk.');
   const typedOne = await runPage({ tool: HELP, drawDelayMs: 150, steps: swiped("page.opts.tool = null; askText('why'); await page.wait(900);") });
   assert.match(drawn(typedOne).at(-1), /Four\./); assert.ok(!drawn(typedOne).slice(drawn(typedOne).lastIndexOf('Thinking...')).some((s) => /Line number/.test(s)));
+  assert.deepEqual(typedOne.overtook, []); assert.ok(!drawn(typedOne).some((s) => /4\/\d/.test(s)), 'a page nobody waits for any more is not drawn');
 });
 
 test('phone: an example ends the interpreter and is asked; the box says that typing translates, and only while it does', async () => {
@@ -1755,8 +1760,8 @@ test('phone: an example ends the interpreter and is asked; the box says that typ
 });
 
 test('a picture chosen while the interpreter is open takes its large letters away; forgetting the picture brings both back', async () => {
-  const drawn = []; let sheet, mic = false;
-  const tools = makeTools({ draw: (s) => drawn.push(s), sheet: (what) => { sheet = what; }, shrink: async () => 'data:,', hear: async () => { mic = true; return true; }, deaf: () => { mic = false; },
+  const drawn = []; let sheet, mic = false, t = 1e6;
+  const tools = makeTools({ now: () => t, draw: (s) => drawn.push(s), sheet: (what) => { sheet = what; }, shrink: async () => 'data:,', hear: async () => { mic = true; return true; }, deaf: () => { mic = false; },
     get: async (name) => (name.startsWith('photo-read') ? { lines: ['A menu'] } : {}), post: async () => ({ id: 7 }) });
   const settle = () => new Promise((r) => { setTimeout(r, 5); });
   tools.take(TALK); assert.equal(sheet.text, 'Hola'); tools.tap(); await settle(); assert.ok(mic);
@@ -1764,7 +1769,11 @@ test('a picture chosen while the interpreter is open takes its large letters awa
   assert.match(drawn.at(-1), /A menu/); assert.equal(sheet, null, 'no buttons that do nothing'); assert.equal(mic, false);
   tools.tick(); assert.equal(sheet, null); tools.close();
   assert.equal(tools.open, 'interpreter'); assert.match(drawn.at(-1), /Spanish > English/); assert.equal(sheet.text, 'Hola'); assert.equal(sheet.on, undefined);
-  tools.take({ kind: 'photo', do: 'send', file: {} }); await settle(); tools.away(); assert.equal(sheet, null); assert.equal(tools.open, '');
+  // also when a timer rang over the picture meanwhile
+  tools.take(TIMER(5)); tools.take(TALK); tools.take({ kind: 'photo', do: 'send', file: {} }); await settle(); t += 6000; tools.tick(); assert.equal(tools.open, 'timer');
+  tools.tap(); assert.equal(tools.open, 'photo'); tools.close(); assert.equal(tools.open, 'interpreter'); assert.equal(sheet.text, 'Hola');
+  tools.close(); assert.equal(tools.open, '', 'and nothing is left under it');
+  tools.take(TALK); tools.take({ kind: 'photo', do: 'send', file: {} }); await settle(); tools.away(); assert.equal(sheet, null); assert.equal(tools.open, '');
 });
 
 test('a timer that rings only covers the interpreter for a moment: typing still goes there, and a hold does not end it', async () => {
@@ -1789,4 +1798,96 @@ test('the interpreter says "Listening..." in Chinese too: that is the word the a
     tools.take({ ...TALK, lang }); tools.tap(); await new Promise((r) => { setTimeout(r, 0); });
     assert.match(drawn.at(-1), /\nListening\.\.\.\n/, lang);
   }
+});
+
+/** Tools with a wait that the check ends itself: answer(false) is a hold of Even's menu. */
+function waiting(more = {}) {
+  const drawn = [], posts = [], seen = {}; let answer;
+  const tools = makeTools({ draw: (s) => drawn.push(s), sheet: (what) => { seen.sheet = what; }, hear: async () => true, deaf() {}, now: () => seen.t, sure: () => new Promise((r) => { answer = r; }),
+    post: async (name) => { posts.push(name); return { ok: true }; }, ...more });
+  seen.t = 1e6;
+  return { tools, posts, seen, last: () => drawn.at(-1), answer: async (ok) => { answer(ok); await new Promise((r) => { setTimeout(r, 5); }); }, settle: () => new Promise((r) => { setTimeout(r, 5); }) };
+}
+const NOTE = (what, more = {}) => ({ kind: 'kept', do: what, id: 'n1', text: 'the car is on level 3', items: [{ id: 'n1', text: 'the car is on level 3', at: 1e6 }], lang: 'en', ...more });
+
+test("glasses: a swipe between the tap and the hold of Even's menu leaves nothing waiting: the next tap works", async () => {
+  await runPage({ tool: TALK, steps: opened(async (page, { last, sent, listens }) => {
+    page.tap(); await page.until('listening', () => /Listening/.test(last())); page.audio([1, 2, 3]); page.tap(); await page.wait(200); page.swipeDown(); await page.wait(200); page.hold(); page.letGo();
+    await page.until('taken back', () => /microphone went off/.test(last())); if (sent('interpret-hear')) throw new Error('it was sent');
+    await page.wait(500); page.tap(); await page.until('listening again', () => listens() && /Listening/.test(last()));
+  }) });
+  await runPage({ tool: NOTE('forget'), steps: opened(async (page, { last, sent }) => {
+    await page.wait(650); page.tap(); await page.until('busy', () => /One moment/.test(last())); page.swipeDown(); await page.wait(200); page.hold(); page.letGo();
+    await page.until('asked again', () => /Tap: forget/.test(last())); if (sent('kept-forget')) throw new Error('it was sent');
+  }) });
+  // the same after a tap that stopped a timer ringing over the interpreter
+  const { tools, posts, seen, last, answer, settle } = waiting();
+  tools.take(TIMER(5)); tools.take(TALK); tools.tap(); await settle(); tools.tap(); assert.match(last(), /Reading the words/);
+  seen.t += 6000; tools.tick(); tools.tap(); assert.equal(tools.open, 'interpreter'); tools.untap(); await answer(false); tools.tick(); assert.match(last(), /Time's up/);
+  tools.tap(); assert.match(last(), /microphone went off/); assert.deepEqual(posts, []);
+});
+
+test("glasses: a timer that rings while the microphone is going off is not covered by 'Recording stopped'", async () => {
+  const pages = [];
+  for (const [away, says] of [['page.hold()', 'Recording stopped'], ['page.foregroundExit(); page.foregroundEnter()', 'Recording stopped'], ['page.glassesAre({ isWearing: true }); page.glassesAre({ isWearing: false })', 'taken off'],
+    ['page.doubleTap()', '']]) {
+    const steps = opened(`async (page, { last }) => {
+      page.doubleTap(); await page.until('the first screen', () => last().endsWith('Tap to talk.')); await page.wait(1000); page.tap(); await page.until('listening', () => last().startsWith('Listening'));
+      ${away}; await page.until('the alarm', () => last().includes("Time's up!")); await page.wait(1800);
+      if (!last().includes("Time's up!")) throw new Error('covered by: ' + last());
+      if (!document.getElementById('st').textContent.includes(${JSON.stringify(says)})) throw new Error('the phone says: ' + document.getElementById('st').textContent);
+      page.tap(); await page.until('what was there before', () => last() === 'Recording stopped.\\nTap to talk.');
+    }`);
+    pages.push(runPage({ tool: TIMER(2), offDelayMs: 2500, steps }));
+  }
+  // the hold itself begins the recording, and the menu or a short hold ends it
+  for (const [ends, says] of [['page.foregroundEnter()', 'Recording stopped'], ['page.letGo()', 'too short']]) {
+    pages.push(runPage({ tool: TIMER(2), offDelayMs: 2500, steps: opened(`async (page, { last }) => {
+      page.doubleTap(); await page.until('the first screen', () => last().endsWith('Tap to talk.')); await page.wait(1000); page.hold(); await page.until('listening', () => last().startsWith('Listening'));
+      ${ends}; await page.until('the alarm', () => last().includes("Time's up!")); await page.wait(1800);
+      if (!last().includes("Time's up!")) throw new Error('covered by: ' + last());
+      if (!document.getElementById('st').textContent.includes('${says}')) throw new Error('the phone says: ' + document.getElementById('st').textContent);
+    }`) }));
+  }
+  await Promise.all(pages);
+});
+
+test("phone: the status line says that the interpreter listens, and no longer what stopped it before", async () => {
+  await runPage({ tool: TALK, steps: opened(async (page, { last, listens }) => {
+    const st = () => document.getElementById('st').textContent, on = () => page.until('listening', () => listens() && /Listening/.test(last()) && st() === 'Listening.');
+    page.glassesAre({ isWearing: true }); page.tap(); await on();
+    page.glassesAre({ isWearing: false }); await page.until('why it stopped', () => !listens() && /taken off/.test(st()));
+    page.tap(); await page.until('not worn', () => /not being worn/.test(st())); page.tap(); await on();
+    page.foregroundExit(); await page.until('nothing old', () => st() === 'Ready.');
+  }) });
+});
+
+test("tools: a double tap while 'forget' or 'ask the AI' still waits calls it off", async () => {
+  const { tools, posts, seen, last, answer } = waiting();
+  tools.take(NOTE('forget')); seen.t += 1000; tools.tap(); assert.match(last(), /One moment/); tools.close(); assert.match(last(), /It stays kept/);
+  await answer(true); assert.deepEqual(posts, []); assert.match(last(), /It stays kept/); assert.equal(tools.open, 'kept'); tools.close(); assert.equal(tools.open, '');
+  tools.take(NOTE('show', { ask: 'where is the car' })); seen.t += 1000; tools.tap(); tools.close(); await answer(true); assert.deepEqual(posts, []);
+  // once it has been sent, a double tap only closes
+  tools.take(NOTE('forget')); seen.t += 1000; tools.tap(); await answer(true); assert.deepEqual(posts, ['kept-forget']); assert.match(last(), /Forgotten/);
+  // and a timer that a tap paused and a double tap closed does not come back with a hold
+  tools.take(TIMER(300)); tools.tap(); tools.close(); tools.untap(); assert.equal(tools.note, '');
+});
+
+test("tools: Even's menu after 'ask the AI', a page of help or a language takes that tap back too", async () => {
+  const asked = [], { tools, posts, seen, last, answer, settle } = waiting({ ask: (text) => asked.push(text) });
+  tools.take(NOTE('show', { ask: 'where is the car' })); const before = last(); seen.t += 1000; tools.tap(); await settle(); assert.match(last(), /One moment/); assert.deepEqual(posts, []);
+  tools.untap(); await answer(false); assert.equal(last(), before); assert.deepEqual([...posts, ...asked], []);
+  tools.tap(); await answer(true); assert.deepEqual([...posts, ...asked], ['kept-ask', 'where is the car']);
+  tools.take({ kind: 'touch', do: 'help', lang: 'en', items: [{ say: 'Quiz me', about: 'a quiz', lines: ['Say quiz me about rivers.'] }] }); const list = last();
+  tools.tap(); assert.match(last(), /about rivers/); tools.untap(); assert.equal(last(), list);
+  tools.take({ ...TALK, do: 'choose', languages: [TALK.them, { ...TALK.them, code: 'fr', name: 'French' }] }); tools.down(); const choice = last(); assert.match(choice, /> French/);
+  tools.tap(); assert.match(last(), /French > English/); tools.untap(); assert.equal(last(), choice); tools.tap(); assert.match(last(), /French > English/);
+});
+
+test('glasses: a hold in the middle of a turn that a tap began does not end it', async () => {
+  const r = await runPage({ tool: TALK, steps: opened(async (page, { last, sent, listens }) => {
+    page.tap(); await page.until('listening', () => /Tap: translate/.test(last())); page.audio([1]); await page.wait(1600); page.hold(); await page.wait(450); page.letGo(); await page.wait(50);
+    if (!listens() || sent('interpret-hear') || !/Tap: translate/.test(last())) throw new Error('it says: ' + last());
+  }) });
+  assert.deepEqual(mic(r), [true]);
 });

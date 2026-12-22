@@ -159,6 +159,7 @@ test('Try it on the computer: a closed timer shows the time it really has left, 
   assert.equal($('tool-row').hidden, true, 'no buttons that lead nowhere');
   assert.ok(look.open({ ...talk, do: 'choose', languages: [], lang: 'zh' })); assert.match($('lens').textContent, /翻译在眼镜上/);
   assert.equal(look.open({ ...talk, do: 'phrase', asked: 'Hello', text: 'Hola', parts: [] }), false, 'one sentence: the answer in words is shown');
+  look.away(); look.open(talk); assert.equal($('lens').attrs['aria-live'], 'off', 'read out once, not twice');
   look.away();
   assert.equal($('lens').attrs['aria-live'], 'polite');
 });
