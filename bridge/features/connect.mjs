@@ -263,7 +263,7 @@ const SAY = {
     slowly: (c) => `${c} is slow. Still waiting...`,
     none: "I can't see your calendar. Add it on the computer, under Connectors.", link: 'That is done on the computer: open CanUEven, then Connectors.',
     isFree: (t, e) => `Yes. Free until ${t}, then ${e}.`, restFree: 'Yes. Nothing after that on this day.', isBusy: (all) => `No. ${all.map(([e, t]) => `${e} until ${t}`).join(', then ')}.`, wholeDay: (e) => `All day: ${e}`,
-    free: (d) => `Nothing in your calendar ${d}.`, onlyLook: 'CanUEven can only look at your calendar, not change it. Nothing was done.', which: 'Which day? Say it like "on my calendar on Friday" or "on my calendar on December 24th".', elsewhen: 'The rest of that day:', online: 'Online', broken: (m) => `Your calendar could not be read. ${m}`, slow: 'It is slow to answer. Ask again in a moment.', then: 'After that:', more: (n) => `and ${n} more`, allDay: 'All day', now: 'now', until: (t) => `until ${t}`, inMin: (n) => `in ${n} min`, old: (n) => `(as of ${n} min ago)`,
+    free: (d) => `Nothing in your calendar ${d}.`, onlyLook: 'CanUEven can only look at your calendar, not change it. Nothing was done.', which: 'Which day? Say it like "on my calendar on Friday" or "on my calendar on December 24th".', elsewhen: 'The rest of that day:', online: 'Online', broken: (m) => `Your calendar could not be read. ${m}`, brokenList: (m) => `Your to-do list could not be read, so nothing was changed. ${m}`, slow: 'It is slow to answer. Ask again in a moment.', then: 'After that:', more: (n) => `and ${n} more`, allDay: 'All day', now: 'now', until: (t) => `until ${t}`, inMin: (n) => `in ${n} min`, old: (n) => `(as of ${n} min ago)`,
     noNext: 'Nothing in your calendar in the next two months.',
     cloud: (c, p) => `To answer from ${c}, what it finds would be sent to ${p}. If you want that, tick it under Connectors in CanUEven on the computer.`,
     unsure: (c) => `I could not work out what to ask ${c}. Say it another way, for example "in ${c}, find ...".`, noReads: (c) => `Everything that could answer that is switched off for ${c}.`,
@@ -275,7 +275,7 @@ const SAY = {
     slowly: (c) => `${c} 回应较慢，还在等……`,
     none: '看不到你的日历。请在电脑上的“连接”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
     isFree: (t, e) => `有空。到${t}，然后是${e}。`, restFree: '有空。这天之后没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}到${t}`).join('，然后')}。`, wholeDay: (e) => `全天：${e}`,
-    free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', which: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
+    free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', which: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
     noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开“连接”勾选。`,
     unsure: (c) => `我不确定要向 ${c} 查什么。请换个说法，例如“在 ${c} 里找……”。`, noReads: (c) => `${c} 里能回答这个问题的功能都已关闭。`,
@@ -456,7 +456,7 @@ async function wanted(text, ctx) {
   let c, all;
   if (calendarRequest(text)?.do === 'link') return { do: 'link' };
   // a file that cannot be read must not stand in the way of ordinary questions
-  try { c = connectorsFor(ctx.folder); all = c.list(); } catch { const cal = ctx.cfg?.workIq ? null : calendarRequest(text); return cal?.sure ? cal : null; }
+  try { c = connectorsFor(ctx.folder); all = c.list(); } catch (e) { const cal = ctx.cfg?.workIq ? null : calendarRequest(text); return cal?.sure ? cal : unreadList(text, ctx, e); }
   const next = Date.now() - followable < FOLLOW_MS ? followUp(text) : '';
   if (next && daysOf(next)) return { do: 'day', when: next };
   const shown = ctx.cfg?.workIq ? null : aboutShown(text, ctx);
@@ -480,12 +480,17 @@ async function wanted(text, ctx) {
   return todo && !lists(c).length && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'no-todos' } : null;
 }
 
+/** The file with what is connected cannot be read: "add eggs to my to-do list" must not go to a model, which may say it was added. */
+function unreadList(text, ctx, e) {
+  return !ctx.cfg?.workIq && todoRequest(text) && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'broken', list: true, code: e.code, why: e.status ? e.message : '' } : null;
+}
+
 /** Asked before the timers and checklists: with a to-do list connected, "add milk to my to-do list" means that one. */
 export const connectedTodos = {
   name: 'connect', quiet: true,
   match(text, ctx) {
     if (ctx.cfg?.workIq) return null;
-    try { const one = theList(connectorsFor(ctx.folder)), todo = one && todoRequest(text); return todo ? { do: 'service', id: one.id, ...todo } : null; } catch { return null; }
+    try { const one = theList(connectorsFor(ctx.folder)), todo = one && todoRequest(text); return todo ? { do: 'service', id: one.id, ...todo } : null; } catch (e) { return unreadList(text, ctx, e); }
   },
   run: (asked, ctx) => connect.run(asked, ctx),
 };
@@ -532,7 +537,7 @@ const connect = {
     if (asked.do === 'no-todos') return { reply: say.noTodos };
     if (asked.do === 'alter') return { reply: say.onlyLook };
     if (asked.do === 'which') return { reply: say.which };
-    if (asked.do === 'broken') return { reply: say.broken(asked.code === 'stopped' ? say.slow : problem(ctx, asked.why)) };
+    if (asked.do === 'broken') return { reply: (asked.list ? say.brokenList : say.broken)(asked.code === 'stopped' ? say.slow : problem(ctx, asked.why)) };
     try {
       c.mayShow({ encrypted: ctx.encrypted });
       if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx); followable = Date.now(); return { reply }; }
