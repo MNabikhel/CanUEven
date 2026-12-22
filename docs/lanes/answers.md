@@ -88,10 +88,10 @@ answer one that "Shorter" works on, and an answer with `forget: true` makes the 
   thinking and while writing, more, every item of the menu, "No, I meant Australia", "tell me more" and others
   said aloud, silence, a timer and then a question. With a stand-in model that writes a lot: an answer of five
   pages, turning pages while it is still being written, and the thinking shown.
-- **After merging the development branch** (at 01b4a32: look, touch, photo, kept, sure, interpreter, stage, practice):
-  all checks (759); in the simulator, with the same real model: the first steps, an answer with a tip, more, the menu,
+- **After merging the development branch** (at 53868f1: look, touch, photo, kept, sure, interpreter, stage, practice, papers):
+  all checks (806); in the simulator, with the same real model: the first steps, an answer with a tip, more, the menu,
   Shorter, holding to talk, help, back to the answer, a new conversation. The interpreter, pictures, what is
-  kept, talks and practice were only run by the checks after the merge, not in the simulator.
+  kept, talks, practice and papers were only run by the checks after the merge, not in the simulator.
 - **Chromium:** the page on the phone and "Try it".
 - **Two reviewers who did not write it** (one hunting faults, one wearing the simulator) found about 25 things.
   Fixed, most with a check that failed before the fix, except those below.
@@ -103,6 +103,8 @@ Known, and left as it is:
 - The computer voice is often misheard. "No, I said Australia" became "No, I'm not really a..." in all five
   tries in the simulator; "No, I meant Australia" worked in one try and was misheard in another. What is misheard that badly is
   answered as a question. The menu's "That's not what I said" always works. Nobody has tried it with a real voice.
+- "Shorter" after something that is not in the conversation (a passage from a paper, a timer) goes to the model as an
+  ordinary question, and it may shorten the answer before that.
 - A running timer is not shown while an answer is on the display. Its alarm still comes.
 - A last page can hold only a few words.
 - Small models repeat themselves, get facts wrong, and write "238, 000".

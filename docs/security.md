@@ -79,6 +79,11 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
   user account), and you can see and delete them on My things. Kept things and talks are
   never sent to a model, and none of it is in the log. While Work IQ is on, neither an answer
   nor cards made on the glasses can be kept.
+- **Papers you add are read on your computer only.** Under My things you can add your own files
+  for "Ask my papers". Their text is kept, not the file, until you delete it there; only the
+  computer itself can add, list or delete papers. The glasses get the sentences that answer a
+  question. A passage is given to a model only when that model runs on this same computer,
+  never to a cloud service or a model on another computer.
 - **API keys stay put.** A cloud API key is saved only in `bridge/.env` on the computer
   (on a Mac or Linux, readable only by your user account). The app never shows it
   again, only its last four characters. It is never sent to the phone and never written
@@ -165,7 +170,7 @@ stand-ins for LM Studio and speech.
   downloaded parts, and the replaced files are put back if anything fails. Only the
   app's own screen on the computer itself can start a check or a download.
 - **What you kept, if someone has the bridge key.** Whoever holds the key can ask for what you
-  kept and open your talks, as they can ask any question. On plain Wi-Fi these travel
+  kept, open your talks and ask about your papers, as they can ask any question. On plain Wi-Fi these travel
   unencrypted, like every answer. The files are not encrypted on the disk: that is the job of
   the computer's own disk encryption, and a backup can still hold what you deleted.
 - **What a built app does inside its box.** The box stops an app from reaching anything
