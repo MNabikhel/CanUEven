@@ -17,6 +17,7 @@ const BREATH = 200;                        // ms of quiet at which what was said
 const LONG = 6000, SHORT_PAUSE = 240;      // after this long, a shorter pause will do
 const LONGEST = 10000, LOOK_BACK = 3000;   // and at this length it is cut at the quietest moment of the last part
 const LEAST_VOICE = 160;                   // ms: a cough or a click is no phrase
+const APART_MOST = 20000;                  // ms waiting: up to here phrases stay apart. Beyond it, catching up matters more
 export const MOST_AT_ONCE = 24000;         // ms of phrases sent together when the computer is behind (it takes 30 s at most)
 export const MOST_WAITING = 60000;         // ms of phrases kept waiting; older ones are given up
 
@@ -27,7 +28,8 @@ const join = (frames) => {
 };
 
 /** apart: phrases with a pause between them are never handed out as one. They can be two people in two languages, and
- *  the speech model takes a whole piece for one language: the words of the other are lost. */
+ *  the speech model takes a whole piece for one language: the words of the other are lost. Not when more than
+ *  APART_MOST is waiting: a computer that is that far behind gets them together. */
 export function makePhrases({ pause = PAUSE, apart = false } = {}) {
   let rest = new Uint8Array(0);            // bytes that do not fill a frame yet
   let levels = [], floor = 0, sinceFloor = 0;
@@ -107,10 +109,12 @@ export function makePhrases({ pause = PAUSE, apart = false } = {}) {
      *  sooner when the person takes a breath: done is false then, and it comes again under the same id. */
     next(fresh = Infinity) {
       if (waiting.length) {
+        // one piece at a time cannot catch a slow computer up, and the oldest words would be given up
+        const keep = apart && waiting.reduce((n, p) => n + p.frames.length, 0) * MS <= APART_MOST;
         const take = [waiting.shift()];
         let length = take[0].frames.length;
         while (waiting.length && (length + waiting[0].frames.length) * MS <= MOST_AT_ONCE
-          && !(apart && from(waiting[0].frames) - to(take.at(-1).frames) >= PAUSE)) { length += waiting[0].frames.length; take.push(waiting.shift()); }
+          && !(keep && from(waiting[0].frames) - to(take.at(-1).frames) >= PAUSE)) { length += waiting[0].frames.length; take.push(waiting.shift()); }
         return piece(take.flatMap((p) => p.frames), take.at(-1).id, true);
       }
       if (!open || (open.voiced - open.heard) * MS < LEAST_VOICE) return null;       // nothing new was said
