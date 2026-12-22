@@ -676,7 +676,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const there = all.list();
       sourceGone((y) => !there.some((c) => c.id === y.connector && c.made === y.made));
     },
-    reminders: () => reminders.filter((r) => !r.given).map(when),
+    reminders: () => reminders.filter((r) => !r.given).map(({ id, at }) => ({ id, at })),
     /** The reminder that is due, once: { name, text }, or {} when it was called off. */
     async due(id, ctx) {
       const r = reminders.find((x) => x.id === id);

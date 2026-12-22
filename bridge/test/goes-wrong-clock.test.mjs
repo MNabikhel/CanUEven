@@ -109,7 +109,8 @@ test("an app's reminder comes after the right time although the computer's date 
   await runner.open(id, { lang: 'en', ctx });
   for (let i = 0; i < 100 && !runner.reminders().length; i++) await sleep(50);
   // as the phone gets it from a computer that thinks it is 2035, or 2019: the moment is years away, how long from now is right
-  const waiting = runner.reminders(), text = await runner.due(waiting[0].id, ctx);
+  const { view } = await runner.open(id, { lang: 'en', ctx });
+  const waiting = view.reminders, text = await runner.due(waiting[0].id, ctx);
   assert.ok(Math.abs(waiting[0].in - 10 * 60000) < 10000, `how long from now is sent along: ${waiting[0].in}`);
   for (const year of [2019, 2035]) {
     const sent = waiting.map((r) => ({ ...r, at: new Date(year, 0, 1).getTime() }));
