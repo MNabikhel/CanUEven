@@ -61,8 +61,9 @@ const SYSTEM = 'You answer for a small app on smart glasses. Reply with the answ
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); });
 const newId = () => crypto.randomBytes(12).toString('base64url');
 
-/** connectors(): the object of connectors/index.mjs, or null while there is none; may be async. log(line): never with an app's texts. */
-export function makeRunner({ store, connectors = () => null, now = Date.now, log = () => {}, limits = {} }) {
+/** connectors(): the object of connectors/index.mjs, or null while there is none; may be async. log(line): never with an app's texts.
+ *  soon: how long (ms) an app that is being opened may take for what it asks for at once, before its waiting screen is shown. */
+export function makeRunner({ store, connectors = () => null, now = Date.now, log = () => {}, limits = {}, soon = 150 }) {
   const sessions = new Map(), faults = new Map(), datas = new Map();
   let reminders = [];
   const homes = new Map();                   // the line an app left for the first screen: app -> { app, name, text, lang, until, then }; then: the lines after it
@@ -569,6 +570,10 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       };
       sessions.set(s.id, s);
       if (!await seal(s)) await Promise.race([begin(s), sleep(2500)]);
+      // What start(g) asked for is often there at once: nothing is connected, or the list is short. A waiting screen
+      // that is replaced right away is not shown: its pictures would be sent to the glasses for nothing.
+      for (const until = performance.now() + soon; s.box && !s.problem && !s.dialogs.length && (s.waits.size || s.box.waiting) && performance.now() < until;) await sleep(10);
+      await s.turning;
       draw(s);
       return { app: { id: app, name: about.name }, view: await answer(s) };
     },

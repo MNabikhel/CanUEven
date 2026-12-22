@@ -9,6 +9,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
+import { makeGlassStore } from '../glassapps/store.mjs';
+import { makeRunner } from '../glassapps/runner.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const KEY = 'speed-key-0123456789abcdefghijkl';
@@ -35,4 +37,18 @@ test('the first question after a start does not wait for the converter and the r
   assert.ok(done(), `nobody has asked, so this was not made ready: ${fs.readFileSync(log, 'utf8')}\n${out}`);
   assert.deepEqual(asked.filter((url) => url.includes('chat')), [], 'the model is not asked anything');
   assert.equal(fs.existsSync(path.join(dir, 'kept')), false, 'nothing is written');
+});
+
+test('an app that has what it asks for at once opens on that screen, not on a waiting screen that is replaced', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-speed-apps-'));
+  const runner = makeRunner({ store: makeGlassStore(dir), connectors: () => null, soon: 30000 });   // as long as it takes on a slow computer
+  t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
+  for (const [app, waiting] of [['next-meeting', /Looking at your calendar/], ['my-week', /Looking in your calendar/], ['day-board', /Getting your cards/]]) {
+    const { view } = await runner.open(app, { lang: 'en', ctx });
+    const words = `${view.picture?.words ?? ''} ${(view.lines ?? []).join(' ')}`;
+    assert.doesNotMatch(words, waiting, app);
+    assert.ok(words.trim(), app);
+    runner.touch(view.id, { what: 'no', n: -1 }, ctx).catch(() => {});
+  }
 });
