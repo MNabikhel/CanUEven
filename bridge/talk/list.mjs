@@ -96,7 +96,7 @@ function wish(raw, zh, back) {
 
 export function means(said, now) {
   const whole = String(said.raw).normalize('NFC').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(), zh = ZH.test(whole);
-  const spoken = whole.replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
+  const spoken = whole.replace(/^(?:naw|nah|nope)\b[,.]?\s*/i, '').replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
   const s = plain(spoken), loose = plain(said.s), about = now.about?.kind === 'list' ? now.about : null, lines = (Array.isArray(about?.items) ? about.items : []).filter((i) => typeof i?.text === 'string').slice(0, 60);
   const last = now.about?.last?.kind === 'list' ? now.about.last : null, has = Boolean(about) || now.has.includes('list');
   /** As it was said: with its capitals and in its own characters. */
