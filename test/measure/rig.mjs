@@ -35,7 +35,7 @@ export async function alone() {
   process.on('exit', () => { try { if (Number(fs.readFileSync(LOCK, 'utf8')) === process.pid) fs.rmSync(LOCK); } catch { /* gone */ } });
 }
 
-/** A stand-in for LM Studio. firstMs: until the first word; then one word each wordMs. */
+/** A stand-in for LM Studio. firstMs: until the first word (or a function that answers it); then one word each wordMs. */
 export async function standInModel({ firstMs = 350, wordMs = 33, reply = 'Paris is the capital of France. It lies on the river Seine and has about two million people.' } = {}) {
   const seen = [];
   const server = http.createServer(async (req, res) => {
@@ -46,7 +46,7 @@ export async function standInModel({ firstMs = 350, wordMs = 33, reply = 'Paris 
     if (req.url === '/v1/models') return json({ data: [{ id: 'stand-in' }] });
     if (req.url !== '/v1/chat/completions') { res.statusCode = 404; return json({ error: 'not here' }); }
     const ask = JSON.parse(Buffer.concat(parts).toString());
-    await sleep(firstMs);
+    await sleep(typeof firstMs === 'function' ? firstMs(ask) : firstMs);
     if (!ask.stream) return json({ choices: [{ message: { role: 'assistant', content: reply }, finish_reason: 'stop' }] });
     res.setHeader('Content-Type', 'text/event-stream');
     const say = (delta, finish_reason = null) => res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
