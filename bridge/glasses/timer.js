@@ -75,6 +75,14 @@ export default {
 
     /** The computer's idea of summer time can be older than the phone's: the hour on the phone's own clock is the one that was meant. */
     const onThisClock = (at, clock) => { const d = new Date(at), off = d.getHours() * 60 + d.getMinutes() - clock; return Math.abs(off) === 60 ? at - off * 60000 : at; };
+    /** The computer's date can be wrong by days or years: then "at" is nowhere near what it counted from there, and the
+     *  time of day on this phone's clock is what was meant. */
+    function meantAt(at, seconds, clock) {
+      if (!at || Math.abs(at - (now() + seconds * 1000)) < 12 * 3600000) return at && onThisClock(at, clock);
+      const d = new Date(now()); d.setHours(Math.floor(clock / 60), clock % 60, 0, 0);
+      if (d.getTime() <= now()) d.setDate(d.getDate() + 1);
+      return d.getTime();
+    }
     /** at: "remind me at three", the time of day in milliseconds: shown as that, and up when this phone's clock says so. */
     function start(seconds, label = '', detail = '', at = 0) {
       const t = { id: nextId++, label, detail, seconds, at: at > now(), end: at > now() ? at : now() + seconds * 1000, pausedAt: 0, rang: 0 };
@@ -125,7 +133,7 @@ export default {
           const wanted = tool.timers ?? [tool];
           asked = [];
           if (timers.length + wanted.length > MOST) return tell(fill(t.tooMany, { n: MOST }));
-          const made = asked = wanted.map(({ seconds, label, at, clock }) => start(seconds, label, '', at && onThisClock(at, clock)));
+          const made = asked = wanted.map(({ seconds, label, at, clock }) => start(seconds, label, '', meantAt(at, seconds, clock)));
           view = { at: made[0].id, one: timers.length === 1 || Boolean(made[0].at), first: Boolean(made[0].at) && !once.said };
           if (made[0].at) once.now();
           return open();

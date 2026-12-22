@@ -129,7 +129,9 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   }
   // what an app left for the first screen can come from what it looked at: over a plain connection it stays away
   const homeFor = (s) => (s.sealed ? null : homeOf(s.app));
-  const toCome = (s) => reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at }));
+  // "in" as well as "at": the computer's clock can be wrong, and the phone counts from its own
+  const when = ({ id, at }) => ({ id, at, in: at - now() });
+  const toCome = (s) => reminders.filter((r) => r.app === s.app && !r.given).map(when);
   const view = (s) => (s.closed ? { id: s.id, closed: true, home: homeFor(s), reminders: toCome(s) } : {
     id: s.id, n: s.n, lines: s.lines, ...(s.picture ? { picture: s.picture } : {}), ...(s.voice ? { voice: s.voice } : {}), home: homeFor(s), asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
     reminders: toCome(s),
@@ -512,7 +514,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   const keptNow = (app) => JSON.stringify([...dataOf(app).map].sort(([a], [b]) => (a < b ? -1 : 1)));
   /** Not held in memory for longer than it is used. */
   function letGo(app) { if (!datas.get(app)?.fresh && ![...sessions.values()].some((x) => x.app === app)) datas.delete(app); }
-  const news = (s) => ({ home: homeOf(s.app), reminders: reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at })) });
+  const news = (s) => ({ home: homeOf(s.app), reminders: reminders.filter((r) => r.app === s.app && !r.given).map(when) });
   const endOpen = (app) => { for (const x of [...sessions.values()]) if (x.app === app) close(x.id); };
 
   function dropApp(app, { keep = false } = {}) {                             // keep: a new version takes its place, and what it kept and will remind of stays
@@ -674,7 +676,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const there = all.list();
       sourceGone((y) => !there.some((c) => c.id === y.connector && c.made === y.made));
     },
-    reminders: () => reminders.filter((r) => !r.given).map(({ id, at }) => ({ id, at })),
+    reminders: () => reminders.filter((r) => !r.given).map(when),
     /** The reminder that is due, once: { name, text }, or {} when it was called off. */
     async due(id, ctx) {
       const r = reminders.find((x) => x.id === id);

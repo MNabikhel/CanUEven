@@ -10,6 +10,7 @@ import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
 import { checkForUpdate } from '../update.mjs';
+import { makeTools } from '../glasses/index.js';
 
 const folders = [], runners = [], servers = [];
 const folder = () => { const f = fs.mkdtempSync(path.join(os.tmpdir(), 'clock-')); folders.push(f); return f; };
@@ -68,4 +69,47 @@ test('a clock so wrong that certificates fail: the date and time are named, not 
   // what a company network does to the traffic is something else
   t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed', { cause: { code: 'SELF_SIGNED_CERT_IN_CHAIN' } }); });
   await assert.rejects(checkForUpdate({ current: '0.1.0' }), /company network/);
+});
+
+/** The tools of the phone page with a clock of their own. */
+function phone(more = {}) {
+  const got = { drawn: [], t: new Date(2026, 11, 22, 12, 0, 0).getTime() };
+  got.tools = makeTools({ draw: (s) => got.drawn.push(typeof s === 'string' ? s : (s.words ?? s).toString()), home: () => {}, now: () => got.t, ...more });
+  got.pass = (s) => { for (let i = 0; i < s; i++) { got.t += 1000; got.tools.tick(); } };
+  got.screen = () => got.drawn.at(-1) ?? '';
+  return got;
+}
+const HOUR = 3600e3;
+
+test('a computer that thinks it is another year: "remind me at three" is still up at three on the phone', () => {
+  for (const year of [2019, 2035]) {
+    const p = phone(), computer = new Date(year, 2, 5, 12, 0, 0).getTime(), at = new Date(year, 2, 5, 15, 0, 0).getTime();
+    p.tools.take({ kind: 'timer', do: 'start', seconds: (at - computer) / 1000, at, clock: 15 * 60, label: 'call home' });
+    assert.match(p.screen(), /15:00|3:00 PM/, `${year}: shown as the time of day`);
+    p.t += 3 * HOUR - 2000; p.tools.tick();
+    assert.doesNotMatch(p.screen(), /Time's up/);
+    p.pass(4);
+    assert.match(p.screen(), /Time's up/, `${year}: up at three`);
+  }
+});
+
+test("an app's reminder comes after the right time although the computer's date is years off", async () => {
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null });
+  runners.push(runner);
+  const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
+  const id = store.save('', { name: 'Remind' }, `app({ start(g) { g.remind(g.now() + 10 * 60000, 'tea is ready'); g.show('ok'); } });`);
+  await runner.open(id, { lang: 'en', ctx });
+  for (let i = 0; i < 100 && !runner.reminders().length; i++) await sleep(50);
+  // as the phone gets it from a computer that thinks it is 2035, or 2019: the moment is years away, how long from now is right
+  const waiting = runner.reminders(), text = await runner.due(waiting[0].id, ctx);
+  assert.ok(Math.abs(waiting[0].in - 10 * 60000) < 10000, `how long from now is sent along: ${waiting[0].in}`);
+  for (const year of [2019, 2035]) {
+    const sent = waiting.map((r) => ({ ...r, at: new Date(year, 0, 1).getTime() }));
+    const p = phone({ get: async () => ({ reminders: sent }), post: async () => text });
+    p.tools.tick(); await sleep(50);
+    p.pass(9 * 60); await sleep(50); p.pass(2);
+    assert.doesNotMatch(p.screen(), /tea is ready/, `${year}: not before its time`);
+    p.pass(2 * 60); await sleep(50); p.pass(2);
+    assert.match(p.screen(), /tea is ready/, `${year}`);
+  }
 });

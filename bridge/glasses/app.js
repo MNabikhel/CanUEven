@@ -108,7 +108,8 @@ export default {
     }
     /** What an answer about an app says of its line on the first screen, and of its reminders. */
     function homeOf(app, view) { if (view.home !== undefined) { if (view.home) line = view.home; else if (line?.app === app) line = null; } }
-    function remindersOf(view) { for (const r of view.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r }); }
+    // "in": how long from now, so that a computer with a wrong date does not move a reminder by years
+    function remindersOf(view) { for (const r of view.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r, at: Number.isFinite(r.in) ? now() + r.in : r.at }); }
     function arrived(run, view) {
       remindersOf(view ?? {});                                                       // also of one that is closed by now
       if (run.over) { if (run.over !== 'there' && view?.id && !view.closed && !view.gone) quietly('app-close', { s: view.id }); return; }
@@ -400,7 +401,7 @@ export default {
       swipes: () => Boolean(lineNow()),
       tick() {
         // the page was opened (again): what is still to come is asked for once
-        if (!asked || now() >= asked) { asked = true; Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (r.home && !line) line = r.home; }).catch(() => { asked = now() + 30000; }); }    // the computer can be asleep just now: asked again
+        if (!asked || now() >= asked) { asked = true; Promise.resolve().then(() => get('app-reminders')).then((r) => { remindersOf(r); if (r.home && !line) line = r.home; }).catch(() => { asked = now() + 30000; }); }    // the computer can be asleep just now: asked again
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }
         else if (it?.mode === 'visit' && isOpen() && !it.busy && it.seenAt && now() - it.seenAt >= it.stays) { endVisit(); leave(); }
