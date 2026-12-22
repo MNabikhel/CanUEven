@@ -79,7 +79,8 @@ function person(said, how = {}) {
   if (low.length === 2 && /'s$/.test(low[0]) && CAPITAL.test(list[0]) && PEOPLE.has(last)) return name;             // "Sam's mother"
   if (CAPITAL.test(list[0]) || TITLES.test(list[0])) {
     if (list.every((w) => CAPITAL.test(w) || TITLES.test(w) || /^(?:de|da|di|van|von|der|den|la|le|bin|al|el|\d+)$/.test(w))) return name;
-    return how.colon && /^(?:from|at|in|of|next)$/.test(low[1] ?? '') && !new RegExp(`\\b(?:${LANGUAGE})$`, 'i').test(name) ? name : '';      // "Tom from work: ..."
+    const at = low.findIndex((w) => /^(?:from|at|in|of|next)$/.test(w));                  // "Tom from work: ...", "Mrs Chen from accounting: ..."
+    return how.colon && at > 0 && list.slice(0, at).every((w) => CAPITAL.test(w)) && !new RegExp(`\\b(?:${LANGUAGE})$`, 'i').test(name) ? name : '';
   }
   if (how.strict || !/^[\p{L}'.-]+$/u.test(list[0]) || DOING.has(first) || NOUNISH.test(first)) return '';
   if (low.length === 1) return how.sure || !PEOPLE.has(first) ? name : '';                 // "priya", as it is typed
@@ -205,14 +206,18 @@ function enWrite(s) {
 
 // ---- "Put that on my computer" ----------------------------------------------------------------
 const COMPUTER = "(?:on|onto|on to|to|over to|in) (?:(?:my|the|this|our) )?(?:(?:home|work|own|other) )?(?:computer|pc|laptop|desktop|macbook|mac)(?: screen)?(?![\\w'])";
-const MOVE = 'put|send|copy|move|place|save|leave|transfer|get|bring', LAST = '(?:last|previous|latest) ';
+const MOVE = 'put|send|copy|move|place|save|leave|transfer|get|bring|stick|pop', LAST = '(?:last|previous|latest) ';
 const THAT = `(?:it|this|that|these|those|(?:the|your|that|this) (?:${LAST})?(?:answer|reply|response|draft|one)|(?:this|that) (?:message|text|email|note|list)|what you (?:just )?(?:said|wrote|told me))`;
 const PUT_THAT = new RegExp(`^(?:(?:${MOVE}) ${THAT}|i(?: want|'d like| would like) ${THAT})(?: over| down| back)? ${COMPUTER}`, 'i');
 const PUT_WHAT = new RegExp(`^(?:${MOVE}) ${COMPUTER} ${THAT}${TAIL}$`, 'i');
-const PUT_OWN = new RegExp(`^(put|write|leave|save|place|send|copy|note|type)( (?:this|that|the following|these words|(?:a|this) (?:note|message|text|line|reminder)))? ${COMPUTER}`, 'i');
+const PUT_OWN = new RegExp(`^(put|write|leave|save|place|send|copy|note|type|stick|pop)( (?:this|that|the following|these words|(?:a|this) (?:note|message|text|line|reminder)))? ${COMPUTER}`, 'i');
 // "put on my computer glasses", "put on my laptop some music": not words for the computer
 const NOT_WORDS = /^(?:glasses|screen|case|bag|backpack|sleeve|speakers?|monitor|wallpaper|background|desk|keyboard|headset|headphones|charger|gloves|hat|games?|science|chair|some|music|songs?|a (?:song|movie|film|video|game|playlist|podcast)|the (?:music|news|radio|tv|movie|film|song|video)|how|what|which|where|who|is|are|does|do|can|could|will|would|should|and|or|if|when|while|using|with|without|for|from|in|so|because|instead|via|by|to)\b/i;
 const PLAYS = /\b(?:music|songs?|playlist|movie|film|podcast|radio|wallpaper|software|apps?|programs?|drivers?|protector|stickers?|linux|windows)\b/i;
+// With no mark after "my computer", only what begins like something to note down is taken:
+// "write on my computer keeps freezing", "put on my laptop jazz" are about the computer
+const NOTED = /^(?:(?:call|phone|ring|buy|get|pick up|email|e-mail|text|message|send|remember|remind|book|pay|order|check|finish|fix|clean|cancel|ask|tell|meet|bring|take|return|renew|water|feed|collect|reply)(?!\s+(?:of|on|off)\b)|i|i'm|i'll|i've|we|we're|we'll)(?![\w'-])/i;
+const THAT_SAYS = /^that\s+(?:the|my|our|his|her|i|i'm|i'll|we|he|she|they|there)(?![\w-])/i;
 function enPut(s) {
   const head = straight(s.slice(0, HEAD)), whole = s.length <= HEAD;
   let m = head.match(PUT_THAT);
@@ -229,6 +234,7 @@ function enPut(s) {
   if (mark) return /[?？]\s*$/u.test(text.slice(-5)) || /^(?:and|then|so|because|but|or|if|when|it|it's|will|would|does|is|can)\b/i.test(text) ? null : { do: 'own', text };
   const said = text.replace(/^that\s+(?=\S)/i, '');
   if (object || !/^(?:put|write)$/.test(verb) || !/^\s/.test(after) || NOT_WORDS.test(text) || PLAYS.test(text.slice(0, 60)) || /[?？]\s*$/u.test(text.slice(-5))) return null;
+  if (!NOTED.test(said) && !THAT_SAYS.test(text)) return null;
   return said.slice(0, HEAD).split(/\s+/).length >= 3 ? { do: 'own', text: said } : null;
 }
 
@@ -300,6 +306,10 @@ const ZH_WRITE = [
   new RegExp(`^(?:用${ZH_LANGUAGE})?(?:写|草拟|起草|拟)(?:一?[个封条])${ZH_LIKE}${ZH_LANGUAGE}?的?${ZH_FORM}(?=[：:]|[，, ]*说(?!明|法))`, 'iu'),
 ];
 function zhWrite(s, said) {
+  const to = s.slice(0, HEAD).match(/^写给([^：:，,。]{1,10})([：:，,])[，, ]*(?=\S)/u);      // "写给小李：可以", only to somebody surely a person
+  if (to && zhPerson(to[1], false) && (/[：:]/u.test(to[2]) || !ZH_ASKS.test(s.slice(to[0].length, HEAD)) && !/^(?:要|应该|该|用)/u.test(s.slice(to[0].length)))) {
+    return { do: 'write', form: 'message', to: said.slice(2, 2 + to[1].length), say: words(said.slice(to[0].length)), tone: '', in: '' };
+  }
   const head = s.slice(0, HEAD), tone = (like) => Object.keys(ZH_TONES).find((t) => new RegExp(ZH_TONES[t], 'u').test(like)) ?? '';
   let m = head.match(ZH_WRITE[0]);
   if (m) {
@@ -323,8 +333,8 @@ function zhWrite(s, said) {
 const ZH_LAST = '(?:回答|答案|回复|内容|话|草稿|文字|结果)';
 const ZH_THAT = `(?:这个|这些|这段|这条|这|它|那个|那段|那|(?:你)?(?:刚才|刚刚|上一个|上个|上一条|最后一个|最后|你|这个|这段|这条|那个|那段)(?:的|那个|说的|写的)?${ZH_LAST}|(?:你)?(?:刚才|刚刚)(?:说的|写的|的|那个)|${ZH_LAST})`;
 const ZH_MOVE = '(?:放|发送|传送|发|传|复制|拷贝|拷|保存|存|移|挪|送|弄|写)';
-const ZH_COMPUTER = '(?:我的|我|这台)?(?:笔记本)?(?:电脑|笔记本|台式机|桌面|计算机)(?:上面|里面|上|里|中)?(?:去)?';
-const ZH_PUT = new RegExp(`^(?:把|将)?(${ZH_THAT})?(?:都)?(${ZH_MOVE})(?:到|在|去|进|至|回)${ZH_COMPUTER}`, 'u');
+const ZH_COMPUTER = '(?:我的|我|这台)?(?:(?:笔记本)?电脑(?:的?桌面)?|台式机|计算机)(?:上面|里面|上|里|中)?(?:去)?';                 // alone, 笔记本 is a notebook and 桌面 a table top
+const ZH_PUT = new RegExp(`^(?:把|将)?(${ZH_THAT})?(?:都)?(${ZH_MOVE})(?:(?:到|在|去|进|至|回)|(?<=放|发|传|存|拷|发送)(?=我的?(?:笔记本)?电脑[上里]))${ZH_COMPUTER}`, 'u');
 const ZH_ON = new RegExp(`^在${ZH_COMPUTER}(?:放|写|记|留)(?:上|下)?(?:一?[段句条])?(?:话|字)?(?=[：:])`, 'u');
 function zhPut(s, said) {
   const head = s.slice(0, HEAD), on = head.match(ZH_ON), m = on ?? head.match(ZH_PUT);
@@ -348,7 +358,16 @@ const ASKS_THEM = /(?:^|[.,:;!?]\s+|\b(?:and|but|or|so) )(?:who|what|where|when|
  *    { do: 'own', text }                  the person's own words, as they were said, or '' */
 export function deskRequest(text) {
   const asked = requestIn(text);
+  if (asked?.do === 'write' && elsewhere(String(text))) return null;
   return asked?.do === 'write' && asked.form === 'note' && !asked.say ? null : asked;              // "write a note to my boss" and no more: a note can be anything, the AI asks or writes one
+}
+// A letter for a service that is connected is not for Home, and two orders are another part's work.
+// Only what stands before a colon counts: after it every word is the person's own.
+const SERVICE = /\b(?:in|on|via|through|over|using) (?:(?:my|the|our) )?(?:(?:microsoft|google) )?(?:slack|teams|gmail|outlook|whatsapp|wechat|telegram|signal|discord|messenger|imessage|instagram|linkedin|facebook)(?=\s*(?:[,.]|$)|\s+(?:saying|that|about|to say|telling|asking|and)\b)/i;
+const TWO_ORDERS = /(?:\b(?:and|then|also)\b|[.;])[\s,]*(?:(?:then|also) )?(?:remind me|wake me|set (?:me )?(?:an?|the) (?:\S+[ -]){0,2}(?:timer|alarm|reminder))\b|(?:然后|然後|再|并|並|还|還|另外).{0,12}(?:提醒我|(?:闹钟|鬧鐘|计时|計時))/i;
+function elsewhere(text) {
+  const before = text.slice(0, HEAD).split(/[:：]|\bcolon\b|冒[号號]/i)[0];
+  return SERVICE.test(before) || TWO_ORDERS.test(before);
 }
 function requestIn(text) {
   const whole = String(text ?? '').trim().replace(SPOKEN, (m, before, mark, zhMark) => `${before}${/colon|冒/i.test(mark ?? zhMark) ? ':' : ','}`);
@@ -418,6 +437,13 @@ const ZH_CHANGE = [
   /^(?:重写|重新写|再写一[次遍]|换个说法|换一种说法|重写一[次遍])$/u,
 ];
 
+// "no, April", "not March, April", "I meant April": what it should have been. Only a name, a day or
+// a number, so that "no, thanks" and "I meant it" are not taken.
+const DAY = '(?:[Jj]anuary|[Ff]ebruary|[Mm]arch|[Aa]pril|May|[Jj]une|[Jj]uly|[Aa]ugust|[Ss]eptember|[Oo]ctober|[Nn]ovember|[Dd]ecember|(?:[Mm]on|[Tt]ues|[Ww]ednes|[Tt]hurs|[Ff]ri|[Ss]atur|[Ss]un)day|[Tt]omorrow|[Tt]onight|[Tt]oday)';
+const NOT_NAMES = "(?:I|I'm|I'll|No|Not|Yes|Thanks|Thank|Stop|Cancel|Sorry|Please|Never|Nothing|Wait|What|Why|Who|How|Where|When|OK|Okay|Shorter|Longer|Don't|Send|Delete|Forget|The|It|That|This)(?![\\w'])";
+const ONE = `(?:${DAY}|\\d[\\d:.]*(?: ?[ap]\\.?m\\.?)?|(?!${NOT_NAMES})\\p{Lu}[\\p{L}'-]*)`, VALUE = `${ONE}(?: ${ONE}){0,2}`;
+const MEANT = new RegExp(`^(?:[Nn]o,? (?:(?:I|i) (?:said|meant) )?${VALUE}(?:,? not ${VALUE})?|[Nn]ot ${VALUE}, ${VALUE}|(?:I|i) (?:said|meant) ${VALUE}(?:,? not ${VALUE})?)$`, 'u');
+
 /** Only asked while a draft is on the display: null, or
  *    { how: 'shorter' | 'friendlier' | 'formal' | 'english' | 'mandarin' }
  *    { how: 'words', words }              a change in the person's own words ("add that I am away on Monday") */
@@ -432,7 +458,9 @@ export function draftChange(text) {
     if (ZH_ELSEWHERE.test(s) || (ZH_ASKS.test(s) && !/^(?:再|也)?(?:加上|加一句|补充|告诉|问)(?:问|说|他|她|一句)?/u.test(s)) || /多少|吗$/u.test(s)) return null;
     return ZH_CHANGE.some((is) => is.test(s)) ? { how: 'words', words: said } : null;
   }
-  const flat = whole.replace(/\s+/g, ' '), lead = straight(flat).match(CORRECTS)[0];
+  const flat = whole.replace(/\s+/g, ' ');
+  if (!asks && MEANT.test(straight(endless(flat)))) return { how: 'words', words: endless(flat) };
+  const lead = straight(flat).match(CORRECTS)[0];
   const said = endless(endless(flat.slice(lead.length)).replace(/[ ,.!]+(?:please|now|for me|thanks|thank you)$/i, (m, at) => (/^(?:(?:also |just )?(?:say|add)|.*\b(?:the|a|any|no|my|her|his|say|and|with))$/i.test(flat.slice(lead.length).slice(0, at)) ? m : ''))), s = straight(said);
   const how = EN_HOW.find(([, is]) => is.test(s))?.[0];
   if (how) return { how };

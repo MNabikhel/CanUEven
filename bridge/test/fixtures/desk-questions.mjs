@@ -158,6 +158,35 @@ Write
 Write a note
 Put
 Right a wrong
+Write on my computer keeps freezing why
+Write on my laptop is really slow today
+Put on the computer the lights in the office
+Put on my laptop jazz from the sixties
+Put on my mac lipstick tonight or tomorrow
+Put on my computer call of duty
+Put on my computer that jazz from the sixties
+Put on my laptop the new update tonight
+Put on my pc a different language
+Write on my computer stopped working yesterday
+Put on my mac foundation before the party
+Write a reply to Priya and remind me at five
+Write a reply to Priya and then set a timer for ten minutes
+Write an email to Tom about the budget and remind me tomorrow
+Write a message to Priya saying yes and remind me at five
+Reply to Priya and wake me at seven
+Write a message to Tom in Slack: hi
+Write a message to Tom on Slack saying hi
+Write a reply to Priya in Teams: yes
+Write a reply to Priya in Microsoft Teams: yes
+Write an email to Tom in Outlook: yes
+Write a message to Mom on WhatsApp: hi
+Write to Tom via Gmail: hi
+Reply to Priya on Discord: yes
+Write a message to Tom Smith in Slack: hi
+Stick to the plan on my computer
+Stick that on the fridge
+Pop music on my computer
+Pop up ads on my computer are annoying
 `.trim().split('\n');
 
 export const ZH = `
@@ -227,4 +256,17 @@ export const ZH = `
 用英文
 写
 回复
+放到笔记本里
+把它放到桌面上
+放到我的笔记本里
+把它放到电脑桌上
+放我电脑上的音乐
+放我电脑上的电影吧
+发我电脑上的文件给他
+写给未来的自己
+写给小李的信怎么写
+写给老师，要注意什么
+写给爱丽丝，贝多芬的曲子
+给小李写个回复然后五点提醒我
+回复小李然后定个十分钟的闹钟
 `.trim().split('\n');

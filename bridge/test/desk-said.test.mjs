@@ -120,6 +120,20 @@ test('a question about something else is not a change to the draft', () => {
     assert.equal(draftChange(said), null, said);
 });
 
+test('near misses that were once taken or missed', () => {
+  takes([
+    ['Write a reply to Mrs Chen from accounting: approved', write('reply', 'Mrs Chen from accounting', 'approved')], ['Write a reply to Tom Smith at Acme: yes', write('reply', 'Tom Smith at Acme', 'yes')],
+    ['写给小李：可以', write('message', '小李', '可以')], ['寫給王老師：我明天請假', write('message', '王老師', '我明天請假')], ['写给妈妈，我晚点到', write('message', '妈妈', '我晚点到')],
+    ['Write a reply to Priya: yes and remind me at five', write('reply', 'Priya', 'yes and remind me at five')], ['Write a message to Tom: I am on Slack', write('message', 'Tom', 'I am on Slack')],
+    ['Put on my computer buy milk and eggs', { do: 'own', text: 'buy milk and eggs' }], ['Put on my computer I need new tyres', { do: 'own', text: 'I need new tyres' }],
+  ]);
+  for (const said of ['Stick that on my computer', 'Pop this on my laptop', '放我电脑上', '放我的电脑里', '发我电脑上', '放到笔记本电脑里', '放到电脑桌面上']) assert.deepEqual(deskRequest(said), { do: 'that' }, said);
+  for (const said of ['no, April', 'No, April.', 'no, April not March', 'not March, April', 'I said April', 'I meant April', 'no, I meant Tuesday', 'no, 5pm', 'no, april', 'I said Priya, not Tom'])
+    assert.equal(draftChange(said)?.how, 'words', said);
+  for (const said of ['no, thanks', 'no, stop', 'no, Thanks', 'no, never mind', 'not now, later', 'I said hello', 'I meant it', 'I said I would', 'I said April?', 'no, what is April', 'not really, no', 'no, Google it', 'did I say April', 'no way', 'not yet, sorry'])
+    assert.equal(draftChange(said), null, said);
+});
+
 test('a long text costs no time', () => {
   const pieces = [' ', 'a ', 'please ', 'can you ', 'write a reply to ', 'Priya ', 'Priya, ', 'short ', ', ', '.', '"', ':', '- ', 'add that ', 'to the ', 'Put on my computer ', '把', '放到电脑上', '给', '回复', '，', '的', '加上', '\n'];
   const starts = ['', 'Write a reply to Priya: ', 'Write a reply to Priya ', 'Write a ', 'Put on my computer ', 'Put this on my computer: ', 'make it ', '给小李写个回复：', '给小李写个回复', '回复', '放到我的电脑上', '把'];
