@@ -41,6 +41,10 @@
     white-space: pre-wrap; overflow-wrap: anywhere; }
   @supports (width: 1cqw) { #lens { min-height: 48cqw; font-size: clamp(16px, 5cqw, 22px); } }
 
+  /* a drawn screen, as it is on the glasses; its words stay in the box for a screen reader */
+  #lens-drawn { display: block; width: 100%; height: auto; margin: 18px 0 0; }
+  #lens.sr-only { min-height: 0; margin: 0; }
+
   /* ---- what to press ---- */
   .controls { padding: 0 20px; }
   #cloud { margin: 16px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--care); color: var(--on-care); font-size: 15px; }
@@ -116,6 +120,7 @@
 <div class="display">
   <h1 id="title">CanUEven</h1>
   <small id="hint">What the glasses show:</small>
+  <canvas id="lens-drawn" width="576" height="288" aria-hidden="true" hidden></canvas>
   <pre id="lens"></pre>
 </div>
 
@@ -162,6 +167,7 @@
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, ImageRawDataUpdateResult, DeviceConnectType, pickLoose } from './sdk.js';
 import { makeTools, makeFirst, makeSheet } from './glasses/index.js';
+import { makePictures, mirrorDrawn } from './glasses/display.js';
 import { makeLive } from './glasses/live.js';
 import { linesOf, ROOM_LINES, isChinese, wordsFor, menuFor, menuDoes, menuLabel, splitMark, newCard, cardPages, cardText, cardScreen, oneLine } from './glasses/card.js';
 import { makeTiles, imageObject, WIDTH, HEIGHT } from './glasses/tiles.js';
@@ -313,12 +319,15 @@ const tiles = makeTiles({
 const FIRST = { main: 'AI for G2\nStarting...' };
 // what the glasses hold now
 let onLens = null;
-const nowOnLens = ({ top = '', main = '', bottom = '' }, full = false) => { tiles.blank(); onLens = { full, menu: menuFor(menuLang, menuChinese).key, top, main, bottom }; };
-let drawing = Promise.resolve();           // one change to the display at a time, in order
+const nowOnLens = ({ top = '', main = '', bottom = '' }, full = false) => { tiles.blank(); pictures.gone(); onLens = { full, menu: menuFor(menuLang, menuChinese).key, top, main, bottom }; };
+const pictures = makePictures({ bridge: () => bridge, page: () => pageOf({}, true) });    // drawn screens
+let drawing = Promise.resolve(), newestDraw = 0;           // one change to the display at a time, in order
 /** Puts a screen on the glasses. same: draw the text again even if it is already there.
  *  limit: how many ms the glasses may take to say that they took it. One that never answers
- *  must not hold up what comes after it. */
-function draw(screen, { full = false, same = true, limit = 10000, picture = null } = {}) {
+ *  must not hold up what comes after it. drawn: the same screen with pictures (glasses/draw.js);
+ *  where the glasses do not take those, its words are shown instead. */
+function draw(screen, { full = false, same = true, limit = 10000, picture = null, drawn = null } = {}) {
+  const mine = ++newestDraw, stale = () => mine !== newestDraw;
   const taken = (p) => Promise.race([p.catch(() => false), sleep(limit).then(() => false)]);
   if (picture && Date.now() < noPicturesUntil) picture = null;
   if (!picture) waitsForText++;
@@ -334,8 +343,13 @@ function draw(screen, { full = false, same = true, limit = 10000, picture = null
       noPicturesUntil = Date.now() + NO_PICTURES_MS;                         // the same in words
     } else waitsForText--;
     const { top = '', main = '', bottom = '' } = screen;
+    if (drawn && pictures.wanted()) {
+      onLens = null;                       // ordinary text after this needs its own page again
+      if (await pictures.show(drawn, stale).catch(() => false)) return true;
+    }
     if (!full && linesOf(main).length > ROOM_LINES) full = true;
     if (!onLens || onLens.full !== full || onLens.menu !== menuFor(menuLang, menuChinese).key) {
+      pictures.gone();
       const ok = await taken(bridge.rebuildPageContainer(pageOf(screen, full)));
       if (ok) { nowOnLens(screen, full); return ok; }
       if (!onLens || onLens.full !== full) return false;                       // else the text can still be changed, with the old menu
@@ -395,7 +409,11 @@ let draws = 0;                             // counts what was put on the display
 /** Answers whether the glasses took it. */
 async function put(content, screen, options) {
   draws++;
+  const drawn = options?.drawn;
   mirror($('lens'), content);
+  $('lens-drawn').hidden = !drawn;
+  $('lens').className = drawn ? 'sr-only' : '';
+  if (drawn) mirrorDrawn($('lens-drawn'), drawn);
   markChinese($('lens'), content);
   answerButtons();
   if (!glasses) return true;
@@ -413,11 +431,11 @@ let card = null, cardShown = false;
 let lastAsked = { q: '', turn: '' };
 /** A message. While nothing is going on (or rest: this ends what was), the bottom line says how
  *  to get the last answer back. */
-function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture } = {}) {
+function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture, drawn = null } = {}) {
   cardShown = false;
   if (!glasses) content = content.replace(/\n(?:Tap to talk\.|点一下说话。|點一下說話。)$/, '');   // nothing to tap here
   const idle = rest || (!busy && !listening && !starting && !closed);
-  return put(content, { top, main: content, bottom: bottom || (card && idle ? wordsFor(card.lang).back : '') }, { full, limit, picture });
+  return put(content, { top, main: content, bottom: bottom || (card && idle ? wordsFor(card.lang).back : '') }, { full, limit, picture, drawn });
 }
 function showCard(options) {
   cardShown = true;
@@ -476,12 +494,12 @@ const report = (news) => {
 // glasses do not take the screen that says so, the microphone goes off.
 const DRAW_MS = 3000, DRAW_TRIES = 3, DRAW_AGAIN_MS = 300, DRAW_GIVE_UP = 40;
 let toolText = null, toolLoop = null;
-function drawTool(text, full = true, picture = null) {
-  toolText = { text, full, picture };
+function drawTool(text, full = true, picture = null, drawn = null) {
+  toolText = { text, full, picture, drawn };
   toolLoop ??= (async () => {
     for (let lost = 0; toolText !== null;) {
       const t = toolText; toolText = null;
-      if (await show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture })) { lost = 0; if (toolText === null) tools.shown(t.text, t.picture); continue; }
+      if (await show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn })) { lost = 0; if (toolText === null) tools.shown(t.text, t.picture); continue; }
       if (++lost >= DRAW_TRIES && onSound) { tools.rest('display'); toolButtons(); }
       if (lost >= DRAW_GIVE_UP) break;     // the display is away; the app coming back to the front draws again
       const drawn = draws;

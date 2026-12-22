@@ -60,6 +60,7 @@
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import drawn from './drawn.mjs';
 import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
 import stage from './stage.mjs';
@@ -79,6 +80,7 @@ export const FEATURES = [
   steps,
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
+  drawn,
   glassapps,
   captions,
   stage,
