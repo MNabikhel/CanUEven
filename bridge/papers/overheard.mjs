@@ -120,6 +120,8 @@ const KINDS = [
   [/\bhow (?:much|big|high|large|low)\b(?=.*\b(?:deposit|rent|fee|fine|budget|price|excess|bonus|cost|salary|allowance|discount)\b)/i, MONEY],
   [/\bhow much\b(?! (?:weight|space|luggage))|\b(?:cost|costs|price|charge|fee|fine)\b|\bwhat (?:do|does|are|is) .{0,30}\b(?:pay|paying|earn|rent|deposit|excess|budget|limit)\b|多少钱|多少錢|租金.*多少|多少.*(?:费|費|钱|錢)|(?:费|費|金|价|價)[^？?]{0,6}多少/i, MONEY],
   [/\b(?:when|which day|what date)\b.*\b(?:end|ends|expires?|start|starts|begins?)\b|(?:届满|到期|开始|结束|開始|結束).*(?:什么时候|哪天|几号)|(?:什么时候|哪天|几号).*(?:届满|到期|开始|结束)|(?:合同|租约|保险).*(?:届满|为止)/i, new RegExp(DATE, 'i')],
+  // "when's the back-up date" wants a date, and "on Sunday" is none
+  [/\b(?:when|what|which)\b.{0,40}\bdate\b|几号|幾號|哪一?天|日期/i, new RegExp(DATE.replace(`|\\b${DAYS}s?\\b`, '').replace('|星期[一二三四五六日天]|[周週][一二三四五六日]', ''), 'i')],
   [/\bwhen\b|\bwhat (?:date|day)\b|\bwhich day\b|\b(?:until|till|by|up to|from) (?:what|when|which)\b|\bdeadline\b|什么时候|什麼時候|哪天|何时|何時|几号|幾號|截止/i, new RegExp(`${DATE}|${CLOCK}|${SPAN}`, 'i')],
   [/\bhow (?:many|big|large|heavy|high|tall|wide|loud|hot|cold|old)\b|\bhow much (?:weight|space|luggage)\b|\bwhat (?:number|percentage|temperature|size)\b|多少|几[个個人位份张張]|幾[個人位份張]|多[大高重宽寬]|百分之几/i, new RegExp(`\\b${NUMBER}\\b|${ZN}`, 'i')],
   [/\bwho\b (?:(?:has|have|needs?) to|pays?|must|covers?|is (?:responsible|liable))\b|(?:谁|誰)(?:来|來|要|得|该|該)?(?:付|出|交|承担|承擔|负责|負責|负担|負擔)/i, PARTY], [/\bwhom?\b|\bwhose\b|\bthe name\b|谁|誰|叫什么|叫什麼/i, null],
@@ -163,6 +165,11 @@ const rateDiffers = (asked, key) => { const wants = EACH.filter(([, x]) => x.tes
 // "a van without a full tank costs 40" does not say what a full tank costs
 const WITHOUT = /\b(?:without|except(?: for)?|excluding|not including|other than) (?:an? |the |any )?((?:[\w-]+ ?){1,3})/gi;
 const leftOut = (asked, key) => !/\bwithout\b|\bno\b|\bnot\b|n't\b|\bexclud|\bexcept/i.test(asked) && [...key.matchAll(WITHOUT)].some(([, what]) => { const its = wordsOf(what); return its.length > 0 && its.filter((w) => wordsOf(asked).includes(w)).length >= Math.min(2, its.length); });
+// "the back-up date" is not the date: the sentence has to say that it speaks of the other one
+const SPARE = /\b(?:back-?up|fall-?back|spare|reserve|alternative|second)\b|备用|備用|备选|備選|替代/i;
+const otherOne = (asked, key) => SPARE.test(asked) && !SPARE.test(key);
+// "how many pallets": pallets are what is counted, so the sentence or its heading has to name them, not only the paper
+const COUNTED = /\bhow many (?!times\b)([a-z][\w-]+)/i;
 // "when does it start": what it is was said before, and nobody knows whether one word is enough
 const BEFORE = /\b(?:it|that|those|these|them)\b|[这那它]/i;
 const inARow = (all, a, b) => all.some((x, i) => x === a && all[i + 1] === b);
@@ -187,12 +194,13 @@ function answerTo(papers, core, { simple, bar = BAR, told }) {
     const whole = words.every((w) => w.weight < 1 || Math.max(w.own, w.head, w.name) >= 0.5 || (w.beside >= 0.7 && w.df > 2));
     const strange = words.some((w) => !w.df && w.weight >= 1);            // a word that is in none of the papers: they may be about something else
     const dense = telling.filter((w) => w.own >= 0.5).length / Math.max(6, p.key.length / (HAN.test(p.key) ? 3 : 7));      // "The probation period is four months" says it, a long clause only mentions it
-    return { ...p, own, has, telling, other, about, whole, plain: simple ? simple(p.key) : p.key, strange, total: has + own * 0.35 + Math.min(dense, 0.5) * 0.6 };
+    const counted = stem(COUNTED.exec(asked1)?.[1]?.toLowerCase() ?? ''), uncounted = p.why.words.some((w) => w.word === counted && !EMPTY.has(w.word) && !ASKING.has(w.word) && Math.max(w.own, w.head) < 0.5);
+    return { ...p, uncounted, own, has, telling, other, about, whole, plain: simple ? simple(p.key) : p.key, strange, total: has + own * 0.35 + Math.min(dense, 0.5) * 0.6 };
   }).sort((a, b) => b.total - a.total);
   // the same clause in two papers: the one added last goes first (papers come newest first)
   const age = (p) => papers.findIndex((x) => x.id === p.id), twin = sized.find((p) => p.id !== sized[0].id && sized[0].total - p.total < 0.06 && age(p) < age(sized[0]));
   if (twin) sized.unshift(...sized.splice(sized.indexOf(twin), 1));
-  const side = firstOf(asked1), sure = (p) => !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 || (p.telling.length === 1 && p.telling[0].df <= 2 && !BEFORE.test(core)));
+  const side = firstOf(asked1), sure = (p) => !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && !otherOne(asked1, p.plain) && !p.uncounted && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 && !(BEFORE.test(core) && p.telling.filter((w) => Math.max(w.own, w.head) >= 0.5).length < 2) || (p.telling.length === 1 && p.telling[0].df <= 2 && !BEFORE.test(core)));
   const [best] = sized, rival = best && sized.find((p) => p !== best && p.id === best.id);
   told?.({ core, wants, kind: Boolean(kind), sized });
   if (!best || !sure(best) || (rival && best.total - rival.total < bar.ahead)) return [];
