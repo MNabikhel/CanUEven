@@ -198,6 +198,9 @@ times; the two times were not watched in the simulator with a real service.
 on the glasses asks the question. "Connect my calendar", "Connect Todoist", "连接我的日历" do the same without
 a question. A calendar's address pasted outside a field on Connectors goes into its field. Checks:
 `bridge/test/connect-waiting.test.mjs`, with stand-ins. No real account was tried.
+A review found, and these are repaired (checked with tests only): a tap that was the first half of Even's menu
+acted; the news covered what was in use (it is now a line on the first screen, opened with a swipe down); a
+second request lost the question; the computer's "waiting" line stayed.
 
 The small model's two misses ("delete the newsletter", "what is the email of Dana") are repaired in code and
 checked with stand-ins; no real small model was asked again.

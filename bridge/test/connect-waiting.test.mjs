@@ -30,6 +30,7 @@ function glasses(dir) {
   let clock = 1000000;
   const drawn = [], asked = [], posts = [];
   const tools = makeTools({
+    current: () => tools.note,                                   // the first screen shows its lines
     draw: (t) => drawn.push(t), now: () => clock, ask: (t) => asked.push(t), hear: async () => false, deaf() {},
     get: async (route) => { const [name, q] = route.split('?'); return phone(dir, name, { t: new URLSearchParams(q).get('t') }); },
     post: async (name, body) => { posts.push([name, body]); return phone(dir, name, { body }); },
@@ -55,7 +56,11 @@ test('question, tap, connected, tap: the question is asked, and nothing is looke
   g.tools.away();
   assert.match(g.tools.note, /Waiting: to-do list/);
   const { id } = await todoist(dir);
+  const before = g.drawn.length;
   await g.later(11000);
+  assert.deepEqual([g.tools.open, g.drawn.length], ['', before], 'the news covers nothing');
+  assert.match(g.tools.note, /Tasks is connected/);
+  g.tools.down();
   assert.match(g.screen(), /Tasks is connected[\s\S]*"What is on my to-do list\?"[\s\S]*Tap: answer it {3}Double tap: close/);
   assert.equal((await wanted(dir)).answered, id);
   assert.deepEqual(g.asked, []);
@@ -147,4 +152,18 @@ test('a pasted address of a calendar is known; anything else is left alone, and 
     assert.equal(said.wrong, true, text);
     assert.throws(() => calendarAddress(text), (e) => e.message === said.say, text);
   }
+});
+
+test('a tap that may be the first half of Even\'s menu does nothing until it is surely a tap, and the question outlives "connect my calendar"', async () => {
+  const dir = folder(), r = await say(dir, 'What is on my calendar tomorrow?'), posts = [];
+  let clock = 1000000, answer;
+  const tools = makeTools({ draw() {}, now: () => clock, ask() {}, hear: async () => false, deaf() {}, sure: () => new Promise((ok) => { answer = ok; }), get: async () => ({ state: 'waiting' }), post: async (name) => { posts.push(name); return { ok: true }; } });
+  tools.take({ ...r.tool, lang: 'en' });
+  clock += 700; tools.tap(); tools.untap(); answer(false);
+  await new Promise((ok) => setTimeout(ok, 30));
+  assert.deepEqual(posts, []);
+  const again = await say(dir, 'connect my calendar');
+  assert.deepEqual([again.tool.question, again.tool.keep], ['', true]);
+  tools.take({ ...again.tool, lang: 'en' });
+  assert.ok(tools.open);
 });

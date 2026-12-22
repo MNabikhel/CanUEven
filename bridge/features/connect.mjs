@@ -322,10 +322,12 @@ const hasIt = (c, w) => (w.kind === 'calendar' ? calendars(c).length > 0 : w.kin
 function plugged(reply, asked, ctx, question) {
   if (!ctx.tools) return { reply };
   const now = Date.now();
+  // the same thing asked for again without a question ("connect my calendar"): the question that waits goes on waiting
+  question ||= want?.waits && want.kind === asked.kind && now < want.until ? true : question;
   want = { ...asked, ticket: crypto.randomBytes(8).toString('hex'), waits: Boolean(question), at: now, until: now + WANT_MS, tap: 0, page: '', seen: 0 };
   const mine = want;
   setTimeout(() => { if (want === mine && Date.now() - mine.until > KEPT_MS - WANT_MS) want = null; }, KEPT_MS).unref();
-  return { reply, tool: { kind: 'plug', ticket: want.ticket, what: asked.kind, name: asked.name, question } };
+  return { reply, tool: { kind: 'plug', ticket: want.ticket, what: asked.kind, name: asked.name, question: typeof question === 'string' ? question : '', ...(question === true ? { keep: true } : {}) } };
 }
 const ticketOf = (t) => (want && want.ticket === String(t ?? '') ? want : null);
 

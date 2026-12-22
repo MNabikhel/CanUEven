@@ -64,7 +64,7 @@ const inTheMiddle = () => dirty || Boolean(document.querySelector('dialog[open]'
 async function lookWanted() {
   if (document.hidden || !whenConnect.wanted) return;
   const got = await whenConnect.wanted();
-  if (!got.ticket || got.answered) { wantLine.hidden = true; return; }
+  if (!got.ticket || got.answered) { wantLine.hidden = true; whenConnect.unwanted?.(); return; }
   const key = `${got.ticket}/${got.tap}`;
   if (key === wantSeen) return;
   wantSeen = key;

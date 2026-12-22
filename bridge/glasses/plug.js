@@ -3,7 +3,7 @@
 // this says so, and a tap asks the question in the ordinary way. Nothing is looked up before that tap.
 import { wrap, cut, inLanguage, LINE_WIDTH, PASS } from './text.js';
 
-const EARLY_MS = 600, OPEN_MS = 2000, AWAY_MS = 10000, CLOSING_MS = 700, ALONE_MS = 3000;
+const EARLY_MS = 600, OPEN_MS = 2000, AWAY_MS = 10000, CLOSING_MS = 700, ALONE_MS = 3000, NEWS_MS = 10 * 60000;
 const WORDS = {
   en: {
     noTodos: 'No to-do list yet', noCalendar: 'No calendar yet', connect: 'Connect {n}', on: 'Connect it on your computer.', keep: "I'll keep your question.",
@@ -37,23 +37,30 @@ function plug(apart) {
 
 export default {
   kind: 'plug',
-  create({ now, open, isOpen, leave, takeOver, redraw, get, post, ask }) {
+  create({ now, open, isOpen, leave, redraw, get, post, ask, sure }) {
     let it = null;    // { ticket, what, name, question, lang, step: 'ask' | 'shown' | 'connected' | 'late', at, looked, news, seen, to, other }
     let asking = false;
     const w = () => inLanguage(WORDS, it.lang);
-    const fill = (s) => s.replace('{n}', it.to ?? it.name);
+    // the made-up connection is called Sample, also on a Chinese display
+    const named = (n) => (n === 'Sample' && it.lang.startsWith('zh') ? (it.lang === 'zh' ? '示例' : '範例') : n);
+    const fill = (s) => s.replace('{n}', named(it.to ?? it.name));
     const drop = () => { if (it && (it.step === 'ask' || it.step === 'shown')) { const { ticket } = it; Promise.resolve().then(() => post('connect-drop', { ticket })).catch(() => {}); } };
     const title = () => (it.step === 'shown' ? w().there : it.step === 'ask' ? (it.what === 'calendar' ? w().noCalendar : it.what === 'todos' ? w().noTodos : fill(w().connect))
       : it.what === 'calendar' ? w().yourCalendar : fill(w().done));
     const under = () => (it.step === 'ask' ? [w().on, ...(it.question ? [w().keep] : [])] : it.step === 'shown' ? [w().openThere]
       : it.step === 'late' ? [w().again] : it.question ? [`${it.lang.startsWith('zh') ? '“' : '"'}${it.question}${it.lang.startsWith('zh') ? '”' : '"'}`] : []);
-    const other = () => (it.other && (it.step === 'ask' || it.step === 'shown') ? (it.other.kind === 'calendar' ? w().yourCalendar : w().other.replace('{n}', it.other.name)) : '');
+    const other = () => (it.other && (it.step === 'ask' || it.step === 'shown') ? (it.other.kind === 'calendar' ? w().yourCalendar : w().other.replace('{n}', named(it.other.name))) : '');
     const bottom = () => (it.step === 'ask' ? w().ask : it.step === 'shown' ? w().later : it.step === 'connected' && it.question ? w().answer : w().close);
-    /** The news takes the display, once that is free. */
+    /** The news never covers anything: shown here if this is on the display, else it is a line on the first screen. */
     function tell() {
-      if (!it?.news) return;
-      if (isOpen()) redraw(); else if (!takeOver(() => {})) return;
-      it.news = false; it.seen = now();
+      if (!it?.news || !isOpen()) return;
+      redraw(); it.news = false; it.seen = now();
+    }
+    /** A tap that cannot be taken back waits until it was surely not the first half of Even's menu. */
+    function when(then) {
+      const was = it, mine = was.waits = {}, wait = sure();
+      const settled = (ok) => { if (it !== was || was.waits !== mine) return; was.waits = null; if (ok) then(was); };
+      if (wait === true) settled(true); else Promise.resolve(wait).then(settled);
     }
     async function look() {
       const was = it;
@@ -69,7 +76,8 @@ export default {
     }
     return {
       take(tool) {
-        it = { ticket: tool.ticket, what: tool.what, name: tool.name ?? '', question: String(tool.question ?? ''), lang: tool.lang ?? 'en', step: 'ask', at: now(), looked: now(), other: null };
+        const before = tool.keep && it?.what === tool.what ? it.question : '';
+        it = { ticket: tool.ticket, what: tool.what, name: tool.name ?? '', question: String(tool.question || before || ''), lang: tool.lang ?? 'en', step: 'ask', at: now(), looked: now(), other: null };
         return open();
       },
       screen() {
@@ -91,19 +99,26 @@ export default {
         if (!it) return PASS;
         if (now() - (it.seen ?? it.at) < EARLY_MS) return undefined;          // meant for what was there before
         if (it.step === 'ask') {
-          const was = it;
-          it.step = 'shown'; it.at = now();
-          Promise.resolve().then(() => post('connect-want', { ticket: was.ticket })).then((r) => { if (r.ok === false && it === was) { it = null; if (isOpen()) leave(); } }, () => {});
+          when((was) => {
+            was.step = 'shown'; was.at = now(); redraw();
+            Promise.resolve().then(() => post('connect-want', { ticket: was.ticket })).then((r) => { if (r.ok === false && it === was) { it = null; if (isOpen()) leave(); } }, () => {});
+          });
           return undefined;
         }
-        if (it.step === 'connected' && it.question) { const q = it.question; it = null; leave(true); ask(q); }
+        if (it.step === 'connected' && it.question) when((was) => { it = null; leave(true); ask(was.question); });
         return undefined;
       },
+      untap() { if (it) it.waits = null; },
+      // opened from the first screen: the news is seen now
+      fromHome() { if (it?.news) { it.news = false; it.seen = now(); } },
       close() { drop(); it = null; return undefined; },
       // a question asked before the tap: not now. After the tap it goes on waiting, and the first screen says so
       away() { if (it && (it.step === 'ask' || (it.step !== 'shown' && !it.news))) { drop(); it = null; } },
-      note() { return it?.step === 'shown' ? (it.what === 'calendar' ? w().waitCalendar : it.what === 'todos' ? w().waitTodos : fill(w().wait)) : ''; },
-      swipes: () => it?.step === 'shown',
+      note() {
+        if (it?.news) return title();
+        return it?.step === 'shown' ? (it.what === 'calendar' ? w().waitCalendar : it.what === 'todos' ? w().waitTodos : fill(w().wait)) : '';
+      },
+      swipes: () => it?.step === 'shown' || Boolean(it?.news),
       empty: () => !it,
       keeps() { return it?.question && it.step !== 'late' ? w().keeps : ''; },
       forget() { it = null; },
@@ -111,6 +126,7 @@ export default {
         if (!it) return;
         if ((it.step === 'ask' || it.step === 'shown') && !asking && now() - it.looked >= (isOpen() ? OPEN_MS : AWAY_MS)) look();
         tell();
+        if (it?.news && now() - it.done >= NEWS_MS) it = null;
         if (it && !it.news && it.step === 'connected' && !it.question && isOpen() && now() - it.seen >= ALONE_MS) { it = null; leave(); }
       },
     };

@@ -307,5 +307,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   box.append(mine, calendar, others, seen); draw();
   const opening = () => { asking = renaming = opened = ''; fresh = null; if (!waiting) tell(''); load(); };
   opening.show = show; opening.wanted = wanted;
+  // nobody waits any more: the lines that said so go
+  opening.unwanted = () => { for (const line of document.querySelectorAll('.wanted-line')) line.remove(); };
   return opening;
 }
