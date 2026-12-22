@@ -33,7 +33,7 @@ the main chat asked for it. Nothing here is finished until the list under "Left"
 - Paper with the answer taken away, 100 typed: nothing shown. Not measured with the heard forms.
 - Reviewer's questions: two still bring up a sentence, 主管的試用期是多久？ (doubtful) and 國定假日幾點開放？ (arguably right).
   They are listed as `arguable` in the fixture. The rules were changed after seeing these questions, so this is no second set.
-- The two SenseVoice rows were measured just before the last small rule (`BEFORE`); the typed row after it.
+- All three rows were measured on the code of this commit.
 - The plan hoped for 24 of 30 found. This is far below. Letting one telling word be enough for short sentences gave one more
   right and one wrong (t039), and was taken out again.
 
