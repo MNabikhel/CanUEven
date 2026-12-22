@@ -26,8 +26,16 @@ So the price of "surely" is that about half of ordinary ways of asking take the 
 tuned in: the figure for wishes nobody has seen is likely a little lower than half. The times measured earlier (0.4 to
 1.1 s from the sentence as text to the finished picture, simulator) have not been measured again.
 
+## Reviewed
+
+A helper who built none of it tried it as a wearer (Even's simulator, English and Simplified Chinese, a stand-in model and
+stand-in speech) and read the change: 11 faults, all but one repaired. Among them wrong apps the 400 look-alikes had not
+found ("the day before my wedding", "90 seconds between sets"), so expect more of that kind from real people.
+
 ## Left
 
+- "Make me a countdown to Christmas", without the word "app", is not taken for a wish at all and goes to the AI
+  (`builder/wish.mjs`, lane-talk's file). The only one of the 11 not repaired.
 - More plain wishes understood: counting things said as "times I ...", round timers with other words, countdowns with
   the day in the middle. Each addition needs look-alikes that nobody has tuned on.
 - "Undo that" after an ordinary answer and a tap back to the app goes to the AI (`maker.passed`; cause only read).
