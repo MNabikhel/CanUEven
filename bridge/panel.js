@@ -111,8 +111,8 @@ function modelHelp(text, bad) {
 /** Where speech is turned into text, for the screens in Settings. */
 function speechGoes(h) {
   const { mode, at } = h?.stt ?? {};
-  return mode === 'command' ? 'Speech is turned into text by the command you set up (STT_CMD).' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
-    : at && at !== 'here' ? `Speech goes over the internet to ${at} (STT_URL), to be turned into text.` : 'Speech is always turned into text on this computer: no audio is sent.';
+  return mode === 'command' ? 'Speech is turned into text by your own speech program.' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
+    : at && at !== 'here' ? `Speech goes over the internet to ${at}, to be turned into text.` :'Speech is always turned into text on this computer: no audio is sent.';
 }
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 let shownState = '', codeOpen = false, runningBad = false;
@@ -363,9 +363,9 @@ function drawLm() {
   $('lm-start').disabled = busy;
   // the token: only when LM Studio asks for one, or Work IQ needs one
   $('lm-key').hidden = !lm.server || lm.token === 'accepted' || (lm.token === 'none' && !viaLm);
-  if (lm.token === 'none') check('lm-key', '', 'LM Studio does not ask for one now. Work IQ through LM Studio needs Require Authentication switched on in LM Studio, and then a token from there.');
-  else if (lm.token === 'refused') check('lm-key', 'bad', 'LM Studio does not accept the saved token. Create a new one in LM Studio and paste it below, or switch Require Authentication off there.');
-  else check('lm-key', 'bad', 'LM Studio asks for one, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there and paste it below. Only a person can create one, so CanUEven cannot do it for you.');
+  if (lm.token === 'none') check('lm-key', '', 'Work IQ through LM Studio needs one: switch on Require Authentication in LM Studio first.');
+  else if (lm.token === 'refused') check('lm-key', 'bad', 'LM Studio does not accept the saved token. Paste a new one below, or switch Require Authentication off there.');
+  else check('lm-key', 'bad', 'LM Studio asks for a token, because Require Authentication is on there. Paste one below, or switch that off in LM Studio.');
   // the model
   const m = lm.model, d = lm.download;
   let state = '', text = '', button = '';
@@ -375,10 +375,10 @@ function drawLm() {
   else if (lm.code === 'no model' && lm.suggestion) {
     const words = offerWords(false);
     state = 'bad'; button = words.button;
-    text = d?.error || words.low || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory. Any other chat model works too.`;
+    text = d?.error || words.low || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory.`;
   } else if (!m) { state = 'bad'; text = lm.problem; }
-  else if (m.loaded !== true) { text = `${m.name} is not in memory. CanUEven loads it at the next question, or now.`; button = 'Load it now'; }
-  else if (m.context && m.context < Math.min(lm.wantedContext, m.maxContext || lm.wantedContext)) { text = 'Enough for questions, not for building apps.'; button = 'Load it again with more room'; }
+  else if (m.loaded !== true) { text = `${m.name} is not loaded yet. It loads at your next question.`; button = 'Load it now'; }
+  else if (m.context && m.context < Math.min(lm.wantedContext, m.maxContext || lm.wantedContext)) { text = 'It has room for questions, not for building apps.'; button = 'Load it again with more room'; }
   else { state = 'ok'; text = 'Ready.'; }
   // An error from an earlier press stops mattering once the model is fine or LM Studio is busy with it again
   // (not while a press is still waiting for its answer, which would forget where its error belongs)
@@ -391,6 +391,7 @@ function drawLm() {
   $('lm-do').disabled = busy;
   const rows = ['lm-server', 'lm-key', 'lm-model'].some((id) => !$(id).hidden);
   $('lm-checks').hidden = !rows; $('lm-fine').hidden = rows || Boolean(SERVICES[chosen()]);
+  if (rows) $('model-help').hidden = true;                     // the row says why the list is empty, and what to do
 }
 
 let lmErrorFor = '';
@@ -619,7 +620,7 @@ function appStatus(a) {
   if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
   if (a.broken) return t(a.about);                 // its files are damaged or held by another program (apps.mjs)
   const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
-  return (a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}". `) + t('Built by {m}.', { m: a.model }) + stays;
+  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${stays}`.trim();
 }
 
 // The list is polled every few seconds. Rebuilding it takes the keyboard (and a screen reader)
@@ -639,7 +640,6 @@ const appButton = (id, act) => [...$('app-list').querySelectorAll('button')].fin
 
 function drawApps() {
   const list = $('app-list');
-  $('app-none').hidden = apps.length > 0;
   $('page-apps').hidden = !apps.length;                        // the line is there only when there is something under it
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
@@ -733,7 +733,7 @@ async function build(request, failedId = '', stays = false) {
     watching = (await post('apps', { request: text, stays })).id;
     watchTurn++; going = true; $('page-apps').open = true;
     $('app-want').value = '';
-    note('app-note', t('The model is building it. It opens here when it is done. Meanwhile you can keep using CanUEven and the glasses.'));
+    note('app-note', t('It opens here when it is done. You can keep using CanUEven.'));
   } catch (e) { note('app-note', t(e.message), 'bad'); }
   $('app-build').disabled = false;
   await refreshApps();
@@ -893,9 +893,7 @@ function drawCloudModels(keep = '') {
   pick.add(new Option('Another model: type its name', OTHER));
   pick.value = keep;
   $('model-name-part').hidden = pick.value !== OTHER;
-  const company = SERVICES[p].company, saved = settings?.keys?.[p];
-  $('cloud-model-help').textContent = list ? `These are the models ${company} offers this key. The usual one is a good choice if you are unsure.`
-    : 'Check the key to choose from the models it can use. Until then the usual one is used.';
+  const saved = settings?.keys?.[p];
   $('cloud-model-part').hidden = !(list || saved || $('api-key').value.trim());      // without a key there is nothing to choose from
   $('key-does').hidden = !(saved || $('api-key').value.trim());
 }
@@ -919,7 +917,7 @@ async function checkKey() {
     if (current() || (chosen() !== p && !sent)) cloudLists[p] = r.models;
     if (current()) {
       drawCloudModels($('cloud-model').value);
-      note('key-note', r.models.length ? 'The key works. Choose a model below, then save.' : `The key works, but ${service.company} listed no models for it.`, r.models.length ? 'good' : '');
+      note('key-note', r.models.length ? 'The key works.' :`The key works, but ${service.company} listed no models for it.`, r.models.length ? 'good' : '');
     }
   } catch (e) { if (current()) note('key-note', e.message, 'bad'); }
   $('key-check').disabled = false;
@@ -956,6 +954,7 @@ function drawProviderPart() {
   const saved = settings?.keys?.[p];
   $('api-key').value = '';
   $('key-remove').hidden = !saved;
+  $('key-help').hidden = Boolean(saved);                       // what a key is: only while there is none
   $('api-key').placeholder = saved ? `A key is ${saved}. Leave empty to keep it.` : '';
   $('key-at').href = service.keysAt;
   note('key-note', '');
@@ -1086,7 +1085,7 @@ function drawHearing() {
   $('better-part').hidden = Boolean(own);
   $('after-pause-note').hidden = !$('after-pause').disabled;
   $('licence').hidden = !box.checked || settings.betterHearing;                // what to know before saying yes
-  const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'
+  const text = own ? ''                                        // the box is not there, and where the sound goes is the line below
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
       : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
   news(note, text);                                                       // a screen reader says it only when it changes
@@ -1197,7 +1196,7 @@ form.addEventListener('submit', async (e) => {
       : 'Saved. It opens in the web browser from the next start.';
     if (edits === sent) {
       drawSettings();
-      note('saved', 'Saved. In use from the next question.', 'good');
+      note('saved', windowSaved ? 'Saved.' : 'Saved. In use from the next question.', 'good');   // the window says its own "next start"
       setTimeout(() => { if (edits === sent && !dirty) { note('saved', ''); } }, 6000);
     } else {                                                   // more was changed while this was being checked: it stays, unsaved
       asSaved = JSON.stringify(data);
@@ -1228,11 +1227,11 @@ function drawUpdate() {
   const busy = Boolean(updDoing) || upd.busy;
   let text = '', kind = '';
   if (updDoing === 'forget') text = '';
-  else if (updDoing === 'download' || upd.busy) { text = newer ? `Downloading version ${newer} and comparing every file with GitHub's copy. This can take a minute...` : "Downloading the new version and comparing every file with GitHub's copy. This can take a minute..."; kind = 'busy'; }
+  else if (updDoing === 'download' || upd.busy) { text = newer ? `Downloading version ${newer} and checking it. This can take a minute...` : 'Downloading the new version and checking it. This can take a minute...'; kind = 'busy'; }
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
   else if (newer) text = upd.checkout ? `Version ${newer} is available. This copy is a Git checkout, so the app leaves its files alone: update it with "git pull".` : `Version ${newer} is available.`;
-  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. It is installed the next time CanUEven starts: close CanUEven, then start it again the way you always do.`; kind = 'good'; }
+  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. Close CanUEven and start it again to install it.`; kind = 'good'; }
   else if (upd.failed) { text = `Version ${upd.failed.version} was not installed at the last start: ${upd.failed.why}. Nothing was changed. You can download it again.`; kind = 'bad'; }
   else if (found) { text = 'This is the newest version.'; kind = 'good'; }
   note('update-note', text, kind);

@@ -299,7 +299,7 @@ test('a person using the keyboard can always leave an app: the game skeleton kee
   assert.match(handler, /e\.source !== frame\.contentWindow/);
   assert.match(handler, /canueven === 'leave'\) \{ if \(document\.activeElement === frame\) \$\('player-close'\)\.focus\(/, 'only an Esc pressed in the app moves the keyboard');
   assert.match(handler, /canueven !== 'error'/);
-  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app with the keyboard/);
+  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app\./);
 });
 
 test('the Apps list keeps the keyboard where it was while it is polled, and Delete asks first', async () => {
@@ -353,7 +353,7 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
   page.document.on.pointerup?.();
   await new Promise((r) => setTimeout(r, 10));
   assert.notEqual(list.children[1], held, 'redrawn once it is let go');
-  assert.match(list.children[0].text(), /Built by T\./);
+  assert.doesNotMatch(list.children[0].text(), /characters/);          // it is ready: no progress any more
   assert.equal(page.document.activeElement, button('aaa', 'open'), 'and the keyboard is back on the same button');
   show(400);
 

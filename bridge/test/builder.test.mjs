@@ -183,7 +183,7 @@ test('a cloud service builds only after a key and a yes, and never while Work IQ
   assert.equal(makeBuilder({ BUILD_PROVIDER: 'openai' }, local).provider, local, 'a missing key does not keep CanUEven from starting');
   assert.doesNotMatch(JSON.stringify(builderView(env, makeBuilder(env, local))), /made-up-key/);
   assert.equal(bestOf('openai', ['gpt-6.2-sol', 'other']), 'gpt-6.2-sol'); assert.equal(bestOf('openai', ['other']), '');
-  assert.ok(costOf('anthropic', 'claude-opus-5-6', { in: 10000, out: 5000 }).includes('14')); assert.match(ADVICE.points.map((p) => p[0]).join(), /leaves this computer.*costs/);
+  assert.ok(costOf('anthropic', 'claude-opus-5-6', { in: 10000, out: 5000 }).includes('14')); assert.match(ADVICE.leaves, /description.*code.*made-up data.*connectors.*Never what is in your calendar/); assert.match(ADVICE.costs, /cents.*your own API account/);
 });
 
 // ---- on the glasses ----

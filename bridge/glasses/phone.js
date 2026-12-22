@@ -174,7 +174,9 @@ function start() {
     const all = [...$('checks').children], above = lens.className !== 'sr-only' && !(lens.scrollHeight > lens.clientHeight + 1) ? lens.textContent.replace(/\s+/g, ' ') : '';
     for (const el of all) el.hidden = el.className === 'bad' && above.includes(el.textContent.replace(/^(?:Model|Hearing|模型|语音识别)[:：]\s*/, ''));
     const bad = all.some((el) => el.className === 'bad' && !el.hidden), name = bad ? 'What is not ready' : 'What is running';
-    $('running').hidden = all.every((el) => el.className === 'ok' || el.hidden);
+    const none = all.every((el) => el.className === 'ok' || el.hidden);
+    if (none && $('running').contains(document.activeElement)) middle.focus({ preventScroll: true });   // the keyboard is not left on nothing
+    $('running').hidden = none;
     if ($('running').dataset.says !== name) { $('running').dataset.says = name; $('running-head').textContent = t(name); }
     if (bad !== not) {                     // what is wrong comes first, above the sentences
       const line = $('running'), had = line.contains(document.activeElement) && document.activeElement;
