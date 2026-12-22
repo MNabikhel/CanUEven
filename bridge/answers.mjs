@@ -69,7 +69,7 @@ export const nothingText = (how, question) => NOTHING[isChinese(question) ? 'zh'
 // Narrow on purpose, and only used when there is an answer to change: whole sentences, not
 // sentences that begin this way ("say that in English" but not "how do I say that in English").
 const POLITE = /^(?:(?:please|ok|okay|hey|can you|could you|would you)[\s,]+)+/i;
-const tidy = (s) => String(s ?? '').trim().replace(/[\s.!?,。！？，、]+$/u, '').replace(/\s+/g, ' ');
+const tidy = (s) => String(s ?? '').replace(/’/g, "'").trim().replace(/[\s.!?,。！？，、]+$/u, '').replace(/\s+/g, ' ');
 const IT = '(?:it|that|this|the answer|that answer|your answer)';
 const SAID = [
   ['shorter', new RegExp(`^(?:(?:(?:make|say|keep) ${IT} )?(?:a (?:bit|little) |much )?(?:shorter|more briefly|briefer)|(?:say|put) ${IT} in (?:one sentence|a few words|fewer words)|shorten ${IT}|too long|(?:the )?short version)$`, 'i')],
@@ -95,7 +95,9 @@ export function spokenAgain(text) {
   const s = tidy(text);
   if (!s || s.length > 60) return null;
   if (isChinese(s)) {
-    const zh = s.replace(/^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)+/u, '').replace(/(?:吧|吗|嗎|好吗|好嗎)$/u, '');
+    // "能简单一点说吗" asks for it; "简单吗" (is it simple?) is a question of its own
+    const asks = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|能|可以)+/u;
+    const zh = s.replace(/[，, ]*(?:吧|好吗|好嗎|可以吗|可以嗎|行吗|行嗎)$/u, '').replace(asks, '').replace(asks.test(s) ? /[吗嗎]$/u : /$^/u, '');
     return ZH_SAID.find(([, r]) => r.test(zh))?.[0] ?? null;
   }
   const en = s.replace(POLITE, '').replace(/[\s,]+please$/i, '');
@@ -125,14 +127,50 @@ export function alike(a, b) {
 const SOUNDS_LIKE = 0.5;
 const ASKS = /^(?:what|who|whom|whose|when|where|which|why|how|is|are|was|were|do|does|did|can|could|will|would|should|may|set|make|tell|show|give|start|quiz|translate|explain)\b/i;
 
+// Numbers are heard wrong by their sound too ("30" for "13"), but written in digits they look
+// nothing alike: they are compared as words, and only a number takes the place of a number.
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = '. . twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+const NUMBER_WORD = new RegExp(`^(?:(?:${TENS.slice(2).join('|')})(?:-(?:${ONES.slice(1, 10).join('|')}))?|${ONES.join('|')}|hundred|thousand|million)$`, 'i');
+const DIGITS = /^([$€£]?)(\d[\d.,:]*?)(%?)([.,!?;:]*)$/;
+const UNIT = /^(?:sec|min|hour|day|week|month|year|percent|dollar|euro|pound|cent|degree|mile|kilomet|met(?:er|re)|centimet|feet|foot|inch|gram|kilo|lit(?:er|re)|cup|people|person|times)/i;
+const spoken = (n) => (/^\d{1,2}$/.test(n) ? (n < 20 ? ONES[Number(n)] : `${TENS[Math.floor(n / 10)]}${n % 10 ? ` ${ONES[n % 10]}` : ''}`) : n);
+const endOf = (word) => word.match(/[.,!?;:]*$/)[0];
+/** The numbers among words, each as { i, n, sound, before, after }. */
+function numbersIn(words) {
+  const found = [];
+  for (let i = 0; i < words.length; i++) {
+    const d = words[i].match(DIGITS);
+    if (d) { found.push({ i, n: 1, sound: spoken(d[2]), before: d[1], after: d[3], end: d[4] }); continue; }
+    let n = 0;
+    while (i + n < words.length && NUMBER_WORD.test(words[i + n].replace(/[.,!?;:]*$/, '')) && !(n && endOf(words[i + n - 1]))) n++;
+    if (n) { found.push({ i, n, sound: words.slice(i, i + n).join(' '), before: '', after: '', end: endOf(words[i + n - 1]) }); i += n - 1; }
+  }
+  return found;
+}
+function rightNumber(question, meant) {
+  const words = question.match(/\S+/g) ?? [], said = meant.split(' '), [number] = numbersIn(said);
+  if (!number || number.i !== 0) return null;
+  const unit = said.slice(number.n), kind = (x) => x.before + x.after;
+  if (unit.length > 1 || (unit.length && !UNIT.test(unit[0]))) return null;
+  const all = numbersIn(words), same = all.filter((x) => kind(x) === kind(number));
+  const old = (kind(number) && same.length ? same : all).map((x) => ({ ...x, score: alike(x.sound, number.sound) })).sort((a, b) => b.score - a.score)[0];
+  if (!old || old.sound.toLowerCase() === number.sound.toLowerCase()) return null;
+  const next = words[old.i + old.n] ?? '', takes = unit.length && UNIT.test(next) ? 1 : 0;
+  let put = said.slice(0, number.n).join(' ');
+  if (!kind(number) && /^\d/.test(put)) put = old.before + put + old.after;
+  if (unit.length) put += ` ${unit[0]}`;
+  return [...words.slice(0, old.i), put + (takes ? endOf(next) : old.end), ...words.slice(old.i + old.n + takes)].join(' ');
+}
+
 /** Puts the words that were meant in the place of those that sound most like them. */
-function putRight(question, meant) {
+function putRight(question, meant, enough) {
   const words = question.match(/\S+/g) ?? [], size = meant.split(' ').length;
   let best = null;
   for (let n = Math.max(1, size - 1); n <= size + 2; n++) {
     for (let i = 0; i + n <= words.length; i++) {
       const score = alike(words.slice(i, i + n).join(' '), meant);
-      if (score > (best?.score ?? SOUNDS_LIKE - 0.001)) best = { score, i, n };
+      if (score > (best?.score ?? enough - 0.001)) best = { score, i, n };
     }
   }
   if (!best || best.score === 1) return null;
@@ -143,10 +181,12 @@ function putRight(question, meant) {
 /** The question the wearer meant, when a sentence puts the last one right; else null.
  *  "No, I said Australia" after "What is the capital of Austria?" -> "What is the capital of Australia?" */
 export function correction(text, last) {
-  const s = tidy(text), was = String(last ?? '').trim();
+  const s = tidy(text), was = String(last ?? '').replace(/’/g, "'").trim();
   if (!s || !was || s.length > 300) return null;
   if (isChinese(s)) return zhCorrection(s, was);
   const swap = (wrong, right) => {
+    // "not May, what about June?" is a new question
+    if (ASKS.test(right) || /^(?:just|only|maybe|really|but|and)\b/i.test(right) || right.split(' ').length > wrong.split(' ').length + 2) return null;
     const at = was.toLowerCase().search(new RegExp(`(?<![\\p{L}\\p{N}])${wrong.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'));
     return at === -1 ? null : was.slice(0, at) + right + was.slice(at + wrong.length);
   };
@@ -162,12 +202,15 @@ export function correction(text, last) {
   // The whole question said again. Without "no" in front it has to sound like the last one:
   // "I said yes to the job, is that wise?" is a question of its own.
   if (count >= 4 && ASKS.test(meant) && (sure || alike(meant, was) >= SOUNDS_LIKE)) return meant.charAt(0).toUpperCase() + meant.slice(1) + (/\?$/.test(was) ? '?' : '');
+  // without "no" in front, everyday talk ("I said a lot", "I said yes") is not a correction
+  if (!sure && (count > 3 || /^(?:an?|so|yes|no|it|that|this|to|hi|hello|nothing|too|sorry|thanks?|please|the same)\b/i.test(meant))) return null;
   if (count > 6) return sure && alike(meant, was) >= SOUNDS_LIKE ? meant : null;
-  const right = putRight(was, meant);
+  const right = rightNumber(was, meant) ?? putRight(was, meant, sure ? SOUNDS_LIKE : 0.6);
   if (right) return right;
   // nothing in the question sounds like it: the model is told both
   return sure ? `${was.replace(/[.?!\s]+$/, '')} (I said: ${meant})` : null;
 }
+const ZH_NUMBER = /[零一二两兩三四五六七八九十百千\d]+/u;
 function zhCorrection(s, was) {
   const swap = s.match(/^(?:不[对對]?[，, ]*)?(?:我(?:说|說|问|問)的)?不是(.{1,20}?)[，, ]+(?:我(?:说|說|问|問)的)?(?:而)?是(.{1,20})$/u) ;
   if (swap && was.includes(swap[1])) return was.replace(swap[1], () => swap[2]);
@@ -175,23 +218,36 @@ function zhCorrection(s, was) {
   if (!said) return null;
   const meant = said[2], chars = [...meant], old = [...was];
   if (/[吗嗎呢什谁誰哪几幾多怎]/u.test(meant) && chars.length >= 5) return meant;
-  // the run of characters that shares most with what was meant
+  const number = meant.match(ZH_NUMBER);
+  if (number?.index === 0) {                                              // "十五" for "五十": a number takes the place of a number
+    const share = (x) => [...x].filter((c) => number[0].includes(c)).length;
+    const old = [...was.matchAll(new RegExp(ZH_NUMBER, 'gu'))].sort((a, b) => share(b[0]) - share(a[0]) || b[0].length - a[0].length)[0];
+    const unit = meant.slice(number[0].length), rest = old && was.slice(old.index + old[0].length);
+    if (old && old[0] !== number[0] && rest.startsWith(unit)) return was.slice(0, old.index) + meant + rest.slice(unit.length);
+  }
+  // the run of characters that shares most with what was meant; of equals, the one nearest in length, then the first
   let best = null;
   for (let n = Math.max(1, chars.length - 2); n <= chars.length + 1; n++) {
     for (let i = 0; i + n <= old.length; i++) {
       const part = old.slice(i, i + n), same = chars.filter((c) => part.includes(c)).length / Math.max(chars.length, n);
-      if (same >= (best?.same ?? 0.25) && same < 1 && !/[的是了吗嗎在有？?，,]/u.test(part.join(''))) best = { same, i, n };
+      const nearer = best && same === best.same && Math.abs(n - chars.length) < Math.abs(best.n - chars.length);
+      if ((nearer || same > (best?.same ?? 0.249)) && same < 1 && !/[的是了吗嗎在有？?，,]/u.test(part.join(''))) best = { same, i, n };
     }
   }
   if (best) return [...old.slice(0, best.i), ...chars, ...old.slice(best.i + best.n)].join('');
   return said[1] ? `${was.replace(/[。？！?\s]+$/u, '')}（我说的是：${meant}）` : null;
 }
 
+/** Could these first words still turn out to be "Great question!" or "Here's the explanation:"?
+ *  They are not shown until that is clear. */
+export const opening = (sofar) => sofar.length < 60 && !/[!.:\n]\s*\S/.test(sofar)
+  && /^(?:(?:oh|ah|well)[,!]?\s+)?(?:(?:that['’]?s|that is|what) an? )?(?:really |very )?(?:great|good|excellent|interesting|fantastic|wonderful)(?:$| q\w*[!.:,]?\s*$| $)|^here(?:['’]s| is| are) (?:the |an? |your )?(?:[a-z-]+ ){0,3}(?:explanation|answer|summary|version|translation)/i.test(sofar);
+
 /** "Great question!" and "Okay, here's the explanation:" in front of an answer cost the wearer
  *  the first line: they are left out. */
 export function straight(answer) {
   return String(answer ?? '')
     .replace(/^(?:(?:oh|ah|well)[,!]?\s+)?(?:(?:that'?s|that is|what) an? )?(?:really |very )?(?:great|good|excellent|interesting|fantastic|wonderful) question[!.,:]\s*/i, '')
-    .replace(/^(?:(?:sure|certainly|of course|absolutely|okay|ok|alright)[!,.]\s+)?here(?:['’]s| is| are)\b[^\n:]{0,60}:\s*(?=\S)/i, '')
+    .replace(/^(?:(?:sure|certainly|of course|absolutely|okay|ok|alright)[!,.]\s+)?here(?:(?:['’]s| is| are) (?:the |an? |your |my )?(?:[a-z-]+ ){0,3}(?:explanation|answer|summary|version|translation|response|overview|breakdown|definition)|(?: it is|['’]s it))\b[^\n:]{0,40}:\s+(?=\S)/i, '')
     .replace(/^(?:这|這)?(?:真)?(?:是)?(?:一)?(?:个|個)?(?:很|非常)?好(?:的)?(?:问题|問題)[！!。，,]\s*/u, '');
 }

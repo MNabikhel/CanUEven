@@ -840,6 +840,7 @@ test('glasses: a start that never answers is called off at the time limit; a typ
       if (document.getElementById('b').attributes['aria-pressed'] === 'true') throw new Error('Talk says it is listening');
       window.askText('what is two plus two');
       await page.until('the typed answer', () => page.drawn().some((t) => t.includes('Four.')));
+      await page.wait(450);                                 // a tap sooner than that is taken for a late "stop"
       page.tap();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
       page.releaseMic();                                    // the first start answers now, late
@@ -1196,6 +1197,7 @@ test('phone: the Talk button says when it is listening, and stops saying so howe
       page.tap();                                           // sent
       await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
       expect('false', 'Talk (tap again to send)', 'after sending');
+      await page.wait(450);                                 // a tap sooner than that is taken for a late "stop"
       page.tap();
       await page.until('listening again', () => page.drawn().filter((t) => t.startsWith('Listening')).length === 2);
       expect('true', 'Listening. Tap to send', 'listening again');
@@ -1539,7 +1541,7 @@ test('glasses: opening the menu over a recording switches the microphone off', a
 });
 
 test('glasses: an answer covered by a recording that was thrown away comes back with a swipe up', async () => {
-  await runPage({ asks: [[[Q1, 0], [done('A rock.'), 0]]], steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); await page.until('free', idle);
+  await runPage({ asks: [[[Q1, 0], [done('A rock.'), 0]]], steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); await page.until('free', idle); await page.wait(450);
     page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.doubleTap();
     await page.until('stopped', () => page.screen().main.startsWith('Recording stopped')); if (page.screen().bottom !== 'Swipe up: last answer') throw new Error(page.screen().bottom);
     page.swipeUp(); await page.until('the answer again', () => page.screen().main === 'A rock.' && page.screen().top === 'what is the moon');`) });
@@ -1583,4 +1585,63 @@ test('phone without the glasses: a Stop button is there while the answer is writ
       if ($('a-other').textContent !== 'In Mandarin') throw new Error('the stopped answer is English');
       await $('a-new').onclick(); }` });
   assert.equal(r.elements.lens.textContent, 'New conversation.', 'no "Tap to talk" where nothing can be tapped');
+});
+
+// ---- found by a reviewer --------------------------------------------------------------------
+const Q2 = { heard: 'what is a baboon', turn: 't2', lang: 'en' };
+const answered1 = `${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); await page.until('free', idle); await page.wait(450);`;
+const FIRST_ASK = [[Q1, 0], [done('A rock.'), 0]];
+const notWhatISaid = `page.menu(4); page.foregroundExit(); await page.until('listening', () => page.screen().main.startsWith('Listening...\\nSay it again')); page.audio([4]); page.tap();`;
+const askedAs = (r) => r.fetches.filter((f) => f.route.startsWith('ask-')).map((f) => f.route.replace(/[?&]stream=live/, ''));
+
+test("glasses: \"That's not what I said\" replaces the misheard question, not the good one before it, also when that one was stopped or opened a tool", async () => {
+  const stopped = await runPage({ asks: [FIRST_ASK, [[Q2, 0], [done('never'), 5000]], [[{ ...Q2, heard: 'what is a balloon', turn: 't3' }, 0], [done('Air.', { turn: 't3' }), 0]]],
+    steps: steps(`${answered1} ${speak} await page.until('the question', () => page.screen().top === 'what is a baboon'); page.tap();
+      await page.until('stopped', () => page.screen().main === 'Stopped.\\nTap to talk.'); await page.until('free', idle);
+      if (page.screen().top !== 'what is a baboon' || page.screen().bottom !== 'Swipe up: last answer') throw new Error(JSON.stringify(page.screen()));
+      ${notWhatISaid} await page.until('the new answer', () => page.screen().main === 'Air.');`) });
+  assert.deepEqual(askedAs(stopped), ['ask-audio', 'ask-audio', 'ask-audio?instead=t2']);
+  const tool = await runPage({ asks: [FIRST_ASK, [[Q2, 0], [{ done: true, heard: 'set a timer', reply: 'Timer', tool: { kind: 'timer', do: 'start', seconds: 600, label: '', lang: 'en' } }, 0]], [[Q1, 0], [done('Air.'), 0]]],
+    steps: steps(`${answered1} ${speak} await page.until('the tool', () => !document.getElementById('tool-row').hidden); await page.until('free', idle);
+      ${notWhatISaid} await page.until('the new answer', () => page.screen().main === 'Air.');`) });
+  assert.deepEqual(askedAs(tool), ['ask-audio', 'ask-audio', 'ask-audio?instead=t2']);
+});
+
+test('glasses: leaving the app right after choosing "That\'s not what I said" does not start the microphone', async () => {
+  for (const leave of ['systemExit', 'doubleTap']) {
+    const r = await runPage({ asks: [FIRST_ASK], steps: steps(`${answered1} page.menu(4); await page.wait(100); page.${leave}(); await page.wait(900);`) });
+    assert.equal(mic(r).filter(Boolean).length, 1, leave);
+  }
+});
+
+test('the misheard question is still replaced when the second try heard nothing, and left alone when something else is chosen', async () => {
+  const silent = await runPage({ asks: [FIRST_ASK, [[{ done: true, heard: '', reply: "I didn't hear anything." }, 0]], [[Q2, 0], [done('Air.', Q2), 0]]],
+    steps: steps(`${answered1} ${notWhatISaid} await page.until('nothing heard', () => page.screen().main.startsWith("I didn't hear")); await page.until('free', idle); await page.wait(450);
+      ${speak} await page.until('the new answer', () => page.screen().main === 'Air.');`) });
+  assert.deepEqual(askedAs(silent), ['ask-audio', 'ask-audio?instead=t1', 'ask-audio?instead=t1']);
+  const other = await runPage({ evenApp: false, asks: [FIRST_ASK, [[{ ...Q1, again: 'shorter' }, 0], [done('Rock.', { again: 'shorter' }), 0]], [[Q2, 0], [done('Big.', Q2), 0]]],
+    steps: `async (page) => { const $ = (id) => document.getElementById(id); await page.until('ready', () => $('st').textContent === 'Ready.');
+      await askText('what is the moon'); await $('a-wrong').onclick(); await $('a-shorter').onclick(); await askText('how big is it'); }` });
+  assert.deepEqual(askedAs(other), ['ask-text', 'ask-again', 'ask-text']);
+});
+
+test('glasses: "shorter" after a reload with nothing to shorten says so, and does not go on "Thinking..."', async () => {
+  const r = await runPage({ asks: [[[{ ...Q1, again: 'shorter' }, 0], [done('It is already short.', { again: 'shorter', nothing: true }), 0]]],
+    steps: steps(`${speak} await page.until('answered', () => document.getElementById('st').textContent === 'It is already short.');`) });
+  assert.equal(drawn(r).at(-1), 'It is already short.');
+});
+
+test('glasses: a refusal is a message, not the answer; "more" that breaks off can still be shortened', async () => {
+  const r = await runPage({ asks: [FIRST_ASK, [[{ done: true, heard: '', reply: 'Work IQ needs an encrypted connection.' }, 0]], [[{ ...Q1, again: 'more' }, 0], [{ answer: 'It has' }, 50], [{ error: 'The model fell over.' }, 600]], [[{ ...Q1, again: 'shorter' }, 0], [done('Rock.', { again: 'shorter' }), 0]]],
+    steps: steps(`${answered1} page.menu(1); await page.until('the refusal', () => page.screen().main === 'Work IQ needs an encrypted connection.'); await page.until('free', idle);
+      if (page.screen().top || page.screen().bottom !== 'Swipe up: last answer') throw new Error(JSON.stringify(page.screen()));
+      page.swipeUp(); await page.until('the answer', () => page.screen().main === 'A rock.'); await page.wait(650);
+      page.swipeDown(); await page.until('broken off', () => page.screen().bottom.includes('Cut off')); await page.until('free', idle);
+      page.menu(1); await page.until('shorter', () => page.screen().main === 'Rock.');`) });
+  assert.equal(askedAs(r).length, 4);
+});
+
+test('glasses: a late tap after an answer that came in one piece does not start the microphone either', async () => {
+  const r = await runPage({ asks: [FIRST_ASK], steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); page.tap(); await page.wait(150);`) });
+  assert.deepEqual(mic(r), [true, false]);
 });

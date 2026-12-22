@@ -54,6 +54,12 @@ rely on most.
   that does not fit would swallow the swipes.
 - The page being read never moves by itself. "More" starts on a new page and turns to it.
 - A tap within 0.4 s after the last word is taken for a late "stop", not for "talk".
+- "That's not what I said" is about the last question asked, also when it was stopped before an answer
+  came, or opened a timer. The question before it stays. Leaving the app calls the microphone off.
+- Numbers are put right as numbers: "No, I said 30" after "Set a timer for 13 minutes".
+- With FORGET_AFTER_MIN=0 nothing is remembered, so an answer cannot be changed or put right.
+- All phones on one computer share one conversation, as before: "shorter" said into one phone is about
+  the last answer given to any of them.
 - A swipe within 0.6 s after turning a page does not ask for more.
 - "Shorter" and the others are asked in the language the reply must come in; a reply in the wrong
   language is asked for once more. Qwen 2.5 1.5B answered in English without this.

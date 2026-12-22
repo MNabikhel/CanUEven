@@ -42,7 +42,7 @@
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
 import { makeTools } from './glasses/index.js';
-import { linesOf, ROOM_LINES, isChinese, wordsFor, menuFor, menuDoes, splitMark, newCard, cardPages, cardText, cardScreen } from './glasses/card.js';
+import { linesOf, ROOM_LINES, isChinese, wordsFor, menuFor, menuDoes, splitMark, newCard, cardPages, cardText, cardScreen, oneLine } from './glasses/card.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -249,13 +249,16 @@ async function put(content, screen, options) {
 // The answer being read or written (glasses/card.js), kept until the next one takes its place or
 // the page closes. It can be off the display (a tool, a recording): a swipe up brings it back.
 let card = null, cardShown = false;
+// The last question, whatever came of it: "That's not what I said" is about this one, also when it
+// was stopped before an answer came or opened a tool.
+let lastAsked = { q: '', turn: '' };
 /** A message. While nothing is going on (or rest: this ends what was), the bottom line says how
  *  to get the last answer back. */
-function show(content, { full = false, bottom = '', rest = false } = {}) {
+function show(content, { full = false, bottom = '', rest = false, top = '' } = {}) {
   cardShown = false;
   if (!glasses) content = content.replace(/\n(?:Tap to talk\.|点一下说话。|點一下說話。)$/, '');   // nothing to tap here
   const idle = rest || (!busy && !listening && !starting && !closed);
-  return put(content, { main: content, bottom: bottom || (card && idle ? wordsFor(card.lang).back : '') }, { full });
+  return put(content, { top, main: content, bottom: bottom || (card && idle ? wordsFor(card.lang).back : '') }, { full });
 }
 function showCard(options) {
   cardShown = true;
@@ -342,11 +345,14 @@ async function ask(route, init, { question = '', again = '' } = {}) {
   // "more" goes on behind what is there, on a page of its own; anything else starts at the top
   const beginAgain = (how) => (how === 'more' && before ? { ...before, note: wordsFor(before.lang).thinking, fresh: '', writing: true } : newCard(before?.q ?? '', { lang: before?.lang, turn: before?.turn }));
   const known = () => { if (card === before) begin(question); };
+  if (!again) lastAsked = { q: question, turn: '' };
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again;
   try {
     r = await callAsk(route, init, (ev) => {
       if (ev.heard) {
+        replacing = '';
+        if (!again && !ev.again) lastAsked = { q: ev.heard, turn: ev.turn ?? '' };
         if (ev.again && !again) { how = ev.again; card = before?.turn && before.turn === ev.turn ? beginAgain(how) : newCard(ev.heard); }   // "shorter", said out loud
         else if (!again) begin(ev.heard);
         Object.assign(card, { lang: ev.lang ?? card.lang, turn: ev.turn ?? card.turn });
@@ -367,20 +373,23 @@ async function ask(route, init, { question = '', again = '' } = {}) {
     // What has arrived is not thrown away: a stopped or broken-off answer can still be read, and
     // a change that did not work leaves the answer as it was.
     if (wrote && (!how || how === 'more')) {
-      const stopped = [STOPPED, LOST, TOO_SLOW].includes(problem.message);   // the computer keeps what it had written then
+      // the computer keeps what it had written then; before "more", the answer is there in any case
+      const stopped = how === 'more' || [STOPPED, LOST, TOO_SLOW].includes(problem.message);
       Object.assign(card, { parts: [...card.parts, card.fresh], fresh: '', writing: false, turn: stopped ? card.turn : '', note: problem.message === STOPPED ? wordsFor(card.lang).stopped : wordsFor(card.lang).cut });
       menuLang = card.lang; menuChinese = isChinese(card.parts.at(-1));
       if (!closed) await showCard();
       problem.shown = true;
     } else card = before;
+    if (!how) problem.asked = lastAsked.q;
     throw problem;
   }
-  if (r.forget) card = null;
+  if (r.heard) replacing = '';
+  if (r.forget) { card = null; lastAsked = { q: '', turn: '' }; }
   if (r.gone && before) { card = { ...before, turn: '' }; return r; }
-  if (r.tool || r.forget || !(r.heard || question || again)) { if (card !== null) card = before; return r; }
+  if (r.tool || r.forget || !(r.heard || question) || (r.nothing && !before)) { if (card !== null) card = before; return r; }
   if (r.nothing) {                                                         // nothing to add, or no shorter way to say it
-    card = { ...(before ?? newCard(r.heard)), writing: false, fresh: '', note: r.reply, ended: how === 'more' };
-    answered(false);
+    card = { ...before, writing: false, fresh: '', note: r.reply, ended: how === 'more' };
+    answered(true);
     return { ...r, shown: true };
   }
   if (card === before) begin(question || r.heard);                        // a reply in one piece
@@ -388,12 +397,12 @@ async function ask(route, init, { question = '', again = '' } = {}) {
   const jump = how === 'more' && !card.fresh ? cardPages(card).length : card.at;
   Object.assign(card, { parts: [...card.parts, body], fresh: '', thinking: '', mark: mark || (how === 'more' && before?.mark) || '', note: '', writing: false, at: jump, turn: r.turn ?? (how ? card.turn : ''), lang: r.lang ?? card.lang });
   menuLang = card.lang; menuChinese = isChinese(body);
-  answered(Boolean(wrote));
+  answered(true);
   return { ...r, card: true };
 }
 // A tap meant to stop an answer can come just after its last word: it does not start the microphone.
 let answeredAt = 0;
-const answered = (written) => { answeredAt = written ? Date.now() : 0; };
+const answered = (written) => { answeredAt = written && !closed ? Date.now() : 0; };
 const JUST_ANSWERED_MS = 400;
 
 /** One question from start to end: what is shown and said, whatever comes of it. */
@@ -413,8 +422,8 @@ async function turn(route, init, { question = '', again = '', retry = '' } = {})
   } catch (e) {
     const stopped = e.message === STOPPED;
     if (!closed && !e.shown) {
-      if (card && (again || stopped)) { if (stopped) await showCard(); else await show(e.message, { bottom: wordsFor(card.lang).problem }); }
-      else await show(stopped ? wordsFor(menuLang).stoppedAll : `${e.message}${retry}`, { rest: true });
+      if (card && again) { if (stopped) await showCard(); else await show(e.message, { bottom: wordsFor(card.lang).problem }); }
+      else await show(stopped ? wordsFor(menuLang).stoppedAll : `${e.message}${retry}`, { rest: true, top: stopped ? oneLine(e.asked ?? '') : '' });
     }
     if (!closed) say(e.message);
     st(e.message, stopped ? 'stopped' : errorNote(e.message));
@@ -575,12 +584,14 @@ async function askText(text) {
 
 // ---- an answer that is there: its pages, more of it, and the glasses' own menu ----------------
 let replacing = '';                        // the misheard question that the next one takes the place of
-const replaces = () => { const t = replacing; replacing = ''; return t ? `?instead=${encodeURIComponent(t)}` : ''; };
+// kept until the computer has understood a question: "I didn't hear anything" is followed by another try
+const replaces = () => { const t = replacing; return t ? `?instead=${encodeURIComponent(t)}` : ''; };
 
 /** Has the answer on the display changed: 'more', 'shorter', 'simply', 'mandarin', 'english'. */
 async function change(how) {
   touched = true;
   if (busy || micWanted() || closed) return;
+  replacing = '';
   tools.away(); toolButtons();
   if (!card?.turn) return show(card ? wordsFor(card.lang).gone : wordsFor(menuLang).noAnswer);
   working(true); st('Asking the model...', 'asking again');
@@ -593,7 +604,7 @@ let turnedAt = 0;
 /** A swipe: to another page, past the last one for more, or up from another screen back to the answer. */
 function swipe(by) {
   if (!card || closed || micWanted()) return;
-  if (!cardShown) { if (by < 0 && !busy) { touched = true; showCard(); } return; }
+  if (!cardShown) { if (by < 0 && !busy) { touched = true; replacing = ''; showCard(); } return; }
   const last = cardPages(card).length - 1, at = Math.min(card.at, Math.max(0, last)) + by;
   if (at >= 0 && at <= last) { card.at = at; turnedAt = Date.now(); showCard(); return; }
   // Paging fast through an answer does not ask for more by accident.
@@ -610,27 +621,30 @@ async function menu(does) {
   }
   if (busy || starting) return;
   if (listening) await dropRecording();
+  replacing = '';
   if (does === 'help') return askText('help');
   if (does === 'new') {
     tools.away(); toolButtons();
     working(true);
-    try { await call('reset', { method: 'POST' }, 15000); card = null; await show(wordsFor(menuLang).fresh); say(wordsFor(menuLang).fresh); st('New conversation.', 'new conversation'); }
+    try { await call('reset', { method: 'POST' }, 15000); card = null; lastAsked = { q: '', turn: '' }; await show(wordsFor(menuLang).fresh); say(wordsFor(menuLang).fresh); st('New conversation.', 'new conversation'); }
     catch (e) { await show(e.message); say(e.message); st(e.message, errorNote(e.message)); }
     finally { working(false); }
     return;
   }
   if (does !== 'wrong') return change(does);
+  const wrong = cardShown && card.turn ? card : lastAsked;                 // the answer on the display, or what was asked last
   tools.away(); toolButtons();
-  if (!card) return show(wordsFor(menuLang).noAnswer);
-  if (!glasses) { replacing = card.turn; $('q').value = card.q; $('q').focus?.(); $('q').select?.(); return st('Put your question right, then press Ask.', 'say it again'); }
+  if (!card && !wrong.turn) return show(wordsFor(menuLang).noAnswer);
+  if (!glasses) { replacing = wrong.turn; $('q').value = wrong.q; $('q').focus?.(); $('q').select?.(); return st('Put your question right, then press Ask.', 'say it again'); }
   // The menu closes with an event that looks like leaving the app, which stops a recording:
   // the microphone starts once that has come (0.3 s in the simulator).
+  const was = left;
   await Promise.race([menuClosed(), sleep(700)]);
-  if (busy || micWanted() || closed) return;
-  replacing = card?.turn ?? '';
+  if (busy || micWanted() || closed || left !== was) return;
+  replacing = wrong.turn;
   return toggle();
 }
-let menuShut = null;
+let menuShut = null, left = 0;               // left: counts how often the app was left, so nothing starts the microphone after that
 const menuClosed = () => new Promise((r) => { menuShut = r; });
 /** The same on the phone: buttons under the talk button while there is an answer. */
 function answerButtons() {
@@ -649,7 +663,7 @@ for (const [id, does] of [['a-more', () => 'more'], ['a-shorter', () => 'shorter
 // it again.
 let closed = false;
 async function exitApp() {
-  touched = true;
+  touched = true; left++;
   const was = await dropRecording();
   if (!glasses) return;
   // Said before the system asks "exit?", and not drawn over that question: if the person
@@ -740,11 +754,11 @@ if (glasses) {
       type = raw == null || raw === '' ? OsEventTypeList.CLICK_EVENT : OsEventTypeList.fromJson(/^\d+$/.test(String(raw)) ? Number(raw) : raw);
     }
     if (type === undefined) return;
-    if (type === OsEventTypeList.CLICK_EVENT) { if (closed) openAgain(); else if (!toolDoes('tap') && Date.now() - answeredAt > JUST_ANSWERED_MS) toggle(); }
+    if (type === OsEventTypeList.CLICK_EVENT) { if (closed) openAgain(); else if (!toolDoes('tap') && (listening || busy || Date.now() - answeredAt > JUST_ANSWERED_MS)) toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) { if (!toolDoes('up')) swipe(-1); }
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) { if (!toolDoes('down')) swipe(1); }
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { deaf(); dropRecording(); }
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { left++; deaf(); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
     else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { menuShut?.(); if (onSound) { tools.away(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }

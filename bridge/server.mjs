@@ -45,7 +45,7 @@ import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
 import { featureFor, featureRoute } from './features/index.mjs';
-import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, spokenAgain, correction, straight } from './answers.mjs';
+import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, spokenAgain, correction, straight, opening } from './answers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -203,7 +203,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const note = nameLanguage ? languageNote(text, chinese) : '';          // for the model only: not shown, not kept
     const asked = note ? [...asBefore.slice(0, -1), { role: 'user', content: text + note }] : asBefore;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
-    const progress = onProgress && ((p) => { sofar = p.answer ? scriptNow(straight(p.answer), chinese) : ''; onProgress({ ...p, answer: sofar }); });
+    const progress = onProgress && ((p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message, model, tools, canThinkLess } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     // a note about a model that only thought names a box only where unticking it would help:
@@ -257,7 +257,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
     let sofar = '';
     try {
       await loadScripts();
-      const progress = (p) => { sofar = p.answer ? scriptNow(straight(p.answer), chinese) : ''; onProgress?.({ ...p, answer: sofar }); };
+      const progress = (p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress?.({ ...p, answer: sofar }); };
       const send = (extra = '') => provider.ask({
         system: more ? system : rules,
         history: [...(more ? forModel(talk.slice(0, at + 1)) : []), { role: 'user', content: want + extra }],
@@ -270,6 +270,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
         ({ message, model, tools } = await send(how === 'mandarin' ? '\n\n（请用中文回答）' : '\n\n(Answer in English.)'));
         text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
       }
+      if (!text) throw new Error('The model wrote no answer this time. Try again.');
       const reply = scriptNow(straight(text), chinese) + (text && message?.stopped === 'length' ? '...' : '');
       if (nothingNew(how, old.content, reply) || !rightLanguage(how, reply)) return { nothing: true, reply: scriptNow(nothingText(how, question), chinese), model, question };
       // company information stays marked as that, however often it is put in other words

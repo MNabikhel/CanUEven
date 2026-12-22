@@ -62,18 +62,18 @@ test("the glasses' menu keeps to what Even allows, in each language, and each it
 test('a few words about the last answer are understood', () => {
   for (const [what, said] of Object.entries({
     shorter: ['Shorter.', 'Make it shorter, please.', 'Can you say that in one sentence?', 'Too long.', '短一点。', '说短一点', '一句话说'],
-    simply: ['Explain that simply.', 'Simpler.', 'Explain it in simple words', "Explain that like I'm five.", '简单一点说', '说简单点'],
+    simply: ['Explain that simply.', 'Simpler.', 'Explain it in simple words', "Explain that like I'm five.", '简单一点说', '说简单点', '能简单一点说吗？', '简单一点说，好吗？', 'Explain that like I’m five.'],
     mandarin: ['In Mandarin.', 'Say that in Chinese.', 'Translate it into Mandarin', '用中文说。'],
     english: ['In English, please.', 'Say it again in English.', '用英文再说一遍', '翻译成英文'],
     more: ['Tell me more.', 'More.', 'Go on.', 'Continue', '继续', '再多说一点', '说详细一点'],
     new: ['New conversation.', 'Start over.', '新的对话', '重新开始'],
-    wrong: ["That's not what I said.", 'No, that is not what I asked.', '你听错了', '我没这么说'],
+    wrong: ["That's not what I said.", 'No, that is not what I asked.', '你听错了', '我没这么说', 'That’s not what I said.', 'I didn’t say that.'],
   })) for (const s of said) assert.equal(spokenAgain(s), what, s);
 });
 test('questions that only sound like it stay questions', () => {
   for (const s of ['How do I say that in English?', 'What is the shorter route?', 'Explain quantum physics simply.', 'Continue the story of Moby Dick.', 'Tell me more about whales.',
     'Is it more than ten?', 'What is a new conversation starter?', 'Translate good morning into Mandarin.', 'How do you count in Chinese?', 'Too long a flight for a child?', 'Start over the counter painkillers?',
-    '中文怎么说谢谢？', '继续教育是什么？', '为什么冬天白天短一点？', '用英文怎么说谢谢？', '', '?']) assert.equal(spokenAgain(s), null, s);
+    '中文怎么说谢谢？', '继续教育是什么？', '为什么冬天白天短一点？', '用英文怎么说谢谢？', '简单吗？', '太长了吗？', '用中文吗？', '', '?']) assert.equal(spokenAgain(s), null, s);
 });
 const AUSTRIA = 'What is the capital of Austria?';
 test('"No, I said Australia" puts the misheard question right', () => {
@@ -88,6 +88,18 @@ test('"No, I said Australia" puts the misheard question right', () => {
     ['No, I said Bordeaux.', 'Tell me about board oh wine.', 'Tell me about Bordeaux wine.'],
     ['I said Priya.', "When is Freya's birthday?", "When is Priya's birthday?"],
     ['No, I said banana.', AUSTRIA, 'What is the capital of Austria (I said: banana)'],
+    ['No, I said 30.', 'Set a timer for 13 minutes.', 'Set a timer for 30 minutes.'],
+    ['No, I said 30 minutes.', 'Set a timer for 13 minutes.', 'Set a timer for 30 minutes.'],
+    ['No, I said thirty minutes.', 'Set a timer for 13 minutes.', 'Set a timer for thirty minutes.'],
+    ['No, I said 30 seconds.', 'Set a timer for 13 minutes, please.', 'Set a timer for 30 seconds, please.'],
+    ['No, I said 15.', 'Set a timer for 50 minutes.', 'Set a timer for 15 minutes.'],
+    ['No, I said $50.', 'What is 20% of $15?', 'What is 20% of $50?'],
+    ['No, I said 50.', 'What is 20% of $15?', 'What is 20% of $50?'],
+    ['No, I said twenty five.', 'What is twenty nine times four?', 'What is twenty five times four?'],
+    ['Not May, June.', 'Is it cold in Oslo in May?', 'Is it cold in Oslo in June?'],
+    ['不，我说的是明天。', '今天天气怎么样？', '明天天气怎么样？'],
+    ['不，我说的是十五。', '设一个五十分钟的计时器', '设一个十五分钟的计时器'],
+    ['不，我说的是十五分钟。', '设一个五十分钟的计时器', '设一个十五分钟的计时器'],
     ['不，我说的是澳大利亚。', '奥地利的首都是哪里？', '澳大利亚的首都是哪里？'],
     ['不是奥地利，是澳大利亚。', '奥地利的首都是哪里？', '澳大利亚的首都是哪里？'],
   ]) assert.equal(correction(said, last), meant, said);
@@ -95,12 +107,14 @@ test('"No, I said Australia" puts the misheard question right', () => {
 test('sentences that are not a correction are left alone', () => {
   for (const s of ['No, thank you.', 'No.', 'I said yes to the job offer. Is that wise?', 'I said hello to my boss.', 'What did I say?', 'Not now, later.', 'I meant to ask about dinner recipes for tonight with my family.', '我说的是不是对的？', '不是吧，真的吗？'])
     assert.equal(correction(s, AUSTRIA), null, s);
+  for (const [s, last] of [['Not May, what about June?', 'Is it cold in Oslo in May?'], ['Not Oslo, how about Bergen?', 'Is it cold in Oslo in May?'], ['Not the moon, tell me about the sun.', 'How far away is the moon?'], ['I said a lot.', 'Is a lute old?']]) assert.equal(correction(s, last), null, s);
   assert.equal(correction('No, I said Australia.', ''), null, 'there is nothing to put right');
 });
 test('an answer starts with the answer', () => {
   assert.equal(straight("That's a great question! Paris."), 'Paris.');
   assert.equal(straight("Okay, here’s the explanation:\n\nIt is hot."), 'It is hot.');
   assert.equal(straight('好问题！因为光。'), '因为光。');
+  for (const s of ['Here is the next train to Oslo at 10:30 from platform 4.', 'Here’s your meeting with Priya at 14:15 in room 2.', 'Here is the score 3:2 for Spain.', 'Here is the link https://example.com/a', 'Here is what I know: it depends.', 'Here is the answer at 10:30 sharp.']) assert.equal(straight(s), s);
   for (const s of ['Absolutely! Both are fine.', 'Sure, that is safe.', 'Good questions start with why.', 'Here is Paris on the map.', 'Certainly not.', '好的问题是开始。']) assert.equal(straight(s), s);
 });
 test('the model is asked in the language the reply has to come in, and the reply is checked', () => {
@@ -209,6 +223,17 @@ test('once the conversation is forgotten, nothing of the answer goes to the mode
   const r = await again('shorter', turn);
   assert.ok(r.gone); assert.match(r.reply, /forgotten/); assert.equal(lm.requests.length, before);
   assert.equal((await post('ask-again?stream=live', { how: 'delete everything', turn })).status, 400);
+  // nor is the last question there to be put right
+  await ask(AUSTRIA); await post('reset', {});
+  await ask('No, I said Australia.'); assert.deepEqual(talk(), ['No, I said Australia.']);
+});
+
+test('a model that writes nothing is not taken for "that is all", and "Great question!" is never shown on its way', async () => {
+  await fresh(); lm.reply = 'The moon is a big rock.'; const { turn } = await ask('what is the moon');
+  for (const how of ['more', 'shorter']) { lm.reply = ''; const r = await again(how, turn); assert.match(r.error, /wrote no answer/); assert.ok(!r.nothing); }
+  lm.stream = [['Great', 350], [' question', 350], ['! Paris is', 350], [' it.', 0]];
+  const all = await events('ask-text?stream=live', { text: 'capital of France?' });
+  assert.deepEqual(all.slice(1, 2), [{ answer: 'Paris is' }]); assert.equal(all.at(-1).reply, 'Paris is it.');
 });
 
 test('a stopped answer: the model stops, and what was read stays in the conversation', async () => {
