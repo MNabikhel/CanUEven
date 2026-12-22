@@ -27,7 +27,8 @@ Made-up speakers, through the real bridge and the real glasses tools, with stand
 - The rules were tuned on the 800, so the held-back number is the honest one: about four in five.
 - The held-back 400 were run **once**, before the last two rounds of repairs, and nobody has tuned on them.
 - Of the 26 not right in the 800: 18 are two orders in one sentence (the assistant's), 6 are faults of the measuring script (it finds "milk" inside "buttermilk"; "Wednesday" was tomorrow that day), 2 are real misses (a note with notes switched off, a Chinese country correction).
-- `npm test`: 1695 pass, 0 fail, 3 skipped, with the development branch of 21:57 UTC merged.
+- `npm test`: 1752 pass, 0 fail, 3 skipped, with the development branch of about 22:10 UTC merged (e6efb78).
+- Run again on the merged code: 720 of 720, and 774 of 800.
 
 ## Not done, or still misunderstood
 
