@@ -59,6 +59,7 @@ import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/i
 import { readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
+import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -1332,7 +1333,17 @@ const baseHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'no
 const send = (res, code, type, body, extra = {}) => { res.writeHead(code, { 'Content-Type': type, ...baseHeaders, ...extra }); res.end(body); };
 const json = (res, code, obj) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(obj));
 const notFound = (res) => send(res, 404, 'text/plain', 'not found');
-const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
+/** The scripts of the two pages, one file each. */
+function scriptFile(address) {
+  if (address === 'sdk.js') return sdkPath;
+  return /^(?:panel|(?:glasses|panel)\/[a-z][a-z-]*)\.js$/.test(address) ? path.join(here, address) : undefined;
+}
+const pages = makePages(scriptFile);
+const page = (req, res, file, extra = {}) => { const { body, headers } = pages.page(req, path.join(here, file)); send(res, 200, 'text/html; charset=utf-8', body, { ...headers, ...extra }); };
+const script = (req, res, address, version) => {
+  const found = pages.script(req, address, version);
+  return found ? send(res, 200, 'text/javascript; charset=utf-8', found.body, found.headers) : notFound(res);
+};
 // The app's own screen loads nothing from anywhere but this bridge.
 const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 
@@ -1400,12 +1411,10 @@ function fromOwnScreen(req) {
 }
 
 /** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
-async function pcOnly(req, res, route, query) {
+async function pcOnly(req, res, route, query, version) {
   if (req.method === 'GET') {
-    if (route === 'panel') return page(res, 'panel.html', PANEL_RULES);
-    if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
-    const thing = route.match(/^panel\/([a-z][a-z-]*\.js)$/);             // the parts of My things, one file each
-    if (thing && fs.existsSync(path.join(here, 'panel', thing[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel', thing[1])));
+    if (route === 'panel') return page(req, res, 'panel.html', PANEL_RULES);
+    if (/^panel(?:\/.*)?\.js$/.test(route)) return script(req, res, route, version);
     if (route === 'pc') {
       return json(res, 200, {
         targets: (await targets()).map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
@@ -1473,6 +1482,9 @@ async function pcOnly(req, res, route, query) {
 }
 
 async function api(req, res, route, query) {
+  // v/<version>/<script>: who may have it is decided below, by the script, as without a version
+  const [, version, named] = (req.method === 'GET' && route.match(/^v\/([0-9a-f]{16})\/(.+\.js)$/)) || [];
+  route = named ?? route;
   const t0 = Date.now();
   const local = onThisPc(req);
   const encrypted = local || arrivedEncrypted(req);
@@ -1481,11 +1493,9 @@ async function api(req, res, route, query) {
   if (/^(?:do\/|ask-)/.test(route)) forgetIfOld();
   // a device that is turned away is not "connected": Home says why instead
   if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; }
-  else if (await pcOnly(req, res, route, query) !== false) return;
-  if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(res, 'app.html');
-  const part = req.method === 'GET' && route.match(/^glasses\/([a-z][a-z-]*\.js)$/);       // the tools on the glasses, one file each
-  if (part && fs.existsSync(path.join(here, 'glasses', part[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'glasses', part[1])));
-  if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
+  else if (await pcOnly(req, res, route, query, version) !== false) return;
+  if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');
+  if (req.method === 'GET' && /^(?:sdk|glasses\/.*)\.js$/.test(route)) return script(req, res, route, version);
   if (req.method === 'GET' && route === 'health') {
     const h = await health();
     // CanUEven is starting LM Studio's server (the bridge answers before it is done): the

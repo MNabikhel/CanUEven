@@ -4,7 +4,7 @@ import { alone, standInModel, startBridge, openGlasses, median, table, KEY } fro
 import { createRequire } from 'node:module';
 
 const which = process.argv[2] ?? 'phone', times = Number(process.argv[3] ?? 5);
-const WIFI = { offline: false, latency: 20, downloadThroughput: 2.5e6, uploadThroughput: 1.2e6 };   // 20 Mbit/s and 20 ms: ordinary Wi-Fi
+const WIFI = { offline: false, latency: Number(process.env.MEASURE_LATENCY ?? 20), downloadThroughput: 2.5e6, uploadThroughput: 1.2e6 };   // 20 Mbit/s and 20 ms: ordinary Wi-Fi. MEASURE_LATENCY: a longer way, such as "From anywhere"
 await alone();
 const model = await standInModel(), bridge = await startBridge({ llm: model.url, env: { STT_CMD: 'true' } });
 const { chromium } = createRequire(import.meta.url)('playwright'), rows = [];
