@@ -3,7 +3,7 @@
   "name": "Meeting Pilot",
   "about": "A ring of the time left in your meeting, the points to talk about, and where the time went",
   "zh": {
-    "name": "会议领航",
+    "name": "会议管家",
     "about": "会议剩余时间的圆环、要谈的几点，还有时间用在了哪里"
   },
   "uses": [
