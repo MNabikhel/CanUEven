@@ -1,6 +1,8 @@
 // The screen Apps, the part for the glasses: say a wish, answer the one question there may be, see the app,
 // change it, undo, delete; ideas to start from; and which model builds. Everything from a model, a
 // file or the network is put on the page as text, never as HTML.
+import { paintOn } from './picture.js';
+
 const make = (tag, props = {}, ...inside) => { const el = Object.assign(document.createElement(tag), props); el.append(...inside); return el; };
 const count = (n) => Number(n || 0).toLocaleString('en-US');
 const COMPANY = { anthropic: 'Anthropic', openai: 'OpenAI' };
@@ -12,7 +14,7 @@ const dayOf = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { mon
  *  page for this computer. tryIt(text): ask it on Try it. typedEnter(e): an Enter that sends. */
 export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEnter }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], watching = '', turn = 0;
-  let has = [], changed = false, putAway = 0, drawn = '', details = new Map(), asking = '', changing = '', forgetting = '', draft = '';
+  let pictures = [], has = [], changed = false, putAway = 0, drawn = '', details = new Map(), asking = '', changing = '', forgetting = '', draft = '';
   const note = (text, kind = '') => { const n = $('app-note'); n.hidden = !text; n.textContent = text; n.className = `note ${kind}`; };
 
   // ---- building ----
@@ -101,9 +103,14 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
         more: [make('div', { className: 'buttons', style: 'margin-top:8px' }, button(j.open ? 'Never mind' : 'You decide', 'plain', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? 'All right. No app is built.' : 'All right. The model decides.') && !j.open) watching = id; }))] }));
     }
     if (a?.preview && changing !== id && asking !== id && !j) {
-      const lens = make('pre', { className: 'own-lens', textContent: a.preview.join('\n') });
-      if (a.lang?.startsWith('zh')) lens.lang = 'zh';
-      li.append(make('figure', { className: 'own-preview' }, lens, make('figcaption', { className: 'help', textContent: 'Its first screen, with made-up data.' })));
+      const row = make('div', { className: 'own-shots' });
+      li.append(make('figure', { className: 'own-preview' }, row, make('figcaption', { className: 'help', textContent: a.preview.length > 1 ? 'How it opens, and what comes after a touch, with made-up data.' : 'Its first screen, with made-up data.' })));
+      for (const s of a.preview) {
+        if (s.shapes) {
+          const canvas = make('canvas', { className: 'own-picture' }); canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${s.words}. ${s.bottom}`);
+          row.append(canvas); pictures.push([canvas, s]);
+        } else { const lens = make('pre', { className: 'own-lens', textContent: s.lines.join('\n') }); if (a.lang?.startsWith('zh')) lens.lang = 'zh'; row.append(lens); }
+      }
     }
     if (a && changing === id && !working) {
       const closeChange = () => { changing = ''; draft = ''; draw(); find(id, 'change')?.focus(); };
@@ -131,7 +138,9 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
       drawn = key;
       const had = $('own-list').contains(document.activeElement) ? document.activeElement : null, at = had && [had.dataset.app, had.dataset.act], spot = had?.selectionStart;
       details = new Map();
+      pictures = [];
       $('own-list').replaceChildren(...rows.map(([a, j]) => row(a, j)));
+      for (const [canvas, s] of pictures) paintOn(canvas, s);
       if (at) { const back = find(...at) ?? $('own-list').querySelector('button') ?? $('app-want'); back.focus({ preventScroll: true }); if (back.setSelectionRange && spot != null) back.setSelectionRange(spot, spot); }
     }
     for (const [a, j] of rows) { const d = details.get((a ?? j).id), t = textOf(a, j); if (d && d.textContent !== t) d.textContent = t; }

@@ -33,7 +33,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     if (out.error) return out;
   }
   const said = [], open = new Set();
-  let after = 'start', last = '', over = false, lates = 0, newest = null, page = 0, pages = 1, marked = false, has = [], did = 0;     // did: screens drawn and calls made so far
+  let after = 'start', last = '', stood = '', over = false, lates = 0, newest = null, page = 0, pages = 1, marked = false, has = [], did = 0;     // did: screens drawn and calls made so far
   const wrong = (error, line = 0) => { if (!out.error) { out.error = error; out.line = line; } };
   const warn = (text) => { if (!out.warnings.includes(text)) out.warnings.push(text); };
   const answer = async ({ id, op, args }) => {
@@ -66,7 +66,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
         if (screen.top && l.lines[0].endsWith('...') && !seen(screen.top).trim().endsWith('...')) warn(`The top line is too long and is cut: "${l.lines[0]}".`);
         did += key !== last;
         if (key !== last) out.screens.push({ after, lines: l.lines, page: l.page + 1, pages: l.pages });
-        last = key;
+        last = stood = key;
         if (out.screens.length > 200) out.screens.shift();
       },
       save: (changed) => { for (const [k, v] of changed) out.kept[k] = JSON.parse(v); },
@@ -87,10 +87,11 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     if (EMPTY.test(all)) wrong(`A picture after "${after}" shows "${nameOf(all)}": a value is missing or is not text.`);
     if (!screen.shapes.length) wrong(`g.draw after "${after}" has no shapes.`);
     if (screen.mute) wrong(`g.draw after "${after}" has no words. Give words: the same screen in one or two short lines, for glasses that take no pictures.`);
-    if (screen.bottom && under(screen.bottom, '').endsWith('...')) warn('The bottom line under a picture is too long and is cut.');
+    if (screen.bottom && under(screen.bottom, '').endsWith('...') && !seen(screen.bottom).trim().endsWith('...')) warn('The bottom line under a picture is too long and is cut.');
     const low = lowest(screen.shapes); if (low) warn(`${low} is below y 256, where the bottom line stands. It will not be seen.`);
+    did += key !== last;
     if (key !== last) out.screens.push({ after, shapes: screen.shapes, words: screen.words, bottom: under(screen.bottom, 'Double tap: close'), lines: layout({ top: null, body: screen.words, bottom: screen.bottom }, { name: tidy.name }).lines, page: 1, pages: 1 });
-    last = key;
+    last = key; stood = [screen.words, ...wordsIn(screen.shapes), under(screen.bottom, 'Double tap: close')].join('\n');
     if (out.screens.length > 200) out.screens.shift();
   }
   function lay() { const l = layout(newest, { name: tidy.name, page, follow: has.includes('up') && has.includes('down') }); page = l.page; pages = l.pages; marked = l.marked; return l; }
@@ -99,7 +100,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     if (!newest || newest.shapes || pages < 2 || marked || (what === 'up' ? page === 0 : page === pages - 1)) return false;
     page += what === 'up' ? -1 : 1; did++;
     const l = lay();
-    out.screens.push({ after, lines: l.lines, page: l.page + 1, pages: l.pages }); last = l.lines.join('\n');
+    out.screens.push({ after, lines: l.lines, page: l.page + 1, pages: l.pages }); last = stood = l.lines.join('\n');
     return true;
   }
   /** Until everything the app is waiting for has been answered. */
@@ -114,14 +115,15 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     for (const step of steps) {
       if (over || lates || (out.error && !out.screens.length)) break;
       after = typeof step === 'string' ? step : step.say !== undefined ? 'say' : 'wait';
-      if (['tap', 'up', 'down'].includes(step)) out.touches.push({ touch: step, on: last, did });            // for the builder: a touch that does nothing
+      if (['tap', 'up', 'down'].includes(step)) out.touches.push({ touch: step, on: stood, did });            // for the builder: a touch that does nothing
       if (typeof step === 'string') { if (['tap', 'up', 'down', 'tick'].includes(step)) { if (step === 'tick') await box.wait(1000); else if (!(step !== 'tap' && turns(step))) await box.event(step); } }
       else if (step.say !== undefined) { said.push(String(step.say)); continue; }                     // for the next g.listen
       else if (step.wait) await box.wait(Number(step.wait) || 1000);
       await settle();
     }
-    const stands = newest?.shapes ? `${newest.words} ${wordsIn(newest.shapes).join(' ')}` : newest ? [newest.top, ...newest.body].join(' ') : '';
-    if (!over && !open.size && /\b(?:loading|one moment|please wait|thinking)\b|请稍等|正在加载/i.test(stands)) wrong('The last screen still says that the app is busy, but nothing is under way. Did something fail after it? Write await before every call of an async function: await this.load(g).');
+    const now = () => (newest?.shapes ? `${newest.words} ${wordsIn(newest.shapes).join(' ')}` : newest ? [newest.top, ...newest.body].join(' ') : ''), busy = /\b(?:loading|one moment|please wait|thinking)\b|请稍等|正在加载/i;
+    if (!over && !open.size && !out.error && busy.test(now())) { await box.wait(2100); await settle(); }       // the next tick may be what ends it
+    if (!over && !open.size && busy.test(now())) wrong('The last screen still says that the app is busy, but nothing is under way. Did something fail after it? Write await before every call of an async function: await this.load(g).');
   })();
   let timer;
   await Promise.race([all, new Promise((r) => { timer = setTimeout(() => { wrong('The trial run took too long.'); r(); }, LONGEST); })]);

@@ -1,0 +1,123 @@
+# Two complete answers
+
+The wish: "a tea timer, I choose the minutes"
+
+NAME: Tea Timer
+ABOUT: Counts down the minutes your tea needs, on a ring that empties
+```js
+const MIN = 60000;
+app({
+  start(g) {
+    this.minutes = g.load('minutes', 4);
+    this.end = g.load('end', 0);                       // still running when the app is opened again
+    if (this.end && g.now() - this.end > 10 * MIN) this.end = 0;
+    this.draw(g);
+  },
+  draw(g) {
+    const zh = g.lang !== 'en', left = this.end ? this.end - g.now() : this.minutes * MIN, done = this.end && left <= 0;
+    const part = Math.max(0, Math.min(1, left / (this.minutes * MIN))), s = Math.max(0, Math.ceil(left / 1000));
+    const time = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const say = done ? (zh ? '茶好了' : 'Your tea is ready') : this.end ? (zh ? '泡茶中' : 'Tea is brewing') : zh ? '泡几分钟？' : 'How long?';
+    g.draw({
+      shapes: [
+        { circle: [170, 130, 100], line: 3, width: 12 },
+        part > 0 && { arc: [170, 130, 100, 0, 360 * part], line: 15, width: 12 },
+        done ? { icon: 'check', at: [170, 130], size: 100 } : { text: time, at: [170, 130], size: 60, bold: true, align: 'center' },
+        { icon: 'cup', at: [330, 86], size: 56, light: 8 },
+        { text: say, at: [302, 160], size: 28, light: 12, room: 260, lines: 2 },
+      ],
+      bottom: done ? (zh ? '点一下：再泡一杯' : 'Tap: another cup') : this.end ? (zh ? '点一下：停止' : 'Tap: stop') : zh ? '点一下：开始   滑动：分钟' : 'Tap: start   Swipe: minutes',
+      words: done ? say : `${say} ${time}`,
+    });
+  },
+  tap(g) {
+    g.remind(null);
+    if (this.end) this.end = 0;
+    else {
+      this.end = g.now().getTime() + this.minutes * MIN;
+      g.remind(this.end, g.lang === 'en' ? 'Your tea is ready' : '茶好了');
+    }
+    g.save('end', this.end);
+    this.draw(g);
+  },
+  change(g, by) {
+    if (this.end) return;
+    this.minutes = (this.minutes + by + 14) % 15 + 1;   // 1 to 15, and round again
+    g.save('minutes', this.minutes);
+    this.draw(g);
+  },
+  up(g) { this.change(g, 1); },
+  down(g) { this.change(g, -1); },
+  tick(g) { if (this.end) this.draw(g); },
+});
+```
+
+The wish: "what is left of my day in my calendar"
+
+NAME: Day Left
+ABOUT: The rest of today as a line, with your next event and how soon it starts
+USES: calendar | events | to show what is still to come today
+```js
+const MIN = 60000;
+app({
+  async start(g) {
+    this.at = 0;
+    await this.look(g);
+  },
+  async look(g) {
+    if (this.busy) return;
+    this.busy = true;
+    if (!this.events) g.show({ top: 'Your day', body: 'Looking in your calendar...', bottom: 'One moment' });
+    try {
+      const { events } = await g.use('calendar', 'events', { days: 1 });
+      this.events = events.filter((e) => !e.allDay && e.end > g.now());
+      this.problem = '';
+    } catch (error) { this.problem = error.message; }
+    this.looked = g.now().getTime();
+    this.busy = false;
+    this.draw(g);
+  },
+  soon(g, e) {
+    const min = Math.ceil((e.start - g.now()) / MIN);
+    return min <= 0 ? 'now' : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+  },
+  draw(g) {
+    if (this.problem && !this.events) { g.show({ top: 'Your day', body: this.problem, bottom: 'Tap: try again' }); return; }
+    const list = this.events = this.events.filter((e) => e.end > g.now());
+    if (!list.length) {
+      g.draw({ shapes: [{ icon: 'moon', at: [288, 96], size: 110 }, { text: 'Nothing more today', at: [288, 200], size: 34, align: 'center' }], bottom: 'Tap: look again', words: 'Nothing more today' });
+      return;
+    }
+    this.at %= list.length;
+    const e = list[this.at], clock = (t) => new Date(t).toLocaleTimeString(g.lang, { hour: 'numeric', minute: '2-digit' });
+    // the line: from now to midnight, or a little further when something ends later
+    const now = g.now().getTime(), night = new Date(now).setHours(24, 0, 0, 0), to = Math.max(night, ...list.map((x) => x.end));
+    const x = (t) => 30 + 516 * Math.max(0, Math.min(1, (t - now) / (to - now)));
+    g.draw({
+      shapes: [
+        { text: this.soon(g, e), at: [30, 52], size: 62, bold: true, room: 516 },
+        { text: e.title, at: [30, 124], size: 30, light: 13, room: 516, lines: 2 },
+        { text: [clock(e.start), e.where].filter(Boolean).join('   '), at: [30, 176], size: 22, light: 8, room: 516 },
+        { path: [30, 222, 546, 222], line: 4, width: 4 },
+        list.map((o, i) => ({ box: [x(o.start), 212, Math.max(6, x(o.end) - x(o.start)), 20], round: 5, fill: i === this.at ? 15 : 6 })),
+        { circle: [30, 222, 6], fill: 15 },
+      ],
+      bottom: list.length > 1 ? 'Swipe: next event   Tap: look again' : 'Tap: look again',
+      words: `${e.title}, ${this.soon(g, e)}`,
+    });
+  },
+  async tap(g) { await this.look(g); },
+  move(g, by) {
+    if (!this.events?.length) return;
+    this.at = (this.at + by + this.events.length) % this.events.length;
+    this.draw(g);
+  },
+  up(g) { this.move(g, -1); },
+  down(g) { this.move(g, 1); },
+  async tick(g) {
+    if (this.busy || !this.events) return;
+    if (g.now() - this.looked > 5 * MIN) await this.look(g);
+    else if (this.drawn !== g.now().getMinutes()) { this.drawn = g.now().getMinutes(); this.draw(g); }
+  },
+});
+```
