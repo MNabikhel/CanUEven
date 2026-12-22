@@ -46,10 +46,11 @@ import interpreter from './interpreter.js';
 import kept from './kept.js';
 import photo from './photo.js';
 import touch from './touch.js';
+import app from './app.js';
 import { PASS } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, interpreter, kept, photo, touch];
+const TOOLS = [timer, list, quiz, interpreter, kept, photo, touch, app];
 export { PASS };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 export const STAY = 'stay';

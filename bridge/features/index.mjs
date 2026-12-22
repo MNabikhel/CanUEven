@@ -50,6 +50,9 @@
 //   here              did the request come from this computer itself (the simulator, Try it)
 //   stay(atLeast)     starts the idle time before the conversation is forgotten again (at least so many ms)
 //   folder            the folder for what the person asks to keep (made when first written to)
+//   appsFolder        the folder with the apps
+//   later(more)       a ctx like this one that outlives the request (no cancel), with the settings as they are when it is called
+//   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import touch from './touch.mjs';
 import basics from './basics.mjs';
@@ -57,12 +60,14 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
+import glassapps from './glassapps.mjs';
 
 export const FEATURES = [
   touch,
   basics,
   sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
   interpreter,
+  glassapps,
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   photo,                                   // it says last: true, with a picture held it wants every question
 ];

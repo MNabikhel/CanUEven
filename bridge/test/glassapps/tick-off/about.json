@@ -1,0 +1,1 @@
+{ "kind": "glasses", "name": "Tick Off", "about": "Your to-do list, ticked off with a tap", "uses": [{ "connector": "example", "tools": ["todos", "finish_todo"], "why": "to show your list and tick things off" }] }
