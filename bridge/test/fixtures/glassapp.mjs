@@ -15,7 +15,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
   let now = +at, app = null, screen = null;
   const drawn = [];
   const reminders = [], used = [], heard = [...says];
-  const context = vm.createContext({ app: (a) => { app = a; }, setTimeout, console, Date });
+  const context = vm.createContext({ app: (a) => { app = a; }, setTimeout, clearTimeout, console, Date });
   vm.runInContext(`${codeOf(id)}\n;globalThis.inside = { ${inside.join(', ')} };`, context, { filename: `${id}/app.js` });
   const g = {
     lang, now: () => new Date(now),

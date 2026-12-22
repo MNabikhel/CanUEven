@@ -1,0 +1,15 @@
+{
+  "kind": "glasses",
+  "name": "Day Board",
+  "about": "Your to-dos as a stack of cards: sort them with a swipe, then see only the one for now",
+  "uses": [
+    {
+      "connector": "todos",
+      "tools": [
+        "todos",
+        "finish_todo"
+      ],
+      "why": "to show your to-dos and tick one off when you tap"
+    }
+  ]
+}

@@ -16,8 +16,22 @@ const IDS = fs.readdirSync(INCLUDED, { withFileTypes: true }).filter((d) => d.is
 const inBox = (x) => JSON.parse(JSON.stringify(x));                        // what comes out of another context, to compare it
 const clock = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-test('there are seven, each with a name to say and one sentence', () => {
-  assert.deepEqual(IDS, ['last-time', 'look-up', 'mind-reader', 'next-meeting', 'promises', 'ready-together', 'score']);
+// Whatever stands in included/ goes through the checks below; these have to be there. One name on each line.
+const THERE = [
+  'day-board',
+  'focus-tree',
+  'habits',
+  'last-time',
+  'look-up',
+  'meeting-pilot',
+  'mind-reader',
+  'next-meeting',
+  'promises',
+  'ready-together',
+  'score',
+];
+test('they are all there, each with a name to say and one sentence', () => {
+  assert.deepEqual(THERE.filter((id) => !IDS.includes(id)), []);
   for (const id of IDS) {
     const about = aboutOf(id);
     assert.equal(about.kind, 'glasses'); assert.match(about.name, /^[A-Z][A-Za-z]+( [A-Z][A-Za-z]+)?$/); assert.ok(about.about.length > 20 && about.about.length < 100); assert.ok(Array.isArray(about.uses));
@@ -39,7 +53,7 @@ test('any touch in any order draws a screen that fits, in both languages', async
 });
 
 // ---- in the real locked box, with the example calendar and to-do list
-test('all seven run in the locked box, in both languages, and nothing is cut off', async () => {
+test('all of them run in the locked box, in both languages, and nothing is cut off', async () => {
   const says = { 'ready-together': ['chicken 75, potatoes 40, beans 8', '鸡七十五分钟，土豆四十分钟'], 'look-up': ['London', '上海'], 'last-time': ['I just watered the plants', '刚刚浇了花'], 'mind-reader': ['14 June 1988', '一九八八年六月十四号'], 'next-meeting': ['ask about the garden', '问问花园的事'], promises: ['send Priya the budget by Friday', '周五前把预算发给小李'] };
   await Promise.all(IDS.flatMap((id) => ['en', 'zh'].map(async (lang, i) => {
     const example = exampleDriver(), say = { say: says[id]?.[i] ?? '' };
@@ -266,6 +280,6 @@ test('Promises: one that is kept can still be moved and deleted', async () => {
   await a.up(); assert.match(a.text, /> Another day/); await a.tap(); await a.up(); await a.tap(); assert.equal(a.kept.items[0].due, '2026-12-26'); assert.equal(a.kept.items.length, 1); assert.deepEqual(a.reminders.map((r) => new Date(r.when).getDate()), [26]);
   await a.up(); await a.many('down', 2); assert.match(a.text, /> Delete it/); await a.tap(); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0);
 });
-test('All seven open on a picture, and draw every screen', async () => {
-  for (const id of ['ready-together', 'look-up', 'last-time', 'score', 'mind-reader', 'next-meeting', 'promises']) for (const lang of ['en', 'zh']) { const a = open(id, { lang }); await a.start(); assert.ok(a.screen.shapes?.length > 3, id); assert.doesNotMatch(fs.readFileSync(new URL(`../glassapps/included/${id}/app.js`, import.meta.url), 'utf8').replace(/: g\.show\(\{ top, body, bottom \}\)/, ''), /g\.show/, `${id}: a screen of text only`); }
+test('All of them open on a picture, and draw every screen', async () => {
+  for (const id of IDS) for (const lang of ['en', 'zh']) { const a = open(id, { lang }); await a.start(); assert.ok(a.screen.shapes?.length > 3, id); assert.doesNotMatch(fs.readFileSync(new URL(`../glassapps/included/${id}/app.js`, import.meta.url), 'utf8').replace(/: g\.show\(\{ top, body, bottom \}\)/, ''), /g\.show/, `${id}: a screen of text only`); }
 });
