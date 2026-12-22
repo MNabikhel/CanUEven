@@ -175,7 +175,7 @@ const COUNTED = /\bhow many (?!times\b)([a-z][\w-]+)/i;
 // The other end of the same thing: what the question asks about, the sentence says the opposite of, and not the thing itself
 const OPPOSITES = [[/\bbefore\b|之前|以前|[点點日天]前|前(?=[\d一二两三四五六七八九十]+(?:个)?[天日周月年])/i, /\bafter\b|之后|以后|过了|[点點]后/i], [/\bduring\b|期间|期內|期内/i, /\bafter\b|之后|以后|过了|期满/i], [/\b(?:valid|open|effective|available) from\b|\bstarts?\b|\bbegins?\b|开始|起始/i, /\buntil\b|\bends?\b|\bexpires?\b|\bup to\b|截止|结束|有效期至|为止/i],
   [/\bpart[- ]?time\b|兼职|非全日/i, /\bfull[- ]?time\b|全职|全日制/i], [/(?<!un)\bopened\b|(?<![未没不])(?:开封|拆封|开过)/i, /\bunopened\b|[未没不](?:开封|拆封|开过)/i], [/(?<![未没不])使用过|\bused\b/i, /[未没不]使用|\bunused\b/i],
-  [/到达|抵达|降落|(?:几点|什么时候)(?:能|可以|会)?到(?!期)|\barriv|\blands?\b/i, /起飞|出发|\bdepart|\btake[- ]?off/i]];
+  [/到达|抵达|降落|(?:几点|什么时候)\s*(?:能|可以|会)?\s*到(?!期)|\barriv|\blands?\b/i, /起飞|出发|\bdepart|\btake[- ]?off/i]];
 const opposed = (asked, key) => OPPOSITES.some(([a, b]) => [[a, b], [b, a]].some(([mine, theirs]) => mine.test(asked) && !mine.test(key) && theirs.test(key)));
 // what is asked to be done has to be what the sentence does: the day an invoice is paid is not the day it is made out
 const ACTIONS = [[/\bback\b(?!-)/i, /\bback\b(?!-)|\breturn|\brefund|\brepa/i], [/\b(?:ends?|finish(?:es|ed)?)\b/i, /\bends?\b|\bfinish|\buntil\b|\bclos|\bto \d|[–—]|\d ?- ?\d/i], [/到账|到帳|退款/, /到账|到帳|退款|退还[^，。]{0,8}[款金]|返还/], [/(?:什么时候|几点|何时)开(?![始具票])/, /开(?![具票发])|启|供/],
