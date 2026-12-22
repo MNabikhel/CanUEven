@@ -58,7 +58,7 @@ const VERB = '(?:(?:set|start|give|make|begin|create|run|do|put|add)(?: me| up| 
 const A = "(?:an?\\s+|at\\s+|the\\s+|my\\s+|another\\s+|one more\\s+|new\\s+|second\\s+)*";
 const NAMED = `((?!~|for\\b|me\\b|my\\b|a\\b|the\\b)[\\w'&-]+(?: (?!for\\b|about\\b|with\\b|on\\b|of\\b|timer|alarm)[\\w'&-]+){0,3}?)`;
 // ("from the pasta" is what the speech model makes of "for the pasta")
-const FOR = '(?:\\s*,?\\s*(?:for|from|to|called|named|labell?ed|,)\\s*(?:the\\s+|my\\s+)?([^~]+))?';
+const FOR = '(?:\\s*,?\\s*(?:for|from|to|called|named|labell?ed|on(?= the )|,)\\s*(?:the\\s+|my\\s+)?([^~]+))?';
 /** One timer in a masked sentence with one "~": its name ('' for none), or null. */
 function enOne(m, verb = `${VERB}?`) {
   for (const shape of [
@@ -148,6 +148,9 @@ function enClock(said) {
   if (!alarm) return null;
   // "Set a timer for 5" is not a time of day: only "minutes" was left out
   if (/^timer/i.test(alarm[1]) && new RegExp(`^(?:\\d+|${HOUR})(?: to .+)?$`, 'i').test(alarm[2])) return null;
+  // "a timer for 10 minutes ..." is never a time of day, and one for days is too long
+  if (/^timer/i.test(alarm[1]) && /^(?:about |another )?(?:an?|one|two|three|\d+) (?:days?|weeks?)\b/i.test(alarm[2])) return { kind: 'timer', do: 'tooLong' };
+  if (/^timer/i.test(alarm[1]) && /^(?:about |another )?[\w-]+(?: (?:hundred|thousand))? (?:hours?|minutes?|mins?|seconds?|secs?)\b/i.test(alarm[2])) return null;
   const when = reminder(whenAndWhat(`at ${alarm[2]}`));
   return !when || (when.do === 'far' && /^timer/i.test(alarm[1])) ? when : /^timer/i.test(alarm[1]) ? when : { kind: 'timer', do: 'alarm' };
 }
@@ -162,7 +165,8 @@ const DOES = [
   ['show', '(?:show|open|see|check|list|go back to|bring up)(?: me)?'],
 ];
 function enTimer(text) {
-  const s = order(bare(text));
+  // "five minutes from now" is five minutes; (bare() has taken the "now")
+  const s = order(bare(text)).replace(/\b(hours?|minutes?|mins?|seconds?|secs?) (?:starting from|from|starting)$/i, '$1').replace(/\b(?:one|a) thousand\b/i, '1000');
   // "remove two minutes from the pasta timer" stops nothing: it is less time
   const off = lengthOfTime(s), less = off && /^(?:remove|delete|clear|cancel|take|cut|drop|knock|shave|subtract|deduct)(?: off)? (?:(?:another|the) )?$/i.test(s.slice(0, off.from)) && s.slice(off.to).match(new RegExp(`^ (?:from|off)(?: of)? ${THE}$`, 'i'));
   if (less) return { kind: 'timer', do: 'add', seconds: -off.seconds, ...meantIn(less) };

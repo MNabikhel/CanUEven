@@ -92,3 +92,17 @@ test('a second look: the same guards still obey ordinary orders', () => {
   assert.ok(meaning('undo', on({ ...timer, last: { kind: 'timer', did: 'start', label: '' } }, { last: { answered: true, ordered: true } })));
   assert.deepEqual(meaning('no milk for me, take it off', on(list))?.tool?.off, ['milk']);
 });
+
+test('lengths and times of day that were read as something else', () => {
+  const is = (t, seconds, label = '') => assert.deepEqual(timerRequest(t), { kind: 'timer', do: 'start', seconds, label }, t);
+  is('set a timer for five minutes from now', 300);
+  is('set a timer for 10 minutes on the pasta', 600, 'pasta');
+  is('set a timer for one thousand seconds', 1000);
+  is('定一个一小时二十的计时器', 4800);
+  is('两分三十计时', 150);
+  for (const t of ['set a timer for 1 day', 'set a timer for a day']) assert.equal(timerRequest(t)?.do, 'tooLong', t);
+  for (const [t, h, m] of [['remind me at ten to midnight', 23, 50], ['remind me at five to noon', 11, 55], ['remind me at ten past noon', 12, 10], ['remind me at ten past midnight', 0, 10]]) {
+    const got = timerRequest(t);
+    assert.deepEqual([got?.h, got?.m, got?.half], [h, m, 'exact'], t);
+  }
+});

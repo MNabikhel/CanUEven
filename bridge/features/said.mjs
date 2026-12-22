@@ -67,7 +67,12 @@ export function lengthOfTime(text) {
       seconds += zhNumber(n) * per + (half1 || half2 || unit.includes('半') ? per / 2 : 0);
       void part;
     }
-    return Number.isFinite(seconds) && seconds > 0 ? { seconds: Math.round(seconds), from: zh.index, to: zh.index + zh[0].length } : null;
+    // "一小时二十" is eighty minutes, "两分三十" two and a half
+    let to = zh.index + zh[0].length;
+    const unit = zh[0].match(/(小时|小時|钟头|鐘頭|分钟|分鐘|分)$/u)?.[1];
+    const tail = unit && s.slice(to).match(/^\s*(?!一(?![十]))(零?[二两兩三四五六七八九十][一二三四五六七八九十]{0,2}|零[一二三四五六七八九]|\d{1,2})(?=\s*(?:$|[，,。！？!?]|后|後|的?(?:计时|計時|定时|定時|倒计|倒計|提醒|闹钟|鬧鐘)))/u);
+    if (tail) { seconds += zhNumber(tail[1].replace(/^零/u, '')) * (/[时時头頭]/u.test(unit) ? 60 : 1); to += tail[0].length; }
+    return Number.isFinite(seconds) && seconds > 0 ? { seconds: Math.round(seconds), from: zh.index, to } : null;
   }
   const unit = '(hours?|hrs?|minutes?|mins?|seconds?|secs?)';
   const half = s.match(/\b(?:a\s+)?half(?:\s+an?|-an)?[\s-]+(hour|minute)\b/i);

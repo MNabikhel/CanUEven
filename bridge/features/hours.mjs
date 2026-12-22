@@ -5,15 +5,16 @@ import { zoneName } from './sure/times.mjs';
 
 export const HOUR = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)', MINUTES = '(?:five|ten|a quarter|quarter|fifteen|twenty(?:[- ]five)?|half|\\d{1,2})';
 /** A time of day in English, with named groups for clockOf: "half past three", "3:30 pm", "noon", "ten in the evening". */
-export const T = `(?:(?<by>${MINUTES}) (?:minutes )?(?<way>past|to) (?<of>${HOUR}|\\d{1,2})(?!\\d)|(?<digits>\\d{1,2})(?:[:. ](?<min>[0-5]\\d))?(?![\\d:%])|(?<word>${HOUR})(?: (?:oh |o' ?)?(?<rest>five|ten|fifteen|twenty(?:[- ]five)?|thirty(?:[- ]five)?|forty(?:[- ]five)?|fifty(?:[- ]five)?))?|(?<named>noon|midday|midnight))`
+export const T = `(?:(?<by>${MINUTES}) (?:minutes )?(?<way>past|to) (?<of>${HOUR}|\\d{1,2}|noon|midday|midnight)(?!\\d)|(?<digits>\\d{1,2})(?:[:. ](?<min>[0-5]\\d))?(?![\\d:%])|(?<word>${HOUR})(?: (?:oh |o' ?)?(?<rest>five|ten|fifteen|twenty(?:[- ]five)?|thirty(?:[- ]five)?|forty(?:[- ]five)?|fifty(?:[- ]five)?))?|(?<named>noon|midday|midnight))`
   + "(?<strong>(?: ?(?:(?<half>[ap])\\.? ?m\\b\\.?|o'? ?clock))?)(?: (?:in the (?<part>morning|afternoon|evening)|(?<night>at night)))?";
 /** A time of day in the words of T: { h, m, half }, or null. half: 'am', 'pm', 'exact', or '' when nobody said. */
 export function clockOf(g) {
   if (g.named) return { h: g.named === 'midnight' ? 0 : 12, m: 0, half: 'exact' };
-  let h = number(g.of ?? g.digits ?? g.word), m = Number(g.min ?? (g.rest ? number(g.rest) : 0));
+  const named = /noon|midday|midnight/i.test(g.of ?? '');
+  let h = named ? (/midnight/i.test(g.of) ? 0 : 12) : number(g.of ?? g.digits ?? g.word), m = Number(g.min ?? (g.rest ? number(g.rest) : 0));
   if (g.by) { const n = /quarter/i.test(g.by) ? 15 : /half/i.test(g.by) ? 30 : number(g.by); m = g.way.toLowerCase() === 'to' ? 60 - n : n; if (g.way.toLowerCase() === 'to') h = (h + 23) % 24 || (Number(g.of) > 12 ? 0 : 12); }
   const said = g.half ? `${g.half.toLowerCase()}m` : g.part ? (/morning/i.test(g.part) ? 'am' : 'pm') : g.night ? (h % 12 < 5 ? 'am' : 'pm') : '';
-  return h > 24 || m > 59 ? null : { h: h % 24, m, half: h > 12 || h === 0 || /^0\d/.test(g.digits ?? '') ? 'exact' : said };
+  return h > 24 || m > 59 ? null : { h: h % 24, m, half: named || h > 12 || h === 0 || /^0\d/.test(g.digits ?? '') ? 'exact' : said };
 }
 
 /** The same in Chinese, in simplified characters, for zhClockOf. */
