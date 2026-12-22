@@ -231,6 +231,11 @@ const title = (topic) => topic.charAt(0).toUpperCase() + topic.slice(1);
 export default {
   name: 'basics',
   match: (text) => toolRequest(text),
+  says: [
+    { en: 'Set a timer for five minutes', zh: '五分钟计时', command: true, about: { en: 'It runs on behind other screens, and shows when time is up.', zh: '在后台继续走，时间到了会显示出来。' } },
+    { en: 'Make a packing list for a weekend', zh: '做一个周末行李清单', command: true, about: { en: 'A list to tick off, line by line.', zh: '一份可以逐项打勾的清单。' } },
+    { en: 'Quiz me on the planets', zh: '考考我太阳系', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，点一下回答。' } },
+  ],
   async run(asked, ctx) {
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
     if (asked.do !== 'make') return done(asked);

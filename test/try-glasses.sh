@@ -15,6 +15,8 @@
 #   sound <file>    only play a recording into the microphone, with no taps, and wait until it is over
 #   picture <file>  chooses this picture on the phone page (see picture-proxy.mjs)
 #   tap  double  up  down  menu      one touch (menu is the glasses' own menu)
+#   hold <words>    press and hold, speak the words, let go, wait for the answer
+#   press  release  the two halves of a hold, on their own
 #   shot <name>     saves the display as $OUT/<name>.png, on black
 #   until <text>    waits (up to 60 s) until the page has drawn this text
 #   wait <seconds>
@@ -65,11 +67,11 @@ wait_for "logged 'ready'" 60
 if logged 'not ready'; then echo "FAIL: the app reports:"; console; exit 1; fi
 
 count() { logged . ; grep -c -- "$1" "$WORK/console.txt" || true; }
-speak() {   # a recording: tap, play it, tap, wait for the answer
+speak() {   # a recording: tap, play it, tap, wait for the answer (or hold and let go: speak <file> long_press long_press_release)
   local answered listening seconds
-  answered=$(count '\[app\] answered\|\[app\] error'); listening=$(count '\[app\] listening'); tap click
+  answered=$(count '\[app\] answered\|\[app\] error'); listening=$(count '\[app\] listening'); tap "${2:-click}"
   for _ in $(seq 60); do [ "$(count '\[app\] listening')" -gt "$listening" ] && break; sleep .25; done
-  sound "$1"; tap click
+  sound "$1"; tap "${3:-click}"
   for _ in $(seq 360); do [ "$(count '\[app\] answered\|\[app\] error')" -gt "$answered" ] && break; sleep .5; done
 }
 sound() {
@@ -81,6 +83,9 @@ while read -r what more <&3; do
   case "$what" in
     ''|'#'*) ;;
     say) espeak-ng -v "${VOICE:-en-us}" -s 150 -w "$WORK/say.wav" "$more"; speak "$WORK/say.wav" ;;
+    hold) espeak-ng -v "${VOICE:-en-us}" -s 150 -w "$WORK/say.wav" "$more"; speak "$WORK/say.wav" long_press long_press_release ;;
+    press) tap long_press; sleep .5 ;;
+    release) tap long_press_release; sleep .5 ;;
     play) speak "$more" ;;
     sound) sound "$more" ;;
     picture) curl -sf -T "$more" "http://127.0.0.1:$PAGE_PORT/picture" ;;
