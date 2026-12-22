@@ -165,13 +165,25 @@ working week. No repair round was played.
 and Work Time (`work-bars`). A helper each wrote them anew, with English, Simplified and Traditional Chinese; another
 helper, who wrote none of it, read every line and played working days with them, twice. The first look found 20 faults and 4 screens that are easily misread,
 the second nine more, some of them made by the first corrections. All are corrected, most with a check in
-`bridge/test/showcase-plan.test.mjs`. The last corrections were not looked at by that helper again.
-- **The names are the ones that are heard.** Said by a computer voice to the real speech recognition, in four voices, "Fair
-  Talk" came through once at most and "Work Bars" once; "Time Blocks" became "Time Blossom" on the simulated glasses.
-  Speaking Time, Work Time and Time Plan came through all four times, My Week three times.
+`bridge/test/showcase-plan.test.mjs`. That helper looked twice more, and found
+  no minute or meeting lost at the end; the very last four corrections of Time Plan were not looked at again.
+- **The names are the ones that are heard.** A first try with a rough computer voice had already changed three: Fair Talk is
+  Speaking Time, Work Bars is Work Time, Time Blocks ("Time Blossom" on the simulated glasses) is Time Plan.
+  Then all 19 apps were tried: "Open ..." and "Show my ...", 打开 and 显示, four voices for each language (for Mandarin three,
+  one of them twice, also slow), quiet and with somebody talking behind it, both speech models: 730 recordings.
+  - Before: in quiet, 打开 opened 6 of the 19 in at least three of four with the standard model, 11 with the other one, and
+    显示 never opened any. Digits (打开2小时计划) and characters that sound alike (专注书 for 专注树) were the reason.
+  - Now `bridge/glassapps/heard-names.mjs` compares by ear, and only after "open" or 打开/显示, with the names that are there. The same
+    sounds open the app; one sound apart asks with a tap; anything else stays a question. After "the" or "a" only the exact name
+    counts ("open the last tin" is not Last Time).
+  - Two Mandarin names were changed: 会议领航, never understood by the standard model, is 会议管家; 记分 is 记分板.
+  - In quiet every name is now opened or asked about in at least three of four, in both languages and with both models.
+  - What stays: with somebody talking behind it, some names fail more often (Spin It, Look Up, Draw This, 专注树, 抬头看, 三张牌);
+    "Show my ..." is worse than "Open ..." because "Show" itself is misheard ("Joe my day board"). And "open thyme plants" opens Time Plan.
 - **What they keep on the computer:** the plan; the projects and four weeks of times; the first names of the last meeting
   for up to 15 days (deleted when the app is next opened after that), their times only until Finish. Nothing of the calendar.
-- Speaking Time cannot tell voices apart and says so. Time Plan reads "buy milk, report" as one block.
+- Speaking Time cannot tell voices apart and says so. In Time Plan a rare correction ("make the walk longer", without minutes) becomes a block, to
+  be taken off with a tap; nothing that was said is lost. "Buy milk, report" is two blocks, "buy milk, bread and eggs" one.
 
 **A real small model.** Qwen2.5-Coder 7B, on this computer's processor: 3 of 8 simple wishes gave a usable app the
 first time. That was before the drawn screens; it was not tried with them.
