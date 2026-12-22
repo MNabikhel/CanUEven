@@ -100,7 +100,7 @@ company, and it charges you for each app (the screen shows roughly how much).
   model will differ). One stopped at the limit for g.remind, which these very instructions had led it into; one was
   refused as "a game of reflexes". No repair rounds were played: the instructions were changed, and the five weakest were
   written anew by fresh helpers, all five without a remark. Then two changes each, said in a sentence, to four of the
-  apps: 8 of 8 the first time. The code of six is in `docs/lanes/wishes/` (to be removed before a release).
+  apps: 8 of 8 the first time. The first versions are in the history of the branch (1aadf6d).
 - What round 7 changed: the instructions say what happens to text that is too wide, which way a swipe goes, that a unit
   belongs to its number, that a card gets a picture, that waiting is drawn too, and to offer a game that works in place
   of one that needs quick reactions. The most and the least a connector's number may be are told to the model, and the

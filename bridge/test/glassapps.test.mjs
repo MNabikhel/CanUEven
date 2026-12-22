@@ -678,11 +678,24 @@ test('opening, listing, closing and deleting by voice', () => {
 });
 test('ordinary questions stay questions', () => {
   const drawn = ['Friend Sky', 'Look Up', 'Spin It', 'Score', 'Three Cards'].map((name, i) => ({ id: String(i), name }));
-  for (const [said, want] of [['Open Friends Guy.', 'Friend Sky'], ['open lock up', 'Look Up'], ['open spin eat', undefined], ['open the store', undefined], ['open three card', 'Three Cards'], ['show friends guy', undefined]]) assert.equal(appWish(said, drawn, { heard: true })?.app?.name, want, said);
+  for (const [said, want] of [['Open Friends Guy.', 'Friend Sky'], ['open lock up', 'Look Up'], ['open spin eat', 'Spin It'], ['open the store', undefined], ['open three card', 'Three Cards'], ['show friends guy', undefined]]) assert.equal(appWish(said, drawn, { heard: true })?.app?.name, want, said);
   assert.equal(appWish('Open Friends Guy', drawn), null, 'typed: letter by letter');
   for (const said of ['What is next up on the agenda?', 'Open question: is the moon hollow?', 'How do I open a jar?', 'start a timer for five minutes', 'Start an app business, how?', 'how do I delete an app on my phone', 'open the window', 'run a mile', 'show me how tea is made', 'play something', 'Delete that.', 'stop', 'close', 'open',
     'What apps are good for running?', 'Is there an app for that?', 'remove the second sentence', 'show my list', 'Go to sleep', 'open an account', '打开窗户', '关闭', '应用是什么', '怎么打开应用', '删除刚才说的']) assert.equal(appWish(said, APPS, { heard: true }), null, said);
   for (const said of ['open Next Up', 'show my apps']) assert.equal(appRequest(said), null, said);
+});
+
+test('the names of the apps that come with CanUEven, as the speech recognition wrote them', async () => {
+  // what both speech models made of "Open <name>" and 打开<name>, said by computer voices (docs/lanes/builder.md)
+  const dir = path.join(here, '../glassapps/included'), apps = fs.readdirSync(dir).filter((d) => fs.existsSync(path.join(dir, d, 'about.json'))).map((id) => ({ id, ...JSON.parse(fs.readFileSync(path.join(dir, id, 'about.json'), 'utf8')) }));
+  const wish = (said) => { const w = appWish(said, apps, { heard: true }); return w && (w.app?.id ?? `${w.apps?.map((a) => a.id)}?`); };
+  for (const [said, id] of [['Open focus 3.', 'focus-tree'], ['Open, look up.', 'look-up'], ['Open mindd readerer.', 'mind-reader'], ['打开专注书。', 'focus-tree'], ['打开转注术。', 'focus-tree'], ['打开近日卡片。', 'day-board'], ['我们打开你说我话。', 'draw-this'],
+    ['打开2小时计划。', 'two-hour-plan'], ['打开3张牌', 'three-cards'], ['打开发言实践。', 'fair-talk'], ['打开我的异骤。', 'my-week'], ['显示我的一周。', 'my-week']]) assert.equal(wish(said), id, said);
+  // not sure enough to open: the wearer is asked with a tap
+  for (const [said, id] of [['Open dead board.', 'day-board'], ['Open Fran Sky.', 'friend-sky'], ['Open Droll This.', 'draw-this'], ['Open Fo tree.', 'focus-tree'], ['Open Meet pilott.', 'meeting-pilot'], ['Open scorere.', 'score'], ['打开积分', 'score']]) assert.equal(wish(said), `${id}?`, said);
+  for (const said of ['Open the window', 'What is a time blossom?', 'open the last tin of tuna', 'open the last tin', 'open the premises', 'open a store', 'open the timeline', 'open the dashboard', 'open the keyboard', 'open the calendar', 'open my email', 'open the cup', 'open a time zone map', 'show friends guy', 'show me the text meeting',
+    '打开窗户', '打开计划', '打开上一首', '打开三张票', '打开两张牌', '打开我的一天', '打开下周会议', '打开朋友圈', '打开朋友新闻', '打开读新闻', '打开一起上课', '显示积分', '显示今天的日程', '显示天气', '我们打开窗户']) assert.equal(wish(said), null, said);
+  assert.equal(appWish('Open focus 3', apps), null, 'typed: letter by letter'); assert.equal(appWish('删除专注书', apps, { heard: true })?.app, undefined, 'deleting takes the name as it is');
 });
 
 // ---- the phone ------------------------------------------------------------------------------------------------------

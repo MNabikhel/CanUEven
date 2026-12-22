@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
+import { digits, soundsApart } from '../glassapps/heard-names.mjs';
 
 const MOST_SOUND = 32000 * 31;             // 30 seconds of 16 kHz 16-bit sound, and one to spare
 
@@ -26,8 +27,8 @@ const POLITE = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|i
 const tidy = (text) => String(text ?? '').normalize('NFKC').trim().replace(/[’]/g, "'").replace(/[.!?。！？…\s]+$/u, '').replace(POLITE, '').replace(/[\s,]+(?:please|now|for me|on my glasses|on the glasses)$/i, '');
 const LIST = /^(?:(?:show|list|open|see|give)(?: me)? (?:all )?(?:my|the) (?:own )?(?:glasses )?app(?:s|lications?)?(?: list)?|(?:what|which) (?:glasses )?app(?:s|lications) (?:do i have|have i got|are there|can i open)|my (?:glasses )?app(?:s|lications))$/i;
 const LIST_ZH = /^(?:请|請)?(?:(?:打开|打開|显示|顯示|看看|列出)(?:一下)?我的(?:所有)?(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)(?:列表)?|我(?:都)?有(?:哪些|什么|什麼)(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)|我的(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式))$/u;
-const OPEN = /^(?:open|launch|start|run|show|play|go to|bring up)(?: me| up)? (.{1,60})$/i;
-const OPEN_ZH = /^(?:请|請|帮我|幫我|麻烦|麻煩)*(?:打开|打開|启动|啟動|开启|開啟|运行|運行)(?:一下)?(.{1,30})$/u;
+const OPEN = /^(?:open|launch|start|run|show|play|go to|bring up)(?: me| up)?,? (.{1,60})$/i;
+const OPEN_ZH = /^(?:请|請|帮我|幫我|麻烦|麻煩|我们|我們|我想|我要)*(?:打开|打開|启动|啟動|开启|開啟|运行|運行|显示|顯示)(?:一下)?(.{1,30})$/u;
 const DELETE = /^(?:delete|remove|uninstall|get rid of) (.{1,60})$/i;
 const DELETE_ZH = /^(?:请|請|帮我|幫我|麻烦|麻煩)*(?:(?:删除|刪除|删掉|刪掉|卸载|卸載)(.{1,30})|把(.{1,30}?)(?:删除|刪除|删掉|刪掉|卸载|卸載)(?:了|吧)?)$/u;
 const CLOSE = /^(?:close|quit|exit|stop) (.{1,60})$/i;
@@ -37,7 +38,7 @@ const APP_WORD = /^(?:(?:the|my) )?app(?: called| named)? (.+)$|^(.+?) app$|^(?:
 
 const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 /** A name as it sounds, more or less: no case, spaces, marks or "the", numbers as digits. */
-export const soundOf = (name) => String(name).normalize('NFKC').toLowerCase().replace(/&/g, ' and ').replace(/\b(?:the|my|a)\b/g, ' ').replace(/\p{L}+/gu, (w) => NUMBERS[w] ?? w).replace(/[^\p{L}\p{N}]+/gu, '');
+export const soundOf = (name) => String(name).normalize('NFKC').toLowerCase().replace(/&/g, ' and ').replace(/\b(?:the|my|a)\b/g, ' ').replace(/\p{L}+/gu, (w) => NUMBERS[w] ?? digits(w)).replace(/[^\p{L}\p{N}]+/gu, '');
 function apart(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -59,8 +60,12 @@ export function named(apps, said, { heard = false, sure = false } = {}) {
   if (same || !heard) return same ?? null;
   const most = (name) => (name.length < 8 ? 0 : name.length < 12 ? 1 : 2) + (sure && name.length > 5 && want.slice(0, name.length < 8 ? 2 : 4) === name.slice(0, name.length < 8 ? 2 : 4) ? 1 : 0);
   const near = apps.map((a) => ({ a, ...sounds(a).map((n) => ({ d: apart(n, want), most: most(n) })).sort((x, y) => (x.d - x.most) - (y.d - y.most))[0] })).filter((x) => x.d <= x.most).sort((x, y) => x.d - y.d);
-  return near.length && (near.length === 1 || near[0].d < near[1].d) ? near[0].a : null;
+  if (near.length) return near.length === 1 || near[0].d < near[1].d ? near[0].a : null;
+  const ear = sure ? byEar(apps, said, 0) : [];        // written otherwise, but the same to the ear: "focus 3", 专注书
+  return ear.length === 1 ? ear[0] : null;
 }
+/** The apps whose name sounds like this, but for so many sounds. */
+const byEar = (apps, said, most) => apps.filter((a) => [a.name, a.zh?.name].some((n) => n && soundsApart(n, said) <= most));
 /** What is asked for: { do: 'list' }, { do: 'open' | 'delete' | 'close', app }, { do: 'none', said }, or null. */
 export function appWish(text, apps, { heard = false } = {}) {
   if (String(text).length > 200) return null;
@@ -71,13 +76,13 @@ export function appWish(text, apps, { heard = false } = {}) {
     for (const way of ways) {
       const m = s.match(way), said = m && (m[1] ?? m[2])?.trim();
       if (!said) continue;
-      // Deleting takes the name as it is; and two apps of one name are for the wearer to tell apart.
-      const how = { heard: heard && what !== 'delete', sure: what === 'open' && /^(?:open|launch) /i.test(s) }, found = (app) => (alike(apps, app).length > 1 && what !== 'close' ? { do: 'several', what, apps: alike(apps, app) } : { do: what, app });
+      // Deleting takes the name as it is, and so does "open the last tin", which is hardly the app Last Time; and two apps of one name are for the wearer to tell apart.
+      const how = { heard: heard && what !== 'delete' && !/^(?:the|a|an) /i.test(said), sure: what === 'open' && (way === OPEN_ZH || /^(?:open|launch)[ ,]/i.test(s)) }, found = (app) => (alike(apps, app).length > 1 && what !== 'close' ? { do: 'several', what, apps: alike(apps, app) } : { do: what, app });
       const whole = named(apps, said, how);
       if (whole) return found(whole);
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
-      // "open store": a short name heard with one letter wrong is offered, not opened
-      if (!inner && heard && what === 'open' && /^(?:open|launch) /i.test(s)) { const close = apps.filter((a) => sounds(a).some((n) => n.length >= 5 && apart(n, soundOf(said)) === 1)); if (close.length) return { do: 'several', what: 'near', apps: close }; }
+      // "open store", "open dead board": a name heard with one letter or one sound wrong is offered, not opened
+      if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
       if (!inner) continue;
       const app = named(apps, inner, how);
       if (app) return found(app);
@@ -107,7 +112,7 @@ const glassapps = {
     ] : [];
   },
   async match(text, ctx) {
-    if (!/\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|关|關|退出/i.test(text)) return null;
+    if (!/\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|关|關|退出|显示|顯示/i.test(text)) return null;
     const { store: apps } = glassApps(ctx);
     if (!/\p{Script=Han}/u.test(text)) return appWish(text, apps.list(), { heard: !ctx.typed });
     // both in the same Chinese script: 喝水记录 is the app 喝水記錄
