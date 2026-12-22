@@ -124,7 +124,8 @@ export function means(said, now) {
   const clear = has('accident') || (has('nothing') && about?.kind !== 'app' && !tale);
   // with a tool on the display the others know what "stop" and "never mind" are for, and so when a timer was only just asked for
   const leave = about || (now?.last?.timers && !has('stop')) ? clear : clear || has('nothing', 'never', 'stop') || (!tale && (has('weak') || (has('thanks') && now?.last?.answered)));
-  return leave ? { leave: true, reply: isChinese(said.raw) || said.zh ? '好的。' : 'OK.' } : null;
+  // a timer and steps have their own words for "I don't want it": they stop
+  return leave && !['timer', 'steps'].includes(about?.kind) ? { leave: true, reply: isChinese(said.raw) || said.zh ? '好的。' : 'OK.' } : null;
 }
 
 // ---- "No no, the one with the kangaroos, Australia" ---------------------------------------------

@@ -54,7 +54,7 @@ async function doer(got, ctx) {
   if (got.leave) return { ...got, do: 'leave', reply: `${got.reply}${ctx.maker?.jobs?.().some((j) => j.state === 'building') ? STILL[ctx.zh ? 'zh' : 'en'] : ''}` };
   if (got.tool) return { ...got };
   const plain = { ...ctx, text: got.say, typed: true };                   // typed: nothing in it can be misheard any more
-  for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked) return { feature, asked, ctx: plain }; }
+  for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain }; }      // "ask" about the step: no rule knew it
   return null;
 }
 const BUSY = ['steps', 'practice', 'interpreter'];                        // on the display: what is said is for them, whole
