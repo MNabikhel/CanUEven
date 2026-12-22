@@ -47,5 +47,5 @@ test('Score: a damaged match is no crash', async () => {
 test('Score: the sound points stay beside a damaged one', async () => {
   const a = open('score', { kept: { match: { ...match, sport: 'table', first: 9, points: '0x01' } } });
   await a.start();
-  assert.match(a.text, /Go on with this match\?[^]*2 : 1/);
+  assert.match(a.text, /Go on with this match\?[^]*2 +: +1/);
 });
