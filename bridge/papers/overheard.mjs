@@ -32,11 +32,47 @@ const PERSONAL = new RegExp([
   `(?<!\\b(?:if|once|when) )\\byou\\b(?!${ANYBODY})`, `\\b(?:are|were|did|will|would|could|have|had) you\\b`, '\\byour(?:s|self)?\\b', '\\b(?:he|she|him|his|her|hers)\\b',
   '\\bdid (?!(?:we|they) (?:agree|say|settle|decide|set|write|put|sign)\\b)', '\\b(?:today|tomorrow|tonight|yesterday|right now|this (?:morning|afternoon|evening|week|weekend)|(?:last|next) (?:night|week|weekend|month|year|(?:mon|tues|wednes|thurs|fri|satur|sun)day))\\b',
 ].join('|'), 'i');
+// what happened once is in no rule: "when was the lift last repaired" is not "repairs within two days"
+const ONCE = /\b(?:when|who|where|why|how (?:long|much|many|often|far|quickly))\b.{0,40}\b(?:was|were|has|have .{0,12}been)\b(?! (?:it|that) (?:again|two|three|four))|\blast (?:time|\w+ed|sent|held|done|seen)\b|\bso far\b/i, ONCE_ZH = /上次|上回|已经|曾经|了多少|了多久|了几/u;
 const PERSONAL_ZH = /你|您|他(?!们)|她|昨天|今天|明天|后天|昨晚|今晚|刚才|[这上下]个?(?:周|星期|礼拜)|[上下]个月|周末|[过了]吗|了没/u;
+// How a question begins. The speech models often write none of its question mark, least of all in a noisy room, and join it to
+// the sentence before with a comma: "I'm booking for the fair, what's the limit for a hotel room, the cheap one is full."
+const HELPS = "(?:is|are|was|were|do|does|did|can|could|will|would|should|shall|may|must|has|have|had)\\b(?:n't)?", OWNER = "(?:the|a|an|we|i|you|they|he|she|it|there|this|that|these|those|our|my|your|their|his|her|any|anyone|anybody|someone|somebody|everyone|all|\\p{Lu}\\p{Ll}+)\\b";
+const WHICH = `(?:(?:up to|until|till|by|from|since|for|at|on|in|with) )?(?:(?:what|who|whom|when|where|why|how)(?:'s|'re|'ll|'d)\\b|(?:what|who|whom|when|where|why|how) (?:[a-z]+ )?${HELPS}|(?:what|which|whose) (?!(?:i|we|you|he|she|it|they|the|this|that)\\b)(?:[\\w-]+ ){1,3}${HELPS}|how (?:many|much|long|often|big|far|high|late|early|soon|old|large|quickly|fast|heavy)\\b(?! (?:i|we|you|he|she|it|they|the|this|that)\\b))`, WHETHER = `${HELPS} (?:even )?${OWNER}`;
+const TALK = "(?:(?:so|and|but|okay|ok|well|sorry|hey|then|now|right|oh|um|uh|remind me|tell me)[, ]+)*";
+const OPENS = { which: new RegExp(`^${TALK}${WHICH}`, 'iu'), whether: new RegExp(`^${TALK}(?:${WHETHER})`, 'iu') };
+const OPENS_ZH = /多少|多久|多[大长長高重宽寬远遠快]|[几幾哪谁誰](?!乎)|什[么麼]|怎[么麼]|[为為]何|[吗嗎呢]$|能不能|可不可以|是不是|有[没沒]有|[会會]不[会會]|要不要/u;
+/** Is a sentence a question, though it has no question mark? Not "What we need is time", "Which is fine" or "没什么". */
+export function asksAloud(sentence) {
+  if (HAN.test(sentence)) { return sentence.replace(/[。.!！\s]+$/u, '').split(/[，,]/u).some((c) => OPENS_ZH.test(c) && !/[没沒](?:什[么麼]|多少|[几幾])|[几幾多什哪谁誰怎].{0,6}[都也]|不知道|不管|[无無][论論]|好[几幾]|有[几幾]个|有[几幾]個|多少有|[哪那][里裡]哪|[几幾]乎|十[几幾]|[几幾]十/u.test(c)); }
+  return !/^\W*(?:is|was) (?:that|this|it) (?:right|so|ok|okay|true|correct)\W*$/i.test(sentence) && clausesOf(plain(sentence).trim()).some((c) => OPENS.which.test(c) || OPENS.whether.test(c)) && !/!\s*$/.test(sentence);
+}
+const clausesOf = (s) => s.split(/[,;]\s+|\s(?=(?:then|so|and|but) (?:are|is|do|does|can|what|when|how|who|which) )/i);
+// what belongs to the question though it stands before or after it: "If we pay late, ...", "About the lift, ..."
+const BELONGS = /^\W*(?:if|when|once|unless|after|before|about|for|on|in|at|with|regarding|as for|concerning|or)\b/i, TELLS = /\b(?:[Ii]|we|you|he|she|they|it|somebody|someone|there|this|that)(?:'\w+)?\b|\b\p{Lu}\p{Ll}+ \w+(?:s|ed)\b|\bthe \w+ \w+(?:s|ed)\b|^\W*(?:asking|thanks|please|back to)\b/u;
+/** The question alone, without what was said around it in the same breath. */
+function alone(s) {
+  const all = clausesOf(s); if (all.length < 2) return s;
+  let i = all.findLastIndex((c) => OPENS.which.test(c)); if (i < 0) i = all.findLastIndex((c) => OPENS.whether.test(c)); if (i < 0) return s;
+  let from = i, to = i;
+  while (from > 0 && (BELONGS.test(all[from - 1]) || !TELLS.test(all[from - 1]))) from--;
+  while (to + 1 < all.length && BELONGS.test(all[to + 1])) to++;
+  return all.slice(from, to + 1).join(', ');
+}
+/** The same in Mandarin, where the clause before often names the thing ("识别证不见了，补一张要多少钱"): with it, and, when it can stand alone, without it. */
+function aloneZh(s) {
+  const all = s.replace(/[。？！?!.\s]+$/u, '').split(/[，,；;]/u), i = all.findLastIndex((c) => OPENS_ZH.test(c));
+  if (all.length < 2 || i < 0) return [s];
+  const it = all[i]; return i ? [`${all[i - 1]}，${it}`, ...([...it].length >= 8 && !/[这那它补]/u.test(it) ? [it] : [])] : [it];
+}
 /** What is asked for, or '' when no paper can know it. */
-export function coreOf(said, simple = (t) => t) {
-  const zh = HAN.test(said), rest = zh ? simple(said).replace(AROUND_ZH, ' ') : plain(said).replace(AROUND, ' ').replace(CALLED, '');
-  return (zh ? PERSONAL_ZH : PERSONAL).test(rest) ? '' : rest.replace(/^[\s,，、.]+/u, '').trim();
+export const coreOf = (said, simple) => coresOf(said, simple)[0] ?? '';
+/** The same, and a second and shorter one to try when the first finds nothing. */
+function coresOf(said, simple = (t) => t) {
+  if (HAN.test(said)) return aloneZh(simple(said)).map((s) => s.replace(AROUND_ZH, ' ')).filter((s) => !PERSONAL_ZH.test(s) && !ONCE_ZH.test(s)).map((s) => s.replace(/^[\s,，、.]+/u, '').trim()).filter(Boolean);
+  // cut twice: "do you know" is a question too, until it is gone
+  const rest = alone(plain(said).replace(CALLED, '').replace(AROUND, ' ').replace(/\bbecause\b.*$/i, '').replace(/^[\s,.]+/, '').replace(/\s+/g, ' ')).replace(CALLED, '');
+  return PERSONAL.test(rest) || ONCE.test(rest) ? [] : [rest.replace(/^[\s,.]+/, '').trim()].filter(Boolean);
 }
 
 // ---- how people say it and how papers write it -------------------------------------------------
@@ -64,28 +100,29 @@ const inPaperWords = (core) => { const zh = HAN.test(core), turned = (zh ? TURNS
 
 // ---- the kind of thing that is asked for ---------------------------------------------------------
 const NUMBER = "(?:\\d[\\d,.]*|(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[ -]?)?(?:one|two|three|four|five|six|seven|eight|nine)|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|(?:a |one )?hundred)";
-const ZN = '[\\d一二两兩三四五六七八九十百千万萬半]+', MONTHS = '(?:January|February|March|April|May|June|July|August|September|October|November|December)', DAYS = '(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day';
+const ZN = '[\\d一二两兩三四五六七八九十百千万萬半]+', MONTHS = '(?:January|February|March|April|(?<=\\b(?:in|of|by|until|from|to|before|after|since|on|\\d{1,2}(?:st|nd|rd|th)?) )May|May(?= \\d)|June|July|August|September|October|November|December)', DAYS = '(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day';
 const UNIT = (u) => `${NUMBER}(?: (?:calendar|working|business|full|consecutive))?[ -]${u}`;
 const LENGTH = new RegExp(`\\b${UNIT('(?:minutes?|hours?|days?|weeks?|months?|years?)')}\\b|${ZN}\\s*(?:个|個)?\\s*(?:工作)?(?:分钟|分鐘|小时|小時|天|日|周|週|星期|月|年)`, 'i');
 const MONEY = new RegExp(`[€$£¥₹]\\s?\\d|\\d\\s?(?:€|£|\\$|%)|\\b(?:EUR|USD|GBP|CNY|RMB) ?\\d|\\b${UNIT('(?:per cent|percent|euros?|dollars?|pounds?|pence|cents?|yuan)')}\\b|\\bmonths?['’]? (?:rent|salary|pay)\\b|free of charge|no charge|${ZN}\\s*(?:元|块|塊|美元|欧元|歐元)|[百万千]分之|免费|免費`, 'i');
 const CLOCK = `\\b\\d{1,2}(?:[.:]\\d{2})? ?[ap]\\.?m\\b|\\b\\d{1,2}[:.]\\d{2}\\b|\\bnoon\\b|\\bmidnight\\b|${ZN}\\s*[点點时時]`;
 const DATE = `\\b${MONTHS}\\b|\\b${DAYS}s?\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b|\\b\\d{4}-\\d\\d|\\b(?:first|last) (?:working )?day\\b|${ZN}\\s*[月日号號]|星期[一二三四五六日天]|[周週][一二三四五六日]`;
-const NAME = /\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u, PARTY = /\b(?:landlord|tenant|company|manager|team|supplier|customer|client|contractor|employer|employee|department|office|provider|insurer|organi[sz]er|treasurer|chair)\b|甲方|乙方|公司|主管|经理|經理|部门|部門|人事|财务|財務|出租|承租/i;
+// "within two weeks", "a month after": a length that says when. "Ten minutes in the meeting" does not
+const SPAN = `\\b(?:within|after|later than|every|first|last) (?:about |the |a )?(?:${LENGTH.source})|(?:${LENGTH.source})(?:['’]s?)?(?: \\w+)? (?:before|after|prior|of|from|in advance|later|beforehand|ahead)\\b|(?:${LENGTH.source})\\s*(?:以|之)?[内內前后後]`;
+const PARTY = /\b(?:landlord|tenant|company|manager|team|supplier|customer|client|contractor|employer|employee|department|office|provider|insurer|organi[sz]er|treasurer|chair)\b|甲方|乙方|公司|主管|经理|經理|部门|部門|人事|财务|財務|出租|承租/i;
 // what is asked, and what the sentence then has to have; the first that fits holds. null: it cannot be told whether a sentence says it
 const KINDS = [
   [/\bhow much (?:\w+ )?notice\b|\bnotice period\b|\bhow (?:long|many \w+) .{0,20}\bnotice\b/i, new RegExp(`(?:${LENGTH.source})(?:['’]s?)?(?: \\w+){0,2} notice\\b|\\bnotice\\b(?: period)?(?: \\w+){0,4} (?:${LENGTH.source})`, 'i')],
   [/\b(?:which|what) months?\b|哪(?:个|個|几个|幾個)?月/i, new RegExp(`\\b${MONTHS}\\b|${ZN}\\s*月`)],
   [/\bwhat time\b|几点|幾點/i, new RegExp(CLOCK, 'i')],
   [/\bhow often\b|\bhow many times\b|多久.{0,3}一次|几次|幾次/i, /\b(?:once|twice|every|each|daily|weekly|monthly|quarterly|yearly|annually|times)\b|每|次/i],
-  [/\bhow (?:long|quickly|fast|soon|early|late)\b|\bhow much (?:time|notice|warning)\b|\bhow far (?:in advance|ahead)\b|提前多|多久|多长时间|多長時間|多快/i, LENGTH],
+  [/\bhow (?:long|quickly|fast|soon|early|late)\b|\bhow much (?:time|notice|warning)\b|\bhow much\b.*\btime\b|\bhow far (?:in advance|ahead)\b|提前多|多久|多长时间|多長時間|多快/i, LENGTH],
   [/\bhow many (days|weeks|months|years|hours|minutes)\b|几(?:天|个月|年|个小时|周)|幾(?:天|個月|年|個小時|週)|多少天/i, LENGTH],
   [/\bhow (?:much|big|high|large|low)\b(?=.*\b(?:deposit|rent|fee|fine|budget|price|excess|bonus|cost|salary|allowance|discount)\b)/i, MONEY],
   [/\bhow much\b(?! (?:weight|space|luggage))|\b(?:cost|costs|price|charge|fee|fine)\b|\bwhat (?:do|does|are|is) .{0,30}\b(?:pay|paying|earn|rent|deposit|excess|budget|limit)\b|多少钱|多少錢|租金.*多少|多少.*(?:费|費|钱|錢)|(?:费|費|金|价|價)[^？?]{0,6}多少/i, MONEY],
   [/\b(?:when|which day|what date)\b.*\b(?:end|ends|expires?|start|starts|begins?)\b|(?:届满|到期|开始|结束|開始|結束).*(?:什么时候|哪天|几号)|(?:什么时候|哪天|几号).*(?:届满|到期|开始|结束)|(?:合同|租约|保险).*(?:届满|为止)/i, new RegExp(DATE, 'i')],
-  [/\bwhen\b|\bwhat (?:date|day)\b|\bwhich day\b|\b(?:until|till|by|up to|from) (?:what|when|which)\b|\bdeadline\b|什么时候|什麼時候|哪天|何时|何時|几号|幾號|截止/i, new RegExp(`${DATE}|${CLOCK}|${LENGTH.source}`, 'i')],
+  [/\bwhen\b|\bwhat (?:date|day)\b|\bwhich day\b|\b(?:until|till|by|up to|from) (?:what|when|which)\b|\bdeadline\b|什么时候|什麼時候|哪天|何时|何時|几号|幾號|截止/i, new RegExp(`${DATE}|${CLOCK}|${SPAN}`, 'i')],
   [/\bhow (?:many|big|large|heavy|high|tall|wide|loud|hot|cold|old)\b|\bhow much (?:weight|space|luggage)\b|\bwhat (?:number|percentage|temperature|size)\b|多少|几[个個人位份张張]|幾[個人位份張]|多[大高重宽寬]|百分之几/i, new RegExp(`\\b${NUMBER}\\b|${ZN}`, 'i')],
-  [/\bwho(?:'s| is| are| was)\b(?! (?:responsible|allowed|entitled|in charge|liable|paying|supposed))|\bwhose\b|\bwhat(?:'s| is) the name\b|叫什么|叫什麼|(?:是|找)(?:谁|誰)/i, NAME],
-  [/\bwho\b|谁|誰/i, new RegExp(`${NAME.source}|${PARTY.source}`, 'u')],
+  [/\bwho\b (?:(?:has|have|needs?) to|pays?|must|covers?|is (?:responsible|liable))\b|(?:谁|誰)(?:来|來|要|得|该|該)?(?:付|出|交|承担|承擔|负责|負責|负担|負擔)/i, PARTY], [/\bwhom?\b|\bwhose\b|\bthe name\b|谁|誰|叫什么|叫什麼/i, null],
   [/\bwhat(?:'s| is| was| are)? (?:the |our )?(?:\w+ )?(?:limit|maximum|minimum|most|least|cap)\b/i, new RegExp(`${MONEY.source}|\\b${NUMBER}\\b`, 'i')],
   [/\bwhat(?:'s| is| was)? (?:the |our )?(?:\w+ )?(?:period|term)\b/i, LENGTH], [/\bwhat(?:'s| is| was)? (?:the |our )?(?:\w+ )?(?:total|sum|amount|interest|rate|share|discount)\b/i, MONEY],
   [/\bwhat (?:are|were) (?:the |our )?(?:\w+ )?(?:hours|times)\b/i, new RegExp(CLOCK, 'i')],
@@ -93,26 +130,50 @@ const KINDS = [
   [/\b(?:which|what) (?:countries|people|companies|cities|brands?|colou?r|version|model)\b|\bwhy\b|为什么|為什麼|哪些|\bhow (?:do|does|did|can|should) (?:i|we|they|you)\b/i, null],
 ];
 // "more than ten days late", "trips costing over £500": the number is a condition and answers nothing. "Not more than" does
-const IF = new RegExp(`(?<!\\b(?:not|no|never|be) )\\b(?:more than|over|exceeding|exceeds?|above|longer than|less than|worth|below|under) (?:about |a )?(?:${MONEY.source}|${LENGTH.source}|${NUMBER})|(?:超过|超過|满|滿|不足|未满|未滿)${ZN}\\s*(?:个|個)?(?:工作)?(?:元|天|日|年|月|小时|小時|周|週)`, 'gi');
+const IF = new RegExp(`(?<!\\b(?:not|no|never|be) )\\b(?:more than|over|exceeding|exceeds?|above|longer than|less than|worth|below|under) (?:about |a )?(?:${MONEY.source}|${LENGTH.source}|${NUMBER})|\\b(?:every|each|per) (?:${LENGTH.source})|每(?:隔)?(?:${LENGTH.source})|(?:超过|超過|满|滿|不足|未满|未滿)${ZN}\\s*(?:个|個)?(?:工作)?(?:元|天|日|年|月|小时|小時|周|週)`, 'gi');
 const CLAUSE = /^\s*(?:第[\d一二三四五六七八九十百]+[条條章节節]|\(?\d{1,3}(?:\.\d{1,3})*[.)]?(?=\s))/u;               // its own number is no answer either
 const answers = (kind, text) => !kind || kind[1].test(text.replace(CLAUSE, ' ').replace(/(?:不得|不|未)(?:超过|超過)/gu, ' ').replace(IF, ' '));
 const kindOf = (core) => KINDS.find(([asks]) => asks.test(core));
 
 // ---- sure enough? ----------------------------------------------------------------------------------
-const EMPTY = new Set('thing guy place question everyone somebody sorry wait listen look sure idea put turn happen work whole lot bit stuff actual big high fast quick wrong right limit even old new now still already just front count wait sorry join come go stay'.split(' ').map(stem));
+const EMPTY = new Set('expect number figure thing guy place question everyone somebody sorry wait listen look sure idea put turn happen work whole lot bit stuff actual big high fast quick wrong right limit even old new now still already just front count wait sorry join come go stay'.split(' ').map(stem));
 // words of the asking itself: the kind of answer has taken care of them
 const ASKING = new Set('cost price charge pay money much many long time date day number amount month week year hour'.split(' ').map(stem).concat(['多少', '费用', '最多', '最晚', '以前']));
+// who a paper is about stands in every other sentence of it: it takes another word to say which sentence
+const PEOPLE = new Set('tenant landlord company employee staff employer supplier customer client party manager team'.split(' ').map(stem).concat(['甲方', '乙方', '公司', '员工', '同仁', '房东', '租客']));
 export const BAR = { kind: 0.52, strange: 0.7, plain: 0.8, own: 0.3, plainOwn: 0.7, ahead: 0.1 };
 
+// who does it: the landlord's duty is not the tenant's. The one named first in the question has to be the one named first in the sentence
+const SIDES = [/\blandlord\b|\blessor\b|房东|甲方|出租人/i, /\btenants?\b|\blessee\b|租客|乙方|承租人/i, /\b(?:company|employer)\b|公司/i, /\b(?:suppliers?|contractors?|insurers?|customers?|clients?|bank)\b|供应商|客户|银行/i];
+const firstOf = (t) => SIDES.map((x, i) => [t.search(x), i]).filter(([at]) => at >= 0).sort((a, b) => a[0] - b[0])[0]?.[1] ?? -1;
+// The right words with the wrong meaning. [what the sentence says, what the question then has to say, only when the question says this]
+const TWISTS = [
+  [/\brefund(?:ed|s)?\b|\b(?:returned|repaid|paid back)\b|退还|返还|退回/i, /\bback\b|\brefund|\breturn|\brepa|退|还|拿回/i, /\bpa(?:y|id|ys|ying)\b|\bdue\b|\bcosts?\b|付|交|缴|租金/i],       // a deposit paid, and given back
+  [/\bpays?\b.{0,60}\binto\b|\bcontributes?\b/i, /\binto\b|\bcontribut|\bpay(?:s|ing)? in\b/i, /\bpa(?:y|ys|id|ying) out\b|\bget\b|\breceive/i],                                  // paid in, and paid out
+  [/保额|\b(?:sum insured|insured (?:sum|for)|cover(?:ed)? (?:up to|of))\b/i, /保额|赔|\binsured\b|\bcover/i, /费|钱|\bcosts?\b|\bpremium|\bpay/i],                                        // what an insurance pays, and what it costs
+  [/\bless than|\bbelow\b|\bunder\b|\bup to\b|不足|未满|以下|以内/i, /\bless than|\bbelow\b|\bunder\b|\bup to\b|不足|未满|以下|以内/i, /\b(?:over|above|more than|exceeding) (?:[€$£¥]|\d)|超过\S?\d|以上/i],
+  [/\b(?:over|above|more than|exceed\w*)\b|超过|以上/i, /\b(?:over|above|more than|exceed\w*)\b|超过|以上/i, /\b(?:under|below|less than|up to) (?:[€$£¥]|\d)|不足|以下/i],
+  [/\bnotice\b/i, /\bnotice\b|\bnotify|\btell\b|\bgive\b|\bcancel|\bend\b|\bterminat|\bleave\b/i, /^\W*when\b/i],                                                                      // "when does the landlord inspect" is not "after 48 hours' notice"
+];
+const twisted = (asked, key) => TWISTS.some(([says, needs, when]) => when.test(asked) && says.test(key) && !needs.test(asked));
+// 8 yuan for each kilometre does not say what a month costs
+const EACH = [['years', /\bevery (?:other|second|third|two|three|four|five|\d+) years?\b|每(?:隔)?[两二三四五\d]年/i], ['month', /\b(?:a|per|each|every) month\b|\bmonthly\b|(?:一个|每个?)月/i], ['year', /\b(?:a|per|each|every) year\b|\b(?:yearly|annual(?:ly)?)\b|[一每]年/i], ['week', /\b(?:a|per|each|every) week\b|\bweekly\b|(?:一|每)(?:周|星期)/i], ['day', /\b(?:a|per|each|every) (?:day|night)\b|\bdaily\b|[一每][天日晚]/i],
+  ['hour', /\b(?:an|per|each|every) hour\b|\bhourly\b|(?:一|每)个?小时/i], ['way', /\b(?:per|a|each) (?:kilomet\w+|km|mile)\b|每公里/i], ['head', /\b(?:per|each) (?:person|head|participant|guest)\b|每[人位]/i]];
+const rateDiffers = (asked, key) => { const wants = EACH.filter(([, x]) => x.test(asked)), has = EACH.filter(([, x]) => x.test(key)); return wants.length > 0 && has.length > 0 && !wants.some((x) => has.includes(x)); };
+// "a van without a full tank costs 40" does not say what a full tank costs
+const WITHOUT = /\b(?:without|except(?: for)?|excluding|not including|other than) (?:an? |the |any )?((?:[\w-]+ ?){1,3})/gi;
+const leftOut = (asked, key) => !/\bwithout\b|\bno\b|\bnot\b|n't\b|\bexclud|\bexcept/i.test(asked) && [...key.matchAll(WITHOUT)].some(([, what]) => { const its = wordsOf(what); return its.length > 0 && its.filter((w) => wordsOf(asked).includes(w)).length >= Math.min(2, its.length); });
 const inARow = (all, a, b) => all.some((x, i) => x === a && all[i + 1] === b);
 /** At most two places { name, page, key, ... }, the best first and the second out of another paper; [] in doubt.
  *  told: gets the numbers of the best place, for tuning. */
-export function overheard(papers, said, { simple, bar = BAR, told } = {}) {
-  const core = coreOf(String(said ?? ''), simple);
-  if (!core) return [];
+export function overheard(papers, said, how = {}) {
+  for (const core of coresOf(String(said ?? ''), how.simple)) { const found = answerTo(papers, core, how); if (found.length) return found; }
+  return [];
+}
+function answerTo(papers, core, { simple, bar = BAR, told }) {
   const kind = kindOf(core), wants = inPaperWords(core);
   if (kind && !kind[1]) return [];
-  const asked = wordsOf(simple ? simple(wants) : wants);
+  const asked1 = simple ? simple(core) : core, asked = wordsOf(simple ? simple(wants) : wants);
   const sized = find(papers, wants, { simple, more, why: true, enough: 0.15, most: 12 }).filter((p) => answers(kind, p.key)).map((p) => {
     const words = p.why.words.filter((w) => !EMPTY.has(w.word) && !(kind && ASKING.has(w.word))), all = words.reduce((n, w) => n + w.counts, 0) || 1, share = (of) => words.reduce((n, w) => n + of(w) * w.counts, 0) / all;
     const own = share((w) => w.own), has = share((w) => Math.max(w.own, w.head * 0.9, w.name, w.beside * 0.5)), telling = words.filter((w) => w.weight >= 0.5 && Math.max(w.own, w.head, w.name) >= 0.5);
@@ -120,14 +181,16 @@ export function overheard(papers, said, { simple, bar = BAR, told } = {}) {
     const other = p.why.words.some((w, i, all) => i + 1 < all.length && w.weight >= 1 && !ASKING.has(w.word) && !EMPTY.has(w.word) && Math.max(w.own, w.head, w.name) < 0.5 && all[i + 1].own >= 0.5 && inARow(asked, w.word, all[i + 1].word));
     // what the question is most about has to be there itself: the rarest of its words
     const main = words.reduce((a, w) => (!a || w.counts > a.counts * 1.02 ? w : a), null), about = main && Math.max(main.own, main.head, main.name) >= 0.5;
+    // every word that names something has to be there: a missing one says that it is about another pool, supplier or deposit
+    const whole = words.every((w) => w.weight < 1 || Math.max(w.own, w.head, w.name) >= 0.5 || (w.beside >= 0.7 && w.df > 2));
     const strange = words.some((w) => !w.df && w.weight >= 1);            // a word that is in none of the papers: they may be about something else
     const dense = telling.filter((w) => w.own >= 0.5).length / Math.max(6, p.key.length / (HAN.test(p.key) ? 3 : 7));      // "The probation period is four months" says it, a long clause only mentions it
-    return { ...p, own, has, telling, other, about, strange, total: has + own * 0.35 + Math.min(dense, 0.5) * 0.6 };
+    return { ...p, own, has, telling, other, about, whole, plain: simple ? simple(p.key) : p.key, strange, total: has + own * 0.35 + Math.min(dense, 0.5) * 0.6 };
   }).sort((a, b) => b.total - a.total);
   // the same clause in two papers: the one added last goes first (papers come newest first)
   const age = (p) => papers.findIndex((x) => x.id === p.id), twin = sized.find((p) => p.id !== sized[0].id && sized[0].total - p.total < 0.06 && age(p) < age(sized[0]));
   if (twin) sized.unshift(...sized.splice(sized.indexOf(twin), 1));
-  const sure = (p) => p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5) && (p.telling.length >= 2 || (p.telling.length === 1 && p.telling[0].df <= 2));
+  const side = firstOf(asked1), sure = (p) => !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 || (p.telling.length === 1 && p.telling[0].df <= 2));
   const [best] = sized, rival = best && sized.find((p) => p !== best && p.id === best.id);
   told?.({ core, wants, kind: Boolean(kind), sized });
   if (!best || !sure(best) || (rival && best.total - rival.total < bar.ahead)) return [];

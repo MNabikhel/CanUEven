@@ -233,8 +233,8 @@ export default {
 
     // ---- the question, and the sentence out of the wearer's own papers
     /** A paper as it is named on the display: without the ending of its file, and with its page. Only the name is cut. */
-    const named = (p, before = '', dots = NAME_DOTS) => { const page = p.page ? w().page.replace('{n}', p.page) : ''; return `${before}${cutDots(String(p.name ?? '').replace(/\.(?:pdf|docx|txt|md|markdown)$/i, ''), dots - pixelsOf(before + page))}${page}`; };
-    const placesIn = (r) => (Array.isArray(r?.places) ? r.places.filter((p) => p?.key).slice(0, 2) : []);
+    const named = (p, before = '', dots = NAME_DOTS) => { const page = p.page ? w().page.replace('{n}', p.page) : ''; return `${before}${cutDots(String(p.name ?? '').replace(/\s+/g, ' ').replace(/\.(?:pdf|docx|txt|md|markdown)$/i, ''), dots - pixelsOf(before + page))}${page}`; };
+    const placesIn = (r) => (Array.isArray(r?.places) ? r.places.filter((p) => p?.key && typeof p.key === 'string').slice(0, 2) : []);
     /** What the computer found. stops: what there is to swipe through under the question, a sentence in as many parts as it needs. */
     const question = (words, after, places, more = {}) => ({ words, after, places, stops: places.length ? places.flatMap((p, n) => askedParts(p.key).map((part, i) => ({ n, i, part }))) : [null], screens: [], ...more });
     function askedScreen() {

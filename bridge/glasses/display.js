@@ -22,6 +22,8 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
   let layout = '';                         // the arrangement on the glasses now; '' is an ordinary page, or not known
   let said = '', shown = [], sent = [];    // the words, the texts, and the bytes of each piece, on the glasses now
   let wordsUntil = 0;                      // the glasses refused a picture: words until then, not a new page every second
+  /** The next drawn screen is sent whole. What was said on the last one, a sentence of the owner's papers too, is not kept. */
+  const forget = () => { layout = said = ''; shown = []; sent = []; };
   /** What a call answers, or false when it has not answered in time. */
   const within = (call) => {
     let timer;
@@ -80,11 +82,11 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
     async show(screen, stale = () => false) {
       if (stale()) return true;
       if (await draw(screen, stale).catch(() => false)) return true;
-      layout = ''; wordsUntil = Date.now() + restMs;
+      forget(); wordsUntil = Date.now() + restMs;
       return false;
     },
     /** An ordinary page takes its place. */
-    gone() { layout = ''; },
+    gone: forget,
   };
 }
 

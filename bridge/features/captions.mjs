@@ -8,6 +8,7 @@
 // wearer agreed to send their own questions there, not what others say.
 import { isChinese, isLocalUrl, cleanTranscript } from '../lib.mjs';
 import { bestPlaces } from './papers.mjs';
+import { asksAloud } from '../papers/overheard.mjs';
 
 const MOST_SOUND = 32000 * 30;             // the speech model takes 30 seconds at most
 const MOST_TEXT = 6000;                    // characters of what was said that the model gets: the newest
@@ -216,7 +217,7 @@ const ASKS = new RegExp([
 function findAsked(text) {
   const plain = String(text ?? '').replace(/\b([ap])\.m\.(?=\s+[A-Z]|\s*$)/g, '$1m.').replace(/\b([ap])\.m\./g, '$1m').replace(/’/g, "'");       // its full stops end no sentence
   const sentences = plain.match(/[^.!?。！？]+(?:[.](?=[^\s.!?])[^.!?。！？]*)*[.!?。！？]*/gu)?.map((s) => s.trim()).filter(Boolean) ?? [];
-  const asked = (i) => ASKS.test(sentences[i]) && !TAG.test(sentences[i]);
+  const asked = (i) => (ASKS.test(sentences[i]) || asksAloud(sentences[i])) && !TAG.test(sentences[i]);
   let i = sentences.length - 1;
   while (i >= 0 && !(asked(i) && !TAGGED.test(sentences[i]))) i--;
   if (i < 0) { i = sentences.length - 1; while (i >= 0 && !asked(i)) i--; }                               // "You are coming, right?" when there is nothing better
