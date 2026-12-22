@@ -5,7 +5,7 @@ const WORDS = {
   en: {
     name: 'Big Climb', example: 'EXAMPLE', exUnit: 'essays', say: ['Say: “31 essays', 'by Thursday”'], newOne: 'A new climb', newSay: ['Say: “40 emails', 'by Friday”'],
     hint: 'How many of what, and by when? Like:\n"31 essays by Thursday"', deaf: 'I heard nothing.', noNumber: 'I heard no number.', again: 'Tap to try again.',
-    toGo: '{u} to go', sub: 'How many, by when?', by: 'by {d}', late: 'was due {d}', noDay: 'no day given', tonight: 'tonight', tomorrow: 'tomorrow', ghost: 'tonight', ghostLate: 'due',
+    toGo: '{u} to go', sub: 'How many, by when?', by: 'by {d}', late: 'was due {d}', noDay: 'no day given', tonight: 'tonight', tomorrow: 'tomorrow', ghost: 'tonight', ghostLate: 'due', you: 'you',
     more: '{n} more today', done: 'Today’s part done', ahead: '{n} ahead of today', fresh: 'Right? Then climb.', summit: 'Summit!', all: 'All {n} {u} done', early: '{n} days early', early1: 'A day early', onDay: 'Right on time', after: 'You got there',
     keysExample: 'Tap: say your pile   Double tap: close', keysAsk: 'Tap: say it   Swipe: back', keys: 'Tap: one done   Down: undo   Up: new', keysFresh: 'Tap: one done   Swipe: say again', keysFreshOld: 'Tap: one done   Up: again   Down: old one', keysSummit: 'Tap: a new climb   Swipe: undo one',
     week: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), things: 'things', home: '{n} {u} to go', words: '{n} {u} to go, {d}. {s}',
@@ -13,7 +13,7 @@ const WORDS = {
   zh: {
     name: '爬大山', example: '示例', exUnit: '篇作文', say: ['说：“周四前', '31篇作文”'], newOne: '再爬一座', newSay: ['说：“周五前', '40封邮件”'],
     hint: '多少什么，什么时候前？比如：\n“周四前31篇作文”', deaf: '什么也没听到。', noNumber: '没听到数字。', again: '轻点再试一次。',
-    toGo: '{u}待完成', sub: '说多少，什么时候前', by: '{d}前', late: '本该{d}完成', noDay: '没说哪天', tonight: '今晚', tomorrow: '明天', ghost: '今晚', ghostLate: '到期',
+    toGo: '{u}待完成', sub: '说多少，什么时候前', by: '{d}前', late: '本该{d}完成', noDay: '没说哪天', tonight: '今晚', tomorrow: '明天', ghost: '今晚', ghostLate: '到期', you: '你',
     more: '今天再做{n}{m}', done: '今天的份做完了', ahead: '比今天多做{n}{m}', fresh: '听对了就出发', summit: '登顶！', all: '{n}{u}全部完成', early: '提前{n}天', early1: '提前一天', onDay: '按时完成', after: '终于到了',
     keysExample: '轻点：说说你的活儿   点两下：关闭', keysAsk: '轻点：说话   滑动：返回', keys: '轻点：做完一个   下滑：撤回   上滑：新的', keysFresh: '轻点：做完一个   滑动：重说', keysFreshOld: '轻点：做完一个   上滑：重说   下滑：旧的', keysSummit: '轻点：再爬一座   滑动：撤回一个',
     week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: null, things: '件事', home: '还剩{n}{u}', words: '还剩{n}{u}，{d}。{s}',
@@ -162,13 +162,17 @@ function dayName(t, now, w) {
 }
 
 // ---- the mountain ----
+// the mountain stands on the right, so that the words beside it never cross its ridge
+const squeeze = (points) => points.map((v, i) => (i % 2 ? v : round(560 - (560 - v) * 0.84)));
 // the side of the peak that lies in shadow
-const SHADE = [420, 36, 448, 62, 470, 70, 506, 124, 532, 136, 560, 182, 560, 250, 500, 250, 470, 190, 480, 150, 436, 112, 446, 84];
-const STARS = [[214, 22], [262, 66], [318, 30], [292, 92], [356, 16], [508, 28], [548, 62], [478, 40]];
-const FAR = [0, 250, 0, 222, 58, 196, 112, 220, 190, 192, 250, 214, 318, 150, 360, 140, 424, 112, 468, 92, 494, 108, 526, 82, 560, 112, 560, 250];
-const RIDGE = [170, 250, 232, 206, 262, 198, 310, 130, 340, 119, 388, 60, 420, 36, 448, 62, 470, 70, 506, 124, 532, 136, 560, 182];
-const SNOW = [388, 61, 420, 36, 448, 62, 470, 71, 478, 82, 462, 79, 450, 90, 436, 68, 424, 82, 412, 64, 398, 78];
-const PATH = [222, 243, 338, 236, 452, 218, 380, 196, 292, 181, 358, 162, 478, 148, 420, 124, 362, 109, 404, 94, 450, 84, 396, 68, 420, 36];
+const SHADE = squeeze([420, 36, 448, 62, 470, 70, 506, 124, 532, 136, 560, 182, 560, 250, 500, 250, 470, 190, 480, 150, 436, 112, 446, 84]);
+const STARS = [[262, 20], [288, 66], [330, 30], [306, 100], [372, 16], [512, 28], [548, 62], [490, 40]];
+const FAR = [262, 250, 318, 158, 360, 146, 424, 112, 468, 92, 494, 108, 526, 82, 560, 112, 560, 250];
+const RIDGE = squeeze([170, 250, 232, 206, 262, 198, 310, 130, 340, 119, 388, 60, 420, 36, 448, 62, 470, 70, 506, 124, 532, 136, 560, 182]);
+const SNOW = squeeze([388, 61, 420, 36, 448, 62, 470, 71, 478, 82, 462, 79, 450, 90, 436, 68, 424, 82, 412, 64, 398, 78]);
+// it goes up from the first step: no flat walk to the foot
+const PATH = [300, 246, 334, 214, 446, 180, 376, 158, 482, 126, 402, 104, 468, 82, 430, 60, 442, 36];
+const TOP = 442;
 /** The place a share of the way up the path. */
 function onPath(share) {
   const p = [];
@@ -203,8 +207,16 @@ function climber(x, y, light, cheer = false) {
 const flag = (x, y, high, light) => [{ path: [x, y, x, y - high], line: light, width: 3 }, { area: [x, y - high, x + high * 0.45, y - high * 0.92, x + high * 0.95, y - high * 0.78, x + high * 0.48, y - high * 0.66, x, y - high * 0.52], fill: light }];
 /** A firework: sparks around a middle. */
 const burst = (x, y, r, light) => Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return { path: [x + r * 0.45 * Math.cos(a), y + r * 0.45 * Math.sin(a), x + r * Math.cos(a), y + r * Math.sin(a)].map(round), line: i % 2 ? Math.max(4, light - 6) : light, width: 3 }; });
+const wideOf = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 18 : 10), 10);
+/** A word in a dark tab, its left edge at x. */
+const tab = (text, x, y, light, bold = false) => [{ box: [round(x), round(y - 11), wideOf(text), 22], round: 6, fill: 0 }, { text, at: [round(x + wideOf(text) / 2), round(y)], size: 18, light, bold, align: 'center' }];
+/** Where one should be by tonight: an empty, dashed ghost, nothing like the climber. */
+const spectre = (x, y) => {
+  const edge = [x - 10, y, x - 10, y - 17, x - 6, y - 25, x, y - 28, x + 6, y - 25, x + 10, y - 17, x + 10, y, x + 5, y - 5, x, y, x - 5, y - 5].map(round);
+  return [{ area: edge, fill: 0 }, { path: [...edge, edge[0], edge[1]], line: 11, width: 2, dash: [4, 3] }, { circle: [round(x - 3.5), round(y - 18), 2], fill: 11 }, { circle: [round(x + 3.5), round(y - 18), 2], fill: 11 }];
+};
 /** share: how far up; ghost: where one should be, or null; steps: a stone for each thing when they are few. */
-function mountain({ share, ghost = null, ghostWord = '', steps = 0, faint = false, summit = false }) {
+function mountain({ share, ghost = null, ghostWord = '', you = '', steps = 0, faint = false, summit = false }) {
   const me = onPath(share), body = [...RIDGE, 560, 250];
   const out = [{ area: FAR, fill: 1, line: 2, width: 2 }, { area: body, fill: 2 }];
   if (!summit) out.push(...STARS.map(([x, y], i) => ({ circle: [x, y, i % 3 ? 1.5 : 2.5], fill: faint ? 3 : 6 })), { path: [268, 30, 274, 24, 280, 30], line: 4, width: 2 }, { path: [284, 36, 289, 31, 294, 36], line: 4, width: 2 });
@@ -215,14 +227,19 @@ function mountain({ share, ghost = null, ghostWord = '', steps = 0, faint = fals
   out.push({ path: me.ahead, line: 5, width: 3, dash: [2, 8] });
   if (share > 0) out.push({ path: me.walked, line: faint ? 7 : 15, width: 8 });
   if (steps > 1 && steps <= 40) for (let i = 1; i < steps; i += 1) { const s = onPath(i / steps); out.push(i / steps <= share ? { circle: [s.x, s.y, 2], fill: 0 } : { circle: [s.x, s.y, 2.5], fill: 8 }); }
-  out.push(pine(196, 248, 24), pine(214, 250, 16), pine(522, 250, 28), pine(544, 248, 18), pine(504, 250, 15));
-  if (!summit) out.push(...flag(420, 36, 28, faint ? 5 : 11));
+  out.push(pine(254, 250, 22), pine(270, 250, 14), pine(522, 250, 28), pine(544, 248, 18), pine(504, 250, 15));
+  if (!summit) out.push(...flag(TOP, 36, 28, faint ? 5 : 11));
   if (ghost !== null && !summit) {
-    const at = onPath(ghost), x = Math.abs(at.x - me.x) < 18 && Math.abs(at.y - me.y) < 18 ? at.x + 22 : at.x, side = x > 470 || (x < me.x && x > 320) ? -1 : 1;
-    const wide = [...ghostWord].reduce((n, c) => n + (c > '\u2e7f' ? 18 : 9.5), 8);
-    out.push(...climber(x, at.y, 7), { box: [round(side > 0 ? x + 12 : x - 12 - wide), at.y - 41, wide, 22], round: 6, fill: 0 }, { text: ghostWord, at: [x + side * 16, at.y - 30], size: 18, light: 8, align: side > 0 ? 'left' : 'right' });
+    const at = onPath(ghost), near = Math.abs(at.x - me.x) < 26 && Math.abs(at.y - me.y) < 50, x = near ? me.x + 28 : at.x, y = near ? me.y : at.y;
+    // its word on the side away from the climber, turned round at the edge
+    const wide = wideOf(ghostWord), right = x >= me.x ? x + 14 + wide <= 558 : x < 340;
+    out.push(...spectre(x, y), ...tab(ghostWord, right ? x + 14 : x - 14 - wide, y - (right === x >= me.x ? 12 : 36), 9));
   }
-  if (!faint && !summit) out.push(...climber(me.x, me.y, 15));
+  if (!faint && !summit) {
+    out.push(...climber(me.x, me.y, 15));
+    // over the head; beside it when the head is at the top
+    if (you) out.push(...(me.y > 66 ? tab(you, me.x - wideOf(you) / 2, me.y - 44, 15, true) : tab(you, me.x - 16 - wideOf(you), me.y - 24, 15, true)));
+  }
   return out;
 }
 const T = (text, y, size, more = {}) => ({ text: String(text), at: [16, y], size, ...more });
@@ -251,7 +268,7 @@ app({
     const fits = (line) => ([...line].reduce((n, ch) => n + (ch > '\u2e7f' ? 2 : 1), 0) <= 44 ? line : line.replace(/^(.*?[.。])\s*/, '$1\n').replace(/^(.{20}).{3,}(?=\n)|^(.{20})[^\n]{3,}$/, '$1$2..'));
     const put = (shapes, bottom, words) => g.draw(quiet ? { shapes, words: fits(words) } : { shapes, bottom, words: fits(words) });
     if (!c) {
-      const shapes = [...mountain({ share: 0.3, ghost: 0.62, ghostWord: w.ghost, steps: 31 }), T(w.example, 24, 20, { light: 7 }), T(22, 80, 96, { bold: true }), T(say(w.toGo, { u: w.exUnit }), 140, 24, { room: 230 }),
+      const shapes = [...mountain({ share: 0.3, ghost: 0.62, ghostWord: w.ghost, you: w.you, steps: 31 }), T(w.example, 24, 20, { light: 7 }), T(22, 80, 96, { bold: true }), T(say(w.toGo, { u: w.exUnit }), 140, 24, { room: 230 }),
         ...(this.note ? [T(this.note, 176, 20, { bold: true, room: 230, lines: 2 }), T(w.again, 208, 20, { room: 220 })] : [T(w.say[0], 180, 20), T(w.say[1], 208, 20)])];
       return put(shapes, w.keysExample, `${this.note || `${w.example}: 22 ${say(w.toGo, { u: w.exUnit })}`}\n${w.say.join(' ')}`);
     }
@@ -265,7 +282,7 @@ app({
       const when = early === null || early < 0 ? w.after : early === 0 ? w.onDay : early === 1 ? w.early1 : say(w.early, { n: early });
       const all = say(w.all, { n: c.total, u: counted(c.unit, c.total) });
       const bursts = [...burst(300, 62, 20 + spark * 8, 15), ...burst(522, 46, 26 - spark * 5, 13), ...burst(268, 170, 12 + spark * 5, 11)];
-      const shapes = [...mountain({ share: 1, summit: true }), ...flag(420, 36, 32, 15), ...climber(400, 57, 15, true), ...bursts, T(w.summit, 62, 60, { bold: true }), T(all, 122, 24, { room: 230, lines: 2 }), T(when, 172, 20, { light: 11 })];
+      const shapes = [...mountain({ share: 1, summit: true }), ...flag(TOP, 36, 32, 15), ...climber(TOP - 17, 57, 15, true), ...bursts, T(w.summit, 62, 60, { bold: true }), T(all, 122, 24, { room: 230, lines: 2 }), T(when, 172, 20, { light: 11 })];
       return put(shapes, w.keysSummit, `${w.summit} ${all}\n${when}`);
     }
     const goal = target(c, now), late = c.due !== null && now > c.due;
@@ -273,14 +290,15 @@ app({
     const m = /^[个個篇封箱页頁份本道张張件条條章节節首套]/.exec(c.unit)?.[0] ?? '个';
     const status = goal === null ? '' : goal > c.done ? say(w.more, { n: goal - c.done, m }) : goal < c.done ? say(w.ahead, { n: c.done - goal, m }) : w.done;
     const fresh = !c.done;
-    const shapes = [...mountain({ share: c.done / c.total, ghost: goal === null ? null : goal / c.total, ghostWord: late ? w.ghostLate : w.ghost, steps: c.total }),
+    const shapes = [...mountain({ share: c.done / c.total, ghost: goal === null ? null : goal / c.total, ghostWord: late ? w.ghostLate : w.ghost, you: w.you, steps: c.total }),
       T(left, 66, 96, { bold: true, room: 250 }), T(say(w.toGo, { u: unit }), 126, 24, { room: 236 }), T(by, 156, 20, { light: 8, room: 232 }), T(status, 192, 20, { bold: true, room: 216 }),
       ...(fresh ? [T(w.fresh, 220, 20, { light: 8, room: 200 })] : [])];
     put(shapes, fresh ? (this.old ? w.keysFreshOld : w.keysFresh) : w.keys, say(w.words, { n: left, u: unit, d: by, s: status }));
   },
-  /** A new pile. The one it replaces is kept while it was unfinished, to go back to. */
+  /** A new pile. The one it replaces is kept to go back to; a finished one never pushes out an unfinished one. */
   begin(g, heard) {
-    if (this.climb && this.climb.done < this.climb.total && this.climb.done > 0) this.old = this.climb;
+    const c = this.climb;
+    if (c && c.done > 0 && (c.done < c.total || !this.old || this.old.done === this.old.total)) this.old = c;
     this.climb = { total: heard.total, done: 0, unit: heard.unit, due: heard.due, start: g.now().getTime(), finished: null };
     this.view = 'climb'; this.note = ''; this.keep(g);
   },
@@ -294,10 +312,13 @@ app({
     if (this.busy) return;
     const c = this.climb;
     if (this.view === 'climb' && c) {
-      if (c.done === c.total) { this.view = 'ask'; return this.draw(g); }
-      this.step(g, 1); this.draw(g);
-      if (c.done === c.total) this.cheer(g);
-      return;
+      if (c.done < c.total) {
+        this.step(g, 1); this.draw(g);
+        if (c.done === c.total) this.cheer(g);
+        return;
+      }
+      // at the top one tap asks for the next pile; a swipe comes back here
+      this.view = 'ask'; this.note = ''; this.draw(g);
     }
     const w = WORDS[langOf(g)];
     this.busy = true;

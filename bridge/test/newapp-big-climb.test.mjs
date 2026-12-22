@@ -90,3 +90,35 @@ test('long words still fit the first line', async () => {
   const climb = { total: 9999, done: 0, unit: '长'.repeat(18), start: +new Date(2026, 11, 1), due: +new Date(2026, 11, 2) };
   for (const lang of ['en', 'zh']) { const a = app({ lang, kept: { climb } }); await a.start(); assert.match(a.text, /9999/); }
 });
+
+const textOf = (a, text) => a.screen.shapes.find((s) => s.text === text);
+const head = (a) => a.screen.shapes.filter((s) => s.circle?.[2] === 5 && s.fill === 15).at(-1).circle;
+
+test('you are named, and where to be tonight is a dashed ghost, not a second climber', async () => {
+  const a = app({ says: ['31 essays by Thursday'] }); await a.start(); await a.tap();
+  assert.ok(textOf(a, 'you')); assert.ok(textOf(a, 'tonight'));
+  assert.equal(a.screen.shapes.filter((s) => s.circle?.[2] === 5).length, 1, 'one climber');
+  assert.ok(a.screen.shapes.some((s) => s.dash?.[0] === 4 && s.width === 2), 'a dashed outline');
+});
+
+test('the climber goes up from the first step, and the words stay left of the mountain', async () => {
+  const a = app({ says: ['31 essays by Thursday'] }); await a.start(); await a.tap();
+  let y = head(a)[1]; for (let i = 0; i < 4; i += 1) { await a.tap(); assert.ok(y - head(a)[1] >= 5, `step ${i + 1}: ${y} to ${head(a)[1]}`); y = head(a)[1]; }
+  // the ridge at a height, and no word on the left reaching it
+  const edge = (shapes, at) => { const p = shapes.find((s) => s.path && s.width === 3 && s.path.length === 24).path; let x = 560; for (let i = 0; i + 3 < p.length; i += 2) { const [ax, ay, bx, by] = p.slice(i, i + 4); if ((ay - at) * (by - at) <= 0 && ay !== by) x = Math.min(x, ax + ((bx - ax) * (at - ay)) / (by - ay)); } return x; };
+  for (const lang of ['en', 'zh']) {
+    const b = app({ lang }); await b.start(); const screens = [b.screen.shapes];
+    const c = app({ lang, kept: { climb: a.kept.climb } }); await c.start(); screens.push(c.screen.shapes); await c.up(); screens.push(c.screen.shapes);
+    for (const shapes of screens) for (const s of shapes.filter((x) => x.at?.[0] === 16 && x.text && x.size < 96)) {
+      const wide = Math.min(s.room ?? 999, [...s.text].reduce((n, ch) => n + (ch > '\u2e7f' ? 1.05 : 0.6) * s.size, 0));
+      assert.ok(16 + wide <= edge(shapes, s.at[1] + s.size / 2), `${lang}: ${s.text}`);
+    }
+  }
+});
+
+test('from the summit one tap asks for the next pile, and a swipe still comes back', async () => {
+  const a = app({ says: ['2 essays by Thursday', '', '40 emails by Friday'] });
+  await a.start(); await a.tap(); await a.many('tap', 2); assert.match(a.text, /Summit!/);
+  await a.tap(); assert.match(a.text, /heard nothing/); await a.down(); assert.match(a.text, /Summit!/);
+  await a.tap(); assert.match(a.text, /40 emails to go/); await a.down(); assert.match(a.text, /Summit!/);
+});

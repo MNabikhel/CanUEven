@@ -84,15 +84,39 @@ const ZH_DAYS = [
   ['下[个個]?(?:周|週|星期|礼拜|禮拜)', (n) => plus(n, ahead(n, 5) + 7)], ['(?:这个|這個|本)?月底', (n) => new Date(n.getFullYear(), n.getMonth() + 1, 0).getTime()],
   [`${ZN}月${ZN}[号號日]`, (n, [m, d]) => dated(n, count(m) - 1, count(d))], [`${ZN}[号號]`, (n, [d]) => monthDay(n, count(d))],
 ];
-/** Takes the day out of what was said: [the rest, the day or 0]. */
-function dayIn(text, now) {
-  const chinese = /[\u4e00-\u9fff]/.test(text);
+// a day that is over: "by yesterday" is late, "yesterday" alone is how long it has been waited for
+const PAST_EN = [
+  ['(?:the )?day before yesterday', (n) => plus(n, -2)], ['yesterday|last night', (n) => plus(n, -1)], [`${N} (day|week)s? ago`, (n, [c, u]) => plus(n, -count(c) * (/week/i.test(u) ? 7 : 1))], ['last week', (n) => plus(n, -7)],
+  ['last (sunday|monday|tuesday|wednesday|thursday|friday|saturday)', (n, [d]) => plus(n, -((n.getDay() - WEEK.indexOf(d.slice(0, 3).toLowerCase()) + 7) % 7 || 7))],
+];
+const PAST_ZH = [
+  ['大前天', (n) => plus(n, -3)], ['前天', (n) => plus(n, -2)], ['昨天|昨晚', (n) => plus(n, -1)], [`${ZN}\\s*(天|周|週|个星期|個星期)(?:之)?前`, (n, [c, u]) => plus(n, -count(c) * (u === '天' ? 1 : 7))],
+  ['上[个個]?(?:周|週|星期|礼拜|禮拜)([一二三四五六日天])', (n, [d]) => plus(n, (wd(d) + 6) % 7 - (n.getDay() + 6) % 7 - 7)], ['上[个個]?(?:周|週|星期|礼拜|禮拜)', (n) => plus(n, -7)],
+];
+/** [the rest, the day it was due or 0, the day it has been waited for since or 0] */
+function pastIn(text, now, chinese) {
+  for (const [find, day] of chinese ? PAST_ZH : PAST_EN) {
+    const re = chinese ? `(本[来來]?[应應]?[该該]|原定|[应應][该該])?(?:在|从|從|自)?(?:${find})(之前|以前|前)?(?:就)?`
+      : `(?:,?\\s*\\b(?:which |it )?was)?(?:\\s*\\b(by|before|on|due|until|no later than|since|from))?\\s*\\b(?:${find})\\b(?!['’])`;
+    const m = new RegExp(re, 'i').exec(text);
+    if (!m) continue;
+    const then = day(now, m.slice(chinese ? 2 : 2, chinese ? -1 : undefined).filter((x) => x !== undefined)), after = text.slice(m.index + m[0].length);
+    const due = chinese ? Boolean(m[1] || m[m.length - 1] || /^(?:要)?(?:给|給|发|發|交|寄|还|還)/.test(after)) : Boolean(m[1]) && !/since|from/i.test(m[1]);
+    return [`${text.slice(0, m.index)}${chinese ? '' : ' '}${after}`, due ? then : 0, due ? 0 : then];
+  }
+  return [text, 0, 0];
+}
+/** Takes the days out of what was said: [the rest, the day it is due or 0, waited for since or 0]. */
+function dayIn(said, now) {
+  const chinese = /[\u4e00-\u9fff]/.test(said);
+  const [text, was, since] = pastIn(said, now, chinese);
+  if (was) return [text, was, 0];
   for (const [find, day] of chinese ? ZH_DAYS : EN_DAYS) {
     const m = new RegExp(chinese ? `(?:在)?(?:${find})(?:之前|以前|前)?` : `${lead}(?:${find})\\b(?!['’])`, 'i').exec(text);
     const due = m && day(now, m.slice(1).filter((x) => x !== undefined));
-    if (due) return [`${text.slice(0, m.index)}${chinese ? '' : ' '}${text.slice(m.index + m[0].length)}`, due];
+    if (due) return [`${text.slice(0, m.index)}${chinese ? '' : ' '}${text.slice(m.index + m[0].length)}`, due, since];
   }
-  return [text, 0];
+  return [text, 0, since];
 }
 const trim = (s) => s.replace(/\s+/g, ' ').replace(/^[\s,，.。:：!！]+|[\s,，.。:：!！?？]+$/g, '');
 const cap = (s) => s.replace(/^[a-z]/, (c) => c.toUpperCase());
@@ -112,16 +136,16 @@ const FORMS = [
   [/^(.{1,8}?)(?:还|還)?欠(?:着|著)?我(.+)$/, 1, 2], [/^(.{1,8}?)(?:答应|答應)(?:了)?(?:给|給)我(.+)$/, 1, 2], [/^(.{1,8}?)(?:会|會|要)?(?:给|給|发给|發給|发|發|寄给|寄給|交给|交給|还给|還給)我(.+)$/, 1, 2], [/^(?:我)?(?:还|還)?在?等(.{1,8}?)的(.+)$/, 1, 2],
   [/^([^\s,，:：]{1,16})\s*[,，:：]\s*(.+)$/, 1, 2],
 ];
-/** { name, what, due, in }, or null when who and what cannot be told. */
+/** { name, what, due, since, in }, or null when who and what cannot be told. */
 function understand(text, now) {
   const clean = trim(String(text).replace(/["“”「」]/g, '').replace(/[’‘]/g, "'"));
-  const [rest, due] = dayIn(clean, now), s = trim(rest).replace(/(?:应该|應該)(?=会|會|要|给|給)/, '');
+  const [rest, due, since] = dayIn(clean, now), s = trim(rest).replace(/(?:应该|應該)(?=会|會|要|给|給)/, '');
   for (const [form, who, thing, came] of FORMS) {
     const m = form.exec(s);
     if (!m) continue;
     const name = nameOf(m[who].replace(/(?:应该|應該)$/, '')), what = thingOf(m[thing]);
     if (!name || !what || NOBODY.test(name) || UNSURE.test(name) || NOTHING.test(trim(m[thing])) || /^(?:what|how much)\b|[吗嗎么麼]$/i.test(what)) return null;
-    return { name, what, due, in: came === 'in' };
+    return { name, what, due, since, in: came === 'in' };
   }
   return null;
 }
@@ -149,7 +173,7 @@ function load(g) {
   zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
   const kept = g.load('kites', []), now = +g.now();
   kites = (Array.isArray(kept) ? kept : []).filter((k) => k && typeof k.name === 'string' && k.name.trim() && typeof k.what === 'string' && k.what.trim() && Number.isFinite(k.made))
-    .slice(0, MOST).map((k) => ({ name: k.name.slice(0, 24), what: k.what.slice(0, 80), made: Math.min(now, Math.max(now - 3650 * DAY_MS, k.made)), due: Number.isFinite(k.due) && Math.abs(k.due - now) < 3650 * DAY_MS ? k.due : 0 }));
+    .slice(0, MOST).map((k, i) => ({ look: Number.isInteger(k.look) && k.look >= 0 && k.look < 4 ? k.look : i % 4, name: k.name.slice(0, 24), what: k.what.slice(0, 80), made: Math.min(now, Math.max(now - 3650 * DAY_MS, k.made)), due: Number.isFinite(k.due) && Math.abs(k.due - now) < 3650 * DAY_MS ? k.due : 0 }));
 }
 /** A reminder at nine on each day something is due. */
 function keep(g) {
@@ -166,20 +190,40 @@ function keep(g) {
 const T = (text, x, y, size = 20, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
 const HX = 46, HY = 230;
 const round = (n) => Math.round(n * 10) / 10;
-/** A diamond kite with its two sticks and a tail that the wind takes to the right. */
-function kite(x, y, scale, tilt, line, fill) {
-  return { group: [
-    { path: [0, 30, 12, 40, 24, 36, 34, 44, 46, 40], smooth: true, line: Math.max(4, line - 5), width: 2 },
-    { area: [12, 34, 16, 40, 12, 46], fill: Math.max(3, line - 7) }, { area: [12, 40, 8, 34, 8, 46], fill: Math.max(3, line - 7) }, { area: [34, 44, 40, 39, 39, 50], fill: Math.max(3, line - 7) }, { area: [34, 44, 29, 39, 29, 50], fill: Math.max(3, line - 7) },
-    { area: [0, -34, 25, -10, 0, 30, -25, -10], fill, line, width: 3 },
-    { path: [0, -34, 0, 30], line: Math.max(3, line - 7), width: 2 }, { path: [-25, -10, 0, -18, 25, -10], smooth: true, line: Math.max(3, line - 7), width: 2 },
-  ], at: [round(x), round(y)], turn: tilt, scale };
+// four kinds, each with its own outline, sticks, tail and size, so that a new sky is not a row of twins
+const HULLS = [
+  [0, -34, 25, -10, 0, 30, -25, -10],                 // diamond, bows on its tail
+  [0, -32, 23, -18, 23, 12, 0, 28, -23, 12, -23, -18], // six sides, two ribbons
+  [0, -32, 36, 16, 0, 9, -36, 16],                     // wing, beads
+  [-23, -28, 23, -28, 23, 22, -23, 22],                // square, one long streamer
+];
+const SIZES = [1, 0.9, 1.05, 0.82];
+/** The kind that fewest kites have. */
+const freeLook = () => [0, 1, 2, 3].sort((a, b) => kites.filter((k) => k.look === a).length - kites.filter((k) => k.look === b).length || a - b)[0];
+/** A kite with its sticks and a tail that the wind takes to the right. */
+function kite(look, x, y, scale, tilt, line, fill) {
+  const faint = Math.max(3, line - 7), thin = Math.max(4, line - 5), flag = Math.max(3, line - 7);
+  const stick = (path, smooth = false) => ({ path, smooth, line: faint, width: 2 });
+  const tail = (path) => ({ path, smooth: true, line: thin, width: 2 });
+  const sticks = [
+    [stick([0, -34, 0, 30]), stick([-25, -10, 0, -18, 25, -10], true)],
+    [stick([0, -32, 0, 28]), stick([-23, -18, 23, -18]), stick([-23, 12, 23, 12])],
+    [stick([0, -32, 0, 9]), stick([-20, -3, 20, -3])],
+    [stick([-23, -28, 23, 22]), stick([23, -28, -23, 22])],
+  ][look];
+  const tails = [
+    [tail([0, 30, 12, 40, 24, 36, 34, 44, 46, 40]), ...[[12, 34, 16, 40, 12, 46], [12, 40, 8, 34, 8, 46], [34, 44, 40, 39, 39, 50], [34, 44, 29, 39, 29, 50]].map((area) => ({ area, fill: flag }))],
+    [tail([-23, 12, -10, 34, 8, 36, 24, 46, 42, 42]), tail([23, 12, 34, 24, 46, 22, 56, 30])],
+    [tail([0, 9, 8, 28, 24, 30, 36, 44, 52, 42]), ...[[8, 28], [24, 30], [36, 44], [52, 42]].map(([a, b]) => ({ circle: [a, b, 4], fill: flag + 2 }))],
+    [{ path: [0, 22, 10, 40, 28, 30, 40, 46, 58, 34], smooth: true, line: thin, width: 6 }],
+  ][look];
+  return { group: [...tails, { area: HULLS[look], fill, line, width: 3 }, ...sticks], at: [round(x), round(y)], turn: tilt, scale: Math.round(scale * SIZES[look] * 100) / 100 };
 }
-/** A string that sags towards the ground; a late one has knots in it. */
+/** A string that climbs steeply and then runs out to its kite, clear of the words below; a late one has knots. */
 function string(x, y, line, knots, width = 2) {
-  const mx = (HX + x) / 2, my = (HY + y) / 2, sag = Math.min(26, (x - HX) / 12);
-  const out = [{ path: [HX, HY, round(mx + sag * 0.5), round(my + sag), round(x), round(y)], smooth: true, line, width }];
-  if (knots) { const kx = mx + sag * 0.5, ky = my + sag; out.push({ path: [kx - 16, ky + 4, kx + 8, ky - 12, kx + 10, ky + 8, kx - 8, ky - 9, kx + 18, ky - 2].map(round), smooth: true, line: 15, width: 2 }); }
+  const mx = HX + (x - HX) * 0.3, my = y + (HY - y) * 0.3;
+  const out = [{ path: [HX, HY, round(mx), round(my), round(x), round(y)], smooth: true, line, width }];
+  if (knots) { const kx = mx, ky = my; out.push({ path: [kx - 16, ky + 4, kx + 8, ky - 12, kx + 10, ky + 8, kx - 8, ky - 9, kx + 18, ky - 2].map(round), smooth: true, line: 15, width: 2 }); }
   return out;
 }
 const sparks = (x, y) => [[-36, -30, -28, -22], [-42, -6, -32, -6], [30, -34, 36, -42], [36, -16, 46, -20]].map(([a, b, c, d]) => ({ path: [x + a, y + b, x + c, y + d].map(round), line: 15, width: 3 }));
@@ -194,8 +238,14 @@ function places(list, now) {
   // who to chase and the late ones hang on the left: their short strings keep the knots in sight
   const first = (k) => (lateBy(k, now) > 0 || height(k, now) === top ? -height(k, now) : 0);
   const row = [...list].sort((a, b) => first(a) - first(b) || mix(a) - mix(b) || a.made - b.made);
-  const step = row.length > 1 ? Math.min(150, 400 / (row.length - 1)) : 0;
-  return new Map(row.map((k, i) => [k, [row.length > 1 ? 312 - (step * (row.length - 1)) / 2 + step * i : 350, 126 - (74 * height(k, now)) / top + (i % 2) * 5]]));
+  const step = row.length > 1 ? Math.min(150, 390 / (row.length - 1)) : 0;
+  // kites waited for equally long hang in steps, the oldest highest: nothing comes lower than the words allow
+  const up = (k) => {
+    const same = list.filter((o) => height(o, now) === height(k, now)).sort((a, b) => a.made - b.made), gap = Math.min(22, 62 / Math.max(1, same.length - 1));
+    const y = 112 - (64 * height(k, now)) / top, from = Math.min(112 - gap * (same.length - 1), Math.max(48, y - (gap * (same.length - 1)) / 2));
+    return from + gap * same.indexOf(k);
+  };
+  return new Map(row.map((k, i) => [k, [row.length > 1 ? 306 - (step * (row.length - 1)) / 2 + step * i : 350, up(k)]]));
 }
 /** The whole sky. chosen: the kite in the hand, or null. dim: the one that is shown elsewhere. */
 function sky(list, chosen, now, skip = null) {
@@ -204,8 +254,8 @@ function sky(list, chosen, now, skip = null) {
   for (const k of order) if (k !== skip) { const [x, y] = place.get(k); shapes.push(...string(x, y, k === chosen ? 15 : 5, lateBy(k, now) > 0, k === chosen ? 3 : 2)); }
   for (const k of order) {
     if (k === skip) continue;
-    const [x, y] = place.get(k), late = lateBy(k, now) > 0, mine = k === chosen, name = cut(k.name, mine ? 11 : 8), wideTag = Math.min(128, wide(name) * 11 + 14);
-    shapes.push(kite(x, y, mine ? 1.2 : 0.9, late ? -28 : 16, mine ? 15 : late ? 13 : 8, mine ? 4 : late ? 2 : 1));
+    const [x, y] = place.get(k), late = lateBy(k, now) > 0, mine = k === chosen, name = cut(k.name, mine ? 11 : shown.length > 4 ? 6 : 8), wideTag = Math.min(128, wide(name) * 11 + 14);
+    shapes.push(kite(k.look, x, y, mine ? 1.2 : 0.9, late ? -28 : 16, mine ? 15 : late ? 13 : 8, mine ? 4 : late ? 2 : 1));
     if (late) shapes.push(...sparks(x, y));
     const ty = round(y + (mine ? 52 : 44));
     shapes.push({ box: [round(x - wideTag / 2), ty - 13, wideTag, 26], round: 8, fill: mine ? 3 : 0, line: mine ? 15 : 4, width: 2 }, T(name, round(x), ty, 20, { align: 'center', light: mine || late ? 15 : 9, bold: mine }));
@@ -218,10 +268,10 @@ function put(g, { words, bottom }, shapes) {
 }
 const line = (k, now) => `${k.name}${w.colon}${cut(k.what, 22)}, ${when(k, now)}`;
 const short = (k) => `${k.name}${w.colon}${cut(k.what, 22)}`;
-const caption = (head, sub, light = 9) => [T(cut(head, 17), 560, 205, 36, { align: 'right', bold: true }), T(cut(sub, 30), 560, 238, 20, { align: 'right', light })];
+const caption = (head, sub, light = 9) => [T(cut(head, 17), 560, 205, 36, { align: 'right', bold: true }), T(cut(sub, 34), 560, 238, 20, { align: 'right', light })];
 /** The kite large on the left and what it is on the right. */
 function card(k, head, sub, small, more, done) {
-  return [...wind, ...string(132, 96, 9, false, 3), kite(132, 94, 2.1, done ? 0 : 14, 15, 3), ...(done ? [{ icon: 'check', at: [132, 78], size: 48, width: 6 }] : []), ...hand(12),
+  return [...wind, ...string(132, 96, 9, false, 3), kite(k.look, 132, 94, 2.1, done ? 0 : 14, 15, 3), ...(done ? [{ icon: 'check', at: [132, 78], size: 48, width: 6 }] : []), ...hand(12),
     T(head, 272, 52, 36, { bold: true, room: 288 }), T(sub, 272, 122, 24, { room: 288, lines: 3 }), T(small, 272, 188, 24, { light: 11, room: 288 }), T(more, 272, 222, 20, { light: 8, room: 288 })];
 }
 
@@ -229,7 +279,7 @@ function draw(g) {
   const now = g.now(), list = ranked(now);
   if (view === 'message') {
     const [head, sub, extra = ''] = note;
-    return put(g, { words: [head, sub, extra].filter(Boolean).join('\n'), bottom: w.keysAgain }, [...wind, { path: [HX, HY, 120, 236, 196, 214, 262, 226], smooth: true, line: 8, width: 2 }, kite(306, 208, 1, 108, 8, 1), ...hand(12),
+    return put(g, { words: [head, sub, extra].filter(Boolean).join('\n'), bottom: w.keysAgain }, [...wind, { path: [HX, HY, 120, 236, 196, 214, 262, 226], smooth: true, line: 8, width: 2 }, kite(0, 306, 208, 1, 108, 8, 1), ...hand(12),
       T(head, 288, 52, 36, { align: 'center', bold: true, room: 544, lines: 2 }), T(sub, 288, 118, 24, { align: 'center', room: 544, lines: 2 }), ...(extra ? [T(extra, 288, 158, 20, { align: 'center', light: 8, room: 544 })] : [])]);
   }
   if (view === 'new') return put(g, { words: `${note}\n${line(one, now)}`, bottom: w.keysNew }, card(one, one.name, one.what, when(one, now), note));
@@ -237,20 +287,20 @@ function draw(g) {
     const a = age(one, now), flew = a > 1 ? say(w.flew, { n: a }) : a ? w.flewOne : w.flewNone, rest = kites.length ? say(w.left, { n: kites.length }) : w.clear;
     if (frame === 0) {                                                                       // on its way down the string
       const { shapes } = sky(ranked(now), null, now);
-      return put(g, { words: `${w.reeling}\n${short(one)}`, bottom: w.keysIn }, [...shapes.map((s) => (s.text ? { ...s, light: 5 } : s.group ? s : s.line > 4 ? { ...s, line: 4 } : s)), ...string(178, 164, 15, false, 4), kite(178, 160, 1.7, -20, 15, 4),
+      return put(g, { words: `${w.reeling}\n${short(one)}`, bottom: w.keysIn }, [...shapes.map((s) => (s.text ? { ...s, light: 5 } : s.group ? s : s.line > 4 ? { ...s, line: 4 } : s)), ...string(178, 164, 15, false, 4), kite(one.look, 178, 160, 1.7, -20, 15, 4),
         { path: [214, 100, 204, 118], line: 11, width: 4 }, { path: [242, 108, 226, 128], line: 11, width: 4 }, { path: [252, 140, 234, 152], line: 11, width: 4 }, ...hand(15), ...caption(w.reeling, `${one.name}${w.colon}${one.what}`)]);
     }
     return put(g, { words: `${w.arrived}\n${short(one)}\n${flew}. ${rest}`, bottom: w.keysIn }, [...card(one, w.arrived, `${one.name}${w.colon}${one.what}`, flew, rest, true),
       ...[[44, 36, 24], [226, 30, 18], [226, 158, 22], [40, 150, 16]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 12 }))]);
   }
   if (!kites.length) {
-    const demo = w.demo.map(([name, what], i) => ({ name, what, made: plus(now, [-3, -1, -5, 0][i]), due: i ? 0 : plus(now, -1) }));
+    const demo = w.demo.map(([name, what], i) => ({ name, what, look: i, made: plus(now, [-3, -1, -5, 0][i]), due: i ? 0 : plus(now, -1) }));
     const { shapes } = sky(demo, null, now);
     return put(g, { words: `${w.title}\n${w.sayLike}\n${w.eg}`, bottom: w.keysEmpty }, [...shapes, T(w.example, 560, 22, 20, { align: 'right', light: 9, bold: true }), T(w.sayLike, 560, 206, 24, { align: 'right', bold: true }), T(w.eg, 560, 236, 20, { align: 'right', light: 11, room: 470 })]);
   }
   const chosen = at >= 0 ? list[at] : null, lead = chosen ?? list[0], { shapes } = sky(list, chosen, now), hidden = kites.length - Math.min(kites.length, SHOWN);
   const head = chosen ? chosen.name : say(w.chase, { n: list[0].name }), told = `${cut(lead.what, 22)}, ${when(lead, now)}`;
-  return put(g, { words: [chosen ? `${chosen.name}${w.colon}${cut(chosen.what, 14)}` : head, chosen ? when(chosen, now) : told, ...list.filter((k) => k !== lead).slice(0, 2).map((k) => line(k, now))].join('\n'), bottom: chosen ? w.keysKite : w.keysHand }, [...shapes, ...caption(head, `${cut(lead.what, 30 - wide(when(lead, now)) - 3)}  ·  ${when(lead, now)}`, lateBy(lead, now) > 0 ? 15 : 9), ...(hidden ? [T(say(w.more, { n: hidden }), 560, 22, 20, { align: 'right', light: 8 })] : [])]);
+  return put(g, { words: [chosen ? `${chosen.name}${w.colon}${cut(chosen.what, 14)}` : head, chosen ? when(chosen, now) : told, ...list.filter((k) => k !== lead).slice(0, 2).map((k) => line(k, now))].join('\n'), bottom: chosen ? w.keysKite : w.keysHand }, [...shapes, ...caption(head, `${cut(lead.what, 30 - wide(when(lead, now)) - 3)}  ·  ${when(lead, now)}`, lateBy(lead, now) > 0 ? 15 : 9), ...(hidden ? [T(say(w.more, { n: hidden }), 82, 236, 20, { light: 8 })] : [])]);
 }
 
 // ---- what happens
@@ -264,7 +314,8 @@ function take(g, said) {
   }
   if (had) { one = had; if (said.due) had.due = said.due; note = w.already; } else {
     if (kites.length >= MOST) { tell(w.full, w.fullMore); return true; }
-    one = { name: said.name, what: said.what, made: now, due: said.due }; kites.push(one); note = w.fresh;
+    const made = said.since ? now - days(said.since, now) * DAY_MS : now;
+    one = { name: said.name, what: said.what, made, due: said.due, look: freeLook() }; kites.push(one); note = w.fresh;
   }
   view = 'new'; keep(g); return true;
 }

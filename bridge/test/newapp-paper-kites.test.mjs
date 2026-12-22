@@ -26,7 +26,7 @@ test('the first screen is a marked example that is not kept, with what to say', 
 
 test('said once: a kite with who, what and the day, and a way to take it back', async () => {
   const a = open('paper-kites', { at, says: ['Sam owes me the budget by Thursday'] }); await a.start(); await a.tap();
-  assert.deepEqual(a.kept.kites, [{ name: 'Sam', what: 'budget', made: +at, due: day(2026, 12, 24) }]); assert.match(a.text, /New kite[\s\S]*Sam: budget, due Thu/);
+  assert.deepEqual(a.kept.kites, [{ name: 'Sam', what: 'budget', made: +at, due: day(2026, 12, 24), look: 0 }]); assert.match(a.text, /New kite[\s\S]*Sam: budget, due Thu/);
   assert.equal(a.reminders.length, 1); await a.down(); assert.deepEqual(a.kept.kites, []); assert.equal(a.reminders.length, 0);
 });
 
@@ -94,4 +94,34 @@ test('a second thing from the same person gets its own kite, and the right one i
 test('long names fit the line, and sound kites behind damaged ones are not lost', async () => {
   const a = open('paper-kites', { at, kept: { kites: [...Array(250).fill(null), kite('长'.repeat(24), '很长的东西'.repeat(16), 2)] } });
   await a.start(); await a.down(); await a.down(); await a.down(); assert.match(a.text, /长长/);
+});
+
+test('a day that is over is understood: "by yesterday" is late, "yesterday" alone is how long it has been', async () => {
+  const a = open('paper-kites', { at, says: ['Priya promised me the holiday photos by yesterday'] }); await a.start(); await a.tap();
+  assert.deepEqual(a.kept.kites.map((k) => [k.what, k.due, k.made]), [['holiday photos', day(2026, 12, 21), +at]]); assert.match(a.text, /1 day late/); assert.equal(a.reminders.length, 0);
+  const { understand } = open('paper-kites', { inside: ['understand'] }).inside;
+  for (const [words, what, due, since] of [['Sam owes me the form since last Monday', 'form', 0, 21], ['Sam owes me the keys two days ago', 'keys', 0, 20], ['Sam owes me the budget, it was due yesterday', 'budget', 21, 0], ['小李本该昨天给我照片', '照片', 21, 0], ['小王上周五前要给我预算', '预算', 18, 0], ['小王3天前就欠我二十块', '二十块', 0, 19]]) {
+    const u = understand(words, at), date = (t) => (t ? new Date(t).getDate() : 0);
+    assert.deepEqual([u.what, date(u.due), date(u.since)], [what, due, since], words);
+  }
+});
+
+const tagsOf = (a) => a.screen.shapes.filter((s) => s.box).map((s) => s.box);
+test('the words have their own room: no name tag and no string reaches into them', async () => {
+  for (const kept of [{ kites: [kite('Sam', '$20', 0), kite('Priya', 'photos', 0), kite('Tom', '$20', 0)] }, { kites: some() }, {}]) {
+    for (const swipes of [0, 1, 2, 3]) {
+      const a = open('paper-kites', { at, kept }); await a.start(); for (let i = 0; i < swipes; i += 1) await a.down();
+      for (const [, y, , h] of tagsOf(a)) assert.ok(y + h <= 190, `a tag down to ${y + h}`);
+      // a string is down to the words' height only near the hand
+      for (const s of a.screen.shapes.filter((x) => x.path?.length === 6 && x.path[0] === 46)) assert.ok(s.path[2] < 200 && s.path[3] <= 165, String(s.path));
+    }
+  }
+});
+
+test('on the first day the kites are told apart by shape, size and height', async () => {
+  const a = open('paper-kites', { at, says: ['Sam owes me the budget', 'Priya owes me photos', 'Tom owes me twenty dollars'] }); await a.start();
+  for (let i = 0; i < 3; i += 1) { await a.tap(); await a.wait(0.05); await a.tap(); }
+  const kites = a.screen.shapes.filter((s) => s.group);
+  assert.equal(new Set(kites.map((k) => JSON.stringify(k.group))).size, 3); assert.equal(new Set(kites.map((k) => k.scale)).size, 3);
+  const ys = kites.map((k) => k.at[1]).sort((x, y) => x - y); assert.ok(ys[1] - ys[0] >= 12 && ys[2] - ys[1] >= 12, String(ys));
 });
