@@ -8,10 +8,10 @@ do, and are meant to be opened again next week.
 **Seven apps are already there.** Say "open" and the name, or "show my apps" and tap one. A double
 tap closes it.
 
-- **Ready Together** gets a whole dinner done at the same moment. Say "chicken 75 minutes, potatoes
+- **Ready Together** gets a whole dinner done at the same moment, shown as bars that end at one line. Say "chicken 75 minutes, potatoes
   40, beans 8, eat at half past six". The glasses say when to start each dish. If you start one late,
   the rest moves along.
-- **Look Up** tells you which planets and bright stars are in your sky tonight. Say the nearest big
+- **Look Up** draws your sky tonight: planets, stars and the lines of 32 constellations, at their true places. Say the nearest big
   city once. It says where to look, such as "Look south-west, 5 fists up": a fist at arm's length is
   the measure. It cannot see clouds.
 - **Last Time** answers "when did I last do that?". Say "I just watered the plants", tap, done. Next
@@ -22,7 +22,7 @@ tap closes it.
 - **Mind Reader** makes you the magician. Tell anybody the weekday of their birth, repeat ten things in
   any order, find the cube root of a six-figure number, or fill a magic square for any number. Tell people
   afterwards that your glasses listened.
-- **Next Meeting** shows what is next in your calendar, how long until then, and how much is left while
+- **Next Meeting** draws your next twelve hours as a clock face, and shows what is next, how long until then, and how much is left while
   it runs. Say one line afterwards, and you see it before the next meeting with the same name. Without a calendar
   it shows made-up meetings marked SAMPLE. To see your own, open Connectors on the computer.
 - **Promises** keeps what you said you would do. Say "send Priya the budget by Friday". It works out the
@@ -45,6 +45,17 @@ Reminders from these apps come only while CanUEven runs on the computer and its 
   CanUEven then asks again and shows exactly what will be added.
 - The microphone is on after a tap and while the display says so. Mind Reader listens to somebody
   else: its screen says to tell them afterwards.
+
+## The drawn screens
+
+- Every screen of all seven is a picture (`g.draw`), and says the same in words for a screen reader. Where there is no
+  `g.draw`, the words are shown as before. **`g.draw` was not in the box yet when this was written:** the pictures were
+  painted with `bridge/glasses/paint.js` in Chromium and looked at one by one, not yet on the simulated glasses.
+- Look Up holds 327 stars and the lines of the constellations from d3-celestial (BSD licence, its text is in
+  `look-up/LICENSE-d3-celestial.txt`). For a city far from the computer's own clock it says "in 6:08 h", not a time of day.
+- Next Meeting writes its made-up meetings with a SAMPLE mark in the picture. For an example calendar that was
+  connected, the frame has to put the mark on pictures too (`s.sample` in `runner.mjs` does it for text).
+- `paint.js` can begin a line with a Chinese full stop; the text painter should keep it on the line before.
 
 ## How they were chosen
 
@@ -74,6 +85,10 @@ These people are made up; nobody real was asked.
 - In Even's simulator, with a spoken sentence each: all seven opened and used, "show my apps", Next Meeting
   and Promises with the made-up calendar and to-do list, both questions for a yes included.
 - Two helper agents who did not write the apps: one looked for faults, one used them as a wearer in the simulator.
+  The wearer's findings are checks now ("The evening of the wearer"): Last Time denied a tablet it had noted, "last Sunday" was
+  taken as now, "two and a quarter hours" became two minutes, "I promised my mum I'd call her" lost the mum, and a kept
+  promise could not be moved or deleted. Those spoken sentences were checked again as text, not by voice.
+- Left as it is: two swipes in Score within 0.7 seconds count as one, because one swipe can arrive twice.
 
 **Not tried:** real glasses (nobody has), a real person's voice, a noisy kitchen or sports hall, a real calendar
 or to-do list, spoken Mandarin (only typed), a real night sky, and reminders over a whole dinner in real time.

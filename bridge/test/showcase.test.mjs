@@ -2,7 +2,7 @@
 // and that every screen fits on the glasses in both languages.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import fs, { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Converter } from 'opencc-js';
@@ -109,7 +109,7 @@ test('Ready Together: two dishes that start together share a reminder', async ()
 // for 2,000 moments and five cities: at most 0.17 degrees apart. A few of its answers stay here.
 test('Look Up finds the sky where it is', () => {
   const { inside } = open('look-up', { inside: ['look', 'cityIn'] });
-  for (const [city, when, id, high, wind] of JSON.parse(fs.fs.readFileSync(new URL('./fixtures/sky.json', import.meta.url), 'utf8'))) {
+  for (const [city, when, id, high, wind] of JSON.parse(fs.readFileSync(new URL('./fixtures/sky.json', import.meta.url), 'utf8'))) {
     const s = inside.look(id, Date.parse(when), inside.cityIn(city));
     assert.ok(Math.abs(s.high - high) < 0.3 && Math.abs(((s.wind - wind + 540) % 360) - 180) * Math.cos((high * Math.PI) / 180) < 0.3, `${id} over ${city}: ${s.high} ${s.wind}, not ${high} ${wind}`);
   }
