@@ -1504,7 +1504,7 @@ if (glasses) {
 // told" into "not worn", so the message is read as it came; the ring reports the same way, so
 // another serial number is left alone; and "not worn" means something only after "worn" was seen.
 if (glasses) {
-  let worn = false, inCase = false, near = true, sn = '', told = null;
+  let worn = false, inCase = false, near = true, gone = false, sn = '', told = null;
   bridge.getDeviceInfo().then((d) => { if (d?.isGlasses?.() && d.sn) sn = d.sn; }).catch(() => {});
   const listen = window._listenEvenAppMessage;
   if (typeof listen === 'function') {
@@ -1523,7 +1523,8 @@ if (glasses) {
     if (off || cased === true) offHead = true; else if (wearing === true || cased === false && inCase) offHead = false;
     if (typeof wearing === 'boolean') worn = wearing;
     if (typeof cased === 'boolean') inCase = cased;
-    const returned = !near && !away;
+    const returned = gone && s.connectType === DeviceConnectType.Connected;     // not while it is still "Connecting"
+    gone = away || (gone && !returned);
     near = !away;
     if (returned && !listening && !starting) neverTaken?.();
     if (!offHead) toldOffAt = -Infinity;

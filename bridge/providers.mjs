@@ -34,9 +34,11 @@ const MINUTE = 60000;
 
 // What the servers and services say when a request is longer than the model can read: LM Studio, llama.cpp and
 // others ("the number of tokens to keep ... context length", "exceeds the available context size"), OpenAI, Claude.
-const TOO_LONG = /context[ _-]?(?:length|size|window|limit|overflow)|tokens to keep|(?:prompt|input) is too long/i;
+const TOO_LONG = /context[ _-]?(?:length|size|window|limit|overflow)|tokens to keep|n_keep[^\n]*n_ctx|(?:prompt|input) is too long/i;
+// a model that could not be loaded "for a context length of 32768" is not a question that is too long
+const NOT_LOADED = /(?:fail(?:ed)?|unable|could ?n[o']t|cannot|can't|error)[^.\n]{0,40}\bload/i;
 /** Marks an error that says so. said: the server's own words. */
-const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
+const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) && !NOT_LOADED.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
 
 // How long one answer may take. ANSWER_MS: a model that has gone quiet is stopped then. One that is still writing
 // goes on, while no pause is longer than a sixth of that, and never past MOST_MS: the phone waits 330 seconds, up

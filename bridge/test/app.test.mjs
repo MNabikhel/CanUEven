@@ -2214,3 +2214,16 @@ test('glasses: a new page that was confirmed too late is not taken for the old o
   assert.equal(last.method, 'rebuildPageContainer', 'the answer is not written into the timer\'s page');
   assert.ok(last.data.textObject.some((o) => o.content === 'what is the moon'), 'with its question above it');
 });
+
+test('glasses: an answer the display never took is drawn when the glasses are connected again, not while they still say "connecting"', async () => {
+  const r = await runPage({ giveUp: 3, askDelayMs: 200, steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2]);
+    page.tap(); await page.until('sent', () => page.asked().length);
+    page.draw = async () => false; page.glassesAre({ connectType: 'disconnected' });
+    await page.wait(2500);
+    page.glassesAre({ connectType: 'connecting' }); await page.wait(2500);
+    page.draw = async () => true; page.glassesAre({ connectType: 'connected' });
+    await page.until('the answer arrives', () => page.arrived?.includes('Four.'));
+  } });
+  assert.ok(mic(r).at(-1) === false);
+});
