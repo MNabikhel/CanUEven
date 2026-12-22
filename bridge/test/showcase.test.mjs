@@ -28,6 +28,7 @@ const THERE = [
   'fair-talk',
   'far-windows',
   'focus-tree',
+  'fridge-shelf',
   'friend-sky',
   'habits',
   'last-time',
