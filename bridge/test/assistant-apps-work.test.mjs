@@ -90,7 +90,7 @@ test('Time Plan: what is now, also later, and when there is none', async () => {
 const calendar = (list) => async () => ({ events: list.map(([title, from, long]) => ({ title, start: AT + from * MIN, end: AT + (from + long) * MIN, allDay: false, where: '' })) });
 test('Next Meeting: a note said ahead lies on the first meeting after that moment, and keeps the note from last time', async () => {
   const one = await done('next-meeting', 'Note for my next meeting ask about dates'); assert.equal(first(one), 'Noted for your next meeting'); assert.match(one.text, /"ask about dates"/);
-  const two = await done('next-meeting', 'Note bring the numbers for my next meeting', one.kept); assert.equal(two.kept.ahead.text, 'ask about dates; bring the numbers');
+  const two = await done('next-meeting', 'For my next meeting note bring the numbers', one.kept); assert.equal(two.kept.ahead.text, 'ask about dates; bring the numbers');
   assert.match((await done('next-meeting', 'What did I note for my next meeting?', two.kept)).text, /^For your next meeting\n"ask about dates; bring the numbers"/);
   // one is going on at that moment: the note is for the one after it
   const a = open('next-meeting', { at: new Date(AT + MIN), kept: structuredClone(two.kept), use: calendar([['Standup', -10, 30], ['Budget with Priya', 40, 30]]) }); await a.start();

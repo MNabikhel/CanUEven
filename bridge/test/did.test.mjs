@@ -90,7 +90,7 @@ test('taken back by voice: what the page did goes too, only for that card; the s
   g.tools.take(it); g.tools.take(it); assert.match(g.tools.note || (g.tools.close(), g.tools.note), /^Report: up at/);
   g.tools.take(it); g.tools.away(); assert.deepEqual(g.tools.about, { kind: 'did', id: 'a1' });
   assert.equal(g.tools.take({ kind: 'did', do: 'undone', id: 'other', lang: 'en' }), false, 'the page shows the reply'); assert.match(g.tools.note, /Report/);
-  assert.equal(g.tools.take({ kind: 'did', do: 'undone', id: 'a1', lang: 'zh' }), true); assert.match(g.text, /^已撤销。/); g.tools.close(); assert.equal(g.tools.note, '');
+  assert.equal(g.tools.take({ kind: 'did', do: 'undone', id: 'a1', lang: 'zh' }), true); assert.match(g.text, /^已撤回。/); g.tools.close(); assert.equal(g.tools.note, '');
   g.tools.take(card({ id: 'b', undo: true, also: [start], lines: [line('Water', '4 glasses')] })); g.tools.away();
   assert.equal(g.tools.take({ kind: 'did', do: 'undone', id: 'b' }), false, 'only the reply knows whether the app could'); assert.equal(g.tools.note, '');
 });
@@ -142,7 +142,7 @@ test('nine lines at most in every language, the bottom line is ours, and nothing
   for (const [lang, text] of [['en', 'Tap: send everything to everybody at once and '.repeat(12)], ['zh', '轻点：全部发送给所有人'.repeat(30)], ['zh-Hant', '輕點：全部傳送給所有人'.repeat(30)], ['en', 'x'.repeat(300)]]) {
     const g = await worn(), long = [line('Work Time', text), line('Water', text, true)]; let seen = '';
     g.tools.take(card({ lang, lines: long, undo: true }));
-    for (let i = 0; i < 40; i++) { fits(g.text, lang); assert.match(g.bottom(), /^(?:Tap: talk|轻点：说话|輕點：說話)(?:   (?:Up: take back|上滑：撤销|上滑：撤銷))?$/); seen += g.text.split('\n').slice(0, 7).join(''); const was = g.text; await soon(); g.tools.down(); if (g.text === was) break; }
+    for (let i = 0; i < 40; i++) { fits(g.text, lang); assert.match(g.bottom(), /^(?:Tap: talk|轻点：说话|輕點：說話)(?:   (?:Up: take back|上滑：撤回|上滑：撤回))?$/); seen += g.text.split('\n').slice(0, 7).join(''); const was = g.text; await soon(); g.tools.down(); if (g.text === was) break; }
     const bare = (s) => s.replace(/\d+\/\d+   \S+ ?\S* ?\S*$/, '').replace(/\s/g, ''); assert.ok(bare(seen).includes(text.replace(/\s/g, '')), lang);
     await g.wait(700); g.tools.up(); await soon(); assert.ok(!g.names().includes('did-undo'), 'on a later page Up goes back a page');
   }

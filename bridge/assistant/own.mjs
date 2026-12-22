@@ -108,10 +108,12 @@ export const PHRASES = [
   { of: PAPERS, near: /papers|文件/, looks: true, menu: true, en: [['[open|see|check] my papers', 'show my papers'], ['(look at|pull up) my papers', 'show my papers'], ...goTo('papers', 'show my papers')], zh: [['[打开|看看|显示]我的文件', MY_PAPERS], ...zhGoTo('文件', MY_PAPERS)] },
 ];
 
+const HOLD_ON = /^给我一分钟$/u;                  // "hang on", as people say it: not a timer
 const IT = /^(?:it|that|this|them|these|those|这个|那个|它)$/iu, NOW = /\s+(?:please|(?:starting |right |from )?now)$/i, ASKED = /[?？]\s*$/;
 /** The sentences for a feature that these words are another way to say. before: what the part before it was about, for a bare "it". */
 async function otherWays(part, ctx, before = '') {
   const lang = ctx.zh ? 'zh' : 'en', low = (await simple(plain(part))).toLowerCase(), out = [];
+  if (HOLD_ON.test(low)) return out;
   for (const p of PHRASES) {
     if (!p[lang].length || !p.near.test(low) || (p.flat && ASKED.test(part))) continue;
     const got = await fits(part, p[lang].map(([say]) => say), lang, ctx.script);

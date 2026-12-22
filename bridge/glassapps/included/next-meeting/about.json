@@ -31,8 +31,7 @@
         "ask": true
       },
       "[make|take|add] [a] note for my next meeting [to|that] {text}",
-      "for my next meeting [please] note [that] {text}",
-      "(note|note down|write down) {text} for my next meeting"
+      "for my next meeting [please] note [that] {text}"
     ],
     "zh": [
       {
@@ -43,8 +42,7 @@
         "say": "我(记了什么|记了些什么)给下(个|次|一个|一次)(会议|会)",
         "ask": true
       },
-      "[给|为][我的]下(个|次|一个|一次)(会议|会)[帮我](记一下|记下|加个备注|备注){text}",
-      "(记一下|记下)下(个|次|一个|一次)(会议|会)[要]{text}"
+      "[给|为][我的]下(个|次|一个|一次)(会议|会)[帮我](记一下|记下|加个备注|备注){text}"
     ]
   }
 }
