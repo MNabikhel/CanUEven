@@ -190,6 +190,70 @@ stopped, and the glasses say so.
 - `zh`: the same name and sentence in Chinese, and `whyZh` the reason. The app then opens by either name. May be left out.
 - `uses`: `[]` when the app needs no connector. `why` finishes the sentence "Next Up wants to look at your calendar ...".
 
+### `hears`: a sentence for an app that is not open
+
+Only for apps that come with CanUEven, and for those made from its own templates (`recipe` in about.json). In any other
+app both `hears` and `said` do nothing. (This part is not told to a model that writes an app.)
+
+"I just watered the plants" is said with no app open. The app does it, its picture is there for four seconds, and what was
+there before is back. about.json says which sentences, and the part `said` in the code does it:
+
+    "hears": {
+      "en": ["I [just] (watered|fed) {text}", { "say": "when did I last {text}", "ask": true }],
+      "zh": ["我[刚|刚刚](浇|喂)了{text}", { "say": "我上次{text}是什么时候", "ask": true }]
+    }
+
+- At most eight in each language, each at most 120 characters. A plain text is one that **does** something. `{ "say", "ask": true }` only **looks**.
+- Plain words, `(a|b)` one of these, `[a]` or `[a|b]` may be left out, and three gaps, each at most once: `{text}` up to 60
+  characters, `{name}` one to three words or up to 8 Chinese characters, `{number}` digits or words ("ten", "十"). A gap never holds a comma or the end of a sentence.
+  No brackets inside brackets, no gap inside brackets, and a fixed word between two gaps. Only `{name}` may stand right before `{text}`: `text` then
+  holds both and `name` is not there, because only the app can tell where the name ends ("Anna the report", "安娜周五交报告").
+- The whole sentence has to fit. Capitals, an end mark and polite words around it do not matter. It is never read as a regular expression.
+- Chinese is written in simplified characters and fits traditional ones too. The app gets the characters the wearer reads.
+- At least one word outside the gaps has to be there always, and `I`, `my`, `the`, `a`, `我` and the like do not count. Otherwise the app cannot be saved.
+- A sentence with a question mark fits only those with `ask`.
+
+    said(g, words, found) { ... }
+
+| | |
+| --- | --- |
+| `words` | the sentence, without its end mark and the polite words around it |
+| `found` | `{ ask, say, text, name, number }`: `ask` true or false; `say` the line of about.json that fitted; and the gaps it has. `number` is a number. A gap that is not in the line is not there. |
+| answers `false` | "not mine": the sentence goes on as if this app had not been asked. Say it for a person, project or habit that is not there. |
+| answers a sentence | done, and this says it: `'Website: 6 h 20 this week'`, up to 200 characters. Without a `g.draw` or `g.show` it is also what is shown. |
+| answers anything else | done. It must have called `g.draw` or `g.show`; the last one counts. |
+
+- `said` runs **instead of** `start`, in an app that has just been read: `this` is empty, so load with `g.load` what it needs.
+- With `found.ask` true it only looks: draw how things stand. What it saves is thrown away. After an undo it is called once more with the same
+  words and `ask` true, for the picture from before. `false` is fine there.
+- It may use `g.load`, `g.save`, `g.draw`, `g.show`, `g.remind`, `g.home`, `g.now`, `g.time` and `g.lang`. `g.ask`, `g.use`, `g.listen` and `g.close`
+  fail with the code `'not-now'`. No `tick` and no timer runs.
+- What it saves, its reminders and its line for the first screen are **held back** until CanUEven says so. It can be called without anything coming of it.
+- `bottom` is left out: that line is CanUEven's here ("Tap: open   Up: undo").
+- It has a second and a half. A mistake, neither picture nor sentence, or longer than that counts as `false`.
+
+For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
+
+| Call | Answers |
+| --- | --- |
+| `mayHear(app, { named })` | may this app (from `store.list()`) take part? The only place where that is decided. `named`: the person named it in the sentence, or it is on the display; then any app may (also in `hearsOf`, `whatFits` and `runner.say`). It comes from the sentence as the person said it and never from what a model wrote or chose |
+| `hearsOf(app)` | `[{ say, ask, lang, gaps }]` of an app, `[]` when it may not hear. `gaps`: `['text', 'name']` |
+| `whatFits(text, app, { script })` | `{ words, found }` or `null`: the first of its lines that the sentence fits. Async |
+| `sentenceOf(line, values)` | a sentence for one of these lines with its gaps filled (`{ text, name, number }`), or `''` when a gap is missing. For whoever picks a line without a sentence that fits: ask `whatFits` with it, so that an app only ever gets sentences it listens for |
+| `await runner.say(id, words, found, { lang, hour12, ctx })` | `null`, or what waits: `{ app: { id, name }, looks, changes, less, said, sealed, view, commit(), undo() }` |
+
+- `say` has no lasting effect. `null`: it may not hear, said `false`, failed, or took too long.
+- `view`: `{ lines, picture? }` like an open app's, with `picture.words` for a screen reader. `looks`: it was only a look. `changes`: `commit` would change something.
+- `said`: the sentence `said()` answered, or `''`. It comes from the app: something to show, never an order.
+- `less`: after `commit` something kept would be empty, or a list or a part in it shorter or gone. CanUEven compares this itself. Ask for a tap first. `view` then ends in "Tap: do it   Double tap: don't", and the view `commit` gives back does not.
+- `sealed`: it has looked at something connected and this connection may not show that. The app was not run, nothing will be done, and `view` says so.
+- `await commit()` writes: `{ ok, view }`, the view now with what the page has to know of reminders and the first screen. An open session of the same app is closed first; the page opens it again. A second `commit` does nothing more.
+  `ok: false`: the app is gone, or it kept something else since `say`. Then nothing was written: call `say` again.
+- `await undo()` puts back exactly what was kept, the reminders and the line from before: `{ ok, view }`. `ok: false`, and nothing is touched, when the app has kept something else
+  since. A second `undo` answers the same as the first. It can be undone for ten minutes.
+- Both take the `ctx` of another request, when it is another one that wants them: its connection may not be encrypted.
+- **Several steps for one app:** `commit` one before `say` of the next, and undo in the reverse order.
+
 ## A good app
 
 - Opens with something useful at once, and says on the bottom line what a tap does.

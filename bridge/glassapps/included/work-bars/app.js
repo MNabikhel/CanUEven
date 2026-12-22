@@ -65,8 +65,7 @@ function add(id, from, to) {                                // midnight splits i
 }
 function stop(now) {
   if (!k.since) return;
-  add(k.sel, k.since, now); k.since = 0; k.stopped = now;
-  tidyUp(now);
+  add(k.sel, k.since, now); k.since = 0; k.stopped = now;            // old days go when it is opened, not here: stopping takes nothing away
 }
 /** Four weeks are kept, and the projects that have time in them. */
 function tidyUp(now) {
@@ -303,6 +302,54 @@ function draw(g) {
   if (key !== shown) { shown = key; g.draw(picture); }       // most seconds change nothing
 }
 
+// ---- a sentence with the app not open: "start working on the website", "stop working", "how long did I work on it"
+const HEARD = {
+  en: { today: 'Today', first: 'Tap and answer this first, then say it again.' }, zh: { today: '今天', first: '请先轻点回答这个问题，再说一次。' }, 'zh-Hant': { today: '今天', first: '請先輕點回答這個問題，再說一次。' },
+};
+/** Traditional characters as simplified ones, for a project that was named in the other way of writing: 網站 is 网站. */
+const SIMPLE = Object.fromEntries('網网報报稅税項项專专計计劃划畫画書书寫写錄录會会議议郵邮開开發发設设運运動动場场財财務务預预訂订單单圖图紙纸電电腦脑頁页資资論论課课練练習习業业學学園园廚厨裝装產产銷销營营團团隊队戶户採采購购檔档編编輯辑譯译測测試试調调總总結结簡简歷历視视頻频軟软體体統统標标準准'.match(/../gu).map((p) => [p[0], p[1]]));
+/** The project of a sentence, by its whole name: "the website now" is Website, "a plan for my holiday" is none. */
+function meant(s) {
+  const less = s.replace(/\s+(?:right now|now|today)$|[吧啦了]$|今天$|昨天$/i, ''), plain = (n) => bare(n).replace(/[\u4e00-\u9fff]/g, (c) => SIMPLE[c] ?? c);
+  return same(s) ?? same(less) ?? listed().find((p) => [s, less, loose(less)].some((n) => plain(p.name) === plain(n))) ?? null;
+}
+/** All that was done on one day. The project that was asked for is there also with nothing. */
+function drawDay(g, day, name, wanted) {
+  const now = ms(g), all = k.projects.map((p) => ({ p, time: had(p.id, day, now) })).filter((x) => x.time >= MIN || x.p === wanted).sort((a, b) => (b.p === wanted) - (a.p === wanted) || b.time - a.time);
+  const list = all.slice(0, all.length > MOST ? MOST - 1 : MOST).map((x) => ({ name: x.p.name, time: x.time })), sum = all.reduce((n, x) => n + x.time, 0);
+  if (all.length > MOST) list.push({ name: w.others, time: all.slice(MOST - 1).reduce((n, x) => n + x.time, 0) });
+  const full = scale(Math.max(0, ...list.map((x) => x.time)));
+  return g.draw({
+    shapes: [...D.top(sum ? `${name}   ${long(sum)}` : name, clock(now)), ...(list.length ? jobs(list, 0, true, full) : D.sign('clock', w.nothing))],
+    words: inLines([`${name}: ${sum ? long(sum) : w.nothing}`, ...list.map((x) => `${short(x.name, 26)}: ${long(x.time)}`)]),
+  });
+}
+/** A forgotten clock: its open question comes first, and nothing is counted or lost before the answer. */
+function drawLate(g) {
+  const t = HEARD[lang] ?? HEARD.en;
+  askLate({ now: () => g.now(), draw() {}, home() {} });                    // only the times to choose from
+  const late = lateScreen(g);
+  return g.draw({ shapes: [...late.shapes, D.T(t.first, 288, 242, 20, { align: 'center', room: 550 })], words: `${late.words}\n${t.first}` });
+}
+/** The bars with this project as the large one, standing still. Nothing of it is kept. */
+function drawResting(g, p) { stop(ms(g)); k.sel = p.id; k.stopped = 0; screen = 'bars'; return draw(g); }
+function heard(g, words, found) {
+  clock = (t) => g.time(t);
+  lang = g.lang; w = { en: EN, zh: ZH, 'zh-Hant': HANT }[lang] ?? EN;
+  k = g.load('work', null);
+  if (!k || !listed().length) return false;
+  const p = found.text === undefined ? null : meant(found.text), what = found.say.startsWith('what'), asks = what || /^how|多/.test(found.say), stops = /stop|不做|停止/.test(found.say), does = !found.ask;
+  if (found.text !== undefined && !p) return false;
+  if (!k.since && (what || (does && stops && !p))) return false;             // nothing is counting
+  if (forgotten(ms(g)) && ((!asks && !stops) || !p || p === chosen())) return drawLate(g);
+  if (asks && /yesterday$|昨天/.test(words)) return drawDay(g, midnight(ms(g), -1), w.Yesterday, p);
+  if (asks && !p && !what) return drawDay(g, midnight(ms(g)), (HEARD[lang] ?? HEARD.en).today);
+  if (p && (asks || (does && stops)) && !(k.since && p === chosen())) return drawResting(g, p);     // not counting: only shown
+  const now = look(g); screen = 'bars';
+  if (does && !asks) { if (!stops) return switchTo(g, p.id); stop(now); touched(g); }
+  return draw(g);
+}
+
 // ---- touches
 function swipe(g, by) {
   if (busy) return;
@@ -332,6 +379,7 @@ app({
     screen = listed().length ? 'bars' : 'say'; draw(g);
     if (k.since) touched(g);                                // looked at while it counts: it is not forgotten
   },
+  said(g, words, found) { return heard(g, words, found); },
   up(g) { swipe(g, -1); },
   down(g) { swipe(g, 1); },
   async tap(g) {

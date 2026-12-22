@@ -1,0 +1,90 @@
+// "I just watered the plants", with no app open: the app that listens for such a sentence does it, shows its
+// picture for a moment and goes away again (glasses/app.js). Which sentences: "hears" in the about.json of an
+// app; what the app does with it: said() in its code (glassapps/api.md, "hears"). No model has a part in it.
+//
+// match() only looks which apps would take it. Nothing is written before run(), or, when two apps fit, before
+// the tap on one of them. A sentence that takes something away (less, runner.say) is written only after a tap,
+// as it is inside a longer order. What waits for a tap, and what can still be taken back, is in memory only.
+import crypto from 'node:crypto';
+import { glassApps, lasting } from './glassapps.mjs';
+import { mayHear, whatFits } from '../glassapps/hears.mjs';
+
+const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
+const held = new Map();                    // ticket -> { it, app, again, timer }: again() asks the app once more
+function hold(what, ms) {
+  const ticket = crypto.randomBytes(9).toString('base64url'), timer = setTimeout(() => held.delete(ticket), ms);
+  timer.unref?.();
+  while (held.size >= MOST_HELD) drop(held.keys().next().value);
+  held.set(ticket, { ...what, timer });
+  return ticket;
+}
+function drop(ticket) { clearTimeout(held.get(ticket)?.timer); held.delete(ticket); }
+/** What this app kept is deleted: nothing of it stays here either. */
+export function dropHeard(app) { for (const [t, h] of held) if (h.app === app) drop(t); }
+
+const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
+const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
+const SAY = {
+  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.' },
+  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间过了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。' },
+};
+
+/** Shows what would be, and does it at the tap. That tap covers only what was shown. */
+async function ask(waits, it, ctx) {
+  const ticket = hold({ it, app: it.app.id, again: waits.again, shown: { ...waits, it } }, WAIT_MS);
+  return { reply: await ctx.script(SAY[ctx.lang === 'en' ? 'en' : 'zh'].ask.replace('{app}', it.app.name)), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view: it.view, ticket, asks: true } };
+}
+
+/** Does what waits: { reply, tool }, the visit for the page. The app may have kept something else in between: then it is asked once more.
+ *  yes: the person has tapped on what it would do. */
+async function visit(waits, ctx, yes = false) {
+  const zh = ctx.lang !== 'en', t = SAY[zh ? 'zh' : 'en'];
+  let { it } = waits, done = null;
+  if (it.less && !yes) return ask(waits, it, ctx);
+  if (!it.sealed) done = await it.commit(ctx);
+  if (done && !done.ok) {
+    it = await waits.again();
+    if (it?.less) return ask(waits, it, ctx);                              // it is not what was shown any more
+    done = it && !it.sealed ? await it.commit(ctx) : null;
+  }
+  if (!it || (done ? !done.ok : !it.sealed)) return { reply: await ctx.script(t.failed.replace('{app}', waits.it.app.name)) };
+  const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
+  return { reply: it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n')), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
+}
+
+export default {
+  name: 'hears', group: 'apps', quiet: true,
+  // the examples are for Last Time, which can be put away
+  says: (ctx) => (glassApps(ctx).store.list().some((a) => a.id === 'last-time' && mayHear(a) && a.hears) ? [
+    { en: 'I just watered the plants', zh: '我刚浇了花', command: true, about: { en: 'An app notes it without being opened. Swipe up to undo.', zh: '不用打开应用，它会记下来。上滑可以撤回。' } },
+    { en: 'When did I last water the plants?', zh: '我上次浇花是什么时候？', command: true, about: { en: 'The app shows it for a moment. Nothing is changed.', zh: '应用会显示一会儿，不会改动什么。' } },
+  ] : []),
+  async match(text, ctx) {
+    if (!text || text.length > 200) return null;
+    const { store, runner } = glassApps(ctx), fits = [];
+    for (const app of store.list().filter(mayHear)) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
+    if (!fits.length) return null;
+    const c = lasting(ctx, ctx.lang), waits = [];
+    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c });
+    for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
+    const mine = waits.filter((w) => w.it), open = mine.filter((w) => !w.it.sealed);
+    return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : null;
+  },
+  async run({ waits }, ctx) {
+    if (waits.length === 1) return visit(waits[0], ctx);
+    const note = await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].which);
+    const apps = waits.map((w) => ({ id: w.app, name: w.it.app.name, about: w.it.app.about, ticket: hold(w, WAIT_MS) }));
+    return { reply: `${note}\n${apps.map((a) => a.name).join('\n')}`, tool: { kind: 'app', do: 'list', note, apps } };
+  },
+  forget(why) { if (why !== 'idle') for (const t of [...held.keys()]) drop(t); },
+  phone: {
+    /** The one of several apps that was tapped: { tool }, or { reply } when it can't be done any more. Asked twice: done once. */
+    'POST app-said': async (ctx, { body }) => {
+      const { ticket, lang } = need(body), h = held.get(ticket), l = langOf(lang), c = lasting(ctx, l);
+      if (!h?.again) return { reply: await c.script(SAY[l === 'en' ? 'en' : 'zh'].late) };
+      return h.visit ??= visit(h.shown ?? h, { ...c, lang: l }, Boolean(h.shown));
+    },
+    /** "Up: undo" under the picture: { ok, view }. Asked twice: done once, and answered the same. */
+    'POST app-undo': async (ctx, { body }) => { const h = held.get(need(body).ticket); return h && !h.again ? h.it.undo(lasting(ctx, langOf(need(body).lang))) : { ok: false }; },
+  },
+};

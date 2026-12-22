@@ -39,7 +39,19 @@ export function onlyReads(tool) {
   const a = tool?.annotations;
   return Boolean(a) && Object.hasOwn(a, 'readOnlyHint') && a.readOnlyHint === true && a.destructiveHint !== true && !saysItChanges(tool.name);
 }
-export const removes = (tool) => tool?.annotations?.destructiveHint === true || words(tool?.name).some((w) => REMOVES.has(w));
+// Services mark everything that changes something as "destructive", also ticking off a task and switching on a lamp. Said of
+// those, "this can not be undone" is soon not read any more where it is true.
+const GENTLE = new Set('complete uncomplete finish reschedule turn dim start stop pause unpause resume play log add create vacuum temperature brightness volume'.split(' '));
+export const removes = (tool) => { const w = words(tool?.name); return w.some((x) => REMOVES.has(x)) || (tool?.annotations?.destructiveHint === true && !(w.some((x) => GENTLE.has(x)) && !/delet|remov|erase|permanent|trash|cannot be undone|can't be undone/i.test(tool.description ?? ''))); };
+/** What a tool is called on the display: its title, or its name without the name of the service in front ("clickup_update_task": update task). */
+export function titleOf(tool, service = '') {
+  const own = tool.title || tool.annotations?.title;
+  if (own) return oneLine(own, 80);
+  const w = String(tool.name).replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[^\p{L}\p{N}]+/u).filter(Boolean), s = words(service).join('');
+  for (let n = 1; n < w.length; n++) if (w.slice(0, n).join('').toLowerCase() === s) { w.splice(0, n); break; }
+  const t = w.join(' ').replace(/^(?:intent|light|climate|homeassistant|todo|media player) (?=Hass|Get)/i, '').replace(/^.{0,30}?\bHass /, '').toLowerCase();
+  return oneLine(t.charAt(0).toUpperCase() + t.slice(1), 80);
+}
 
 const typeOf = (p) => {
   const t = Array.isArray(p?.type) ? p.type.find((x) => x !== 'null') : p?.type;

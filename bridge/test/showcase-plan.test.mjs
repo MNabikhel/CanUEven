@@ -470,6 +470,10 @@ test('it hears names, with commas or without, and tells two Bens apart', () => {
     ['小李、小王和老张', '小李', '小王', '老张'], ['小李小王老张', '小李', '小王', '老张'], ['小李 小王 老张', '小李', '小王', '老张'], ['我们有张小明，王芳，还有我。', '张小明', '王芳', 'You'], ['小李、小王、小张三个人', '小李', '小王', '小张'], ['...'], [''],
   ]) assert.deepEqual(plain(a.inside.apart(a.inside.readNames(said))), want, said);
 });
+test('"0" as the number of people is answered like any number that does not work', async () => {
+  const a = open({ says: ['0', '0'] });
+  await a.start(); await a.tap(); assert.match(a.text, /2 to 8 people/); await a.up(); await a.tap(); assert.doesNotMatch(a.text, /undefined|NaN/);
+});
 test('somebody comes late: ordinary phrases are understood, in English and Chinese', () => {
   const a = openApp(ID, { inside: ['readNames'] }); a.start();
   for (const [said, ...want] of [
@@ -479,7 +483,7 @@ test('somebody comes late: ordinary phrases are understood, in English and Chine
 });
 test('it hears a number of people, in words, figures and Chinese', () => {
   const { readNumber } = openApp(ID, { inside: ['readNumber'] }).inside;
-  for (const [said, want] of [['four', 4], ['4 people.', 4], ['There are six of us', 6], ['for people', 4], ['six or seven', 7], ['twelve', 12], ['四个人', 4], ['我们两个人。', 2], ['六位', 6], ['十二个人', 10], ['5', 5], ['八個人', 8], ['Anna and Ben', null], ['Anna, Ben, four', null], ['小李和小王', null], ['', null]]) assert.equal(readNumber(said), want, said);
+  for (const [said, want] of [['four', 4], ['4 people.', 4], ['There are six of us', 6], ['for people', 4], ['six or seven', 7], ['twelve', 12], ['四个人', 4], ['我们两个人。', 2], ['六位', 6], ['十二个人', 10], ['5', 5], ['0', 0], ['0个人', 0], ['八個人', 8], ['Anna and Ben', null], ['Anna, Ben, four', null], ['小李和小王', null], ['', null]]) assert.equal(readNumber(said), want, said);
 });
 test('nothing heard, one name, too many, a failure: it says so and keeps the names that were there', async () => {
   const a = open({ says: ['', 'Anna', 'twelve', 'Gus, Hana, Ida, Anna, Ben, Carla, Dora, Emil, Finn', 'x'] });
@@ -751,6 +755,11 @@ test('the first screens: it asks, starts the first project, and counts while it 
   await a.tap(); assert.match(a.text, /^Website: 0 min\nsince 17:00/); assert.deepEqual(names(a), ['Website', 'Tax return', 'Client report']);
   const b = open(ID, { kept: a.kept, at: day(22, 18, 24) }); await b.start(); assert.match(b.text, /^Website: 1 h 24\nsince 17:00/);
   await b.tap(); assert.match(b.text, /stopped at 18:24/); const c = open(ID, { kept: b.kept, at: day(22, 20) }); await c.start(); assert.match(c.text, /^Website: 1 h 24\nstopped at 18:24/, 'standing still is standing still');
+});
+test('stopping takes nothing away: a day grown too old goes when the app is next opened', async () => {
+  const a = open(ID, { kept: three({ since: +day(22, 23), seen: +day(22, 23), days: { '2026-11-24': { p1: H } } }), at: day(22, 23, 59) });
+  await a.start(); await a.wait(2); await a.tap(); assert.match(a.text, /stopped at/i); assert.ok(a.kept.work.days['2026-11-24'], 'still there');
+  const b = open(ID, { kept: a.kept, at: day(23, 0, 2) }); await b.start(); assert.equal(b.kept.work.days['2026-11-24'], undefined);
 });
 test('closed while it counts: the first screen says for what and since when, and nothing once it stands still', async () => {
   for (const [lang, want] of [['en', /^Website since 2:05 PM$/], ['zh', /^Website，.*2:05.* 开始$/], ['zh-Hant', /^Website，.*2:05.* 開始$/]]) {

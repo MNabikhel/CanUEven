@@ -50,7 +50,7 @@ test('the button to sign in again is there while the row is open, and disconnect
 test('a service that was given no name is called what it is called in the list', async (t) => {
   const s = await screen(t, [], { 'connect-service': SIGN_IN, 'connect-flow': { state: 'done', id: 'linear' } }); s.open(); await settle();
   assert.equal(s.button('Connect', s.box.querySelector('#connect-other-in')), undefined, 'four lines at first, and closed');
-  s.button('Show all 8').press(); s.box.querySelector('#connect-other summary').press(); s.box.querySelector('#connect-address').value = 'https://mcp.linear.example/mcp';
+  [...s.box.querySelectorAll('button')].find((b) => /^Show all \d+$/.test(b.textContent)).press(); s.box.querySelector('#connect-other summary').press(); s.box.querySelector('#connect-address').value = 'https://mcp.linear.example/mcp';
   s.all.list = [{ ...NOTION, id: 'linear', name: 'mcp.linear.example', service: '' }];
   s.button('Connect', s.box.querySelector('#connect-other-in')).press(); await until(() => s.sees('is connected.'));
   assert.equal(s.sees('mcp.linear.example is connected.'), true); assert.equal(s.sees('Say: in mcp.linear.example, find ...'), true);

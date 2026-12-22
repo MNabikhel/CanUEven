@@ -119,7 +119,7 @@ test('what is wrong with the speech model is said in Chinese under "Hears better
 });
 
 test('everything on Connectors has its Chinese words, also what a calendar or a service answers there', () => {
-  const NAMES = ['Google', 'iCloud', 'Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape'];
+  const NAMES = ['Google', 'iCloud', 'Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape', 'Linear', 'ClickUp', 'Sunsama', 'Morgen', 'Granola', 'Evernote', 'Capacities', 'Attio', 'Close', 'Intercom', 'Everhour'];
   const said = [...seenIn(screen('connectors')), ...sentencesIn(read('panel/connect.js')), ...sentencesIn(read('panel/rows.js')), ...sentencesIn(JSON.stringify([CALENDARS, SERVICES].flat().map(({ from, open, address, ...x }) => x))), ...EXAMPLE_TITLES];
   assert.ok(said.length > 120, String(said.length)); assert.deepEqual(stillEnglish(said).filter((x) => !NAMES.includes(x)), []);
   const answers = refusedIn(...['calendar', 'events', 'example', 'ics', 'index', 'rules', 'service', 'signin', 'store', 'web'].map((f) => `connectors/${f}.mjs`)); assert.ok(answers.length > 70, String(answers.length));
@@ -240,8 +240,9 @@ test('a hint that the page has written anew is not put back to the old one when 
 test('the touches and the field of an open app change language too: the display has left Try it then', () => {
   const words = { nodeType: 3, nodeValue: 'Swipe up' }, button = { nodeType: 1, getAttribute: () => null, setAttribute() {}, parentElement: null, closest: () => null };
   words.parentElement = button;
+  const focused = [];
   const fake = (nodes = []) => {
-    const el = { nodeType: 1, hidden: false, parentElement: null, contains: () => false, getAttribute: () => null, setAttribute() {}, focus() {}, closest: () => null };
+    const el = { nodeType: 1, hidden: false, parentElement: null, contains: () => false, getAttribute: () => null, setAttribute() {}, focus(how) { focused.push(how?.preventScroll); }, closest: () => null };
     el.ownerDocument = { createTreeWalker: () => { let i = 0; return { currentNode: el, nextNode: () => nodes[i++] ?? null }; } };
     return el;
   };
@@ -254,7 +255,22 @@ test('the touches and the field of an open app change language too: the display 
     screens.makeScreens({ $, win });
     $('menu-zh').onclick(); assert.equal(words.nodeValue, '上滑');
     $('menu-en').onclick(); assert.equal(words.nodeValue, 'Swipe up');
+    assert.deepEqual(focused, [true, true], 'the screen stays where it is: Settings jumped down when its language was changed');
   } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; }
+});
+
+test('why it is not ready is said in Chinese too, with the words the computer uses today', () => {
+  const t = wordsIn('zh', phone.ZH, phone.FORMS), hant = wordsIn('zh-Hant', phone.ZH, phone.FORMS);
+  const code = ['lmstudio.mjs', 'providers.mjs', 'speech.mjs', 'server.mjs', 'settings.mjs', 'answers.mjs', 'lib.mjs'].map(read).join('\n').replace(/\\'/g, "'");
+  for (const why of ['LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.', 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.',
+    'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.', 'The model took too long to answer.',
+    'Getting the speech model ready (a one-time download). Typed questions already work.']) {
+    const start = why.split(/[.;(]/)[0];
+    assert.ok(code.includes(start), `the computer no longer says: ${start}`);
+    assert.ok(phone.ZH[why], why); assert.equal(t(`Not ready: ${why}`), `还没有就绪：${phone.ZH[why]}`); assert.match(hant(`Not ready: ${why}`), /^還沒有就緒：/);
+  }
+  assert.equal(t('Not ready: OpenAI took too long to answer.'), '还没有就绪：OpenAI 太久没有回答。');
+  assert.equal(t("Not ready: Can't reach OpenAI. Check this PC's internet connection."), '还没有就绪：连不上 OpenAI。请检查这台电脑的网络连接。');
 });
 
 test('the Traditional characters are those of the converter', async () => {
