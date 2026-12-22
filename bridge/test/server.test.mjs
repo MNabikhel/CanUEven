@@ -284,8 +284,8 @@ test("the screen asks again for its status only once the last answer is in, so a
   };
   const page = { apps: { hidden: false } };
   const AsyncFunction = (async () => {}).constructor;
-  new AsyncFunction('lens', 'go', 'location', 'refreshPc', 'refreshHealth', 'refreshApps', '$', 'watching', 'setTimeout', 'setInterval', start)(
-    () => {}, () => {}, { hash: '' }, slow('pc', 4000, 2), slow('health', 10000), slow('apps', 3000), (id) => page[id], '', later, repeat);
+  new AsyncFunction('lens', 'go', 'location', 'refreshPc', 'refreshHealth', 'refreshApps', '$', 'watching', 'inScreen', 'setTimeout', 'setInterval', start)(
+    () => {}, () => {}, { hash: '' }, slow('pc', 4000, 2), slow('health', 10000), slow('apps', 3000), (id) => page[id], '', (text) => text, later, repeat);
   const runUntil = async (end) => {
     for (;;) {
       await new Promise((r) => setImmediate(r));
@@ -415,12 +415,12 @@ test('the screen links to the guides it names and promises only what CanUEven do
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md'));
   assert.match(fs.readFileSync(path.join(here, '..', '..', 'README.md'), 'utf8'), /^### From anywhere$/m, 'the link lands on a heading');
   // The speech model with a licence of its own: who made it, the licence and what it says stand where it is chosen.
-  assert.match(html, /id="better-hearing"[\s\S]*243 MB[\s\S]*SenseVoice Small, made by FunAudioLLM \(Alibaba Group\)[\s\S]*MODEL_LICENSE[\s\S]*for reference and learning purposes only[\s\S]*id="after-pause"/);
+  assert.match(html, /id="better-hearing"[\s\S]*243 MB[\s\S]*for reference and learning purposes only[\s\S]*MODEL_LICENSE[\s\S]*SenseVoice Small, made by FunAudioLLM \(Alibaba Group\)[\s\S]*id="after-pause"/);
   // The screen is in a browser, where "this folder" points at nothing.
   assert.doesNotMatch(html + js, /this folder/);
   // LM Studio's server is started once, at start, or by the button: never again by itself.
   assert.doesNotMatch(js, /starts it by itself/);
-  assert.match(html, /Only <b>Where CanUEven opens<\/b> waits for the next start\./);
+  assert.match(html, /id=\"own-window\"[\s\S]{0,500}Used from the next start/);
   // On the Apps screen "the app" is the one being built, so say what can be used meanwhile.
   assert.match(js, /Meanwhile you can keep using CanUEven and the glasses\./);
 });
@@ -721,9 +721,9 @@ test('an empty answer is shown but not kept: the next question starts clean', as
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
-// Unticking a box helps only when LM Studio is asked by that box to think, and the model can be
+// Switching "Thinking" off helps only when LM Studio is asked by it to think, and the model can be
 // asked to think less: otherwise the note says only what does help.
-test('when the model only thought, the note names a box only where unticking it would help', async () => {
+test('when the model only thought, the note names "Thinking" only where switching it off would help', async () => {
   const settings = (s) => request(port, 'POST', k('settings'), { headers: { ...onPc(port), 'Content-Type': 'application/json' }, body: JSON.stringify(s) });
   const ask = async (text) => (await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json.reply;
   const modelOnly = /in Settings, choose another model\.\)$/;
@@ -731,13 +731,13 @@ test('when the model only thought, the note names a box only where unticking it 
   try {
     assert.match(await ask('Explain relativity'), modelOnly, 'a model that cannot be asked to think less');
     lm.reasoning = { allowed_options: ['off', 'on'], default: 'on' };
-    assert.match(await ask('Explain relativity'), modelOnly, 'the box is already off');
+    assert.match(await ask('Explain relativity'), modelOnly, 'it is already off');
     assert.equal((await settings({ think: true })).status, 200);
-    assert.match(await ask('Explain relativity'), /turn off "Let the model think", or choose another model/);
-    assert.match(await ask('请解释相对论'), /关闭“Let the model think”，或换一个模型/);
+    assert.match(await ask('Explain relativity'), /set "Thinking" to "Off", or choose another model/);
+    assert.match(await ask('请解释相对论'), /把“思考”设为“关”，或换一个模型/);
     assert.equal((await settings({ showThinking: true })).status, 200);
     const shown = await ask('Explain relativity');
-    assert.match(shown, /turn off "Show the model's thinking" and "Let the model think"/, 'the box that ticks the other one is named too');
+    assert.match(shown, /set "Thinking" to "Off", or choose another model/, 'the same when the thinking is shown');
     lm.reasoning = { allowed_options: ['on'], default: 'on' };
     assert.match(await ask('Explain relativity'), modelOnly, 'a model that always thinks');
   } finally {

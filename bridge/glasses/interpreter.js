@@ -5,6 +5,9 @@
 // The sound of the last turn stays in this page's memory until the next one, for "it was the other
 // one who spoke" (a swipe up). Closing the interpreter forgets everything.
 import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { keys, touchWords } from './menu.js';
+import { canPaint } from './pick.js';
+import { listenScreen, startScreen, thinkScreen, pairPicture } from './voice.js';
 
 const MAX_MS = 29000, MAX_BYTES = 32000 * 30;     // a turn is sent by itself after this
 const FORGET_MS = 600000;                        // the last turn is forgotten after this
@@ -12,36 +15,36 @@ const START_MS = 10000;                          // the microphone that has not 
 const SHORT_MS = 400;                            // no words fit into a hold shorter than this
 const WORDS = {
   en: {
-    you: 'English', title: 'Interpreter', start: 'Tap, let one of you speak, tap again.', phone: 'Your words show on the phone.',
-    talk: 'Tap: talk   Double tap: end', keys: 'Tap: talk   Down: more', wasMe: 'Up: I spoke', wasThem: 'Up: they spoke',
-    starting: 'Wait...', listening: 'Listening...', send: 'Tap: translate   Double tap: end', letGo: 'Let go: translate', tooShort: 'That was too short.\nHold the touchpad, speak, then let go.', hearing: 'Reading the words...', translating: 'Translating...',
-    means: 'Means:', heard: 'Heard:', end: 'Double tap: end', onPhone: '(The words are on the phone.)', checkBack: 'Checking what it means...', noBack: '(Could not check the meaning.)',
+    you: 'English', title: 'Interpreter', both: '{a} and {b}', start: 'Tap, then one of you speaks', phone: 'Their words here, yours on the phone',
+    wasMe: 'Up: I spoke', wasThem: 'Up: they spoke',
+    starting: 'Wait...', listening: 'Listening...', tooShort: 'Hold, speak, then let go.', hearing: 'Reading the words...', translating: 'Translating...',
+    means: 'Means:', heard: 'Heard:', onPhone: '(The words are on the phone.)', checkBack: 'Checking what it means...', noBack: '(Could not check the meaning.)',
     nothing: 'No words were heard.\nSpeak close by, then tap.', failed: 'The model could not translate this.\nTry shorter words, or a bigger\nmodel on the computer.',
     noMic: "The microphone didn't start.\nCheck its permission in the Even app.", typeIt: 'Voice needs the glasses.\nType on the phone instead.', stopped: 'The microphone went off.\nWhat it heard was thrown away.',
     numbers: 'Numbers: ', lost: 'CHECK: ', same: 'Same in both: ', ask: 'What you both say will be sent to\n{name} over the internet.\nAsk the other person first.', yes: "Tap: yes, go on   Double tap: don't",
-    which: 'Which language?', pick: 'Tap: choose   Swipe: move', answer: 'Tap: hear an answer', more: 'Down: more',
+    which: 'Which language?', answer: 'Tap: hear an answer',
     buttons: { sheet: 'For the other person', talk: 'Talk', send: 'Translate', turn: 'Turn around', hide: 'Hide', back: 'Show large words', yes: 'Yes, go on', type: 'Or type here', say: 'Say something in {name}' },
   },
   zh: {
-    you: '中文', title: '翻译', start: '轻点，其中一人说话，再轻点一下。', phone: '你说的话会显示在手机上。',
-    talk: '轻点：说话   点两下：结束', keys: '轻点：说话   下滑：更多', wasMe: '上滑：是我说的', wasThem: '上滑：是对方说的',
-    starting: '请稍等……', listening: '正在听……', send: '轻点：翻译   点两下：结束', letGo: '松开：翻译', tooShort: '时间太短了。\n按住触摸板，说话，再松开。', hearing: '正在识别……', translating: '正在翻译……',
-    means: '意思是：', heard: '听到的是：', end: '点两下：结束', onPhone: '（文字在手机上。）', checkBack: '正在核对意思……', noBack: '（无法核对意思。）',
+    you: '中文', title: '翻译', both: '{a}和{b}', start: '轻点，然后其中一人说话', phone: '对方的话显示在这里，你的话显示在手机上',
+    wasMe: '上滑：是我说的', wasThem: '上滑：是对方说的',
+    starting: '请稍等……', listening: '正在听……', tooShort: '按住，说话，再松开。', hearing: '正在识别……', translating: '正在翻译……',
+    means: '意思是：', heard: '听到的是：', onPhone: '（文字在手机上。）', checkBack: '正在核对意思……', noBack: '（无法核对意思。）',
     nothing: '没有听到说话。\n请靠近一点说，再轻点一下。', failed: '模型没能翻译这句话。\n请说短一点，或在电脑上换大一点的模型。',
     noMic: '麦克风没有打开。\n请在 Even 应用里检查麦克风权限。', typeIt: '语音需要眼镜。\n请在手机上打字。', stopped: '麦克风已关闭。\n刚才听到的已丢弃。',
     numbers: '数字：', lost: '请核对：', same: '没有翻译：', ask: '你们说的话会通过网络发送给\n{name}。\n请先问问对方。', yes: '轻点：同意   点两下：不同意',
-    which: '哪种语言？', pick: '轻点：选择   滑动：移动', answer: '轻点：听对方回答', more: '下滑：更多',
+    which: '哪种语言？', answer: '轻点：听对方回答',
     buttons: { sheet: '给对方看', talk: '说话', send: '翻译', turn: '转过来', hide: '隐藏', back: '显示大字', yes: '同意', type: '也可以打字', say: '用{name}说一句话' },
   },
   'zh-Hant': {
-    you: '中文', title: '翻譯', start: '輕點，其中一人說話，再輕點一下。', phone: '你說的話會顯示在手機上。',
-    talk: '輕點：說話   點兩下：結束', keys: '輕點：說話   下滑：更多', wasMe: '上滑：是我說的', wasThem: '上滑：是對方說的',
-    starting: '請稍等……', listening: '正在聽……', send: '輕點：翻譯   點兩下：結束', letGo: '放開：翻譯', tooShort: '時間太短了。\n按住觸控板，說話，再放開。', hearing: '正在辨識……', translating: '正在翻譯……',
-    means: '意思是：', heard: '聽到的是：', end: '點兩下：結束', onPhone: '（文字在手機上。）', checkBack: '正在核對意思……', noBack: '（無法核對意思。）',
+    you: '中文', title: '翻譯', both: '{a}和{b}', start: '輕點，然後其中一人說話', phone: '對方的話顯示在這裡，你的話顯示在手機上',
+    wasMe: '上滑：是我說的', wasThem: '上滑：是對方說的',
+    starting: '請稍等……', listening: '正在聽……', tooShort: '按住，說話，再放開。', hearing: '正在辨識……', translating: '正在翻譯……',
+    means: '意思是：', heard: '聽到的是：', onPhone: '（文字在手機上。）', checkBack: '正在核對意思……', noBack: '（無法核對意思。）',
     nothing: '沒有聽到說話。\n請靠近一點說，再輕點一下。', failed: '模型沒能翻譯這句話。\n請說短一點，或在電腦上換大一點的模型。',
     noMic: '麥克風沒有打開。\n請在 Even 應用程式裡檢查麥克風權限。', typeIt: '語音需要眼鏡。\n請在手機上打字。', stopped: '麥克風已關閉。\n剛才聽到的已丟棄。',
     numbers: '數字：', lost: '請核對：', same: '沒有翻譯：', ask: '你們說的話會透過網路傳送給\n{name}。\n請先問問對方。', yes: '輕點：同意   點兩下：不同意',
-    which: '哪種語言？', pick: '輕點：選擇   滑動：移動', answer: '輕點：聽對方回答', more: '下滑：更多',
+    which: '哪種語言？', answer: '輕點：聽對方回答',
     buttons: { sheet: '給對方看', talk: '說話', send: '翻譯', turn: '轉過來', hide: '隱藏', back: '顯示大字', yes: '同意', type: '也可以打字', say: '用{name}說一句話' },
   },
 };
@@ -202,7 +205,7 @@ export default {
     /** To fit on the display, whatever was put together: never more lines than there are, and what a
      *  touch does always on the last one. */
     const whole = (head, body, keys) => [head, ...body.slice(0, LINES - 2), ...Array(Math.max(0, LINES - 2 - body.length)).fill(''), keys];
-    const names = (from, to) => cut(`${from} > ${to}`);
+    const names = (from, to) => cut(`${from} > ${to}`), pair = () => cut(w().both.replace('{a}', talk.them.name).replace('{b}', w().you));
 
     return {
       take(tool) {
@@ -226,21 +229,37 @@ export default {
         const t = w();
         if (phase === 'choose') {
           const room = LINES - 2, { all, at } = choice, from = Math.max(0, Math.min(at - 3, all.length - room));
-          return [`${t.which}  ${at + 1}/${all.length}`, ...all.slice(from, from + room).map((l, i) => `${from + i === at ? '>' : '  '} ${cut(l.name, LINE_WIDTH - 4)}`), t.pick];
+          return [`${t.which}  ${at + 1}/${all.length}`, ...all.slice(from, from + room).map((l, i) => `${from + i === at ? '>' : '  '} ${cut(l.name, LINE_WIDTH - 4)}`), keys(choice.lang, 'choose', 'move')];
         }
         if (!talk) return [t.title];
-        const both = names(talk.them.name, t.you);
+        // the arrow says which way a sentence was turned: before that there are only two languages
+        const both = pair(), l = talk.lang, end = keys(l, 'end'), ready = keys(l, 'talk', 'end'), talks = keys(l, 'talk');
         if (phase === 'consent') return whole(both, t.ask.replace('{name}', talk.online).split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 2)), t.yes);
-        if (phase === 'starting') return whole(both, ['', t.starting], t.end);
-        if (phase === 'listening') return whole(both, ['', t.listening], held === round ? t.letGo : t.send);
-        if (phase === 'hearing') return whole(both, ['', t.hearing], t.end);
-        if (phase === 'translating') return whole(turn.side === 'me' ? names(t.you, talk.them.name) : both, ['', ...(turn.side === 'them' && talk.them.dark ? [] : wrap(turn.heard, LINE_WIDTH, 4)), '', t.translating], t.end);
-        if (says) return whole(both, says.split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 5)), turn?.failed ? `${t.talk.split('   ')[0]}   ${turn.side === 'me' ? t.wasThem : t.wasMe}` : t.talk);
-        if (!turn?.text) return whole(both, [...wrap(t.start, LINE_WIDTH, 2), t.phone, ...wrap(talk.them.note, LINE_WIDTH, 3)], t.talk);
+        if (phase === 'starting') return whole(both, ['', t.starting], end);
+        if (phase === 'listening') return whole(both, ['', t.listening], keys(l, held === round ? 'letGo' : 'translate', 'end'));
+        if (phase === 'hearing') return whole(both, ['', t.hearing], end);
+        if (phase === 'translating') return whole(both, ['', ...(turn.side === 'them' && talk.them.dark ? [] : wrap(turn.heard, LINE_WIDTH, 4)), '', t.translating], end);
+        if (says) return whole(both, says.split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 5)), turn?.failed ? `${talks}   ${turn.side === 'me' ? t.wasThem : t.wasMe}` : ready);
+        if (!turn?.text) return whole(both, [`${t.start}${/[a-z]$/.test(t.start) ? '.' : '。'}`, t.phone, ...wrap(talk.them.note, LINE_WIDTH, 3)], ready);
         const all = pages(), me = turn.side === 'me';
         page = Math.min(page, all.length - 1);
-        const head = `${me ? names(t.you, talk.them.name) : both}${all.length > 1 ? `   ${page + 1}/${all.length}` : ''}`;
-        return whole(head, all[page], turn.phrase ? `${t.answer}${all.length > 1 ? `   ${t.more}` : ''}` : page === all.length - 1 && all.length > 1 ? `${t.talk.split('   ')[0]}   ${me ? t.wasThem : t.wasMe}` : t.keys);
+        const head = `${me ? names(t.you, talk.them.name) : names(talk.them.name, t.you)}${all.length > 1 ? `   ${page + 1}/${all.length}` : ''}`;
+        return whole(head, all[page], turn.phrase ? `${t.answer}${all.length > 1 ? `   ${touchWords(l).move}` : ''}` : page === all.length - 1 && all.length > 1 ? `${talks}   ${me ? t.wasThem : t.wasMe}` : keys(l, 'talk', 'move'));
+      },
+      /** Before the first word: what to do, large. */
+      picture() {
+        if (!talk || phase !== 'ready' || says || turn?.text || !canPaint()) return null;
+        const t = w();
+        return pairPicture({ lang: talk.lang, names: pair(), large: t.start, lines: [t.phone, talk.them.note], words: `${pair()}. ${t.start}. ${t.phone}` });
+      },
+      /** Under the sign: what the other person said last, which is what is being answered; then what is being translated. */
+      voice() {
+        if (!talk) return null;
+        const { lang } = talk, theirs = turn?.side === 'them' && !turn.failed ? turn.text : '';
+        if (phase === 'listening') return listenScreen(lang, theirs, held === round ? 'letGo' : 'translate', 'end');
+        if (phase === 'starting') return startScreen(lang, theirs, 'end');
+        if (phase === 'hearing' || phase === 'translating') return thinkScreen(lang, turn.side === 'them' && talk.them.dark ? '' : turn.heard, Math.floor(now() / 2000), 'translating', 'end');
+        return null;
       },
       tap() {
         const was = turn, then = waiting;

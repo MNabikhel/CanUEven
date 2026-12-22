@@ -1,0 +1,46 @@
+// As much of a page as the screens in panel/ need to be drawn and pressed in a check: elements inside elements, what is
+// focused, and the few selectors those files use ("#id", "tag", ".class", "[data-x=y]", "[data-x]", one inside another,
+// or several with a comma).
+const camel = (s) => s.replace(/-(\w)/g, (_, c) => c.toUpperCase());
+
+export function fakePage() {
+  const page = { activeElement: null };
+  class El {
+    constructor(tag) { Object.assign(this, { tag, childNodes: [], parentElement: null, dataset: {}, attrs: {}, on: {}, style: {}, hidden: false, value: '', className: '', id: '', words: '' }); }
+    get children() { return this.childNodes.filter((n) => n instanceof El); }
+    get firstChild() { return this.childNodes[0]; }
+    get lastChild() { return this.childNodes.at(-1); }
+    get textContent() { return this.words + this.childNodes.map((n) => (n instanceof El ? n.textContent : n)).join(' '); }
+    set textContent(text) { this.replaceChildren(); this.words = String(text); }
+    append(...all) { for (const n of all) { if (n instanceof El) { n.remove(); n.parentElement = this; } this.childNodes.push(n); } }
+    remove() { const p = this.parentElement; if (p) p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentElement = null; }
+    replaceChildren(...all) { for (const n of this.children) n.parentElement = null; this.childNodes = []; this.append(...all); }
+    contains(n) { for (let e = n; e; e = e.parentElement) if (e === this) return true; return false; }
+    fits(one) {
+      const m = /^([\w-]*)(?:#([\w-]+))?(?:\.([\w-]+))?(?:\[([\w-]+)(?:="?([^"\]]*)"?)?\])?$/.exec(one);
+      if (!m) throw new Error(`fixtures/dom.mjs does not know ${one}`);
+      const [, tag, id, name, attr, is] = m, has = attr?.startsWith('data-') ? this.dataset[camel(attr.slice(5))] : this.attrs[attr];
+      return (!tag || tag === this.tag) && (!id || id === this.id) && (!name || this.className.split(' ').includes(name)) && (!attr || (has !== undefined && (is === undefined || has === is)));
+    }
+    querySelectorAll(what) {
+      if (what.includes(',')) return what.split(',').flatMap((one) => this.querySelectorAll(one));
+      const inside = (e) => e.children.flatMap((k) => [k, ...inside(k)]);
+      let from = [this];
+      for (const one of what.trim().split(/\s+/)) from = [...new Set(from.flatMap(inside))].filter((e) => e.fits(one));
+      return from;
+    }
+    querySelector(what) { return this.querySelectorAll(what)[0] ?? null; }
+    closest(what) { for (let e = this; e; e = e.parentElement) if (e.fits(what)) return e; return null; }
+    setAttribute(name, value) { this.attrs[name] = String(value); }
+    addEventListener(type, run) { (this.on[type] ??= []).push(run); }
+    focus() { page.activeElement = this; }
+    scrollIntoView() {}
+    /** What a person does with it. */
+    say(type, more = {}) { for (const run of this.on[type] ?? []) run({ target: this, preventDefault() {}, ...more }); }
+    press() { this.say('click'); }
+  }
+  page.createElement = (tag) => new El(tag);
+  /** Can a person see it: it is on the page, and nothing around it is hidden. */
+  page.seen = (e, box) => { for (let x = e; x; x = x.parentElement) { if (x.hidden) return false; if (x === box) return true; } return false; };
+  return page;
+}

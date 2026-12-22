@@ -10,7 +10,7 @@ const INCLUDED = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '
 /** What is done in the app before the picture is taken: [English, Chinese] where words are said. pick: which screen, the last one if left out. kept: what it has kept before. */
 const say = (en, zh) => (lang) => [{ say: lang === 'zh' ? zh : en }, 'tap'];
 const HOW = {
-  'day-board': { steps: ['tap'], pick: /1 ?\/ ?3/ },
+  'day-board': { steps: [], pick: -1 },
   'draw-this': { steps: ['tap', 'tap'] },
   'fair-talk': { steps: [say('Anna, Ben and Carla', '小李、小王和老张'), 'tap', 'tap', { wait: 260000 }, 'down', { wait: 170000 }, 'down', { wait: 65000 }] },
   'focus-tree': { steps: [], pick: 0 },
@@ -44,7 +44,7 @@ function madeUp(lang, id) {
   };
   const zh = lang === 'zh';
   return (connector, tool) => (id === 'my-week' ? { events: week(zh), more: 0 } : tool === 'events' ? { events: [event(zh ? '和小陈喝咖啡' : 'Coffee with Priya', 24, 30, zh ? '街角咖啡馆' : 'Corner Café'), event(zh ? '给水管工打电话' : 'Call the plumber', 110, 15)] }
-    : tool === 'todos' ? { todos: (zh ? ['约牙医', '把幻灯片发给小林', '给植物浇水'] : ['Book the dentist', 'Send the slides to Sam', 'Water the plants']).map((text, i) => ({ id: String(i + 1), text, due: '', done: false })) } : {});
+    : tool === 'todos' ? { todos: (zh ? ['写周报', '把幻灯片发给小林', '约牙医', '给植物浇水', '买牛奶'] : ['Write the report', 'Send the slides to Sam', 'Book the dentist', 'Water the plants', 'Buy milk']).map((text, i) => ({ id: String(i + 1), text, due: '', done: false })) } : {});
 }
 const round = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(round) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)])) : v);
 

@@ -1,11 +1,12 @@
 // A clock with large digits. It is drawn again only when the minute changes.
 import { bigTime } from './draw.js';
 import { inLanguage, timeText, twelve, PASS } from './text.js';
+import { keys } from './menu.js';
 
 const WORDS = {
-  en: { keys: 'Tap: ask   Double tap: close', locale: undefined },
-  zh: { keys: '轻点：提问   点两下：关闭', locale: 'zh-CN' },
-  'zh-Hant': { keys: '輕點：提問   點兩下：關閉', locale: 'zh-TW' },
+  en: { keys: keys('en', 'talk', 'close'), locale: undefined },
+  zh: { keys: keys('zh', 'talk', 'close'), locale: 'zh-CN' },
+  'zh-Hant': { keys: keys('zh-Hant', 'talk', 'close'), locale: 'zh-TW' },
 };
 
 export default {

@@ -210,7 +210,7 @@ test('one double tap too many does not lose the talk; it can be left, and a swip
   const g = setUp(), leave = () => { for (let i = 0; i < 4; i++) g.tools.down(); g.tools.tap(); };
   g.tools.take(start()); g.tools.tap(); await settle(); await g.say('welcome everyone');
   g.tools.close(); g.tools.close(); g.tools.close(); assert.equal(g.tools.open, 'stage'); assert.match(g.screen, /^Paused/);
-  leave(); assert.equal(g.tools.open, ''); assert.equal(g.on, false); assert.match(g.tools.note, /Swipe: back to it/);
+  leave(); assert.equal(g.tools.open, ''); assert.equal(g.on, false); assert.match(g.tools.note, /^Talk paused$/);
   assert.equal(g.tools.tap(), false, 'a tap still asks a question'); assert.equal(g.tools.down(), true); assert.match(g.screen, /^Paused/); assert.equal(g.on, false);
   g.tools.down(); g.tools.tap(); assert.match(g.screen, /1\/4/, 'and what was ticked still is');
   g.tools.close(); leave(); g.tools.take({ kind: 'stage', do: 'talks', talks: [{ id: POINTS.id, title: 'Monday update' }], lang: 'en' }); g.tools.close(); assert.match(g.tools.note, /Talk paused/, 'looking at the list keeps it too');

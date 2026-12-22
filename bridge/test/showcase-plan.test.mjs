@@ -81,13 +81,23 @@ test('done early, five minutes more, and back again: the rest moves along, and s
   await a.tap(); await a.tap(); await a.tap(); assert.equal(hero(a), 'All done'); assert.match(painted(a), /Free until 19:00/); assert.deepEqual(told(a), []);
   await a.up(); assert.equal(hero(a), '1 h 25 left'); assert.equal(told(a).length, 1);
 });
-test('a wrong block is taken off with a swipe and a tap, before the start and while it runs', async () => {
-  const a = await planned('report, the summary, call Sam');
-  await a.down(); await a.down(); assert.equal(a.screen.bottom, 'Tap: take it off   Swipe: move'); await a.tap(); assert.equal(blocks(a), 'Report 60 | Call Sam 60');
-  await a.up(); await a.up(); await a.tap(); assert.equal(hero(a), '1 h left');
-  await a.wait(10); await a.down(); await a.down(); await a.tap(); assert.equal(blocks(a), 'Call Sam 110', 'the one of now: the next begins'); assert.deepEqual(told(a), ['19:00 Time is up: that was your last block']);
-  await a.tap(); assert.match(painted(a), /What do you want to do/); assert.deepEqual(told(a), [], 'dropped: no reminder is left');
+test('a wrong block is taken off by saying so, before the start and while it runs', async () => {
+  const a = await planned('report, the summary, call Sam'); await more(a, 'skip the summary'); assert.match(a.hints.at(-1), /or "skip the walk"/); assert.equal(blocks(a), 'Report 60 | Call Sam 60');
+  await a.tap(); assert.equal(hero(a), '1 h left');
+  await a.wait(10); await more(a, 'skip the report'); assert.equal(blocks(a), 'Call Sam 110', 'the one of now: the next begins'); assert.deepEqual(told(a), ['19:00 Time is up: that was your last block']);
+  await more(a, 'skip call Sam'); assert.match(painted(a), /What do you want to do/); assert.deepEqual(told(a), [], 'dropped: no reminder is left');
   await a.up(); assert.match(painted(a), /Call Sam/); assert.equal(a.screen.bottom, 'Tap: start   Swipe: change');
+});
+test('a tap in the list takes nothing off: before the start it brings a block to the front, and while it runs it begins now', async () => {
+  const sum = (a) => a.kept.plan.blocks.reduce((n, b) => n + b.min, 0), names = (a) => a.kept.plan.blocks.map((b) => b.title).join(' | '), a = await planned('report 50 minutes, mails, call Sam 20 minutes, a walk'), had = sum(a);
+  await a.down(); assert.equal(a.screen.bottom, 'Swipe: move', 'it is the first already'); await a.tap(); await a.many('down', 2); assert.equal(a.screen.bottom, 'Tap: do this first   Swipe: move'); await a.many('tap', 2); assert.equal(blocks(a), 'Call Sam 20 | Report 50 | Mails 25 | Walk 25'); assert.match(a.screen.text, /> Call Sam/);
+  await a.up(); await a.tap(); assert.equal(hero(a), '20 min left'); await a.tap(); assert.equal(hero(a), '20 min left', 'the second press of a double one is no "done"');
+  await a.wait(5); await a.down(); assert.match(painted(a), /Until 19:00/); assert.match(painted(a), /15 min left/); assert.doesNotMatch(JSON.stringify(a.screen.shapes), /cross/); await a.down(); assert.equal(a.screen.bottom, 'Tap: go on   Swipe: change'); await a.tap(); assert.equal(hero(a), '15 min left'); assert.equal(sum(a), had);
+  await a.down(); await a.many('down', 3); assert.equal(a.screen.bottom, 'Tap: do this now   Swipe: move'); assert.match(a.screen.text, /> Mails, 25 min/); await a.tap(); await a.tap();
+  assert.equal(hero(a), '25 min left'); assert.match(painted(a), /^Mails .*until 17:30, then Call Sam/); assert.equal(blocks(a), 'Call Sam 5 | Mails 25 | Call Sam 15 | Report 50 | Walk 25'); assert.equal(sum(a), had); assert.deepEqual(told(a).map((x) => x.slice(0, 15)), ['17:30 Now: Call', '17:45 Now: Repo', '18:35 Now: Walk', '19:00 Time is u']);
+  await a.wait(0.5); await a.down(); await a.many('down', 2); assert.match(a.screen.text, /> Call Sam, 15 min/); await a.tap(); assert.equal(hero(a), '15 min left'); assert.equal(blocks(a), 'Call Sam 20 | Mails 25 | Report 50 | Walk 25', 'taken back: in one piece again'); assert.equal(sum(a), had);
+  await a.wait(3); await a.down(); await a.many('down', 2); await a.tap(); const b = open(ID, { kept: structuredClone(a.kept), at: at(22) }); await b.start(); await b.up(); assert.equal(names(b), 'Mails | Call Sam | Report | Walk', 'offered again: each once'); assert.deepEqual(b.kept.plan.blocks.map((x) => x.said), [0, 20, 50, 0]);
+  const zh = await running('写报告，回邮件，散步', { lang: 'zh' }); await zh.wait(5); await zh.down(); assert.match(painted(zh), /到19:00/); assert.match(painted(zh), /剩35分钟/); await zh.many('down', 2); assert.equal(zh.screen.bottom, '轻点：现在做这个   滑动：移动');
 });
 test('say more: something new is added, and new minutes for a known one count', async () => {
   const a = await planned('report, a walk');
@@ -123,6 +133,7 @@ test('any touch in any order: every touch that is offered changes the picture, a
   for (const lang of ['en', 'zh', 'zh-Hant']) {
     const a = open(ID, { lang, at: at(17), says: Array.from({ length: 700 }, () => said[random(said.length)]) }); await a.start();
     for (let i = 0; i < 700; i += 1) {
+      await a.wait(0.02);                                                    // no double press: that one is checked above
       const what = random(12), touch = what < 4 ? 'tap' : what < 7 ? 'down' : what < 10 ? 'up' : '', before = JSON.stringify(a.screen), keys = a.screen.bottom, n = a.drawn.length;
       if (!touch) { await a.wait([0.02, 1, 3, 17, 45, 200, 1500][random(7)]); continue; }
       const offered = { tap: /Tap|轻点|輕點/, up: /Up|Swipe|上滑|滑动|滑動/, down: /Down|Swipe|下滑|滑动|滑動/ }[touch].test(keys); await a[touch]();
@@ -175,13 +186,13 @@ test('a correction changes or takes off the block, and is no new one', async () 
   ]) { const a = await planned('write the report, a walk'); await more(a, said); assert.equal(blocks(a), want, said); }
   for (const [said, want] of [['散步改成四十分钟', '写报告 80 | 散步 40'], ['把散步改成40分钟', '写报告 80 | 散步 40'], ['散步只要十分钟', '写报告 110 | 散步 10'], ['不要散步', '写报告 120'], ['把散步去掉', '写报告 120'], ['算了', '写报告 60 | 散步 60']]) { const a = await planned('写报告，散步', { lang: 'zh' }); await more(a, said); assert.equal(blocks(a), want, said); }
   const a = await running('write the report, a walk'); await a.wait(10); await more(a, 'remove the report'); assert.equal(blocks(a), 'Walk 110', 'the one of now'); assert.equal(told(a).length, 1);
-  const b = await planned('no email, the report'); assert.equal(blocks(b), 'No email 60 | The report 60', 'nothing there has that name: seen, and one tap takes it off');
+  const b = await planned('no email, the report'); assert.equal(blocks(b), 'No email 60 | The report 60', 'nothing there has that name: it is seen, and can be taken off');
   const c = open(ID, { at: at(17), says: ['never mind'] }); await c.start(); await c.tap(); assert.equal(c.kept.plan?.blocks.length ?? 0, 0);
 });
 test('the frame stays on its block when another block begins', async () => {
   const a = await running('tea 10 minutes, email, call Sam, slides'); await a.wait(9.5); await a.down(); await a.down(); await a.down(); await a.down();
-  const framed = () => texts(a).filter((s) => s.bold && s.size === 22).map((s) => s.text).join(); assert.equal(framed(), 'Call Sam');
-  await a.wait(0.8); assert.equal(framed(), 'Call Sam'); await a.tap(); assert.deepEqual(a.kept.plan.blocks.map((b) => b.title), ['Tea', 'Email', 'Slides']);
+  const framed = () => texts(a).filter((s) => s.bold && s.size === 22 && s.text.length > 1).map((s) => s.text).join(); assert.equal(framed(), 'Call Sam');
+  await a.wait(0.8); assert.equal(framed(), 'Call Sam'); await a.tap(); assert.deepEqual(a.kept.plan.blocks.map((b) => b.title), ['Tea', 'Call Sam', 'Email', 'Slides']);
 });
 test('the clock is put back: the plan goes on with the time it had left', async () => {
   const a = await running('report, mails, call Sam'); await a.wait(20);                                     // 17:20, and the clock goes back to 16:50
@@ -442,10 +453,10 @@ const rows = (a) => a.screen.shapes.filter((s) => s.text && s.at[0] === 232).map
 /** Said, seen and agreed to: the board with everybody at 0. */
 const meeting = async (names, o = {}) => { const a = open({ says: [names], ...o }); await a.start(); await a.tap(); await a.tap(); return a; };
 
-test('the first screen asks who is there, and says that it does not recognise voices', async () => {
-  for (const [lang, asks, voices] of [['en', /Who is in/, /does not recognise voices/], ['zh', /会上有谁/, /分不出谁的声音/], ['zh-Hant', /會上有誰/, /分不出誰的聲音/]]) {
-    const a = open({ lang }); await a.start(); assert.match(painted(a), asks); assert.match(painted(a), voices); assert.match(a.text, voices);
-    await a.down(); assert.match(painted(a), voices); await a.tap(); assert.match(painted(a), voices);
+test('the first screen asks who is there; that it knows no voices stands where the first speaker is chosen, and only there', async () => {
+  for (const [lang, asks, voices] of [['en', /Who is in/, /Swipe to whoever speaks\. It knows no voices\./], ['zh', /会上有谁/, /谁说话就滑到谁。它听不出是谁。/], ['zh-Hant', /會上有誰/, /誰說話就滑到誰。它聽不出是誰。/]]) {
+    const a = open({ lang }); await a.start(); assert.match(painted(a), asks); assert.doesNotMatch(painted(a) + a.text, voices);
+    await a.down(); assert.doesNotMatch(painted(a), voices); await a.tap(); assert.match(painted(a), voices); assert.match(a.text, voices); await a.tap(); assert.doesNotMatch(painted(a), voices);
   }
 });
 test('it hears names, with commas or without, and tells two Bens apart', () => {
@@ -513,19 +524,19 @@ test('from the pause a swipe down goes straight to another speaker, and a tap go
   await a.sec(30); await a.down(); await a.sec(10); await a.tap(); assert.deepEqual(kept(a), { Anna: 20, Ben: 10, Carla: 0 });
 });
 test('who has had little and who a lot, against the fair share, and not in the first two minutes', async () => {
-  const a = await meeting('Anna, Ben and Carla'); await a.tap(); await a.sec(100); assert.match(a.text, /Too early to compare/); assert.doesNotMatch(a.text, /little/);
-  await a.sec(80); await a.up(); await a.sec(90); assert.match(a.text, /^Carla: speaks now\nBen has had little time so far\nAnna has had a lot so far/);
+  const a = await meeting('Anna, Ben and Carla'); await a.tap(); await a.sec(100); assert.equal(a.text.split('\n').length, 2, a.text);
+  await a.sec(80); await a.up(); await a.sec(90); assert.match(a.text, /^Carla: speaks now\nBen: little so far\nTap/);
   assert.match(painted(a), /fair share 1:30/); assert.match(painted(a), /Anna \| 3:00/); assert.match(painted(a), /Carla \| 1:30/);
-  await a.up(); await a.sec(90); assert.match(a.text, /Anna has had a lot/); assert.doesNotMatch(a.text, /little/);
-  const b = await meeting('Ben and me'); await b.tap(); await b.sec(200); assert.match(b.text, /You have had little time so far\nBen has had a lot/);
-  const c = await meeting('Anna and Ben'); await c.tap(); await c.sec(90); await c.down(); await c.sec(90); assert.match(c.text, /near the fair share/);
+  await a.up(); await a.sec(90); assert.doesNotMatch(a.text, /little|a lot/);
+  const b = await meeting('Ben and me'); await b.tap(); await b.sec(200); assert.match(b.text, /\nYou: little so far\nTap/);
+  const c = await meeting('Anna and Ben'); await c.tap(); await c.sec(90); await c.down(); await c.sec(90); assert.doesNotMatch(c.text, /little|fair share/, 'nothing to say about');
 });
 
 test('no fair share is drawn while it is too early to compare', async () => {
   const a = await meeting('Anna, Ben and Carla'); await a.tap(); await a.wait(1);
   const words = () => a.screen.shapes.map((s) => s.text ?? '').join(' '), line = () => a.screen.shapes.some((s) => s.dash);
-  assert.match(words(), /Too early/); assert.doesNotMatch(words(), /fair share/); assert.equal(line(), false);
-  for (let i = 0; i < 6; i++) { await a.wait(0.5); await a.down(); } assert.doesNotMatch(words(), /Too early/); assert.match(words(), /fair share/); assert.equal(line(), true);
+  assert.doesNotMatch(words(), /fair share|early/); assert.equal(line(), false);
+  for (let i = 0; i < 6; i++) { await a.wait(0.5); await a.down(); } assert.match(words(), /fair share/); assert.equal(line(), true);
 });
 test('closed in the middle: paused, and the time it was closed is nobody\'s', async () => {
   const a = await meeting('Anna, Ben and Carla'); await a.tap(); await a.sec(60);
@@ -592,12 +603,12 @@ test('somebody comes late: nobody loses time, and the fair share counts from whe
   assert.match(a.text, /^Is this right\?\nDora/); assert.deepEqual(kept(a), { Anna: 300, Ben: 300 }, 'not before the yes'); await a.tap();
   assert.match(a.text, /^Paused\nDora joined/); assert.deepEqual(kept(a), { Anna: 300, Ben: 300, Dora: 0 }); assert.equal(a.kept.meeting.on, false);
   await a.sec(30); assert.doesNotMatch(a.text, /little/, 'she has only just come');
-  await a.tap(); await a.sec(110); assert.doesNotMatch(a.text, /little/, 'less than two minutes since she came'); assert.match(a.text, /near the fair share/);
+  await a.tap(); await a.sec(110); assert.doesNotMatch(a.text, /little/, 'less than two minutes since she came');
   await a.up(); await a.sec(50); await a.tap(); assert.deepEqual(kept(a), { Anna: 300, Ben: 410, Dora: 50 }); assert.doesNotMatch(a.text, /Dora has/, '50 seconds of the 160 since she came are a fair share');
 });
-test('a latecomer who says nothing has little time; one who talks a lot has a lot', async () => {
-  const a = await late(['Dora']); await joins(a); await a.tap(); await a.tap(); await a.sec(120); assert.match(a.text, /Dora has had little time so far/); assert.doesNotMatch(a.text, /Anna has/);
-  await a.up(); await a.sec(180); assert.match(a.text, /Dora has had a lot so far/, '3:00 is much of the 5:00 since she came, though little of 15:00');
+test('a latecomer who says nothing has little time; one who talks has not', async () => {
+  const a = await late(['Dora']); await joins(a); await a.tap(); await a.tap(); await a.sec(120); assert.match(a.text, /Dora: little so far/); assert.doesNotMatch(a.text, /Anna: little/);
+  await a.up(); await a.sec(180); assert.doesNotMatch(a.text, /little/, '3:00 is much of the 5:00 since she came, though little of 15:00');
   assert.match(painted(a), /fair share 6:40, came later: 1:40/, 'both lines say what they are');
   const lines = a.screen.shapes.filter((s) => s.dash).map((s) => Math.round(s.path[0])); assert.equal(lines.length, 3); assert.equal(new Set(lines).size, 2, 'her line stands further left'); assert.ok(lines[0] < lines[1]);
   const { fairOf } = (() => { const b = openApp(ID, { inside: ['fairOf'], kept: plain(a.kept), at: new Date(a.now) }); b.start(); return b.inside; })();
@@ -634,9 +645,9 @@ test('somebody added wrongly can be taken out, with their time, and the shares a
   await b.up(); await b.down(); await b.tap(); assert.deepEqual(rows(b), ['Person 1', 'Person 3', 'Person 4']);
 });
 test('while the wearer swipes, only what holds for the name under the frame; a sentence says "and 2 others"', async () => {
-  const a = await meeting('Anna, Ben, Carla and Dora'); await a.tap(); await a.sec(200); assert.match(a.text, /Ben and 2 others have had little time so far\nAnna has had a lot/);
-  await a.down(); assert.equal(a.text.split('\n').slice(0, 2).join('|'), 'Ben: stay here to count|little time so far'); assert.doesNotMatch(painted(a), /\+2|a lot/);
-  await a.sec(5); assert.match(a.text, /Carla and 2 others have/, 'the one who speaks is not the first to ask'); await a.tap(); await a.up(); await a.tap(); assert.match(a.text, /(Ben|Carla|Dora) and 2 others had little time today/); assert.doesNotMatch(a.text, /\+2/);
+  const a = await meeting('Anna, Ben, Carla and Dora'); await a.tap(); await a.sec(200); assert.match(a.text, /^Anna: speaks now\nBen: little so far\nTap/);
+  await a.down(); assert.equal(a.text.split('\n').slice(0, 2).join('|'), 'Ben: stay here to count|Ben: little so far'); assert.doesNotMatch(painted(a), /\+2|a lot/);
+  await a.sec(5); assert.match(a.text, /\nCarla: little so far\nTap/, 'the one who speaks is not asked for'); await a.tap(); await a.up(); await a.tap(); assert.match(a.text, /(Ben|Carla|Dora) and 2 others had little time today/); assert.doesNotMatch(a.text, /\+2/);
 });
 test('a tick paints only when something changed', async () => {
   const a = await meeting('Anna and Ben'); await a.tap(); await a.sec(70); const n = a.drawn.length; await a.sec(60); assert.ok(a.drawn.length - n <= 8, `${a.drawn.length - n}`);
@@ -704,7 +715,7 @@ test('in the real locked box, in three languages', async () => {
   const names = { en: 'Anna, Ben, Carla and Ben', zh: '小李、小王、老张和小李', 'zh-Hant': '小李、小王、老張和小李' };
   for (const lang of Object.keys(names)) {
     const r = await tryApp({ code: codeOf(ID), about: aboutOf(ID), lang, steps: [{ say: '' }, 'tap', { say: names[lang] }, 'tap', 'tap', 'tap', ...Array(130).fill('tick'), 'down', 'down', 'tick', 'tick', 'tap', 'up', 'down', 'tap', { say: names[lang].slice(0, 2) }, 'tap', { say: lang === 'en' ? 'Dora' : '小周' }, 'tap', 'tap', 'up', 'up', 'up', 'tap', 'tap', 'up', 'tap', 'down', 'up', 'tap', 'tap'] });
-    assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.every((s) => s.shapes)); assert.ok(r.screens.some((s) => /little time so far|说得还不多|說得還不多/.test(s.words)), lang);
+    assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.every((s) => s.shapes)); assert.ok(r.screens.some((s) => /little so far|还很少|還很少/.test(s.words)), lang);
   }
 });
 }
@@ -720,6 +731,8 @@ const names = (a) => a.kept.work.projects.filter((p) => !p.off).map((p) => p.nam
 const minutes = (a, date = '2026-12-22') => Object.fromEntries(Object.entries(a.kept.work.days[date] ?? {}).map(([id, t]) => [a.kept.work.projects.find((p) => p.id === id).name, Math.round(t / MIN)]));
 /** The bars that are painted, by their look: how long each kind is in dots. */
 const long = (a, want) => a.screen.shapes.filter(want).reduce((n, s) => { const x = s.area ? s.area.filter((_, i) => i % 2 === 0) : [s.box[0], s.box[0] + s.box[2]]; return n + Math.max(...x) - Math.min(...x); }, 0);
+/** Opens the menu and taps the row with these words. */
+const choose = async (a, words) => { await a.up(); for (let i = 0; i < 5 && !words.test(a.text.split('\n').find((l) => l.startsWith('>'))); i += 1) await a.down(); assert.match(a.text, new RegExp(`> [^\\n]*${words.source}`)); return a.tap(); };
 const solid = (s) => s.fill === 14, hollow = (s) => s.box && s.line === 9, resting = (s) => s.fill === 5;
 
 test('it hears one project or several, with and without commas, in English and Chinese', () => {
@@ -733,10 +746,10 @@ test('it hears one project or several, with and without commas, in English and C
 test('the first screens: it asks, starts the first project, and counts while it is closed', async () => {
   const a = open(ID, { says: ['', 'website, tax return and client report'] });
   await a.start(); assert.match(a.text, /What are you working on/); assert.equal(a.screen.bottom, 'Tap: talk   Swipe: ready names');
-  const quiet = open(ID); await quiet.start(); await quiet.many('down', 2); assert.match(quiet.text, /A new project\?\nMail/); await quiet.tap(); assert.match(quiet.text, /^Mail: 0 min\nCounting/, 'without a word');
+  const quiet = open(ID); await quiet.start(); await quiet.many('down', 2); assert.match(quiet.text, /A new project\?\nMail/); await quiet.tap(); assert.match(quiet.text, /^Mail: 0 min\nsince/, 'without a word');
   await a.tap(); assert.match(a.text, /heard nothing/); await a.tap(); assert.match(a.text, /3 new projects[^]*Website\nTax return\nClient report/); assert.equal(a.kept.work, undefined, 'nothing before the yes');
-  await a.tap(); assert.match(a.text, /^Website: 0 min\nCounting since 17:00/); assert.deepEqual(names(a), ['Website', 'Tax return', 'Client report']);
-  const b = open(ID, { kept: a.kept, at: day(22, 18, 24) }); await b.start(); assert.match(b.text, /^Website: 1 h 24\nCounting since 17:00/);
+  await a.tap(); assert.match(a.text, /^Website: 0 min\nsince 17:00/); assert.deepEqual(names(a), ['Website', 'Tax return', 'Client report']);
+  const b = open(ID, { kept: a.kept, at: day(22, 18, 24) }); await b.start(); assert.match(b.text, /^Website: 1 h 24\nsince 17:00/);
   await b.tap(); assert.match(b.text, /STOPPED at 18:24/); const c = open(ID, { kept: b.kept, at: day(22, 20) }); await c.start(); assert.match(c.text, /^Website: 1 h 24\nSTOPPED at 18:24/, 'standing still is standing still');
 });
 test('closed while it counts: the first screen says for what and since when, and nothing once it stands still', async () => {
@@ -748,31 +761,43 @@ test('closed while it counts: the first screen says for what and since when, and
   const a = open(ID, { kept: three(), at: day(22, 14) }); await a.start(); await a.tap(); await a.down(); assert.match(a.home.text, /^Tax return since/);
 });
 test('a swipe hands the clock on; a tap stops and starts it; the bars are as long as the time', async () => {
-  const a = open(ID, { kept: three() }); await a.start(); assert.match(a.text, /STOPPED/); await a.tap(); await a.wait(60); await a.down(); assert.match(a.text, /^Tax return: 0 min\nCounting since 18:00/);
+  const a = open(ID, { kept: three() }); await a.start(); assert.match(a.text, /STOPPED/); await a.tap(); await a.wait(60); await a.down(); assert.match(a.text, /^Tax return: 0 min\nsince 18:00/);
   await a.wait(30); assert.ok(Math.abs(long(a, solid) / long(a, resting) - 0.5) < 0.02, 'half an hour is half as long as an hour'); assert.equal(long(a, hollow), 0);
   await a.tap(); assert.equal(long(a, solid), 0, 'nothing solid while it stands'); assert.ok(long(a, hollow) > 90); await a.wait(20); assert.deepEqual(minutes(a), { Website: 60, 'Tax return': 30 });
   await a.down(); assert.match(a.text, /^Client report: 0 min\nSTOPPED/, 'choosing starts nothing'); await a.down(); await a.tap(); await a.wait(5); assert.match(a.text, /^Website: 1 h 5\n/);
+});
+test('under the name stands since when it counts, and what the whole day has', async () => {
+  const kept = (more) => three({ days: { '2026-12-22': { p1: 65 * MIN, p2: 5 * H } }, ...more }), at = day(22, 16);
+  const a = open(ID, { at, kept: kept({ since: +day(22, 15, 20), seen: +day(22, 15, 20) }), hour12: true }); await a.start(); assert.match(a.text, /^Website: 1 h 45\nsince 3:20 PM {3}today 6 h 45\n/); assert.doesNotMatch(JSON.stringify(a.screen), /[Cc]ounting/);
+  await a.tap(); assert.match(a.text, /^Website: 1 h 45\nSTOPPED at 4:00 PM {3}today 6 h 45\n/); const line = a.screen.shapes.filter((s) => /^(?:STOPPED|today)/.test(s.text)); assert.equal(line.length, 2); assert.equal(line[0].at[1], line[1].at[1]);
+  for (const [lang, says] of [['zh', '15:20开始   今天6小时45分'], ['zh-Hant', '15:20開始   今天6小時45分']]) { const b = open(ID, { at, lang, kept: kept({ since: +day(22, 15, 20), seen: +day(22, 15, 20) }) }); await b.start(); assert.ok(b.text.includes(says), b.text); }
+  const one = open(ID, { at, kept: three({ days: { '2026-12-22': { p1: H } } }) }); await one.start(); assert.doesNotMatch(one.text, /today/, 'the large number says it already');
 });
 test('the picture stays the same between two minutes', async () => {
   const a = open(ID, { kept: three() }); await a.start(); await a.tap(); await a.wait(1); const n = a.drawn.length;
   for (let i = 0; i < 50; i += 1) await a.wait(1 / 60); assert.equal(a.drawn.length, n); await a.wait(0.2); assert.equal(a.drawn.length, n + 1);
 });
 test('midnight splits the day, and yesterday can be looked at', async () => {
-  const a = open(ID, { at: day(22, 23, 20), kept: three() }); await a.start(); await a.tap(); await a.wait(70); assert.match(a.text, /^Website: 30 min\nCounting since midnight/);
+  const a = open(ID, { at: day(22, 23, 20), kept: three() }); await a.start(); await a.tap(); await a.wait(70); assert.match(a.text, /^Website: 30 min\nsince midnight/);
   await a.tap(); assert.deepEqual([minutes(a), minutes(a, '2026-12-23')], [{ Website: 40 }, { Website: 30 }]);
-  await a.up(); await a.down(); await a.tap(); assert.match(a.text, /^Yesterday: 40 min\nWebsite: 40 min/); await a.up(); assert.match(a.text, /^Today: 30 min/); assert.doesNotMatch(a.screen.bottom, /Up/); await a.tap(); assert.match(a.text, /STOPPED at 0:30/);
-  const b = open(ID, { at: day(25, 9), kept: a.kept }); await b.start(); assert.match(b.text, /^Website: 0 min\nSTOPPED\n/); await b.up(); await b.down(); await b.tap(); assert.match(b.text, /^Yesterday: Nothing was counted/); await b.down(); assert.match(b.text, /^Wed 23: 30 min/); await b.down(); assert.match(b.text, /^Tue 22: 40 min/); assert.doesNotMatch(b.screen.bottom, /Down/);
+  await choose(a, /Earlier/); assert.match(a.text, /^Yesterday: 40 min\nWebsite: 40 min/); assert.equal(a.screen.bottom, 'Tap: back'); await a.tap(); assert.match(a.text, /STOPPED at 0:30/);
+  const b = open(ID, { at: day(25, 9), kept: a.kept }); await b.start(); assert.match(b.text, /^Website: 0 min\nSTOPPED\n/); await choose(b, /Earlier/); assert.match(b.text, /^Wed 23: 30 min/, 'the last day with time in it, not an empty yesterday'); assert.equal(b.screen.bottom, 'Tap: back   Down: earlier'); await b.down(); assert.match(b.text, /^Tue 22: 40 min/); assert.doesNotMatch(b.screen.bottom, /Down/);
+});
+test('midnight takes the only earlier day away while it is looked at: back to the bars, and in the menu the frame stays on a row', async () => {
+  const kept = () => { const k = three(); k.work.days = { '2026-11-24': { p1: 40 * MIN } }; return k; };
+  const a = open(ID, { at: day(22, 23, 59), kept: kept() }); await a.start(); await choose(a, /Earlier/); assert.match(a.text, /40 min/); await a.wait(2); assert.match(a.text, /^Website: 0 min/); await a.up(); assert.doesNotMatch(a.text, /Earlier/);
+  const b = open(ID, { at: day(22, 23, 59), kept: kept() }); await b.start(); await b.up(); await b.up(); assert.match(b.text, /> Back/); await b.wait(2); assert.match(b.text, /> Back/); assert.doesNotMatch(b.text, /Earlier/);
 });
 test('after three hours without a touch it asks, and counts only what the answer says', async () => {
   const begin = async () => { const a = open(ID, { at: day(22, 9), kept: three() }); await a.start(); await a.tap(); return a.kept; };
   const a = open(ID, { at: day(22, 11, 50), kept: await begin() }); await a.start(); assert.match(a.text, /^Website: 2 h 50/, 'not yet');
   const b = open(ID, { at: day(22, 13, 40), kept: await begin() }); await b.start(); assert.match(b.text, /Did you work on Website\nuntil now\?\nThat is 4 h 40/); assert.deepEqual(minutes(b), {});
-  await b.tap(); assert.match(b.text, /^Website: 4 h 40\nCounting since 9:00/, 'yes: it goes on');
+  await b.tap(); assert.match(b.text, /^Website: 4 h 40\nsince 9:00/, 'yes: it goes on');
   const c = open(ID, { at: day(22, 13, 40), kept: await begin() }); await c.start(); await c.many('down', 3); assert.match(c.text, /until 12:30\?/); await c.up(); await c.down(); await c.tap(); assert.match(c.text, /^Website: 3 h 30\nSTOPPED at 12:30/); assert.deepEqual(minutes(c), { Website: 210 });
   const d = open(ID, { at: day(23, 9), kept: await begin() }); await d.start(); assert.match(d.text, /until yesterday 12:00\?\nThat is 3 h/, 'a whole night is not the first guess'); await d.wait(1); await d.up(); await d.many('down', 1); await d.tap(); assert.deepEqual([minutes(d), minutes(d, '2026-12-23')], [{ Website: 180 }, {}]);
   const e = open(ID, { at: day(25, 9), kept: await begin() }); await e.start(); for (let i = 0; i < 40; i += 1) { await e.up(); assert.ok(!/until now/.test(e.text) && Number(e.text.match(/That is (\d+) h/)?.[1] ?? 0) <= 12, e.text); }
   const f = open(ID, { at: day(22, 9), kept: await begin() }); await f.start(); await f.wait(200); assert.match(f.text, /until now\?/, 'also while it is open'); await f.wait(900); assert.match(f.text, /until yesterday 12:00\?/); await f.down(); await f.tap(); assert.deepEqual(minutes(f), { Website: 150 });
-  const g = open(ID, { at: day(22, 9), kept: await begin() }); await g.start(); await g.wait(200); await g.down(); await g.up(); await g.wait(30); assert.match(g.text, /until now\?\nThat is 3 h 50/); await g.tap(); assert.match(g.text, /^Website: 3 h 50\nCounting/);
+  const g = open(ID, { at: day(22, 9), kept: await begin() }); await g.start(); await g.wait(200); await g.down(); await g.up(); await g.wait(30); assert.match(g.text, /until now\?\nThat is 3 h 50/); await g.tap(); assert.match(g.text, /^Website: 3 h 50\nsince/);
 });
 test('looking or touching is a sign of life; the reminder comes three hours after the last one, and not while it stands', async () => {
   const a = open(ID, { at: day(22, 9), kept: three() }); await a.start(); await a.tap(); assert.deepEqual(a.reminders.map((r) => r.when), [+day(22, 12)]); assert.match(a.reminders[0].text, /^Website has been counting/);
@@ -780,17 +805,17 @@ test('looking or touching is a sign of life; the reminder comes three hours afte
 });
 test('any project by its name: known, misheard, half said, new', async () => {
   const say = async (said, kept = three()) => { const a = open(ID, { kept, says: [said] }); await a.start(); await a.up(); await a.tap(); return a; };
-  let a = await say('switch to tax return'); assert.match(a.text, /^Tax return: 0 min\nCounting/);
+  let a = await say('switch to tax return'); assert.match(a.text, /^Tax return: 0 min\nsince/);
   a = await say('Web sight.'); assert.match(a.text, /From your list\?\nWebsite/); await a.down(); assert.match(a.text, /A new project\?\nWeb sight/); await a.down(); assert.match(a.text, /Something else/); await a.tap(); assert.match(a.text, /heard nothing/); await a.down(); assert.deepEqual(names(a).length, 3);
-  a = await say('report'); assert.match(a.text, /From your list\?\nClient report/); await a.tap(); assert.match(a.text, /^Client report: 0 min\nCounting/);
+  a = await say('report'); assert.match(a.text, /From your list\?\nClient report/); await a.tap(); assert.match(a.text, /^Client report: 0 min\nsince/);
   a = await say('Website 2'); assert.match(a.text, /A new project\?\nWebsite 2/); await a.tap(); assert.equal(names(a).length, 4);
-  a = await say('website two', a.kept); assert.match(a.text, /^Website 2: 0 min\nCounting/);
+  a = await say('website two', a.kept); assert.match(a.text, /^Website 2: 0 min\nsince/);
   a = await say('garden, hiring, taxes, office'); assert.match(a.text, /3 new projects/); await a.tap(); assert.equal(names(a).length, 6); a = await say('party', a.kept); assert.match(a.text, /Six projects are the most/); assert.equal(names(a).length, 6);
-  const none = open(ID, { kept: three({ since: +day(22, 16) , seen: +day(22, 16) }) }); await none.start(); await none.up(); await none.tap(); assert.match(none.text, /heard nothing/); await none.down(); assert.match(none.text, /^Website: 1 h\nCounting since 16:00/, 'the clock went on');
+  const none = open(ID, { kept: three({ since: +day(22, 16) , seen: +day(22, 16) }) }); await none.start(); await none.up(); await none.tap(); assert.match(none.text, /heard nothing/); await none.down(); assert.match(none.text, /^Website: 1 h\nsince 16:00/, 'the clock went on');
 });
 test('two projects joined by "and" are offered as two, first when one is on the list', async () => {
   const hear = async (said, kept = three(), lang = 'en') => { const a = open(ID, { kept, says: [said], lang }); await a.start(); if (kept.work) await a.up(); await a.tap(); return a; };
-  let a = await hear('website and garden'); assert.match(a.text, /^A new project\?\nGarden\n/); await a.down(); assert.match(a.text, /\nWebsite and garden\n/); await a.up(); await a.up(); await a.tap(); assert.deepEqual(names(a), ['Website', 'Tax return', 'Client report', 'Garden']); assert.match(a.text, /^Garden: 0 min\nCounting/);
+  let a = await hear('website and garden'); assert.match(a.text, /^A new project\?\nGarden\n/); await a.down(); assert.match(a.text, /\nWebsite and garden\n/); await a.up(); await a.up(); await a.tap(); assert.deepEqual(names(a), ['Website', 'Tax return', 'Client report', 'Garden']); assert.match(a.text, /^Garden: 0 min\nsince/);
   a = await hear('web site and tax returns', {}); assert.match(a.text, /\nWeb site and tax returns\n/); await a.down(); assert.match(a.text, /^2 new projects\?\nWeb site\nTax returns/); await a.tap(); assert.equal(names(a).length, 2);
   a = await hear('tax returns and website'); assert.match(a.text, /^From your list\?\nTax return\n/);
   const zh = { work: { ...three().work, projects: [{ id: 'p1', name: '网站' }] } };
@@ -808,15 +833,15 @@ test('a project on the list is known in the words people put around it', async (
 test('a project that was taken off comes back by the same phrases as one on the list', async () => {
   for (const said of ['website', 'the website', 'back to website', 'website again', 'website, the website']) {
     const kept = three({ days: { '2026-12-22': { p1: H } }, sel: 'p2' }); kept.work.projects[0].off = true;
-    const a = open(ID, { kept, says: [said] }); await a.start(); await a.up(); await a.tap(); await a.tap(); assert.match(a.text, /^Website: 1 h\nCounting/, said); assert.deepEqual(names(a), ['Tax return', 'Client report', 'Website']);
+    const a = open(ID, { kept, says: [said] }); await a.start(); await a.up(); await a.tap(); await a.tap(); assert.match(a.text, /^Website: 1 h\nsince/, said); assert.deepEqual(names(a), ['Tax return', 'Client report', 'Website']);
   }
 });
 test('a clock that is put back loses nothing, open or closed, and an unanswered question stays', async () => {
   const run = async (hours) => { const a = open(ID, { at: day(22, 9), kept: three() }); await a.start(); await a.tap(); for (let i = 0; i < hours; i += 1) await a.wait(60); return a; };
-  const a = await run(2); await a.wait(-150); assert.match(a.text, /^Website: 2 h\nCounting since 6:30/); await a.wait(10); await a.tap(); assert.match(a.text, /^Website: 2 h 10\nSTOPPED at 8:40/); assert.deepEqual(minutes(a), { Website: 130 });
-  const b = open(ID, { at: day(22, 8, 30), kept: (await run(2)).kept }); await b.start(); assert.match(b.text, /^Website: 2 h\nCounting since 6:30/); await b.tap(); assert.deepEqual(minutes(b), { Website: 120 });
+  const a = await run(2); await a.wait(-150); assert.match(a.text, /^Website: 2 h\nsince 6:30/); await a.wait(10); await a.tap(); assert.match(a.text, /^Website: 2 h 10\nSTOPPED at 8:40/); assert.deepEqual(minutes(a), { Website: 130 });
+  const b = open(ID, { at: day(22, 8, 30), kept: (await run(2)).kept }); await b.start(); assert.match(b.text, /^Website: 2 h\nsince 6:30/); await b.tap(); assert.deepEqual(minutes(b), { Website: 120 });
   const c = await run(4); assert.match(c.text, /until now\?/); await c.wait(-90); assert.match(c.text, /until now\?\nThat is 4 h/); assert.deepEqual(minutes(c), {}); await c.tap(); await c.tap(); assert.deepEqual(minutes(c), { Website: 240 });
-  const d = await run(1); await d.wait(-0.1); assert.match(d.text, /Counting since 9:00/, 'a few seconds are no matter');
+  const d = await run(1); await d.wait(-0.1); assert.match(d.text, /since 9:00/, 'a few seconds are no matter');
   const e = await run(2); await e.wait(-60); assert.deepEqual(minutes(e), {}, 'nothing before the answer'); assert.deepEqual(e.reminders.map((r) => r.when), [+day(22, 11)]);
   await e.wait(59); assert.match(e.text, /^Website: 2 h 59/); await e.wait(2); assert.match(e.text, /until now\?\nThat is 3 h 1\n/); assert.deepEqual(minutes(e), {});
 });
@@ -824,17 +849,17 @@ test('four weeks are kept by their age, all of them are shown, and the words say
   const days = { '2026-01-10': { p1: H }, '2026-11-23': { p1: H }, '2026-11-24': { p4: 2 * H } }; for (let d = 10; d < 22; d += 1) days[`2026-12-${d}`] = { p1: H };
   const kept = three({ days }); kept.work.projects.push({ id: 'p4', name: 'Garden', off: true });
   const a = open(ID, { kept, says: ['garden'] }); await a.start(); await a.tap(); await a.tap(); assert.deepEqual(Object.keys(a.kept.work.days).sort().slice(0, 2), ['2026-11-24', '2026-12-10']);
-  await a.up(); await a.down(); await a.tap(); const seen = new Set(); for (let i = 0; i < 14; i += 1) { seen.add(a.text.split('\n')[0]); await a.down(); } assert.equal(seen.size, 13); assert.match(a.text, /^Tue 24: 2 h\nGarden: 2 h/);
+  await choose(a, /Earlier/); const seen = new Set(); for (let i = 0; i < 14; i += 1) { seen.add(a.text.split('\n')[0]); await a.down(); } assert.equal(seen.size, 13); assert.match(a.text, /^Tue 24: 2 h\nGarden: 2 h/);
   const only = open(ID, { kept: three({ days: { '2026-01-10': { p1: H } } }) }); await only.start(); assert.deepEqual(only.kept.work.days, {}, 'opening is enough');
-  await a.tap(); await a.up(); await a.many('down', 3); await a.tap(); assert.match(JSON.stringify(a.screen.shapes), /stays in Earlier days for four weeks/);
+  await a.tap(); await choose(a, /Take off/); assert.match(JSON.stringify(a.screen.shapes), /stays in Earlier days for four weeks/);
 });
 test('a name is put right, and a project taken off keeps its time and comes back', async () => {
   const a = open(ID, { kept: three(), says: ['Webshop', 'tax return', 'webshop'] }); await a.start(); await a.tap(); await a.wait(25);
-  await a.up(); await a.many('down', 2); await a.tap(); assert.match(a.text, /The right name\?\nWebshop/); await a.tap(); assert.match(a.text, /^Webshop: 25 min\nCounting/);
-  await a.up(); await a.many('down', 2); await a.tap(); assert.match(a.text, /on your list already/); await a.down(); assert.deepEqual(names(a), ['Webshop', 'Tax return', 'Client report']);
-  await a.up(); await a.many('down', 3); await a.tap(); assert.match(a.text, /Take it off/); await a.down(); assert.equal(names(a).length, 3, 'a swipe keeps it'); await a.up(); await a.many('down', 3); await a.tap(); await a.tap(); assert.match(a.text, /^Tax return: 0 min\nSTOPPED/); assert.doesNotMatch(a.text, /Webshop/);
-  await a.up(); await a.down(); await a.tap(); await a.up(); assert.match(a.text, /^Today: 25 min\nWebshop: 25 min/); await a.tap(); await a.up(); await a.tap(); await a.tap(); assert.match(a.text, /^Webshop: 25 min\nCounting/);
-  for (let i = 0; i < 3; i += 1) { await a.up(); await a.many('down', 3); await a.tap(); await a.tap(); } assert.match(a.text, /What are you working on/);
+  await choose(a, /Rename/); assert.match(a.text, /The right name\?\nWebshop/); await a.tap(); assert.match(a.text, /^Webshop: 25 min\nsince/);
+  await choose(a, /Rename/); assert.match(a.text, /on your list already/); await a.down(); assert.deepEqual(names(a), ['Webshop', 'Tax return', 'Client report']);
+  await choose(a, /Take off/); assert.match(a.text, /Take it off/); await a.down(); assert.equal(names(a).length, 3, 'a swipe keeps it'); await choose(a, /Take off/); await a.tap(); assert.match(a.text, /^Tax return: 0 min\nSTOPPED/); assert.doesNotMatch(a.text, /Webshop/);
+  assert.match(a.text, /STOPPED[^\n]* {3}today 25 min/); await a.up(); assert.doesNotMatch(a.text, /Earlier/, 'there are none yet'); await a.tap(); await a.tap(); assert.match(a.text, /^Webshop: 25 min\nsince/);
+  for (let i = 0; i < 3; i += 1) { await choose(a, /Take off/); await a.tap(); } assert.match(a.text, /What are you working on/);
 });
 test('the night the clocks change counts real minutes', async () => {
   const back = clocksOf('Europe/Berlin');
@@ -858,7 +883,7 @@ test('any touch in any order, in three languages: the line fits, no picture is t
   }
 });
 test('in the real locked box, in three languages', async () => {
-  await Promise.all([['en', 'website, tax return and garden', /Counting/], ['zh', '网站，报税和花园', /开始计时/], ['zh-Hant', '網站，報稅和花園', /開始計時/]].map(async ([lang, say, is]) => {
+  await Promise.all([['en', 'website, tax return and garden', /since \d/], ['zh', '网站，报税和花园', /\d(?: [AP]M )?开始/], ['zh-Hant', '網站，報稅和花園', /\d(?: [AP]M )?開始/]].map(async ([lang, say, is]) => {
     const r = await tryApp({ code: codeOf(ID), about: aboutOf(ID), lang, steps: [{ say }, 'tap', 'tap', { wait: 120000 }, 'down', 'tap', 'up', 'down', 'tap', 'down', 'tap', 'tap', { wait: 4 * H }, 'down', 'tap'], answers: { listen: '' } });
     assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.every((s) => s.shapes)); assert.ok(r.screens.some((s) => is.test(s.words)), lang);
   }));
