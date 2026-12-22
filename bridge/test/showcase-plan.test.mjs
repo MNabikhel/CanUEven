@@ -142,6 +142,16 @@ test('only what is bought makes a list, and never across a full stop', () => {
     ['Buy milk. Report. Slides.', 'Buy milk | Report | Slides'], ['buy milk, then the report', 'Buy milk | The report'], ['buy milk, bread and eggs, call Sam', 'Buy milk, bread and eggs | Call Sam'],
   ]) assert.equal(heard(said), want, said);
 });
+test('a comma parts two things to do, and keeps together what only says more about one', () => {
+  for (const [said, want] of [
+    ['Buy milk, report', 'Buy milk | Report'], ['buy milk, haircut, slides', 'Buy milk | Haircut | Slides'], ['get a new badge, budget and slides', 'Get a new badge | Budget | Slides'], ['buy stamps, taxes, and call Sam', 'Buy stamps | Taxes | Call Sam'], ['call Sam, my report', 'Call Sam | My report'], ['buy a gift, the report 30 minutes', 'Buy a gift | The report 30'],
+    ['买牛奶，报告', '买牛奶 | 报告'], ['买牛奶，报告和预算', '买牛奶 | 报告和预算'], ['给小李打电话，周报', '给小李打电话 | 周报'], ['买花，理发，写报告', '买花 | 理发 | 写报告'],
+  ]) assert.equal(heard(said), want, said);
+  for (const [said, want = said] of [
+    ['Report on milk'], ['Write the report, the long one'], ['Call Sam, my brother'], ['a quick, easy walk', 'Quick, easy walk'], ['Write a short, clear summary'], ['Lunch with Priya, my boss'], ['Buy milk, bread and eggs'], ['Buy coffee, tea and sugar'], ['write the report, the long one, 40 minutes', 'Write the report, the long one 40'],
+    ['写牛奶的报告'], ['写报告，长的那份'], ['给小李打电话，我弟弟'], ['买牛奶、面包和鸡蛋', '买牛奶，面包和鸡蛋'], ['寫報告，長的那份'],
+  ]) assert.equal(heard(said), want, said);
+});
 test('more ways to say minutes, and no words left over in the names', () => {
   for (const [said, want] of [
     ['email 20 and walk 30', 'Email 20 | Walk 30'], ['email 20 and walk 30 minutes', 'Email 20 | Walk 30'], ['write code 45, read chapters 5 and 6', 'Write code 45 | Read chapters 5 and 6'], ['写代码45，休息15', '写代码 45 | 休息 15'], ['写代码45 休息15', '写代码 45 | 休息 15'], ['写代码四十五，看第20章', '写代码 45 | 看第20章'],
@@ -194,7 +204,7 @@ test('what only sounds like a correction or like minutes stays a thing to do', a
     ['report, notes, lunch', 'Report | Notes | Lunch'], ['Norwegian lesson, November budget, noon walk', 'Norwegian lesson | November budget | Noon walk'], ["don't forget to call mum", "Don't forget to call mum"], ['meeting from 9 to 10, report', 'Meeting from 9 to 10 | Report'],
     ['report from 5 to 6 and lunch', 'Report from 5 to 6 | Lunch'], ['dentist between 9 and 10', 'Dentist between 9 and 10'], ['slides for July 15', 'Slides for July 15'], ['read the rest of the book', 'Read the rest of the book'], ['要点整理，就业报告，看剩下的邮件', '要点整理 | 就业报告 | 看剩下的邮件'],
   ]) assert.equal(heard(said), want, said);
-  for (const said of ['report, notes, lunch', 'Norwegian lesson', "don't forget to call mum", 'cancel the walk with Priya', 'cancel the report', 'remove the walk and the wallpaper', 'make a report 20 minutes', 'read the report 20 minutes']) {
+  for (const said of ['report, notes, lunch', 'Norwegian lesson', "don't forget to call mum", 'cancel the walk with Priya', 'remove the walk and the wallpaper', 'make a report 20 minutes', 'read the report 20 minutes']) {
     const a = await planned('write the report, a walk'); await more(a, said); assert.match(blocks(a), /^Write the report \d+ \| Walk \d+ \| /, said); assert.equal(a.kept.plan.blocks.length, 2 + said.split(',').length, said);
   }
   const a = await planned('write the report, a walk'); await more(a, 'notes 10 minutes'); assert.equal(blocks(a), 'Write the report 55 | Walk 55 | Notes 10');
@@ -208,6 +218,30 @@ test('more, shorter, instead, two at once, and start over', async () => {
   const a = await planned('write the report, a walk, email'); await more(a, 'remove the walk and the report'); assert.equal(blocks(a), 'Email 120');
   for (const said of ['start over', 'Start over.', '重来']) { const b = await running('report, a walk'); await more(b, said); assert.match(painted(b), /What do you want to do/); assert.deepEqual(told(b), []); assert.equal(b.screen.bottom, 'Tap: talk   Up: last plan again'); }
 });
+test('one correction may name several blocks, in the words people use', async () => {
+  const plan = 'Email 20 | Walk 50 | Write the report 50';
+  for (const [said, want] of [
+    ['change email to 30 and walk to 10', 'Email 30 | Walk 10 | Write the report 80'], ['remove the walk, the report', 'Email 20'], ['Can you remove the walk, please?', 'Email 20 | Write the report 100'], ['remove the walk please', 'Email 20 | Write the report 100'], ['no walk and no email', 'Write the report 120'], ['remove the walk and add lunch', 'Email 20 | Write the report 50 | Lunch 50'],
+    ['make the walk 10 minutes longer and the report 10 minutes shorter', 'Email 20 | Walk 60 | Write the report 40'], ['make the walk 10 longer and the report 10 shorter', 'Email 20 | Walk 60 | Write the report 40'], ['add 5 minutes to email and 10 to the walk', 'Email 25 | Walk 60 | Write the report 35'],
+    ['take the walk and the report off', 'Email 20'], ['report 30 minutes', 'Email 20 | Walk 70 | Write the report 30'], ['the report 30 minutes', 'Email 20 | Walk 70 | Write the report 30'], ['walk 20 minutes, report 40 minutes', 'Email 20 | Walk 20 | Write the report 40'], ['walk for an hour and a half', 'Email 20 | Walk 90 | Write the report 10'],
+    ['make the walk 10', 'Email 20 | Walk 10 | Write the report 90'], ['cut the walk to 10 minutes', 'Email 20 | Walk 10 | Write the report 90'], ['skip the walk and call Sam', 'Email 20 | Write the report 50 | Call Sam 50'], ['another 10 minutes for the walk', 'Email 20 | Walk 60 | Write the report 40'], ['drop the report', 'Email 20 | Walk 100'], ['cancel the report', 'Email 20 | Walk 100'],
+    ['add lunch', `Email 20 | Walk 35 | Write the report 35 | Lunch 30`], ['add 10 minutes for lunch', 'Email 20 | Walk 45 | Write the report 45 | Lunch 10'], ['remove the wallpaper and the walk', 'Email 20 | Walk 25 | Write the report 25 | Remove the wallpaper 25 | The walk 25'], ['skip the walk, write the report', 'Email 20 | Write the report 50 | Write the report 50'], ['the report by 5', 'Email 20 | Walk 35 | Write the report 35 | The report by 5 30'], ['add a 10 minute walk', 'Email 20 | Walk 45 | Write the report 45 | Walk 10'], ['remove the walk and add lunch, 20 minutes', 'Email 20 | Write the report 80 | Lunch 20'],
+    ['remove the walk, the wallpaper', 'Email 20 | Write the report 50 | The wallpaper 50'],
+  ]) { const a = await planned('email 20 minutes, a walk, write the report'); assert.equal(blocks(a), plan); await more(a, said); assert.equal(blocks(a), want, said); }
+  for (const said of ['remove email, the walk and the report', 'no email, no walk, no report']) { const a = await planned('email 20 minutes, a walk, write the report'); await more(a, said); assert.match(painted(a), /What do you want to do/, said); }
+  for (const [said, want] of [
+    ['报告三十分钟', '回邮件 20 | 散步 70 | 写报告 30'], ['散步加到四十分钟', '回邮件 20 | 散步 40 | 写报告 60'], ['把散步减到十分钟', '回邮件 20 | 散步 10 | 写报告 90'], ['散步短十分钟', '回邮件 20 | 散步 40 | 写报告 60'], ['不用散步', '回邮件 20 | 写报告 100'], ['请不要散步', '回邮件 20 | 写报告 100'],
+    ['取消散步和报告', '回邮件 20'], ['加午饭', '回邮件 20 | 散步 35 | 写报告 35 | 午饭 30'], ['取消报告和散步', '回邮件 20'], ['把散步和报告去掉', '回邮件 20'], ['把散步去掉，加午饭', '回邮件 20 | 写报告 50 | 午饭 50'], ['加班申请', '回邮件 20 | 散步 35 | 写报告 35 | 加班申请 30'], ['去掉散步，加午饭', '回邮件 20 | 写报告 50 | 午饭 50'],
+  ]) { const a = await planned('回邮件二十分钟，散步，写报告', { lang: 'zh' }); await more(a, said); assert.equal(blocks(a), want, said); }
+  const b = await planned('回邮件，散步，写报告', { lang: 'zh' }); await more(b, '去掉邮件、散步和报告'); assert.match(painted(b), /想做什么/);
+  assert.equal(heard('to do list, next steps'), 'To do list | Next steps');
+});
+for (const [name, lang, first, cases] of [
+  ['minutes in front of a thing are its own', 'en', 'lunch 30 minutes, a meeting 40 minutes', [['lunch 10 minutes longer, 20 minutes meeting', 'Lunch 40 | Meeting 20'], ['add 10 minutes to lunch and 5 to the meeting', 'Lunch 40 | Meeting 45']]],
+  ['another one is a new block, more minutes are not', 'en', 'lunch 30 minutes, a meeting 40 minutes', [['another meeting 20 minutes', 'Lunch 30 | Meeting 40 | Another meeting 20'], ['add another meeting 20 minutes', 'Lunch 30 | Meeting 40 | Another meeting 20'], ['another 10 minutes for the meeting', 'Lunch 30 | Meeting 50'], ['add another 10 minutes to the meeting', 'Lunch 30 | Meeting 50']]],
+  ['two things that are not wanted both go', 'zh', '午饭三十分钟，会议四十分钟，写报告', [['不要午饭和会议', '写报告 120'], ['不要午饭、会议', '写报告 120']]],
+  ['one goes and a new one comes', 'en', 'lunch 30 minutes, a meeting 40 minutes', [['remove lunch, then a walk', 'Meeting 40 | Walk 80'], ['remove lunch and then a walk', 'Meeting 40 | Walk 80'], ['remove lunch, guitar', 'Meeting 40 | Guitar 80'], ['no lunch and a walk', 'Meeting 40 | Walk 80'], ['remove lunch, then a meeting', 'Meeting 40 | Meeting 80']]],
+]) test(`a correction: ${name}`, async () => { for (const [said, want] of cases) { const a = await planned(first, { lang }); await more(a, said); assert.equal(blocks(a), want, said); } });
 test('ordinary sentences of a working day: every thing that is named is in the name of a block', async () => {
   const days = {
     en: [
@@ -594,6 +628,50 @@ test('very long names, eight of them, any touch: every offered line fits and no 
     const seen = new Set(); for (let i = 0; i < 500; i += 1) { await b[['tap', 'up', 'down'][random(3)]](); seen.add(b.text.split('\n')[0]); if (random(4) === 0) await b.sec(3); }
     for (const x of b.drawn) { assert.ok(!under(x.bottom, '').endsWith('...'), x.bottom); assert.ok(x.shapes.every((y) => !y.at || y.at[1] <= 250)); }
     assert.ok(seen.size > 8, lang);
+  }
+});
+test('a question or a list that stays open for hours loses nothing when the app is closed', async () => {
+  const a = await meeting('Anna and Ben'); await a.tap(); await a.sec(600); await a.down(); for (let i = 0; i < 200; i += 1) await a.wait(1);
+  assert.match(a.text, /^How long did Ben/); const b = open({ kept: plain(a.kept), at: new Date(a.now + 60000) }); await b.start(); assert.match(b.text, /^How long did Ben/); await b.tap(); assert.deepEqual(kept(b), { Anna: 600, Ben: 300 });
+  const c = await late(); await c.up(); assert.match(c.text, /^> Finish/); for (let i = 0; i < 150; i += 1) await c.wait(1);
+  const d = open({ kept: plain(c.kept), at: new Date(c.now + 60000) }); await d.start(); assert.match(d.text, /^Paused/); assert.deepEqual(kept(d), { Anna: 300, Ben: 300 });
+  await c.tap(); for (let i = 0; i < 3; i += 1) await c.wait(1); assert.equal(c.kept.meeting, null, 'finished stays finished');
+});
+test('a talk of more than an hour: the longest answer is until now, and it goes along with the clock', async () => {
+  const a = await meeting('Anna and Ben'); await a.tap(); for (let i = 0; i < 90; i += 1) await a.wait(1);
+  await a.many('up', 6); assert.match(a.text, /\n60 min, until 18:00/); await a.up(); assert.match(a.text, /\n75 min, until 18:15/); await a.up(); assert.match(a.text, /\n90 min, until 18:30/);
+  await a.wait(1); assert.match(a.text, /\n91 min, until 18:31/); for (let i = 0; i < 30; i += 1) await a.wait(1); const big = a.screen.shapes.find((x) => x.text === '121 min'); assert.ok(7 * 0.6 * big.size <= big.room, 'three figures have room'); await a.up(); assert.match(a.text, /\n0 min, until 17:00/); await a.down(); assert.match(a.text, /\n121 min/); await a.down(); assert.match(a.text, /\n120 min/); await a.up(); await a.tap(); assert.equal(kept(a).Anna, 121 * 60);
+});
+test('a clock put back while somebody speaks or while it asks: the hour stays an hour, and the times are those of the new clock', async () => {
+  const a = await meeting('Anna and Ben'); await a.tap(); for (let i = 0; i < 30; i += 1) await a.wait(1); await a.wait(-60);
+  for (let i = 0; i < 29; i += 1) await a.wait(1); assert.match(a.text, /^Anna: speaks now/); await a.wait(1); await a.wait(1); await a.wait(1); assert.match(a.text, /^How long did Anna go on\?\n5 min, until 16:05/);
+  await a.wait(-60); assert.match(a.text, /\n5 min, until 15:05/); const b = open({ kept: plain(a.kept), at: new Date(a.now - 60 * 60000) }); await b.start(); assert.match(b.text, /\n5 min, until 14:05/);
+});
+test('Chinese sentences with Latin names, and names of one character, are cut where they should be', () => {
+  const a = openApp(ID, { inside: ['readNames'] }); a.start();
+  for (const [said, ...want] of [
+    ['Anna和Ben', 'Anna', 'Ben'], ['Anna、Ben', 'Anna', 'Ben'], ['小李和Ben', '小李', 'Ben'], ['Anna 和 Ben', 'Anna', 'Ben'], ['Élodie和José', 'Élodie', 'José'], ['Anna、Ben和小李三个人', 'Anna', 'Ben', '小李'], ['今天有Anna和我', 'Anna', 'You'], ['Dora来了', 'Dora'], ['还有Dora', 'Dora'], ['和Dora', 'Dora'], ['小李 和 小王', '小李', '小王'],
+    ['安娜和本', '安娜', '本'], ['本和安娜', '本', '安娜'], ['安娜、本和小李', '安娜', '本', '小李'], ['我和本', 'You', '本'], ['小李和王和平', '小李', '王和平'], ['王和平和小李', '王和平', '小李'], ['欧阳和平、小李', '欧阳和平', '小李'], ['李和平来了', '李和平'], ['销售部的李和平', '李和平'], ['加藤和和田', '加藤', '和田'],
+  ]) for (const one of [false, true]) assert.deepEqual(plain(a.inside.readNames(said, one)), want, said);
+});
+test('whole sentences around the names, at the start and when somebody joins', () => {
+  const a = openApp(ID, { inside: ['readNames'] }); a.start();
+  for (const [said, ...want] of [
+    ['Here are Anna and Ben', 'Anna', 'Ben'], ['With me are Anna and Ben.', 'Anna', 'Ben'], ['Here with me are Anna and Ben', 'Anna', 'Ben'], ['It was Anna and Ben', 'Anna', 'Ben'], ['I am here with Anna and Ben', 'Anna', 'Ben'], ["I'm here with Anna and Ben", 'Anna', 'Ben'], ['These are Anna and Ben', 'Anna', 'Ben'], ['There were Anna and Ben', 'Anna', 'Ben'],
+    ['With me and Ben', 'You', 'Ben'], ['Ian, Itzel and Withers', 'Ian', 'Itzel', 'Withers'], ['Wasim and Heather', 'Wasim', 'Heather'],
+  ]) assert.deepEqual(plain(a.inside.readNames(said)), want, said);
+  for (const said of ['it was Dora', 'It was Dora who joined.', 'With me is Dora', 'I am here with Dora']) assert.deepEqual(plain(a.inside.readNames(said, true)), ['Dora'], said);
+});
+test('eight are there and one more is named: it says that eight are the most', async () => {
+  const eight = 'Anna, Ben, Carla, Dora, Emil, Finn, Gus and Hana', a = await meeting(eight, { says: [eight, 'and Iris', 'and Ben'] });
+  await a.up(); await a.tap(); assert.match(a.text, /Eight people are the most/); assert.doesNotMatch(a.text, /already here/); await a.tap(); assert.match(a.text, /Ben is already here/); await a.down(); assert.equal(rows(a).length, 8);
+  const b = await meeting('Anna, Ben, Carla, Dora, Emil, Finn and Gus', { says: ['Anna, Ben, Carla, Dora, Emil, Finn and Gus', 'and Anna and Iris'] }); await b.up(); await b.tap(); assert.match(b.text, /^Is this right\?\nIris/, 'seven and one more is eight');
+});
+test('the question after an hour can be read with a long name, and has words of its own for the wearer', async () => {
+  for (const [lang, names, asks] of [['en', 'Bartholomew and Ben', 'How long did Bartholomew go on?'], ['en', 'me and Ben', 'How long did you go on?'], ['zh', '克里斯托弗、小李', '克里斯托弗后来又说了多久？'], ['zh', '我和小李', '你自己后来又说了多久？'], ['zh-Hant', '我和小李', '你自己後來又說了多久？']]) {
+    const a = await meeting(names, { lang }); await a.tap(); for (let i = 0; i < 62; i += 1) await a.wait(1);
+    assert.equal(a.text.split('\n')[0], asks); const q = a.screen.shapes.filter((s) => s.text && s.size === 32); assert.equal(q.map((s) => s.text).join(lang === 'en' ? ' ' : ''), asks);
+    for (const s of q) assert.ok([...s.text].reduce((n, c) => n + (c > '\u2e7f' ? 32 : 19), 0) <= s.room, `${s.text} has room`);
   }
 });
 test('in the real locked box, in three languages', async () => {
