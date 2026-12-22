@@ -25,3 +25,73 @@ reset-keeps
    server: not ok 31 - a question in Chinese asks the model for a Chinese answer; the note is not shown and not kept || not ok 33 - reset forgets the conversation || not ok 34 - an empty answer is shown but not kept: the next question starts clean
 logtext-off
    promises-kept: not ok 1 - FORGET_AFTER_MIN sets the time, LOG_TEXT=1 prints questions and answers, and what is kept is not printed even then || not ok 2 - the two settings made by hand, and what a full disk or a damaged file leaves behind
+
+# 2026-12-22, after the merge: all breaks run again (no program text had moved). Failing checks per file; "passed" = not noticed by it.
+log-question : promises-kept.test.mjs FAILS 3 ;; server.test.mjs FAILS 2
+log-spoken : promises-kept.test.mjs FAILS 3
+history-file : promises-kept.test.mjs FAILS 3
+wav-stays : promises-kept.test.mjs FAILS 2 ;; server.test.mjs FAILS 3
+default-60 : lib.test.mjs FAILS 1 ;; promises-kept.test.mjs FAILS 2
+idle-keeps : promises-kept.test.mjs passed ;; photo.test.mjs FAILS 1 ;; workiq-program.test.mjs passed
+forget-setting-ignored : promises-kept.test.mjs FAILS 2
+new-keeps : promises-kept.test.mjs passed ;; touch.test.mjs FAILS 1 ;; photo.test.mjs passed
+reset-keeps : server.test.mjs FAILS 4 ;; promises-kept.test.mjs passed
+logtext-off : promises-kept.test.mjs FAILS 2
+logtext-workiq : workiq.test.mjs FAILS 1 ;; workiq-program.test.mjs FAILS 2 ;; promises-kept.test.mjs passed
+kept-waits : kept.test.mjs passed ;; promises-kept.test.mjs passed
+stage-waits : stage.test.mjs passed ;; promises-kept.test.mjs passed
+steps-waits : steps.test.mjs passed ;; promises-kept.test.mjs passed
+build-waits : builder.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+connect-waits : connect.test.mjs passed ;; promises-kept.test.mjs passed
+delete-waits : glassapps.test.mjs passed ;; promises-kept.test.mjs passed
+kept-no-tap : promises-kept.test.mjs FAILS 4 ;; kept.test.mjs FAILS 1
+kept-when-off : kept.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+cards-no-tap : promises-kept.test.mjs FAILS 4 ;; practice.test.mjs FAILS 1
+sent-saved : promises-kept.test.mjs FAILS 4 ;; stage.test.mjs FAILS 1
+mode-cards : promises-kept.test.mjs FAILS 2
+mode-app : promises-kept.test.mjs FAILS 2
+mode-page : promises-kept.test.mjs FAILS 2
+mode-words : promises-kept.test.mjs FAILS 2
+mode-key : server.test.mjs FAILS 2 ;; promises-kept.test.mjs passed
+mode-env : settings.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+updater-kept : promises-kept.test.mjs FAILS 1 ;; update.test.mjs FAILS 1
+git-kept : promises-kept.test.mjs FAILS 1 ;; start-files.test.mjs FAILS 9
+table-row : promises-kept.test.mjs FAILS 2
+note-in-talk : promises-kept.test.mjs passed ;; kept.test.mjs FAILS 1
+paper-in-talk : papers.test.mjs FAILS 2 ;; promises-kept.test.mjs passed
+paper-cloud : papers.test.mjs FAILS 2 ;; promises-kept.test.mjs passed
+paper-lan : papers.test.mjs FAILS 2 ;; promises-kept.test.mjs passed
+workiq-cards : practice.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+workiq-answer : kept.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+workiq-ownwords : kept.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+know-cards : promises-kept.test.mjs FAILS 2 ;; touch.test.mjs FAILS 1
+forget-picture : photo.test.mjs FAILS 16 ;; promises-kept.test.mjs passed
+forget-steps-written : steps.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+forget-build : builder.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+forget-timer : touch.test.mjs FAILS 1 ;; steps.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+forget-list : touch.test.mjs FAILS 1 ;; steps.test.mjs passed ;; server.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+forget-steps : touch.test.mjs passed ;; steps.test.mjs FAILS 1 ;; promises-kept.test.mjs passed
+forget-page-stops : promises-kept.test.mjs passed ;; apps.test.mjs passed
+forget-page-notsaved : promises-kept.test.mjs FAILS 2
+forget-deletes : promises-kept.test.mjs FAILS 3
+forget-silent : promises-kept.test.mjs FAILS 2 ;; touch.test.mjs FAILS 1
+forget-no-lmstudio : promises-kept.test.mjs FAILS 2 ;; touch.test.mjs passed
+forget-no-cloud : touch.test.mjs FAILS 2 ;; promises-kept.test.mjs passed
+error-logged : promises-kept.test.mjs passed ;; server.test.mjs FAILS 2
+error-ask : promises-kept.test.mjs passed
+json-logged : promises-kept.test.mjs passed
+build-error : promises-kept.test.mjs FAILS 3 ;; builder.test.mjs FAILS 6
+page-error : promises-kept.test.mjs passed
+app-hears-logged : promises-kept.test.mjs FAILS 3
+kept-loud : promises-kept.test.mjs FAILS 2 ;; kept.test.mjs FAILS 1
+paper-loud : promises-kept.test.mjs FAILS 2
+full-disk-cards : promises-kept.test.mjs FAILS 3
+delete-noop : promises-kept.test.mjs FAILS 2 ;; papers.test.mjs FAILS 3
+forget-app-noop : promises-kept.test.mjs FAILS 2
+phones-home : promises-kept.test.mjs FAILS 3
+word-to-model : promises-kept.test.mjs passed
+# then: the new or stronger checks in promises-kept fail on kept-waits, stage-waits, steps-waits, connect-waits, delete-waits,
+# forget-page-stops, error-ask, json-logged, page-error and word-to-model.
+# Whole test run on the breaks promises-kept had not noticed: error-ask was already noticed by promises-services, and json-logged by
+# other checks (papers, photo, interpreter, practice). The wait times, forget-page-stops and page-error were noticed by no other.
+# The whole run for word-to-model was not finished.

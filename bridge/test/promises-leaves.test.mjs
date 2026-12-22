@@ -93,9 +93,26 @@ test('the date and time go along only with a question about them; of a long talk
   const far = await service(t), w = await watched(t, { env: { PROVIDER: 'openai', OPENAI_API_KEY: KEY, OPENAI_BASE_URL: far.url, LLM_MODEL: 'made-up/model' } });
   const last = () => JSON.stringify(far.asked.at(-1)), date = /Now it is|\b20\d\d\b/;
   await w.ask('Who invented the zip on Wintergarten jackets?'); assert.doesNotMatch(last(), date);
+  // whether the model is there is asked about once a minute, however often a screen asks CanUEven
+  for (let i = 0; i < 6; i++) { assert.equal((await w.get('health')).status, 200); await w.get('health', { from: 'computer' }); }
+  assert.equal(far.got.filter((r) => r.url.startsWith('/v1/models')).length, 1);
   await w.ask('What is worth seeing in the sky tonight?'); assert.match(last(), date);
   for (const n of ['one', 'two', 'three', 'four', 'five']) await w.ask(`Tell me a story about number ${n}`);
   assert.match(last(), /number four/); assert.doesNotMatch(last(), /Wintergarten/);
+});
+
+test('what waits its turn goes to LM Studio once that was chosen, and what was asked of LM Studio is held back from a cloud service', async (t) => {
+  // cloud: the request that is held is one the cloud service has; near: one that LM Studio has
+  for (const toCloud of [false, true]) {
+    let go; const held = new Promise((r) => { go = r; }), answer = async (q) => { if (/first/.test(q)) await held; return 'Kite\nMap\nSalt\nTea'; };
+    const far = await service(t, answer), w = await watched(t, { marks: ['Quastelhof'], answer, env: { OPENAI_BASE_URL: far.url, ...(toCloud ? {} : { PROVIDER: 'openai', OPENAI_API_KEY: KEY, LLM_MODEL: 'made-up/model' }) } });
+    const asked = () => (toCloud ? w.model.asked : far.asked).length;
+    const first = w.ask('What was the first bridge?'); await until('the first question is being answered', asked);
+    const second = w.ask('Make a packing list for a trip to Quastelhof', { headers: { 'X-Tools': Buffer.from('{}').toString('base64') } }); await wait(300);
+    await choose(w, toCloud ? { provider: 'openai', apiKey: KEY } : { provider: 'lmstudio' }); go(); await Promise.all([first, second]);
+    assert.ok(!far.has('Quastelhof'), toCloud ? 'it was asked of LM Studio' : 'the cloud service is not chosen any more');
+    if (!toCloud) assert.ok(w.model.got('Quastelhof'), 'LM Studio writes it');
+  }
 });
 
 // A BREACH, found with this check: answer() in server.mjs takes the settings when a question's turn comes, not when it

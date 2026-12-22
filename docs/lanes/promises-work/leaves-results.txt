@@ -32,3 +32,52 @@ kept-prompt : kept: FAILS off: what is not clearly a request to remember goes to
 cards-prompt : cards: no file ;; promises-leaves: FAILS from LM Studio to a cloud service and through a new start: what stays, stays (1 ok)
 talks-prompt : stage: passes (37 ok) ;; promises-leaves: FAILS from LM Studio to a cloud service and through a new start: what stays, stays (1 ok)
 date-always : lib: FAILS every check file is run by npm test (53 ok) ;; promises-leaves: FAILS the date and time go along only with a question about them; of a long talk only the last few questions (1 ok)
+
+# 2026-12-22, after the merge: all breaks run again (no program text had moved). Failing checks per file; "passed" = not noticed by it.
+llmurl-internet : server.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+stturl-internet : server.test.mjs FAILS 1 ;; workiq.test.mjs passed ;; promises-leaves.test.mjs passed
+isLocalUrl-any : lib.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+tick : settings.test.mjs FAILS 1 ;; cloud.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+key-try : settings.test.mjs FAILS 1 ;; cloud.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+cloud-http : cloud.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+redir-model : settings.test.mjs FAILS 1 ;; providers.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+redir-claude : cloud.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+redir-stt : settings.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+last4 : settings.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+key-to-view : settings.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+mode600 : settings.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+key-log : settings.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+key-otherfile : settings.test.mjs passed ;; promises-leaves.test.mjs FAILS 1
+withoutSecrets-off : server.test.mjs FAILS 1 ;; settings.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+stt-env : server.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+home-emptied : screens.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+home-emptied-saved : screens.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+home-tick : screens.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+home-company : screens.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+switch-history : settings.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+switch-picture : photo.test.mjs passed ;; promises-leaves.test.mjs FAILS 1
+switch-none : settings.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+workiq-switch : workiq.test.mjs FAILS 1 ;; server.test.mjs passed ;; promises-leaves.test.mjs passed
+since-restart : builder.test.mjs passed ;; promises-leaves.test.mjs FAILS 1
+since-switch : builder.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+papers-cloud : papers.test.mjs FAILS 2 ;; promises-leaves.test.mjs passed
+papers-talk : papers.test.mjs FAILS 2 ;; promises-leaves.test.mjs passed
+photo-cloud : photo.test.mjs FAILS 1 ;; promises-leaves.test.mjs passed
+own-words-prompt : speech.test.mjs passed ;; promises-leaves.test.mjs FAILS 1
+kept-prompt : kept.test.mjs passed ;; promises-leaves.test.mjs FAILS 1
+cards-prompt : cards.test.mjs NOFILE ;; promises-leaves.test.mjs FAILS 1
+talks-prompt : stage.test.mjs passed ;; promises-leaves.test.mjs FAILS 1
+date-always : lib.test.mjs passed ;; promises-leaves.test.mjs FAILS 1
+ten : server.test.mjs FAILS 1 ;; promises-leaves.test.mjs FAILS 1
+avail-question : cloud.test.mjs passed ;; promises-leaves.test.mjs FAILS 1
+avail-often : providers.test.mjs passed ;; cloud.test.mjs passed ;; promises-leaves.test.mjs passed
+stt-file-stays : server.test.mjs FAILS 3 ;; promises-leaves.test.mjs FAILS 1
+stt-minute : server.test.mjs passed ;; promises-leaves.test.mjs passed
+hears-20s : hearing.test.mjs passed ;; promises-leaves.test.mjs passed
+hears-forget : hearing.test.mjs FAILS 9 ;; promises-leaves.test.mjs passed
+keycheck-saves : settings.test.mjs FAILS 1 ;; cloud.test.mjs passed ;; promises-leaves.test.mjs passed
+waiting-write : settings.test.mjs passed ;; photo.test.mjs passed ;; promises-leaves.test.mjs passed
+warn-window : print.test.mjs FAILS 2 ;; promises-leaves.test.mjs passed
+# then: avail-often, stt-minute, hears-20s and waiting-write were noticed by no check (whole test run on each: only failures from the
+# copy lacking the start files, and one timing check under load). Now failing: avail-often, waiting-write and "use = now" in
+# promises-leaves; stt-minute (also a 10-minute limit) and hears-20s in promises-kept.

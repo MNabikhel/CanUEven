@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { makeListening } from '../listening.mjs';
 import { isProtected } from '../update.mjs';
 import { fakeModel, filesUnder, watchEnv, watched } from './fixtures/watch.mjs';
 
@@ -50,7 +51,8 @@ async function model(t) {
   const inner = await fakeModel(answer), door = http.createServer(async (req, res) => {
     const parts = []; for await (const c of req) parts.push(c);
     const body = Buffer.concat(parts);
-    if (body.includes('Donnerkeil')) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: `Cannot answer ${body}` } })); }
+    const question = String(req.method === 'POST' ? JSON.parse(body.toString() || '{}').messages?.at(-1)?.content : '');
+    if (question.includes('Donnerkeil')) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: `Cannot answer ${question}` } })); }
     return http.request({ host: '127.0.0.1', port: inner.port, method: req.method, path: req.url, headers: { ...req.headers, 'content-length': body.length } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }).on('error', () => res.destroy()).end(body);
   });
   await new Promise((r) => { door.listen(0, '127.0.0.1', r); });
@@ -111,7 +113,7 @@ test('a day of use: what is kept, and where', async (t) => {
   await t.test('what goes wrong is told to the person, not to the window: a model that repeats the question, a full disk, a damaged file', async () => {
     for (const text of ['Who was Donnerkeil?', 'Make a list for a Donnerkeil', 'Walk me through a Donnerkeil', 'Quiz me about Donnerkeil', 'Teach me ten words about Donnerkeil']) await say(text);
     await phone('do/practice-reply', { about: 'Donnerkeil', role: 'x', talk: [{ them: '', me: 'Donnerkeil' }] }, false);
-    await phone('do/practice-reply', '{"about": Donnerkeil', false); await pc('pc/words', { add: 'Donnerkeil', heard: 'x' }, false);
+    assert.equal((await w.post('do/practice-reply', '{"about": Donnerkeil', { headers: JSON_TYPE })).status, 400); await pc('pc/words', { add: 'Donnerkeil', heard: 'x' }, false);
     const wish = (await pc('pc/own-apps-build', { request: 'an app that shows Donnerkeil', where: 'glasses' })).id; await until('the build fails', async () => (await w.get(`do/builder-news?id=${wish}`)).json.state === 'failed');
     await pc('pc/own-apps-drop', { id: wish });
     const game = (await pc('apps', { request: 'a game with a Donnerkeil' })).id; await until('the page fails', async () => (await w.get('apps', { from: 'computer' })).json.apps.some((a) => a.id === game && a.state === 'failed'));
@@ -123,6 +125,7 @@ test('a day of use: what is kept, and where', async (t) => {
     fs.rmSync(full);
     const file = path.join(w.dir, 'kept/remembered.json'), whole = fs.readFileSync(file, 'utf8');
     fs.writeFileSync(file, whole.slice(0, -10)); assert.match(JSON.stringify(await say('What did I ask you to remember?')), /damaged/); fs.writeFileSync(file, whole);
+    await say('Who wrote the first cookbook?');                            // a plain question now that all of it is kept: none of it may go along
   });
 
   await t.test('every file with something of the person in it is in the table, and nothing is printed or sent elsewhere', () => {
@@ -155,6 +158,7 @@ test('a day of use: what is kept, and where', async (t) => {
     letGo = {}; letGo.wait = new Promise((r) => { letGo.go = r; });
     const late = (await pc('apps', { request: 'a second game with a Ballonkatze' })).id;
     const before = all(), gone = (await say('Forget everything')).reply;
+    assert.equal((await w.get('apps', { from: 'computer' })).json.apps.find((a) => a.id === late)?.state, 'building', 'the page is still being built');
     assert.deepEqual(all(), before); for (const k of [...KINDS, /LM Studio may keep logs of its own/]) assert.match(gone, k);
     assert.match((await say('What do you know about me?')).reply, /No questions are remembered/);
     await say('and why?'); assert.equal(lm.asked.at(-1).messages.filter((m) => m.role !== 'system').length, 1, 'the model gets nothing of before');
@@ -200,6 +204,57 @@ test('the two settings made by hand, and what a full disk or a damaged file leav
     await say('open Last Time'); await until('it is set aside', () => w.files('Katzentoast').includes('apps/last-time/data.damaged.json'));
     assert.match((await say('What do you know about me?')).reply, /1 app has kept/);
   });
+});
+
+// the clock of a CanUEven that can be told that time has passed: the file "later" in its data folder holds how much
+const CLOCK = `import fs from 'node:fs'; const real = Date.now; Date.now = () => real() + (fs.existsSync('later') ? Number(fs.readFileSync('later', 'utf8')) : 0);`;
+
+test('what waits for a tap, and steps that are still being written, are gone after ten minutes at most', async (t) => {
+  const lm = await model(t), w = await watched(t, { env: { LLM_URL: lm.url, NODE_OPTIONS: `${watchEnv('').NODE_OPTIONS} --import=data:text/javascript,${encodeURIComponent(CLOCK)}` } });
+  const { say, phone, pc } = hands(w);
+  lm.answer = (q, asked) => (/^You guide a person/.test(String(asked.messages[0].content)) ? '1. Fill the pot.\n2. Boil it.\n3. Add the tea.\n4. Wait.' : answer(q, asked));   // enough steps that the first is shown early
+  await pc('pc/kept-switch', { on: true }); await pc('pc/connect-example');
+  const offers = async () => [
+    ['"Keep this?"', 'do/kept-yes', { id: (await say('Remember that the gate is green')).tool.id }],
+    ['"Do this?"', 'do/connect-yes', { id: (await say('Add buy milk to my to-do list')).tool.id }],
+    ['"Delete this app?"', 'do/app-delete', { ticket: (await say('delete Last Time')).tool.ticket }],
+  ];
+  for (const [what, route, body] of await offers()) if (route !== 'do/app-delete') assert.equal((await phone(route, body)).ok, true, `${what} answered at once`);
+  const late = await offers();
+  const steps = (await say('Walk me through baking bread')).tool.id; assert.ok(steps, 'the page has not fetched them all yet');
+  await pc('pc/stage-send', { text: 'On its way' }); assert.match((await say('What do you know about me?')).reply, /a text sent to the glasses/);
+  fs.writeFileSync(path.join(w.dir, 'later'), String(10 * 60000 + 1000));
+  for (const [what, route, body] of late) { const r = await phone(route, body); assert.ok(r.ok === false || r.gone === true, `${what} was still good: ${JSON.stringify(r)}`); }
+  assert.doesNotMatch((await say('What do you know about me?')).reply, /a text sent to the glasses/);
+  await say('Walk me through making tea');                                 // old steps are cleared away when new ones are written
+  assert.deepEqual((await w.get(`do/steps-more?id=${steps}`)).json.steps, []);
+});
+
+// notes down how long the speech program is given, and gives it a hundredth of that
+const HURRY = `import child from 'node:child_process'; import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; const real = child.execFile;
+child.execFile = Object.assign((file, args, options, ...rest) => { if (!args.some((a) => String(a).endsWith('.wav'))) return real(file, args, options, ...rest);
+  fs.writeFileSync('given', String(options.timeout ?? 'no limit')); return real(file, args, { ...options, timeout: (options.timeout ?? 0) / 100 }, ...rest); }, real);
+syncBuiltinESMExports();`;
+
+test('a speech program that does not come to an end is stopped within a minute, and the recording is removed', async (t) => {
+  const own = fs.mkdtempSync(path.join(os.tmpdir(), 'slow-stt-')), slow = path.join(own, 'slow.mjs');
+  t.after(() => fs.rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+  fs.writeFileSync(slow, 'setTimeout(() => console.log("too late"), 30000);');   // ends by itself, so that none is left behind
+  const w = await watched(t, { env: { STT_CMD: `"${process.execPath}" "${slow}"`, NODE_OPTIONS: `${watchEnv('').NODE_OPTIONS} --import=data:text/javascript,${encodeURIComponent(HURRY)}` } });
+  const r = await w.listen();
+  assert.notEqual(r.heard, 'too late', 'it was not stopped');
+  assert.ok(Number(fs.readFileSync(path.join(w.dir, 'given'), 'utf8')) <= 60000);
+  const sounds = w.writes().map((e) => e.file).filter((f) => f.endsWith('.wav'));
+  assert.ok(sounds.length); assert.deepEqual(sounds.filter((f) => fs.existsSync(f)), []);
+});
+
+test('sound of a recording that was called off is forgotten after about 20 seconds at the latest', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const listening = makeListening({ hear: async () => null, most: 32000 * 30 });    // made as server.mjs makes it, with the usual time
+  await listening.more('ab'.repeat(12), 0, Buffer.alloc(3200));
+  assert.equal(listening.size, 1);
+  t.mock.timers.tick(21000);
+  assert.equal(listening.size, 0);
 });
 
 test('Git and the updater leave every file in the table alone', (t) => {

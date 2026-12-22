@@ -28,3 +28,45 @@
 [csp scripts from a cdn] promises-reach.test.mjs (all) tests=10: FAILED not ok 5 - the computer's screen takes scripts and pictures from CanUEven only, and no other page can put it in a frame | not ok 1 - who can reach what: the real bridge, asked by a phone, another device, another web page and this computer
 [csp pictures from anywhere] server.test.mjs (all) tests=51: passed
 [csp pictures from anywhere] promises-reach.test.mjs (all) tests=10: FAILED not ok 5 - the computer's screen takes scripts and pictures from CanUEven only, and no other page can put it in a frame | not ok 1 - who can reach what: the real bridge, asked by a phone, another device, another web page and this computer
+
+# 2026-12-22, after the merge: all breaks run again (no program text had moved). Failing checks per file; "passed" = not noticed by it.
+key not looked at : server.test.mjs FAILS 3 ;; promises-reach.test.mjs passed
+key: only the local side needs none : server.test.mjs FAILS 2 ;; promises-reach.test.mjs passed
+bare / leads this pc to the key : server.test.mjs FAILS 2 ;; promises-reach.test.mjs passed
+short key : server.test.mjs FAILS 3 ;; promises-reach.test.mjs passed
+host names : server.test.mjs FAILS 3 ;; promises-reach.test.mjs passed
+host names lib suffix : lib.test.mjs FAILS 1 ;; promises-reach.test.mjs passed
+cors header : server.test.mjs FAILS 2 ;; promises-reach.test.mjs passed
+screens: no remote address check : server.test.mjs FAILS 1 ;; settings.test.mjs passed ;; update.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+screens: no forwarded check : server.test.mjs FAILS 2 ;; promises-reach.test.mjs FAILS 2
+screens: no host check : server.test.mjs FAILS 4 ;; promises-reach.test.mjs FAILS 2
+panel files for all : server.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+pc features under do/ : promises-reach.test.mjs FAILS 2
+a pc address moved to the phone : kept.test.mjs passed ;; promises-reach.test.mjs FAILS 3
+origin unchecked for pc/ : promises-reach.test.mjs FAILS 2
+origin unchecked for the rest : settings.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+origin: other port ok : settings.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+csp scripts from a cdn : server.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+csp pictures from anywhere : server.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+csp framing : server.test.mjs FAILS 1 ;; apps.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+phone page external script : server.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+built app frame rules : apps.test.mjs FAILS 1 ;; promises-reach.test.mjs passed
+frame for other devices : apps.test.mjs FAILS 1 ;; promises-reach.test.mjs passed
+ask-audio 30 s : server.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+hear pieces 30 s : hearing.test.mjs FAILS 1 ;; promises-reach.test.mjs passed
+2 MB : server.test.mjs passed ;; papers.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+2 MB, one address : stage.test.mjs passed ;; promises-reach.test.mjs FAILS 2
+papers no bigger : papers.test.mjs FAILS 1 ;; promises-reach.test.mjs passed
+cancel: question : server.test.mjs FAILS 2 ;; promises-reach.test.mjs passed
+cancel: feature question : server.test.mjs FAILS 1 ;; papers.test.mjs passed ;; steps.test.mjs passed ;; practice.test.mjs passed ;; touch.test.mjs passed ;; interpreter.test.mjs passed ;; photo.test.mjs passed ;; promises-reach.test.mjs passed
+cancel: do/ : server.test.mjs FAILS 2 ;; promises-reach.test.mjs passed
+cancel: shorter : answers.test.mjs passed ;; promises-reach.test.mjs passed
+key sent to phone : promises-reach.test.mjs FAILS 2 ;; cloud.test.mjs FAILS 2
+second start sends key : server.test.mjs FAILS 1 ;; promises-reach.test.mjs passed
+30 s in touch : touch.test.mjs passed ;; promises-reach.test.mjs FAILS 2
+30 s in practice : practice.test.mjs passed ;; promises-reach.test.mjs FAILS 2
+30 s in interpreter : interpreter.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+30 s in glassapps : glassapps.test.mjs passed ;; promises-reach.test.mjs FAILS 2
+30 s in captions : captions.test.mjs FAILS 2 ;; promises-reach.test.mjs FAILS 2
+30 s in stage : stage.test.mjs FAILS 1 ;; promises-reach.test.mjs FAILS 2
+# then: "cancel: shorter" was noticed by no check; the new check in promises-reach fails on it (and on "cancel: question" and "cancel: feature question").
