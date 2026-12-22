@@ -533,6 +533,8 @@ test('a misheard timer: the right one takes its place, and "that is not what I s
     assert.equal((await ask("That's not what I said", null)).tool, undefined, 'only once');
   }
   await ask('show my timers', null); assert.equal((await ask("That's not what I said", null)).tool, undefined, 'nothing was started');
+  const both = await ask('put milk on my list and give me 25 minutes for the report', null); assert.equal(both.tool.kind, 'did');
+  assert.deepEqual((await ask("That's not what I said", null)).tool.instead, [{ seconds: 1500, label: 'report' }], 'a timer that was one of several orders');
 });
 
 test('a misheard timer is taken away exactly, whatever else runs', () => {

@@ -70,13 +70,19 @@ async function tryApps(step) {
   return true;
 }
 
+/** "Five minutes for the eggs and ten for the pasta": the timers know that sentence as a whole, so it stays theirs. */
+async function itself(text, steps, ctx, may) {
+  if (!steps.every((s) => s.ways[0].of.id === 'own:timers')) return false;
+  const whole = await byRule(text, { ...ctx, text }, may), got = whole && await whole.go().catch(() => null);
+  return (got?.tool?.timers?.length ?? 0) >= steps.length;
+}
 /** An order of several parts, each of them surely understood; null otherwise. Asked before the features for one order. */
 export async function planEarly(text, ctx) {
   if (last && last.text === text && !last.seen && last.until > Date.now()) return { again: last.result };
   const all = ways(text);
   if (!all.length) return null;
   const may = mayUse(ctx.folder), named = namedBy(text, ctx, may);
-  for (const parts of all) { const steps = await together(parts, ctx, may, named); if (steps) return { text, steps }; }
+  for (const parts of all) { const steps = await together(parts, ctx, may, named); if (steps) return await itself(text, steps, ctx, may) ? null : { text, steps }; }
   return null;
 }
 /** Looks through everything for the same words, a few places at a time: a step for each place that has something. */

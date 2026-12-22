@@ -1624,9 +1624,10 @@ async function api(req, res, route, query) {
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
       const { reply, tool, still } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
       if (still) aside = ctx.aside;
-      if (tool?.kind === 'timer' && tool.do === 'start') {
-        if (instead) tool.instead = instead;                              // the page takes those away (glasses/timer.js)
-        if (lastAsked?.turn === turn) lastAsked.timers = (tool.timers ?? [tool]).map(({ seconds, label }) => ({ seconds, label }));
+      const started = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : [])].filter((t) => t?.kind === 'timer' && t.do === 'start');      // did: several orders in one sentence
+      if (started.length) {
+        if (instead) started[0].instead = instead;                        // the page takes those away (glasses/timer.js)
+        if (lastAsked?.turn === turn) lastAsked.timers = started.flatMap((t) => t.timers ?? [t]).map(({ seconds, label }) => ({ seconds, label }));
       }
       log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, secret ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}), ...(ctx.kept() ? about(text) : {}) });
