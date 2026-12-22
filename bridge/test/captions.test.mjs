@@ -46,6 +46,10 @@ test('numbers, times and dates are held; small talk is not', () => {
 test('words said over and over by the speech model in noise are dropped, real speech is not', () => {
   assert.ok(looped('I love you I love you I love you I love you')); assert.ok(looped('okay okay okay okay okay okay okay okay okay okay')); assert.ok(looped('好的好的好的好的好的好的'));
   for (const s of ['very very very nice', 'No, no, no, that is not what I meant at all', 'we need to go to the shop and then we need to go to the bank', '我们明天去北京，后天去上海']) assert.ok(!looped(s), s);
+  // joined by hyphens or dots, as Whisper wrote it when it was stuck
+  for (const s of [`Ming-2-Diamond-94-Wu-3-1-3-Worm-N-5-${'4-'.repeat(200)}`, 'ha-'.repeat(50), 'So...so...'.repeat(20), 'No, no-no-no-no-no-no-no-no-no-no-no-no-no-no-no-no-no-no-no']) assert.ok(looped(s), s);
+  for (const s of ['Ha-ha-ha-ha-ha-ha-ha-ha-ha, that is a good one', 'ha-ha-ha-ha-ha-ha-ha-ha-ha-ha', 'No, no, no.', '5-5-5-5-5-5-5-1-2-3', '0-8-0-0-0-0-0-0-0-0-0', '+1 800-888-8888', '4111-1111-1111-1111', '1,000,000,000,000,000', 'A well-known, up-to-date, state-of-the-art, easy-to-use, one-of-a-kind day-to-day work-in-progress',
+    '我的电话是138-8888-8888', '不，不，不，我不是这个意思', '哈哈哈，太好笑了']) assert.ok(!looped(s), s);
 });
 test('the last thing asked is found in the words it was said in', () => {
   for (const [said, want] of [['So that went well. Can you send me the report by Friday? Thanks.', 'Can you send me the report by Friday?'], ['What do you think of it now? Right?', 'What do you think of it now?'], ['Please bring your laptop. See you.', 'Please bring your laptop.'],
