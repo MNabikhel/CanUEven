@@ -848,6 +848,7 @@ function hearFileErrors() {
   };
 }
 let whisperRepaired = false;                                              // the large files: once per start
+const THEIRS_WAIT_MS = 10000;                                             // for the file a model in STT_MODEL lacks
 async function whisper(name, force, started) {
   const before = force ? null : speechRetry.blocked(name);
   if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
@@ -899,7 +900,9 @@ async function whisper(name, force, started) {
   const theirs = path.join(paths.models, ...name.split('/')), without = () => fs.existsSync(path.join(theirs, 'config.json')) && !fs.existsSync(path.join(theirs, 'generation_config.json'));
   if (!standard && (asr.model.config?.model_type ?? 'whisper') === 'whisper' && without()) {
     tf.env.allowRemoteModels = true;
-    try { asr = await load(); } catch { /* as before */ } finally { tf.env.allowRemoteModels = false; }
+    // a network that never answers must not hold speech back: without the file by then, it is used as it is
+    const again = load(), enough = new Promise((r) => setTimeout(r, THEIRS_WAIT_MS).unref());
+    try { asr = await Promise.race([again, enough.then(() => (without() ? asr : again))]); } catch { /* as before */ } finally { tf.env.allowRemoteModels = false; }
     if (without()) console.log(`The speech model ${name} has no file generation_config.json on this computer, so what it writes may be wrong. To try to fetch it: connect to the internet, then close CanUEven and start it again.`);
   }
   speechRetry.clear(name);
