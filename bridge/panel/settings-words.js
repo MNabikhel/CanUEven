@@ -201,7 +201,7 @@ Object.assign(FORMS, {
   'You sign in at {h}. Check that name at the top of the page before you type anything, and come back here when it says so. Closed that page? Open it again, or press Stop.': '你要在 {h} 登录。输入任何内容之前，请先核对页面顶部的这个名称；页面提示后，请回到这里。页面关掉了？可以再次打开，或者按“停止”。', 'This sign-in lets {a} use your account at {h}. Go on only if you trust both.': '这次登录会让 {a} 使用你在 {h} 的账号。两者都信任才继续。',
   '{c} may read what your services answer.': '{c} 可以读取你的服务给出的内容。', '{c} is not shown anything from your services.': '你的服务给出的内容不会给 {c} 看。', 'Let {c} read what my services answer, to answer my questions': '允许 {c} 读取我的服务给出的内容，用来回答我的问题',
   "The calendar's address does not work any more ({h} answers {n}). Copy the address again and connect it anew.": '这个日历的地址不能用了（{h} 回应了 {n}）。请重新复制地址，再连接一次。', '{h} did not give the calendar (it answers {n}). Try again later.': '{h} 没有给出日历（它回应了 {n}）。请稍后再试。', '{h} has no calendar at this address. Copy the whole address once more and paste it.': '{h} 的这个地址上没有日历。请重新复制完整的地址，再粘贴。',
-  '{m} It may have been done all the same: look in {n}.': '{m}它可能还是执行了：请到 {n} 里看一下。', '{n} could not do that. It said: {w}': '{n} 没能做到。它说：{w}', 'What was given to "{n}" is not plain data.': '给“{n}”的内容格式不对。', '{h} wants you to sign in, under Connectors on the computer.': '{h} 要求你登录：请在电脑上的“连接”里登录。', '{h} wants you to sign in again, under Connectors on the computer.': '{h} 要求你重新登录：请在电脑上的“连接”里登录。',
+  '{h} gave no proper answer. It may have been done all the same: look in {n} before you ask for it again.': '{h} 没有给出正确的回应。它可能还是执行了：请先到 {n} 里看一下，再决定要不要重新说。', '{m} It may have been done all the same: look in {n}.': '{m}它可能还是执行了：请到 {n} 里看一下。', '{n} could not do that. It said: {w}': '{n} 没能做到。它说：{w}', 'What was given to "{n}" is not plain data.': '给“{n}”的内容格式不对。', '{h} wants you to sign in, under Connectors on the computer.': '{h} 要求你登录：请在电脑上的“连接”里登录。', '{h} wants you to sign in again, under Connectors on the computer.': '{h} 要求你重新登录：请在电脑上的“连接”里登录。',
   '{h} needs a further permission for that. Sign in again under Connectors on the computer.': '{h} 需要更多权限。请在电脑上的“连接”里重新登录。', '{h} sent CanUEven on to another address. That is not followed, so that your sign-in goes nowhere else.': '{h} 把 CanUEven 转到了另一个地址。为了不让你的登录信息去到别处，没有跟过去。', '{h} is asked too often. Wait a while.': '询问 {h} 太频繁了。请等一会儿。', 'There is a web page at {h}, not a connector.': '{h} 上是一个网页，不是连接地址。',
   '{h} gave no proper answer.': '{h} 没有给出正确的回应。', '{h} speaks a newer version of the standard than CanUEven does.': '{h} 使用的标准比 CanUEven 的新。', 'There is no connector at that address ({h} answers {n}).': '这个地址上没有连接（{h} 回应了 {n}）。', '{h} could not begin. It said: {w}.': '{h} 无法开始。它说：{w}。', '{h} could not begin. It answered {n}.': '{h} 无法开始。它回应了 {n}。', '{h} speaks a version of the standard that CanUEven does not know.': '{h} 使用的标准版本 CanUEven 不认识。', '{h} said no: {w}': '{h} 拒绝了：{w}', '{h} asked something back that CanUEven cannot answer.': '{h} 反过来问了 CanUEven 不能回答的问题。',
   'The service gave an address that is not encrypted ({a}). It was not used.': '对方给的地址没有加密（{a}），所以没有使用。', 'The address {a} leads into your own network. It was not used.': '地址 {a} 指向你自己的网络，所以没有使用。', '{h} could not prove that it is {n} (its certificate is not in order), so nothing was sent.': '{h} 不能证明它就是 {n}（它的证书有问题），所以什么都没有发送。',
@@ -289,6 +289,11 @@ Object.assign(ZH, {
   'Damaged cards': '已损坏的卡片', 'Cards that cannot be opened now': '现在无法打开的卡片', 'A paper that cannot be opened now': '现在无法打开的文件', 'Damaged paper': '已损坏的文件',
   'The file in CanUEven’s folder was changed or cut off. Delete this and add your paper again.': 'CanUEven 文件夹里的这个文件被改动过或不完整。请删除它，再重新添加你的文件。',
   'There is no more room for your files on this computer. Free some space, then try again.': '这台电脑上已经没有地方存放你的文件。请腾出一些空间，然后再试。', 'Another program is using the file. Close it or wait a moment, then try again.': '另一个程序正在使用这个文件。请关闭它或稍等一下，然后再试。',
+});
+
+// ---- connect-more: a service that does not answer in time
+Object.assign(FORMS, {
+  '{h} is slow and did not answer. Try again in a few minutes.': '{h} 回应太慢，没有回答。请几分钟后再试。',
 });
 
 // ---- connect-more: what a connector says when something cannot be done ------------------------------------------------

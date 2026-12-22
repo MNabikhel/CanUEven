@@ -21,7 +21,7 @@ export function calendarAddress(text) {
 
 export function calendarDriver({ connection, now = Date.now }) {
   const address = connection.secret?.address ?? '';
-  let held = null, asking = null, drop, slow = false;                        // held: { at, calendar, tag }; slow: the last reading took long
+  let held = null, asking = null, slow = false, drop;                      // held: { at, calendar, tag }; slow: the last reading took long
   /** Held for a day after it was last read, also when nobody asks again. */
   function keep(it) { held = { ...it, at: now() }; clearTimeout(drop); drop = setTimeout(() => { held = null; }, KEEP_MS); drop.unref?.(); return held; }
   const letGo = () => { clearTimeout(drop); held = null; };
@@ -65,8 +65,8 @@ export function calendarDriver({ connection, now = Date.now }) {
       letGo();
       const { calendar: c } = await calendar(null).catch((e) => {
         if (e.code !== 'sign-in') throw e;
-        const at = new URL(address), open = /(?:^|\.)google\.com$/.test(at.hostname) && /\/public\/basic\.ics$/.test(at.pathname);
-        throw plain(open || /\/public\/basic\.ics$/.test(at.pathname) ? `That is the public address, which works only for a calendar everyone may see. Copy the one below it, "Secret address in iCal format".` : `${at.host} has no calendar at this address. Copy the whole address once more and paste it.`, 'failed');
+        const at = new URL(address);
+        throw plain(/\/public\/basic\.ics$/.test(at.pathname) ? `That is the public address, which works only for a calendar everyone may see. Copy the one below it, "Secret address in iCal format".` : `${at.host} has no calendar at this address. Copy the whole address once more and paste it.`, 'failed');
       });
       return { name: c.name, count: c.count }; },
     stop() { letGo(); },

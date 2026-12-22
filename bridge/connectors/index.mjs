@@ -54,7 +54,10 @@ function webDriver({ connection, saveAuth }) {
   return { tools: (o) => client.tools(o), call: (...a) => client.call(...a), stop: () => client.stop(), get auth() { return auth; } };
 }
 
-export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {}) {
+// Somebody is waiting with the glasses on: after SLOW_MS they are told it is slow, after LIMIT_MS it ends.
+const SLOW_MS = 10000, LIMIT_MS = 25000;
+
+export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slowMs = SLOW_MS, limitMs = LIMIT_MS } = {}) {
   const store = makeStore(folder);
   const open = new Map();                  // id -> { driver, made, tools }
   const used = new Map();                  // who -> times of the last uses
@@ -98,8 +101,24 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
   const listed = (all) => { const names = new Set(); return (Array.isArray(all) ? all : []).filter((t) => TOOL_NAME.test(t?.name ?? '') && !names.has(t.name) && names.add(t.name)).slice(0, 200); };
   /** A service or a program can repeat the key it was given in what it says about its tools: taken out before anybody sees them. */
   const clean = (v, hide, depth = 0) => (typeof v === 'string' ? hide(v) : depth > 20 || !v || typeof v !== 'object' ? v : Array.isArray(v) ? v.map((x) => clean(x, hide, depth + 1)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x, hide, depth + 1)])));
-  const rawTools = (c, { signal = null, fresh = false } = {}) => at(c, async (o) => {
-    if (!o.tools || fresh) o.tools = listed(await o.driver.tools({ signal, fresh }));
+  /** One thing asked of a service, with the time limit. It ends as 'slow', whether or not the driver listens to the signal. */
+  async function within(c, signal, onSlow, how) {
+    const late = new AbortController(), ours = () => plain(`${c.name} is slow and did not answer. Try again in a few minutes.`, 'slow', 504);
+    let off = null;
+    const ended = new Promise((_, no) => { off = () => no(ours()); late.signal.addEventListener('abort', off, { once: true }); });
+    ended.catch(() => {});
+    const limit = setTimeout(() => late.abort(), limitMs), slow = onSlow && setTimeout(() => onSlow(c.name), slowMs);
+    try {
+      const work = how(signal ? AbortSignal.any([signal, late.signal]) : late.signal);
+      work.catch(() => {});
+      return await Promise.race([work, ended]);
+    } catch (e) {
+      if (!late.signal.aborted || signal?.aborted) throw e;
+      throw Object.assign(ours(), e.sent === false ? { sent: false } : {});
+    } finally { clearTimeout(limit); clearTimeout(slow); }
+  }
+  const rawTools = (c, { signal = null, fresh = false, onSlow = null } = {}) => at(c, async (o) => {
+    if (!o.tools || fresh) o.tools = listed(await within(c, signal, onSlow, (s) => o.driver.tools({ signal: s, fresh })));
     const first = hider(c, false), now = hider(store.find(c.id), false), hide = (s) => now(first(s));
     return o.tools.filter((t) => hide(t.name) === t.name).map((t) => clean(t, hide));
   });
@@ -169,8 +188,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     const mark = crypto.createHash('sha256').update(JSON.stringify([c.id, c.made, tool.name, sent, removes(tool), title, tool.description ?? '', tool.inputSchema ?? null])).digest('hex');
     return Object.freeze({ mark, connector: c.name, title, tool: tool.name, by: by?.name ? oneLine(by.name, 60) : '', removes: removes(tool), lines, text: [`${c.name}: ${title}`, ...lines].join('\n') });
   };
-  async function usable(id, name, signal, fresh = false) {
-    const c = connected(id), tool = (await rawTools(c, { signal, fresh })).find((t) => t.name === name);
+  async function usable(id, name, signal, fresh = false, onSlow = null) {
+    const c = connected(id), tool = (await rawTools(c, { signal, fresh, onSlow })).find((t) => t.name === name);
     if (!tool) throw plain(`"${c.name}" has nothing called "${oneLine(name, 60)}".`, 'no-tool', 404);
     if (!isOn(c, tool)) throw plain(`"${viewOf(c, tool).title}" is switched off for ${c.name}, under Connectors on the computer.`, 'off', 403);
     return { c, tool };
@@ -191,17 +210,17 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     onRemoved(fn) { gone.add(fn); return () => gone.delete(fn); },
 
     /** What it can do: [{ name, title, about, reads, on, args: [{ name, type, needed, about, choices? }] }]. */
-    async tools(id, { signal = null, fresh = false } = {}) {
-      const c = connected(id), all = await rawTools(c, { signal, fresh });
+    async tools(id, { signal = null, fresh = false, onSlow = null } = {}) {
+      const c = connected(id), all = await rawTools(c, { signal, fresh, onSlow });
       return all.map((t) => viewOf(c, t));
     },
 
     /** Use a tool: { text, data }. See api.md. */
-    async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false } = {}) {
+    async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false, onSlow = null } = {}) {
       api.mayShow({ encrypted });
-      let { c, tool } = await usable(id, name, signal);
+      let { c, tool } = await usable(id, name, signal, false, onSlow);
       // before a change the list is asked for again: the service may have changed the tool since the owner was shown it
-      if (!readsNow(c, tool)) ({ c, tool } = await usable(id, name, signal, true));
+      if (!readsNow(c, tool)) ({ c, tool } = await usable(id, name, signal, true, onSlow));
       const sent = checkArgs(tool, args), who = by?.app ? `app ${by.app}` : 'questions', reads = readsNow(c, tool);
       count(who);
       if (!reads) {
@@ -213,10 +232,10 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       }
       if (signal?.aborted) throw plain('Stopped.', 'stopped');
       let r;
-      try { r = await at(c, (o) => o.driver.call(name, sent, { signal })); }
+      try { r = await at(c, (o) => within(c, signal, onSlow, (s) => o.driver.call(name, sent, { signal: s }))); }
       catch (e) {
         // Asked to change something, and no answer: nobody knows. Say so, and do not try again by yourself.
-        if (!reads && ['slow', 'unreachable', 'too-big'].includes(e.code) && e.sent !== false) throw plain(`${c.name} gave no proper answer. It may have been done all the same: look in ${c.name} before you ask for it again.`, e.code, 502);
+        if (!reads && (e.unsure || ['slow', 'unreachable', 'too-big'].includes(e.code)) && e.sent !== false) throw plain(`${c.name} gave no proper answer. It may have been done all the same: look in ${c.name} before you ask for it again.`, e.code, 502);
         throw e;
       }
       if (store.find(c.id)?.made !== c.made) throw plain('This was disconnected meanwhile.', 'not-connected', 409);

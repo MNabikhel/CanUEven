@@ -17,6 +17,8 @@ import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { dayText } from '../connectors/events.mjs';
 import { notDone } from '../connectors/known.mjs';
 import { timeText as phoneTime } from '../glasses/text.js';
+import { wordsIn } from '../glasses/language.js';
+import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/settings-words.js';
 import { serviceAnswer, aboutShown, forgetThings, holdList, readChoice, ORDERS } from './connect-service.mjs';
 export { readChoice };
 import { T, ZH_HOUR, clockOf, zhClockOf } from './hours.mjs';
@@ -258,9 +260,10 @@ function easyTodo(want) {
 const SAY = {
   en: {
     noTodos: 'No to-do list is connected yet.\n\nOn the computer, open CanUEven, go to Connectors and add one.',
+    slowly: (c) => `${c} is slow. Still waiting...`,
     none: "I can't see your calendar. Add it on the computer, under Connectors.", link: 'That is done on the computer: open CanUEven, then Connectors.',
     isFree: (t, e) => `Yes. Free until ${t}, then ${e}.`, restFree: 'Yes. Nothing after that on this day.', isBusy: (all) => `No. ${all.map(([e, t]) => `${e} until ${t}`).join(', then ')}.`, wholeDay: (e) => `All day: ${e}`,
-    free: (d) => `Nothing in your calendar ${d}.`, onlyLook: 'CanUEven can only look at your calendar, not change it. Nothing was done.', which: 'Which day? Say it like "on my calendar on Friday" or "on my calendar on December 24th".', elsewhen: 'The rest of that day:', online: 'Online', broken: (m) => `Your calendar could not be read. ${m}`, slow: 'It is slow to answer. Ask again in a moment.', then: 'After that:', more: (n) => `and ${n} more`, allDay: 'All day', now: 'now', until: (t) => `until ${t}`, inMin: (n) => `in ${n} min`, old: (n) => `(as of ${n} min ago)`,
+    free: (d) => `Nothing in your calendar ${d}.`, onlyLook: 'CanUEven can only look at your calendar, not change it. Nothing was done.', which: 'Which day? Say it like "on my calendar on Friday" or "on my calendar on December 24th".', elsewhen: 'The rest of that day:', online: 'Online', broken: (m) => `Your calendar could not be read. ${m}`, brokenList: (m) => `Your to-do list could not be read, so nothing was changed. ${m}`, slow: 'It is slow to answer. Ask again in a moment.', then: 'After that:', more: (n) => `and ${n} more`, allDay: 'All day', now: 'now', until: (t) => `until ${t}`, inMin: (n) => `in ${n} min`, old: (n) => `(as of ${n} min ago)`,
     noNext: 'Nothing in your calendar in the next two months.',
     cloud: (c, p) => `To answer from ${c}, what it finds would be sent to ${p}. If you want that, tick it under Connectors in CanUEven on the computer.`,
     unsure: (c) => `I could not work out what to ask ${c}. Say it another way, for example "in ${c}, find ...".`, noReads: (c) => `Everything that could answer that is switched off for ${c}.`,
@@ -269,9 +272,10 @@ const SAY = {
   },
   zh: {
     noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入“连接”添加一个。',
+    slowly: (c) => `${c} 回应较慢，还在等……`,
     none: '看不到你的日历。请在电脑上的“连接”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
     isFree: (t, e) => `有空。到${t}，然后是${e}。`, restFree: '有空。这天之后没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}到${t}`).join('，然后')}。`, wholeDay: (e) => `全天：${e}`,
-    free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', which: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
+    free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', which: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
     noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开“连接”勾选。`,
     unsure: (c) => `我不确定要向 ${c} 查什么。请换个说法，例如“在 ${c} 里找……”。`, noReads: (c) => `${c} 里能回答这个问题的功能都已关闭。`,
@@ -280,6 +284,19 @@ const SAY = {
   },
 };
 const words = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
+
+/** What went wrong, for a Chinese sentence: in Chinese where it is known, else a plain Chinese sentence, never English alone. */
+const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);
+export function chineseError(message) {
+  const said = inChinese(message);
+  return /[\u4e00-\u9fff]/.test(said) ? said : '没有成功。请稍后再试，或者直接在那个服务里查看。';
+}
+const problem = (ctx, message) => (ctx.zh ? chineseError(message) : message);
+/** The connectors, saying on the glasses when a service is slow. */
+const watched = (c, ctx) => {
+  const onSlow = (name) => ctx.shows?.(words(ctx).slowly(name));
+  return { ...c, call: (id, tool, args, o = {}) => c.call(id, tool, args, { ...o, onSlow }), tools: (id, o = {}) => c.tools(id, { ...o, onSlow }) };
+};
 function dayName(day, zh, now = Date.now()) {
   const d = new Date(`${day}T12:00`), n = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000), rest = zh ? `${d.getMonth() + 1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}` : `${WEEK[d.getDay()].replace(/^./, (c) => c.toUpperCase())} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
   const near = zh ? ['今天', '明天'][n] : ['Today', 'Tomorrow'][n];
@@ -298,7 +315,7 @@ async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {
   if (!good.length) throw all[0].reason;
   const seen = new Set(), events = good.flatMap((g) => g.events).sort((a, b) => a.start - b.start || a.end - b.end).filter((e) => { const k = `${e.title}|${e.start}|${e.end}`; return !seen.has(k) && seen.add(k); });   // the same meeting in two calendars
   // one of several did not answer: what the others say is shown, and that it is not all
-  const missing = all.find((r) => r.status === 'rejected')?.reason.message ?? '';
+  const failed = all.find((r) => r.status === 'rejected')?.reason.message ?? '', missing = failed && problem(ctx, failed);
   // the time as the phone writes it
   for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true }); e.till = phoneTime(e.end, { hour12: true }); }
   return { events, more: good.reduce((n, g) => n + (g.more ?? 0), 0), sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing };
@@ -439,7 +456,7 @@ async function wanted(text, ctx) {
   let c, all;
   if (calendarRequest(text)?.do === 'link') return { do: 'link' };
   // a file that cannot be read must not stand in the way of ordinary questions
-  try { c = connectorsFor(ctx.folder); all = c.list(); } catch { const cal = ctx.cfg?.workIq ? null : calendarRequest(text); return cal?.sure ? cal : null; }
+  try { c = connectorsFor(ctx.folder); all = c.list(); } catch (e) { const cal = ctx.cfg?.workIq ? null : calendarRequest(text); return cal?.sure ? cal : unreadList(text, ctx, e); }
   const next = Date.now() - followable < FOLLOW_MS ? followUp(text) : '';
   if (next && daysOf(next)) return { do: 'day', when: next };
   const shown = ctx.cfg?.workIq ? null : aboutShown(text, ctx);
@@ -463,12 +480,17 @@ async function wanted(text, ctx) {
   return todo && !lists(c).length && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'no-todos' } : null;
 }
 
+/** The file with what is connected cannot be read: "add eggs to my to-do list" must not go to a model, which may say it was added. */
+function unreadList(text, ctx, e) {
+  return !ctx.cfg?.workIq && todoRequest(text) && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'broken', list: true, code: e.code, why: e.status ? e.message : '' } : null;
+}
+
 /** Asked before the timers and checklists: with a to-do list connected, "add milk to my to-do list" means that one. */
 export const connectedTodos = {
   name: 'connect', quiet: true,
   match(text, ctx) {
     if (ctx.cfg?.workIq) return null;
-    try { const one = theList(connectorsFor(ctx.folder)), todo = one && todoRequest(text); return todo ? { do: 'service', id: one.id, ...todo } : null; } catch { return null; }
+    try { const one = theList(connectorsFor(ctx.folder)), todo = one && todoRequest(text); return todo ? { do: 'service', id: one.id, ...todo } : null; } catch (e) { return unreadList(text, ctx, e); }
   },
   run: (asked, ctx) => connect.run(asked, ctx),
 };
@@ -507,7 +529,7 @@ const connect = {
   },
 
   async run(asked, ctx) {
-    const say = words(ctx), c = connectorsFor(ctx.folder);
+    const say = words(ctx), c = watched(connectorsFor(ctx.folder), ctx);
     // "the second one" is about what was last on the display: a calendar or a plain line in between ends it
     if (asked.do !== 'service') forgetThings();
     if (asked.do === 'none') return { reply: say.none };
@@ -515,7 +537,7 @@ const connect = {
     if (asked.do === 'no-todos') return { reply: say.noTodos };
     if (asked.do === 'alter') return { reply: say.onlyLook };
     if (asked.do === 'which') return { reply: say.which };
-    if (asked.do === 'broken') return { reply: say.broken(asked.code === 'stopped' ? say.slow : asked.why) };
+    if (asked.do === 'broken') return { reply: (asked.list ? say.brokenList : say.broken)(asked.code === 'stopped' ? say.slow : problem(ctx, asked.why)) };
     try {
       c.mayShow({ encrypted: ctx.encrypted });
       if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx); followable = Date.now(); return { reply }; }
@@ -531,8 +553,8 @@ const connect = {
       return await serviceAnswer(c, conn, asked, ctx, lentTo(ctx));
     } catch (e) {
       // the model's own trouble. Its server can repeat what it was given, so only the plain cases keep their words.
-      if (!e.status) throw ctx.cancel?.aborted || ['unreachable', 'token'].includes(e.code) ? e : Object.assign(new Error('The AI could not answer that. Try again, or ask it in fewer words.'), { code: e.code });
-      return { reply: (e.code === 'not-encrypted' && say.notSafe) || e.message };
+      if (!e.status) throw ctx.cancel?.aborted || ['unreachable', 'token'].includes(e.code) ? e : Object.assign(new Error(ctx.zh ? await ctx.script('这个问题 AI 没有答上来。请再试一次，或说得短一些。') : 'The AI could not answer that. Try again, or ask it in fewer words.'), { code: e.code });
+      return { reply: (e.code === 'not-encrypted' && say.notSafe) || problem(ctx, e.message) };
     }
   },
 
@@ -540,15 +562,15 @@ const connect = {
     /** The tap on "Do this?". What is sent waits here; the page only names it. Sent twice, it is done once. */
     'POST connect-yes': async (ctx, { body }) => {
       const o = fresh(offers.get(String(body?.id ?? '')));
-      if (!o) return { ok: false, en: SAY.en.late, zh: ctx.script(SAY.zh.late) };
+      if (!o) return { ok: false, en: SAY.en.late, zh: await ctx.script(SAY.zh.late) };
       const c = connectorsFor(ctx.folder);
       o.doing ??= (async () => {
         try {
-          if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: SAY.zh.late };
+          if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: await ctx.script(SAY.zh.late) };
           const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, confirm: async (plan) => plan.mark === o.mark });
-          if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, en: SAY.en.later(n), zh: ctx.script(SAY.zh.later(n)) }; }
+          if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, en: SAY.en.later(n), zh: await ctx.script(SAY.zh.later(n)) }; }
           return { ok: true };
-        } catch (e) { return { ok: false, en: told(e), zh: e.status ? e.message : SAY.zh.failed }; }
+        } catch (e) { return { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) }; }
       })();
       return o.doing;
     },

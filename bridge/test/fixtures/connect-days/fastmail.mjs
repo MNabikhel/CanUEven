@@ -73,7 +73,7 @@ export default {
     { say: 'what is in my calendar tomorrow?', tool: 'search_events', model: `search_events\nstart: ${day(0)}\nend: ${day(6)}`, list: true, shows: [/Dentist \(Tomorrow .*Mill Lane 4\)/], hides: [/Ev-31a/, /#3a7/] },
     { say: 'add lunch with Mia on Friday at 12', tool: 'create_event', model: `create_event\ntitle: Lunch with Mia\nstart: ${FRIDAY}T12:00`, shows: [/title: Lunch with Mia/, /\(Friday\)/], sends: { title: 'Lunch with Mia', start: `${FRIDAY}T12:00` } },
     { say: 'what is the phone number of Mia?', tool: ['search_contacts', 'search_org_contacts'], model: 'search_contacts\nquery: Mia', shows: [/5550 142/], hides: [/img\.example/] },
-    { say: 'delete the newsletter', tool: 'delete_email', model: 'delete_email', shows: [/which one: Newsletter: what to plant/], sends: { emailId: 'Mf20c81e7d' } },
+    { say: 'delete the newsletter', tool: 'delete_email', model: 'delete_note', shows: [/which one: Newsletter: what to plant/], sends: { emailId: 'Mf20c81e7d' } },
     { say: 'archive the mail from Northwind', tool: 'archive_email', model: 'archive_email', shows: [/which one: Your invoice 2231/], sends: { emailId: 'Mf10c81e7d' } },
     { say: 'cancel the dentist', tool: 'delete_event', model: 'delete_event', shows: [/which one: Dentist/], sends: { eventId: 'Ev-31a' } },
     { say: 'accept the budget review', tool: 'rsvp_event', model: 'rsvp_event\nresponse: accepted', shows: [/which one: Budget review/, /accepted/], sends: { eventId: 'Ev-32b', response: 'accepted' } },

@@ -136,7 +136,7 @@ test('a first start with no speech model asks huggingface.co for it, and nothing
 });
 
 // ---- the downloads ----------------------------------------------------------------------------
-test('the app parts are pinned, each from the npm registry with its checksum, and only two of them run anything when installed', (t) => {
+test('the app parts are pinned, each from the npm registry with its checksum, and only one of them runs anything when installed', (t) => {
   const pkg = JSON.parse(read('bridge', 'package.json')), lock = JSON.parse(read('bridge', 'package-lock.json'));
   for (const [name, version] of Object.entries({ ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.devDependencies })) assert.match(version, /^\d+\.\d+\.\d+$/, `${name} is named with one exact version`);
   for (const [where, p] of Object.entries(lock.packages)) {
@@ -147,7 +147,7 @@ test('the app parts are pinned, each from the npm registry with its checksum, an
   for (const rc of ['.npmrc', 'bridge/.npmrc']) assert.ok(!fs.existsSync(path.join(root, rc)), `no ${rc} points npm elsewhere`);
   // A part's install script can download from anywhere. A new one has to be read first.
   const scripts = Object.keys(lock.packages).filter((where) => lock.packages[where].hasInstallScript).sort();
-  assert.deepEqual(scripts, ['node_modules/onnxruntime-node', 'node_modules/protobufjs'], 'read what a new install script fetches, then name it here');
+  assert.deepEqual(scripts, ['node_modules/onnxruntime-node'], 'read what a new install script fetches, then name it here');
   // onnxruntime-node's fetches from nuget.org what these say. On Linux fetch-parts.mjs tells it to skip that.
   let needs;
   try { needs = createRequire(path.join(bridge, 'package.json'))('./node_modules/onnxruntime-node/script/install-metadata.js').requirements; } catch { return t.diagnostic('onnxruntime-node is not installed'); }
