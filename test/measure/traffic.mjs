@@ -1,4 +1,7 @@
-// What goes to the glasses in ordinary uses, on the page's own (faked) clock. Not committed.
+// What goes to the glasses in ordinary uses: the real page in Chromium, a stand-in for the Even app that
+// notes every call. This file is what t-uses.mjs shares. Calls, pictures and bytes do not depend on the
+// machine. Bytes: "raw" is what the page hands over; "lz4" is pictures after LZ4 (Even's SDK says it
+// compresses them), text as it is.
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -25,7 +28,8 @@ function evenApp({ lz4 }) {
     if (!/Container|Image/.test(method)) { if (method === 'audioControl') rig.calls.push({ method, raw: 0, wire: 0, t: Date.now() }); return true; }
     const pic = method === 'updateImageRawData', bytes = pic ? Uint8Array.from(typeof data.imageData === 'string' ? atob(data.imageData) : data.imageData, (c) => (typeof c === 'string' ? c.charCodeAt(0) : c)) : text.encode(JSON.stringify(data));
     let h = 0; for (const b of bytes) h = (h * 31 + b) >>> 0;
-    rig.calls.push({ method, raw: bytes.length, wire: pic ? lz4Size(bytes) : bytes.length, name: data.containerName, hash: h, t: Date.now(), text: pic ? '' : (data.content ?? (data.textObject || []).map((o) => o.content).join(' | ')) });
+    rig.calls.push({ method, raw: bytes.length, wire: pic ? lz4Size(bytes) : bytes.length, name: data.containerName, hash: h, t: Date.now(), text: pic ? '' : (data.content ?? (data.textObject || []).map((o) => o.content).join(' | ')),
+      boxes: data.textObject && Object.fromEntries(data.textObject.map((o) => [o.containerName, o.content])), whole: data.textObject && JSON.stringify(data) });
     return method === 'createStartUpPageContainer' ? 0 : pic ? 'success' : true;
   } };
   const get = window.fetch;
@@ -63,13 +67,23 @@ export async function open(base, browser, { fake = true } = {}) {
   await g.run(1500, 250);
   return g;
 }
+/** same: sent although the glasses hold exactly that already (a text, a picture, or a whole page). */
 export function row(use, calls, minutes) {
   const d = calls.filter((c) => c.method !== 'audioControl');
-  const pics = d.filter((c) => c.method === 'updateImageRawData');
-  // sent again although nothing changed
-  const last = new Map(); let same = 0;
-  for (const c of d) { if (c.method === 'rebuildPageContainer' || c.method === 'createStartUpPageContainer') { last.clear(); continue; } if (last.get(c.name) === c.hash) same++; last.set(c.name, c.hash); }
-  return { use, calls: d.length, pages: d.filter((c) => /PageContainer/.test(c.method)).length, pictures: pics.length, texts: d.filter((c) => c.method === 'textContainerUpgrade').length, raw: d.reduce((n, c) => n + c.raw, 0), lz4: d.reduce((n, c) => n + c.wire, 0), same,
+  const on = new Map(); let same = 0, sameBytes = 0, page = '';
+  for (const c of d) {
+    if (c.boxes) {
+      if (c.whole === page && [...Object.entries(c.boxes)].every(([n, v]) => on.get(n) === v) && ![...on.keys()].some((n) => n.startsWith('#'))) { same++; sameBytes += c.wire; }
+      page = c.whole; on.clear();
+      for (const [n, v] of Object.entries(c.boxes)) on.set(n, v);
+      continue;
+    }
+    const picture = c.method === 'updateImageRawData', key = picture ? `#${c.name}` : c.name, value = picture ? c.hash : c.text;
+    if (on.get(key) === value) { same++; sameBytes += c.wire; }
+    on.set(key, value);
+  }
+  return { use, calls: d.length, pages: d.filter((c) => /PageContainer/.test(c.method)).length, pictures: d.filter((c) => c.method === 'updateImageRawData').length, texts: d.filter((c) => c.method === 'textContainerUpgrade').length,
+    raw: d.reduce((n, c) => n + c.raw, 0), lz4: d.reduce((n, c) => n + c.wire, 0), same, 'same B': sameBytes, mic: calls.length - d.length,
     ...(minutes ? { 'calls/min': +(d.length / minutes).toFixed(1), 'lz4/min': Math.round(d.reduce((n, c) => n + c.wire, 0) / minutes) } : {}) };
 }
 export const fakeSpeech = ['--import', pathToFileURL(path.join(BRIDGE, 'test', 'fixtures', 'fake-transformers-hook.mjs')).href];
