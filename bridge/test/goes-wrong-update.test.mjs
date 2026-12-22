@@ -114,3 +114,14 @@ test('cut off, and another program holds the port: a half-installed copy is not 
   assert.match(r.stdout, /THE APP OF 2\.0\.0 STARTED/, r.stderr);
   assert.doesNotMatch(r.stdout, /THE APP OF 1\.0\.0/);
 });
+
+test('put back after a cut: no half-written copy of a new file is left behind', (t) => {
+  const copy = cutOff();
+  copy.write('bridge/b.mjs.updating', 'only in');                        // the power went while it was written
+  const real = fs.copyFileSync;
+  t.mock.method(fs, 'copyFileSync', (from, to) => { if (String(to).endsWith('server.mjs.updating')) throw Object.assign(new Error('full'), { code: 'ENOSPC' }); return real(from, to); });
+  const r = applyStaged({ projectDir: copy.dir, localDir: copy.local, log() {} });
+  assert.ok(!r.half, r.error);
+  allOld(copy);
+  assert.equal(copy.read('bridge/b.mjs.updating'), null);
+});
