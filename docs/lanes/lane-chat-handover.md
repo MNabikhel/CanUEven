@@ -1,5 +1,7 @@
 # lane-chat: handover (2026-12-22, 21:10 UTC)
 
+Out of date: this work is finished as far as it can be. See `docs/lanes/chat.md`.
+
 Branch `claude/lane-chat`, on top of `claude/peaceful-gates-7kx47g` at e0c6e9e. Stopped in the middle because the lane goes on in a new chat.
 **No line of the product was changed. The engine, the help and the screen do not exist yet.** What exists is the design and its contract.
 
