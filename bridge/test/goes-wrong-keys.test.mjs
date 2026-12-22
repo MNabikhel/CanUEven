@@ -177,3 +177,28 @@ test('no credit while a connected service is asked: said so, not "ask it in fewe
   const asked = await feature.match('Ask Notes Box for the wifi note', ctx);
   assert.match(await said(feature.run(asked, ctx)), /out of credit/);
 });
+
+// A stand-in for one check: what it answers is [status, content type, body], worked out from the request.
+async function standIn(t, answer) {
+  const server = await listen((req, res) => { const [status, type, body] = answer(req); res.writeHead(status, { 'Content-Type': type }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); });
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  return at(server);
+}
+const both = (url) => [{ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: `${url}/v1` }, { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up', ANTHROPIC_BASE_URL: url }];
+// The companies' own addresses, answered here: nothing leaves this computer.
+const companies = [{ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up' }, { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up' }];
+const webPage = (t, status, text) => t.mock.method(globalThis, 'fetch', async () => new Response(`<html><body>${text}</body></html>`, { status, headers: { 'content-type': 'text/html' } }));
+
+test("a network's block page is not called a wrong key, or an account that may not", async (t) => {
+  for (const status of [403, 401]) {
+    webPage(t, status, 'Access to this site is blocked');
+    for (const env of companies) {
+      const ai = makeProvider(env);
+      for (const call of [() => ai.model(), () => ai.ask(question), () => ai.choices()]) {
+        const message = await said(call());
+        assert.match(message, /web page of its own.*ask IT/, `${env.PROVIDER} ${status}`);
+        assert.doesNotMatch(message, /API key|may not use|no reason/, `${env.PROVIDER} ${status}`);
+      }
+    }
+  }
+});

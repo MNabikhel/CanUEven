@@ -217,7 +217,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       throw new Error(cloud && url === 'https://api.openai.com/v1' ? NETWORK_PAGE(name) : says.passedOn);
     }
     // an address of your own may be set wrongly, or label its answers oddly: it is read as it is
-    if (cloud && url === 'https://api.openai.com/v1' && (r.ok || r.status === 511) && /^text\/html/i.test(r.headers.get('content-type') ?? '')) {
+    // a refusal that is a web page is the network's (a company's block page, say), not a word about the key
+    if (cloud && url === 'https://api.openai.com/v1' && (r.ok || [401, 403, 511].includes(r.status)) && /^text\/html/i.test(r.headers.get('content-type') ?? '')) {
       await r.body?.cancel().catch(() => {});
       throw Object.assign(new Error(NETWORK_PAGE(name)), { code: 'unreachable' });
     }
@@ -633,7 +634,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     const r = await fetch(input, init);
     if (baseURL) return r;                                                // an address of your own is read as it is
     const redirected = r.status >= 300 && r.status < 400;
-    if (!redirected && !(r.status === 511 || (r.ok && /^text\/html/i.test(r.headers.get('content-type') ?? '')))) return r;
+    if (!redirected && !(r.status === 511 || ((r.ok || r.status === 401 || r.status === 403) && /^text\/html/i.test(r.headers.get('content-type') ?? '')))) return r;
     await r.body?.cancel().catch(() => {});
     return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: A_PAGE } }), { status: 400, headers: { 'content-type': 'application/json' } });
   };
@@ -752,7 +753,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     try {
       try { reply = await run(full); } catch (e) {
         // An older Claude model can reject the extras above; ask again without them.
-        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e))) throw e;
+        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e)) || reasonOf(e) === A_PAGE) throw e;
         reply = await run(base);
       }
       if (!Array.isArray(reply?.content)) throw new Error('not a reply');
