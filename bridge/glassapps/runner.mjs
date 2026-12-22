@@ -33,7 +33,7 @@ const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
 
 const WORDS = {
   en: {
-    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.', notSaved: 'Not saved. The disk on the computer may be full. It is tried again while CanUEven runs.', held: 'A file of this app could not be opened. Another program on the computer may be using it. Nothing was changed. Try again in a moment.',
+    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.', notSaved: 'Not saved. The disk on the computer may be full. It is tried again while CanUEven runs.', held: 'A file of this app could not be opened. Another program on the computer may be using it. Nothing was changed. Try again in a moment.', setAside: 'What this app had saved could not be read, so it starts empty. The damaged file is kept aside, not deleted.',
     again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', add: '{app} wants to use', lookIn: '{app} wants to look at {what}', addIn: '{app} wants to use {what}', why: 'Why: {why}.', calledCalendar: 'Calendar: {name}.', calledTodos: 'To-do list: {name}.', calendar: 'your calendar', todos: 'your to-do list',
     addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It may look from now on and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
@@ -43,7 +43,7 @@ const WORDS = {
     visit: 'Tap: open   Up: undo', visitAsk: "Tap: do it   Double tap: don't", visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
   },
   zh: {
-    close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。', notSaved: '没有保存。电脑的磁盘可能已满。CanUEven 运行期间会继续尝试保存。', held: '这个应用的一个文件暂时打不开，可能正被电脑上的另一个程序使用。什么都没有改动，请稍后再试。',
+    close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。', notSaved: '没有保存。电脑的磁盘可能已满。CanUEven 运行期间会继续尝试保存。', held: '这个应用的一个文件暂时打不开，可能正被电脑上的另一个程序使用。什么都没有改动，请稍后再试。', setAside: '这个应用之前保存的内容读不出来，所以从空白开始。损坏的文件另放在一处，没有删除。',
     again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', add: '“{app}”想使用', lookIn: '“{app}”想查看{what}', addIn: '“{app}”想使用{what}', why: '原因：{why}。', calledCalendar: '日历：{name}。', calledTodos: '待办清单：{name}。', calendar: '你的日历', todos: '你的待办清单',
     addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，并把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
@@ -587,6 +587,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       };
       sessions.set(s.id, s);
       if (!await seal(s)) await Promise.race([begin(s), sleep(2500)]);
+      if (!s.sealed && !s.problem && store.toldAside(app)) s.problem = { text: s.words.setAside, soft: true };
       draw(s);
       return { app: { id: app, name: about.name }, view: await answer(s) };
     },

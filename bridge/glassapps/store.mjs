@@ -72,6 +72,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
   const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n)).sort();
   const versions = (id) => { try { return versionsForSure(id); } catch { return []; } };
   let lastHidden = [];
+  const setAside = new Set();                // whose kept file was damaged and put aside, and nobody was told yet
   const hiddenForSure = () => { const h = parsed(readKept(path.join(dir, 'hidden.json'))); return (lastHidden = Array.isArray(h) ? h.filter((x) => typeof x === 'string') : []); };
   const hidden = () => { try { return hiddenForSure(); } catch { return lastHidden; } };
   function get(id) {
@@ -155,8 +156,11 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       const at = folder(id), file = path.join(at, 'data.json'), text = readKept(file), d = parsed(text), first = path.join(at, 'data.damaged.json');
       if (text === null || isObject(d)) return d ?? {};
       try { replaceFile(file, fs.existsSync(first) ? path.join(at, 'data.damaged.2.json') : first); } catch (e) { throw Object.assign(plain(plainSaveError(e, dir), 500), { code: 'held' }); }
+      setAside.add(id);
       return {};
     },
+    /** true once after what it kept was put aside as damaged. */
+    toldAside: (id) => setAside.delete(id),
     keep(id, data) { broken(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },
     /** Nothing is kept any more, as before the first time. */
     keepNothing(id) { away(path.join(folder(id), 'data.json')); },
