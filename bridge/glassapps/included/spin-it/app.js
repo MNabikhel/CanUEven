@@ -165,7 +165,7 @@ function confetti(age, [left, top, right, end]) {
 app({
   start(g) {
     this.lang = WORDS[g.lang] ? g.lang : g.lang.startsWith('zh') ? 'zh' : 'en'; this.w = WORDS[this.lang];
-    this.names = g.load('names', []); this.out = []; this.rot = 0; this.busy = false; this.turns = g.load('turns', {});
+    this.names = [g.load('names', [])].flat().filter((n) => n && typeof n === 'string'); this.out = []; this.rot = 0; this.busy = false; this.turns = { ...g.load('turns', {}) };
     const kept = g.load('page', 'start'); this.page = PAGES.includes(kept) && kept !== 'edit' ? kept : 'start';
     this.home(g);
   },
@@ -238,7 +238,7 @@ app({
   stopped(g) {
     const items = this.items(); this.rot = this.to % 360; this.won = items[under(this.rot, items.length)];
     if (this.won.says) {                                             // each slice goes through its texts in turn, also from one evening to the next
-      const key = `${this.page}-${this.won.pic}`, turn = this.turns[key] ?? 0;
+      const key = `${this.page}-${this.won.pic}`, turn = Number.isInteger(this.turns[key]) ? Math.abs(this.turns[key]) : 0;
       this.told = this.won.says[turn % this.won.says.length]; this.turns[key] = turn + 1; g.save('turns', this.turns);
     }
     this.view = 'result'; this.since = +g.now(); g.save('page', this.page); this.result(g);

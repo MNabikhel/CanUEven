@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isChinese, hasSpeech, cleanTranscript } from '../lib.mjs';
+import { isChinese, hasSpeech, cleanTranscript, plainSaveError, readText, writeText, removeFile } from '../lib.mjs';
 import { pointLines } from '../glasses/stage-follow.js';
 
 export const MOST_TEXT = 100_000;          // characters: an hour and a half of speaking
@@ -34,9 +34,13 @@ export function readTalk(file) {
   if (!text.trim() || text.length > MOST_TEXT + 1) return null;
   return { title: oneLine(of('Title'), LONGEST_TITLE) || 'Talk', kind: of('Kind') === 'script' ? 'script' : 'points', minutes: Math.min(LONGEST_TALK, Math.max(0, Math.round(Number(of('Minutes'))) || 0)), text: text.replace(/\n$/, '') };
 }
-function talkOf(ctx, id) {
+function talkOf(ctx, id, tries = 0) {
+  const at = fileOf(ctx, id);
   let file;
-  try { file = fs.readFileSync(fileOf(ctx, id), 'utf8'); } catch { throw refuse('That talk is not there any more.', 404); }
+  try { file = readText(at, tries); } catch (e) {
+    if (e.code === 'ENOENT') throw refuse('That talk is not there any more.', 404);
+    throw refuse(`The file with this talk cannot be opened: ${at}. Close other programs that use it, then try again.`, 500);
+  }
   const talk = readTalk(file);
   if (!talk) throw refuse('That talk is empty or its file was changed. Write it again on My things.', 404);
   return { id, ...talk };
@@ -45,10 +49,12 @@ function talkOf(ctx, id) {
  *  that everything in the folder can be seen, and deleted, on My things. */
 function allTalks(ctx, bad = false) {
   let names = [];
-  try { names = fs.readdirSync(folderOf(ctx)); } catch { /* nothing kept yet */ }
+  try { names = fs.readdirSync(folderOf(ctx)); } catch (e) {               // ENOENT: nothing kept yet
+    if (e.code !== 'ENOENT') throw refuse(`The folder with your talks cannot be opened: ${folderOf(ctx)}. Close other programs that use it, then try again.`, 500);
+  }
   return names.filter((n) => /^[a-f0-9]{12}\.txt$/.test(n)).flatMap((n) => {
     const id = n.slice(0, -4);
-    try { return [{ ...talkOf(ctx, id), at: fs.statSync(path.join(folderOf(ctx), n)).mtimeMs }]; } catch { return bad ? [{ id, title: n, bad: true, at: 0 }] : []; }
+    try { return [{ ...talkOf(ctx, id), at: fs.statSync(path.join(folderOf(ctx), n)).mtimeMs }]; } catch (e) { return bad && !(e.status === 404 && !fs.existsSync(path.join(folderOf(ctx), n))) ? [{ id, title: n, bad: true, at: 0 }] : []; }
   }).sort((a, b) => b.at - a.at);
 }
 /** Half-written files of a stop in the middle of saving; the talk itself is as it was before. */
@@ -66,12 +72,11 @@ function save(ctx, body) {
   if (!Number.isFinite(wanted) || wanted < 0 || wanted > LONGEST_TALK) throw refuse(`Minutes can be 0 to ${LONGEST_TALK}. Leave it empty to count up.`);
   if (kind === 'points' && !pointLines(text).length) throw refuse('Write at least one point first.');
   const title = oneLine(body.title, LONGEST_TITLE) || oneLine(text.split('\n')[0].replace(/^[-*•]\s*/, '').split('|')[0], 40) || 'Talk';
-  if (body.id) talkOf(ctx, body.id);                                       // it was deleted in another window meanwhile: say so
+  if (body.id) talkOf(ctx, body.id, 5);                                     // it was deleted in another window meanwhile: say so
   else if (allTalks(ctx).length >= MOST_TALKS) throw refuse(`There are ${MOST_TALKS} talks already. Delete one first.`);
   const id = body.id || crypto.randomBytes(6).toString('hex'), file = fileOf(ctx, id);
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(`${file}.new`, writeTalk({ title, kind, minutes: Math.round(wanted), text }), { mode: 0o600 });
-  fs.renameSync(`${file}.new`, file);                                      // never half a talk, also when the computer stops now
+  try { writeText(file, writeTalk({ title, kind, minutes: Math.round(wanted), text })); }   // never half a talk, also when the computer stops now
+  catch (e) { throw refuse(plainSaveError(e, folderOf(ctx)), 500); }
   return { id, title };
 }
 
@@ -137,15 +142,17 @@ export default {
     { en: 'Continue my talk', zh: '继续我的演讲', command: true, about: { en: 'Back to a talk you paused.', zh: '回到暂停的演讲。' } },
   ],
   held(ctx) {
-    const n = allTalks(ctx, true).length, on = stillSent();
-    const en = [n && `${n} ${n === 1 ? 'talk' : 'talks'} on disk, to delete under My things`, on && 'a text sent to the glasses, in memory for ten minutes at most'].filter(Boolean).join('; ');
-    const zh = [n && `磁盘上有 ${n} 份演讲，在“我的内容”里删除`, on && '内存里有一段发给眼镜的文字，最多留十分钟'].filter(Boolean).join('；');
+    let n = 0, shut = false; try { n = allTalks(ctx, true).length; } catch { shut = true; }
+    const on = stillSent();
+    const en = [shut && 'talks on disk; their folder cannot be opened: see My things', n && `${n} ${n === 1 ? 'talk' : 'talks'} on disk, to delete under My things`, on && 'a text sent to the glasses, in memory for ten minutes at most'].filter(Boolean).join('; ');
+    const zh = [shut && '磁盘上有演讲，但文件夹无法打开，请看“我的内容”', n && `磁盘上有 ${n} 份演讲，在“我的内容”里删除`, on && '内存里有一段发给眼镜的文字，最多留十分钟'].filter(Boolean).join('；');
     return en ? { en: `From the computer: ${en}.`, zh: `来自电脑：${zh}。`, ...(n ? { few: { en: `${n} ${n === 1 ? 'talk' : 'talks'}`, zh: `${n} 份演讲`, at: 'My things' } } : {}) } : null;
   },
   async match(text, ctx) {
     const asked = stageRequest(text);
     if (!asked || asked.do === 'goOn') return asked;
-    const talks = allTalks(ctx);
+    let talks;                                                             // a folder that cannot be opened must not stand in the way of ordinary questions
+    try { talks = allTalks(ctx); } catch (e) { return asked.sure ? { ...asked, talks: [], problem: e } : null; }
     if (!asked.name) return asked.sure || talks.length ? { ...asked, talks } : null;
     // compared in both ways of writing Chinese: a title typed in one, a name heard in the other
     const inOne = await Promise.all(talks.map(async (t) => ({ ...t, title: await ctx.script(t.title) })));
@@ -156,7 +163,9 @@ export default {
   async run(asked, ctx) {
     const { zh } = ctx, say = (en, cn) => (zh ? cn : en);
     if (asked.do === 'goOn') return { reply: say('(Opens on the glasses.)', '（在眼镜上打开）'), tool: { kind: 'stage', do: 'goOn' } };
+    if (asked.problem) throw asked.problem;
     const { talks } = asked;
+    if (!talks.length && allTalks(ctx, true).length) return { reply: say('Your talk on the computer cannot be read. Look under Talks on My things there.', '电脑上的演讲无法读取。请在那里的“我的内容”里看“演讲”。') };
     if (!talks.length) return { reply: say('There are no talks yet. In CanUEven on the computer, open My things, then Talks, and write your points or paste a script.', '还没有演讲。请在电脑上的 CanUEven 里打开“我的内容”，在“演讲”里写下要点或贴上讲稿。') };
     if (talks.length === 1 && asked.do === 'open' && !asked.missed) {
       const talk = await forGlasses(ctx, talks[0]);
@@ -185,7 +194,7 @@ export default {
   pc: {
     'GET stage-talks': async (ctx) => { clearHalves(ctx); return { talks: allTalks(ctx, true) }; },
     'POST stage-save': async (ctx, { body }) => save(ctx, body),
-    'POST stage-delete': async (ctx, { body }) => { const file = fileOf(ctx, body?.id); fs.rmSync(file, { force: true }); fs.rmSync(`${file}.new`, { force: true }); return {}; },
+    'POST stage-delete': async (ctx, { body }) => { const file = fileOf(ctx, body?.id); removeFile(file); removeFile(`${file}.new`); return {}; },
     /** { id }: that talk, or { title, text }: only this text, as pages. */
     'POST stage-send': async (ctx, { body }) => {
       if (body?.id) { const talk = await forGlasses(ctx, talkOf(ctx, body.id)); return sendOut({ kind: 'stage', do: 'open', talk, lang: languageOf(ctx, talk.text) }); }
