@@ -216,8 +216,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
     // no answer came, only a note for the wearer: keep neither it nor the question, so the
     // model does not see the note as its own words and copy it next time
-    if (noAnswer(message)) { talk.pop(); aside = true; }
-    else talk.push({ role: 'assistant', content: reply });
+    if (noAnswer(message)) talk.pop();
+    else { talk.push({ role: 'assistant', content: reply }); aside = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
     return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length) };
@@ -1151,7 +1151,7 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, wanted.feature.quiet ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}) });
     }
-    aside = false;
+    aside = true;                                                         // until its answer is in the conversation (answer)
     const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:

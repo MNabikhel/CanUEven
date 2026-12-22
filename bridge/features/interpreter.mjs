@@ -9,7 +9,7 @@
 // words would leave the computer, so nothing is sent until the wearer has said yes to that on the
 // glasses, each time (agreed() below). Nothing that was said is kept, not even in the conversation.
 import { isChinese, hasSpeech, cleanTranscript, hostOnInternet } from '../lib.mjs';
-import { pictureHeld, pointsAt } from './photo.mjs';
+import { pictureHeld, pointsAt, translatesPicture } from './photo.mjs';
 import { LANGUAGES, TYPE, languageOf, codeOf, simplify, EN_NAMES, ZH_NAMES } from './languages.mjs';
 import { pieces, hasReading } from './readings.mjs';
 
@@ -39,7 +39,7 @@ function phrase(name, said, mine, { picture, translate }) {
   if (new RegExp(`\\bin (?:${EN_NAMES}) (?:and|or)$`, 'i').test(what)) return null;       // two languages at once
   if (!what || POINTS_BACK.test(likeSimple(what).replace(/\?$/, '')) || to === mine) return null;
   const seen = pointsAt(what);                                             // "translate this menu": photo.mjs has that, or says how to
-  if (seen && (picture || (translate && seen === 'this'))) return null;
+  if (picture ? seen || (translate && translatesPicture(what)) : translate && seen === 'this') return null;
   return { do: 'phrase', to, name, text: what };
 }
 

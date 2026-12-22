@@ -6,7 +6,7 @@
 // fills in words, such as the lines of a list; nothing it writes is ever run. What is asked for
 // is recognised here by its wording, so a timer starts at once and needs no model at all.
 import { isChinese } from '../lib.mjs';
-import { pictureHeld, pointsAt, withPicture } from './photo.mjs';
+import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
 
 export const MOST_ITEMS = 20;              // lines in a list
 const LONGEST_ITEM = 80;                   // characters in one line
@@ -84,11 +84,11 @@ const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s,.:：，�
 const short = (s, most = LONGEST_ITEM) => { const chars = [...tidy(s)]; return chars.length > most ? `${chars.slice(0, most - 3).join('').trimEnd()}...` : chars.join(''); };
 
 /** Words that name nothing by themselves: no line for a list. */
-const ONLY_POINTS = /^(?:(?:this|that|it|these|those|them)(?: (?:ones?|things?|items?|stuff))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|它们|它們)$/iu;
+const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
 /** With a picture held, is a list or a quiz about what is in it ("quiz me on this page")? */
 function aboutPicture({ kind, topic }) {
   const it = kind === 'quiz' ? topic : isChinese(topic) ? topic.replace(/的?(?:购物|購物|采购|採購|行李|待办|待辦|检查|檢查)?(?:清单|清單)$/u, '') : topic.match(/list for (.+)$/i)?.[1] ?? '';
-  return ONLY_POINTS.test(it) || Boolean(pointsAt(it));
+  return ONLY_POINTS.test(it) || pointsAtPicture(it);
 }
 
 /** Things said one after another: "milk, eggs and bread" -> three lines. */
@@ -98,7 +98,13 @@ export function saidItems(text) {
   return [...new Set(parts.map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter(Boolean))].slice(0, MOST_ITEMS);
 }
 
-const withItems = (tool) => (tool.items.some((i) => ONLY_POINTS.test(i)) ? { kind: 'list', do: 'unnamed' } : tool);
+const withItems = (tool) => (tool.items.some((i) => ONLY_POINTS.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' } : tool);
+/** With a picture held, "a checklist of this page" is one to write from it, as "a checklist for this page" is. */
+function fromPicture(said) {
+  const s = said.replace(/^(.*?list) (?:of|with) (?=\S)/i, '$1 for '), asked = toolRequest(s);
+  if (asked?.do === 'make' && aboutPicture(asked)) return { ...asked, picture: true };
+  return toolRequest(said);
+}
 
 /** What tool a sentence asks for, or null when it is an ordinary question. Narrow on purpose:
  *  "how long is a five minute timer" and "what is a checklist" are questions.
@@ -121,7 +127,7 @@ function enRequest(whole) {
   const s = whole.replace(POLITE, '');
   if (/^(?:show|open|see|check)(?: me)? (?:the |my )?(?:timer|countdown)$/i.test(s) || /^how (?:much|long)\b.*\b(?:left|remains?|remaining)\b.*\btimer$/i.test(s)
     || /^how (?:much|long)\b.*\btimer\b.*\b(?:left|go|remaining)$/i.test(s)) return { kind: 'timer', do: 'show' };
-  if (/^(?:stop|cancel|end|clear|delete|turn off) (?:the |my )?(?:timer|countdown)$|^forget(?: about)? (?:the |my |that |this )?(?:timer|countdown|alarm)$/i.test(s)) return { kind: 'timer', do: 'stop' };
+  if (/^(?:stop|cancel|end|clear|delete|turn off) (?:the |my )?(?:timer|countdown)$|^forget(?: about)? (?:the |my |that |this )?(?:timers?|countdown|alarms?)(?:[\s,]+(?:now|please))*$/i.test(s)) return { kind: 'timer', do: 'stop' };
   if (/^(?:show|open|see|go back to|bring up|read)(?: me)? (?:the |my )?(?:check|to-?do |shopping |packing |grocery )?\s?list$/i.test(s)) return { kind: 'list', do: 'show' };
   const time = lengthOfTime(s);
   if (time) {
@@ -246,8 +252,7 @@ const title = (topic) => topic.charAt(0).toUpperCase() + topic.slice(1);
 export default {
   name: 'basics',
   match(text) {
-    const asked = toolRequest(text);
-    return asked?.do === 'make' && pictureHeld() && aboutPicture(asked) ? { ...asked, picture: true } : asked;
+    return pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
   },
   says: [
     { en: 'Set a timer for five minutes', zh: '五分钟计时', command: true, about: { en: 'It runs on behind other screens, and shows when time is up.', zh: '在后台继续走，时间到了会显示出来。' } },

@@ -2,7 +2,7 @@
 // everything", answered at once from facts, without the model. So they work while the model is
 // not ready too. How far the phone got is kept here as well, for the steps on Home.
 import { hostOnInternet, isLoopbackAddress } from '../lib.mjs';
-import { pictureHeld } from './photo.mjs';
+import { askedBefore, pictureHeld } from './photo.mjs';
 
 // ---- what was asked for ---------------------------------------------------------------
 const POLITE = /^(?:(?:hey|ok|okay|please|now|so|can you|could you|would you|i want you to|i'd like you to)[\s,]+)*/i;
@@ -28,6 +28,8 @@ const EN_FIRST = [
 ];
 // With a picture held, this one is about what is in it (a phone, a car)
 const ITS_MODEL = /^(?:(?:which|what) model is this|这是(?:什么|哪个)模型)$/i;
+// ... and so are these, but not "how do I use this app" or "how do the glasses work"
+const USE_IT = /\b(?:it|this|these)(?: thing)?(?: work)?$|^(?:这个|这)?(?:要)?怎么(?:用|使用)$/i;
 // One short word gives Whisper little to go on: "help" came out as "Hell" with three computer voices of
 // three, and "hold" as "fold" (above) with two. Only as the whole of what was said, never typed.
 const MISHEARD = /^(?:hell|helps|helped)$/i;
@@ -51,11 +53,11 @@ const plain = (s) => [...s].map((ch) => PLAIN[ch] ?? ch).join('');
 /** What a sentence asks for: { do: 'help' | 'guide' | 'hold' | 'forget' | 'new' | 'model' | 'leave' }, or null when it is
  *  an ordinary question ("help me with my homework", "forget it"). talking: something was asked before
  *  it. spoken: it went through speech-to-text, which can mishear. picture: one is held, and "how do I use
- *  this?" is about what is in it. */
+ *  this?" is about what is in it; "how do I leave?" is not, whatever was asked before. */
 export function touchRequest(text, talking = false, spoken = false, picture = false) {
   const whole = String(text ?? '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/[\s.!?,。！？，…]+$/u, '');
   if (!whole || whole.length > 80) return null;
-  const early = (list, s) => { const found = talking ? null : first(list, s); return picture && found?.do === 'help' ? null : found; };
+  const early = (list, s) => { const found = first(list, s); return picture && found?.do === 'leave' ? found : talking || (picture && found?.do === 'help' && USE_IT.test(s)) ? null : found; };
   if (/[\u3400-\u9fff]/.test(whole)) {
     const s = plain(whole).replace(/\s/g, '').replace(ZH_POLITE, '').replace(/(?:吧|吗|呢|啊|谢谢)+$/u, '');
     return picture && ITS_MODEL.test(s) ? null : first(ZH, s) ?? early(ZH_FIRST, s);
@@ -173,7 +175,7 @@ export function furthest(now = Date.now()) {
 export default {
   name: 'touch',
   match(text, ctx) {
-    const asked = touchRequest(text, Boolean(ctx?.talk?.().length), ctx?.typed === false, pictureHeld());
+    const asked = touchRequest(text, askedBefore(ctx?.talk?.() ?? []), ctx?.typed === false, pictureHeld());
     return asked && ctx?.features?.some((f) => f.claims?.(text, ctx)) ? null : asked;
   },
   async run(asked, ctx, features = ctx.features ?? []) {

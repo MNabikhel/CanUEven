@@ -55,8 +55,8 @@ const DONE = new RegExp(`^(?:(?:please|ok|okay|i'?m|i am|can you|you can)[\\s,]+
 // Only while a picture is held: shorter ways to say it, and what speech recognition makes of them ("forget the big joke")
 const DONE_HELD = /^(?:(?:please|ok|okay)[\s,]+)*(?:forget(?: about)?(?: (?:it|this|that|the)(?: \w+){0,2})?|(?:i'?m |i am )?(?:done|finished) with (?:it|this|that)|no more pictures?)(?:[\s,]+(?:now|please))*$/i;
 // "Forget the timer", "forget my locker code": not the picture, and not something this feature can forget
-const OTHER_THING = /^(?:(?:please|ok|okay)[\s,]+)*forget(?: about)? (?:the|my|this|that)(?: [\w'-]+){0,2} (?:timers?|countdown|alarms?|(?:check)?lists?|notes?|codes?|passwords?|meetings?|appointments?|reminders?)(?:[\s,]+(?:now|please))*$/i;
-const ZH_OTHER_THING = /^(?:请|請)?(?:忘掉|忘了|忘记|忘記)(?!(?:图片|圖片|照片)).{0,8}(?:计时器?|計時器?|闹钟|鬧鐘|清单|清單|列表|笔记|筆記|密码|密碼|会议|會議|预约|預約|提醒)(?:吧|了)*$/u;
+const OTHER_THING = /^(?:(?:please|ok|okay)[\s,]+)*forget(?: about)? (?:the|my|this|that)(?: [\w'-]+){0,2} (?:timers?|countdown|alarms?|(?:check)?lists?|notes?|codes?|passwords?|meetings?|appointments?|reminders?|quiz(?:zes)?|tests?|apps?|games?|translations?|interpreter)(?:[\s,]+(?:now|please))*$/i;
+const ZH_OTHER_THING = /^(?:请|請)?(?:忘掉|忘了|忘记|忘記)(?!(?:图片|圖片|照片)).{0,8}(?:计时器?|計時器?|闹钟|鬧鐘|清单|清單|列表|笔记|筆記|密码|密碼|会议|會議|预约|預約|提醒|测验|測驗|测试|測試|问答|問答|应用|應用|游戏|遊戲|翻译|翻譯|口译|口譯)(?:吧|了)*$/u;
 const ZH_DONE_HELD = /^(?:请|請)?(?:忘掉|忘了|忘记|忘記)(?:它|这个|這個|那个|那個|吧|了)*$/u;
 // Being wrong is dangerous here: a stronger reminder. Every other answer still has the ordinary one.
 const RISK = /allerg|intoleran|gluten|coeliac|celiac|\bnuts?\b|peanut|medic(?:ine|ation)|\bdos(?:e|age)|tablets?\b|\bpills?\b|pregnan|过敏|過敏|吃药|吃藥|药|藥|剂量|劑量|怀孕|懷孕/iu;
@@ -79,16 +79,43 @@ export function photoRequest(text) {
 
 const THING = '(?:pictures?|photos?|photographs?|images?|menus?|signs?|labels?|letters?|pages?|receipts?|notices?|tickets?|posters?|dish(?:es)?|lines?|bills?|recipes?)';
 const NO_VERB = "(?!(?:is|are|was|were|has|had|have|will|can|does|did|needs?|costs?)(?:n't)?\\b)[\\w'-]+";      // "this lunch menu", not "that is my ticket"
-const POINTS = new RegExp(`^(?:(?:the|all|everything|what|what's|what is)(?: ${NO_VERB}){0,3} (?:of|on|in|from) )?(the|this|that|these|those)(?: (?:whole|entire|first|second|third|last|next|top|bottom))?(?: ${NO_VERB})? ${THING}(?: here| (?:for|to) me)*$`, 'i');
+const pointing = (thing) => new RegExp(`^(?:(?:the|all|everything|what|what's|what is)(?: ${NO_VERB}){0,3} (?:of|on|in|from) )?(the|this|that|these|those)(?: (?:whole|entire|first|second|third|last|next|top|bottom))?(?: ${NO_VERB})? ${thing}(?: here| (?:for|to) me)*$`, 'i');
+const POINTS = pointing(THING);
 const ZH_LONG = '(?:图片|圖片|照片|相片|菜单|菜單|牌子|标牌|標牌|标签|標籤|收据|收據|小票|通知|海报|海報|账单|賬單|帳單|菜谱|菜譜|食谱|食譜|信)', ZH_NTH = '(?:第[一二三四五六七八九十\\d]+(?:个|個|道|条|條)?(?:页|頁|行|菜)|最后一行|最後一行)';
 const ZH_ON_IT = '(?:(?:上|里|裡|裏|中)(?:面|边|邊)?)?的?(?:文字|字|内容|內容)?';
-const ZH_POINTS = new RegExp(`^(?:([这這那])一?(?:个|個|张|張|份|封|块|塊|条|條|道|些|幅|本)?(?:${ZH_LONG}|[图圖票菜页頁行])(?:(?:上|里|裡|裏)?(?:面)?的?${ZH_NTH})?|${ZH_LONG}|${ZH_NTH})${ZH_ON_IT}$`, 'u');
+const ZH_ONE = '一?(?:个|個|张|張|份|封|块|塊|条|條|道|些|幅|本|篇|段|种|種|台|臺|盒|瓶|包|页|頁|章)';
+const zhPointing = (thing) => new RegExp(`^(?:([这這那])(?:${ZH_ONE}|一)?(?:${thing}|[图圖票菜页頁行])(?:(?:上|里|裡|裏)?(?:面)?的?${ZH_NTH})?|${thing}|${ZH_NTH})${ZH_ON_IT}$`, 'u');
+const ZH_POINTS = zhPointing(ZH_LONG);
 /** Words that only point at something seen: 'this' ("this menu", 这张菜单), 'the' ("the first line", 第一行), or ''. */
 export function pointsAt(text) {
   const s = plain(text).replace(/\s+/g, ' '), m = s.match(POINTS) ?? s.match(ZH_POINTS);
   if (!m) return '';
   // "the bill" is what one says to a waiter, "this bill" is on paper
   return m[1] && !/^the$/i.test(m[1]) ? 'this' : /(?:\bbills?|[账賬帳][单單])$/iu.test(s) ? '' : 'the';
+}
+
+// Only while a picture is held: without one, "this email" or "these words" can be what the model has just written.
+const HELD = pointing('(?:warnings?|forms?|e-?mails?|screens?|displays?|instructions?|manuals?|leaflets?|box(?:es)?|packag(?:e|es|ing)|packets?|bottles?|documents?|articles?|texts?|chapters?|paragraphs?|words?|notes?|cards?|machines?|ingredients?|meals?|paintings?)');
+const ZH_HELD = zhPointing('(?:警告|警示|表格|邮件|郵件|电邮|電郵|屏幕|螢幕|说明书|說明書|说明|說明|包装|包裝|盒子|瓶子|文件|文章|课文|課文|卡片|机器|機器|售票机|售票機|材料|食材|配料)');
+const YOU_SEE = /^(?:what(?:ever)?|everything|all)(?: that)? (?:(?:you|i|we)(?: can)? see|i(?:'m| am) looking at)(?: here| now)?$/i;
+// "This weekend", "that trip", "this conversation" are not in the picture
+const NOT_IN_IT = /\b(?:times?|days?|weeks?|weekends?|months?|years?|mornings?|afternoons?|evenings?|nights?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|summer|winter|spring|autumn|season|semester|christmas|easter|birthdays?|holidays?|vacations?|trips?|journeys?|tours?|visits?|flights?|hikes?|camping|picnics?|part(?:y|ies)|weddings?|meetings?|events?|interviews?|exams?|concerts?|festivals?|races?|class(?:es)?|courses?|lessons?|projects?|moves?|conversations?|chats?|topics?|subjects?|answers?|ways?|ones?)\b/i;
+const ZH_NOT_IN_IT = '(?:周末|週末|星期|礼拜|禮拜|[周週天年]|月(?![饼餅])|早上|上午|下午|晚上|时间|時間|时候|時候|季|节日|節日|圣诞|聖誕|春节|春節|生日|假期|旅行|旅程|旅途|出差|航班|露营|露營|野餐|聚会|聚會|派对|派對|婚礼|婚禮|会议|會議|活动|活動|面试|面試|考试|考試|项目|項目|搬家|对话|對話|聊天|话题|話題|主题|主題|回答|答案)';
+const ZH_THIS = new RegExp(`^[这這那]${ZH_ONE}(?!${ZH_NOT_IN_IT}).*(?<!${ZH_NOT_IN_IT})$`, 'u');
+const start = (s) => s.split(/ (?:for|to|on|in|at|from|with|about|of|by) /i)[0];       // "this recipe for the weekend" is about the recipe
+/** Asked while a picture is held: does a subject point at what is in it ("this meal", "what you see", 这篇文章)? */
+export function pointsAtPicture(text) {
+  const s = plain(text).replace(/\s+/g, ' ');
+  if (pointsAt(s) || HELD.test(s) || ZH_HELD.test(s) || YOU_SEE.test(s)) return true;
+  if (/[:：]/u.test(s)) return false;                                      // "these words: cat, dog"
+  return /^(?:this|that|these|those) \p{L}/iu.test(s) ? !NOT_IN_IT.test(start(s)) : ZH_THIS.test(s);
+}
+/** The same for "translate ...", where the words can also be a sentence to say ("this hurts", 这个多少钱). */
+const A_VERB = /^(?:hurts?|works?|looks?|tastes?|feels?|sounds?|seems?|smells?|goes|go|means?|makes?|happens?|takes?|sucks|stinks|helps?|fits?|stops?|starts?|broke|came|must|should|would|could|may|might|isn|won|don|please|too|again|here|there)$/i;
+export function translatesPicture(text) {
+  const s = plain(text).replace(/\s+/g, ' ');
+  if (pointsAt(s) || HELD.test(s) || ZH_HELD.test(s)) return true;
+  return new RegExp(`^(?:this|that|these|those)(?: ${NO_VERB}){1,2}(?: here| (?:for|to) me)*$`, 'i').test(s) && !NOT_IN_IT.test(s) && !s.split(' ').slice(1).some((w) => A_VERB.test(w));
 }
 
 /** The lines of the first look out of the model's reply, without marks, repeats and chatter. */
@@ -153,6 +180,9 @@ export async function withPicture(ctx, ask) {
 /** While Work IQ is on, the conversation goes along with questions that may look things up at
  *  Microsoft: what was read in a picture stays out of it. */
 const keepInTalk = (ctx, q, a) => { if (!ctx.cfg.workIq) ctx.keepInTalk(q, a); };
+const LOOKS = new Set();                   // how the first look asks: the wearer has asked nothing by that
+/** Has the wearer asked something already? The first look at the picture in use is in the conversation too, and does not count. */
+export const askedBefore = (talk) => talk.some((m) => m.role === 'user' && !(held && LOOKS.has(m.content)));
 
 // What goes wrong here is answered, not thrown: a thrown error's words go to the log, and a model
 // server's words can repeat what is in the picture.
@@ -192,7 +222,9 @@ const phone = {
     const lines = readLook(raw);
     if (called.aborted || !lines.length) return { lines: [] };
     now.turns.push({ q: words(zh).what, a: lines.join('\n') });
-    keepInTalk(ctx, await ctx.script(words(zh).what), lines.join('\n'));
+    const what = await ctx.script(words(zh).what);
+    LOOKS.add(what);
+    keepInTalk(ctx, what, lines.join('\n'));
     ctx.stay(AT_LEAST_MS);
     return { lines, check: await ctx.script(words(zh).check), mark: ctx.cfg.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '' };
   }),

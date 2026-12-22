@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { toolRequest } from '../features/basics.mjs';
 import photo, { photoRequest, readLook } from '../features/photo.mjs';
 import { makeTools } from '../glasses/index.js';
 import { asPages } from '../glasses/photo.js';
@@ -102,6 +103,34 @@ test('a list or a quiz about the picture is written from it, and says that it ca
     assert.deepEqual(await w.feature.run(w.asked, ctx), { reply: 'The picture is forgotten.' });
   });
 });
+test('with a picture held, whatever "this" names is in it: a quiz, a list or a translation is made from the picture', async () => {
+  await withHeld(async (h) => {
+    const made = async (said) => { const n = h.asked.length, w = await featureFor(said, h.ctxOf(said)); await w?.feature.run(w.asked, h.ctxOf(said)); return [w?.feature.name, w?.asked.kind, h.asked[n]?.picture ? 'seen' : '']; };
+    for (const said of ['Quiz me on this text', 'Quiz me on this article', 'Test me on that chapter', 'Quiz me on this document', 'quiz me on this painting', 'Quiz me on these words', 'Quiz me on these notes', 'Quiz me on what you see', 'Quiz me about this plant', 'Quiz me on this article about Rome', '考考我这篇文章', '考考我這篇文章', '考考我这幅画', '考考我这些词']) assert.deepEqual(await made(said), ['basics', 'quiz', 'seen'], said);
+    for (const said of ['Make a shopping list for these ingredients', 'Make a shopping list for this meal', 'Make a checklist for this form', 'Make a checklist for these instructions', 'Make a shopping list for this recipe for the weekend', 'Make a checklist of this page', 'Make a shopping list with these ingredients', 'Make a checklist of these steps', '做一个这些材料的清单', '做一個這些材料的購物清單']) assert.deepEqual(await made(said), ['basics', 'list', 'seen'], said);
+    for (const said of ['Make a packing list for this weekend', 'Make a packing list for this trip', 'Make a packing list for this camping trip', 'Make a to-do list for this week', 'Quiz me on this conversation', 'Quiz me on these words: cat, dog, bird', 'Quiz me on what you know', '做一个这次旅行的行李清单', '做一个这个周末的行李清单', '做一个这趟旅行的行李清单', '做一个这个月的待办清单']) assert.equal((await made(said))[2], '', said);
+    assert.deepEqual(toolRequest('Make a checklist of milk and eggs').items, ['milk', 'eggs']); assert.equal(await h.to('Make a checklist of milk and eggs'), 'basics start');
+    for (const said of ['Translate this warning into French', 'Translate this form into French', 'Translate this email into French', 'Translate this screen into Spanish', 'Translate the instructions on the box into Spanish', 'Translate this street name into English', 'Translate these ingredients to English', '把这个包装翻译成英语', '把这份说明书翻译成英语', '把這份說明書翻譯成英語', '把说明书上的字翻译成英语']) assert.equal(await h.to(said), 'photo ask', said);
+    for (const said of ['Translate this hurts into Spanish', 'Translate this is not mine into French', 'Translate that man took my bag into French', 'Translate this evening into Spanish', 'Translate the bill into French', 'Translate this looks good into Italian', 'How do you say this hurts in French?', '把这个多少钱翻译成英语', '把这个太贵了翻译成英语', '把这是我的票翻译成英语']) assert.equal(await h.to(said), 'interpreter phrase', said);
+  });
+});
+test('a line for a list has a name, also with a picture held', async () => {
+  for (const picture of [true, false]) await withHeld(async (h) => {
+    for (const said of ['add these ingredients to my shopping list', 'add all of this to my list', 'add it all to the list', 'add all these to the list', 'add this recipe to my list', '把这些材料加到购物清单', '把這些材料加到購物清單']) { assert.equal(await h.to(said), 'basics unnamed', said); assert.equal((await h.say(said)).tool, undefined); }
+    for (const said of ['add milk to the list', 'add all the milk to the list', 'add this weekend plans to my list', '把牛奶加到清单里']) assert.equal(await h.to(said), 'basics add', said);
+    if (!picture) assert.equal(await h.to('Make a checklist of this page'), 'basics unnamed');
+  }, { picture });
+});
+test('with a picture held, how to use CanUEven or the glasses is still answered from facts', async () => {
+  await withHeld(async (h) => {
+    for (const said of ['How do I use this app?', 'How does this app work?', 'How do I use the glasses', 'How do the glasses work?', 'How do these glasses work', 'What can I ask?', 'instructions', '眼镜怎么用', '我能说什么']) assert.equal(await h.to(said), 'touch help', said);
+    for (const said of ['Who can see this?', 'Is this private?', '谁能看到这个']) assert.equal(await h.to(said), 'touch hold', said);
+    for (const said of ['How do I use this thing?', 'How do these work?', 'What can I do with this?', '怎么用', '这个怎么使用']) assert.equal(await h.to(said), 'photo ask', said);
+    h.talk.push({ role: 'user', content: 'Why?' }, { role: 'assistant', content: 'So.' });
+    for (const said of ['How do I leave?', 'How can I exit', 'how do I quit?', '怎么退出']) assert.equal(await h.to(said), 'touch leave', said);
+    for (const said of ['Is this private?', 'How do I use this app?']) assert.equal(await h.to(said), 'photo ask', 'said in a conversation');
+  });
+});
 test('with a picture held, a note that was found leaves a way on to the picture', async () => {
   await withHeld(async (h) => {
     h.remember('My appointment at the dentist is on Tuesday', 'I parked on level 3');
@@ -124,8 +153,8 @@ test('"forget it" and "forget the picture" are about the picture that came last,
 });
 test('"forget the timer" and other things with a name leave the picture alone', async () => {
   await withHeld(async (h) => {
-    for (const said of ['Forget the timer', 'forget about the countdown', 'Forget my timer', '忘掉计时器', '忘掉計時器']) assert.equal(await h.to(said), 'basics stop', said);
-    for (const said of ['Forget the shopping list', 'Forget the locker code', 'forget my notes', 'please forget about the meeting', '忘掉购物清单', '忘掉密码']) {
+    for (const said of ['Forget the timer', 'forget about the countdown', 'Forget my timer', 'Forget the countdown please', 'Forget the timers', 'forget the timer now', '忘掉计时器', '忘掉計時器']) assert.equal(await h.to(said), 'basics stop', said);
+    for (const said of ['Forget the shopping list', 'Forget the locker code', 'forget my notes', 'please forget about the meeting', 'Forget the quiz', 'forget the test please', 'Forget the app', 'Forget the game', 'Forget the translation', 'Forget the interpreter', '忘掉购物清单', '忘掉密码', '忘掉测验', '忘掉測驗', '忘掉问答', '忘掉应用', '忘掉遊戲', '忘掉翻译']) {
       assert.equal(await h.to(said), 'photo other', said); assert.match((await h.say(said)).reply, /still in use|还在使用/); assert.equal(await h.to('and now?'), 'photo ask');
     }
     for (const said of ['Forget the big joke.', 'Forget it', 'forget this one', '忘掉它']) assert.equal(await h.to(said), 'photo done', said);
@@ -332,7 +361,8 @@ before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-photo-'));
   await listen(fake);
   const clock = `import fs from 'node:fs'; const now = Date.now; Date.now = () => now() + (fs.existsSync(${JSON.stringify(path.join(dir, 'slept'))}) ? 3600000 : 0);`;
-  [b, cloud, brief, sleeper, short] = await Promise.all([startBridge('local'), startBridge('cloud', { PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1` }), startBridge('brief', { FORGET_AFTER_MIN: '0' }), startBridge('sleeper', {}, `data:text/javascript,${encodeURIComponent(clock)}`), startBridge('short', { FORGET_AFTER_MIN: '0.07' })]);
+  const hears = path.join(dir, 'hears.mjs'); fs.writeFileSync(hears, "setTimeout(() => console.log('How do I say in Spanish: my clinic is closed'), 1500);");   // slow speech-to-text
+  [b, cloud, brief, sleeper, short] = await Promise.all([startBridge('local', { STT_CMD: `"${process.execPath}" "${hears}"` }), startBridge('cloud', { PROVIDER: 'openai', OPENAI_API_KEY: 'made-up', OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1` }), startBridge('brief', { FORGET_AFTER_MIN: '0' }), startBridge('sleeper', {}, `data:text/javascript,${encodeURIComponent(clock)}`), startBridge('short', { FORGET_AFTER_MIN: '0.07' })]);
 });
 after(() => { for (const x of bridges) x.child.kill(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 const pictures = (r) => r.messages.flatMap((m) => (Array.isArray(m.content) ? m.content.filter((p) => p.type === 'image_url').map((p) => [m.role, p.image_url.url]) : []));
@@ -434,6 +464,39 @@ test('bridge: a sentence that was being translated when everything was forgotten
   await b.ask('forget everything'); assert.match((await phrase).reply, /Buenos/); lm.slow = 0;
   assert.match((await b.ask('what do you know about me')).reply, /no questions/);
   await b.ask('what comes after three'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /clinic/);
+});
+test('bridge: a sentence still being turned into text when everything was forgotten is not remembered', async () => {
+  const tone = Buffer.alloc(64000); for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  lm.pieces = ['Buenos.'];
+  const spoken = fetch(b.url('ask-audio'), { method: 'POST', body: tone }).then((r) => r.json()); await new Promise((r) => setTimeout(r, 400));
+  await b.ask('forget everything'); const r = await spoken; assert.match(r.heard, /clinic/); assert.match(r.reply, /Buenos/);
+  assert.match((await b.ask('what do you know about me')).reply, /no questions/);
+});
+test('bridge: once the first look was read, "how do I leave?" and "is this private?" are still answered from facts', async () => {
+  for (const lang of ['en', 'zh']) {
+    await b.call('POST', 'reset', {}); lm.pieces = ['A letter.\n'];
+    const { id } = await b.send(); assert.deepEqual((await b.call('GET', `do/photo-read?id=${id}&lang=${lang}`)).json.lines, ['A letter.']);
+    assert.match((await b.ask('Is this private?')).reply, /Microphone:/); assert.match((await b.ask('How do I use this app?')).reply, /You can say/); assert.match((await b.ask('How do I leave?')).reply, /Double tap twice/);
+    await b.ask('What is it?'); assert.match((await b.ask('How do I leave?')).reply, /Double tap twice/); assert.match((await b.ask('Is this private?')).reply, /^A letter/);
+  }
+  await b.call('POST', 'reset', {});
+});
+test('bridge: "keep that" works once keeping is switched on, as the first answer to it says', async () => {
+  await b.call('POST', 'reset', {}); lm.pieces = ['Paris.']; await b.ask('What is the capital of France?');
+  for (let i = 0; i < 2; i++) assert.match((await b.ask('Keep that')).reply, /switched off/);
+  await b.call('POST', 'pc/kept-switch', { on: true }); const { tool } = await b.ask('Keep that'); assert.equal(tool.text, 'Paris.');
+  await b.call('POST', 'do/kept-yes', { id: tool.id }); assert.match((await b.ask('Keep that')).reply, /kept already/); assert.equal((await b.ask('Keep that')).tool.text, 'Paris.');
+  await b.call('POST', 'pc/kept-delete-all', {}); await b.call('POST', 'pc/kept-switch', { on: false });
+});
+test('bridge: "keep that" after a question that got no answer, or an app, does not offer an older answer', async () => {
+  await b.call('POST', 'pc/kept-switch', { on: true }); await b.call('POST', 'reset', {});
+  const older = async (what) => { const r = await b.ask('Keep that'); assert.equal(r.tool, undefined, what); assert.match(r.reply, /only an answer from the AI/, what); };
+  const answer = async () => { lm.pieces = ['Paris.']; await b.ask('What is the capital of France?'); assert.equal((await b.ask('Keep that')).tool.text, 'Paris.'); };
+  await answer(); lm.refuse = 'broken'; assert.ok((await b.ask('Why is the sky blue?')).error); lm.refuse = ''; await older('an error');
+  await answer(); lm.pieces = []; await b.ask('Why is the sky blue?'); await older('an empty answer');
+  await answer(); await b.ask('Create a ping pong game'); await older('an app');
+  for (let i = 0; i < 100 && (await b.call('GET', 'pc/apps')).text.includes('"building"'); i++) await new Promise((r) => setTimeout(r, 50));   // the app is asked for in the background
+  await answer(); await b.call('POST', 'pc/kept-switch', { on: false });
 });
 test('bridge: "keep that" after a list does not offer an older answer', async () => {
   await b.call('POST', 'pc/kept-switch', { on: true }); await b.call('POST', 'reset', {});

@@ -393,18 +393,19 @@ export default {
     const say = wordsFor(ctx);
     if (asked.problem) throw asked.problem;
     if (asked.do === 'keep' || asked.do === 'keepLast') {
-      if (!asked.on) return { reply: say.off };
+      const still = asked.do === 'keepLast';                               // "keep that" again, once it is switched on, means the same answer
+      if (!asked.on) return { reply: say.off, still };
       let what = { kind: 'said', text: asked.text };
-      if (asked.do === 'keepLast') {
-        if (asked.already) return { reply: say.already };
-        if (ctx.cfg.workIq) return { reply: say.workIq };                  // what an answer said is not written down while it is on
+      if (still) {
+        if (asked.already) return { reply: say.already, still };
+        if (ctx.cfg.workIq) return { reply: say.workIq, still };           // what an answer said is not written down while it is on
         const talk = ctx.talk(), at = talk.findLastIndex((m) => m.role === 'assistant');
-        if (at === -1) return { reply: say.noAnswer };
-        if (ctx.aside) return { reply: say.notAnswer, still: true };       // a list or a timer came after it: not that older answer
+        if (at === -1) return { reply: say.noAnswer, still };
+        if (ctx.aside) return { reply: say.notAnswer, still };              // a list or a timer came after it: not that older answer
         what = { kind: 'answer', text: String(talk[at].content).trim(), question: String(talk[at - 1]?.content ?? '').slice(0, 300) };
       }
-      if ([...what.text].length > LONGEST) return { reply: say.long, still: true };
-      return { still: asked.do === 'keepLast', reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id: offer(what), text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
+      if ([...what.text].length > LONGEST) return { reply: say.long, still };
+      return { still, reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id: offer(what), text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
     }
     if (asked.hidden) return { reply: say.hidden };
     if (!asked.items.length && asked.ask) return { reply: say.none, tool: { kind: 'kept', do: 'show', items: [], ask: asked.ask } };
