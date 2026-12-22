@@ -324,3 +324,51 @@ test('"Hears better" is not read out again for each percent of its download', ()
 test('"More to say" has its headings one step under the title', () => {
   assert.match(code('panel/look.js'), /make\('h2', '', words\[lang\]\[0\]\)/);
 });
+
+// Found with the computer's screens zoomed, with large text set in the browser, in a narrow window and under a finger.
+const sheet = () => fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8').match(/<style>([^]*?)<\/style>/)[1].replace(/\/\*[^]*?\*\//g, '');
+/** What stands inside every @media block that begins like this, as one text. */
+function media(query) {
+  const css = sheet(); let found = '';
+  for (let at = css.indexOf(`@media ${query}`); at >= 0; at = css.indexOf(`@media ${query}`, at + 1)) {
+    let deep = 0;
+    for (let i = css.indexOf('{', at); i < css.length; i++) {
+      deep += { '{': 1, '}': -1 }[css[i]] ?? 0;
+      if (!deep) { found += css.slice(css.indexOf('{', at) + 1, i); break; }
+    }
+  }
+  return found;
+}
+
+test('zoomed to 400%, the code for the phone is no taller than the window', () => {
+  assert.match(media('(max-width: 800px)'), /\.setup \.code \{ width: min\(240px, 75vh\); \}/);
+});
+
+test("large text set in the browser makes the screens' text larger: sizes and line heights follow it", () => {
+  const fixed = sheet().split(/[;{}]/).filter((d) => /^\s*(font|font-size|line-height)\s*:/.test(d) && /\dpx/.test(d) && !/clamp\(9px/.test(d));       // the small picture of a display is a picture
+  assert.deepEqual(fixed.map((d) => d.trim()), []);
+  // a box around words grows with them; the line that marks the screen one is on keeps step with the menu's rows
+  assert.doesNotMatch(sheet(), /\.(name|menu button|lang|back|tabs button|field input|pick select) \{[^{}]*[ ;{]height: \d+px/);
+  assert.match(sheet(), /\.menu::before \{[^}]*translateY\(calc\(var\(--at, 0\) \* var\(--row\)\)\)/);
+});
+
+test('in a narrow window the choices in Settings are short enough to read, each under its name', () => {
+  const page = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
+  for (const id of ['language', 'chinese']) assert.match(page, new RegExp(`<label class="small soft over" for="${id}">`), id);
+  const choices = [...page.match(/<select id="language"[^]*?id="better-part"/)[0].matchAll(/<option [^>]*>([^<]+)</g)].map((m) => m[1]);
+  assert.equal(choices.length, 5);
+  choices.push(...[...fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8').matchAll(/'((?:Whichever|Any )[^'\n]*)'/g)].map((m) => m[1]));
+  for (const words of choices) assert.ok(words.length <= 24, words);
+});
+
+test('in a narrow window the example in a field and a short answer on Try it fit', () => {
+  const narrow = media('(max-width: 480px)');
+  assert.match(narrow, /\.field :is\(input, textarea\) \{ font-size: 1rem;/);
+  assert.match(narrow, /#lens \{ font-size: 1rem; line-height: 1\.375rem; padding: 12px 16px; \}/);
+});
+
+test('under a finger what can be pressed is 44 high and wide; with a mouse nothing changes', () => {
+  const touch = media('(pointer: coarse)');
+  for (const what of ['.menu', '.lang', '.where > summary', '.tabs button', '.back', 'details.short > summary', 'button.text', '.buttons > a.text', '#line-workiq p.small > a.text', '.calendar .numbers a.text', '.option']) assert.ok(touch.includes(what), what);
+  assert.match(touch, /min-height: 44px; min-width: 44px/);
+});

@@ -8,7 +8,7 @@ export const ZH = {
   'Needs the internet and your own key from OpenAI.': '需要网络，以及你自己在 OpenAI 的密钥。', 'Needs the internet and your own key from Anthropic.': '需要网络，以及你自己在 Anthropic 的密钥。', 'The model that answers': '回答问题的模型',
   'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'Model in memory': '载入内存的模型', 'LM Studio API token': 'LM Studio 的 API 令牌',
   'Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.': '在 LM Studio 里创建：Developer 页，Server Settings，Manage Tokens。它只保存在这台电脑上，以后不会再显示。',
-  'Choose the model that builds apps': '选择制作应用的模型', 'Whichever is loaded in LM Studio': 'LM Studio 里已加载的模型',
+  'Choose the model that builds apps': '选择制作应用的模型', 'Whichever is loaded': '已加载的模型',
   "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.": '列表是空的：LM Studio 的服务器没有回应，或者还没有下载聊天模型。',
   // LM Studio, when something is needed
   'Asking LM Studio to start it...': '正在让 LM Studio 启动它……', 'Running.': '正在运行。', 'Ready.': '已就绪。', 'Not running. Press the button, or open LM Studio.': '没有运行。请按这个按钮，或者打开 LM Studio。',
@@ -33,8 +33,8 @@ export const ZH = {
   'The key works. Choose a model below, then save.': '密钥可以用。请在下面选择模型，然后保存。', 'Choose ChatGPT or Claude first.': '请先选择 ChatGPT 或 Claude。',
   'This key answers your questions now. Choose something else above and save, then remove the key.': '现在正用这个密钥回答你的问题。请先在上面选择别的并保存，再移除密钥。', 'This key builds your apps. Under Apps, choose something else that builds them, then remove the key.': '现在正用这个密钥制作你的应用。请先在“应用”里选择别的，再移除密钥。',
   // hearing
-  'Questions are spoken in': '提问用的语言', 'Questions in English or Mandarin': '用英语或普通话提问', 'Questions in English only': '只用英语提问', 'Questions in Mandarin only': '只用普通话提问', 'Any language (set in the settings file)': '任何语言（在设置文件里设定）',
-  'Write Chinese in': '中文显示为', 'Simplified characters (简体)': '简体字', 'Traditional characters (繁體)': '繁体字', 'Hears better': '听得更准',
+  'Questions are spoken in': '提问用的语言', 'English or Mandarin': '英语和普通话', 'English only': '只用英语', 'Mandarin only': '只用普通话', 'Any (settings file)': '任何语言（设置文件）',
+  'Write Chinese in': '中文显示为', 'Simplified (简体)': '简体字', 'Traditional (繁體)': '繁体字', 'Hears better': '听得更准',
   'Fewer mistakes, above all in Mandarin and noise.': '错误更少，尤其是普通话和嘈杂环境。', 'It also shows your words while you speak: for that, the sound goes to this computer as you speak.': '说话时还会显示文字：为此，声音会边说边传到这台电脑。',
   'Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.': '只需下载一次，243 MB。许可写明“仅供参考和学习”：用于工作前请先阅读。',
   'Read the licence': '阅读许可', 'SenseVoice Small, made by FunAudioLLM (Alibaba Group)': 'SenseVoice Small，由 FunAudioLLM（阿里巴巴集团）制作', 'Its files': '它的文件',
@@ -98,7 +98,7 @@ export const ZH = {
 };
 /** Lines that come with something in them already. A longer one stands before a shorter one it begins with. */
 export const FORMS = {
-  'The usual one ({m})': '常用的那个（{m}）', 'As set in the settings file ({l})': '按设置文件里的设定（{l}）',
+  'The usual one ({m})': '常用的那个（{m}）', 'Settings file ({l})': '设置文件（{l}）',
   'A key is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个密钥，结尾是 ...{n}。留空就继续用它。', 'A key is saved. Leave empty to keep it.': '已保存一个密钥。留空就继续用它。', 'A token is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个令牌，结尾是 ...{n}。留空就继续用它。', 'A token is saved. Leave empty to keep it.': '已保存一个令牌。留空就继续用它。',
   'These are the models {s} offers this key. The usual one is a good choice if you are unsure.': '这些是 {s} 为这个密钥提供的模型。不确定的话，选常用的那个就好。', 'Asking {s} which models this key can use...': '正在询问 {s} 这个密钥能用哪些模型……', 'The key works, but {s} listed no models for it.': '密钥可以用，但 {s} 没有列出它能用的模型。',
   'The key is gone from this computer. It still works elsewhere: to end it, delete it at {a}.': '密钥已从这台电脑上移除。它在别处仍然有效：要停用它，请在 {a} 删除。', 'Your key from {c}': '你在 {c} 的密钥', '{c} may read what my apps hold, when I ask about them': '我问到时，{c} 可以读取我的应用里的内容', 'Paste your {c} API key first.': '请先粘贴你的 {c} API 密钥。',

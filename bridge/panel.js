@@ -972,7 +972,7 @@ function drawProviderPart() {
 function drawModels() {
   const pick = $('model-pick'), wanted = settings.provider === 'lmstudio' ? settings.model : '';
   pick.innerHTML = '';
-  pick.add(new Option('Whichever is loaded in LM Studio', ''));
+  pick.add(new Option('Whichever is loaded', ''));
   for (const m of settings.models) pick.add(new Option(`${m.name}${m.loaded ? ' (loaded now)' : ''}`, m.id));
   if (wanted && !settings.models.some((m) => m.id === wanted)) pick.add(new Option(wanted, wanted));
   pick.value = wanted;
@@ -1064,7 +1064,7 @@ function drawLanguage() {
   const pick = $('language'), language = settings.language;
   pick.querySelector('option.extra')?.remove();
   if (!['en,zh', 'en', 'zh'].includes(language)) {
-    const label = language === 'auto' ? 'Any language (set in the settings file)' : `As set in the settings file (${language.split(',').join(', ')})`;
+    const label = language === 'auto' ? 'Any (settings file)' : `Settings file (${language.split(',').join(', ')})`;
     pick.add(Object.assign(new Option(label, language), { className: 'extra' }));
   }
   pick.value = language;
