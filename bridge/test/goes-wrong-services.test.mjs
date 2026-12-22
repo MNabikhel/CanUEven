@@ -36,6 +36,8 @@ test('a key that was taken back stays marked, however often it is asked', async 
   const { s, c, ask } = await tasks({ key: 'abc123456' });
   s.twist.webSays = () => [401, {}];
   for (let i = 0; i < 4; i++) { assert.match(await ask(), /does not accept its key any more/); assert.equal(c.list()[0].state, 'sign-in', `question ${i + 1}`); }
+  // the same through the use an app makes of it, which asks for no list first: there the mark went every second time
+  for (let i = 0; i < 3; i++) { await assert.rejects(c.call(c.list()[0].id, 'find-tasks', { query: 'x' })); assert.equal(c.list()[0].state, 'sign-in', `use ${i + 1}`); }
   s.twist.webSays = null;
   assert.match(await ask(), /Found/);
   assert.equal(c.list()[0].state, 'ready', 'all is well again');
