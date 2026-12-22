@@ -1,4 +1,5 @@
-// Faults found by using the computer's screens (docs/lanes/faults/computer-later.md), on a page of stand-ins (fixtures/dom.mjs).
+// Faults found by using the computer's screens (docs/lanes/faults/computer-later.md), and the list "What the assistant may use",
+// on a page of stand-ins (fixtures/dom.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,6 +11,7 @@ import { talks } from '../panel/stage.js';
 import kept from '../panel/kept.js';
 import papers from '../panel/papers.js';
 import { makeLook } from '../panel/look.js';
+import { mountMay } from '../panel/may.js';
 import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise((r) => { setImmediate(r); }); };
@@ -60,7 +62,7 @@ test('computer-3: a double click on Delete at a set of cards deletes nothing; a 
 test('computer-3: a double click on "Remove all" at Names removes nothing', async (t) => {
   const words = { words: [{ word: 'Siobhan', says: [] }, { word: 'Aoife', says: [] }] }, s = part(t, names.mount, { words });
   s.load(); await settle();
-  const all = () => s.box.querySelectorAll('button').find((b) => /remove all/i.test(b.textContent) && s.page.seen(b, s.box));
+  const all = () => s.box.querySelectorAll('button').find((b) => /remove all|delete all/i.test(b.textContent) && s.page.seen(b, s.box));
   all().press({ detail: 1 }); all().press({ detail: 2 }); await settle();
   assert.equal(s.posts.length, 0);
   all().press({ detail: 1 }); await settle(); assert.deepEqual(s.posts, [['words', { removeAll: true }]]);
@@ -117,4 +119,19 @@ test('computer-6: CanUEven closed while it answers is said as such, not as "netw
   const reader = { read: async () => { throw new TypeError('network error'); } };
   const ask = new Function('fetch', 'look', 'TextDecoder', `${stopped}\nreturn ${code}`)(async () => ({ headers: { get: () => 'application/x-ndjson' }, body: { getReader: () => reader } }), null, TextDecoder);
   await assert.rejects(ask('why', () => {}), /CanUEven has stopped/);
+});
+
+test('What the assistant may use: there only when the computer has the list, one switch a row, and each counts at once', async (t) => {
+  let list = null;
+  const rows = [{ id: 'app:promises', kind: 'app', name: 'Promises', zh: '承诺', on: true }, { id: 'kept', kind: 'own', name: 'Notes', zh: '记事', on: true }];
+  const s = part(t, () => {}, {}), page = s.page, line = page.createElement('details'), how = page.createElement('span'), box = page.createElement('div'), posts = [];
+  how.className = 'how'; line.append(how, box); line.hidden = true;
+  const open = mountMay({ line, box, say() {}, get: async () => { if (!list) throw new Error('not found'); return list; }, post: async (name, body) => { posts.push([name, body]); if (body.id) list = { ...list, rows: list.rows.map((r) => (r.id === body.id ? { ...r, on: body.on } : r)) }; else list = { ...list, cloudApps: body.cloudApps }; return list; } });
+  await open(); assert.equal(line.hidden, true, 'no list on this computer: no line');
+  list = { damaged: false, cloud: 'Claude', cloudApps: false, rows }; await open();
+  const ticks = () => box.querySelectorAll('input');
+  assert.equal(line.hidden, false); assert.equal(how.textContent, 'All on'); assert.deepEqual(ticks().map((i) => i.checked), [true, true, false], 'all on, and the cloud is not told anything yet');
+  ticks()[0].checked = false; ticks()[0].say('change'); await settle();
+  assert.deepEqual(posts, [['assistant-may', { id: 'app:promises', on: false }]]); assert.equal(how.textContent, '1 off'); assert.equal(ticks()[0].checked, false);
+  ticks()[2].checked = true; ticks()[2].say('change'); await settle(); assert.deepEqual(posts.at(-1), ['assistant-may', { cloudApps: true }]); assert.equal(ticks()[2].checked, true);
 });

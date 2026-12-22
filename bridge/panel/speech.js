@@ -4,46 +4,45 @@ import { make } from './rows.js';
 export default {
   id: 'words', name: 'Names', about: 'Names it should hear right',
   mount(box, page) {
-    const word = make('input', { type: 'text', id: 'words-word', maxLength: 60, autocomplete: 'off', spellcheck: false });
-    const heard = make('input', { type: 'text', id: 'words-heard', maxLength: 120, autocomplete: 'off', spellcheck: false });
-    const add = make('button', { type: 'submit', id: 'words-add', className: 'act', textContent: 'Add' });
+    const word = make('input', { type: 'text', id: 'words-word', maxLength: 60, autocomplete: 'off', spellcheck: false, placeholder: 'Name' });
+    const heard = make('input', { type: 'text', id: 'words-heard', maxLength: 120, autocomplete: 'off', spellcheck: false, placeholder: ' ' });
+    const add = make('button', { type: 'submit', id: 'words-add', className: 'btn', textContent: 'Add' });
     const note = make('p', { className: 'note', id: 'words-note', hidden: true });
-    const list = make('ul', { id: 'words-list' });
-    list.style.cssText = 'list-style:none;padding:0;margin:12px 0 0';
-    const all = make('button', { type: 'button', id: 'words-remove-all', className: 'plain', textContent: 'Remove all', hidden: true });
+    const list = make('ul', { id: 'words-list', className: 'things' });
+    const all = make('button', { type: 'button', id: 'words-remove-all', className: 'btn', textContent: 'Remove all', hidden: true });
+    const sure = make('div', { className: 'ask-first', hidden: true });
     const form = make('form', { id: 'words-form' },
-      make('label', { className: 'field', htmlFor: 'words-word', textContent: 'A name or a word, written the way you want to see it' }), word,
-      make('label', { className: 'field', htmlFor: 'words-heard', textContent: 'What the glasses showed instead (you can leave this empty)' }), heard,
-      make('p', { className: 'help', textContent: 'They are used from your next question on. Fill this in for a word that still comes out wrong, for example Siobhan, shown as "shivawn". Put a comma between two or more.' }),
-      make('div', { className: 'buttons' }, add));
-    all.style.marginTop = '12px';
-    box.append(form, note, list, all);
+      make('label', { className: 'small soft over', htmlFor: 'words-word', textContent: 'A name or a word, written the way you want to see it' }), make('div', { className: 'field' }, word, add),
+      make('label', { className: 'small soft over', htmlFor: 'words-heard', textContent: 'What the glasses showed instead (you can leave this empty)' }), make('div', { className: 'field plain' }, heard),
+      make('p', { className: 'small soft', textContent: 'They are used from your next question on. Fill this in for a word that still comes out wrong, for example Siobhan, shown as "shivawn". Put a comma between two or more.' }));
+    box.append(form, note, list, make('div', {}, all), sure);
 
     const tell = (text, bad) => { note.textContent = text; note.className = bad ? 'note bad' : 'note good'; note.hidden = !text; if (text) page.say(text); };
     function draw({ words }) {
       list.replaceChildren(...words.map((w) => {
         const text = make('span', {}, make('strong', { textContent: w.word, translate: false }));
-        if (w.says.length) text.append(make('span', { className: 'help', style: 'display:block' }, 'Also when it hears: ', make('span', { textContent: w.says.join(', '), translate: false })));
-        text.style.cssText = 'flex:1;min-width:0;overflow-wrap:anywhere';
-        const gone = make('button', { type: 'button', className: 'plain small', textContent: 'Remove' });
+        if (w.says.length) text.append(make('span', { className: 'small soft line' }, 'Also when it hears: ', make('span', { textContent: w.says.join(', '), translate: false })));
+        const gone = make('button', { type: 'button', className: 'btn', textContent: 'Remove' });
         gone.setAttribute('aria-label', `Remove: ${w.word}`);
         gone.onclick = () => change({ remove: w.word }, `${w.word} was removed.`).then(() => word.focus());
-        const li = make('li', {}, text, gone);
-        li.style.cssText = 'display:flex;gap:12px;align-items:center;padding:6px 0';
-        return li;
+        return make('li', { className: 'one' }, text, gone);
       }));
       page.count(words.length || '');
       all.hidden = words.length < 2;
-      all.textContent = 'Remove all'; sure = false;
+      sure.hidden = true;
     }
     async function change(what, done) {
       try { draw(await page.post('words', what)); tell(done); return true; } catch (e) { tell(e.message, true); return false; }
     }
-    let sure = false;
-    all.onclick = (e) => {
-      if (e?.detail > 1) return;                                              // the second click of a double click is no yes
-      if (!sure) { sure = true; all.textContent = 'Press again to remove all of them'; return; }
-      change({ removeAll: true }, 'All words were removed.');
+    // asked in place of the link that asked, with the keyboard on the way out
+    all.onclick = () => {
+      const keep = make('button', { type: 'button', className: 'btn', textContent: 'Keep them' });
+      const yes = make('button', { type: 'button', className: 'btn', textContent: 'Delete all' });
+      const back = () => { sure.hidden = true; all.hidden = false; all.focus(); };
+      keep.onclick = back;
+      yes.onclick = (e) => { if (e?.detail > 1) return; change({ removeAll: true }, 'All words were removed.').then(() => word.focus()); };
+      sure.replaceChildren(make('p', { textContent: 'Remove all of them?' }), make('div', { className: 'buttons' }, yes, keep));
+      all.hidden = true; sure.hidden = false; keep.focus();
     };
     form.onsubmit = async (e) => {
       e.preventDefault();

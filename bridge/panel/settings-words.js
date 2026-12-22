@@ -270,5 +270,12 @@ Object.assign(FORMS, {
   '{n} was removed.': '已移除 {n}。', '{n} is on the list. Try it: ask something with it on the glasses.': '{n} 已在列表里。试一试：在眼镜上问一个含有它的问题。', 'Keep it under {n} characters: a name or a word, not a sentence.': '请少于 {n} 个字符：写名字或词语，不要写句子。', 'There is room for {n} words. Remove one you no longer need first.': '最多可以有 {n} 个词。请先移除一个不再需要的。',
 });
 Object.assign(ZH, { 'pictures of text': '文字的图片', 'unusual letters or pictures of text': '特殊的字或文字的图片' });
+// My things and Connectors
+Object.assign(ZH, {
+  'Let the glasses look at your calendar, to-dos and notes.': '让眼镜可以查看你的日历、待办和笔记。', 'The service, your phone and the AI': '服务、手机和 AI',
+  'What you give the glasses. It stays on this computer.': '你给眼镜的内容，只留在这台电脑上。', 'What you ask it to remember is kept in a file on this computer.': '你让它记住的内容保存在这台电脑的一个文件里。',
+  'I understand. Switch notes on.': '我明白，开启记事。', 'Write a talk': '写讲稿', 'A text to read on the glasses': '要在眼镜上读的文字',
+  'Delete this set of cards?': '删除这组卡片？', 'Delete all cards?': '删除所有卡片？', 'Remove all of them?': '全部移除吗？',
+});
 // short ones, which would also fit the beginning or the end of a longer line: after all the others
-Object.assign(FORMS, { 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项' });
+Object.assign(FORMS, { 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });

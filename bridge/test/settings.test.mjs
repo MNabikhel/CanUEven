@@ -694,14 +694,14 @@ test('Save says what is still missing, and waits for the key and the yes', () =>
 });
 
 test('a window that was open while another one saved does not put the old settings back', async () => {
-  const b = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.two` }), at = (await request(b.port, 'GET', 'settings')).json;
+  const port = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.two` }), at = (await request(port, 'GET', 'settings')).json;
   const form = { provider: 'lmstudio', model: '', language: 'en,zh', chinese: 'simplified', think: false, showThinking: false, workIq: false, remoteUrl: '' };
   assert.match(at.mark, /^[0-9a-f]{16}$/);
-  const other = await save(b.port, { ...form, think: true, language: 'en', mark: at.mark }); assert.equal(other.status, 200, other.text); assert.notEqual(other.json.mark, at.mark);
-  const late = await save(b.port, { ...form, remoteUrl: 'https://a.example.ts.net', mark: at.mark }); assert.equal(late.status, 409, late.text);
-  const now = (await request(b.port, 'GET', 'settings')).json; assert.deepEqual([now.think, now.language, now.remoteUrl, now.mark], [true, 'en', '', other.json.mark]);
-  assert.equal((await save(b.port, { ...form, remoteUrl: 'https://a.example.ts.net', mark: now.mark })).status, 200, 'looked over, and saved again');
-  assert.equal((await save(b.port, { language: 'zh', provider: 'lmstudio' })).status, 200, 'without a mark as before');
+  const other = await save(port, { ...form, think: true, language: 'en', mark: at.mark }); assert.equal(other.status, 200, other.text); assert.notEqual(other.json.mark, at.mark);
+  const late = await save(port, { ...form, remoteUrl: 'https://a.example.ts.net', mark: at.mark }); assert.equal(late.status, 409, late.text);
+  const now = (await request(port, 'GET', 'settings')).json; assert.deepEqual([now.think, now.language, now.remoteUrl, now.mark], [true, 'en', '', other.json.mark]);
+  assert.equal((await save(port, { ...form, remoteUrl: 'https://a.example.ts.net', mark: now.mark })).status, 200, 'looked over, and saved again');
+  assert.equal((await save(port, { language: 'zh', provider: 'lmstudio' })).status, 200, 'without a mark as before');
 });
 
 test('the one choice about thinking writes the same two settings as before, and the lines say what is saved', () => {

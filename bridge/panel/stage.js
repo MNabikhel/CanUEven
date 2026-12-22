@@ -1,14 +1,14 @@
 // My things: the talks (points or a script to speak from), and any text sent to the glasses as pages.
 import { pointLines, readPoint, countSpoken } from '../glasses/stage-follow.js';
 import { pixelsOf } from '../glasses/text.js';
-import { make as el } from './rows.js';
+import { make as el, press } from './rows.js';
 
-const button = (textContent, className, onclick) => el('button', { type: 'button', textContent, className, onclick });
+const button = (textContent, onclick, label = '') => press(textContent, onclick, false, label);
 let fields = 0;
 function field(label, input, help = '') {
   input.id = `stage-${++fields}`;
-  const parts = [el('label', { className: 'field', htmlFor: input.id, textContent: label }), input];
-  if (help) { const h = el('p', { className: 'help', id: `${input.id}-help`, textContent: help }); input.setAttribute('aria-describedby', h.id); parts.push(h); }
+  const parts = [el('label', { className: 'small soft over', htmlFor: input.id, textContent: label }), el('div', { className: 'field plain' }, input)];
+  if (help) { const h = el('p', { className: 'small soft', id: `${input.id}-help`, textContent: help }); input.setAttribute('aria-describedby', h.id); parts.push(h); }
   return parts;
 }
 function noteLine(page) {
@@ -40,20 +40,21 @@ export const talks = {
   id: 'talks', name: 'Talks', about: 'Speak without notes',
   mount(box, page) {
     let editing = '', asked = '';                                          // the talk in the form; the talk that is about to be deleted
-    const list = el('ul', { className: 'apps talks' }), note = noteLine(page), formNote = noteLine(page);
+    const list = el('ul', { className: 'things talks' }), note = noteLine(page), formNote = noteLine(page);
     const title = el('input', { type: 'text', maxLength: 60, autocomplete: 'off' }), minutes = el('input', { type: 'text', inputMode: 'numeric', maxLength: 3, autocomplete: 'off' });
-    minutes.style.maxWidth = '90px';
-    const text = el('textarea', { rows: 9, spellcheck: true }), count = el('p', { className: 'help' });
-    const pick = (value, name, about) => el('label', { className: 'choice' }, el('input', { type: 'radio', name: 'stage-kind', value, checked: value === 'points', onchange: draw }), el('b', { textContent: name }), el('span', { textContent: about }));
-    const kinds = el('div', { className: 'choices' }, pick('points', 'Points', 'One on each line. You can say them in any order and in your own words.'), pick('script', 'Script', 'The whole text, word for word. It moves along as you read.'));
+    const text = el('textarea', { rows: 9, spellcheck: true }), count = el('p', { className: 'small soft' });
+    const pick = (value, name, about) => el('label', { className: 'option' }, el('input', { type: 'radio', name: 'stage-kind', value, checked: value === 'points', onchange: draw }), el('span', { textContent: name }, el('small', { textContent: about })));
+    const kinds = el('div', {}, pick('points', 'Points', 'One on each line. You can say them in any order and in your own words.'), pick('script', 'Script', 'The whole text, word for word. It moves along as you read.'));
     kinds.setAttribute('role', 'radiogroup'); kinds.setAttribute('aria-label', 'What kind of talk');
     const kind = () => kinds.querySelector('input:checked').value;
-    const help = el('p', { className: 'help' });
+    const help = el('p', { className: 'small soft' });
     const heading = el('h3', { textContent: 'Write a new talk', tabIndex: -1 });
-    const cancel = button('Cancel', 'plain', () => { fill(); formNote.say(''); heading.focus(); });
-    const form = el('div', {}, heading, ...field('Name', title), kinds, ...field('Your points', text), help, count, ...field('Minutes you have', minutes, 'The glasses show the time that is left. Leave it empty to count up.'),
-      el('div', { className: 'buttons' }, button('Save', 'act', () => save()), cancel), formNote.p);
-    kinds.style.marginTop = '16px';
+    const cancel = button('Cancel', () => { fill(); formNote.say(''); open(false); });
+    const form = el('div', { hidden: true }, heading, ...field('Name', title), kinds, ...field('Your points', text), help, count, ...field('Minutes you have', minutes, 'The glasses show the time that is left. Leave it empty to count up.'),
+      el('div', { className: 'buttons' }, button('Save', () => save()), cancel), formNote.p);
+    const write = button('Write a talk', () => { open(true); title.focus(); }), done = noteLine(page);
+    /** The form, or the button that opens it. */
+    const open = (on) => { form.hidden = !on; write.hidden = on; if (!on) write.focus(); };
 
     function draw() {
       const script = kind() === 'script', label = form.querySelector(`label[for="${text.id}"]`);
@@ -65,17 +66,16 @@ export const talks = {
       const pace = long === 1 ? 'about 1 minute at a calm pace.' : `about ${long} minutes at a calm pace.`;
       count.replaceChildren(...(!text.value.trim() ? [] : script ? [chinese ? `${n} characters:` : `${n} words:`, ' ', pace]
         : [lines === 1 ? '1 point.' : `${lines} points.`, ...(pointLines(text.value).some((l) => pixelsOf(readPoint(l).show) > 1900) ? [' ', 'One is very long: the glasses show about 200 letters of it.'] : [])]));
-      cancel.hidden = !editing;
       heading.textContent = editing ? 'Change this talk' : 'Write a new talk';
     }
     /** What is in the form, to see whether something would be lost. */
     const written = () => JSON.stringify([title.value, text.value, minutes.value, kind()]);
     let before = '';
     function change(t) {
-      const go = () => { fill(t); formNote.say(''); title.focus(); };
+      const go = () => { fill(t); formNote.say(''); form.hidden = false; write.hidden = true; title.focus(); };
       if (written() === before || !text.value.trim()) return go();
       formNote.say('You have not saved what you wrote here.', 'bad');
-      const save1 = button('Save it first', 'act small', async () => { if (await save()) go(); }), away = button('Throw it away', 'plain small', go);
+      const save1 = button('Save it first', async () => { if (await save()) go(); }), away = button('Throw it away', go);
       formNote.p.append(' ', save1, ' ', away); save1.focus();
     }
     function fill(t = null) {
@@ -94,16 +94,16 @@ export const talks = {
       saving = true;
       try {
         const saved = await page.post('stage-save', { id: editing || undefined, title: title.value, kind: kind(), minutes: Number(m || 0), text: text.value });
-        fill(); await load();
-        formNote.say(`"${saved.title}" is saved.`, 'good');
+        fill(); await load(); open(false);
+        done.say(`"${saved.title}" is saved.`, 'good');
         return true;
       } catch (e) { formNote.say(e.message, 'bad'); return false; } finally { saving = false; }
     }
     async function remove(t) {
       try {
         await page.post('stage-delete', { id: t.id });
-        if (editing === t.id) fill();
-        asked = ''; await load(); note.say(`"${t.title}" is deleted.`, 'good'); heading.focus();
+        if (editing === t.id) { fill(); open(false); }
+        asked = ''; await load(); note.say(`"${t.title}" is deleted.`, 'good'); write.focus();
       } catch (e) { note.say(e.message, 'bad'); }
     }
     let shown = [];
@@ -111,19 +111,19 @@ export const talks = {
       page.count(shown.length || '');
       list.replaceChildren(...shown.map((t) => {
         const n = t.bad ? 'This file cannot be read as a talk.' : t.kind === 'script' ? `Script, ${countSpoken(t.text)} words` : pointLines(t.text).length === 1 ? '1 point' : `${pointLines(t.text).length} points`;
-        const row = (name, look, what, fn) => { const b = button(name, `${look} small`, fn); b.setAttribute('aria-label', `${name}: ${t.title}`); b.dataset.what = `${what}-${t.id}`; return b; };
+        const row = (name, what, fn) => { const b = button(name, fn, `${name}: ${t.title}`); b.dataset.what = `${what}-${t.id}`; return b; };
         const again = (what) => { drawList(); list.querySelector(`[data-what="${what}-${t.id}"]`)?.focus(); };
-        const buttons = asked === t.id ? [row('Delete', 'plain', 'yes', () => remove(t)), row('Keep it', 'act', 'keep', () => { asked = ''; again('delete'); })]
-          : t.bad ? [row('Delete', 'plain', 'delete', () => { asked = t.id; again('keep'); })] : [row('Open on the glasses', 'plain', 'open', () => sendAndWatch(page, { id: t.id }, note)), row('Change', 'plain', 'change', () => change(t)),
-            row('Delete', 'plain', 'delete', () => { asked = t.id; again('keep'); })];
-        return el('li', {}, el('span', { className: 'title', textContent: t.title, translate: false }), el('span', { className: 'detail' }, ...(asked === t.id ? ['Delete this talk? It cannot be brought back.'] : [n, ...(t.minutes ? [' · ', `${t.minutes} min`] : [])])), el('span', { className: 'row-buttons' }, ...buttons));
+        const buttons = asked === t.id ? [row('Delete', 'yes', (e) => { if (e?.detail > 1) return; remove(t); }), row('Keep it', 'keep', () => { asked = ''; again('delete'); })]
+          : t.bad ? [row('Delete', 'delete', () => { asked = t.id; again('keep'); })] : [row('Open on the glasses', 'open', () => sendAndWatch(page, { id: t.id }, note)), row('Change', 'change', () => change(t)),
+            row('Delete', 'delete', () => { asked = t.id; again('keep'); })];
+        return el('li', {}, el('b', { className: 'title', textContent: t.title, translate: false }), el('span', { className: 'small soft line' }, ...(asked === t.id ? ['Delete this talk? It cannot be brought back.'] : [n, ...(t.minutes ? [' · ', `${t.minutes} min`] : [])])), el('span', { className: 'buttons' }, ...buttons));
       }));
     }
     async function load() {
       try { shown = (await page.get('stage-talks')).talks; drawList(); } catch (e) { note.say(e.message, 'bad'); }
     }
     text.addEventListener('input', draw);
-    box.append(el('p', { className: 'help', textContent: 'Your points or your script move along as you talk. Say "open my talk" to the glasses.' }), list, note.p, form);
+    box.append(el('p', { textContent: 'Your points or your script move along as you talk. Say "open my talk" to the glasses.' }), list, note.p, done.p, write, form);
     fill();
     page.shown(load);
   },
@@ -133,8 +133,10 @@ export const talks = {
 export const send = {
   id: 'send',
   mount(box, page) {
-    const text = el('textarea', { rows: 3, id: 'things-send-text' }), note = noteLine(page), about = el('p', { className: 'help', id: 'things-send-about', textContent: 'Paste any text. It opens on the glasses at once, as pages you turn with a swipe. It is not saved.' });
-    text.setAttribute('aria-label', 'Text'); text.setAttribute('aria-describedby', about.id); text.style.marginTop = '12px';
-    box.append(el('h2', { textContent: 'Send to glasses' }), about, text, el('div', { className: 'buttons' }, button('Send', 'act', () => sendAndWatch(page, { text: text.value }, note))), note.p);
+    const text = el('textarea', { rows: 1, id: 'things-send-text', placeholder: 'A text to read on the glasses' }), note = noteLine(page), about = el('p', { className: 'small soft', id: 'things-send-about', textContent: 'Paste any text. It opens on the glasses at once, as pages you turn with a swipe. It is not saved.' });
+    text.setAttribute('aria-describedby', about.id);
+    // one line until more is pasted or written; then as tall as the words, up to a few
+    text.addEventListener('input', () => { if (!text.style) return; text.style.height = 'auto'; text.style.height = `${Math.min(text.scrollHeight, 200)}px`; });
+    box.append(el('h2', {}, el('label', { htmlFor: text.id, textContent: 'Send to glasses' })), el('div', { className: 'field tall' }, text, button('Send', () => sendAndWatch(page, { text: text.value }, note))), about, note.p);
   },
 };

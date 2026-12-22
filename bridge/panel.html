@@ -207,6 +207,41 @@
   html:has(#settings:not([hidden])) { scroll-padding-bottom: 120px; }   /* a field reached with Tab stays clear of the Save bar */
   @media (max-height: 560px) { .save { position: static; } html:has(#settings:not([hidden])) { scroll-padding-bottom: 0; } }
 
+  /* closed lines of My things and Connectors: on the first, what a line is about stands on the second edge; on the other, under its name */
+  .closed .about { margin-right: auto; }
+  #connect-services { margin-top: -12px; }
+  #connect-services summary { grid-template-columns: minmax(0, 1fr) auto; min-height: 60px; }
+  #connect-services summary .about { display: block; margin: 0; font-size: 14px; line-height: 20px; color: var(--soft); }
+  #connect-services details > .in { margin-left: 0; }
+  #connect-services + p { margin-top: 12px; }
+  #things .in > * + *, #connectors .in > * + *, #things .in > div > * + *, #things .in > div > form > * + *, #connect-services .in > * + * { margin-top: 12px; }
+  #connectors .in > * + .btn, #connectors .in > .buttons { margin-top: 16px; }
+  #connectors .in > .btn:only-child { margin-top: 0; }
+  :is(#things, #connectors) :is(.title, .kept-text, p, b, small, span) { overflow-wrap: anywhere; }
+  :is(#things, #connectors) .note { font-size: 14px; line-height: 20px; color: var(--soft); } :is(#things, #connectors) .note.bad { color: var(--stop); }
+  :is(#things, #connectors) .note:empty { display: none; }
+  #things-send .field { margin-top: 16px; } #things-send > p { margin-top: 12px; }
+  .field textarea { flex: 1; width: 100%; min-width: 0; min-height: 54px; padding: 13px 0; border: 0; background: none; color: inherit; outline: none; resize: none; font: 400 20px/28px var(--display); letter-spacing: -.01em; }
+  .field.tall { align-items: flex-end; } .field.tall > .btn { margin-bottom: 6px; }
+  .field.plain.tall textarea { resize: vertical; font-size: 16px; line-height: 24px; }
+  /* a button beside a field turns blue once there are words in it */
+  :is(#things, #connectors) .field :is(input, textarea):not(:placeholder-shown) + .btn { background: var(--next); color: var(--on-next); }
+  .things { margin-top: 8px; } .things > li { padding: 8px 0; } .things > li > * { display: block; } .things .buttons { display: flex; margin-top: 8px; }
+  .things > li.one { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .things > li.one > * { display: inline; } .things > li.one .line { display: block; }
+  .ask-first > * + * { margin-top: 12px; }
+  .kept-text { white-space: pre-wrap; }
+  .drop.over { outline: 2px dashed var(--ink); outline-offset: 8px; }
+  blockquote { margin-top: 12px; padding-left: 16px; } blockquote p { white-space: pre-wrap; }
+  .whole-text { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font); max-height: 320px; overflow: auto; background: var(--fill); border-radius: 12px; padding: 12px 16px; margin-top: 12px; }
+  .mine > li { display: grid; grid-template-columns: var(--third) minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; padding: 8px 0; }
+  .mine .about { color: var(--soft); font-size: 14px; line-height: 20px; } .mine li.bad .about { color: var(--stop); }
+  .mine .buttons { justify-content: flex-end; }
+  .mine .under { grid-column: 2 / -1; padding: 4px 0 20px; } .mine .under > * + * { margin-top: 12px; } .mine .under h3 { margin-top: 20px; }
+  #connect-done h2 + p { margin-top: 4px; } #connect-done .buttons { margin-top: 20px; }
+  .calendar .numbers { margin: 20px 0; } .calendar > * + .field ~ * { margin-top: 12px; }
+  #connect-seen .in > p { max-width: 34em; } #connect-seen .care { margin-top: 16px; } #connect-seen .care .option { margin-top: 8px; }
+  #connectors .care[role=status] { margin-top: 12px; } #connectors .care[role=status] > * + * { margin-top: 8px; }
+
   /* ---- narrow ---- */
   .menu-open { display: none; }
   @media (max-width: 800px) {
@@ -233,6 +268,8 @@
     .cards .title { display: block; } .cards .title small { display: block; } .cards p { display: none; }
     summary { grid-template-columns: minmax(0, 1fr) auto; min-height: 52px; } details > .in { margin-left: 0; }
     .touches { grid-template-columns: 1fr 1fr; }
+    #things summary { grid-template-columns: minmax(0, 1fr) auto; } #things summary > .title { grid-column: 1; } #things summary .about { display: none; }
+    .mine > li { grid-template-columns: minmax(0, 1fr) auto; } .mine .about { grid-column: 1 / -1; grid-row: 2; } .mine .under { grid-column: 1 / -1; }
   }
 
   @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation-duration: 0s !important; } .spin { animation: none; border: 2px dotted var(--ink); } }
@@ -251,24 +288,9 @@
   .screen[data-old] a { color: var(--go); }
   .screen[data-old] :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .screen[data-old] :is(a, button.link, summary):focus-visible { border-radius: 4px; }
-  #things[data-old], #connectors[data-old] { max-width: 720px; }
   .screen[data-old] h2 { font-size: 17px; line-height: 1.3; font-weight: 600; margin: 0 0 12px; }
   .screen[data-old] .box { padding: 0; }
   .screen[data-old] .box + .box { margin-top: 48px; }
-  .screen[data-old] #things-parts .box > .help + div { margin-top: 16px; }
-  .screen[data-old] .checks { list-style: none; margin: 0; padding: 0; }
-  .screen[data-old] .checks li { display: grid; grid-template-columns: 24px 1fr; gap: 2px 10px; padding: 14px 0; border-top: 1px solid var(--line); }
-  .screen[data-old] .checks li:first-child { border-top: 0; padding-top: 0; }
-  .screen[data-old] .checks .mark { grid-row: span 2; width: 20px; height: 20px; border-radius: 50%; margin-top: 1px; border: 2px solid var(--edge); position: relative; }
-  .screen[data-old] .checks .ok .mark { background: var(--go); border: 0; }
-  .screen[data-old] .checks .ok .mark::after { content: ""; position: absolute; left: 7px; top: 4px; width: 5px; height: 9px; border: solid var(--on-mark); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .screen[data-old] .checks .bad .mark { background: var(--stop); border: 0; }
-  .screen[data-old] .checks .bad .mark::after { content: "!"; position: absolute; inset: 0; color: var(--on-mark); font-weight: 700; font-size: 14px; line-height: 20px; text-align: center; }
-  .screen[data-old] .checks .title { font-weight: 600; }
-  .screen[data-old] .checks .detail { grid-column: 2; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
-  .screen[data-old] .checks .bad .detail { color: var(--stop); }
-  .screen[data-old] .checks .fix { grid-column: 2; margin-top: 8px; }
-  .screen[data-old] .checks .busy .mark { background: none; border: 2.5px solid var(--go); border-right-color: transparent; animation: turn .9s linear infinite; }
   .screen[data-old] button.act, .screen[data-old] a.act, .screen[data-old] button.plain { font: inherit; cursor: pointer; min-height: 42px; border-radius: 8px; padding: 8px 18px; border: 0; font-weight: 600; }
   .screen[data-old] a.act { display: inline-flex; align-items: center; text-decoration: none; }
   .screen[data-old] button.act, .screen[data-old] a.act { background: var(--press); color: var(--on-press); }
@@ -281,9 +303,6 @@
   .screen[data-old] .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
   .screen[data-old] .now { margin: 0; }
   .screen[data-old] .now + .note { margin-top: 6px; font-size: 14px; }
-  .screen[data-old] ol.steps { margin: 0 0 18px; padding: 0; list-style: none; counter-reset: step; }
-  .screen[data-old] ol.steps li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 6px 0; }
-  .screen[data-old] ol.steps li::before { content: counter(step); width: 24px; height: 24px; border-radius: 50%; background: var(--calm); font-weight: 600; font-size: 14px; display: grid; place-items: center; }
   .screen[data-old] .note { font-size: 14px; color: var(--soft); margin: 12px 0 0; }
   .screen[data-old] .note.bad { color: var(--stop); }
   .screen[data-old] .note.good { color: var(--go); }
@@ -302,10 +321,6 @@
   .screen[data-old] input[type=file] { font: inherit; color: var(--soft); max-width: 100%; }
   .screen[data-old] ::file-selector-button { font: inherit; font-weight: 600; cursor: pointer; min-height: 42px; margin-right: 12px; padding: 8px 18px; border: 0; border-radius: 8px; background: var(--calm); color: var(--ink); }
   .screen[data-old] .ask input[type=text] { max-width: none; }
-  .screen[data-old] .key-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .screen[data-old] .key-row input[type=password] { flex: 1 1 260px; width: auto; }
-  .screen[data-old] .key-row button { flex: none; white-space: nowrap; }
-  .screen[data-old] #model-name { margin-top: 8px; }
   .screen[data-old] .choices { display: grid; gap: 8px; }
   .screen[data-old] .choice { display: grid; grid-template-columns: 22px 1fr; gap: 2px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
   .screen[data-old] .choice:hover { border-color: var(--edge); }
@@ -318,41 +333,7 @@
   .screen[data-old] .warn { background: var(--care-tint); color: var(--care-ink); border-radius: 12px; padding: 14px 16px; margin: 14px 0 0; font-size: 14px; }
   .screen[data-old] .warn label { display: flex; gap: 10px; margin-top: 10px; font-weight: 600; cursor: pointer; }
   .screen[data-old] .warn ul { margin: 6px 0 2px; padding-left: 20px; }
-  .screen[data-old] pre.lines { margin: 8px 0; padding: 12px 14px; background: var(--paper); border-radius: 10px; font: 13px/1.5 var(--mono); overflow-x: auto; max-width: 64ch; }
-  .screen[data-old] .tick { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-  .screen[data-old] .tick input { margin-top: 2px; }
-  .screen[data-old] .rows { list-style: none; margin: 14px 0 0; padding: 0; }
-  .screen[data-old] .rows > li { display: grid; grid-template-columns: minmax(0, 205px) minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
-  .screen[data-old] .rows:first-child, .screen[data-old] [hidden] + .rows { margin-top: -7px; }
-  .screen[data-old] .rows > li:first-child { border-top: 0; }
-  .screen[data-old] .rows ul.apps { margin-top: 10px; }
-  .screen[data-old] .rows li .detail, .screen[data-old] .rows summary .detail { font-weight: 400; color: var(--soft); }
-  .screen[data-old] .rows .title { font-weight: 600; overflow-wrap: anywhere; }
-  .screen[data-old] .rows .many { color: var(--soft); font-size: 14px; margin-left: 10px; }
-  .screen[data-old] .rows .about { color: var(--soft); font-size: 14px; line-height: 1.45; }
-  .screen[data-old] .rows .bad .about { color: var(--stop); }
-  .screen[data-old] .rows .go { grid-column: 3; }
-  .screen[data-old] .rows .under, .screen[data-old] .rows .note, .screen[data-old] .rows .warn { grid-column: 1 / -1; min-width: 0; }
-  .screen[data-old] .rows .under { padding: 10px 0 8px; }
-  @media (max-width: 760px) {
-    .screen[data-old] .rows > li { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 0; }
-    .screen[data-old] .rows .about { grid-column: 1; }
-    .screen[data-old] .rows .go { grid-column: 2; grid-row: 1 / span 2; }
-  }
-  .screen[data-old] #connect-part .help, .screen[data-old] #things-parts .help { max-width: none; }
-  .screen[data-old] #connect-part h2:focus { outline: none; }
-  .screen[data-old] .box > details.whole { margin: -8px 0; padding: 0; border: 0; }
   .screen[data-old] details.small { margin: 6px 0 0; padding: 0; border: 0; font-size: 14px; }
-  .screen[data-old] .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 20px; }
-  .screen[data-old] h2 + .pair { margin-top: -18px; }
-  .screen[data-old] .ticks { display: grid; gap: 10px; margin: 4px 0 8px; }
-  .screen[data-old] .lines { padding-top: 10px; padding-bottom: 10px; }
-  .screen[data-old] .lines > details { margin: 0; padding: 4px 0; }
-  .screen[data-old] .lines > details:first-child { border-top: 0; }
-  .screen[data-old] .lines > details[open] { padding-bottom: 18px; }
-  .screen[data-old] #lm-checks { margin-top: 18px; }
-  .screen[data-old] .save:not(:has(> :not([hidden]))) { display: none; }
-  .screen[data-old] .save { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); margin-top: 18px; padding: 14px 0; display: flex; gap: 14px; align-items: center; }
   .screen[data-old] .ask { display: flex; gap: 10px; margin: 16px 0 0; max-width: 624px; }
   .screen[data-old] .apps { list-style: none; margin: 0; padding: 0; }
   .screen[data-old] .apps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
@@ -396,22 +377,12 @@
   .screen[data-old] .ask.wide { max-width: none; }
   .screen[data-old] .ask button { flex: none; white-space: nowrap; }
   .screen[data-old] .busy::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 2px solid var(--go); border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: turn .9s linear infinite; }
-  .screen[data-old] .checks .busy::before { content: none; }
   @media (prefers-reduced-motion: reduce) {
-    .screen[data-old] .busy::before, .screen[data-old] .checks .busy .mark { animation: none; }
   }
   @media (forced-colors: active) {
     .screen[data-old] button.act, .screen[data-old] a.act, .screen[data-old] button.plain, .screen[data-old] .box, .screen[data-old] .warn { border: 1px solid; }
-    .screen[data-old] .checks .ok .mark { border: 2px solid; }
-    .screen[data-old] .checks .ok .mark::after { left: 5px; top: 2px; }
-    .screen[data-old] .checks .bad .mark { border: 2px solid; }
-    .screen[data-old] .checks .bad .mark::after { line-height: 16px; }
-  }
-  @media (max-width: 760px) {
-    .screen[data-old] .save { margin-bottom: -32px; flex-wrap: wrap; }
   }
   @media (max-width: 760px) and (max-height: 560px) {
-    .screen[data-old] .save { position: static; }
   }
   @media (max-width: 480px) {
     .screen[data-old] .ask.wide { flex-wrap: wrap; }
@@ -657,14 +628,16 @@
   </section>
 
   <!-- ================= My things: filled by the files in panel/ ================= -->
-  <section class="screen" id="things" data-old hidden>
+  <section class="screen" id="things" hidden>
     <h1 tabindex="-1">My things</h1>
-    <div id="things-parts"></div>
+    <p class="lead">What you give the glasses. It stays on this computer.</p>
+    <div class="gap" id="things-parts"></div>
   </section>
 
-  <!-- ================= Settings ================= -->
-  <section class="screen" id="connectors" data-old hidden>
+  <!-- ================= Connectors ================= -->
+  <section class="screen" id="connectors" hidden>
     <h1 tabindex="-1">Connectors</h1>
+    <p class="lead">Let the glasses look at your calendar, to-dos and notes.</p>
     <div id="connect-part"></div>
   </section>
 
