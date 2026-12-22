@@ -57,7 +57,7 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 ## Speaking
 - Speaking is the only way to enter words and the quick way to enter numbers: g.listen, called from tap, in try/catch, with an example of what to say. When the wish says "I tell it", build that, not swipes. Its own screen covers the app's, so draw again afterwards.
 - Never write a reader for numbers, times or days yourself: g.parts(said) does it. Use all the numbers it found, or say which one you took. Two amounts in one sentence are two entries: split it at "and" and the commas and take each piece apart.
-- When it says instead, the wearer corrects: replace the last entry, do not add one. A new value for the same thing or day replaces the old one, it is not added to it.
+- When it says instead, the wearer corrects: replace the last entry, do not add one. A new total for a thing or a day replaces the old one; another set, purchase or visit is a new entry, so keep both.
 - People do not speak in your form. Never refuse or drop what was said: what you cannot split, keep whole and show. g.find(said, names) finds the kept entry it means.
 - Then show what was understood, in the words and numbers that are now kept ("Lunch 12.50"). When something is missing, keep nothing and say what was heard and what to say.
 
