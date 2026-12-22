@@ -311,8 +311,11 @@ export default {
       look('missed', 'captions-missed', text, (r) => {
         // the sentence out of the papers stands under the question, two lines with the paper's name before it; a swipe down shows all of it
         const place = r?.words ? placesIn(r)[0] : null, found = place ? wrap(named(place, '', 270) + t.colon + place.key, LINE_WIDTH, 2) : [];
-        const q = r?.words ? [...wrap(t.askedIt + r.words, LINE_WIDTH, place ? 2 : 3), ...found] : [], room = TEXT_LINES - q.length;
-        if (r?.lines?.length) { const end = [cut(t.byAi), ...(r.mark ? [cut(r.mark)] : [])]; return [...q, ...r.lines.reduce((some, l) => { const left = room - end.length - some.length; return left > 0 ? [...some, ...wrap(`- ${l}`, LINE_WIDTH, Math.min(2, left))] : some; }, []), ...end]; }
+        const q = r?.words ? [...wrap(t.askedIt + r.words, LINE_WIDTH, place ? 1 : 3), ...found] : [], room = TEXT_LINES - q.length;
+        if (r?.lines?.length) { const end = [cut(t.byAi), ...(r.mark ? [cut(r.mark)] : [])]; const most = room - end.length, some = []; let left = r.lines.length;
+          for (const l of r.lines) { const more = wrap(`- ${l}`, LINE_WIDTH, Math.min(2, most - some.length)); if (some.length + more.length > most || most - some.length < 1) break; some.push(...more); left--; }
+          if (left && some.length) some.push(cut(`${some.pop().replace(/\.{3}$/, '')}...`));                // a line that did not fit is not left out in silence
+          return [...q, ...some, ...end]; }
         const note = cut(!r ? t.noAnswer : r.here ? t.noSummary : t.needsModel);
         return [...q, t.lastSaid, ...part(lines(), 0, room - 2), note];
       });

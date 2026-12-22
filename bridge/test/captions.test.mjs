@@ -360,6 +360,12 @@ test('starting again a while later asks about the others again', async () => {
 test('the first screen always says how to start, in each language', () => {
   for (const [lang, key] of [['en', /^Tap: start/], ['zh', /^轻点：开始/], ['zh-Hant', /^輕點：開始/]]) for (const listen of [false, true]) { const g = setUp(); g.tools.take({ kind: 'captions', do: 'start', listen, lang }); assert.match(g.screen.split('\n').at(-1), key, g.screen); }
 });
+test('what was missed, with a question and a sentence of a paper: three lines of the summary fit, and one that does not is marked', async () => {
+  const words = 'And before I forget it, because the landlord asked me about it again this morning, how much notice do we have to give on the office?', places = [{ name: 'Office lease.pdf', page: 4, key: 'Either party may end this lease at the end of a quarter, provided that the other party has received the notice in writing six months before.' }];
+  const seen = async (lines) => { const g = setUp({ answer: { 'captions-missed': { lines, words, places, here: true } } }); await g.begin(); await g.say('Hello.'); g.tools.tap(); await settle(); return g.screen; };
+  const short = await seen(['The review moved', 'Lunch is at one', 'The bus is late']); assert.match(short, /- The review moved\n- Lunch is at one\n- The bus is late\n/); assert.match(short, /Office lease, page 4/);
+  const long = await seen(['a', 'b', 'c'].map((x) => `${x} ${'words that go on '.repeat(6)}`)); assert.match(long, /- a [^]*- b [^]*\.\.\.\n/); assert.doesNotMatch(long, /- c /);
+});
 test('what was missed always holds the last request in its own words, also when the model leaves it out or fails', async () => {
   const g = setUp({ answer: { 'captions-missed': { lines: ['The soup was nice'], words: 'Maria, can you bring the copies to room 214?', here: true } } }); await g.begin(); await g.say('Hello.'); g.tools.tap(); await settle();
   assert.match(g.screen, /Asked: Maria, can you bring the copies to\s+room 214\?[\s\S]*- The soup was nice\n\(AI/);
@@ -515,7 +521,7 @@ test('the sentence and the paper leave the display after two minutes, and the sc
 test('what was missed has the sentence and the paper under the request, before the summary, and a swipe down shows it whole', async () => {
   const lines = ['The soup was nice', 'The review moved'], make = (places, late) => async () => { const g = setUp({ answer: { 'captions-missed': { lines, words: Q, here: true, places, late }, 'captions-places': { places: [LEASE] } } }); await g.begin(); await g.say('Hello.'); g.tools.tap(); await settle(); return g; };
   const g = await after(make([{ ...LEASE, key: LONG_ONE }, OLD]), []), all = g.screen.split('\n'); assert.equal(all.length, LINES); assert.match(all[1], /^Asked: Do you/);
-  assert.match(all[3], /^Office lease, page 4: Either party/); assert.match(all[4], /\.\.\.$/); assert.equal(all[5], '- The soup was nice'); assert.match(all[7], /AI/); assert.equal(foot(g), 'Tap: back   Down: the sentence');
+  assert.match(all[2], /^Office lease, page 4: Either party/); assert.match(all[3], /\.\.\.$/); assert.deepEqual(all.slice(4, 6), ['- The soup was nice', '- The review moved']); assert.match(all[6], /AI/); assert.equal(foot(g), 'Tap: back   Down: the sentence');
   const same = await after(make([LEASE]), ['up']); assert.equal(same.screen, (await after(make([LEASE]), [])).screen); assert.match((await after(make([LEASE]), ['tap'])).screen, /Hello\./);
   const down = await after(make([{ ...LEASE, key: LONG_ONE }, OLD]), ['down']); assert.match(down.screen, /What you were asked[^]*Tap: back   Up: what you missed   Down: the rest$/); down.tools.up(); assert.equal(down.screen, g.screen); assert.match((await after(make([LEASE]), ['down', 'tap'])).screen, /Hello\./);
   const late = await after(make([], true), []); assert.doesNotMatch(late.screen, /lease/i, 'what is being read does not move'); assert.equal(foot(late), 'Tap: back   Down: the sentence'); late.tools.down(); assert.match(flat(late), /six months/);

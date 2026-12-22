@@ -163,6 +163,8 @@ const rateDiffers = (asked, key) => { const wants = EACH.filter(([, x]) => x.tes
 // "a van without a full tank costs 40" does not say what a full tank costs
 const WITHOUT = /\b(?:without|except(?: for)?|excluding|not including|other than) (?:an? |the |any )?((?:[\w-]+ ?){1,3})/gi;
 const leftOut = (asked, key) => !/\bwithout\b|\bno\b|\bnot\b|n't\b|\bexclud|\bexcept/i.test(asked) && [...key.matchAll(WITHOUT)].some(([, what]) => { const its = wordsOf(what); return its.length > 0 && its.filter((w) => wordsOf(asked).includes(w)).length >= Math.min(2, its.length); });
+// "when does it start": what it is was said before, and nobody knows whether one word is enough
+const BEFORE = /\b(?:it|that|those|these|them)\b|[这那它]/i;
 const inARow = (all, a, b) => all.some((x, i) => x === a && all[i + 1] === b);
 /** At most two places { name, page, key, ... }, the best first and the second out of another paper; [] in doubt.
  *  told: gets the numbers of the best place, for tuning. */
@@ -190,7 +192,7 @@ function answerTo(papers, core, { simple, bar = BAR, told }) {
   // the same clause in two papers: the one added last goes first (papers come newest first)
   const age = (p) => papers.findIndex((x) => x.id === p.id), twin = sized.find((p) => p.id !== sized[0].id && sized[0].total - p.total < 0.06 && age(p) < age(sized[0]));
   if (twin) sized.unshift(...sized.splice(sized.indexOf(twin), 1));
-  const side = firstOf(asked1), sure = (p) => !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 || (p.telling.length === 1 && p.telling[0].df <= 2));
+  const side = firstOf(asked1), sure = (p) => !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 || (p.telling.length === 1 && p.telling[0].df <= 2 && !BEFORE.test(core)));
   const [best] = sized, rival = best && sized.find((p) => p !== best && p.id === best.id);
   told?.({ core, wants, kind: Boolean(kind), sized });
   if (!best || !sure(best) || (rival && best.total - rival.total < bar.ahead)) return [];

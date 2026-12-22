@@ -1,0 +1,7 @@
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {tune} from './lib.mjs';import captions from '/home/user/CanUEven/bridge/features/captions.mjs';
+const folder=fs.mkdtempSync(path.join(os.tmpdir(),'rev-')),dir=path.join(folder,'papers');fs.mkdirSync(dir);
+for(let i=0;i<40;i++){const p=tune.papers[i%6],text=(p.text+'\n').repeat(8);fs.writeFileSync(path.join(dir,String(i).padStart(12,'a')+'.txt'),JSON.stringify({name:p.name,kind:'pdf',pages:2,note:'',added:1000-i,chars:text.length})+'\n'+text);}
+const ctx={folder,dir,cfg:{provider:{},llmUrl:'http://127.0.0.1:1',languages:['en']}};
+const log=[];for(const k of ['log','warn','error']){const o=console[k];console[k]=(...a)=>{log.push(a);o(...a)}}
+for(const n of [1,2]){let worst=0,last=performance.now();const t=setInterval(()=>{const x=performance.now();worst=Math.max(worst,x-last);last=x},1);const a=performance.now();const r=await captions.phone['POST captions-asked'](ctx,{body:{text:'Do you remember how much notice we have to give on the office?'}});const ms=performance.now()-a;const more=await captions.phone['POST captions-places'](ctx,{body:{words:r.words}});await new Promise(r=>setTimeout(r,20));clearInterval(t);console.log('call',n,'late',!!r.late,'places',r.places.length,more.places.length,Math.round(ms)+'ms','longest stall of the server',Math.round(worst)+'ms');}
+fs.rmSync(folder,{recursive:true});

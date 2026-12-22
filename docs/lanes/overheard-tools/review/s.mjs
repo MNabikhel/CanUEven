@@ -1,0 +1,4 @@
+import {askedParts,askedLines,askedScene} from '/home/user/CanUEven/bridge/glasses/scenes.js';import {pixelsOf} from '/home/user/CanUEven/bridge/glasses/text.js';
+for(const w of ['请访问https://'+'portal.example/'.repeat(12)+'查看','See https://'+'portal.example/'.repeat(12)+' now','هل تتذكر كم يجب أن نعطي إشعارا '.repeat(8),'','   ','a','🙂'.repeat(120),'x\u200bx'.repeat(100),'甲方（出租方）'.repeat(30),'ab。'+'W'.repeat(150)]){
+ const p=askedParts(w);const over=p.flatMap(x=>x.lines.map(l=>[Math.round(pixelsOf(l)*x.size/17),l.slice(0,30)])).filter(x=>x[0]>546);console.log(JSON.stringify(w.slice(0,16)),p.length,'over:',over.length,over[0]??'', JSON.stringify(askedLines(w)).slice(0,60));
+ try{askedScene({top:'t',asked:w,place:true,part:p[0],source:'s',keys:'k',words:[]})}catch(e){console.log('THROWS',e.message)}}

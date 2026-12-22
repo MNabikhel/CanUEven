@@ -1,0 +1,3 @@
+import {open,tune,simple} from './lib.mjs';import {overheard} from '/home/user/CanUEven/bridge/papers/overheard.mjs';
+const T=open(tune.papers);
+for(const q of ['When does the offer from the other supplier expire?','When was the lift last repaired?','How many parking spaces does Vellmoor have?','Who signed the lease for the landlord?','How much does the second training session take in time?','甲方逾期退押金要付多少违约金？'])overheard(T,q,{simple,told:({sized})=>{const b=sized[0];console.log(q,'has',b.has.toFixed(2),'own',b.own.toFixed(2),'missing:',b.why.words.filter(w=>Math.max(w.own,w.head,w.name)<.5).map(w=>w.word+':'+w.df).join(' '))}});

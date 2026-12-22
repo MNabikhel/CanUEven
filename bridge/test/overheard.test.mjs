@@ -92,3 +92,37 @@ test('papers that take long to open do not hold up the question: it comes with l
   if (r.late) { assert.deepEqual(r.places, []); assert.ok(took < 2000, `${took} ms`); } else assert.ok(r.places.length);
   assert.ok((await post('captions-places', ctx, { words: ASKED })).places.length);
 });
+
+// ---- the numbers ------------------------------------------------------------------------
+/** { right, wrong, silent } for the questions with an answer, and what was shown for those without. leaveOut: the paper with the answer is not there. */
+function tally(set, forms, leaveOut = false) {
+  const { papers, asked } = set, all = open(papers), out = { right: 0, wrong: [], silent: 0, none: [] };
+  for (const a of asked) for (const text of forms(a)) {
+    const words = lastAsked(text), has = (key, x) => bare(key).includes(bare(x)) || bare(x).includes(bare(key)), wanted = [a.answer, a.also].flat().filter(Boolean);
+    const there = leaveOut ? all.filter((p, i) => !wanted.some((x) => bare(papers[i].text).includes(bare(x)))) : all;
+    const got = words ? overheard(there, words, { simple }) : [];
+    if (leaveOut || a.answer === null) { if (got.length) out.none.push(`${words} -> ${got[0].key}`); }
+    else if (!got.length) out.silent++;
+    else if (got.every((p) => wanted.some((x) => has(p.key, x)))) out.right++;
+    else out.wrong.push(`${words} -> ${got.map((p) => p.key).join(' / ')}`);
+  }
+  return out;
+}
+const typed = (a) => [[a.before, a.q, a.after].filter(Boolean).join(a.lang === 'en' ? ' ' : '')];
+test('the set it was tuned with: no wrong sentence, and what is found stays found', () => {
+  const r = tally(fixture('tune'), typed);
+  assert.deepEqual([r.wrong, r.none], [[], []]); assert.ok(r.right >= 28, `${r.right} of 100 found`);
+});
+test('the paper with the answer is not there: no other sentence takes its place', () => {
+  assert.deepEqual(tally({ ...fixture('tune'), asked: fixture('tune').asked.filter((a) => a.answer !== null) }, typed, true).none, []);
+});
+test('questions written to make it show a wrong sentence', () => {
+  const { papers, tune, own, arguable } = fixture('review'), shown = (there, asked) => asked.filter((q) => !arguable.includes(q) && overheard(there, q, { simple }).length);
+  const theirs = open(fixture('tune').papers), ours = open(papers);
+  assert.ok(tune.length + own.length > 250); assert.deepEqual([shown(theirs, tune), shown(ours, own), shown([...ours, ...theirs], own)], [[], [], []]);
+});
+test('a question is one without its question mark, and with other talk in the same breath: noisy rooms take both', () => {
+  for (const [said, want] of [['Fine. How much notice do we have to give. The other one is full.', 'How much notice do we have to give.'], ['The cheap one is gone. Are we allowed dogs in this building.', 'Are we allowed dogs in this building.'], ['都好了。补一张门禁卡要多少钱。谢谢。', '补一张门禁卡要多少钱。']]) assert.equal(lastAsked(said), want);
+  for (const s of ['What we need is more time.', 'I asked when the lease ends.', 'When we left, it was raining.', 'Which is fine by me.', 'I know how it works.', '有几个人没来。', '没什么问题。', '什么都行。']) assert.equal(lastAsked(s), '', s);
+  assert.equal(coreOf("I'm booking for the fair, what's the limit for a hotel room, the cheap one is full."), "what's the limit for a hotel room");
+});
