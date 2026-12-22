@@ -573,7 +573,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
         if (event.delta.type === 'thinking_delta') thinking += event.delta.thinking;
         else if (event.delta.type === 'text_delta') answer += event.delta.text;
         else continue;
-        onProgress({ thinking, answer });
+        onProgress(splitReply(answer, thinking, { partial: true }));      // without the marks, like the finished answer
       }
       return stream.finalMessage();
     };

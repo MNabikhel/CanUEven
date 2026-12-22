@@ -387,6 +387,25 @@ test('Anthropic: when the phone goes away mid-answer, Claude is told to stop', a
   assert.deepEqual(fakeClaude.seen.findLast((x) => x.method === 'POST').body.messages, [{ role: 'user', content: 'next' }]);
 });
 
+test('Anthropic: the answer is without marks while it is written, too, and after a stop', async () => {
+  const b = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakeClaude.server.address().port}` });
+  claude.blocks = [{ type: 'text', text: `**Rome** is the \`capital\` of Italy. ${'It is very old. '.repeat(40)}` }];
+  const stop = new AbortController();
+  let got = '';
+  try {
+    const r = await fetch(`http://127.0.0.1:${b.port}${k('ask-text?stream=1')}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'which city is the capital there?' }), signal: stop.signal });
+    const reader = r.body.getReader(), text = new TextDecoder();
+    while (!got.includes('of Italy')) { const { value, done } = await reader.read(); assert.ok(!done, got); got += text.decode(value, { stream: true }); }
+    stop.abort(); await reader.read().catch(() => {});
+    const sent = fakeClaude.seen.findLast((x) => x.method === 'POST');
+    for (let i = 0; i < 100 && !sent.aborted; i++) await sleep(50);
+  } finally { claude.blocks = [{ type: 'text', text: 'Fine.' }]; }
+  assert.match(got, /Rome is the capital of Italy/); assert.doesNotMatch(got, /[*`]/);
+  await ask(b.port, 'why?');
+  const { messages } = fakeClaude.seen.findLast((x) => x.method === 'POST').body;
+  assert.equal(messages.length, 3); assert.match(messages[1].content, /^Rome is the capital of Italy/); assert.doesNotMatch(messages[1].content, /[*`]/);
+});
+
 test('Anthropic: a wrong key, a wrong model name and a missing key each give a message a person can act on', async () => {
   const fakePort = fakeClaude.server.address().port;
   const base = { PROVIDER: 'anthropic', ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}`, HOME: path.join(here, 'fixtures'), USERPROFILE: path.join(here, 'fixtures') };
