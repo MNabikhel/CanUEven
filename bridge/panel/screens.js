@@ -24,7 +24,7 @@ export const ZH = {
   'The simulator is not installed for this kind of computer.': '这种电脑没有安装模拟器。', 'The simulator is already open. Look for its window.': '模拟器已经打开，请找一下它的窗口。', 'The simulator is opening in its own window.': '模拟器正在单独的窗口里打开。',
   // Home: the title and the sentence under it, state by state
   'Starting...': '正在启动……', 'starting': '正在开始', 'paused in LM Studio': '在 LM Studio 里暂停了', 'Checking the model and the hearing.': '正在检查模型和语音识别。', 'Checking the phone and the glasses.': '正在检查手机和眼镜。',
-  'CanUEven has stopped': 'CanUEven 已停止', 'CanUEven is running again. If something did not work, try it once more.': 'CanUEven 又在运行了。如果刚才有什么没做成，请再做一次。', 'This screen comes back by itself.': '这个页面会自动恢复。', 'This screen goes on by itself.': '这个页面会自动继续。',
+  'CanUEven has stopped': 'CanUEven 已停止', 'CanUEven is running again. If something did not work, try it once more.': 'CanUEven 又在运行了。如果刚才有什么没做成，请再做一次。', 'CanUEven is not answering': 'CanUEven 没有回应', 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.': '请看看它的启动窗口。如果里面有选中的文字，在那个窗口里按回车键。如果还是没有变化，请关掉那个窗口，再次双击启动文件。', 'This screen comes back by itself.': '这个页面会自动恢复。', 'This screen goes on by itself.': '这个页面会自动继续。',
   'To start it again, double-click windows-start.bat in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 windows-start.bat，并让它的窗口开着。', 'To start it again, double-click CanUEven on the desktop and leave its window open.': '要重新启动，请双击桌面上的 CanUEven，并让它的窗口开着。',
   'To start it again, double-click mac-start.command in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 mac-start.command，并让它的窗口开着。', 'To start it again, open CanUEven from Applications in your home folder and leave its window open.': '要重新启动，请从个人文件夹里的“应用程序”打开 CanUEven，并让它的窗口开着。',
   'To start it again, run linux-start.sh in the CanUEven folder and leave its window open.': '要重新启动，请运行 CanUEven 文件夹里的 linux-start.sh，并让它的窗口开着。', 'To start it again, open CanUEven from the app menu and leave its window open.': '要重新启动，请从应用菜单打开 CanUEven，并让它的窗口开着。',
@@ -90,7 +90,7 @@ export const FORMS = {
   'This computer did not let CanUEven save in its folder ({f}). Move the CanUEven folder somewhere you can save files, such as Documents.': '这台电脑不允许 CanUEven 在它的文件夹（{f}）里保存。请把 CanUEven 文件夹移到可以保存文件的地方，例如“文档”。',
   'I understand. Send questions to {c}.': '我明白。把问题发送给 {c}。', 'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a} (STT_URL), to be turned into text.': '语音会通过互联网发送到 {a}（STT_URL），在那里转成文字。',
   'From anywhere: {a}': '在任何地方：{a}', 'From anywhere, with the VPN on: {a}': '在任何地方，打开 VPN：{a}', 'Same Wi-Fi: {a}': '同一个 Wi-Fi：{a}',
-  'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}',
+  'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}', 'CanUEven is not answering. {h}': 'CanUEven 没有回应。{h}',
   'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动载入。', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
   // how far it is ({p} above): the longer ones first
   '{g} of {t} GB, about {n} minutes left': '已下载 {g}，共 {t} GB，大约还要 {n} 分钟', '{g} of {t} GB, about a minute left': '已下载 {g}，共 {t} GB，大约还要 1 分钟', '{g} of {t} GB': '已下载 {g}，共 {t} GB',

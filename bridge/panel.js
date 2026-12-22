@@ -128,7 +128,7 @@ const howToStart = () => startAgain(pc?.platform ?? (/Win/.test(navigator.platfo
 /** On every other screen one line above the title says that CanUEven has stopped. What was typed there stays. */
 function drawStopped() {
   const stopped = askedHealth && !health && $('home').hidden;
-  news($('stopped'), stopped ? `CanUEven has stopped. ${howToStart()}` : ''); $('stopped').hidden = !stopped;
+  news($('stopped'), !stopped ? '' : silent ? `CanUEven is not answering. ${FROZEN}` : `CanUEven has stopped. ${howToStart()}`); $('stopped').hidden = !stopped;
 }
 const using = (part) => part.contains(document.activeElement) && document.activeElement.matches('input, select, textarea');
 function drawStatus() {
@@ -141,6 +141,7 @@ function drawStatus() {
   if (setup?.asked === 'answered' && !before) { before = true; try { localStorage.setItem('canueven-asked', '1'); } catch { /* it holds until the page is closed */ } }
   const now = homeState({ health: h, pc, setup, lm, getting, shortcut: hasShortcut(), platform: pc?.platform, before, openFor: Date.now() - openedAt }), { state } = now;
   if (!h) now.lead = howToStart();
+  if (silent) { now.title = 'CanUEven is not answering'; now.lead = FROZEN; }
   // the title is a live region: it is written only when its words change
   for (const [el, text] of [[$('headline'), now.title], [$('lead'), now.lead]]) news(el, text);
   $('lead').classList.toggle('stuck', now.stuck);
@@ -334,9 +335,13 @@ $('use-cloud').onclick = async () => {
   document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
 };
 
+let silent = false;                                            // it takes the question and says nothing: frozen, not closed
+const FROZEN = 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.';
 async function refreshHealth() {
-  try { health = await call('health'); } catch { health = null; }
+  const patience = AbortSignal.timeout(45000);
+  try { health = await call('health', { signal: patience }); } catch { health = null; }
   if (!health?.llm) health = null;
+  silent = !health && patience.aborted;
   askedHealth = true;
   if (health && away) backAgain();
   if (!$('try').hidden) showSayings();                          // Work IQ or the language may have changed

@@ -42,22 +42,6 @@ test('the phone page: another program at CanUEven\'s address is said in plain wo
   }
 });
 
-test('both pages: the language buttons work where the browser keeps nothing (storage off or full)', async (t) => {
-  const { pageLanguage, keepLanguage } = await import('../glasses/language.js');
-  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  t.after(() => { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage; });
-  const store = (value) => Object.defineProperty(globalThis, 'localStorage', { configurable: true, value });
-  const refuse = () => { throw new Error('not allowed'); };
-  store({ getItem: refuse, setItem: refuse });                                    // switched off
-  keepLanguage('zh'); assert.match(pageLanguage(), /^zh/);
-  keepLanguage('en'); assert.equal(pageLanguage(), 'en');
-  store({ getItem: () => 'en', setItem: refuse });                                // full: the old choice stays readable
-  keepLanguage('zh'); assert.match(pageLanguage(), /^zh/);
-  let held = 'en';
-  store({ getItem: () => held, setItem: (k, v) => { held = v; } });               // and keeps again
-  keepLanguage('zh'); held = 'en'; assert.equal(pageLanguage(), 'en', 'what another window chose counts');
-});
-
 test('the computer\'s screens: when CanUEven is back, no screen goes on saying it has stopped', async () => {
   const leaf = (textContent) => ({ textContent, children: [] }), ran = [];
   const stale = leaf('CanUEven has stopped. Double-click the start file again and leave its window open.'), zh = leaf('CanUEven 已经停止。请再次双击启动文件，并让它的窗口一直开着。'),
@@ -83,3 +67,37 @@ test('the computer\'s screens: when CanUEven is back, no screen goes on saying i
   assert.equal(ran.length, 1, 'once');
 });
 
+test('the computer\'s screens: a CanUEven that stops answering is not shown as Ready for ever', async () => {
+  const src = `let away = false, health = { ok: true, llm: {} }, askedHealth = true, lm = null;
+    ${cut('async function call(', 'const post = ')}${cut('let silent = false;', '// ---- LM Studio: what')}
+    return { refreshHealth, now: () => ({ health, silent }) };`;
+  // a program that is frozen (on Windows: text marked in its window) takes the request and says nothing
+  const fetch = (route, init) => new Promise((_, no) => { init?.signal?.addEventListener('abort', () => no(init.signal.reason)); });
+  const none = () => {}, quick = { timeout: () => AbortSignal.timeout(20) };
+  const s = new Function('fetch', 'AbortSignal', '$', 'document', 'wrote', 'showSayings', 'refreshLm', 'drawStatus', src)(fetch, quick, () => ({ hidden: true }), {}, new WeakMap(), none, async () => {}, none);
+  const done = await Promise.race([s.refreshHealth().then(() => true), new Promise((r) => setTimeout(r, 2000, false))]);
+  assert.ok(done, 'the question how it is doing ends by itself');
+  assert.deepEqual(s.now(), { health: null, silent: true });
+  const words = fs.readFileSync(new URL('../panel/screens.js', import.meta.url), 'utf8');
+  assert.match(panel, /if \(silent\) \{ now\.title = 'CanUEven is not answering'; now\.lead = FROZEN; \}/);
+  for (const line of ['CanUEven is not answering', 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.']) {
+    assert.ok(panel.includes(`'${line}'`), line);
+    assert.ok(words.includes(`'${line}': '`), `also in Chinese: ${line}`);
+  }
+});
+
+test('both pages: the language buttons work where the browser keeps nothing (storage off or full)', async (t) => {
+  const { pageLanguage, keepLanguage } = await import('../glasses/language.js');
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage; });
+  const store = (value) => Object.defineProperty(globalThis, 'localStorage', { configurable: true, value });
+  const refuse = () => { throw new Error('not allowed'); };
+  store({ getItem: refuse, setItem: refuse });                                    // switched off
+  keepLanguage('zh'); assert.match(pageLanguage(), /^zh/);
+  keepLanguage('en'); assert.equal(pageLanguage(), 'en');
+  store({ getItem: () => 'en', setItem: refuse });                                // full: the old choice stays readable
+  keepLanguage('zh'); assert.match(pageLanguage(), /^zh/);
+  let held = 'en';
+  store({ getItem: () => held, setItem: (k, v) => { held = v; } });               // and keeps again
+  keepLanguage('zh'); held = 'en'; assert.equal(pageLanguage(), 'en', 'what another window chose counts');
+});
