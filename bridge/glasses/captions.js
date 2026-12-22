@@ -21,6 +21,9 @@ const NEW_LINE = 2000;                     // a pause of this many ms starts a n
 const SHOWN = 2 * MINUTE;                  // what a tap brought up leaves the display by itself
 const ASK_AGAIN = MINUTE;                  // off for longer than this: other people may be there, so the first screen comes again
 const TRIES = 3, TRY_AGAIN = 1500, SOUND_WAIT = 30000, WORDS_WAIT = 90000, PING_EVERY = 15000, PING_WAIT = 8000;
+const GONE = 12000;                        // ms: a connection that is away for less (another Wi-Fi point, a lift) ends nothing
+/** Did the words not get there or back (app.html)? Anything else is the computer's own no: waiting does not change that. */
+const onTheWay = (e) => /^(?:Can't reach the computer|The computer took too long|The connection to the computer was lost)/.test(e?.message ?? '');
 const TEXT_LINES = LINES - 2;              // between the top line and the one that says what a tap does
 
 const WORDS = {
@@ -79,7 +82,7 @@ export default {
     const goOn = (all = false) => { const due = waits.filter((x) => all || now() >= x.at); waits = waits.filter((x) => !due.includes(x)); for (const x of due) x.go(); };
     const forget = () => { round++; s?.panel?.off?.abort(); s = null; goOn(true); };
     const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases(), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: 0,
-      sending: false, again: null, tries: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '' });
+      sending: false, again: null, tries: 0, failedAt: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '' });
 
     async function start() {
       const mine = ++round, { lang, listen } = s;
@@ -109,7 +112,7 @@ export default {
       s.ringBytes += pcm.length;
       while (s.ringBytes - s.ring[0].length >= KEEP_SOUND * BYTES_A_SECOND) s.ringBytes -= s.ring.shift().length;
     }
-    /** Sends the next phrase, one at a time. A phrase that did not get through is tried again; then the microphone goes off. */
+    /** Sends the next phrase, one at a time. A phrase that did not get through is tried again, and when that goes on the microphone goes off. */
     async function send() {
       if (s.sending || now() < s.waitTo) return;
       if (!s.again && s.phrases.lost) s.left = now();
@@ -128,10 +131,15 @@ export default {
         redraw();
       } catch (e) {
         if (mine !== round) return;
-        Object.assign(s, { sending: false, again: piece.done ? piece : null, tries: s.tries + 1, waitTo: now() + TRY_AGAIN });
-        if (s.tries >= TRIES) stop('lost', String(e?.message ?? ''));
-        else redraw();
+        Object.assign(s, { sending: false, again: piece.done ? piece : null, waitTo: now() + TRY_AGAIN });
+        if (onTheWay(e)) s.contactAt = now() - PING_EVERY + 2000;          // ask soon, also when nobody speaks on
+        failed(e, String(e?.message ?? ''));
       }
+    }
+    /** The computer did not answer. The top line says so; when it stays away the microphone goes off. */
+    function failed(e, words) {
+      if (!s.tries++) s.failedAt = now();
+      if (s.tries >= TRIES && (!onTheWay(e) || now() - s.failedAt >= GONE)) stop('lost', words); else redraw();
     }
     const enough = (text) => (/[\u2e80-\u9fff]/.test(text) ? [...text].length >= 5 : text.trim().split(/\s+/).length >= 3);
     function write(piece, { text = '', held = [] }) {
@@ -266,14 +274,15 @@ export default {
 
     /** While nobody speaks nothing is sent, so a lost connection would go unnoticed, with the microphone on. */
     async function ping() {
-      const mine = round;
+      const mine = round, from = now();
       s.pinging = true;
-      const ok = await get('captions', PING_WAIT).then(() => true, () => false);
+      const no = await get('captions', PING_WAIT).then(() => null, (e) => e ?? new Error(''));
       if (mine !== round) return;
       s.pinging = false;
-      if (ok) { s.contactAt = now(); if (!s.again) s.tries = 0; return; }
-      s.tries++; s.contactAt = now() - PING_EVERY + 2000;                  // ask again soon
-      if (s.tries >= TRIES) stop('lost');
+      if (!no) { s.contactAt = now(); if (!s.again) s.tries = 0; return; }
+      if (s.contactAt > from) return;                                      // a phrase got through meanwhile
+      s.contactAt = now() - PING_EVERY + 2000;                             // ask again soon
+      failed(no);
     }
 
     return {

@@ -201,13 +201,13 @@ function setUp({ mic = true, answer = {}, free = () => true } = {}) {
     draw: (s) => g.drawn.push(s), say: (s) => g.aloud.push(s), home: () => { g.home++; g.drawn.push('HOME'); }, current: () => g.drawn.at(-1) ?? '', now: () => g.t, free,
     hear: async (fn) => { g.starts++; onSound = fn; if (g.gate) await g.gate; const on = typeof mic === 'function' ? mic() : mic; if (!on || onSound !== fn) return false; g.micOn = true; return true; },
     deaf: () => { onSound = null; g.micOn = false; },
-    get: async () => { g.gets++; if (g.down) throw new Error("Can't reach the computer."); return { ok: true }; },
+    get: async () => { g.gets++; if (g.down) throw new Error(typeof g.down === 'string' ? g.down : "Can't reach the computer."); return { ok: true }; },
     post: async (name, body, signal) => {
       if (signal) g.signals.push(signal);
       g.posts.push({ name, body });
       if (g.hold) await g.hold;
       g.t += g.slow;
-      if (g.down || g.fail > 0 || g.posts.length > (g.failFrom ?? Infinity)) { g.fail--; throw new Error("Can't reach the computer."); }
+      if (g.down || g.fail > 0 || g.posts.length > (g.failFrom ?? Infinity)) { g.fail--; throw new Error(typeof g.down === 'string' ? g.down : "Can't reach the computer."); }
       if (name.startsWith('captions-hear')) { const text = g.answerHear ? await g.answerHear() : g.words; return { text, lang: 'en', held: worthHolding(text) }; }
       return answer[name] ?? { lines: [], here: true, words: '', after: '' };
     },
@@ -292,6 +292,20 @@ test('the microphone goes off by itself, and the display says so and why', async
 test('one lost phrase is sent again and does not end the captions', async () => {
   const g = setUp(); await g.begin(); g.words = 'Not lost.'; await g.hear(2000, VOICE); g.down = true; await g.hear(1200, ROOM); assert.match(g.screen, /not answering/); assert.ok(g.micOn);
   g.down = false; await g.hear(2500, ROOM); assert.match(g.screen, /Not lost\./); assert.doesNotMatch(g.screen, /not answering/);
+});
+test('a connection that is gone for some seconds ends nothing: the display says it, and what was said meanwhile appears', async () => {
+  for (const gap of [5000, 8000]) {
+    const g = setUp(); await g.begin(); await g.say('We meet at the office.'); g.down = true; g.words = 'The train leaves at nine.';
+    await g.hear(2000, VOICE); await g.hear(1200, ROOM); assert.match(g.screen, /^● MIC ON {3}computer not answering/); await g.hear(gap - 3200, ROOM);
+    assert.ok(g.micOn, `${gap} ms`); assert.match(g.screen, /^● MIC ON {3}computer not answering/); g.down = false; await g.hear(3000, ROOM);
+    assert.ok(g.micOn); assert.match(g.screen, /The train leaves at nine\./); assert.doesNotMatch(g.screen, /not answering/);
+  }
+  // only an unfinished sentence was on its way: a quiet room is asked soon whether the computer is back
+  const quiet = setUp(); await quiet.begin(); quiet.fail = 1; await quiet.hear(1700, VOICE); assert.match(quiet.screen, /not answering/); quiet.words = ''; await quiet.hear(5000, ROOM); assert.doesNotMatch(quiet.screen, /not answering/);
+});
+test('a computer that stays away, or answers with a no, still ends captions soon', async () => {
+  const away = setUp(); await away.begin(); await away.say('Hi.'); away.down = true; await away.hear(18000, VOICE); assert.ok(!away.micOn); assert.match(away.screen, /^Microphone off\nCan't reach/);
+  const no = setUp(); await no.begin(); await no.say('Hi.'); no.down = 'Speech is set to be turned into text by a service on the internet.'; await no.hear(7000, VOICE); assert.ok(!no.micOn, 'no waiting for what will not change'); assert.match(no.screen, /^Microphone off\nSpeech is set/);
 });
 test('a microphone that does not start, or a tool closed while it starts, leaves it off', async () => {
   const no = setUp({ mic: false }); await no.begin(); assert.match(no.screen, /^Microphone off\nThe microphone did not start/);
