@@ -1,0 +1,77 @@
+// Coffee Round: orders said once, whose turn it is, the way back, and what it takes with no app open.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { open, codeOf, aboutOf, INCLUDED } from './fixtures/glassapp.mjs';
+
+const P = (name, made = 0, last = 0) => ({ name, drink: 'tea', milk: 'milk', sugar: 2, made, last, away: '' });
+const table = (...people) => ({ round: { people, by: '' } });
+const people = (a) => a.kept.round.people;
+const crowned = (a) => a.screen.text.match(/(\S+)'s turn to make/)?.[1];
+
+/** The app with what it needs to be asked while it is not open: the fixture has no way to call said(). */
+function closed(kept = {}, lang = 'en') {
+  let app = null, drawn = null;
+  vm.runInContext(codeOf('coffee-round'), vm.createContext({ app: (a) => { app = a; } }));
+  const g = { lang, now: () => new Date(2026, 11, 22, 17), load: (k, o) => (kept[k] === undefined ? o : structuredClone(kept[k])), save: (k, v) => { kept[k] = JSON.parse(JSON.stringify(v)); }, draw: (p) => { drawn = p; } };
+  return { kept, said: (words, found) => app.said(g, words, found), get drawn() { return drawn; } };
+}
+
+test('a first open shows a marked example and keeps nothing; the sample sentence adds a person', async () => {
+  const a = open('coffee-round', { says: ['Sam, tea with milk and two sugars', 'Alex likes a flat white with oat milk, no sugar', 'Jo takes black coffee'] });
+  await a.start();
+  assert.match(a.text, /an example/); assert.ok(a.screen.shapes.some((s) => s.text === 'EXAMPLE')); assert.deepEqual(a.kept, {});
+  await a.tap(); assert.match(a.text, /Got it\nSam: Tea, with milk, 2 sugars/);
+  await a.tap(); await a.tap();
+  assert.deepEqual(people(a).map((p) => [p.name, p.drink, p.milk, p.sugar]), [['Sam', 'tea', 'milk', 2], ['Alex', 'flatwhite', 'oat', 0], ['Jo', 'coffee', 'no', 0]]);
+  await a.down(); assert.equal(people(a).length, 2, 'a swipe down takes the last one back'); assert.equal(crowned(a), 'Sam');
+});
+
+test('Chinese orders are understood, with numbers in characters', async () => {
+  const a = open('coffee-round', { lang: 'zh', says: ['小李，茶，加奶，两块糖', '阿明喝咖啡不加糖', '王芳要拿铁加燕麦奶'] });
+  await a.start(); await a.tap(); await a.tap(); await a.tap();
+  assert.deepEqual(people(a).map((p) => [p.name, p.drink, p.milk, p.sugar]), [['小李', 'tea', 'milk', 2], ['阿明', 'coffee', '', 0], ['王芳', 'latte', 'oat', 0]]);
+});
+
+test('a tap passes the turn to who has made it fewest, and a swipe down takes it back', async () => {
+  const a = open('coffee-round', { kept: table(P('Sam', 1, 5), P('Alex', 0, 0), P('Jo', 2, 1)) });
+  await a.start(); assert.equal(crowned(a), 'Alex');
+  await a.tap(); assert.match(a.text, /Round made![\s\S]*Thank you, Alex[\s\S]*Sam's turn/); assert.equal(people(a)[1].made, 1);
+  const flying = JSON.stringify(a.screen.shapes); await a.wait(1 / 60); assert.notEqual(JSON.stringify(a.screen.shapes), flying, 'the crown lands');
+  await a.down(); assert.equal(people(a)[1].made, 0); assert.equal(crowned(a), 'Alex');
+});
+
+test('someone away today is left out until tomorrow', async () => {
+  const a = open('coffee-round', { kept: table(P('Sam'), P('Alex')) });
+  await a.start(); await a.up(); assert.match(a.text, /Who is here\?/); await a.tap(); await a.tap(); assert.match(a.text, /Sam: Away today/);
+  const b = open('coffee-round', { kept: structuredClone(a.kept) }); await b.start(); assert.equal(crowned(b), 'Alex');
+  const c = open('coffee-round', { kept: structuredClone(a.kept), at: new Date(2026, 11, 23, 9) }); await c.start(); assert.equal(crowned(c), 'Sam');
+});
+
+test('nothing heard and words it cannot use are said, and keep nothing', async () => {
+  const a = open('coffee-round', { says: ['', 'hm well'] });
+  await a.start(); await a.tap(); assert.match(a.text, /did not hear anything/); await a.tap(); assert.match(a.text, /"hm well"/); assert.deepEqual(a.kept, {});
+});
+
+test('damaged kept data still opens', async () => {
+  for (const round of [7, 'x', { people: 'no' }, { people: [null, {}, { name: 'Sam', drink: 'tea', made: NaN, sugar: 1e9, last: -1 }, ...Array(50).fill(P('A'))] }, { people: [{ name: '__proto__', drink: 'constructor' }] }]) {
+    const a = open('coffee-round', { kept: { round } }); await a.start(); await a.tap(); await a.down(); assert.ok(a.screen.shapes.length > 5);
+  }
+});
+
+test('with no app open: asks and orders, and nothing that is not about the round', async () => {
+  const a = closed(table(P('Sam', 1), P('Alex')));
+  assert.equal(a.said('whose turn is it to make the tea', { ask: true }), "Alex's turn to make"); assert.ok(a.drawn.shapes.length > 5);
+  assert.equal(a.said('Priya takes green tea', { ask: false, name: 'Priya', text: 'green tea' }), 'Got it: Priya');
+  assert.equal(a.said('Sam made the coffee', { ask: false, name: 'Sam' }), "Thank you, Sam. Alex's turn to make");
+  for (const [words, found] of [['Sam takes the bus', { name: 'Sam', text: 'bus' }], ['Anna takes water samples', { name: 'Anna', text: 'water samples' }], ['Bo made the coffee', { name: 'Bo' }], ['no tea for Bo today', { name: 'Bo' }]]) assert.equal(a.said(words, { ask: false, ...found }), false, words);
+  assert.equal(closed().said('who makes the tea', { ask: true }), false);
+  assert.equal(closed(table(P('小李')), 'zh').said('今天小李不喝咖啡', { ask: false, name: '小李' }), '今天不在: 小李');
+});
+
+test('the sample picture is made of what the app draws', () => {
+  const sample = JSON.parse(fs.readFileSync(new URL('coffee-round/sample.json', INCLUDED)));
+  for (const lang of ['en', 'zh']) assert.ok(sample[lang].shapes.length > 20 && sample[lang].words && sample[lang].bottom);
+  assert.equal(aboutOf('coffee-round').name, 'Coffee Round');
+});

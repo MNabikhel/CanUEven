@@ -1,0 +1,28 @@
+{
+  "kind": "glasses",
+  "name": "Coffee Round",
+  "about": "Who makes the tea or coffee next, and how everyone takes it",
+  "zh": {
+    "name": "轮流泡茶",
+    "about": "这轮谁去泡茶冲咖啡，每个人怎么喝"
+  },
+  "uses": [],
+  "hears": {
+    "en": [
+      { "say": "whose turn is it to (make|get) [the|a|some] (tea|coffee|drinks)", "ask": true },
+      { "say": "who (makes|is making) the (tea|coffee)", "ask": true },
+      "{name} made [the|a] (tea|coffee)",
+      "{name} takes [a|an|his|her] {text}",
+      "coffee round {text}",
+      "no (tea|coffee) for {name} today"
+    ],
+    "zh": [
+      { "say": "[今天|现在]该谁(泡茶|冲咖啡|买咖啡)[了]", "ask": true },
+      { "say": "[今天|现在]轮到谁(泡茶|冲咖啡|买咖啡)[了]", "ask": true },
+      "{name}(泡了茶|冲了咖啡|泡好茶了|冲好咖啡了)",
+      "今天{name}不喝(茶|咖啡)",
+      "{name}(爱喝|要喝|喝){text}",
+      "轮流泡茶{text}"
+    ]
+  }
+}
