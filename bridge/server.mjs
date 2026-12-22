@@ -1003,6 +1003,22 @@ async function inChosenScript(text, chinese) {
   return scriptNow(text, chinese);
 }
 
+/** The first question after a start waited half a second before the model saw it: the converter of Chinese characters was
+ *  loaded and the rules were made ready while the wearer waited. That is done once the start is over, with two ordinary
+ *  questions that no feature wants, one feature at a time, so that a page that asks for something is not held up.
+ *  Not once somebody has asked: the features remember what was asked last. */
+async function warmUp() {
+  await speechModels.get(cfg.sttModel)?.catch(() => {});
+  await loadScripts();
+  for (const text of ['What is the capital of France?', '法国的首都是什么？']) {
+    for (let twice = 0; twice < 2; twice++) for (const feature of FEATURES) {     // twice: a rule is made fast the second time it is used
+      await new Promise(setImmediate);
+      if (lastAsked) return;
+      await featureFor(text, featureContext({ text }), [feature]);
+    }
+  }
+}
+
 const oneRecording = oneAtATime();        // one recording at a time
 let recordingsWaiting = 0;
 function transcribe(pcm) {
@@ -1886,5 +1902,6 @@ export const ready = new Promise((resolve) => {
     if (state) console.log(state);
     lookUpFor(workIq)?.offered().catch(() => {});                         // start the Work IQ program now, not at the first question
     resolve({ port: PORT, health: h, startPage, appPage, targets: ways, opened });
+    warmUp().catch(() => {});            // a sentence that cannot be tried now is tried with the first question, as before
   });
 });
