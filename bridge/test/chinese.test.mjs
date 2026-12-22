@@ -19,7 +19,7 @@ await connectorsFor(folder).addExample();
 const maker = { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], jobs: () => [], job: () => null, news: () => ({ state: 'gone' }), look() {}, passed() {} };
 
 async function taken(s) {
-  const got = await featureFor(s, { text: s, zh: true, lang: 'zh', typed: true, tools: true, folder, appsFolder: path.join(root, 'apps'), script: (t) => t, about: null, cfg: { workIq: false }, maker });
+  const got = await featureFor(s, { text: s, zh: true, lang: 'zh', typed: true, tools: true, folder, appsFolder: path.join(root, 'apps'), script: (t) => t, about: null, cfg: { workIq: false }, maker, later: () => ({ lang: 'zh', script: (t) => t, folder, appsFolder: path.join(root, 'apps'), cfg: { workIq: false } }) });
   return got ? { who: `${got.feature.name}:${got.asked.kind ? `${got.asked.kind}.` : ''}${got.asked.do}`, asked: got.asked } : { who: '', asked: {} };
 }
 const dir = fileURLToPath(new URL('./fixtures/chinese/', import.meta.url));

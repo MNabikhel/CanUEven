@@ -104,6 +104,8 @@ export function means({ s }) {
   const known = part === '早晨' ? '早上' : part === '傍晚' ? '晚上' : part === '凌晨' ? '' : part;
   const on = day || '今天';
   const when = /晚$/.test(on) ? on : `${on}${known}`;
+  // "今天有事吗", "有约吗" with no "我" are asked of the person spoken to
+  if (/^有(?:事情?|约)(?:吗|么|嘛|没有|没|不)$/u.test(rest) && !/帮我|看|查|日历/u.test(s)) return null;
   if (timed && FREE.test(rest)) {
     if (at) return `我${day}${part}${at}${to ? `到${to}` : ''}有空吗`;
     return part === '凌晨' ? null : `我${when}有空吗`;

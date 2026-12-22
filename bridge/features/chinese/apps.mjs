@@ -12,8 +12,10 @@ const clausesOf = (s) => s.split(/[，,。；;！!、]+/u).map((c) => c.trim()).
 const QUESTION = /吗|怎么|怎样|如何|为什么|为啥|咋|意思|是不是|会不会|难不难|多少|[?？]/u;
 const SECOND = /然后|顺便|还有|另外|帮|给|提醒|记得|记下|记一|叫我|叫他|取消|关掉|关闭|删|停掉|暂停|设|定个|订|放(?!工)|播|查|发给|买|开(?!会|工|心|始上)|别(?!吵|打扰|让)|不要(?!吵|打扰)|不想|不用|再(?![过练])/u;
 const STORY = /昨|前天|上次|上回|以前|小时候|刚才|刚刚|如果|要是|的话|[说讲问道]的?$|[说讲]过/u;
+/** A clause that takes the wish back, puts it off, says it was somebody else's, or says who it is said to. */
+const NOT_NOW = /算了|不用了|不要了|开玩笑|免了|才怪|不(?:对|行|可以|许|是现在)|别了|^别$|先别|别急|没[讲说]|喊的$|歌名|价钱|是什么|下次|明天|后天|以后|来了|的时候$|^等|晚点|待会|再说|想想|还是|做不到|太难|听得懂|^(?:爸爸?|妈妈?|老公|老婆|老师(?:[讲说])?|同学们|大家|孩子们|宝贝|小(?![心声])[\u3400-\u9fff])$|叫我$/u;
 /** A clause that may stand beside the wish. */
-const aside = (c) => c.length <= 18 && !QUESTION.test(c) && !SECOND.test(c) && !STORY.test(c);
+const aside = (c) => c.length <= 18 && !QUESTION.test(c) && !SECOND.test(c) && !STORY.test(c) && !NOT_NOW.test(c);
 /** "讲来听听", "列给我瞧瞧": said after a wish, part of it. */
 const TAG = /^(?:(?:列|讲|说|念)(?:出)?(?:来)?)?(?:给我|让我|给大家)?(?:看看|看一下|瞧瞧|听听)$/u;
 /** The one clause that asks, as `find` reads it: what find returns, or null. */
@@ -127,7 +129,7 @@ function build(said) {
   if (!wish) return null;
   const [s, from] = wish, own = (m, n) => cut(from + m.indices[n][0], from + m.indices[n][1]);
   let m = s.match(NAMED_BUILD);
-  if (m && !ASKING.test(m.groups.does + (m.groups.more ?? '')) && (!m.groups.tool || DONE_BY_TOOL.test(m.groups.does))) {
+  if (m && !ASKING.test(m.groups.does + (m.groups.more ?? '')) && !clausesOf(m.groups.more ?? '').some((c) => NOT_NOW.test(c) || STORY.test(c)) && (!m.groups.tool || DONE_BY_TOOL.test(m.groups.does))) {
     const part = (name) => cut(from + m.indices.groups[name][0], from + m.indices.groups[name][1]);
     return `做一个${part('does')}应用${m.groups.more ? part('more') : ''}`;
   }

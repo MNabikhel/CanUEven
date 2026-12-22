@@ -69,7 +69,7 @@ const NAP = /^(?:我)?(?:现在)?(?:想|要|先|去)?(?:先)?(?:眯|瞇|睡|小�
 // a part that is only the part of the day: "下午那个", "晚上的喔"
 const HALF = new RegExp(`^(?:是)?(?<half>${PART})(?:的)?(?:那个)?[啊喔哦啦咯]*$`, 'u');
 const WRONG = /^(?:不对|不是|错了|说错了|讲错了|不不|啊不|不对不对|改一下)$/u;
-const ASKS = /为什么|什么|怎么|怎样|怎麼|咋|如何|哪|谁|多少|是不是|有没有|会不会|要不要|几[点号个]|吗|么$/u;
+const ASKS = /为什么|什么|怎么|怎样|怎麼|咋|如何|哪|谁|多少|是不是|有没有|会不会|要不要|几[点号个]|干[嘛吗啥]|吗|么$/u;
 const PAST = /昨|上次|刚才|刚刚|已经|前天|上(?:个)?(?:周|星期|礼拜|月)/u;
 // "叫我老王" gives a name: without a time, what follows 叫我 has to be something to do
 const DOING = /^(?:拿|去|带|关|开|吃|喝|回|打|买|交|取|给|做|看|收|发|充|浇|倒|换|还|订|下|上|起|出|睡|接|送|寄|洗|晾|锁|停|拔|插|喂|量|call|submit|renew|check|reply)/u;
@@ -127,6 +127,8 @@ export function means(said) {
   if (asking.length > 1) return null;
   const clause = m.slice(main.a, main.b), ask = ASK.exec(clause), kind = Object.keys(ask.groups).find((k) => k !== 'before' && ask.groups[k] !== undefined);
   let from = main.a + ask[0].length;
+  // "三点的提醒我看到了" speaks of a reminder; it does not ask for one
+  if (kind === 'remind' && /的\s*$/u.test(ask.groups.before)) return null;
   const counted = [[main.a, from]];                                        // where a time or a day is the reminder's own
   // "提醒我明天下午三点开会": also right after the asking, unless it says which thing: "提醒我明天的票"
   const lead = m.slice(from, main.b).match(/^(?:(?:在|于)?[\u0001\u0002]+(?:的时候|钟)?)+/u)?.[0] ?? '';
@@ -178,6 +180,7 @@ export function means(said) {
   if (at.length > 1) return null;
   let what = rest() ? said.cut(label[0], label[1]).trim() : '';
   const plain = s.slice(label[0], label[1]);
+  if (/^(?:我(?:会|就|也|可能|不)|会|看到|收到)/u.test(plain)) return null;      // "你七点叫我我会生气"
   if (/^(?:起床|起来|起)$/u.test(plain) && (kind === 'call' || kind === 'remind')) wake = true;
 
   // the asking may come after a length of time that is no "后": leave that to the timers

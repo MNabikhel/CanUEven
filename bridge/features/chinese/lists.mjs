@@ -22,6 +22,8 @@ function todo(said) {
   const add = read(said, `^(?:在)?(?:我的)?${TODO}(?:里面?|上|中)?(?:再)?(?:新增|添加|加上|加|add)(?:多)?(?:一(?:条|个|项))?${COMMA}*(?<task>.+)$`)
     ?? read(said, `^(?:把)?(?<task>.+?)(?:这件?事(?:儿|情)?)?(?:也)?(?:放进|放到|加到|加进|添加到|记到|写进)(?:我的)?${TODO}(?:里面?|上|中)?(?:去)?$`);
   if (!add || /^(?:了|过|什么|啥|哪)|吗$|怎么|如何/u.test(add.g.task)) return null;
+  // "我不要把这个放进待办", "在待办里加上，算了"
+  if (/^(?:不了|不上|不进|功能|算了)|把|^(?:我|你)?(?:不|别(?!墅)|没|先别|千万)/u.test(add.g.task)) return null;
   return `把${add.own('task')}加到待办清单`;
 }
 
@@ -35,11 +37,14 @@ const titleOf = (words) => (/购物|买|shopping/u.test(words) ? '购物清单' 
 function lines(said, [from, to]) {
   const text = said.s.slice(from, to), out = [];
   // "三粒番茄一条鱼半斤虾": nothing between the lines but the next number
-  const between = /[，,、；;]|还有|以及|和(?!牛)|跟(?=.)/u.test(text) ? /[，,、；;]|还有|以及|和(?!牛)|跟/gu : /(?<=[^一二两三四五六七八九十半\d])(?=[一二两三四五六七八九十半\d]+[个粒条斤包盒把瓶袋颗只根])/gu;
+  const and = '(?<=[^，,、；;和跟]{2})[和跟](?![牛服面风尚田局鞋屁])(?=[^，,、；;]{2})';   // "和牛", "高跟鞋" are one line
+  const marks = `[，,、；;]|还有|以及|${and}`;
+  const between = new RegExp(marks, 'u').test(text) ? new RegExp(marks, 'gu') : /(?<=[^一二两三四五六七八九十半\d])(?=[一二两三四五六七八九十半\d]+[个粒条斤包盒把瓶袋颗只根])/gu;
   let start = 0;
   const keep = (end) => {
     let a = from + start, b = from + end;
-    const lead = said.s.slice(a, b).match(/^\s*(?:(?:然后|还有|再来|再加|再|里面?放|里面?有|有|要|放)(?![机子效]))*(?:一下|一个|个|把(?=小?葱|青菜|香菜))?\s*/u)[0].length;
+    const many = '(?=[一二两三四五六七八九十半\\d点些个])';
+    const lead = said.s.slice(a, b).match(new RegExp(`^\\s*(?:然后|还有|里面?放(?![机])|里面?有(?![机效])|(?:再来|再加)(?=把|[一二两三四五六七八九十半\\d点些个])|(?:再|有|要|放)${many})*(?:一下(?!子)|一个|个(?![护人体税性])|把(?=小?葱|青菜|香菜))?\\s*`, 'u'))[0].length;
     a += lead;
     b -= said.s.slice(a, b).match(new RegExp(`${PARTICLE}*\\s*$`, 'u'))[0].length;
     if (b > a) out.push(said.cut(a, b));
@@ -57,22 +62,27 @@ function start(said) {
     ?? read(said, `^(?:记下|记一下|列一?下)(?:这些)?(?<title>要买的(?:东西)?)(?<sep>[：:，,])(?<rest>.+)$`);
   if (!m) return null;
   const items = lines(said, m.at('rest'));
+  // "不要牛奶", "香蕉不要了", "先这样" are not lines
+  if (items.some((i) => /^(?:不要|不用|别(?!墅))|(?:不要了|不买了|算了|不用了)$|^(?:先)?这样$|^不想|好[累烦]/u.test(i))) return null;
   if (!items.length || !items.every(isLine) || (items.length < 2 && !/[：:]/u.test(m.g.sep))) return null;
   return `${titleOf(m.g.title)}：${items.join('，')}`;
 }
 
+// no line of a list: a person, "一件事", a length of time or money to be added up, a remark, something to write in
+const NOT_A_LINE = /^(?:[他她它你我]们?|.?件事.*|.*(?:分钟|小时|块钱|利息)|名字|答案|照片)$|很难|太[难贵长]|多少|^不/u;
 function add(said) {
   const verb = '(?:添加|加上|加入|加进|加到|加|添|add)';
   const m = read(said, `^(?:把)?(?<item>[^，,。]+?)(?:也|都)?(?:加到|加进|加入|添加到|放到|放进|写进|写到|记到)(?:${MINE})${LIST}(?:里面?|中|上)?(?:去)?$`)
-    ?? read(said, `^(?:${MINE})${LIST}(?:里面?|上)?(?:也|再|还要|还得)?(?:多)?${verb}(?:多)?(?<item>[^，,。]+)$`)
+    ?? read(said, `^(?:${MINE})${LIST}(?:里面?|上)?(?:也|再|还要|还得)?(?:多)?${verb}(?:多(?=[一二两三四五六七八九十\\d点些]))?(?<item>[^，,。]+)$`)
     ?? read(said, `^(?:对${COMMA}*)?还有(?<item>[^，,。]{1,12})${COMMA}+(?:也|别忘了|记得)?(?:加上|加进去|加进来|${verb}(?:进去)?)(?:(?:${MINE})${LIST}(?:里面?)?)?$`);
   if (!m) return null;
   let [a, b] = m.at('item');
-  a += said.s.slice(a, b).match(/^(?:(?:再|也|多)?(?:一下)?(?:一个|个|点(?!心))?)/u)[0].length;
+  a += said.s.slice(a, b).match(/^(?:(?:再|也|多)(?=[一二两三四五六七八九十\d点些个买加]))?(?:一下(?!子))?(?:一个|个(?![护人体税性])|点(?![心钞播火读]))?/u)[0].length;
   b -= said.s.slice(a, b).match(/(?:也|都)?$/u)[0].length;
   const item = said.s.slice(a, b);
   // "清单上加了牛奶" tells, "清单加什么好" asks, "清单添加功能" is about the list
   if (!item || /^(?:了|过|班|油|功能)/u.test(item) || QUESTION.test(item) || /[吗呢没]$|比较|应该/u.test(item)) return null;
+  if (NOT_A_LINE.test(item)) return null;
   return `把${said.cut(a, b)}加到清单里`;
 }
 
@@ -125,7 +135,7 @@ function forget(said) {
   const m = read(said, `^(?:把)?${NOTED}(?:那个|那条|那件)?(?<about>[^，,。]{1,12}?)(?:那个|那条|这个|这条|那件事)?(?:的?事儿?)?${tail}$`)
     ?? read(said, `^(?:把)?(?<about>[^，,。]{2,12}?)(?:那个|那条)(?:记录|笔记)?不用记了(?:${COMMA}+(?:帮我)?${FORGET}(?:了)?)?$`)
     ?? read(said, `^把(?<about>[^，,。]{2,12}?)(?:那个|那条)(?:记录|笔记)?(?:给)?(?:忘掉|忘了)$`);
-  if (!m || /^(?:一切|所有|全部)|全部|所有|^[他她你]/u.test(m.g.about)) return null;
+  if (!m || /^(?:一切|所有|全部)|全部|所有|^[他她你]|不|别|没/u.test(m.g.about)) return null;
   // "停车位那条" is about where the car is, however that was said when it was kept
   return `忘掉关于${/^停车(?:位置?|的?地方)?$/u.test(m.g.about) ? '停车' : m.own('about')}`;
 }
@@ -140,15 +150,17 @@ function ask(said) {
     ?? read(said, `^我(?:把|的)?(?<about>[^，,。我你他她]{2,10}?)(?:给)?${where}`)
     ?? read(said, `^(?:我)?${when}(?:让|叫)你(?:帮我)?记(?:下|住|着|著)?的(?<about>[^，,。]{2,12}?)是(?:什么|啥|多少|几号|哪一?天|几)(?:号)?(?:来着)?$`)
     ?? read(said, `^(?<about>[^，,。我]{2,12}?)是(?:什么时候|哪一?天|几号|多少)[，, ]*我(?:之前|以前|上次)?(?:有)?(?:跟你(?:讲|说)|告诉(?:过)?你)(?:过)?(?:的)?$`);
-  return m ? `关于${m.own('about')}我记过什么` : null;
+  return m && !/忘|想不起/u.test(m.g.about) ? `关于${m.own('about')}我记过什么` : null;
 }
 
+// said to a person, or no thing to keep: "下次别这样", "我只讲一次", "点时间", "不用记"
+const NOT_TO_KEEP = /下次别|^(?:不|别)(?:用|要)?记|只[讲说]一|^点(?!心)|^(?:宝贝|亲爱的)$/u;
 function keep(said) {
   const lead = '(?:你)?(?:帮我)?';
   // after these words something must stand between, or "记住别人名字的方法" would be kept
   const m = read(said, `^${lead}(?:记住|记下来?|记着|记著|记好|记一下|记一笔|记个事|记事|note down)(?:${PARTICLE}+${COMMA}*|${COMMA}+)(?<text>.+)$`)
     ?? read(said, `^(?:你帮我|你)(?:记住|记下|记着|记著|记一下)${COMMA}*(?<text>.+)$`);
-  if (!m || /什么|啥|怎么|哪|[吗呢]$|为什么|多少$|^(?:你|用|回答|要买)/u.test(m.g.text)) return null;
+  if (!m || /什么|啥|怎么|哪|[吗呢]$|为什么|多少$|^(?:你|用|回答|要买)/u.test(m.g.text) || NOT_TO_KEEP.test(m.g.text)) return null;
   return `记住：${m.own('text')}`;
 }
 
@@ -158,12 +170,12 @@ function quiz(said) {
   const many = '(?:几|一些|[一二三四五六七八九十]|\\d{1,2})';
   const few = `${many}(?:道|个)?(?:题目?|问题)`;
   const about = '(?<topic>[^，,。]{0,24}?)';
-  const m = read(said, `^(?:帮我)?(?:来|出|给我出)${few}(?:关于)?${about}(?:的(?:题目?|问题))?(?:来)?(?:考考?|测测?|测试)(?:一下)?我(?:一下)?(?:的)?(?<more>[^，,。]{0,20})$`)
+  const m = read(said, `^(?:帮我)?(?:来|出|给我出)${few}(?:关于)?${about}(?:的(?:题目?|问题))?(?:来)?(?:考考?|测测?|测试)(?:一下)?我(?!们)(?:一下)?(?:的)?(?<more>[^，,。]{0,20})$`)
     ?? read(said, `^(?:(?<pre>[^，,。]{2,16})[，,]\\s*)?(?:帮我)?抽考(?:一下)?(?:我)?(?:一下)?(?:的)?${about}$`)
-    ?? read(said, `^quiz(?:一下)?我(?:一下)?(?:的)?${about}$`)
+    ?? read(said, `^quiz(?:一下)?我(?!们)(?:一下)?(?:的)?${about}$`)
     ?? read(said, `^(?:我)?(?:想)?(?:练一?下?|复习一?下?)${about}[，,]\\s*(?:你)?出题(?:目)?(?:来)?(?:问|考考?)我$`);
   // "出三道数学题考考我": the subject stands between the number and the word for question
-  const other = m ? null : read(said, `^(?:帮我)?(?:来|出|给我出)${many}道(?<topic>[^，,。]{1,16}?)(?:题目?|问题)(?:来)?(?:考考?|测测?|测试)(?:一下)?我$`);
+  const other = m ? null : read(said, `^(?:帮我)?(?:来|出|给我出)${many}道(?<topic>[^，,。]{1,16}?)(?:题目?|问题)(?:来)?(?:考考?|测测?|测试)(?:一下)?我(?!们)$`);
   if (other) return `考考我${other.own('topic')}`;
   if (!m || /^[他她]/u.test(m.g.pre ?? '')) return null;
   return `考考我${m.own('topic').replace(/的$/u, '')}${m.own('more')}`;
@@ -212,6 +224,7 @@ const DOING = /我|今天|待办|代办|to[- ]?do(?:[- ]?list)?|tasks?/u;
 const TODO_MAY = /我|待办(?:事项|清单)?|代办(?:事项|清单)?|to[- ]?do(?:[- ]?list)?|tasks?|还|都|有|剩下?|下|欠着|事情?儿?|活儿?|东西|是|今天|要|看看?|一下|列|呢|了/gu;
 function backlog(said) {
   const t = said.s.replace(/[，,。 ]*(?=是我)/u, '');
+  if (/什么(?:事)?(?:我)?都|(?:是什么|是啥)$/u.test(t)) return null;          // "什么都没做", "todo list是什么"
   const named = /(?:待办|代办|to[- ]?do)/u.test(t);
   if (!bag(t, [WHICH, BACKLOG, DOING], TODO_MAY) && !(named && bag(t, [WHICH, DOING], TODO_MAY))) return null;
   return /今天/u.test(t) ? '看看我的今天的待办事项' : '看看我的待办事项';
@@ -231,7 +244,7 @@ function added(said) {
   const parts = clauses(said), where = `(?:${FOR}的?)?(?:清单|单子|checklist|list|购物单)|(?:购物|买菜|采买|采购|年货)的?那个`;
   const inside = '(?:里面?头?|中|上)?';
   const cut = (m, c) => said.cut(c.a + m.indices.groups.item[0], c.a + m.indices.groups.item[1]);
-  const plain = (item) => item && !/什么|啥|怎么|哪|[吗呢]|功能|^[了过]|我|他|她/u.test(item);
+  const plain = (item) => item && !NOT_A_LINE.test(item) && !/什么|啥|怎么|哪|[吗呢]|功能|^[了过]|我|他|她/u.test(item);
   // "还有生抽" and then where it goes
   if (parts.length === 2) {
     const a = parts[0].t.match(/^(?:还有|还要|再来|再加)(?<item>.{1,12})$/du);
@@ -282,8 +295,9 @@ function dropped(said) {
   const why = /^(?:(?:我的?)?车(?:子)?(?:已经)?开走了|(?:已经)?(?:还了|还清了|过期了|用不着了|用完了|办好了|没用了))$/u;
   const t = clauses(said).map((c) => c.t).filter((c) => !why.test(c)).join('');
   if (QUESTION.test(t)) return null;
-  const m = t.match(new RegExp(`^(?:把)?(?<about>[^我你他她这那]{2,8}?)(?:的事情?|(?:的)?(?:那个|那条)(?:记录|纪录|笔记)?|的(?:记录|纪录))(?:你)?(?:可以|就)?(?:帮我)?${DROP}(?:了)?(?:${DROP})?(?:了)?$`, 'du'));
-  if (!m) return null;
+  const m = t.match(new RegExp(`^(?:把)?(?<about>[^我你他她这那]{2,8}?)(?:的事情?(?=(?:你)?(?:可以|就|帮我|当))|(?:的)?(?:那个|那条)(?:记录|纪录|笔记)?|的(?:记录|纪录))(?:你)?(?:可以|就)?(?:帮我)?${DROP}(?:了)?(?:${DROP})?(?:了)?$`, 'du'));
+  // "关于小美的记录删掉了" tells what was done
+  if (!m || /的(?:记录|纪录)(?:删|清|去)掉?了$/u.test(t)) return null;
   const [a, b] = m.indices.groups.about, from = said.s.indexOf(m.groups.about);
   return `忘掉关于${/^(?:停车(?:位置?)?|parking|car ?park)$/u.test(m.groups.about) ? '停车' : said.cut(from, from + b - a)}`;
 }
@@ -304,8 +318,9 @@ function recalled(said) {
   if (place) { t = place.groups.about; sure = true; }
   if (!sure) return null;
   if (/(?:车|摩托|机车).{0,4}(?:停|park)|(?:停|park).{0,3}(?:哪|什么)/u.test(t)) return '关于停车我记过什么';
-  const about = t.replace(/(?:放|收|搁|藏)(?:在|到)?(?:了)?(?:哪(?:里|儿)?|什么地方)?(?:了)?|(?:是)?(?:对)?(?:什么时候|什么|哪一?天|哪里|哪儿|几号|多少|谁|哪)|来着|ah|[我的是了啊呀]/gu, '');
-  if (about.length < 2 || about.length > 8) return null;
+  let about = t.replace(/(?:放|收|搁|藏)(?:在|到)?(?:了)?(?:哪(?:里|儿)?|什么地方)?(?:了)?|(?:是)?(?:对)?(?:什么时候|什么|哪一?天|哪里|哪儿|几号|多少|谁|哪)|来着|ah|[我的是了啊呀]/gu, '');
+  about = about.replace(/^(?:忘记?了?|想不起来了?)/u, '');
+  if (about.length < 2 || about.length > 8 || /忘|想不起|不|重要|个|事情/u.test(about)) return null;
   const at = said.s.indexOf(about);
   return `关于${at < 0 ? about : said.cut(at, at + about.length)}我记过什么`;
 }
@@ -315,7 +330,7 @@ function told(said) {
   if (parts.length < 2 || /什么|啥|怎么|哪|[吗呢]|为什么|多少钱?$/u.test(said.s)) return null;
   const first = /^(?:note ?down|keep in mind)(?:一下)?$/u, last = /^(?:(?:你)?(?:要|得)记(?:得|住|着)|keep in mind|note ?down(?:一下)?|(?:帮我)?记(?:一下|下来|住|着))$/u;
   const lead = first.test(parts[0].t), body = lead ? parts.slice(1) : last.test(parts.at(-1).t) ? parts.slice(0, -1) : null;
-  if (!body || /^(?:你|您|用|回答)/u.test(body[0].t)) return null;
+  if (!body || /^(?:你|您|用|回答)/u.test(body[0].t) || body.some((c) => NOT_TO_KEEP.test(c.t))) return null;
   return `记住：${said.cut(body[0].a, body.at(-1).b)}`;
 }
 

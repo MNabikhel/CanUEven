@@ -26,8 +26,8 @@ function seconds(said) {
 const plain = (t) => [[Math.floor(t / 3600), '小时'], [Math.floor(t / 60) % 60, '分钟'], [t % 60, '秒']].filter(([n]) => n).map(([n, u]) => `${n}${u}`).join('');
 
 // ---- the parts of a sentence ------------------------------------------------------------
-const FRONT = /^(?:那个(?=[，,]|帮|麻烦|$)|欸|诶|嗯|呃|好了|好啦|行了|麻烦(?:你)?|请|拜托|(?:可不可以|能不能|可以|能否)(?=帮|给|暂停|继续)|(?:帮|给)(?:我|忙)|帮(?=计|掐|定|设))+/u;
-const BACK = /(?:啊|呀|啦|喔|哦|噢|呗|咯|囉|喽|吧|呢|嘛|leh|lor|lah)+$/u;
+const FRONT = /^(?:那个(?=[，,]|帮|麻烦|$)|欸|诶|嗯|呃|好了|好啦|行了|麻烦(?:你)?|请|拜托|(?:可不可以|能不能|可以|能否)(?=帮|给|暂停|继续)|帮(?:我|忙)|给忙|给我(?=设|定|开|放|上|来|弄|搞|计|掐|倒|做|起|记|算|整|加|启动|看|查|暂停|继续|停|取消|关|删)|帮(?=计|掐|定|设))+/u;
+const BACK = /(?:啊|呀|啦|喔|哦|噢|呗|咯|囉|喽|吧|呢|(?<![干幹])嘛|leh|lor|lah)+$/u;
 const CORRECTED = /^(?:不对|不是|错了|说错了|讲错了|不不|不不对|啊不|不对不对|改一下)$/u;
 
 /** The parts between the commas, each with its lengths of time as "~". from[i]: where m[i] stands in s. */
@@ -74,6 +74,7 @@ const WITH = [re(`^(${ACT})(?:要)?~$`), re(`^(${FOOD})(?:要)?(?:煮|蒸|炖|�
 // the words for "tell me when": to call, to shout, to say a word
 const TELL = '(?:(?:提醒|叫醒|叫|喊|通知|招呼|告诉|知会|call|remind|wake|挖|摇醒)(?:一下|一声)?(?:我|me)(?:一下|一声)?|跟我(?:说|讲)(?:一声|一下)?|(?:跟我)?吱(?:一)?声)';
 const REMIND = re(`^(?:(?:再)?(过|等)(?:个)?)?~(?:钟)?(?:左右)?(后|之后|以后|过后)?(?:的时候)?(?:记得|要)?${TELL}(?!一次)(.*)$`);
+const NOT_A_NAME = /^(?:一声)?(?:哥|姐|爸|妈|爷|奶|爹|老[王李张陈刘公婆]|阿|小[王李张陈明]|名字|干[嘛吗啥]|声|们|什么|啥)/u;
 // "到时候吱一声": the length is said in another part
 const THEN = re(`^(?:你)?(?:到时候?|到点儿?)(?:记得|要)?${TELL}$`);
 const NEEDS = re('^(?![他她])[^~说]{0,10}?(?:要|得|需要)~$');
@@ -81,7 +82,7 @@ const NEEDS = re('^(?![他她])[^~说]{0,10}?(?:要|得|需要)~$');
 // ---- said along with it -------------------------------------------------------------------
 // Why it is wanted and what is going on, by their shape. Only ever next to a part that is an order.
 const SIDE = [
-  '(?:不然|要不然|否则|免得|省得|别)[^~]{1,10}', '(?:我)?怕(?:我)?(?:会)?(?:忘记?|过头|糊)了?',
+  '(?:不然|要不然|否则|免得|省得|别(?![设响开定放叫提吵]))[^~]{1,10}', '(?:我)?怕(?:我)?(?:会)?(?:忘记?|过头|糊)了?',
   '(?:不然)?我?(?:很|老是?|总是?|经常|又)(?:容易|会)?忘[^~]{0,6}', '(?:今天)?来不及了',
   '(?![他她])[^~不算取]{1,8}?(?:快)?要(?!不)[^~]{1,3}了', '[^~]{0,6}(?:还没(?:好|熟|弄完)|还[^~没]{1,3}着呢?)',
   '[^~不]{1,5}(?:已经)?(?:好|熟)了', '[^~]{1,5}要[^~]{1,5}(?:熟|点)的', '我不[^~]{1,3}了', '我回来了',
@@ -107,6 +108,8 @@ function asks(said, list, corrected) {
     if (remind && (remind[1] || remind[2]) && !/(?:吗|么)$/u.test(remind[3])) {
       if (!list.slice(i + 1).every((q) => BECAUSE.test(q.m) || AROUND.test(q.m))) return null;
       if (!list.slice(0, i).every((q) => BECAUSE.test(q.m) || AROUND.test(q.m) || NAMES.some((r) => r.test(q.m)))) return null;
+      // "叫我一声哥", "喊我妈", "跟我说声对不起": who to call somebody, not what to be told of
+      if (NOT_A_NAME.test(remind[3])) return null;
       return { seconds: times[0].seconds, name: /^(?:起来|起床|up)?$/u.test(remind[3]) ? '' : named(said, p, remind, 3) };
     }
     if (ORDER.some((r) => r.test(p.m)) || (corrected && SETS.test(p.m))) { order = true; continue; }
@@ -187,6 +190,7 @@ function only(list, match, along = ALONG) {
 export function means(said, ctx) {
   const { s } = said;
   if (/什么|怎么|怎样|如何|为何|为什|哪(?![儿里]?了)|谁|是不是|有没有|难道|如果|要是|的话|昨天|明天|每天|手机/u.test(s)) return null;
+  if (/[用花等跑睡煮蒸走做坐]了[^，,。]{0,3}?(?:分|小时|钟头|秒)/u.test(s)) return null;    // it says how long something took
   const list = parts(s);
   if (!list.length) return null;
   const free = !ctx?.about || ctx.about.kind === 'timer';
