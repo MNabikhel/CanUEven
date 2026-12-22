@@ -903,3 +903,35 @@ test('the only model is too big for this computer: one that fits is offered, unl
     assert.equal((await less.ask('POST', 'lmstudio/reload')).status, 200); l.models[0].loaded_instances = []; assert.equal('tooBig' in (await less.view()).model, false);
   } finally { await Promise.all(all.map((x) => x.stop())); await l.off(); }
 });
+
+test('an app that only the model on this computer may change gets the room too, while a cloud service builds the others', async () => {
+  const { makeGlassStore } = await import('../glassapps/store.mjs');
+  const one = async (kind) => {
+    const urls = [], m = { type: 'llm', key: 'here', display_name: 'Here', size_bytes: 2e9, max_context_length: 131072, loaded_instances: [{ id: 'here', config: { context_length: 4096 } }] };
+    const code = "app({ start(g) { this.n = 0; g.show(String(this.n)); }, tap(g) { this.n++; g.show(String(this.n)); } });";
+    const server = http.createServer((req, res) => {
+      let text = ''; req.on('data', (c) => { text += c; });
+      req.on('end', () => {
+        const answer = (o, status = 200) => { res.writeHead(status, json); res.end(JSON.stringify(o)); };
+        if (req.method === 'POST') urls.push(req.url);
+        if (req.url === '/api/v1/models') return answer({ models: [m] });
+        if (req.url === '/api/v1/models/unload') { m.loaded_instances = []; return answer({ instance_id: 'here' }); }
+        if (req.url === '/api/v1/chat') { m.loaded_instances = [{ id: 'here', config: { context_length: JSON.parse(text).context_length } }]; return answer({ model_instance_id: 'here', output: [] }); }
+        if (req.url === '/v1/chat/completions') return answer({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: kind === 'page' ? '<!doctype html><html><head><title>Two</title></head><body><p>2</p></body></html>' : `NAME: Two\nABOUT: Counts\n\`\`\`js\n${code}\n\`\`\`` } }] });
+        answer({}, 404);
+      });
+    });
+    await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+    const b = await ownBridge({ PROVIDER: 'lmstudio', LLM_URL: `http://127.0.0.1:${server.address().port}/v1`, BUILD_PROVIDER: 'openai', OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: 'http://127.0.0.1:9/v1' });
+    try {
+      let id = 'a'.repeat(12);
+      if (kind === 'page') { fs.mkdirSync(path.join(b.home, 'apps'), { recursive: true }); fs.writeFileSync(path.join(b.home, 'apps', `${id}.json`), JSON.stringify({ name: 'One', request: 'one', model: 'x', stays: true })); fs.writeFileSync(path.join(b.home, 'apps', `${id}.html`), '<p>1</p>'); }
+      else id = makeGlassStore(path.join(b.home, 'apps'), { included: path.join(b.home, 'none') }).save('', { kind: 'glasses', name: 'One', about: '', uses: [], stays: true }, code);
+      const r = kind === 'page' ? await b.ask('POST', `apps/${id}/change`, { request: 'bigger' }) : await b.ask('POST', 'pc/own-apps-change', { id, request: 'bigger' });
+      assert.equal(r.status, 200, JSON.stringify(r));
+      await until('the change', () => urls.includes('/v1/chat/completions'), 20000);
+      assert.deepEqual(urls.slice(0, 3), ['/api/v1/models/unload', '/api/v1/chat', '/v1/chat/completions'], `${kind}: loaded again first`); assert.equal(m.loaded_instances[0].config.context_length, 16384);
+    } finally { await b.stop(); server.closeAllConnections(); await new Promise((r) => { server.close(r); }); }
+  };
+  await Promise.all(['page', 'glasses'].map(one));
+});

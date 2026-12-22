@@ -408,7 +408,7 @@ test('g.parts takes apart what was said: numbers, a length of time, times of day
     ['the train goes at 7:40 and I need fifteen minutes', [15], 'train goes and I need', { minutes: 15, times: ['23 19:40'] }], ['quarter to nine in the evening', [], '', { times: ['23 20:45'] }], ['tomorrow at 8', [8], 'tomorrow', { times: ['24 8:00'] }], ['from 10 to 11:30', [], '', { times: ['23 10:00', '23 11:30'] }], ['from 2 to 4 pm', [], '', { times: ['23 14:00', '23 16:00'] }], ['ten to twelve people', [10, 12], 'people'],
     ['八百', [800], ''], ['一共一万二', [12000], '一共'], ['两百五', [250], ''], ['一百零五', [105], ''], ['3千2百', [3200], ''], ['螺丝三箱二十个', [3, 20], '螺丝'], ['一打', [12], ''], ['不对，是三百', [300], '', { instead: true }], ['改成五百', [500], '', { instead: true }], ['一起吃饭花了三十五块五', [35.5], '一起吃饭花了'], ['小王欠我五十', [50], '小王欠我'], ['一点都不好', [], '一点都不好'], ['五月三号', [], '五月三号'],
     ['三点五', [3.5], ''], ['一个半小时', [1.5], '', { minutes: 90 }], ['周三三个小时', [3], '周三', { minutes: 180 }], ['下午三点半', [], '', { times: ['23 15:30'] }], ['下午三点到四点半 大会议室', [], '大会议室', { times: ['23 15:00', '23 16:30'] }], ['明天早上八点', [], '明天', { times: ['24 8:00'] }], ['', [], ''], [null, [], ''],
-  ]) { const p = parts(said, now); assert.deepEqual({ ...p, times: p.times.map(clock) }, { numbers, minutes: null, times: [], words, instead: false, ...more }, String(said)); }
+  ]) { const { units, money, ...p } = parts(said, now); assert.equal(units.length, numbers.length); assert.ok(money === null || typeof money === 'number'); assert.deepEqual({ ...p, times: p.times.map(clock) }, { numbers, minutes: null, times: [], words, instead: false, ...more }, String(said)); }
   for (const s of ['7 '.repeat(300), 'one '.repeat(200), '一'.repeat(600), '点'.repeat(600), 'from '.repeat(150), 'half '.repeat(150)]) { const t = performance.now(); parts(s, now); assert.ok(performance.now() - t < 300, `${s.slice(0, 9)}: ${performance.now() - t} ms`); }
   const { page } = await opened(`app({ start(g) { const p = g.parts('coffee at noon, two cups'); g.show([p.words, p.numbers[0], p.times[0] > g.now(), p.times[0].getHours()].join('/')); } });`);
   await page.shows(/coffee.*\/2\/true\/12/);
@@ -881,4 +881,13 @@ test('boxes that come and go do not stop CanUEven: the part of Node.js that can 
   let said = ''; child.stdout.on('data', (d) => { said += d; });
   const timer = setTimeout(() => child.kill('SIGKILL'), 100000), [end] = await once(child, 'exit'); clearTimeout(timer);
   assert.equal(said.trim(), 'all of them', 'see the top of glassapps/box.mjs'); assert.equal(end, 0);
+});
+
+test('g.parts: what each number counts, and the price among them', async () => {
+  const { parts } = await import('../glassapps/spoken.mjs');
+  for (const [said, numbers, units, money] of [
+    ['Taxi twenty two fifty', [22, 50], ['', ''], 22.5], ['Lunch, 12 euros 50', [12.5], ['money'], 12.5], ['lunch twelve euros fifty', [12.5], ['money'], 12.5], ['2 coffees for 6 euros', [2, 6], ['coffees', 'money'], 6], ['2 coffees 6', [2, 6], ['coffees', ''], 6],
+    ['$5 for 3 apples', [5, 3], ['money', 'apples'], 5], ['squat 100 kilos 5 reps', [100, 5], ['kg', 'reps'], 5], ['3 sets of 5 at 100 kilos', [3, 5, 100], ['sets', '', 'kg'], 100], ['deadlift one hundred and forty for three', [140, 3], ['', ''], 3], ['ran 5 km', [5], ['km'], 5],
+    ['午饭三十五块五', [35.5], ['money'], 35.5], ['减五', [-5], [''], -5], ['一百二十加三十', [120, 30], ['', ''], 30], ['深蹲八十公斤', [80], ['kg'], 80], ['no, 14 not 40', [14], [''], 14], ['nothing', [], [], null],
+  ]) { const p = parts(said, Date.now()); assert.deepEqual([p.numbers, p.units, p.money], [numbers, units, money], said); }
 });

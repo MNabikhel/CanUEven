@@ -1,7 +1,7 @@
 // What was said, taken apart: g.parts(said). Every app that listens needs the numbers in a sentence, and each model
 // wrote its own reader for them, with faults of its own (一打, a dozen, was 1; "no, six hundred" was added on top). In English and Chinese.
 //
-// parts('No, twelve euros fifty for lunch') -> { numbers: [12.5], minutes: null, times: [], words: 'lunch', instead: true }
+// parts('No, twelve euros fifty for lunch') -> { numbers: [12.5], units: ['money'], money: 12.5, minutes: null, times: [], words: 'lunch', instead: true }
 const ONES = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const LARGE = { hundred: 100, thousand: 1000, million: 1e6 };
@@ -41,7 +41,7 @@ function chinese(s, hide) {
     .replace(/(\d) *[个個]半 *(?=小时|小時|钟头|鐘頭)/g, '$1.5 ').replace(/半[个個]?(?=小时|小時|钟头|鐘頭)/g, ' 0.5 ')
     .replace(/(\d) *([个個只件箱盒瓶杯包袋张張本份条條块塊斤公斤次组組页頁位]|公里)半/g, '$1.5 $2').replace(/半(?=[个個只件箱盒瓶杯包袋份斤])/g, ' 0.5 ')
     .replace(/(\d) *(?:个|個)?(?:小时|小時|钟头|鐘頭)(半)?/g, (_, d, half) => `${d}${half ? ' h 30 min ' : ' h '}`).replace(/(\d) *(?:分钟|分鐘|分(?![之数數钱錢]))/g, '$1 min ').replace(/(\d) *(?:秒钟|秒鐘|秒)/g, '$1 sec ')
-    .replace(/负(?= *\d)|負(?= *\d)/g, ' minus ');
+    .replace(/[负負](?= *\d)|(?:减|減)(?:掉|去|少)?(?= *\d)/g, ' minus ').replace(/加上?(?= *\d)/g, ', ');
 }
 /** English number words as digits. */
 function english(s) {
@@ -113,6 +113,14 @@ function clockIn(s, now) {
   const plain = s.replace(/\u0005(.)/gu, (_, c) => ` ${found[c.charCodeAt(0) - 0xe000].raw} `);
   return { plain, left: s.replace(/(?:\b(?:at|by|from|until|till|to) +|[到至] *)?\u0005./gu, ' ').replace(/\b(?:in the (?:morning|afternoon|evening)|tonight|at night)\b|早上|上午|下午|晚上|凌晨|傍晚|中午/g, ' '), times };
 }
+/** What a number counts, from what stands behind it: 'money', 'kg', 'km', 'percent', or the word itself ("5 reps"), '' for none. */
+function unitAfter(rest) {
+  if (new RegExp(`^ ?${MONEY}(?![a-z])`).test(rest)) return 'money';
+  if (/^ ?(?:kg|kilos?|kilograms?)\b|^ ?公斤/.test(rest)) return 'kg';
+  if (/^ ?(?:km|kilomet(?:er|re)s?)\b|^ ?公里/.test(rest)) return 'km';
+  if (/^ ?(?:%|percent\b)/.test(rest)) return 'percent';
+  const w = rest.match(/^ ?([a-z]+)|^ ?([\u3400-\u9fff])/); return !w || /^(?:and|at|for|of|to|by|with|in|on|from|x|times|plus|not)$/.test(w[1] ?? '') ? '' : w[1] ?? w[2];
+}
 const EMPTY = /^(?:and|at|of|for|by|to|with|in|on|is|was|it's|plus|a|an|the|um+|uh+|er+|erm|please|about|around|roughly|x|times)\b\s*|\s*\b(?:and|at|of|for|by|to|with|in|on|is|was|plus|a|an|um+|uh+|er+|please|about|around|x|times)$/i;
 
 export function parts(text, now = Date.now()) {
@@ -128,15 +136,19 @@ export function parts(text, now = Date.now()) {
   const days = []; const hide = (w) => { days.push(w); return `\u0004${String.fromCharCode(0xe000 + days.length - 1)}`; };
   s = s.replace(new RegExp(`\\b${MONTH} \\d{1,2}(?:st|nd|rd|th)?\\b(?!:)|\\b\\d{1,2}(?:st|nd|rd|th)?(?: of)? ${MONTH}\\b|\\b\\d+(?:st|nd|rd|th)\\b`, 'g'), hide);
   s = /[\u3400-\u9fff]/.test(s) ? chinese(s, hide) : s; s = english(s).replace(/ +/g, ' ');
+  if (instead) s = s.replace(new RegExp(`,? *(?:\\b(?:and )?not|不是) *${N}(?= *(?:[,.!。，]|$))`), ' ');                     // "no, 14, not 40"
   s = s.replace(new RegExp(`\\bminus (?=\\d)`, 'g'), '-').replace(new RegExp(`([€$£¥]) ?(${N})`, 'g'), '$2 $1').replace(new RegExp(`(\\d+) ?${MONEY}(?: and)? *(\\d{2})(?: ?cents?)?(?![\\d.:%]| ?(?:${MONEY}|min|h\\b|sec))`, 'g'), '$1.$2 euros').replace(/(\d+) ?[块塊] *(\d)(?!\d) *[毛角]?/g, '$1.$2 元').replace(new RegExp(`(?<![\\d.])(\\d{1,2}) ?cents?\\b`, 'g'), (_, c) => `${c / 100} euros`);
   const time = clockIn(s, now), long = lengths(time.left.replace(/ +/g, ' '));
   // the numbers of a length of time count too ("twenty" and "twenty minutes" are the same answer to "how many minutes?"), those of a clock do not
   const counted = time.plain.replace(/\u0004./gu, ' ').replace(/\bhalf (?:an )?hour\b/g, '0.5 h').replace(/\ban hour and (?:a )?half\b/g, '1.5 h').replace(/\bhalf\b(?! *\d)|(?<!\d *)半/g, ' 0.5 ');
-  const numbers = [...counted.matchAll(new RegExp(`(?<![\\d.\\p{L}])${N}`, 'gu'))].map((m) => Number(m[0]));
+  const found = [...counted.matchAll(new RegExp(`(?<![\\d.\\p{L}])${N}`, 'gu'))], numbers = found.map((m) => Number(m[0])), units = found.map((m) => unitAfter(counted.slice(m.index + m[0].length)));
+  // the price in it: what stands with a currency; else "twenty two fifty" is 22.50, and of several numbers it is the last one ("2 coffees 6")
+  const last = numbers.at(-1), cents = found.length > 1 && last > 9 && last < 100 && Number.isInteger(last) && Number.isInteger(numbers.at(-2)) && !units.at(-1) && counted.slice(found.at(-2).index + found.at(-2)[0].length, found.at(-1).index) === ' ';
+  const money = !numbers.length ? null : units.includes('money') ? numbers[units.indexOf('money')] : cents ? round(numbers.at(-2) + last / 100) : last;
   let words = long.left.replace(/\u0003/g, ' ').replace(new RegExp(`(?<![\\d.\\p{L}])${N} *(?:%|(?:percent|kg|kilos?|km|pieces?|times)\\b|[个個只件箱盒瓶杯包袋张張本份条條斤次组組页頁位字]|公斤|公里)?`, 'gu'), ' ').replace(new RegExp(`(?<![\\p{L}])(?:euros?|dollars?|pounds?|bucks|quid|cents?|yuan)(?![\\p{L}])|[€$£¥]|块钱|塊錢|(?<=^|\\s)[块塊元]`, 'gu'), ' ')
     .replace(/\u0004(.)/gu, (_, c) => days[c.charCodeAt(0) - 0xe000]).replace(/(?:嗯|呃)+[，,]?/g, '').replace(/\bhalf(?: a| an)?(?: kilo| pound)?\b/g, ' ');
   words = words.replace(/\s+/g, ' ').replace(/ (?=[,.!?，。！？、])/g, '').replace(/(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '');
   for (let was = ''; was !== words;) { was = words; words = words.replace(/^[\s,.;:!?，。、；：！？-]+|[\s,.;:!?，。、；：！？-]+$/g, '').replace(EMPTY, ''); }
   words = words.replace(/[\p{L}']+/gu, (w) => names.get(w) ?? w);
-  return { numbers, minutes: long.minutes, times: time.times, words, instead };
+  return { numbers, units, money, minutes: long.minutes, times: time.times, words, instead };
 }
