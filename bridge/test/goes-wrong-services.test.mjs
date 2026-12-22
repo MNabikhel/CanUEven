@@ -155,3 +155,12 @@ test('one calendar of two does not answer: which one, and that this is not all',
   assert.equal(await say('When is my flight?', ctxOf(dir)), null, 'not surely about the calendar: still an ordinary question');
   assert.match((await say('我明天有什么安排？', ctxOf(dir, [], { zh: true }))).reply, /内容不全：无法读取“Work”。/);
 });
+
+test('one of two cannot be read and the other has no such thing: not said that the calendar is empty', async () => {
+  const a = await calendar(gives('Dentist')), b = await calendar(gives('Flight')), dir = folder(), c = connectorsFor(dir);
+  await c.addCalendar({ address: a.address, name: 'Home' }); await c.addCalendar({ address: b.address, name: 'Work' });
+  b.give = () => [404, {}, 'gone']; c.stop();
+  const en = (await say('When is my flight appointment?', ctxOf(dir))).reply;
+  assert.match(en, /^Found no "flight" in the calendars that could be read\.\nNot all is here: "Work"/);
+  assert.match((await say('我下一个会议是什么时候？', ctxOf(dir, [], { zh: true })))?.reply ?? '', /内容不全/);
+});
