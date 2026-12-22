@@ -23,7 +23,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { dataPaths, loadSettings, serviceOf, withoutSecrets } = await import('./settings.mjs');
 loadSettings(dataPaths(here).settings);
 const { isLocalUrl, qrTerminal, openInBrowser, isLocalOnlyHost } = await import('./lib.mjs');
-const { serverAnswers, startLmStudio } = await import('./lmstudio.mjs');
+const { serverAnswers, startLmStudio, lmStudioState, onThisComputer } = await import('./lmstudio.mjs');
 const { printApart } = await import('./app/print.mjs');
 
 const env = process.env;
@@ -38,7 +38,12 @@ process.parentPort?.on('message', (e) => { if (e.data?.type === 'quit') process.
 let lmStarting = null;                                                    // the start under way, finished in step 3
 if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
   if (env.START_LM_STUDIO !== '0') {
-    console.log("LM Studio's server isn't running. Asking LM Studio to start it...");
+    console.log({
+      ready: "LM Studio's server isn't running. Asking LM Studio to start it...",
+      unopened: 'LM Studio is installed but has not been opened yet. The app screen says what to do.',
+      none: 'LM Studio was not found on this computer. The app screen shows the ways to get answers.',
+      elsewhere: `The model server at ${LLM_URL} isn't answering yet. Start it on that computer; the app will notice by itself.`,
+    }[onThisComputer(LLM_URL) ? lmStudioState() : 'elsewhere']);
     // Not awaited: lms can take a minute and a half, and meanwhile the person could not even
     // reach Settings to choose a cloud service instead.
     lmStarting = startLmStudio(LLM_URL);

@@ -9,7 +9,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { isLocalUrl } from './lib.mjs';
 import { withoutSecrets } from './settings.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -79,8 +78,11 @@ export function startLmStudio(llmUrl, { waitMs = 90000 } = {}) {
   starting = { llmUrl, promise };
   return promise;
 }
-/** Whether LM Studio is being asked to start the server at llmUrl right now. */
-export const lmStudioStarting = (llmUrl) => starting?.llmUrl === llmUrl;
+/** Is this address on this computer, so that LM Studio here can serve it? */
+export const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
+/** Whether LM Studio is being asked to start the server at llmUrl right now. Not where there is no lms to ask:
+ *  nobody is told to wait for a program that is not here. */
+export const lmStudioStarting = (llmUrl) => starting?.llmUrl === llmUrl && onThisComputer(llmUrl) && lmStudioState() === 'ready';
 /** Is LM Studio on this computer? Looked for where it puts itself, without starting anything: false only when it is
  *  in none of the usual places, so that a person is not sent to a button that cannot work. system: what Windows, macOS
  *  or Linux says about itself, no settings of CanUEven. */
@@ -124,7 +126,7 @@ export const lmStudioForHere = () => (forHere ??= isTranslated().then((translate
 async function startOnce(llmUrl, waitMs) {
   if (await serverAnswers(llmUrl)) return { running: true };
   const u = new URL(llmUrl);
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) || !isLocalUrl(llmUrl)) {
+  if (!onThisComputer(llmUrl)) {
     return { running: false, why: `The model server at ${llmUrl} is on another computer. Start it there.` };
   }
   const exe = process.platform === 'win32' ? 'lms.exe' : 'lms';

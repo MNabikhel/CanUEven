@@ -32,13 +32,13 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
-  openInBrowser, plainSaveError, fitsMemory,
+  openInBrowser, plainSaveError, fitsMemory, savedKey,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES } from './settings.mjs';
-import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
+import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
@@ -69,6 +69,10 @@ const env = process.env;
 // ---- fixed while the bridge runs ------------------------------------------------------
 const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
+if (!Number.isInteger(PORT) || PORT < 0 || PORT > 65535) {               // 0, any free one, is for the checks
+  console.error(`Refusing to start: PORT is "${env.PORT}", and it has to be a number from 1 to 65535. Correct the line that starts with PORT in ${paths.settings}, or remove it, then start CanUEven again.`);
+  process.exit(1);
+}
 // HOST set to this computer's own address (a company laptop whose firewall question cannot be
 // answered): the bridge takes no connection from another device, so no Wi-Fi code is offered.
 const LOCAL_ONLY = isLocalOnlyHost(HOST);
@@ -149,16 +153,21 @@ let cfg;
 try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
 
 // ---- bridge key ---------------------------------------------------------------------
-let TOKEN = env.BRIDGE_TOKEN || '';
-if (!TOKEN) {
-  try { TOKEN = fs.readFileSync(paths.token, 'utf8').trim(); } catch { /* first run */ }
-  if (!TOKEN) {
-    TOKEN = newToken();
-    // A folder that cannot be written (or a full disk) is said in plain words, with the
-    // "Refusing to start" the start windows look for, rather than as a program error.
-    try { fs.mkdirSync(paths.dir, { recursive: true }); fs.writeFileSync(paths.token, TOKEN + '\n', { mode: 0o600 }); }
-    catch (e) { console.error(`Refusing to start: ${plainSaveError(e, paths.dir)}`); process.exit(1); }
-  }
+const oldKey = env.BRIDGE_TOKEN || savedKey(paths.token);
+const TOKEN = oldKey || newToken();
+/** A folder that cannot be written (or a full disk) is said in plain words, with the
+ *  "Refusing to start" the start windows look for, rather than as a program error. */
+function orRefuse(save) {
+  try { save(); } catch (e) { console.error(`Refusing to start: ${plainSaveError(e, paths.dir)}`); process.exit(1); }
+}
+if (!oldKey) orRefuse(() => fs.mkdirSync(paths.dir, { recursive: true }));
+/** A new key is saved by the copy that has the port, and only then: of two first starts at the
+ *  same moment, the one that runs decides, and the other finds that key in the file. */
+function saveNewKey() {
+  if (oldKey) return;
+  const damaged = fs.existsSync(paths.token);
+  orRefuse(() => fs.writeFileSync(paths.token, TOKEN + '\n', { mode: 0o600 }));
+  if (damaged) console.log('The file with the key to CanUEven (.bridge-token) was damaged, so there is a new key. If a phone was connected before, scan the new code on Home.');
 }
 // The errors from saving a file (Settings, a built app) that plainSaveError puts in plain words
 const SAVE_FAILED = new Set(['ENOSPC', 'EACCES', 'EPERM', 'EROFS']);
@@ -623,13 +632,12 @@ let lmFetch = null;                        // { id, name, gb, jobId, state, got,
 // out of /health, which the phone reads too: it can quote what LM Studio's own program said.
 let lmStartWhy = '';
 export function noteLmStart(why) { lmStartWhy = why || ''; }
-const isHere = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
 // LM Studio is installed, or opened for the first time, while Home is open: its server is started by itself, once.
 // Not when it could have been started from the first look on, and not after its server was on: a person who
 // switched it off wants it off.
 let lmWas = '', lmAwaited = null;          // the state at the last look; are we waiting for lms to appear? null: not looked yet
 function lmStudioNow(serverOn) {
-  if (!isHere(cfg.llmUrl)) return '';
+  if (!onThisComputer(cfg.llmUrl)) return '';
   const is = lmStudioState(), came = is === 'ready' && lmAwaited === true && !serverOn;
   if (lmWas && is !== lmWas) lmStartWhy = '';      // why it could not be started before is out of date
   lmWas = is;
@@ -749,9 +757,11 @@ function notOpened(e) {
   console.log(`The speech model could not be opened: ${withoutPaths(e?.message ?? e, 'the reason given names a folder of this computer, so it is left out here')}`);
   return Object.assign(new Error('The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.'), { notOpened: true });
 }
+let translated = null;                                                     // asked once: the screens look every few seconds
+const noSpeechPart = async (e) => new Error(speechPartMessage(e, process.platform, process.arch, await (translated ??= isTranslated())));
 async function betterSpeech(name, force, started) {
   let ort;
-  try { ort = await import('onnxruntime-node'); ort = ort.default ?? ort; } catch (e) { throw new Error(speechPartMessage(e)); }
+  try { ort = await import('onnxruntime-node'); ort = ort.default ?? ort; } catch (e) { throw await noSpeechPart(e); }
   const folder = path.join(paths.models, MODEL.folder);
   const wanted = () => { if (cfg.sttModel !== name) throw new Error('the choice was taken back'); };
   const fetched = !modelHere(folder, MODEL);
@@ -806,13 +816,28 @@ function clearHalfDownloads() {
     try { for (const name of fs.readdirSync(dir)) if (/\.tmp\./.test(name)) fs.rmSync(path.join(dir, name), { force: true }); } catch { /* no folder yet, or in use: it only takes up room */ }
   }
 }
+/** The speech library saves its files through streams on which nobody listens for errors, and Node.js ends a
+ *  program for that: a full disk would end CanUEven. So somebody listens, on the files of the models only. The
+ *  first error is kept: it says more than what the library hears afterwards. */
+let fileError = null, listens = false;
+function hearFileErrors() {
+  if (listens) return;
+  listens = true;
+  const open = fs.createWriteStream;
+  fs.createWriteStream = (file, ...rest) => {
+    const stream = open(file, ...rest);
+    if (String(file).startsWith(paths.models + path.sep)) stream.on('error', (e) => { fileError ??= e; });
+    return stream;
+  };
+}
 let whisperRepaired = false;                                              // once per start
 async function whisper(name, force, started) {
   const before = force ? null : speechRetry.blocked(name);
   if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
   const cannot = (e) => { const plain = notOpened(e); speechRetry.failed(name, plain); return plain; };
   let tf;
-  try { tf = await import('@huggingface/transformers'); } catch (e) { throw new Error(speechPartMessage(e)); }
+  try { tf = await import('@huggingface/transformers'); } catch (e) { throw await noSpeechPart(e); }
+  hearFileErrors();
   tf.env.cacheDir = paths.models;
   const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
@@ -830,7 +855,9 @@ async function whisper(name, force, started) {
     }
     asr = await fetchSpeech(name, force, started, async () => {
       tf.env.allowRemoteModels = true;
+      fileError = null;
       try { return await load(); } catch (e) {
+        if (fileError) throw fileError;
         throw standard && whisperFiles() === 'right' ? notOpened(e) : e;   // it arrived whole
       } finally { tf.env.allowRemoteModels = false; }
     });
@@ -1678,8 +1705,25 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+/** How to give CanUEven another port by hand: Settings cannot be opened when it does not start. */
+function otherPort(port) {
+  const hidden = process.platform === 'darwin' ? ' (Finder shows it after Command-Shift-.)' : '';
+  const line = !fs.existsSync(paths.settings) ? `make the text file ${paths.settings} with the line PORT=${port} in it`
+    : `open ${paths.settings}${hidden} in a text editor, ${readSettings(paths.settings).PORT === undefined ? `add the line PORT=${port}` : `change the line that starts with PORT to PORT=${port}`}`;
+  return `${line}, save, and start CanUEven again. Then scan the new code on Home with the phone.`
+    + (cfg.remoteUrl ? ' Your own address (REMOTE_URL) has to lead to the new number too.' : '');
+}
+
 server.on('error', async (e) => {
-  if (e.code !== 'EADDRINUSE') { console.error(e.message); process.exit(1); }
+  if (e.code === 'EACCES') {                                               // Windows keeps ranges of ports for itself (Hyper-V, WSL, Docker)
+    console.error(`Refusing to start: This computer does not let CanUEven use its address (port ${PORT}). Windows, for example, can keep numbers for itself. To use another number, ${otherPort(PORT === 18787 ? 28787 : 18787)}`);
+    process.exit(1);
+  }
+  if (['EADDRNOTAVAIL', 'ENOTFOUND', 'EAI_AGAIN'].includes(e.code)) {
+    console.error(`Refusing to start: HOST is "${HOST}", and that is not an address of this computer now. Correct the line that starts with HOST in ${paths.settings}, or remove it, then start CanUEven again.`);
+    process.exit(1);
+  }
+  if (e.code !== 'EADDRINUSE') { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
   // Someone started CanUEven again while it is running (closed the browser tab, then
   // double-clicked the start file): bring its screen back instead of failing. The question
   // goes through CanUEven's own data folder, not the network: whatever holds the port is sent
@@ -1694,14 +1738,19 @@ server.on('error', async (e) => {
       console.error('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.');
       process.exit(1);
     }
+    const key = env.BRIDGE_TOKEN || savedKey(paths.token);                // the running copy's: it may have saved it after this start looked
+    if (!key) {
+      console.error('CanUEven is already running, and the file with its key (.bridge-token) is gone. For a new key, close CanUEven (its start window too), then start it again.');
+      process.exit(1);
+    }
     // The running copy may be in the app's own window, which opens no browser, and this
     // start cannot tell: so promise nothing, only give the way in.
     if (wantsScreen) console.log('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:');
     else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
-    console.log(`  ${startPage}\n`);
+    console.log(`  ${startPage.replace(TOKEN, key)}\n`);
     process.exit(0);
   }
-  console.error(`Another program on this computer is using the address CanUEven needs (port ${PORT}), so it is already in use. Close that program, or set PORT to another number in the settings file.`);
+  console.error(`Another program on this computer is using the address CanUEven needs (port ${PORT}), so it is already in use. It may be a CanUEven that was started from another folder: close its start window, then start this one again. Or keep both: ${otherPort(PORT < 65535 ? PORT + 1 : 18787)}`);
   process.exit(1);
 });
 
@@ -1725,6 +1774,7 @@ export const showScreenWith = (open) => { openScreen = open; };
 /** Resolves once the bridge is listening and has checked the model and speech-to-text. */
 export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
+    saveNewKey();
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();

@@ -247,6 +247,13 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   too little room, a failed download, a window closed halfway and another program on the port were tried with stand-ins
   only. The time the look takes on Windows and a Mac is printed by `bridge/test/real-start.mjs`.
   Nobody has seen a real security tool take a file away.
+- **A start that goes wrong (Dec 22).** On Linux, for real: on a disk of 3 MB the download of the
+  speech model from huggingface.co filled the disk; CanUEven went on running and said so on Home, in
+  English and in Chinese (before, it ended with a program error). A port the system did not
+  give, a wrong `PORT`, a `HOST` that is not there, a damaged key file and a second start were tried
+  too, each with one sentence that says what to do. A disk or a security tool that refuses the file was tried
+  with a stand-in. That Windows keeps ports for itself, and an Apple silicon Mac with a Node.js for Intel
+  chips, were not tried on a real computer: only the sentences were checked.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
   speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:
   a computer voice with chatter and rumble mixed in, at two strengths, was heard word for

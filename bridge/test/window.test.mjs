@@ -292,10 +292,10 @@ test("the couldn't-start screen tells another copy of CanUEven apart from anothe
   const copy = await splashSays('CanUEven is already running, so port 8787 is already in use.');
   assert.equal(copy.title, "CanUEven couldn't start");
   assert.match(copy.what, /Another copy seems to be running already/);
-  const other = await splashSays('Another program on this computer is using the address CanUEven needs (port 8787), so it is already in use. Close that program, or set PORT to another number in the settings file.');
+  const other = await splashSays('Another program on this computer is using the address CanUEven needs (port 8787), so it is already in use. It may be a CanUEven that was started from another folder: close its start window, then start this one again.');
   assert.equal(other.title, "CanUEven couldn't start");
   assert.match(other.what, /Another program on this computer is using the address CanUEven needs \(port 8787\)/);
-  assert.match(other.what, /Close that program, or set PORT to another number/);
+  assert.match(other.what, /It may be a CanUEven that was started from another folder/);
   assert.doesNotMatch(other.what, /Another copy/, 'no copy of CanUEven is running, so none is to be closed');
   const refused = await splashSays('Refusing to start: LLM_URL is on the internet.');
   assert.equal(refused.what, 'LLM_URL is on the internet.');

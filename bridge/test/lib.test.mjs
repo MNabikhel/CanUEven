@@ -14,7 +14,7 @@ import {
   languageNote, isChinese, qrSvg, qrTerminal, sortWays, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
-  speechPartMessage, claudePartMessage, plainSaveError,
+  speechPartMessage, claudePartMessage, plainSaveError, savedKey,
 } from '../lib.mjs';
 
 // "npm test" names every check file by hand (a pattern would also run the stand-ins in
@@ -622,6 +622,8 @@ test('speechModelProblem says in plain words why the speech model could not be d
   assert.match(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /the speech model named in STT_MODEL \(Xenova\/whisper-tiny\) was not found there\. Check the name in STT_MODEL/);
   assert.doesNotMatch(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /Connect to the internet/, 'a wrong name is not fixed by the internet');
   assert.match(say('ENOSPC: no space left on device, write'), /the disk is full\. Free some space on the disk/);
+  assert.match(say("EPERM: operation not permitted, open 'C:\\Users\\sam\\x' EPERM"), /did not let CanUEven save it in its folder\. Move the CanUEven folder .*ask IT whether a security tool stopped it\. Typed/);
+  assert.match(say('fetch failed EACCES'), /huggingface\.co could not be reached/, 'a connection that a firewall refused is not about the folder');
   assert.match(say('Internal server error error occurred while trying to load file: "x"'), /did not work: Internal server error error occurred while trying to load file: "x"\./, 'an unknown reason is kept');
   for (const place of ['/Users/sam/CanUEven/bridge/models/a.onnx', 'C:\\Users\\sam\\models\\a.onnx', 'C:/Users/sam/a.onnx', '\\\\server\\sam\\a.onnx', 'file:///home/sam/a.onnx']) {
     const out = say(`Load model from ${place} failed:Protobuf parsing failed.`);
@@ -651,12 +653,24 @@ test('a file that could not be saved is told in plain words: a full disk, a lock
   assert.equal(plainSaveError(new Error('something else'), folder), 'something else');
 });
 
+test('a file that holds no bridge key counts as none', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-saved-key-')), file = path.join(dir, 'key'), key = newToken();
+  try {
+    assert.equal(savedKey(file), '');
+    for (const [holds, is] of [[`${key}\n`, key], [`\uFEFF${key}\r\n`, key], [Buffer.alloc(33), ''], ['', ''], ['two\nlines of something', ''], ['<html>', ''], [`${key.slice(0, 20)}\0\0`, '']]) { fs.writeFileSync(file, holds); assert.equal(savedKey(file), is); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a missing speech or Claude part is told with a step a person can take, and Intel Macs are told plainly', () => {
   const intel = Object.assign(new Error("Cannot find module '../bin/napi-v6/darwin/x64/onnxruntime_binding.node'"), { code: 'MODULE_NOT_FOUND' });
   const missing = Object.assign(new Error("Cannot find package '@huggingface/transformers' imported from /x/bridge/server.mjs"), { code: 'ERR_MODULE_NOT_FOUND' });
   const onIntel = speechPartMessage(intel, 'darwin', 'x64');
   assert.match(onIntel, /Intel/);
   assert.match(onIntel, /Typed questions/);
+  // an Apple chip, and only the Node.js is one for Intel chips: that can be put right
+  const translated = speechPartMessage(intel, 'darwin', 'x64', true);
+  assert.match(translated, /this Mac has Apple silicon.*Typed questions.*install the LTS version of Node\.js from https:\/\/nodejs\.org.*delete the folder node_modules.*untick "Open using Rosetta"/);
+  assert.doesNotMatch(translated, /on a Mac with an Intel chip|npm install/); assert.equal(speechPartMessage(missing, 'win32', 'x64', true), speechPartMessage(missing, 'win32', 'x64'));
   assert.doesNotMatch(onIntel, /node_modules|STT_URL|STT_CMD/, 'fetching the part again cannot help on an Intel Mac');
   for (const [platform, arch] of [['darwin', 'arm64'], ['win32', 'x64'], ['win32', 'arm64']]) {
     const out = speechPartMessage(missing, platform, arch);

@@ -689,6 +689,30 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
   }
 });
 
+test('without LM Studio the start window says so at once, and never to wait for it', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-no-lms-')), empty = path.join(home, 'empty');
+  fs.mkdirSync(empty);
+  if (lmStudioState({ home, system: { PATH: empty } }) !== 'none') { fs.rmSync(home, { recursive: true, force: true }); return t.skip('LM Studio is installed for everybody on this computer'); }
+  let said = '';
+  // Windows writes it Path; a program gets one of the two
+  const env = cleanEnv({
+    HOME: home, USERPROFILE: home, LOCALAPPDATA: empty, ProgramFiles: empty, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
+    PORT: String(await freePort()), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', LLM_URL: `http://127.0.0.1:${await freePort()}/v1`, STT_URL: '', STT_CMD: 'x',
+  });
+  for (const name of Object.keys(env)) if (name.toUpperCase() === 'PATH') delete env[name];
+  const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { env: { ...env, PATH: empty } });
+  for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { said += d; });
+  try {
+    for (const t0 = Date.now(); !/Model server: [^\n]*\n/.test(said) || !/Couldn't find LM Studio/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
+    assert.match(said, /^LM Studio was not found on this computer\. The app screen shows the ways to get answers\./);
+    assert.doesNotMatch(said, /Asking LM Studio|LM Studio is starting|nothing to press/);
+    assert.match(said, /Model server: .*NOT READY/);
+  } finally {
+    const ended = new Promise((r) => child.once('exit', r)); child.kill(); await ended;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test("with START_LM_STUDIO=0 the window still says the model server is not ready", { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-off-'));
   const starts = path.join(home, 'starts');
