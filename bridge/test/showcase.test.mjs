@@ -224,7 +224,7 @@ test('Mind Reader is right every time', async () => {
 // ---- Next Meeting
 const T = (h, m = 0) => +new Date(2026, 11, 22, h, m), event = (title, start, end, where = '') => ({ title, start, end, allDay: false, day: '', time: '', until: '', where });
 test('Next Meeting without a calendar says so at once, and shows nothing made up', async () => {
-  for (const [lang, says, how, again] of [['en', /^No calendar connected yet/, /open Connectors in CanUEven/, /Still no calendar[^]*Tap: look again/], ['zh', /^还没有连接日历/, /打开 Connectors，\s*添加你的日历/, /还是没有日历[^]*轻点：再看一次/]]) {
+  for (const [lang, says, how, again] of [['en', /^No calendar connected yet/, /open Connectors in CanUEven/, /Still no calendar[^]*Tap: look again/], ['zh', /^还没有连接日历/, /打开 CanUEven 的“连接”，\s*添加你的日历/, /还是没有日历[^]*轻点：再看一次/]]) {
     const a = open('next-meeting', { lang }); await a.start(); assert.match(a.text, says); assert.match(a.text, how); await a.down(); assert.match(a.text, says); await a.tap(); assert.match(a.text, again); assert.deepEqual([a.hints.length, a.home, a.used.length], [0, null, 2]);
   }
   let there = false; const b = open('next-meeting', { use: async () => { if (!there) throw Object.assign(new Error('None.'), { code: 'not-connected' }); return { events: [event('Budget', T(18), T(19))] }; } });

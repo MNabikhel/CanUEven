@@ -68,16 +68,16 @@ export const SAYINGS = [
     id: 'kept', group: 'mine', by: 'kept',
     words: {
       en: { title: 'Have something kept', about: 'It stays on your computer. See and delete it on My things.', say: ['Remember that I parked on level 3', 'Where did I park?'] },
-      zh: { title: '记下一件事', about: '只留在你的电脑上。可以在 My things 里查看和删除。', say: ['记住我把车停在三楼', '我把车停在哪里了？'] },
-      'zh-Hant': { title: '記下一件事', about: '只留在你的電腦上。可以在 My things 裡查看和刪除。', say: ['記住我把車停在三樓', '我把車停在哪裡了？'] },
+      zh: { title: '记下一件事', about: '只留在你的电脑上。可以在“我的内容”里查看和删除。', say: ['记住我把车停在三楼', '我把车停在哪里了？'] },
+      'zh-Hant': { title: '記下一件事', about: '只留在你的電腦上。可以在「我的內容」裡查看和刪除。', say: ['記住我把車停在三樓', '我把車停在哪裡了？'] },
     },
   },
   {
     id: 'papers', group: 'mine', by: 'papers',
     words: {
       en: { title: 'Ask your papers', about: 'Shows the sentence from the papers you added on My things.', say: ['In my papers, when is the rent due?', 'What do my papers say about the deposit?', 'What papers do I have?'] },
-      zh: { title: '问你的文件', about: '显示你在 My things 里添加的文件中的原句。', say: ['在我的文件里，通知期是多久？'] },
-      'zh-Hant': { title: '問你的文件', about: '顯示你在 My things 裡添加的文件中的原句。', say: ['在我的文件裡，通知期是多久？'] },
+      zh: { title: '问你的文件', about: '显示你在“我的内容”里添加的文件中的原句。', say: ['在我的文件里，通知期是多久？'] },
+      'zh-Hant': { title: '問你的文件', about: '顯示你在「我的內容」裡添加的文件中的原句。', say: ['在我的文件裡，通知期是多久？'] },
     },
   },
   {
@@ -156,8 +156,8 @@ export const SAYINGS = [
     id: 'cards', group: 'learn', by: 'cards',
     words: {
       en: { title: 'Learn with flash cards', about: 'The AI makes the cards and can be wrong. You can also write your own, on My things on your computer.', say: ['Teach me ten Spanish words', 'Practise my flash cards'] },
-      zh: { title: '用卡片学习', about: '卡片由 AI 制作，可能有错。也可以在电脑上的 My things 里自己写。', say: ['教我十个西班牙语单词', '复习我的卡片'] },
-      'zh-Hant': { title: '用卡片學習', about: '卡片由 AI 製作，可能有錯。也可以在電腦上的 My things 裡自己寫。', say: ['教我十個西班牙語單詞', '複習我的卡片'] },
+      zh: { title: '用卡片学习', about: '卡片由 AI 制作，可能有错。也可以在电脑上的“我的内容”里自己写。', say: ['教我十个西班牙语单词', '复习我的卡片'] },
+      'zh-Hant': { title: '用卡片學習', about: '卡片由 AI 製作，可能有錯。也可以在電腦上的「我的內容」裡自己寫。', say: ['教我十個西班牙語單詞', '複習我的卡片'] },
     },
   },
   {
@@ -188,8 +188,8 @@ export const SAYINGS = [
     id: 'talk', group: 'people', by: 'stage',
     words: {
       en: { title: 'Speak without notes', about: 'Write your points or a script on My things on your computer. Points tick themselves off as you say them.', say: ['Open my talk', 'Rehearse my talk'] },
-      zh: { title: '不用稿子演讲', about: '先在电脑上的 My things 里写好要点或讲稿。说到的要点会自动打勾。', say: ['打开我的演讲', '排练我的演讲'] },
-      'zh-Hant': { title: '不用稿子演講', about: '先在電腦上的 My things 裡寫好要點或講稿。說到的要點會自動打勾。', say: ['打開我的演講', '排練我的演講'] },
+      zh: { title: '不用稿子演讲', about: '先在电脑上的“我的内容”里写好要点或讲稿。说到的要点会自动打勾。', say: ['打开我的演讲', '排练我的演讲'] },
+      'zh-Hant': { title: '不用稿子演講', about: '先在電腦上的「我的內容」裡寫好要點或講稿。說到的要點會自動打勾。', say: ['打開我的演講', '排練我的演講'] },
     },
   },
   {

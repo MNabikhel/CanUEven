@@ -78,6 +78,7 @@
   .screen { max-width: 940px; scroll-margin-top: 100vh; }
   #settings, #things, #connectors { max-width: 720px; }
   h1 { font: 650 34px/1.12 var(--display); margin: 0 0 8px; letter-spacing: -.022em; text-wrap: balance; }
+  h1:has(+ form), h1:has(+ .box), h1:has(+ div) { margin-bottom: 22px; }
   h1.bad { color: var(--stop); }
   .lead { color: var(--soft); font-size: 17px; margin: 0 0 28px; max-width: 58ch; overflow-wrap: anywhere; }
   h2 { font-size: 17px; line-height: 1.3; font-weight: 650; margin: 0 0 12px; }
@@ -164,6 +165,40 @@
   pre.lines { margin: 8px 0; padding: 12px 14px; background: var(--paper); border-radius: 10px; font: 13px/1.5 var(--mono); overflow-x: auto; max-width: 64ch; }
   .tick { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .tick input { margin-top: 2px; }
+  /* a name and one line on the left, one button on the right, and under them what it opens (panel/rows.js) */
+  .rows { list-style: none; margin: 14px 0 0; padding: 0; }
+  .rows > li { display: grid; grid-template-columns: minmax(0, 205px) minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+  .rows:first-child, [hidden] + .rows { margin-top: -7px; }
+  .rows > li:first-child { border-top: 0; }
+  .rows ul.apps { margin-top: 10px; }
+  .rows li .detail, .rows summary .detail { font-weight: 400; color: var(--soft); }
+  .rows .title { font-weight: 600; overflow-wrap: anywhere; }
+  .rows .many { color: var(--soft); font-size: 14px; margin-left: 10px; }
+  .rows .about { color: var(--soft); font-size: 14px; line-height: 1.45; }
+  .rows .bad .about { color: var(--stop); }
+  .rows .go { grid-column: 3; }
+  .rows .under, .rows .note, .rows .warn { grid-column: 1 / -1; min-width: 0; }
+  .rows .under { padding: 10px 0 8px; }
+  @media (max-width: 760px) {
+    .rows > li { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 0; }
+    .rows .about { grid-column: 1; }
+    .rows .go { grid-column: 2; grid-row: 1 / span 2; }
+  }
+  #connect-part .help, #things-parts .help { max-width: none; }
+  #connect-part h2:focus { outline: none; }
+  .box > details.whole { margin: -8px 0; padding: 0; border: 0; }
+  details.small { margin: 6px 0 0; padding: 0; border: 0; font-size: 14px; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 20px; }
+  h2 + .pair { margin-top: -18px; }
+  .ticks { display: grid; gap: 10px; margin: 4px 0 8px; }
+  /* one line each, closed: its name and how it is set */
+  .lines { padding-top: 10px; padding-bottom: 10px; }
+  .lines > details { margin: 0; padding: 4px 0; }
+  .lines > details:first-child { border-top: 0; }
+  .lines > details[open] { padding-bottom: 18px; }
+  #lm-checks { margin-top: 18px; }
+  /* nothing to save and nothing to say: no bar */
+  .save:not(:has(> :not([hidden]))) { display: none; }
   .save { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); margin-top: 18px; padding: 14px 0; display: flex; gap: 14px; align-items: center; }
 
   /* ---- what the glasses show: 576 by 288 points, the size and the lines they have there ---- */
@@ -180,7 +215,6 @@
   /* ---- what can be said ---- */
   .langs { display: flex; gap: 8px; margin: -10px 0 26px; }
   .rail .langs { margin: -6px 0 14px; padding: 0 12px; }
-  .rail .rest { margin: -4px 0 14px; padding: 0 12px; font-size: 13px; line-height: 1.45; color: var(--soft); }
   .langs button[aria-pressed="true"] { background: var(--press); color: var(--on-press); }
   .kind { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 6px 36px; padding: 24px 0; border-top: 1px solid var(--line); }
   .kind h3 { margin: 7px 0 4px; font-size: 17px; }
@@ -243,10 +277,6 @@
   .home-apps button { all: unset; cursor: pointer; display: block; font-size: 13px; font-weight: 600; text-align: center; }
   .home-apps button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; border-radius: 12px; }
   .home-apps .own-picture { --rim: 7px; display: block; border-radius: 12px; margin-bottom: 4px; }
-  .use { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 16px; }
-  .use .own-picture { --rim: 7px; width: 162px; border-radius: 12px; }
-  .use .buttons { margin: 0; }
-  #things-parts .buttons .help { margin: 0; align-self: center; }
   #build-line { max-width: none; }
   #where-from { margin-bottom: 28px; }
   .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 28px 40px; }
@@ -287,7 +317,6 @@
     .rail .what, .rail .version { display: none; }
     .rail .privacy { margin: 6px 0 0; width: 100%; padding: 6px 4px; }
     .rail .langs { order: -1; margin: 0 0 6px; padding: 0 4px; }
-    .rail .rest { order: -1; width: 100%; margin: 0; padding: 0 4px 6px; }
     .rail .name { order: -2; width: auto; margin-right: auto; }
     .rail .privacy:is(.cloud, .work) { padding: 10px 14px; }
     main { padding: 26px 20px 32px; }
@@ -330,7 +359,6 @@
   <div class="name">CanUEven</div>
   <div class="what">Answers and your own apps for Even G2 glasses</div>
   <div class="langs" role="group" aria-label="Language of this screen"><button class="plain small" id="menu-en" aria-pressed="true" lang="en">English</button><button class="plain small" id="menu-zh" aria-pressed="false" lang="zh">中文</button></div>
-  <p class="rest" id="menu-rest" hidden>My things, Connectors and Settings are still in English.</p>
   <button class="go" data-go="home" aria-current="page">Home<span class="dot" id="dot-home" role="img" aria-label="checking"></span></button>
   <button class="go" data-go="sayings">What to say</button>
   <button class="go" data-go="try">Try it<span class="news" id="try-news" hidden>new</span></button>
@@ -581,49 +609,44 @@
   <!-- ================= My things: filled by the files in panel/ ================= -->
   <section class="screen" id="things" hidden>
     <h1 tabindex="-1">My things</h1>
-    <p class="lead">What you give the glasses, and what you asked CanUEven to keep. All of it stays on this computer.</p>
     <div id="things-parts"></div>
   </section>
 
   <!-- ================= Settings ================= -->
   <section class="screen" id="connectors" hidden>
     <h1 tabindex="-1">Connectors</h1>
-    <p class="lead">Let the glasses look at your own calendar, to-dos and notes. Nothing is connected until you connect it here.</p>
     <div id="connect-part"></div>
   </section>
 
   <section class="screen" id="settings" hidden>
     <h1 tabindex="-1">Settings</h1>
-    <p class="lead">Changes are used from the next question on. Only <b>Where CanUEven opens</b> waits for the next start.</p>
-    <form id="form" autocomplete="off">
+    <form id="form" autocomplete="off" inert>
       <div class="box">
         <h2>Where the answers come from</h2>
         <div class="choices" role="radiogroup" aria-label="Where the answers come from">
           <label class="choice"><input type="radio" name="provider" value="lmstudio"><b>LM Studio on this computer</b>
             <span>Private. Questions and answers never leave this computer.</span></label>
           <label class="choice cloud"><input type="radio" name="provider" value="openai"><b>ChatGPT (OpenAI)</b>
-            <span>A cloud service. Needs your own OpenAI API key and an internet connection.</span></label>
+            <span>A cloud service. Needs your own OpenAI API key.</span></label>
           <label class="choice cloud"><input type="radio" name="provider" value="anthropic"><b>Claude (Anthropic)</b>
-            <span>A cloud service. Needs your own Anthropic API key and an internet connection.</span></label>
+            <span>A cloud service. Needs your own Anthropic API key.</span></label>
         </div>
 
         <div id="local-part">
           <label class="field" for="model-pick">Model</label>
           <select id="model-pick"></select>
-          <p class="help" id="model-help">The list shows the chat models downloaded in LM Studio.</p>
-          <h3 id="lm-head">CanUEven looks after LM Studio for you</h3>
-          <ul class="checks" id="lm-checks" aria-labelledby="lm-head">
-            <li id="lm-server"><span class="mark"></span><span class="title">Server</span><span class="detail">Checking...</span>
+          <p class="help" id="model-help" hidden></p>
+          <ul class="checks" id="lm-checks" aria-label="LM Studio" hidden>
+            <li id="lm-server"><span class="mark"></span><span class="title">LM Studio's server</span><span class="detail"></span>
               <span class="fix" id="lm-server-fix" hidden><button class="plain small" type="button" id="lm-start">Start LM Studio's server</button></span></li>
-            <li id="lm-key" hidden><span class="mark"></span><span class="title">API token</span><span class="detail">Checking...</span></li>
-            <li id="lm-model"><span class="mark"></span><span class="title">Model in memory</span><span class="detail">Checking...</span>
+            <li id="lm-key" hidden><span class="mark"></span><span class="title">API token</span><span class="detail"></span></li>
+            <li id="lm-model"><span class="mark"></span><span class="title">Model in memory</span><span class="detail"></span>
               <span class="fix" id="lm-model-fix" hidden><button class="plain small" type="button" id="lm-do"></button></span></li>
           </ul>
           <div id="lm-token-part" hidden>
             <label class="field" for="lm-token">LM Studio API token</label>
             <input type="password" id="lm-token" autocomplete="new-password" spellcheck="false">
-            <p class="help">Created in LM Studio: <b>Developer</b> tab, <b>Server Settings</b>, <b>Manage Tokens</b>. LM Studio shows it once.
-              It is saved on this computer only and is never shown again.</p>
+            <p class="help">Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.</p>
           </div>
         </div>
 
@@ -645,134 +668,123 @@
           <input type="text" id="model-name" spellcheck="false" aria-label="The model's name" placeholder="The model's name, as the service writes it" hidden>
           <p class="help" id="cloud-model-help"></p>
         </div>
+        <p class="help" style="margin-top:14px"><span id="lm-fine" style="margin-right:14px" hidden>LM Studio is ready.</span><button class="link" type="button" id="settings-build-go">Choose the model that builds apps</button></p>
       </div>
 
       <div class="box">
-        <h2>The model that builds apps</h2>
-        <p class="now" id="settings-build"></p>
-        <div class="buttons"><button class="plain" type="button" id="settings-build-go">Choose the model that builds apps</button></div>
-      </div>
-
-      <div class="box" id="workiq-box">
-        <h2>Work IQ</h2>
-        <label class="tick"><input type="checkbox" id="workiq">
-          <span>Let questions use Work IQ
-            <span class="help" style="display:block">Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
-              The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.
-              <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">The Work IQ guide</a> has the steps.</span></span></label>
-        <p class="note" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic.
-          Choose LM Studio above to use Work IQ.</p>
-        <div id="workiq-part" hidden>
-          <div class="warn" id="workiq-warn" hidden>
-            <span>With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:</span>
-            <ul>
-              <li>Answers reach the phone only over an encrypted connection. Home offers only those.</li>
-              <li>They pass through the Even app on their way to the glasses.</li>
-              <li>Microsoft bills Work IQ use to your company, in Copilot Credits.</li>
-              <li>LM Studio's own log files on this computer keep the questions and what Work IQ answered.</li>
-            </ul>
-            <label><input type="checkbox" id="workiq-ok"> <span>My company allows this. Use Work IQ.</span></label>
-          </div>
-          <label class="field" id="workiq-via-label">How CanUEven reaches Work IQ</label>
-          <div class="choices" role="radiogroup" aria-labelledby="workiq-via-label">
-            <label class="choice"><input type="radio" name="workiqVia" value="program"><b>Microsoft's Work IQ program on this computer</b>
-              <span>The program Microsoft provides for GitHub Copilot and other AI apps. Nothing to set up in LM Studio.</span></label>
-            <label class="choice"><input type="radio" name="workiqVia" value="lmstudio"><b>Through LM Studio</b>
-              <span>Work IQ is in LM Studio's mcp.json. Needs LM Studio's API token and two switches there.</span></label>
-          </div>
-          <div id="workiq-program-part">
-            <p class="help">Do this once in a terminal on this computer, so that the program is signed in to Microsoft:</p>
-            <pre class="lines">npx -y @microsoft/workiq accept-eula
-npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
-            <p class="help">If the second line answers, it will work here too. Saving starts the program. The first time it is downloaded,
-              which can take a few minutes.</p>
-          </div>
-          <div id="workiq-lmstudio-part" hidden>
-            <label class="field" for="workiq-server">Its name in LM Studio's mcp.json</label>
-            <input type="text" id="workiq-server" placeholder="workiq" spellcheck="false">
-            <p class="help">Leave empty if it is called workiq there. Saving asks LM Studio whether it allows this, and tells you what to switch on if not.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="box">
-        <h2>Speech</h2>
+        <h2>Hearing</h2>
+        <div class="pair"><div>
         <label class="field" for="language">The questions are spoken in</label>
         <select id="language">
           <option value="en,zh">English or Mandarin</option>
           <option value="en">English only</option>
           <option value="zh">Mandarin only</option>
         </select>
-        <p class="help">With both, the language is recognised for each question. <span id="speech-goes"></span></p>
-        <div id="chinese-part">
+        </div><div id="chinese-part">
           <label class="field" for="chinese">Write Chinese in</label>
           <select id="chinese">
             <option value="simplified">Simplified characters (简体)</option>
             <option value="traditional">Traditional characters (繁體)</option>
           </select>
+        </div></div>
+        <p class="help" id="speech-goes"></p>
+        <div id="better-part">
+          <label class="tick" style="margin-top:18px"><input type="checkbox" id="better-hearing" aria-describedby="better-note">
+            <span>Hears better
+              <span class="help" style="display:block">Fewer mistakes, above all in Mandarin and noise. Shows your words while you speak: for that, the sound goes to this computer as you speak.</span>
+              <span class="help" style="display:block">Downloads 243 MB once. Its licence says "for reference and learning purposes only": read it before using it for work.</span></span></label>
+          <p class="help" style="margin-left:28px"><a href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE" target="_blank" rel="noopener">The licence</a>
+            <a href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener" style="margin-left:14px">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a>
+            <a href="https://huggingface.co/istupakov/sensevoice-small-onnx" target="_blank" rel="noopener" style="margin-left:14px">Its files</a></p>
+          <label class="tick" style="margin-top:16px"><input type="checkbox" id="after-pause" aria-describedby="after-pause-note">
+            <span>Send the question by itself
+              <span class="help" style="display:block">After two seconds of quiet. It can cut you off if you pause to think.</span>
+              <span class="help" id="after-pause-note" style="display:block">Needs "Hears better".</span></span></label>
         </div>
-        <label class="tick" style="margin-top:16px"><input type="checkbox" id="better-hearing" aria-describedby="better-note">
-          <span>Hears better (new)
-            <span class="help" style="display:block">Makes fewer mistakes, above all in Mandarin and where it is noisy, and has the text ready sooner. Your words show on the glasses while you speak.</span></span></label>
-        <p class="help">Saving this downloads about 243 MB, once. The speech model has a licence of its own: for learning only. Read it before you use this for work.</p>
-        <details class="more"><summary>More about this</summary>
-          <p class="help">Your words also show on the glasses while you speak: for that, the sound goes to this computer as you speak, not only when you send the question. It hears English, Mandarin, Cantonese, Japanese and Korean. Until the download is done, CanUEven goes on hearing as before. Untick the box to go back.</p>
-          <p class="help">The speech model is SenseVoice Small, made by FunAudioLLM (Alibaba Group) and prepared by istupakov. It has <a href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE" target="_blank" rel="noopener">its own licence</a>, which says that it is "for reference and learning purposes only". It is downloaded from huggingface.co.
-            <a href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">About the model</a>, <a href="https://huggingface.co/istupakov/sensevoice-small-onnx" target="_blank" rel="noopener">the files that are downloaded</a>.</p></details>
         <p class="note" id="better-note" role="status" hidden></p>
-        <label class="tick" style="margin-top:16px"><input type="checkbox" id="after-pause" aria-describedby="after-pause-note">
-          <span>Send the question by itself when I stop speaking
-            <span class="help" style="display:block">After about two seconds of quiet. If you like to stop and think in the middle of a question, leave this off: it can send half of one. When it is off, a tap sends the question. A tap always works. <span id="after-pause-note">Works only with "Hears better", above.</span></span></span></label>
-      </div>
-
-      <div class="box">
-        <h2>On the glasses</h2>
-        <label class="tick"><input type="checkbox" id="think">
-          <span>Let the model think before it answers
-            <span class="help" style="display:block">When this is off, a model in LM Studio that thinks first is asked to skip that, so the two sentences on the glasses
-              come several times sooner. Turn it on for hard questions.</span></span></label>
-        <label class="tick" style="margin-top:12px"><input type="checkbox" id="thinking">
-          <span>Show the model's thinking while it works, then wipe it and show only the answer
-            <span class="help" style="display:block">Only models that think before answering have something to show. With this on, they think.</span></span></label>
-      </div>
-
-      <div class="box">
-        <h2>Away from this Wi-Fi</h2>
-        <label class="field" for="remote">An encrypted address for this computer</label>
-        <input type="text" id="remote" placeholder="https://" spellcheck="false">
-        <p class="help">Leave empty when the phone is on the same Wi-Fi. With an address here (for example from Tailscale), Home offers a
-          second code that works from anywhere. <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">The guide</a> explains how to get one.</p>
-      </div>
-
-      <div class="box" id="window-box">
-        <h2>Where CanUEven opens</h2>
-        <label class="tick"><input type="checkbox" id="own-window">
-          <span>In a window of its own, instead of the web browser
-            <span class="help" style="display:block">The window is drawn by a program called Electron. It is not part of CanUEven until you tick this:
-              then about 100 MB are downloaded into the project folder at the next start. Many company computers do not allow that program.
-              Nothing is missing without it: the web browser shows the same screens.</span></span></label>
-        <p class="note" id="window-note" role="status" hidden></p>
       </div>
 
       <div class="box" id="shortcut-settings" hidden><h2>Start it more easily</h2></div>
 
       <div class="box" id="update-box">
         <h2>Updates</h2>
-        <p class="now" id="update-now"></p>
         <p class="note" id="update-note" role="status" hidden></p>
         <div class="buttons">
+          <span id="update-now" style="margin-right:8px;align-self:center"></span>
           <button class="plain" type="button" id="update-check">Check for a new version</button>
           <button class="act" type="button" id="update-get" hidden></button>
           <button class="plain" type="button" id="update-forget" hidden>Don't install it</button>
         </div>
-        <p class="help" style="margin-top:14px">CanUEven asks GitHub, where the project is kept, only when you press a button here. It never checks by itself.
-          An update keeps your settings, keys, apps and speech model.
+        <p class="help" style="margin-top:14px">CanUEven asks GitHub only when you press a button here. An update keeps your settings, keys, apps and speech model.
           <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/CHANGELOG.md" target="_blank" rel="noopener">What changed in each version</a></p>
       </div>
 
-      <div class="save">
-        <button class="act" type="submit" id="save">Save settings</button>
-        <span class="note" id="saved" role="status" style="margin:0"></span>
+      <!-- rare choices: a line each, with how it is set; one that is on is open the first time -->
+      <div class="box lines">
+        <details id="line-workiq"><summary></summary>
+          <label class="tick"><input type="checkbox" id="workiq">
+            <span>Let questions use Work IQ
+              <span class="help" style="display:block">Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
+                The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.
+                <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">The Work IQ guide</a></span></span></label>
+          <p class="note" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.</p>
+          <div id="workiq-part" hidden>
+            <div class="warn" id="workiq-warn" hidden>
+              <span>With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:</span>
+              <ul>
+                <li>Answers reach the phone only over an encrypted connection. Home offers only those.</li>
+                <li>They pass through the Even app on their way to the glasses.</li>
+                <li>Microsoft bills Work IQ use to your company, in Copilot Credits.</li>
+                <li>LM Studio's own log files on this computer keep the questions and what Work IQ answered.</li>
+              </ul>
+              <label><input type="checkbox" id="workiq-ok"> <span>My company allows this. Use Work IQ.</span></label>
+            </div>
+            <label class="field" id="workiq-via-label">How CanUEven reaches Work IQ</label>
+            <div class="choices" role="radiogroup" aria-labelledby="workiq-via-label">
+              <label class="choice"><input type="radio" name="workiqVia" value="program"><b>Microsoft's Work IQ program on this computer</b>
+                <span>The program Microsoft provides for GitHub Copilot and other AI apps. Nothing to set up in LM Studio.</span></label>
+              <label class="choice"><input type="radio" name="workiqVia" value="lmstudio"><b>Through LM Studio</b>
+                <span>Work IQ is in LM Studio's mcp.json. Needs LM Studio's API token and two switches there.</span></label>
+            </div>
+            <div id="workiq-program-part">
+              <p class="help">Do this once in a terminal on this computer, so that the program is signed in to Microsoft:</p>
+              <pre class="lines" translate="no">npx -y @microsoft/workiq accept-eula
+npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
+              <p class="help">If the second line answers, it will work here too. Saving starts the program. The first time it is downloaded, which can take a few minutes.</p>
+            </div>
+            <div id="workiq-lmstudio-part" hidden>
+              <label class="field" for="workiq-server">Its name in LM Studio's mcp.json</label>
+              <input type="text" id="workiq-server" placeholder="workiq" spellcheck="false">
+              <p class="help">Leave empty if it is called workiq there. Saving asks LM Studio whether it allows this, and tells you what to switch on if not.</p>
+            </div>
+          </div>
+        </details>
+        <details id="line-thinking"><summary></summary>
+          <div class="ticks" role="radiogroup" aria-label="Thinking">
+            <label class="tick"><input type="radio" name="thinks" value="off"><span>Off</span></label>
+            <label class="tick"><input type="radio" name="thinks" value="first"><span>Think first: slower, can help with hard questions</span></label>
+            <label class="tick"><input type="radio" name="thinks" value="shown"><span>Think first, and show it</span></label>
+          </div>
+        </details>
+        <details id="line-remote"><summary></summary>
+          <input type="text" id="remote" placeholder="https://" spellcheck="false" aria-label="An encrypted address for this computer">
+          <p class="help">An https:// address for this computer, for example from Tailscale. Leave empty on the same Wi-Fi.
+            <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">How to get one</a></p>
+        </details>
+        <details id="line-window"><summary></summary>
+          <label class="tick"><input type="checkbox" id="own-window">
+            <span>Open CanUEven in a window of its own, not in the web browser
+              <span class="help" style="display:block">Uses a program called Electron, about 100 MB, downloaded at the next start. Company computers often block it.</span>
+              <span class="help" style="display:block">Used from the next start</span></span></label>
+          <p class="note" id="window-note" role="status" hidden></p>
+        </details>
+      </div>
+
+      <div class="save" id="save-bar">
+        <span id="unsaved" hidden>Not saved yet</span>
+        <button class="act" type="submit" id="save" hidden>Save</button>
+        <button class="plain" type="button" id="undo" hidden>Undo</button>
+        <span class="note" id="saved" role="status" style="margin:0" hidden></span>
       </div>
     </form>
   </section>

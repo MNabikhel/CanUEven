@@ -233,12 +233,12 @@ const SAY = {
     sample: 'Sample: this is made up.', todos: (n) => `${n} more on the list`, clear: 'Nothing is due by then.',
   },
   zh: {
-    noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入 Connectors 添加一个。',
-    none: '看不到你的日历。请在电脑上的“连接 Connectors”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接 Connectors”。',
+    noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入“连接”添加一个。',
+    none: '看不到你的日历。请在电脑上的“连接”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
     isFree: (t, e) => `有空。到${t}，然后是${e}。`, restFree: '有空。这天之后没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}到${t}`).join('，然后')}。`, wholeDay: (e) => `全天：${e}`,
     free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', which: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
-    noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。',
-    cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开 Connectors 勾选。`,
+    noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
+    cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开“连接”勾选。`,
     unsure: (c) => `我不确定要向 ${c} 查什么。请换个说法，例如“在 ${c} 里找……”。`, noReads: (c) => `${c} 里能回答这个问题的功能都已关闭。`,
     source: (c) => `来自 ${c}`, nothing: (c) => `${c} 没有找到内容。`, offer: (p) => `要这样做吗？\n${p.text}\n（轻点才会执行。）`, late: '没有执行：时间太久了，请再说一次。', done: '完成了。', failed: '没有成功，请再试一次。', empty: '清单上没有内容。', due: '截止',
     sample: '示例：内容是虚构的。', todos: (n) => `清单上还有 ${n} 项`, clear: '到那时没有要做的事。',
@@ -501,7 +501,7 @@ const connect = {
     try {
       const c = connectorsFor(ctx.folder), all = c.list(), other = all.find((x) => x.kind !== 'calendar' && x.kind !== 'example' && x.id !== theList(c)?.id);
       if (!all.length) return [{ group: 'about', en: 'Your own calendar and to-dos', zh: '用上你自己的日历和待办', about: { en: 'Connect them first, on the computer.', zh: '先在电脑上连接。' },
-        lines: { en: ['On the computer, open CanUEven and go to Connectors. Add your calendar or another service there.', 'Then ask here: "What is on my calendar tomorrow?"'], zh: ['在电脑上打开 CanUEven，进入 Connectors，添加你的日历或别的服务。', '然后就可以在这里问：“我明天有什么安排？”'] } }];
+        lines: { en: ['On the computer, open CanUEven and go to Connectors. Add your calendar or another service there.', 'Then ask here: "What is on my calendar tomorrow?"'], zh: ['在电脑上打开 CanUEven，进入“连接”，添加你的日历或别的服务。', '然后就可以在这里问：“我明天有什么安排？”'] } }];
       return [
         ...(!ctx.cfg?.workIq && calendars(c).length ? [{ en: 'What is on my calendar tomorrow?', zh: '我明天有什么安排？', command: true, about: { en: 'Looked up in your calendar, never changed.', zh: '在你的日历里查看，不会修改。' } }] : []),
         ...(!ctx.cfg?.workIq && theList(c) ? [{ en: 'What is on my to-do list?', zh: '我的待办清单上有什么？', command: true, about: { en: 'You can add to it too: "add milk to my to-do list".', zh: '也可以添加：“把买牛奶加到我的待办清单”。' } }] : []),
@@ -512,7 +512,7 @@ const connect = {
   /** For "what do you know about me?" */
   held(ctx) {
     const n = connectorsFor(ctx.folder).list().filter((c) => c.kind !== 'example').length;
-    return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在 Connectors 里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的连接方式`, at: 'Connectors' } } : null;
+    return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在“连接”里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的连接方式`, at: 'Connectors' } } : null;
   },
   passed() { followable = 0; },
   forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
@@ -569,7 +569,7 @@ const connect = {
 
   // The screen Connectors (panel/connect.js), only on this computer.
   pc: {
-    'GET connect': screen((c, _, ctx) => ({ ...c.view(), cloud: cloudOf(ctx), workIq: Boolean(ctx.cfg?.workIq), calendars: CALENDARS.map(({ from, ...x }) => x), services: SERVICES.map(({ id, name, about, address, typed, steps }) => ({ id, name, about, steps, typed, where: address ? new URL(address).host : '' })) })),
+    'GET connect': screen((c, _, ctx) => ({ ...c.view(), todos: c.find('todos').map((x) => x.id), cloud: cloudOf(ctx), workIq: Boolean(ctx.cfg?.workIq), calendars: CALENDARS.map(({ from, ...x }) => x), services: SERVICES.map(({ id, name, about, address, typed, steps }) => ({ id, name, about, steps, typed, where: address ? new URL(address).host : '' })) })),
     'GET connect-tools': screen(async (c, _, ctx, query) => ({ tools: (await c.tools(query.get('id'), { fresh: query.get('fresh') === '1' })).filter((t) => !t.via) })),
     'GET connect-flow': screen((c, _, ctx, query) => ({ ...c.flow(query.get('flow')) })),
     'POST connect-calendar': screen((c, b) => c.addCalendar({ address: b.address, name: b.name })),

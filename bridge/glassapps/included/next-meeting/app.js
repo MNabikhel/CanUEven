@@ -9,7 +9,7 @@ const WORDS = {
     minutes: 'minutes', hours: 'to go', days: 'days', daysLeft: 'days left', until: 'until {t}', minLeft: 'min left', hoursLeft: 'left', long: '{h} h', both: '{h} h {m}', comma: ', ', headLast: 'LAST TIME', headNext: 'FOR NEXT TIME',
   },
   zh: {
-    title: '下个会议', wait: '正在看你的日历……', missing: ['还没有连接日历', '请在电脑上的 CanUEven 里打开 Connectors，添加你的日历。'], stillMissing: '还是没有日历',
+    title: '下个会议', wait: '正在看你的日历……', missing: ['还没有连接日历', '请在电脑上打开 CanUEven 的“连接”，添加你的日历。'], stillMissing: '还是没有日历',
     in: '还有{t}', soon: '现在开始', left: '进行中   还剩{t}', wrap: '还剩{t}：谁做什么，何时完成？', over: '结束了。', min: '{n}分钟', day: '{n}天', after: '紧接着：{e}', free: '之后空闲{t}', same: '同时还有：{e}', read: '日历上次读取：{t}', last: '【上次】“{s}”', noted: '【留给下次】“{s}”',
     keys: '轻点：记一句', keysAfter: '轻点：给“{e}”记一句', keysMove: '   滑动：下一个', hint: '下次想看到的话，比如：\n“带上新数字”', hintGone: '\n或者“删掉”', about: '{e}，留给下次', keysKeep: '轻点：保存   滑动：重说', delete: '{e}：删掉这一句？', keysDelete: '轻点：删掉   滑动：留着', noNote: '这个会议还没有记过话。', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', none: '未来7天没有会议。', keysAgain: '轻点：再看一次', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], tomorrow: '明天', allDay: '{d}全天：{e}', today: '今天',
     minutes: '分钟后开始', hours: '后开始', days: '天后', daysLeft: '天剩余', until: '到{t}', minLeft: '分钟剩余', hoursLeft: '剩余', long: '{h}小时', both: '{h}小时{m}分', comma: '，', headLast: '上次', headNext: '留给下次',

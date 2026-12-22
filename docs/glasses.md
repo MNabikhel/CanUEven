@@ -126,7 +126,7 @@ Points tick themselves off as you say them; a script moves along with your voice
 tap pauses, so you cannot lose your notes. **Rehearse** gives a short report at the end. The
 microphone is on for two hours at most, and the display says "Mic on".
 
-**Remember that.** Off until you tick **Keep what I ask it to keep** on **My things**. The
+**Remember that.** Off until you press **Switch on** beside **Notes** on **My things** and tick **Keep what I ask it to keep**. The
 display shows the words, and only a tap keeps them. "Forget that" removes the last one. It
 keeps, it does not remind: for that, say "Remind me at three to ...". No model sees what is kept.
 
@@ -170,9 +170,9 @@ It is on the computer only. The phone cannot open it.
 
 | Part | What it is for |
 | --- | --- |
-| My papers | Add papers and try a question |
-| What you asked it to keep | Switch it on, search, change and delete |
-| Talks | Points or a script for speaking without notes |
 | Send to glasses | Paste any text; it opens on the glasses as pages. It is not saved |
-| My flash cards | See, write and delete cards |
-| My words | Names and words the glasses should hear correctly. Helps most in English and with **Hears better** |
+| Papers | Add papers and try a question |
+| Notes | What you asked it to remember: switch it on, search, change and delete |
+| Talks | Points or a script for speaking without notes |
+| Flash cards | See, write and delete cards |
+| Names | Names and words the glasses should hear correctly. Helps most in English and with **Hears better** |

@@ -279,7 +279,7 @@ test('off: what is not clearly a request to remember goes to the model as before
 test('off until it is switched on: nothing is written, the glasses say how, and questions go to the model as before', async () => {
   const r = await say('Remember that I parked on level 3, row F.');
   assert.equal(r.reply, 'Not kept: notes are switched off. On the computer, open My things and switch them on.'); assert.equal(r.tool, undefined);
-  assert.equal((await say('请记住我把车停在三楼')).reply, '没有记下：记事功能没有打开。请在电脑上打开“我的内容 My things”并开启。');
+  assert.equal((await say('请记住我把车停在三楼')).reply, '没有记下：记事功能没有打开。请在电脑上打开“我的内容”并开启。');
   for (const said of ['Make a note, buy eggs', 'Take a note', 'New note: buy ink', 'Note that the key is with Ann', 'Write down the gate code, 4471', 'Note that.', '记一下，买墨水', '记一下']) assert.match((await say(said)).reply, /^(?:Not kept|没有记下)/, said);
   assert.equal(asked.length, 0, 'the words did not go to the model');
   assert.equal((await say('Where did I park?')).reply, 'Bananas are rich in potassium.');

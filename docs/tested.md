@@ -47,7 +47,7 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 | Changing the model or Work IQ with a tool open, forgetting, the encrypted-only tick, a speech server on the internet | Stand-ins for the AI, the speech server and the services. The box that says where words go was also seen in Chromium | A real cloud service or speech server |
 | Drawn screens: the first screen, lists, steps, a quiz, Help in groups, the list of apps | Painted from the glasses' drawing code and looked at; a stand-in for the Even app; the simulator with a made-up model: the first screen, a list, a quiz answer, focus, and an app's question for a yes, in English | The Chinese ones, a rest after focus, "keep that" and a quiz still being written were only painted; how fast such pictures reach real glasses |
 | The Chinese words | Checks for left-out words, and for one word for each touch | Nobody who grew up with Chinese has read them |
-| Screens on the computer and the phone | Chromium on Linux, light and dark, wide and narrow, with the keyboard. Saving and removing a cloud key: with a made-up key and a stand-in for the company | Safari, Firefox, a real phone, a screen reader |
+| Screens on the computer and the phone | Chromium on Linux, light and dark, wide and narrow, with the keyboard. **Settings**, **Connectors** and **My things** were also used in Chinese: connecting a stand-in calendar and a stand-in service with a sign-in, adding papers, notes, talks, cards and names. Saving and removing a cloud key: with a made-up key and a stand-in for the company | Safari, Firefox, a real phone, a screen reader; the question the CanUEven window asks when it is closed with a change not saved |
 | The first model, from Home | Stand-ins for LM Studio, its command `lms`, OpenAI and Anthropic, with made-up keys; Chromium on Linux: nothing installed, installed but not opened, a Mac with an Intel chip, a nearly full disk, a model too big for the computer | A real LM Studio's first opening; real keys; LM Studio's download links from a real Mac or PC; whether an Intel program on a newer Mac is recognised there |
 | The way to the phone: which connection comes first, the card on the phone's page, what Home says when no Even app follows | Made-up lists of connections for Windows, Mac and Linux; the page and Home in Chromium on Linux at phone and computer size, in English and Chinese | A real work VPN, Tailscale or virtual machine; the Even app itself and the steps on the card; the iPhone's switch for the local network; the firewall and sleep settings of a real Windows PC or Mac |
 | Start files | On Linux, and by a program on GitHub's Windows machine and Mac: first start, second start, an update | Double-clicking them on a person's own Mac or PC |
@@ -67,7 +67,7 @@ same 40 recordings of people for each line:
 Two other models, Moonshine base and Moonshine streaming small, hear only English. They made more mistakes
 than "Hears better" (41% and 35% on the first line), so one model does both languages.
 
-**My words, measured** with the standard model, which is told the names before it listens. In 31 English
+**Names, measured** with the standard model, which is told the names before it listens. In 31 English
 commands with one of the names in them, mistakes fell from 41% to 33%; in 28 without, they went from 39%
 to 40%. In 45 Mandarin sentences they rose from 15.6% to 17.1%. So it is told them for English only. Other
 languages were not measured. With "Hears better", 220 recordings: 12 names were put right, none was put

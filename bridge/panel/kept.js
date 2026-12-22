@@ -1,16 +1,13 @@
 // My things: what the wearer asked CanUEven to keep (features/kept.mjs). Switch it on, see it,
 // search it, change it, delete it. Everything is put on the page as text, never as HTML.
 import { dayOf } from '../glasses/kept.js';
-
-const make = (tag, props = {}, ...inside) => { const el = Object.assign(document.createElement(tag), props); el.append(...inside); return el; };
-const count = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+import { pageLanguage } from '../glasses/language.js';
+import { make } from './rows.js';
 
 export default {
   id: 'kept',
-  title: 'What you asked it to keep',
-  about: 'Say "remember that I parked on level 3, row F" to the glasses. Later ask "where did I park?"',
-  open: 'Open what is kept',
-  mount(box, { get, post, say, shown, count: tellCount = () => {} }) {
+  name: 'Notes', about: 'Things you ask it to remember',
+  mount(box, { get, post, say, shown, count, call }) {
     let kept = null, find = '', editing = '', draft = '', asking = '', busy = false;   // asking: the id, or 'all', whose Delete waits for a yes
 
     const tick = make('input', { type: 'checkbox', id: 'kept-on' });
@@ -28,9 +25,9 @@ export default {
     const all = make('div', { className: 'buttons', id: 'kept-all' });
     const note = make('p', { className: 'note', id: 'kept-note', hidden: true });
     const where = make('p', { className: 'help', id: 'kept-where' });
-    fresh.style.cssText = 'font:inherit;color:inherit;width:100%;padding:8px 10px;border:1px solid #738079;border-radius:8px;resize:vertical';
     list.style.marginTop = '14px'; where.style.overflowWrap = 'anywhere';
-    box.append(make('label', { className: 'tick', style: 'margin-top:12px' }, tick, make('span', {}, make('b', { textContent: 'Keep what I ask it to keep' }))), onHelp, safeRow, note, adder, searcher, list, none, all, make('p', { className: 'help', textContent: 'The glasses show the words first, and a tap keeps them. Anyone who can use your account on this computer can read what is kept, so do not keep passwords or card numbers. No AI model is shown what is kept.' }),
+    const example = make('p', { className: 'help', textContent: 'Say "remember that I parked on level 3, row F" to the glasses. Later ask "where did I park?"' });
+    box.append(make('label', { className: 'tick', style: 'margin-top:12px' }, tick, make('span', {}, make('b', { textContent: 'Keep what I ask it to keep' }))), onHelp, make('p', { className: 'help', textContent: 'The glasses show the words first, and a tap keeps them. Anyone who can use your account on this computer can read what is kept, so do not keep passwords or card numbers. No AI model is shown what is kept.' }), example, safeRow, note, adder, searcher, list, none, all,
       make('details', {}, make('summary', { textContent: 'Where is it kept?' }), where));
 
     const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note good'; if (text) say(text); };
@@ -54,14 +51,14 @@ export default {
     const named = (b, name) => { b.dataset.name = name; return b; };
 
     function row(item) {
-      const title = make('div', { className: 'title', textContent: item.text, style: 'white-space:pre-wrap;font-weight:400' });
-      const day = dayOf(item.at, Date.now());
-      const about = `${item.kind === 'answer' ? 'From the AI, kept' : 'Kept'} ${day}${item.changed ? `, changed ${dayOf(item.changed, Date.now())}` : ''}${item.question ? `. You asked: ${item.question}` : ''}`;
-      const li = make('li', {}, title, make('div', { className: 'detail', textContent: about }));
+      const title = make('div', { className: 'title', textContent: item.text, translate: false, style: 'white-space:pre-wrap;font-weight:400' });
+      const day = (at) => dayOf(at, Date.now(), pageLanguage());
+      const about = [item.kind === 'answer' ? `From the AI, kept ${day(item.at)}.` : `Kept ${day(item.at)}.`, ...(item.changed ? [' ', `Changed ${day(item.changed)}.`] : []), ...(item.question ? [' ', 'You asked:', ' ', make('span', { textContent: item.question, translate: false })] : [])];
+      const li = make('li', {}, title, make('div', { className: 'detail' }, ...about));
       li.dataset.id = item.id;
       const buttons = make('div', { className: 'row-buttons' }), short = item.text.length > 40 ? `${item.text.slice(0, 40)}...` : item.text;
       if (editing === item.id) {
-        const field = make('textarea', { value: draft, rows: Math.min(10, Math.ceil(item.text.length / 50) + 1), style: fresh.style.cssText });
+        const field = make('textarea', { value: draft, rows: Math.min(10, Math.ceil(item.text.length / 50) + 1)});
         field.setAttribute('aria-label', 'Change the words'); field.dataset.name = 'field';
         title.replaceWith(field);
         const stop = () => { editing = ''; draw(); focusOn(item.id, 'change'); };
@@ -76,10 +73,10 @@ export default {
         buttons.append(button('Save', 'act', save), button('Cancel', 'plain', stop));
       } else if (asking === item.id) {
         li.querySelector('.detail').textContent = "Delete it for good? It can't be brought back.";
-        buttons.append(button('Delete', 'plain', async () => { if (await act('kept-delete', { id: item.id }, 'Deleted.')) search.focus(); }, `Delete "${short}" for good`), named(button('Keep it', 'act', () => { asking = ''; draw(); focusOn(item.id, 'delete'); }), 'keep'));
+        buttons.append(button('Delete', 'plain', async () => { if (await act('kept-delete', { id: item.id }, 'Deleted.')) search.focus(); }, `Delete for good: ${short}`), named(button('Keep it', 'act', () => { asking = ''; draw(); focusOn(item.id, 'delete'); }), 'keep'));
       } else {
-        buttons.append(named(button('Change', 'plain', () => { editing = item.id; draft = item.text; asking = ''; draw(); focusOn(item.id, 'field'); }, `Change "${short}"`), 'change'),
-          named(button('Delete', 'plain', () => { asking = item.id; editing = ''; draw(); focusOn(item.id, 'keep'); }, `Delete "${short}"`), 'delete'));
+        buttons.append(named(button('Change', 'plain', () => { editing = item.id; draft = item.text; asking = ''; draw(); focusOn(item.id, 'field'); }, `Change: ${short}`), 'change'),
+          named(button('Delete', 'plain', () => { asking = item.id; editing = ''; draw(); focusOn(item.id, 'keep'); }, `Delete: ${short}`), 'delete'));
       }
       li.append(buttons);
       return li;
@@ -87,11 +84,11 @@ export default {
 
     function draw() {
       const items = kept?.items ?? [], wanted = find.toLowerCase().split(/\s+/).filter(Boolean);
-      const some = items.filter((i) => { const t = `${i.text} ${i.question ?? ''} ${dayOf(i.at, Date.now())}`.toLowerCase(); return wanted.every((x) => t.includes(x)); });
+      const some = items.filter((i) => { const t = `${i.text} ${i.question ?? ''} ${dayOf(i.at, Date.now(), pageLanguage())}`.toLowerCase(); return wanted.every((x) => t.includes(x)); });
       tick.checked = Boolean(kept?.on); tick.disabled = !kept;
       onHelp.textContent = !kept ? '' : kept.on ? 'On. Nothing is kept without your tap on the glasses, or your click here.'
         : items.length ? 'Off. The glasses keep nothing new and do not show what is below.' : 'Off. The glasses keep nothing.';
-      safe.checked = Boolean(kept?.encryptedOnly); safeRow.hidden = !kept?.on;
+      safe.checked = Boolean(kept?.encryptedOnly); safeRow.hidden = example.hidden = !kept?.on;
       adder.hidden = !kept?.on; searcher.hidden = items.length < 2;
       list.replaceChildren(...some.map(row));
       none.hidden = !kept || some.length > 0 || (!kept.on && !items.length);
@@ -99,11 +96,11 @@ export default {
       all.hidden = !items.length;
       if (asking === 'all') {
         const keep = button('Keep them', 'act', () => { asking = ''; draw(); all.querySelector('button').focus(); });
-        all.replaceChildren(make('span', { textContent: `Delete ${count(items.length)} for good?` }), button('Delete everything', 'plain', async () => { find = search.value = ''; if (await act('kept-delete-all', {}, 'Everything is deleted.')) tick.focus(); }), keep);
+        all.replaceChildren(make('span', { textContent: items.length === 1 ? 'Delete 1 thing for good?' : `Delete ${items.length} things for good?` }), button('Delete everything', 'plain', async () => { find = search.value = ''; if (await act('kept-delete-all', {}, 'Everything is deleted.')) tick.focus(); }), keep);
         keep.focus();
       } else all.replaceChildren(button(`Delete everything (${items.length})`, 'plain', () => { asking = 'all'; editing = ''; draw(); }));
-      where.textContent = kept ? `In one plain file on this computer: ${kept.file}` : '';
-      tellCount(!kept ? '' : items.length ? `${count(items.length)}${kept.on ? '' : ', switched off'}` : kept.on ? 'Nothing yet' : 'Switched off');
+      where.replaceChildren(...(kept ? ['In one plain file on this computer:', ' ', make('span', { textContent: kept.file, translate: false })] : []));
+      count(items.length ? `${items.length}${kept.on ? '' : ', switched off'}` : ''); call(!kept || kept.on ? 'Open' : 'Switch on');
     }
 
     tick.addEventListener('change', () => act('kept-switch', { on: tick.checked }, tick.checked ? 'Switched on.' : 'Switched off. What was kept is still here until you delete it.'));

@@ -514,8 +514,8 @@ test('saying "create a ping pong game" builds it instead of chatting about it', 
   assert.equal(lm.requests.at(-1).messages[0].content, BUILDER);
   const zh = await post(port, 'ask-text', { text: '做一个乒乓球游戏' });
   assert.match(zh.json.reply, /正在制作/);
-  // the computer's window is in English, so the page is named as it shows there
-  assert.match(zh.json.reply, /打开 Apps 页|打開 Apps 頁/);
+  // the page is named as the computer's window shows it in Chinese
+  assert.match(zh.json.reply, /打开应用页|打開應用頁/);
   assert.equal(/[“”]/.test(zh.json.reply), false);
   for (let i = 0; i < 100 && (await list(port)).some((a) => a.state === 'building'); i++) await sleep(50);
   const plain = await post(port, 'ask-text', { text: 'make a game plan for Monday' });

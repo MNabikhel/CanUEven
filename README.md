@@ -215,7 +215,7 @@ the same screens. That window is drawn by a program called Electron (about 100 M
 which is not part of CanUEven until you ask for it: a new copy downloads nothing of
 it, starts nothing of it and says nothing about it.
 
-To use the window, open **Settings**, tick the box under **Where CanUEven opens**,
+To use the window, open **Settings**, tick the box under **A window of its own**,
 save, and start CanUEven again. That start fetches the program into the project folder
 and opens the window. With the window you can close the start window; the app runs
 until you close its own window.
@@ -449,9 +449,9 @@ question is in. The answer comes back in the language of the question.
   Mandarin characters came out wrong instead of 16. It also shows your words while you speak: for
   that, your voice goes to your computer as you speak, not only when you send. Its licence
   says "for reference and learning purposes only": read it before you use it for work.
-- Add names that are misheard under **My words** on the screen **My things**.
-- The glasses answer Mandarin in Chinese. The menu, **Home**, **Try it**, **What to say**, **Apps**
-  and the page on the phone can be read in Chinese too. **My things**, **Connectors** and **Settings** are in English. No native speaker has read the Chinese texts yet.
+- Add names that are misheard under **Names** on the screen **My things**.
+- The glasses answer Mandarin in Chinese. Every screen on the computer and
+  the page on the phone can be read in Chinese too. No native speaker has read the Chinese texts yet.
 - The quality of Chinese answers depends on the model in LM Studio. Qwen models handle
   Chinese well.
 - Speech is turned into text on the computer, also when a cloud model is in use. Only a speech
@@ -653,7 +653,7 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 | **What to say** | Sentences the glasses understand, in English or Mandarin, in seven groups. **Try** shows what happens. |
 | **Try it** | Answers a typed question and shows what the glasses would show, tools and apps too. It also opens Even's simulator: virtual glasses in a window that listen through the computer's microphone. |
 | **Apps** | Building new apps, all your apps with pictures, and the model that builds |
-| **My things** | What you asked it to keep, your papers, talks, flash cards, names it should hear correctly, and text to send to the glasses |
+| **My things** | Text to send to the glasses, your papers, notes it should remember, talks, flash cards, and names it should hear correctly |
 | **Connectors** | Your calendar, to-dos, notes and home |
 | **Settings** | See below |
 
@@ -664,10 +664,11 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 *Both with a stand-in for the AI model, and a made-up calendar.*
 
 The buttons **English** and **中文** in the menu choose the language. Chinese is Simplified or
-Traditional, as your browser asks. **My things**, **Connectors** and **Settings** are still in English.
+Traditional, as your browser asks.
 
-**Settings** changes things while the app runs. Only **Where CanUEven opens** waits for the
-next start.
+**Settings** changes things while the app runs. Only **A window of its own** waits for the
+next start. Nothing is saved until you press **Save**; until then the menu says so, and
+**Undo** takes it back.
 
 ![The Settings screen](docs/app-settings.png)
 
@@ -675,16 +676,16 @@ next start.
 | --- | --- |
 | Where the answers come from | LM Studio on this computer (private), ChatGPT, or Claude |
 | Model | Any chat model downloaded in LM Studio. Choosing one loads it. |
-| What CanUEven looks after in LM Studio | Three lines that say how things stand: the server, the API token and the model in memory, each with a button when something can be done. The field for an API token appears only when LM Studio asks for one (**Require Authentication** is on in it, which Work IQ through LM Studio needs). |
+| LM Studio | One line when it is ready. Otherwise what is missing (its server, an API token, the model in memory), each with a button when something can be done. The field for an API token appears only when LM Studio asks for one (**Require Authentication** is on in it, which Work IQ through LM Studio needs). |
+| Choose the model that builds apps | Opens that choice on **Apps** |
 | Work IQ | Lets questions use your own work information in Microsoft 365, through Microsoft's Work IQ program or through LM Studio. Off unless you switch it on. |
 | The questions are spoken in | English or Mandarin, English only, Mandarin only |
 | Write Chinese in | Simplified or Traditional characters, for what was heard and for the answer. Shown when Mandarin may be heard. |
 | Hears better | A second speech model that makes fewer mistakes, above all in Mandarin and in noise. About 243 MB, downloaded once. It has its own licence. |
-| Send the question by itself when I stop speaking | After about two seconds of quiet. Works only with **Hears better**. Off at first, because it can send half a question. |
-| Let the model think before it answers | Off: a model that can think answers straight away, several times sooner, unless the model cannot switch its thinking off. On: it reasons first, which can help with hard questions. |
-| Show the model's thinking | Shows a thinking model's reasoning on the glasses while it works, then wipes it and leaves only the answer |
+| Send the question by itself | After about two seconds of quiet. Works only with **Hears better**. Off at first, because it can send half a question. |
+| Thinking | Off: a model that can think answers straight away, several times sooner, unless the model cannot switch its thinking off. **Think first**: it reasons first, which can help with hard questions. **Think first, and show it**: its reasoning shows on the glasses while it works, then is wiped and leaves only the answer. |
 | Away from this Wi-Fi | An encrypted address for reaching the computer from anywhere |
-| Where CanUEven opens | The web browser, or a window of its own: see [A window of its own](#a-window-of-its-own-optional) |
+| A window of its own | CanUEven opens in the web browser, or in its own window: see [A window of its own](#a-window-of-its-own-optional) |
 | Updates | Shows the version you have, and looks for a newer one when you press the button: see [Updating CanUEven](#updating-canueven) |
 
 ## How it works
@@ -832,8 +833,8 @@ Outside the folder, and not under CanUEven's control:
 | The start window says `This computer does not let CanUEven use its address` | No program holds the number, but the computer keeps it for itself, as Windows can. Do what the line says: it names the file and the line to change. Start CanUEven again, and scan the new code on Home with the phone. On a company computer, tell IT the new number. |
 | The start window says the file with the key `was damaged` or `is gone` | Damaged: CanUEven made a new key; scan the new code on Home with the phone. Gone, while CanUEven is running: close it (its start window too) and start it again for a new key. |
 | The start window says the download did not finish | Check the internet connection and double-click the start file again. It carries on with what is missing. |
-| A security prompt or a block that names **Electron** | That is the program for the window of its own. From 0.5.0 it is fetched and started only when the box in **Settings**, **Where CanUEven opens** is ticked. Untick it, save and start again. |
-| The window of its own is switched on, but the app opens in the web browser | The program could not be fetched or started on this computer. Settings says why under **Where CanUEven opens**; tick the box and save to try once more. The browser shows the same screens. |
+| A security prompt or a block that names **Electron** | That is the program for the window of its own. From 0.5.0 it is fetched and started only when the box in **Settings**, **A window of its own** is ticked. Untick it, save and start again. |
+| The window of its own is switched on, but the app opens in the web browser | The program could not be fetched or started on this computer. Settings says why under **A window of its own**; tick the box and save to try once more. The browser shows the same screens. |
 | Settings, Updates: `GitHub is not answering this network right now` | The network does not let GitHub through, or too many people on it asked at once. Nothing was changed. Try later or on another network. |
 | Settings, Updates: `... is not the file GitHub holds`, or another reason ending in `so it was not used` | The download did not match GitHub's own copy, so nothing was installed. Press **Check for a new version** and download again. If it keeps happening on a company network, the network is changing the download: use another one. |
 | The start window says `Update: the downloaded version was not installed` | Everything was put back and CanUEven started as it was. **Settings > Updates** says why; download it again there. |
@@ -844,10 +845,10 @@ Outside the folder, and not under CanUEven's control:
 | Glasses: `The bridge key is wrong or old` | Scan the code on Home again. |
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings, then tap to try again. It also shows when the microphone did not come on within 30 seconds. |
 | Glasses: `I didn't hear anything` | Speak after `Listening...` appears, then tap. The microphone stops by itself after 30 seconds. |
-| Names or Mandarin are misheard | Tick **Hears better** in Settings, and add names under **My words** on My things. |
+| Names or Mandarin are misheard | Tick **Hears better** in Settings, and add names under **Names** on My things. |
 | Glasses: `The computer took too long to answer` | It may still be loading the model, or the model is slow on this computer. Ask again in a moment. If it keeps happening, see **Answers are slow** below. |
 | Glasses: an answer ends with `...` | It was longer than the model may write. Swipe down on the last page for more, or ask for a shorter answer. |
-| The answer says the model used all its room for thinking | Do what it says: it names a box in Settings only when unticking it would help. Otherwise choose a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
+| The answer says the model used all its room for thinking | Do what it says: it names **Thinking** in Settings only when switching it off would help. Otherwise choose a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
 | An app is not opened by its name | Say "show my apps" and choose it there. |
 | An app shows made-up meetings marked SAMPLE | Connect your calendar on the screen **Connectors**, then open the app again and tap yes. |
 | "What is on my calendar today?" shows an old entry, or misses a new one | Some calendars renew their private address only now and then. Try again later. |
@@ -864,7 +865,7 @@ Outside the folder, and not under CanUEven's control:
 | Glasses: `Work IQ is on, so this computer only answers over an encrypted connection` | Set up [From anywhere](#from-anywhere), then scan the code on Home again. |
 | A work question ends with `(not from Work IQ)` | The model did not look it up, so the answer is a guess. Ask again in other words, or choose a model that handles tools well (Qwen3 did in testing). |
 | Glasses: `The model tried to use Work IQ but wrote the request out as text` | Through LM Studio, that model does not handle tools well: choose another one in Settings, or use Microsoft's Work IQ program, where CanUEven reads such a request back. |
-| Answers are slow | In Settings, leave **Let the model think before it answers** off. Use a smaller model. The first question after a model loads is the slowest. |
+| Answers are slow | In Settings, leave **Thinking** off. Use a smaller model. The first question after a model loads is the slowest. |
 | Mandarin is heard as English, or the other way round | Choose a single language in Settings. |
 
 ## Privacy and security
@@ -973,7 +974,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
-| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer, and the Chinese words (`words.js`, and `screens.js` for the menu, **Home** and **Try it**) |
+| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer, and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
 | `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 19 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |
