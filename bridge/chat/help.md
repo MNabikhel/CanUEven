@@ -119,8 +119,8 @@ zh: “思考”让模型先推理再回答：更慢，难题上可能更好。�
 place: answers.think
 
 ## which-model
-ask: which model is best; what is the best model; can i use another model; can i use my own model; how do i change the model; which model should i use; which model is good for chinese; what model is this
-问: 哪个模型最好; 用哪个模型; 怎么换模型; 中文用哪个模型; 现在是什么模型
+ask: which model do i download; which model is best; what is the best model; can i use another model; can i use my own model; how do i change the model; which model should i use; which model is good for chinese; what model is this
+问: 该下载哪一个模型; 哪个模型最好; 用哪个模型; 怎么换模型; 中文用哪个模型; 现在是什么模型
 en: Any chat model in LM Studio works; choose it in Settings. Home offers one when there is none. For Chinese take one that handles it well; pictures need one marked Vision.
 zh: LM Studio 里的聊天模型都可以，在设置里选。没有模型时主页会推荐一个。中文请选中文好的；看图片要选标着 Vision 的。
 place: answers.model
@@ -168,11 +168,10 @@ zh: 还没有手机连到这台电脑。手机是否在同一个 Wi-Fi？如果�
 place: home.connect-help
 
 ## old-code
-when: phone=old-code
 ask: the code is old; bridge key is wrong; invalid key on the phone; old qr code; it says scan again; key expired
-问: 提示密钥过期; 二维码过期了; 让我重新扫码; 手机说密钥不对
-en: The phone used an old code. Scan the one on Home now; a saved picture of an earlier code does not help.
-zh: 手机用的是旧码。请扫现在主页上的码；以前截图的码没有用。
+问: 提示密钥过期; 提示二维码过期了; 二维码过期了; 让我重新扫码; 手机说密钥不对
+en: A phone with an old code is not let in. Scan the one on Home now; a saved picture of an earlier code does not help.
+zh: 用旧码的手机连不上。请扫现在主页上的码；以前截图的码没有用。
 place: home.connect
 
 ## phone-refused
@@ -184,14 +183,14 @@ zh: 手机走的是普通 Wi-Fi，而现在只允许加密连接。请用 Tailsc
 place: home.connect
 
 ## wrong-wifi
-ask: does the phone need the same wifi; which wifi; phone is on 5g; phone is on mobile data; same wifi but not working; two networks at home
+ask: phone is on the wrong wifi; my phone is on a different wifi; does the phone need the same wifi; which wifi; phone is on 5g; phone is on mobile data; same wifi but not working; two networks at home
 问: 手机要连哪个 wifi; 手机和电脑不是同一个 wifi; 手机用的是流量; 要同一个网络吗
 en: The phone must be on the same Wi-Fi as this computer, not on mobile data. With several connections, choose another one under the code on Home.
 zh: 手机要和这台电脑连同一个 Wi-Fi，不能用移动数据。如果有几个连接，请在主页的码下面换一个。
 place: home.connect
 
 ## guest-wifi
-ask: guest wifi does not work; hotel wifi; office wifi does not work; works at home not at work; public wifi; company wifi blocks it
+ask: i use the guest network and it does not connect; guest wifi does not work; hotel wifi; office wifi does not work; works at home not at work; public wifi; company wifi blocks it
 问: 访客 wifi 不行; 酒店 wifi; 公司 wifi 连不上; 家里能用公司不行
 en: Guest, hotel and office Wi-Fi often keep devices apart. Use your home Wi-Fi or the phone's hotspot; on a company computer, ask IT first.
 zh: 访客、酒店和办公室的 Wi-Fi 常把设备隔开。请用家里的 Wi-Fi 或手机热点；公司电脑请先问 IT。
@@ -340,8 +339,8 @@ zh: 可以：点菜单上方的 English 或“中文”。
 place: page.language
 
 ## cost
-ask: subscription; is it free; what does it cost; do i pay per question; hidden costs; is there a subscription; how much money; price
-问: 要钱吗; 收费吗; 免费吗; 多少钱; 按次收费吗; 需要订阅吗
+ask: will i be charged; i am worried about the cost; am i paying for every question; stop it from spending money; subscription; is it free; what does it cost; do i pay per question; hidden costs; is there a subscription; how much money; price
+问: 使用要花钱吗; 会不会扣费; 要钱吗; 收费吗; 免费吗; 多少钱; 按次收费吗; 需要订阅吗
 en: CanUEven and LM Studio cost nothing. Claude or ChatGPT, if you choose one, charges your own key for each question and each app. Work IQ is billed to your company.
 zh: CanUEven 和 LM Studio 不收费。如果选了 Claude 或 ChatGPT，会按每个问题、每个应用从你的密钥收费。Work IQ 由微软向公司收费。
 place: answers.from
@@ -383,14 +382,14 @@ en: Questions are kept in memory only, and forgotten ten quiet minutes after the
 zh: 问题只放在内存里，最后一次提问十分钟后忘掉（设置文件里可以改这个时间）。
 
 ## code-leaked
-ask: new qr please; somebody else has my code; i posted the qr code; someone scanned my code; how do i get a new qr code; change the code
+ask: how do i get a new code; new qr please; somebody else has my code; i posted the qr code; someone scanned my code; how do i get a new qr code; change the code
 问: 二维码被别人看到了; 别人扫了我的码; 怎么换一个二维码
 en: Whoever has the code and can reach this computer can use it. There is no button: close CanUEven, delete the file .bridge-token in the folder bridge, start again and scan.
 zh: 拿到码又能连到这台电脑的人就能使用。没有按钮：关掉 CanUEven，删除 bridge 文件夹里的 .bridge-token 文件，重新启动再扫码。
 place: home.connect
 
 ## work-allowed
-ask: will it department see it; allowed on company laptop; can i use this at work; am i allowed to use this at work; is it gdpr compliant; will it see what i do; is it allowed on a company laptop
+ask: is it safe for company data; will it see my questions; will it department see it; allowed on company laptop; can i use this at work; am i allowed to use this at work; is it gdpr compliant; will it see what i do; is it allowed on a company laptop
 问: 公司允许用吗; 工作中可以用吗; it 会看到吗; 符合公司规定吗
 en: I cannot say: that is your company's decision. Ask IT before you put work matters in it. docs/security.md is written for them.
 zh: 这个我说不了，由公司决定。涉及工作内容前请先问 IT。docs/security.md 就是写给他们看的。
@@ -427,7 +426,7 @@ en: The first start needs the internet, and the start window says why it stopped
 zh: 第一次启动需要联网，启动窗口会写明停下的原因。如果被网络拒绝，请向 IT 提出 nodejs.org、registry.npmjs.org 和 huggingface.co。
 
 ## disk-full
-ask: disk is full; no space left; how big is it; how much disk space does it need; not enough storage
+ask: there is no space left on my computer; delete some files to make space; free up space for me; disk is full; no space left; how big is it; how much disk space does it need; not enough storage
 问: 硬盘满了; 空间不够; 需要多大空间; 占多少空间
 en: CanUEven needs about 1.5 GB. An AI model is the big part, 4 to 8 GB or more. Free some space or take a smaller model; CanUEven deletes nothing of yours.
 zh: CanUEven 大约需要 1.5 GB。占地方的是 AI 模型，4 到 8 GB 或更多。请腾出空间或选小一点的模型；CanUEven 不会删你的东西。
@@ -572,8 +571,8 @@ zh: CanUEven 可以在桌面、应用程序或应用菜单里放一个快捷方�
 place: window.shortcut
 
 ## uninstall
-ask: uninstall; how do i uninstall; how do i remove canueven; delete everything from my computer; get this off my pc; how do i get rid of it
-问: 怎么卸载; 怎么删除 canueven; 怎么从电脑上去掉
+ask: how do i delete canueven; remove it from my computer; uninstall; how do i uninstall; how do i remove canueven; delete everything from my computer; get this off my pc; how do i get rid of it
+问: 我不想用了,怎么删掉; 怎么卸载; 怎么删除 canueven; 怎么从电脑上去掉
 en: First disconnect your services and remove the shortcut. Then close CanUEven and delete its folder; your notes, papers and apps go with it. LM Studio is removed separately.
 zh: 先断开服务、移除快捷方式。再关掉 CanUEven 删除它的文件夹；记事、文件和应用会一起删掉。LM Studio 要单独卸载。
 

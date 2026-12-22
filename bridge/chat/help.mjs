@@ -56,7 +56,7 @@ const SAME = {
   cellphone: 'phone', mobile: 'phone', iphone: 'phone', android: 'phone', smartphone: 'phone',
   laptop: 'computer', pc: 'computer', desktop: 'desktop', macbook: 'mac', glass: 'glasses', g2: 'glasses', spectacles: 'glasses',
   conversation: 'question', questions: 'question', answers: 'answer', answering: 'answer', answered: 'answer',
-  cost: 'money', costs: 'money', price: 'money', prices: 'money', pay: 'money', paying: 'money', paid: 'money', charge: 'money', expensive: 'money', free: 'money',
+  cost: 'money', costs: 'money', price: 'money', prices: 'money', pay: 'money', paying: 'money', paid: 'money', charge: 'money', charged: 'money', charges: 'money', charging: 'money', expensive: 'money', free: 'money',
   remove: 'delete', removing: 'delete', deleting: 'delete', erase: 'delete', uninstalling: 'uninstall',
   qrcode: 'qr', scanning: 'scan', scanned: 'scan', connecting: 'connect', connected: 'connect', connection: 'connect', connects: 'connect', link: 'connect', pair: 'connect', pairing: 'connect',
   blocked: 'block', blocks: 'block', blocking: 'block', stopped: 'stop', stops: 'stop', stopping: 'stop', disconnecting: 'disconnect', disconnects: 'disconnect', disconnected: 'disconnect',
@@ -72,7 +72,7 @@ const ZH_EMPTY = /怎么办|怎么样|怎么|怎样|如何|为什么|为何|什�
 /** Chinese as pairs of characters, and Latin words in it as words. */
 function pairs(text) {
   const out = [];
-  const s = simplified(String(text).normalize('NFKC').toLowerCase()).replace(/电脑端|计算机/g, '电脑').replace(/话筒/g, '麦克风').replace(/付费|付钱|费用|价格|收费|花钱|要钱|多少钱|免费/g, '收费').replace(/删掉|移除|去掉/g, '删除').replace(/连接|链接/g, '连接');
+  const s = simplified(String(text).normalize('NFKC').toLowerCase()).replace(/电脑端|计算机/g, '电脑').replace(/话筒/g, '麦克风').replace(/付费|付钱|费用|价格|收费|花钱|要钱|多少钱|免费|扣费/g, '收费').replace(/删掉|移除|去掉/g, '删除').replace(/连接|链接/g, '连接');
   for (const [latin] of s.matchAll(/[a-z0-9]+/g)) if (!EMPTY.has(latin)) out.push(SAME[latin] ?? latin);
   for (const run of s.replace(ZH_EMPTY, ' ').match(/[\u3400-\u9fff]+/g) ?? []) {
     if (run.length === 1) out.push(run);
@@ -107,8 +107,8 @@ const holds = (p, state) => p.when.every(({ key, is, value }) => {
   return (have === value) === is;
 });
 // "it does not work" says nothing: the fault this computer has is the answer
-const VAGUE = /^(?:(?:(?:it|this|everything|nothing|canueven|the app) )?(?:(?:is )?(?:not|doesnt|does not|dont|stopped|wont) ?(?:work|working|answer|answering|respond|responding)|(?:is )?broken|works not)(?: at all| anymore| any more)?|nothing (?:works|happens)(?: at all)?|why (?:doesnt|does not|isnt) (?:it|this) work(?:ing)?|help it is broken|i have a problem|something is wrong|fix it)$/;
-const VAGUE_ZH = /^(?:(?:它|这个|什么都|全部)?(?:不能用|用不了|不工作|没反应|坏)|什么都不行|出问题|有问题|为什么(?:不能用|用不了|不工作|没反应)|修一下)$/u;
+const VAGUE = /^(?:(?:(?:it|this|everything|nothing|canueven|the app) )?(?:(?:is )?(?:not|doesnt|does not|dont|stopped|wont) ?(?:work|working|answer|answering|respond|responding)|(?:is )?broken|works not)(?: at all| anymore| any more)?|nothing (?:works|happens)(?: at all)?|why (?:doesnt|does not|isnt) (?:it|this) work(?:ing)?|why (?:does )?nothing works?|(?:this|it) is (?:useless|broken)|i give up|help it is broken|i have a problem|something is wrong|fix it)$/;
+const VAGUE_ZH = /^(?:(?:它|这个|什么都|全部)?(?:不能用|用不了|不工作|没反应|坏)|(?:垃圾)?什么都不能用|什么都不行|出问题|有问题|为什么(?:不能用|用不了|不工作|没反应)|修一下)$/u;
 
 // one word that says by itself what is meant
 const TELLING = new Set('vpn uninstall tailscale firewall simulator private setup shortcut 卸载 隐私 模拟器 防火墙 收费'.split(' '));
@@ -155,6 +155,6 @@ export function find(help, text, state, n = 3) {
 export function words(help, id, state, _language) {
   const p = help.passages.get(id);
   if (!p) return null;
-  const fill = (s) => s.replace(/\{(\w+)\}/g, (all, key) => (state?.[key] === undefined || state[key] === '' ? '' : String(state[key]))).replace(/ +([.,。，])/g, '$1').replace(/ {2,}/g, ' ');
+  const fill = (s) => s.replace(/\{(\w+)\}/g, (all, key) => (state?.[key] === undefined || state[key] === '' ? '' : String(state[key]))).replace(/ +([.,](?=\s|$)|[。，])/g, '$1').replace(/ {2,}/g, ' ');
   return { en: fill(p.en), zh: fill(p.zh), long: p.long, ...(p.place ? { place: p.place } : {}), ...(p.do ? { do: { action: p.do.action, values: { ...p.do.values } } } : {}) };
 }

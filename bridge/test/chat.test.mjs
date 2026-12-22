@@ -344,3 +344,11 @@ describe('the routes of the real bridge', () => {
     assert.match((await said('只听英语', 'zh')).line.text, /英语/);
   });
 });
+
+test('with a cloud service answering, the chat never switches on what the assistant may use', async () => {
+  const { ACTIONS } = await import('../chat/actions.mjs');
+  const sent = [], hands = { state: { answers: 'claude' }, async feature(method, name, body) { sent.push([method, name, body]); return {}; } };
+  const said = await ACTIONS['assistant.may'].run(hands, { id: 'notes', on: 'yes' });
+  assert.deepEqual(sent, []);
+  assert.ok(!said.change);
+});

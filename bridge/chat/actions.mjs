@@ -439,9 +439,10 @@ export const ACTIONS = {
     kind: 'chat', place: 'assistant.may', about: 'What the assistant may use, on or off', label: say('Change what it may use', '更改它能用什么'), values: { id: words(80), ...YES_NO },
     can: (s) => s.assistantMay || 'not-yet',                                // lane-assistant: not merged yet
     async run(hands, { id, on }) {
-      await call(hands, 'POST', 'assistant-may', { id, on: on === 'yes' });
-      // where the answers come from a cloud service, switching it on again is a press: no Take back
       const cloud = hands.state.answers === 'claude' || hands.state.answers === 'chatgpt';
+      // where the answers come from a cloud service, switching it on again lets that service read: the person's own press
+      if (cloud && on === 'yes') return say('Answers come from a cloud service, so switch this on yourself in the list.', '回答来自云端服务，请在清单里自己打开。');
+      await call(hands, 'POST', 'assistant-may', { id, on: on === 'yes' });
       const read = async () => JSON.stringify(await call(hands, 'GET', 'assistant-may'));
       const is = await read();
       const change = cloud && on === 'no' ? undefined : { is, read, undo: () => call(hands, 'POST', 'assistant-may', { id, on: on !== 'yes' }) };

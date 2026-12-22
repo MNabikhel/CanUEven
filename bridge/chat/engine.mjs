@@ -5,9 +5,14 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
+import * as OpenCC from 'opencc-js';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
+// The sentences are written in simplified characters; a traditional page gets them turned. Not with the page's own
+// table (glasses/traditional.js): it only knows the words of the screens.
+let turn = null;
+const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(v) : v);
 /** The sentences of design section 3, which the engine holds. */
 export const FIXED = {
   keySaid: say('A key was pasted', '粘贴了一个密钥'),
@@ -21,6 +26,7 @@ export const FIXED = {
   tooLate: say('That can no longer be taken back.', '这个已经不能撤回了。'),
   meant: say('Do you mean this?', '是要这样做吗？'),
   asks: say('One question before it is built.', '制作前有一个问题。'),
+  answerThere: say('The app builder asked you something. Answer it where the question stands.', '做应用时问了你一个问题，请在问题那里回答。'),
   notYet: say('That is not built yet.', '这个还没有做好。'),
   notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
 };
@@ -29,6 +35,9 @@ const ABOUT_CANUEVEN = /can ?u ?even|lm ?studio|work ?iq|\bglasses\b|\bsettings?
 /** Is it a question rather than a wish? With an app open, a wish changes the app. */
 const QUESTION = /[?？]\s*$|^(?:what|why|how|who|when|where|which|is|are|am|do|does|did|can|could|will|would|should)\b|(?:吗|嗎|么|麼)\s*$|^(?:为什么|為什麼|怎么|怎麼|什么|什麼|谁|誰)/i;
 
+/** A bare answer or thanks says nothing about what to change. */
+const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
+
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
   let lines = [], work = [], seen = { ai: 'none', company: '', step: 'choose' };
@@ -36,13 +45,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const taken = new Map();                  // line id -> { back: id in backs, change }
   const jobs = new Map();                   // the builds this chat started: id -> { page, note, asked }
 
-  const pick = (lang, t, values) => { const v = lang === 'en' ? t.en : t.zh ?? t.en; return typeof v === 'function' ? v(values) : v; };
+  const pick = (lang, t, values) => { const v = lang === 'en' ? t.en : t.zh ?? t.en; return script(lang, typeof v === 'function' ? v(values) : v); };
   /** An error as a sentence for the person. One that a screen would show is shown as it is. */
   function sentence(e, lang) {
     const made = e?.status || e?.said;
-    if (lang !== 'en' && e?.none) return e.none[lang === 'zh-Hant' ? 'zh-Hant' : 'zh'] ?? e.none.zh;
+    if (lang !== 'en' && e?.none) return e.none[lang] ?? script(lang, e.none.zh);
     if (!made || !e.message) return pick(lang, FIXED.failed);
-    return lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${e.message}`;
+    return lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`;
   }
 
   // ---- lines ----------------------------------------------------------------------------
@@ -99,7 +108,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       said, text: pick(language, own ?? out), tool: out.tool, work: out.work, choose: out.choose,
       show: out.tool || !place ? undefined : { place, ...(out.values ? { values: out.values } : {}) },
     });
-    if (out.job) jobs.set(out.job.id, { page: Boolean(out.job.page), note: out.change?.note });
+    if (out.job) jobs.set(out.job.id, { page: Boolean(out.job.page), note: out.change?.note, language });
     if (out.change) { line.back = true; taken.set(line.id, { back: backs.hold(out.change), change: out.change }); }
     return keep(line);
   }
@@ -133,12 +142,18 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     // the glasses' own rules: timers, notes, the calendar, apps
     const part = await assistant.order(text, { ...at, zone, signal, language, cloudBuilder: state.builder === 'cloud' });
-    if (part?.spends) return perform({ id: 'apps.build', values: { wish: text.slice(0, 600) } }, context);
+    // an answer to the builder's own question is typed where the question stands, and makes no new app
+    if (part?.spends === 'answer') return keep(newLine({ said: text, text: pick(language, FIXED.answerThere), show: { place: 'apps.building' } }));
+    if (part?.spends) {
+      // a change stays a change: the press must not build a second app
+      const wish = text.slice(0, 600);
+      return perform(part.app ? { id: 'apps.change', values: { app: part.app, change: wish } } : { id: 'apps.build', values: { wish } }, context);
+    }
     if (part) {
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
-      if (building) jobs.set(tool.id, { page: false });
+      if (building) jobs.set(tool.id, { page: false, language });
       const line = newLine({
-        said: text, text: part.text, parts: part.parts, next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
+        said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
       });
       if (part.back) {
         const change = { is: true, read: async () => true, undo: async () => { if (!await assistant.undo(part.undoId)) throw new Error('not undone'); } };
@@ -147,7 +162,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return keep(line);
     }
 
-    if (at.app && !QUESTION.test(text)) {
+    if (at.app && !QUESTION.test(text) && !NO_WISH.test(text)) {
       const c = checked('apps.change', { app: at.app, change: text.slice(0, 600) });
       if (c) return perform(c, context);
     }
@@ -166,7 +181,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (kind === 'chat') return add({ said: text, text: pick(language, FIXED.meant), choose: [{ label: pick(language, ACTIONS[c.id].label), do: { action: c.id, values: c.values } }] });
     }
     // a model that names nothing does not lose a question the written help answers for sure
-    const id = chosen.help ?? (chosen.none ? found(text, state, 3).find((f) => f.sure)?.id : '');
+    // only a passage the model was shown: another one may say what is not so here
+    const id = (chosen.help && found(text, state, 3).some((f) => f.id === chosen.help) ? chosen.help : '') || (chosen.none || chosen.help ? found(text, state, 3).find((f) => f.sure)?.id : '');
     if (id) {
       const line = helpLine(text, id, state, language);
       if (line) return keep(newLine(line));
@@ -221,19 +237,20 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       ...(update.busy ? [{ id: 'update', kind: 'update', name: '', part: null }] : []),
     ];
     for (const [id, job] of [...jobs]) {
+      const lang = job.language ?? language;
       const own1 = job.page ? pages.find((p) => p.id === id) : making.find((j) => j.id === id);
       if (job.page ? own1 && building(own1) : own1?.state === 'building') continue;
       if (own1?.state === 'asking') {
-        if (!job.asked) { job.asked = true; add({ said: '', text: `${pick(language, FIXED.asks)}\n${own1.question}`, open: { place: 'apps.building' } }); }
+        if (!job.asked) { job.asked = true; add({ said: '', text: `${pick(lang, FIXED.asks)}\n${script(lang, own1.question)}`, open: { place: 'apps.building' } }); }
         continue;
       }
       jobs.delete(id);
-      if (own1?.state === 'failed' || own1?.error) { add({ said: '', text: pick(language, FIXED.failed), open: { place: 'apps.building' } }); continue; }
+      if (own1?.state === 'failed' || own1?.error) { add({ said: '', text: pick(lang, FIXED.failed), open: { place: 'apps.building' } }); continue; }
       const app = job.page ? own1 : apps.find((a) => a.id === id);
       if (!app) continue;                                                  // stopped
       await job.note?.();                                                  // Take back notices a change made after this one
       const called = name(app.name);
-      add({ said: '', text: pick(language, say(`${called} is ready.`, `“${called}”做好了。`)), open: { place: 'apps.list' } });
+      add({ said: '', text: pick(lang, say(`${called} is ready.`, `“${called}”做好了。`)), open: { place: 'apps.list' } });
     }
   }
 

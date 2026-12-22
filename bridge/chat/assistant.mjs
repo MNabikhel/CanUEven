@@ -4,11 +4,11 @@ const asPart = (l) => ({ from: String(l?.from ?? ''), text: String(l?.text ?? ''
 
 export function makeAssistant(hands) {
   return {
-    /** null: no rule wants the sentence. { spends: true }: a builder wish with a cloud builder, which is not run. */
+    /** null: no rule wants the sentence. { spends, app }: a builder wish with a cloud builder, which is not run. */
     async order(text, at = {}) {
       const wanted = await hands.rules(text, at);
       if (!wanted) return null;
-      if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: true };
+      if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: wanted.does === 'answer' ? 'answer' : true, app: wanted.app };
       const { reply = '', tool } = await wanted.run();
       const part = { text: reply, usedWorkIq: false };
       if (tool?.kind !== 'did') return tool ? { ...part, tool } : part;
