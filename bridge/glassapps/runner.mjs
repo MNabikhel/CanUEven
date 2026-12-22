@@ -681,7 +681,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     async due(id, ctx) {
       const r = reminders.find((x) => x.id === id);
       // It stays for a while, in case the answer gets lost on the way and the page asks again.
-      if (r && !r.given) { r.given = true; setTimeout(() => { reminders = reminders.filter((x) => x !== r); }, 60000).unref?.(); }
+      if (r && !r.given) { r.given = true; setTimeout(() => { reminders = reminders.filter((x) => x !== r); }, 10 * 60000).unref?.(); }
       if (!r) return {};
       const own = r.lang === 'en' ? WORDS.en : WORDS.zh, text = !await hidden(r.app, ctx?.encrypted) ? r.text : r.lang === 'zh-Hant' && ctx?.script ? await ctx.script(own.sealedNote) : own.sealedNote;
       // The computer or the phone was asleep or away when it was due: it comes now, and says when it was meant.

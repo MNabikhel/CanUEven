@@ -141,4 +141,13 @@ test('a reminder that comes late says when it was due', async (t) => {
   const late = (await runner.due(second.id, ctx)).text, was = new Date(second.at), two = (n) => String(n).padStart(2, '0');
   assert.match(late, /^\(Due .*\) Stretch$/);
   assert.ok(late.includes(`${two(was.getHours())}:${two(was.getMinutes())}`), late);
+  // The answer can be lost on the way (the computer dozes off while sending it). The page then asks
+  // again a minute or more later, and the reminder has to be there still.
+  const third = await set('Three', 90, 'Water');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  clock = third.at;
+  await runner.due(third.id, ctx);
+  t.mock.timers.tick(7 * 60000);
+  assert.equal((await runner.due(third.id, ctx)).name, 'Three');
+  t.mock.timers.reset();
 });
