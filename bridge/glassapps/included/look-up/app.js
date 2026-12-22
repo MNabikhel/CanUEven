@@ -176,7 +176,7 @@ function build(t) {
   cards = [{ body: intro }, ...[...up, ...s.stars].map((b) => {
     const close = s.bodies.filter((o) => o.id !== b.id && o.high > 0 && (o.id !== 'moon' || s.moon) && b.id !== 'star' && apart(o, b) < 7)[0];
     const about = b.id === 'moon' ? `${w.phase[phaseOf(b.young)]}${zh ? '，' : ', '}${say(w.lit, { n: b.lit })}` : b.id === 'star' ? (zh ? b.zh : b.en) : w.tell[b.id];
-    return { b, about, later, more: [direction(b), b.id === 'star' && b.name === 'The North Star' ? '' : ends(b, when)].filter(Boolean).join('   '), body: [`${nameOf(b)}${later}`, direction(b), about, [b.id === 'star' && b.name === 'The North Star' ? '' : ends(b, when), close && when === t ? say(w.near, { o: nameOf(close).replace(/^The/, 'the') }) : ''].filter(Boolean).join('. ')].filter(Boolean) };
+    return { b, about, later, more: [direction(b), b.id === 'star' && b.name === 'The North Star' ? '' : ends(b, when)].filter(Boolean).join('  ·  '), body: [`${nameOf(b)}${later}`, direction(b), about, [b.id === 'star' && b.name === 'The North Star' ? '' : ends(b, when), close && when === t ? say(w.near, { o: nameOf(close).replace(/^The/, 'the') }) : ''].filter(Boolean).join('. ')].filter(Boolean) };
   }), { body: [say(w.place, { p: zh ? place.cn : place.en }), '', w.fist, w.clouds] }];
 }
 const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
@@ -239,7 +239,7 @@ function view(b) {
   const ground = [], floor = (away) => { const k = scale * 2 / (1 + cos(up) * cos(away)); return [W2 + k * sin(away), mid + k * sin(up) * cos(away)]; }, line = Array.from({ length: 27 }, (_, i) => floor(i * 8 - 104));
   if (b.high < 66) for (const [x, y] of line) if (x > -500 && x < 1076) ground.push(Math.round(x), Math.round(Math.min(y, 400)));
   if (ground.length >= 4) {
-    taken.push(...line.map(([x, y]) => [x, y + 10, 26, 14])); out.push({ area: [...ground, ground.at(-2), 420, ground[0], 420], fill: 2 }, { path: ground, line: 9, width: 2 });
+    taken.push(...line.map(([x, y]) => [x, y + 10, 26, 14])); out.push({ area: [...ground, ground.at(-2), 420, ground[0], 420], fill: 1 }, { path: ground, line: 9, width: 2 });
     (zh ? ['北', '东北', '东', '东南', '南', '西南', '西', '西北'] : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']).forEach((t, i) => { const xy = at({ wind: i * 45, high: 0 }); if (xy && xy[0] > 16 && xy[0] < 560 && xy[1] < high - 24) out.push(T(t, Math.round(xy[0]), Math.round(xy[1]) + 13, 18, { align: 'center', bold: true, light: 12 })); });
   }
   for (const o of sight.up) if (o.id !== b.id) { const xy = at(o); if (xy && xy[1] < high) { out.push(...body(o, ...xy, 0.9)); taken.push([...xy, 10, 8]); names.unshift([nameOf(o), xy[0], xy[1] - 22, 11]); } }

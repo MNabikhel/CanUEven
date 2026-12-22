@@ -148,9 +148,9 @@ const FACES = [
   (l) => [{ path: [-30, 8, -20, 2, -8, 28, 6, -26, 34, -26], line: l, width: 4 }, T('3', -22, -18, 24, { align: 'center', light: l, bold: true }), T('?', 20, 4, 40, { align: 'center', light: l, bold: true })],
   (l) => [-1, 0, 1].flatMap((d) => [{ path: [d * 15, -30, d * 15, 30], line: l, width: 2 }, { path: [-30, d * 15, 30, d * 15], line: l, width: 2 }]).concat({ box: [-30, -30, 60, 60], round: 4, line: l, width: 3 }),
 ];
-const card = (l, more = {}) => ({ box: [-46, -64, 92, 128], round: 12, line: l, width: l > 9 ? 3 : 2, fill: l > 9 ? 1 : 0, ...more });
+const card = (l, more = {}) => ({ box: [-46, -64, 92, 128], round: 12, line: l, width: l > 9 ? 3 : 2, fill: 0, ...more });
 /** A playing card, held out: what the wearer says stands on it. */
-const held = (inside, wide, tilt = -4) => ({ group: [{ box: [-wide / 2, -72, wide, 144], round: 16, line: 15, width: 3, fill: 1 }, { icon: 'star', at: [-wide / 2 + 22, -50], size: 24, light: 8 }, { icon: 'star', at: [wide / 2 - 22, 50], size: 24, light: 8 }, ...inside], at: [288, 122], turn: tilt });
+const held = (inside, wide, tilt = -4) => ({ group: [{ box: [-wide / 2, -72, wide, 144], round: 16, line: 15, width: 3, fill: 0 }, { icon: 'star', at: [-wide / 2 + 22, -50], size: 24, light: 8 }, { icon: 'star', at: [wide / 2 - 22, 50], size: 24, light: 8 }, ...inside], at: [288, 122], turn: tilt });
 function picture() {
   if (view === 'menu') {
     // a hand of four cards; the chosen one is pulled up
@@ -168,7 +168,7 @@ function picture() {
     return [...[0, 1, 2, 3, 4].flatMap((d) => [{ path: [21 + d * 66, 4, 21 + d * 66, 252], line: d % 4 ? 4 : 10, width: 2 }, { path: [21, 4 + d * 62, 285, 4 + d * 62], line: d % 4 ? 4 : 10, width: 2 }]), ...lines,
       T('=', 326, 88, 48, { align: 'center', light: 7 }), T(result.n, 440, 88, 110, { align: 'center', bold: true }), T(result.body.at(-1), 440, 196, 22, { align: 'center', light: 9, room: 240, lines: 3 })];
   }
-  const [, , , ...facts] = result.body, under = at === 0 ? facts.join('   ') : w.rootTell;
+  const [, , , ...facts] = result.body, under = at === 0 ? facts.join('  ·  ') : w.rootTell;
   return [T(result.top, 288, 22, 28, { align: 'center', light: 10 }), held([T(result.hero, 0, 0, at === 0 ? 64 : 112, { align: 'center', bold: true, room: 330 })], at === 0 ? 400 : 230), T(under, 288, 230, 20, { align: 'center', light: 8, room: 556 })];
 }
 function draw(g) {

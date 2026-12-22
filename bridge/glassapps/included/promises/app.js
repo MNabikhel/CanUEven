@@ -151,7 +151,7 @@ function leaf(due, x, y, l = 15) {
   return { group: [box, { area: [-43, -26, 43, -26, 43, -46, 38, -51, -38, -51, -43, -46], fill: Math.max(3, l - 5) }, T(zh ? `${d.getMonth() + 1}月` : w.months[d.getMonth()], 0, -38, 20, { align: 'center', light: 0, bold: true }), T(d.getDate(), 0, 3, 46, { align: 'center', bold: true, light: l }), T(w.week[d.getDay()], 0, 37, 18, { align: 'center', light: Math.max(4, l - 5) })], at: [x, y] };
 }
 /** The promise as a card with its calendar leaf. */
-const paper = (i, y, high, now) => [{ box: [10, y - high / 2, 556, high], round: 18, line: 12, width: 2, fill: 1 }, leaf(i.due, 72, y), T(i.text, 138, y - 20, 32, { bold: true, room: 412, lines: 3 }), T(dueText(i.due, now), 138, y + Math.min(50, high / 2 - 24), 22, { light: 9, room: 412 })];
+const paper = (i, y, high, now) => [{ box: [10, y - high / 2, 556, high], round: 18, line: 12, width: 2, fill: 0 }, leaf(i.due, 72, y), T(i.text, 138, y - 20, 32, { bold: true, room: 412, lines: 3 }), T(dueText(i.due, now), 138, y + Math.min(50, high / 2 - 24), 22, { light: 9, room: 412 })];
 const stamp = (text, x, y, l = 15) => ({ group: [{ box: [-88, -30, 176, 60], round: 10, line: l, width: 4, fill: 0 }, { box: [-81, -23, 162, 46], round: 6, line: l, width: 1 }, T(text, 0, 1, 34, { align: 'center', bold: true, light: l, room: 150 })], at: [x, y], turn: -11 });
 function draw(g) {
   const now = g.now();
@@ -164,12 +164,12 @@ function draw(g) {
   }
   if (view === 'done') return put(g, { top: w.done, body: [cut(one.text, 160)], bottom: w.keysDone }, [...paper(one, 128, 190, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s)), stamp(w.stampDone, 420, 60), ...[[526, 40, 26], [544, 92, 18], [316, 26, 20]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 11 }))]);
   if (view === 'message') return put(g, { top: w.title, body: message, bottom: w.keysBack }, [{ icon: one?.sent ? 'check' : 'speech', at: [288, 66], size: 84, light: 13 }, T(message, 288, 176, 28, { align: 'center', bold: true, room: 520, lines: 4 })]);
-  if (!items.length) return put(g, { top: w.title, body: w.hello, bottom: w.keysHello }, [{ group: [{ box: [-128, -60, 256, 120], round: 16, line: 5, width: 2 }], at: [430, 96], turn: 5 }, { group: [{ box: [-128, -60, 256, 120], round: 16, line: 14, width: 2, fill: 1 }, ...[-24, 0].map((y, i) => ({ path: [-40, y, 100 - i * 30, y], line: 6, width: 4 })), { box: [-108, -34, 50, 60], round: 6, line: 10, width: 2 }], at: [420, 98], turn: -3 }, stamp(w.stampKept, 470, 148), T(w.hello[0], 20, 90, 32, { bold: true, room: 235, lines: 4 }), T(w.hello[2], 288, 226, 22, { align: 'center', light: 9, room: 540 })]);
+  if (!items.length) return put(g, { top: w.title, body: w.hello, bottom: w.keysHello }, [{ group: [{ box: [-128, -60, 256, 120], round: 16, line: 5, width: 2 }], at: [430, 96], turn: 5 }, { group: [{ box: [-128, -60, 256, 120], round: 16, line: 14, width: 2, fill: 0 }, ...[-24, 0].map((y, i) => ({ path: [-40, y, 100 - i * 30, y], line: 6, width: 4 })), { box: [-108, -34, 50, 60], round: 6, line: 10, width: 2 }], at: [420, 98], turn: -3 }, stamp(w.stampKept, 470, 148), T(w.hello[0], 20, 90, 32, { bold: true, room: 235, lines: 4 }), T(w.hello[2], 288, 226, 22, { align: 'center', light: 9, room: 540 })]);
   const from = Math.max(0, Math.min(at - 2, items.length - 4));
   const body = [w.make, ...items.map((i) => cut(i.text))].slice(from, from + 5).flatMap((t, i) => (from + i !== at ? [`   ${t}`] : at ? [`> ${t}`, `      ${dueText(items[at - 1].due, now)}`] : [`> ${t}`]));
   // the chosen card in front, the ones before and after it peeping out
   const peep = (n, y) => (n < 0 || n > items.length ? [] : [{ box: [38, y - 21, 500, 42], round: 12, line: 4, width: 2 }, T(n ? items[n - 1].text : w.make, 288, y, 20, { align: 'center', light: 6, room: 470 })]);
-  const mine = at ? paper(items[at - 1], 128, 142, now) : [{ box: [10, 57, 556, 142], round: 18, line: 12, width: 2, fill: 1 }, { icon: 'plus', at: [76, 128], size: 64 }, T(w.make, 138, 128, 36, { bold: true, room: 400 })];
+  const mine = at ? paper(items[at - 1], 128, 142, now) : [{ box: [10, 57, 556, 142], round: 18, line: 12, width: 2, fill: 0 }, { icon: 'plus', at: [76, 128], size: 64 }, T(w.make, 138, 128, 36, { bold: true, room: 400 })];
   return put(g, { top: `${w.title}   ${items.length}`, body, bottom: at ? w.keysItem : w.keysNew }, [...peep(at - 1, 28), ...peep(at + 1, 228), ...mine]);
 }
 async function toList(g) {
