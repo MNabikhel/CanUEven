@@ -39,7 +39,7 @@ export function whereFor(wish) {
 /** What a sentence asks to have built: { wish, where: 'glasses' | 'computer', unclear }, or null for an
  *  ordinary question. unclear: an app is wanted, but not what it should do. */
 export function wishFor(text) {
-  const s = bare(text);
+  const s = bare(text)?.replace(/\b(app|application|tool) that['’]s\b/i, '$1 that is');
   if (!s || s.length > MAX_REQUEST) return null;
   if (BARE.test(s) || ZH_BARE.test(s)) return { wish: s, where: 'glasses', unclear: true };
   const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null

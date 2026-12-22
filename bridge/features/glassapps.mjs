@@ -183,14 +183,15 @@ const glassapps = {
 
 export default glassapps;
 
-/** "Open Tea Timer" with the whole name of an app: asked before the features that would take the word "timer" in it for theirs. */
+/** The name of an app is said in full: asked before the features that would take the word "timer" in "open the Tea Timer"
+ *  for theirs. A name of one plain word ("Timer") wins only after "open", so that "show the timer" stays the timer. */
 export const byName = {
   name: 'app',
   async match(text, ctx) {
-    const said = String(text).trim().match(/^(?:please )?(?:open|launch|打开|打開|启动|啟動|开启|開啟)\s*(.+?)[.!。！]*$/iu)?.[1];
-    if (!said) return null;
-    const plain = (t) => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), asked = await glassapps.match(text, ctx);
-    return asked?.do === 'open' && plain(asked.app.name) === plain((await ctx.script?.(said)) ?? said) ? asked : null;
+    const asked = await glassapps.match(text, { ...ctx, typed: true });      // typed: to the letter, no near names
+    if (asked?.do !== 'open' && !(asked?.do === 'several' && asked.what === 'open')) return null;
+    const { name } = asked.app ?? asked.apps[0], one = !/\p{Script=Han}/u.test(name) && !/[\s-]/.test(name.trim());
+    return one && !/\b(?:open|launch|app)\b/i.test(text) ? null : asked;
   },
   run: (asked, ctx) => glassapps.run(asked, ctx),
 };

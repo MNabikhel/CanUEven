@@ -35,6 +35,7 @@ test('a wish for an app is one, for the glasses or for the computer; a question 
   for (const [said, where] of [['Make me an app that shows my next two meetings', 'glasses'], ['Can you build an app that counts my push-ups?', 'glasses'], ['create a ping pong game', 'computer'], ['给我做一个记俯卧撑的应用', 'glasses'], ['Make a ping pong game on my glasses', 'glasses'], ['build a drawing app', 'computer']]) assert.equal(wishFor(said)?.where, where, said);
   for (const said of ['How do I make an app?', 'make a cake', 'What is the best app for running?', 'Make a packing list for a weekend at the beach', 'Set a timer for ten minutes', '怎么做应用？']) assert.equal(wishFor(said), null, said);
   assert.equal(wishFor('make me an app')?.unclear, true);
+  for (const said of ['Make me an app that\'s a tea timer', 'make an app that’s for counting laps', 'I want an app that\'s a tea timer']) assert.equal(wishFor(said)?.where, 'glasses', said);
   for (const i of IDEAS) for (const lang of ['en', 'zh', 'zh-Hant']) assert.ok(i[lang], 'every idea in three scripts');
   assert.equal(IDEAS.length, 12);
 });
@@ -360,11 +361,11 @@ test('through the bridge: "never mind" ends the question, a question stays a que
 test('"open Tea Timer" opens the app of that name, not the timer; without such an app nothing changes', async () => {
   const { FEATURES, featureFor } = await import('../features/index.mjs'), { byName } = await import('../features/glassapps.mjs');
   const { makeGlassStore: store } = await import('../glassapps/store.mjs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'names-'));
-  store(dir).save('', { kind: 'glasses', name: 'Tea Timer', about: '', uses: [] }, COUNTER); store(dir).save('', { kind: 'glasses', name: 'Geo Quiz', about: '', uses: [] }, COUNTER);
-  const ctx = { appsFolder: dir, typed: true, cfg: {}, script: async (t) => t, features: FEATURES }, order = FEATURES.filter((f) => ['app', 'basics'].includes(f.name));
+  store(dir).save('', { kind: 'glasses', name: 'Tea Timer', about: '', uses: [] }, COUNTER); store(dir).save('', { kind: 'glasses', name: 'Geo Quiz', about: '', uses: [] }, COUNTER); store(dir).save('', { kind: 'glasses', name: '泡茶計時器', about: '', uses: [] }, COUNTER); store(dir).save('', { kind: 'glasses', name: 'Timer', about: '', uses: [] }, COUNTER);
+  const ctx = { appsFolder: dir, typed: true, cfg: {}, script: async (t) => t.replace('計時', '计时'), features: FEATURES }, order = FEATURES.filter((f) => ['app', 'basics'].includes(f.name));
   assert.ok(order.indexOf(byName) < order.findIndex((f) => f.name === 'basics'));
-  for (const said of ['open Tea Timer', 'Open tea timer.', '打开 Geo Quiz']) { const { feature, asked } = await featureFor(said, ctx, order); assert.equal(feature, byName, said); assert.equal(asked.do, 'open'); }
-  for (const said of ['open the timer', 'start a quiz about birds', 'how long is the timer?']) assert.equal(await byName.match(said, ctx), null, said);
+  for (const said of ['open Tea Timer', 'Open tea timer.', '打开 Geo Quiz', 'open the tea timer please', 'can you open Tea Timer', 'show Tea Timer', 'open my Tea Timer app', '打开泡茶計時器', '请打开泡茶计时器', 'open Timer']) { const { feature, asked } = await featureFor(said, ctx, order); assert.equal(feature, byName, said); assert.equal(asked.do, 'open'); }
+  for (const said of ['show the timer', 'open the kitchen timer', 'start a quiz about birds', 'how long is the timer?']) assert.equal(await byName.match(said, ctx), null, said);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 test('drawn screens: the two examples the model gets run as they are, and what cannot be read is found', async () => {
@@ -396,4 +397,20 @@ test('what is no fault is not sent back: a line that ends in dots, an answer tha
   const code = `app({ start(g) { this.n = g.load('n', 0); ${say('this.n', "'Tap: next'")}; }, tap(g) { this.wait = true; g.remind(g.now() + 9e5, 'x'); g.save('n', ++this.n); ${say("'One moment'", "'Looking...'")}; }, tick(g) { if (this.wait) { this.wait = false; ${say('this.n', "'Tap: next'")}; } } });`;
   assert.deepEqual((await checkApp({ code, about, draws: true })).problems, []);
   assert.match((await checkApp({ code: code.replace('tick(g)', 'never(g)'), about })).problems.join(), /still says that the app is busy/);
+});
+test('drawing: what is covered, unreadable, below the floor or dazzling is found; what only looks like it is not', async () => {
+  const { drawingProblems: bad } = await import('../builder/drawing.mjs'), { checkShapes } = await import('../glassapps/picture.mjs');
+  const of = (shapes) => Object.keys(bad(shapes)).join(), t = (text, at, more) => ({ text, at, size: 40, ...more });
+  assert.equal(of([{ box: [0, 0, 200, 100], fill: 9 }, t('Hi', [20, 50], { light: 9 })]), 'hidden');
+  assert.equal(of([t('Hi', [20, 50]), { box: [0, 0, 200, 100], fill: 2 }]), 'hidden');
+  assert.equal(of([{ box: [0, 0, 200, 100], fill: 2 }, t('Hi', [20, 50])]), '');
+  assert.equal(of([{ box: [0, 0, 100, 100], fill: 15 }, t('Hi', [20, 50], { light: 0 })]), '');
+  assert.equal(of([t('88', [20, 240], { size: 90 })]), 'off');
+  assert.equal(of([{ group: [t('88', [20, 30], { size: 60 })], at: [0, 220] }]), 'off');
+  assert.equal(of([{ area: [0, 0, 576, 0, 576, 250, 0, 250] }]), 'bright');
+  assert.equal(of([{ arc: [288, 128, 120, 0, 360], fill: 15 }]), 'bright');
+  assert.equal(of([{ arc: [288, 128, 120, 0, 40], fill: 15 }]), '');
+  assert.equal(of([t('Old', [20, 50]), { area: [0, 0, 300, 0, 300, 100, 0, 100], fill: 0 }, t('New', [20, 50])]), '');
+  assert.equal(of([t('Same', [20, 50], { light: 4 }), t('Same', [22, 52])]), '');
+  assert.match(checkShapes([{ text: '🎉', at: [9, 9] }]).odd.join(), /cannot draw, such as emoji/);
 });

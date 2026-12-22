@@ -40,7 +40,7 @@ export function checkShapes(raw) {
         it.group = walk(s.group, deep + 1);
       } else {
         if (!it.at || it.at.length < 2) odd.add(`"${kind}" needs a place: at: [x, y].`);
-        if (kind === 'text') { it.text = seen(s.text).replace(/\s+/g, ' ').slice(0, 400); if (typeof s.text === 'object') odd.add('"text" is not a text.'); }
+        if (kind === 'text') { it.text = seen(s.text).replace(/\s+/g, ' ').slice(0, 400); if (typeof s.text === 'object') odd.add('"text" is not a text.'); else if (!it.text.trim() && String(s.text ?? '').trim()) odd.add('A text has only signs in it that the glasses cannot draw, such as emoji, and stays empty. Use an icon or draw the figure.'); }
         else if (ICON_NAMES.includes(s.icon)) it.icon = s.icon;
         else { odd.add(`There is no icon ${JSON.stringify(String(s.icon).slice(0, 30))}. There are: ${ICON_NAMES.join(', ')}.`); continue; }
       }

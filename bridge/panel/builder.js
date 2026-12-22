@@ -104,12 +104,14 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     }
     if (a?.preview && changing !== id && asking !== id && !j) {
       const row = make('div', { className: 'own-shots' });
-      li.append(make('figure', { className: 'own-preview' }, row, make('figcaption', { className: 'help', textContent: a.preview.length > 1 ? 'How it opens, and what comes after a touch, with made-up data.' : 'Its first screen, with made-up data.' })));
-      for (const s of a.preview) {
-        if (s.shapes) {
-          const canvas = make('canvas', { className: 'own-picture' }); canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${s.words}. ${s.bottom}`);
+      li.append(make('figure', { className: 'own-preview' }, row, make('figcaption', { className: 'help', textContent: typeof a.preview[1] === 'object' ? 'How it opens, and what comes after a touch, with made-up data.' : 'Its first screen, with made-up data.' })));
+      for (const one of a.preview) {
+        const s = typeof one === 'string' ? { lines: a.preview } : one;                      // as they were kept before there were pictures: the lines of one screen
+        if (s?.lines && s.lines === a.preview && row.childNodes.length) break;
+        if (s?.shapes) {
+          const canvas = make('canvas', { className: 'own-picture' }); canvas.setAttribute('role', 'img'); if (a.lang?.startsWith('zh')) canvas.lang = 'zh'; canvas.setAttribute('aria-label', `${s.words}. ${s.bottom}`);
           row.append(canvas); pictures.push([canvas, s]);
-        } else { const lens = make('pre', { className: 'own-lens', textContent: s.lines.join('\n') }); if (a.lang?.startsWith('zh')) lens.lang = 'zh'; row.append(lens); }
+        } else if (Array.isArray(s?.lines)) { const lens = make('pre', { className: 'own-lens', textContent: s.lines.join('\n') }); if (a.lang?.startsWith('zh')) lens.lang = 'zh'; row.append(lens); }
       }
     }
     if (a && changing === id && !working) {
