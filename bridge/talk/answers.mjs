@@ -121,6 +121,8 @@ export function means(said, now) {
   if (HERE.test(said.raw.toLowerCase().replace(/[.!\s]+$/, '')) && /sorry|oops|excuse/i.test(said.raw)) found.add('accident');
   if (asked && !(found.has('accident') && !/\?|？/.test(said.raw) && all.length > 1 && !all.some((p) => /^(?:what|who|when|where|which|why|how)\b/.test(p.s) || ASKS_ZH.test(p.s)))) return null;
   const has = (...kinds) => kinds.some((k) => found.has(k));
+  // with nothing on the display "forget it" is an ordinary sentence, as it was (features/photo.mjs, kept.mjs)
+  if (!about && all.every((p) => /^(?:please |just |oh |ok |okay )?(?:forget(?: about)? (?:it|that|this)|忘[掉了]?它?[吧啦]?)(?: please)?$/u.test(p.s))) return null;
   const clear = has('accident') || (has('nothing') && about?.kind !== 'app' && !tale);
   // with a tool on the display the others know what "stop" and "never mind" are for, and so when a timer was only just asked for
   const leave = about || (now?.last?.timers && !has('stop')) ? clear : clear || has('nothing', 'never', 'stop') || (!tale && (has('weak') || (has('thanks') && now?.last?.answered)));

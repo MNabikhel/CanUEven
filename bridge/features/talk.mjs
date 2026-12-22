@@ -68,9 +68,15 @@ async function wanted(text, ctx, sure) {
   };
   if (sure && !BUSY.includes(there.about?.kind)) { const two = await orderAndQuestion(text, order); if (two) return { two }; }
   const got = meaning(text, there, sure);
+  // with a picture held, what ends it is the picture's (features/photo.mjs, asked after this one)
+  const photo = got && await ctx.features.find((f) => f.name === 'photo')?.match(text, ctx);
+  if (photo && photo.do !== 'ask') return null;
   // a rule that does one half of "set a timer and add milk" loses the other: the assistant's, or the model's, whole
   if (!got || (!BUSY.includes(there.about?.kind) && await twoOrders(text, order))) return null;
-  return doer(got, ctx);
+  const it = await doer(got, ctx);
+  // not ours when the feature does the very same with the sentence as it was said
+  if (sure && it?.feature && JSON.stringify(await it.feature.match?.(text, ctx)) === JSON.stringify(it.asked)) return null;
+  return it;
 }
 const run = async (it) => (it.feature ? it.feature.run(it.asked, it.ctx) : { reply: it.reply ?? '', ...(it.tool ? { tool: it.tool } : {}), ...(it.leave ? { leave: true } : {}) });
 

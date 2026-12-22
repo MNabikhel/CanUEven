@@ -214,6 +214,7 @@ export function means(all, now) {
   const said = all.zh ? { ...all, s: [...all.s].map((c) => HAN.get(c) ?? c).join('') } : all;
   const last = now.about?.last?.kind === 'timer' ? now.about.last : null, kind = now.about?.kind;
   const here = kind === 'timer' || (last && !kind && (last.did === 'rang' || now.has.includes('timer'))), runs = here || now.has.includes('timer');
+  if (/^(?:打开|启动|开启|open|launch)/i.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;      // 打开两小时计划 is an app
   if (FOCUS.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;
   const each = parts(said.s), only = each.filter((c) => !THIS.test(c));
   if (only.length === 1) {

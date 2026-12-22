@@ -145,7 +145,7 @@ function breathing({ s, zh }) {
   return /\bbreath(?:e|s|ing)?(?: \w+){0,2} (?:with me|together|along)\b|\b(?:help|guide|lead|talk|walk|coach|take|get) (?:me|us)\b.{0,25}\b(?:slow|deep|few|calm\w*|some) breath/.test(s) || (upset && /\b(?:help|need|let's|guide|do|take|start|some|give|want|with me)\b/.test(s)) ? { say: minutes ? `Breathe with me for ${minutes} minutes` : 'Breathe with me' } : null;
 }
 function quiz({ text, s, zh }) {
-  const m = zh ? s.match(/^(?:来|出|做|玩|给我)?(?:点|个|几个|几道|一些|一个)?(?:关于)?(.{1,20}?)的?(?:小测验|测验|问答|知识竞赛)(?:考考?我)?$|(?:考考?|测测?|测试)(?:一下)?我(?:一下)?(?:的)?(?:关于|对)?(.{1,20}?)(?:的(?:知识|了解|题目?)|知识)?(?:怎么样|记得牢不牢)?$/u)
+  const m = zh ? s.match(/^(?:来|出|做|玩|给我)?(?:点|个|几个|几道|一些|一个)?(?:关于)?(.{1,20}?)的?(?:小测验|测验|问答|知识竞赛)(?:考考?我)?$|(?:考考?|测测?|测试(?=.*(?:知识|了解|题)))(?:一下)?我(?:一下)?(?:的)?(?:关于|对)?(.{1,20}?)(?:的(?:知识|了解|题目?)|知识)?(?:怎么样|记得牢不牢)?$/u)
     : s.match(/\b(?:quiz|test|examine) (?:me|us|my knowledge)(?: a (?:bit|little)| again| now)? (?:on|about|in|of|with)(?: some)? (.{2,60})$|^(?:let's |do |play |have |give (?:me|us) |some |an? |quick |little |short |fun )*(?:quiz|trivia)(?: game| questions?)? (?:on|about|with) (.{2,60})$/);
   const topic = m?.[1] ?? m?.[2];
   if (!topic || (zh ? /怎么|什么|吗|如何/u.test(s) : ASKS.test(s) || /\b(?:blood|covid|at school|tomorrow)\b/.test(s))) return null;
