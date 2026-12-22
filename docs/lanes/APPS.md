@@ -20,7 +20,7 @@ one sentence, because it is the reason to like it.
 (JavaScript in WebAssembly, for example quickjs-emscripten: no build step; Node's `vm` is not a
 locked box). The phone gets text to draw and sends back touches, as for a timer.
 
-## The three lanes
+## The four lanes
 
 - **runtime** (`claude/lane-runtime`): glasses apps. The locked box with limits on time, memory,
   drawing and calls; the tool on the glasses that shows an app; open, list, close and delete by
@@ -38,6 +38,16 @@ locked box). The phone gets text to draw and sends back touches, as for a timer.
   computer. A screen Connectors: a short list of well-known ones that were checked, "add another" by
   address, what each can do in plain words, a switch for each, disconnect that forgets the sign-in.
   Also usable from a question ("what is on my calendar today?"). Owns `bridge/connectors/`.
+
+- **showcase** (`claude/lane-showcase`): the apps that come with CanUEven, so that everybody sees at once what
+  is possible. The owner asked for "a few amazing apps so they can see the potential". Five to seven, no
+  more, each finished to the last screen. Most work with nothing connected; two or three show what a
+  connector adds, and open with made-up sample data, clearly marked, until one is there. They are
+  ordinary apps in the same format and the same locked box, so that anyone can open one, say "change
+  it", and make it their own. Owns `bridge/glassapps/included/`.
+
+Connectors are crucial, the owner says: an app without them is a toy to many people. If something has to
+give, it is not this.
 
 ## What the lanes agree on
 
