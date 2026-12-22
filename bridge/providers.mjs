@@ -14,6 +14,9 @@
 //                                   workIq.via "program", lookUp does the looking up.
 //                                   -> { message: { content, reasoning_content }, model, tools }
 //                                   think: false asks a local model that can think to skip it
+//                                   needs: when the conversation is too long for the model, its oldest turns are
+//                                   left out, never the last "needs" messages; how many were comes back as left.
+//                                   0, the default: nothing is left out
 //   checkWorkIq(workIq, { cancel }) does LM Studio let this bridge use Work IQ? (LM Studio only)
 //   load({ again })                 get the model into memory, with room for a long request (local only);
 //                                   again: put it away first, to give it that room
@@ -28,6 +31,40 @@ import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, 
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
 
 const MINUTE = 60000;
+
+// What the servers and services say when a request is longer than the model can read: LM Studio, llama.cpp and
+// others ("the number of tokens to keep ... context length", "exceeds the available context size"), OpenAI, Claude.
+const TOO_LONG = /context[ _-]?(?:length|size|window|limit|overflow)|tokens to keep|(?:prompt|input) is too long/i;
+/** Marks an error that says so. said: the server's own words. */
+const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
+
+/** The conversation without its oldest turn, or null when only what is needed is left. A picture goes with the first question. */
+function withoutOldest(history, needs) {
+  let from = 1;
+  while (from < history.length && history[from].role !== 'user') from++;
+  if (from > history.length - needs) return null;
+  const [first, ...rest] = history.slice(from), seen = Array.isArray(history[0].content) ? history[0].content.filter((p) => p.type !== 'text') : [];
+  return [seen.length ? { ...first, content: [...seen, { type: 'text', text: first.content }] } : first, ...rest];
+}
+
+/** Asks, and asks again without the oldest turn for as long as the conversation is too long for the model: a server
+ *  refuses that at once. ask(history, show) is one try. When the model has thought first and ran out of room then,
+ *  one more try is made with only what is needed. Once some of the answer is there, it is not asked again.
+ *  plain: what the person is told when nothing is left to leave out. */
+async function asFits({ history, needs = 0, onProgress, plain }, ask) {
+  for (let left = 0; ;) {
+    let thought = false, wrote = false;
+    const show = onProgress && ((p) => { thought = true; wrote ||= Boolean(p.answer); onProgress(p); });
+    try { const got = await ask(history, show); return left ? { ...got, left } : got; } catch (e) {
+      if (!e.tooLong || wrote || !needs) throw e;
+      let rest = withoutOldest(history, needs);
+      for (let less = rest; thought && less; less = withoutOldest(less, needs)) rest = less;
+      if (!rest) throw Object.assign(new Error(plain), { tooLong: true });
+      left += history.length - rest.length;
+      history = rest;
+    }
+  }
+}
 
 /** Remember a check, so a cloud service isn't asked on every status poll: a success for a
  *  minute, a failure for half that (a wrong key or a blocked network would otherwise be tried
@@ -76,6 +113,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     unreachable: `Can't reach ${name}. Check this PC's internet connection.`,
     denied: `${name} did not accept the API key. Check it in the settings.`,
     slow: `${name} took too long to answer.`,
+    tooLong: `That is too much for ${name} to read at once. Ask something shorter.`,
     passedOn: `${name} tried to pass CanUEven's request on to another address, so it was not sent. Check OPENAI_BASE_URL in bridge/.env, or leave it empty.`,
   } : {
     // The same words show on the screen, in Try it and on the glasses, so they name what to do,
@@ -87,6 +125,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       ? 'LM Studio did not accept the saved API token. Create a new one in LM Studio (Developer tab, Server Settings, Manage Tokens) and paste it in Settings, or switch Require Authentication off there.'
       : 'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.',
     slow: 'The model took too long to answer.',
+    tooLong: 'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.',
     passedOn: `The model server at ${url} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`,
   };
   // A reply that broke off. When the server said why (an error sent in the stream), say that too.
@@ -130,6 +169,13 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     if (r.status === 429) return `${name} says: too many requests, or the account is out of credit. ${detail}`.slice(0, 300);
     return `${cloud ? name : 'The model server'} answered ${r.status}: ${detail}`.slice(0, 300);
   }
+  /** The same as an error, marked when the request was too long for the model. */
+  async function refused(r) {
+    const why = await problem(r);
+    return r.status === 429 ? new Error(why) : mark(new Error(why), why);
+  }
+  /** Why no whole reply came. */
+  const ended = (e, cancel) => (cancel?.aborted ? new Error('The question was cancelled.') : e.name === 'TimeoutError' ? new Error(says.slow) : mark(new Error(brokeOff(e)), e.said));
 
   const cloudModel = remembered(async () => {
     const r = await call(`${url}/models/${encodeURIComponent(wanted)}`, {}, 15000);
@@ -194,7 +240,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // this bridge started, and a 5xx from the local server is tried once more after a moment.
   let loadingNow = null;
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true, count = false }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
     if (loadingNow) await loadingNow.catch(() => {});
     let id, effort = '', canThinkLess = false;
     if (cloud) ({ id } = await model({ retry: true }));
@@ -209,11 +255,14 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       canThinkLess = Boolean(quick);                                     // so a note can say whether switching the thinking off would help
     }
     if (workIq && !cloud) {
-      const more = { id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq };
+      const more = { id, system, history, onProgress, cancel, most, timeoutMs: Math.max(timeoutMs, 240000), workIq, needs };
       if (workIq.via !== 'program') return askWithWorkIq(more);
       if (!lookUp) throw new Error('Work IQ is on, but its program is not available.');
       return askWithLookUps({ ...more, lookUp });
     }
+    return asFits({ history, needs, onProgress, plain: says.tooLong }, (talk, show) => askOnce({ id, system, history: talk, onProgress: show, cancel, most, timeoutMs, effort, count, canThinkLess }));
+  }
+  async function askOnce({ id, system, history, onProgress, cancel, most, timeoutMs, effort, count, canThinkLess }) {
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, effort, count)),
@@ -232,7 +281,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
         throw new Error(`This ${name} model cannot be used here. Choose another in Settings.`);
       }
     }
-    if (!r.ok) throw new Error(await problem(r));
+    if (!r.ok) throw await refused(r);
     const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
     try {
       let message, spent;
@@ -244,7 +293,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       }
       return { message, model: id, canThinkLess, ...(count && spent ? { usage: { in: Number(spent.prompt_tokens) || 0, out: Number(spent.completion_tokens) || 0 } } : {}) };
     } catch (e) {
-      throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : brokeOff(e));
+      throw ended(e, cancel);
     }
   }
 
@@ -255,7 +304,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   }, timeoutMs, cancel, true);
 
-  async function askWithWorkIq({ id, system, history, onProgress, cancel, most, timeoutMs, workIq }) {
+  const askWithWorkIq = ({ history, needs, onProgress, ...more }) => asFits({ history, needs, onProgress, plain: says.tooLong }, (talk, show) => workIqOnce({ ...more, history: talk, onProgress: show }));
+  async function workIqOnce({ id, system, history, onProgress, cancel, most, timeoutMs, workIq }) {
     const stop = new AbortController();                                  // cuts the request off if a tool outside the list is used
     const signal = cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal;
     const send = () => nativeChat(workIqRequest({ model: id, system, history, workIq, most: most || maxTokens }), timeoutMs, signal);
@@ -265,7 +315,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       await new Promise((done) => setTimeout(done, retryMs));
       r = await send();
     }
-    if (!r.ok) throw new Error(workIqProblem(r.status, await r.text(), workIq));
+    if (!r.ok) { const said = await r.text(); throw mark(new Error(workIqProblem(r.status, said, workIq)), said); }
     let stopped = false;
     try {
       const streamed = (r.headers.get('content-type') || '').includes('text/event-stream');
@@ -279,7 +329,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       return { message, model: id, tools: { used, failed } };
     } catch (e) {
       if (stopped || e.stopped) throw e;
-      if (e.lmStudio) throw new Error(workIqProblem(200, JSON.stringify({ error: e.lmStudio }), workIq));
+      if (e.lmStudio) throw mark(new Error(workIqProblem(200, JSON.stringify({ error: e.lmStudio }), workIq)), e.message);
       throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : 'The model server stopped in the middle of its reply.');
     }
   }
@@ -288,36 +338,35 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // The model is told about the look-up tool in the ordinary chat request. When it asks for a
   // look-up, this bridge has the program do it and gives the model what came back. The model
   // never reaches the program itself: every request passes lookUp.call, which holds the rules.
-  async function askWithLookUps({ id, system, history, onProgress, cancel, most, timeoutMs, lookUp }) {
+  async function askWithLookUps({ id, system, history, needs, onProgress, cancel, most, timeoutMs, lookUp }) {
     const tools = (await lookUp.offered({ signal: cancel })).map((fn) => ({ type: 'function', function: fn }));
-    const messages = [{ role: 'system', content: `${system} ${WORK_IQ_SYSTEM}` }, ...history];
-    const used = [];
-    let thought = '';
+    const messages = [], used = [];                                      // messages: the look-ups, behind the conversation
+    let thought = '', left = 0;
     const show = (p) => onProgress?.({
       thinking: [thought, p.thinking].filter(Boolean).join('\n'),
       answer: /^\W{0,12}(?:(?:tool_call|json)\W{0,6})?\{/.test(p.answer.trim()) ? '' : p.answer,   // a request being written out is not an answer
     });
     for (let round = 0; round < MOST_LOOKUPS + 2; round++) {
       const mayLookUp = used.length < MOST_LOOKUPS;
-      const data = { ...body(id, messages, true, most), ...(mayLookUp ? { tools } : {}) };
-      const send = () => call(`${url}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }, timeoutMs, cancel);
-      let r = await send();
-      if (r.status >= 500) {                                             // the model was being swapped: once more, as above
-        await r.arrayBuffer().catch(() => {});
-        await new Promise((done) => setTimeout(done, retryMs));
-        r = await send();
-      }
-      if (!r.ok) throw new Error(await problem(r));
-      let got;
-      try {
-        if ((r.headers.get('content-type') || '').includes('text/event-stream')) got = await readChatStream(r.body, show);
-        else {
-          const choice = (await r.json()).choices?.[0];
-          got = { ...(choice?.message ?? {}), ...(choice?.finish_reason === 'length' ? { stopped: 'length' } : {}) };
+      // What was found can be long: when it does not fit beside the conversation, the oldest turns make room for it.
+      const got = await asFits({ history, needs, onProgress: show, plain: says.tooLong }, async (talk, show) => {
+        history = talk;
+        const data = { ...body(id, [{ role: 'system', content: `${system} ${WORK_IQ_SYSTEM}` }, ...talk, ...messages], true, most), ...(mayLookUp ? { tools } : {}) };
+        const send = () => call(`${url}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }, timeoutMs, cancel);
+        let r = await send();
+        if (r.status >= 500) {                                             // the model was being swapped: once more, as above
+          await r.arrayBuffer().catch(() => {});
+          await new Promise((done) => setTimeout(done, retryMs));
+          r = await send();
         }
-      } catch (e) {
-        throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : brokeOff(e));
-      }
+        if (!r.ok) throw await refused(r);
+        try {
+          if ((r.headers.get('content-type') || '').includes('text/event-stream')) return await readChatStream(r.body, show);
+          const choice = (await r.json()).choices?.[0];
+          return { ...(choice?.message ?? {}), ...(choice?.finish_reason === 'length' ? { stopped: 'length' } : {}) };
+        } catch (e) { throw ended(e, cancel); }
+      });
+      left += got.left ?? 0;
       const said = splitReply(got.content ?? '', got.reasoning_content ?? '');
       thought = [thought, said.thinking].filter(Boolean).join('\n');
       let asked = (got.tool_calls ?? []).map((c) => ({ id: c.id, name: c.function?.name ?? c.name, text: c.function?.arguments ?? c.arguments ?? '' }));
@@ -328,7 +377,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (!mayLookUp && (asked.length || writtenToolCall(said.answer))) throw new Error(TOO_MANY_LOOKUPS);
       if (!asked.length) {
         if (writtenToolCall(said.answer)) throw new Error(WROTE_IT_OUT);
-        return { message: { content: said.answer, reasoning_content: thought, ...(got.stopped ? { stopped: got.stopped } : {}) }, model: id, tools: { used, failed: [] } };
+        return { message: { content: said.answer, reasoning_content: thought, ...(got.stopped ? { stopped: got.stopped } : {}) }, model: id, tools: { used, failed: [] }, ...(left ? { left } : {}) };
       }
       const now = asked.slice(0, MOST_LOOKUPS - used.length).map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
       messages.push({ role: 'assistant', content: written ? '' : said.answer,
@@ -503,7 +552,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.APIError && e.status >= 300 && e.status < 400) return new Error("Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.");
     // Only the service's own sentence is shown: the SDK's message adds the status, request id
     // and address, which mean nothing on the glasses.
-    const reason = String(e?.error?.error?.message || 'no reason given').slice(0, 200);
+    const reason = (reasonOf(e) || 'no reason given').slice(0, 200);
     if (outOfCredit(e)) return new Error('The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.');
     // A streamed answer that breaks off reports the trouble without a status, only its type.
     if (e instanceof sdk.OverloadedError || (e instanceof sdk.APIError && e.type === 'overloaded_error')) return new Error('Anthropic is busy right now. Try again in a minute.');
@@ -512,13 +561,14 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check the model name in the settings.`);
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
     if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
-    if (e instanceof sdk.APIError) return new Error(`Anthropic could not answer: ${reason}`.slice(0, 300));
+    if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
     return e;
   }
+  const reasonOf = (e) => String(e?.error?.error?.message ?? '');
   /** Anthropic says no credit with a 402, or with a 400 that names the credit balance. */
   const outOfCredit = (e) => e instanceof sdk.PaymentRequiredError
-    || (e instanceof sdk.BadRequestError && /credit balance|billing/i.test(String(e?.error?.error?.message ?? '')));
+    || (e instanceof sdk.BadRequestError && /credit balance|billing/i.test(reasonOf(e)));
 
   const model = remembered(async () => {
     await start();
@@ -548,8 +598,11 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
       .map((m) => ({ id: m.id, name: m.display_name || m.id }));
   }
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, effort = 'low', count = false }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, effort = 'low', count = false, needs = 0 }) {
     await start();
+    return asFits({ history, needs, onProgress, plain: `That is too much for ${name} to read at once. Ask something shorter.` }, (talk, show) => askOnce({ system, history: talk, onProgress: show, cancel, most, timeoutMs, effort, count }));
+  }
+  async function askOnce({ system, history, onProgress, cancel, most, timeoutMs, effort, count }) {
     const base = { model: id, max_tokens: most || maxTokens || 16000, system, messages: history.map(({ role, content }) => ({ role, content })) };
     // The short answers wanted here need little effort (building an app asks for more). If the
     // model declines a question for safety reasons, Anthropic re-runs it on another Claude
@@ -581,15 +634,15 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     try {
       try { reply = await run(full); } catch (e) {
         // An older Claude model can reject the extras above; ask again without them.
-        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e)) throw e;
+        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e))) throw e;
         reply = await run(base);
       }
     } catch (e) { throw explain(e, cancel, deadline); }
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
     const u = reply.usage ?? {}, usage = count ? { usage: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 } } : {};
     if (reply.stop_reason === 'refusal') return { refused: true, ...usage, message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };
-    // max_tokens: the answer was cut off by the length limit, marked the way the other services' are
-    const stopped = reply.stop_reason === 'max_tokens' ? { stopped: 'length' } : {};
+    // the answer was cut off by the length limit or the end of what the model can read, marked the way the other services' are
+    const stopped = ['max_tokens', 'model_context_window_exceeded'].includes(reply.stop_reason) ? { stopped: 'length' } : {};
     return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking'), ...stopped }, model: reply.model || id, ...usage };
   }
 

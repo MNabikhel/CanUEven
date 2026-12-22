@@ -271,7 +271,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const progress = onProgress && ((p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
-    const { message, model, tools, canThinkLess, refused } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    const { message, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system, history: asked, onProgress: progress, cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    // the oldest turns that the model had no room for are forgotten: with them, the next question would not fit either
+    talk.splice(0, left);
     // a note about a model that only thought names "Thinking" only where switching it off would help:
     // only LM Studio without Work IQ reads that choice, and only for a model that can think less
     let reply = scriptNow(straight(cleanReply(message, { question: text, script: chinese, lessHelps: Boolean(canThinkLess && think) })), chinese);
@@ -289,8 +291,12 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
     // that got no answer is not kept.
-    if (cancel?.aborted && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
+    const cut = !cancel?.aborted && sofar && e.tooLong;                   // the model had no room left in the middle of its answer
+    if ((cancel?.aborted || e.tooLong) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
     else if (talk.includes(mine)) talk.splice(talk.indexOf(mine), 1);
+    // The wearer goes on reading it, marked as unfinished. With Work IQ on, nobody can say whether it was looked up: then the error is shown.
+    if (e.tooLong && cut) talk.splice(0, talk.indexOf(mine));             // the next answer needs that room
+    if (cut && !workIq) return { reply: `${sofar}...`, model: 'an answer that was cut off', usedWorkIq: false };
     // Not after Reset, the Work IQ switch or another model: what they forgot stays forgotten.
     // A question under way when Work IQ was switched off ends here too, with a plain sentence
     // for the wearer from mcp.mjs and no answer from Work IQ, and leaves no note on Home.
@@ -332,10 +338,11 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       const send = (extra = '') => provider.ask({
         system: again?.rules ?? (more ? system : rules),
         history: [...before, { role: 'user', content: want + extra }],
+        needs: more ? 3 : 1,                                              // for more: the question, its answer and what is wanted
         onProgress: progress, cancel: again ? AbortSignal.any([cancel, again.gone].filter(Boolean)) : cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
       });
       const declined = () => new Error('Claude declined to do that. The answer stays as it was.');
-      let { message, model, tools, refused } = await send();
+      let { message, model, tools, refused, left = 0 } = await send();
       if (refused) throw declined();
       let text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
       // a small model that kept to the old language gets one more try
@@ -349,6 +356,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       if (nothingNew(how, old.content, reply) || !rightLanguage(how, reply)) return { nothing: true, reply: scriptNow(nothingText(how, question), chinese), model, question };
       // company information stays marked as that, however often it is put in other words
       const looked = Boolean(tools?.used?.length) || Boolean(old.workIq);
+      if (more && !again) talk.splice(0, left);                             // what the model had no room for, as in answer()
       old.content = more ? `${old.content}\n\n${reply}` : reply;
       old.workIq = looked;
       if (seen) seen.turn.a = old.content;
@@ -356,7 +364,10 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       return { reply: scriptNow(withSource(seen ? `${reply}\n${seen.note}` : reply, looked ? { used: ['earlier'] } : null, Boolean(workIq)), chinese), model, question, usedWorkIq: looked };
     } catch (e) {
       if (again?.gone.aborted && !cancel?.aborted) return noMore();
-      if (more && cancel?.aborted && sofar) { old.content = `${old.content}\n\n${sofar}...`; old.workIq ||= Boolean(workIq); }   // stopped: what was read counts, and it may hold company information
+      const cut = more && sofar && !cancel?.aborted && e.tooLong;          // as in answer()
+      if (more && sofar && (cancel?.aborted || cut)) { old.content = `${old.content}\n\n${sofar}...`; old.workIq ||= Boolean(workIq); }   // stopped: what was read counts, and it may hold company information
+      if (e.tooLong && cut && !again) talk.splice(0, talk.indexOf(old) - 1);
+      if (cut && !workIq) return { reply: `${sofar}...${seen ? `\n${seen.note}` : ''}`, model: 'an answer that was cut off', question };
       throw e;
     } finally {
       lastUsed = Date.now();
@@ -419,7 +430,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       try {
         let message, refused;
         ({ message, refused } = await use.provider.ask({
-          system, history: messages, think: false, most,
+          system, history: messages, think: false, most, needs: 1,
           cancel: AbortSignal.any([off, stop.signal]),
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else if (show && sofar) progress?.({ thinking: '', answer: scriptNow(sofar, chinese) }); },
         }));
@@ -427,8 +438,9 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         stopped = message?.stopped;
         content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
       } catch (e) {
-        if (!stop.signal.aborted || off.aborted) throw e;             // stopped here on purpose: everything needed has arrived
-        content = sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
+        const cut = show && sofar && !off.aborted && e.tooLong;            // as in answer(): what is being read stays
+        if (!cut && (!stop.signal.aborted || off.aborted)) throw e;   // stopped here on purpose: everything needed has arrived
+        content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(); }
       if (whole && stopped === 'length') return '';
       const { answer: said } = splitReply(content, '', { tidy: false });
