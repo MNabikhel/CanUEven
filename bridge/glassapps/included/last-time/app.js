@@ -128,7 +128,7 @@ function timeIn(text, now) {
     let h = number(whole), minutes = half || /half/i.test(some ?? '') ? 30 : /quarter/i.test(some ?? '') ? 15 : number((some ?? m1 ?? m2 ?? m3 ?? '0').replace(/ min.*/i, '')), noonish = pm?.toLowerCase();
     if (/noon|mid/i.test(whole)) { h = 12; if (/night/i.test(whole)) part = 'night'; else noonish = 'p'; }
     if (/^(?:to|before|till|of)$/i.test(way ?? '')) minutes = -minutes;
-    if (h > 24 || Math.abs(minutes) > 59 || (/(?<!\d)\d{3}(?!\d)/.test(c[0]) && !pm && !part)) return unclear;      // "at 911" may be no time at all
+    if (h > 24 || Math.abs(minutes) > 59 || (/(?<!\d)\d{3}(?!\d)/.test(c[0]) && !pm && !part && minutes % 5 !== 0)) return unclear;      // "at 911" may be no time at all
     take(c); return ((m = upTo(h, minutes, noonish, /^0/.test(whole))) < 0 ? unclear : [rest, m]);
   }
   for (const c of rest.matchAll(ZCLOCK)) {

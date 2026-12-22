@@ -48,7 +48,7 @@ function markTimes(text) {
   s = to(s, '\\b(?:a )?quarter(?: of)?(?: an)? hour\\b', () => 15);
   s = to(s, '\\b(?:a )?half(?: an?)?[ -]hour\\b', () => 30);
   s = to(s, `\\b${A}${HOUR}(?:,? and|,)? ${NUM}${MINUTE}`, (h, m) => value(h) * 60 + value(m));
-  s = to(s, `\\b${A}${HOUR} ([1-5]\\d|fifteen|(?:twenty|thirty|forty|fifty)(?:[ -]five)?)\\b(?! (?:pages|questions|exercises|words)\\b)`, (h, m) => value(h) * 60 + value(m)); // "1 hour 30 report"
+  s = to(s, `\\b${A}${HOUR} ([1-5]\\d|fifteen|(?:twenty|thirty|forty|fifty)(?:[ -]five)?)\\b(?! (?:pages|questions|exercises|words)\\b)`, (h, m) => value(h) * 60 + value(m));
   s = to(s, `\\b${A}${HOUR}`, (h) => value(h) * 60);
   s = to(s, `\\b${NUM}${MINUTE}`, value);
   s = to(s, `${ZNUM}[个個]半(?:小时|小時|钟头|鐘頭|钟|鐘)`, (h) => value(h) * 60 + 30);
@@ -85,7 +85,7 @@ function apart(left, right) {
   if (/>\s*$/.test(left) || /^\s*(?:(?:for|about|then|spend)\s+)*</.test(right)) return true;
   const a = clean(left), b = clean(right), first = wordsOf(a)[0], one = wordsOf(a).filter((x) => !/^(?:up|out|down)$/.test(x)).length < 2;
   if (!a || !b) return false;
-  if (/^(?:ask|tell|say)\b|^\S+ (?:it|them|him|her|that)\b|\b(?:it|them|him)$/i.test(b)) return false; // "call Sam and ask him"
+  if (/^(?:ask|tell|say)\b|^\S+ (?:it|them|him|her|that)\b|\b(?:it|them|him)$/i.test(b)) return false;
   if (one && !ALONE.has(first) && !event(a) && (DOES.has(first) || MAYBE.has(first))) return false; // "read and answer mails"
   if (event(b)) return !(/^(?:make|cook|prepare|organi[sz]e|plan|order|buy|get)\b/i.test(a) || (event(a) === 2 && event(b) === 2));
   return begins(b) || (!begins(a) && wordsOf(a).length < 3 && wordsOf(b).length < 3 && !han(a));
@@ -169,7 +169,7 @@ function keptPlan(g) {
     const before = blocks[i - 1];
     b.said = count(b.said); b.was &&= time(b.was); if (b.whole && !count(b.whole)) delete b.whole;
     b.from = time(b.from) || (before ? end(before) : begin); if (b.min !== 0) b.min = count(b.min) || b.said || LEAST;
-    if (before && end(before) < b.from) before.min = Math.round((b.from - before.from) / MIN); // close a hole
+    if (before && k.blocks.length > blocks.length && end(before) < b.from) before.min = Math.round((b.from - before.from) / MIN); // dropped one
   });
   return { blocks, begin, until: time(k.until) || begin && begin + SPAN * MIN, at: time(k.at) || ms(g), last: Array.isArray(last?.items) ? { items: sound(last.items).map((b) => ({ title: b.title, said: count(b.said) })), ended: time(last.ended), waited: last.waited === true } : null };
 }

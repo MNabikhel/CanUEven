@@ -35,6 +35,10 @@
 - Contacts by themselves not looked into: transformers with a model on the disk, the Anthropic SDK, the simulator,
   Work IQ's own telemetry, linux-start.sh. The window looked up the name of an outside link that was never opened.
 
+- Update on a disk that stays full: the first start says the version is installed, the next one can go back to the old
+  one and say "Nothing was changed". Seen once on a small test disk; older than this lane.
+- Deleting and Disconnect: half-written files are removed at the next start, not at the moment of the delete.
+
 ## What was not tried
 Windows, macOS, other versions of Node.js, the glasses simulator, real glasses. A full disk and a busy file were
 stand-ins. A browser was used for damaged card sets and damaged apps only. Last Time and Promises were checked with
