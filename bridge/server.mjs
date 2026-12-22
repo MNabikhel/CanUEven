@@ -271,16 +271,16 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const progress = onProgress && ((p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
-    const { message, model, tools, canThinkLess } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    const { message, model, tools, canThinkLess, refused } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     // a note about a model that only thought names "Thinking" only where switching it off would help:
     // only LM Studio without Work IQ reads that choice, and only for a model that can think less
     let reply = scriptNow(straight(cleanReply(message, { question: text, script: chinese, lessHelps: Boolean(canThinkLess && think) })), chinese);
     // cut off by the length limit: shown as unfinished, not as the whole answer ("...", as the
     // glasses already mark text cut to fit their display)
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
-    // no answer came, only a note for the wearer: keep neither it nor the question, so the
-    // model does not see the note as its own words and copy it next time
-    if (noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
+    // no answer came, only a note for the wearer (also when the service declined): keep neither it nor
+    // the question, so the model does not see the note as its own words and copy it next time
+    if (refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
     else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
@@ -334,11 +334,14 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
         history: [...before, { role: 'user', content: want + extra }],
         onProgress: progress, cancel: again ? AbortSignal.any([cancel, again.gone].filter(Boolean)) : cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
       });
-      let { message, model, tools } = await send();
+      const declined = () => new Error('Claude declined to do that. The answer stays as it was.');
+      let { message, model, tools, refused } = await send();
+      if (refused) throw declined();
       let text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
       // a small model that kept to the old language gets one more try
       if (text && !rightLanguage(how, text)) {
-        ({ message, model, tools } = await send(how === 'mandarin' ? '\n\n（请用中文回答）' : '\n\n(Answer in English.)'));
+        ({ message, model, tools, refused } = await send(how === 'mandarin' ? '\n\n（请用中文回答）' : '\n\n(Answer in English.)'));
+        if (refused) throw declined();
         text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
       }
       if (!text) throw new Error('The model wrote no answer this time. Try again.');
@@ -414,12 +417,13 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       await loadScripts();
       startAnswer();
       try {
-        let message;
-        ({ message } = await use.provider.ask({
+        let message, refused;
+        ({ message, refused } = await use.provider.ask({
           system, history: messages, think: false, most,
           cancel: AbortSignal.any([off, stop.signal]),
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else if (show && sofar) progress?.({ thinking: '', answer: scriptNow(sofar, chinese) }); },
         }));
+        if (refused) throw new Error('Claude declined to answer that.');   // the note about it is no list, translation or line of a talk
         stopped = message?.stopped;
         content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
       } catch (e) {
