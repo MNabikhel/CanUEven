@@ -314,7 +314,12 @@ async function refreshHealth() {
   try { health = await call('health'); } catch { health = null; }
   askedHealth = true;
   if (!$('sayings').hidden) showSayings();                      // Work IQ or the language may have changed
-  if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) await refreshLm(); else drawStatus();
+  if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) {
+    // the first time, what is known is shown now: a silent LM Studio takes seconds to answer the second question.
+    // Not where there is no server at all: the screen may then offer a choice instead, and knows that only afterwards
+    if (!lm && health.llm.code !== 'unreachable') drawStatus();
+    await refreshLm();
+  } else drawStatus();
 }
 
 // ---- LM Studio: what CanUEven looks after in it ------------------------------------------
@@ -324,7 +329,7 @@ async function refreshLm() {
   drawStatus();
   drawLm();
   clearTimeout(lmTimer);
-  if (fetching() || lm?.loading) lmTimer = setTimeout(async () => { const was = fetching(); await refreshLm(); if (was && !fetching()) { await refreshHealth(); loadSettings(); } }, 2000);
+  if (fetching() || lm?.loading) lmTimer = setTimeout(async () => { const was = fetching(); await refreshLm(); if (was && !fetching()) { await refreshHealth(); loadSettings(); } }, globalThis.document?.hidden ? 30000 : 2000);
 }
 
 /** LM Studio in Settings: one line when all is well, and otherwise only the rows that need something. */
@@ -1050,10 +1055,23 @@ function drawWindow() {
 async function loadSettings() {
   if (dirty) return;                                           // don't wipe what is being typed
   let fresh;
-  try { fresh = await call('settings'); } catch (e) { note('saved', e.message, 'bad'); return; }
+  // the first time, without waiting for LM Studio's list of models: the rest can be read and changed meanwhile
+  try { fresh = await call(settings ? 'settings' : 'settings?quick=1'); } catch (e) { note('saved', e.message, 'bad'); return; }
   if (dirty && settings) return;                               // something was changed while this was on its way: keep it
+  const late = fresh.models === null;
+  if (late) fresh.models = [];
   settings = fresh;
   drawSettings();
+  if (late) { $('model-help').hidden = true; await lateModels(); }  // not known yet, so not said to be empty
+}
+/** The list of models, once LM Studio has sent it. Only the list is drawn: what is chosen on the page stays. */
+async function lateModels() {
+  let models;
+  try { ({ models } = await call('settings')); } catch { return; }
+  const pick = $('model-pick'), chose = pick.value;
+  settings.models = models;
+  drawModels();
+  pick.value = chose;
 }
 
 /** Another window saved while this one's change was still being checked, so this change was not
@@ -1224,7 +1242,20 @@ await Promise.all([refreshPc(), refreshHealth()]);
 // Each refresh waits for the last one to finish: while LM Studio is busy loading a model,
 // one health check can take about 10 s, and overlapping ones would pile onto it and could
 // draw an older status over a newer one. The next one is set up even if this one failed.
-const every = (ms, fn) => { const run = async () => { try { await fn(); } catch {} finally { setTimeout(run, ms); } }; setTimeout(run, ms); };
-every(3000, refreshPc);                                        // has the phone connected? did the network change?
-every(6000, refreshHealth);                                    // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
-every(2500, async () => { if (!$('apps').hidden || watching) await refreshApps(); if (!$('apps').hidden || ownApps?.busy()) await ownApps?.refresh(); });   // builds finish in the background
+// While nobody can see the page (another tab, a minimised window), it looks only as often as away() says, and at
+// once when it is back. All well: not at all. Something not ready: every half minute, so that LM Studio's server
+// is still started by itself when LM Studio is installed meanwhile.
+const every = (ms, fn, away) => {
+  let busy = false, timer = 0, last = performance.now();
+  const run = async (back) => {
+    busy = true;
+    if (back || !globalThis.document?.hidden || performance.now() - last >= away()) { last = performance.now(); try { await fn(); } catch {} }
+    busy = false; timer = setTimeout(run, ms);
+  };
+  timer = setTimeout(run, ms);
+  globalThis.document?.addEventListener('visibilitychange', () => { if (!document.hidden && !busy) { clearTimeout(timer); run(true); } });
+};
+const allWell = () => Boolean(health?.ok) && health.llm.loaded !== false;
+every(3000, refreshPc, () => (allWell() ? Infinity : 30000));                  // has the phone connected? did the network change?
+every(6000, refreshHealth, () => (allWell() ? Infinity : 30000));              // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
+every(2500, async () => { if (!$('apps').hidden || watching) await refreshApps(); if (!$('apps').hidden || ownApps?.busy()) await ownApps?.refresh(); }, () => Infinity);   // builds finish in the background

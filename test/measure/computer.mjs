@@ -62,7 +62,7 @@ export async function start(mode) {
   muchData(dir);
   if (process.env.MEASURE_MODELS) fs.symlinkSync(process.env.MEASURE_MODELS, path.join(dir, 'models'), 'junction');
   const lm = await standInLm(mode);
-  const child = spawn(process.execPath, ['server.mjs'], { cwd: BRIDGE, env: cleanEnv({ HOME: home, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: lm.url }) });
+  const child = spawn(process.execPath, ['server.mjs'], { cwd: process.env.MEASURE_BRIDGE || BRIDGE, env: cleanEnv({ HOME: home, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: lm.url }) });
   let out = '';
   child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
   const base = `http://127.0.0.1:${port}/k/${KEY}/`;
@@ -95,11 +95,11 @@ export async function openPanel(base, screen, { hidden = false } = {}) {
   });
   const began = performance.now();
   await page.goto(`${base}panel#${screen}`, { waitUntil: 'commit' });
-  if (hidden) { await page.waitForLoadState('load'); await sleep(4000); await page.evaluate(() => window.hide(true)); }
+  if (hidden) try { await page.waitForLoadState('load'); await sleep(4000); await page.evaluate(() => window.hide(true)); } catch (e) { await browser.close().catch(() => {}); throw e; }
   return { page, browser, errors, asked, began, close: () => browser.close() };
 }
 
-const what = process.argv[2], modes = process.argv.slice(3).length ? process.argv.slice(3) : ['fast', 'slow', 'silent', 'absent'];
+const what = process.argv[1].endsWith('computer.mjs') ? process.argv[2] : '', modes = process.argv.slice(3).length ? process.argv.slice(3) : ['fast', 'slow', 'silent', 'absent'];
 const within = async (p) => p.then(() => true, () => false);
 
 if (what === 'open') {
@@ -134,7 +134,9 @@ if (what === 'sit') {
     const s = await start(mode), rows = [];
     for (const screen of SCREENS) {
       for (const hidden of [false, true]) {
-        const g = await openPanel(s.base, screen, { hidden });
+        let g = null;
+        for (let go = 0; !g && go < 4; go++) g = await openPanel(s.base, screen, { hidden }).catch(async () => { await sleep(10000); return null; });   // a busy computer can take the browser down
+        if (!g) continue;
         await sleep(hidden ? 6000 : 10000);
         const from = performance.now();
         let bytes = 0;

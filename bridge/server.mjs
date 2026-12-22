@@ -1297,9 +1297,17 @@ async function applySettingsNow(input, overtaken) {
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
-const settingsNow = async () => {
+// quick: for the first look at the screen Settings, which is not kept waiting for a slow or silent LM Studio.
+// models: null then, and the screen asks again for the list.
+const LIST_SOON_MS = 300;
+const settingsNow = async (quick = false) => {
   let models, asked;
-  do { asked = cfg; models = await asked.provider.list(); } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
+  do {
+    asked = cfg;
+    let soon;
+    models = await (quick ? Promise.race([asked.provider.list(), new Promise((r) => { soon = setTimeout(r, LIST_SOON_MS, null); })]) : asked.provider.list());
+    clearTimeout(soon);
+  } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
   return { ...view, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
 };
@@ -1460,7 +1468,7 @@ async function pcOnly(req, res, route, query) {
       const target = (await targets())[Number(query.get('t')) || 0];
       return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
     }
-    if (route === 'settings') return json(res, 200, await settingsNow());
+    if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'update') return json(res, 200, updateView());
