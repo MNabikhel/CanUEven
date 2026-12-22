@@ -35,7 +35,7 @@ test('any touch in any order draws a screen that fits, in both languages', async
 test('Ready Together hears dishes and minutes, however they are said', () => {
   const at = +new Date(2026, 11, 22, 17, 0), { inside } = open('ready-together', { inside: ['understand'] });
   for (const [said, dishes, eat = ''] of [
-    ['chicken 75, potatoes 40, beans 8', 'Chicken 75 Potatoes 40 Beans 8'], ['Chicken 75 potatoes 40 beans 8.', 'Chicken 75 Potatoes 40 Beans 8'], ['chicken, 75 minutes, potatoes, 40 minutes.', 'Chicken 75 Potatoes 40'],
+    ['chicken 75, potatoes 40, beans 8', 'Chicken 75 Potatoes 40 Beans 8'], ['Chicken 75 potatoes 40 beans 8.', 'Chicken 75 Potatoes 40 Beans 8'], ["We're having lasagna for 45 minutes and garlic bread for 12, and we eat at 7.", 'Lasagna 45 Garlic bread 12', '19:00'], ['Rice takes 20 minutes.', 'Rice 20'], ['chicken, 75 minutes, potatoes, 40 minutes.', 'Chicken 75 Potatoes 40'],
     ['The chicken takes an hour and a half, the rice needs twenty five minutes and the beans take eight.', 'Chicken 90 Rice 25 Beans 8'], ['mac and cheese 20, salad 10', 'Mac and cheese 20 Salad 10'], ['Roast beef 1 hour 15 minutes, carrots half an hour', 'Roast beef 75 Carrots 30'],
     ['75 minutes for the chicken, 40 minutes for the potatoes', 'Chicken 75 Potatoes 40'], ['chicken 75, beans 8, eat at half past six', 'Chicken 75 Beans 8', '18:30'], ["We're making lasagna 45 minutes and garlic bread 12 minutes, and we want to eat at 7.", 'Lasagna 45 Garlic bread 12', '19:00'],
     ['Dinner at 7:15, rice 20', 'Rice 20', '19:15'], ['rice 20, ready by quarter to eight', 'Rice 20', '19:45'], ['chicken at 180 degrees 75 minutes', 'Chicken 75'], ['what a nice day', ''],
@@ -80,7 +80,7 @@ test('Look Up finds the sky where it is', () => {
 });
 test('Look Up knows the city in what was said', () => {
   const { inside } = open('look-up', { inside: ['cityIn'] });
-  for (const [said, city] of [['London.', 'London'], ["I'm near New York City", 'New York'], ['São Paulo', 'Sao Paulo'], ['St. Louis', 'Saint Louis'], ['我在北京', 'Beijing'], ['東京', 'Tokyo'], ['紐約', 'New York'], ['Zürich', 'Zurich'], ['München', 'Munich'], ['Little Snoring', null], ['Yorkshire', null]]) assert.equal(inside.cityIn(said)?.en ?? null, city, said);
+  for (const [said, city] of [['London.', 'London'], ["I'm near New York City", 'New York'], ['São Paulo', 'Sao Paulo'], ['St. Louis', 'Saint Louis'], ['我在北京', 'Beijing'], ['東京', 'Tokyo'], ['紐約', 'New York'], ['Zürich', 'Zurich'], ['München', 'Munich'], ['Edin Borov.', 'Edinburgh'], ['Little Snoring', null], ['What time is it', null], ['Yorkshire', null]]) assert.equal(inside.cityIn(said)?.en ?? null, city, said);
 });
 test('Look Up: by day it shows tonight, in the dark what is up now, and a town in the far north has no night in June', async () => {
   const a = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 13, 0)), says: ['London'] });
@@ -128,9 +128,9 @@ test('Score: one swipe that arrives twice counts once, closing loses nothing, un
 // ---- Mind Reader
 test('Mind Reader is right every time', async () => {
   const { inside, start } = open('mind-reader', { inside: ['TRICKS', 'dateIn', 'thingsIn', 'numberIn'] }), now = new Date(2026, 11, 22); await start(); const day = (s) => { const d = inside.dateIn(s, now); return d && `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-  for (const [said, is] of [['June 14th, 1988.', '1988-6-14'], ['the 14th of June 1988', '1988-6-14'], ["It's the twenty first of May nineteen ninety four", '1994-5-21'], ['14 June 88', '1988-6-14'], ['1st of March, 2001', '2001-3-1'], ['March 3rd two thousand and four', '2004-3-3'], ['1988年6月14日', '1988-6-14'], ['一九八八年十二月二十一日', '1988-12-21'], ['30 February 1990', null], ['June 14th', null], ['June 14, 2030', null], ['hello', null]]) assert.equal(day(said), is, said);
+  for (const [said, is] of [['June 14th, 1988.', '1988-6-14'], ['the 14th of June 1988', '1988-6-14'], ["It's the twenty first of May nineteen ninety four", '1994-5-21'], ['14 June 88', '1988-6-14'], ['14 June 1988', '1988-6-14'], ['March 3rd, 2001.', '2001-3-3'], ['1st of March, 2001', '2001-3-1'], ['March 3rd two thousand and four', '2004-3-3'], ['1988年6月14日', '1988-6-14'], ['一九八八年十二月二十一日', '1988-12-21'], ['30 February 1990', null], ['June 14th', null], ['June 14, 2030', null], ['hello', null]]) assert.equal(day(said), is, said);
   assert.deepEqual(inBox(inside.thingsIn('One, lamp, two, shoes, a red umbrella and the cat.')), ['One', 'lamp', 'two', 'shoes', 'red umbrella', 'cat'].filter((x) => x));
-  assert.deepEqual(inBox(inside.thingsIn('lamp shoe orange')), ['lamp', 'shoe', 'orange']);
+  assert.deepEqual(inBox(inside.thingsIn('lamp shoe orange')), ['lamp', 'shoe', 'orange']); assert.equal(inside.thingsIn('Lamp Shoes Umbrella Orange Bicycle Piano Candle Spoon Window Cat').length, 10);
   for (let n = 10; n < 100; n += 1) assert.match(inside.TRICKS[2](`${n ** 3}`.replace(/\B(?=(\d{3})+$)/g, ','), now).body?.join() ?? '', new RegExp(`\\* ${n} \\*`));
   assert.ok(inside.TRICKS[2]('474,553', now).bad); assert.equal(inside.numberIn('four seven four five five two'), 474552);
   for (let n = 35; n < 100; n += 1) {

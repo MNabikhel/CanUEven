@@ -43,7 +43,18 @@ const OLD = '倫徹茲裡紐爾愛貝馬賽圖盧魯漢蘭萊錫蘇內維納薩�
 function cityIn(text) {
   const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u4e00-\u9fff]/g, (c) => NEW[OLD.indexOf(c)] ?? c).replace(/\bst\.? /g, 'saint ').replace(/[^a-z\u4e00-\u9fff]+/g, ' ').trim();
   const said = ` ${plain(text)} `.replace(/ (munchen) /, ' munich ').replace(/ koln /, ' cologne ').replace(/ wien /, ' vienna ').replace(/ kiev /, ' kyiv ');
-  return CITIES.filter((c) => said.includes(` ${plain(c.en)} `) || said.includes(c.cn)).sort((a, b) => b.en.length + b.cn.length - a.en.length - a.cn.length)[0] ?? null;
+  return CITIES.filter((c) => said.includes(` ${plain(c.en)} `) || said.includes(c.cn)).sort((a, b) => b.en.length + b.cn.length - a.en.length - a.cn.length)[0] ?? sounds(plain(text).replace(/ /g, ''), (c) => plain(c.en).replace(/ /g, ''));
+}
+/** A single word that was misheard ("Edin Borov"): the one city it is nearest to, if any is near. */
+function sounds(said, name) {
+  if (said.length < 5 || said.length > 16) return null;
+  const far = (a, b) => {
+    let row = [...b, ''].map((_, i) => i);
+    for (let i = 1; i <= a.length; i += 1) { const old = row; row = [i]; for (let j = 1; j <= b.length; j += 1) row[j] = Math.min(old[j] + 1, row[j - 1] + 1, old[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); }
+    return row[b.length];
+  };
+  const [best, second] = CITIES.map((c) => ({ c, far: far(said, name(c)) / Math.max(said.length, name(c).length) })).sort((a, b) => a.far - b.far);
+  return best.far <= 0.34 && best.far < second.far ? best.c : null;
 }
 
 // ---- where things are. Angles in degrees; good to a fraction of a degree, a fist is ten.
@@ -117,7 +128,7 @@ function sky(t, at) {
 // ---- the screens
 const ms = (g) => g.now().getTime();
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
-let w, zh, place = null, page = 0, cards = [], drawn = 0, wrong = '', busy = false;
+let w, zh, chosen = false, place = null, page = 0, cards = [], drawn = 0, wrong = '', busy = false;
 const clock = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const nameOf = (b) => (b.id === 'star' ? (zh ? b.cn : b.name) : w.names[b.id]);
 const height = (h) => (h < 8 ? w.low : h > 75 ? w.overhead : Math.round(h / 10) === 1 ? w.fist1 : say(w.fists, { n: Math.round(h / 10) }));
@@ -130,13 +141,13 @@ function ends(b, t) {
 }
 function build(t) {
   const sun = look('sun', t, place).high, dark = (x) => look('sun', x, place).high < -9;
-  let when = t; const intro = [];
+  let when = t; const intro = chosen ? [say(w.place, { p: zh ? place.cn : place.en })] : [];
   if (!dark(t)) {
     // still light: show the sky at the first dark moment tonight
     when = first(t, dark);
     const down = sun > -0.8 ? first(t, (x) => look('sun', x, place).high < -0.8) : 0;
     intro.push(down ? say(w.day, { t: clock(down) }) : when ? w.dusk : w.light);
-    if (!when) { if (!down) intro.length = 0; intro.push(w.light); when = t; }
+    if (!when) { if (!down) intro.pop(); intro.push(w.light); when = t; }
   }
   const s = sky(when, place), up = [s.moon, ...s.planets].filter(Boolean), list = up.map(nameOf).join(zh ? '、' : ', ');
   intro.push(s.planets.length || s.moon ? say(when > t ? w.then : w.here, { l: list }) : s.stars.length ? w.none : '');
@@ -169,7 +180,7 @@ app({
     let text = '';
     try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
     const city = text ? cityIn(text) : null;
-    if (city) { place = city; cards = []; page = 0; wrong = ''; g.save('city', city.en); } else if (text && !place) wrong = text.slice(0, 40);
+    if (city) { place = city; chosen = true; cards = []; page = 0; wrong = ''; g.save('city', city.en); } else if (text && !place) wrong = text.slice(0, 40);
     else if (text) return g.show({ top: w.title, body: [say(w.unknown, { t: text.slice(0, 40) })], bottom: w.keys });
     draw(g);
   },

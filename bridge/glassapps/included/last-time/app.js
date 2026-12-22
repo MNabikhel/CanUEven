@@ -45,7 +45,7 @@ function tidy(text) {
   do { was = t; t = t.replace(/^(?:um|uh|okay|ok|well|so|i|i've|i have|we|we've|just|just now|now|today)[\s,]+/i, '').replace(/[\s,]+(?:just now|now|today|again)$/i, '').replace(/^(?:我们|我們|我|刚才|剛才|刚刚|剛剛|刚|剛|今天|已经|已經)/, ''); } while (t !== was);
   return t.slice(0, 40).trim().replace(/^[a-z]/, (c) => c.toUpperCase());
 }
-const same = (a, b) => { const k = (s) => s.toLowerCase().replace(/\b(the|my|a|an|some)\b|[\s了的]/g, ''); return k(a) === k(b); };
+const same = (a, b) => { const k = (s) => s.toLowerCase().replace(/^([a-z]+?)e?d\b/, '$1').replace(/\b(the|my|a|an|some)\b|[\s了的]/g, ''); return k(a) === k(b); };
 const keep = (g) => g.save('things', things);
 const rows = () => (view === 'remove' ? [...things.map((t) => t.name), w.stop] : [...things.map((t) => t.name), w.fresh, w.remove]);
 
