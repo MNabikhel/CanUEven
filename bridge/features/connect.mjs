@@ -19,6 +19,7 @@ import { notDone } from '../connectors/known.mjs';
 import { timeText as phoneTime } from '../glasses/text.js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/settings-words.js';
+import { ONLY_POINTS } from './basics.mjs';
 import { serviceAnswer, aboutShown, forgetThings, holdList, readChoice, ORDERS } from './connect-service.mjs';
 export { readChoice };
 import { T, ZH_HOUR, clockOf, zhClockOf } from './hours.mjs';
@@ -220,7 +221,22 @@ function todoRequest(text) {
   let task = m && `${m[1]}${m[2] ? ` ${m[2]}` : ''}`;
   if (!m) { m = plainZh(s).match(/^(今天|明天|后天)?(?:把|添加|加)(.+?)(?:加到|加进|放到|写进|到)我?的?(?:待办(?:事项|清单)?|任务(?:清单)?)(?:里|中)?$/u); task = m && `${m[1] ?? ''}${m[2]}`; }
   task = task?.replace(/^a (?:new )?(?:task|to-?do)(?: to|:)\s+/i, '');
+  // "add that to my to-do list": "that" is not a thing to do
+  if (task && ONLY_POINTS.test(dayIn(task)?.bare ?? task)) return { do: 'unnamed' };
+  const off = !task && offList(s, list);
+  if (off) return { want: off, changes: true };
   return task ? { want: `Add a task: ${task}`, changes: true, task } : null;
+}
+
+/** "tick off oat milk on my to-do list", without the list: the order, done or refused as one that names its list. No model may answer it "Done". */
+function offList(s, list) {
+  const en = s.match(new RegExp(`^(tick|check|cross) (.+?) off (?:of )?my (?:own )?${list}$`, 'i'));
+  if (en) return `tick off ${en[2].replace(/^off /i, '')}`;
+  const m = s.match(new RegExp(`^((?:tick|check off|cross off|mark|delete|remove|finish|complete)\\b.+?) (?:on|from|in) my (?:own )?${list}$`, 'i'));
+  if (m) return m[1].replace(/^cross off\b/i, 'tick off');
+  const zh = plainZh(s), ZH = '我?的?(?:待办(?:事项|清单)?|任务清单)(?:里|上|中)?的?', ACT = '(?:删掉|删除|去掉|移除|划掉|标记为?(?:已)?完成)';
+  const a = zh.match(new RegExp(`^(把.+?)从${ZH}(${ACT})$`, 'u')) ?? zh.match(new RegExp(`^(?:在|从)${ZH}(把.+?)(${ACT})$`, 'u'));
+  return a ? `${a[1]}${a[2]}` : '';
 }
 
 /** One single day at the beginning or the end of what is to be added: { text, due, bare }; bare is without the day.
@@ -268,7 +284,7 @@ const SAY = {
     cloud: (c, p) => `To answer from ${c}, what it finds would be sent to ${p}. If you want that, tick it under Connectors in CanUEven on the computer.`,
     unsure: (c) => `I could not work out what to ask ${c}. Say it another way, for example "in ${c}, find ...".`, noReads: (c) => `Everything that could answer that is switched off for ${c}.`,
     source: (c) => `From ${c}`, nothing: (c, q) => `${c} found nothing${q ? ` for "${q}"` : ''}. Say it with other words, or look in ${c} itself.`, which: 'which one', whichOne: 'Which one do you mean? Say its name, for example "finish the offer", with the name of the service.', several: 'More than one fits. Say "the first one", "the second one", and so on:', notFound: (c, q) => `${c} has nothing called "${q}", so nothing was changed. Say the name as it stands there.`, prepares: (c) => `${c} saves such a change only after a press in its own app, so nothing was changed. Do it in ${c} itself.`, later: (c) => `${c} is still working on it. Look there in a moment.`, cannot: (c) => `CanUEven found no way to do that in ${c}, so nothing was changed. Say it another way, or do it in ${c} itself.`, lacks: (c, w) => `${c} wants to know which ${w}. Say it with its name, for example: add the offer to the ${w} Work.`, sayFirst: (c) => `CanUEven cannot find things by their name in ${c}, so nothing was changed. Do it in ${c} itself.`, silent: (c) => `${c} does not say which of its functions only look, so CanUEven does not use them for a question. Look in ${c} itself.`, offer: (p) => `Do this?\n${p.text}\n(Only a tap does it.)`, late: 'Not done: that was too long ago. Say it once more.', done: 'Done.', failed: 'That did not work. Try again.', empty: 'Nothing is on the list.', due: 'due',
-    sample: 'Sample: this is made up.', todos: (n) => `${n} more on the list`, clear: 'Nothing is due by then.',
+    unnamed: 'Name what to add, for example "add milk to my to-do list".', sample: 'Sample: this is made up.', todos: (n) => `${n} more on the list`, clear: 'Nothing is due by then.',
   },
   zh: {
     noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入“连接”添加一个。',
@@ -280,7 +296,7 @@ const SAY = {
     cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开“连接”勾选。`,
     unsure: (c) => `我不确定要向 ${c} 查什么。请换个说法，例如“在 ${c} 里找……”。`, noReads: (c) => `${c} 里能回答这个问题的功能都已关闭。`,
     source: (c) => `来自 ${c}`, nothing: (c, q) => `${c} 没有找到${q ? `“${q}”` : '内容'}。请换个说法，或者直接在 ${c} 里查看。`, which: '哪一个', whichOne: '你指的是哪一个？请说出它的名字和服务的名字。', several: '有多个符合。请说“第一个”“第二个”：', notFound: (c, q) => `${c} 里没有叫“${q}”的内容，没有做任何更改。请按那里的名字说。`, prepares: (c) => `${c} 要在它自己的应用里确认后才会保存，所以没有做任何更改。请直接在 ${c} 里操作。`, later: (c) => `${c} 还在处理，请稍后在那里查看。`, cannot: (c) => `CanUEven 没有找到在 ${c} 里这样做的办法，没有做任何更改。请换个说法，或者直接在 ${c} 里操作。`, lacks: (c) => `${c} 需要知道放在哪里。请连同名字一起说。没有做任何更改。`, sayFirst: (c) => `CanUEven 无法在 ${c} 里按名字查找，没有做任何更改。请直接在 ${c} 里操作。`, silent: (c) => `${c} 没有说明哪些功能只是查看，所以 CanUEven 不用它们回答问题。请直接在 ${c} 里查看。`, offer: (p) => `要这样做吗？\n${p.text}\n（轻点才会执行。）`, late: '没有执行：时间太久了，请再说一次。', done: '完成了。', failed: '没有成功，请再试一次。', empty: '清单上没有内容。', due: '截止',
-    sample: '示例：内容是虚构的。', todos: (n) => `清单上还有 ${n} 项`, clear: '到那时没有要做的事。',
+    unnamed: '请说出要加什么，例如“把牛奶加到我的待办清单”。', sample: '示例：内容是虚构的。', todos: (n) => `清单上还有 ${n} 项`, clear: '到那时没有要做的事。',
   },
 };
 const words = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
@@ -475,7 +491,7 @@ async function wanted(text, ctx) {
   if (cal?.connected && (ctx.about?.kind === 'steps' || !calendars(c).length)) return null;      // "what is next" in a recipe
   if (cal) return calendars(c).length ? cal : cal.sure ? { do: 'none' } : null;
   const one = theList(c), todo = todoRequest(text);
-  if (todo && one) return { do: 'service', id: one.id, ...todo };
+  if (todo && one) return forList(one, todo, ctx);
   // Without a list a model would make one up. "What do I have to do today?" names no list: that stays a question.
   return todo && !lists(c).length && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'no-todos' } : null;
 }
@@ -485,12 +501,18 @@ function unreadList(text, ctx, e) {
   return !ctx.cfg?.workIq && todoRequest(text) && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'broken', list: true, code: e.code, why: e.status ? e.message : '' } : null;
 }
 
+/** For the one list. An order about something it has just shown is about that thing. */
+function forList(one, todo, ctx) {
+  const shown = todo.changes && !todo.task ? aboutShown(todo.want, ctx) : null;
+  return shown?.id === one.id ? shown : { do: 'service', id: one.id, ...todo };
+}
+
 /** Asked before the timers and checklists: with a to-do list connected, "add milk to my to-do list" means that one. */
 export const connectedTodos = {
   name: 'connect', quiet: true,
   match(text, ctx) {
     if (ctx.cfg?.workIq) return null;
-    try { const one = theList(connectorsFor(ctx.folder)), todo = one && todoRequest(text); return todo ? { do: 'service', id: one.id, ...todo } : null; } catch (e) { return unreadList(text, ctx, e); }
+    try { const one = theList(connectorsFor(ctx.folder)), todo = one && todoRequest(text); return todo ? forList(one, todo, ctx) : null; } catch (e) { return unreadList(text, ctx, e); }
   },
   run: (asked, ctx) => connect.run(asked, ctx),
 };
@@ -535,6 +557,7 @@ const connect = {
     if (asked.do === 'none') return { reply: say.none };
     if (asked.do === 'link') return { reply: say.link };
     if (asked.do === 'no-todos') return { reply: say.noTodos };
+    if (asked.do === 'unnamed') return { reply: say.unnamed };
     if (asked.do === 'alter') return { reply: say.onlyLook };
     if (asked.do === 'which') return { reply: say.which };
     if (asked.do === 'broken') return { reply: (asked.list ? say.brokenList : say.broken)(asked.code === 'stopped' ? say.slow : problem(ctx, asked.why)) };
@@ -546,6 +569,7 @@ const connect = {
       if (asked.of === 'list') return await aboutList(c, conn, asked, ctx);
       if (conn.kind === 'calendar') { forgetThings(); const reply = await calendarAnswer(c, { ...asked, do: 'day' }, ctx); followable = Date.now(); return { reply }; }
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
+      if (easy.task && ONLY_POINTS.test(dayIn(easy.task)?.bare ?? easy.task)) return { reply: say.unnamed };
       const shared = easy.plain || easy.task ? (await c.tools(conn.id, { signal: ctx.cancel })).filter((t) => t.on).map((t) => t.name) : [];
       if ((easy.plain && shared.includes('todos')) || (easy.task && shared.includes('add_todo'))) forgetThings();
       if (easy.plain && shared.includes('todos')) return { reply: await todosPlain(c, conn, easy.when, ctx) };
