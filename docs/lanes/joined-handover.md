@@ -65,3 +65,12 @@ All of these messages went to the chats before the change of hands. Tell the new
 - `node who.mjs <copy>/bridge <out.json> [orders.txt]` tells which feature takes each sentence and whether a model was asked, without
   doing it. Without a file: the 1,920 sentences of talk.jsonl, in about 20 seconds. orders.txt has 40 that cross the pieces.
 - A copy: `git worktree add --detach <dir> <branch>`, then link bridge/node_modules into it.
+
+## Second chat, 21:23 UTC
+
+- Done: the watch helper is in (d734dbb). Point 2 checked on lane-assistant b98396b with a lying model and apps Water, Today, Tea: nothing
+  the model chose reached them. "add milk to my tea" does reach an app called Tea (the person's words, no model), and "open Water and pour
+  milk" is not split. lane-assistant was told. Points 1, 3, 5 and 6 are settled on the board.
+- New collisions (conflicts only, no checks run): repair-keeping with hears (features/glassapps.mjs, glassapps/store.mjs, glasses/app.js,
+  last-time/app.js) and with instant-apps (builder/maker.mjs, store.mjs). Keeping goes first; the teams were told.
+- No lane was finished, so nothing is merged. Next look by send_later, every 20 minutes until 2026-12-23 23:00 UTC.
