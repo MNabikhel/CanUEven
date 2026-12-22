@@ -76,7 +76,7 @@
      part that scrolls, and in a narrow window below the whole menu, which was then out of sight. With
      this much room asked for above it, the scroll ends at the very top. */
   .screen { max-width: 940px; scroll-margin-top: 100vh; }
-  #settings, #things, #apps { max-width: 720px; }
+  #settings, #things, #apps, #connectors { max-width: 720px; }
   h1 { font: 650 34px/1.12 var(--display); margin: 0 0 8px; letter-spacing: -.022em; text-wrap: balance; }
   h1.bad { color: var(--stop); }
   .lead { color: var(--soft); font-size: 17px; margin: 0 0 28px; max-width: 58ch; overflow-wrap: anywhere; }
@@ -282,6 +282,7 @@
   <button class="go" data-go="try">Try it<span class="news" id="try-news" hidden>new</span></button>
   <button class="go" data-go="apps">Apps</button>
   <button class="go" data-go="things" id="go-things" hidden>My things</button>
+  <button class="go" data-go="connectors">Connectors</button>
   <button class="go" data-go="settings">Settings</button>
   <div class="privacy" id="privacy"><b>Private</b>Questions and answers stay on this computer.</div>
   <div class="version" id="version"></div>
@@ -487,6 +488,12 @@
   </section>
 
   <!-- ================= Settings ================= -->
+  <section class="screen" id="connectors" hidden>
+    <h1 tabindex="-1">Connectors</h1>
+    <p class="lead">Let the glasses look at your own calendar, to-dos and notes. Nothing is connected until you connect it here.</p>
+    <div id="connect-part"></div>
+  </section>
+
   <section class="screen" id="settings" hidden>
     <h1 tabindex="-1">Settings</h1>
     <p class="lead">Changes are used from the next question on. Only <b>Where CanUEven opens</b> waits for the next start.</p>

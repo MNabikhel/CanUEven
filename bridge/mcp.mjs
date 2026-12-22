@@ -229,7 +229,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env, word
       await untilCancelled(start(), signal);
       const r = await request('tools/call', { name, arguments: args }, { timeoutMs, signal, onNote });
       const text = (r?.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n').trim();
-      return { text, failed: r?.isError === true, result: r };
+      return { text, failed: r?.isError === true, ...(everyPage ? { result: r } : {}) };
     },
     /** For good: a later call or start fails at once. A start under way is stopped too (its
      *  process is already this object's child). A new toolProgram is made when one is needed again. */

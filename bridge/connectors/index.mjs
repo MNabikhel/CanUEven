@@ -17,6 +17,7 @@ import { programDriver } from './program.mjs';
 import { beginSignIn, renew, giveBack, stale } from './signin.mjs';
 import { typedAddress } from './web.mjs';
 import { SERVICES } from './catalog.mjs';
+import { hasTodos, withShared } from './shared.mjs';
 
 const MOST_TEXT = 200000;                  // characters of one answer
 const PER_MINUTE = 30;                     // uses of connectors by one app, or by questions
@@ -47,13 +48,14 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
   const store = makeStore(folder);
   const open = new Map();                  // id -> { driver, made, tools }
   const used = new Map();                  // who -> times of the last uses
+  const gone = new Set();                  // who wants to know when something is disconnected
   const flows = new Map();                 // sign-ins under way: flow -> { state, url, host, id?, error?, stop }
 
   function driverFor(c) {
     if (!Object.hasOwn(drivers, c.kind)) throw plain(`"${c.name}" needs a newer version of CanUEven.`, 'not-connected');
     // a sign-in that was renewed is written down, but only while this very connection is still there
     const saveAuth = (auth) => { c.secret = { ...c.secret, auth }; if (store.find(c.id)?.made === c.made) change(c.id, (x) => { x.secret = { ...x.secret, auth }; }); };
-    return drivers[c.kind]({ now, connection: c, saveAuth });
+    return withShared(c.service, drivers[c.kind]({ now, connection: c, saveAuth }));
   }
   function driverOf(c) {
     let o = open.get(c.id);
@@ -86,10 +88,10 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
   /** Only looks: it says so, its name does not say otherwise, and it said so already when the owner connected it. */
   const readsNow = (c, tool) => onlyReads(tool) && c.seen[tool.name] !== 'changes';
   /** Switched on. One that was not there when the owner connected it waits for the owner. */
-  const isOn = (c, tool) => known(c, tool) && !c.off.includes(tool.name);
+  const isOn = (c, tool) => known(c, tool) && !c.off.includes(tool.name) && !(tool.via && c.off.includes(tool.via));
   const viewOf = (c, tool) => ({
     name: tool.name, title: oneLine(tool.title || tool.annotations?.title || tool.name.replace(/[_.\/-]+/g, ' '), 80), about: oneLine(tool.description, 500),
-    reads: readsNow(c, tool), on: isOn(c, tool), args: argsOf(tool), ...(known(c, tool) ? {} : { isNew: true }),
+    reads: readsNow(c, tool), on: isOn(c, tool), args: argsOf(tool), ...(known(c, tool) ? {} : { isNew: true }), ...(tool.via ? { via: tool.via } : {}),
   });
 
   function count(who) {
@@ -110,6 +112,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     const fresh = { ...c, id, name: oneLine(c.name, 40) || 'Service', off: [], seen: {}, made: stamp }, driver = driverFor(fresh);
     try {
       const more = await driver.check?.();                                 // a calendar is read once: a wrong address is found now
+      if (fresh.named === false && oneLine(more?.name, 40)) fresh.name = oneLine(more.name, 40);        // the second calendar is called what it calls itself
+      delete fresh.named;
       const tools = listed(await driver.tools({}));
       if (!tools.length) throw plain('It is there, but it offers nothing that can be used.');
       for (const t of tools) fresh.seen[t.name] = onlyReads(t) ? 'reads' : 'changes';
@@ -133,9 +137,30 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     return { state: 'sign-in', flow, url: s.url, host: s.host };
   }
 
+  const planOf = (c, tool, sent, by) => {
+    const lines = Object.freeze(linesOf(sent)), title = viewOf(c, tool).title;
+    return Object.freeze({ connector: c.name, title, tool: tool.name, by: by?.name ? oneLine(by.name, 60) : '', removes: removes(tool), lines, text: [`${c.name}: ${title}`, ...lines].join('\n') });
+  };
+  async function usable(id, name, signal) {
+    const c = connected(id), tool = (await rawTools(c, { signal })).find((t) => t.name === name);
+    if (!tool) throw plain(`"${c.name}" has nothing called "${oneLine(name, 60)}".`, 'no-tool', 404);
+    if (!isOn(c, tool)) throw plain(`"${viewOf(c, tool).title}" is switched off for ${c.name}, under Connectors on the computer.`, 'off', 403);
+    return { c, tool };
+  }
+
   const api = {
     /** What is connected: [{ id, name, kind, made, state }]; state: 'ready', or 'sign-in' when the owner has to sign in again. */
     list: () => store.read().list.map(({ id, name, kind, made, needs }) => ({ id, name, kind, made, state: needs ? 'sign-in' : 'ready' })),
+
+    /** What can be the "calendar" or the "todos" an app asks for, the owner's own first; or the one with this id. */
+    find(name) {
+      const { list } = store.read(), rows = api.list(), own = (fits) => [...rows.filter((_, i) => list[i].kind !== 'example' && fits(list[i])), ...rows.filter((r) => r.kind === 'example')];
+      if (name === 'calendar') return own((c) => c.kind === 'calendar');
+      if (name === 'todos') return own(hasTodos);
+      return rows.filter((r) => r.id === name);
+    },
+    /** fn({ id, made }) is called when the owner disconnects something: what was kept of it goes too. Answers how to stop. */
+    onRemoved(fn) { gone.add(fn); return () => gone.delete(fn); },
 
     /** What it can do: [{ name, title, about, reads, on, args: [{ name, type, needed, about, choices? }] }]. */
     async tools(id, { signal = null, fresh = false } = {}) {
@@ -145,17 +170,13 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
 
     /** Use a tool: { text, data }. See api.md. */
     async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false } = {}) {
-      const c = connected(id);
       api.mayShow({ encrypted });
-      const tool = (await rawTools(c, { signal })).find((t) => t.name === name);
-      if (!tool) throw plain(`"${c.name}" has nothing called "${oneLine(name, 60)}".`, 'no-tool', 404);
-      if (!isOn(c, tool)) throw plain(`"${viewOf(c, tool).title}" is switched off for ${c.name}, under Connectors on the computer.`, 'off', 403);
+      const { c, tool } = await usable(id, name, signal);
       const sent = checkArgs(tool, args), who = by?.app ? `app ${by.app}` : 'questions', reads = readsNow(c, tool);
       count(who);
       if (!reads) {
         if (typeof confirm !== 'function') throw plain('This changes something, so it needs a yes on the glasses first.', 'needs-yes', 403);
-        const lines = linesOf(sent);
-        const plan = Object.freeze({ connector: c.name, title: viewOf(c, tool).title, tool: name, by: by?.name ? oneLine(by.name, 60) : '', removes: removes(tool), lines: Object.freeze(lines), text: [`${c.name}: ${viewOf(c, tool).title}`, ...lines].join('\n') });
+        const plan = planOf(c, tool, sent, by);
         if (await confirm(plan) !== true) throw plain('Not done: there was no yes.', 'said-no', 403);
         const still = store.find(c.id);                                    // it may have been disconnected, or switched off, meanwhile
         if (!still || still.made !== c.made || !isOn(still, tool)) throw plain('Not done: this was disconnected or switched off meanwhile.', 'not-connected', 409);
@@ -174,6 +195,9 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data) };
     },
 
+    /** What a tool that changes something would do, without doing it: the same plan confirm() is given. */
+    async plan(id, name, args = {}, { by = null, signal = null } = {}) { const { c, tool } = await usable(id, name, signal); return planOf(c, tool, checkArgs(tool, args), by); },
+
     /** Throws when the owner wants what is connected shown only over an encrypted connection, and this one is not. */
     mayShow({ encrypted = false } = {}) {
       if (store.read().encryptedOnly && !encrypted) throw plain('What is connected is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".', 'not-encrypted', 403);
@@ -185,7 +209,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     /** The made-up calendar and to-do list. */
     async addExample() {
       if (store.read().list.some((c) => c.kind === 'example')) return 'example';
-      return (await add({ id: 'example', name: 'Example calendar and to-dos', kind: 'example' })).id;
+      return (await add({ id: 'example', name: 'Sample calendar and to-dos', kind: 'example' })).id;
     },
 
     // ---- for the screen Connectors only (features/connect.mjs) ----
@@ -198,7 +222,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     async addCalendar({ address, name = '' }) {
       const u = calendarAddress(address);
       if (store.read().list.some((c) => c.kind === 'calendar' && c.secret?.address === u.href)) throw plain('That calendar is connected already.');
-      return add({ id: 'calendar', name: name || 'My calendar', kind: 'calendar', secret: { address: u.href } });
+      return add({ id: 'calendar', name: name || 'My calendar', named: Boolean(name) || !store.read().list.some((c) => c.kind === 'calendar'), kind: 'calendar', secret: { address: u.href } });
     },
     /** A service from the short list, or by its address. Resolves to { state: 'connected', id } or, when the owner has to sign in, { state: 'sign-in', flow, url, host }. */
     async addService({ service = '', address = '', name = '', key = '' }) {
@@ -258,6 +282,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       const c = store.find(id);
       store.change((d) => { d.list = d.list.filter((x) => x.id !== id); });
       close(id);
+      if (c) for (const fn of gone) { try { await fn({ id, made: c.made }); } catch { /* the others are still told */ } }
       return c?.secret?.auth ? giveBack(c.secret.address, c.secret.auth) : false;
     },
     stop(o) { for (const f of flows.values()) f.stop(); flows.clear(); for (const x of open.values()) x.driver.stop(o); open.clear(); },

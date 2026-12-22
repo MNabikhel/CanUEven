@@ -66,8 +66,13 @@ globalThis.testAskMs = opts.askMs ?? 330000;
 globalThis.testRecheckMs = opts.recheckMs ?? 9000;
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
 const els = record.elements;
+// what the page builds itself: the large letters of the interpreter. How they look is tried in a browser.
+const built = () => ({
+  textContent: '', hidden: false, value: '', style: {}, append() {}, setAttribute() {}, addEventListener() {}, focus() {},
+  classList: { toggle() {}, remove() {}, contains: () => false }, scrollHeight: 0, scrollWidth: 0, clientHeight: 0, clientWidth: 0,
+});
 globalThis.document = {
-  readyState: 'complete', title: '', addEventListener() {},
+  readyState: 'complete', title: '', addEventListener() {}, createElement: built, head: built(), body: built(), activeElement: null,
   getElementById: (id) => (els[id] ??= {
     textContent: '', className: '', hidden: false, attributes: {},
     setAttribute(name, value) { this.attributes[name] = String(value); },
@@ -1387,6 +1392,34 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
     await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up!"));
     page.tap(); await page.until('what was there before', () => page.drawn().at(-1).startsWith('Recording stopped'));
   } });
+});
+
+const TALK = { kind: 'interpreter', do: 'start', mine: 'en', them: { code: 'es', name: 'Spanish', own: 'Español', listening: 'Escuchando', intro: 'Hola', online: '', dark: false, note: '' }, online: '', mark: '', lang: 'en' };
+test('glasses: the interpreter opens the microphone with a tap, and it goes off when the app is closed', async () => {
+  const r = await runPage({ tool: TALK, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('interpret Spanish');
+    await page.until('the interpreter', () => /Spanish/.test(page.drawn().at(-1)));
+    if (page.calls('audioControl').length) throw new Error('it listens before a tap');
+    page.tap(); await page.until('the microphone', () => page.calls('audioControl').length === 1 && /Listening/.test(page.drawn().at(-1)));
+    page.systemExit(); await page.until('the microphone is off', () => page.calls('audioControl').at(-1).data.isOpen === false);
+    await page.wait(1300);
+    if (!document.getElementById('tool-row').hidden) throw new Error('the interpreter is still open');
+  } });
+  assert.equal(mic(r)[0], true); assert.ok(mic(r).slice(1).every((on) => !on), 'it is not switched on again');
+  assert.ok(r.fetches.every((f) => !f.route.includes('interpret-hear')), 'nothing that was being said is sent');
+});
+
+test('glasses: a start of the interpreter that was called off and says yes late does not leave the microphone on', async () => {
+  const r = await runPage({ tool: TALK, micStarts: [{ hold: true, answer: true }, { hold: true, answer: false }], steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    const open = async () => { await askText('interpret Spanish'); await page.until('the interpreter', () => /Spanish/.test(page.drawn().at(-1))); page.tap(); };
+    await open(); await page.until('the first start', () => page.calls('audioControl').filter((c) => c.data.isOpen).length === 1);
+    page.doubleTap(); await open(); await page.until('the second start', () => page.calls('audioControl').filter((c) => c.data.isOpen).length === 2);
+    page.releaseStart(0); await page.wait(50); page.releaseStart(1); await page.wait(200);
+  } });
+  assert.equal(mic(r).at(-1), false, 'the last word to the microphone is off');
+  assert.ok(mic(r).lastIndexOf(false) > mic(r).lastIndexOf(true));
 });
 
 test('phone without the glasses: a tool is shown with buttons, and they are gone when it is closed', async () => {

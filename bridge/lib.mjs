@@ -650,6 +650,21 @@ export function languageNote(question, script = 'simplified') {
   return script === 'traditional' ? '（請用繁體中文回答）' : '（请用中文回答）';
 }
 
+/** The date and time for the model, when a question is about now ("what day is tomorrow", "今年"): it
+ *  has no clock and makes a date up. '' for other questions. For the model only: not shown, not kept.
+ *  zone: the phone's time zone, used only when this computer knows it; it is not named to the model. */
+export function nowNote(question, now = Date.now(), zone = '', script = 'simplified') {
+  const q = String(question ?? '');
+  if (!/\b(?:today|tonight|tomorrow|yesterday|now|this (?:week|month|year|morning|evening|weekend|season)|(?:next|last) (?:week|month|year)|until|ago|how old|what (?:year|day|date|month|time)|upcoming|currently|current|latest)\b|今天|今晚|明天|昨天|后天|後天|前天|现在|現在|目前|这周|這週|本周|本週|下周|下週|上周|上週|这个月|這個月|今年|明年|去年|还有多久|還有多久|几岁|幾歲|多大了/i.test(q)) return '';
+  const zh = isChinese(q), show = (timeZone) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'long', day: 'numeric', month: zh ? 'numeric' : 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((x) => [x.type, x.value]));
+    if (!zh) return ` (Now it is ${p.weekday} ${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute}.)`;
+    const day = '日一二三四五六'[['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(p.weekday)];
+    return script === 'traditional' ? `（現在是${p.year}年${p.month}月${p.day}日星期${day} ${p.hour}:${p.minute}。）` : `（现在是${p.year}年${p.month}月${p.day}日星期${day} ${p.hour}:${p.minute}。）`;
+  };
+  try { return show(zone || undefined); } catch { return show(undefined); }
+}
+
 const replyParts = (message) => splitReply(message?.content, message?.reasoning_content || message?.reasoning);
 
 /** True when a chat-completion message holds no answer, only thinking or nothing at all.

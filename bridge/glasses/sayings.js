@@ -42,6 +42,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'interpreter', by: 'interpreter',
+    words: {
+      en: { title: 'Talk across two languages', about: 'You take turns. Their words come on the glasses, yours on the phone.', say: ['Interpret Spanish', 'How do I say in Mandarin: where is the station?'] },
+      zh: { title: '两种语言对话', about: '两人轮流说。对方的话显示在眼镜上，你的话显示在手机上。', say: ['英语翻译', '用西班牙语怎么说：车站在哪里？'] },
+      'zh-Hant': { title: '兩種語言對話', about: '兩人輪流說。對方的話顯示在眼鏡上，你的話顯示在手機上。', say: ['英語翻譯', '用西班牙語怎麼說：車站在哪裡？'] },
+    },
+  },
+  {
     id: 'apps', by: 'apps',
     words: {
       en: { title: 'Have an app built', about: 'It takes a few minutes and is then on the screen Apps on your computer.', say: ['Create a ping pong game'] },
@@ -55,6 +63,14 @@ export const SAYINGS = [
       en: { title: 'Ask about CanUEven itself', about: 'Answered at once, without the AI. "Forget everything" clears it all.', say: ['What can you do?', 'What do you know about me?', 'Which model is this?'] },
       zh: { title: '问 CanUEven 自己', about: '马上回答，不经过 AI。说“忘掉一切”就会全部清除。', say: ['你能做什么？', '你知道我什么？', '你是什么模型？'] },
       'zh-Hant': { title: '問 CanUEven 自己', about: '馬上回答，不經過 AI。說「忘掉一切」就會全部清除。', say: ['你能做什麼？', '你知道我什麼？', '你是什麼模型？'] },
+    },
+  },
+  {
+    id: 'calendar', by: 'connect',
+    words: {
+      en: { title: 'Look at your calendar', about: 'Connect it first, on the screen Connectors on your computer.', say: ['What is on my calendar today?', 'When is my next appointment?', 'What meetings do I have tomorrow?'] },
+      zh: { title: '看你的日历', about: '先在电脑上的 Connectors 页面里连接。', say: ['我今天有什么安排？', '我的下一个安排是什么时候？'] },
+      'zh-Hant': { title: '看你的日曆', about: '先在電腦上的 Connectors 頁面裡連接。', say: ['我今天有什麼安排？', '我的下一個安排是什麼時候？'] },
     },
   },
   {

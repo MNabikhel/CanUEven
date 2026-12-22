@@ -74,6 +74,28 @@ it; builder puts that same file in front of the model. connect offers
 and pushes a stand-in connector (a made-up calendar and to-do list) in its first hour, so that the
 others can work. Until these exist, use your own stand-in with the same shape.
 
+## Where runtime and connect meet (settled on 2026-12-22; this wins over both api.md files)
+
+1. **The shape is the one in `bridge/connectors/api.md`**: `list()` -> `{ id, name, kind, made }`, `tools(id)` ->
+   `{ name, title, about, reads, on, args }`, `call(id, tool, args, { by: { app, name }, confirm(plan), signal, encrypted })`
+   -> `{ text, data }`. runtime adapts: `g.use` answers `data`, or `text` when `data` is null. It passes `encrypted`
+   on, and turns the codes into the few an app sees: said-no -> `no`; not-connected, sign-in, no-tool, off ->
+   `not connected`; too-many -> `limit`; the rest -> `failed`.
+2. **An app names a kind of thing, not somebody's service.** `"connector": "calendar"` and `"todos"` are fixed
+   names with fixed tools and fields: calendar has `events`, `add_event`; todos has `todos`, `add_todo`,
+   `finish_todo`, as in the example connector. connect offers `connectors.find(name)` -> the connected services
+   that can be it, the owner's own before the example; `name` may also be an id. With more than one, the
+   owner picks when the app asks for its yes; the yes and the choice are kept together, bound to `id` and `made`.
+   So an app that comes with CanUEven works with anybody's calendar. `list_events` in runtime's api.md becomes `events`.
+   Where a service has its own tools for the same thing, connect translates them.
+3. **`g.ask` must not carry private data to a cloud service.** An app with anything in `uses` may call
+   `g.ask` only when `connectors.mayTell(cfg)` is true. Otherwise it fails with a sentence that says where to allow it.
+   This holds for the whole app, also after a restart: it may have kept what it read.
+4. **What an app kept goes when its source goes.** Disconnecting a connector also clears `data.json` and the
+   waiting reminders of every app that was allowed to read it, and the yes. "Forget everything" does not delete apps.
+   An app that reads a connector says at its yes that it can keep some of it on this computer.
+5. The example connector is always recognisable: its data shows "Sample" on the glasses, on every screen.
+
 ## Rules
 
 - **Connecting is off until the owner adds a connector, one at a time.** An app gets a connector only

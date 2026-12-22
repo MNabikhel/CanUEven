@@ -13,6 +13,10 @@
 //                     answers STAY has something to say first: it is drawn again, and stays.
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
+//   rest()            the app went to the background (the phone locked, the glasses' own menu). A tool
+//                     that has it switches off what it has switched on and stays; others get away().
+//   typed(text, side) a sentence typed on the phone while the tool is open, for a tool that wants it
+//                     instead of a question. Answers whether it was taken.
 //   note()            one line for the first screen about what runs on behind it, or ''
 //   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
 //                     this tool, which then says so with tell()
@@ -26,15 +30,20 @@
 //                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
 //                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
-//   get(name) post(name, body)           the feature's own address on the computer ("do/name")
+//   get(name) post(name, body, signal)   (body: an object, or bytes) the feature's own address on the computer ("do/name")
 //   ask(text)         asks a question as if it had been typed
+//   sheet(what)       words in large letters over the whole phone, to hold out (sheet.js); null: gone
+//   voice()           is there a microphone (glasses or the simulator)
 //   hear(onSound) deaf()                 the microphone for as long as the tool is open: onSound gets
-//                     pieces of 16 kHz 16-bit mono sound; hear answers whether it is on. Closing the
+//                     pieces of 16 kHz 16-bit mono sound and who the glasses think is speaking ('self',
+//                     'other', 'unknown'); hear answers whether it is on. Closing the
 //                     tool or away() switches it off.
 //   keeps() forget()                     what all the tools hold; have all of them forget it
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import interpreter from './interpreter.js';
+import connect from './connect.js';
 import kept from './kept.js';
 import photo from './photo.js';
 import builder from './builder.js';
@@ -43,8 +52,9 @@ import app from './app.js';
 import { PASS } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, kept, photo, touch, app, builder];
+const TOOLS = [timer, list, quiz, interpreter, connect, kept, photo, touch, app, builder];
 export { PASS };
+export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 export const STAY = 'stay';
 
 /** The tools of one page.
@@ -108,6 +118,12 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() { if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.(); },
+    /** The app went to the background. Answers whether a tool stays open there. */
+    rest() { const t = open && tools[open]; if (!t?.rest) { this.away(); return false; } deaf(); t.rest(); return true; },
+    /** It is back: what is open is drawn again, whatever was drawn meanwhile. */
+    wake() { last = ''; show(); },
+    /** A sentence typed on the phone: true or false (not now) from the open tool, null when it is a question. */
+    typed(text, side) { return tools[open]?.typed ? Boolean(tools[open].typed(text, side)) : null; },
     /** Called every second. */
     tick() { for (const t of Object.values(tools)) t.tick?.(); show(); },
   };

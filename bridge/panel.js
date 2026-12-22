@@ -17,8 +17,9 @@ async function call(route, init = {}) {
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
 
 // ---- the menu -----------------------------------------------------------------------
-const screens = ['home', 'sayings', 'try', 'apps', 'things', 'settings'];
+const screens = ['home', 'sayings', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
+let whenConnect = () => {};
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 function go(name, fromPage = false) {
   if (!screens.includes(name)) name = 'home';
@@ -34,6 +35,7 @@ function go(name, fromPage = false) {
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
   if (name === 'apps') { refreshApps(); ownApps?.refresh(); }
   if (name === 'sayings') showSayings();
+  if (name === 'connectors') whenConnect();
   if (name === 'things') for (const fn of whenThings) fn();
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go, b.closest('main') !== null));
@@ -971,6 +973,9 @@ async function mountThings() {
   }
 }
 await mountThings().catch(() => {});
+await import('./panel/connect.js').then(({ mountConnect }) => {
+  whenConnect = mountConnect($('connect-part'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, tryIt: () => go('try', true) });
+}).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
 lens('The answer appears here.');
 go(location.hash.slice(1) || 'home');
 await Promise.all([refreshPc(), refreshHealth()]);
