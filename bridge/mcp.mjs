@@ -15,6 +15,11 @@ const stopping = new Set();                  // programs told to stop, still wit
 // What a question that was still running is told when its program was stopped: Work IQ was
 // switched off, or another program was chosen, in Settings.
 const STOPPED = 'Work IQ was switched off or changed in Settings while this question was being answered. Ask the question again.';
+// The words for Work IQ. A program the owner connected (connectors/program.mjs) brings its own.
+const WORK_IQ = {
+  the: 'the Work IQ program', stopped: STOPPED, needs: ' It needs Node.js (nodejs.org).',
+  late: 'The Work IQ program did not start in time. The first start downloads it, which needs the internet and can take a few minutes. Try again.',
+};
 
 // On Windows a program started through the shell runs under cmd.exe, and killing cmd.exe
 // leaves npx and Work IQ itself running: there the whole tree of our own child is ended.
@@ -67,7 +72,8 @@ export function onWindowsPath(program, env = process.env, { cwd, exists = fs.exi
 
 /** command: [program, ...arguments]. Nothing is started until the first use.
  *  Returns { tools({ signal }), call(name, args, { timeoutMs, signal, onNote }), stop({ now }), running() }. */
-export function toolProgram(command, { startMs = 300000, env = process.env } = {}) {
+export function toolProgram(command, { startMs = 300000, env = process.env, words: say = WORK_IQ, everyPage = false } = {}) {
+  const The = `T${say.the.slice(1)}`;
   let child = null, starting = null, listed = null, nextId = 1, closed = false;
   const waiting = new Map();                 // request id -> { resolve, reject, onNote }
   const shown = command.join(' ');
@@ -94,7 +100,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
 
   function request(method, params, { timeoutMs = 60000, signal = null, onNote = null } = {}) {
     return new Promise((resolve, reject) => {
-      if (!child) return reject(new Error(closed ? STOPPED : 'The Work IQ program is not running.'));
+      if (!child) return reject(new Error(closed ? say.stopped : `${The} is not running.`));
       const id = nextId++, token = `p${id}`;
       const done = (settle) => (value) => { clearTimeout(timer); signal?.removeEventListener('abort', gone); waiting.delete(id); settle(value); };
       const gone = () => { write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: id } }); done(reject)(new Error('The question was cancelled.')); };
@@ -103,7 +109,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
       // and a program that did not start in time is stopped anyway.
       const timer = setTimeout(() => {
         if (method !== 'initialize') write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: id, reason: 'timed out' } });
-        done(reject)(Object.assign(new Error('The Work IQ program took too long to answer.'), { slow: true }));
+        done(reject)(Object.assign(new Error(`${The} took too long to answer.`), { slow: true }));
       }, timeoutMs);
       if (signal?.aborted) return gone();
       signal?.addEventListener('abort', gone, { once: true });
@@ -116,7 +122,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
     // Once stopped, never started again. A question that was waiting for the model when Work IQ
     // was switched off still holds this object: starting a new program for it would ask
     // Microsoft 365 after all, and nobody would ever stop that program.
-    if (closed) return Promise.reject(new Error(STOPPED));
+    if (closed) return Promise.reject(new Error(say.stopped));
     // A start that is under way is waited for, by every question asked in the meantime: nothing
     // else is sent to a program that has not yet answered its start, and when the start fails
     // each of them is told why at once. (The program is "child" from the moment it is started.)
@@ -132,7 +138,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
         proc = viaShell
           ? spawn(shellLine(command), { shell: true, windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] })
           : spawn(program, args, { windowsHide: true, env: clean, stdio: ['pipe', 'pipe', 'pipe'] });
-      } catch (e) { throw new Error(`Could not start the Work IQ program (${shown}): ${e.message}`); }
+      } catch (e) { throw new Error(`Could not start ${say.the} (${shown}): ${e.message}`); }
       viaShells.set(proc, viaShell);
       // A program that is no longer the one in use can still print and send for a moment. One
       // whose start failed is stopped and given half a second to end by itself, and one that
@@ -145,16 +151,16 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
       proc.stderr.on('data', (c) => { words = (words + c).slice(-600); });
       proc.stdin.on('error', () => {});
       readline.createInterface({ input: proc.stdout }).on('line', (line) => { if (child === proc) incoming(line); });
-      const missing = `Could not start the Work IQ program: "${program}" was not found on this computer. It needs Node.js (nodejs.org).`;
+      const missing = `Could not start ${say.the}: "${program}" was not found on this computer.${say.needs}`;
       let answered = false;                                               // once it has answered it was there: it can only have stopped
       const ended = new Promise((_, reject) => {
-        proc.once('error', (e) => reject(new Error(e.code === 'ENOENT' ? missing : `Could not start the Work IQ program (${shown}): ${e.message}`)));
+        proc.once('error', (e) => reject(new Error(e.code === 'ENOENT' ? missing : `Could not start ${say.the} (${shown}): ${e.message}`)));
         // Started through the Windows shell, a missing program is no error: the shell itself ends with a
         // code and a sentence of its own, in the language of that Windows. Say it the way every other
         // system does. Only for a program that ended by itself before it ever answered: one that
         // answered was there, and one the app stopped (it is no longer "child" then) was not missing.
         proc.once('exit', (code) => reject(new Error(viaShell && code && !answered && child === proc && !onWindowsPath(program, clean) ? missing
-          : `The Work IQ program stopped${code ? ` (code ${code})` : ''}. ${said(words)}`.trim())));
+          : `${The} stopped${code ? ` (code ${code})` : ''}. ${said(words)}`.trim())));
       });
       // Only the program in use takes the waiting questions down with it. One the app has stopped
       // already (a start that failed, Work IQ switched off) has none left, and it may end only after
@@ -169,7 +175,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
         write({ jsonrpc: '2.0', method: 'notifications/initialized' });
       } catch (e) {
         stopNow(proc);
-        throw e.slow ? new Error('The Work IQ program did not start in time. The first start downloads it, which needs the internet and can take a few minutes. Try again.') : e;
+        throw e.slow ? new Error(say.late) : e;
       }
     })().finally(() => { starting = null; });
     return starting;
@@ -210,19 +216,24 @@ export function toolProgram(command, { startMs = 300000, env = process.env } = {
     /** The tools the program offers: [{ name, description, inputSchema, annotations }]. */
     async tools({ signal = null } = {}) {
       await untilCancelled(start(), signal);
-      listed ??= (await request('tools/list', {}, { timeoutMs: 60000, signal })).tools ?? [];
+      if (!listed) {
+        let r = await request('tools/list', {}, { timeoutMs: 60000, signal });
+        const all = r.tools ?? [];
+        for (let i = 0; everyPage && typeof r.nextCursor === 'string' && i < 20; i++) all.push(...((r = await request('tools/list', { cursor: r.nextCursor }, { timeoutMs: 60000, signal })).tools ?? []));
+        listed = all;
+      }
       return listed;
     },
-    /** Call one tool. Resolves to { text, failed }: what it answered, and whether it reported a failure. */
+    /** Call one tool. Resolves to { text, failed, result }: what it answered, whether it reported a failure, and all of it. */
     async call(name, args, { timeoutMs = 180000, signal = null, onNote = null } = {}) {
       await untilCancelled(start(), signal);
       const r = await request('tools/call', { name, arguments: args }, { timeoutMs, signal, onNote });
       const text = (r?.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n').trim();
-      return { text, failed: r?.isError === true };
+      return { text, failed: r?.isError === true, result: r };
     },
     /** For good: a later call or start fails at once. A start under way is stopped too (its
      *  process is already this object's child). A new toolProgram is made when one is needed again. */
-    stop: ({ now = false } = {}) => { closed = true; failAll(new Error(STOPPED)); stopNow(child, { now }); },
+    stop: ({ now = false } = {}) => { closed = true; failAll(new Error(say.stopped)); stopNow(child, { now }); },
     running: () => Boolean(child),
     shown,
   };
