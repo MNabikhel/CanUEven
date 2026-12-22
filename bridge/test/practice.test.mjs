@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import practice, { practiceRequest, otherPerson, readLine, howItWent, hedges, isBetter, without, roleRules } from '../features/practice.mjs';
+import { held, utf16 } from './helpers.mjs';
 import cards, { cardsRequest, readCards, enoughCards, cardStore, whichSet, dayOf } from '../features/cards.mjs';
 import basics, { toolRequest, readQuiz, enough } from '../features/basics.mjs';
 import { featureFor } from '../features/index.mjs';
@@ -209,6 +210,29 @@ test('the computer: cards are kept only when that is chosen, and never while Wor
   await assert.rejects(cards.pc['POST cards-save'](ctx, { body: { title: 'x', text: 'nothing here' } }), /at least one card/);
   assert.deepEqual((await cards.pc['POST cards-delete'](ctx, { body: { all: true } })).sets, []);
   assert.match((await cards.run({ do: 'open', name: '' }, ctx)).reply, /No cards are kept/);
+  fs.rmSync(folder, { recursive: true });
+});
+
+test('kept cards: a file from a Windows editor is read, and one that cannot be read is shown, left alone and can be deleted', async (t) => {
+  const folder = temp(), ctx = context([], { folder }), dir = path.join(folder, 'cards'), shown = async () => (await cards.pc['GET cards'](ctx)).sets;
+  const id = cardStore(folder).save({ title: 'Spanish', cards: [['gato', 'cat'], ['perro', 'dog']] }), file = path.join(dir, `${id}.json`), good = fs.readFileSync(file, 'utf8');
+  for (const as of [Buffer.from(`\ufeff${good}`), utf16(good)]) { fs.writeFileSync(file, as); assert.equal((await cards.run({ do: 'open', name: 'Spanish' }, ctx)).tool?.cards.length, 2); }
+  for (const bad of ['', Buffer.alloc(40), good.slice(0, 60), 'null', '{"title":"Spanish"}']) {
+    fs.writeFileSync(file, bad); const [set] = await shown();
+    assert.deepEqual([set?.id, set?.damaged, set?.due, set?.cards], [id, true, 0, []], JSON.stringify(String(bad)));
+    assert.match((await cards.run({ do: 'open', name: 'Spanish' }, ctx)).reply, /cannot be read.*My things/); assert.match(cards.held(ctx).en, /1 set /);
+    assert.throws(() => cardStore(folder).save({ id, title: 'x', cards: [['a', 'b']] }), /damaged/); assert.throws(() => cardStore(folder).mark(id, 'gato', true), /damaged/);
+    assert.deepEqual(fs.readFileSync(file), Buffer.from(bad), 'nothing is written over it');
+  }
+  assert.equal(await cards.match('Practise my French cards', ctx) === null, false); assert.equal(await cards.match('What is the capital of France?', ctx), null, 'other questions go on');
+  assert.deepEqual((await cards.pc['POST cards-delete'](ctx, { body: { id } })).sets, []); assert.deepEqual(fs.readdirSync(dir), []);
+  // one that another program holds is not called damaged
+  fs.writeFileSync(file, good); const free = held(t, file); const [busy] = await shown(); assert.match(busy.title, /cannot be opened/);
+  assert.throws(() => cardStore(folder).mark(id, 'gato', true), (e) => e.status === 500 && /cannot be opened/.test(e.message)); free();
+  assert.equal((await shown())[0].cards.length, 2); assert.equal(fs.readFileSync(file, 'utf8'), good);
+  // what a person wrote by hand and is no card stays in the file
+  fs.writeFileSync(file, JSON.stringify({ title: 'Years', cards: [{ front: 'a', back: 'b' }, { front: 1912, back: 'Titanic' }] }));
+  cardStore(folder).mark(id, 'a', true); assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).cards.at(-1), { front: 1912, back: 'Titanic' });
   fs.rmSync(folder, { recursive: true });
 });
 

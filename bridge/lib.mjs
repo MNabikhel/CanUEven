@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import qrcode from 'qrcode-generator';
+import path from 'node:path';
+import { replaceFile } from './update.mjs';
 import { withoutSecrets } from './settings.mjs';            // settings.mjs uses this file too; both only call each other later
 
 /** Split a command line into arguments, honouring "double" and 'single' quotes,
@@ -69,9 +71,56 @@ export function isLoopbackAddress(addr) {
 export function newToken() {
   return crypto.randomBytes(24).toString('base64url'); // 192 bits, URL-safe
 }
-/** The bridge key in this file, or '': there is none yet, or the file holds something else (a power cut can leave zero bytes). */
+/** The bridge key in this file, or '': there is none yet, or the file holds something else (a power cut can leave zero bytes).
+ *  Throws a plain sentence for a file that is there and cannot be opened: a new key in its place would shut out every phone. */
 export function savedKey(file) {
-  try { const key = fs.readFileSync(file, 'utf8').trim(); return /^[\w-]{16,}$/.test(key) ? key : ''; } catch { return ''; }
+  let key;
+  try { key = readText(file).trim(); } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return '';         // a file in the way: making the folder says so
+    throw new Error(`The file with the key to CanUEven cannot be opened: ${file}. Close other programs that use it, then start CanUEven again.`);
+  }
+  return /^[\w-]{16,}$/.test(key) ? key : '';
+}
+
+// ---- the files with what a person set or keeps -----------------------------------------------
+/** The text in these bytes. Windows' own editors also save as UTF-16 ("Unicode"), and put a mark in front. */
+export const asText = (bytes) => bytes.toString(bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '');
+/** A file as text. One that another program holds for a moment is tried again: tries 0 where a question waits.
+ *  Only the error ENOENT means that there is nothing: after any other, nothing may be written over the file. */
+export function readText(file, tries = 5) {
+  for (let n = 0; ; n += 1) {
+    try { return asText(fs.readFileSync(file)); } catch (e) {
+      if (n >= tries || !['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);   // wait 0.1 s
+    }
+  }
+}
+/** The same for a file of plain lines. Only zero bytes (a power cut leaves them) is an empty one; zero bytes between
+ *  other text is no text at all: DAMAGED. */
+export function readLines(file, tries) {
+  const text = readText(file, tries);
+  if (!/[^\0]/.test(text)) return '';
+  if (text.includes('\0')) throw Object.assign(new Error('damaged'), { code: 'DAMAGED' });
+  return text;
+}
+/** Written beside the old file, for this user only, and then put in its place: a crash or a full disk leaves the old
+ *  one whole, and what could not be saved is left in no file. */
+export function writeText(file, text) {
+  const fresh = `${file}.new`;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.rmSync(fresh, { force: true });
+    fs.writeFileSync(fresh, text, { mode: 0o600, flush: true });           // flush: really on the disk before it takes the old one's place
+    replaceFile(fresh, file);
+  } catch (e) {
+    try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ }
+    throw e;
+  }
+}
+/** Deletes a file, or says in plain words that it is still there. */
+export function removeFile(file) {
+  try { fs.rmSync(file, { force: true }); }
+  catch { throw Object.assign(new Error('The file could not be deleted. Close any program that has it open, then try again.'), { status: 500 }); }
 }
 
 /** Constant-time comparison, so response timing gives no hint about the key. */
@@ -79,6 +128,11 @@ export function tokenOk(given, expected) {
   const a = Buffer.from(String(given ?? '')), b = Buffer.from(String(expected ?? ''));
   return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+/** A key or token with a character none has (a curly quote from a chat, a hidden space): sent in a
+ *  header it fails with words about "ByteString", so it is refused with these instead. */
+export const oddKey = (key) => /[^\x21-\x7e]/.test(String(key ?? '').trim());
+export const oddKeyWords = (what = 'key') => `That ${what} has a character in it that no ${what} has, often a quote mark from a chat or a document. Copy it again.`;
 
 /** Wrap raw 16-bit mono PCM in a WAV header. */
 export function wavFromPcm(pcm, rate = 16000) {
@@ -272,16 +326,19 @@ export function claudePartMessage(error) {
 }
 
 /** One plain sentence for a file CanUEven could not save in its folder: a full disk, a folder
- *  this computer user may not write to, or a folder name that is taken by a file. Any other
- *  error keeps its own message. */
+ *  this computer user may not write to, or a folder name that is taken by a file. What is not
+ *  about a file keeps its own message. */
 export function plainSaveError(e, folder) {
   if (e?.code === 'ENOSPC') return 'The disk is full. Free some space, then try again.';
+  if (e?.code === 'EDQUOT') return 'There is no more room for your files on this computer. Free some space, then try again.';
+  if (e?.code === 'EBUSY') return 'Another program is using the file. Close it or wait a moment, then try again.';
   if (['EACCES', 'EPERM', 'EROFS'].includes(e?.code)) {
     return `This computer did not let CanUEven save in its folder (${folder}). Move the CanUEven folder somewhere you can save files, such as Documents.`;
   }
   if (['EEXIST', 'ENOTDIR'].includes(e?.code)) {
     return `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`;
   }
+  if (e?.syscall && e.code) return `The file could not be saved (${e.code}). Try again. If it happens again, restart this computer.`;
   return e?.message;
 }
 
@@ -341,6 +398,9 @@ export function oneAtATime() {
   };
 }
 
+/** The size of the smallest model Home offers to download (lmstudio.mjs, SUGGESTIONS), in bytes. */
+const SMALLEST_OFFERED = 4.4e9;
+
 /** Choose which model to ask.
  *  native: the body of LM Studio's GET /api/v1/models (or null if unavailable)
  *  openai: the body of GET /v1/models (or null)
@@ -372,7 +432,10 @@ export function pickModel({ native, openai, wanted, memory = 0 }) {
       const first = fits ?? llms.reduce((a, b) => ((b.size_bytes || Infinity) < (a.size_bytes || Infinity) ? b : a));   // none fits: the smallest
       return { id: first.key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow', ...(fits ? {} : { tooBig: true }) };
     }
-    throw Object.assign(new Error('LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.'), { code: 'no model' });
+    // no model that CanUEven could offer would fit either: say what works instead
+    const none = !fitsMemory(SMALLEST_OFFERED, memory);
+    throw Object.assign(new Error(none ? 'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.'
+      : 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.'), { code: 'no model' });
   }
   if (wanted) return { id: wanted, loaded: null, note: 'chosen in the settings' };
   // Plain OpenAI-compatible server: the list has no type, so skip names that look like embedding models.

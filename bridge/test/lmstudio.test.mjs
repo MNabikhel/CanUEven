@@ -33,7 +33,7 @@ test('the model offered when LM Studio has none follows the computer\'s memory',
   assert.equal(suggestModel(11.7 * GB).id, 'google/gemma-4-e4b', 'a "12 GB" computer reports a little less');
   assert.equal(suggestModel(15.4 * GB).id, 'google/gemma-4-e4b');
   assert.equal(suggestModel(31 * GB).id, 'google/gemma-4-12b');
-  assert.equal(suggestModel(2 * GB).id, 'google/gemma-4-e2b', 'never nothing');
+  assert.equal(suggestModel(2 * GB).id, 'google/gemma-4-e2b', 'never nothing (whether it is offered is the bridge\'s to say)');
   assert.deepEqual(Object.keys(suggestModel(16 * GB)), ['id', 'name', 'gb']);
   for (const s of SUGGESTIONS) {
     assert.match(s.id, /^[a-z0-9-]+\/[a-z0-9.-]+$/, 'a name from LM Studio\'s catalogue, not an address');
@@ -521,7 +521,7 @@ test("the button that starts LM Studio's server: each answer, and the lms it ask
     let closed = await freePort();
     got = await startInChild(`http://127.0.0.1:${closed}/v1`, folder('home3'), [emptyPath]);
     assert.equal(got.running, false);
-    assert.match(got.why, realLmStudio ? /has not been opened yet/ : /Couldn't find LM Studio on this computer/);
+    assert.match(got.why, realLmStudio ? /has not been opened yet/ : /LM Studio is not on this computer yet/);
 
     // 4. lms in LM Studio's own folder refuses: it is asked for this port, and its last line is passed on.
     home = folder('home4');
@@ -707,10 +707,13 @@ test('without LM Studio the start window says so at once, and never to wait for 
   const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { env: { ...env, PATH: empty } });
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { said += d; });
   try {
-    for (const t0 = Date.now(); !/Model server: [^\n]*\n/.test(said) || !/Couldn't find LM Studio/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
+    for (const t0 = Date.now(); !/Model server: [^\n]*\n/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
     assert.match(said, /^LM Studio was not found on this computer\. The app screen shows the ways to get answers\./);
     assert.doesNotMatch(said, /Asking LM Studio|LM Studio is starting|nothing to press/);
-    assert.match(said, /Model server: .*NOT READY/);
+    assert.match(said, /Model server: .*not chosen yet/);
+    await sleep(1500);                                                    // the start of the server has given up by now
+    assert.equal(said.match(/LM Studio (was not found|is not on this computer)/g).length, 1, `said twice:\n${said}`);
+    assert.doesNotMatch(said, /Developer tab/, 'nothing has to be set up inside LM Studio');
   } finally {
     const ended = new Promise((r) => child.once('exit', r)); child.kill(); await ended;
     fs.rmSync(home, { recursive: true, force: true });
@@ -822,7 +825,7 @@ test('LM Studio is installed, then opened, while Home is open: its server starts
     assert.equal(typeof v.get.can, 'boolean');
     fs.mkdirSync(path.join(b.home, '.lmstudio'));                            // installed, not opened
     v = await b.view(); assert.equal(v.missing, false); assert.equal(v.unopened, true); assert.equal(v.startWhy, NOT_OPENED);
-    assert.deepEqual((await b.ask('POST', 'start-lm-studio')).json, { running: false, why: NOT_OPENED }, 'nobody is sent back to install it');
+    assert.deepEqual((await b.ask('POST', 'start-lm-studio')).json, { running: false, why: NOT_OPENED, missing: true }, 'nobody is sent back to install it');
     const starts = openLmStudio(b.home);
     v = await b.view(); assert.equal(v.unopened, false); assert.equal(v.get, null);
     await until('lms being asked, without a press', () => starts().length);
@@ -906,4 +909,56 @@ test('the only model is too big for this computer: one that fits is offered, unl
     // also when nobody looked while it was in memory
     assert.equal((await less.ask('POST', 'lmstudio/reload')).status, 200); l.models[0].loaded_instances = []; assert.equal('tooBig' in (await less.view()).model, false);
   } finally { await Promise.all(all.map((x) => x.stop())); await l.off(); }
+});
+
+test('an app that only the model on this computer may change gets the room too, while a cloud service builds the others', async () => {
+  const { makeGlassStore } = await import('../glassapps/store.mjs');
+  const one = async (kind) => {
+    const urls = [], m = { type: 'llm', key: 'here', display_name: 'Here', size_bytes: 2e9, max_context_length: 131072, loaded_instances: [{ id: 'here', config: { context_length: 4096 } }] };
+    const code = "app({ start(g) { this.n = 0; g.show(String(this.n)); }, tap(g) { this.n++; g.show(String(this.n)); } });";
+    const server = http.createServer((req, res) => {
+      let text = ''; req.on('data', (c) => { text += c; });
+      req.on('end', () => {
+        const answer = (o, status = 200) => { res.writeHead(status, json); res.end(JSON.stringify(o)); };
+        if (req.method === 'POST') urls.push(req.url);
+        if (req.url === '/api/v1/models') return answer({ models: [m] });
+        if (req.url === '/api/v1/models/unload') { m.loaded_instances = []; return answer({ instance_id: 'here' }); }
+        if (req.url === '/api/v1/chat') { m.loaded_instances = [{ id: 'here', config: { context_length: JSON.parse(text).context_length } }]; return answer({ model_instance_id: 'here', output: [] }); }
+        if (req.url === '/v1/chat/completions') return answer({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: kind === 'page' ? '<!doctype html><html><head><title>Two</title></head><body><p>2</p></body></html>' : `NAME: Two\nABOUT: Counts\n\`\`\`js\n${code}\n\`\`\`` } }] });
+        answer({}, 404);
+      });
+    });
+    await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+    const b = await ownBridge({ PROVIDER: 'lmstudio', LLM_URL: `http://127.0.0.1:${server.address().port}/v1`, BUILD_PROVIDER: 'openai', OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: 'http://127.0.0.1:9/v1' });
+    try {
+      let id = 'a'.repeat(12);
+      if (kind === 'page') { fs.mkdirSync(path.join(b.home, 'apps'), { recursive: true }); fs.writeFileSync(path.join(b.home, 'apps', `${id}.json`), JSON.stringify({ name: 'One', request: 'one', model: 'x', stays: true })); fs.writeFileSync(path.join(b.home, 'apps', `${id}.html`), '<p>1</p>'); }
+      else id = makeGlassStore(path.join(b.home, 'apps'), { included: path.join(b.home, 'none') }).save('', { kind: 'glasses', name: 'One', about: '', uses: [], stays: true }, code);
+      const r = kind === 'page' ? await b.ask('POST', `apps/${id}/change`, { request: 'bigger' }) : await b.ask('POST', 'pc/own-apps-change', { id, request: 'bigger' });
+      assert.equal(r.status, 200, JSON.stringify(r));
+      await until('the change', () => urls.includes('/v1/chat/completions'), 20000);
+      assert.deepEqual(urls.slice(0, 3), ['/api/v1/models/unload', '/api/v1/chat', '/v1/chat/completions'], `${kind}: loaded again first`); assert.equal(m.loaded_instances[0].config.context_length, 16384);
+    } finally { await b.stop(); server.closeAllConnections(); await new Promise((r) => { server.close(r); }); }
+  };
+  await Promise.all(['page', 'glasses'].map(one));
+});
+
+test('a computer too small for any model is offered no download, and told what works instead', async () => {
+  const l = smallLm(), at = await l.on();
+  const b = await ownBridge({ LLM_URL: `http://127.0.0.1:${at}/v1` }, { memory: 4 * GB, free: 100 * GB });
+  try {
+    const h = (await b.ask('GET', 'health')).json, v = await b.view();
+    assert.equal(h.llm.code, 'no model');
+    assert.match(h.llm.error, /too little memory[^]*ChatGPT or Claude/);
+    assert.doesNotMatch(h.llm.error, /download/);
+    assert.equal(v.suggestion, null, 'nothing that cannot run is offered');
+    assert.equal((await b.ask('POST', 'lmstudio/download', {})).status, 409);
+    assert.deepEqual(l.asked, [], 'and nothing is fetched');
+  } finally { await l.off(); await b.stop(); }
+});
+
+test('the smallest size the words go by is the smallest model offered', () => {
+  const least = SUGGESTIONS[0].gb * 1e9;
+  assert.throws(() => pickModel({ native: { models: [] }, memory: least / 0.8 }), /has no chat model yet/);
+  assert.throws(() => pickModel({ native: { models: [] }, memory: least / 0.8 - 1e7 }), /too little memory/);
 });

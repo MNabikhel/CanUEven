@@ -85,7 +85,11 @@ cloud services, Microsoft's program and connected services.
 
 - **No access without the key.** Every address starts with `/k/<bridge key>/`. The key is 32
   random characters, made at the first start and kept in `bridge/.bridge-token`. Without it,
-  every request gets "not found", also one from the computer itself. A second start of CanUEven
+  every request gets "not found", also one from the computer itself, with one exception: a browser
+  that opens the phone page's own address with a missing, old or wrong key is shown a short fixed
+  page, "This code is old. Scan the new one on your computer.", in English and Chinese. It names
+  nothing about the computer, but somebody on the same network who opens that address can tell that
+  CanUEven runs there. A second start of CanUEven
   does not send the key to whatever program holds its address.
 - **No look-alike addresses.** Requests that name the computer by anything other than its
   network address, `localhost`, or a name you allowed are refused. This stops a web page
@@ -424,6 +428,13 @@ service only for building. That takes your own key and a tick. Your questions do
   deletes them, so "nothing is kept" above is true of CanUEven and not of LM Studio.
   With Work IQ on, what Work IQ returned is in those files too: in a test with made-up
   answers, both the questions and the look-up results were found there in plain text.
+- **The library that runs the speech models** (ONNX Runtime, made by Microsoft) reports on its own
+  use, such as that a model was started. On a Mac and on Linux, CanUEven switches these reports
+  off. On Windows there is no such switch: the library hands them to Windows, and Windows may pass
+  them on to Microsoft, depending on the PC's own setting for diagnostic data. By the
+  library's own source, they hold its version, the processor, memory and graphics driver, the
+  speech model's file name and description, how often and how fast it ran, and errors. They have no
+  place for sound or for what you said. This was read in the source, not seen on a Windows PC.
 - **Microsoft's Work IQ program**, if that way is chosen. It is Microsoft's software,
   fetched from the npm registry by `npx` each time a newer version is out, so this
   project does not fix which version runs. It holds the Microsoft sign-in, talks to

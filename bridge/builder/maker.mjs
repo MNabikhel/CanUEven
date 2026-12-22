@@ -27,7 +27,7 @@ const newId = () => crypto.randomBytes(6).toString('hex');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
 const RAN_OUT = 'The model ran out of room before the app was finished. Ask for something simpler, or choose another model to build apps.';
-const DECLINED = 'The model declined to build this. Say it in other words, or choose another model to build apps.';
+export const DECLINED = 'The model declined to build this. Say it in other words, or choose another model to build apps.';
 const NOT_RUNNING = { en: 'The model could not get this app to work. Say it in other words, or ask for something simpler.', zh: '模型没能让这个应用运行起来。请换个说法，或者要一个简单一点的。', 'zh-Hant': '模型沒能讓這個應用運作起來。請換個說法，或者要一個簡單一點的。' };
 const TOO_SMALL = { en: 'The model on your computer is too small for this app. On the computer, open Apps and choose a stronger model.', zh: '你电脑上的模型太小，做不出这个应用。请在电脑上打开“应用”，选一个更强的模型。', 'zh-Hant': '你電腦上的模型太小，做不出這個應用。請在電腦上打開「應用」，選一個更強的模型。' };
 const OPEN_QUESTION = { en: 'What should the app do?', zh: '这个应用要做什么？', 'zh-Hant': '這個應用要做什麼？' };
@@ -149,18 +149,18 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     let { provider, service } = modelFor(job);
     job.began = t0; job.step = 'writing';
     try {
-      await before();
+      await before(provider);
       const there = await connected();
       const was = job.base ? store.get(job.base) : null;
       const talk = [{ role: 'user', content: firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.base) } }) }];
-      const used = { in: 0, out: 0 };
+      const used = (job.used ??= { in: 0, out: 0 });                            // the request that asked a question was paid for too
       let best = null, model = '', lastFaults = null, nearly = false;
       for (job.round = 0; job.round <= CORRECTIONS; job.round++) {
         job.step = job.round ? 'fixing' : 'writing'; job.written = 0; job.thinking = 0;
         let got;
         try {
           ({ provider, service } = modelFor(job));                              // Work IQ switched on meanwhile: nothing more goes to a cloud service
-          got = await provider.ask({ system: instructions({ short: !provider.cloud }), history: talk, cancel: job.stop.signal,
+          got = await provider.ask({ system: instructions({ short: !provider.cloud, wish: job.wish }), history: talk, cancel: job.stop.signal,
             onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; },
             most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
           model = got.model;
@@ -228,12 +228,13 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
     jobs: () => [...jobs.values()].map(view),
     /** Its words stay out of the log and away from cloud services. */
-    marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch { return false; } },
+    marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch (e) { return e.status !== 404; } },      // cannot be read: rather too careful
     names: () => store.list().map(({ id, name, included }) => ({ id, name, included })),
     undo(id) {
       if (busy(jobs.get(id))) throw fail('It is being changed right now. Undo when that is done.', 409);
-      const was = { about: store.get(id), code: store.code(id) };
-      store.undo(id); undone.set(id, was);                                 // it can refuse: only then is an open one closed
+      let was = null;                                                      // damaged: nothing to put back later
+      try { was = { about: store.get(id), code: store.code(id) }; } catch (e) { if (e.code === 'held') throw e; }
+      store.undo(id, (name) => freeName(name, id)); if (was) undone.set(id, was); else undone.delete(id);      // it can refuse: only then is an open one closed
       return changed(id);
     },
     /** The change that was undone, once more. Kept until CanUEven closes. */
@@ -241,12 +242,12 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       const was = undone.get(id);
       if (!was) throw fail('There is no undone change to put back.', 409);
       if (busy(jobs.get(id))) throw fail('It is being changed right now. Wait for that to finish.', 409);
-      store.save(id, was.about, was.code); undone.delete(id);
+      store.save(id, { ...was.about, name: freeName(was.about.name, id) }, was.code); undone.delete(id);
       return changed(id);
     },
     /** The apps for the screen, newest first. */
-    list: () => store.list().map(({ id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, broken }) => ({ modelName: nameOf(model),
-      id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, stays: !broken && store.stays(id), kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.allowed(id).yes.map(({ connector, name }) => ({ connector, name })) })),
+    list: () => store.list().map(({ id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, broken, stays }) => ({ modelName: nameOf(model),
+      id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, stays: !broken && !included && stays !== false, kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.mayUse(id) })),
     /** It stopped with a mistake while it was really used. The model hears where and what kind, never the
      *  message: that can quote what a connector sent. */
     repair(id, lang = store.get(id).lang ?? 'en') {

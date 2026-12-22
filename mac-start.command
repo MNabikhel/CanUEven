@@ -5,7 +5,7 @@
 # Everything this downloads or saves stays inside this project folder.
 # Each start first checks what is already here, and downloads only what is missing.
 NODE_VERSION=v22.24.0
-DEPS=4                                   # raised whenever the parts the app needs change
+DEPS=5                                   # raised whenever the parts the app needs change
 
 again="double-click this file again"
 if [ "$(uname -s)" = Linux ]; then again="start this file again"; fi
@@ -38,10 +38,11 @@ download() {
 # Why the download of Node.js failed, from curl's code
 why() {
   case $1 in
-    6) echo "This computer could not find the internet. Connect to Wi-Fi, then $again." ;;
+    5) echo "This computer is set to use a proxy that could not be found. On a company computer, ask IT." ;;
+    6) echo "This computer could not find the internet. Connect to Wi-Fi, then $again. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT." ;;
     7|18|28|56) echo "nodejs.org could not be reached, or the download was cut off. Try again. On a company computer, ask IT whether nodejs.org is allowed." ;;
     22) echo "The download was refused. On a company computer, ask IT whether nodejs.org is allowed." ;;
-    23) echo "The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder to Documents, then start it there." ;;
+    23) echo "The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder into your own user folder, then start it there." ;;
     35|60|77) echo "A security check on this network stands in between, so the download was not used. On a company computer, ask IT whether nodejs.org is allowed." ;;
     127) echo "This computer has neither curl nor wget to download with. Install one of them, then $again." ;;
     *) echo "Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org. (code $1)" ;;
@@ -62,7 +63,8 @@ get_node() {
     Linux-aarch64) file="node-$NODE_VERSION-linux-arm64.tar.gz";  sum=c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85 ;;
     *) stop "CanUEven has no copy of Node.js for this kind of computer. Install the LTS version from https://nodejs.org, then $again." ;;
   esac
-  echo "  Node.js:     not on this computer, fetching a private copy into this folder (about 50 MB, one time)..."
+  missing="not on this computer"; if node --version >/dev/null 2>&1; then missing="the one on this computer does not fit (too old, incomplete or made for another processor)"; fi
+  echo "  Node.js:     $missing, fetching a private copy into this folder (about 50 MB, one time)..."
   new=".local/node-new-$$"
   trap 'rm -rf "$new"' EXIT
   mkdir -p "$new/node" 2>/dev/null || stop "$(why 23)"
@@ -71,6 +73,7 @@ get_node() {
   if [ $code != 0 ]; then stop "$(why $code)"; fi
   if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$new/$file" | cut -d' ' -f1); else got=$(sha256sum "$new/$file" | cut -d' ' -f1); fi
   if [ "$got" != "$sum" ]; then stop "The download does not match Node.js's official checksum, so it was not used. Try again. On a company computer, ask IT whether nodejs.org is allowed."; fi
+  echo "  Node.js:     unpacking, this can take a minute..."
   tar -xzf "$new/$file" -C "$new/node" --strip-components 1 2>/dev/null || stop "Node.js could not be unpacked. The disk may be full: free about 1 GB, then $again."
   [ -d .local/node ] || mv "$new/node" .local/node || stop "$(why 23)"
   rm -rf "$new"
@@ -89,7 +92,7 @@ if node_ok; then
   echo "  Node.js:     already here ($(node --version)), nothing to download"
 else
   get_node
-  node_ok || stop "Node.js was fetched, but it does not run on this computer. On a company computer, ask IT. Otherwise install the LTS version from https://nodejs.org, then $again."
+  node_ok || stop "Node.js was fetched, but it does not run on this computer. On a company computer, ask IT, and name the file bridge/.local/node/bin/node in the CanUEven folder. Otherwise install the LTS version from https://nodejs.org, then $again."
 fi
 
 # The parts the app needs (node_modules). It says itself what is missing or went wrong.
