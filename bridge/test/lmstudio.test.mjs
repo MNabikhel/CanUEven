@@ -517,7 +517,7 @@ test("the button that starts LM Studio's server: each answer, and the lms it ask
     let closed = await freePort();
     got = await startInChild(`http://127.0.0.1:${closed}/v1`, folder('home3'), [emptyPath]);
     assert.equal(got.running, false);
-    assert.match(got.why, realLmStudio ? /has not been opened yet/ : /Couldn't find LM Studio on this computer/);
+    assert.match(got.why, realLmStudio ? /has not been opened yet/ : /LM Studio is not on this computer yet/);
 
     // 4. lms in LM Studio's own folder refuses: it is asked for this port, and its last line is passed on.
     home = folder('home4');
@@ -703,10 +703,13 @@ test('without LM Studio the start window says so at once, and never to wait for 
   const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { env: { ...env, PATH: empty } });
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { said += d; });
   try {
-    for (const t0 = Date.now(); !/Model server: [^\n]*\n/.test(said) || !/Couldn't find LM Studio/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
+    for (const t0 = Date.now(); !/Model server: [^\n]*\n/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
     assert.match(said, /^LM Studio was not found on this computer\. The app screen shows the ways to get answers\./);
     assert.doesNotMatch(said, /Asking LM Studio|LM Studio is starting|nothing to press/);
-    assert.match(said, /Model server: .*NOT READY/);
+    assert.match(said, /Model server: .*not chosen yet/);
+    await sleep(1500);                                                    // the start of the server has given up by now
+    assert.equal(said.match(/LM Studio (was not found|is not on this computer)/g).length, 1, `said twice:\n${said}`);
+    assert.doesNotMatch(said, /Developer tab/, 'nothing has to be set up inside LM Studio');
   } finally {
     const ended = new Promise((r) => child.once('exit', r)); child.kill(); await ended;
     fs.rmSync(home, { recursive: true, force: true });
@@ -818,7 +821,7 @@ test('LM Studio is installed, then opened, while Home is open: its server starts
     assert.equal(typeof v.get.can, 'boolean');
     fs.mkdirSync(path.join(b.home, '.lmstudio'));                            // installed, not opened
     v = await b.view(); assert.equal(v.missing, false); assert.equal(v.unopened, true); assert.equal(v.startWhy, NOT_OPENED);
-    assert.deepEqual((await b.ask('POST', 'start-lm-studio')).json, { running: false, why: NOT_OPENED }, 'nobody is sent back to install it');
+    assert.deepEqual((await b.ask('POST', 'start-lm-studio')).json, { running: false, why: NOT_OPENED, missing: true }, 'nobody is sent back to install it');
     const starts = openLmStudio(b.home);
     v = await b.view(); assert.equal(v.unopened, false); assert.equal(v.get, null);
     await until('lms being asked, without a press', () => starts().length);

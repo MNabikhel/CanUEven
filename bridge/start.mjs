@@ -10,6 +10,7 @@
 // With a cloud service chosen in the settings, steps 1 and 3 are skipped.
 //
 // Settings (in ".env", all optional): START_LM_STUDIO=0 skips step 1, OPEN_BROWSER=0 skips the browser.
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,7 +25,7 @@ const { dataPaths, loadSettings, serviceOf, withoutSecrets } = await import('./s
 loadSettings(dataPaths(here).settings);
 const { isLocalUrl, qrTerminal, openInBrowser, isLocalOnlyHost } = await import('./lib.mjs');
 const { serverAnswers, startLmStudio, lmStudioState, onThisComputer } = await import('./lmstudio.mjs');
-const { printApart } = await import('./app/print.mjs');
+const { printApart, firstStartNote } = await import('./app/print.mjs');
 
 const env = process.env;
 const inAppWindow = env.APP_WINDOW === '1';                               // started by the app, which shows the screen itself
@@ -54,7 +55,9 @@ if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
 }
 
 // ---- 2. the bridge ------------------------------------------------------------------
-console.log('Starting the bridge and speech-to-text...');
+console.log('Starting CanUEven...');
+const firstNote = firstStartNote({ platform: process.platform, localOnly: isLocalOnlyHost(env.HOST || '0.0.0.0'), firstTime: !fs.existsSync(dataPaths(here).token) });
+if (firstNote) console.log(firstNote);
 const { ready, loadModel, noteLmStart, showScreenWith } = await import('./server.mjs');
 if (!inAppWindow) showScreenWith((url) => openInBrowser(url, env));
 const { health, startPage, targets, opened } = await ready;
@@ -76,7 +79,7 @@ else if (!opened) {                                                       // wit
   } else {
     console.log('This computer has no network connection, so the phone cannot reach it. Connect to Wi-Fi; the app screen will show the code.\n');
   }
-  console.log(`Open the app screen by copying this into a browser on this computer:\n  ${startPage}\n`);
+  console.log('To open the app screen, copy the address next to "App screen" above into a browser on this computer.\n');
   console.log('Leave this window open while you use the glasses. Close it, or press Ctrl+C, to stop.\n');
 }
 // From here on a window that stands still must not hold up the answers (app/print.mjs).
@@ -86,7 +89,8 @@ if (!inAppWindow && process.stdout.isTTY) printApart(withoutSecrets(env), { stre
 if (lmStarting) {
   // When LM Studio has started its server, get the model into memory (nothing happens if it is there already).
   lmStarting.then(async (r) => {
-    console.log(r.running ? "LM Studio's server is running." : `${r.why}\nThe app will notice by itself when the server is on.`);
+    if (r.running) console.log("LM Studio's server is running.");
+    else if (!r.missing) console.log(`${r.why}\nThe app will notice by itself when the server is on.`);
     if (!r.running) return noteLmStart(r.why);                            // for the app's screen
     if (serviceOf(env) !== 'lmstudio') return;                            // a cloud service was chosen meanwhile
     console.log('Getting LM Studio to load the model. This can take a minute...');

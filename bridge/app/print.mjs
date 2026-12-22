@@ -106,11 +106,21 @@ export function runningText({ opened, screen, ways = [], localOnly, workIq }) {
       : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC'])].join('\n');
 }
 
+/** Said before Windows asks, on the first start only: a person who did not expect that window presses Cancel, and
+ *  Windows does not ask again. Nothing where no phone can reach the computer. */
+export function firstStartNote({ platform, localOnly, firstTime }) {
+  if (platform !== 'win32' || localOnly || !firstTime) return '';
+  return ['', 'Windows may now ask whether Node.js may be reached over the network. That is CanUEven, for your phone.',
+    'Allow it for Private networks. On a company computer where you may not, press Cancel:',
+    'everything on this computer still works.', ''].join('\n');
+}
+
 /** What follows once the model and speech-to-text were asked. With the screen open: only what is not
  *  ready and the safety notices, so often nothing (''). */
 export function stateText({ opened, provider, llmUrl, lmComing, health: h, sttMode, sttModel, workIq, logText }) {
   const model = `  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})`
-    : lmComing ? 'LM Studio is starting its server. This can take a minute, and there is nothing to press: the app notices by itself when it is on.' : `NOT READY. ${h.llm.error}`}`;
+    : lmComing ? 'LM Studio is starting its server. This can take a minute, and there is nothing to press: the app notices by itself when it is on.'
+    : h.llm.error?.startsWith('No AI is chosen yet') ? 'not chosen yet. Choose on the Home screen where the answers come from.' : `NOT READY. ${h.llm.error}`}`;
   const speech = `  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : h.stt.loading ? 'being downloaded, this window says when it is ready.' : `NOT READY. ${h.stt.error}`}`;
   const notes = [
     ...(provider.cloud ? [

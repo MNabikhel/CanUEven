@@ -126,6 +126,23 @@ test('another device gets nothing without the bridge key', async () => {
   assert.equal(lm.requests.length, 0);
 });
 
+test('a phone that opens the address of an old code is told to scan the code again, and nothing else', async () => {
+  const browser = { ...asPhone(port), Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
+  const said = new Set();
+  for (const p of ['/k/wrong-key/', `/k/${KEY.slice(0, -1)}/`, '/k/wrong-key']) {
+    const r = await request(port, 'GET', p, { headers: browser });
+    assert.equal(r.status, 404, p);
+    assert.match(r.text, /not found/, p);
+    assert.match(r.text, /open the screen that shows the code, and scan it again/, p);
+    assert.doesNotMatch(r.text, /CanUEven|\/k\//i, p);
+    assert.ok(!r.text.includes(KEY), p);
+    said.add(r.text);
+  }
+  assert.equal(said.size, 1, 'the same answer for every wrong key');
+  // anything but the page itself, and any address without /k/, says no more than before
+  for (const p of ['/', '/health', '/k/wrong-key/health', '/k/wrong-key/panel']) assert.equal((await request(port, 'GET', p, { headers: browser })).text, 'not found', p);
+});
+
 test('with the key, the phone gets the app page, the SDK and the status', async () => {
   const page = await request(port, 'GET', k(''), { headers: asPhone(port) });
   assert.equal(page.status, 200);
@@ -1078,7 +1095,7 @@ test("why LM Studio's server could not be started is kept for this PC's screen, 
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, '');
     const started = (await request(p2, 'POST', k('start-lm-studio'), { headers: onPc(p2) })).json;
     assert.equal(started.running, false);
-    assert.match(started.why, /Couldn't find LM Studio|has not been opened yet/);                // the second where a real one is in /Applications
+    assert.match(started.why, /LM Studio is not on this computer yet|has not been opened yet/);                // the second where a real one is in /Applications
     // the next look still says why, so the screen does not fall back to asking whether it is running
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, started.why);
     // the reason can quote LM Studio's own program: it stays off the status the phone reads
