@@ -178,3 +178,22 @@ export function spoken(text, voice = 'en-us') {
   return pcm.subarray(0, end);
 }
 export function table(rows) { console.table(rows); if (process.env.MEASURE_OUT) fs.appendFileSync(process.env.MEASURE_OUT, `${JSON.stringify(rows)}\n`); }
+/** Taps, says this in pieces of 100 ms as the glasses send them, taps again tapMs after the last word, and waits for the answer. */
+export async function speak(g, sound, tapMs = 400) {
+  await g.still(1300); await g.clear();
+  await g.do('tap');
+  await g.page.waitForFunction(() => document.getElementById('st').textContent.startsWith('Listening'));
+  const said = await g.page.evaluate(async ([all, wait]) => {
+    const began = performance.now(), piece = 3200, bytes = Uint8Array.from(all), n = Math.ceil(bytes.length / piece);
+    for (let k = 0; k < n + Math.round(wait / 100); k++) {
+      await new Promise((r) => { setTimeout(r, began + (k + 1) * 100 - performance.now()); });
+      const p = new Uint8Array(piece); if (k < n) p.set(bytes.subarray(k * piece, (k + 1) * piece)); window.rig.sound(p);
+    }
+    const tap = performance.now(); window.rig.tap(); return { last: began + (bytes.length / 32000) * 1000, tap };
+  }, [[...sound], tapMs]);
+  await g.page.waitForFunction(() => document.getElementById('st').textContent === 'Answered.', null, { timeout: 60000 });
+  await g.still(1300);
+  const calls = await g.calls(), asked = (await g.lines()).find((l) => l.route.startsWith('ask-audio')), parts = asked.parts.flatMap((p) => p.text.split('\n').filter(Boolean).map((t) => ({ at: p.at, ...JSON.parse(t) })));
+  const heard = parts.find((p) => p.heard), first = parts.find((p) => p.answer || p.reply), begins = (first.answer ?? first.reply).split(' ')[0], shown = calls.find((c) => c.at > heard.at && c.text?.includes(`"content":"${begins}`));
+  return { said, asked, calls, parts, heard, first, shown, hearing: heard.at - asked.at, all: shown.end - said.last };
+}
