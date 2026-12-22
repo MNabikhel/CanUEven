@@ -877,8 +877,10 @@ export async function readChatStream(body, onProgress) {
     lines.forEach((l) => line(l.trimEnd()));
   }
   line(buffer.trimEnd());
+  // ended tidily with no end mark at all: the server was stopped in the middle, and half an answer (or half an app) is not the whole
+  if (!done && !finish) throw new Error('The reply broke off.');
   const asked = calls.filter((c) => c?.name);
-  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(!done && !finish && (content || reasoning) ? { cut: true } : {}), ...(usage ? { usage } : {}) };
+  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(usage ? { usage } : {}) };
 }
 
 /** This PC's addresses on its networks, with the name and hardware address (mac) of each connection. */

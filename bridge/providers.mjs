@@ -362,8 +362,6 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (streamed) {
         ({ usage: spent, ...message } = await readChatStream(r.body, onProgress));
         // a company's answer says when it is finished: one that only stops is not shown as the whole of it
-        if (cloud && message.cut) throw new Error('cut off');
-        delete message.cut;
       }
       else {
         const said = await r.json(), choice = said.choices?.[0];
