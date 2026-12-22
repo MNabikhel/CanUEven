@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
+import { watched } from './fixtures/watch.mjs';
 import desk, { MOST, LONGEST, invented, readDraft, askDraft, askChange, deskSaw, deskBefore } from '../features/desk.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn', SECRET = 'marmalade';
@@ -232,4 +233,17 @@ test('nothing of it is in a file or in the log, and "forget everything" empties 
   for (const f of walk(dataDir)) assert.ok(!fs.readFileSync(f).includes(SECRET), f);
   assert.match(log, /-> desk/, 'LOG_TEXT is on, and only the feature is named'); assert.ok(!log.includes(SECRET)); assert.ok(!log.includes('my own words')); assert.ok(!log.includes('Priya'));
   await say('Forget everything'); assert.deepEqual(await list(), []);
+});
+
+test('watched from outside: the words are never printed, never written down, given to no program and sent nowhere', async (t) => {
+  const w = await watched(t, { marks: ['Quastelhof', 'Zwetschgenmus'], env: { LOG_TEXT: '1' }, answer: 'Yes, at Quastelhof.' });
+  const json = { 'Content-Type': 'application/json' }, mine = { from: 'computer', headers: { ...json, Origin: `http://localhost:${w.port}` } }, all = async () => (await w.post('pc/desk', {}, mine)).json.texts.map((x) => x.text);
+  const { tool } = await w.ask('Write a reply to Priya: yes, at Quastelhof', { query: 'stream=1' }).then((r) => (typeof r === 'string' ? JSON.parse(r.trim().split('\n').at(-1)) : r));
+  await w.post('do/desk-put', { id: tool.id }, { headers: json }); await w.ask('Put on my computer: buy Zwetschgenmus');
+  assert.deepEqual(await all(), ['buy Zwetschgenmus', 'Yes, at Quastelhof.']);
+  const [{ id }] = (await w.post('pc/desk', {}, mine)).json.texts;
+  await w.post('pc/desk-copied', { id }, mine); await w.post('pc/desk-back', { id }, mine); await w.post('pc/desk-copied', { id }, mine);
+  assert.deepEqual(await all(), ['Yes, at Quastelhof.']);
+  await w.stop();                                                          // closing writes nothing down either
+  w.stays('Quastelhof'); w.stays('Zwetschgenmus', { model: false });
 });

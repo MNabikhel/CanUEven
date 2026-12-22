@@ -1,0 +1,170 @@
+// The card "From your glasses" (panel/desk.js) on a page with stand-ins for the browser, and with the computer's own
+// side (features/desk.mjs) behind it. How it looks, and the real clipboard, are tried in a browser by hand.
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import desk from '../features/desk.mjs';
+import { mountDesk, markOf, copyText, ZH } from '../panel/desk.js';
+import { traditional } from '../glasses/traditional.js';
+
+const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'panel', 'desk.js'), 'utf8');
+
+// ---- the page ----
+class El {
+  constructor(tag = '') { this.tag = tag; this.kids = []; this.style = {}; this.attributes = {}; this.on = {}; this.hidden = false; this.up = null; this.own = ''; this.classList = { add: (c) => { this.className = `${this.className ?? ''} ${c}`.trim(); } }; }
+  set textContent(text) { for (const k of this.kids) k.up = null; this.kids = []; this.own = String(text); }
+  get textContent() { return this.own + this.kids.map((k) => k.textContent).join(''); }
+  get firstChild() { return this.kids[0] ?? null; }
+  get nextSibling() { return this.up?.kids[this.up.kids.indexOf(this) + 1] ?? null; }
+  insertBefore(el, next) { el.remove(); el.up = this; this.kids.splice(next ? this.kids.indexOf(next) : this.kids.length, 0, el); }
+  append(...all) { for (const el of all) this.insertBefore(el, null); }
+  replaceChildren(...all) { const was = doc.activeElement; for (const k of [...this.kids]) k.remove(); this.append(...all); if (was !== doc.body && !all.some((a) => a.contains(was))) doc.activeElement = doc.body; }
+  remove() { if (!this.up) return; if (this.contains(doc.activeElement)) doc.activeElement = doc.body; this.up.kids = this.up.kids.filter((k) => k !== this); this.up = null; }
+  contains(el) { for (let e = el; e; e = e.up) if (e === this) return true; return false; }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  hasAttribute(name) { return name === 'tabindex' ? this.tabIndex !== undefined : name in this.attributes; }
+  addEventListener(name, fn) { (this.on[name] ??= []).push(fn); }
+  removeEventListener(name, fn) { this.on[name] = this.on[name].filter((f) => f !== fn); }
+  focus() { doc.activeElement = this; }
+  getClientRects() { return [1]; }
+  all(ok = () => true) { return [...(ok(this) ? [this] : []), ...this.kids.flatMap((k) => k.all(ok))]; }
+}
+const NAMES = ['document', 'navigator', 'localStorage', 'addEventListener'];
+let doc, place, h1, clip, refuse, command, selected, up, asked, slow, said, events, kept, lang;
+const wait = (ms = 0) => new Promise((r) => { setTimeout(r, ms); });
+const until = async (what, ok) => { for (let i = 0; i < 400; i++) { if (ok()) return; await wait(5); } assert.fail(`not reached: ${what}\n${place.textContent}`); };
+const ctx = (more) => ({ text: '', zh: false, lang: 'en', folder: os.tmpdir(), cfg: {}, talk: () => [], script: async (t) => t, ...more });
+const put = async (text) => (await desk.run({ do: 'own', text }, ctx())).tool.id;
+const waiting = () => desk.pc['POST desk']().texts;
+const post = async (name, body) => { asked.push(name); if (slow) await slow; await wait(); if (!up) throw new Error('CanUEven has stopped.'); return desk.pc[`POST ${name}`](ctx(), { body }); };
+const open = () => mountDesk(place, { post, say: (text) => { if (text) said.push(text); }, every: 15 });
+const button = (name, at = 0) => { const b = place.all((e) => e.tag === 'button' && !e.hidden && e.textContent === name)[at]; assert.ok(b, `no button ${name}`); return b; };
+const press = (name, at) => { const b = button(name, at); b.focus(); b.onclick(); };
+const shows = (text) => !place.hidden && place.textContent.includes(text);
+
+let before;
+beforeEach(() => {
+  desk.forget('everything');
+  before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
+  clip = null; refuse = false; command = true; selected = null; up = true; asked = []; slow = null; said = []; events = {}; kept = []; lang = 'en';
+  doc = new El('document'); doc.hidden = false; doc.body = new El('body'); doc.activeElement = doc.body; doc.title = 'CanUEven';
+  h1 = new El('h1'); place = new El('section'); doc.body.append(h1, place);
+  Object.assign(doc, {
+    createElement: (tag) => new El(tag), querySelectorAll: () => [h1],
+    getSelection: () => ({ get rangeCount() { return selected ? 1 : 0; }, getRangeAt: () => selected, removeAllRanges() { selected = null; }, addRange(r) { selected = r; } }),
+    createRange: () => ({ selectNodeContents(el) { this.el = el; } }),
+    execCommand: () => { if (!command) return false; const e = { preventDefault() {}, stopImmediatePropagation() {}, clipboardData: { setData: (type, text) => { clip = `${type}: ${text}`; } } }; for (const f of doc.on.copy ?? []) f(e); return true; },
+  });
+  const set = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  set('document', doc);
+  set('navigator', { platform: 'MacIntel', languages: ['en-US'], clipboard: { writeText: async (text) => { if (refuse) throw new Error('NotAllowedError'); clip = text; } } });
+  set('localStorage', { getItem: () => lang, setItem: (...x) => kept.push(x) });
+  set('addEventListener', (name, fn) => { events[name] = fn; });
+});
+afterEach(async () => {
+  up = false; await until('an empty card', () => place.hidden);                       // with it go the 20 seconds of Put it back
+  doc.hidden = true; for (const f of doc.on.visibilitychange ?? []) f();              // the page stops asking
+  await wait(130); desk.forget('everything');                                         // and what it still wanted to say was said
+  for (const [name, was] of before) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name];
+});
+
+test('no card without a text; a new one comes by itself, the newest first, and is said once without its contents', async () => {
+  open(); await wait(40); assert.equal(place.hidden, true); assert.deepEqual(said, []);
+  await put('Call the hall.'); await until('the text', () => shows('Call the hall.'));
+  const first = place.all((e) => e.tag === 'li')[0];
+  await wait(5); await put('<b>Bread</b>\n\n  and milk'); await until('the second', () => shows('Bread'));
+  const texts = place.all((e) => e.tag === 'p' && e.translate === false);
+  assert.deepEqual(texts.map((e) => e.textContent), ['<b>Bread</b>\n\n  and milk', 'Call the hall.']); assert.equal(texts[0].style.whiteSpace, 'pre-wrap');
+  assert.equal(place.all((e) => e.tag === 'li')[1], first, 'the older text was not built anew');
+  await wait(150); assert.deepEqual(said, ['A new text from your glasses', 'A new text from your glasses']);
+});
+
+test('Copy takes the text away once it is copied, and Put it back brings it back', async () => {
+  await put('Yes, from March.'); open(); await until('the text', () => shows('Yes, from March.'));
+  press('Copy'); await until('copied', () => shows('Copied.'));
+  assert.equal(clip, 'Yes, from March.'); assert.equal(waiting().length, 0); assert.ok(!shows('Yes, from March.'));
+  assert.equal(doc.activeElement, button('Put it back')); await wait(40); assert.ok(shows('Copied.'), 'the next look leaves it there');
+  press('Put it back'); await until('back', () => shows('Yes, from March.'));
+  assert.equal(doc.activeElement, button('Copy')); assert.equal(waiting().length, 1);
+  clip = null; press('Remove'); await until('removed', () => shows('Removed.')); assert.equal(clip, null); assert.equal(waiting().length, 0);
+  desk.forget('everything'); press('Put it back'); await until('too late', () => shows('It can no longer be put back.')); assert.equal(place.all((e) => e.tag === 'button' && !e.hidden).length, 0);
+});
+
+test('a refused clipboard: the browser\'s own Copy with the exact text, and when that fails too the text stays', async () => {
+  await put('a\n  b'); open(); await until('the text', () => shows('a\n  b'));
+  refuse = true; command = false; press('Copy'); await until('the line', () => shows('press Cmd+C'));
+  assert.equal(waiting().length, 1); assert.ok(!asked.includes('desk-copied')); assert.equal(selected.el.textContent, 'a\n  b'); assert.equal(doc.on.copy.length, 0);
+  command = true; press('Copy'); await until('copied', () => shows('Copied.')); assert.equal(clip, 'text/plain: a\n  b'); assert.equal(doc.on.copy.length, 0);
+  const own = {}; selected = own; delete navigator.clipboard; assert.equal(await copyText('x', place), true); assert.equal(selected, own, 'what the person had selected is selected again');
+  doc.execCommand = () => { throw new Error('no'); }; assert.equal(await copyText('x', place), false);
+});
+
+test('CanUEven does not answer after copying: the card says what is true; after two looks the texts leave the page', async () => {
+  await put('Milk'); open(); await until('the text', () => shows('Milk'));
+  const real = desk.pc['POST desk-copied'];
+  try {
+    desk.pc['POST desk-copied'] = () => { throw new Error('no'); };
+    press('Copy'); await until('the line', () => shows('Copied. The text is still here too.')); assert.ok(shows('Milk')); assert.equal(doc.activeElement, button('Copy'));
+    press('Remove'); await until('the line', () => shows('Not removed. Try again.')); assert.ok(shows('Milk'));
+  } finally { desk.pc['POST desk-copied'] = real; }
+  up = false; await until('gone', () => place.hidden); assert.ok(!place.textContent.includes('Milk')); assert.equal(doc.activeElement, h1, 'the keyboard goes on from the screen\'s heading');
+  up = true; await until('here again', () => shows('Milk'));
+});
+
+test('it asks one at a time, not while nobody sees the page, and at once when it is seen again', async () => {
+  const seen = (hidden) => { doc.hidden = hidden; for (const f of doc.on.visibilitychange) f(); };
+  let go; slow = new Promise((r) => { go = r; });
+  open(); await wait(60); seen(true); seen(false); await wait(30); assert.equal(asked.length, 1);
+  slow = null; go(); await until('the next', () => asked.length > 2);
+  seen(true); await wait(30); const n = asked.length; await wait(60); assert.equal(asked.length, n);
+  seen(false); assert.equal(asked.length, n + 1);
+});
+
+test('an answer from before the press does not bring a copied text back', async () => {
+  await put('Eggs'); open(); await until('the text', () => shows('Eggs'));
+  let go; const old = { texts: waiting(), backMs: 20000 }, real = desk.pc['POST desk'];
+  try {
+    desk.pc['POST desk'] = () => new Promise((r) => { go = () => r(old); }); await until('a look', () => go);
+    press('Copy'); await until('copied', () => shows('Copied.'));
+    desk.pc['POST desk'] = real; go(); await wait(40); assert.ok(shows('Copied.')); assert.ok(!shows('Eggs'));
+  } finally { desk.pc['POST desk'] = real; }
+});
+
+test('the time for Put it back runs out, and the card goes', async () => {
+  await put('Eggs');
+  const quick = async (name, body) => { const r = await post(name, body); return name === 'desk' ? { ...r, backMs: 60 } : r; };
+  mountDesk(place, { post: quick, every: 15 }); await until('the text', () => shows('Eggs'));
+  press('Copy'); await until('copied', () => shows('Copied.')); await until('gone', () => place.hidden); assert.equal(doc.activeElement, h1);
+});
+
+test('what a text is, in both languages, and in the language the page changes to', async () => {
+  assert.deepEqual(markOf({ kind: 'draft', to: 'Priya' }), ['Draft for {to}', { to: 'Priya' }]); assert.deepEqual(markOf({ kind: 'draft', to: '' }), ['Draft']);
+  assert.deepEqual(markOf({ kind: 'answer', from: 'Todoist' }), ['From {name}', { name: 'Todoist' }]); assert.deepEqual(markOf({ kind: 'answer', from: 'connected' }), ['From a connected service']);
+  assert.deepEqual(markOf({ kind: 'answer', from: '' }), ['An answer']); assert.deepEqual(markOf({ kind: 'own', from: '' }), ['Your own words']);
+  await put('Draft'); open(); await until('the text', () => shows('Your own words'));
+  lang = 'zh'; events['page-language'](); assert.ok(shows('来自你的眼镜')); assert.ok(shows('你自己的话')); button('复制'); assert.ok(shows('Draft'), 'the text itself stays as it is');
+  navigator.languages = ['zh-TW']; events['page-language'](); assert.equal(place.lang, 'zh-Hant'); button(traditional('复制'));
+  // every sentence of the card has its Chinese
+  const code = source.slice(source.indexOf('const STYLE')).replace(/^ *\/\/.*$/gm, '');
+  for (const [, , text] of code.matchAll(/(['"])([A-Z][a-z]+(?:[ .][^'"\n]*)?)\1/g)) if (!/^(?:Cmd|Ctrl)$/.test(text)) assert.ok(ZH[text], `no Chinese for: ${text}`);
+  for (const key of ['Cmd', 'Ctrl']) assert.ok(ZH[`Not copied yet. The text is selected: press ${key}+C.`], key);
+});
+
+test('nothing of a text is kept in the browser, logged, or put in the title or the address', async () => {
+  const line = console.log, lines = []; console.log = (...x) => lines.push(x);
+  try { await put('marmalade'); open(); await until('the text', () => shows('marmalade')); press('Copy'); await until('copied', () => shows('Copied.')); } finally { console.log = line; }
+  assert.deepEqual(kept, []); assert.deepEqual(lines, []); assert.equal(doc.title, 'CanUEven'); assert.ok(!said.join().includes('marmalade'));
+  assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML|outerHTML|document\.write|(?:local|session)Storage|console\.|location|textarea'|'input'/);
+});
+
+test('a draft changed on the glasses after it was put here: an open page shows its new words', async () => {
+  const run = (asked, text) => desk.run(asked, ctx({ write: async () => text })), tap = (id) => desk.phone['POST desk-put'](ctx(), { body: { id } });
+  const { tool: { id } } = await run({ do: 'write', form: 'reply', to: 'Priya', say: 'yes, gladly' }, 'Yes, gladly.');
+  await tap(id); open(); await until('the draft', () => shows('Yes, gladly.'));
+  await run({ do: 'change', id, how: 'shorter' }, 'Yes.'); await tap(id);
+  await until('the new words', () => shows('Yes.') && !shows('gladly'));
+  press('Copy'); await until('copied', () => shows('Copied.')); assert.equal(clip, 'Yes.');
+});
