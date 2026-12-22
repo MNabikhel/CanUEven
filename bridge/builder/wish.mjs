@@ -17,6 +17,8 @@ const FOR_GLASSES = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:crea
 const ONE_THAT = /^(?:(?:hey|ok|okay|please)[\s,]+)*(?:an?|another|my own)\s+((?:[\w'-]+\s+){0,3}?app\s+(?:(?:that|which)\s+(?!(?:i|we|you|he|she|they)\s+(?!can|could)|(?:everyone|everybody|people|nobody|was|were|crashed|keeps crashing|is (?:good|great|best|popular|free|called|like))\b)|(?:to|for)\s+(?!(?:that|this|it|my phone)$)).+)$/i;
 const SOMETHING = /^(?:(?:hey|ok|okay|please|can you|could you|would you|i want you to)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(something\s+(?:(?:to|that|which)\s+(?:(?:helps?|lets?)\s+me\s+)?(?:(?:keeps?\s+)?tracks?|counts?|reminds?\s+me|times?)|(?:that|which)\s+(?:shows|lists))\s+.+)$/i;
 const BARE = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(?:an?|another|my own|a new)\s+(?:(?:new|small|little|simple|personal|glasses)\s+)*(app|application|tool)(?:\s+(?:for|on)\s+(?:me|(?:my|the) glasses|work|home|the house))?(?:\s+please)?$/i;
+// 开发一个手机应用大概要花多少钱, 做一个应用难吗: about apps, not for one. 做一个应用，告诉我还剩多少天 is for one
+const ZH_ABOUT_APPS = /^[^，,：:]*(?:应用程序|應用程式|应用|應用|小程序|小程式)(?:大概|大约|大約|一般|通常|到底|真的)*(?:(?:要|需要|得|能|会|會|可以)*(?:花|用|学|學|赚|賺)?(?:多少|多久|多长|多長|几|幾|什么|什麼|哪)|(?:很|会|會)?(?:难|難|贵|貴)(?:不|吗|嗎|$))/u;
 const ZH_WANT = /^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式))$/u;
 // 做一个应用，显示我接下来的两个会议: what it does comes after the word for it, with or without a comma
 const ZH_MAKE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[，,、：:]?[^？?]{2,300})$/u;
@@ -62,6 +64,7 @@ export function wishFor(text) {
   const s = bare(text)?.replace(/\b(app|application|tool) that['’]s\b/i, '$1 that is');
   if (!s || s.length > MAX_REQUEST) return null;
   if (BARE.test(s) || ZH_BARE.test(s)) return { wish: s, where: 'glasses', unclear: true };
+  if (ZH_ABOUT_APPS.test(s)) return null;
   const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
     : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(ONE_THAT) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_ONE_THAT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
   return wish ? { wish, where: whereFor(wish), unclear: false } : null;
