@@ -1,13 +1,10 @@
 // "When can we meet?": the free times that features/connect-slots.mjs found, three at a time, each
 // with a bar of that day's hours. Large, because the wearer reads them out while looking at somebody.
 // The computer sends finished words; no title of a meeting is among them.
-import { cut, inLanguage, LINE_WIDTH, LINES, PASS } from './text.js';
+import { keys } from './menu.js';
+import { cut, LINE_WIDTH, LINES, PASS } from './text.js';
 
-const WORDS = {
-  en: { more: 'Swipe: more', talk: 'Tap: talk', close: 'Double tap: close' },
-  zh: { more: '滑动：更多', talk: '轻点：说话', close: '点两下：关闭' },
-  'zh-Hant': { more: '滑動：更多', talk: '輕點：說話', close: '點兩下：關閉' },
-};
+const BACK_MS = 5 * 60000;                 // as long as "not on Friday" is about them
 const ROWS = 3, NOW = 15, QUIET = 4, EMPTY = 1;                            // light: what counts, what supports it, the empty part of a bar
 const LEFT = 16, RIGHT = 560, WIDE = 544, BAR = [400, 556], THICK = 8;
 
@@ -26,7 +23,7 @@ export function slotShapes({ slots, at, title, big, under, notes }) {
     { text: title, at: [LEFT, 22], size: 24, light: QUIET, room: slots.length > 1 ? 480 : WIDE }, ...(slots.length > 1 ? [{ text: `${at + 1}/${slots.length}`, at: [RIGHT, 22], size: 24, light: QUIET, align: 'right' }] : []),
     ...rows.flatMap((s, i) => {
       const y = 66 + i * 52, on = s === chosen;
-      return [{ text: `${s.day} ${s.time}`, at: [LEFT, y], size: 36, bold: true, light: on ? NOW : 9, room: 376 }, ...bar(s, y, on)];
+      return [{ text: `${s.day} ${s.time}`, at: [LEFT, y], size: 36, bold: on, light: on ? NOW : 9, room: 376 }, ...bar(s, y, on)];
     }),
     { text: chosen.about, at: [LEFT, 212], size: 20, light: NOW, room: WIDE },
     ...(notes ? [{ text: notes, at: [LEFT, 238], size: 20, light: 9, room: WIDE }] : []),
@@ -35,25 +32,26 @@ export function slotShapes({ slots, at, title, big, under, notes }) {
 
 export default {
   kind: 'slots',
-  create({ open }) {
-    let it = null;                         // { lang, title, slots, at, big, under, notes }
+  create({ open, now = Date.now }) {
+    let it = null, until = 0;              // until: the times come back after a question for so long. it: { lang, title, slots, at, big, under, notes }
     const view = () => ({ ...it, title: it.slots[it.at]?.title ?? '' });
-    const bottom = () => { const t = inLanguage(WORDS, it.lang); return (it.at < it.slots.length - 1 ? [t.more, t.talk] : [t.talk, t.close]).join('   '); };
+    const bottom = () => (it.at < it.slots.length - 1 ? keys(it.lang, 'move', 'talk') : keys(it.lang, 'talk', 'close'));
     const lines = () => {
       if (!it.slots.length) return [it.big, it.under, it.notes].filter(Boolean);
       const first = Math.floor(it.at / ROWS) * ROWS;
       return [cut(`${view().title}${it.slots.length > 1 ? `   ${it.at + 1}/${it.slots.length}` : ''}`, LINE_WIDTH), '', ...it.slots.slice(first, first + ROWS).map((s, i) => `${first + i === it.at ? '> ' : '   '}${s.day} ${s.time}`), '', cut(it.slots[it.at].about, LINE_WIDTH), ...(it.notes ? [cut(it.notes, LINE_WIDTH)] : [])];
     };
     return {
-      take(tool) { it = { lang: tool.lang ?? 'en', slots: Array.isArray(tool.slots) ? tool.slots : [], at: 0, big: tool.big ?? '', under: tool.under ?? '', notes: tool.notes ?? '' }; return open(); },
+      take(tool) { it = { lang: tool.lang ?? 'en', slots: Array.isArray(tool.slots) ? tool.slots : [], at: 0, big: tool.big ?? '', under: tool.under ?? '', notes: tool.notes ?? '' }; until = now() + BACK_MS; return open(); },
       screen: () => { const all = lines(); return [...all, ...(all.length < LINES - 1 ? [''] : []), bottom()].join('\n'); },
       picture: () => ({ shapes: slotShapes(view()), bottom: bottom(), words: [...lines(), bottom()].join('\n') }),
       words: () => (it.slots.length ? [it.slots[it.at].title, ...it.slots.slice(Math.floor(it.at / ROWS) * ROWS).slice(0, ROWS).map((s) => `${s.day} ${s.time}`), it.slots[it.at].about, it.notes].filter(Boolean).join('. ') : lines().join(' ')),
       tap: () => PASS,
       up() { it.at = Math.max(0, it.at - 1); },
       down() { it.at = Math.min(it.slots.length - 1, Math.max(0, it.at + 1)); },
+      comesBack: () => Boolean(it?.slots.length) && now() < until,       // "book it", and the times are needed once more
       close() { it = null; },
-      away() { it = null; },
+      forget() { it = null; },
     };
   },
 };

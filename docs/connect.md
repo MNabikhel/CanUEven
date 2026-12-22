@@ -33,6 +33,12 @@ change in your calendar can take a while to arrive, perhaps hours.
 Then ask: "What is on my calendar today?", "When is my next appointment?", "What do I have on Friday?",
 我明天有什么安排？
 
+**When can we meet?** "Find an hour this week", "When am I free tomorrow?", "Find half an hour on Friday
+afternoon" or 这周找一个小时 shows three free times, drawn, with your meetings around them. A swipe shows
+more. For five minutes you can go on: "not on Friday", "only mornings", "half an hour is enough", "and next
+week?". It looks at your calendar only, not at the other person's, and books nothing. It looks from 9 to 6,
+Monday to Friday, unless you say something else.
+
 ## To-dos, notes, mail and home
 
 You sign in at the service, in your browser. CanUEven never sees your password.
@@ -66,6 +72,8 @@ Google Home.
 ## Who sees what
 
 - **Calendars and plain to-do questions** are answered by CanUEven's own code. No AI sees them.
+- **For free times** the phone gets the times and when you are busy, not what your meetings are called. Only
+  the name of a whole-day entry is shown.
 - **Other questions**, such as a search in your notes, need the AI to pick what to look up and to read the
   result. That is the model on your computer. If you chose a cloud service for questions, nothing from a
   connection goes to it unless you tick that on this screen.

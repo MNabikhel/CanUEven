@@ -53,7 +53,7 @@ async function ask(said, events = [], { now = NOW, each = null, ...more } = {}) 
   assert.equal(asked?.do, 'slots', `not understood: ${said}`);
   const cals = calendarsOf(each ?? [{ events }]), got = await slotsAnswer(cals, asked, ctx, { now, slow: 'slow' });
   assert.ok(got.tool.kind === 'slots' && got.reply, said); assert.doesNotMatch(JSON.stringify(got), new RegExp(PRIVATE), 'a title of a meeting left the computer');
-  const need = asked.minutes || 60, all = (each ?? [{ events }]).flatMap((c) => c.events ?? []).filter((e) => !e.allDay);
+  const need = asked.minutes || (got.tool.slots.length ? got.tool.slots[0].at[1] - got.tool.slots[0].at[0] : 60), all = (each ?? [{ events }]).flatMap((c) => c.events ?? []).filter((e) => !e.allDay);
   assert.ok(got.tool.slots.length <= 9);
   got.starts = got.tool.slots.map((s) => startOf(s, ctx.zone));
   for (const [i, start] of got.starts.entries()) {
@@ -95,7 +95,12 @@ const OURS = [                                                // [sentence, when
   ['我们明天什么时候可以聊半小时', /^明天$/, 30, ''], ['这周什么时候我有一个半小时？', /^这周$/, 90, ''], ['我后天上午什么时候有空？', /后天/, 0, 'morning'], ['我周末什么时候有时间', /周末/, 0, ''], ['明天帮我找四十五分钟', /^明天$/, 45, ''],
   ['這週哪裡能空出一小時？', /^这周$/, 60, ''], ['我明天什麼時候有空？', /^明天$/, 0, ''], ['我們下週什麼時候能見面？', /^下周$/, 0, ''], ['我週五下午什麼時候有半小時？', /周五/, 30, 'afternoon'], ['幫我找一個小時，這週', /^这周$/, 60, ''], ['我們明天什麼時候可以開會？', /^明天$/, 0, ''],
 ];
+// what a wearer said in the simulator, and what nobody means of a calendar
+const ALSO_OURS = [['Is there a free hour tomorrow?', 60], ['Any gaps tomorrow?', 0], ['When are you and I free this week?', 0], ["What's a good time to meet this week?", 0], ['What time works for me tomorrow?', 0], ['When can we have a meeting this week?', 0], ['Can we meet for an hour next week?', 60],
+  ['How about an hour this week?', 60], ["I'm looking for an hour this week", 60], ["Check when I'm free on Thursday", 0], ['Find an hour early next week', 60], ['Find 45 minutes between 2 and 5 tomorrow', 45], ['Find one hour with the design team on Wednesday morning', 60],
+  ['看看我这周什么时候有空', 0], ['查一下我周四什么时候有空', 0], ['下周什么时候方便见面', 0], ['我们下周哪天方便', 0], ['我明天有没有空', 0], ['我今天下午还有时间吗', 0], ['这几天哪天有空', 0], ['我下一个空档是什么时候', 0], ['帮我找一下这周一小时的空闲时间', 60], ['这周能不能找一小时', 60], ['我们约个时间吧', 0], ['我們星期四幾點能見', 0]];
 const NOT_OURS = [
+  'When can I speak?', 'When can we talk?', 'When will we be free?', 'When should I get together with my ex?', 'How about a coffee?', 'Can we meet?', 'What time works?', 'When do I have a meeting this week?', 'Is there a free museum tomorrow?', "When I'm free, what should I do?", 'Any news today?', '我什么时候有会', '明天有空吗', '这个怎么样', '随便',
   'Is the museum free on Friday?', 'When is the museum free?', 'Am I free at 3?', 'Find a restaurant for this week', 'Find my keys', 'Find an hourglass', 'Find an hour-long podcast', 'Find 30 minutes of cardio exercises', 'When are you free tomorrow?', 'When do I have dinner with Sam tomorrow?', 'When do I have to pay taxes?',
   'When am I free to leave the country?', 'How do I find an hour a day to read?', 'What are free radicals?', 'When can I retire?', 'Is parking free tomorrow?', 'How long is an hour?', 'When can we travel to Mars?', 'When can I meet the president?', 'When was I free?', 'What can we do in an hour?',
   '我什么时候能退休？', '博物馆周五免费吗？', '他明天什么时候有空？', '找一家餐厅', '找一小时的播客', '一小时有多少秒？', '我什么时候有时间学中文', '博物館週五有空位嗎？', '你明天什麼時候有空？', '我們什麼時候能登上火星？',
@@ -112,6 +117,12 @@ test('a question for free times is recognised, in English and both Chinese scrip
     const got = slotsRequest(text);
     assert.equal(got?.do, 'slots', text); assert.match(got.when, when, text); assert.equal(got.minutes, minutes, text); assert.equal(got.part, part, text);
   }
+});
+
+test('the other ways a wearer asked for the same', () => {
+  for (const [text, minutes] of ALSO_OURS) { const r = slotsRequest(text); assert.equal(r?.do, 'slots', text); assert.equal(r.minutes, minutes, text); }
+  const r = slotsRequest('Find 45 minutes between 2 and 5 tomorrow'); assert.deepEqual([r.after, r.before], [840, 1020]);
+  assert.equal(slotsRequest('When can I have lunch with Priya this week?').part, 'noon');
 });
 
 test('an ordinary question stays one, also a near miss', () => {
@@ -177,7 +188,7 @@ test('now in the middle of a meeting; today late; Saturday evening', async () =>
   assert.deepEqual(offered(today), ['11 12:00', '11 14:00', '11 16:00']);
   assert.deepEqual(offered(await ask('Find an hour today', [busy(11, '17:45', '18:30')], { now: at(11, '15:14') })), ['11 15:30']);
   assert.deepEqual(offered(await ask('Find an hour today', [busy(11, '17:45', '18:30')], { now: at(11, '15:44') })), ['11 16:00']);
-  const late = await ask('Find an hour today', [], { now: at(11, '16:50') }); assert.equal(late.tool.slots.length, 0); assert.match(late.tool.big, /^No free hour today/); assert.match(late.tool.under, /^Longest gap: 55 minutes, Today 5:05 PM/);
+  const late = await ask('Find an hour today', [], { now: at(11, '16:50') }); assert.equal(late.tool.slots.length, 0); assert.match(late.tool.big, /^No free hour today/); assert.match(late.tool.under, /^Longest gap: 55 minutes, today 5:05 PM/);
   const over = await ask('Find an hour today', [], { now: at(11, '19:30') }); assert.equal(over.tool.slots.length, 0); assert.doesNotMatch(over.reply, /Any time works|Longest gap/);
   for (const text of ['Find an hour this week', '这周哪里能空出一小时？']) { const sat = await ask(text, [], { now: at(16, '19:00') }); assert.equal(sat.tool.slots.length, 0, text); assert.doesNotMatch(sat.reply, /Any time works|什么时候都行|Longest gap|最长/, text); }
   assert.deepEqual(onDays(await ask('When am I free this weekend?', [busy(16, '10:00', '18:00')], { now: at(16, '09:00') })), ['17'], 'ten to six, when the weekend was asked for');
@@ -192,7 +203,7 @@ test('a full week, and the longest gap in it', async () => {
   const full = await ask('Find an hour this week', allWeek('08:00', '19:00')); assert.equal(full.tool.slots.length, 0); assert.match(full.tool.big, /^No free hour this week/); assert.doesNotMatch(full.reply, /Longest gap/);
   const gap = [...allWeek('08:00', '19:00', [11, 12, 14, 15]), busy(13, '08:00', '11:20'), busy(13, '12:00', '19:00')], got = await ask('Find an hour this week', gap);
   assert.match(got.tool.big, /^No free hour this week/); assert.match(got.tool.under, /^Longest gap: 40 minutes, Wed 11:20 AM/); assert.match(got.reply, /No free hour this week[^]*40 minutes, Wed 11:20 AM/);
-  const zh = await ask('这周哪里能空出一小时？', gap); assert.match(zh.tool.big, /^这周没有空出的一小时/); assert.match(zh.tool.under, /^最长的空档：40分钟，周三 11:20/);
+  const zh = await ask('这周哪里能空出一小时？', gap); assert.match(zh.tool.big, /^这周没有一小时的空档/); assert.match(zh.tool.under, /^最长的空档：40分钟，周三 11:20/);
 });
 
 test('nothing in the calendar: any time works', async () => {
@@ -319,7 +330,7 @@ test('one of several is silent, all are silent, an old copy, the made-up one', a
 
 test('plain Wi-Fi, Work IQ, no calendar, all of them away: the sentences there were', async (t) => {
   const dir = folder(), text = 'Find an hour next week';
-  assert.match((await answered(text, dir)).reply, /^No calendar is connected yet/); assert.match((await answered('我们下周什么时候可以见面', dir)).reply, /^还没有连接日历/);
+  assert.match((await answered(text, dir)).reply, /^I can't see your calendar\./); assert.match((await answered('我们下周什么时候可以见面', dir)).reply, /^看不到你的日历/);
   let status = 200; const server = await fakeCalendar(() => [status, { 'Content-Type': 'text/calendar' }, 'BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n']); t.after(() => server.close());
   await connectorsFor(dir).addCalendar({ address: server.address });
   assert.match((await answered(text, dir)).reply, /^Nothing in your calendar next week/);
@@ -341,13 +352,14 @@ test('a calendar that never answers does not keep anybody waiting', { skip: ELSE
   const awake = setInterval(() => {}, 1000), began = Date.now(), [{ reply, tool }, none] = await Promise.all([other, alone].map((d) => answered('Find an hour next week', d))).finally(() => clearInterval(awake)), took = Date.now() - began;
   assert.ok(took < 9500, `it took ${took} ms`); assert.ok(tool.slots.length > 0); assert.match(reply, /Work did not answer, so check first/); assert.doesNotMatch(JSON.stringify([reply, tool]), new RegExp(PRIVATE));
   assert.match(none.reply, /could not be read.*slow to answer/); assert.equal(none.tool, undefined);
+  const awake2 = setInterval(() => {}, 1000), then = Date.now(); await answered('Find an hour next week', other).finally(() => clearInterval(awake2)); assert.ok(Date.now() - then < 4000, 'the next sentence does not wait eight seconds again');
 });
 
 // ---- what is said and seen ---------------------------------------------------------------------------------------
 test('the reply has the day, the date and the time as the phone writes it', async () => {
   const events = [busy(11, '08:00', '18:00'), busy(12, '08:00', '18:00'), busy(13, '08:00', '18:00'), busy(14, '08:00', '13:45'), busy(15, '08:00', '09:45')];
   const en = await ask('Find an hour this week', events); assert.match(en.reply, /^Thursday 14 January,? 2:00 PM\nFriday 15 January,? 10:00 AM(?:\n|$)/); assert.deepEqual([en.tool.slots[0].day, en.tool.slots[0].time], ['Thu', '2:00 PM']); assert.match(en.tool.slots[0].title, /^An hour, (?:between )?9(?::00)?(?: AM)? (?:and|to) 6(?::00)?(?: PM)?$/);
-  const zh = await ask('这周哪里能空出一小时？', events); assert.match(zh.reply, /^1月14日 ?星期四 ?14:00\n1月15日 ?星期五 ?10:00/); assert.deepEqual([zh.tool.slots[0].day, zh.tool.slots[0].time], ['周四', '14:00']); assert.match(zh.tool.slots[0].title, /^一小时，9点到18点之间$/);
+  const zh = await ask('这周哪里能空出一小时？', events); assert.match(zh.reply, /^1月14日 ?星期四 ?14:00\n1月15日 ?星期五 ?10:00/); assert.deepEqual([zh.tool.slots[0].day, zh.tool.slots[0].time], ['周四', '14:00']); assert.match(zh.tool.slots[0].title, /^一小时，9点到18点$/);
   assert.equal((await ask('Find an hour this week', events, { hour12: false })).tool.slots[0].time, '14:00');
 });
 
@@ -363,6 +375,39 @@ function around(s) {
   return { edges: [x, s.at[1] - half, x + w, s.at[1] + half], whole: all.length <= most && all.every((l) => wide(l, s.size) <= room) };
 }
 const TRADITIONAL = Object.fromEntries([...'這週們什麼時沒歷曆點間會對請應檔長數讀'].map((c, i) => [[...'这周们什么时没历历点间会对请应档长数读'][i], c]));
+test('nobody said an hour: half an hour is offered when no hour is free', async () => {
+  const day = [busy(12, '08:00', '15:00'), busy(12, '15:45', '19:00')], got = await ask('When am I free tomorrow?', day);
+  assert.deepEqual(offered(got), ['12 15:00']); assert.match(got.tool.slots[0].title, /^Half an hour, /); assert.match(got.reply, /No free hour, so half an hour\./);
+  const said = await ask('Find an hour tomorrow', day); assert.equal(said.tool.slots.length, 0); assert.match(said.tool.under, /45 minutes, tomorrow 3 ?:?0?0? ?PM/);
+  const none = await ask('Find two hours tomorrow', [busy(12, '08:00', '15:00'), busy(12, '16:45', '19:00')]); assert.equal(none.tool.big, 'No two hours free tomorrow'); assert.match(none.tool.under, /^Longest gap: 1 h 45 min, tomorrow/);
+  assert.equal((await ask('Find an hour tomorrow', allWeek('08:00', '19:00'))).tool.under, 'Full from 9 AM to 6 PM.');
+  assert.equal((await ask('我明天什么时候有空？', [busy(12, '08:00', '13:00')], { hour12: true })).tool.slots[0].title, '一小时，上午9点到下午6点');
+});
+
+test('what else was said while the times are shown', async () => {
+  const again = async (then, first = 'Find an hour this week') => { slotsOver(); await ask(first, [busy(12, '09:00', '10:00')]); return slotsAgain(then, NOW + 1000); };
+  for (const said of ["Friday doesn't work", "I can't do Friday", 'Friday is out']) assert.deepEqual((await again(said)).not, ['friday'], said);
+  for (const said of ['周五我没空', '别周五']) assert.deepEqual((await again(said, '这周找一个小时')).not, ['周五'], said);
+  assert.equal((await again('After three')).after, 900); assert.equal((await again('Not before ten')).after, 600); assert.equal((await again('午饭后', '这周找一个小时')).after, 720); assert.equal((await again('要两个小时', '这周找一个小时')).minutes, 120);
+  assert.equal((await again('Anything on Thursday?')).when, 'on thursday'); assert.equal((await again('下周怎么样', '这周找一个小时')).when, '下周');
+  for (const said of ['Send an invite to Priya', '帮我订周四', '发个邀请']) assert.equal((await again(said))?.do, 'alter', said);
+  for (const said of ['lunch', "I can't sleep", '怎么样', 'what is three plus three']) assert.equal(await again(said), null, said);
+  // the day that was left out stays out, and that is said
+  slotsOver(); await ask('Find an hour this week', [busy(12, '09:00', '10:00')]); const no = slotsAgain('not on Friday', NOW + 1000); assert.doesNotMatch((await ask(no, [busy(12, '09:00', '10:00')])).tool.notes, /Without/);
+  const next = slotsAgain('and next week?', NOW + 2000), got = await ask(next, [busy(19, '09:00', '10:00')]); assert.match(got.tool.notes, /Without Friday\./); assert.ok(!onDays(got).includes('22'));
+  slotsOver();
+});
+
+test('the times come back after a question, for five minutes; closed is closed', async () => {
+  const { tool } = await ask('Find an hour this week', [busy(12, '09:00', '10:00')]); let now = 0; const it = slotsTool.create({ open: () => true, now: () => now });
+  assert.ok(!it.comesBack()); it.take({ ...tool, lang: 'en' }); it.down(); it.away?.(); assert.ok(it.comesBack()); assert.match(it.screen(), /2\/\d/); now = 6 * 60000; assert.ok(!it.comesBack()); now = 0; it.close(); assert.ok(!it.comesBack());
+});
+
+test('a long name of a calendar leaves the warning on the one line there is', async () => {
+  const each = [{ name: 'Home', events: [busy(12, '09:00', '10:00')] }, { name: 'A calendar with a very long name indeed, for everyone', fails: true }], got = await ask('Find an hour with Priya this week', [], { each });
+  assert.match(got.tool.notes, /did not answer, so check first\.$/); assert.ok(widthOf(got.tool.notes) <= LINE_WIDTH + 8 || !/yours|own calendar/.test(got.tool.notes)); assert.match(got.reply, /Only your own calendar/);
+});
+
 test('the longest words in all three languages stay on the drawn screen and in nine lines', async () => {
   const longest = [busy(11, '08:00', '18:00'), busy(12, '08:00', '10:20'), busy(13, '08:00', '10:20'), wholeDay('International trade fair for household goods and kitchens', '2027-01-12', '2027-01-16')], full = allWeek('08:00', '19:00'), one = [...allWeek('08:00', '19:00', [11, 12, 14, 15]), busy(13, '08:00', '10:00'), busy(13, '12:50', '19:00')];
   const crowd = Array.from({ length: 250 }, (_, i) => meeting(at(12, '00:00') + i * 5 * MIN, at(12, '00:00') + i * 5 * MIN + 60000));
@@ -404,7 +449,7 @@ test('hours, lengths and days that were once read wrongly', async () => {
 
 test('two dates that share a weekday are told apart, and an old copy names its day', async () => {
   const { tool } = await ask('find an hour in the next two weeks', [...allWeek('09:00', '18:00'), busy(19, '09:00', '10:00')]);
-  assert.deepEqual(tool.slots.slice(0, 3).map((s) => s.day), ['18 Jan', '19 Jan', '20 Jan']);
+  assert.deepEqual(tool.slots.slice(0, 3).map((s) => s.day), ['Mon 18', 'Tue 19', 'Wed 20']);
   assert.match((await ask('Find an hour this week', [], { each: [{ name: 'Work', events: [busy(12, '09:00', '10:00')], old: 20 * 60 }] })).reply, /As of yesterday 2:00 PM/);
 });
 
@@ -426,14 +471,14 @@ test('three at a time, "2/9" after the title; a swipe stays at the end, a tap is
   const { tool } = await ask('Find half an hour this week', [busy(12, '12:00', '13:00')]); assert.equal(tool.slots.length, 9);
   const it = worn({ ...tool, lang: 'en' }), rows = () => it.picture().shapes.filter((s) => s.size === 36), texts = () => it.picture().shapes.filter((s) => s.text !== undefined).map((s) => s.text), bright = () => rows().findIndex((r) => r.light === 15);
   assert.match(texts()[0], /^Half an hour, /); assert.ok(texts().includes('1/9')); assert.equal(rows().length, 3); assert.equal(bright(), 0); assert.deepEqual(rows().map((r) => r.light < 15), [false, true, true]);
-  assert.match(it.picture().bottom, /Swipe: more\s+Tap: talk/); const start = rows()[0].text; it.up(); assert.equal(rows()[bright()].text, start, 'nothing above the first');
+  assert.match(it.picture().bottom, /Swipe: move\s+Tap: talk/); const start = rows()[0].text; it.up(); assert.equal(rows()[bright()].text, start, 'nothing above the first');
   it.down(); assert.ok(texts().includes('2/9')); assert.equal(bright(), 1); it.down(); const page = rows().map((r) => r.text); it.down(); assert.ok(texts().includes('4/9')); assert.equal(bright(), 0); assert.ok(rows().every((r) => !page.includes(r.text)), 'the next three');
   for (let i = 0; i < 12; i++) it.down(); assert.ok(texts().includes('9/9')); assert.doesNotMatch(it.picture().bottom, /Swipe/); assert.match(it.picture().bottom, /Tap: talk/); assert.equal(it.tap(), PASS);
   it.up(); assert.ok(texts().includes('8/9'));
   assert.ok(!it.picture().shapes.some((s) => s.circle), 'no dots'); assert.ok(!texts().some((t) => /Swipe|Tap/.test(t)), 'the touch line stands apart');
   // the bars: the time that is offered stands out from what is taken and from what is empty
   const [slot] = tool.slots, bars = slotShapes({ ...tool, slots: [{ ...slot, busy: [[600, 660]] }], at: 0, title: slot.title }).filter((s) => s.box); assert.equal(bars.length, 3); assert.equal(bars.at(-1).fill, 15); assert.ok(bars[0].fill < bars[1].fill && bars[1].fill < 15);
-  for (const lang of ['zh', 'zh-Hant']) { const z = worn({ ...tool, lang }); assert.match(z.picture().bottom, lang === 'zh' ? /滑动：更多\s+轻点：说话/ : /滑動：更多\s+輕點：說話/); }
+  for (const lang of ['zh', 'zh-Hant']) { const z = worn({ ...tool, lang }); assert.match(z.picture().bottom, lang === 'zh' ? /滑动：移动\s+轻点：说话/ : /滑動：移動\s+輕點：說話/); }
   const none = worn({ ...(await ask('Find an hour this week', allWeek('08:00', '19:00'))).tool, lang: 'en' }); none.down(); none.up(); assert.equal(none.tap(), PASS); assert.doesNotMatch(none.picture().bottom, /Swipe/); assert.ok(none.words().length > 0);
 });
 
