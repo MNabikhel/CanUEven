@@ -99,10 +99,15 @@ export function hasSpeech(pcm, rate = 16000) {
     for (let j = i; j < i + frame; j++) { const v = pcm.readInt16LE(j * 2) / 32768; sum += v * v; }
     levels.push(Math.sqrt(sum / frame));
   }
-  levels.sort((a, b) => a - b);
-  const at = (q) => levels[Math.min(levels.length - 1, Math.floor(levels.length * q))] ?? 0;
-  const floor = at(0.1), peak = at(0.95), seconds = n / rate;
-  return { speech: seconds >= 0.3 && peak >= 0.01 && peak >= 2 * floor, seconds, floor, peak };
+  const seconds = n / rate, judge = (part) => {
+    const sorted = [...part].sort((a, b) => a - b), at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] ?? 0;
+    const floor = at(0.1), peak = at(0.95);
+    return { speech: seconds >= 0.3 && peak >= 0.01 && peak >= 2 * floor, seconds, floor, peak };
+  };
+  const whole = judge(levels), size = 100;
+  // One word and then 29 seconds of waiting: over the whole recording the word is too rare to count, so look at 3 seconds at a time.
+  for (let i = 0; !whole.speech && levels.length > size && i < levels.length; i += size / 2) { const part = judge(levels.slice(Math.max(0, Math.min(i, levels.length - size)), i + size)); if (part.speech) return part; }
+  return whole;
 }
 
 export function pcmToFloat32(pcm) {
