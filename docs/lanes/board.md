@@ -37,6 +37,10 @@ LANES AND PLANS (docs/lanes/plans/<key>.md; every lane has a chat and a computer
 - lane-desk: "put that on my computer"
 - lane-repair-answers: docs/lanes/faults/answers.md (server.mjs, providers.mjs, hearing, captions, interpreter, practice, the logic in app.html)
 - lane-repair-keeping: docs/lanes/faults/keeping.md (included apps, runner and store of apps, settings.mjs, saving, updates, own window)
+- lane-joined: joins everybody's finished work all the time and tells two teams at once when their pieces collide; the main chat takes it from there
+- lane-firstday: ten people on their first day: start files, app/*, what is chosen when nothing is chosen
+- lane-promises: test/promises.test.mjs, every promise of docs/security.md with a check, and a small helper for other teams' checks
+- lane-stepbystep: own instructions step by step out of papers; world clocks
 - faults of the others: docs/lanes/faults/talk.md, wishes.md, connect-more.md; computer-later.md waits for the new look
 
 DECIDED BY THE OWNER (2026-12-22): "yes have it connected to everything! maybe in settings we can restrict what is restricted but by default it should be transparent across everything"
