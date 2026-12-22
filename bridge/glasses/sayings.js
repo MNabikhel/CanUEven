@@ -84,9 +84,9 @@ export const SAYINGS = [
   {
     id: 'apps', by: 'apps',
     words: {
-      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses.', say: ['Make me an app that counts my push-ups', 'Make me an app for the score at badminton', 'Create a ping pong game'] },
-      zh: { title: '做一个小程序', about: '说出你想要的，过几分钟它就在眼镜上了。', say: ['给我做一个记俯卧撑的应用', '给我做一个记羽毛球比分的应用', '做一个乒乓球游戏'] },
-      'zh-Hant': { title: '做一個小程式', about: '說出你想要的，過幾分鐘它就在眼鏡上了。', say: ['給我做一個記俯臥撐的應用', '給我做一個記羽毛球比分的應用', '做一個乒乓球遊戲'] },
+      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses.', say: ['Make me an app that counts my push-ups', 'Make me an app that picks who pays tonight', 'Create a ping pong game'] },
+      zh: { title: '做一个小程序', about: '说出你想要的，过几分钟它就在眼镜上了。', say: ['给我做一个记俯卧撑的应用', '给我做一个抽签决定谁请客的应用', '做一个乒乓球游戏'] },
+      'zh-Hant': { title: '做一個小程式', about: '說出你想要的，過幾分鐘它就在眼鏡上了。', say: ['給我做一個記俯臥撐的應用', '給我做一個抽籤決定誰請客的應用', '做一個乒乓球遊戲'] },
     },
   },
   {

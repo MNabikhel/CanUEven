@@ -10,7 +10,7 @@ export const LIMITS = {
   answerMs: 4000, startMs: 15000,          // no sign of the thread for this long: it is ended (starting the engine can be slow)
   memory: 16 * 1024 * 1024, stack: 256 * 1024,
   windowMs: 10 * 60000,
-  often: { ask: 30, use: 120, listen: 60, remind: 60 }, atOnce: { ask: 3, use: 4, listen: 1, remind: Infinity },
+  often: { ask: 30, use: 120, listen: 60, remind: 300 }, atOnce: { ask: 3, use: 4, listen: 1, remind: Infinity },
   question: 4000, args: 20000,
   storage: 64 * 1024, keys: 100,
   timers: 20, timerMs: 100,

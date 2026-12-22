@@ -9,7 +9,7 @@ export const EVENTS_TOOL = {
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: { type: 'object', additionalProperties: false, properties: {
     from: { type: 'string', description: 'The first day, such as 2026-12-24, or a time such as 2026-12-24T15:30. Left out: from now on, with what is still going on' },
-    days: { type: 'integer', minimum: 1, maximum: 62, description: 'How many days, 7 when left out' },
+    days: { type: 'integer', minimum: 1, maximum: 366, description: 'How many days, 7 when left out' },
     search: { type: 'string', description: 'Only events with these words in the title or the place' },
     most: { type: 'integer', minimum: 1, maximum: 100, description: 'The most events to answer, 20 when left out' },
   } },

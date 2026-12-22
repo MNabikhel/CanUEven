@@ -1,0 +1,282 @@
+NAME: Lights On
+ABOUT: Shows which lights are on at home and turns them off with a tap
+USES: home | GetLiveContext | to see which lights are on
+USES: home | HassTurnOff | to turn off the lights you choose
+```js
+const SEC = 1000, MIN = 60000, ROWS = 4;
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 3).trim() + '...' : s);
+const clean = (v) => String(v).trim().replace(/^(['"])(.*)\1$/, '$2').replace(/''/g, "'").trim();
+const first = (v) => (Array.isArray(v) ? clean(v[0] ?? '') : clean(v ?? '').split(/,\s+/)[0]);
+
+// one device, from whatever fields the answer has
+function device(o, key) {
+  const id = String(o.entity_id || (/^\w+\.\w+$/.test(key || '') ? key : ''));
+  return {
+    name: first(o.names || o.name || o.friendly_name || o.attributes?.friendly_name || ''),
+    area: first(o.areas || o.area || o.area_name || ''),
+    domain: clean(o.domain || id.split('.')[0] || '').toLowerCase(),
+    state: o.state === true ? 'on' : o.state === false ? 'off' : clean(o.state).toLowerCase(),
+  };
+}
+
+// devices written as lines: "- names: Desk lamp", "  domain: light", "  state: 'on'"
+function fromLines(text, out) {
+  let now = null, key = '', last = '', edge = -1;
+  const done = () => { if (now && now.state !== undefined) out.push(device(now, key)); };
+  for (const line of text.split(/\r?\n/)) {
+    const id = line.match(/^\s*-?\s*(\w+\.\w+):\s*$/);
+    if (id) { done(); now = {}; key = id[1]; last = ''; continue; }
+    const m = line.match(/^(\s*)(-\s+)?["']?(\w+)["']?\s*:\s*(.*)$/);
+    if (m) {
+      const deep = m[1].length;
+      if (m[2] && (edge < 0 || deep <= edge)) { done(); now = {}; key = ''; edge = deep; }
+      if (!now) continue;
+      last = m[3].toLowerCase();
+      if (now[last] === undefined && m[4].trim()) now[last] = m[4];
+      continue;
+    }
+    const item = line.match(/^\s*-\s+(.+)$/);
+    if (item && now && last && now[last] === undefined) now[last] = item[1];
+  }
+  done();
+}
+
+function collect(node, out, key) {
+  if (typeof node === 'string') {
+    if (/^\s*[[{]/.test(node)) {
+      try { collect(JSON.parse(node), out); return; } catch { /* plain text after all */ }
+    }
+    fromLines(node, out);
+  } else if (Array.isArray(node)) node.forEach((n) => collect(n, out));
+  else if (node && typeof node === 'object') {
+    const named = node.names || node.name || node.friendly_name || node.entity_id || /^\w+\.\w+$/.test(key || '');
+    if (named && node.state !== undefined && typeof node.state !== 'object') out.push(device(node, key));
+    else Object.keys(node).forEach((k) => collect(node[k], out, k));
+  }
+}
+
+function failed(answer) {
+  const s = typeof answer === 'string' ? answer : JSON.stringify(answer ?? '');
+  return /"success"\s*:\s*false|"isError"\s*:\s*true|"response_type"\s*:\s*"error"|"failed"\s*:\s*\[\s*[^\]\s]|^\s*"?error/i.test(s);
+}
+
+function pieces(text, size) {
+  const out = [];
+  let part = '';
+  for (const line of text.split('\n')) {
+    if (part && part.length + line.length > size) { out.push(part); part = ''; }
+    part += line.slice(0, size) + '\n';
+  }
+  if (part.trim()) out.push(part);
+  return out;
+}
+
+app({
+  async start(g) {
+    this.lights = [];
+    this.at = 0;
+    this.turn = 0;
+    this.note = '';
+    await this.look(g, false);
+  },
+
+  // ---- finding the lights
+  async read(g) {
+    const raw = await g.use('home', 'GetLiveContext', {});
+    if (failed(raw)) throw new Error('Your home did not answer. Check that Home Assistant is running.');
+    const found = [];
+    collect(raw, found);
+    let lights;
+    if (found.some((d) => d.domain)) lights = found.filter((d) => d.domain === 'light');
+    else lights = await this.readWords(g, raw);
+    const seen = new Set();
+    return lights.filter((d) => {
+      d.key = `${d.name}|${d.area}`;
+      if (!d.name || seen.has(d.key)) return false;
+      seen.add(d.key);
+      return true;
+    });
+  },
+  async readWords(g, raw) {                     // an answer in a form the code does not know
+    this.slow = true;
+    const text = typeof raw === 'string' ? raw : JSON.stringify(raw, null, 1) || '';
+    if (!text.trim()) return [];
+    const out = [];
+    let understood = false;
+    for (const part of pieces(text, 3300).slice(0, 6)) {
+      const answer = await g.ask('Below is a report about the devices in a home. List every light or lamp in it, and no other device. ' +
+        'Write one line for each light, exactly in this form:\nLIGHT | name | room | on\nor\nLIGHT | name | room | off\n' +
+        'Copy the name exactly. Leave the room empty when it is not given. If there is no light, write only NONE.\n\nReport:\n' + part);
+      if (/\bNONE\b/i.test(answer)) understood = true;
+      for (const line of String(answer).split('\n')) {
+        const cells = line.split('|').map((c) => c.replace(/[*`]/g, '').trim());
+        const i = cells.findIndex((c) => /^\W*light$/i.test(c));
+        if (i < 0 || cells.length < i + 3) continue;
+        const name = cells[i + 1], state = cells.slice(i + 2).filter(Boolean).pop() || '';
+        if (!name || !/^(on|off)\b/i.test(state) || !text.toLowerCase().includes(name.toLowerCase())) continue;
+        understood = true;
+        out.push({ name, area: cells.length > i + 3 ? cells[i + 2] : '', state: state.toLowerCase().startsWith('on') ? 'on' : 'off' });
+      }
+    }
+    if (!understood) throw new Error('The answer from your home could not be read.');
+    return out;
+  },
+  async look(g, quiet) {                        // quiet: the picture stays, and touches still count
+    if (quiet ? this.peeking : this.busy) return;
+    if (quiet) this.peeking = true;
+    else {
+      this.busy = true;
+      this.turn += 1;
+      this.wait(g, 'Looking for lights...');
+    }
+    const turn = this.turn;
+    this.looked = g.now().getTime();
+    this.checkAt = 0;
+    let all = null, problem = '';
+    try { all = await this.read(g); } catch (error) { problem = error.message || 'Your home did not answer.'; }
+    if (quiet) this.peeking = false; else this.busy = false;
+    if (turn !== this.turn) return;             // the wearer did something meanwhile: this is old
+    this.looked = g.now().getTime();
+    const clock = g.now().toLocaleTimeString(g.lang, { hour: 'numeric', minute: '2-digit' });
+    if (all) {
+      const chosen = this.items()[this.at]?.key;
+      this.problem = '';
+      this.none = !all.length;
+      this.lights = all.filter((d) => d.state === 'on');
+      this.at = Math.max(0, this.items().findIndex((d) => d.key === chosen));
+      if (this.check) {
+        const still = this.lights.filter((d) => this.check.includes(d.key));
+        if (still.length) this.note = still.length === 1 ? `${cut(still[0].name, 18)} is still on` : `${still.length} lights are still on`;
+      } else if (!quiet || !this.lights.length) this.note = `Checked at ${clock}`;
+      this.check = null;
+    } else if (quiet) {
+      this.check = null;
+      this.note = 'Could not check just now';
+    } else this.problem = problem;
+    this.draw(g);
+  },
+
+  // ---- the pictures
+  items() {
+    return this.lights.length > 1 ? [...this.lights, { key: 'all', name: 'All lights', area: '', all: true }] : this.lights;
+  },
+  bulb(x, y, k, on) {
+    const glass = [];
+    for (let a = 215; a <= 505; a += 10) glass.push(x + 66 * k * Math.sin(a * Math.PI / 180), y - 66 * k * Math.cos(a * Math.PI / 180));
+    glass.push(x + 26 * k, y + 82 * k, x - 26 * k, y + 82 * k);
+    const light = on ? 14 : 6, shapes = [
+      { area: glass, fill: on ? 2 : 0, line: light, width: 4 },
+      { path: [x - 24 * k, y + 92 * k, x + 24 * k, y + 92 * k], line: light, width: 4 },
+      { path: [x - 14 * k, y + 102 * k, x + 14 * k, y + 102 * k], line: light, width: 4 },
+    ];
+    if (on) {
+      for (let a = -90; a <= 90; a += 30) {
+        const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180);
+        shapes.push({ path: [x + 79 * k * s, y - 79 * k * c, x + 93 * k * s, y - 93 * k * c], line: 9, width: 4 });
+      }
+    }
+    return shapes;
+  },
+  wait(g, say) {
+    g.draw({
+      shapes: [...this.bulb(288, 96, 0.8, false), { text: say, at: [288, 214], size: 28, align: 'center', room: 540 }],
+      bottom: 'One moment',
+      words: say,
+    });
+  },
+  draw(g) {
+    if (this.problem) { g.show({ top: 'Lights', body: this.problem, bottom: 'Tap: try again' }); return; }
+    if (this.fault) { g.show({ top: 'Not turned off', body: this.fault, bottom: 'Tap: back to your lights' }); return; }
+    if (this.none) {
+      g.show({ top: 'No lights found', body: 'Home Assistant shows no lights here. In its settings for voice assistants, share your lights, then look again.', bottom: 'Tap: look again' });
+      return;
+    }
+    const n = this.lights.length;
+    if (!n) {
+      g.draw({
+        shapes: [
+          ...this.bulb(288, 78, 0.8, false),
+          { text: 'All lights are off', at: [288, 190], size: 32, bold: true, align: 'center', room: 540 },
+          this.note && { text: this.note, at: [288, 232], size: 20, light: 9, align: 'center', room: 540 },
+        ],
+        bottom: 'Tap: look again',
+        words: ['All lights are off', this.note].filter(Boolean).join('. '),
+      });
+      return;
+    }
+    const items = this.items();
+    this.at = Math.min(this.at, items.length - 1);
+    const chosen = items[this.at], count = Math.min(ROWS, items.length);
+    const from = Math.max(0, Math.min(this.at - 1, items.length - count)), top = 116 - count * 25;
+    const place = chosen.all ? '' : cut(chosen.area, 18), where = n > 1 && !chosen.all ? `${this.at + 1} of ${n}` : '';
+    const under = this.note || [place, where].filter(Boolean).join('   ');
+    g.draw({
+      shapes: [
+        ...this.bulb(118, 112, 1, true),
+        { text: String(n), at: [118, 112], size: n > 99 ? 44 : 64, bold: true, align: 'center' },
+        { text: n === 1 ? 'light on' : 'lights on', at: [118, 236], size: 20, light: 11, align: 'center' },
+        ...items.slice(from, from + count).flatMap((d, i) => {
+          const y = top + i * 50, me = from + i === this.at;
+          return [
+            me && { box: [236, y + 2, 324, 46], round: 10, line: 15, width: 3, fill: 2 },
+            { text: cut(d.name, 22), at: [252, y + 25], size: 24, bold: me, light: me ? 15 : 9, room: 296 },
+          ];
+        }).filter(Boolean),
+        under && { text: under, at: [252, 236], size: 20, light: 11, room: 308 },
+      ],
+      bottom: items.length > 1 ? `Tap: turn ${chosen.all ? 'all' : 'it'} off   Swipe: choose` : 'Tap: turn it off',
+      words: `${n} ${n === 1 ? 'light' : 'lights'} on. Chosen: ${chosen.name}`,
+    });
+  },
+
+  // ---- the touches
+  async tap(g) {
+    if (this.busy) return;
+    if (this.fault) { this.fault = ''; this.draw(g); return; }
+    if (this.problem || this.none || !this.lights.length) { await this.look(g, false); return; }
+    await this.turnOff(g, this.items()[this.at]);
+  },
+  async turnOff(g, chosen) {
+    if (!chosen) return;
+    this.busy = true;
+    this.turn += 1;
+    this.note = '';
+    const name = chosen.all ? 'all lights' : cut(chosen.name, 20);
+    this.wait(g, `Turning off ${name}...`);
+    // only ever lights: the same tool could also unlock a door
+    const args = { domain: ['light'] };
+    if (!chosen.all) {
+      args.name = chosen.name;
+      if (chosen.area && this.lights.filter((d) => d.name === chosen.name).length > 1) args.area = chosen.area;
+    }
+    try {
+      const answer = await g.use('home', 'HassTurnOff', args);
+      if (failed(answer)) throw new Error(chosen.all ? 'Your home could not turn all lights off at once. Try them one by one.' : `Your home could not turn off ${chosen.name}. Try again in a moment.`);
+      this.check = chosen.all ? this.lights.map((d) => d.key) : [chosen.key];
+      this.lights = chosen.all ? [] : this.lights.filter((d) => d.key !== chosen.key);
+      if (this.at >= this.items().length) this.at = 0;
+      this.note = chosen.all ? 'Turned off just now' : `${name} is off`;
+      this.checkAt = g.now().getTime() + 5 * SEC;      // then see whether it is really off
+    } catch (error) {
+      if (error.code === 'said-no') this.note = 'Nothing was changed';
+      else this.fault = error.message || 'That did not work. Try again in a moment.';
+    }
+    this.busy = false;
+    this.draw(g);
+  },
+  move(g, by) {
+    const n = this.items().length;
+    if (this.busy || this.fault || this.problem || this.none || n < 2) return;
+    this.note = '';
+    this.at = (this.at + by + n) % n;
+    this.draw(g);
+  },
+  up(g) { this.move(g, -1); },
+  down(g) { this.move(g, 1); },
+  async tick(g) {
+    if (this.busy || this.peeking || this.fault || this.problem || !this.looked) return;
+    const now = g.now().getTime();
+    if ((this.checkAt && now >= this.checkAt) || now - this.looked > (this.slow ? 10 : 2) * MIN) await this.look(g, true);
+  },
+});
+```

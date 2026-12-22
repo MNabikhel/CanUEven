@@ -53,12 +53,13 @@ const inside = (p) => { const o = p?.properties ? p : p?.items?.properties ? p.i
 const ARG = /^[\w.$@-]{1,64}$/;
 /** Names that lead out of the data and into the program itself, also as one part of a longer one. */
 const leadsOut = (name) => String(name).split('.').some((p) => ['__proto__', 'constructor', 'prototype'].includes(p));
-/** The fields of a tool in a plain list: [{ name, type, needed, about, choices?, fields? }]. fields: the ones inside an object, or inside each thing of a list. */
+/** The fields of a tool in a plain list: [{ name, type, needed, about, choices?, least?, most?, fields? }]. fields: the ones inside an object, or inside each thing of a list. */
 export function argsOf(tool, depth = 0) {
   const s = tool?.inputSchema, props = s && typeof s.properties === 'object' && s.properties ? s.properties : {}, needed = Array.isArray(s?.required) ? s.required : [];
   return Object.entries(props).filter(([name]) => ARG.test(name) && !leadsOut(name)).slice(0, 40).map(([name, p]) => ({
     name, type: oneLine(typeOf(p), 20), needed: needed.includes(name), about: oneLine(p?.description, 160),
     ...(Array.isArray(p?.enum) ? { choices: p.enum.filter((x) => ['string', 'number', 'boolean'].includes(typeof x)).slice(0, 30).map((x) => (typeof x === 'string' ? oneLine(x, 60) : x)) } : {}),
+    ...(Number.isFinite(p?.minimum) ? { least: p.minimum } : {}), ...(Number.isFinite(p?.maximum) ? { most: p.maximum } : {}),
     ...(depth < 2 && inside(p) ? { fields: argsOf({ inputSchema: inside(p) }, depth + 1) } : {}),
   }));
 }

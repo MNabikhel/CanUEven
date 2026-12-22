@@ -73,6 +73,8 @@ const JUST_NOW = new RegExp(String.raw`^(?:(?:make|let) (?:it|this|them) (?!be$|
 // putting, and never at a place in the real world or on a list: "put the kettle on the stove" is not about the app.
 const ELSEWHERE = new RegExp(String.raw`\b(?:in|into|inside|on|onto|under|to|from|at|by|near) (?:the|my|our|a) (?:[\w'-]+ )?(?:lists?|calendar|notes?|diary|agenda|reminders?|phone|oven|stove|hob|fridge|freezer|microwave|table|desk|floor|sofa|bed|door|car|bus|train|bag|box|bin|kitchen|bathroom|garden|garage|house|home|office|shop|store|bank|city|town|street|world|internet|web|website|email|mail|report|contract|document|presentation|meeting|bill|cart|basket|order|future|past|morning|afternoon|evening|weekend|meantime|way)\b`, 'i');
 const DRAWS = new RegExp(String.raw`^(?:(?:draw|paint) (?:an?|some|two|three|little|small)\b(?:[\w'-]+ | ){1,8}(?:in|into|inside|on|onto|under|below|above|over|beside|next to|behind|around)|(?:put|add) (?!(?:the|my|your|this|that) )(?:[\w'-]+ ){1,7}(?:in|into|inside|on|onto|under|below|above|over|beside|next to|behind|around)) (?:the|it)\b`, 'i');
+// "Make the glass a bit wider", "draw a star instead of the microphone": how something drawn looks, only right after it was on the display
+const LOOKS = new RegExp(String.raw`^(?:make the (?:[\w'-]+ ){1,3}?(?:(?:a )?(?:bit|little|lot|much) )?(?:bigger|larger|smaller|wider|narrower|taller|thicker|thinner|brighter|darker|rounder)|(?:draw|show|use) an? (?:[\w'-]+ ){1,3}instead of (?:the|an?) [\w'-]+(?: (?:when|if|once|at|after) .+)?)[?]?$`, 'i');
 const ZH_DRAWS = /^(?!.*(?:清单|清單|列表|日历|日曆|行事曆|备忘|備忘|冰箱|桌|家里|家裡|公司|锅|鍋|车|車|包里|包裡))(?:.{0,10}[，,后後时時])?(?:请|請)?(?:在|往).{1,8}(?:里|裡|上|下|旁边|旁邊|中间|中間)(?:面)?(?:再)?(?:(?:画|畫).|(?:放|加|添)(?:上)?[一两兩三几幾](?:个|個|条|條|只|隻|颗|顆|朵|棵|道))/u;
 const ZH_SURE = String.raw`(?:文字|字体|字體|字(?!典)|标题|標題|屏幕|螢幕|画面|畫面|应用|應用|倒计时|倒計時|按钮|按鈕|第[一二三四五六七八九十\d]+行|每行)`;
 const ZH_ANY = String.raw`(?:${ZH_SURE}|数字|數字|列表|清单|清單|提示|页面|頁面|时间|時間|名字)`;
@@ -89,7 +91,7 @@ const about = (s, near) => {
   if (ELSEWHERE.test(s) && !ON_SCREEN.test(s)) return false;
   if (/^(?:add|show) .* in [A-Z]/i.test(s) && / in [A-Z]/.test(s)) return false;      // "show the time in Tokyo"
   if (/[\u3400-\u9fff]/u.test(s)) return !ZH_ASKS.test(s) && (near ? ZH_ON_IT_NOW.test(s) || ZH_JUST_NOW.test(s) || ZH_DRAWS.test(s) : ZH_ON_SCREEN.test(s));
-  return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s) || DRAWS.test(s)));
+  return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s) || DRAWS.test(s) || LOOKS.test(s)));
 };
 
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
@@ -99,7 +101,7 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   const whole = bare(text);
   if (!whole || whole.length > MAX_REQUEST) return null;
   const s = whole.replace(POLITE, '');
-  if (/[?？]$/.test(tidy(text)) && !(open && /^(?:can|could|would) you /i.test(whole) && DRAWS.test(s))) return null;     // "Can you put a fish in the glass?" asks for one
+  if (/[?？]$/.test(tidy(text)) && !(open && /^(?:can|could|would) you /i.test(whole) && (DRAWS.test(s) || LOOKS.test(s)))) return null;     // "Can you put a fish in the glass?" asks for one
   // Named: "change Next Up so that it shows three", "in Next Up, make the text shorter", "undo the change to Next Up"
   for (const { id, name } of [...names].sort((a, b) => b.name.length - a.name.length)) {
     const n = escaped(bare(name));
