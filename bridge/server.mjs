@@ -47,6 +47,7 @@ import {
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker } from './builder/maker.mjs';
+import { whoBuilds } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, builderView, bestOf } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
@@ -455,8 +456,19 @@ const maker = makeMaker({
   },
 });
 
+/** Work IQ is or was in use here: pages nobody marked may hold company information, so they are marked, on disk,
+ *  since switching it off leaves no trace in the settings. */
+let workIqKnown = false;
+function markPages() {
+  if (!cfg.workIq && !Object.keys(env).some((name) => /^WORK_IQ_/.test(name) && env[name])) return;
+  workIqKnown = true;
+  try { appStore.markUnknown(); } catch (e) { console.log(`The apps from before could not be marked: ${e.message}`); }     // they count as marked until the next start, which tries again
+}
+const pageStays = (page) => page.stays === true || (page.stays !== false && workIqKnown);
+markPages();
+
 /** Start building an app, or changing the app with this id. Returns at once. */
-function startBuild(request, id = '') {
+function startBuild(request, id = '', { stays = false } = {}) {
   const want = String(request ?? '').replace(/\s+/g, ' ').trim();
   if (!want) throw Object.assign(new Error('Describe what to build first.'), { status: 400 });
   if (want.length > MAX_REQUEST) throw Object.assign(new Error(`Keep the description under ${MAX_REQUEST} characters.`), { status: 400 });
@@ -470,23 +482,24 @@ function startBuild(request, id = '') {
   if ([...jobs.values()].filter((j) => j.state === 'building').length >= 3) {
     throw Object.assign(new Error('Three apps are being built already. Wait for one to finish.'), { status: 429 });
   }
-  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id) };
+  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, stays: stays === true || Boolean(before && pageStays(before)) };
+  whoBuilds(job, cfg.builder);                                            // refuses when it has to stay here and there is no model here
   jobs.set(job.id, job);
   buildInTurn(async () => {
-    const { provider } = cfg.builder;
+    let provider = job.here ?? cfg.builder.provider;
     job.waiting = false; job.began = Date.now();                          // its turn: until now it waited for the builds before it
     const t0 = Date.now();
     try {
       await roomForBuilding();
       const current = before ? appStore.html(job.id) : '';
-      const write = (messages) => provider.ask({
+      // asked again each time: with Work IQ switched on meanwhile, nothing more goes to a cloud service
+      const write = async (messages) => (provider = whoBuilds(job, cfg.builder).provider).ask({
         system: BUILDER, history: messages,
         // streamed, so a long build doesn't look stuck; a model that thinks first writes no code for a while
         onProgress: ({ thinking, answer }) => { job.thinking = thinking?.length || 0; job.written = answer?.length || 0; },
         most: provider.cloud ? 16000 : 8000, timeoutMs: 15 * 60000, effort: 'medium',
       });
-      const local = !provider.cloud;
-      const { message, model } = await write(buildMessages({ request: want, current }));
+      const { message, model } = await write(buildMessages({ request: want, current })), local = !provider.cloud;
       if (message?.stopped === 'length') throw new Error(RAN_OUT);
       let html = extractHtml(message?.content, { local });
       const slip = codeProblem(html) || appProblem(html);
@@ -503,22 +516,22 @@ function startBuild(request, id = '') {
           const corrected = extractHtml(again.message?.content, { local });
           if (!codeProblem(corrected)) html = corrected;
           else log('the correction has a mistake in it too; the first version is kept');
-        } catch (e) { log(`the correction did not work out (${e.message}); the first version is kept`); }
+        } catch (e) { log('the correction did not work out; the first version is kept', job.stays ? '' : `| ${e.message}`); }
       }
       const now = Date.now();
       appStore.save(job.id, {
         name: appName(html, before?.name || want), request: before?.request || want,
         changes: [...(before?.changes || []), ...(before ? [want] : [])].slice(-20),
-        model, created: before?.created || now, updated: now,
+        model, created: before?.created || now, updated: now, stays: job.stays,
       }, html, Boolean(before));                                          // a change keeps the earlier version, for Undo
       if (jobs.get(job.id) === job) jobs.delete(job.id);
-      log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, `| "${want}"`);
+      log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, job.stays ? '' : `| "${want}"`);
     } catch (e) {
       job.state = 'failed';
       job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
         : /context|token/i.test(e.message) && !provider.cloud
           ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
-      log(`app not built: ${e.message}`);
+      log('app not built', job.stays ? '' : `| ${e.message}`);              // a service's error can quote the request
     }
   });
   return job;
@@ -529,15 +542,15 @@ const progressOf = (job) => ({ written: job.written, thinking: job.thinking, ...
 
 /** The apps for the screen: those being built first, then the saved ones, newest first. */
 function appList() {
-  const saved = appStore.list().map(({ id, name, request, model, created, updated, canUndo }) => {
+  const saved = appStore.list().map(({ id, name, request, model, created, updated, canUndo, stays }) => {
     const job = jobs.get(id);
     return {
-      id, name, request, model, created, updated, canUndo, state: job?.state === 'building' ? 'changing' : 'ready',
+      id, name, request, model, created, updated, canUndo, stays: pageStays({ stays }), state: job?.state === 'building' ? 'changing' : 'ready',
       ...(job?.state === 'building' ? { ...progressOf(job), ...(job.fixing ? { fixing: true } : {}) } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
     };
   });
   const fresh = [...jobs.values()].filter((j) => !j.change)
-    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, written: j.written, created: j.startedAt,
+    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, stays: j.stays, written: j.written, created: j.startedAt,
       ...(j.state === 'building' ? progressOf(j) : {}), ...(j.fixing && j.state === 'building' ? { fixing: true } : {}) }));
   return [...fresh.reverse(), ...saved];
 }
@@ -1098,6 +1111,7 @@ async function applySettingsNow(input, overtaken) {
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
+  markPages();
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
   // Work IQ is on: a phone that was let in over plain Wi-Fi until now gets no more answers. Home
   // says so at once, not only after the phone's next sign of life, up to half a minute later.
@@ -1284,7 +1298,7 @@ async function pcOnly(req, res, route, query) {
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
-    if (!id) return json(res, 200, { ok: true, id: startBuild((await readJson(req)).request).id });
+    if (!id) { const asked = await readJson(req); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true }).id }); }
     if (what === 'change') return json(res, 200, { ok: true, id: startBuild((await readJson(req)).request, id).id });
     if (what === 'open') {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
@@ -1472,6 +1486,7 @@ async function api(req, res, route, query) {
     const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
+      const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
       const { reply, tool, still } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
       if (still) aside = ctx.aside;
@@ -1479,7 +1494,7 @@ async function api(req, res, route, query) {
         if (instead) tool.instead = instead;                              // the page takes those away (glasses/timer.js)
         if (lastAsked?.turn === turn) lastAsked.timers = (tool.timers ?? [tool]).map(({ seconds, label }) => ({ seconds, label }));
       }
-      log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, wanted.feature.quiet ? '' : `| "${text}"`);
+      log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, secret ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}), ...(ctx.kept() ? about(text) : {}) });
     }
     if (spokenAgain(text) === 'new') {                                    // the ways to say it that touch.mjs does not know

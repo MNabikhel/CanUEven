@@ -36,6 +36,7 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 # What makes the app good
 
 - Draw. The main screen is a g.draw with one hero: the number, the ring, the line or the symbol that answers the wish at the first glance. A bare list of text is the last choice, never the first. g.show is for text that has to be read in full, such as an answer from g.ask, and for "nothing there" and errors.
+- Large filled areas look much brighter on the glasses than thin lines: draw a glass, a jar, a card or a moon as an outline, or fill it with 1 or 2. Keep 12 to 15 for lines, letters and small spots.
 - Lay a drawing out by numbers: the hero in the middle or on the left, two or three small things beside or under it, all of them between y 14 and y 250. A text of size s is about 0.5 * s wide for each letter, 1 * s for a Chinese character, and needs 1.3 * s of height. Give every text whose length you do not know (a title, a name, spoken words) room and lines, so that it cannot run into its neighbour. With lines, y is the middle of the whole block. Words on a filled shape need a clear difference in brightness: bright words on a fill of 1 to 3, or light: 0 (black) on a bright one. A list inside shapes, and false or null, is fine.
 - Work the drawing out from the data (the end of the arc, the height of a bar) in one function that every touch calls.
 - start() shows the finished first screen at once from what the app knows. When it must wait for something, it first shows a line that says so, then the result.
@@ -57,10 +58,10 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 `;
 
-/** short: for a model on this computer, which has less room: one of the two examples. */
-export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Two complete answers', 'A complete answer') : EXAMPLES}`;
+/** short: for a model on this computer, which has less room: one of the examples. */
+export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Three complete answers', 'A complete answer') : EXAMPLES}`;
 
-// Both are run by the checks (test/builder.test.mjs), like any app a model writes.
+// All are run by the checks (test/builder.test.mjs), like any app a model writes.
 export const EXAMPLES = fs.readFileSync(new URL('./examples.md', import.meta.url), 'utf8').trim();
 
 const oneLine = (s, most) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return [...t].length > most ? `${[...t].slice(0, most - 3).join('')}...` : t; };
@@ -101,7 +102,8 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
   return lines.join('\n');
 }
 /** What the trial run found, sent back to the model. */
-export const fixMessage = (problems) => `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, code).`;
+/** again: the same faults as in the try before. */
+export const fixMessage = (problems, again = false) => (again ? 'The last correction changed nothing about this, so the cause is somewhere else than where you looked. Go through the code step by step for the touches named here, and write that part in a new way.\n\n' : '') + `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, code).`;
 
 const marks = (s) => s.trim().replace(/^[*\s]+/, '').replace(/[*]+$/, '').trim();
 /** Without what a model can fill pages with: more than two empty lines in a row. */

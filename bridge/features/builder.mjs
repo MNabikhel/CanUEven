@@ -12,14 +12,17 @@ const WORDS = {
   en: {
     building: (cloud) => `Building your app. It takes ${cloud ? 'a minute or two' : 'a few minutes'}, and the glasses say when it is ready.`, changing: (n) => `Changing "${n}". The glasses say when it is ready.`,
     going: 'Thank you. Building it now.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'All right. No app is built.',
+    here: 'It was made or changed while Work IQ was on, so the model on this computer does it.', stays: (n) => `"${n}" was made or changed while Work IQ was on. Only a model on this computer may change it. Choose LM Studio on the screen Apps.`,
   },
   zh: {
     building: (cloud) => `正在制作应用。需要${cloud ? '一两分钟' : '几分钟'}，做好后眼镜会告诉你。`, changing: (n) => `正在修改“${n}”。改好后眼镜会告诉你。`,
     going: '谢谢，现在开始制作。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '好的，不做了。',
+    here: '它是在 Work IQ 开着时制作或修改的，所以由这台电脑上的模型来改。', stays: (n) => `“${n}”是在 Work IQ 开着时制作或修改的，只能由这台电脑上的模型来改。请在 Apps 页面选择 LM Studio。`,
   },
   'zh-Hant': {
     building: (cloud) => `正在製作應用。需要${cloud ? '一兩分鐘' : '幾分鐘'}，做好後眼鏡會告訴你。`, changing: (n) => `正在修改「${n}」。改好後眼鏡會告訴你。`,
     going: '謝謝，現在開始製作。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '好的，不做了。',
+    here: '它是在 Work IQ 開著時製作或修改的，所以由這台電腦上的模型來改。', stays: (n) => `「${n}」是在 Work IQ 開著時製作或修改的，只能由這台電腦上的模型來改。請在 Apps 頁面選擇 LM Studio。`,
   },
 };
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
@@ -52,6 +55,8 @@ export default {
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     return change && !await others() ? { do: 'change', ...change } : null;
   },
+  /** Is what was said about an app whose words stay out of the log? */
+  secret: (asked, ctx) => Boolean(asked.id) && ctx.maker.marked(asked.id),
   async run(asked, ctx) {
     const { maker } = ctx, w = words(ctx), watch = (id) => ({ kind: 'builder', do: 'watch', id, lang: ctx.lang });
     try {
@@ -69,13 +74,14 @@ export default {
       const name = maker.names().find((a) => a.id === asked.id)?.name ?? '';
       if (asked.undo || asked.redo) {
         maker[asked.undo ? 'undo' : 'redo'](asked.id);
-        const text = w[asked.undo ? 'undone' : 'redone'](name);
-        return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name, text } };
+        const called = maker.names().find((a) => a.id === asked.id)?.name ?? name, text = w[asked.undo ? 'undone' : 'redone'](called);     // the change may have given it another name
+        return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name: called, text } };
       }
       if (asked.unclear) return { reply: w.what(name) };
       const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses' });
-      return { reply: w[job.id === asked.id ? 'changing' : 'copy'](name), tool: watch(job.id) };
-    } catch (e) { if (e.status) return { reply: e.message }; throw e; }
+      const said = w[job.id === asked.id ? 'changing' : 'copy'](name);
+      return { reply: job.stays && ctx.cfg.builder?.provider.cloud ? `${said} ${w.here}` : said, tool: watch(job.id) };
+    } catch (e) { if (e.code === 'stays') return { reply: w.stays(maker.names().find((a) => a.id === asked.id)?.name || maker.job(asked.id)?.wish || '') }; if (e.status) return { reply: e.message }; throw e; }
   },
   /** The screen Apps on the computer. */
   pc: {
@@ -85,7 +91,7 @@ export default {
     'POST own-apps-build': (ctx, { body }) => {
       const asked = wishFor(String(body?.request ?? ''));
       if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
-      return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear }).id };
+      return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true }).id };
     },
     'POST own-apps-change': (ctx, { body }) => ({ id: ctx.maker.begin(body?.request, { id: String(body?.id), lang: languageOf(body?.request, ctx) }).id }),
     'POST own-apps-answer': (ctx, { body }) => { ctx.maker.answer(String(body?.id), body?.text); },

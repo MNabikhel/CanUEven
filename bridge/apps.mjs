@@ -12,6 +12,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
 import { splitReply } from './lib.mjs';
+import { joined } from './builder/stays.mjs';
 
 /** The rules the browser enforces on a built app: scripts and styles from its own file
  *  only, pictures and fonts only if they are inside the file, and no connections at all. */
@@ -312,6 +313,9 @@ export function makeStore(dir) {
     },
     /** keep: set the version there is now aside first, so that a change can be undone. */
     save(id, meta, html, keep = false) {
+      if (keep) meta = { ...meta, stays: joined(get(id).stays, meta.stays) };
+      // the mark first: if the rest cannot be written, new code never stands beside an old "free"
+      if (keep) { const { id: _, canUndo, ...now } = get(id); if (now.stays !== meta.stays) write(file(id, 'json'), JSON.stringify({ ...now, stays: meta.stays }, null, 1)); }
       if (keep) for (const ext of ['html', 'json']) write(file(id, `prev.${ext}`), fs.readFileSync(file(id, ext), 'utf8'));
       write(file(id, 'html'), html);
       write(file(id, 'json'), JSON.stringify(meta, null, 1));
@@ -319,7 +323,15 @@ export function makeStore(dir) {
     /** Go back to the version from before the last change. */
     undo(id) {
       if (!earlier(id)) throw Object.assign(new Error('There is no earlier version to go back to.'), { status: 409 });
+      const { stays } = get(id), old = JSON.parse(fs.readFileSync(file(id, 'prev.json'), 'utf8'));
+      write(file(id, 'prev.json'), JSON.stringify({ ...old, stays: joined(old.stays, stays) }, null, 1));      // the mark does not go away with the change
       for (const ext of ['html', 'json']) fs.renameSync(file(id, `prev.${ext}`), file(id, ext));
+    },
+    /** Those from before there was a mark (builder/stays.mjs) are marked: Work IQ is or was in use here. */
+    markUnknown() {
+      let failed = null;
+      for (const { id, stays, canUndo, ...meta } of this.list()) if (stays !== true && stays !== false) try { write(file(id, 'json'), JSON.stringify({ ...meta, stays: true }, null, 1)); } catch (e) { failed = e; }
+      if (failed) throw failed;                                            // the others are marked all the same
     },
     remove(id) {
       for (const ext of ['html', 'json', 'prev.html', 'prev.json']) fs.rmSync(file(id, ext), { force: true });

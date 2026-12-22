@@ -39,6 +39,8 @@ company, and it charges you for each app (the screen shows roughly how much).
 - Your questions do not go there. They stay with the model you chose for questions.
 - You can leave it as it is: the model in LM Studio builds apps too, for free and without the internet.
   A small model manages simple apps, and more often fails at others.
+- If you use Work IQ: while it is on, only the model on your computer builds. An app made or changed in that time may
+  hold company words, so it is never sent to a cloud company later either, also not after you switch Work IQ off.
 
 ## For the security notes
 
@@ -50,9 +52,18 @@ company, and it charges you for each app (the screen shows roughly how much).
 - **After a mistake in real use** ("Have it repaired") it gets the kind of mistake and the line of code. It does
   not get the message, because that can quote what a connector sent.
 - **While Work IQ is on, no cloud service builds.** This is looked at again before every request, so
-  switching Work IQ on stops a build that is under way from sending more. A build begun with the model on this
-  computer stays there. An app made under Work IQ and changed later, with Work IQ off and a cloud service
-  building, does send its code to that service.
+  switching Work IQ on stops a build that is under way from sending more. This holds for pages on the computer too.
+- **What was made or changed while Work IQ was on stays on this computer, also after it is off.** Its wish and code can
+  hold company words. The app is marked on disk, and only a model on this very computer may change or repair it; without
+  one, the glasses and the screen Apps say so and nothing is sent. The mark never goes away: not by a change, an undo
+  or putting a change back. While such an app runs, it asks
+  only a model on this very computer. The same goes for an app that was only used while Work IQ was on, until
+  its kept data is deleted: what was said into it then can hold company words. Its wish is not printed in the
+  log, also not with LOG_TEXT=1.
+- **Not known counts as marked** for apps on the glasses. For pages from before this version it does once Work IQ is on,
+  or when a setting of it is left. One gap: a page made with an older version, with Work IQ switched off again before
+  the update and no such setting left, cannot be told apart from any other and is not marked.
+- **What the mark cannot see:** company words that the owner says or types themselves into a new wish after Work IQ is off.
 - **A model's code is not trusted.** It is tried and used only in the locked box (see the runtime's notes).
   The trial uses made-up touches and answers, and reaches no connector and no storage.
 - **Not in the log:** wishes, code and the model's words. The log has the name of the model, the length and the time.
@@ -70,7 +81,20 @@ company, and it charges you for each app (the screen shows roughly how much).
   everything is refused. Errors, unreadable text, touches that do nothing, code that is never reached, and changes
   made before the first touch go back to the model, three times at most. The best version is kept. The app is saved as soon as it passes; Apps then shows up to
   three painted screens, and Undo is there for one that does not please.
-- **Drawn screens.** A cloud model gets two complete drawn examples, and is asked once more for a drawing when the
+- **A fourth reviewer read the Work IQ mark** and got company words past the first version in five ways: a save that stopped
+  half way, an answer said just before Work IQ was switched off, a second press on "Build", an old name asked as a
+  question, and an app of unknown origin that asks a model. All are closed, each with a check that fails without it.
+- **The wait is drawn.** A ring in three parts (writing, trying out, correcting) with the time in it, the wish, and lines
+  that grow with the code; a new picture at most once a second. "Is ready" shows the app's first screen beside it, with
+  made-up data. A question and bad news stay text, and so does everything where the glasses take no pictures.
+- **A touch that seems dead is tried again slowly.** The taps of a trial are quicker than a person's, so an app that rightly
+  ignores a second quick tap was sent back for nothing. Now the same screen is reached again, with three seconds
+  between the touches. What the model is told is in words: the screen, its bottom line, and the touches that led there.
+- **No complaint is sent twice the same way.** If the app works and only the same small fault is left, the build ends; if
+  the app is broken, the model is told that its correction changed nothing and to write that part anew.
+- **A drawn app is changed by saying what goes where** ("put a little fish in the glass when it is full"), only while the
+  app is open. Tried by voice on the simulated glasses with a stand-in for the model, which wrote what I had prepared.
+- **Drawn screens.** A cloud model gets three complete drawn examples, and is asked once more for a drawing when the
   first try is only text. A model on this computer gets one example and is never sent back for that. The check works
   out what the model cannot see: text too small, over an edge, covered, too close in brightness or too dim, and large bright
   areas. It measures letters roughly, so it misses some of these.

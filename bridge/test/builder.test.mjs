@@ -172,7 +172,7 @@ test('a cloud service builds only after a key and a yes, and never while Work IQ
 // ---- on the glasses ----
 function glasses(news) {
   const drawn = [], posts = [], asks = [], g = {}; let clock = 1e6;
-  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: async (route) => (!route.startsWith('builder-news') ? {} : g.news ? g.news(route) : news.length > 1 ? news.shift() : news[0]), post: async (n, b) => { posts.push([n, b]); }, ask: (t) => asks.push(t), hear: async () => false, deaf() {} });
+  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: async (route) => (!route.startsWith('builder-news') ? {} : g.news ? g.news(route) : news.length > 1 ? news.shift() : news[0]), post: async (n, b) => { posts.push([n, b]); if (n === 'app-open') throw new Error('not in this check'); }, ask: (t) => asks.push(t), hear: async () => false, deaf() {} });
   const pass = async (s) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await new Promise((r) => setTimeout(r, 2)); } };
   return Object.assign(g, { tools, drawn, posts, asks, pass, on: () => drawn.at(-1) });
 }
@@ -180,7 +180,8 @@ test('the glasses say how far it is, what could not be built, and "ready"; a tap
   const g = glasses([{ id: 'a', state: 'building', step: 'writing', request: 'count my water' }, { id: 'a', state: 'building', step: 'trying', request: 'count my water' }, { id: 'a', state: 'ready', name: 'Water Count' }]);
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1); assert.match(g.on(), /count my water/);
   g.tools.close(); assert.equal(g.tools.open, ''); await g.pass(3); assert.match(g.tools.note, /Trying it out/);
-  await g.pass(5); assert.match(g.on(), /"Water Count" is ready\.\n\nTap: open/); g.tools.tap(); assert.deepEqual(g.asks, ['open Water Count']);
+  await g.pass(5); assert.match(g.on(), /"Water Count" is ready\.\n\nTap: open/); g.tools.tap(); await g.pass(1);
+  assert.deepEqual(g.posts.find(([n]) => n === 'app-open')?.[1], { id: 'a', lang: 'en' }, 'opened by its id'); assert.deepEqual(g.asks, [], 'its name is not said as a question');
   const c = glasses([{ id: 'b', state: 'building', step: 'writing', request: 'weather' }, { id: 'b', state: 'failed', cannot: true, why: 'There is no weather here.' }]);
   c.tools.take({ kind: 'builder', do: 'watch', id: 'b', lang: 'en' }); await c.pass(5); assert.match(c.on(), /cannot be built[^]*no weather/);
 });
@@ -368,10 +369,10 @@ test('"open Tea Timer" opens the app of that name, not the timer; without such a
   for (const said of ['show the timer', 'open the kitchen timer', 'start a quiz about birds', 'how long is the timer?']) assert.equal(await byName.match(said, ctx), null, said);
   fs.rmSync(dir, { recursive: true, force: true });
 });
-test('drawn screens: the two examples the model gets run as they are, and what cannot be read is found', async () => {
+test('drawn screens: the three examples the model gets run as they are, and what cannot be read is found', async () => {
   const { EXAMPLES, instructions } = await import('../builder/prompt.mjs'), { drawingProblems } = await import('../builder/drawing.mjs');
   const parts = EXAMPLES.split(/The wish: /).slice(1);
-  assert.equal(parts.length, 2); assert.ok(instructions().endsWith(EXAMPLES)); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
+  assert.equal(parts.length, 3); assert.ok(instructions().endsWith(EXAMPLES)); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
   const example = [{ id: 'x', name: 'Example', kind: 'example', tools: (await (await import('../connectors/example.mjs')).exampleDriver({ now: Date.now }).tools()).map((t) => ({ name: t.name, about: t.description, reads: t.name === 'events', on: true, args: Object.entries(t.inputSchema.properties ?? {}).map(([name, a]) => ({ name, type: a.type, needed: Boolean(t.inputSchema.required?.includes(name)), about: '' })) })) }];
   for (const part of parts) {
     const r = readReply(part), seen = await checkApp({ code: r.code, about: r.about, connected: example, draws: true });
@@ -415,4 +416,187 @@ test('drawing: what is covered, unreadable, below the floor or dazzling is found
   assert.equal(of([t('Faint', [20, 50], { light: 5 }), { path: [0, 0, 90, 0], line: 3 }]), 'dim');
   assert.equal(of([t('Faint', [20, 50], { light: 5 }), { group: [{ icon: 'cup', at: [90, 90] }] }]), '');
   assert.match(checkShapes([{ text: '🎉', at: [9, 9] }]).odd.join(), /cannot draw, such as emoji/);
+});
+
+// ---- Work IQ: what was made or changed while it was on never goes to a cloud service ----
+const LOCAL_ONE = (w, said) => ({ cloud: false, ask: async ({ history }) => { said.push(history); return { message: { content: reply() }, model: 'here' }; } });
+test('Work IQ: an app made while it was on is changed only by the model on this computer, also afterwards, after an undo and after a restart', async () => {
+  const w = workshop([]), here = [], local = LOCAL_ONE(w, here), cloud = w.provider;
+  assert.equal(cloud.cloud, true, 'the stand-in is a cloud service');
+  w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local });
+  const { id } = w.maker.begin('count the secret Acme project'); await w.settled(id);
+  assert.equal(w.store.get(id).stays, true); assert.equal(w.maker.list()[0].stays, true);
+  w.builder = () => ({ provider: cloud, service: 'anthropic', workIq: false, local });           // off again, a cloud service builds
+  w.maker.begin('bigger', { id }); await w.settled(id);
+  w.maker.undo(id); w.maker.redo(id); w.maker.undo(id); w.faults.set(id, { message: 'TypeError: x', line: 2, what: 'tap' }); w.maker.repair(id); await w.settled(id);
+  assert.equal(here.length, 3); assert.equal(w.asked.length, 0, 'nothing went to the cloud service'); assert.equal(w.store.get(id).stays, true);
+  w.builder = () => ({ provider: cloud, service: 'anthropic', workIq: false, local: null });      // and no model here at all
+  assert.throws(() => w.maker.begin('smaller', { id }), (e) => e.code === 'stays' && e.status === 409 && /LM Studio/.test(e.message));
+  assert.throws(() => w.maker.begin('the words of a try that failed', { stays: true }), { code: 'stays' });
+  assert.equal(w.asked.length, 0); assert.equal(w.maker.jobs().length, 0);
+});
+test('Work IQ: the mark comes with a change made while it is on, holds for versions from before, and for an app nobody knows about', async () => {
+  const w = workshop([reply(), reply(), reply()]), here = [], local = LOCAL_ONE(w, here), off = () => ({ provider: w.provider, service: 'anthropic', local });
+  w.builder = off;
+  const { id } = w.maker.begin('count my water'); await w.settled(id);
+  assert.equal(w.store.get(id).stays, false); w.maker.begin('bigger', { id }); await w.settled(id); assert.equal(w.asked.length, 2);
+  w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local });
+  w.maker.begin('say Acme', { id }); await w.settled(id); assert.equal(w.store.get(id).stays, true);
+  w.builder = off;
+  w.maker.undo(id); assert.equal(w.store.get(id).stays, true); w.maker.undo(id); assert.equal(w.store.get(id).stays, true);
+  const unknown = w.store.save('', { kind: 'glasses', name: 'Old one', about: '', uses: [] }, COUNTER);
+  w.maker.begin('bigger', { id: unknown }); await w.settled(unknown);
+  assert.equal(w.asked.length, 2); assert.equal(here.length, 2);
+});
+test('Work IQ: switched on in the middle of a build, a correction does not go to the cloud service any more', async () => {
+  const w = workshop([reply('Bad', 'app({ start(g) { nothing.here(); } });'), reply()]), here = [], local = LOCAL_ONE(w, here);
+  const ask = w.provider.ask;
+  w.builder = () => ({ provider: w.provider, service: 'anthropic', local });
+  w.provider.ask = async (...a) => { const r = await ask(...a); w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local }); return r; };
+  const { id } = w.maker.begin('count my water'); await w.settled(id);
+  assert.equal(w.asked.length, 1); assert.equal(here.length, 1); assert.equal(w.store.get(id).stays, true);
+});
+test('Work IQ: pages on the computer keep the mark through a change and an undo, and those from before get it', async () => {
+  const { makeStore } = await import('../apps.mjs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-')), pages = makeStore(dir), id = 'a'.repeat(12), old = 'b'.repeat(12);
+  pages.save(id, { name: 'Pong', stays: false }, '<p>1'); pages.save(id, { name: 'Pong', stays: true }, '<p>2', true); pages.save(id, { name: 'Pong', stays: false }, '<p>3', true);
+  assert.equal(pages.get(id).stays, true);
+  pages.save(id, { name: 'Pong', stays: false }, '<p>4'); pages.save(id, { name: 'Pong', stays: true }, '<p>5', true); pages.undo(id);
+  assert.equal(pages.get(id).stays, true); assert.equal(pages.html(id), '<p>4');
+  pages.save(old, { name: 'Old' }, '<p>'); pages.markUnknown(); assert.equal(pages.get(old).stays, true); assert.equal(pages.get(old).name, 'Old');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+test('Work IQ: "the model on this computer" is on this very computer, or there is none', async () => {
+  const { makeBuilder } = await import('../builder/model.mjs'), local = { cloud: false }, cloud = { cloud: true };
+  assert.equal(makeBuilder({ PROVIDER: 'lmstudio' }, local).local, local);
+  assert.equal(makeBuilder({ PROVIDER: 'lmstudio', LLM_URL: 'http://192.168.1.9:1234/v1' }, local).local, null);
+  assert.equal(makeBuilder({ PROVIDER: 'openai', OPENAI_API_KEY: 'x' }, cloud).local, null);
+  assert.equal(makeBuilder({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'x' }, local).local, local);
+  assert.equal(makeBuilder({ PROVIDER: 'openai', OPENAI_API_KEY: 'x', BUILD_PROVIDER: 'lmstudio' }, cloud).local.cloud, false);
+});
+
+/** A whole bridge between two stand-ins: LM Studio on this computer, and OpenAI. Each keeps what it was sent. */
+async function twoModels(settings) {
+  const http = await import('node:http'), { spawn } = await import('node:child_process'), { cleanEnv } = await import('./helpers.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-two-')), kids = [];
+  const model = async (id, says) => {
+    const sent = [], server = http.createServer(async (req, res) => {
+      let body = ''; for await (const c of req) body += c;
+      res.setHeader('content-type', 'application/json');
+      if (req.method === 'GET') { res.end(JSON.stringify({ data: [{ id }], id })); return; }
+      if (!/chat.completions/.test(req.url)) { res.statusCode = 404; res.end('{}'); return; }
+      sent.push(body); res.end(JSON.stringify({ model: id, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: says(body) } }] }));
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r)); kids.push(() => server.close());
+    return { sent, url: `http://127.0.0.1:${server.address().port}/v1` };
+  };
+  const says = (body) => (/one complete HTML file/.test(body) ? `<!doctype html><html><head><title>Page ${body.length}</title></head><body><p>hi</p><script>let a = 1;</script></body></html>` : reply());
+  const lm = await model('here-model', says), cloud = await model('gpt-6.3-astra', says), key = 'try-key-0123456789abcdefgh', port = 20000 + Math.floor(Math.random() * 20000);
+  const { fileURLToPath } = await import('node:url'), file = fileURLToPath(new URL('../server.mjs', import.meta.url));
+  async function start(env) {
+    const child = spawn(process.execPath, [file], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', LLM_URL: lm.url, OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: cloud.url, ...env }) });
+    let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
+    await until(async () => (await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok, 15000).catch(() => { throw new Error(out); });
+    return { stop: () => new Promise((r) => { child.once('exit', r); child.kill(); }), log: () => out };
+  }
+  const call = async (name, body) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+  return { dir, lm, cloud, start, call, end: () => { for (const k of kids) k(); fs.rmSync(dir, { recursive: true, force: true }); }, settings };
+}
+test('Work IQ, the whole program: apps and pages made while it was on never reach the cloud service that builds later', async () => {
+  const w = await twoModels(), SECRET = 'Zanzibar merger';
+  const app = async (id) => until(async () => { const l = await w.call('pc/own-apps'); return !l.jobs.some((j) => j.id === id) && l.apps.find((a) => a.id === id); }, 20000);
+  const page = async (id) => until(async () => (await w.call('apps')).apps.find((a) => a.id === id && a.state === 'ready'), 20000);
+  let run = await w.start({ PROVIDER: 'lmstudio', WORK_IQ: '1', LOG_TEXT: '1' });
+  try {
+    const a = (await w.call('pc/own-apps-build', { request: `count days to the ${SECRET}`, where: 'glasses' })).id; assert.equal((await app(a)).stays, true);
+    const p = (await w.call('apps', { request: `a page about the ${SECRET}` })).id; assert.equal((await page(p)).stays, true);
+    const old = 'c'.repeat(12); fs.writeFileSync(path.join(w.dir, 'apps', `${old}.json`), JSON.stringify({ name: SECRET, request: SECRET, model: 'x' })); fs.writeFileSync(path.join(w.dir, 'apps', `${old}.html`), `<html><body>${SECRET}</body></html>`);
+    await run.stop(); run = await w.start({ PROVIDER: 'lmstudio', WORK_IQ: '1' }); await run.stop();          // started once more while it is on: the page from before is marked
+    // off, and a cloud service builds, with LM Studio still there
+    const here = w.lm.sent.length; run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', LOG_TEXT: '1' });
+    await w.call('pc/own-apps-change', { id: a, request: 'bigger' }); await app(a);
+    for (const id of [p, old]) { assert.equal((await w.call(`apps/${id}/change`, { request: 'bigger' })).status, 200); await page(id); }
+    assert.ok(w.lm.sent.length >= here + 3); assert.equal(w.cloud.sent.length, 0, 'nothing reached the cloud service');
+    const free = (await w.call('pc/own-apps-build', { request: 'count my water', where: 'glasses' })).id; assert.equal((await app(free)).stays, false); assert.ok(w.cloud.sent.length >= 1, 'a new app does go there');
+    assert.ok(!run.log().includes(SECRET)); await run.stop();
+    // and with no model here at all: a refusal in plain words
+    const n = w.cloud.sent.length; run = await w.start({ PROVIDER: 'openai' });
+    const no = await w.call('pc/own-apps-change', { id: a, request: 'smaller' }); assert.equal(no.status, 409); assert.match(no.error, /only a model on this computer/);
+    assert.equal((await w.call(`apps/${old}/change`, { request: 'smaller' })).status, 409); assert.equal(w.cloud.sent.length, n);
+    await run.stop(); run = await w.start({ PROVIDER: 'openai', LOG_TEXT: '1' });
+    await w.call('ask-text', { text: `open Water Count` }); await w.call('ask-text', { text: `make the text say ${SECRET}` });
+    assert.ok(!run.log().includes(SECRET), 'nor does what is said about a marked app stand in the log');
+    assert.ok(!w.cloud.sent.join().includes(SECRET));
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});
+
+test('a touch that an app ignores for a moment is not a dead one; one that never does anything is told in words, with the way there', async () => {
+  const about = { kind: 'glasses', name: 'X', about: 'x', uses: [] };
+  const app = (tap) => `app({ start(g) { this.n = 0; this.at = 0; this.draw(g); }, draw(g) { g.draw({ shapes: [{ text: String(this.n), at: [90, 90], size: 60 }], bottom: 'Tap: one more', words: this.n + ' glasses' }); }, tap(g) { ${tap} } });`;
+  assert.deepEqual((await checkApp({ code: app('const t = g.now().getTime(); if (t - this.at < 1400) return; this.at = t; this.n++; this.draw(g);'), about })).problems, []);
+  const said = (await checkApp({ code: app('if (this.n < 3) { this.n++; this.draw(g); }'), about })).problems;
+  assert.equal(said.length, 1); assert.match(said[0], /3 glasses/); assert.match(said[0], /after these touches: (?:up, |down, )*tap/); assert.doesNotMatch(said[0], /shapes|\{/);
+});
+test('the same complaint is not sent twice the same way: a small one ends the build, a bad one is told differently', async () => {
+  const dull = COUNTER.replace('tap(g) {', 'tap(g) { return;'), w = workshop([reply('A', dull), reply('A', dull), reply('A', dull)]), { id } = w.maker.begin('count my water');
+  assert.equal((await w.settled(id)).state, 'ready'); assert.equal(w.asked.length, 2, 'not asked a third time');
+  const bad = reply('Bad', 'app({ start(g) { nothing.here(); } });'), x = workshop([bad, bad, reply()]), b = x.maker.begin('count my water').id; await x.settled(b);
+  assert.doesNotMatch(x.asked[1].at(-1).content, /last correction/); assert.match(x.asked[2].at(-1).content, /last correction changed nothing/);
+});
+test('while an app is made and when it is ready, the glasses show pictures that can be read and used', async () => {
+  const { waitPicture, readyPicture } = await import('../glasses/builder.js'), { checkShapes } = await import('../glassapps/picture.mjs'), { drawingProblems } = await import('../builder/drawing.mjs');
+  for (const step of ['waiting', 'writing', 'trying', 'fixing']) for (const wish of ['', 'app that counts my water, a glass that fills up with every tap until the day is done']) {
+    const p = waitPicture({ title: 'Building your app', wish, doing: 'The model is writing it', step, time: '12:35', written: 2500, beat: 4, bottom: 'Double tap: close, it goes on' });
+    assert.deepEqual(checkShapes(p.shapes).odd, []); assert.deepEqual(drawingProblems(p.shapes), {}, step);
+  }
+  const { preview } = await checkApp({ code: COUNTER, about: { kind: 'glasses', name: 'X', about: 'x', uses: [] } });
+  const ready = readyPicture({ text: '"A Rather Long Name For An App" is ready.', first: preview[0], bottom: 'Tap: open' }); assert.deepEqual(checkShapes(ready.shapes).odd, []);
+  assert.deepEqual(Object.keys(drawingProblems(ready.shapes)).filter((k) => k !== 'small'), []);          // the small display is a picture of the app, not to be read
+});
+
+test('a drawn app is changed by saying what to draw where, while it is open', () => {
+  for (const said of ['Put a little fish in the glass when it is full.', 'Draw a little fish in the glass when it is full', 'Can you put a little fish in the glass?', 'And now put a fish in the glass', 'Put little stars around the moon', '满了以后在杯子里放一条小鱼', '在杯子里画一条鱼', '滿了以後在杯子裡放一條小魚']) {
+    assert.ok(changeFor(said, { names: [], current: 'a1', open: true })?.change, said); assert.equal(changeFor(said, { names: [], current: 'a1' }), null, said);
+  }
+  for (const said of ['Put milk on the list', 'Put milk on the shopping list', 'Add lunch with Maria on the calendar', 'Give me a fish recipe', 'I want a coffee', 'Draw a conclusion', 'What lives in the sea', 'Give me the best restaurants in the city', 'Can you give me the names of planets in the solar system?', 'Put the kettle on the stove', 'Put a pizza in the oven', 'Give the dog a bath', 'Have a nice day in the sun', 'I want a table in the restaurant', 'Have you seen the keys on the table', 'Place an order on the website', 'Let a friend stay in the house', '在公司里加班', '在路上加油', '在桌上放一杯水', 'Let me know when the bus is in the area', 'I want a holiday in the future', '在清单里加牛奶', '在日历上加一个会议'])
+    assert.equal(changeFor(said, { names: [], current: 'a1', open: true }), null, said);
+});
+
+test('Work IQ: a save that stops half way leaves the mark, for apps and for pages; one stuck file does not keep the others from being marked', async () => {
+  const { makeStore } = await import('../apps.mjs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'half-')), store = makeGlassStore(path.join(dir, 'g'), { included: path.join(dir, 'none') });
+  const about = { kind: 'glasses', name: 'X', about: '', uses: [] }, id = store.save('', { ...about, stays: false }, COUNTER), real = fs.renameSync;
+  const pages = makeStore(path.join(dir, 'p')), p = 'a'.repeat(12), q = 'b'.repeat(12); pages.save(p, { name: 'P', stays: false }, '<p>1');
+  /** The first write to a file like this goes through "times" times, then the disk is full. */
+  const full = (which, times, fn) => { let n = 0; const stop = (to) => { if (which.test(String(to)) && n++ >= times) throw Object.assign(new Error('full'), { code: 'ENOSPC' }); }; fs.renameSync = (a, b) => { stop(b); return real(a, b); }; try { assert.throws(fn, /full/); } finally { fs.renameSync = real; } };
+  full(new RegExp(`${id}.about\\.json$`), 1, () => store.save(id, { ...about, stays: true }, COUNTER + '// secret'));
+  assert.match(store.code?.(id) ?? fs.readFileSync(path.join(dir, 'g', id, 'app.js'), 'utf8'), /secret/); assert.equal(store.stays(id), true);
+  full(new RegExp(`${p}\\.json$`), 1, () => pages.save(p, { name: 'P', stays: true }, '<p>secret', true));
+  assert.equal(pages.html(p), '<p>secret'); assert.equal(pages.get(p).stays, true);
+  for (const x of [p, q]) pages.save(x, { name: 'Old', updated: x === p ? 2 : 1 }, '<p>');
+  full(new RegExp(`${p}\\.json$`), 0, () => pages.markUnknown()); assert.equal(pages.get(q).stays, true);
+  pages.save(q, { name: 'Odd', stays: 'yes' }, '<p>'); pages.markUnknown(); assert.equal(pages.get(q).stays, true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+test('Work IQ: an answer said while it is on marks the app, also when it is off again before the app is made', async () => {
+  const w = workshop(['QUESTION: Which project?', reply()]), here = [], local = LOCAL_ONE(w, here), off = () => ({ provider: w.provider, service: 'anthropic', local });
+  w.builder = off;
+  const { id } = w.maker.begin('count something'); await until(() => w.maker.job(id)?.state === 'asking');
+  w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local }); w.maker.answer(id, 'the Acme merger'); w.builder = off;
+  await w.settled(id); assert.equal(w.asked.length, 1); assert.equal(here.length, 1); assert.equal(w.store.get(id).stays, true);
+});
+test('a correction that puts one fault right goes on to the next one', async () => {
+  const two = `app({ start(g) { this.a = 0; g.show({ body: 'One', bottom: 'Tap: next' }); }, tap(g) { FIRST }, down(g) { g.show({ body: 'Two', bottom: 'Tap: more' }); } });`;
+  const w = workshop([reply('A', two.replace('FIRST', '')), reply('A', two.replace('FIRST', `if (!this.a) { this.a = 1; g.show({ body: 'Other', bottom: 'Tap: more' }); }`)), reply()]), { id } = w.maker.begin('count my water');
+  await w.settled(id); assert.equal(w.asked.length, 3);
+});
+test('Work IQ: the words of a refused wish stay known on the screen Apps, and typed ones too while it is on', async () => {
+  const { makeOwnApps } = await import('../panel/builder.js'), els = {}, sent = [], pages = []; let refuse = true, workIq = false;
+  const el = () => { const l = {}; return new Proxy({ value: '', textContent: '', dataset: {}, style: {}, classList: { toggle() {}, add() {}, remove() {} }, addEventListener: (n, f) => { l[n] = f; }, fire: (n) => l[n]?.(), focus() {}, replaceChildren() {}, append() {}, querySelector: () => null, querySelectorAll: () => [], contains: () => false, setAttribute() {}, add() {}, options: [], children: [], childNodes: [] }, { get: (t, k) => (k in t ? t[k] : undefined) }); };
+  const was = globalThis.document; globalThis.document = { createElement: el, getElementsByName: () => [], addEventListener() {}, activeElement: null, hidden: false, querySelector: () => null, getElementById: () => null };
+  const $ = (id) => (els[id] ??= el()), own = makeOwnApps({ $, get: async () => ({ apps: [], jobs: [], putAway: 0, builder: { ...builderView({}, makeBuilder({}, { cloud: false })), workIq }, ideas: [], connectors: [], has: [] }), post: async (n, b) => { sent.push(b); throw new Error('no'); }, call: async () => ({}), say() {}, buildPage: async (t, s) => { pages.push(s); return !refuse; }, tryIt() {}, typedEnter: () => true });
+  workIq = true; await own.refresh();
+  $('app-want').value = 'Acme'; $('app-want').fire('input'); workIq = false; await own.refresh();
+  for (let i = 0; i < 2; i++) { $('app-build').onclick(); await new Promise((r) => setTimeout(r, 5)); } assert.deepEqual(pages, [true, true], 'refused twice, known twice');
+  $('app-build-glasses').onclick(); await new Promise((r) => setTimeout(r, 5)); assert.equal(sent.at(-1).stays, true);
+  refuse = false; $('app-build').onclick(); await new Promise((r) => setTimeout(r, 5)); $('app-want').value = 'x'; $('app-build').onclick(); await new Promise((r) => setTimeout(r, 5)); assert.deepEqual(pages.slice(2), [true, false]);
+  globalThis.document = was;
 });

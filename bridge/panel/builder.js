@@ -14,19 +14,21 @@ const dayOf = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { mon
  *  page for this computer. tryIt(text): ask it on Try it. typedEnter(e): an Enter that sends. */
 export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEnter }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], watching = '', turn = 0;
-  let pictures = [], has = [], changed = false, putAway = 0, drawn = '', details = new Map(), asking = '', changing = '', forgetting = '', draft = '';
+  let pictures = [], has = [], changed = false, putAway = 0, drawn = '', details = new Map(), asking = '', changing = '', forgetting = '', draft = '', stays = false;     // stays: the words in the field are from a time with Work IQ on
   const note = (text, kind = '') => { const n = $('app-note'); n.hidden = !text; n.textContent = text; n.className = `note ${kind}`; };
 
   // ---- building ----
   async function build(where) {
     const text = $('app-want').value.trim();
     if (!text) { $('app-want').focus(); return; }
-    if (where === 'computer') return buildPage(text);
+    const here = stays;
+    const page = async () => { if (await buildPage(text, here)) stays = false; };      // refused: the words are still in the field, and so is what is known about them
+    if (where === 'computer') return page();
     $('app-build-glasses').disabled = true;
     try {
-      const r = await post('own-apps-build', { request: text, where });
-      if (r.computer) { await buildPage(text); note('This one moves or needs a bigger screen, so it is being built as a page on this computer: under "Pages on this computer", below. It opens here when it is done.'); return; }
-      watching = r.id; turn++;
+      const r = await post('own-apps-build', { request: text, where, stays: here });
+      if (r.computer) { await page(); if ($('app-want').value.trim()) return; note('This one moves or needs a bigger screen, so it is being built as a page on this computer: under "Pages on this computer", below. It opens here when it is done.'); return; }
+      watching = r.id; turn++; stays = false;
       $('app-want').value = '';
       const going = 'The model is building it. This screen says when it is ready. Meanwhile you can keep using CanUEven.';
       note(going); say(going);
@@ -34,6 +36,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     await refresh();
   }
   $('app-build-glasses').onclick = () => build('glasses');
+  $('app-want').addEventListener('input', () => { if (!$('app-want').value.trim()) stays = false; else if (builder?.workIq) stays = true; });      // emptied: what comes now is new
   $('own-back').onclick = () => act('glassapps-back', {}, 'They are back.');
   $('app-build').onclick = () => build('computer');
   $('app-want').onkeydown = (e) => { if (typedEnter(e)) build(''); };        // Enter: where such an app belongs
@@ -54,7 +57,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
   const size = (n) => (n < 1024 ? `${n} bytes` : `${Math.ceil(n / 1024)} KB`);
   const sentence = (t) => (!t || /[.!?。！？]$/.test(t) ? t : `${t}.`);
   const about = (a) => [a.fault ? 'It stopped with a mistake the last time it was used.' : '', sentence(a.about), usesOf(a), a.kept ? `It has kept ${size(a.kept)} here.` : '',
-    a.included ? 'Came with CanUEven.' : a.model ? `Built by ${a.model}${a.cost ? ` for ${a.cost}` : ''}.` : ''].filter(Boolean).join(' ');
+    a.included ? 'Came with CanUEven.' : a.model ? `Built by ${a.model}${a.cost ? ` for ${a.cost}` : ''}.` : '', a.stays ? 'Only a model on this computer changes it, because it may hold company words from Work IQ.' : ''].filter(Boolean).join(' ');
   const button = (text, kind, id, act, press, label = '') => {
     const b = make('button', { type: 'button', className: `${kind} small`, textContent: text, onclick: press });
     b.dataset.app = id; b.dataset.act = act; if (label) b.setAttribute('aria-label', label);
@@ -94,7 +97,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
         buttons.append(button(away ? 'Put away' : 'Delete', 'plain', id, 'delete', () => { asking = id; draw(); find(id, 'keep')?.focus(); }, `${away ? 'Put away' : 'Delete'} "${name}"`));
       }
     } else if (j.state === 'failed') {
-      buttons.append(button('Say it differently', 'act', id, 'again', async () => { $('app-want').value = j.request; await act('own-apps-drop', { id }); $('app-want').focus(); }),
+      buttons.append(button('Say it differently', 'act', id, 'again', async () => { $('app-want').value = j.request; stays = j.stays; await act('own-apps-drop', { id }); $('app-want').focus(); }),
         button('Remove', 'plain', id, 'drop', () => act('own-apps-drop', { id })));
     } else buttons.append(button('Stop', 'plain', id, 'drop', () => act('own-apps-drop', { id }, 'Stopped.'), `Stop building "${name}"`));
     li.append(make('span', { className: 'title', textContent: name }), buttons, detail);

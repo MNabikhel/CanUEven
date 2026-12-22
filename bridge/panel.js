@@ -443,7 +443,8 @@ function appStatus(a) {
   }
   if (a.state === 'failed') return `Could not be built. ${a.error}`;
   if (a.error) return `The change did not work, so the app is as it was. ${a.error}`;
-  return a.name.toLowerCase() === a.request.toLowerCase() ? `Built by ${a.model}.` : `"${a.request}". Built by ${a.model}.`;
+  const stays = a.stays ? ' Only a model on this computer changes it, because it may hold company words from Work IQ.' : '';
+  return (a.name.toLowerCase() === a.request.toLowerCase() ? `Built by ${a.model}.` : `"${a.request}". Built by ${a.model}.`) + stays;
 }
 
 // The list is polled every few seconds. Rebuilding it takes the keyboard (and a screen reader)
@@ -498,7 +499,7 @@ function drawApps() {
       button('Keep it', 'act', 'keep', () => { askingDelete = ''; drawApps(); appButton(a.id, 'delete')?.focus(); });
     } else {
       if (a.state === 'ready' || a.state === 'changing') button(openApp?.id === a.id ? 'Open again' : 'Open', 'act', 'open', () => showApp(a.id));
-      if (a.state === 'failed') button('Try again', 'act', 'retry', () => build(a.request, a.id));
+      if (a.state === 'failed') button('Try again', 'act', 'retry', () => build(a.request, a.id, a.stays));
       // an app that took minutes to build is deleted only after a yes; a failed one goes at once
       if (a.state === 'failed') button('Remove', 'plain', 'delete', () => removeApp(a));
       else if (a.state === 'ready') button('Delete', 'plain', 'delete', () => { askingDelete = a.id; drawApps(); appButton(a.id, 'keep')?.focus(); });
@@ -534,19 +535,21 @@ async function refreshApps() {
   }
 }
 
-async function build(request, failedId = '') {
+async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
+  let going = false;
   $('app-build').disabled = true;
   try {
     if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
-    watching = (await post('apps', { request: text })).id;
-    watchTurn++;
+    watching = (await post('apps', { request: text, stays })).id;
+    watchTurn++; going = true;
     $('app-want').value = '';
     note('app-note', 'The model is building it. It opens here when it is done. Meanwhile you can keep using CanUEven and the glasses.');
   } catch (e) { note('app-note', e.message, 'bad'); }
   $('app-build').disabled = false;
   await refreshApps();
+  return going;
 }
 function closeApp() {
   const id = openApp?.id;
@@ -562,7 +565,7 @@ $('player-close').onclick = closeApp;
 // Apps for the glasses, and the model that builds: panel/builder.js, which also has the field and its buttons.
 let ownApps = null;
 import('./panel/builder.js').then((m) => {
-  ownApps = m.makeOwnApps({ $, call: post, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: build,
+  ownApps = m.makeOwnApps({ $, call: post, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
     say(text) { $('say').textContent = text; }, tryIt: tryThis });
   if (!$('apps').hidden) ownApps.refresh();
 });

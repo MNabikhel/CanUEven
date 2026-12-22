@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { instructions, firstMessage, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
 import { costOf } from './model.mjs';
+import { whoBuilds } from './stays.mjs';
 import { MAX_REQUEST } from '../apps.mjs';
 
 const CORRECTIONS = 3;                     // times the model may correct an app that does not work
@@ -14,6 +15,9 @@ const MOST_JOBS = 3;                       // apps being made at the same time; 
 const RECENT_FOR = 3 * 60000;              // "make the text shorter" is about the app looked at this long ago at most
 const JUST_NOW = 90000;                    // "make it shorter": speaking takes an app off the display, so this one was on it a moment ago
 const ANSWER_WITHIN = 90000;               // the glasses say every half minute that the question is still on the display
+/** The same complaints as before, whatever numbers are in them, and none fewer. */
+const heads = (problems) => problems.map((p) => p.replace(/\d+/g, ''));
+const same = (now, before) => Boolean(before) && now.length > 0 && now.length >= before.length && heads(now).every((h) => heads(before).includes(h));
 const flat = (s) => String(s).replace(/\s+/g, ' ');
 const newId = () => crypto.randomBytes(6).toString('hex');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -49,7 +53,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     return { id, open: Boolean(id) && (Boolean(shown) || now() - current.at <= JUST_NOW) };
   };
 
-  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer' } = {}) {
+  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false } = {}) {
     const wish = String(request ?? '').replace(/\s+/g, ' ').trim();
     if (!wish) throw fail('Describe what to build first.');
     if (wish.length > MAX_REQUEST) throw fail(`Keep the description under ${MAX_REQUEST} characters.`);
@@ -59,9 +63,9 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     // One that came with CanUEven is not changed: the change becomes an app of the owner's own
     const mine = was && !was.included;
     const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
-      question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null };
-    const using = builder();
-    if (using.workIq) job.here = using;                                    // begun while Work IQ is on: it stays on this computer to its end
+      question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
+      stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
+    whoBuilds(job, builder());                                             // refuses when it has to stay here and there is no model here
     jobs.set(job.id, job); done.delete(job.id);
     if (unclear) { job.state = 'asking'; job.question = OPEN_QUESTION[lang] ?? OPEN_QUESTION.en; job.open = true; } else queue(job);
     return job;
@@ -75,7 +79,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
   function failed(job, e) {
     if (job.stop.signal.aborted) return;
     job.state = 'failed'; job.error = String(told(e));
-    log(`glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
+    logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
   }
 
   /** The glasses show this app's question: the next thing said is its answer. */
@@ -89,6 +93,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     const job = jobs.get(id);
     if (job?.state !== 'asking') throw fail('That question is not open any more.', 409);
     const said = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST);
+    if (said || !job.open) whoBuilds(job, builder());                      // said while Work IQ is on: marked now, not when its turn comes
     waiting = { id: '', until: 0 };
     if (job.open) {                                                        // nothing was said yet about what it should do
       if (!said) { drop(id); return null; }
@@ -105,7 +110,9 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     jobs.get(id)?.stop.abort(); jobs.delete(id); done.delete(id);
     stopped.add(id); if (stopped.size > 50) stopped.delete([...stopped][0]);
   }
-  const modelFor = (job) => { const b = job.here ?? builder(); if (b.workIq) job.here = b; return b; };
+  const modelFor = (job) => whoBuilds(job, builder());
+  /** What is printed only when questions are printed too: never of an app that stays here. */
+  const logOf = (job, line, text) => (job.stays ? log(line) : log(line, text));
 
   async function make(job) {
     if (job.stop.signal.aborted) return;
@@ -118,7 +125,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
       const was = job.base ? store.get(job.base) : null;
       const talk = [{ role: 'user', content: firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.base) } }) }];
       const used = { in: 0, out: 0 };
-      let best = null, model = '';
+      let best = null, model = '', lastFaults = null;
       for (job.round = 0; job.round <= CORRECTIONS; job.round++) {
         job.step = job.round ? 'fixing' : 'writing'; job.written = 0; job.thinking = 0;
         let got;
@@ -132,7 +139,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
           if (got.refused) throw new Error(DECLINED);
           if (got.message?.stopped === 'length') throw new Error(RAN_OUT);
         } catch (e) {
-          if (best && !best.broken && !job.stop.signal.aborted) { log('a correction did not arrive; the version before it is kept', `| ${flat(told(e))}`); break; }
+          if (best && !best.broken && !job.stop.signal.aborted) { logOf(job, 'a correction did not arrive; the version before it is kept', `| ${flat(told(e))}`); break; }
           throw e;
         }
         const reply = String(got.message?.content ?? '').slice(0, 3 * MAX_CODE);
@@ -146,19 +153,22 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
         // Faults that can be lived with are kept only when nothing better comes; a later try can be worse.
         if (!seen.nothing && (!best || (best.broken && !seen.broken) || (best.broken === seen.broken && seen.problems.length < best.problems.length))) best = { ...read, ...seen };
         if (!seen.problems.length) break;
-        log(`the app has ${seen.broken ? 'a fault' : 'small faults'} (try ${job.round + 1})`, `| ${flat(seen.problems.join(' | '))}`);
-        talk.push({ role: 'assistant', content: reply || '(nothing)' }, { role: 'user', content: seen.nothing ? seen.problems[0] : fixMessage(seen.problems) });
+        logOf(job, `the app has ${seen.broken ? 'a fault' : 'small faults'} (try ${job.round + 1})`, `| ${flat(seen.problems.join(' | '))}`);
+        const again = same(seen.problems, lastFaults); lastFaults = seen.problems;
+        // it works, and asking for the same small thing once more has not helped: the time is better spent using it
+        if (again && best && !best.broken && !seen.broken) break;
+        talk.push({ role: 'assistant', content: reply || '(nothing)' }, { role: 'user', content: seen.nothing ? seen.problems[0] : fixMessage(seen.problems, again) });
         if (talk.length > 5) talk.splice(1, talk.length - 5);                // the wish, and the last two tries: a local model has little room
       }
       if (!best || best.broken) throw new Error(NOT_RUNNING);
       if (job.change) { store.get(job.id); runner.drop(job.id, { keep: true }); }                    // deleted meanwhile: it stays deleted
       const name = freeName(best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
-      store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang }, best.code);
+      store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
       jobs.delete(job.id); undone.delete(job.id);
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
-      done.set(job.id, { name, change: job.change, note, at: now() });
+      done.set(job.id, { name, change: job.change, note, first: best.preview?.[0]?.shapes ? best.preview[0] : null, at: now() });
       look(job.id);
-      log(`glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
+      logOf(job, `glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
     } catch (e) {
       failed(job, e);
     }
@@ -177,7 +187,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
 
   // why, not error: the pages take an answer with "error" in it for a request that failed
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
-    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang });
+    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays });
 
   return {
     begin, answer, expect, answering, look, drop, current: currentApp,
@@ -185,6 +195,8 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     passed() { current = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
     jobs: () => [...jobs.values()].map(view),
+    /** Its words stay out of the log and away from cloud services. */
+    marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch { return false; } },
     names: () => store.list().map(({ id, name, included }) => ({ id, name, included })),
     undo(id) {
       if (busy(jobs.get(id))) throw fail('It is being changed right now. Undo when that is done.', 409);
@@ -202,7 +214,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     },
     /** The apps for the screen, newest first. */
     list: () => store.list().map(({ id, name, about, uses, included, request, asked, model, cost, preview, lang, updated, canUndo, broken }) => ({
-      id, name, about, uses, included, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.allowed(id).yes.map(({ connector, name }) => ({ connector, name })) })),
+      id, name, about, uses, included, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, stays: !broken && store.stays(id), kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.allowed(id).yes.map(({ connector, name }) => ({ connector, name })) })),
     /** It stopped with a mistake while it was really used. The model hears where and what kind, never the
      *  message: that can quote what a connector sent. */
     repair(id, lang = store.get(id).lang ?? 'en') {
@@ -220,7 +232,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
       const job = jobs.get(id);
       if (job) return view(job);
       const d = done.get(id);
-      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
+      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
     },
   };
 }

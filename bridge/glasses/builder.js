@@ -8,23 +8,54 @@ const WORDS = {
   en: {
     making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Correcting it', goesOn: 'Double tap: close, it goes on',
     ready: '"{n}" is ready.', changed: '"{n}" is changed.', openKeys: 'Tap: open   Double tap: later', question: 'About your app:', askKeys: 'Tap: answer   Double tap: you decide', openAskKeys: 'Tap: answer   Double tap: never mind',
-    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', openIt: 'open {n}', lost: 'The app is not being built any more.\nAsk for it again.',
+    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', lost: 'The app is not being built any more.\nAsk for it again.',
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', goesOn: '点两下：关闭，继续制作',
     ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '点一下：打开   点两下：以后', question: '关于你的应用：', askKeys: '点一下：回答   点两下：你来决定', openAskKeys: '点一下：回答   点两下：算了',
-    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '点一下：再说一次   点两下：关闭', backKeys: '点一下：打开   点两下：关闭', note: '应用：{t}', openIt: '打开{n}', lost: '这个应用已经不在制作了。\n请再说一次。',
+    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '点一下：再说一次   点两下：关闭', backKeys: '点一下：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', goesOn: '點兩下：關閉，繼續製作',
     ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '點一下：打開   點兩下：以後', question: '關於你的應用：', askKeys: '點一下：回答   點兩下：你來決定', openAskKeys: '點一下：回答   點兩下：算了',
-    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '點一下：再說一次   點兩下：關閉', backKeys: '點一下：打開   點兩下：關閉', note: '應用：{t}', openIt: '打開{n}', lost: '這個應用已經不在製作了。\n請再說一次。',
+    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '點一下：再說一次   點兩下：關閉', backKeys: '點一下：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
   },
 };
 
+// ---- the same as pictures: how far it is, and the app that is ready ----
+const EVERY = 2000;                          // a picture now and then: each is a lot to send
+const STEPS = ['writing', 'trying', 'fixing'];
+/** A ring in three parts for writing it, trying it out and correcting it, the time in it, and lines that grow like the app's code. */
+export function waitPicture({ title, wish = '', doing, step, time, written = 0, beat = 0, bottom }) {
+  const at = STEPS.indexOf(step), part = (i) => [i * 120 + 6, i * 120 + 114], sweep = (beat % 6 + 1) / 6;
+  const rows = Math.min(10, step === 'writing' ? Math.floor(written / 400) : at > 0 ? 10 : 0), long = [70, 110, 46, 92, 60, 120, 84, 40, 100, 66];
+  return { bottom, shapes: [
+    ...STEPS.flatMap((_, i) => { const [from, to] = part(i); return [
+      { arc: [130, 128, 92, from, to], line: 3, width: 10 },
+      ...(at > i ? [{ arc: [130, 128, 92, from, to], line: 12, width: 10 }] : at === i ? [{ arc: [130, 128, 92, from, from + (to - from) * sweep], line: 15, width: 10 }] : []),
+    ]; }),
+    { text: time, at: [130, 128], size: 46, bold: true, align: 'center' },
+    { text: title, at: [256, 40], size: 26, bold: true, room: 306 },
+    ...(wish ? [{ text: wish, at: [256, 92], size: 21, light: 8, room: 306, lines: 2 }] : []),
+    { text: doing, at: [256, 150], size: 23, light: 13, room: 306 },
+    // two columns of short lines: code, being written
+    ...long.map((w, i) => { const x = 256 + (i > 4 ? 156 : 0) + (i % 5 && i % 5 < 4 ? 14 : 0), y = 184 + (i % 5) * 14; return { path: [x, y, x + w, y], line: i < rows ? 9 : 2, width: 4 }; }),
+  ] };
+}
+/** Its name and, in a small display beside it, how it opens. first: { shapes, bottom }, with made-up data. */
+export function readyPicture({ text, first, bottom }) {
+  const small = 0.5, x = 274, y = 50;
+  return { bottom, shapes: [
+    { box: [x - 6, y - 6, 576 * small + 8, 288 * small + 12], line: 6, width: 2, round: 14 },
+    { group: [...first.shapes, { text: first.bottom ?? '', at: [8, 271], size: 20, light: 9, room: 560 }], at: [x, y], scale: small },
+    { icon: 'check', at: [44, 62], size: 48 },
+    { text, at: [20, 152], size: 32, bold: true, room: 236, lines: 3 },
+  ] };
+}
+
 export default {
   kind: 'builder',
-  create({ now, open, leave, tell, takeOver, isOpen, redraw, get, post, ask }) {
+  create({ now, open, leave, tell, takeOver, isOpen, redraw, get, post, ask, other }) {
     const watched = new Map();             // id -> { lang, since }: apps to hear about
     let shown = null;                      // what this tool shows: { id, lang, state, ... }
     const waiting = [];                    // news that found the display taken
@@ -88,11 +119,18 @@ export default {
         if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 4), '', t.openKeys];
         return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.why, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
       },
+      /** The same as shapes, while it is made and when it is ready. A question and bad news are read, so they stay text. */
+      picture() {
+        const s = shown, t = w(), words = () => [this.screen()].flat().filter(Boolean).join('\n');
+        if (s?.state === 'building') return { words: words(), ...waitPicture({ title: s.change ? t.changing : t.making, wish: s.request, doing: doing(s), step: s.step, time: since(s), written: s.written, beat: Math.floor(Math.max(0, now() - s.since) / EVERY), bottom: t.goesOn }) };
+        if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ text: s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), first: s.first, bottom: t.openKeys }) };
+        return null;
+      },
       tap() {
         const s = shown;
         if (!s || s.state === 'gone' || s.state === 'stopped') return PASS;
         if (s.state === 'building') return undefined;
-        if (s.state === 'ready' || (s.state === 'failed' && s.change)) { shown = null; ask(w(s.lang).openIt.replace('{n}', s.name)); return undefined; }
+        if (s.state === 'ready' || (s.state === 'failed' && s.change)) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: s.id, name: s.name }, lang: s.lang }); return undefined; }      // by its id: a name nobody has any more would become a question
         return PASS;                                                       // the microphone: the answer, or the wish once more
       },
       close() {
@@ -104,7 +142,7 @@ export default {
       away() { shown = null; },
       note() { const last = [...watched.values()].at(-1)?.last; return last?.state === 'building' ? w(last.lang).note.replace('{t}', `${doing(last)}  ${since(last)}`) : ''; },
       forget() { waiting.length = 0; },
-      tick() { if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && now() - askedAt >= ASK_EVERY) look(); },
+      tick() { if (isOpen() && shown?.state === 'building') redraw(); if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && now() - askedAt >= ASK_EVERY) look(); },
     };
   },
 };

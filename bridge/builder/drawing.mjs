@@ -63,6 +63,6 @@ export function drawingProblems(shapes) {
   const brightest = Math.max(0, ...shapes.map(lightOf));
   if (shapes.length && brightest < DIM) out.dim = `Nothing on the picture is brighter than ${brightest}, which is too dim to see through the glasses in daylight. Draw what matters most with 12 to 15.`;
   const large = all.find((s) => s.kind !== 'text' && (fillOf(s) ?? 0) > BRIGHT && s.w * s.h * partOf(s) > DAZZLES);
-  if (large) out.bright = `The ${large.kind} of ${Math.round(large.w)} x ${Math.round(large.h)} is filled with brightness ${fillOf(large)}, which dazzles. Fill large areas with 1 to 4.`;
+  if (large) out.bright = `The ${large.kind} of ${Math.round(large.w)} x ${Math.round(large.h)} is filled with brightness ${fillOf(large)}, which dazzles: large filled areas look much brighter on the glasses than thin lines. Draw it as an outline, or fill it with 1 or 2.`;
   return out;
 }
