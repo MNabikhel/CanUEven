@@ -34,14 +34,17 @@ function saveWords(folder, words) {
 }
 
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
-const edge = (ch) => (/[\p{Script=Latin}\p{N}]/u.test(ch) ? ['(?<![\\p{L}\\p{N}])', '(?![\\p{L}\\p{N}])'] : ['', '']);
+// Only whole words are put right, in every script that has spaces between words. (Korean has them too, but
+// joins small words to a name.)
+const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const edge = (ch) => (/[\p{L}\p{N}\p{M}]/u.test(ch) && !NO_SPACES.test(ch) ? ['(?<![\\p{L}\\p{N}\\p{M}])', '(?![\\p{L}\\p{N}\\p{M}])'] : ['', '']);
 /** The text with each word written the person's way: "canueven" and "can you even" as CanUEven. */
 export function putRight(text, words) {
   let out = String(text ?? '');
-  for (const { word, says } of words) {
-    for (const heard of [word, ...says]) {
-      out = out.replace(new RegExp(`${edge(heard[0])[0]}${escaped(heard)}${edge(heard.at(-1))[1]}`, 'giu'), () => word);
-    }
+  // the longest first, so that "can you" does not spoil "can you even"
+  const pairs = words.flatMap(({ word, says }) => [word, ...says].map((heard) => ({ heard, word }))).sort((a, b) => b.heard.length - a.heard.length);
+  for (const { heard, word } of pairs) {
+    out = out.replace(new RegExp(`${edge(heard[0])[0]}${escaped(heard)}${edge(heard.at(-1))[1]}`, 'giu'), () => word);
   }
   return out;
 }
@@ -65,11 +68,14 @@ export default {
         if (!/[\p{L}\p{N}]/u.test(word)) fail('Type a name or a word first.');
         if ([word, ...says].some((s) => s.length > LONGEST_WORD)) fail(`Keep it under ${LONGEST_WORD} characters: a name or a word, not a sentence.`);
         // one letter or a stray "a" would be replaced all over every question
-        const short = says.find((s) => !/[\p{L}\p{N}]/u.test(s) || (/^[\p{Script=Latin}\p{N}]+$/u.test(s) && s.length < 3));
-        if (short) fail(`"${short}" is too short to put right: it would be changed in other questions too.`);
+        const short = says.find((s) => !/[\p{L}\p{N}]/u.test(s) || [...s].length < (NO_SPACES.test(s) ? 2 : 3));
+        if (short) fail(`"${short}" is too short. Give at least three letters (two Chinese characters), or other questions would change too.`);
         if (word.startsWith('#')) fail('A word cannot start with #.');
+        // a word that is there already keeps what it had
+        const together = (had) => [...had, ...says.filter((s) => !had.some((h) => same(h, s)))];
         const at = words.findIndex((w) => same(w.word, word));
-        if (at >= 0) words[at] = { word, says: says.length ? says : words[at].says };
+        if (says.length > 5 || (at >= 0 && together(words[at].says).length > 5)) fail('There is room for five wrong spellings of one word. To start over with this word, remove it first.');
+        if (at >= 0) words[at] = { word, says: together(words[at].says) };
         else if (words.length >= MOST_WORDS) fail(`There is room for ${MOST_WORDS} words. Remove one you no longer need first.`);
         else words.push({ word, says });
       }

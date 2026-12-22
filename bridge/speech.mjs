@@ -24,10 +24,23 @@ export const MODEL = {
 export const hearsAll = (languages) => languages.length > 0 && languages.every((l) => MODEL.languages.includes(l));
 
 // ---- getting the model ----------------------------------------------------------------
-/** Is the model on this computer? A file gets its name only when it is complete and checked. */
+/** Is the model on this computer? A file got its name only when it was complete and checked, so
+ *  a look at the size is enough here. */
 export const modelHere = (folder, model = MODEL) => model.files.every((f) => {
   try { return fs.statSync(path.join(folder, f.name)).size === f.bytes; } catch { return false; }
 });
+
+/** Take away files that are not the right ones, after a model that would not open (a fault of the
+ *  disk, for example). Answers whether there were any: then it can be downloaded again. */
+export async function removeDamaged(folder, model = MODEL) {
+  let any = false;
+  for (const f of model.files) {
+    const file = path.join(folder, f.name), sum = crypto.createHash('sha256');
+    try { for await (const piece of fs.createReadStream(file)) sum.update(piece); } catch { continue; }
+    if (sum.digest('hex') !== f.sha256) { fs.rmSync(file, { force: true }); any = true; }
+  }
+  return any;
+}
 
 /** Download what is missing. progress(part) is called with 0 to 1. Throws what fetch or the
  *  disk said; the caller puts it in plain words. */
@@ -67,9 +80,31 @@ export async function fetchModel(folder, { model = MODEL, progress = () => {}, g
   }
 }
 
-/** Open the model. Answers hear(audio, { languages, words }) -> { text, language, until }:
+// The model was made for sentences, and loses words when it gets half a minute at once. A long
+// recording is cut where it is quietest, and read a part at a time.
+const LONGEST_PART = 12, SHORTEST_PART = 5;                               // seconds
+/** Where to cut the sound that starts here: { at, pause }, pause: nobody spoke there. null: it is short enough. */
+export function whereToCut(audio, start) {
+  if (audio.length - start <= LONGEST_PART * RATE) return null;
+  const slice = RATE * 0.03, levels = [];
+  for (let at = start; at + slice <= start + LONGEST_PART * RATE; at += slice) {
+    let sum = 0;
+    for (let i = at; i < at + slice; i++) sum += audio[i] * audio[i];
+    levels.push(Math.sqrt(sum / slice));
+  }
+  const width = 10, loud = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * 0.95)];   // a third of a second
+  let best = null;
+  for (let i = Math.round(SHORTEST_PART / 0.03); i + width <= levels.length; i++) {
+    const level = levels.slice(i, i + width).reduce((a, b) => a + b, 0) / width;
+    if (!best || level < best.level) best = { level, i };
+  }
+  return { at: Math.round(start + (best.i + width / 2) * slice), pause: best.level < loud / 8 };
+}
+
+/** Open the model. Answers hear(audio, { languages, words, parts }) -> { text, language, until }:
  *  audio is 16 kHz sound as numbers from -1 to 1; until is the second at which the last word
- *  ended (0 when nothing was said). */
+ *  ended (0 when nothing was said). parts: a list that keeps what was read of a recording that
+ *  goes on, so that the next look reads only what is new. */
 export async function openModel(folder, ort) {
   const vocab = readVocab(fs.readFileSync(path.join(folder, 'vocab.txt'), 'utf8'));
   const session = await ort.InferenceSession.create(path.join(folder, 'model.int8.onnx'));
@@ -81,19 +116,33 @@ export async function openModel(folder, ort) {
     });
     return { scores: out.logprobs.data, best: Array.from(out.token_ids.data, Number), size: out.logprobs.dims[2] };
   };
+  async function part(audio, { languages, words }) {
+    const sound = fbank(audio);
+    if (sound.frames < 12) return { text: '', language: '', until: 0 };
+    let out = await run(sound, languages.length === 1 ? languages[0] : 'auto');
+    // left to itself the model may take a short question for a language nobody here speaks:
+    // then it is asked again, told the likeliest of the ones they do
+    if (languages.length > 1 && !languages.includes(vocab.tag(out.best[0]))) {
+      const score = (l) => out.scores[vocab.tagId(l)];
+      out = await run(sound, languages.reduce((a, b) => (score(b) > score(a) ? b : a)));
+    }
+    const text = readScores(out, vocab, words);
+    return { ...text, language: languages.length === 1 ? languages[0] : vocab.tag(out.best[0]) };
+  }
   return {
-    async hear(audio, { languages = [], words = [] } = {}) {
-      const sound = fbank(audio);
-      if (sound.frames < 12) return { text: '', language: '', until: 0 };
-      let out = await run(sound, languages.length === 1 ? languages[0] : 'auto');
-      // left to itself the model may take a short question for a language nobody here speaks:
-      // then it is asked again, told the likeliest of the ones they do
-      if (languages.length > 1 && !languages.includes(vocab.tag(out.best[0]))) {
-        const score = (l) => out.scores[vocab.tagId(l)];
-        out = await run(sound, languages.reduce((a, b) => (score(b) > score(a) ? b : a)));
+    async hear(audio, { languages = [], words = [], parts = [] } = {}) {
+      for (;;) {
+        const start = parts.at(-1)?.end ?? 0, cut = whereToCut(audio, start);
+        const read = await part(audio.subarray(start, cut?.at), { languages, words });
+        if (read.until) read.until += start / RATE;
+        // a sentence that goes on after the cut does not get a full stop there
+        if (cut) { parts.push({ ...read, end: cut.at, text: cut.pause ? read.text : read.text.replace(/[.。]$/, '') }); continue; }
+        const all = [...parts, read].filter((p) => p.until);              // not a full stop alone
+        return {
+          text: all.map((p) => p.text).join(' ').replace(noGaps, ''),
+          until: Math.max(0, ...all.map((p) => p.until)), language: (all[0] ?? read).language,
+        };
       }
-      const text = readScores(out, vocab, words);
-      return { ...text, language: languages.length === 1 ? languages[0] : vocab.tag(out.best[0]) };
     },
   };
 }
@@ -169,7 +218,7 @@ export function readVocab(text) {
     bySpelling.get(key).push(i);
   });
   return {
-    pieces, bySpelling, longest: Math.max(...[...bySpelling.keys()].map((k) => k.length)),
+    pieces, bySpelling, nets: new Map(), longest: Math.max(...[...bySpelling.keys()].map((k) => k.length)),
     tag: (id) => pieces[id]?.match(/^<\|(.*)\|>$/)?.[1] ?? '', tagId: (tag) => ids.get(`<|${tag}|>`),
   };
 }
@@ -204,10 +253,10 @@ export const BONUS = 3.5;
 
 function withWords(heard, out, vocab, words) {
   let line = heard;
-  const found = [];
+  const found = [], closest = new Map();
   for (const w of words) {
     for (const says of [w.word, ...(w.says ?? [])]) {
-      const hit = spot(out, vocab, says);
+      const hit = spot(out, vocab, says, closest);
       if (hit) found.push({ ...hit, word: w.word });
     }
   }
@@ -219,8 +268,8 @@ function withWords(heard, out, vocab, words) {
   return line;
 }
 
-/** Where in the recording this word fits best: { gain, from, to, ids }, or null. */
-function spot({ scores, best, size }, vocab, word) {
+/** Every way to write a word, kept for the next look: { steps, before, length }, or null. */
+function spellings(vocab, word) {
   const spelled = plain(word).trim().split(/\s+/).map((part) => (/^[a-z0-9]/.test(part) ? `▁${part}` : part)).join('');
   // every way to write it with the model's pieces: a net from one letter to a later one
   const steps = [];                                                       // { at, end, id }
@@ -234,8 +283,24 @@ function spot({ scores, best, size }, vocab, word) {
       for (const id of ids) steps.push({ at, end, id });
     }
   }
-  if (!reach.has(spelled.length)) return null;                            // it cannot be written with these pieces
   const before = steps.map((s) => steps.flatMap((p, i) => (p.end === s.at ? [i] : [])));
+  const net = reach.has(spelled.length) ? { steps, before, length: spelled.length } : null;
+  if (vocab.nets.size > 2000) vocab.nets.clear();
+  vocab.nets.set(word, net);
+  return net;
+}
+/** Where in the recording this word fits best: { gain, from, to, ids }, or null. */
+function spot({ scores, best, size }, vocab, word, closest) {
+  const net = vocab.nets.has(word) ? vocab.nets.get(word) : spellings(vocab, word);
+  if (!net) return null;                                                  // it cannot be written with these pieces
+  const { steps, before, length } = net;
+  // most words are nowhere near what was said: seen from each piece's best moment, before anything is worked out in full
+  const most = [0];
+  for (const s of steps) {
+    if (!closest.has(s.id)) { let c = -Infinity; for (let t = TAGS; t < best.length; t++) c = Math.max(c, scores[t * size + s.id] - scores[t * size + best[t]]); closest.set(s.id, c); }
+    most[s.end] = Math.max(most[s.end] ?? -Infinity, most[s.at] + BONUS + closest.get(s.id));
+  }
+  if (!(most[length] > 0)) return null;
   let on = steps.map(() => null), off = steps.map(() => null), top = null;   // the best way to be in each step now, sounding it or pausing after it
   const better = (a, b) => (!a || (b && b.gain > a.gain) ? b : a);
   for (let t = TAGS; t < best.length; t++) {
@@ -243,16 +308,19 @@ function spot({ scores, best, size }, vocab, word) {
     const pause = lost(PAUSE);
     const nowOn = steps.map((s, i) => {
       let from = on[i];                                                   // the same piece, longer
-      let begin = s.at === 0 ? { gain: 0, from: t, ids: [] } : null;
+      let begin = s.at === 0 ? { gain: 0, from: t, ids: null } : null;
       for (const p of before[i]) { begin = better(begin, off[p]); if (steps[p].id !== s.id) begin = better(begin, on[p]); }
-      if (begin) from = better(from, { gain: begin.gain + BONUS, from: begin.from, ids: [...begin.ids, s.id] });
+      if (begin) from = better(from, { gain: begin.gain + BONUS, from: begin.from, ids: { id: s.id, before: begin.ids } });
       return from && { ...from, gain: from.gain + lost(s.id) };
     });
     off = steps.map((_, i) => { const p = better(on[i], off[i]); return p && { ...p, gain: p.gain + pause }; });
     on = nowOn;
-    steps.forEach((s, i) => { if (s.end === spelled.length && on[i]?.gain > 0 && (!top || on[i].gain > top.gain)) top = { ...on[i], to: t }; });
+    steps.forEach((s, i) => { if (s.end === length && on[i]?.gain > 0 && (!top || on[i].gain > top.gain)) top = { ...on[i], to: t }; });
   }
-  return top;
+  if (!top) return null;
+  const ids = [];
+  for (let i = top.ids; i; i = i.before) ids.unshift(i.id);
+  return { ...top, ids };
 }
 
 /** The text with the word in it, or null when what is around it does not allow that: whole words
@@ -273,6 +341,8 @@ function putIn(line, hit, out, vocab) {
     // a full stop or a comma at the end stays
     let end = to; const mark = [];
     while (end > from && !/[\p{L}\p{N}]/u.test(line[end - 1].text)) mark.unshift(line[--end]);
+    // and so does the "'s" of "Priya's"
+    if (latin) for (const n of [1, 2]) if (end - n > from && /^['’]s$/i.test(line.slice(end - n, end).map((h) => h.text).join(''))) { mark.unshift(...line.slice(end - n, end)); end -= n; break; }
     const ids = [...line.slice(0, from), ...hit.ids.map((id) => ({ id })), ...mark, ...line.slice(to)].flatMap((h) => h.ids ?? [h.id]);
     const gain = likely(ids, out) + BONUS * hit.ids.length;
     if (gain > 0 && (!pick || gain > pick.gain)) {

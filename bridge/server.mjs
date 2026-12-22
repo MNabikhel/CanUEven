@@ -46,8 +46,8 @@ import {
 } from './apps.mjs';
 import { featureFor, featureRoute } from './features/index.mjs';
 import { readWords, putRight } from './features/speech.mjs';
-import { MODEL, hearsAll, modelHere, fetchModel, openModel } from './speech.mjs';
-import { makeListening, finished, soFar } from './listening.mjs';
+import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
+import { makeListening, finished, steady, soFar } from './listening.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -509,7 +509,12 @@ async function standardSpeech(name, force, started) {
   const folder = path.join(paths.models, MODEL.folder);
   const fetched = !modelHere(folder, MODEL);
   if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, progress: (part) => { if (downloading.has(name)) downloading.set(name, part); } }));
-  const speech = await openModel(folder, ort);
+  let speech;
+  try { speech = await openModel(folder, ort); } catch (e) {
+    console.log(`The speech model could not be opened: ${String(e?.message ?? e).split('\n')[0]}`);
+    if (!fetched && await removeDamaged(folder)) return standardSpeech(name, force, started);   // its files were damaged: once more from the start
+    throw new Error('The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.');
+  }
   await speech.hear(new Float32Array(16000));                             // warm up so the first question is not slow
   speechRetry.clear(name);
   if (fetched) console.log('Speech-to-text: ready.');
@@ -548,8 +553,19 @@ async function whisper(name, force, started) {
 /** The speech model to use for a question now. A copy of CanUEven that had the earlier model
  *  goes on hearing with it while the standard one is on its way, or cannot be fetched. */
 const earlierHere = () => fs.existsSync(path.join(paths.models, ...WHISPER.split('/'), 'onnx', 'decoder_model_merged_quantized.onnx'));
+/** What is said while a speech model is on its way. */
+function gettingReady(name) {
+  const part = downloading.get(name), mb = megabytes(name);
+  return `Getting the speech model ready (a one-time download${mb ? ` of about ${mb} MB${part ? `, ${Math.floor(part * 100)}% done` : ''}` : ''}). Typed questions already work.`;
+}
 async function speechNow(name) {
-  if (name !== MODEL.name || !earlierHere()) return builtInAsr(name, { force: true });   // a question may try a failed download again at once
+  if (name !== MODEL.name) return builtInAsr(name, { force: true });       // a question may try a failed download again at once
+  if (!earlierHere()) {
+    const ready = builtInAsr(name, { force: true });
+    await Promise.race([ready.catch(() => {}), downloadStarts.get(name)]);
+    if (downloading.has(name)) { ready.catch(() => {}); throw new Error(gettingReady(name)); }   // minutes, perhaps: nobody waits for that in front of "Thinking..."
+    return ready;
+  }
   const standard = builtInAsr(name).catch(() => null);
   await Promise.race([standard, downloadStarts.get(name)]);
   return (downloading.has(name) ? null : await standard) ?? builtInAsr(WHISPER);
@@ -597,19 +613,19 @@ function transcribe(pcm) {
   recordingsWaiting++;
   return oneRecording(() => transcribeNow(pcm, cfg)).finally(() => { recordingsWaiting--; });
 }
-// Listening along (listening.mjs). A look at the sound so far never makes a question wait: none
-// starts while a question is being read, and the computer rests as long as the last one took.
+// Listening along (listening.mjs). No look at the sound so far starts while a question is being
+// read, and the computer rests as long as the last one took.
 let nextLook = 0;
 const listening = makeListening({
   most: MAX_AUDIO_BODY,
-  async hear(pcm) {
+  async hear(pcm, parts) {
     const { sttMode, sttModel, languages, chinese } = cfg;
     if (recordingsWaiting || Date.now() < nextLook || sttMode !== 'built-in' || !(await liveSpeech())) return null;
     recordingsWaiting++;
     try {
       return await oneRecording(async () => {
         const began = Date.now();
-        const out = await (await builtInAsr(sttModel)).hear(pcmToFloat32(pcm), { languages, words: readWords(paths.kept) });
+        const out = await (await builtInAsr(sttModel)).hear(pcmToFloat32(pcm), { languages, words: readWords(paths.kept), parts });
         nextLook = Date.now() + (Date.now() - began);
         const whole = cleanTranscript(await inChosenScript(putRight(out.text, readWords(paths.kept)), chinese));
         return { until: out.until, whole, text: soFar(whole) };
@@ -635,7 +651,6 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
     fd.append('file', new Blob([wav], { type: 'audio/wav' }), 'speech.wav');
     fd.append('model', sttModel);
     if (languages.length === 1) fd.append('language', languages[0]);      // otherwise the server works it out
-    if (words.length) fd.append('prompt', words.map((w) => w.word).join(', '));   // how a Whisper server is told of names
     let r;
     try {
       r = await fetch(`${sttUrl}/audio/transcriptions`, {
@@ -710,7 +725,7 @@ async function health() {
     ok: false, showThinking,
     workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl }), ok: false },
-    stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, sendAfterPause, ok: false },
+    stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, sendAfterPause: false, ok: false },
   };
   try {
     const m = await provider.model();
@@ -727,7 +742,7 @@ async function health() {
         if (earlier) out.stt.note = `A quicker speech model that makes fewer mistakes is being downloaded (once, about ${mb} MB${done}). Until it is here, the earlier one is used.`;
         else {
           out.stt.loading = true;
-          throw new Error(`Getting the speech model ready (a one-time download${mb ? ` of about ${mb} MB${done}` : ''}). Typed questions already work.`);
+          throw new Error(gettingReady(sttModel));
         }
       } else {
         try { await speech; } catch (e) {
@@ -743,6 +758,7 @@ async function health() {
       await r.body?.cancel().catch(() => {});
     }
     out.stt.ok = true;
+    out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   out.ok = out.llm.ok && out.stt.ok;
   return out;
@@ -1109,7 +1125,7 @@ async function api(req, res, route, query) {
     return json(res, 200, h);
   }
   if (route.startsWith('do/')) return refused ? json(res, 403, { error: NEEDS_ENCRYPTION }) : featureAnswer('phone', req, res, route.slice(3), query);
-  if (req.method === 'POST' && route === 'reset') { forgetAll(); return json(res, 200, { ok: true }); }
+  if (req.method === 'POST' && route === 'reset') { forgetAll(); listening.clear(); return json(res, 200, { ok: true }); }
   if (req.method === 'POST' && (route === 'hear' || route === 'hear/forget')) return json(res, 200, await hearPiece(req, route, query, refused));
   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text')) {
     // The page stops recording at 30 seconds; the bridge holds to that too, whatever page sent it.
@@ -1118,7 +1134,8 @@ async function api(req, res, route, query) {
       ? await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')
       : await readBody(req);
     if (route === 'ask-audio' && query.has('id')) {                       // the computer listened along: this is only the last piece
-      const all = listening.take(query.get('id'), Number(query.get('from')), body);
+      const { id, from } = recordingPart(query);
+      const all = await listening.take(id, from, body);
       if (!all) return json(res, 200, { again: true });                   // it does not have the rest (any more): the page sends all of it
       ({ pcm: body, text: known } = all);
     }
@@ -1182,15 +1199,21 @@ async function api(req, res, route, query) {
   notFound(res);
 }
 
-/** A piece of a recording that is still going on, or word that it was called off. */
-async function hearPiece(req, route, query, refused) {
+/** Which recording a piece belongs to, and the byte it starts at. */
+function recordingPart(query) {
   const id = String(query.get('id') ?? ''), from = Number(query.get('from') ?? 0);
   if (!/^[0-9a-f]{24}$/.test(id) || !Number.isSafeInteger(from) || from < 0) throw Object.assign(new Error('That is not a recording.'), { status: 400 });
+  return { id, from };
+}
+/** A piece of a recording that is still going on, or word that it was called off. */
+async function hearPiece(req, route, query, refused) {
+  const { id, from } = recordingPart(query);
   const piece = await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.');
   if (route === 'hear/forget') { listening.drop(id); return {}; }
   if (refused || !(await liveSpeech())) { listening.drop(id); return { off: true }; }
-  const { got, text, pause } = await listening.more(id, from, piece);
-  return { got, text, ...(cfg.sendAfterPause && finished(text, pause) ? { done: true } : {}) };
+  const { got, text, pause, quiet, over } = await listening.more(id, from, piece);
+  if (over) return { over: true };
+  return { got, text: steady(text, pause) ? text : '', ...(cfg.sendAfterPause ? { auto: true, ...(finished(text, pause, quiet) ? { done: true } : {}) } : {}) };
 }
 
 /** What the phone and the glasses say while CanUEven is starting LM Studio's server. */

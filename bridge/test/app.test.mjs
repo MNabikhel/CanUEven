@@ -148,6 +148,12 @@ globalThis.fetch = async (route, init = {}) => {
   }
   // the computer could not answer, and its reason repeats the question
   if (opts.askError !== undefined) return new Response(JSON.stringify({ error: opts.askError }), { status: 500, headers: { 'content-type': 'application/json' } });
+  // listening along: what the computer answers to each piece of sound, in order; the last one stays (hear)
+  if (route.startsWith('hear?') && opts.hear) {
+    const n = record.fetches.filter((f) => f.route.startsWith('hear?')).length, from = Number(new URLSearchParams(route.split('?')[1]).get('from'));
+    return json({ got: from + init.body.length, ...(opts.hear[n - 1] ?? opts.hear.at(-1)) });
+  }
+  if (route.startsWith('ask-audio') && opts.again && route.includes('id=')) return json({ again: true });
   if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
   if (route.startsWith('ask-text')) return json({ reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
   return new Response('{}', { status: 404 });
@@ -160,6 +166,7 @@ const evenApp = (type, jsonData) => window._listenEvenAppMessage({ type: 'listen
 const page = {
   calls: (method) => record.calls.filter((c) => c.method === method),
   drawn: () => record.calls.filter((c) => c.method === 'textContainerUpgrade').map((c) => c.data.content),
+  fetched: (route) => record.fetches.some((f) => f.route.startsWith(route)),
   asked: () => record.fetches.filter((f) => f.route.startsWith('ask-audio')),
   tap: () => evenApp('sysEvent', {}),                     // a click: the Even app may leave eventType out
   doubleTap: () => evenApp('sysEvent', { eventType: 3 }),
@@ -1393,4 +1400,53 @@ test('phone without the glasses: a tool is shown with buttons, and they are gone
     if (!$('tool-row').hidden) throw new Error('the buttons stayed');
   } });
   assert.equal(r.elements['tool-row'].hidden, true);
+});
+
+// ---- the words while they are spoken --------------------------------------------------------
+test('listening along: the words show while they are spoken, and the tap sends only what the computer does not have', async () => {
+  const r = await runPage({ hear: [{ text: 'what is' }], again: false, steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2, 3, 4]);
+    await page.until('the words', () => page.drawn().includes('Listening...\nTap to send.\n\nwhat is'));
+    page.audio([5, 6]); page.tap();
+    await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+  } });
+  const [asked] = r.fetches.filter((f) => f.route.startsWith('ask-audio'));
+  assert.match(asked.route, /&id=[0-9a-f]{24}&from=4$/); assert.deepEqual(asked.body, [5, 6]);
+  assert.ok(drawn(r).includes('Q: what is\n\nThinking...'));
+});
+test('listening along: a computer that has lost the sound gets all of it once more', async () => {
+  const r = await runPage({ hear: [{ text: 'what is' }], again: true, steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2, 3, 4]); await page.until('the words', () => page.drawn().some((t) => t.includes('what is')));
+    page.tap(); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+  } });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.body), [[], [1, 2, 3, 4]]);
+});
+test('sending after a pause: the display says so, the question goes out by itself, and a tap that comes too late does not start another', async () => {
+  const r = await runPage({ hear: [{ text: 'what is', auto: true }, { text: 'what is two', auto: true, done: true }], steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2]); await page.until('the promise', () => page.drawn().includes('Listening...\nPause to send, or tap.\n\nwhat is'));
+    page.audio([3, 4]); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    await page.wait(20); page.tap(); await page.wait(200);
+  } });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
+  assert.deepEqual(mic(r), [true, false], 'the microphone did not come on again');
+  assert.match(drawn(r).at(-1), /Four\./);
+});
+test('sending after a pause: when the computer stops listening along, the display stops promising it', async () => {
+  const r = await runPage({ hear: [{ text: 'what is', auto: true }, { off: true }], steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2]); await page.until('the promise', () => page.drawn().some((t) => t.includes('Pause to send')));
+    page.audio([3, 4]); await page.until('no promise', () => page.drawn().at(-1) === 'Listening...\nTap to send.\n\nwhat is');
+  } });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+});
+test('listening along: a recording that is called off is forgotten on the computer', async () => {
+  const r = await runPage({ hear: [{ text: 'what is' }], steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2]); await page.until('the words', () => page.drawn().some((t) => t.includes('what is')));
+    page.foregroundExit(); await page.until('forgotten', () => page.fetched('hear/forget'));
+  } });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
 });

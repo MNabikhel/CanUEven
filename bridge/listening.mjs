@@ -9,10 +9,11 @@ import { hasSpeech } from './lib.mjs';
 const RATE = 32000;                        // bytes in a second of 16 kHz 16-bit sound
 const MOST_AT_ONCE = 4;                    // recordings held: one phone has one, a second after a reload
 
-/** Was there nothing but quiet since the last word of the last look? */
+/** Was there nothing but quiet since the last word of the last look? Soft words count as words:
+ *  at worst the sound is read once more. */
 function quietSince(pcm, { whole, until, heardBytes }) {
   if (!whole || !until || heardBytes / RATE - until < 0.3) return false;    // it may have been in the middle of a word
-  const { floor, peak } = hasSpeech(pcm), limit = Math.max(0.005, floor * 1.5, peak / 10);
+  const { floor, peak } = hasSpeech(pcm), limit = Math.max(0.002, floor * 1.5, peak / 40);
   for (let at = heardBytes; at < pcm.length; at += RATE * 0.03) {
     const { peak: loud } = hasSpeech(pcm.subarray(at, at + RATE * 0.03));
     if (loud > limit) return false;
@@ -20,7 +21,15 @@ function quietSince(pcm, { whole, until, heardBytes }) {
   return true;
 }
 
-/** hear(pcm) -> { text, whole, until }: the words to show, the same as they would be sent, when the last one ended; or null when it cannot be done right now; most: bytes in one recording. */
+/** For how many seconds has it been quiet, up to now? "Uuuh" is not quiet, and not a word either. */
+function quietFor(pcm) {
+  const { floor, peak } = hasSpeech(pcm), limit = Math.max(0.005, floor * 2.5, peak / 6), step = RATE * 0.03;
+  let quiet = 0;
+  for (let at = pcm.length - step; at >= 0 && hasSpeech(pcm.subarray(at, at + step)).peak <= limit; at -= step) quiet += 0.03;
+  return quiet;
+}
+
+/** hear(pcm, parts) -> { text, whole, until }: the words to show, the same as they would be sent, when the last one ended; or null when it cannot be done right now; parts: a list of its own for each recording, for hear to keep what it has read; most: bytes in one recording. */
 export function makeListening({ hear, most, idleMs = 20000, now = Date.now }) {
   const open = new Map();                  // id -> { pcm, bytes, text, until, heardBytes, timer }
   const over = [];                         // ids that are done: a piece that arrives late does not open one again
@@ -40,7 +49,7 @@ export function makeListening({ hear, most, idleMs = 20000, now = Date.now }) {
     if (!r) {
       if (from !== 0) return null;
       while (open.size >= MOST_AT_ONCE) drop(open.keys().next().value);
-      open.set(id, r = { id, pcm: Buffer.alloc(RATE * 4), bytes: 0, text: '', whole: '', until: 0, heardBytes: 0, timer: null });
+      open.set(id, r = { id, pcm: Buffer.alloc(RATE * 4), bytes: 0, text: '', whole: '', until: 0, heardBytes: 0, parts: [], timer: null });
     }
     if (from > r.bytes) return null;
     const end = from + piece.length;
@@ -54,30 +63,33 @@ export function makeListening({ hear, most, idleMs = 20000, now = Date.now }) {
     return r;
   }
   return {
-    /** A piece of a recording that goes on. Answers { got, text, pause }: the bytes that are here,
-     *  the words so far, and for how many seconds nothing more was said (0 before the first word). */
+    /** A piece of a recording that goes on. Answers { got, text, pause, quiet }: the bytes that are
+     *  here, the words so far, for how many seconds there was no other word (0 before the first),
+     *  and for how many it has been quiet. */
     async more(id, from, piece) {
       const r = add(id, from, piece);
       if (!r) return { got: 0, text: '', pause: 0, ...(over.includes(id) ? { over: true } : {}) };
       const sound = Buffer.from(r.pcm.subarray(0, r.bytes));              // a copy: more can arrive meanwhile
       if (r.bytes - r.heardBytes >= RATE * 0.2 && hasSpeech(sound).speech) {
-        const heard = await hear(sound);
+        const looking = hear(sound, r.parts);
+        r.looking = looking.catch(() => {});
+        const heard = await looking;
         if (heard && sound.length > r.heardBytes) Object.assign(r, { text: heard.text, whole: heard.whole, until: heard.until, heardBytes: sound.length });
         if (open.get(id) !== r) return { got: 0, text: '', pause: 0, over: true };   // asked or called off while it was read
       }
-      return { got: r.bytes, text: r.text, pause: r.text && r.until ? Math.max(0, r.heardBytes / RATE - r.until) : 0 };
+      return { got: r.bytes, text: r.text, pause: r.text && r.until ? Math.max(0, r.heardBytes / RATE - r.until) : 0, quiet: quietFor(sound) };
     },
     /** The question is asked: { pcm, text }, the whole recording with its last piece, and nothing
      *  of it stays. text is what was said when that is known already: people stop speaking a
      *  moment before they tap, and the last look then heard all of it. null: the recording is
      *  not (all) here, and the page has to send it whole. */
-    take(id, from, piece) {
+    async take(id, from, piece) {
       const r = add(id, from, piece);
       if (!r) { drop(id); return null; }
       const pcm = Buffer.from(r.pcm.subarray(0, r.bytes));
-      const text = quietSince(pcm, r) ? r.whole : '';
       drop(id);
-      return { pcm, text };
+      await r.looking;                                                    // a look under way may have heard all of it (the next one would wait for it anyway)
+      return { pcm, text: quietSince(pcm, r) ? r.whole : '' };
     },
     drop,
     /** Everything goes: the settings changed, or "forget". */
@@ -89,12 +101,19 @@ export function makeListening({ hear, most, idleMs = 20000, now = Date.now }) {
 // ---- sending by itself after a pause ---------------------------------------------------------
 // A question that stops at one of these is not finished: the person is looking for a word.
 const UNFINISHED = /(?:^|\s)(?:a|an|the|of|to|for|with|in|on|at|from|by|about|and|or|but|than|as|if|is|are|was|were|my|your|his|her|their|our|what|which|who|where|when|how|why|um|uh|er)$|(?:的|和|跟|在|把|被|给|對|对|是|想|要|因为|因為|如果|还有|還有|那个|那個|就是|嗯|呃)$/i;
-export const PAUSE_SECONDS = 1.5, LONGER_PAUSE_SECONDS = 3;
-/** Has the person finished? text: the words so far; pause: seconds since the last one. */
-export function finished(text, pause) {
+// These alone are how people start: they are never sent by themselves, only with a tap.
+const ONLY_A_START = /^(?:u|um|uh|ok|okay|so|well|hey|hi|hello|right|all ?right|now|yes|no|please|excuse me|好|好的|那|那么|喂|你好|嗯|请问|請問)$/i;
+export const PAUSE_SECONDS = 2, LONGER_PAUSE_SECONDS = 3.5, QUIET_SECONDS = 1;
+/** Has the person finished? text: the words so far; pause: seconds since the last one; quiet:
+ *  seconds without a sound. Where it is never quiet (a street, a train), a longer pause will do. */
+export function finished(text, pause, quiet = pause) {
   const bare = String(text ?? '').replace(/[\p{P}\s]+$/u, '');
-  if (!bare) return false;
-  return pause >= (UNFINISHED.test(bare) ? LONGER_PAUSE_SECONDS : PAUSE_SECONDS);
+  if (!bare || ONLY_A_START.test(bare)) return false;
+  const wait = UNFINISHED.test(bare) ? LONGER_PAUSE_SECONDS : PAUSE_SECONDS;
+  return pause >= (quiet >= QUIET_SECONDS ? wait : wait + 2);
 }
 /** The words so far, to show while the person speaks: without the full stop the model puts after every piece. */
 export const soFar = (text) => String(text ?? '').replace(/[.。,，、]+$/u, '');
+/** Is there enough to show? The first guess at half a word is often another word, or even in
+ *  another language: it is held back until there is a second one, or the person stops. */
+export const steady = (text, pause) => pause >= 0.5 || (text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{L}\p{N}'’]+/gu) ?? []).length > 1;

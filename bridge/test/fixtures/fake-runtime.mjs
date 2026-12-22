@@ -12,7 +12,8 @@ if (process.env.FAKE_SPEECH_MISSING === '1') throw Object.assign(new Error("Cann
 const said = (process.env.FAKE_SPEECH || 'hello').split(' ');
 export class Tensor { constructor(type, data, dims) { Object.assign(this, { type, data, dims }); } }
 export const InferenceSession = {
-  async create() {
+  async create(file) {
+    if (file && !fs.readFileSync(file, 'utf8').startsWith('a made-up')) throw new Error('Load model failed: Protobuf parsing failed.');
     return {
       async run({ features_lens, language }) {
         const seconds = Number(features_lens.data[0]) / 100, moments = Math.ceil(seconds / 0.06) + 4;

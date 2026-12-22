@@ -14,11 +14,12 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
-import { fbank, BANDS, readVocab, readScores, fetchModel, modelHere, hearsAll, MODEL } from '../speech.mjs';
-import { makeListening, finished, soFar } from '../listening.mjs';
+import { fbank, BANDS, readVocab, readScores, fetchModel, modelHere, removeDamaged, whereToCut, openModel, hearsAll, MODEL } from '../speech.mjs';
+import { makeListening, finished, steady, soFar } from '../listening.mjs';
 import { makeLive } from '../glasses/live.js';
 import speech, { readLine, readWords, putRight, MOST_WORDS } from '../features/speech.mjs';
 import { FILES } from './fixtures/fake-model.mjs';
+import { Tensor, InferenceSession } from './fixtures/fake-runtime.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-hearing-test-'));
@@ -65,6 +66,16 @@ test('the speech model is used only when every byte is the expected one, and a b
   assert.deepEqual(files.asked, [], 'what is here is not fetched again');
 });
 
+test('a damaged file is found and taken away, a good one stays', async () => {
+  const folder = path.join(tmp, 'damaged');
+  await fetchModel(folder, { model: tiny });
+  assert.equal(await removeDamaged(folder, tiny), false);
+  fs.writeFileSync(path.join(folder, FILES[1].name), 'A'.repeat(FILES[1].bytes));
+  assert.equal(modelHere(folder, tiny), true, 'its size is right');
+  assert.equal(await removeDamaged(folder, tiny), true);
+  assert.deepEqual(fs.readdirSync(folder), [FILES[0].name]);
+});
+
 test('the model is one fixed version, and is used for the languages it hears', () => {
   assert.match(MODEL.from, /^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/$/);
   for (const f of MODEL.files) assert.match(f.sha256, /^[0-9a-f]{64}$/);
@@ -83,7 +94,26 @@ test('sound becomes one row of 80 numbers for each 10 ms, with a tone in the ban
   for (const hz of [300, 1000, 3000, 6000]) assert.ok(Math.abs(loudest(hz) - band(hz)) <= 1, `${hz} Hz is in band ${loudest(hz)}, expected about ${band(hz).toFixed(1)}`);
 });
 
-const PIECES = ['<blk>', '<|en|>', '<|zh|>', '<|Speech|>', '<|nospeech|>', '<|withitn|>', '.', ',', '▁call', '▁pre', '▁pri', 'ya', 'a', '▁to', '▁day', '▁a', '乔', '桥', '布', '斯', '▁december', '4', '1982', '▁p', 'r', 'i', 'y'];
+test('a long recording is cut where it is quietest and read in parts, and a look at more of it reads only what is new', async () => {
+  const loud = (seconds) => Float32Array.from({ length: seconds * 16000 }, (_, i) => Math.sin(i / 5) / 4), audio = loud(20);
+  audio.fill(0, 8 * 16000, 8.6 * 16000);
+  assert.equal(whereToCut(audio.subarray(0, 12 * 16000), 0), null);
+  const cut = whereToCut(audio, 0);
+  assert.ok(cut.pause && cut.at > 8 * 16000 && cut.at < 8.6 * 16000, JSON.stringify(cut));
+  assert.deepEqual(whereToCut(audio.subarray(0, 13 * 16000), 0), cut, 'the same place, however much more there is');
+  assert.equal(whereToCut(loud(20), 0).pause, false);
+  const read = [], folder = path.join(tmp, 'long');
+  await fetchModel(folder, { model: tiny });
+  const m = await openModel(folder, { Tensor, InferenceSession: { create: async () => { const s = await InferenceSession.create(); return { run: (x) => { read.push(Number(x.features_lens.data[0]) / 100); return s.run(x); } }; } } });
+  const parts = [];
+  assert.equal((await m.hear(audio.subarray(0, 13 * 16000), { languages: ['en'], parts })).text, 'hello hello');
+  const all = await m.hear(audio, { languages: ['en'], parts });
+  assert.equal(all.text, 'hello hello');
+  assert.ok(all.until > 8.3 && all.until < 9.5, `the time counts from the beginning: ${all.until}`);
+  assert.deepEqual(read.map(Math.round), [8, 5, 12], 'the first part was read once');
+});
+
+const PIECES = ['<blk>', '<|en|>', '<|zh|>', '<|Speech|>', '<|nospeech|>', '<|withitn|>', '.', ',', '▁call', '▁pre', '▁pri', 'ya', 'a', '▁to', '▁day', '▁a', '乔', '桥', '布', '斯', '▁december', '4', '1982', '▁p', 'r', 'i', 'y', "'", 's'];
 const vocab = readVocab(PIECES.map((p, i) => `${p} ${i}`).join('\n'));
 /** What the model would answer: each moment is a piece, or { piece: score } for close calls. */
 function heard(...moments) {
@@ -116,6 +146,7 @@ test('My words: a name the model nearly heard is put in, one that was not said i
   assert.equal(readScores(clear, vocab, words).text, 'call prea to day.');
   // written with other pieces, and a word of its own only: "a" after it is not swallowed
   assert.equal(readScores(heard('▁call', _, { '▁pre': -0.1, '▁p': -2 }, { a: -0.3, r: -2 }, { [_]: 0, i: -2 }, { [_]: 0, ya: -2 }, '▁a', '▁day'), vocab, words).text, 'call Priya a day');
+  assert.equal(readScores(heard('▁call', _, { '▁pre': -0.1, '▁pri': -2.5 }, { a: -0.3, ya: -1.5 }, "'", 's', '▁day', '.'), vocab, words).text, "call Priya's day.");
   // Chinese: another character with the same sound
   assert.equal(readScores(heard({ 桥: -0.2, 乔: -2 }, _, '布', '斯'), vocab, [{ word: '乔布斯', says: [] }]).text, '乔布斯');
   assert.equal(readScores(heard('▁call'), vocab, [{ word: 'ωμ', says: [] }]).text, 'call', 'a word it has no letters for');
@@ -132,6 +163,11 @@ test('My words are read from plain lines, and put right in any text', () => {
   assert.equal(putRight('she wondered', words), 'she wondered');
   assert.equal(putRight('打电话给桥布斯吧', words), '打电话给乔布斯吧');
   assert.equal(putRight('see dollar', words), 'C$1');
+  assert.equal(putRight('can you even hear', [{ word: 'Kan Yu', says: ['can you'] }, ...words]), 'CanUEven hear', 'the longest first');
+  // other alphabets: whole words there, too
+  assert.equal(putRight('квартира, Банан и план, ира', [{ word: 'Ира', says: [] }, { word: 'Аня', says: ['ан'] }]), 'квартира, Банан и план, Ира');
+  assert.equal(putRight('Καλημέρα', [{ word: 'Μέρα', says: [] }]), 'Καλημέρα');
+  assert.equal(putRight('रामायण', [{ word: 'राम', says: ['रा'] }]), 'रामायण');
   assert.equal(putRight(undefined, words), '');
 });
 
@@ -141,7 +177,9 @@ test('My words can be added, put right, removed one by one or all at once, and s
   post({ add: ' Priya ' }); post({ add: 'Siobhan', heard: 'shivawn; chiffon' });
   post({ add: 'priya', heard: 'prayer' });
   assert.equal(fs.readFileSync(path.join(ctx.folder, 'my-words.txt'), 'utf8'), 'priya = prayer\nSiobhan = shivawn, chiffon\n');
-  for (const bad of [{ add: '' }, { add: '?!' }, { add: 'x'.repeat(41) }, { add: 'Al', heard: 'a' }, { add: '#x' }, {}, null]) assert.throws(() => post(bad), (e) => e.status === 400, JSON.stringify(bad));
+  for (const bad of [{ add: '' }, { add: '?!' }, { add: 'x'.repeat(41) }, { add: 'Al', heard: 'a' }, { add: '德', heard: '的' }, { add: 'Аня', heard: 'ан' }, { add: 'x', heard: 'aaa,bbb,ccc,ddd,eee,fff' }, { add: '#x' }, {}, null]) assert.throws(() => post(bad), (e) => e.status === 400, JSON.stringify(bad));
+  post({ add: 'Siobhan', heard: 'Chiffon, chevron' });
+  assert.deepEqual(readWords(ctx.folder)[1].says, ['shivawn', 'chiffon', 'chevron'], 'what it had stays');
   assert.equal(post({ add: 'a\nb = c' }).words.at(-1).word, 'a b c', 'one line stays one line');
   assert.deepEqual(post({ remove: 'priya' }).words.map((w) => w.word), ['Siobhan', 'a b c']);
   assert.deepEqual(post({ removeAll: true }).words, []);
@@ -158,13 +196,13 @@ test('a recording comes in pieces: each counts once, a gap or an unknown one is 
   const l = makeListening({ most: 32000 * 5, hear: async (pcm) => { seen.push(pcm.length); return { text: 'so far', whole: 'So far.', until: 0.5 }; } });
   const all = sound(2);
   assert.equal((await l.more(ID, 0, all.subarray(0, 32000))).got, 32000);
-  assert.deepEqual(await l.more(ID, 16000, all.subarray(16000, 48000)), { got: 48000, text: 'so far', pause: 1 }, 'a piece sent twice');
+  assert.deepEqual(await l.more(ID, 16000, all.subarray(16000, 48000)), { got: 48000, text: 'so far', pause: 1, quiet: 0 }, 'a piece sent twice');
   assert.equal((await l.more(ID, 60000, all.subarray(60000))).got, 0, 'something is missing before it');
   assert.equal((await l.more(OTHER, 100, all)).got, 0, 'the beginning is not here');
   assert.deepEqual(seen, [32000, 48000]);
-  assert.deepEqual(l.take(ID, 48000, all.subarray(48000)).pcm, all);
+  assert.deepEqual((await l.take(ID, 48000, all.subarray(48000))).pcm, all);
   assert.equal(l.size, 0);
-  assert.equal(l.take(ID, 0, all), null, 'asked once only');
+  assert.equal(await l.take(ID, 0, all), null, 'asked once only');
   assert.equal((await l.more(ID, 0, all)).over, true, 'a late piece does not open it again');
   assert.equal(l.size, 0);
   await assert.rejects(l.more(OTHER, 0, Buffer.alloc(32000 * 6)), (e) => e.status === 413);
@@ -189,17 +227,40 @@ test('a recording is forgotten when the phone goes quiet, when it is called off,
 
 test('at the tap the text is ready when only quiet came after the last look, and the sound is read again when not', async () => {
   const hears = (until) => makeListening({ most: 1e6, hear: async () => ({ text: 'what time is it', whole: 'What time is it?', until }) });
-  const take = async (until, rest) => { const l = hears(until), first = sound(2, 0.5); await l.more(ID, 0, first); return l.take(ID, first.length, rest).text; };
+  const take = async (until, rest) => { const l = hears(until), first = sound(2, 0.5); await l.more(ID, 0, first); return (await l.take(ID, first.length, rest)).text; };
   assert.equal(await take(2, Buffer.alloc(16000)), 'What time is it?');
   assert.equal(await take(2, Buffer.alloc(0)), 'What time is it?');
   assert.equal(await take(2, sound(0.5)), '', 'more was said');
   assert.equal(await take(2.4, Buffer.alloc(16000)), '', 'the last look ended in the middle of a word');
-  const l = hears(2); assert.equal(l.take(ID, 0, sound(1)).text, '', 'never looked at');
+  const soft = sound(0.5); for (let i = 0; i < soft.length; i += 2) soft.writeInt16LE(Math.round(soft.readInt16LE(i) / 11), i);
+  assert.equal(await take(2, soft), '', 'more was said, softly');
+  const l = hears(2); assert.equal((await l.take(ID, 0, sound(1))).text, '', 'never looked at');
+  // the tap comes while a look is under way that heard all of it
+  let answer; const slow = makeListening({ most: 1e6, hear: () => new Promise((r) => { answer = r; }) });
+  const more = slow.more(ID, 0, sound(2, 0.5)); await sleep(5);
+  const taken = slow.take(ID, 80000, Buffer.alloc(3200)); answer({ text: 'yes', whole: 'Yes.', until: 2 });
+  assert.equal((await taken).text, 'Yes.'); await more; assert.equal(slow.size, 0);
+});
+
+test('how long it has been quiet is told next to how long no word was said', async () => {
+  const l = makeListening({ most: 1e6, hear: async () => ({ text: 'a', whole: 'A', until: 1 }) });
+  const humming = await l.more(ID, 0, sound(3));
+  assert.ok(humming.pause === 2 && humming.quiet < 0.3, JSON.stringify(humming));
+  const quiet = await l.more(OTHER, 0, sound(1, 2));
+  assert.ok(quiet.quiet > 1.8, JSON.stringify(quiet));
+});
+
+test('the first guess at half a word is not shown until there is a second word or a pause', () => {
+  for (const t of ['我', 'All', "I'd", 'What的']) { assert.equal(steady(t, 0.1), false, t); assert.equal(steady(t, 0.6), true, t); }
+  for (const t of ['我的', 'What is', 'Où est']) assert.equal(steady(t, 0), true, t);
 });
 
 test('the person has finished after a pause, later when the sentence is not', () => {
-  for (const t of ['What time is it', 'What time is it?', '现在几点', '给我讲个故事。']) { assert.equal(finished(t, 1.6), true, t); assert.equal(finished(t, 1.2), false, t); }
-  for (const t of ['What is the', 'Remind me to...', 'Where is', '我想', '帮我把', 'and um,']) { assert.equal(finished(t, 1.6), false, t); assert.equal(finished(t, 3.1), true, t); }
+  for (const t of ['What time is it', 'What time is it?', 'Help', '现在几点', '给我讲个故事。']) { assert.equal(finished(t, 2.1), true, t); assert.equal(finished(t, 1.8), false, t); }
+  for (const t of ['What is the', 'Remind me to...', 'Where is', '我想', '帮我把', 'and um,']) { assert.equal(finished(t, 2.1), false, t); assert.equal(finished(t, 3.6), true, t); }
+  // "uuuh", humming, or a noisy place: no word, and not quiet either
+  assert.equal(finished('Tell me a story', 2.1, 0), false); assert.equal(finished('Tell me a story', 4.1, 0), true);
+  for (const t of ['Hello.', 'So', 'Um', 'Okay...', '你好']) assert.equal(finished(t, 20), false, `${t} alone is never sent by itself`);
   for (const t of ['', '...', undefined]) assert.equal(finished(t, 20), false);
   assert.equal(soFar('What time.'), 'What time'); assert.equal(soFar('几点。'), '几点'); assert.equal(soFar('Is it?'), 'Is it?');
 });
@@ -224,15 +285,33 @@ test('page: the sound is sent as it comes, and at the end only what is missing',
   assert.equal(whole.length, all.length + 4);
   const n = posts.length; await sleep(30); assert.equal(posts.length, n, 'nothing is sent after the end');
 });
-test('page: when the computer does not listen along, cannot be reached or was restarted, the question goes whole', async () => {
+test('page: when the computer does not listen along or cannot be reached, the display is told that a pause sends nothing, and the question goes whole', async () => {
   const off = await livePage(() => ({ off: true }));
   assert.equal(off.posts.length, 1, 'asked once');
-  const gone = await livePage(() => { throw new Error('no'); });
-  assert.equal(gone.posts.length, 3, 'given up after three tries');
+  const gone = await livePage(() => { throw new Error('no'); }, 8);
   const restarted = await livePage((n) => ({ got: n === 1 ? 8000 : 0, text: '' }), 2);
+  for (const { said } of [off, gone]) assert.deepEqual(said, [{ text: '', auto: false }]);
   for (const { live, all } of [off, gone, restarted]) {
     const { query, rest } = live.stop();
     assert.equal(query, ''); assert.deepEqual(Buffer.from(rest), all);
+  }
+});
+test('page: after a moment without a connection, and after the computer threw the recording away, it goes on listening along', async () => {
+  const back = await livePage((n, q, b) => { if (n < 4) throw new Error('no'); return { got: Number(q.get('from')) + b.length, text: 'back' }; }, 12);
+  assert.equal(back.said.at(-1).text, 'back'); back.live.stop();
+  const ids = new Set();
+  const saved = await livePage((n, q, b) => { ids.add(q.get('id')); return n === 2 ? { over: true } : { got: Number(q.get('from')) + b.length, text: `${n}` }; }, 8);
+  assert.equal(ids.size, 2, 'a new recording for the computer, once');
+  assert.equal(new URLSearchParams(saved.posts[2].route.split('?')[1]).get('from'), '0', 'from the beginning');
+  assert.match(saved.live.stop().query, new RegExp([...ids][1]));
+});
+test('page: "the person has finished" does not count when they went on speaking meanwhile', async () => {
+  for (const [more, done] of [[sound(0.3), false], [Buffer.alloc(9600), true]]) {
+    const said = []; let answer;
+    const live = makeLive({ gapMs: 5, onHeard: (r) => said.push(r), post: () => new Promise((r) => { answer = r; }) });
+    live.start(); live.sound(new Uint8Array(sound(1))); await sleep(30);
+    live.sound(new Uint8Array(more)); answer({ got: 32000, text: 'a b', auto: true, done: true }); await sleep(5);
+    assert.equal(Boolean(said[0].done), done); live.stop();
   }
 });
 test('page: a recording that is called off is forgotten on the computer too', async () => {
@@ -260,6 +339,7 @@ async function bridge(env = {}, { model = true, whisper = false } = {}) {
   fs.mkdirSync(path.join(dir, 'models', 'sensevoice-small'), { recursive: true });
   if (model) for (const f of FILES) fs.writeFileSync(path.join(dir, 'models', 'sensevoice-small', f.name), f.text);
   if (whisper) { const old = path.join(dir, 'models', 'Xenova', 'whisper-base', 'onnx'); fs.mkdirSync(old, { recursive: true }); fs.writeFileSync(path.join(old, 'decoder_model_merged_quantized.onnx'), 'x'); }
+  if (env.FAKE_SPEECH_DAMAGED) fs.writeFileSync(path.join(dir, 'models', 'sensevoice-small', FILES[1].name), 'A'.repeat(FILES[1].bytes));
   const hook = (name) => ['--import', pathToFileURL(path.join(here, 'fixtures', name)).href];
   const child = spawn(process.execPath, [...hook('fake-speech-hook.mjs'), ...hook('fake-transformers-hook.mjs'), path.join(here, '..', 'server.mjs')], {
     env: cleanEnv({ SETTINGS_FILE: path.join(dir, '.env'), DATA_DIR: dir, HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`,
@@ -297,7 +377,7 @@ test('bridge: the words come back while the person speaks, the text is ready at 
   assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=${sent}`, all.subarray(sent))).json, { again: true }, 'it is gone from memory');
   assert.equal((await b.call('POST', 'ask-audio', all)).json.heard, 'what is the secret', 'sent whole, as before');
   assert.doesNotMatch(b.log, /secret/);
-  for (const bad of ['hear?id=x&from=0', `hear?id=${OTHER}&from=-1`, `hear?id=${OTHER}&from=x`, 'hear']) assert.equal((await b.call('POST', bad, all)).status, 400, bad);
+  for (const bad of ['hear?id=x&from=0', `hear?id=${OTHER}&from=-1`, `hear?id=${OTHER}&from=x`, 'hear', `ask-audio?id=${OTHER}&from=NaN`, `ask-audio?id=${OTHER}&from=-5`]) assert.equal((await b.call('POST', bad, all)).status, 400, bad);
   assert.equal((await b.call('POST', `hear?id=${OTHER}&from=0`, Buffer.alloc(32000 * 32))).status, 413);
 });
 
@@ -307,9 +387,9 @@ test('bridge: with "send when I stop speaking" the pause is told, and My words a
   assert.equal((await b.call('POST', 'pc/words', { add: 'Siobhan', heard: 'shivawn' })).status, 200);
   const all = sound(1, 3);
   const first = (await b.call('POST', `hear?id=${ID}&from=0`, all.subarray(0, 48000))).json;
-  assert.deepEqual(first, { got: 48000, text: 'call Siobhan' });
+  assert.deepEqual(first, { got: 48000, text: 'call Siobhan', auto: true });
   await sleep(60);
-  assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=48000`, all.subarray(48000))).json, { got: 128000, text: 'call Siobhan', done: true });
+  assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=48000`, all.subarray(48000))).json, { got: 128000, text: 'call Siobhan', auto: true, done: true });
   assert.deepEqual((await b.call('POST', `hear/forget?id=${ID}`, Buffer.alloc(0))).json, {});
   assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=128000`, Buffer.alloc(0))).json, { again: true });
   // another web page, and another device, cannot see or change the words
@@ -320,12 +400,53 @@ test('bridge: with "send when I stop speaking" the pause is told, and My words a
   assert.doesNotMatch(fs.readFileSync(path.join(b.dir, '.env'), 'utf8'), /SEND_AFTER_PAUSE/);
 });
 
+test('bridge: saving a setting or "New conversation" throws away a recording under way, and the display learns of the setting at once', async () => {
+  const b = await bridge();
+  const all = sound(1);
+  for (const [route, body] of [['settings', { sendAfterPause: true }], ['reset', {}]]) {
+    const id = crypto.randomBytes(12).toString('hex');
+    assert.equal((await b.call('POST', `hear?id=${id}&from=0`, all)).json.got, all.length);
+    assert.equal((await b.call('POST', route, body)).status, 200);
+    assert.deepEqual((await b.call('POST', `hear?id=${id}&from=${all.length}`, all)).json, { over: true }, route);
+  }
+  assert.equal((await b.call('POST', `hear?id=${ID}&from=0`, all)).json.auto, true);
+});
+
+test('bridge: a pause is promised only when it will send', async () => {
+  const [german, server] = await Promise.all([bridge({ SEND_AFTER_PAUSE: '1', STT_LANGUAGE: 'de' }), bridge({ SEND_AFTER_PAUSE: '1', STT_CMD: 'x' })]);
+  for (const b of [german, server]) {
+    assert.equal((await b.call('GET', 'health')).json.stt.sendAfterPause, false);
+    assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=0`, sound(1))).json, { off: true });
+  }
+});
+
+test('bridge: with Work IQ on, no sound is taken over an unencrypted connection', async () => {
+  const b = await bridge({ WORK_IQ: '1' }), looks = b.looks().length;
+  const wifi = (route, body) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: b.port, path: `/k/${KEY}/${route}`, method: 'POST', headers: { Host: `192.168.1.20:${b.port}` } }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve(JSON.parse(t))); });
+    req.on('error', reject); req.end(body);
+  });
+  assert.deepEqual(await wifi(`hear?id=${ID}&from=0`, sound(1)), { off: true });
+  assert.equal((await wifi('ask-audio', sound(1))).heard, '');
+  assert.equal(b.looks().length, looks, 'nobody listened to it');
+  const own = await b.call('POST', `hear?id=${OTHER}&from=0`, sound(1));
+  assert.equal(own.json.got, 32000, 'on this computer itself it works');
+});
+
+test('bridge: a damaged model is downloaded again by itself', async () => {
+  const b = await bridge({ FAKE_SPEECH_DAMAGED: '1' });
+  for (let i = 0; i < 100 && !(await b.call('GET', 'health')).json.stt.ok; i++) await sleep(50);
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.match(b.log, /could not be opened[\s\S]*Downloading the speech model/);
+});
+
 test('bridge: the model is downloaded once; meanwhile the status says so, or the earlier model does the work', async () => {
   files.way = 'slow';
   const [fresh, older] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true })]);
   const h = (await fresh.call('GET', 'health')).json.stt;
   assert.deepEqual([h.ok, h.loading], [false, true]);
   assert.match(h.error, /Getting the speech model ready \(a one-time download of about 243 MB/);
+  assert.match((await fresh.call('POST', 'ask-audio', sound(1))).json.error, /^Getting the speech model ready/, 'told at once');
   assert.deepEqual((await fresh.call('POST', `hear?id=${ID}&from=0`, sound(1))).json, { off: true }, 'nobody waits for a download while speaking');
   const o = (await older.call('GET', 'health')).json.stt;
   assert.equal(o.ok, true, JSON.stringify(o));

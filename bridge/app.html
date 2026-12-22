@@ -317,15 +317,23 @@ let listening = false, busy = false, bytes = 0, listenTimer = null;
 // The computer listens along (glasses/live.js): the words show while they are spoken, and with
 // "send when I stop speaking" switched on, the computer says when the person has finished.
 let words = '';
-const listenText = () => (health?.stt?.sendAfterPause ? 'Listening...\nPause to send, or tap.' : 'Listening...\nTap to send.');
+// (the setting can change while this page is open: what counts is what the computer said last)
+let auto = null;
+const listenText = () => ((auto ?? health?.stt?.sendAfterPause) ? 'Listening...\nPause to send, or tap.' : 'Listening...\nTap to send.');
 const live = makeLive({
   post: (route, body) => send(route, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }, 10000, (r) => r.json()),
-  onHeard({ text, done }) {
+  onHeard({ text, done, auto: now = false }) {
     if (!listening) return;
-    if (text && text !== words) { words = text; showLive(`${listenText()}\n\n${newest(text)}`); }
-    if (done && !busy) toggle();
+    const before = listenText(), said = words;
+    auto = now; words = text || words;
+    if (words !== said || listenText() !== before) showLive(`${listenText()}${words ? `\n\n${newest(words)}` : ''}`);
+    if (done && !busy) { sentItself = true; toggle(); }
   },
 });
+// Sent by itself while the person was about to tap: a tap in the first moment of the answer was
+// meant for the question, and does not start a new one or press a button of a tool.
+let sentItself = false, answerAt = -Infinity;
+const tapTooLate = () => performance.now() - answerAt < 1200;
 // The microphone takes a moment to start. Taps in that moment are ignored, and a stop in that
 // moment (a double tap, the app closing or leaving the foreground) calls the start off.
 let starting = false, micGen = 0;
@@ -449,7 +457,7 @@ async function toggle() {
     if (closed || !openTool(r)) { if (!closed) { await show(text); say(text); } }
     st('Answered.', 'answered');
   } catch (e) { if (!closed) { await show(`${e.message}\nTap to try again.`); say(e.message); } st(e.message, errorNote(e.message)); }
-  finally { working(false); }              // never left greyed out, whatever went wrong
+  finally { if (sentItself) answerAt = performance.now(); sentItself = false; working(false); }              // never left greyed out, whatever went wrong
 }
 
 /** An answer that is a tool opens it. False for an ordinary answer. */
@@ -571,7 +579,7 @@ if (glasses) {
       type = raw == null || raw === '' ? OsEventTypeList.CLICK_EVENT : OsEventTypeList.fromJson(/^\d+$/.test(String(raw)) ? Number(raw) : raw);
     }
     if (type === undefined) return;
-    if (type === OsEventTypeList.CLICK_EVENT) { if (closed) openAgain(); else if (!toolDoes('tap')) toggle(); }
+    if (type === OsEventTypeList.CLICK_EVENT) { if (closed) openAgain(); else if (!tapTooLate() && !toolDoes('tap')) toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) toolDoes('up');
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) toolDoes('down');

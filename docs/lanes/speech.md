@@ -1,0 +1,127 @@
+# Lane "speech": hearing better and sooner
+
+## Two things for the owner to decide before this is released
+
+1. **One sentence in the README changes.** It says that a recording ended by a double tap or by
+   leaving the app is "stopped and not sent". Now the sound goes to your own computer while you
+   speak, before you tap. A recording that is called off is still never answered, never kept and
+   never goes to the AI model, but the computer has had it in memory for a moment. On ordinary
+   Wi-Fi it travels as a question always did: not encrypted, unless you use the encrypted address.
+2. **The licence of the new speech model.** SenseVoice Small comes under the "FunASR Model Open
+   Source License Agreement 1.1" of Alibaba Group, not a standard licence such as MIT. It lets
+   people "use, copy, modify, and share" the model when the source, the author and the model's name
+   are given. It also says that the model "is provided for reference and learning purposes only"
+   (in the part about who is liable). CanUEven does not contain the model: each computer downloads
+   it. This is a reading by a developer, not legal advice. Without this model, `STT_MODEL=Xenova/whisper-base`
+   gives the earlier one; the words while speaking and sending after a pause then do not work.
+
+## For the README
+
+**How you talk to it.** Tap and speak. Your words appear on the glasses while you are speaking, so you
+can see that you are understood. Tap again to send: the text is ready at that moment.
+
+**Send by itself.** In Settings, under Speech, tick "Send the question by itself when I stop speaking".
+After about two seconds of quiet the question goes out without a tap. It is off at first. If you like to
+stop and think in the middle of a question, leave it off, because it can send half of one. The display says
+"Pause to send, or tap." when it is on. A lone "Hello" or "Um" is not sent by itself.
+
+**My words.** On My things, add the names and words the glasses should hear correctly: people, places,
+products. If one still comes out wrong, write next to it what the glasses showed instead. The list stays on
+your computer, and you can remove one word or all of them.
+
+**The speech model.** The first start downloads it once, about 243 MB (it was 77 MB). It hears English,
+Mandarin, Cantonese, Japanese and Korean. If you had an earlier version, that one goes on working while the
+new one is downloaded. For any other language, CanUEven uses the earlier model (Whisper).
+
+Lines to change:
+
+| Where | New text |
+| --- | --- |
+| Picture and table of the parts | "SenseVoice Small, on this computer" in place of Whisper |
+| What the start file does, "The speech model" | Downloads it once (about 243 MB) |
+| Double tap | "... A recording under way is stopped, not answered, and forgotten by your computer. ..." |
+| Leaving the app | "a question you were still speaking then is stopped, not answered, and forgotten." |
+| `STT_LANGUAGE` | English, Mandarin, Cantonese, Japanese and Korean (`en,zh,yue,ja,ko`) use the standard model. Any other language, or `auto`, uses Whisper. |
+| `STT_MODEL` | Empty: the standard model. `Xenova/whisper-base` or `Xenova/whisper-small`: Whisper instead. |
+| new: `SEND_AFTER_PAUSE` | `0`. With `1`, a question is sent by itself after a pause. |
+
+Credit, which the licence asks for: "Speech is turned into text by SenseVoice Small, by FunAudioLLM (Alibaba
+Group), <https://huggingface.co/FunAudioLLM/SenseVoiceSmall>, in the form prepared by istupakov,
+<https://huggingface.co/istupakov/sensevoice-small-onnx>. Licence:
+<https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE>."
+
+## For the security notes
+
+- **Sound.** While the microphone is on, the page sends the sound to the computer about four times a second.
+  It is held in memory only, never written to disk and never logged. It goes when the question is asked, when
+  the recording is called off, when settings are saved, at "New conversation", or 20 seconds after the last
+  piece. At most four recordings of 30 seconds are held. The microphone stays on no longer than before.
+- **With Work IQ on**, sound is taken only over an encrypted connection, as questions are. A check covers it.
+- **The words so far** go back to the page and to nobody else. The AI model gets a question only when it is sent.
+- **My words** is one plain file, `kept/my-words.txt`, written only when the person presses Add, and readable
+  only by them on Linux and a Mac. The phone cannot read or change the list. It is never logged and is not
+  sent to a speech server set with `STT_URL`.
+- **The model** comes from one fixed version on huggingface.co. Its size and SHA-256 are written in the code. A file
+  that is not exactly the same is thrown away. A file damaged later, that no longer opens, is downloaded again.
+- **No new package.** `onnxruntime-node`, which runs the model, was already installed as a part of the speech library.
+
+## What was decided, and why
+
+**The model.** The same first 40 real recordings of each set, on 4 cores of an ordinary server. "Mistakes" is
+the share of words (English) or characters (Mandarin) that came out wrong.
+
+| Recordings | Earlier: Whisper base | Moonshine base (English only) | Moonshine streaming small (English only) | **Now: SenseVoice Small** |
+| --- | --- | --- | --- | --- |
+| English, commands at home (SLURP) | 40% | 41% | 35% | **24%** |
+| the same with street and room noise | 61% | 53% | 56% | **35%** |
+| the same with other people talking | over 100% | 85% | 92% | **48%** |
+| English, calls to a bank (MINDS-14) | 16% | 22% | 17% | **14%** |
+| Mandarin, read aloud (AISHELL) | 16% | - | - | **4.5%** |
+| the same with noise | 67% | - | - | **5.6%** |
+| the same with other people talking | 46% | - | - | **7.3%** |
+
+All recordings of the sets (120, 50, 80 and 50) gave SenseVoice 23%, 14%, 3.8% and 6.8%. Moonshine is shown in
+its better form (a full-size encoder); the smaller one was mostly worse. So one model does both languages, and a separate
+English one is not needed. SLURP was recorded across a room and is hard: 24% is a good result there, and still one word in four.
+
+**Speed**, with nothing else running: a short question takes 0.12 to 0.13 s (Whisper base: 1.1 to 1.2 s, without the time
+it needs to find the language), 30 seconds take 0.7 s. 200 of "My words" add less than 0.05 s. The model uses about 450 MB of memory.
+Over the real bridge, with recordings played at their own speed, the text was there 3 to 11 ms after the tap.
+That is when the person has stopped speaking a moment before; a tap on the last word waits for one more look, about 0.15 s.
+
+**Long questions** are cut at the quietest moment after 5 to 12 seconds and read in parts. In one piece, joined Mandarin
+recordings of half a minute had 48% mistakes; in parts, 7.5%.
+
+**My words.** 220 recordings with 15 or 20 names on the list: a name was put right in 12 of them, and none was put where it was
+not said. A reviewer saw one wrong insertion with computer voices.
+
+**Sending after a pause**: 2 seconds without a word, 3.5 after a word such as "the" or "is", 2 more where it is not
+quiet. A tap in the first 1.2 seconds of an answer that went out by itself is ignored: it was meant for the question.
+
+**For the other lanes**: `transcribe(pcm)` answers as before. It is about nine times quicker, so captions can use it more often.
+
+## What was tried, with what, and what was not
+
+- The checks (`npm test`), with a made-up model; new ones in `test/hearing.test.mjs` and `test/app.test.mjs`.
+- The real model on this Linux computer, with the recordings above, and in Even's simulator: English and Mandarin, short and
+  half a minute long, with a tap and by a pause. The answers came from a stand-in for LM Studio.
+- The real start file on Linux (`test/real-start.mjs`): first start, second start, update. It downloaded the real model.
+- My words and Settings in Chromium, wide and as narrow as a phone.
+- Two reviewers who had not written it: one for faults and promises, one as the wearer in the simulator. What they found in
+  this lane was fixed, apart from the list below; the fixes were not given back to them.
+
+Not tried: real glasses and a real phone, Windows and a Mac (the model was not run there), a slow or old computer, Cantonese, Japanese
+and Korean, one person speaking freely for half a minute (long questions were joined recordings), a full disk. Nobody who speaks
+Mandarin has judged the texts.
+
+### Known weaknesses
+
+- **Computer voices are heard badly**: "Set a timer for five minutes" from espeak came out as "S a timer for five minutes",
+  and "Help" as "Hell". Use real recordings for tries, not `say`. Real people lose a first word at times too ("turn on" became "join on").
+  The question "Did you mean...?" from PLAN.md would help; it is not built.
+- Words can change on the display while you speak, because each look reads the last part again.
+- Sending after a pause can still cut off someone who stops for more than two seconds in the middle of a sentence.
+- With the setting on and nobody speaking, the microphone stays on for the full 30 seconds, as before.
+- A double tap while speaking closes the app; there is no "throw this away and start again". Two quick taps replace an answer with
+  "I didn't hear anything". Both were so before and belong to the lanes that own the touches.
+- "Listening...", "Tap to send." and the like are in English for Mandarin speakers too, as all fixed texts of the page are.
