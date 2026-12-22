@@ -27,12 +27,16 @@ export function calendarDriver({ connection, now = Date.now }) {
   const letGo = () => { clearTimeout(drop); held = null; };
   async function load(signal) {
     const home = new URL(address), had = held;
-    const r = await read(home, { allowed: guard(home), hops: 4, signal, timeoutMs: 40000, most: MOST, headers: { Accept: 'text/calendar, */*;q=0.5', ...(had?.tag ? { 'If-None-Match': had.tag } : {}) } });
+    const r = await read(home, { allowed: guard(home), hops: 4, signal, timeoutMs: 40000, most: MOST, headers: { Accept: 'text/calendar, */*;q=0.5', ...(had?.tag ? { 'If-None-Match': had.tag } : {}) } })
+      // sent on to an address that may not be used, as a network's sign-in page does: the same as its page
+      .catch((e) => { throw e.redirected && !checking ? Object.assign(e, { portal: true, message: `${home.host} sent a web page instead of your calendar. If this network has a sign-in page, sign in there, then ask again. If not, copy the calendar's address again and connect it anew.` }) : e; });
     if (r.status === 304 && had) return keep(had);
     if ([401, 403, 404, 410].includes(r.status)) throw plain(`The calendar's address does not work any more (${home.host} answers ${r.status}). Copy the address again and connect it anew.`, 'sign-in', 502);
     if (r.status !== 200) throw plain(`${home.host} did not give the calendar (it answers ${r.status}). Try again later.`, 'unreachable', 502);
     // read once already, so the address was right: a web page now is something in between, often a network's sign-in
     if (!checking && /^\uFEFF?\s*</.test(r.text)) throw Object.assign(plain(`${home.host} sent a web page instead of your calendar. If this network has a sign-in page, sign in there, then ask again. If not, copy the calendar's address again and connect it anew.`, 'not-calendar', 502), { portal: true });
+    // while connecting it may as well be the address of the web page that shows the calendar: both are said
+    if (/^\uFEFF?\s*</.test(r.text)) throw plain('That address gave a web page, not a calendar. Copy the calendar\'s own address. If it is right, this may be the network\'s sign-in page: open any website in your browser.', 'not-calendar', 502);
     return keep({ calendar: readCalendar(r.text), tag: typeof r.headers.etag === 'string' ? r.headers.etag.slice(0, 300) : '' });
   }
   /** { at, calendar }: the time goes with it, for the day can be over before the answer is made. */

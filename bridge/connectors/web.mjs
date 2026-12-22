@@ -69,7 +69,7 @@ function lookupPublic(host, options, done) {
 const unreachable = (host, e) => {
   if (e.code === 'INSIDE') return plain(`${host} leads into your own network, so it was not used. Check the address. On a company network, ask the IT department.`, 'refused');
   // a company network that looks into the traffic shows a certificate of its own: only the company can put that right
-  if (/CERT|SSL|TLS|SELF_SIGNED|ALTNAME|LEAF_SIGNATURE/i.test(e.code ?? '')) return plain(`The certificate of ${host} is not in order, so nothing was sent. On a company network, ask the IT department. Elsewhere, check this computer's date and time.`, 'unreachable', 502);
+  if (/CERT|SSL|TLS|SELF_SIGNED|ALTNAME|LEAF_SIGNATURE/i.test(e.code ?? '')) return plain(`The certificate of ${host} is not in order, so nothing was sent. On a company network, ask the IT department. On hotel Wi-Fi, sign in first. Or check the date and time.`, 'unreachable', 502);
   if (e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN') return plain(`${host} did not answer: no such address was found, or this computer is offline. Check the address and the internet connection, and try again.`, 'unreachable', 502);
   if (isLocalHost(host.replace(/:\d+$/, '').replace(/^\[|\]$/g, ''))) return plain(`${host} did not answer. Check that it is switched on and that the address is right, and try again.`, 'unreachable', 502);
   return plain(`${host} did not answer. Check the address and the internet connection, and try again. On a company network, ask the IT department whether it is allowed.`, 'unreachable', 502);
@@ -127,7 +127,8 @@ export function ask(address, { allowed = guard(), method = 'GET', headers = {}, 
 export async function read(address, { allowed = guard(), hops = 3, same = false, ...options } = {}) {
   let at = String(address);
   for (let i = 0; ; i++) {
-    const r = await ask(at, { ...options, allowed });
+    // redirected: the address sent on to one that may not be used, which a network's sign-in page also does
+    const r = await ask(at, { ...options, allowed }).catch((e) => { throw i && e.code === 'refused' ? Object.assign(e, { redirected: true }) : e; });
     if (![301, 302, 303, 307, 308].includes(r.status) || !r.headers.location) return r;
     let next;
     try { next = new URL(r.headers.location, at); } catch { throw plain(unused('The service pointed to an address that is not one.'), 'refused'); }

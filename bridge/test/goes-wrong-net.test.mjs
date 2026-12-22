@@ -11,6 +11,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { makeProvider } from '../providers.mjs';
+import { calendarDriver } from '../connectors/calendar.mjs';
+import { makeConnectors } from '../connectors/index.mjs';
+import { serviceClient } from '../connectors/service.mjs';
+import { renew } from '../connectors/signin.mjs';
 import { fetchModel, MODEL } from '../speech.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -44,6 +48,31 @@ test('a cloud service behind a sign-in page: not "ready", and each question says
       }
     }
   }
+});
+
+test('a sign-in page is not a calendar: said when connecting it, and the copy of before goes on answering', async (t) => {
+  let answer = page();
+  const at = await server(t, () => answer), dir = temp(t);
+  await says(makeConnectors(dir).addCalendar({ address: `${at}/cal.ics` }), SIGN_IN, /open any website in your browser/i, /calendar/);
+  assert.equal(makeConnectors(dir).list().length, 0);
+  let now = Date.now();
+  const calendar = calendarDriver({ connection: { secret: { address: `${at}/cal.ics` } }, now: () => now });
+  answer = [200, { 'content-type': 'text/calendar' }, 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'];
+  assert.equal((await calendar.call('events', {})).failed, false);
+  for (answer of [page(), redirect, page(511)]) {
+    now += 10 * 60000;
+    assert.equal((await calendar.call('events', {})).failed, false, `yesterday's copy, not "no calendar" (${answer[0]})`);
+  }
+  answer = page();
+  await says(calendarDriver({ connection: { secret: { address: `${at}/cal.ics` } } }).call('events', {}), /sign-in page, sign in there/, /calendar/);
+});
+
+test('a connected service behind a sign-in page is not called a wrong address only, and keeps its sign-in', async (t) => {
+  let answer = page();
+  const at = await server(t, () => answer);
+  for (answer of [page(), redirect]) await says(serviceClient(`${at}/mcp`, { name: 'Tasks' }).tools(), /sign in to this network in your browser/i);
+  const auth = { server: { token: `${at}/token`, resource: at }, client: { id: 'x' }, keys: { refresh: 'made-up' } };
+  for (answer of [page(), redirect, page(511)]) await assert.rejects(renew(`${at}/mcp`, auth, { name: 'Tasks' }), (e) => e.code === 'unreachable' && !/run out/.test(e.message), `answer ${answer[0]}`);
 });
 
 test('the better speech model: a sign-in page is not kept, and is named', async (t) => {
