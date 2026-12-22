@@ -155,6 +155,24 @@ test('cards: a letter, a sentence and Chinese are drawn whole; a very long answe
   deck(Array.from({ length: 20 }, (_, i) => [`q${i}`, `a${i}`])); assert.match(g.scene.texts[0].text, /0\/20$/); for (let i = 0; i < 20; i++) { g.tools.tap(); if (i === 4) { g.tools.down(); g.tools.tap(); } g.tools.up(); }
   assert.match(g.shapes(), /19\/20/); fits(g.scene, 'the end'); assert.ok(g.all().split('\n').filter((l) => /^(>| {2}) /.test(l)).length <= 4); assert.match(g.all().replace(/\n/g, ' '), /The AI wrote these and can be wrong\./, 'whole, also here');
 });
+test('talk: the point stands in the text that is there before the picture', () => {
+  for (const now of ['Costs went down', LONG, ZH]) {
+    const s = talkScene({ time: '5:00 left', late: false, count: '1/3', now, done: false, next: ['Next steps'], mic: 'Mic on', keys: 'Tap: tick', words: [] }), [under] = s.texts.filter((t) => t.under);
+    fits(s, now); assert.ok(under && now.replace(/\s/g, '').startsWith(under.text.replace(/\.\.\.$|\s/g, '')), `${now}: ${under?.text}`);
+  }
+});
+test('cards: a long message after "Keep these cards" is not cut to the narrow room beside the ring', async () => {
+  const long = 'This computer did not let CanUEven save in its folder. Move the CanUEven folder somewhere you can save files, such as Documents.';
+  const short = 'Kept on the computer.', said = async (message) => {
+    const g = worn({ post: () => { if (message === short) return { id: 'x' }; throw new Error(message); } });
+    g.tools.take({ kind: 'cards', lang: 'en', title: 'Words', cards: [['a', 'b']], keep: true }); g.tools.tap(); g.tools.down(); g.tools.tap(); g.tools.up();
+    g.tools.down(); g.tools.down(); g.tools.tap(); await new Promise((r) => { setTimeout(r, 5); });      // "Keep these cards"
+    return g;
+  };
+  const g = await said(long), all = g.scene ? g.all() : g.text;
+  assert.match(all.replace(/\s+/g, ' '), /such as Documents\./, all); assert.match(all, /Keep these cards[^]*Close/); if (g.scene) fits(g.scene, 'long message');
+  assert.ok((await said(short)).scene, 'a short one is drawn beside the ring');
+});
 test('the yes: every word that is sent is drawn, and stands in the text that is there before the picture; what is too long is read page by page', async () => {
   const g = worn(), soon = () => new Promise((r) => { setTimeout(r, 5); }), ask = (more) => { g.sent.length = 0; g.tools.take({ kind: 'connect', id: 'a', connector: 'My tasks', title: 'Create a page', lines: [], lang: 'en', ...more }); g.now += 700; };
   const shown = (words) => { fits(g.scene, words[0]); const under = g.scene.texts.find((t) => t.under).text.replace(/\s+/g, ' '); for (const w of words) { assert.ok(g.shapes().includes(w) || g.all().includes(w), `drawn: ${w}`); assert.ok(under.includes(w), `under it: ${w}`); } };

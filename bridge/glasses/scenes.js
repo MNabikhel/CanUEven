@@ -124,7 +124,7 @@ export function scoreScene({ title, score, of, lines, keys, words }) {
 /** A talk under way: the time that is left, the next point large, those after it quiet. mic: whether the microphone is on, always there. */
 export function talkScene({ time, late, count, now, done, next, mic, keys, words }) {
   const { size, lines, rows } = fitted(now, L.wide, [[Z.title, 2], [Z.text, 3]]);
-  return scene({ title: `${count}   ${mic}`, words, foot: [keys], ask: text(L.left, 188, WIDE, [0, 1].map((n) => (next[n] ? cutDots(next[n]) : ' '))), pictures: [region(16, 40, 288, 40, [(late ? T : quiet)(time, L.left, 60, fitted(time, 270, [[Z.title, 1], [Z.text, 1]]).size, { bold: true, room: 280 })]),
+  return scene({ title: `${count}   ${mic}`, words, foot: [keys], under: [L.left, 96, wrapDots(now, 540, 2)], ask: text(L.left, 188, WIDE, [0, 1].map((n) => (next[n] ? cutDots(next[n]) : ' '))), pictures: [region(16, 40, 288, 40, [(late ? T : quiet)(time, L.left, 60, fitted(time, 270, [[Z.title, 1], [Z.text, 1]]).size, { bold: true, room: 280 })]),
     region(0, 88, 576, 96, [(done ? quiet : T)(now, L.left, 88 + 8 + (rows * lineOf(size)) / 2, size, { bold: true, room: L.wide, lines })])] });
 }
 

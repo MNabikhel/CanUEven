@@ -77,8 +77,11 @@ export default {
       const paint = canPaint();
       if (c.menu) {
         const done = t.done.replace('{n}', c.score).replace('{all}', c.all), more = c.say || (c.keep && !c.id ? t.ai : '');
-        const words = [cut(done), ...(more ? wrap(more, LINE_WIDTH, 2) : []), ...c.menu.lines(), inLanguage(MENU_KEYS, c.lang)];
-        return paint ? scoreScene({ title: c.title, score: c.score, of: c.all, keys: words.at(-1), words, lines: [...wrapDots(more || done, 318, 2), '', ...c.menu.lines()] }) : words;
+        // why they could not be kept can be long: every line the menu leaves free is for it
+        const menu = c.menu.lines(), words = [cut(done), ...(more ? wrap(more, LINE_WIDTH, LINES - 2 - menu.length) : []), ...menu, inLanguage(MENU_KEYS, c.lang)];
+        // beside the ring there are seven lines. What does not fit there is read over the whole width
+        const beside = wrapDots(more || done, 318, 9), fits = beside.length + menu.length <= 7;
+        return paint && fits ? scoreScene({ title: c.title, score: c.score, of: c.all, keys: words.at(-1), words, lines: [...beside, ...(beside.length + menu.length < 7 ? [''] : []), ...menu] }) : words;
       }
       const count = `   ${c.known}/${c.all} ${t.known}`, card = c.cards[c.queue[0]], [front, back] = c.swapped ? [card[1], card[0]] : card;
       const head = cut(c.title, LINE_WIDTH - count.length - (c.lang === 'en' ? 0 : 2)) + count;
