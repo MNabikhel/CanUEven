@@ -362,7 +362,7 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
   /** The files of the version before take their place again. True when every one did. */
   const putBack = (kept, added) => {
     // the new files go first: on a full disk, the old ones need their room
-    for (const p of added) { try { fs.rmSync(live(p), { force: true }); } catch { /* best effort */ } }
+    for (const p of added) for (const file of [live(p), `${live(p)}.updating`]) { try { fs.rmSync(file, { force: true }); } catch { /* best effort */ } }
     let whole = true;
     for (const p of kept) {
       try { fs.rmSync(`${live(p)}.updating`, { force: true }); } catch { /* best effort */ }
