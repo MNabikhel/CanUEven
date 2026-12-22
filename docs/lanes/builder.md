@@ -50,9 +50,16 @@ company, and it charges you for each app (the screen shows roughly how much).
 - **After a mistake in real use** ("Have it repaired") it gets the kind of mistake and the line of code. It does
   not get the message, because that can quote what a connector sent.
 - **While Work IQ is on, no cloud service builds.** This is looked at again before every request, so
-  switching Work IQ on stops a build that is under way from sending more. A build begun with the model on this
-  computer stays there. An app made under Work IQ and changed later, with Work IQ off and a cloud service
-  building, does send its code to that service.
+  switching Work IQ on stops a build that is under way from sending more. This holds for pages on the computer too.
+- **What was made or changed while Work IQ was on stays on this computer, also after it is off.** Its wish and code can
+  hold company words. The app is marked on disk, and only a model on this very computer may change or repair it; without
+  one, the glasses and the screen Apps say so and nothing is sent. The mark never goes away: not by a change, an undo
+  or putting a change back. While such an app runs, it asks no cloud service either. Its wish is not printed in the
+  log, also not with LOG_TEXT=1.
+- **Not known counts as marked** for apps on the glasses. For pages from before this version it does once Work IQ is on,
+  or when a setting of it is left. One gap: a page made with an older version, with Work IQ switched off again before
+  the update and no such setting left, cannot be told apart from any other and is not marked.
+- **What the mark cannot see:** company words that the owner says or types themselves into a new wish after Work IQ is off.
 - **A model's code is not trusted.** It is tried and used only in the locked box (see the runtime's notes).
   The trial uses made-up touches and answers, and reaches no connector and no storage.
 - **Not in the log:** wishes, code and the model's words. The log has the name of the model, the length and the time.

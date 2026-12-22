@@ -3,7 +3,7 @@
 //
 // The words that recommend a frontier model stand here once and are shown wherever it is offered.
 import { makeProvider } from '../providers.mjs';
-import { isLocalUrl } from '../lib.mjs';
+import { isLocalUrl, isLoopbackAddress } from '../lib.mjs';
 import { SERVICES, serviceOf } from '../settings.mjs';
 
 /** What the services ask for each million tokens in and out, in US dollars, from their published pages. */
@@ -76,17 +76,24 @@ export function buildChanges(input, env) {
   return changes;
 }
 
-/** The provider that builds: { provider, own, service, problem }. own: chosen apart from the one for
+/** On this very computer, not only in the same network. */
+const isHere = (url) => { try { const at = new URL(url || 'http://localhost').hostname.replace(/^\[|\]$/g, ''); return at === 'localhost' || isLoopbackAddress(at); } catch { return false; } };
+
+/** The provider that builds: { provider, own, service, problem, local, workIq }. local: the model on this computer, for apps that must
+ *  not leave it (stays.mjs), or null. own: chosen apart from the one for
  *  questions. A missing key is no error: it must not keep CanUEven from starting. */
 export function makeBuilder(env, questions, { workIq = false } = {}) {
-  const which = chosen(env), same = { provider: questions, own: false, service: serviceOf(env), problem: '', workIq };
+  const which = chosen(env), here = isHere(env.LLM_URL), same = { provider: questions, own: false, service: serviceOf(env), problem: '', workIq, local: here && !questions.cloud ? questions : null };
   if (!which) return same;
   // Saved for LM Studio, and LM Studio's address is somewhere else: the same refusal as for questions (server.mjs, readConfig)
   const at = env.LLM_URL || '';
   if (which === 'lmstudio' && at && !isLocalUrl(at) && env.ALLOW_REMOTE !== '1') throw new Error(`LLM_URL (${at}) is not on this PC or the private network.\nDescriptions of apps would leave your network. If that is really intended, set ALLOW_REMOTE=1.`);
   // Work IQ on: company information can be in anything the owner says, so nothing goes to a cloud service.
   if (workIq && SERVICES[which].cloud) return { ...same, problem: `Work IQ is on, so nothing is sent to ${SERVICES[which].company}. Apps are built by LM Studio on this computer until Work IQ is switched off.` };
-  try { return { provider: makeProvider({ ...env, PROVIDER: which, LLM_MODEL: env.BUILD_MODEL || usualBuilder(which) }), own: true, service: which, problem: '' }; }
+  try {
+    const provider = makeProvider({ ...env, PROVIDER: which, LLM_MODEL: env.BUILD_MODEL || usualBuilder(which) });
+    return { provider, own: true, service: which, problem: '', workIq, local: here && !provider.cloud ? provider : same.local };
+  }
   catch (e) { return { ...same, problem: `${e.message} Until then, apps are built by the model that answers questions.` }; }
 }
 

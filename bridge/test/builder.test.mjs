@@ -416,3 +416,111 @@ test('drawing: what is covered, unreadable, below the floor or dazzling is found
   assert.equal(of([t('Faint', [20, 50], { light: 5 }), { group: [{ icon: 'cup', at: [90, 90] }] }]), '');
   assert.match(checkShapes([{ text: '🎉', at: [9, 9] }]).odd.join(), /cannot draw, such as emoji/);
 });
+
+// ---- Work IQ: what was made or changed while it was on never goes to a cloud service ----
+const LOCAL_ONE = (w, said) => ({ cloud: false, ask: async ({ history }) => { said.push(history); return { message: { content: reply() }, model: 'here' }; } });
+test('Work IQ: an app made while it was on is changed only by the model on this computer, also afterwards, after an undo and after a restart', async () => {
+  const w = workshop([]), here = [], local = LOCAL_ONE(w, here), cloud = w.provider;
+  assert.equal(cloud.cloud, true, 'the stand-in is a cloud service');
+  w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local });
+  const { id } = w.maker.begin('count the secret Acme project'); await w.settled(id);
+  assert.equal(w.store.get(id).stays, true); assert.equal(w.maker.list()[0].stays, true);
+  w.builder = () => ({ provider: cloud, service: 'anthropic', workIq: false, local });           // off again, a cloud service builds
+  w.maker.begin('bigger', { id }); await w.settled(id);
+  w.maker.undo(id); w.maker.redo(id); w.maker.undo(id); w.faults.set(id, { message: 'TypeError: x', line: 2, what: 'tap' }); w.maker.repair(id); await w.settled(id);
+  assert.equal(here.length, 3); assert.equal(w.asked.length, 0, 'nothing went to the cloud service'); assert.equal(w.store.get(id).stays, true);
+  w.builder = () => ({ provider: cloud, service: 'anthropic', workIq: false, local: null });      // and no model here at all
+  assert.throws(() => w.maker.begin('smaller', { id }), (e) => e.code === 'stays' && e.status === 409 && /LM Studio/.test(e.message));
+  assert.throws(() => w.maker.begin('the words of a try that failed', { stays: true }), { code: 'stays' });
+  assert.equal(w.asked.length, 0); assert.equal(w.maker.jobs().length, 0);
+});
+test('Work IQ: the mark comes with a change made while it is on, holds for versions from before, and for an app nobody knows about', async () => {
+  const w = workshop([reply(), reply(), reply()]), here = [], local = LOCAL_ONE(w, here), off = () => ({ provider: w.provider, service: 'anthropic', local });
+  w.builder = off;
+  const { id } = w.maker.begin('count my water'); await w.settled(id);
+  assert.equal(w.store.get(id).stays, false); w.maker.begin('bigger', { id }); await w.settled(id); assert.equal(w.asked.length, 2);
+  w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local });
+  w.maker.begin('say Acme', { id }); await w.settled(id); assert.equal(w.store.get(id).stays, true);
+  w.builder = off;
+  w.maker.undo(id); assert.equal(w.store.get(id).stays, true); w.maker.undo(id); assert.equal(w.store.get(id).stays, true);
+  const unknown = w.store.save('', { kind: 'glasses', name: 'Old one', about: '', uses: [] }, COUNTER);
+  w.maker.begin('bigger', { id: unknown }); await w.settled(unknown);
+  assert.equal(w.asked.length, 2); assert.equal(here.length, 2);
+});
+test('Work IQ: switched on in the middle of a build, a correction does not go to the cloud service any more', async () => {
+  const w = workshop([reply('Bad', 'app({ start(g) { nothing.here(); } });'), reply()]), here = [], local = LOCAL_ONE(w, here);
+  const ask = w.provider.ask;
+  w.builder = () => ({ provider: w.provider, service: 'anthropic', local });
+  w.provider.ask = async (...a) => { const r = await ask(...a); w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local }); return r; };
+  const { id } = w.maker.begin('count my water'); await w.settled(id);
+  assert.equal(w.asked.length, 1); assert.equal(here.length, 1); assert.equal(w.store.get(id).stays, true);
+});
+test('Work IQ: pages on the computer keep the mark through a change and an undo, and those from before get it', async () => {
+  const { makeStore } = await import('../apps.mjs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-')), pages = makeStore(dir), id = 'a'.repeat(12), old = 'b'.repeat(12);
+  pages.save(id, { name: 'Pong', stays: false }, '<p>1'); pages.save(id, { name: 'Pong', stays: true }, '<p>2', true); pages.save(id, { name: 'Pong', stays: false }, '<p>3', true);
+  assert.equal(pages.get(id).stays, true);
+  pages.save(id, { name: 'Pong', stays: false }, '<p>4'); pages.save(id, { name: 'Pong', stays: true }, '<p>5', true); pages.undo(id);
+  assert.equal(pages.get(id).stays, true); assert.equal(pages.html(id), '<p>4');
+  pages.save(old, { name: 'Old' }, '<p>'); pages.markUnknown(); assert.equal(pages.get(old).stays, true); assert.equal(pages.get(old).name, 'Old');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+test('Work IQ: "the model on this computer" is on this very computer, or there is none', async () => {
+  const { makeBuilder } = await import('../builder/model.mjs'), local = { cloud: false }, cloud = { cloud: true };
+  assert.equal(makeBuilder({ PROVIDER: 'lmstudio' }, local).local, local);
+  assert.equal(makeBuilder({ PROVIDER: 'lmstudio', LLM_URL: 'http://192.168.1.9:1234/v1' }, local).local, null);
+  assert.equal(makeBuilder({ PROVIDER: 'openai', OPENAI_API_KEY: 'x' }, cloud).local, null);
+  assert.equal(makeBuilder({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'x' }, local).local, local);
+  assert.equal(makeBuilder({ PROVIDER: 'openai', OPENAI_API_KEY: 'x', BUILD_PROVIDER: 'lmstudio' }, cloud).local.cloud, false);
+});
+
+/** A whole bridge between two stand-ins: LM Studio on this computer, and OpenAI. Each keeps what it was sent. */
+async function twoModels(settings) {
+  const http = await import('node:http'), { spawn } = await import('node:child_process'), { cleanEnv } = await import('./helpers.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-two-')), kids = [];
+  const model = async (id, says) => {
+    const sent = [], server = http.createServer(async (req, res) => {
+      let body = ''; for await (const c of req) body += c;
+      res.setHeader('content-type', 'application/json');
+      if (req.method === 'GET') { res.end(JSON.stringify({ data: [{ id }], id })); return; }
+      if (!/chat.completions/.test(req.url)) { res.statusCode = 404; res.end('{}'); return; }
+      sent.push(body); res.end(JSON.stringify({ model: id, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: says(body) } }] }));
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r)); kids.push(() => server.close());
+    return { sent, url: `http://127.0.0.1:${server.address().port}/v1` };
+  };
+  const says = (body) => (/one complete HTML file/.test(body) ? `<!doctype html><html><head><title>Page ${body.length}</title></head><body><p>hi</p><script>let a = 1;</script></body></html>` : reply());
+  const lm = await model('here-model', says), cloud = await model('gpt-6.3-astra', says), key = 'try-key-0123456789abcdefgh', port = 20000 + Math.floor(Math.random() * 20000);
+  const { fileURLToPath } = await import('node:url'), file = fileURLToPath(new URL('../server.mjs', import.meta.url));
+  async function start(env) {
+    const child = spawn(process.execPath, [file], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', LLM_URL: lm.url, OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: cloud.url, ...env }) });
+    let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
+    await until(async () => (await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok, 15000).catch(() => { throw new Error(out); });
+    return { stop: () => new Promise((r) => { child.once('exit', r); child.kill(); }), log: () => out };
+  }
+  const call = async (name, body) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+  return { dir, lm, cloud, start, call, end: () => { for (const k of kids) k(); fs.rmSync(dir, { recursive: true, force: true }); }, settings };
+}
+test('Work IQ, the whole program: apps and pages made while it was on never reach the cloud service that builds later', async () => {
+  const w = await twoModels(), SECRET = 'Zanzibar merger';
+  const app = async (id) => until(async () => { const l = await w.call('pc/own-apps'); return !l.jobs.some((j) => j.id === id) && l.apps.find((a) => a.id === id); }, 20000);
+  const page = async (id) => until(async () => (await w.call('apps')).apps.find((a) => a.id === id && a.state === 'ready'), 20000);
+  let run = await w.start({ PROVIDER: 'lmstudio', WORK_IQ: '1', LOG_TEXT: '1' });
+  try {
+    const a = (await w.call('pc/own-apps-build', { request: `count days to the ${SECRET}`, where: 'glasses' })).id; assert.equal((await app(a)).stays, true);
+    const p = (await w.call('apps', { request: `a page about the ${SECRET}` })).id; assert.equal((await page(p)).stays, true);
+    const old = 'c'.repeat(12); fs.writeFileSync(path.join(w.dir, 'apps', `${old}.json`), JSON.stringify({ name: SECRET, request: SECRET, model: 'x' })); fs.writeFileSync(path.join(w.dir, 'apps', `${old}.html`), `<html><body>${SECRET}</body></html>`);
+    await run.stop(); run = await w.start({ PROVIDER: 'lmstudio', WORK_IQ: '1' }); await run.stop();          // started once more while it is on: the page from before is marked
+    // off, and a cloud service builds, with LM Studio still there
+    const here = w.lm.sent.length; run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', LOG_TEXT: '1' });
+    await w.call('pc/own-apps-change', { id: a, request: 'bigger' }); await app(a);
+    for (const id of [p, old]) { assert.equal((await w.call(`apps/${id}/change`, { request: 'bigger' })).status, 200); await page(id); }
+    assert.ok(w.lm.sent.length >= here + 3); assert.equal(w.cloud.sent.length, 0, 'nothing reached the cloud service');
+    const free = (await w.call('pc/own-apps-build', { request: 'count my water', where: 'glasses' })).id; assert.equal((await app(free)).stays, false); assert.ok(w.cloud.sent.length >= 1, 'a new app does go there');
+    assert.ok(!run.log().includes(SECRET)); await run.stop();
+    // and with no model here at all: a refusal in plain words
+    const n = w.cloud.sent.length; run = await w.start({ PROVIDER: 'openai' });
+    const no = await w.call('pc/own-apps-change', { id: a, request: 'smaller' }); assert.equal(no.status, 409); assert.match(no.error, /only a model on this computer/);
+    assert.equal((await w.call(`apps/${old}/change`, { request: 'smaller' })).status, 409); assert.equal(w.cloud.sent.length, n);
+    assert.ok(!w.cloud.sent.join().includes(SECRET));
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});

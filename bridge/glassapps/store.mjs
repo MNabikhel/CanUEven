@@ -11,6 +11,7 @@ import { replaceFile } from '../update.mjs';
 import { oneLine } from './screen.mjs';
 import { LIMITS } from './box.mjs';
 import { tidyCode } from './hints.mjs';
+import { joined } from '../builder/stays.mjs';
 
 const MOST_VERSIONS = 10;
 const INCLUDED = path.join(path.dirname(fileURLToPath(import.meta.url)), 'included');
@@ -88,7 +89,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
         for (const old of [...last, next].slice(0, -MOST_VERSIONS)) away(path.join(at, 'before', old));
       }
       write(path.join(at, 'app.js'), code);
-      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, canUndo: undefined, created: before?.created ?? now, updated: now }, null, 1)}\n`);
+      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, canUndo: undefined, stays: before ? joined(before.stays, about.stays) : about.stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
       return id;
     },
     /** Back to the version before the last change. */
@@ -99,6 +100,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       let files;
       try { files = ['app.js', 'about.json'].map((f) => [f, fs.readFileSync(path.join(from, f), 'utf8')]); checkAbout(JSON.parse(files[1][1])); }
       catch { throw plain('The earlier version is damaged, so the app stays as it is.', 409); }
+      // what was made while Work IQ was on may have gone into what the app kept or was called: the mark stays
+      const old = JSON.parse(files[1][1]); files[1][1] = `${JSON.stringify({ ...old, stays: joined(old.stays, get(id).stays) }, null, 1)}\n`;
       for (const [f, text] of files) write(path.join(folder(id), f), text);
       away(from);
     },
@@ -108,6 +111,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       away(folder(id));
       if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...hidden(), id])]));
     },
+    /** Only the model on this computer may see its words and code. Not known counts as yes; those that come with CanUEven are public. */
+    stays: (id) => isOwn(id) && get(id).stays !== false,
     putAway: hidden,
     bringBack() { fs.rmSync(path.join(dir, 'hidden.json'), { force: true }); },
 
