@@ -115,6 +115,7 @@ function formOf(s, zh) {
 /** A number of minutes that belongs to a thing: "a ten minute workout" is no time to wait. */
 const LONG_THING = /\b[\w-]+[ -]minutes? (?!timer|for\b|on\b|please|from\b|left|break|now)[a-z]+|分钟的(?!时间|计时)/iu;
 
+const OTHER_CARDS = /(?:银行|銀行|信用|名|贺|賀|会员|會員|公交|明信|电话|電話)卡|\b(?:bank|credit|business|birthday|id|sim|gift)[ -]cards?\b/i;   // not flash cards
 /** The deeds that could be meant, the likeliest first, or [] when the sentence is an ordinary question. Of a choice in a
  *  phrase they hold the words the person said: "I (watered|fed) {text}" comes back as "I fed {text}". */
 export async function likely(text, deeds) {
@@ -125,7 +126,7 @@ export async function likely(text, deeds) {
   const body = joined(how.body), said = new Set(zh ? [] : wordsOf(body).map(stem)), has = (w) => (zh ? body.includes(w) : said.has(w));
   const mine = zh ? [] : myWords(body), asks = asksFor(body), digits = NUMBER.test(body), away = (zh ? TAKES_AWAY_ZH : TAKES_AWAY).test(low), stops = (zh ? STOPS_ZH : STOPS).test(low);
   for (const d of deeds) {
-    if (d.lang !== (zh ? 'zh' : 'en')) continue;
+    if (d.lang !== (zh ? 'zh' : 'en') || (d.of.id === 'own:cards' && OTHER_CARDS.test(low))) continue;
     const p = shapeOf(d), named = Boolean(d.named);   // the person named this app (apps.mjs): only its place on the menu, no permission
     if (how.form === 'not' || (how.form === 'ask' && p.kind !== 'look') || (how.form === 'did' && p.kind === 'look')) continue;
     if (how.form === 'order' && (p.kind === 'did' || (p.kind === 'look' && !(zh ? false : TELLS.has(how.verb) && (how.mine || how.told))))) continue;
