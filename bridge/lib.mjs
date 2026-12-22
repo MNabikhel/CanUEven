@@ -80,6 +80,11 @@ export function tokenOk(given, expected) {
   return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/** A key or token with a character none has (a curly quote from a chat, a hidden space): sent in a
+ *  header it fails with words about "ByteString", so it is refused with these instead. */
+export const oddKey = (key) => /[^\x21-\x7e]/.test(String(key ?? '').trim());
+export const oddKeyWords = (what = 'key') => `That ${what} has a character in it that no ${what} has, often a quote mark from a chat or a document. Copy it again.`;
+
 /** Wrap raw 16-bit mono PCM in a WAV header. */
 export function wavFromPcm(pcm, rate = 16000) {
   const h = Buffer.alloc(44);
@@ -341,6 +346,9 @@ export function oneAtATime() {
   };
 }
 
+/** The size of the smallest model Home offers to download (lmstudio.mjs, SUGGESTIONS), in bytes. */
+const SMALLEST_OFFERED = 4.4e9;
+
 /** Choose which model to ask.
  *  native: the body of LM Studio's GET /api/v1/models (or null if unavailable)
  *  openai: the body of GET /v1/models (or null)
@@ -372,7 +380,10 @@ export function pickModel({ native, openai, wanted, memory = 0 }) {
       const first = fits ?? llms.reduce((a, b) => ((b.size_bytes || Infinity) < (a.size_bytes || Infinity) ? b : a));   // none fits: the smallest
       return { id: first.key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow', ...(fits ? {} : { tooBig: true }) };
     }
-    throw Object.assign(new Error('LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.'), { code: 'no model' });
+    // no model that CanUEven could offer would fit either: say what works instead
+    const none = !fitsMemory(SMALLEST_OFFERED, memory);
+    throw Object.assign(new Error(none ? 'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.'
+      : 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.'), { code: 'no model' });
   }
   if (wanted) return { id: wanted, loaded: null, note: 'chosen in the settings' };
   // Plain OpenAI-compatible server: the list has no type, so skip names that look like embedding models.

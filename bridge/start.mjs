@@ -26,6 +26,7 @@ loadSettings(dataPaths(here).settings);
 const { isLocalUrl, qrTerminal, openInBrowser, isLocalOnlyHost } = await import('./lib.mjs');
 const { serverAnswers, startLmStudio, lmStudioState, onThisComputer } = await import('./lmstudio.mjs');
 const { printApart, firstStartNote } = await import('./app/print.mjs');
+const { say } = await import('./app/say.mjs');
 
 const env = process.env;
 const inAppWindow = env.APP_WINDOW === '1';                               // started by the app, which shows the screen itself
@@ -39,12 +40,12 @@ process.parentPort?.on('message', (e) => { if (e.data?.type === 'quit') process.
 let lmStarting = null;                                                    // the start under way, finished in step 3
 if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
   if (env.START_LM_STUDIO !== '0') {
-    console.log({
+    console.log(say({
       ready: "LM Studio's server isn't running. Asking LM Studio to start it...",
       unopened: 'LM Studio is installed but has not been opened yet. The app screen says what to do.',
       none: 'LM Studio was not found on this computer. The app screen shows the ways to get answers.',
       elsewhere: `The model server at ${LLM_URL} isn't answering yet. Start it on that computer; the app will notice by itself.`,
-    }[onThisComputer(LLM_URL) ? lmStudioState() : 'elsewhere']);
+    }[onThisComputer(LLM_URL) ? lmStudioState() : 'elsewhere']));
     // Not awaited: lms can take a minute and a half, and meanwhile the person could not even
     // reach Settings to choose a cloud service instead.
     lmStarting = startLmStudio(LLM_URL);
@@ -55,7 +56,7 @@ if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
 }
 
 // ---- 2. the bridge ------------------------------------------------------------------
-console.log('Starting CanUEven...');
+console.log(say('Starting CanUEven...'));
 const firstNote = firstStartNote({ platform: process.platform, localOnly: isLocalOnlyHost(env.HOST || '0.0.0.0'), firstTime: !fs.existsSync(dataPaths(here).token) });
 if (firstNote) console.log(firstNote);
 const { ready, loadModel, noteLmStart, showScreenWith } = await import('./server.mjs');
@@ -89,16 +90,16 @@ if (!inAppWindow && process.stdout.isTTY) printApart(withoutSecrets(env), { stre
 if (lmStarting) {
   // When LM Studio has started its server, get the model into memory (nothing happens if it is there already).
   lmStarting.then(async (r) => {
-    if (r.running) console.log("LM Studio's server is running.");
-    else if (!r.missing) console.log(`${r.why}\nThe app will notice by itself when the server is on.`);
+    if (r.running) console.log(say("LM Studio's server is running."));
+    else if (!r.missing) console.log(`${r.why}\n${say('The app will notice by itself when the server is on.')}`);
     if (!r.running) return noteLmStart(r.why);                            // for the app's screen
     if (serviceOf(env) !== 'lmstudio') return;                            // a cloud service was chosen meanwhile
-    console.log('Getting LM Studio to load the model. This can take a minute...');
-    try { await loadModel(); console.log('The model is loaded.\n'); }
+    console.log(say('Getting LM Studio to load the model. This can take a minute...'));
+    try { await loadModel(); console.log(`${say('The model is loaded.')}\n`); }
     catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }
   }).catch(() => {});
 } else if (usesLmStudio && health.llm.ok && health.llm.loaded !== true) {
   console.log(`Getting LM Studio to load "${health.llm.model}". This can take a minute...`);
-  try { await loadModel(); console.log('The model is loaded.\n'); }
+  try { await loadModel(); console.log(`${say('The model is loaded.')}\n`); }
   catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }
 }

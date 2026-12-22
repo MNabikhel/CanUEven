@@ -33,7 +33,7 @@ test('the model offered when LM Studio has none follows the computer\'s memory',
   assert.equal(suggestModel(11.7 * GB).id, 'google/gemma-4-e4b', 'a "12 GB" computer reports a little less');
   assert.equal(suggestModel(15.4 * GB).id, 'google/gemma-4-e4b');
   assert.equal(suggestModel(31 * GB).id, 'google/gemma-4-12b');
-  assert.equal(suggestModel(2 * GB).id, 'google/gemma-4-e2b', 'never nothing');
+  assert.equal(suggestModel(2 * GB).id, 'google/gemma-4-e2b', 'never nothing (whether it is offered is the bridge\'s to say)');
   assert.deepEqual(Object.keys(suggestModel(16 * GB)), ['id', 'name', 'gb']);
   for (const s of SUGGESTIONS) {
     assert.match(s.id, /^[a-z0-9-]+\/[a-z0-9.-]+$/, 'a name from LM Studio\'s catalogue, not an address');
@@ -905,4 +905,24 @@ test('the only model is too big for this computer: one that fits is offered, unl
     // also when nobody looked while it was in memory
     assert.equal((await less.ask('POST', 'lmstudio/reload')).status, 200); l.models[0].loaded_instances = []; assert.equal('tooBig' in (await less.view()).model, false);
   } finally { await Promise.all(all.map((x) => x.stop())); await l.off(); }
+});
+
+test('a computer too small for any model is offered no download, and told what works instead', async () => {
+  const l = smallLm(), at = await l.on();
+  const b = await ownBridge({ LLM_URL: `http://127.0.0.1:${at}/v1` }, { memory: 4 * GB, free: 100 * GB });
+  try {
+    const h = (await b.ask('GET', 'health')).json, v = await b.view();
+    assert.equal(h.llm.code, 'no model');
+    assert.match(h.llm.error, /too little memory[^]*ChatGPT or Claude/);
+    assert.doesNotMatch(h.llm.error, /download/);
+    assert.equal(v.suggestion, null, 'nothing that cannot run is offered');
+    assert.equal((await b.ask('POST', 'lmstudio/download', {})).status, 409);
+    assert.deepEqual(l.asked, [], 'and nothing is fetched');
+  } finally { await l.off(); await b.stop(); }
+});
+
+test('the smallest size the words go by is the smallest model offered', () => {
+  const least = SUGGESTIONS[0].gb * 1e9;
+  assert.throws(() => pickModel({ native: { models: [] }, memory: least / 0.8 }), /has no chat model yet/);
+  assert.throws(() => pickModel({ native: { models: [] }, memory: least / 0.8 - 1e7 }), /too little memory/);
 });

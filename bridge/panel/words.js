@@ -105,6 +105,7 @@ export const ZH = {
   'This app has not stopped with a mistake.': '这个应用没有出错。', 'There is no undone change to put back.': '没有可以恢复的修改。', 'There is no earlier version to go back to.': '没有更早的版本可以恢复。',
   "The model's reply was not an app. Try again, or use a model that is better at writing code.": '模型写的不是应用。请再试一次，或者换一个更会写代码的模型。', 'The app the model wrote is too big to keep.': '模型写的应用太大，无法保存。',
   'The model stopped before the app was finished. Ask for something simpler, or give the model more room: raise its context length in LM Studio.': '应用还没写完，模型就停下了。请要求简单一点，或者在 LM Studio 里调大模型的上下文长度。', 'The model stopped before the app was finished. Ask for something simpler.': '应用还没写完，模型就停下了。请要求简单一点。',
+  'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   '.': '。',
 };
@@ -113,6 +114,7 @@ export const ZH = {
 export const FORMS = {
   "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
+  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请问一个问题，让 CanUEven 再试一次。',
   '{a} to {b} cents': '{a} 到 {b} 美分', 'about {a} cents': '约 {a} 美分', 'about ${a}': '约 ${a}', 'less than 1 cent': '不到 1 美分',
   'Roughly {cost} for each app and each change. The company charges your own API account.': '每做一个应用、每改一次，大约 {cost}，由该公司从你自己的 API 账户收取。',
   '{a} with {m}, {b} with {n}, by the prices of {day}. A ChatGPT or Claude subscription does not cover it.': '用 {m} 大约 {a}，用 {n} 大约 {b}，按 {day} 的价格计算。ChatGPT 或 Claude 的订阅不包括这项费用。',

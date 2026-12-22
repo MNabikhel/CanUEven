@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
-import { isLocalHost, speechLanguages } from './lib.mjs';
+import { isLocalHost, speechLanguages, oddKey, oddKeyWords } from './lib.mjs';
 
 /** Where this computer's own files are kept. Everything the app saves or downloads stays
  *  inside the project folder: the settings, the bridge key, the speech model, apps the AI
@@ -136,6 +136,7 @@ export function keyToTry(input, env) {
   if (/\s/.test(typed)) fail('An API key has no spaces in it. Paste it again.');
   const key = typed || env[service.keyName] || '';
   if (!key) fail(`Paste your ${service.company} API key first.`);
+  if (oddKey(key)) fail(oddKeyWords());                                    // typed or saved: see lib.mjs
   return { which, service, key };
 }
 
@@ -165,6 +166,7 @@ export function settingsChanges(input, env) {
   if (service.cloud) {
     const key = plain(input.apiKey, 400, 'The API key');
     if (/\s/.test(key)) fail('An API key has no spaces in it. Paste it again.');
+    if (oddKey(key)) fail(oddKeyWords());                                  // see lib.mjs
     if (key) changes[service.keyName] = key;
     // Switching to a cloud service sends questions off this PC: it must be asked for in so many words.
     if (provider !== now && input.cloudOk !== true) fail(`Tick the box to confirm that questions may be sent to ${service.company}.`);
@@ -175,6 +177,7 @@ export function settingsChanges(input, env) {
   if (!service.cloud && input.lmToken !== undefined) {
     const token = plain(input.lmToken, 400, 'The API token');
     if (/\s/.test(token)) fail('An API token has no spaces in it. Paste it again.');
+    if (oddKey(token)) fail(oddKeyWords('token'));                         // see lib.mjs
     if (token) changes.LLM_API_KEY = token;
   }
 

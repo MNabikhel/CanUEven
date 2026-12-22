@@ -656,7 +656,8 @@ function lmStudioNow(serverOn) {
  *  chosen in Settings. Then only one that does fit. */
 function lmOffer(seen) {
   const usual = suggestModel(), smaller = smallerModel();
-  return seen.server && (seen.code === 'no model' || (seen.model?.tooBig && fitsMemory(usual.gb * 1e9, memoryHere()))) ? { usual, smaller } : null;
+  // never one that cannot run here: on a very small computer nothing is offered (lib.mjs says what works instead)
+  return seen.server && (seen.code === 'no model' || seen.model?.tooBig) && fitsMemory(usual.gb * 1e9, memoryHere()) ? { usual, smaller } : null;
 }
 async function lmStudioView() {
   const { provider } = cfg;
