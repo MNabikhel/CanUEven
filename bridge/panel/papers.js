@@ -8,9 +8,9 @@ export default {
   id: 'papers',
   title: 'My papers',
   about: 'Add your lease, a contract, house rules or a manual. Then ask the glasses: “In my papers, how long is the notice period?” '
-    + 'They show the sentence that answers it, word for word, with the name of the paper.',
+    + 'They show the sentence that fits best, word for word, with the name of the paper.',
   mount(box, { get, post, say, shown }) {
-    let list = [], asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
+    let list = [], naming = '', asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
     const status = el('p', { className: 'note', role: 'status' }), line = (text, kind) => el('div', { textContent: text, className: `note ${kind}` });
     status.className = '';
     const note = (text, kind = '') => { status.replaceChildren(line(text, kind)); };
@@ -37,13 +37,14 @@ export default {
         await load();
       }
       setBusy(false); input.value = '';
-      status.replaceChildren(...good.map((g) => line(g, 'good')), ...bad.map((b) => line(b, 'bad')));
+      const plainly = good.filter((g) => /^“.*” is added\.$/.test(g));                       // many at once: one line for those with nothing more to say
+      status.replaceChildren(...bad.map((b) => line(b, 'bad')), ...(plainly.length > 3 ? [`${plainly.length} papers are added.`, ...good.filter((g) => !plainly.includes(g))] : good).map((g) => line(g, 'good')));
     }
     /** The file as it is: too big for a JSON text. The address holds the bridge key, as every address of this page. */
     async function send(file) {
       let bytes, r;
       try { bytes = await file.arrayBuffer(); } catch { throw new Error('It could not be opened. If it is a folder, add the files in it.'); }
-      if (!bytes.byteLength) throw new Error('That file is empty.');
+      if (!bytes.byteLength) throw new Error('That file is empty. Check that you picked the right one.');
       try { r = await fetch(`pc/papers-add?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes }); }
       catch { throw new Error('CanUEven has stopped. Start it again with the start file.'); }
       const got = await r.json().catch(() => ({}));
@@ -86,8 +87,9 @@ export default {
       if (!question) { q.focus(); return; }
       const mine = ++turn;
       ask.disabled = true; answer.replaceChildren(el('p', { className: 'note', textContent: 'Looking...' }));
+      const slow = setTimeout(() => { if (mine === turn) answer.replaceChildren(el('p', { className: 'note', textContent: 'Not found with these words. The AI is trying others, which can take 15 seconds...' })); }, 1500);
       try {
-        const r = await post('papers-ask', { question });
+        const r = await post('papers-ask', { question }); clearTimeout(slow);
         if (mine !== turn) return;
         if (!r.places.length) answer.replaceChildren(el('p', { className: 'note', textContent: 'Nothing about that in your papers. Try other words for it.' }));
         else answer.replaceChildren(...(r.loose ? [el('p', { className: 'note', textContent: 'The closest I found:' })] : []), ...r.places.map(place), ...(plain ? [] : [el('p', { className: 'help', textContent: whyNoLine })]));
@@ -101,7 +103,7 @@ export default {
           else line.remove();
         }
       } catch (e) { if (mine === turn) answer.replaceChildren(el('p', { className: 'note bad', textContent: e.message })); }
-      finally { if (mine === turn) ask.disabled = false; }
+      finally { clearTimeout(slow); if (mine === turn) ask.disabled = false; }
     }
     const place = (p) => {
       const at = p.text.indexOf(p.key), text = el('p', {}), quote = el('blockquote', {}, text, el('p', { className: 'help', textContent: `${p.name}${p.page ? `, page ${p.page}` : ''}` }));
@@ -129,14 +131,23 @@ export default {
         row.style.cssText = 'padding:12px 0;border-top:1px solid var(--line)';
         const title = el('b', { textContent: p.name }); title.style.overflowWrap = 'anywhere';
         const does = el('div', { className: 'buttons' }); does.style.marginTop = '8px';
-        if (asking === p.id) {
+        if (naming === p.id) {
+          const field = el('input', { type: 'text', value: p.name, maxLength: 90, autocomplete: 'off' }), back = () => { naming = ''; draw(`renamed ${p.id}`); };
+          field.setAttribute('aria-label', `New name for ${p.name}`);
+          const save = async () => { try { const { name } = await post('papers-rename', { id: p.id, name: field.value }); note(`It is called “${name}” now.`, 'good'); naming = ''; await load(); draw(`renamed ${p.id}`); } catch (e) { note(e.message, 'bad'); } };
+          field.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) save(); else if (e.key === 'Escape') back(); };
+          does.append(field, button('Save the name', save), button('Cancel', back));
+          if (focus === `name ${p.id}`) setTimeout(() => { field.focus(); field.select(); });
+        } else if (asking === p.id) {
           const yes = button('Delete it', () => drop1(p)), no = button('Keep it', () => { asking = ''; draw(p.id); });
           does.append(el('span', { textContent: 'Delete this paper from CanUEven? Your own file stays where it is.' }), yes, no);
           if (focus === p.id) setTimeout(() => no.focus());
         } else {
           const read = button(openId === p.id ? 'Hide the text' : 'Show the text', () => toggle(p), `${openId === p.id ? 'Hide' : 'Show'} the text of ${p.name}`), del = button('Delete', () => { asking = p.id; draw(p.id); }, `Delete ${p.name}`);
           read.setAttribute('aria-expanded', String(openId === p.id));
-          does.append(read, del);
+          const ren = button('Rename', () => { naming = p.id; draw(`name ${p.id}`); }, `Rename ${p.name}`);
+          does.append(read, ren, del);
+          if (focus === `renamed ${p.id}`) setTimeout(() => ren.focus());
           if (focus === p.id) setTimeout(() => del.focus());
           if (focus === `text ${p.id}`) setTimeout(() => read.focus());
         }

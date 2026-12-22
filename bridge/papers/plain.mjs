@@ -67,11 +67,12 @@ export function unwrapped(text) {
   const lines = text.split('\n'), lengths = lines.map((l) => l.trimEnd().length).filter((n) => n > 0).sort((a, b) => a - b);
   const long = lengths[Math.floor(lengths.length * 0.9)] ?? 0;
   if (long < 50 || long > 100 || lengths.at(-1) > long + 25) return text;
-  const out = [];
+  const wrapped = lengths.filter((n) => n > long * 0.75).length >= lengths.length * 0.4, out = [];
   lines.forEach((l, i) => {
     const before = lines[i - 1];
     // after the end of a sentence nothing is gained by joining, and a line like "Alarm code: 4471" stays one of its own
-    const goesOn = i > 0 && before.trim() && l.trim() && !/[.!?:;。！？：；]$/.test(before.trimEnd()) && !/^\s*[^:：]{2,30}[:：]\s/u.test(l) && before.trimEnd().length + (l.trim().split(/\s/)[0].length) + 1 > long * 0.95 && !/^\s*(?:[•*–—☐☑-]\s|\(?\w{1,3}[.)]\s)/u.test(l) && !/^\s{2,}/.test(l) && !/ {3}/.test(l);
+    const goesOn = i > 0 && before.trim() && l.trim() && !/[.!?:;。！？：；]$/.test(before.trimEnd()) && !/^\s*[^:：]{2,30}[:：]\s/u.test(l)
+      && (/^\s*[^\p{Lu}]/u.test(l) || /,$/.test(before.trimEnd()) || (wrapped && /\p{Ll}$/u.test(before.trimEnd()))) && before.trimEnd().length + (l.trim().split(/\s/)[0].length) + 1 > long * 0.95 && !/^\s*(?:[•*–—☐☑-]\s|\(?\w{1,3}[.)]\s)/u.test(l) && !/^\s{2,}/.test(l) && !/ {3}/.test(l);
     if (goesOn) out.push(' ', l.trim()); else out.push(i ? '\n' : '', l);
   });
   return out.join('');

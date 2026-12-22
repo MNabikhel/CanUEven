@@ -441,6 +441,44 @@ test('"documents" may mean something else: the question goes on to the model whe
   assert.equal((await papersFeature.match('How much is the rent in my documents', ctx)).do, 'find');
   assert.equal((await papersFeature.match('Is there a sauna in my papers', ctx)).do, 'find', '"papers" always means these');
 });
+// found by a helper who wore the simulated glasses
+test('what a person asked while wearing the glasses, as it was heard', async () => {
+  const ctx = context();
+  await add(ctx, 'Lease Maple 14.txt', LEASE);
+  await add(ctx, 'job.md', '# Employment contract\n\n## Notice\n\nDuring probation, the notice period is two weeks. After that it is three months.\n');
+  await add(ctx, 'WM7_v3.txt', 'Washing machine WM7: instructions for use\nE18: The water does not drain.\nThe guarantee lasts two years from the day of purchase.\n');
+  await add(ctx, 'notes.txt', 'Home notes\n\nwifi password: Blue-Kettle-77\nAlarm code: 4471, then the green button\nBoiler: hold reset for 5 seconds, pressure should be 1.5\nSpare key is with Mrs Example at number 9\n');
+  await add(ctx, 'school.txt', 'Dear parents,\n\nOn Thursday 28 January we are going to the science museum. The bus leaves at 8:15 am. The trip costs $12. Please pay before 22 January.\n');
+  const first = async (s) => (await askIt(ctx, s))?.tool?.places[0].key;
+  assert.equal(await first('In my papers, what is the Wi-Fi password?'), 'wifi password: Blue-Kettle-77');
+  assert.equal(await first('In my notes, where is the spare key?'), 'Spare key is with Mrs Example at number 9');
+  assert.match(await first('In my papers, when is the school trip?') ?? '8:15', /28 January|8:15/, 'a question for a time is not answered with a price');
+  assert.match(await first('What does the washing machine instructions say about E18?') ?? await first('What do the washing machine instructions say about E18?'), /^E18/, 'by the title inside the paper');
+  assert.match(await first('In my job contract, how long is the notice period?'), /two weeks|three months/);
+  assert.match(await first('How long is the guarantee on the washing machine, according to my papers?'), /two years/, 'not the title of the manual');
+  assert.match(await first('What does my least say about pets?'), /pet|animal/i, '"my least" is "my lease"');
+  assert.match(await first('And what about the deposit?'), /deposit/i, 'it goes on about the papers just shown');
+  assert.equal(await askIt(ctx, 'And what about France?'), null); assert.equal(await askIt(ctx, 'And what about the deposit?'), null, 'after something else it is an ordinary question');
+  for (const s of ['In the end, how much is the deposit?', 'In the morning, when is the best time to run?', 'What does my beast say about pets?', 'In the papers, who won the match?']) assert.equal(await askIt(ctx, s), null, s);
+  assert.match(await first('In the papers, how much is the deposit?'), /deposit/i);
+});
+test('the plain line: the paper\'s word instead of the one that was heard, no bare yes or no, no date of something else', async () => {
+  const asked = []; let says = '';
+  const ctx = context({ write: async ({ want }) => { asked.push(want); return says; } });
+  const line = async (question, text, find1) => { await pc['POST papers-clear'](ctx); const { paper } = await add(ctx, 'a.txt', text); const p = takeApart({ id: paper.id, name: 'a', text }); return phone['POST papers-plain'](ctx, { body: { question, id: paper.id, at: p.all.findIndex((x) => x.text.includes(find1)) } }); };
+  says = 'You must give two weeks of notice.';
+  await line('how long is the novice period', 'During probation, the notice period is two weeks.', 'notice'); assert.match(asked.at(-1), /Question: how long is the notice period/);
+  says = 'NO'; assert.equal((await line('can I smoke on the balcony', 'Charcoal grills are not allowed on the balconies.', 'grills')).plain, '');
+  says = 'The trip is on 22 January.';
+  assert.deepEqual(await line('when is the trip', 'The trip costs $12. Please pay before 22 January.', 'costs'), { plain: '', unsure: true });
+});
+test('a paper gets another name, and keeps its text', async () => {
+  const ctx = context(), { paper } = await add(ctx, 'WM7_v3.txt', 'Some text.'); await add(ctx, 'Lease.txt', LEASE);
+  assert.deepEqual(pc['POST papers-rename'](ctx, { body: { id: paper.id, name: ' Washing machine\u202e manual ' } }), { name: 'Washing machine manual' });
+  assert.equal(pc['POST papers-rename'](ctx, { body: { id: paper.id, name: 'lease.TXT' } }).name, 'lease (2).TXT');
+  assert.equal(pc['GET papers-text'](ctx, { query: q({ id: paper.id }) }).text, 'Some text.'); assert.ok(!('id' in JSON.parse(fs.readFileSync(path.join(ctx.folder, 'papers', `${paper.id}.txt`), 'utf8').split('\n')[0])));
+  assert.throws(() => pc['POST papers-rename'](ctx, { body: { id: paper.id, name: '  ' } }), /Type a name/); assert.throws(() => pc['POST papers-rename'](ctx, { body: { id: '../../x', name: 'a' } }));
+});
 test('text without full stops is found too, and long runs of spaces cost no time', async () => {
   const talk = takeApart({ id: 't', name: 'Talk.txt', text: `${'and then we talked about the garden and the roof and who does what, '.repeat(400)}the notice period is three months ${'and so on and so on '.repeat(300)}` });
   const [best] = find([talk], 'how long is the notice period'); assert.match(best.key, /notice period is three months/); assert.ok(best.key.length <= 400);
@@ -469,6 +507,15 @@ test('glasses: the sentence first, the plain line when it is written, then more 
   for (let i = 0; i < 19; i++) g.tools.up();
   assert.match(g.screen, /1\/\d\n“After that/);
   assert.equal(g.tools.tap(), false, 'a tap asks a question'); g.tools.away(); assert.equal(g.tools.open, '');
+});
+test('glasses: under a long sentence the plain line stands on the first screen, and the sentence does not move when it comes', async () => {
+  const key = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ') + '.', place = { id: 'a'.repeat(12), at: 0, name: 'Long.pdf', page: 0, key, text: key };
+  const g = glasses(async () => ({ plain: 'In short: words.' }));
+  g.tools.take({ kind: 'papers', lang: 'en', question: 'q', places: [place], loose: false, plain: true });
+  const before = g.screen.split('\n').slice(1, 4); assert.match(g.screen, /AI: \.\.\./); await sleep(5);
+  assert.match(g.screen, /AI: In short: words\./); assert.deepEqual(g.screen.split('\n').slice(1, 4), before);
+  for (let i = 0; i < 5; i++) g.tools.down();
+  assert.match(g.screen, /Swipe up: back/); for (let i = 0; i < 60; i++) assert.match(g.drawn.join('\n'), new RegExp(`word${i}\\b`));
 });
 test('glasses: a line that comes too late, or not at all, leaves the screen alone', async () => {
   let answer; const g = glasses(() => new Promise((r) => { answer = r; }));

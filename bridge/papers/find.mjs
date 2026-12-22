@@ -42,7 +42,7 @@ export function stem(word) {
   if (w.endsWith('y') && w.length > 3) w = `${w.slice(0, -1)}i`;
   return w;
 }
-const plain = (s) => String(s ?? '').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, ' ').normalize('NFKC').toLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[’‘ʼ]/g, "'");
+const plain = (s) => String(s ?? '').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, ' ').normalize('NFKC').toLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[’‘ʼ]/g, "'").replace(/\bwi[- ]fi\b/g, 'wifi').replace(/\b(e|check|sign|log)-(mail|in|out|up)\b/g, '$1$2');
 const HAN = /[\u3400-\u9fff\uf900-\ufaff]/, KANA = /[\u3040-\u30ff\uac00-\ud7a3]/;
 /** The words of a text as they are looked up: endings off, "three" as 3, Chinese in pairs of characters. */
 export function wordsOf(text) {
@@ -85,8 +85,11 @@ function inReach(text) {
 const ENDS = /[.!?。！？；;:：”"’')）…]$/u;
 const ITEM = /^(?:[•☐☑●▪◦*–—-]\s)/u;
 const isHeading = (line, next) => line.length <= 80 && !/[.!?。！？；;,，、]$/u.test(line) && !/ {3}/.test(line) && !ITEM.test(line) && Boolean(next) && !/\d{3,}/.test(line)
+  && (!/^[^:：]{2,40}[:：]\s*\S/u.test(line) || /^(?:article|section|clause|part|chapter|annex|schedule|\d|第)/iu.test(line))              // "Wi-Fi password: ..." is the thing itself
   && (/^(?:\d+(?:\.\d+)*[.)]?|§|第.{1,4}[条條章节節]|[一二三四五六七八九十]+、|(?:article|section|clause|part|chapter|annex|schedule)\b)/iu.test(line) || (line.length <= 60 && next.length > line.length));
 
+/** The title on top of a paper, or ''. */
+export const titleOf = (text) => { const line = text.slice(0, 400).split(/[\n\f]/)[0].trim(); return line.length <= 80 && !/[.!?。！？;；,，]$/u.test(line) && !/[:：]\s*\S+$/u.test(line) ? line : ''; };
 /** What is looked through: the sentences of a paper and where each word stands. simple: turns
  *  Chinese into Simplified for the looking up; the sentences stay as they are written. */
 export function takeApart(paper, simple = (t) => t) {
@@ -106,7 +109,9 @@ export function takeApart(paper, simple = (t) => t) {
     if (heading) head = first;
   });
   all.forEach((s, n) => { const words = wordsOf(simple(s.text)); s.words = ` ${words.join(' ')} `; for (const w of new Set(words)) { const at = where.get(w); if (at) at.push(n); else where.set(w, [n]); } });
-  return { id: paper.id, name: paper.name, words: new Set(wordsOf(simple(paper.name).replace(/\.\w{1,8}$/, '').replace(/[_\-.]+/g, ' ').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2'))), all, where };
+  // its first line, when that is a title, says what it is about as well as its name does
+  const title = titleOf(paper.text);
+  return { id: paper.id, name: paper.name, words: new Set(wordsOf(simple(`${title} ${paper.name}`).replace(/\.\w{1,8}$/, '').replace(/[_\-.]+/g, ' ').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2'))), all, where };
 }
 
 // ---- the question ------------------------------------------------------------------------
@@ -117,29 +122,29 @@ const KINDS = {
     new RegExp(`\\b${N}(?:[ -](?:calendar|working|business|full))?[ -]?(?:minutes?|hours?|days?|weeks?|months?|years?|fortnights?)\\b|[\\d一二两兩三四五六七八九十百半]+\\s*(?:个|個)?\\s*(?:分钟|分鐘|小时|小時|天|日|周|週|星期|月|年)`, 'i')],
   money: [/\bhow much\b|\b(?:price|cost|costs|fee|salary|pay|rent)\b|多少钱|多少錢|费用|費用|价格|價格|工资|工資|租金/i, /[€$£¥₹]\s?\d|\d\s?(?:€|£|\$|%|eur\b|usd\b|gbp\b|euros?\b|dollars?\b|pounds?\b|percent\b|yuan\b)|\d[\d,.]*\s*(?:元|块|塊|万|萬)|months?['’]? (?:rent|salary|pay)/i],
   when: [/\bwhen\b|\bwhat (?:date|day|time)\b|\bdeadline\b|\bdue\b|\buntil what\b|什么时候|什麼時候|哪天|几点|幾點|何时|何時|日期|截止/i,
-    new RegExp(`\\b${MONTH}\\b|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|\\b\\d{1,2}[:.]\\d{2}\\b|\\b\\d{1,2} ?(?:[ap]\\.?m\\b)|\\b\\d{4}-\\d\\d|\\b\\d{1,2}[./]\\d{1,2}[./]\\d{2,4}|\\bwithin\\b|\\bday of\\b|\\bnoon\\b|\\bmidnight\\b|[\\d一二三四五六七八九十]+\\s*(?:月|日|号|號|点|點)|星期|之前|以前`, 'i')],
+    new RegExp(`\\b${MONTH}\\b|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|\\b\\d{1,2}[:.]\\d{2}\\b|\\b\\d{1,2} ?(?:[ap]\\.?m\\b)|\\b\\d{1,2}(?:st|nd|rd|th)\\b|\\b\\d{4}-\\d\\d|\\b\\d{1,2}[./]\\d{1,2}[./]\\d{2,4}|\\bwithin\\b|\\bday of\\b|\\bnoon\\b|\\bmidnight\\b|[\\d一二三四五六七八九十]+\\s*(?:月|日|号|號|点|點)|星期|之前|以前`, 'i')],
   count: [/\bhow many\b|\bwhat number\b|多少(?!钱|錢)|几个|幾個/i, new RegExp(`\\b(?:\\d+|${Object.keys(NUMBERS).join('|')})\\b|[\\d一二两兩三四五六七八九十]`, 'i')],
   reach: [/\b(?:phone|telephone|number|call|e-?mail|address|contact)\b|电话|電話|邮箱|郵箱|地址|联系|聯繫/i, /\b\d[\d ()/-]{5,}\d\b|\S@[^\s@]{1,100}\.\w|\b\d+[a-z]? [A-Z]\w+ (?:street|st|road|rd|lane|ave|avenue|way|square)\b|[路街号號]\s*\d+/i],
   who: [/\bwho\b|\bwhom\b|谁|誰/i, /\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u],
 };
 const ZH_EMPTY = /(?:是|有|要|需要|可以|能|能不能|可不可以|会|會)?(?:多久|多长时间|多長時間|多少钱|多少錢|多少天|多少|几个月|幾個月|几天|幾天|几点|幾點|什么时候|什麼時候|什么|什麼|怎么样|怎麼樣|怎么|怎麼|怎样|怎樣|哪里|哪裡|哪天|哪个|哪個|谁|誰|为什么|為什麼|如何|是否|有没有|有沒有|吗|嗎|呢|吧)|[的了是在和与與就把被]|需要|可以|关于|關於|我们|我們|他们|我|你|您|请|請|告诉|告訴|规定|規定|提到|写|寫|说|說/gu;
 
+const alikeOf = (w) => ALIKE.filter((g) => g.split(' ').some((x) => stem(x) === w)).flatMap((g) => g.split(' ').map(stem));
 /** What a question looks for: { terms: [{ word, weight, also }], kinds }. simple: turns Chinese into Simplified. */
 export function lookFor(question, simple = (t) => t) {
   const asked = simple(question), kinds = Object.keys(KINDS).filter((k) => KINDS[k][0].test(asked)), terms = new Map();
   if (kinds.includes('length')) { const i = kinds.indexOf('money'); if (i >= 0 && !/\bhow much\b/i.test(asked)) kinds.splice(i, 1); }
   const add = (word, weight, also = []) => { if (word && !terms.has(word)) terms.set(word, { word, weight, also: also.filter((w) => w !== word) }); };
-  const alike = (w) => ALIKE.filter((g) => g.split(' ').some((x) => stem(x) === w)).flatMap((g) => g.split(' ').map(stem));
   for (const m of plain(asked).matchAll(/\d+(?:[.,:]\d+)*|\p{Script=Latin}[\p{Script=Latin}\p{M}]*(?:'\p{L}+)?|[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Devanagari}\p{M}]+/gu)) {
     const w = m[0].replace(/'\p{L}+$/u, '');
     if (STOP.has(w)) continue;
     const s = wordsOf(w)[0];
-    add(s, WEAK.has(w) || WEAK.has(s) ? 0.3 : 1, alike(s));
+    add(s, WEAK.has(w) || WEAK.has(s) ? 0.3 : 1, alikeOf(s));
   }
   for (const run of asked.replace(ZH_EMPTY, ' ').match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3]+/g) ?? []) {
     const c = [...run];
     if (c.length === 1) { add(run, 0.5); continue; }
-    for (let i = 0; i + 1 < c.length; i++) { const two = c[i] + c[i + 1]; add(two, 1, ALIKE_ZH.filter((g) => g.split(' ').some((x) => x.includes(two))).flatMap((g) => g.split(' ').flatMap((x) => wordsOf(x)))); }
+    for (let i = 0; i + 1 < c.length; i++) { const two = c[i] + c[i + 1]; add(two, 1, ALIKE_ZH.filter((g) => g.split(' ').some((x) => x.includes(two) || (x.length === 1 && two.includes(x)))).flatMap((g) => g.split(' ').flatMap((x) => wordsOf(x)))); }
   }
   if (/\bback\b/i.test(asked) && terms.size) add('return', 0.6, ['refund', 'repay', 'reimburs']);          // "get my deposit back"
   const all = [...terms.values()];
@@ -147,7 +152,7 @@ export function lookFor(question, simple = (t) => t) {
   return { terms: all, kinds };
 }
 
-const near = (a, b, most) => {                                              // are two words the same but for `most` letters?
+export const near = (a, b, most) => {                                              // are two words the same but for `most` letters?
   if (Math.abs(a.length - b.length) > most) return false;
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -163,6 +168,8 @@ const near = (a, b, most) => {                                              // a
 const SAID_BY = { money: 'cost price fee charge pay salary worth expensive', when: 'date deadline due', reach: 'phone telephone number email address contact call reach', count: 'number' };
 for (const k of Object.keys(SAID_BY)) SAID_BY[k] = new Set(SAID_BY[k].split(' ').map(stem));
 
+/** Does this answer a question for a time, a length of time or a sum with one? True when none is asked for. */
+export const answersKind = (question, text) => { const asked = lookFor(question).kinds.filter((k) => ['length', 'when', 'money'].includes(k)); return !asked.length || asked.some((k) => KINDS[k][1].test(text)); };
 const ENOUGH = 0.52;                       // the share of the question that has to be there
 const MOST = 3;                            // places shown
 
@@ -187,7 +194,7 @@ export function find(papers, question, { simple, other = [] } = {}) {
         if (w[0] !== t.word[0] || HAN.test(w)) continue;
         if ((w.length > t.word.length && w.startsWith(t.word)) || (w.length >= 5 && t.word.startsWith(w) && t.word.length - w.length <= 3)) forms.set(w, 0.85);
         // a short one only beside a word that is right: "novice period" is "notice period" misheard
-        else if ((t.word.length >= 6 || (w.length === t.word.length && [[w, terms[i + 1]?.word], [terms[i - 1]?.word, w]].some(([a, b]) => a && b && beside(a, b)))) && near(t.word, w, t.word.length >= 9 ? 2 : 1)) forms.set(w, 0.75);
+        else if ((t.word.length >= 6 || (w.length === t.word.length && [[w, terms[i + 1]?.word], [terms[i - 1]?.word, w]].some(([a, b]) => a && b && beside(a, b)))) && near(t.word, w, t.word.length >= 9 ? 2 : 1)) { forms.set(w, 0.75); for (const o of alikeOf(w)) if (o !== w && spread(o) && !forms.has(o)) forms.set(o, 0.55); }
       }
     }
     if (forms.size > 1) df = Math.max(df, ...[...forms.keys()].map(spread));
@@ -228,7 +235,10 @@ export function find(papers, question, { simple, other = [] } = {}) {
       // "Alarm code: 4471": a line that names what is asked for and then says it
       const label = own && !s.heading && s.text.match(/^([^:：]{2,40})[:：]\s*\S/u)?.[1], named = label ? ` ${wordsOf(simple ? simple(label) : label).join(' ')} ` : '';
       if (named && wanted.some((w) => w.weight >= 0.5 && named.includes(` ${w.word} `))) more += 0.4;
+      const asks = kinds.some((k) => k === 'length' || k === 'when' || k === 'money');
       const whole = s.heading || (!itself && !fits.length && head);
+      if (whole && asks && !kinds.some((k) => KINDS[k][1].test(keyOf(p, s.heading ? n : s.head)))) continue;       // a title does not say how long
+      if (asks && !fits.length) more -= 0.25;
       found.push({ p, n: whole && !s.heading ? s.head : n, score: share + inside * 0.35 + (fits.length ? 0.35 : 0) + Math.min(pairs, 2) * 0.12 + more - (s.heading ? 0.6 : 0) - (s.text.length < 12 ? 0.2 : 0) - Math.max(0, s.text.length - 500) / 5000 });
     }
   }
@@ -236,7 +246,7 @@ export function find(papers, question, { simple, other = [] } = {}) {
   const out = [], held = [];                                              // held: what the places so far have shown, copies of it too
   for (const f of found) {
     if (out.length >= MOST || f.score < found[0].score * 0.68) break;
-    const place = around(f.p, f.n), key = keyOf(f.p, f.n);
+    const place = around(f.p, f.n), key = dated(f.p, f.n, kinds);
     if (held.some((o) => o.id === f.p.id && f.n >= o.from && f.n <= o.to)) continue;                 // the place shown already holds it
     held.push({ id: f.p.id, from: place.from, to: place.to });
     if (out.some((o) => o.key === key)) continue;                                                     // the same sentence in another copy of the paper
@@ -255,6 +265,18 @@ const written = (p, from, to) => {
 const under = (p, n, most) => { let to = n; while (p.all[to + 1] && p.all[to + 1].head === n && (to === n || written(p, n, to + 1).length <= most)) to++; return to; };
 /** What is shown first of a place: the sentence; of a heading, what stands under it too. */
 export const keyOf = (p, n) => (p.all[n].heading ? written(p, n, under(p, n, 330)) : p.all[n].text);
+
+/** The same for an answer: asked for a time or a sum the sentence does not have, its short paragraph is shown when that has one.
+ *  "The trip costs $12." says nothing about when; the paragraph it stands in does, and which date is meant is for the reader to see. */
+function dated(p, n, kinds) {
+  const asked = kinds.filter((k) => k === 'length' || k === 'when' || k === 'money'), fits = (t) => asked.some((k) => KINDS[k][1].test(t)), own = keyOf(p, n);
+  if (!asked.length || p.all[n].heading || fits(own)) return own;
+  let from = n, to = n;
+  while (p.all[from - 1]?.para === p.all[n].para) from--;
+  while (p.all[to + 1]?.para === p.all[n].para) to++;
+  const all = written(p, from, to);
+  return all.length <= 330 && fits(all) ? all : own;
+}
 
 const ROOM = 700;                          // characters of a paper shown around a sentence
 /** The sentence with what stands around it: its heading and paragraph, and short ones beside it. { text, from, to } */
