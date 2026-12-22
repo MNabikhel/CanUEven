@@ -400,6 +400,21 @@ test('a second start waits for the one that is installing, and does not call it 
   assert.equal(fs.existsSync(turn), false);
   fs.writeFileSync(turn, '999999999');                                // left by one that is gone
   assert.deepEqual(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }), { applied: false });
+  // two starts that both find it left over: only one at a time takes it over
+  reset();
+  const other = installed();
+  await download(other);
+  const left = path.join(other.local, 'update-busy');
+  fs.writeFileSync(left, '999999999');
+  fs.writeFileSync(`${left}.taking`, '');                            // the other one is at it
+  const second = spawn(process.execPath, ['--input-type=module', '-e', `import { applyStaged } from ${JSON.stringify(new URL('../update.mjs', import.meta.url).href)};
+    console.log(JSON.stringify(applyStaged({ projectDir: ${JSON.stringify(other.dir)}, localDir: ${JSON.stringify(other.local)}, installParts: () => true, log: () => {} })));`], { env: cleanEnv() });
+  let answered = ''; second.stdout.on('data', (d) => { answered += d; });
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(answered, '', 'it leaves the turn to the other');
+  fs.rmSync(`${left}.taking`);
+  await new Promise((r) => second.on('close', r));
+  assert.match(answered, /"applied":true/);
 });
 
 test('installing: the new files are put in place, and what belongs to this computer is not touched', async () => {

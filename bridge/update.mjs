@@ -346,13 +346,23 @@ function myTurn(localDir, log) {
     try { fs.writeFileSync(file, String(process.pid), { flag: 'wx' }); return () => { try { fs.rmSync(file, { force: true }); } catch { /* taken over later */ } }; } catch (e) {
       if (e.code !== 'EEXIST') return () => {};                        // a folder that cannot be written says so itself
     }
-    let stale = false;
-    try {
+    const left = () => {                  // by a start that is gone
       const pid = Number(fs.readFileSync(file, 'utf8'));
-      stale = Date.now() - fs.statSync(file).mtimeMs > 15 * 60000;
-      if (pid > 0) try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') stale = true; }
-    } catch { sleep(50); continue; }                                   // just ended
-    if (stale) { try { fs.rmSync(file, { force: true }); } catch { sleep(200); } continue; }
+      if (pid > 0) try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') return true; }
+      return Date.now() - fs.statSync(file).mtimeMs > 15 * 60000;
+    };
+    let stale = false;
+    try { stale = left(); } catch { sleep(50); continue; }             // just ended
+    if (stale) {
+      // one at a time, and looked at again: or a second start would remove the turn the first has just taken
+      const taking = `${file}.taking`;
+      try { fs.writeFileSync(taking, '', { flag: 'wx' }); } catch {
+        try { if (Date.now() - fs.statSync(taking).mtimeMs > 60000) fs.rmSync(taking, { force: true }); } catch { /* gone */ }
+        sleep(200); continue;
+      }
+      try { if (left()) fs.rmSync(file, { force: true }); } catch { sleep(200); } finally { fs.rmSync(taking, { force: true }); }
+      continue;
+    }
     if (!said) log('  Update:      another start is installing the new version. Waiting for it...');
     said = true;
     sleep(500);
