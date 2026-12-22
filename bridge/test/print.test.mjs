@@ -255,6 +255,6 @@ test('the start window speaks Chinese on a computer set to Chinese, in the writi
   assert.match(firstStartNote({ platform: 'win32', firstTime: true, localOnly: false, lang: 'zh' }), /专用网络/);
   assert.equal(say('Starting CanUEven...', 'en'), 'Starting CanUEven...'); assert.equal(say('No such sentence', 'zh'), 'No such sentence');
   // every sentence with a translation is one the start window really prints
-  const source = ['../start.mjs', '../app/print.mjs'].map((f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('');
+  const source = ['../start.mjs', '../app/print.mjs', '../app/fetch-parts.mjs'].map((f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('');
   for (const english of Object.keys(ZH)) assert.ok(source.includes(english), english);
 });
