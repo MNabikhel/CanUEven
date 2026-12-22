@@ -209,7 +209,7 @@ let forgotten = 0;
 // tool on the page holds (a practice talk, steps, a quiz) comes back with the mark it was made under, and with
 // an old one it goes to no model: it can be from the time Work IQ was on (settingsChanged in features/said.mjs).
 let since = crypto.randomUUID();
-const COMES_BACK = ['practice', 'steps', 'quiz'];                       // the tools whose words the page sends back for a model
+const COMES_BACK = ['practice', 'steps', 'quiz', 'shape'];              // the tools whose words the page sends back for a model
 // Timers stand still while the computer sleeps, so the clock is looked at too, when a request comes
 // in (forgetAt; 0 while something is being answered). heldUntil: a picture waits at least so long for
 // its question. answering: how many answers are being written; the idle time starts after the last.
@@ -419,7 +419,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         ({ message } = await use.provider.ask({
           system, history: messages, think: false, most,
           cancel: AbortSignal.any([off, stop.signal]),
-          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else if (show && sofar) progress?.({ thinking: '', answer: scriptNow(sofar, chinese) }); },
+          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else { const seen = typeof show === 'function' ? show(sofar) : show ? sofar : ''; if (seen) progress?.({ thinking: '', answer: scriptNow(seen, chinese) }); } },
         }));
         stopped = message?.stopped;
         content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished

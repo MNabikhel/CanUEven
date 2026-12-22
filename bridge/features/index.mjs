@@ -53,7 +53,8 @@
 //                     the idle time again, which keepInTalk and stay do;
 //                     answers its text. enough(sofar): true stops it early, a small model rambles on.
 //                     picture: a data: address that goes with the first message, never to a cloud
-//                     service. show: true lets the phone show the answer while it is written.
+//                     service. show: true lets the phone show the answer while it is written;
+//                     show(sofar) says which words of it, '' for none yet.
 //                     unless: an AbortSignal that calls it off, also while it waits for its turn
 //                     asIs: true leaves out the note "answer in Chinese" and keeps the characters as written
 //                     whole: true answers '' when the length limit cut the reply off, not half of it
@@ -78,6 +79,7 @@ import builder from './builder.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
+import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
 import stage from './stage.mjs';
@@ -101,6 +103,7 @@ export const FEATURES = [
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   drawn,
+  shape,                                   // "how does rain form" as a picture; with a tool on the display it is a question about that
   glassapps,
   captions,
   stage,
@@ -112,6 +115,7 @@ export const FEATURES = [
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
+  aboutShape,
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings
