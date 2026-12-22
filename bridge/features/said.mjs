@@ -7,11 +7,16 @@ const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, sev
   twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const WORD = `(?:${[...Object.keys(TENS)].join('|')})(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|${Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|')}`;
-const NUMBER = `(?:\\d+(?:[.,]\\d+)?|${WORD}|an?|a couple of|a few)`;
+const HUNDRED = `(?:(?:an?|${WORD})\\s+)?hundred(?:(?:\\s+and)?\\s+(?:${WORD}))?`;
+const NUMBER = `(?:\\d+\\s+\\d/\\d|\\d/\\d|\\d*[½¼¾]|\\d+(?:[.,]\\d+)?|${HUNDRED}|${WORD}|an?|a couple of|a few)`;
 
 function number(text) {
   const s = String(text).toLowerCase().trim();
+  const part = s.match(/^(\d+)?\s*(?:(\d)\/(\d)|([½¼¾]))$/);                // "1 1/2", "½"
+  if (part) return Number(part[1] ?? 0) + (part[4] ? { '½': 0.5, '¼': 0.25, '¾': 0.75 }[part[4]] : part[2] / part[3]);
   if (/^\d/.test(s)) return Number(s.replace(',', '.'));
+  const hundred = s.match(/^(?:(.+?)\s+)?hundred(?:(?:\s+and)?\s+(.+))?$/);
+  if (hundred) return (hundred[1] ? number(hundred[1]) : 1) * 100 + (hundred[2] ? number(hundred[2]) : 0);
   if (s === 'a' || s === 'an') return 1;
   if (s === 'a couple of') return 2;
   if (s === 'a few') return 3;
@@ -35,6 +40,11 @@ const PER = { h: 3600, m: 60, s: 1 };
  *  "5 minutes", "an hour and a half", "one hour twenty", "ninety seconds", "一个半小时". */
 export function lengthOfTime(text) {
   const s = String(text ?? '');
+  const quarter = s.match(/\b(?:(three)[\s-]+quarters|(?:an?\s+)?quarter)[\s-]+(?:of\s+an?\s+)?hour\b/i) ?? s.match(/([一两兩三1-3])刻[钟鐘]/u);
+  if (quarter && !lengthOfTime(s.slice(0, quarter.index))) {
+    const many = /^[一两兩三1-3]$/u.test(quarter[1] ?? '') ? zhNumber(quarter[1]) : quarter[1] ? 3 : 1;
+    return { seconds: many * 900, from: quarter.index, to: quarter.index + quarter[0].length };
+  }
   const zhPart = '(?:\\d+(?:\\.\\d+)?|[零〇一二两兩三四五六七八九十百]+)';
   const zh = s.match(new RegExp(`(?:半个?小时|半個?小時|半个钟头|半個鐘頭|${zhPart}\\s*(?:个|個)?半?\\s*(?:小时|小時|钟头|鐘頭|分钟|分鐘|分半钟|分半鐘|分|秒钟|秒鐘|秒)(?:半)?)(?:\\s*(?:零|又)?\\s*${zhPart}\\s*(?:分钟|分鐘|分|秒钟|秒鐘|秒))*`));
   if (zh) {
@@ -49,13 +59,13 @@ export function lengthOfTime(text) {
   }
   const unit = '(hours?|hrs?|minutes?|mins?|seconds?|secs?)';
   const half = s.match(/\b(?:a\s+)?half(?:\s+an?|-an)?[\s-]+(hour|minute)\b/i);
-  const first = s.match(new RegExp(`\\b(${NUMBER})(\\s+and a half)?[\\s-]*${unit}\\b(\\s+and a half\\b)?`, 'i'));
+  const first = s.match(new RegExp(`(?<![\\w.,/])(${NUMBER})(\\s+and a (?:half|quarter))?[\\s-]*${unit}\\b(\\s+and a (?:half|quarter)\\b)?`, 'i'));
   if (half && (!first || half.index <= first.index)) {
     return { seconds: half[1].toLowerCase() === 'hour' ? 1800 : 30, from: half.index, to: half.index + half[0].length };
   }
   if (!first) return null;
   const of = (u) => PER[u[0].toLowerCase()];
-  let seconds = number(first[1]) * of(first[3]) + (first[2] || first[4] ? of(first[3]) / 2 : 0);
+  let seconds = number(first[1]) * of(first[3]) + (first[2] || first[4] ? of(first[3]) / (/quarter/i.test(first[2] || first[4]) ? 4 : 2) : 0);
   let to = first.index + first[0].length, last = of(first[3]);
   for (;;) {                                                             // "... and twenty minutes", "one hour twenty"
     const next = s.slice(to).match(new RegExp(`^(?:\\s*,)?\\s*(?:and\\s+)?(${NUMBER})[\\s-]*${unit}\\b`, 'i'));
@@ -73,7 +83,7 @@ export const ZH_POLITE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|
 export const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s,.:：，。;-]+|[\s,.:：，。!！?？;-]+$/gu, '').trim();
 export const short = (s, most = LONGEST_ITEM) => { const chars = [...tidy(s)]; return chars.length > most ? `${chars.slice(0, most - 3).join('').trimEnd()}...` : chars.join(''); };
 /** Without the polite words around it and the end mark. */
-export const bare = (text) => String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '').replace(POLITE, '').replace(/[\s,]+(?:please|now|for me|thanks|thank you)$/i, '').trim();
+export const bare = (text) => String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '').replace(POLITE, '').replace(/[\s,.!]+(?:please|now|for me|thanks|thank you)$/i, '').trim();
 // Traditional characters that requests are recognised by, as Simplified ones: one for one, so
 // that a place in the result is the same place in the sentence as it was said.
 const FROM = '計時器鐘鬧設置開關閉顯還剩個個給後間繼續複復專註緒練習陪著帶導驟驗麼樣麼麵們兩點數從頭來這裡裏幾';

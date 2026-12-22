@@ -33,12 +33,14 @@ export default {
     const stop = () => { clearInterval(frames); frames = null; };
     const run = () => { stop(); frames = setInterval(() => { if (!isOpen() || it.pausedAt || where().done) stop(); redraw(); }, FRAME_MS); frames.unref?.(); };
     return {
+      empty: () => !it,
       take(tool) { it = { lang: tool.lang, pattern: tool.pattern, breaths: tool.breaths, from: now(), pausedAt: 0 }; run(); return open(); },
       screen() {
         const t = w(), at = where();
         if (at.done) return page(['', '', t.done], [t.doneKeys]);
         const line = at.ready ? t.ready : `${t[at.what]}   ${Math.ceil(at.left)}`;
-        return [it.pausedAt ? t.paused : line, '', ...hill(at.ready ? 0 : smooth(at.full)), at.ready ? '' : at.breaths === 1 ? t.one : t.left.replace('{n}', at.breaths), it.pausedAt ? t.pausedKeys : t.keys];
+        const count = at.ready ? it.breaths : at.breaths;
+        return [count === 1 ? t.one : t.left.replace('{n}', count), it.pausedAt ? t.paused : line, '', ...hill(at.ready ? 0 : smooth(at.full)), it.pausedAt ? t.pausedKeys : t.keys];
       },
       words() { const at = where(), t = w(); return it.pausedAt ? t.paused : at.done ? t.done : at.ready ? t.ready : t[at.what]; },
       tap() {

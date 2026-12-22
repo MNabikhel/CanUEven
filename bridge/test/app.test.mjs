@@ -1382,6 +1382,18 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
   } });
 });
 
+test('glasses: a timer that rang over the first screen gives back one that is true now', async () => {
+  await runPage({ tool: { kind: 'timer', do: 'start', seconds: 2, label: 'tea', lang: 'en' }, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('set a timer for two seconds');
+    await page.until('the timer', () => /█/.test(page.drawn().at(-1)));
+    page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Tea: up at '));
+    await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up!"));
+    page.tap(); await page.until('the first screen', () => page.drawn().at(-1).includes('Tap to talk'));
+    if (page.drawn().at(-1).includes('Tea')) throw new Error('it still says that the timer runs');
+  } });
+});
+
 test('phone without the glasses: a tool is shown with buttons, and they are gone when it is closed', async () => {
   const r = await runPage({ evenApp: false, tool: LIST, steps: async (page) => {
     const $ = (id) => document.getElementById(id);

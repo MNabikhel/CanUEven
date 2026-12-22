@@ -271,7 +271,8 @@ const homeText = () => `${tools.note ? `${tools.note}\n\n` : ''}${readyText()}${
 const toolButtons = () => { $('tool-row').hidden = !tools.open; };
 const tools = makeTools({
   draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
-  home: (under) => { const text = under || homeText(); drawTool(text); say(text); },
+  // the first screen is drawn anew: what it said about a timer is old by now
+  home: (under) => { const text = under && !under.includes(readyText()) ? under : homeText(); drawTool(text); say(text); },
   free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
   get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
   ask: (text) => askText(text), hear, deaf,
@@ -295,7 +296,7 @@ function deaf() {
 }
 const toolDoes = (what) => { touched = true; const done = tools[what](); toolButtons(); return done; };
 setInterval(() => { tools.tick(); toolButtons(); }, 1000);
-for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => toolDoes(what);
+for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { if (!toolDoes(what) && what === 'tap') toggle(); };   // a tap the tool leaves to the page asks
 
 // ---- asking -------------------------------------------------------------------------
 async function ask(route, init, question = '') {

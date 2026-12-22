@@ -17,8 +17,8 @@ const SHORTEST_TIMER = 20, LONGEST_TIMER = 4 * 3600;   // seconds: what a step o
 // ---- what was asked for ---------------------------------------------------------------
 const BY_STEP = /[\s,:]*\b(?:one step at a time|step[\s-]*by[\s-]*step|step for step)\b[\s,:]*/i;
 // words that end in -ing without being something to do
-const NOT_DOING = /^(?:any|every|some|no)?thing\b|^(?:during|king|ring|spring|string|morning|evening|building|ceiling|wedding|meeting|marketing|accounting|pricing|banking|engineering|manufacturing|advertising|funding|staffing|training|earning|earnings|beijing|sterling|sibling|existing|following|upcoming|remaining|ongoing|being|having|according|interesting|amazing)\b/i;
-const doing = (s) => /^[a-z]{2,}ing\b/i.test(s) && !NOT_DOING.test(s);
+const NOT_DOING = /^(?:any|every|some|no)?thing\b|^(?:during|king|ring|spring|string|morning|evening|building|ceiling|wedding|meeting|marketing|housing|nursing|shipping|clothing|farming|gaming|accounting|pricing|banking|engineering|manufacturing|advertising|funding|staffing|training|earning|earnings|beijing|sterling|sibling|existing|following|upcoming|remaining|ongoing|being|having|according|interesting|amazing)\b/i;
+const doing = (s) => /^[a-z]{2,}ing\b/.test(s) && (!NOT_DOING.test(s) || (/^(?:building|training|painting|manufacturing|wiring|lighting) (?:an?|the|my|your|our|some)\b/.test(s)));
 const URGENT = /\b(?:cpr|chok(?:e|ed|es|ing)|heart attack|cardiac arrest|a stroke|overdos\w*|poison\w*|seizure|unconscious|not breathing|heimlich|severe(?:ly)? bleeding|bleeding (?:badly|heavily)|recovery position|epipen|drown\w*)\b|心肺复苏|心肺復甦|急救|噎|窒息|中毒|昏迷|心脏病发|心臟病發|溺水|大出血|海姆立克/i;
 
 /** What a sentence asks for, or null when it is an ordinary question.
@@ -37,7 +37,8 @@ const ORDER = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, se
 function enRequest(whole) {
   const s = bare(whole);
   // moving through steps
-  if (/^(?:(?:show|open|bring up|continue|resume)(?: me)?(?: with)?|(?:go )?(?:back|on) (?:to|with)|carry on with) (?:the |my )?(?:steps|walk-?through|instructions)$/i.test(s)) return { kind: 'steps', do: 'show' };
+  if (/^(?:(?:show|open|bring up)(?: me)? my|(?:(?:continue|resume)(?: with)?|(?:go )?(?:back|on) (?:to|with)|carry on with)(?: the| my)?) (?:steps?|walk-?through|instructions)$/i.test(s)
+    || /^(?:go )?back to the (?:stamps|stairs|stand|staff|steppes|stabs)$/i.test(s)) return { kind: 'steps', do: 'show' };
   if (/^(?:stop|close|end|quit|forget|cancel) (?:the |my )?(?:steps|walk-?through|instructions)$/i.test(s)) return { kind: 'steps', do: 'stop' };
   if (/^(?:(?:go to |show me )?(?:the )?)?next step$/i.test(s)) return { kind: 'steps', do: 'go', by: 1 };
   if (/^(?:(?:go (?:back )?to |show me )?(?:the )?)?(?:previous|last) step$/i.test(s) && !/^(?:the )?last step$/i.test(s)) return { kind: 'steps', do: 'go', by: -1 };
@@ -49,7 +50,7 @@ function enRequest(whole) {
   const stepwise = BY_STEP.test(s), plain = tidy(s.replace(BY_STEP, ' '));
   const through = plain.match(/^(?:walk|talk|guide|take|lead|coach) (?:me|us) (?:through|thru)\s+(?:the (?:process|steps) (?:of|for|to)\s+)?(.+)$/i);
   if (through) {
-    const what = through[1].replace(/^how (?:to|i can|do i|i|you|we)\s+/i, '');
+    const what = through[1].replace(/^how (?:to|i can|do i|i)\s+/i, '');
     if (/^(?:it|this|that|them|these|those)$/i.test(what)) return null;
     if (stepwise || what !== through[1] || /\bthe (?:process|steps) (?:of|for|to)\b/i.test(plain) || doing(what) || /\brecipe\b/i.test(what) || URGENT.test(what)) return make(what, whole);
     return null;
@@ -58,7 +59,7 @@ function enRequest(whole) {
   if (guide) return make(guide[1], whole);
   if (!stepwise) return null;
   const how = plain.match(/^(?:(?:show|tell|teach|give|explain)(?: to)?(?: me| us)?\s+)?how (?:do i|do you|do we|can i|can you|should i|would i|to|i can|i)\s+(.+)$/i)
-    ?? plain.match(/^(?:teach|help) me (?:to\s+)?(.+)$/i);
+    ?? plain.match(/^(?:teach|help) me (?:to\s+)?(.+)$/i) ?? plain.match(/^to\s+(.+)$/i);        // "I want" is gone already
   return how ? make(how[1], whole) : null;
 }
 
@@ -78,8 +79,8 @@ function enFocus(s) {
   for (let t = lengthOfTime(m); t && times.length < 3; t = lengthOfTime(m)) { times.push(t.seconds); m = `${m.slice(0, t.from)}~${m.slice(t.to)}`; }
   if (times.length > 2) return null;
   const REST = '(?:\\s*,?\\s*(?:with|and)\\s+(?:an?\\s+)?~(?:\\s+of)?[\\s-]*(?:breaks?|rests?|pauses?))?';
-  if (new RegExp(`^(?:start|begin|do|set|run)(?: up)?(?: me)? (?:an?\\s+|the\\s+|my\\s+|another\\s+)?(?:~[\\s-]*)?${FOCUS}(?:\\s+(?:of|for)\\s+~)?${REST}$`, 'i').test(m)
-    || new RegExp(`^(?:help me )?focus for ~${REST}$`, 'i').test(m) || (times.length === 1 && /^~[\s-]*(?:focus session|pomodoro)$/i.test(m)) || /^(?:pomodoro|focus session)$/i.test(m)) return focus(times);
+  if (new RegExp(`^(?:start|begin|do|set|run)(?: up)?(?: me)? (?:an?\\s+|at\\s+|the\\s+|my\\s+|another\\s+)?(?:~[\\s-]*)?${FOCUS}(?:\\s+(?:of|for)\\s+~)?${REST}$`, 'i').test(m)
+    || new RegExp(`^(?:help me |to )?focus (?:for )?~${REST}$`, 'i').test(m) || (times.length === 1 && /^~[\s-]*(?:focus session|pomodoro)$/i.test(m)) || /^(?:pomodoro|focus session)$/i.test(m)) return focus(times);
   return null;
 }
 
@@ -90,8 +91,8 @@ function breathe(pattern, seconds = 120) {
 }
 function enBreathing(s) {
   const time = lengthOfTime(s), m = tidy(time ? `${s.slice(0, time.from)}${s.slice(time.to)}` : s).replace(/\s+(?:for|of)$/i, '').replace(/\s+/g, ' ');
-  const got = m.match(/^(?:(?:start|do|begin|open|try|run|give me|show me|guide me through|walk me through|take me through|lead me through|help me with)(?: with)?\s+)?(?:an?\s+|the\s+|some\s+|my\s+)?(?:short\s+|quick\s+|little\s+|calming\s+|minute\s+)*(box |square |4[-, ]*7[-, ]*8 |four[- ]seven[- ]eight |deep )?breathing(?: exercises?| session)?$/i);
-  if (got && (m.split(' ').length > 1)) return breathe(/box|square/i.test(got[1]) ? BOX : /4|four/i.test(got[1]) ? LONG : CALM, time?.seconds);
+  const got = m.match(/^(?:(?:start|do|begin|open|try|run|give me|show me|guide me through|walk me through|take me through|lead me through)(?: with)?\s+)?(?:an?\s+|the\s+|some\s+)?(?:short\s+|quick\s+|little\s+|calming\s+|minute\s+)*(box |square |4[-, ]*7[-, ]*8 |four[- ]seven[- ]eight |deep )?breathing(?: exercises?| session)?$/i);
+  if (got && (/box|square|7|seven/i.test(got[1] ?? '') || /(?:exercises?|session)$/i.test(m))) return breathe(/box|square/i.test(got[1]) ? BOX : /4|four/i.test(got[1]) ? LONG : CALM, time?.seconds);
   return /^breathe with me$/i.test(m) ? breathe(CALM, time?.seconds) : null;
 }
 
@@ -120,6 +121,7 @@ function zhRequest(whole) {
   const rest = `${said.slice(0, mark.index)} ${said.slice(mark.index + mark[0].length)}`.replace(/\s+/g, ' ');
   const what = tidy(rest).replace(/^(?:请|請)?(?:教我|告诉我|告訴我|带我|帶我|带着我|帶著我|教教我|教|说说|說說)/u, '').replace(/^\s*(?:怎么样|怎麼樣|怎么|怎麼|如何|怎样|怎樣)/u, '').replace(/^(?:教我|做一下)|[\s，,]*(?:教我|教教我|来|來|告诉我|告訴我)$/gu, '');
   if (!/(?:教|带|怎么|如何|怎样|手把手)/u.test(s) || !tidy(what)) return null;
+  if (/是(?:怎么|如何|怎样)/u.test(s) || (/逐步/u.test(s) && !/教/u.test(s))) return null;   // how something came about, or "gradually"
   return make(tidy(what), whole);
 }
 
@@ -141,18 +143,24 @@ function inPieces(text) {
     if (out.at(-1) && widthOf(out.at(-1) + sentence.trimEnd()) > LONGEST_STEP) out.push('');
     out[out.length - 1] += sentence;
   }
-  return out.map((p) => p.trim()).filter(Boolean);
+  // a sentence without an end: between words, or anywhere in Chinese
+  return out.flatMap((p) => {
+    const parts = [''];
+    for (const word of p.match(/[^\s\u2e80-\ua4cf\uff00-\uff60]{1,80}\s*|./gu) ?? []) { if (widthOf(parts.at(-1) + word.trimEnd()) > LONGEST_STEP) parts.push(''); parts[parts.length - 1] += word; }
+    return parts;
+  }).map((p) => p.trim()).filter(Boolean);
 }
 const ZH_DIGITS = '一二三四五六七八九十';
-const NUMBERED = /^(?:\(?(?:steps?\s*)?(\d{1,2})\s*(?:[.):：、]|-\s)|step\s+(\d{1,2})\b\s*-?|第\s*(\d{1,2}|[一二三四五六七八九十]{1,3})\s*步\s*[.:：、，]?)\s*(.*)$/iu;
+const NUMBERED = /^(?:\(?(?:steps?\s*)?(\d{1,2})\s*(?:[.):：、](?!\d)|-\s)|step\s+(\d{1,2})\b\s*-?|第\s*(\d{1,2}|[一二三四五六七八九十]{1,3})\s*步\s*[.:：、，]?)\s*(.*)$/iu;
 const NEED = /^(?:(?:things |what )?(?:you(?:['’]?ll| will)? )?need(?:ed|s)?|(?:the )?(?:ingredients|materials|tools|equipment|supplies)(?: (?:and|&) \w+)?(?: (?:you(?:['’]?ll| will)? )?need(?:ed)?)?|(?:所)?需要?(?:的)?(?:材料|工具|食材|物品|东西|東西)?|(?:准备|準備)?(?:材料|工具|食材)|准备|準備)\s*[:：]\s*(.*)$/iu;
 const HEADING = /^(?:the )?(?:steps|instructions|directions|method|procedure|preparation|步骤|步驟|做法|方法)\s*[:：]?$/iu;
 const BULLET = /^(?:[-*•·–—]|\[[ xX]?\]|☐|□)\s+/u;
 const NONE = /^(?:none|nothing(?: special)?|no(?: special)? (?:tools|materials|equipment|items).*|n\/a|无|無|没有|沒有|不需要.*)$/iu;
 
 /** The things needed and the steps out of the model's reply, however it marks them:
- *  { need: [text], steps: [{ text, seconds }] }. seconds: the time in the step, or 0. */
-export function readSteps(reply) {
+ *  { need: [text], steps: [{ text, seconds }], more }. seconds: the time in the step, or 0; more: there were too many.
+ *  partial: the model is still writing, so lines without numbers may yet be only its introduction. */
+export function readSteps(reply, { partial = false } = {}) {
   let need = [], steps = [], loose = [], bullets = [];
   let list = '';                           // what an unnumbered line belongs to: 'need', 'step' or ''
   const things = (s) => tidy(s) && need.push(...(s.match(/\(.*[,，].*\)/) ? [s] : s.split(/[,，、;；]/)).map((p) => short(p.replace(BULLET, ''), 60)).filter((p) => p && !NONE.test(p)));
@@ -180,7 +188,7 @@ export function readSteps(reply) {
     loose.push(line);
   }
   // no numbers at all: marked lines, or simply lines
-  if (!steps.length) {
+  if (!steps.length && !partial) {
     const marked = loose.filter((l) => BULLET.test(l));
     steps = (marked.length >= 2 ? marked : loose.filter((l) => !/[:：]$/.test(l))).map((l) => tidyStep(l.replace(BULLET, '')));
     if (steps.length < 2) steps = [];
@@ -192,8 +200,8 @@ export function readSteps(reply) {
     things(again[1]);
     return again[2];
   });
-  const all = steps.filter(Boolean).flatMap(inPieces).filter((text, i, them) => text !== them[i - 1]).slice(0, MOST_STEPS);
-  return { need: [...new Set(need)].slice(0, 20), steps: all.map((text) => ({ text, seconds: timeIn(text) })) };
+  const all = steps.filter(Boolean).flatMap(inPieces).filter((text, i, them) => text !== them[i - 1]);
+  return { need: [...new Set(need)].slice(0, 20), more: all.length > MOST_STEPS, steps: all.slice(0, MOST_STEPS).map((text) => ({ text, seconds: timeIn(text) })) };
 }
 const tidyStep = (s) => tidyForGlasses(s).replace(/\s+/g, ' ').trim();
 
@@ -213,16 +221,16 @@ export function timeIn(text) {
 // ---- steps that are still being written --------------------------------------------------
 // Kept in memory until the page has fetched them, and never longer than a few minutes.
 const jobs = new Map();
-const GONE_MS = 20000;                     // the page asks every second: after this long it is gone, and the model stops
+const GONE_MS = 60000;                     // the page asks every second: after this long it is gone, and the model stops
 const KEEP_MS = 5 * 60 * 1000;
 
 /** Asks the model for the steps. first: answers as soon as the first step is whole, with a job that goes on. */
 function writeSteps(ctx, first) {
   const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: Date.now() };
   return new Promise((resolve, reject) => {
-    let shown = false;
+    let shown = false, cut = false;        // cut: stopped here before the model was done
     const enough = (sofar) => {
-      const whole = readSteps(sofar.slice(0, sofar.lastIndexOf('\n') + 1));
+      const whole = readSteps(sofar.slice(0, sofar.lastIndexOf('\n') + 1), { partial: true });
       job.need = whole.need;
       job.steps = whole.steps.slice(0, -1);                                // the newest can still get another line
       if (first && !shown && job.steps.length) {
@@ -234,12 +242,12 @@ function writeSteps(ctx, first) {
         resolve({ ...job, need: [...job.need], steps: [...job.steps] });
       }
       // a line without an end is a model that repeats itself
-      return whole.steps.length >= MOST_STEPS || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && Date.now() - job.asked > GONE_MS);
+      return (cut ||= whole.more || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && Date.now() - job.asked > GONE_MS));
     };
     ctx.write({ system: STEPS_RULES, want: ctx.text, enough }).then((reply) => {
-      const { need, steps } = readSteps(reply);
+      const { need, steps, more } = readSteps(reply);
       if (steps.length >= job.steps.length) Object.assign(job, { need, steps });
-      job.done = true;
+      job.done = true; job.broken = cut || more;                           // never "that was the last step" when it was not
       if (!shown) resolve(job);
     }, (e) => { if (!shown) return reject(e); job.done = job.broken = true; return undefined; });
   });
@@ -251,7 +259,12 @@ const onGlasses = (zh) => (zh ? '（在眼镜上打开）' : '(Opens on the glas
 
 export default {
   name: 'steps',
-  match: (text) => stepsRequest(text),
+  // examples for a list of what can be said
+  says: [{ en: 'Walk me through changing a tyre.', zh: '一步一步教我换轮胎。', command: true }, { en: 'Start a focus session.', zh: '开始专注。', command: true }, { en: 'Start a breathing exercise.', zh: '开始呼吸练习。', command: true }],
+  match(text, ctx) {
+    const asked = stepsRequest(text);
+    return asked?.do === 'make' && asWork(text, ctx) ? null : asked;
+  },
   async run(asked, ctx) {
     if (asked.do !== 'make') {
       const say = asked.kind === 'focus' && asked.do === 'start' ? (ctx.zh ? `专注 ${asked.work} 分钟，休息 ${asked.rest} 分钟，然后重复。\n` : `${asked.work} minutes of work, ${asked.rest} of rest, and again.\n`) : '';
@@ -260,16 +273,16 @@ export default {
     let job = await writeSteps(ctx, ctx.tools);
     if (!job.steps.length && !ctx.cancel?.aborted) job = await writeSteps(ctx, ctx.tools);     // a small model often does it the second time
     if (!job.steps.length) return { reply: ctx.zh ? '模型没有写出步骤，请换个说法再试一次。' : 'The model did not come up with steps. Say it another way and try again.' };
-    const tool = { kind: 'steps', do: 'start', title: asked.topic, urgent: asked.urgent, need: job.need, steps: job.steps, mark: ctx.mark, ...(job.done ? {} : { id: job.id }) };
+    const tool = { kind: 'steps', do: 'start', title: asked.topic, urgent: asked.urgent, need: job.need, steps: job.steps, mark: ctx.mark, ...(job.done ? { broken: job.broken } : { id: job.id }) };
     return { reply: `${stepsText(asked.topic, job.need, job.steps, ctx.zh)}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool };
   },
   phone: {
     'GET steps-more': (ctx, { query }) => {
       const job = jobs.get(query.get('id'));
-      if (!job) return { steps: [], done: true, broken: true };
+      if (!job) return { need: [], steps: [], done: true, broken: true };
       job.asked = Date.now();
-      if (job.done) jobs.delete(job.id);
-      return { steps: job.steps, done: job.done, broken: job.broken };
+      if (job.done) setTimeout(() => jobs.delete(job.id), 30000).unref();  // not at once: this answer can get lost on the way
+      return { need: job.need, steps: job.steps, done: job.done, broken: job.broken };
     },
   },
 };
@@ -294,7 +307,9 @@ export function duringSteps(text) {
   return { do: 'ask' };
 }
 // with Work IQ on, a question about the wearer's work is one for the ordinary way: only that looks things up
-const ABOUT_WORK = /\b(?:meetings?|e-?mails?|inbox|calendar|colleagues?|co-?workers?|teams|outlook|sharepoint|onedrive|manager|deadlines?|project)\b|会议|會議|邮件|郵件|日历|日曆|日程|同事|经理|經理/i;
+// (a name in the middle of a sentence counts as work, too: it is better looked up than guessed)
+const ABOUT_WORK = /\b(?:who|whose|said|budgets?|accounts?|documents?|files?|shared?|clients?|customers?|contracts?|presentations?|agenda|schedule|tasks?|messages?|chats?|meetings?|e-?mails?|inbox|calendar|colleagues?|co-?workers?|teams|outlook|sharepoint|onedrive|manager|deadlines?|project)\b|会议|會議|邮件|郵件|日历|日曆|日程|同事|经理|經理|文件|预算|預算|客户|客戶|谁|誰/i;
+const asWork = (text, ctx) => Boolean(ctx?.cfg?.workIq) && (ABOUT_WORK.test(text) || /[a-z,] (?!I\b)[A-Z]/.test(text));
 const line = (s, most) => String(s ?? '').replace(/\s+/g, ' ').slice(0, most);
 
 export const aboutStep = {
@@ -302,8 +317,8 @@ export const aboutStep = {
   match(text, ctx) {
     const about = ctx.about;
     if (about?.kind !== 'steps' || !Array.isArray(about.steps)) return null;
-    if (ctx.cfg?.workIq && ABOUT_WORK.test(text)) return null;
-    return duringSteps(text);
+    const asked = duringSteps(text);
+    return asked.do === 'ask' && asWork(text, ctx) ? null : asked;
   },
   async run(asked, ctx) {
     if (asked.do !== 'ask') return { reply: onGlasses(ctx.zh), tool: { kind: 'steps', ...asked } };

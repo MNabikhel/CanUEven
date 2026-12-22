@@ -25,7 +25,7 @@ const BLINKS = 20;                         // seconds a change blinks: there is 
 
 export default {
   kind: 'focus',
-  create({ now, open, leave, tell, takeOver }) {
+  create({ now, open, leave, tell, takeOver, other }) {
     let it = null;                         // phase: 'work', 'rest' or 'ready' (rested, waiting for a tap)
     const w = () => inLanguage(WORDS, it?.lang);
     const left = () => (it.end - (it.pausedAt || now())) / 1000;
@@ -34,6 +34,7 @@ export default {
     const goOn = () => { if (it.pausedAt) it.end += now() - it.pausedAt; it.pausedAt = 0; };
     const blink = () => { const s = Math.floor((now() - it.since) / 1000); return s < BLINKS && s % 2 ? '\u3000'.repeat(3) : '█'.repeat(3); };
     return {
+      empty: () => !it,
       take(tool) {
         if (tool.do === 'start') { it = { lang: tool.lang, work: tool.work, rest: tool.rest, round: 1 }; begin('work', it.work); return open(); }
         if (!it) return tell(inLanguage(WORDS, tool.lang).none);
@@ -44,8 +45,8 @@ export default {
       },
       screen() {
         const t = w(), n = it.round;
-        if (it.phase === 'ready') return page([`${blink()}  ${t.ready}`], [fill(t.next, { n: n + 1 }), t.end]);
-        if (it.phase === 'rest') return page([`${blink()}  ${fill(t.rested, { n })}`, '', '', clock(Math.ceil(Math.max(0, left()) / 5) * 5)], [t.restKeys]);
+        if (it.phase === 'ready') return page([fill(t.work, { n }), '', `${blink()}  ${t.ready}`], [fill(t.next, { n: n + 1 }), t.end]);
+        if (it.phase === 'rest') return page([fill(t.work, { n }), '', `${blink()}  ${fill(t.rested, { n })}`, '', clock(Math.ceil(Math.max(0, left()) / 5) * 5)], [t.restKeys]);
         const minutes = Math.ceil(left() / 60);
         return page([it.pausedAt ? t.paused : fill(t.work, { n }), '', '', minutes > 1 || it.pausedAt ? fill(t.left, { n: minutes }) : t.soon], [it.pausedAt ? t.pausedKeys : t.keys, it.pausedAt ? t.end : t.hide]);
       },
@@ -69,6 +70,7 @@ export default {
       },
       tick() {
         if (!it || it.pausedAt || it.phase === 'ready' || left() > 0) return;
+        if (other('timer').ringing()) return;                              // it waits for a timer that is up
         // work ends in rest, rest in waiting for a tap; both show themselves as soon as the display is free
         takeOver(() => begin(it.phase === 'work' ? 'rest' : 'ready', it.rest));
       },

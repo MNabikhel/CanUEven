@@ -13,10 +13,12 @@
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
 //   note()            one line for the first screen about what runs on behind it, or ''
+//                     A swipe down opens the tool while the display shows this line, if swipes() is true
 //   tick()            called every second, open or not
 //   words()           what a screen reader says instead of the screen (for a screen that is a picture)
 //   about()           while this tool is on the display, a question is about something: an object that
 //                     goes to the computer with the question (ctx.about in features/index.mjs), or null
+//   empty()           true: there is nothing to show (any more), so do not go back to this tool
 //   comesBack()       true: when a question or another tool has had the display, this one gets it back
 // and may use, from page:
 //   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again
@@ -24,6 +26,7 @@
 //                     microphone or a question). Answers whether it did; before() runs just before drawing.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name) post(name, body)           the feature's own address on the computer ("do/name")
+//   waiting()         is there a tool that gets the display back when this one leaves (comesBack)
 //   other(kind)       another tool, to use what it offers (the timer: start, leftOf)
 //   ask(text)         asks a question as if it had been typed
 //   hear(onSound) deaf()                 the microphone for as long as the tool is open: onSound gets
@@ -61,13 +64,14 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const openUp = (which) => { if (open && open !== which) deaf(); open = which; last = ''; show(); say(tools[which].words?.() ?? last); if (under === which) under = ''; return true; };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */
   const leave = () => {
-    const back = covered;
+    let back = covered;
+    while (back?.which && tools[back.which].empty?.()) back = back.then;   // it ended while something else covered it
     deaf(); open = ''; last = ''; covered = back?.then ?? null;
     if (back?.which) openUp(back.which); else if (!back && waits()) openUp(under); else home(back?.text ?? '');
     return true;
   };
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
-    ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], isOpen: () => open === kind,
+    ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return Boolean(which) && which !== kind; }, isOpen: () => open === kind,
     redraw: () => { if (open === kind) show(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
     takeOver(before = () => {}) {
@@ -78,7 +82,12 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     },
   })]));
   const does = (what) => {
+    if (!open && what === 'tap' && /Tap to try again\.$/.test(current())) return false;    // what the page has just promised
     // after a question the display goes back to the tool it was asked from
+    if (!open && what === 'down' && free()) {
+      const left = Object.keys(tools).find((kind) => tools[kind].swipes?.() && tools[kind].note() && current().includes(tools[kind].note()));
+      return left ? openUp(left) : false;
+    }
     if (!open) return waits() && free() && (what === 'tap' || what === 'close') ? openUp(under) : false;
     const was = open;
     if (tools[open][what]?.() === PASS) return false;

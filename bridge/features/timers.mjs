@@ -7,7 +7,7 @@
 //   { kind: 'timer', do: 'start', timers: [{ seconds, label }] }   two or more, said in one sentence
 //   { kind: 'timer', do: 'tooLong' }
 //   { kind: 'timer', do: 'show' | 'stop' | 'pause' | 'resume' | 'restart' | 'add', ... } with
-//       name: 'pasta' or length: 300 (which one), all: true (every one), seconds (add: how much)
+//       name: 'pasta', length: 300 or order: 1 (which one), all: true (every one), seconds (add: how much)
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
 
@@ -39,8 +39,8 @@ function start(timers) {
 // ---- English --------------------------------------------------------------------------
 const TIMER = '(?:timers?|countdowns?|alarms?)';
 const VERB = '(?:(?:set|start|give|make|begin|create|run|do|put|add)(?: me| up| on)?\\s+)';
-const A = "(?:an?\\s+|the\\s+|my\\s+|another\\s+|one more\\s+|new\\s+|second\\s+)*";
-const NAMED = `((?!~|for\\b|me\\b|my\\b|a\\b|the\\b)[\\w'&-]+(?: (?!for\\b|timer|alarm)[\\w'&-]+){0,3}?)`;
+const A = "(?:an?\\s+|at\\s+|the\\s+|my\\s+|another\\s+|one more\\s+|new\\s+|second\\s+)*";
+const NAMED = `((?!~|for\\b|me\\b|my\\b|a\\b|the\\b)[\\w'&-]+(?: (?!for\\b|about\\b|with\\b|on\\b|of\\b|timer|alarm)[\\w'&-]+){0,3}?)`;
 // ("from the pasta" is what the speech model makes of "for the pasta")
 const FOR = '(?:\\s*,?\\s*(?:for|from|to|called|named|labell?ed|,)\\s*(?:the\\s+|my\\s+)?([^~]+))?';
 /** One timer in a masked sentence with one "~": its name ('' for none), or null. */
@@ -57,17 +57,22 @@ function enOne(m, verb = `${VERB}?`) {
   return null;
 }
 
-/** Which timer is meant, out of what stands before "timer": {} for "the timer", { all }, { name } or { length }. */
+/** Which timer is meant, out of what stands before "timer": {} for "the timer", { all }, { name }, { length } or { order }. */
 function which(words) {
   const w = tidy(String(words ?? '').replace(/^(?:(?:the|my|a|an|that|this|running|current)\b\s*)+/i, ''));
   if (!w) return {};
   if (/^(?:all|both|every|all of|both of|all the|all my|both the|both my|all of the|all of my|both of the|both of my|所有|全部)$/i.test(w)) return { all: true };
+  // "the first timer": in the order they were started. "The other one" is asked back
+  const order = ['first', 'second', 'third', 'fourth'].indexOf(w.toLowerCase()) + 1;
+  if (order) return { order };
+  if (/^(?:other|last|next)(?: one)?$/i.test(w)) return {};
   const time = lengthOfTime(w);
   if (time && !tidy(w.slice(0, time.from) + w.slice(time.to))) return { length: time.seconds };
   return { name: short(w, LONGEST_NAME) };
 }
 // "the timer", "my pasta timer", "all timers": at most five words
-const THE = `((?:[\\w'&-]+ ){0,5}?)${TIMER}`;
+const THE = `((?:[\\w'&-]+ ){0,5}?)${TIMER}(?: (?:for|called|named) (?:the |my )?([\\w'&-]+(?: [\\w'&-]+){0,2}))?`;
+const meantIn = (got) => (got?.[2] ? { name: short(got[2], LONGEST_NAME) } : which(got?.[1]));      // "the timer for the pasta", or what stands before it
 const DOES = [
   ['stop', '(?:stop|cancel|end|clear|delete|remove|turn off|switch off|shut off|kill)'],
   ['pause', '(?:pause|hold|freeze)'],
@@ -79,24 +84,23 @@ function enTimer(text) {
   const s = bare(text);
   for (const [does, words] of DOES) {
     const got = s.match(new RegExp(`^${words} ${THE}$`, 'i'));
-    if (got) { const w = which(got[1]); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
+    if (got && !(got[2] && lengthOfTime(got[2]))) { const w = meantIn(got); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
   }
   if (/^(?:what|which|how many) timers (?:are|do i have|have i got)\b[\w\s]{0,20}$/i.test(s) || /^how (?:much time|much longer|long)(?: is| do i have| have i got)? left$/i.test(s)) return { kind: 'timer', do: 'show' };
   const left = s.match(new RegExp(`^how (?:much|long)\\b[^,]*?\\b(?:left|remains?|remaining|to go)\\b (?:on|in|for|of) ${THE}$`, 'i'))
     ?? s.match(new RegExp(`^how (?:much|long)(?: time| longer)? (?:is|does|do|has|have|until|till) ${THE}(?: (?:have|has|got|is))? ?(?:left|to go|remaining|to run|done)?$`, 'i'));
-  if (left && !lengthOfTime(left[1]) && !/^an? /i.test(left[1])) return { kind: 'timer', do: 'show', ...which(left[1]) };
-  if (left && /\b(?:left|to go|remain)/i.test(s)) return { kind: 'timer', do: 'show', ...which(left[1]) };
+  if (left && (/\b(?:left|to go|remain)/i.test(s) || (!lengthOfTime(left[1]) && !/^an? /i.test(left[1])))) return { kind: 'timer', do: 'show', ...meantIn(left) };
 
   // "two more minutes"; "timers for five and ten minutes"
   const { m, times } = masked(s.replace(/\bmore (?=(?:hour|minute|second)s?\b)/i, '')
     .replace(/^(.*\btimers\b.*?)\b([\w-]+)(?:,? and) ([\w-]+) (minutes|hours|seconds)$/i, (all, head, a, b, unit) => (lengthOfTime(`${a} ${unit}`) && lengthOfTime(`${b} ${unit}`) ? `${head}${a} ${unit} and ${b} ${unit}` : all)));
   if (!times.length) return null;
   if (times.length === 1) {
-    const remind = m.match(/^(?:remind|tell) me (?:in ~\s*(?:to|about|that)?\s*(.*)|(?:to|about)\s+(.+?)\s+in ~)$/i);
+    const remind = m.match(/^(?:remind me|tell me(?= (?:in ~ )?to\b)) (?:in ~\s*(?:to|about|that)?\s*(.*)|(?:to|about)\s+(.+?)\s+in ~)$/i);
     if (remind) return start([one(times[0], remind[1] ?? remind[2])]);
     if (/^count down(?: from)? ~$/i.test(m)) return start([one(times[0])]);
-    const add = m.match(new RegExp(`^(?:add|put) (?:another |an extra )?~(?: more)?(?: (?:to|on) ${THE})?$`, 'i')) ?? m.match(new RegExp(`^give ${THE} (?:another )?~(?: more)?$`, 'i'));
-    if (add) return { kind: 'timer', do: 'add', seconds: times[0], ...which(add[1]) };
+    const add = m.match(new RegExp(`^(?:add|put) (?:another |an extra )?~(?: more)?(?: (?:to|on) ${THE})?$`, 'i')) ?? m.match(new RegExp(`^(?:give|extend) ${THE} (?:by |another )?~(?: more)?$`, 'i'));
+    if (add) return { kind: 'timer', do: 'add', seconds: times[0], ...meantIn(add) };
     const name = enOne(m);
     if (name !== null) return start([one(times[0], name)]);
   } else {
@@ -146,11 +150,11 @@ function zhTimer(text) {
       const [a, b] = got.indices[n], tilde = m.indexOf('~'), move = a > tilde ? parts[1][0] - tilde - 1 : 0;
       return said.slice(a + move, b + move);
     };
-    const remind = m.match(/^~\s*(?:后|之后|以后)\s*(?:提醒|叫)我?\s*(.*)$/du);
+    const remind = m.match(/^(?:再?过)?~\s*(?:后|之后|以后)?\s*(?:提醒|叫)我?\s*(.*)$/du);
     if (remind) return start([one(times[0], cut(remind, 1))]);
     const add = m.match(new RegExp(`^(?:给|把|在)?${ZH_WHICH}(?:${ZH_TIMER})?(?:上)?(?:再|多)?加(?:上)?~$`, 'du'));
     if (add && (/^[再多]?$/u.test(add[1]) || new RegExp(ZH_TIMER, 'u').test(m))) return { kind: 'timer', do: 'add', seconds: times[0], ...zhWhich(cut(add, 1).replace(/^[再多]$/u, '')) };
-    const SET = '(?:设置?|设定|开始|定|来|启动|开|做|加)?(?:一)?(?:个)?\\s*';
+    const SET = '(?:设定|设置?|开始|定|来|启动|开|做|加)?(?:一)?(?:个)?\\s*';
     for (const shape of [`^${SET}~\\s*的?([^~，,。]{0,10}?)的?${ZH_TIMER}$`, `^${SET}([^~，,。]{0,10}?)的?${ZH_TIMER}\\s*~$`]) {
       const got = m.match(new RegExp(shape, 'du'));
       if (got && !/[?？吗能会是几什怎]/u.test(got[1])) return start([one(times[0], tidy(cut(got, 1)).replace(/^钟$/u, ''))]);
@@ -158,7 +162,7 @@ function zhTimer(text) {
     return null;
   }
   // "设两个计时器：五分钟煮蛋，十分钟煮面"
-  const head = m.match(new RegExp(`^(?:设置?|设定|开始|定|来|启动|开)?(?:[两二三四几\\d]个)${ZH_TIMER}\\s*[，,:：]?\\s*`, 'u'));
+  const head = m.match(new RegExp(`^(?:设定|设置?|开始|定|来|启动|开)?(?:[两二三四几\\d]个)${ZH_TIMER}\\s*[，,:：]?\\s*`, 'u'));
   if (!head) return null;
   const pieces = m.slice(head[0].length).split(/[，,、和]/u).map((p) => p.trim()).filter(Boolean);
   if (pieces.length !== times.length || !pieces.every((p) => /^[^~]{0,10}~[^~]{0,10}$/u.test(p))) return null;
