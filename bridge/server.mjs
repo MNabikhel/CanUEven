@@ -175,17 +175,19 @@ let forgotten = 0;
 // Timers stand still while the computer sleeps, so the clock is looked at too, when a request comes
 // in (forgetAt; 0 while something is being answered). heldUntil: a picture waits at least so long for
 // its question. answering: how many answers are being written; the idle time starts after the last.
-let forgetAt = 0, heldUntil = 0, answering = 0;
-function startAnswer() { answering++; forgetAt = 0; forgetting.busy(); }
-function endAnswer(ms) { answering--; idleFrom(ms); }
-function idleFrom(ms) {
-  if (answering) return;
-  const wait = Math.max(ms, heldUntil - Date.now());
-  forgetAt = Date.now() + wait;
-  forgetting.idle(wait);
+// dueThen: when it is to be forgotten once nothing is being answered any more (0: nothing is held).
+let forgetAt = 0, heldUntil = 0, answering = 0, dueThen = 0;
+function startAnswer() { if (!answering++) dueThen = forgetAt; forgetAt = 0; forgetting.busy(); }
+/** ms: the idle time starts again. Without it, for what is not part of the conversation, the time that was left goes on. */
+function endAnswer(ms) { answering--; if (ms === undefined) goOnTo(dueThen); else idleFrom(ms); }
+function idleFrom(ms) { goOnTo(Date.now() + Math.max(ms, heldUntil - Date.now())); }
+function goOnTo(when) {
+  if (answering) { dueThen = when; return; }
+  forgetAt = when;
+  if (when) forgetting.idle(when - Date.now());
 }
 const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll(); };
-function forgetAll() { forgetAt = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); forgetFeatures(); }
+function forgetAll() { forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); forgetFeatures(); }
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -241,7 +243,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // no answer came, only a note for the wearer: keep neither it nor the question, so the
     // model does not see the note as its own words and copy it next time
     if (noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
-    else talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) });
+    else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
     return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length) };
@@ -249,7 +251,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
     // that got no answer is not kept.
-    if (cancel?.aborted && sofar) talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) });
+    if (cancel?.aborted && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
     else if (talk.includes(mine)) talk.splice(talk.indexOf(mine), 1);
     // Not after Reset, the Work IQ switch or another model: what they forgot stays forgotten.
     // A question under way when Work IQ was switched off ends here too, with a plain sentence
@@ -303,6 +305,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       const looked = Boolean(tools?.used?.length) || Boolean(old.workIq);
       old.content = more ? `${old.content}\n\n${reply}` : reply;
       old.workIq = looked;
+      aside = history.findLast((m) => m.role === 'assistant') !== old;     // "keep that": this one, when it is the last
       return { reply: scriptNow(withSource(reply, looked ? { used: ['earlier'] } : null, Boolean(workIq)), chinese), model, question, usedWorkIq: looked };
     } catch (e) {
       if (more && cancel?.aborted && sofar) { old.content = `${old.content}\n\n${sofar}...`; old.workIq ||= Boolean(workIq); }   // stopped: what was read counts, and it may hold company information
@@ -314,13 +317,16 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
   });
 }
 
+// The last thing answered is not in the conversation (a list, a timer): "keep that" then does not mean an older answer.
+let aside = false;
+
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '' } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, tools, about, encrypted, here, cancel, zone, cfg: now, features: FEATURES,
+    text, zh, typed, tools, about, encrypted, here, cancel, zone, aside, cfg: now, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -329,12 +335,13 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     forget: forgetAll,
     apps: () => appList().length,
     model: async () => (await now.provider.model()).id,
-    // in turn, so that it does not land between another question and its answer; not after a Reset meanwhile
+    // in turn, so that it does not land between another question and its answer; not when the conversation
+    // was forgotten after the question came in (cameIn)
     keepInTalk(q, a) {
-      const era = forgotten;
       kept = true;
+      aside = false;
       inTurn(async () => {
-        if (era !== forgotten) return;
+        if (cameIn !== forgotten) return;
         history.push({ role: 'user', content: q, turn }, { role: 'assistant', content: a, turn });
         while (history.length > 10) history.shift();
         lastUsed = Date.now(); idleFrom(now.forgetAfterMs);
@@ -367,7 +374,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       } catch (e) {
         if (!stop.signal.aborted || off.aborted) throw e;             // stopped here on purpose: everything needed has arrived
         content = sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
-      } finally { endAnswer(now.forgetAfterMs); }
+      } finally { endAnswer(); }
       if (whole && stopped === 'length') return '';
       const { answer: said } = splitReply(content, '', { tidy: false });
       return asIs ? said : inChosenScript(said, chinese);
@@ -1366,6 +1373,7 @@ async function api(req, res, route, query) {
       if (said === 'wrong') {
         if (last) await dropTurn(last.turn);
         lastAsked = null;
+        aside = true;
         const reply = await inChosenScript(isChinese(text) ? '好的，请再说一遍。' : 'Sorry. Please say it again.', cfg.chinese);
         log(`${route === 'ask-text' ? 'typed' : how} -> misheard`);
         return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
@@ -1395,6 +1403,7 @@ async function api(req, res, route, query) {
     const want = appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
       let reply;
+      aside = true;
       try {
         startBuild(want);
         reply = isChinese(text)
@@ -1405,10 +1414,12 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', ...fromTools(req.headers['x-tools']), encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn });
+    const ctx = featureContext({ text, typed: route === 'ask-text', ...fromTools(req.headers['x-tools']), encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
-      const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
+      aside = true;                                                       // unless it goes into the conversation (keepInTalk)
+      const { reply, tool, still } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
+      if (still) aside = ctx.aside;
       log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, wanted.feature.quiet ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}), ...(ctx.kept() ? about(text) : {}) });
     }
@@ -1418,6 +1429,7 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> new conversation`);
       return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
     }
+    aside = true;                                                         // until its answer is in the conversation (answer)
     const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:

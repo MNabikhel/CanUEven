@@ -8,11 +8,20 @@
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short } from './said.mjs';
 import { timerRequest, timerText } from './timers.mjs';
+import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
 export { lengthOfTime, NUMBER, number, zhNumber };
 
 export const MOST_ITEMS = 20;              // lines in a list
 
 // ---- what was asked for ---------------------------------------------------------------
+/** Words that name nothing by themselves: no line for a list. */
+const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
+/** With a picture held, is a list or a quiz about what is in it ("quiz me on this page")? */
+function aboutPicture({ kind, topic }) {
+  const it = kind === 'quiz' ? topic : isChinese(topic) ? topic.replace(/的?(?:购物|購物|采购|採購|行李|待办|待辦|检查|檢查)?(?:清单|清單)$/u, '') : topic.match(/list for (.+)$/i)?.[1] ?? '';
+  return ONLY_POINTS.test(it) || pointsAtPicture(it);
+}
+
 /** Things said one after another: "milk, eggs and bread" -> three lines. */
 export function saidItems(text) {
   const zh = isChinese(text);
@@ -20,10 +29,19 @@ export function saidItems(text) {
   return [...new Set(parts.map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter(Boolean))].slice(0, MOST_ITEMS);
 }
 
+const withItems = (tool) => (tool.items.some((i) => ONLY_POINTS.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' } : tool);
+/** With a picture held, "a checklist of this page" is one to write from it, as "a checklist for this page" is. */
+function fromPicture(said) {
+  const s = said.replace(/^(.*?list) (?:of|with) (?=\S)/i, '$1 for '), asked = toolRequest(s);
+  if (asked?.do === 'make' && aboutPicture(asked)) return { ...asked, picture: true };
+  return toolRequest(said);
+}
+
 /** What tool a sentence asks for, or null when it is an ordinary question. Narrow on purpose:
  *  "how long is a five minute timer" and "what is a checklist" are questions.
  *    { kind: 'timer', ... }  see timers.mjs
  *    { kind: 'list', do: 'make', topic } | { kind: 'list', do: 'start' | 'add', title, items } | { kind: 'list', do: 'show' }
+ *    { kind: 'list', do: 'unnamed' } for "add this to the list"
  *    { kind: 'quiz', do: 'make', topic } */
 export function toolRequest(text) {
   const whole = String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '');
@@ -35,9 +53,9 @@ function enRequest(whole) {
   const s = whole.replace(POLITE, '');
   if (/^(?:show|open|see|go back to|bring up|read)(?: me)? (?:the |my )?(?:check|to-?do |shopping |packing |grocery )?\s?list$/i.test(s)) return { kind: 'list', do: 'show' };
   const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?(?:check|to-?do |shopping |packing |grocery )?\s?list$/i);
-  if (add) return { kind: 'list', do: 'add', title: '', items: saidItems(add[1]) };
+  if (add) return withItems({ kind: 'list', do: 'add', title: '', items: saidItems(add[1]) });
   const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+)$/i);
-  if (named && saidItems(named[2]).length) return { kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: saidItems(named[2]) };
+  if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: saidItems(named[2]) });
   const list = s.match(/^(?:make|create|write|build|give|start|prepare)(?: me| us)?\s+(?:an?\s+|my\s+|the\s+|new\s+)*((?:[\w'-]+\s+){0,4}?)(check\s?-?list|packing list|shopping list|grocery list|to-?\s?do list)(?:\s+(?:for|to|about|of|on)\s+(.+))?$/i);
   if (list && (tidy(list[1]) || list[3] || !/^check|^to/i.test(list[2]))) return { kind: 'list', do: 'make', topic: short(`${tidy(list[1])} ${list[2]}${list[3] ? ` for ${list[3]}` : ''}`, 200) };
   const quiz = s.match(/^(?:quiz|test) me()(?:\s+(?:on|about|in|with)\s+(.+))?$/i)
@@ -51,9 +69,9 @@ function zhRequest(whole) {
   const s = whole.replace(ZH_POLITE, '').replace(/(?:吧|吗|嗎|好吗|好嗎|谢谢|謝謝)$/u, '');
   if (/^(?:看看?|显示|顯示|打开|打開)(?:我的)?(?:购物|購物|行李|待办|待辦|检查|檢查)?(?:清单|清單|列表)$/u.test(s)) return { kind: 'list', do: 'show' };
   const add = s.match(/^(?:把)?(.+?)(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表)(?:里|裡|中|上)?$/u);
-  if (add) return { kind: 'list', do: 'add', title: '', items: saidItems(add[1]) };
+  if (add) return withItems({ kind: 'list', do: 'add', title: '', items: saidItems(add[1]) });
   const named = s.match(/^(?:做|列|写|寫|建|来|來)?(?:一)?(?:个|個|份|张|張)?((?:购物|購物|行李|待办|待辦|检查|檢查)(?:清单|清單))\s*[:：，,]\s*(.+)$/u);
-  if (named) return { kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) };
+  if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) });
   const list = s.match(/^(?:做|列出?|写|寫|建|准备|準備|生成)(?:一)?(?:个|個|份|张|張)?(.{0,40}?(?:清单|清單))$/u);
   if (list && !/^(?:检查|檢查)?(?:清单|清單)$/u.test(list[1])) return { kind: 'list', do: 'make', topic: list[1] };
   const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(?!的(?!.*(?:知识|知識|水平)))的?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
@@ -65,6 +83,7 @@ function zhRequest(whole) {
 // Plain lines, not JSON: a 1B model keeps to lines, and one odd line costs one line.
 export const LIST_RULES = 'You write checklists for a very small display. Reply with the list only: 4 to 12 short lines, one thing to do or bring on each line, '
   + 'the most important first, at most 6 words a line. No title, no numbers, no explanation before or after. Use the language of the request.';
+const LIST_SEEN = ' The user has just taken the picture. Write the list from what it shows, and copy names and amounts exactly as they stand in it.';
 export const QUIZ_QUESTIONS = 5;
 const SPARE = 1;                           // one more is written, because some do not pass the second look (sure, below)
 // The right answer comes first and code puts the answers in a new order: a small model that has to
@@ -73,6 +92,8 @@ export const QUIZ_RULES = `You write quizzes for a very small display. Write exa
   + 'For each question give the right answer and then two wrong ones. Keep every question under 15 words and every answer under 6 words. Reply in exactly this form and with nothing else:\n\n'
   + 'Q1: What is the capital of France?\nRIGHT: Paris\nWRONG: Rome\nWRONG: Madrid\n\nQ2: How many legs does a spider have?\nRIGHT: Eight\nWRONG: Six\nWRONG: Ten\n\n'
   + `and so on to Q${QUIZ_QUESTIONS + SPARE}. Keep the marks Q1, RIGHT and WRONG as they are; write the rest in the language of the request.`;
+
+const QUIZ_SEEN = `${QUIZ_RULES.replace('about well-known facts you are sure of', 'only about what the picture shows')} The user has just taken the picture. If it cannot be read, write no questions.`;
 
 const BULLET = /^\s*(?:[-*•·–—]|\[[ xX]?\]|☐|□|\(?\d{1,2}[.):、]|[a-z][.)])\s*/u;
 /** The lines of a list out of the model's reply; [] if there are none to use. */
@@ -157,9 +178,12 @@ export function toolText(tool, zh = false) {
 // ---- the feature, as features/index.mjs wants it ----------------------------------------
 const title = (topic) => topic.charAt(0).toUpperCase() + topic.slice(1);
 const LEVELS = { hard: [' Make the questions difficult, for somebody who knows the subject well.', '。题目要难一些'], easy: [' Make the questions easy, for a beginner.', '。题目要简单'] };
+function quizWant({ about, level = '', used = [], zh }) {
+  const [en, cn] = LEVELS[level] ?? ['', ''];
+  return zh ? `主题：${about}${cn}${used.length ? `\n不要再问这些问题：\n${used.join('\n')}` : ''}` : `The subject: ${about}.${en}${used.length ? `\nAsk other questions than these:\n${used.join('\n')}` : ''}`;
+}
 async function writeQuiz(ctx, { about, level = '', not = [], zh }) {
-  const [en, cn] = LEVELS[level] ?? ['', ''], used = not.slice(-15);
-  const want = zh ? `主题：${about}${cn}${used.length ? `\n不要再问这些问题：\n${used.join('\n')}` : ''}` : `The subject: ${about}.${en}${used.length ? `\nAsk other questions than these:\n${used.join('\n')}` : ''}`;
+  const used = not.slice(-15), want = quizWant({ about, level, used, zh });
   const questions = readQuiz(await ctx.write({ system: QUIZ_RULES, want, enough: (t) => enough('quiz', t, used) }), { not: used });
   if (ctx.cfg?.provider?.cloud) return questions.slice(0, QUIZ_QUESTIONS);
   const good = [];
@@ -187,7 +211,9 @@ export default {
       return { questions };
     },
   },
-  match: (text) => toolRequest(text),
+  match(text) {
+    return pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
+  },
   says: [
     { en: 'Set a timer for five minutes', zh: '五分钟计时', command: true, about: { en: 'It runs on behind other screens, and shows when time is up.', zh: '在后台继续走，时间到了会显示出来。' } },
     { en: 'Make a packing list for a weekend', zh: '做一个周末行李清单', command: true, about: { en: 'A list to tick off, line by line.', zh: '一份可以逐项打勾的清单。' } },
@@ -195,15 +221,24 @@ export default {
   ],
   async run(asked, ctx) {
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
+    if (asked.do === 'unnamed') return { reply: ctx.zh ? '请说出要加什么，例如“把牛奶加到清单里”。' : 'Name what to add, for example "add milk to the list".' };
     if (asked.do !== 'make') return done(asked);
+    // about the picture in use: it goes along, and what comes out says that it can be misread
+    const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });
+    const made = (tool, check) => { const all = done({ ...tool, mark: check || ctx.mark }); return check ? { ...all, reply: `${all.reply}\n${check}` } : all; };
     if (asked.kind === 'list') {
-      const items = readList(await ctx.write({ system: LIST_RULES, want: ctx.text, enough: (t) => enough('list', t) }));
-      if (items.length) return done({ kind: 'list', do: 'start', title: title(asked.topic), items, mark: ctx.mark });
+      const { reply, raw, check } = await write({ system: LIST_RULES + (asked.picture ? LIST_SEEN : ''), want: ctx.text, enough: (t) => enough('list', t) });
+      if (reply) return { reply };
+      const items = readList(raw);
+      if (items.length) return made({ kind: 'list', do: 'start', title: title(asked.topic), items }, check);
       return { reply: ctx.zh ? '模型没有写出清单，请换个说法再试一次。' : 'The model did not come up with a list. Say it another way and try again.' };
     }
-    const about = asked.topic || (ctx.zh ? '常识' : 'general knowledge'), level = asked.level ?? '';
-    const questions = await writeQuiz(ctx, { about, level, zh: ctx.zh });
-    if (questions.length) return done({ kind: 'quiz', do: 'start', title: title(asked.topic) || (ctx.zh ? '小测验' : 'Quiz'), about, level, questions, mark: ctx.mark });
+    const about = asked.picture ? (ctx.zh ? '图片里的内容' : 'what the picture shows') : asked.topic || (ctx.zh ? '常识' : 'general knowledge'), level = asked.level ?? '';
+    const { reply, raw, check } = asked.picture ? await write({ system: QUIZ_SEEN, want: quizWant({ about, level, zh: ctx.zh }), enough: (t) => enough('quiz', t) }) : {};
+    if (reply) return { reply };
+    // the second look asks without the picture, so a quiz about one goes without it, and there is no "new questions"
+    const questions = asked.picture ? readQuiz(raw).slice(0, QUIZ_QUESTIONS) : await writeQuiz(ctx, { about, level, zh: ctx.zh });
+    if (questions.length) return made({ kind: 'quiz', do: 'start', title: (!asked.picture && title(asked.topic)) || (ctx.zh ? '小测验' : 'Quiz'), ...(asked.picture ? {} : { about, level }), questions }, check);
     return { reply: ctx.zh ? '模型没有写出测验，请换个主题，或在电脑上换一个大一点的模型。' : 'The model could not write that quiz. Try another subject, or a bigger model on the computer.' };
   },
 };

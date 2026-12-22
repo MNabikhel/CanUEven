@@ -86,6 +86,8 @@ function enTimer(text) {
     const got = s.match(new RegExp(`^${words} ${THE}$`, 'i'));
     if (got && !(got[2] && lengthOfTime(got[2]))) { const w = meantIn(got); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
   }
+  const gone = s.match(new RegExp(`^forget(?: about)? ((?:(?:the|my|that|this|all|both)(?: the| my)? (?:[\\w'&-]+ ){0,2})?)${TIMER}$`, 'i'));
+  if (gone) return { kind: 'timer', do: 'stop', ...which(gone[1]) };
   if (/^(?:what|which|how many) timers (?:are|do i have|have i got)\b[\w\s]{0,20}$/i.test(s) || /^how (?:much time|much longer|long)(?: is| do i have| have i got)? left$/i.test(s)) return { kind: 'timer', do: 'show' };
   const left = s.match(new RegExp(`^how (?:much|long)\\b[^,]*?\\b(?:left|remains?|remaining|to go)\\b (?:on|in|for|of) ${THE}$`, 'i'))
     ?? s.match(new RegExp(`^how (?:much|long)(?: time| longer)? (?:is|does|do|has|have|until|till) ${THE}(?: (?:have|has|got|is))? ?(?:left|to go|remaining|to run|done)?$`, 'i'));
@@ -134,6 +136,9 @@ function zhTimer(text) {
     const got = s.match(new RegExp(`^${words}${ZH_WHICH}${ZH_TIMER}$`, 'du')) ?? s.match(new RegExp(`^把${ZH_WHICH}${ZH_TIMER}(?:都)?${words}$`, 'du'));
     if (got) { const w = meant(got); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
   }
+  // 忘了 is also "I forgot to": then only the timer itself
+  const gone = s.match(new RegExp(`^(?:忘掉(?!关于|有关)${ZH_WHICH}|(?:忘了|忘记)((?:所有|全部|我|那个|这个)?)的?)${ZH_TIMER}$`, 'du')) ?? s.match(new RegExp(`^把${ZH_WHICH}${ZH_TIMER}(?:都)?(?:忘掉|忘了|忘记)$`, 'du'));
+  if (gone) return { kind: 'timer', do: 'stop', ...(gone[1] === undefined ? zhWhich(gone[2]) : meant(gone)) };
   const left = s.match(new RegExp(`^(?:(.{0,12}?)的?${ZH_TIMER})?还[剩有]多(?:久|少时间|长时间)$`, 'du'));
   if (left) return { kind: 'timer', do: 'show', ...(left[1] ? meant(left) : {}) };
 
