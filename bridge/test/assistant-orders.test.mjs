@@ -50,6 +50,10 @@ const ORDERS = [
   ['My list of reasons to travel is long, what would you add?', 'ask'],
   ['Skip the introduction and get to the point', /already short/],
   ['Give me a minute', 'ask'],
+  // one part is sure and the other is nobody's: the sure one is done, the other is said
+  ['Set a timer for ten minutes and add eggs to the pan', /Timer 10:00[^]*Not done: add eggs to the pan\./],
+  ['Set a timer for five minutes and send an email to Bob', /Timer 5:00[^]*Not done: send an email to Bob\./],
+  ['设一个五分钟的计时器，然后给小王发邮件', /计时 5:00[^]*没有做：给小王发邮件。/],
   ['Should I add salt to the water?', 'ask'],
   // Chinese
   ['把牛奶加到清单，然后计时十分钟', /牛奶[^]*10|10[^]*牛奶/],
@@ -77,8 +81,8 @@ const ORDERS = [
   ['Undo that', 'ask'],
   ['Stop everything', /./],
   ['Put milk on my list, give me ten minutes and add eggs to my list', /milk[^]*eggs/i],
-  ['Delete my shopping list and set a timer for five minutes', 'ask'],
-  ['Send Priya the slides and set a timer for one minute', 'ask'],
+  ['Delete my shopping list and set a timer for five minutes', /Timer 5:00[^]*Not done: Delete my shopping list\./],
+  ['Send Priya the slides and set a timer for one minute', /Timer 1:00[^]*Not done: Send Priya the slides\./],
   ['Order more coffee and add it to my list', 'ask'],
 ];
 

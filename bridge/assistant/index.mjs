@@ -25,6 +25,9 @@ const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多
 const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|删|刪|预订|預訂|取消';
 const MORE = new RegExp(`(?:[,;] *|[ ](?:and|then|also|plus) +)(?:(?:and|then|also|please) +)*(${VERBS})\\b[^,.;]*|(?:然后|然後|并且|並且|并|並|再|，|,)\\s*(${VERBS_ZH})[^，,。；]*`, 'giu');
 const JOINT = /^(?:[,;，]\s*|\s*(?:and|then|also|plus|然后|然後|并且|並且|并|並|再)\s*)+/iu;
+// an order of its own for something that nobody here does: said as not done, beside the parts that are sure
+const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call|phone|ring|post|share|unlock|lock) |(?:${VERBS_ZH}|给.{1,12}(?:发|打)|把.{1,12}[放加倒发發送扔]|打电话|打電話))`, 'iu');
+const TAKES_REST = /\b(?:remind|remember|note|write|jot|say|tell)\b|提醒|记|記|写|寫|告诉|告訴/iu;      // what follows these belongs to their words
 const done = new Map();                    // id -> { undos, until, undone }
 let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
 
@@ -88,7 +91,20 @@ export async function planEarly(text, ctx) {
   if (!all.length) return null;
   const may = mayUse(ctx.folder), named = namedBy(text, ctx, may);
   for (const parts of all) { const steps = await together(parts, ctx, may, named); if (steps) return await itself(text, steps, ctx, may) ? null : { text, steps }; }
+  for (const parts of all) { const some = await partly(parts, ctx, may, named); if (some) return { text, ...some }; }
   return null;
+}
+/** "A timer for five minutes and send an email to Bob": the timer is done, and the other part is said as not done. */
+async function partly(parts, ctx, may, named) {
+  const sure = [], left = [];
+  for (const part of parts) {
+    if (await together([part], ctx, may, named)) sure.push(part);
+    else if (CANNOT.test(plain(part)) && !/[?？]\s*$/.test(part)) left.push(plain(part));
+    else return null;
+  }
+  if (!sure.length || !left.length || sure.some((p) => TAKES_REST.test(p))) return null;
+  const steps = await together(sure, ctx, may, named);
+  return steps && { steps, left: left.join(', ') };
 }
 /** Looks through everything for the same words, a few places at a time: a step for each place that has something. */
 async function lookEverywhere(about, ctx, may) {
