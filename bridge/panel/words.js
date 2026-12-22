@@ -1,17 +1,12 @@
-// The screens Apps and What to say in Chinese. The English words stand where they are used, in panel.html, panel.js and
-// panel/builder.js; here each has its Chinese ones. {n} is filled in. screens.test.mjs sees that nothing on those
-// two is missing here. The words of the other screens are in screens.js and settings-words.js.
+// The screen Apps in Chinese. The English words stand where they are used, in panel.html, panel.js and
+// panel/builder.js; here each has its Chinese ones. {n} is filled in. screens.test.mjs sees that nothing on it
+// is missing here. The words of the other screens are in screens.js and settings-words.js.
 import { wordsIn } from '../glasses/language.js';
 
 const LM_OFF = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.";
 export const ZH = {
-  // What to say, but for the examples (glasses/sayings.js)
-  'What to say': '可以说什么',
-  'Ask questions in your own words. For a timer, a list, a quiz or an app, keep close to these sentences. Press': '提问可以随意说。要计时、列清单、做测验或打开应用时，尽量按下面的句子说。按', 'to see on this computer what happens.': '，就能在这台电脑上看到效果。',
-  'Possible once it is set up': '设置好就能用', 'Language of the examples': '例子的语言', 'Try: {s}': '试一试：{s}', Try: '试一试',
-  'With the touchpad': '用触控板', Tap: '轻点', 'Talk. Tap again to send.': '说话。再轻点一下发送。', Swipe: '滑动', 'Move in a list or a quiz.': '在列表或测验里移动。', 'Move in a list or a quiz. "Up" and "Down" on the glasses mean a swipe that way.': '在列表或测验里移动。眼镜上写的“上滑”和“下滑”，就是往那个方向滑。', 'Double tap': '点两下', 'Close what is open, or leave the app.': '关闭打开的内容，或离开应用。',
   // the screen itself
-  Apps: '应用',
+  Apps: '应用', 'Open {n}': '打开{n}',
   'Say what you want, and the AI builds an app for your glasses. You can also say it to the glasses: “Make me an app that counts my push-ups”.': '说出你想要什么，AI 就为你的眼镜做一个应用。也可以直接对眼镜说：“帮我做一个数俯卧撑的应用”。',
   'Language of this screen': '这个页面的语言',
   'Build something new': '做一个新应用',

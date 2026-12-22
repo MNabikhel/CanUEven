@@ -115,7 +115,8 @@ const KINDS = {
 
 /** Paints a picture (a list of shapes) on a 2d context of 576 x 288, on black. */
 export function paint(c, shapes) {
-  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, WIDTH, HEIGHT);
+  const sharp = c.canvas?.width === 2 * WIDTH ? 2 : 1;                       // on the computer's own screen; what is sent to the glasses is 576 wide
+  c.save(); c.setTransform(sharp, 0, 0, sharp, 0, 0); c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, WIDTH, HEIGHT);
   let shapesLeft = MOST_SHAPES, pointsLeft = MOST_POINTS;
   const all = (list, deep) => {
     if (!Array.isArray(list) || deep > MOST_DEEP) return;

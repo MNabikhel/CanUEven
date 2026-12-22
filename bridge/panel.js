@@ -1,10 +1,13 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { drawSetup } from './panel/setup.js';
+import { homeState, homeFacts, inFewWords, startAgain, HOME_PARTS } from './panel/setup.js';
+import { paintOn } from './panel/picture.js';
+import { firstPicture } from './glasses/voice.js';
 import { KEYS_AT } from './panel/keys.js';
 import { mirror } from './glasses/blocks.js';
 import { privacyOf } from './glasses/privacy.js';
+import { pageLanguage } from './glasses/language.js';
 
 const openedAt = Date.now();
 const $ = (id) => document.getElementById(id);
@@ -25,33 +28,42 @@ async function call(route, init = {}) {
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
 
 // ---- the menu -----------------------------------------------------------------------
-const screens = ['home', 'sayings', 'try', 'apps', 'things', 'connectors', 'settings'];
+const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 let whenConnect = () => {};
-let drawShortcut = () => {};
+let drawShortcut = () => {}, hasShortcut = () => false;
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 function go(name, fromPage = false) {
+  const sayings = name === 'sayings';                          // "What to say" was a screen of its own: its sentences stand on Try it now
+  if (sayings) { name = 'try'; $('more-to-say').open = true; }
   if (!screens.includes(name)) name = 'home';
   for (const s of screens) $(s).hidden = s !== name;
+  let at = 0, n = 0;
   for (const b of document.querySelectorAll('.rail [data-go]')) {
-    if (b.dataset.go === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    if (b.dataset.go === name) { b.setAttribute('aria-current', 'page'); at = n; } else b.removeAttribute('aria-current');
+    if (!b.hidden) n++;
   }
+  $('menu-list').style.setProperty('--at', at);                // the short line at the edge slides to it
+  const wasOpen = $('menu').classList.contains('open'); openMenu(false);
   if (name !== 'home') forgetHomeKey();
   drawUnsaved();
   if (location.hash.slice(1) !== name) history.replaceState(null, '', `#${name}`);
-  document.querySelector('main').scrollTop = 0;
-  window.scrollTo(0, 0); // in a narrow window the whole page scrolls instead of main
-  if (name === 'try') $('q').focus();
-  else if (fromPage) $(name).querySelector('h1')?.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+  if (fromPage || wasOpen) $(name).querySelector('h1')?.focus({ preventScroll: true });       // the button that was pressed is gone
+  drawStopped();
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
   if (name === 'apps') { refreshApps(); ownApps?.refresh(); }
-  if (name === 'sayings') showSayings();
+  if (name === 'try') showSayings();
   if (name === 'connectors') whenConnect();
   if (name === 'things') for (const fn of whenThings) fn();
 }
+/** In a narrow window the menu is behind a button. */
+function openMenu(open) { $('menu').classList.toggle('open', open); $('menu-open').setAttribute('aria-expanded', String(open)); }
+$('menu-open').onclick = () => openMenu(!$('menu').classList.contains('open'));
+$('menu').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('menu').classList.contains('open')) { openMenu(false); $('menu-open').focus(); } });
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go, b.closest('main') !== null));
 
-// ---- Home: what is running ----------------------------------------------------------
+// ---- Home: one state at a time ----------------------------------------------------------
 let health = null, pc = null, settings = null, setup = null;   // setup: how far the phone got, by its own report
 let lm = null;                                                 // what LM Studio is doing: server, token, model, a download
 
@@ -78,7 +90,7 @@ const spoken = (codes) => (!codes?.length ? 'any language' : codes.map((c) => LA
 function modelHelp(text, bad) {
   const el = $('get-model-help');
   if (news(el, text) && bad) $('say').textContent = text;
-  el.className = bad ? 'note bad' : 'help';
+  el.className = `small ${bad ? 'bad' : 'soft'}`;
 }
 
 /** Where speech is turned into text, for the screens in Settings. */
@@ -88,32 +100,41 @@ function speechGoes(h) {
     : at && at !== 'here' ? `Speech goes over the internet to ${at} (STT_URL), to be turned into text.` : 'Speech is always turned into text on this computer: no audio is sent.';
 }
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
+let shownState = '', codeOpen = false, runningBad = false;
+// A question on the glasses was answered once: kept in this browser, so a new day does not begin with "Ask your first question".
+let before = false; try { before = localStorage.getItem('canueven-asked') === '1'; } catch { /* then it is asked for once more */ }
+const howToStart = () => startAgain(pc?.platform ?? (/Win/.test(navigator.platform) ? 'win32' : /Mac/.test(navigator.platform) ? 'darwin' : 'linux'), hasShortcut());
+/** On every other screen one line above the title says that CanUEven has stopped. What was typed there stays. */
+function drawStopped() {
+  const stopped = askedHealth && !health && $('home').hidden;
+  news($('stopped'), stopped ? `CanUEven has stopped. ${howToStart()}` : ''); $('stopped').hidden = !stopped;
+}
+const using = (part) => part.contains(document.activeElement) && document.activeElement.matches('input, select, textarea');
 function drawStatus() {
   if (!askedHealth) return;
   const h = health, cloud = h?.llm.cloud ? h.llm.provider : '';
-  // the model
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
-  // LM Studio's server could not be started: say why, rather than ask again whether it is running
-  const llmError = (h && !h.llm.ok && !cloud && lm?.startWhy ? lm.startWhy : h?.llm.error)?.replace(" on CanUEven's Home screen", '');   // this is that screen
-  // LM Studio is nowhere on this computer: a choice is offered, not a button that cannot work
-  // (or it was never opened: only that puts in place what the button needs)
-  const nowhere = Boolean(h && !h.llm.ok && !cloud && (lm?.missing || lm?.unopened));
-  $('where-from').hidden = !nowhere;
-  if (nowhere) drawWaysToAnswer(); else if (h && lm) forgetHomeKey();
   // it has models, and all of them are too big for this computer: they are tried all the same, and one that fits is offered
   const tooBig = Boolean(h?.llm.ok && !cloud && h.llm.loaded === false && !h.llm.loading && lm?.model?.tooBig && lm.suggestion);
-  if (!h) check('c-llm', 'bad', 'CanUEven has stopped.');
-  else if ((noModel || tooBig) && fetching()) check('c-llm', 'busy', `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.`);
-  else if (nowhere) check('c-llm', '', 'Not chosen yet. Choose above where the answers come from.');
-  else if (tooBig) check('c-llm', 'bad', `The model in LM Studio needs more memory than this computer has. ${lm.suggestion.name} (${lm.suggestion.gb} GB) fits.`);
-  else if (!h.llm.ok) check('c-llm', lm?.starting && !cloud ? 'busy' : 'bad', llmError);
-  else {
-    const { at } = h.llm, where = cloud ? `${cloud}, over the internet` : at === 'network' ? 'On another computer in your network' : at && at !== 'here' ? `At ${at}, over the internet` : 'LM Studio on this computer';
-    const state = h.llm.loading ? 'LM Studio is loading it now, which can take a minute.'
-      : h.llm.loaded === false ? 'Not loaded yet: the first question will be slow while LM Studio loads it.' : '';
-    check('c-llm', 'ok', `${h.llm.model}. ${where}.${state ? ` ${state}` : ''}`);
-  }
-  $('fix-llm').hidden = nowhere || !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
+  const getting = (noModel || tooBig) && fetching() ? `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.` : '';
+  if (setup?.asked === 'answered' && !before) { before = true; try { localStorage.setItem('canueven-asked', '1'); } catch { /* it holds until the page is closed */ } }
+  const now = homeState({ health: h, pc, setup, lm, getting, shortcut: hasShortcut(), platform: pc?.platform, before, openFor: Date.now() - openedAt }), { state } = now;
+  if (!h) now.lead = howToStart();
+  // the title is a live region: it is written only when its words change
+  for (const [el, text] of [[$('headline'), now.title], [$('lead'), now.lead]]) news(el, text);
+  $('lead').classList.toggle('stuck', now.stuck);
+
+  // the parts of this state, and nothing else. What a person is typing in is not taken away under their hands
+  const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily'].includes(state);
+  if (state !== shownState) { if (!opens) codeOpen = false; shownState = state; $('home').dataset.state = state; }
+  for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && opens && codeOpen) || (id !== 'where-from' && !$(id).hidden && using($(id))));
+  $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
+  for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
+  $('works-code').hidden = state !== 'daily';
+  news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : 'This screen goes on by itself.'));
+  if (state === 'choose') drawWaysToAnswer(); else if (h && lm) forgetHomeKey();
+  $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
+  $('fix-settings').hidden = state !== 'fault' || !h || h.llm.ok || !$('fix-llm').hidden;
   // LM Studio has no chat model: one that suits this computer is a button away
   const offer = (noModel || tooBig) && !fetching() ? lm.suggestion : null;
   $('fix-model').hidden = !offer;
@@ -121,98 +142,75 @@ function drawStatus() {
     const words = offerWords();
     news($('get-model'), words.button); news($('get-smaller'), words.smaller);
     $('get-smaller-row').hidden = !words.smaller;
-    const help = lm.download?.error || words.low
+    const help = words.low
       || `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. `
         + "Any other chat model works too: download it in LM Studio's Discover tab.";
-    modelHelp(help, Boolean(lm.download?.error || words.low));
+    modelHelp(help, Boolean(words.low));
   }
-  // Work IQ, when it is switched on
-  const work = Boolean(h?.workIq?.on);
-  $('c-workiq').hidden = !work;
-  if (work) {
-    if (h.workIq.error) check('c-workiq', 'bad', `The last question could not use it. ${h.workIq.error}`);
-    else check('c-workiq', 'ok', `On. Questions about your work are looked up in Microsoft 365, through ${h.workIq.via === 'program' ? "Microsoft's Work IQ program" : 'LM Studio'}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".`);
-  }
-  // speech
+  for (const [id, of] of [['local-only', 'blocked'], ['no-net', 'no network'], ['no-safe-way', 'no safe way']]) $(id).hidden = state !== of;
+  $('cannot-settings').hidden = state !== 'no safe way';
+  $('new-here').hidden = setup?.met !== false || !pc?.targets?.length;
   if (settings) drawHearing();
-  if (!h) check('c-stt', '', 'Unknown.');
-  else if (!h.stt.ok) check('c-stt', h.stt.loading ? 'busy' : 'bad', h.stt.error);
-  else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. ${h.stt.mode === 'command' ? 'Uses the command you set up.' : h.stt.at === 'network' ? 'Runs on another computer in your network.' : h.stt.at && h.stt.at !== 'here' ? `Runs at ${h.stt.at}, over the internet.` : 'Runs on this computer.'}${h.stt.note ? ` ${h.stt.note}` : ''}`);
-  // the phone
-  // the page on the phone gives a sign of life every 30 seconds while it is open
-  const last = pc?.phoneSeenAt, seen = Boolean(last) && Date.now() - last < 75000;
-  const at = last ? new Date(last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
-  // with Work IQ on, a phone on plain Wi-Fi reaches this computer but gets no answers
-  const turnedAway = pc?.phoneRefusedAt;
-  const refused = Boolean(pc?.encryptedOnly && turnedAway) && Date.now() - turnedAway < 75000 && turnedAway > (last || 0);
-  const plainWifi = `The phone reached this computer over plain Wi-Fi. With Work IQ on, it needs an encrypted connection: ${
-    pc?.targets?.length ? 'scan the code below again.' : 'none is set up yet. See below.'}`;
-  if (refused) check('c-phone', 'bad', plainWifi);
-  else check('c-phone', seen ? 'ok' : '', seen ? 'Connected.'
-    : last ? `Not connected now. It last reached this computer at ${at}. If the app on the glasses has stopped, scan the code again.`
-      : pc?.localOnly && !pc.targets?.length ? "Can't connect: CanUEven listens only to this computer. See below."
-        : 'Not connected yet. Scan the code with the Even app.');
-
-  // one sentence that says where things stand
-  // worked out first and written only when it changes: the headline is a live region, and this
-  // runs every few seconds, so rewriting the same words would have a screen reader repeat them
-  const head = { textContent: '', className: '' }, lead = { textContent: '' };
-  if (!h) { head.textContent = 'CanUEven has stopped'; head.className = 'bad'; lead.textContent = 'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows, linux-start.sh on Linux) and leave its window open. This screen notices by itself when it is back.'; }
-  else if ((noModel || tooBig) && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'Nothing else needs doing: it is used as soon as it is here.'; }
-  else if (nowhere && lm.get?.can === false) { head.textContent = 'Choose where the answers come from'; lead.textContent = 'CanUEven needs an AI model for its answers. On this computer that is Claude or ChatGPT, with your own key.'; }
-  else if (nowhere) { head.textContent = 'Choose where the answers come from'; lead.textContent = 'CanUEven needs an AI model for its answers. There are two ways, and you can change your mind later in Settings.'; }
-  else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = 'Under Model, below, it says why and what to do.'; }
-  else if (!h.stt.ok && h.stt.loading) { head.textContent = 'Getting the speech model'; lead.textContent = 'Nothing else needs doing. Under Hearing, below, it says how far it is.'; }
-  else if (!h.stt.ok) { head.textContent = 'Not ready: the hearing'; head.className = 'bad'; lead.textContent = 'Under Hearing, below, it says why and what to do.'; }
-  else if (refused) { head.textContent = 'Not ready: the phone is on plain Wi-Fi'; head.className = 'bad'; lead.textContent = plainWifi; }
-  else if (seen && ['browser', 'refused', 'lost'].includes(setup?.glasses)) { head.textContent = 'The phone is connected, the glasses are not'; lead.textContent = 'First steps, on this screen, says what to do.'; }
-  else if (seen && setup && !setup.glasses) { head.textContent = 'The phone is connected'; lead.textContent = 'Waiting for the glasses. The display lights up when the page is open.'; }
-  else if (seen && ['failed', 'silent', 'microphone'].includes(setup?.asked)) { head.textContent = 'Connected, but the last question did not work'; lead.textContent = 'First steps, on this screen, says what to do.'; }
-  else if (seen) { head.textContent = 'Ready. The phone is connected.'; lead.textContent = 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.'; }
-  else if (pc?.localOnly && !pc.targets.length) { head.textContent = 'Ready on this computer only'; lead.textContent = "The phone can't reach this computer. See below."; }
-  else if (pc?.encryptedOnly && !pc.targets.length) { head.textContent = 'Ready, but the phone has no encrypted way in'; lead.textContent = 'Work IQ is on, so the phone must reach this computer over an encrypted connection. See below.'; }
-  else { head.textContent = 'Ready for the glasses'; lead.textContent = 'Scan the code below with the Even app to put the app on the glasses.'; }
-  for (const [el, now] of [[$('headline'), head], [$('lead'), lead]]) {
-    news(el, now.textContent);
-    if (el.className !== (now.className ?? el.className)) el.className = now.className;
-  }
-  $('dot-home').className = `dot ${h?.ok ? 'ok' : 'bad'}`;
-  $('dot-home').setAttribute('aria-label', inScreen(h?.ok ? 'ready' : 'not ready'));
-
-  drawSetup({ health, pc, setup, nowhere, openFor: Date.now() - openedAt });
-  drawShortcut(Boolean(h?.ok));
-  drawHomeApps(Boolean(h?.ok || (h && pc?.wishesTo)));      // a company's model can build while none answers questions
-
-  // private or not: always in view
-  const box = $('privacy');
+  drawFacts(state); asNext('home-want', 'home-build-go');
+  if (state === 'glasses' || state === 'question') drawGlass();
+  drawShortcut(state === 'daily');
+  if (h) drawHomeApps();
+  drawPrivacy(state);
+  drawStopped();
+}
+/** "Everything works": what is running, one fact a line. In a fault it is the rest that works. */
+function drawFacts(state) {
+  const all = homeFacts({ health, pc, setup }), bad = all.filter(([, , ok]) => !ok), fault = state !== 'daily', shown = fault && bad.length < 2 ? all.filter(([, , ok]) => ok) : all;
+  news($('running-name'), !fault && !bad.length ? 'Everything works' : fault && bad.length < 2 ? 'Everything else works' : 'What is running');
+  if (!fault && bad.length && !runningBad) $('running').open = true;                        // something turned bad: it is in sight by itself, once
+  runningBad = !fault && bad.length > 0;
+  if (fault && !shown.length) $('works').hidden = true;
+  const key = JSON.stringify(shown);
+  if (wrote.get($('facts')) === key) return;
+  wrote.set($('facts'), key);
+  $('facts').replaceChildren(...shown.flatMap(([name, text, ok]) => [el('dt', '', name), el('dd', ok ? '' : 'bad', text)]));
+}
+/** The first screen of the glasses, painted by the code that paints it there. */
+let glassShown = '';
+function drawGlass() {
+  const lang = pageLanguage(), kind = health?.workIq?.on ? 2 : health?.llm.cloud ? 1 : 0, key = `${lang} ${kind}`;
+  if (glassShown !== key && paintOn($('home-lens'), firstPicture({ lang, kind, words: '' }), { asSeen: true })) glassShown = key;
+}
+/** Private or not: in a few words, and pressed, all of it. Nothing is said while no AI is chosen. */
+function drawPrivacy(state) {
+  const h = health, box = $('privacy'), goes = privacyOf(h, pc?.wishesTo, inScreen);
   $('speech-goes').textContent = speechGoes(h);
-  const goes = privacyOf(h, pc?.wishesTo, inScreen), b = document.createElement('b');
-  box.className = `privacy${goes.kind ? ` ${goes.kind}` : ''}`;
-  b.textContent = goes.title;
-  if (box.textContent !== goes.title + goes.text) box.replaceChildren(b, goes.text);
-  // what the glasses will show when the code is scanned: "ready" only when they will say so
-  news($('ready-text'), h && !h.llm.ok ? 'what is not ready yet' : cloud || (h && !['here', 'network', undefined].includes(h.llm.at)) ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.');
+  box.hidden = state === 'choose' && !pc?.wishesTo;
+  box.classList.toggle('away', Boolean(goes.kind)); box.classList.toggle('soft', !goes.kind);
+  news($('privacy-short'), inFewWords(h, privacyOf(h, pc?.wishesTo)));
+  if ($('privacy-all').textContent !== goes.text) $('privacy-all').textContent = goes.text;
+}
+for (const b of document.querySelectorAll('.show-code')) {
+  b.onclick = () => { codeOpen = !codeOpen; drawStatus(); if (codeOpen) $('connect').scrollIntoView({ block: 'end' }); };
 }
 
 // A wish for an app, and how some look: shown once this computer is ready.
 const SHOW = ['two-hour-plan', 'next-meeting', 'work-bars'];
-let homeAppsIn = '';                                            // the language they were drawn in
-function drawHomeApps(ready) {
-  $('home-build').hidden = !ready;
-  const now = $('menu-zh').getAttribute('aria-pressed') === 'true' ? 'zh' : 'en';
-  if (!ready || homeAppsIn === now || !ownApps) return;
-  homeAppsIn = now;
+let homeApps = '';
+function drawHomeApps() {
+  const lang = pageLanguage();
+  if ($('home-build').hidden || homeApps === lang || !ownApps) return;
+  homeApps = lang;
   ownApps.pictures(SHOW).then((some) => {
-    if (homeAppsIn !== now) return;                             // the language was changed meanwhile
-    $('home-apps').replaceChildren(...some.map(({ name, order, canvas, paint }) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.setAttribute('aria-label', `Try ${name}`);
-      b.append(canvas, name); b.onclick = () => tryThis(order);
-      setTimeout(paint);
-      return b;
+    if (homeApps !== lang) return;                              // another language was chosen meanwhile
+    $('home-apps').replaceChildren(...some.map(({ name, open, person, canvas, paint }) => {
+      const li = el('li', 'card'), b = el('button'), title = el('span', 'title');
+      b.type = 'button'; b.setAttribute('aria-label', inScreen('Try {n} on this computer', { n: name })); b.translate = false;
+      title.append(el('b', '', name), ...(person ? [el('small', 'small soft', inScreen('Example'))] : []));
+      b.append(canvas, title); b.onclick = () => tryThis(open);
+      li.append(b); setTimeout(paint);
+      return li;
     }));
-  }).catch(() => { homeAppsIn = ''; });
+  }).catch(() => { homeApps = ''; });
 }
+/** Words in a field: its button becomes the next step. */
+const asNext = (id, button) => $(button).classList.toggle('next', Boolean($(id).value.trim()) && (id !== 'home-want' || shownState === 'daily'));      // where something is wrong, that comes first
+$('home-want').oninput = () => asNext('home-want', 'home-build-go');
 function buildFromHome() {
   const text = $('home-want').value.trim();
   if (!text) { $('home-want').focus(); return; }
@@ -220,7 +218,7 @@ function buildFromHome() {
   const own = $('app-want').value.trim();
   go('apps', true);
   if (own && own !== text) { note('app-note', t('What you wrote here before is still in the field, so nothing is being built yet. Your new wish is still on Home.')); return; }
-  $('home-want').value = '';
+  $('home-want').value = ''; asNext('home-want', 'home-build-go');
   ownApps.build(text);
 }
 $('home-build-go').onclick = buildFromHome;
@@ -231,7 +229,7 @@ function drawWaysToAnswer() {
   const cannot = lm.get?.can === false, open = !cannot && Boolean(lm.unopened), url = cannot || open ? '' : lm.get?.url ?? '';
   $('lm-cannot').hidden = !cannot;
   if (cannot) news($('lm-cannot'), CANNOT[lm.get.why] ?? '');
-  $('lm-about').hidden = cannot; $('lm-unopened').hidden = $('lm-opened').hidden = !open; $('lm-steps').hidden = cannot || open;
+  $('lm-about').hidden = cannot || open; $('lm-unopened').hidden = $('lm-opened').hidden = !open; $('lm-steps').hidden = cannot || open || Boolean(url);
   $('lm-direct').hidden = !url;
   if (url && $('lm-get').href !== url) $('lm-get').href = url;
   // the way that works comes first, also for the keyboard and a screen reader
@@ -260,9 +258,12 @@ let homeKeyBusy = false;
 const homeKey = () => $('home-key').value.trim();
 function drawHomeKey() {
   const p = whoseKey(homeKey());
-  $('home-key-part').hidden = !p;
+  const some = homeKey() !== '', may = !homeKeyBusy && Boolean(p) && $('home-key-ok').checked;
+  $('home-key-part').hidden = !p; $('home-key-next').hidden = Boolean(p);
   $('home-key').readOnly = $('home-key-ok').disabled = homeKeyBusy;
-  $('home-key-use').disabled = homeKeyBusy || !p || !$('home-key-ok').checked;
+  // one blue button: with something in the field it is this way, and the other one steps back
+  $('home-key-next').classList.toggle('next', some); $('lm-get').classList.toggle('next', !some);
+  $('home-key-use').classList.toggle('next', may); $('home-key-use').setAttribute('aria-disabled', String(!may));
   if (!p) return;
   const said = cloudWarning(SERVICES[p].company), warn = $('home-key-warn');
   if (wrote.get(warn) !== said.join(' ')) { wrote.set(warn, said.join(' ')); warn.replaceChildren(...said.map((s) => `${s} `)); }
@@ -285,9 +286,11 @@ $('home-key').oninput = () => {
   drawHomeKey();
 };
 $('home-key-ok').onchange = drawHomeKey;
-$('home-key').onkeydown = (e) => { if (typedEnter(e) && !$('home-key-use').disabled) $('home-key-use').click(); };
+$('home-key').onkeydown = (e) => { if (typedEnter(e)) $(whoseKey(homeKey()) ? 'home-key-use' : 'home-key-next').click(); };
+$('home-key-next').onclick = () => $('home-key').focus();       // what is wrong with it stands under the field already
 $('home-key-use').onclick = async () => {
   const key = homeKey(), p = whoseKey(key), cloudOk = $('home-key-ok').checked;
+  if (p && !cloudOk && !homeKeyBusy) $('home-key-ok').focus();   // what is still missing
   if (!p || !cloudOk || homeKeyBusy) return;
   homeKeyBusy = true; drawHomeKey();
   note('home-key-note', `Checking with ${SERVICES[p].company}...`);
@@ -297,7 +300,7 @@ $('home-key-use').onclick = async () => {
     // something typed in Settings and not saved yet stays there; only the choice of the service is the new one
     if (dirty) { form.elements.provider.value = settings.provider; drawProviderPart(); asSaved = ''; changed(); } else drawSettings();   // what is saved is another now: only Save or Undo ends the open change
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
-    if (!$('home').hidden) { $('headline').tabIndex = -1; $('headline').focus({ preventScroll: true }); }   // the button that had the keyboard is gone
+    if (!$('home').hidden) $('headline').focus({ preventScroll: true });   // the button that had the keyboard is gone
   } catch (e) { note('home-key-note', e.message, 'bad'); }
   homeKeyBusy = false; drawHomeKey();
 };
@@ -313,7 +316,7 @@ $('use-cloud').onclick = async () => {
 async function refreshHealth() {
   try { health = await call('health'); } catch { health = null; }
   askedHealth = true;
-  if (!$('sayings').hidden) showSayings();                      // Work IQ or the language may have changed
+  if (!$('try').hidden) showSayings();                          // Work IQ or the language may have changed
   if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) await refreshLm(); else drawStatus();
 }
 
@@ -415,10 +418,6 @@ function drawWays() {
   // the connection the person chose, wherever it stands in the list now; if none was chosen or it is gone, the likeliest
   pick.value = String(Math.max(0, ways.findIndex((w) => wayOf(w) === chosenWay)));
   $('qr').hidden = !ways.length;
-  // listening to this computer only is the reason there is no code, whatever else is set
-  $('local-only').hidden = ways.length > 0 || !pc?.localOnly;
-  $('no-net').hidden = ways.length > 0 || Boolean(pc?.encryptedOnly) || Boolean(pc?.localOnly);
-  $('no-safe-way').hidden = ways.length > 0 || !pc?.encryptedOnly || Boolean(pc?.localOnly);
   $('way-row').hidden = ways.length < 2;
   drawCode();
 }
@@ -440,7 +439,6 @@ $('way').onchange = () => { const way = pc?.targets?.[$('way').value]; chosenWay
 
 async function refreshPc() {
   try { pc = await call('pc'); setup = await call('pc/setup'); } catch { return; }
-  $('version').textContent = `Version ${pc.version}`;
   $('sim').disabled = !pc.simulator.available;
   if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
   drawWays();
@@ -449,13 +447,16 @@ async function refreshPc() {
 
 $('start-lm').onclick = async () => {
   const b = $('start-lm');
-  b.disabled = true; b.textContent = 'Starting...';
+  if (b.getAttribute('aria-disabled') === 'true') return;
+  b.setAttribute('aria-disabled', 'true'); b.replaceChildren(el('span', 'spin'), 'Starting...');
   try {
     const r = await post('start-lm-studio');
-    if (!r.running) { if (!lm?.missing) check('c-llm', 'bad', r.why); await refreshLm(); }   // the bridge keeps the reason: the row and the lead go on showing it
+    if (!r.running) await refreshLm();                         // the bridge keeps the reason: the lead goes on showing it
     else await refreshHealth();
-  } catch (e) { check('c-llm', 'bad', e.message); }
-  b.disabled = false; b.textContent = "Start LM Studio's server";
+    if (!r.running && !$('home').hidden) $('say').textContent = $('lead').textContent;
+  } catch (e) { news($('start-lm-help'), e.message); $('say').textContent = e.message; }
+  b.setAttribute('aria-disabled', 'false'); b.textContent = "Start LM Studio's server";
+  if (b.closest('[hidden]') && document.activeElement === document.body) $('headline').focus({ preventScroll: true });   // it worked, and the button is gone
 };
 
 // ---- Try it -------------------------------------------------------------------------
@@ -467,29 +468,31 @@ function note(id, text, kind = '', quiet = false) {
   el.hidden = !text; el.className = `note ${kind}`.trim();
   if (text && changed && !quiet && !el.hasAttribute('role')) $('say').textContent = text;
 }
-const lens = (text) => { $('lens-picture').hidden = true; $('lens').parentElement.classList.remove('drawn'); mirror($('lens'), text); };
+const lens = (text) => { $('lens-picture').hidden = true; $('lens').parentElement.classList.remove('drawn', 'empty'); mirror($('lens'), text);
+  $('lens').classList.remove('long'); if ($('lens').scrollHeight > $('lens').clientHeight) $('lens').classList.add('long'); };   // smaller letters before it has to scroll
 
-// The examples of "What to say", and the tools (a timer, a list, a quiz) in the black box:
+// The sentences to press, and the tools (a timer, a list, a quiz) on the display:
 // both in panel/look.js. If that file fails, a tool is shown as the plain text it comes with.
 let look = null, looking = null;
 function tryThis(text) {
-  go('try');
+  if ($('try').hidden) go('try', true);                         // a sentence on Try it itself is answered in place: nothing moves
   if (!busy) look?.away();                                      // an example is a question, also while an app waits for words
   $('q').value = text;
   if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
+  if (innerWidth <= 800) $('lens').parentElement.scrollIntoView({ block: 'nearest' });      // the sentences stand below the display there
 }
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
   tryIt: tryThis, go: (name) => go(name, true),
   build(text, examples) {                                       // what the person was writing there is not overwritten
     const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);
-    go('apps');
+    go('apps', true);
     if (own) note('app-note', t('Your own description is still here, so the example was not filled in.')); else want.value = text;
     want.focus();
   },
 }))));
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
-lookFile().catch(() => {});                                       // it also keeps the keyboard and a screen reader in their place
+lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
 const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => false);
 
 // A question is answered piece by piece as the model writes it.
@@ -528,33 +531,30 @@ async function askTyped() {
   const text = $('q').value.trim();
   if (!text || busy) return;
   const took = look?.typed(text) ?? null;                       // said to the app that is open
-  if (took !== null) { if (took) $('q').value = ''; note('try-note', took ? '' : 'Wait a moment, then try again.'); return; }
+  if (took !== null) { if (took) { $('q').value = ''; asNext('q', 'ask'); } note('try-note', took ? '' : 'Wait a moment, then try again.'); return; }
   $('try-home').hidden = true;
-  busy = true; $('ask').disabled = true;
+  busy = true; $('ask').setAttribute('aria-disabled', 'true'); $('ask').classList.remove('next');
   note('try-note', '');
   // a screen reader waits for the whole answer rather than reading every streamed piece
   $('lens').setAttribute('aria-busy', 'true');
   look?.away();
-  lens('Thinking...');
-  const t0 = Date.now();
+  lens(inScreen('Thinking'));
   try {
     const r = await ask(text, (ev) => {
-      if (ev.thinking) lens(`Thinking...\n${ev.thinking.slice(-330)}`);
+      if (ev.thinking) lens(`${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`);
       else if (ev.answer) lens(`Q: ${text}\n\n${ev.answer}`);
     });
-    // a tool reads itself out: a note in the same breath would cut that off
-    if (r.tool && await openTool(r.tool)) note('try-note', '');
-    else {
-      lens(`Q: ${text}\n\n${r.reply}`);
-      note('try-note', `Answered in ${((Date.now() - t0) / 1000).toFixed(1)} seconds${r.workIq ? ', with Work IQ' : ''}.`);
-    }
-    $('q').select();
-  } catch (e) { lens(e.message); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); $('try-home').hidden = false; }
+    if (!(r.tool && await openTool(r.tool))) lens(`Q: ${text}\n\n${r.reply}`);
+    note('try-note', '');
+    $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
+    if (document.activeElement === $('q')) $('q').select();
+  } catch (e) { lens(inScreen(e.message)); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); $('try-home').hidden = false; }
   finally { $('lens').setAttribute('aria-busy', 'false'); }
-  busy = false; $('ask').disabled = false;
+  busy = false; $('ask').setAttribute('aria-disabled', 'false');
   refreshHealth();
 }
-$('ask').onclick = askTyped;
+$('ask').onclick = () => ($('q').value.trim() ? askTyped() : $('q').focus());
+$('q').oninput = () => asNext('q', 'ask');
 // The Enter that picks characters in a Chinese (or other) input method is not a send:
 // browsers mark it isComposing, and Safari sends it with keyCode 229 just after.
 const typedEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
@@ -564,6 +564,7 @@ $('sim').onclick = async () => {
   $('sim').disabled = true;
   try {
     const r = await post('simulator');
+    $('sim-help').hidden = false;                               // what to press in its window: said once it is there
     note('sim-note', r.already ? 'The simulator is already open. Look for its window.' : 'The simulator is opening in its own window.', 'good');
   } catch (e) { note('sim-note', e.message, 'bad'); }
   await sleep(1500);
@@ -1207,18 +1208,16 @@ await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScr
 async function drawThings() {
   const { mountThings } = await import('./panel/index.js');
   mountThings($('things-parts'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn) });
-  $('go-things').hidden = false;
   // the days in the lists are written in the page's language
   addEventListener('page-language', () => { if (!$('things').hidden) for (const fn of whenThings) fn(); });
 }
-await drawThings().catch(() => {});
+await drawThings().catch(() => { $('go-things')?.toggleAttribute('hidden', true); });   // nothing to open there
 await import('./panel/connect.js').then(({ mountConnect }) => {
   whenConnect = mountConnect($('connect-part'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, tryIt: () => go('try', true), openApp: tryThis, words: (text) => inScreen(text) });
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
 await import('./panel/shortcut.js').then(({ mountShortcut }) => {
-  drawShortcut = mountShortcut({ boxes: [$('shortcut-home'), $('shortcut-settings')], get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } });
+  ({ draw: drawShortcut, there: hasShortcut } = mountShortcut({ boxes: [$('shortcut-home'), $('shortcut-settings')], get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } }));
 }).catch(() => {});
-lens(inScreen('The answer appears here.'));
 go(location.hash.slice(1) || 'home');
 await Promise.all([refreshPc(), refreshHealth()]);
 // Each refresh waits for the last one to finish: while LM Studio is busy loading a model,
