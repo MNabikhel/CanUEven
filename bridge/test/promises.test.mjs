@@ -50,9 +50,10 @@ test('questions, answers and sound are in no file and not in the window, and go 
 // The library that runs the speech model of "Hears better" (onnxruntime) collects reports for its maker and sends them,
 // unless it is told not to before it is loaded. It is not JavaScript, so the watching cannot see it: this looks at what it
 // is told at the moment it is loaded. A stand-in takes its place, says so, and does not load.
+// On Windows the library does not read this switch: docs/security.md says what it reports there.
 const ORT_STAND_IN = `data:text/javascript,${encodeURIComponent(`import { register } from 'node:module';
 register('data:text/javascript,' + encodeURIComponent("export async function resolve(s, c, next) { return s === 'onnxruntime-node' ? { url: \\"data:text/javascript,console.log('speech library loaded, reports off: ' + process.env.ORT_DISABLE_TELEMETRY); throw new Error('stand-in')\\", shortCircuit: true } : next(s, c); }"));`)}`;
-test('the speech library is told to send no reports to its maker before it is loaded', { todo: 'fault 5: server.mjs does not set ORT_DISABLE_TELEMETRY yet (the main chat is putting it in)' }, async (t) => {
+test('the speech library is told to send no reports to its maker before it is loaded (Mac and Linux)', async (t) => {
   // This computer may set it itself, which would hide the fault: taken away here.
   const w = await watched(t, { env: { NODE_OPTIONS: `${watchEnv('').NODE_OPTIONS} --import=${ORT_STAND_IN}`, ORT_DISABLE_TELEMETRY: undefined, STT_CMD: undefined, BETTER_HEARING: '1', LANGUAGES: 'en' } });
   await w.listen();
