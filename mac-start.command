@@ -63,7 +63,7 @@ get_node() {
     Linux-aarch64) file="node-$NODE_VERSION-linux-arm64.tar.gz";  sum=c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85 ;;
     *) stop "CanUEven has no copy of Node.js for this kind of computer. Install the LTS version from https://nodejs.org, then $again." ;;
   esac
-  missing="not on this computer"; if node --version >/dev/null 2>&1; then missing="the one on this computer is too old or incomplete"; fi
+  missing="not on this computer"; if node --version >/dev/null 2>&1; then missing="the one on this computer does not fit (too old, incomplete or made for another processor)"; fi
   echo "  Node.js:     $missing, fetching a private copy into this folder (about 50 MB, one time)..."
   new=".local/node-new-$$"
   trap 'rm -rf "$new"' EXIT

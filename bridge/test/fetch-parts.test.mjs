@@ -316,7 +316,10 @@ test('an update uses again the parts that are here; without a list of them, or w
   for (const listed of [true, false]) {
     const c = copy(PARTS, { deps: '' });
     const stamp = crypto.createHash('sha256').update(c.read('node_modules/.package-lock.json')).digest('hex');
-    if (listed) c.write({ '.local/parts.json': JSON.stringify({ lock: stamp, first: 0, files: Object.fromEntries(Object.entries(PARTS).map(([f, t]) => [f, f === 'hurt/index.js' ? 99 : t.length])) }) });
+    if (listed) c.write({ '.local/parts.json': JSON.stringify({
+      lock: stamp, first: 0, files: Object.fromEntries(Object.entries(PARTS).map(([f, t]) => [f, t.length])),
+      sums: Object.fromEntries(Object.entries(PARTS).map(([f, t]) => [f, crypto.createHash('sha1').update(f === 'hurt/index.js' ? 'was longer!' : t).digest('base64')])),
+    }) });
     const before = fs.statSync(c.at('node_modules', 'kept', 'index.js')).ino;
     const r = c.run({}, ['fetch', c.base]);
     assert.equal(r.code, 0, r.out);
@@ -325,6 +328,16 @@ test('an update uses again the parts that are here; without a list of them, or w
     if (listed) assert.equal(fs.statSync(c.at('node_modules', 'kept', 'index.js')).ino, before, 'not copied: the same file under a second name');
     assert.equal(c.read('node_modules/hurt/index.js'), null, 'a damaged part is left for npm to fetch');
   }
+});
+
+test('without internet, what is here is tried once, not a second time from an empty folder', () => {
+  const c = copy({ 'kept/package.json': '{}' }, { deps: '' });
+  const stamp = crypto.createHash('sha256').update(c.read('node_modules/.package-lock.json')).digest('hex');
+  c.write({ '.local/parts.json': JSON.stringify({ lock: stamp, first: 0, files: { 'kept/package.json': 2 }, sums: { 'kept/package.json': crypto.createHash('sha1').update('{}').digest('base64') } }) });
+  assert.equal(c.run({ NPM: 'code ENOTFOUND' }, ['fetch', c.base]).code, 1);
+  assert.equal(c.npm(), 1);
+  assert.equal(c.run({ NPM: 'code ESOMETHING' }, ['fetch', c.base]).code, 1);
+  assert.equal(c.npm(), 3, 'another failure may come from what was used again');
 });
 
 test('what an old download of Node.js left behind goes; one that may still run stays', () => {
