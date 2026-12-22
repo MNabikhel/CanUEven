@@ -55,6 +55,18 @@ stay on this computer" is now "Answered on this computer." / “在这台电脑�
 8. A lead, not verified: Work IQ is kept from connectors by name only (`connectors/index.mjs`).
 If one of these is not repaired, its sentence has to change before a release.
 
+## Waits for claude/lane-promises-2 (733d836, repairs points 1 to 8; not in the joined version yet)
+When it is joined, the list above needs no change, and docs/security.md needs these:
+- Speech program: "What others say (captions, listening along, a talk, the interpreter) is never handed to your speech
+  program. CanUEven's built-in speech recognition hears it; if that is not ready it says so. It may download its model
+  the first time."
+- The box, with a speech program: "Heard by a program you set up".
+- Started programs: "are started without keys, tokens, secrets and passwords (any setting whose name ends in one of
+  these words), except what npm itself needs." Also for programs connected under Connectors.
+- Cloud builder, table row: add "how many choices a field has, not their names".
+- An app's question now ends after 2 minutes ("ten minutes at most" stays true).
+- Not repaired: a program that only wraps Work IQ under an unrelated name is still not recognised.
+
 ## Waits for its team (not in the joined version, so not in any words)
 - lane-assistant: several services in one question, "What the assistant may use", several orders in a sentence.
 - lane-talk, lane-desk ("put that on my computer"), lane-instant-apps, lane-stepbystep, lane-overheard,
