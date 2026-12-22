@@ -36,7 +36,7 @@ function rowShapes({ stations, at, writing }) {
 /** The years over a line of dots: beside each other, at two heights when they are long, and only the one we are at when they are longer still. */
 function lineShapes({ stations, at, writing }) {
   const n = stations.length, x = (i) => 44 + i * STEP, y = 64, long = Math.max(...stations.map((s) => pixelsOf(s.year)));
-  const size = long <= 60 ? 24 : 20, two = long > 72, alone = long > 145;
+  const size = long <= 60 ? 24 : 20, two = long > 72, alone = long > 102;
   const years = stations.flatMap((s, i) => {
     if (!s.year || (alone && i !== at)) return [];
     const half = (pixelsOf(s.year) * size) / 34, mid = Math.min(EDGE + WIDE - half, Math.max(EDGE + half, x(i)));
@@ -121,7 +121,8 @@ export default {
           const words = page([cut(title), ...stations.map((s, i) => cut(`${s.year || `${i + 1}.`} ${s.name}`))].slice(0, 8), [t.keys]);
           return canPaint() ? wholeScene({ kind, title, stations, note, keys, words }) : words;
         }
-        const s = stations[at], words = page([cut(`${title}   ${at + 1}${writing ? '' : `/${n}`}`), '', ...wrap([s.year, s.name].filter(Boolean).join('  '), LINE_WIDTH, 2), ...wrap(s.text, LINE_WIDTH, 3)], [writing && at === n - 1 ? t.writing : t.ai, t.keys]);
+        // how many there are so far stands in the words too: a screen is drawn again only when its words change
+        const s = stations[at], words = page([cut(`${title}   ${at + 1}/${n}${writing ? '...' : ''}`), '', ...wrap([s.year, s.name].filter(Boolean).join('  '), LINE_WIDTH, 2), ...wrap(s.text, LINE_WIDTH, 3)], [writing && at === n - 1 ? t.writing : t.ai, t.keys]);
         return canPaint() ? stationScene({ kind, title, stations, at, writing, of, keys, words }) : words;
       },
       tap: () => PASS,

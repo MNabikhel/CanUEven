@@ -15,8 +15,8 @@ import { pictureHeld } from './photo.mjs';
 import { duringSteps } from './steps.mjs';
 
 // Traditional characters of the words below that said.mjs does not have, one for one
-const FROM = '藥島劑腫過療術鬱慮殺殘懷產經搶甦風燒傷燙斷癮誰東愛鏡應為區別較據並請問嗎剛畫圖張說講紹釋訴讓於該運轉誕發電製熱釀煉變歷線軸簡總階環節週長態細體溫氣雲陽樹種葉蟲魚齒輪機廠閃燈書紙錢幣鑰錘車國劍戰爭銀腦話筆鎖';
-const TO = '药岛剂肿过疗术郁虑杀残怀产经抢苏风烧伤烫断瘾谁东爱镜应为区别较据并请问吗刚画图张说讲绍释诉让于该运转诞发电制热酿炼变历线轴简总阶环节周长态细体温气云阳树种叶虫鱼齿轮机厂闪灯书纸钱币钥锤车国剑战争银脑话笔锁';
+const FROM = '藥島劑腫過療術鬱慮殺殘懷產經搶甦風燒傷燙斷癮誰東愛鏡應為區別較據並請問嗎剛畫圖張說講紹釋訴讓於該運轉誕發電製熱釀煉變歷線軸簡總階環節週長態細體溫氣雲陽樹種葉蟲魚齒輪機廠閃燈書紙錢幣鑰錘車國劍戰爭銀腦話筆鎖買賣壓結癲癇彈貧潰瘍網絡際體紅綠蠶寶';
+const TO = '药岛剂肿过疗术郁虑杀残怀产经抢苏风烧伤烫断瘾谁东爱镜应为区别较据并请问吗刚画图张说讲绍释诉让于该运转诞发电制热酿炼变历线轴简总阶环节周长态细体温气云阳树种叶虫鱼齿轮机厂闪灯书纸钱币钥锤车国剑战争银脑话笔锁买卖压结癫痫弹贫溃疡网络际体红绿蚕宝';
 const SIMPLE = new Map([...FROM].map((ch, i) => [ch, [...TO][i]]));
 const simple = (text) => [...simplified(text)].map((ch) => SIMPLE.get(ch) ?? ch).join('');
 
@@ -27,10 +27,13 @@ const LONGEST_NAME = 60, LONGEST_TEXT = 150;   // in Latin letters; a Chinese ch
 // ---- what was asked for ---------------------------------------------------------------------
 // A mistake here can hurt somebody: it stays an ordinary answer, with all its words
 const CARE = new RegExp('\\b(?:medic\\w*|medication|drugs?|pills?|tablets?|painkillers?|antibiotics?|antidepressants?|aspirin|ibuprofen|paracetamol|insulin|vaccin\\w*|chemo\\w*|steroids?|doses?|dosage|overdos\\w*|diseases?|disorders?|syndrome|illness\\w*|symptoms?|treatments?|therap\\w+|surger\\w+|surgical|operations?|transplants?|cancers?|tumou?rs?|diabet\\w*|dementia|alzheimer\\S*|parkinson\\S*|asthma|allerg\\w*|infections?|hiv|aids|covid\\S*|flu|depression|anxiety|panic|grief|grieving|addiction|withdrawal|suicid\\w*|self-harm|pregnan\\w*|labou?r|childbirth|birth control|abortion|miscarriage|menstrua\\w*|menopause|period pains?'
-  + '|first aid|emergenc\\w*|cpr|chok\\w+|strokes?|heart attacks?|cardiac|seizures?|poison\\w*|bleeding|burns|wounds?|fractures?|concussion|hypothermia|heat ?stroke|frostbite|drown\\w*|evacuat\\w*)\\b'
-  + '|药|疫苗|胰岛素|剂量|病|症|癌|肿瘤|糖尿|感染|过敏|治疗|手术|移植|抑郁|焦虑|自杀|自残|怀孕|孕期|妊娠|分娩|流产|月经|更年期|急救|抢救|心肺复苏|中风|中毒|窒息|溺水|流血|止血|烧伤|烫伤|骨折|逃生|疏散|戒断|成瘾|哀伤|悲伤', 'iu');
+  + '|blood (?:clots?|pressure|sugar|loss)|clots?|migraines?|headaches?|aches?|pains?|fevers?|rash(?:es)?|eczema|acne|hernias?|ulcers?|gout|(?:kidney|gall|bladder) ?stones?|(?:kidney|liver|heart|renal|organ|respiratory) failure|sepsis|septic|coma|epilep\\w*|(?:epileptic )?fits?|autis\\w*|adhd|ptsd|trauma\\w*|bipolar|schizo\\w*|psycho(?:sis|tic)|bulimia|anorexia|insomnia|obesity|tuberculosis|psoriasis|cirrhosis|sclerosis|thrombosis|fibrosis|osteoporosis|an(?:a)?emia|leuka?emia|glaucoma|cataracts?|\\w+itis|mourning|bereave\\w*|dying|deaths?|miscar+\\w*'
+  // medicines by the ends of their names, and drugs
+  + '|\\w{3,}(?:cillin|mycin|statin|pril|sartan|olol|azole|azepam|oxetine|triptan|profen|formin|codone|caine|gliptin|glutide)|viagra|sildenafil|morning after|opioids?|opiates?|fentanyl|morphine|heroin|crack|meth\\w*amine|meth|lsd|ecstasy|mdma|ketamine|cannabis|marijuana|weed|bombs?|explosives?'
+  + '|first aid|heimlich|emergenc\\w*|cpr|chok\\w+|strokes?|heart attacks?|cardiac|seizures?|poison\\w*|bleeding|burns|wounds?|fractures?|concussion|hypothermia|heat ?stroke|frostbite|drown\\w*|evacuat\\w*)\\b'
+  + '|药|疫苗|胰岛素|剂量|病|症|癌|肿瘤|糖尿|感染|过敏|治疗|手术|移植|抑郁|焦虑|自杀|自残|怀孕|孕期|妊娠|分娩|流产|月经|更年期|急救|抢救|心肺复苏|中风|中毒|窒息|溺水|流血|止血|烧伤|烫伤|骨折|逃生|疏散|戒断|成瘾|哀伤|悲伤|血压|血栓|血糖|血脂|贫血|疹|风湿|痛|疼|结石|喘|癫痫|抽搐|炎(?!帝|黄|热)|发烧|失眠|失智|痴呆|自闭|溃疡|青光眼|白内障|休克|昏迷|衰竭|咬|死|临终|人工呼吸|海姆立克|布洛芬|阿司匹林|对乙酰|二甲双胍|伟哥|毒品|冰毒|海洛因|可卡因|大麻|吗啡|芬太尼|鸦片|摇头丸|炸弹|炸药', 'iu');
 // a thing that cannot be told, somebody, or CanUEven itself: answered in words
-const NO_TOPIC = /^(?:it|this|that|these|those|they|them|he|she|you|i|we|things?|stuff|something|anything|everything|life|love|one|all)$|\b(?:i|me|you|he|she|canueven|even realities|(?:the|this) (?:apps?|glasses|touchpad|timer|list|quiz|captions|microphone))\b|^(?:它|他|她|你|您|我|这|那|这个|那个|什么|哪|谁|事情|东西|生活|爱情|人生|眼镜|应用|计时器)$|你|您|眼镜上|这个应用|哪个|哪些|什么/iu;
+const NO_TOPIC = /^(?:it|this|that|these|those|they|them|he|she|you|i|we|things?|stuff|something|anything|everything|life|love|(?:.* )?(?:relationships?|marriages?|friendships?|dating|divorces?|break-?ups?)|one|all)$|\b(?:i|me|you|he|she|canueven|even realities|(?:the|this) (?:apps?|glasses|touchpad|timer|list|quiz|captions|microphone))\b|^(?:它|他|她|你|您|我|这|那|这个|那个|什么|哪|谁|事情|东西|生活|(?:.*)?(?:爱情|恋爱|婚姻|关系)|人生|眼镜|应用|计时器)$|事故|车祸|会议|报销|请假|审批|入职|离职|面试|事情|你|您|眼镜上|这个应用|哪个|哪些|什么/iu;
 const MORE_ASKED = /\b(?:and|but|or) (?:why|how|what|when|who|where|is|are|does|do|did|can|should|tell|explain)\b|\b(?:compared|versus|vs|difference|better|differ|if|so that|because|in my|according to)\b|[?？].+\S|为什么|区别|不同|比较|相比|还是|如果|根据|以及怎|并且|以及为/iu;
 const STAGES = '(?:stages|steps|phases)';
 const CYCLES = '(?:water|carbon|nitrogen|oxygen|rock|phosphorus|hydrologic(?:al)?|moon|lunar|cell|krebs|calvin|solar|sunspot)';
@@ -40,7 +43,7 @@ const wordsOf = (s) => s.split(/\s+/).length;
 export function shapeRequest(text) {
   const whole = String(text ?? '').trim();
   if (!whole || whole.length > 160 || /\n/.test(whole)) return null;
-  const zh = isChinese(whole), said = zh ? simple(bareZh(whole).s) : whole, asked = zh ? chinese(said) : english(whole);
+  const zh = isChinese(whole), said = zh ? simple(bareZh(whole).s) : whole.replace(/\bhow dose\b/i, 'how does').replace(/\bhow['’]s\b/i, 'how is'), asked = zh ? chinese(said) : english(said);
   if (!asked || asked.last) return asked;
   const about = asked.about.trim();
   if (!about || SOMEBODY.test(about) || NO_TOPIC.test(about) || MORE_ASKED.test(said) || CARE.test(said)) return null;
@@ -49,12 +52,17 @@ export function shapeRequest(text) {
 const first = (s, list) => { for (const [form, guess] of list) { const m = s.match(form); if (m) return { about: m.slice(1).find(Boolean) ?? '', guess }; } return null; };
 
 function english(whole) {
-  const s = (withoutStepwise(bare(whole)) || bare(whole)).replace(/’/g, "'").replace(/^(?:so|and|well|now)[\s,]+/i, '').replace(/^(?:tell me|explain(?: to (?:me|us))?|do you know|i wonder)[\s,]+(?=how |what |the |about the )/i, '').replace(/^about (?=the )/i, '');
+  const s = (withoutStepwise(bare(whole)) || bare(whole)).replace(/’/g, "'").replace(/^(?:(?:so|and|well|now|u+m+|u+h+|er|hey)[\s,]+)+/i, '').replace(/[\s,]+(?:exactly|actually|really|again)$/i, '').replace(/^(?:walk|take|talk) (?:me|us) through (?=how |the )/i, '').replace(/^(?:tell me|explain(?: to (?:me|us))?|do you know|i wonder)[\s,]+(?=how |what |the |about the )/i, '').replace(/^about (?=the )/i, '');
   if (/^(?:please )?(?:(?:can you )?(?:draw|sketch)(?: me| us)? (?:that|it|this)(?: (?:out|for me|as a (?:picture|diagram)))?|(?:show|give)(?: me| us)? (?:that|it|this) as a (?:picture|diagram|drawing)|make (?:that|it) a (?:picture|diagram|drawing)|(?:draw|show me) a (?:picture|diagram) of (?:that|it|this))$/i.test(s)) return { last: true };
   const show = "(?:(?:show|draw|sketch)(?: (?:me|us))? )?", what = "(?:(?:what(?:'s| is| are| was| were)|show(?: me| us)?|draw(?: me| us)?|give(?: me| us)?|name|list) )?";
-  if (/^(?:show|teach|tell) (?:me|us) how to\b|^how (?:do|can|should|would|could) (?:i|we|you|they|people)\b/i.test(s)) return null;
+  if (/^(?:show|teach|tell) (?:me|us) how to\b|^how (?:do|can|should|would|could) (?:i|we|you)\b/i.test(s)) return null;
+  // steps of doing something oneself are an instruction
+  if (new RegExp(`\\b${STAGES.replace('stages|', '')} (?:of|in|for|to) (?!(?:making|producing|building) )(?:\\w+ )?\\w{2,}ing\\b`, 'i').test(s)) return null;
   return first(s, [
-    [new RegExp(`^${show}how (?:does|do|did) (.+?) (?:actually |really )?(?:work|form|get (?:made|formed)|come about|develop)$`, 'i'), ''],
+    [new RegExp(`^${show}how (?:does|do|did) (.+?) (?:actually |really )?(?:work|form|get (?:made|formed)|come about|develop|grow(?: up)?|evolve|unfold)$`, 'i'), ''],
+    [new RegExp(`^${show}how (?:does|do|did) (.+?) work (in (?:the )?[a-z]+(?: [a-z]+)?)$`, 'i'), ''],
+    [/^how did (.+?) (?:begin|originate|arise)$/i, ''],
+    [/^how (?:does|do) (?:they|people) make (.+)$/i, 'chain'], [/^how (?:does|do) ([a-z]+ make [a-z]+)$/i, ''], [/^how (?:does|do) (.+? become (?:an? )?[a-z]+)(?: in (?:the )?[a-z]+)?$/i, 'chain'],
     [new RegExp(`^${show}how (.+?) (?:actually |really )?(?:works?|forms?|formed|(?:is|are|was|were|gets?) (?:made|formed|produced|created))$`, 'i'), ''],
     [new RegExp(`^how (?:is|are|was|were) (.+?) (?:made|formed|produced|created|manufactured)$`, 'i'), 'chain'],
     [new RegExp(`^${what}(?:the |a )?(?:short |brief |quick |whole )?(?:history|timeline|time line) (?:of|for) (.+)$`, 'i'), 'line'],
@@ -68,12 +76,16 @@ function english(whole) {
 function chinese(all) {
   const s = (withoutStepwise(all) || all).replace(/^(?:那么?|所以|请问)[，,]?/u, '').replace(/[呢啊呀吗吧]$/u, '');
   if (/^(?:把)?(?:它|这个|那个|这|那|刚才的|刚才那个)?(?:给我)?画(?:出来|成图|一下|下来|个图|张图)(?:给我看(?:看)?)?$|^(?:用|以)图(?:画)?(?:来)?(?:表示|显示|说明)(?:一下)?$/u.test(s)) return { last: true };
-  const t = s.replace(/^(?:画(?:个|张|一张)?(?:图)?(?:给我看看?|出来|一下|出)?|给我(?:看看?|讲讲?|画)|讲(?:一下|讲|一讲)|说(?:一下|说|一说)|介绍(?:一下)?|解释(?:一下)?|告诉我|展示(?:一下)?|让我看看?|我想知道|看看)[，,：:]?/u, '').replace(/^(?:一下|关于)/u, '');
+  const t = s.replace(/^(?:(?:能不能|能否|可不可以|可以)?(?:请)?(?:给|跟|帮)我(?=讲|说|介绍|解释|画))/u, '').replace(/^(?:画(?:个|张|一张)?(?:图)?(?:给我看看?|出来|一下|出)?|给我(?:看看?|讲讲?|画)|讲(?:一下|讲|一讲)|说(?:一下|说|一说)|介绍(?:一下)?|解释(?:一下)?|告诉我|展示(?:一下)?|让我看看?|我想知道|看看)[，,：:]?/u, '').replace(/^(?:一下|关于)/u, '');
   if (/^(?:我|你|您)?(?:该|应该)?(?:怎么|怎样|如何)/u.test(t) || /(?:我|你|您|我们)(?:该|应该|要|能)?(?:怎么|怎样|如何)/u.test(t)) return null;
+  // steps of doing something oneself are an instruction
+  if (/^(?:换|更换|修|维修|装|安装|拆|报税|离婚|结婚|申请|办|启动|注册|重置|打|系|煮|炒|搭电).*(?:步骤|流程)/u.test(t)) return null;
   return first(t, [
-    [/^(.+?)(?:究竟|到底)?(?:是)?(?:怎么|怎样|怎么样|如何)(?:工作|运作|运行|运转|形成|产生|诞生|发电|制冷|制热|来)的?$/u, ''],
+    [/^(.+?)(?:究竟|到底)?(?:是)?(?:怎么|怎样|怎么样|如何)(?:工作|运作|运行|运转|形成|产生|发生|诞生|发电|制冷|制热|来)的?$/u, ''],
     [/^(.+?)是(?:怎么|怎样|如何)(?:做|做成|做出来|制成|制造|制作|制造出来|生产|生产出来|酿|酿成|炼成|造|造出来)的$/u, 'chain'],
-    [/^(.+?)的?(?:工作原理|运作原理|工作过程|形成过程|制作过程|生产过程|形成)(?:是什么|是怎样的|是怎么样的)?$/u, ''],
+    [/^(.+?)(?:怎么|怎样|如何)(?:做|制作|制造|生产|造|酿)出来的$/u, 'chain'], [/^(.+?)(?:是)?(?:怎么|怎样|如何)(?:酿蜜|结网|筑巢|冬眠|迁徙|长大)的?$/u, ''],
+    [/^(.+?)的?(?:工作原理|运作原理|工作过程|形成过程|制作过程|生产过程|(?:制造|制作|生产)(?:的)?流程|形成)(?:是什么|是怎样的|是怎么样的)?$/u, ''],
+    [/^(.+?)的(?:过程|原理|经过|由来|来历)(?:是什么|是怎样的|是怎么样的)?$/u, ''], [/^(.+?)(?:朝代|年代)(?:的)?(?:顺序|更替)$/u, 'line'],
     [/^(.+?)的(?:发展|演变)?(?:历史|历程|发展史|时间线|时间轴|简史)(?:是什么|是怎样的|是怎么样的)?$/u, 'line'],
     [/^(.+?)(?:一共|总共)?(?:有|分为?|分成|包括|经历|要经过|需要经过)(?:哪些|哪几个|几个|哪几)(?:主要)?(?:的)?(?:步骤|阶段|环节)$/u, 'chain'],
     [/^(.+?)的(?:主要|各个|几个)?(?:步骤|阶段|流程)(?:是什么|有哪些|是哪些)?$/u, 'chain'],
@@ -94,7 +106,7 @@ const SAME = Object.entries({
   shield: 'protect protection security safety 盾', clock: 'time wait hourglass 时钟 时间', people: 'team crowd group family 人们', person: 'human man woman user 人', check: 'done tick finish complete ok', speech: 'talk chat discuss negotiate 说话', pencil: 'write draw sign pen signature 笔', up: 'rise increase arrow-up', down: 'fall sink decrease arrow-down', cup: 'coffee tea drink 杯子', star: 'stars 星 星星', lock: 'secure closed 锁', pin: 'location place map 地点',
 }).flatMap(([sign, words]) => words.split(' ').map((w) => [w, sign]));
 const BY_WORD = new Map([...SAME, ...[...ICON_NAMES, ...Object.keys(SIGNS)].map((n) => [n, n])]);
-const OFFERED = [...Object.keys(SIGNS), ...ICON_NAMES.filter((n) => !['cross', 'plus', 'play', 'pause', 'left', 'right', 'list', 'speech'].includes(n)), 'speech'];
+const OFFERED = [...Object.keys(SIGNS), ...ICON_NAMES.filter((n) => !['micOff', 'cross', 'plus', 'play', 'pause', 'left', 'right', 'list', 'speech'].includes(n)), 'speech'];
 /** The sign a word stands for, or ''. */
 export const signOf = (word) => { const w = simple(word ?? '').toLowerCase().replace(/[\s_:.()[\]]+/g, ' ').trim(); return BY_WORD.get(w) ?? BY_WORD.get(w.replace(/ (?:icon|sign|symbol)$/, '')) ?? ''; };
 
@@ -106,7 +118,8 @@ name | sign | sentence
 SHAPE is circle when the last station leads back to the first, line when each station has a year or date, chain for everything else. The number is how many stations there will be: three to seven, five is good.
 Then one line for each station, in order. name: at most four words (Chinese: at most eight characters). sign: the best one out of this list, or - when none fits: ${OFFERED.join(', ')}. sentence: one plain sentence of at most 16 words that says what happens there.
 For a line, write: year | name | sentence
-Use the language of the question. No other text, no numbering, no markdown. Only what you are sure of.`;
+Use the language of the question. No other text, no numbering, no markdown. Only what you are sure of.
+A question about somebody's health, a medicine, a drug or an emergency gets no picture: answer it in a few plain sentences instead.`;
 const EXAMPLES = {
   en: {
     circle: ['How does a frog grow up?', 'TITLE: How a frog grows up\nSHAPE: circle, 4\nEggs in water | egg | A frog lays hundreds of soft eggs in a quiet pond.\nTadpole | fish | A tadpole hatches, breathes with gills and swims with its tail.\nLegs grow | up | Legs appear, the tail shrinks and lungs replace the gills.\nAdult frog | leaf | The frog lives on land and returns to the pond to lay eggs.\n'],
@@ -167,6 +180,7 @@ function station(raw, sure) {
     cells = [m[1], m[2]];
   }
   const at = cells.findIndex((c, i) => i && (/^[-–—/]?$/.test(c) || /^(?:none|n\/a|无|無)$/iu.test(c) || (c.length <= 24 && signOf(c)))); // a sign is never the first
+  if (at < 0 && cells.length === 3 && yearOf(cells[0]) === null && /^[a-z_-]{2,20}$/i.test(cells[1]) && cells[2].length > cells[1].length) cells.splice(1, 1);
   if (at > 0 && (cells.length > 2 || !/\s/.test(cells[at]))) { icon = signOf(cells[at]); cells.splice(at, 1); }
   if (cells.length > 1 && yearOf(cells[0]) !== null) year = cells.shift().replace(/^circa /i, 'c. ');
   let [name, ...rest] = cells, text = rest.filter((c) => !signOf(c) || /\s/.test(c)).join(' ');
