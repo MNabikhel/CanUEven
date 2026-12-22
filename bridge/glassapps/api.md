@@ -35,13 +35,16 @@ brightness; no HTML, no Markdown.
 
     g.draw({
       shapes: [
-        { circle: [288, 126, 104], line: 3, width: 12 },
-        { arc: [288, 126, 104, 0, 360 * left / total], width: 12 },
-        { text: '17:42', at: [288, 122], size: 64, bold: true, align: 'center' },
-        { icon: 'leaf', at: [60, 60], size: 48, light: 6 },
+        { text: 'Focus', at: [16, 18], size: 20, light: 4 },
+        { circle: [108, 138, 88], line: 1, width: 8 },
+        { arc: [108, 138, 88, 0, 360 * left / total], line: 15, width: 8 },
+        { text: '17', at: [108, 128], size: 60, bold: true, align: 'center' },
+        { text: 'min left', at: [108, 172], size: 20, light: 4, align: 'center' },
+        { text: 'Write the report', at: [232, 120], size: 36, bold: true, room: 328 },
+        { text: 'until 15:30', at: [232, 158], size: 24, light: 4, room: 328 },
       ],
       bottom: 'Tap: pause   Swipe: your week',
-      words: 'Focus, 17 minutes 42 left',
+      words: 'Focus, 17 minutes left. Write the report until 15:30',
     });
 
 It replaces the whole screen. The display has 576 x 288 dots, `0, 0` is the top left corner. **Stay above y 256**: the
@@ -61,11 +64,24 @@ take no pictures.
 | `{ icon: 'heart', at: [x, y], size: 28, light: 15 }` | `x, y` is the middle |
 | `{ group: [ ... ], at: [x, y], turn: 30, scale: 1.2 }` | shapes that move, turn and grow together, drawn around `0, 0` |
 
+**One set of numbers.** CanUEven's own screens use these, and so should an app:
+
+- **Three steps of light.** 15 for what counts now, 4 for the rest, 1 for a track or a thin line. Nothing between.
+- **Sizes** 20 and 24 for lines, 36 bold for a title, 60, 96 or 120 bold for one number.
+- **Columns** begin at x 16, 64, 128 or 232; what stands at the right ends at x 560. Nothing is painted below y 250.
+- **Top line** at y 18, size 20, light 4: what this is at x 16. Three spaces keep two
+  things in it apart: `'Plan   1/3'`. On a screen that stays open the time at x 560, `align: 'right'`.
+- **Lines** are 3 wide, or 8 for a ring or a bar. A ring for what runs out or fills: `[108, 138, 88]`, a number or an icon of
+  size 88 in it, words from x 232. A question: an icon of size 44 in `{ circle: [60, 88, 40], line: 1, width: 3 }`, words from x 128.
+- **To choose from**: one line below the other, `{ circle: [28, y, 8], line: 4, width: 3 }` before each, words from x 64. The
+  chosen one is bright, bold, and its dot is full.
+- No frames, no cards, no filled buttons, no dots for pages. Space keeps things apart. A picture may break a rule in a game.
+
 - Every shape but text and icons takes `line: 0-15` (brightness) with `width`, `fill: 0-15`, or both. Without either: a bright line.
 - Icons: `heart`, `star`, `check`, `cross`, `plus`, `bell`, `clock`, `calendar`, `person`, `people`, `speech`, `pin`, `sun`, `moon`, `cloud`, `drop`, `flame`, `leaf`, `bolt`, `music`, `cup`, `gift`, `home`, `flag`, `play`, `pause`, `left`, `right`, `up`, `down`.
 - Later shapes are painted over earlier ones. 0 is off and see-through: a box with `fill: 0` clears what is under it.
-- **One hero**: a large number, a ring, a face, a curve, seen at the first glance. Text at size 18 or more, three sizes at most.
-- Large areas at 1 to 4, only thin lines and few spots at 15: bright areas dazzle.
+- **One hero**: a large number, a ring, a face, a curve, seen at the first glance. Text at size 20 or more, three sizes at most.
+- Large areas at 1, only thin lines and few spots at 15: bright areas dazzle.
 - Draw when something changed, and let most of the picture stay the same: pictures take time to reach the glasses. They are
   sent in quarters, with edges at x 288 and y 144, and only the changed ones: keep what changes often inside one quarter.
 - The picture that answers a touch goes out at once. After it, at most one a second: of several `g.draw` within a second only

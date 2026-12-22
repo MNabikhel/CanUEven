@@ -121,7 +121,7 @@ const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 const frame = (light, wide = 1) => [{ box: [-70 * wide, -114, 140 * wide, 228], round: 12 * wide, fill: 0, line: light, width: 2.5 }, ...(wide > 0.3 ? [{ box: [-63 * wide, -107, 126 * wide, 214], round: 7 * wide, line: Math.max(3, light - 8), width: 1.5 }] : [])];
 function face(i, light = 14) {
   const curls = CORNERS.map(([a, b]) => S(8, 1.5, a * 57, b * 86, a * 55, b * 99, a * 42, b * 101));
-  return [...frame(light), ...curls, { text: ROMAN(i + 1), at: [0, -88], size: 18, align: 'center', light: 11, bold: true }, at(0, 2, CARDS[i][1], 1.18), L(6, 1.5, -34, 86, -9, 86), L(6, 1.5, 9, 86, 34, 86), spark(0, 86, 6, 10)];
+  return [...frame(light), ...curls, { text: ROMAN(i + 1), at: [0, -88], size: 20, align: 'center', light: 4, bold: true }, at(0, 2, CARDS[i][1], 1.18), L(6, 1.5, -34, 86, -9, 86), L(6, 1.5, 9, 86, 34, 86), spark(0, 86, 6, 10)];
 }
 function back(light) {
   const soft = Math.max(4, light - 7);
@@ -171,29 +171,29 @@ function drawTurn(g) {
     const group = i < open ? face(c, 11) : !next ? back(8) : [[...frame(15, 0.55), { area: [0, -78, 23, 0, 0, 78, -23, 0], fill: 1, line: 9, width: 1.5 }, { area: [-13, 0, 0, -20, 13, 0, 0, 20], smooth: true, fill: 0, line: 15, width: 1.8 }, { circle: [0, 0, 4], fill: 15 }, spark(0, -52, 7), spark(0, 52, 7)],
       [L(15, 5, 0, -112, 0, 112), ...round(14, 30, 58, (a, b, u, v, k) => (k % 7 ? L(k % 2 ? 6 : 10, 2, a, b * 1.5, k % 2 ? u * 0.8 : u, v * (k % 2 ? 1.2 : 1.5)) : dot(0, 0, 0, 0))), spark(-34, -84, 9, 12), spark(38, 74, 11, 12), spark(32, -92, 5, 9), spark(-38, 88, 5, 9)], [...frame(15, 0.55), { group: CARDS[c][1], at: [0, 2], scale: 0.5 }]][step];
     shapes.push(at(x, y, group, 0.86, turn));
-    shapes.push({ text: w.days[i], at: [x, 234], size: 20, align: 'center', light: next ? 14 : 8, bold: next });
+    shapes.push({ text: w.days[i], at: [x, 234], size: 20, align: 'center', light: next ? 15 : 4, bold: next });
   });
   g.draw({ shapes, bottom: w.keysTurn, words: `${w.days[open]}\n${w.turning}` });
 }
 /** The first look: the cards fanned out, and whom they are for. Once today's are turned, they lie here until midnight. */
 function drawDeal(g) {
   const home = view === 'home', met = !seen.length ? w.none : seen.length < CARDS.length ? say(w.met, { n: seen.length }) : w.all, names = cards.map((c) => wordsOf(c).name);
-  const title = home ? (friend ? w.todayFriend : w.today) : friend ? w.friend : play ? w.play : w.me, line = home ? w.soon : play ? w.playSay : friend ? w.friendSay : w.days.join(' · ');
+  const title = home ? (friend ? w.todayFriend : w.today) : friend ? w.friend : play ? w.play : w.me, line = home ? w.soon : play ? w.playSay : friend ? w.friendSay : w.days.join(zh ? '、' : ', ');
   const card = (i, light) => (home ? face(cards[i], light) : back(light === 14 ? 14 : 8));
   const shapes = [at(92, 138, card(0, 9), 0.78, -14), at(214, 138, card(2, 9), 0.78, 14), at(153, 128, card(1, 14), 0.9)];
-  shapes.push({ icon: home ? 'star' : friend ? 'people' : 'person', at: [318, 32], size: 26, light: 9 }, { text: title, at: [304, zh ? 82 : 94], size: 34, bold: true, room: 250, lines: 2 },
-    { text: line, at: [305, zh ? 124 : 155], size: 18, light: 10, room: 264 },
+  shapes.push({ icon: home ? 'star' : friend ? 'people' : 'person', at: [318, 32], size: 26, light: 9 }, { text: title, at: [304, zh ? 82 : 94], size: 36, bold: true, room: 250, lines: 2 },
+    { text: line, at: [305, zh ? 124 : 155], size: 20, light: 4, room: 264 },
     ...CARDS.map((_, i) => ({ box: [306 + (i % 12) * 21, i < 12 ? 176 : 198, 12, 17], round: 2.5, line: seen.includes(i) ? 13 : 5, width: 1.5, ...(seen.includes(i) ? { fill: 6 } : {}) })),   // every card met so far
-    { text: `${w.fun} · ${met}`, at: [305, 238], size: 18, light: 8, room: 264 });
+    { text: met, at: [305, 238], size: 20, light: 4, room: 264 });
   g.draw({ shapes, bottom: home ? w.keysToday : before ? w.keysBack : friend ? w.keysFriend : w.keys, words: `${title}\n${home ? `${names.join(', ')}. ${line}` : friend || play ? line : w.days.join(', ')}\n${w.fun}. ${met}` });
 }
 function drawCard(g) {
   const c = wordsOf(cards[look], lines[look]), shapes = [at(110, 127, face(cards[look], 15), 1.06)];
-  shapes.push({ text: w.days[look], at: [218, 42], size: 20, light: 9 }, ...[0, 1, 2].map((i) => (i < open ? { circle: [512 + i * 18, 42, 4.5], fill: i === look ? 15 : 6 } : { circle: [512 + i * 18, 42, 4.5], line: 6, width: 1.5 })));
-  if (news.includes(cards[look])) shapes.push(spark(zh ? 432 : 436, 42, 9, 15), { text: w.newCard, at: [492, 42], size: 18, align: 'right', light: 12 });
-  shapes.push({ text: c.name, at: [217, 88], size: 46, bold: true, room: 340 }, L(4, 2, 219, 122, 556, 122));
-  if (friend) shapes.push({ icon: 'speech', at: [230, 150], size: 22, light: 9 }, { text: w.ask, at: [248, 149], size: 20, light: 9 });
-  shapes.push({ text: friend ? c.ask : c.line, at: [218, friend ? 200 : 178], size: 28, light: 14, room: 338, lines: 2 });
+  shapes.push({ text: w.days[look], at: [218, 42], size: 20, light: 4 }, ...[0, 1, 2].map((i) => (i < open ? { circle: [512 + i * 18, 42, 4.5], fill: i === look ? 15 : 6 } : { circle: [512 + i * 18, 42, 4.5], line: 6, width: 1.5 })));
+  if (news.includes(cards[look])) shapes.push(spark(zh ? 432 : 436, 42, 9, 15), { text: w.newCard, at: [492, 42], size: 20, align: 'right', light: 15 });
+  shapes.push({ text: c.name, at: [217, 88], size: 36, bold: true, room: 340 }, L(4, 2, 219, 122, 556, 122));
+  if (friend) shapes.push({ icon: 'speech', at: [230, 150], size: 22, light: 9 }, { text: w.ask, at: [248, 149], size: 20, light: 4 });
+  shapes.push({ text: friend ? c.ask : c.line, at: [218, friend ? 200 : 178], size: 24, light: 15, room: 338, lines: 2 });
   const bottom = view === 'again' ? w.keysDone : open > 2 ? w.keysLast : open > 1 ? w.keysMore : w.keysNext;
   g.draw({ shapes, bottom, words: `${w.days[look]}: ${c.name}\n${friend ? `${w.ask}: ${c.ask}` : c.line}` });
 }
@@ -201,10 +201,10 @@ function drawCard(g) {
 function drawReading(g) {
   const shapes = [at(70, 126, face(cards[0], 9), 0.62, -14), at(200, 126, face(cards[2], 9), 0.62, 14), at(135, 116, face(cards[1], 14), 0.72)];
   const size = reading.length > (zh ? 50 : 100) ? 20 : 23;
-  shapes.push(...cards.map((c, i) => ({ text: wordsOf(c).name, at: [[52, 135, 218][i], 232], size: 18, light: 9, align: 'center', room: 86 })));
-  shapes.push({ text: friend ? w.aloud : w.together, at: [290, 36], size: 20, light: 9 }, L(4, 2, 291, 56, 556, 56));
-  if (reading) shapes.push({ text: reading, at: [290, 148], size, room: 278, lines: size > 20 ? 6 : 7 }, { text: w.fun, at: [290, 245], size: 18, light: 7 });
-  else shapes.push(...[0, 1, 2].map((i) => spark(330 + i * 44, 116, i === step ? 18 : 9, i === step ? 15 : 7)), { text: w.wait, at: [290, 178], size: 22, light: 10, room: 270, lines: 2 });
+  shapes.push(...cards.map((c, i) => ({ text: wordsOf(c).name, at: [[52, 135, 218][i], 232], size: 20, light: 4, align: 'center', room: 86 })));
+  shapes.push({ text: friend ? w.aloud : w.together, at: [290, 36], size: 20, light: 4 }, L(4, 2, 291, 56, 556, 56));
+  if (reading) shapes.push({ text: reading, at: [290, 148], size, room: 278, lines: size > 20 ? 6 : 7 }, { text: w.fun, at: [290, 245], size: 20, light: 4 });
+  else shapes.push(...[0, 1, 2].map((i) => spark(330 + i * 44, 116, i === step ? 18 : 9, i === step ? 15 : 7)), { text: w.wait, at: [290, 178], size: 20, light: 4, room: 270, lines: 2 });
   g.draw({ shapes, bottom: reading ? w.keysDone : w.keysWait, words: `${friend ? w.aloud : w.together}\n${cards.map((c) => wordsOf(c).name).join(', ')}\n${reading || w.wait}` });
 }
 const draw = (g) => ({ home: drawDeal, deal: drawDeal, turning: drawTurn, card: drawCard, again: drawCard, reading: drawReading })[view](g);

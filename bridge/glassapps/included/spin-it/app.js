@@ -182,7 +182,7 @@ app({
   // ---- the screens
   side(title, line, more = []) {
     const wide = wideOf(title) > (title > '\u2e7f' || /[\u4e00-\u9fff]/.test(title) ? 6.5 : 7.2);                                // a long title takes two lines
-    return [text(title, 292, wide ? 80 : 88, 42, { bold: true, room: 276, lines: 2 }), text(line, 292, wide ? 172 : 152, 23, { light: 10, room: 270, lines: 2 }), ...more];
+    return [text(title, 292, wide ? 80 : 88, 36, { bold: true, room: 276, lines: 2 }), text(line, 292, wide ? 172 : 152, 24, { light: 4, room: 270, lines: 2 }), ...more];
   },
   dots() { const all = this.names.length < 2 ? PAGES.slice(0, 5) : PAGES; return all.map((p, i) => ({ circle: [300 + i * 24, 226, p === this.page ? 7 : 4], fill: p === this.page ? 15 : 5 })); },
   home(g) {
@@ -194,8 +194,8 @@ app({
   turning(g, rot, speed) {
     this.drawn = +g.now(); const { w } = this, items = this.items(), now = items[under(rot, items.length)];
     // fast: a question mark; slow enough to follow: whatever the pointer is on just now
-    const hero = speed > 0.42 ? text('?', 430, 146, 150, { bold: true, align: 'center', light: 12 }) : now.pic ? picture(now.pic, 430, 146, 120, 4, 11) : fit(now.text, 146, 60, { light: 11 });
-    g.draw({ shapes: [...wheel(items, rot, { speed }), text(w.wheels[this.page], 430, 44, 26, { light: 10, align: 'center', room: 270 }), hero], bottom: this.takes < 2000 ? '' : w.stop, words: `${w.spinning}...` });
+    const hero = speed > 0.42 ? text('?', 430, 146, 150, { bold: true, align: 'center', light: 15 }) : now.pic ? picture(now.pic, 430, 146, 120, 4, 11) : fit(now.text, 146, 60, { light: 11 });
+    g.draw({ shapes: [...wheel(items, rot, { speed }), text(w.wheels[this.page], 430, 44, 24, { light: 4, align: 'center', room: 270 }), hero], bottom: this.takes < 2000 ? '' : w.stop, words: `${w.spinning}...` });
   },
   result(g) {
     const { w, won } = this, age = Math.round((g.now() - this.since) / 1000), base = wheel(this.items(), this.rot, { won: true });
@@ -204,7 +204,7 @@ app({
       shapes = [...confetti(age, [0, 80, 600, 176]), fit(won.text, 128, 70)];
       bottom = this.items().length > 2 ? say(w.leave, { t: short(won.text, this.names) }) : this.out.length ? w.back : w.again;
     } else if (this.page === 'eat') shapes = [...confetti(age, [430 - half, 20, 430 + half, 240]), picture(won.pic, 430, 96, 136, 4), fit(this.told, 206, 42)];
-    else shapes = [...confetti(age, [0, 94, 600, 234]).filter((s) => Math.abs(s.at[0] - 430) > 50 || s.at[1] > 200), picture(won.pic, 430, 46, 60, 4, 12), text(this.told, 432, 160, 29, { bold: true, align: 'center', room: 266, lines: 4 })];
+    else shapes = [...confetti(age, [0, 94, 600, 234]).filter((s) => Math.abs(s.at[0] - 430) > 50 || s.at[1] > 200), picture(won.pic, 430, 46, 60, 4, 12), text(this.told, 432, 160, 24, { bold: true, align: 'center', room: 266, lines: 4 })];
     g.draw({ shapes: [...base, ...shapes], bottom, words: won.text ? `${won.text}!` : `${w.wheels[this.page]}\n${this.told}` });
   },
   /** A screen about names just said: the wheel shows them, and nothing turns. */
