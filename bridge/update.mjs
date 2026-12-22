@@ -114,19 +114,21 @@ export function readTar(tar) {
 }
 
 // ---- asking GitHub ------------------------------------------------------------------
+const SIGN_IN_PAGE = "This network sent a page of its own instead of GitHub's answer, as a sign-in page does. Open any website in your browser, sign in, then try again.";
 async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
   let r;
   try {
-    // "redirect: manual": a reply that points somewhere else is not followed
-    r = await fetch(url, { headers: { 'User-Agent': 'CanUEven-updater', ...(accept ? { Accept: accept } : {}) }, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+    // "redirect: error": a reply that points somewhere else is not followed
+    r = await fetch(url, { headers: { 'User-Agent': 'CanUEven-updater', ...(accept ? { Accept: accept } : {}) }, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
+    if (/redirect/i.test(e.cause?.message ?? '')) throw new Error(SIGN_IN_PAGE);      // GitHub sends nobody elsewhere here
     throw new Error(e.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again later.'
       : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it.");
   }
-  // A hotel or company network's sign-in page. GitHub itself sends neither a web page nor a reader elsewhere here.
-  if (r.status === 511 || (r.status >= 300 && r.status < 400) || (r.ok && /^text\/html/i.test(r.headers.get('content-type') ?? ''))) {
+  // A hotel or company network's sign-in page. GitHub itself sends no web page here.
+  if (r.status === 511 || (r.ok && /^text\/html/i.test(r.headers.get('content-type') ?? ''))) {
     await r.body?.cancel().catch(() => {});
-    throw new Error("This network sent a page of its own instead of GitHub's answer, as a sign-in page does. Open any website in your browser, sign in, then try again.");
+    throw new Error(SIGN_IN_PAGE);
   }
   if (r.status === 403 || r.status === 429) throw new Error('GitHub is not answering this network right now: too many requests came from it, or the network blocks GitHub. Try again in an hour, or on another network.');
   if (r.status === 404) throw new Error('GitHub does not have what was asked for. The project may have moved.');
