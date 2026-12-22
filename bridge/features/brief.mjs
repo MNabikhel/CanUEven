@@ -47,20 +47,21 @@ function isPerson(words, i, text) {
   const before = text.slice(0, t.at), after = text.slice(t.end), next = words[i + 1], own = /^['’]s(?![\p{L}])/u.test(after);
   if (MONTHS.includes(t.w) && (/\d(?:st|nd|rd|th)?(?: of)? $|\b(?:in|by|since|until|till|of|during|early|mid|late|before|after|next|last|this|every|from|to|through|[A-Z][a-z]+ (?:and|or|-)) $/.test(before) && !own || /^,? ?\d/.test(after))) return false;
   if (!/(?:^|[.!?:;\n。！？：；•“"(-])\s*$/u.test(before)) return true;
-  return own || !next || next.cap || /^\s*[,:&+/-]/.test(after) || /^(?:and|is|was|has|had|said|says|wants|\p{L}{3,}(?:[^s]s|ed))$/u.test(next.w);
+  return own || !next || next.cap || /^\s*[,:&+/-]/.test(after) || /^(?:and|is|was|has|had|said|says|wants|likes|needs|loves|prefers|hates|asks|thinks|works|lives|knows|owes|wrote|sent|will|can|would|does|did|\p{L}{3,}ed)$/u.test(next.w);
 }
 /** One letter more, less or different, as a name was heard another day: "Prija". */
 const nearly = (a, b) => a !== b && a[0] === b[0] && a.length >= 5 && b.length >= 5 && !/\d/.test(a + b) && near(a, b, 1);
 // what follows a Chinese name here would make another word of it: 小陈列室
-const ZH_NEXT = { 陈: '列述旧设腐', 张: '力贴望', 李: '子', 王: '国牌朝', 周: '期末年', 林: '业区', 高: '兴中级度', 金: '额融属', 黄: '色金瓜', 白: '色天', 方: '法便向案', 马: '上路', 钱: '包', 江: '南山', 石: '头油', 程: '序度', 安: '全排装' };
+const ZH_NEXT = { 陈: '列述旧设腐', 张: '力贴望', 李: '子', 王: '国牌朝', 周: '期末年', 林: '业区', 高: '兴中级度', 明: '天年', 金: '额融属', 黄: '色金瓜', 白: '色天', 方: '法便向案', 马: '上路', 钱: '包', 江: '南山', 石: '头油', 程: '序度', 安: '全排装' };
 
+const HONOUR = new Set(['dr', 'mr', 'mrs', 'ms', 'prof']);
 /** How surely a name stands in a text: 2 itself, 1 one letter off, 0 not. words: one or two, small letters. */
 function nameIn(name, text) {
   if (HAN.test(name)) {
-    for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) if (!(ZH_NEXT[name.at(-1)] ?? '').includes(text[at + name.length] ?? '-')) return 2;
+    for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) if (!(ZH_NEXT[name.at(-1)] ?? '').includes(text[at + name.length] ?? '-') && !(SURNAMES.includes(name[0]) && '小老阿'.includes(text[at - 1] ?? '-'))) return 2;      // 小李明天 is about 小李
     return 0;
   }
-  const want = wordsIn(name).map((t) => t.w), there = wordsIn(text);
+  const want = wordsIn(name).map((t) => t.w).filter((w, i, all) => !(all.length > 1 && !i && HONOUR.has(w))), there = wordsIn(text);
   let best = 0;
   for (let i = 0; i < there.length && best < 2 && want.length; i++) {
     const beside = (k) => there[i + k] && /^[\s'’-]{0,2}$/u.test(text.slice(there[i + k - 1].end, there[i + k].at)) ? there[i + k] : null;
@@ -69,7 +70,7 @@ function nameIn(name, text) {
     if (want.every((w, k) => !k || beside(k)?.w === w)) { best = Math.max(best, first); continue; }
     // asked for Priya Shah: "Priya likes tea" may be about her, "Priya Patel" is somebody else
     const other = beside(1);
-    if (want.length === 2 && first === 2 && !(other?.cap && !NO_SURNAME.has(other.w))) best = 2;
+    if (want.length === 2 && name.includes(' ') && first === 2 && !(other?.cap && !NO_SURNAME.has(other.w))) best = 2;
   }
   return best;
 }
@@ -77,6 +78,7 @@ const bare = (w) => (w.length > 3 ? w.replace(/(?<!s)s$/, '') : w);
 /** Is this word in the text, whichever way it is written? */
 const wordIn = (word, text) => (HAN.test(word) ? text.includes(word) : wordsIn(text).some((t) => bare(t.w) === bare(word)));
 
+const NOT_FIRST = new Set('lunch coffee dinner breakfast drinks meet call project team board product sales client design budget quarterly annual new final sprint release'.split(' '));
 const SMALL = new Set("a an the of on at for to in with and or by my our your his her their about from is re fw fwd vs via me i we us call calls meeting meetings mtg weekly monthly daily biweekly sync review team standup stand-up stand up catch catchup catch-up check chat zoom teams online video phone 1 one no new quick short tbc tbd".split(' '));
 const ZH_SMALL = /开会|会议|例会|周会|月会|晨会|早会|同步|评审|讨论|电话|通话|视频|线上|见面|碰头|团队|我们|关于|一下|参加|约见|[和跟与约的在把给会了、]/gu;
 const SURNAMES = '王李张刘陈杨赵黄周吴徐孙胡朱高林何郭马罗梁宋郑谢韩唐冯于董萧程曹袁邓许傅沈曾彭吕苏卢蒋蔡贾丁魏薛叶阎余潘杜戴夏钟汪田任姜范方石姚谭廖邹熊金陆郝孔白崔康毛邱秦江史顾侯邵孟龙万段雷钱汤尹黎易常武乔贺赖龚文';
@@ -101,8 +103,13 @@ export function looksLikeName(x) {
   return /^\p{Lu}[\p{L}\p{M}'’-]*\p{Ll}[\p{L}\p{M}'’-]*\.?(?: \p{Lu}[\p{L}\p{M}'’-]*)?$/u.test(x) && !NO_SURNAME.has(fold(x));
 }
 
+/** Surely somebody: 胡萝卜 and 李白 are for the AI, 小陈 and 王总 are not. */
+const surely = (x) => looksLikeName(x) && (!HAN.test(x) || new RegExp(`^${ZH_CALLED}$`, 'u').test(x));
+
 /** What a line has to hold: { level(text) -> 2, 1 or 0, words: [a word to look up in the papers] }. Texts come in Simplified characters. */
 function wantAbout(x) {
+  const two = x.split(/ and | & /);
+  if (two.length === 2 && two.every(looksLikeName)) return { level: (t) => Math.max(...two.map((n) => nameIn(n, t))), words: two.map((n) => wordsIn(n)[0]?.w ?? n) };
   if (looksLikeName(x) || HAN.test(x)) return { level: (t) => nameIn(x, t), words: [wordsIn(x)[0]?.w ?? x] };
   // a lower-case "mark", or a topic: all of its words, in any order
   const all = wordsIn(x).map((t) => t.w).filter((w) => !SMALL.has(w));
@@ -113,11 +120,12 @@ function wantAbout(x) {
 export function wantFor(title) {
   const words = wordsIn(title), names = [], topics = [];
   const telling = words.filter((t) => !SMALL.has(t.w) && !/^\d+$/.test(t.w) && t.w.length > 1), isName = (t) => t?.cap && telling.includes(t) && !NO_SURNAME.has(t.w) && !isRegion(t.w) && /\p{Ll}/u.test(title.slice(t.at, t.end));
+  const onlyName = (t) => words.length === 2 && t === words[0] && words.every(isName) && /^\S+ \S+$/.test(title.trim()) && !NOT_FIRST.has(t.w);       // "Priya Shah"
   const plain = telling.some((t) => !t.cap) || words.some((t) => /^(?:with|and|for|about|the|to|of)$/.test(t.w) && !t.cap);            // not A Title With Every Word Like This
   for (let i = 0; i < words.length; i++) {
     const t = words[i], before = title.slice(0, t.at), after = title.slice(t.end);
     if (!isName(t)) { if (telling.includes(t)) topics.push(t.w); continue; }
-    const called = /(?:\b(?:with|and|w\/|for)|[&+/<>×]|\bx|[和跟与约])\s*$/iu.test(before) || /^\s*(?:[&+/<>×]|x\b|and\b)/iu.test(after) || /^['’]s(?!\p{L})/u.test(after) || (plain && t !== words[0]) || HAN.test(title);
+    const called = /(?:\b(?:with|and|w\/|for|lunch|coffee|dinner|breakfast|drinks|meet|call)|[&+/<>×]|\bx|[和跟与约])\s*$/iu.test(before) || /^(?:\s+\p{Lu}[\p{L}'’-]*)?\s+interview\b/u.test(after) || onlyName(t) || /^\s*(?:[&+/<>×]|x\b|and\b)/iu.test(after) || /^['’]s(?!\p{L})/u.test(after) || (plain && t !== words[0]) || HAN.test(title);
     if (!called) { topics.push(t.w); continue; }
     const next = words[i + 1], pair = isName(next) && title.slice(t.end, next.at) === ' ';
     names.push(pair ? title.slice(t.at, next.end) : title.slice(t.at, t.end));
@@ -137,11 +145,13 @@ export function wantFor(title) {
 const ZH_THING = '(?:会议?|安排|约会|预约|活动|电话|面试)';
 const NEXT = [
   /^(?:brief me|give me (?:a|my|the) (?:quick |short )?brief(?:ing)?|get me ready)$/i,
-  /^(?:brief me (?:for|on|about)|give me (?:a|the) (?:quick |short )?brief(?:ing)? (?:for|on|about)|(?:get me ready|prep(?:are)? me) for) (?:my|the|our|this) (?:(?:next|coming|upcoming) )(?:meeting|call|appointment|event|one|1:1|one-on-one)$/i,
+  /^(?:brief me (?:for|on|about|before)|give me (?:a|the) (?:quick |short )?brief(?:ing)? (?:for|on|about)|(?:get me ready|prep(?:are)? me) (?:for|before)) (?:my|the|our|this) (?:(?:(?:next|coming|upcoming) )?(?:meeting|call|appointment|event|1:1|one-on-one)|(?:next|coming|upcoming) one)$/i,
 ];
 const ZH_NEXT_ONE = [
   new RegExp(`^(?:帮我|给我)?(?:准备|预备)(?:一下|好)?我?的?(?:下一?[个场次]|接下来的|马上要开的)${ZH_THING}$`, 'u'),
   new RegExp(`^(?:帮我|给我)?(?:简报|说说|讲讲)(?:一下)?我?的?下一?[个场次]${ZH_THING}$`, 'u'),
+  /^(?:帮我|给我)(?:准备|预备)(?:一下|好)?我?的?会议$/u,
+  new RegExp(`^(?:下一?[个场次]|接下来的)${ZH_THING}(?:帮我|给我)(?:准备|预备)(?:一下|好)?$`, 'u'),
   /^(?:给我|帮我)(?:做|来)?(?:一?[个份])?简报(?:一下)?$/u,
 ];
 const ABOUT = [
@@ -171,6 +181,7 @@ export function briefRequest(text) {
   if (NEXT.some((p) => p.test(s))) return { do: 'next' };
   let x = ABOUT.map((p) => s.match(p)?.[1]).find(Boolean);
   if (!x) return null;
+  x = x.replace(/(?:,? (?:today|tomorrow|tonight|this (?:morning|afternoon|evening)|before (?:(?:the|my|our|this) (?:call|meeting|appointment|interview|lunch|dinner)|i\b.*)))+$/i, '');
   x = x.replace(/^(?:my|the|our|a|an) (?=.)/i, '').replace(/^(?:next |weekly )?(?:meeting|call|appointment|chat|talk|lunch|dinner|coffee|1:1|one-on-one|interview) with (?:my |the )?(?=.)/i, '').replace(/[,;:]+$/, '').trim();
   if (!x || x.length > 60 || x.split(' ').length > 6 || NOBODY.test(x) || new RegExp(`^(?:${WHEN})$`, 'i').test(x) || /^(?:how|what|why|when|where|who|whether|which|if|being|having)\b/i.test(x)) return null;
   return wordsIn(x).some((t) => !SMALL.has(t.w)) ? { do: 'about', about: x } : null;
@@ -228,7 +239,7 @@ const asItIs = (some, env) => {
 /** Those that fit best: with one that has the very name, those that are a letter off are somebody else. */
 function best(all, textOf, env) {
   const rated = all.map((x) => [x, env.want.level(env.simple(textOf(x)))]), top = Math.max(0, ...rated.map(([, n]) => n));
-  return top ? rated.filter(([, n]) => n === top).map(([x]) => x) : [];
+  return top ? rated.filter(([, n]) => n === top).map(([x]) => (top < 2 ? { ...x, near: true } : x)) : [];
 }
 /** Those whose tool for this is switched on under Connectors; one that cannot say so now is asked, and refuses by itself. */
 async function switchedOn(c, from, tool, signal) {
@@ -258,16 +269,22 @@ const CALENDAR = {
     const on = new Set((await switchedOn(c, mine, 'events', signal)).map((x) => x.name));
     // one that is switched off refuses, and is not named; when it is all that answered, the others were silent
     const got = await eventsFrom(c, { days: DAYS, most: 100 }, env.ctx, { signal }).catch(() => { throw new Error('No calendar answered.'); });
+    if (got.more) {                                       // more than one answer holds: a week at a time, out of the same copy
+      const weeks = await Promise.all(Array.from({ length: Math.ceil(DAYS / 7) }, (_, i) => eventsFrom(c, { from: dayText(env.now + i * 7 * DAY), days: 7, most: 100 }, env.ctx, { signal })));
+      const all = new Map(weeks.flatMap((w) => w.events).map((e) => [`${e.start} ${e.end} ${e.title}`, e]));
+      got.events = [...all.values()].sort((a, b) => a.start - b.start);
+      got.more = weeks.some((w) => w.more);
+    }
     return { ...got, silent: got.silent.filter((n) => on.has(n)) };
   },
   finds(got, env) {
     const all = env.next ? [env.next] : best(got.events.filter((e) => e.end > env.now || e.start >= env.now), (e) => `${flat(e.title)}\n${flat(e.where)}`, env), titles = new Set();
     const some = all.filter((e) => { const t = flat(e.title).toLowerCase(); return !titles.has(t) && titles.add(t); }).slice(0, MOST.calendar);      // "1:1 with Priya" every week is one thing
     return some.map((e, i) => {
-      const when = whenOf(e, env), where = whereOf(e, env.say), sep = env.zh ? '，' : ', ', title = env.asked.do === 'next' ? [] : [q(e.title)], today = env.clock.day(e.start) === env.today || whole(e);
+      const near = Boolean(e.near), when = whenOf(e, env), where = whereOf(e, env.say), sep = env.zh ? '，' : ', ', title = env.asked.do === 'next' ? [] : [q(e.title)], today = env.clock.day(e.start) === env.today || whole(e);
       const say = (w) => [...title, w, ...(where ? [where] : [])].join(sep);
       return {
-        icon: 'calendar', row: env.say.rowEvent, line: `${q(e.title)}${sep}${when}`, head: got.sample ? env.say.sampleCalendar(when) : env.say.inCalendar(when), text: clean(`${flat(e.title)}${flat(e.where) ? `\n${flat(e.where)}` : ''}`),
+        near, icon: 'calendar', row: env.say.rowEvent, line: `${q(e.title)}${sep}${when}`, head: got.sample ? env.say.sampleCalendar(when) : env.say.inCalendar(when), text: clean(`${flat(e.title)}${flat(e.where) ? `\n${flat(e.where)}` : ''}`),
         ...(i ? {} : { top: true, sub: say(when), ...(whole(e) || !today && e.start - env.now > 60 * MIN ? {} : { start: e.start, live: say(env.say.soon), on: say(env.say.now) }) }),
       };
     });
@@ -286,7 +303,7 @@ const TODOS = {
     const { say, zh, today } = env, on = sample ? say.sampleList : say.onList;
     return best(todos, (t) => t.text, env).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, MOST.todos).map((t) => {
       const due = /^\d{4}-\d\d-\d\d$/.test(t.due) ? (t.due < today ? say.wasDue(dayWord(t.due, env, { past: true })) : say.due(dayWord(t.due, env))) : '', more = due ? `${zh ? '，' : ', '}${due}` : '';
-      return { icon: 'check', row: say.rowTodo, line: `${q(t.text)}${more}`, head: `${on}${more}`, text: clean(t.text) };
+      return { near: t.near, icon: 'check', row: say.rowTodo, line: `${q(t.text)}${more}`, head: `${on}${more}`, text: clean(t.text) };
     });
   },
 };
@@ -295,7 +312,7 @@ const NOTES = {
   there(env) { if (!may(env, 'own:notes')) return 'shut'; env.kept = readKept(env.ctx.folder); return !env.kept.on || !env.kept.items.some((i) => i.kind === 'said') ? 'no' : env.kept.encryptedOnly && !env.ctx.encrypted ? 'hidden' : 'yes'; },
   read: (env) => env.kept.items.filter((i) => i.kind === 'said'),
   finds: (items, env) => best(items, (i) => clean(i.text), env).sort((a, b) => b.at - a.at).slice(0, MOST.notes)
-    .map((i) => ({ icon: 'pin', row: env.say.rowNote, line: q(i.text), head: env.say.noted(dayWord(env.clock.day(i.at), env, { past: true })), text: clean(i.text) })),
+    .map((i) => ({ near: i.near, icon: 'pin', row: env.say.rowNote, line: q(i.text), head: env.say.noted(dayWord(env.clock.day(i.at), env, { past: true })), text: clean(i.text) })),
 };
 const PAPERS = {
   id: 'papers',
@@ -305,7 +322,7 @@ const PAPERS = {
     for (const level of [2, 1]) {
       const got = new Map();
       for (const word of env.want.words) for (const s of await sentencesWith(env.ctx, word, (t) => env.want.level(t) === level, MOST.papers)) got.set(`${s.id} ${s.text}`, s);
-      if (got.size) return [...got.values()].slice(0, MOST.papers).map((s) => ({ icon: 'list', row: env.say.rowPaper, paper: true, line: q(s.text), head: `${q(s.name.replace(/\.(?:pdf|docx?|txt|md|rtf|odt|html?)$/i, ''))}${s.page ? env.say.page(s.page) : ''}`, text: clean(s.text) }));
+      if (got.size) return [...got.values()].slice(0, MOST.papers).map((s) => ({ near: level < 2, icon: 'list', row: env.say.rowPaper, paper: true, line: q(s.text), head: `${q(s.name.replace(/\.(?:pdf|docx?|txt|md|rtf|odt|html?)$/i, ''))}${s.page ? env.say.page(s.page) : ''}`, text: clean(s.text) }));
     }
     return [];
   },
@@ -334,7 +351,7 @@ const newId = () => crypto.randomBytes(8).toString('hex');
 /** Begins to look in all places at once. */
 function begin(asked, ctx, sources, simple, clockNow, mayUse) {
   const now = clockNow(), zh = Boolean(ctx.zh), clock = wallClock(ctx.zone), env = { ctx, mayUse, asked, now, zh, clock, today: clock.day(now), hour12: ctx.hour12, say: zh ? SAY.zh : SAY.en, simple, want: asked.do === 'about' ? wantAbout(asked.about) : null, next: null };
-  const job = { id: newId(), env, now: clockNow, encrypted: Boolean(ctx.encrypted), until: now + KEEP_MS, places: [], items: [], came: [], big: '', under: '', title: big(clean(asked.about)), over: false, done: false };
+  const job = { id: newId(), env, now: clockNow, encrypted: Boolean(ctx.encrypted), until: now + KEEP_MS, places: [], items: [], came: [], big: '', under: '', title: big(clean(asked.about)), over: false, done: false, held: [] };
   let known, first;
   const meeting = new Promise((r) => { known = (yes) => { if (!yes) { job.over = true; first(); } r(yes); }; });     // what the others are compared with is known: at once, or with the calendar
   job.first = new Promise((r) => { first = r; });
@@ -351,8 +368,10 @@ function begin(asked, ctx, sources, simple, clockNow, mayUse) {
       if (p.id === 'calendar' && asked.do === 'next') known(nextOne(job, p.data));
       if (!await meeting) { p.state = 'done'; return; }
       const found = await within(() => p.place.finds(p.data, env));
+      p.data = p.data && { sample: p.data.sample, old: p.data.old, more: p.data.more, silent: p.data.silent };      // only what was found is held
+      if (p.id === 'notes') env.kept = null;
       p.state = 'done';
-      if (found.length) { job.came.push({ order: p.order, found }); first(); }
+      if (found.length) { job.came.push({ order: p.order, found }); if (found.some((f) => !f.near)) first(); }
     } catch (e) {
       p.state = e.code === 'off' ? 'off' : 'silent';                       // switched off under Connectors: as if it was not there
       if (p.id === 'calendar' && asked.do === 'next') known(false);
@@ -379,8 +398,11 @@ async function said(text, { ctx, zh }) {
 /** The brief as it stands, for the glasses. What has a place keeps it: what comes later is put behind. */
 async function view(job) {
   const { env } = job, { say, zh } = env, came = job.came.splice(0).sort((a, b) => a.order - b.order).flatMap((c) => c.found);
-  job.items.push(...came);
-  const done = job.done || job.over, places = job.over ? job.places.filter((p) => p.id === 'calendar') : job.places;       // over: no meeting to compare the others with
+  const done = job.done || job.over;
+  // a name one letter off waits until every place has answered: with the very name anywhere, it is somebody else
+  job.items.push(...came.filter((x) => !x.near)); job.held.push(...came.filter((x) => x.near));
+  if (done) { const off = job.held.splice(0); if (!job.items.length) job.items.push(...off); }
+  const places = job.over ? job.places.filter((p) => p.id === 'calendar') : job.places;       // over: no meeting to compare the others with
   const names = (state, short) => places.filter((p) => p.state === state).map((p) => (short && p.id === 'todos' ? say.todosShort : say[p.id])), hidden = names('hidden'), silent = names('silent'), looking = names('looking');
   const calendar = job.places.find((p) => p.id === 'calendar')?.data, sample = places.some((p) => p.data?.sample), one = [...(calendar?.silent ?? []), ...(places.find((p) => p.id === 'todos')?.data?.silent ?? [])];
   const top = job.items.find((i) => i.top), rows = [];
@@ -453,7 +475,7 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
       const job = await look(asked, ctx, !ctx.tools);
       if (none(job)) {
         // An AI must not make a person up. Work IQ does not: it looks her up at work.
-        if (!looksLikeName(asked.about) || ctx.cfg?.workIq || ctx.cancel?.aborted) return null;
+        if (!surely(asked.about) || ctx.cfg?.workIq || ctx.cancel?.aborted) return null;
         job.title = clean(asked.about);
       }
       return { ...asked, job };

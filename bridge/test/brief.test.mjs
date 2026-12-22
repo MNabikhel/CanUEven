@@ -21,6 +21,7 @@ import { cleanEnv } from './helpers.mjs';
 
 const ELSEWHERE = process.env.BRIEF_ELSEWHERE === '1';        // the second run, on a computer in another zone
 const MIN = 60000, HOUR = 60 * MIN, BERLIN = 'Europe/Berlin';
+const DAY = 24 * HOUR;
 const ms = (text) => { const n = Date.parse(text); assert.ok(/(?:Z|[+-]\d\d:\d\d)$/.test(text) && !Number.isNaN(n), text); return n; };
 const NOW = ms('2027-01-11T10:00+01:00');                     // a Monday
 const at = (day, time) => ms(`2027-01-${day}T${time}+01:00`);
@@ -216,6 +217,12 @@ test('for real: what is switched off under Connectors is never read, and not nam
   const other = await fakeCalendar(() => [200, { 'Content-Type': 'text/calendar' }, 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:9\r\nDTSTART:20200101T060000Z\r\nDTEND:20200101T063000Z\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Run with Priya\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n']); t.after(() => other.close());
   await c.addCalendar({ address: other.address, name: 'Work' }); const three = await (await pick('Brief me on Priya', dir)).run(); assert.ok(texts(three.tool).includes('Run with Priya')); assert.equal(three.tool.notes, ''); assert.equal(web.asked, n);
 });
+test('for real: a date behind a hundred others is still found', async (t) => {
+  const stamp = (n) => new Date(n).toISOString().replace(/[-:]|\.\d+/g, ''), one = (uid, when, title) => `BEGIN:VEVENT\r\nUID:${uid}\r\nDTSTART:${stamp(when)}\r\nDTEND:${stamp(when + HOUR / 2)}\r\nSUMMARY:${title}\r\nEND:VEVENT\r\n`;
+  const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${Array.from({ length: 130 }, (_, i) => one(i, Date.now() + DAY + i * 4 * HOUR, 'Standup')).join('')}${one('p', Date.now() + 35 * DAY, 'Dinner with Priya')}END:VCALENDAR\r\n`;
+  const { dir } = await filled(t, { give: () => [200, { 'Content-Type': 'text/calendar' }, ics] }), { tool } = await (await pick('Brief me on Priya', dir)).run();
+  assert.ok(texts(tool).includes('Dinner with Priya'), JSON.stringify(tool));
+});
 test('for real: what "What the assistant may use" has off is not read, and not named', async (t) => {
   const { dir, web, c } = await filled(t), id = c.find('calendar')[0].id, ALL_OFF = ['own:notes', 'own:papers', `service:${id}`, 'service:example'];
   const brief = async (text, off) => { const f = makeBrief({ mayUse: () => (x) => !off.includes(x) }), ctx = ctxOf(text, { folder: dir }), want = await f.match(text, ctx); return want ? f.run(want, ctx) : null; };
@@ -229,6 +236,32 @@ test('for real: a calendar that never answers is left out after three seconds', 
   await connectorsFor(dir).addCalendar({ address: `http://127.0.0.1:${slow.address().port}/private-0123456789/basic.ics`, name: 'Work' });
   const other = folder(); fs.cpSync(dir, other, { recursive: true }); hangs = true;            // another folder: nothing of what was just read is remembered
   const began = Date.now(), { tool } = await (await pick('Brief me on Priya', other, { tools: false })).run(), took = Date.now() - began; assert.ok(took > 2500 && took < 4500, `${took} ms`); assert.match(tool.notes, /Calendar did not answer/); assert.ok(texts(tool).includes('Priya prefers oat milk'));
+});
+
+// ---- faults a review found ----------------------------------------------------------------------
+const about = async (text, has) => { const got = await ask(text, has); return got.tool ? texts(got.tool) : null; };
+test('one letter off is somebody else when any place has the very name', async () => {
+  assert.deepEqual(await about('Brief me on Julia', { calendar: [event('Lunch with Julia', at('12', '14:00'))], todos: [todo('Send Julie the letter')], notes: [note('Julie is ill')] }), ['Lunch with Julia']);
+  assert.deepEqual(await about('Brief me on Prija', { notes: [note('Priya likes tea')] }), ['Priya likes tea']);       // nothing has that very name: heard a little wrong
+});
+test('more words, two people, a title before the name', async () => {
+  const has = { notes: [note('Priya prefers calls'), note('Patel moved my appointment'), note('Tom has the key')] };
+  for (const text of ['Brief me on Priya before the call', 'Can you brief me on Priya before I call her?', 'Brief me on Priya tomorrow', 'Brief me about my meeting with Priya tomorrow']) assert.deepEqual(await about(text, has), ['Priya prefers calls'], text);
+  assert.deepEqual((await about('Brief me on Priya and Tom', has)).sort(), ['Priya prefers calls', 'Tom has the key']);
+  assert.deepEqual(await about('Brief me on Dr Patel', has), ['Patel moved my appointment']);
+});
+test('a name is not the end of another name, the first half of another, or a word in an order', async () => {
+  for (const [text, line] of [['说说李明的事', '小李明天请假'], ['说说李明的事', '给老李明天打电话'], ['Brief me on Anne-Marie', 'Anne owes me 50 euros'], ['Brief me on Mark', 'Mark invoices as paid'], ['Brief me on Bill', 'Bill payments due Friday']]) assert.deepEqual(await about(text, { notes: [note(line)] }) ?? [], [], `${text}: ${line}`);
+  assert.deepEqual(await about('Brief me on Mark', { notes: [note('Mark likes tea')] }), ['Mark likes tea']);
+});
+test('a meeting called after the person is about them', () => {
+  for (const title of ['Priya Shah', 'Lunch Priya', 'Call Priya Shah', 'Meet Priya', 'Priya Shah interview']) assert.ok(wantFor(title).level('Send Priya the offer'), title);
+  assert.equal(wantFor('Project Phoenix').level('The project is late'), 0);
+});
+test('more ways of asking for the next meeting, and Chinese things that are nobody', async () => {
+  for (const text of ['Get me ready for my meeting', 'Get me ready for the call', 'Brief me before my next meeting', 'Brief me for the meeting', '帮我准备一下会议', '下一个会议帮我准备一下']) assert.deepEqual(briefRequest(text), { do: 'next' }, text);
+  for (const text of ['说说胡萝卜的事', '说说张家界的事', '说说李白的事', '说说马斯克的事']) assert.equal(await about(text, { notes: [note('牛奶没有了')] }), null, text);
+  assert.ok(await about('说说小陈的事', { notes: [note('牛奶没有了')] }), 'nothing about 小陈 is said, not made up');
 });
 
 // ---- on the glasses ---------------------------------------------------------------------------------------
@@ -260,7 +293,7 @@ const LONG = { en: 'International trade fair for household goods and kitchens, p
 test('the longest words in all three languages stay on the drawn screen and in nine lines', async () => {
   const many = { en: `${LONG.en}. `.repeat(6).trim(), zh: `${LONG.zh}。`.repeat(6) };
   for (const lang of ['en', 'zh', 'zh-Hant']) {
-    const l = lang === 'en' ? 'en' : 'zh', q = l === 'en' ? ['Brief me', 'Brief me on Priya', 'Brief me on Bartholomew Featherstonehaugh'] : ['帮我准备下一个会议', '说说小陈的事', '说说王小明的事'], x = LONG[l];
+    const l = lang === 'en' ? 'en' : 'zh', q = l === 'en' ? ['Brief me', 'Brief me on Priya', 'Brief me on Bartholomew Featherstonehaugh'] : ['帮我准备下一个会议', '说说小陈的事', '说说小王的事'], x = LONG[l];
     const has = { calendar: [event(x, at('11', '10:59'), 30, x)], todos: [1, 2, 3].map((n) => todo(`${x} ${n}`, '2025-12-28')), notes: [1, 2, 3].map((n) => note(`${many[l]} ${n}`, ms('2025-12-28T12:00Z'))), papers: [{ name: x, page: 128, text: many[l] }] };
     for (const [text, h] of [[q[0], has], [q[1], has], [q[2], has], [q[0], { calendar: has.calendar }], [q[1], { calendar: has.calendar }], [q[0], { calendar: [event(x, at('28', '14:00'))] }], [q[1], { ...has, calendar: new Error('no'), todos: 'hidden' }], [q[2], { calendar: new Error('no'), todos: new Error('no'), notes: 'hidden' }], [q[0], {}]]) {
       const { tool } = await ask(text, h), w = worn({ ...tool, lang });
