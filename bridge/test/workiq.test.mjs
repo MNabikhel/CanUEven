@@ -566,7 +566,7 @@ test('Settings, two saves at once: the window whose change was not saved shows t
     let pressed;
     Object.assign(page, {
       form: { addEventListener: (kind, f) => { pressed = f; }, elements: {} }, $: (id) => (fields[id] ??= { value: '', checked: false }),
-      chosen: () => 'lmstudio', SERVICES: {}, thinkOwn: false, windowSaved: '', drawWindow() {},
+      chosen: () => 'lmstudio', SERVICES: {}, thinkOwn: false, pauseWanted: false, windowSaved: '', drawWindow() {},
       post: async () => { if (typeMore) { page.dirty = true; page.edits += 1; } return outcome(); },
     });
     vm.runInContext(`${part}; ${submit}`, page);
