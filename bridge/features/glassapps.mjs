@@ -4,7 +4,8 @@
 import crypto from 'node:crypto';
 import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
-import { digits, soundsApart } from '../glassapps/heard-names.mjs';
+import { dropHeard } from './hears.mjs';
+import { digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
 
 const MOST_SOUND = 32000 * 31;             // 30 seconds of 16 kHz 16-bit sound, and one to spare
 
@@ -35,6 +36,8 @@ const CLOSE = /^(?:close|quit|exit|stop) (.{1,60})$/i;
 const CLOSE_ZH = /^(?:请|請|帮我|幫我)*(?:关闭|關閉|关掉|關掉|退出)(.{1,30})$/u;
 // "the Next Up app", "the app Next Up", "Next Up应用": the word "app" says that an app is meant
 const APP_WORD = /^(?:(?:the|my) )?app(?: called| named)? (.+)$|^(.+?) app$|^(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)(.+)$|^(.+?)(?:这个|這個)?(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)$/iu;
+
+const WHICH = /^(?:which app|哪个应用|哪個應用)[:：] ?(.+)$/iu;
 
 const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 /** A name as it sounds, more or less: no case, spaces, marks or "the", numbers as digits. */
@@ -72,6 +75,9 @@ export function appWish(text, apps, { heard = false } = {}) {
   const s = tidy(text);
   if (!s || s.length > 90) return null;
   if (LIST.test(s) || LIST_ZH.test(s)) return { do: 'list' };
+  // "Which app: Score / Promises": how talk/apps.mjs says that it is one of these
+  const which = s.match(WHICH)?.[1].split(' / ').map((n) => named(apps, n)).filter(Boolean);
+  if (which?.length) return { do: 'several', what: 'near', apps: which };
   for (const [what, ...ways] of [['open', OPEN, OPEN_ZH], ['delete', DELETE, DELETE_ZH], ['close', CLOSE, CLOSE_ZH]]) {
     for (const way of ways) {
       const m = s.match(way), said = m && (m[1] ?? m[2])?.trim();
@@ -86,6 +92,9 @@ export function appWish(text, apps, { heard = false } = {}) {
       if (!inner) continue;
       const app = named(apps, inner, how);
       if (app) return found(app);
+      // "open the Promise app": nearly the name, and the word "app"
+      const bareName = inner.replace(/^(?:the|my) /i, ''), like = what === 'open' && how.sure ? namesIn(bareName.toLowerCase(), apps).filter((m) => m.to - m.from === bareName.length) : [];
+      if (like.length === 1) return found(like[0].app);
       // "open the pizza app": surely an app, but none of these. "start an app business" is a question.
       if (what !== 'close' && (/^(?:open|launch|delete|remove|uninstall) (?:the|my) /i.test(s) || /^(?:打|启|啟|开|開|删|刪|卸)/.test(s)) && !/^(?:the |my )?(?:(?:app )?store|.*\b(?:mobile|phone|web|new|other|first|last|same|right|wrong))$|^(?:一个|一個|一下|个|個|手机|手機|新|其他|别的|別的|这个|這個|那个|那個|所有|网页|網頁)/iu.test(inner) && /^(?:(?:the|my) )?[\p{L}\p{N}' -]{2,30}$/iu.test(inner)) return { do: 'none', said: inner.replace(/^(?:the|my) /i, '') };
     }
@@ -107,7 +116,7 @@ async function listed(apps, ctx) {
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 /** What an app works with stays when the request that opened it is over, and has the settings as they are now. */
-const lasting = (ctx, lang) => ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
+export const lasting = (ctx, lang) => ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
 
 const glassapps = {
   name: 'app', group: 'apps',
@@ -183,7 +192,7 @@ const glassapps = {
     'POST app-delete': async (ctx, { body }) => {
       const { ticket } = need(body), d = deletions.get(ticket), { store: apps, runner: run } = glassApps(ctx);
       if (!d || d.until < Date.now()) { deletions.delete(ticket); return { gone: true }; }
-      apps.remove(d.id); run.drop(d.id); deletions.delete(ticket);          // it can refuse: then nothing is lost, and the tap can be made again
+      apps.remove(d.id); run.drop(d.id); dropHeard(d.id); deletions.delete(ticket);          // it can refuse: then nothing is lost, and the tap can be made again
       return { ok: true };
     },
   },
@@ -195,11 +204,11 @@ const glassapps = {
         apps: apps.list().map((a) => ({ id: a.id, name: a.name, about: a.about, included: a.included, canUndo: a.canUndo, broken: Boolean(a.broken), updated: a.updated, kept: apps.keptSize(a.id), fault: run.fault(a.id), allowed: apps.mayUse(a.id) })),
       };
     },
-    'POST glassapp-delete': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.remove(id); run.drop(id); return {}; },
-    'POST glassapp-forget': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id); apps.forgetKept(id); return {}; },
+    'POST glassapp-delete': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.remove(id); run.drop(id); dropHeard(id); return {}; },
+    'POST glassapp-forget': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id); dropHeard(id); apps.forgetKept(id); return {}; },
     'POST glassapp-deny': async (ctx, { body }) => {
       const { store: apps, runner: run } = glassApps(ctx), { id, connector } = need(body), a = apps.allowed(id);
-      apps.get(id); run.drop(id); apps.allow(id, { ...a, from: [...(a.from ?? []), ...a.yes], yes: a.yes.filter((y) => y.connector !== connector) });   // a yes from before `from` was written counts too
+      apps.get(id); run.drop(id); dropHeard(id); apps.allow(id, { ...a, from: [...(a.from ?? []), ...a.yes], yes: a.yes.filter((y) => y.connector !== connector) });   // a yes from before `from` was written counts too
       return {};
     },
     'POST glassapps-back': async (ctx) => { glassApps(ctx).store.bringBack(); return {}; },

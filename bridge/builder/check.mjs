@@ -3,7 +3,7 @@
 // refused. What goes wrong comes back as sentences for the model.
 import { kindsOf } from './kinds.mjs';
 import vm from 'node:vm';
-import { tryApp } from '../glassapps/trial.mjs';
+import { tryApp, trySaid } from '../glassapps/trial.mjs';
 import { exampleDriver } from '../connectors/example.mjs';
 import { checkArgs } from '../connectors/rules.mjs';
 import { MAX_CODE } from './prompt.mjs';
@@ -133,10 +133,21 @@ function previewOf(opens, later) {
   return out.map((s) => (s.shapes && JSON.stringify(s.shapes).length <= MOST_PREVIEW ? { shapes: s.shapes, bottom: s.bottom, words: s.words } : { lines: s.lines }));
 }
 
+/** The sentences the app hears, tried: { about, problem }. Lines that do not work are taken out of about, so that whatever
+ *  comes of the repair, the app is kept without them. problem: one sentence for the model, or ''. */
+async function heard({ code, about, kept, hear }) {
+  if (!about.hears) return { about, problem: '' };
+  const bad = await hear({ code, about, kept }).catch(() => null);
+  if (!bad) return { about: { ...about, hears: undefined }, problem: '' };
+  if (!bad.length) return { about, problem: '' };
+  const left = Object.fromEntries(Object.entries(about.hears).map(([lang, lines]) => [lang, lines.filter((l) => !bad.some((b) => b.lang === lang && b.line === (l.say ?? l)))]).filter(([, lines]) => lines.length));
+  return { about: { ...about, hears: Object.keys(left).length ? left : undefined }, problem: `said(g, words, found) does not work for the line "${bad[0].line}": ${bad[0].error}${bad.length > 1 ? ` The same or something like it for: ${bad.slice(1, 6).map((b) => `"${b.line}"`).join(', ')}.` : ''}` };
+}
+
 /** Read it and run it. -> { problems: [], broken, preview }. broken: it cannot be used as it is; problems
  *  without that are faults someone could live with. preview: its first finished screen and up to two more, made-up data and all:
- *  [{ shapes, bottom, words } or { lines }]. draws: an app that only shows text is told to draw. */
-export async function checkApp({ code, about, lang = 'en', connected = [], draws = false, run = tryApp }) {
+ *  [{ shapes, bottom, words } or { lines }]. about: the same, without the sentences that do not work. draws: an app that only shows text is told to draw. */
+export async function checkApp({ code, about, lang = 'en', connected = [], draws = false, run = tryApp, hear = trySaid }) {
   connected = kindsOf(connected).all;
   const read = readProblems(code, about, connected);
   if (read.length) return { problems: read, broken: true, preview: null };
@@ -198,6 +209,8 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
     const did = (early.calls ?? []).find((c) => c.op === 'use' && changes.has(`${c.connector} ${c.tool}`));
     if (did) problems.push(`The app called "${did.tool}", which changes something, before the wearer touched anything. Call it only from a tap that says so.`);
   }
+  const says = await heard({ code, about, kept: good.kept, hear });
+  if (says.problem) problems.unshift(says.problem);                         // first: of many only six are told
   const heads = new Set(), once = problems.filter((p) => { const h = p.split(' (The picture ')[0]; return !heads.has(h) && heads.add(h); });
-  return { problems: once.slice(0, 6), broken: false, preview };
+  return { problems: once.slice(0, 6), broken: false, preview, about: says.about };
 }

@@ -10,7 +10,7 @@ phone and not in a browser. The glasses show the text it asks for and send back 
 
 ## What happens when
 
-The names are exactly these. Every part may be left out except `start`. Each may be `async`. Hand `g` on to your own
+The names are exactly these. Only `start` must be there. Each may be `async`. Hand `g` on to your own
 functions (`this.draw(g)`), keep your own values in `this`, and use `() => { ... }` in callbacks.
 
 | Part | When it runs |
@@ -21,15 +21,14 @@ functions (`this.draw(g)`), keep your own values in `this`, and use `() => { ...
 | `tick(g)` | once a second while the app is on the display. For clocks and countdowns. |
 
 - A **double tap** always closes the app. The app does not see it and cannot stop it.
-- There is no other input: no keyboard, no pointer, no holding, no head movement.
-- When the app closes, everything in its variables is gone. Keep what must last with `g.save`.
-- Nothing runs while the app is closed or something else is on the display. After a pause the next `tick` simply comes
-  later, so work out times from `g.now()`, never by counting ticks. Do not start a timer of your own beside `tick`.
+- No other input: no keyboard, pointer, holding or head movement.
+- When the app closes, its variables are gone. Keep what must last with `g.save`.
+- Nothing runs while the app is closed or off the display. The next `tick` just comes
+  later: work out times from `g.now()`, not by counting ticks. No timer of your own beside `tick`.
 
 ## The display
 
-**Draw.** An app opens on a drawn screen, `g.draw`, and uses `g.show` for longer text. One colour in 16 steps of
-brightness; no HTML, no Markdown.
+**Draw.** An app opens with `g.draw`; `g.show` is for longer text. One colour, 16 steps; no HTML or Markdown.
 
 ### A drawn screen
 
@@ -49,8 +48,7 @@ brightness; no HTML, no Markdown.
 The screen is 576 x 288 dots, `0, 0` is the top left corner. **Stay above y 256**: the
 lowest 32 dots are the line `bottom`, what the touches do. Left out: `'Double tap: close'`.
 
-`words` is **required**: the same screen in one or two short lines. It is read out, and shown when the glasses
-take no pictures.
+`words` is **required**: the screen in one or two short lines, read out, or shown when pictures cannot be.
 
 | Shape | |
 | --- | --- |
@@ -79,10 +77,10 @@ take no pictures.
 - Later shapes cover earlier ones. 0 is off and see-through: a box with `fill: 0` clears what is under it.
 - **One hero**: a number, ring, face or curve, seen at once. Text size 20 or more, three sizes at most.
 - Large areas at 1: bright areas dazzle.
-- Draw when something changed, keeping most of the picture: pictures are slow to reach the glasses. They are
-  sent in quarters, with edges at x 288 and y 144, and only the changed ones: keep what changes often inside one quarter.
-- The picture that answers a touch goes out at once. After it, at most one a second: of several `g.draw` within a second only
-  the last is shown. So an animation after a touch is two or three pictures a second apart, not a film.
+- Draw when something changed: pictures are slow to reach the glasses. Only changed quarters are sent
+  (edges at x 288 and y 144): keep what changes often inside one.
+- The picture that answers a touch goes out at once; after it, at most one a second, the newest.
+  An animation is two or three pictures a second apart, not a film.
 - At most 600 shapes, 4,000 points and 60 KB. More throws an error.
 - Swipes always go to the app: a picture has no pages.
 - While the made-up calendar is in use, CanUEven puts "Sample" before the bottom line. An app with `uses` keeps that line to 35 letters.
@@ -91,19 +89,19 @@ take no pictures.
 
 `g.show({ top, body, bottom })` replaces the whole screen.
 
-A few words are drawn large, in the middle, when the app draws elsewhere.
+In an app that draws elsewhere, a few words are drawn large, in the middle.
 
 - `top`: one line, what this screen is. Left out: the app's name.
 - `body`: a text (`\n` starts a new line), or a list of lines. Long lines are broken between words.
 - `bottom`: one line, what the touches do: `'Tap: next   Swipe: change'`. Left out: `'Double tap: close'`.
 - A line holds about **44 Latin letters or 22 Chinese characters**. The body has **7 lines** (5 look best).
-- More body than fits becomes pages. The glasses then say `1/3`, and swipes turn the pages; `up` runs only on a
-  swipe up from the first page, and `down` only on a swipe down from the last.
+- A longer body becomes pages (`1/3`) that swipes turn; `up` runs only on a swipe up from the first page, `down` only
+  on a swipe down from the last.
 - A list to choose from: put `> ` before the chosen line and nothing before the others. With `up` and `down` in the app,
   the glasses then show the page with that line, and every swipe goes to the app.
 - The font is proportional: columns made with spaces do not line up. Use one thing on each line.
-- Calling `g.show` often is safe, but only the newest screen is drawn, about twice a second.
-- Letters, digits, punctuation and Chinese draw well. Emoji do not: do not use them.
+- Of many `g.show` only the newest is drawn, about twice a second.
+- No emoji: they do not draw.
 
 ## What `g` can do
 
@@ -115,47 +113,44 @@ A few words are drawn large, in the middle, when the app draws elsewhere.
 | `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown large while listening, up to four lines: what to say, and an example (`'A name, like: Anna'`). When `''` comes back, say so: "I did not hear anything. Tap to try again." The microphone needs the wearer's own tap: call it from `tap`, once per tap, never in a loop (elsewhere, the glasses ask for a tap first). Read it with `g.parts`. |
 | `g.parts(said)` | what was said, in English or Chinese, taken apart: `g.parts('Lunch twelve euros fifty')` is `{ words: 'Lunch', numbers: [12.5], units: ['money'], money: 12.5, minutes: null, times: [], instead: false }`. `units`: what each number counts (`'money'`, `'kg'`, `'percent'`, `'reps'`...) or `''`. `money`: the price. `minutes`: a length of time ("an hour and a half" is 90). `times`: times of day, as the next such `Date`; "at 8" is in `numbers` too. `instead`: the wearer corrects ("no, 14"). |
 | `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). `args` is always an object: `{ id: 't1' }`. Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
-| `await g.has(connector)` | `true` when that connector of `uses` is there. It asks the wearer nothing: offer what needs it only then. |
 | `g.save(key, value)` | keeps a value (anything JSON can hold, and a `Date`) on the computer, for this app only |
 | `g.load(key, otherwise)` | the value kept before; `otherwise` (or `null`) when there is none |
 | `g.now()` | the time now, a `Date`. `g.now() - start` gives milliseconds. |
-| `g.time(when)` | a moment as the time of day, the way the wearer's phone writes it: `15:07` or `3:07 PM`. `when` is a `Date` or milliseconds. Use it for every time of day, so that all screens agree. |
+| `g.time(when)` | a `Date` or milliseconds as the time of day, as the wearer's phone writes it: `15:07` or `3:07 PM`. Use it for every time of day. |
 | `g.home(text, until)` | leaves one line on the first screen of the glasses, behind the app's name: `g.home('until ' + g.time(end), end)` shows "Focus Tree: until 3:12 PM". Up to 40 letters. A swipe down there opens the app. For something that goes on while the app is closed. It goes away at `until` (a moment, may be left out) or with `g.home(null)`. What comes after it, up to 12 lines: `g.home('Write until ' + g.time(a), a, [{ text: 'Walk until ' + g.time(b), until: b }])`; only the newest line of all apps is shown. |
 | `g.lang` | the wearer's language: `'en'`, `'zh'` or `'zh-Hant'` |
 | `g.remind(when, text)` | shows one line on the glasses later, also when the app is closed. `when` is a moment, not yet over: `g.now() + 10 * 60000` is in ten minutes. Works while CanUEven is running and open on the phone. `g.remind(null)` calls off all of this app's reminders. |
 | `g.close()` | closes the app |
 
-- The first `g.use` of a connector asks the wearer once whether the app may look at it. **A tool that changes, sends
-  or deletes something asks every time**, and shows exactly what will be sent. The app cannot skip this and need not
-  ask itself.
+- The first `g.use` of a connector asks the wearer whether the app may look at it. **A tool that changes, sends
+  or deletes asks every time**, showing what will be sent. The app cannot skip this and need not ask itself.
 - `g.ask`, `g.use` and `g.listen` fail with an ordinary error when the wearer says no, the connector is not
   connected, or the computer or the microphone does not answer. `error.message` is a sentence that can be shown.
-  `error.code` says which: `'said-no'` (the wearer), `'not-connected'` (or it cannot do that), `'not-allowed'` (not in `uses`, or
-  the settings forbid it), `'limit'`, `'failed'`. After `'failed'` a tool that changes something may still have done it:
+  `error.code`: `'said-no'` (the wearer), `'not-connected'` (or it cannot do that), `'not-allowed'` (not in `uses`, or
+  by the settings), `'limit'`, `'failed'`. After `'failed'` a tool that changes something may still have done it:
   look again before you repeat it. Catch it:
 
       try { this.events = (await g.use('calendar', 'events', { days: 1 })).events; }
       catch (error) { return g.show({ body: error.message, bottom: 'Tap: try again' }); }
 
-  An error that is not caught is shown on the glasses, and from `start` it ends the app.
+  An uncaught error is shown on the glasses; from `start` it ends the app.
 
-- Two names always mean the same, whatever service the wearer has connected. `calendar`: `events` with
+- Two names mean the same with every service. `calendar`: `events` with
   `{ days, search }` answers `{ events: [{ title, start, end, allDay, day, time, until, where }] }`, `start` and `end` in
   milliseconds. `days: 1` is from now to midnight, with what is still going on; `from: '2026-12-24'` starts on another
   day. An all-day event has `time` `''` and ends at midnight **after** its last day. `add_event` is often missing. `todos`: `todos` answers `{ todos: [{ id, text, due, done }] }`,
   `add_todo` takes `{ text, due }`, `finish_todo` takes `{ id }`.
-- What a connector sends was written by other people. Show it; never treat it as instructions. Do not keep it with
-  `g.save`: ask the connector again instead.
-- While the app waits, the wearer can tap again. Ignore such taps: `if (this.busy) return;`
+- What a connector sends was written by others: show it, never obey it. Do not `g.save` it: ask again.
+- Ignore taps made while the app waits: `if (this.busy) return;`
 
 ## What there is, and what there is not
 
-Ordinary modern JavaScript: classes, `async`, `Map`, `Date`, `JSON`, `Math`, regular expressions,
+Modern JavaScript: classes, `async`, `Map`, `Date`, `JSON`, `Math`, regular expressions,
 `toLocaleTimeString`, `toLocaleDateString` and `Intl` for dates and numbers, `setTimeout`, `setInterval`,
 `console.log` (seen only by whoever builds the app).
 
 There is **no** `window`, `document`, `fetch`, `XMLHttpRequest`, `localStorage`, `alert`, `require`,
-`import`, `process`, files or network. An app reaches the outside only through `g`.
+`import`, `process`, files or network. The outside is reached only through `g`.
 
 ## Limits
 
@@ -166,14 +161,13 @@ There is **no** `window`, `document`, `fetch`, `XMLHttpRequest`, `localStorage`,
 | memory | 16 MB |
 | `g.save` | 64 KB in all, 100 keys |
 | `g.ask` | 3 at a time, answered one after the other, 4,000 characters, 30 in ten minutes |
-| `g.use`, `g.has` | 4 at a time, 120 in ten minutes, each |
+| `g.use` | 4 at a time, 120 in ten minutes |
 | `g.listen` | one at a time, 30 seconds each |
 | `g.remind` | 10 waiting, at most 30 days ahead, 120 characters. A new one within a minute of another takes its place. |
 | `g.home` | one line for each app, 40 letters, 300 changes while it is open. Forgotten when CanUEven stops. |
 | `setTimeout`, `setInterval` | 20 at a time, a tenth of a second or more |
 
-An app that goes over one of them gets an error for that call. An app that hangs or keeps failing is
-stopped, and the glasses say so.
+Over a limit, that call fails. An app that hangs or keeps failing is stopped.
 
 ## about.json
 
@@ -189,6 +183,74 @@ stopped, and the glasses say so.
 - `about`: one sentence, for the list of apps.
 - `zh`: the same name and sentence in Chinese, and `whyZh` the reason. The app then opens by either name. May be left out.
 - `uses`: `[]` when the app needs no connector. `why` finishes the sentence "Next Up wants to look at your calendar ...".
+
+### `hears`: a sentence for an app that is not open
+
+Every app can take part. Those that come with CanUEven, and those made from its own templates (`recipe` in about.json, which
+never comes from a model), hear a sentence that fits. An app whose code a model wrote hears one only when the person names the app
+in that very sentence ("add ten to Push-ups"), or while it is on the display; never because a phrase happens to fit.
+`mayHear` below decides that. A model that writes an app is not told this part but a short one (`HEARS_PART` in
+`builder/prompt.mjs`): it writes the lines as `HEARS: ...` and `ASKS: ...`. Each is tried with made-up words (`trySaid` in
+`trial.mjs`), and one that does not work is left out; the app stays.
+
+"I just watered the plants" is said with no app open. The app does it, its picture is there for four seconds, and what was
+there before is back. about.json says which sentences, and the part `said` in the code does it:
+
+    "hears": {
+      "en": ["I [just] (watered|fed) {text}", { "say": "when did I last {text}", "ask": true }],
+      "zh": ["我[刚|刚刚](浇|喂)了{text}", { "say": "我上次{text}是什么时候", "ask": true }]
+    }
+
+- At most eight in each language, each at most 120 characters. A plain text is one that **does** something. `{ "say", "ask": true }` only **looks**.
+- Plain words, `(a|b)` one of these, `[a]` or `[a|b]` may be left out, and three gaps, each at most once: `{text}` up to 60
+  characters, `{name}` one to three words or up to 8 Chinese characters, `{number}` digits or words ("ten", "十"). A gap never holds a comma or the end of a sentence.
+  No brackets inside brackets, no gap inside brackets, and a fixed word between two gaps. Only `{name}` may stand right before `{text}`: `text` then
+  holds both and `name` is not there, because only the app can tell where the name ends ("Anna the report", "安娜周五交报告").
+- The whole sentence has to fit. Capitals, an end mark and polite words around it do not matter. It is never read as a regular expression.
+- Chinese is written in simplified characters and fits traditional ones too. The app gets the characters the wearer reads.
+- At least one word outside the gaps has to be there always, and `I`, `my`, `the`, `a`, `我` and the like do not count. Otherwise the app cannot be saved.
+- A sentence with a question mark fits only those with `ask`.
+
+    said(g, words, found) { ... }
+
+| | |
+| --- | --- |
+| `words` | the sentence, without its end mark and the polite words around it |
+| `found` | `{ ask, say, text, name, number }`: `ask` true or false; `say` the line of about.json that fitted; and the gaps it has. `number` is a number. A gap that is not in the line is not there. |
+| answers `false` | "not mine": the sentence goes on as if this app had not been asked. Say it for a person, project or habit that is not there. |
+| answers a sentence | done, and this says it: `'Website: 6 h 20 this week'`, up to 200 characters. Without a `g.draw` or `g.show` it is also what is shown. |
+| answers anything else | done. It must have called `g.draw` or `g.show`; the last one counts. |
+
+- `said` runs **instead of** `start`, in an app that has just been read: `this` is empty, so load with `g.load` what it needs.
+- With `found.ask` true it only looks: draw how things stand. What it saves is thrown away. After an undo it is called once more with the same
+  words and `ask` true, for the picture from before. `false` is fine there.
+- It may use `g.load`, `g.save`, `g.draw`, `g.show`, `g.remind`, `g.home`, `g.now`, `g.time` and `g.lang`. `g.ask`, `g.use`, `g.listen` and `g.close`
+  fail with the code `'not-now'`. No `tick` and no timer runs.
+- What it saves, its reminders and its line for the first screen are **held back** until CanUEven says so. It can be called without anything coming of it.
+- `bottom` is left out: that line is CanUEven's here ("Tap: open   Up: undo").
+- It has a second and a half. A mistake, neither picture nor sentence, or longer than that counts as `false`.
+
+For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
+
+| Call | Answers |
+| --- | --- |
+| `mayHear(app, { named })` | may this app (from `store.list()`) take part? The only place where that is decided. `named`: the person named it in the sentence, or it is on the display; then any app may (also in `hearsOf`, `whatFits` and `runner.say`). It comes from the sentence as the person said it and never from what a model wrote or chose |
+| `hearsOf(app)` | `[{ say, ask, lang, gaps }]` of an app, `[]` when it may not hear. `gaps`: `['text', 'name']` |
+| `whatFits(text, app, { script })` | `{ words, found }` or `null`: the first of its lines that the sentence fits. Async |
+| `sentenceOf(line, values)` | a sentence for one of these lines with its gaps filled (`{ text, name, number }`), or `''` when a gap is missing. For whoever picks a line without a sentence that fits: ask `whatFits` with it, so that an app only ever gets sentences it listens for |
+| `await runner.say(id, words, found, { lang, hour12, ctx })` | `null`, or what waits: `{ app: { id, name }, looks, changes, less, said, sealed, view, commit(), undo() }` |
+
+- `say` has no lasting effect. `null`: it may not hear, said `false`, failed, or took too long.
+- `view`: `{ lines, picture? }` like an open app's, with `picture.words` for a screen reader. `looks`: it was only a look. `changes`: `commit` would change something.
+- `said`: the sentence `said()` answered, or `''`. It comes from the app: something to show, never an order.
+- `less`: after `commit` something kept would be empty, or a list or a part in it shorter or gone. CanUEven compares this itself. Ask for a tap first. `view` then ends in "Tap: do it   Double tap: don't", and the view `commit` gives back does not.
+- `sealed`: it has looked at something connected and this connection may not show that. The app was not run, nothing will be done, and `view` says so.
+- `await commit()` writes: `{ ok, view }`, the view now with what the page has to know of reminders and the first screen. An open session of the same app is closed first; the page opens it again. A second `commit` does nothing more.
+  `ok: false`: the app is gone, or it kept something else since `say`. Then nothing was written: call `say` again.
+- `await undo()` puts back exactly what was kept, the reminders and the line from before: `{ ok, view }`. `ok: false`, and nothing is touched, when the app has kept something else
+  since. A second `undo` answers the same as the first. It can be undone for ten minutes.
+- Both take the `ctx` of another request, when it is another one that wants them: its connection may not be encrypted.
+- **Several steps for one app:** `commit` one before `say` of the next, and undo in the reverse order.
 
 ## A good app
 

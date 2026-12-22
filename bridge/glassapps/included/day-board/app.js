@@ -14,6 +14,7 @@ const EN = {
   hero: 'NOW', stamp: 'Done', next: 'Then', last: 'The last one', keysNow: 'Tap: done   Up: board   Down: later', asking: 'Ticking it off...', left: 'Still here, as it was', failed: 'Not ticked off. Tap to try again.', only: 'It is the only card left', keysWait: 'One moment',
   ends: 'done', endLine: 'Well done.', endOne: 'And it counts.', endNone: 'A free day', endNoneLine: 'Nothing has to happen today.', rest: '{n} waiting for another day', more: '{n} more on your list', keysEndOwn: 'Tap: add a card', keysEnd: 'Tap: look for new ones',
   today: 'due today', tomorrow: 'due tomorrow', due: 'due {d}', late: 'was due {d}', months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
+  noCards: 'No cards on your board yet', listed: 'Your to-do list is read when you open it.',
 };
 const ZH = {
   name: '今日卡片', wait: '正在取你的卡片……',
@@ -26,6 +27,7 @@ const ZH = {
   hero: '现在', stamp: '完成', next: '接着', last: '最后一张', keysNow: '轻点：完成   上滑：总览   下滑：稍后', asking: '正在勾掉……', left: '还在这里，没有改动', failed: '没有勾掉。轻点再试。', only: '只剩这一张了', keysWait: '请稍等',
   ends: '张完成', endLine: '干得好。', endOne: '一张也算数。', endNone: '自由的一天', endNoneLine: '今天没有非做不可的事。', rest: '{n}张留到以后', more: '清单上还有{n}件', keysEndOwn: '轻点：添加卡片', keysEnd: '轻点：看看有没有新的',
   today: '今天到期', tomorrow: '明天到期', due: '{d}到期', late: '原定{d}',
+  noCards: '板上还没有卡片', listed: '打开时才会读你的清单。',
 };
 const HANT = {
   ...ZH, hello: '今天想做\n什麼？', helloSay: '說幾件事，中間說「下一個」。', keysHello: '輕點：說出任務', keysReturn: '滑動：返回', helloWords: '還沒有卡片。輕點，說出想做的事。', nothing: '沒有聽到。輕點再試。',
@@ -33,6 +35,7 @@ const HANT = {
   now: '現在', later: '稍後', no: '今天不做', keysSort: '輕點：今天不做   滑動：現在、稍後', sortWords: '第{a}張，共{b}張：{t}', keysGo: '輕點：開始', keysAdd: '下滑：新增', keysFinish: '輕點：結束',
   hero: '現在', next: '接著', last: '最後一張', keysNow: '輕點：完成   上滑：總覽   下滑：稍後', asking: '正在勾掉……', left: '還在這裡，沒有改動', failed: '沒有勾掉。輕點再試。', only: '只剩這一張了', keysWait: '請稍等',
   ends: '張完成', endLine: '做得好。', endOne: '一張也算數。', endNoneLine: '今天沒有非做不可的事。', rest: '{n}張留到以後', more: '清單上還有{n}件', keysEndOwn: '輕點：新增卡片', keysEnd: '輕點：看看有沒有新的', today: '今天到期', tomorrow: '明天到期', due: '{d}到期',
+  noCards: '板上還沒有卡片', listed: '打開時才會讀你的清單。',
 };
 const MOST = 12, FIRST = 3, STEP = 350;
 /** The words of a screen, for glasses that take no pictures: lines of 44 letters, seven at most. */
@@ -339,7 +342,39 @@ function heardScreen() {
 }
 function start(g) { note = ''; screen = queue().length ? 'now' : 'end'; draw(g); }
 
+// ---- said while the app is closed. The words of the list are not kept, so only cards said here can be meant.
+const ANY = /^(?:it|that|this|them|these|those|everything|all|one|something|它|这个|這個|那个|那個|这|這|全部|所有)$/i;
+/** The one open card that is meant: by its whole name, else by words that only one card has. */
+function meant(said) {
+  const bare = (s) => clean(s).toLowerCase().replace(/^(?:(?:my|the|our|a|an)\s+)+|^我的|^那[张張]|\s+(?:card|task)$|[的]?卡片$/g, ''), name = bare(said), open = cards.filter((c) => c.pile !== 'done');
+  if (!name || ANY.test(name)) return null;
+  const parts = (s) => s.split(/[^\p{L}\p{N}'’]+/u).filter(Boolean), exact = open.filter((c) => bare(c.text) === name);
+  const some = exact.length ? exact : open.filter((c) => (/[\u4e00-\u9fff]/.test(name) ? c.text.toLowerCase().includes(name) : parts(name).every((p) => parts(c.text.toLowerCase()).includes(p))));
+  return some.length === 1 ? some[0] : null;
+}
+function moved(g, words_, text_) {
+  const c = meant(text_); if (!c) return false;
+  const to = /(?:tomorrow|not today)$|明天|今天不做/i.test(words_) ? 'no' : /(?:top|first)$|(?:现在|現在)$|^先/i.test(words_) ? 'now' : 'later', rest = cards.filter((x) => x !== c), line = `${w[to]}${zh ? '：' : ': '}${c.text}`;
+  c.pile = to; cards = to === 'now' ? [c, ...rest] : [...rest, c]; keep(g);
+  put(g, { shapes: [...top(g), ...task(c.text, 16, 340, [[36, 3], [24, 5], [20, 6]], []), ...places(to)], words: line });
+  return line;
+}
+function onBoard(g) {
+  const kept = g.load('piles', null), at_ = kept?.day === day ? kept.at.filter(([, p]) => p !== 'no').length + (kept.waits?.length ?? 0) : 0; more = at_;
+  if (cards.some((c) => c.pile !== 'done') || more) {
+    const p = boardScreen(g), lines = [['now', w.now], ['later', w.later], ['no', w.no]].filter(([name]) => pile(name).length).map(([name, label]) => `${label}${zh ? '：' : ': '}${pile(name).map((c) => c.text).join(zh ? '、' : ', ')}`);
+    if (more) lines.push(say(w.more, { n: more }));
+    put(g, { ...p, words: lines.join('\n') }); return cut(lines.join(zh ? '；' : '. '), 1, 100);
+  }
+  if (cards.length) { const p = endScreen(g); put(g, p); return p.words.split('\n')[0]; }
+  const p = plain(g, 'sun', w.noCards, kept ? w.listed : w.helloSay, ''); put(g, p); return kept ? `${w.noCards}${zh ? '。' : '. '}${w.listed}` : w.noCards;
+}
+
 app({
+  said(g, words_, found) {
+    zh = g.lang.startsWith('zh'); w = !zh ? EN : g.lang === 'zh' ? ZH : HANT; day = dayText(g.now()); openOwn(g);
+    return found.text ? moved(g, words_, found.text) : onBoard(g);
+  },
   start(g) { zh = g.lang.startsWith('zh'); w = !zh ? EN : g.lang === 'zh' ? ZH : HANT; return look(g); },
   tap(g) {
     if (busy) return undefined;

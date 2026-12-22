@@ -73,6 +73,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'hears', group: 'mine', by: 'hears',
+    words: {
+      en: { title: 'Say what you just did', about: 'The app for it notes it, without being opened. Swipe up to undo.', say: ['I just watered the plants', 'When did I last water the plants?'] },
+      zh: { title: '说你刚做了什么', about: '不用打开应用，它会自己记下来。上滑可以撤回。', say: ['我刚浇了花', '我上次浇花是什么时候？'] },
+      'zh-Hant': { title: '說你剛做了什麼', about: '不用打開應用，它會自己記下來。上滑可以撤回。', say: ['我剛澆了花', '我上次澆花是什麼時候？'] },
+    },
+  },
+  {
     id: 'papers', group: 'mine', by: 'papers',
     words: {
       en: { title: 'Ask your papers', about: 'Shows the sentence from the papers you added on My things.', say: ['In my papers, when is the rent due?', 'What do my papers say about the deposit?', 'What papers do I have?'] },

@@ -11,6 +11,7 @@ const EN = {
   keysTick: 'Tap: done   Up: undo   Down: more', keysFirst: 'Tap: done   Up: change   Down: more', keysUndo: 'Tap: points   Up: undo   Down: more', keysNone: 'Tap: add your points   Swipe: more', keysEnd: 'Tap: finish   Up: undo   Down: more', keysOver: 'Tap: finish   Swipe: more',
   more: 'What now?', finish: 'Tap: end the meeting', add: 'Down: 5 minutes more', again: 'Up: back', keysMore: 'Tap: end   Up: back   Down: +5 min',
   sum: 'Where the time went', early: '{n} min early', late: '{n} min over', exact: 'Right on time', rest: 'The rest', notDone: 'not reached', well: 'Well done.', keysSum: 'Tap: next meeting   Swipe: go on', remind: 'Your meeting: 5 minutes left', short: '< 1', silent: 'Your calendar did not answer', silence: 'I heard nothing',
+  saidLeft: '{n} left, until {t}', saidOver: 'Time was up at {t}, {n} min ago', points: 'points', onePoint: 'point', forThis: 'For this meeting', forNext: 'For your next meeting', stop: '. ', and: ', ', colon: ': ',
 };
 const ZH = {
   meeting: '会议', wait: '正在找你的会议……',
@@ -21,6 +22,7 @@ const ZH = {
   keysTick: '轻点：谈完   上滑：撤回   下滑：更多', keysFirst: '轻点：谈完   上滑：修改   下滑：更多', keysUndo: '轻点：要点   上滑：撤回   下滑：更多', keysNone: '轻点：加上要点   滑动：更多', keysEnd: '轻点：结束   上滑：撤回   下滑：更多', keysOver: '轻点：结束   滑动：更多',
   more: '接下来？', finish: '轻点：结束会议', add: '下滑：再加5分钟', again: '上滑：返回', keysMore: '轻点：结束   上滑：返回   下滑：加5分',
   sum: '时间花在哪里', early: '提前{n}分钟', late: '超出{n}分钟', exact: '准时结束', rest: '其余', notDone: '没谈到', well: '做得好。', keysSum: '轻点：下一个会议   滑动：继续', remind: '你的会议还剩5分钟', short: '< 1', silent: '日历没有回应', silence: '没有听到',
+  saidLeft: '还剩{n}，到{t}', saidOver: '{t}就到时间了，已超出{n}分钟', points: '点', onePoint: '点', forThis: '这次会议要谈', forNext: '下次会议要谈', stop: '。', and: '、', colon: '：',
 };
 const HANT = {
   ...ZH, meeting: '會議', wait: '正在找你的會議……', min: '分鐘', left: '剩餘分鐘', leftHours: '剩餘', hours: '一共', long: '{h}小時', both: '{h}小時{m}分', begun: '{t} 已經開始', over: '超出分鐘', soon: '分鐘後開始', soonHours: '後開始',
@@ -30,6 +32,7 @@ const HANT = {
   keysTick: '輕點：談完   上滑：撤回   下滑：更多', keysFirst: '輕點：談完   上滑：修改   下滑：更多', keysUndo: '輕點：要點   上滑：撤回   下滑：更多', keysNone: '輕點：加上要點   滑動：更多', keysEnd: '輕點：結束   上滑：撤回   下滑：更多', keysOver: '輕點：結束   滑動：更多',
   more: '接下來？', finish: '輕點：結束會議', add: '下滑：再加5分鐘', keysMore: '輕點：結束   上滑：返回   下滑：加5分',
   sum: '時間花在哪裡', early: '提前{n}分鐘', late: '超出{n}分鐘', exact: '準時結束', rest: '其餘', notDone: '沒談到', well: '做得好。', keysSum: '輕點：下一個會議   滑動：繼續', remind: '你的會議還剩5分鐘', silent: '日曆沒有回應', silence: '沒有聽到',
+  saidLeft: '還剩{n}，到{t}', saidOver: '{t}就到時間了，已超出{n}分鐘', points: '點', onePoint: '點', forThis: '這次會議要談', forNext: '下次會議要談',
 };
 const MIN = 60000, LENGTHS = [5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120], MOST = 6, USUAL = LENGTHS.indexOf(30), EARLY = 30 * MIN;      // EARLY: a tap starts a meeting of the calendar at most so long before its time
 /** The words of a screen, for glasses that take no pictures: lines of 44 letters, seven at most. */
@@ -100,8 +103,10 @@ const picked = (now) => (at === picks.length ? { length: LENGTHS[length] } : pic
 function begin(g, e) {
   const now = ms(g), early = !e.length && e.start > now + MIN;
   const start = e.length || early ? now : e.start, end = e.length ? now + e.length * MIN : early ? now + e.end - e.start : e.end;
-  m = { start, end, plan: end, from: now, points: [], ticks: [], key: e.key ?? '', title: e.title ?? w.meeting, ended: 0, steps: [] };
-  screen = e.length || early ? 'ask' : 'run'; fresh = screen === 'ask'; note = ''; keep(g); remind(g); draw(g);
+  const ahead = g.load('ahead', null), points = ahead && now - ahead.on < 12 * 60 * MIN ? ahead.points : [];      // said before it, with the app closed
+  if (ahead) g.save('ahead', null);
+  m = { start, end, plan: end, from: now, points, ticks: [], key: e.key ?? '', title: e.title ?? w.meeting, ended: 0, steps: [] };
+  screen = (e.length || early) && !points.length ? 'ask' : 'run'; fresh = screen === 'ask'; note = ''; keep(g); remind(g); draw(g);
 }
 
 /** Another meeting of the calendar that has begun, once the planned end of this one is over. */
@@ -268,7 +273,29 @@ async function hear(g) {
 function finish(g) { m.ended = Math.max(m.start + 1000, ms(g)); if (m.key) over.push(m.key); screen = 'sum'; keep(g); remind(g); draw(g); }
 function go(g, to) { screen = to; note = ''; draw(g); }
 
+// ---- said while the app is closed: only a meeting that was started here is known
+function answer(g, found) {
+  const kept = g.load('meeting', null), now = ms(g), runs = Boolean(kept?.end) && !kept.ended && now < kept.end + (found.ask ? 60 * MIN : 0);
+  if (runs) { m = { ...kept, steps: kept.steps ?? [], title: w.meeting }; screen = 'run'; }
+  if (found.ask) {
+    if (!runs || (/next|下一点/.test(found.say) && !m.points.length)) return false;
+    const p = phase(g), k = m.ticks.length, gap = w === EN ? ' ' : '', n = p.kind === 'last' ? `${p.n}${gap}${w.sec}` : p.n > 59 ? list(p.n) : `${p.n}${gap}${w.min}`, time = say(p.kind === 'over' ? w.saidOver : w.saidLeft, { t: clock(m.end), n: p.kind === 'over' ? p.n : n });
+    const point = !m.points.length ? '' : k >= m.points.length ? w.all : m.points[k], then = m.points[k + 1] ? say(w.then, { t: m.points[k + 1] }) : '', next = /next|下一点/.test(found.say);
+    const lines_ = (next ? [then || (k < m.points.length ? w.last : w.all), time] : [time, point, then]).filter(Boolean);
+    show(g, { ...runScreen(g), words: lines_.join('\n') }); return lines_.join(w.stop);
+  }
+  let { points } = understand(found.text);
+  // "three points budget hiring and dates": without a pause the number says that each word is one
+  if (found.number && points.length !== found.number) { const each = found.text.split(/\s+(?:and\s+)?|和/).filter(Boolean); if (each.length === found.number && each.length <= MOST) points = each.map((x) => x[0].toUpperCase() + x.slice(1)); }
+  if (!points.length) return false;
+  if (runs) { m.points = points; m.ticks = []; m.steps = m.steps.filter(Boolean); m.from = now - m.start < 2 * MIN ? m.start : now; keep(g); } else g.save('ahead', { points, on: now });
+  const head = runs ? w.forThis : w.forNext, line = `${head}${w.colon}${points.join(w.and)}`, high = Math.min(32, 140 / Math.max(1, points.length - 1));
+  show(g, { shapes: [...D.top(w.meeting, clock(now)), ...D.ring(0), ...D.middle(points.length, points.length > 1 ? w.points : w.onePoint), D.T(head, 232, 62, D.fit(head, 328, [[24, 1], [20, 1]]).size, { bold: true, room: 328 }), ...points.map((t, i) => D.quiet(t, 232, Math.round(100 + high * i), 20, { room: 328 }))], words: line });
+  return line;
+}
+
 app({
+  said(g, words, found) { w = !g.lang.startsWith('zh') ? EN : g.lang === 'zh' ? ZH : HANT; clock = (t) => g.time(t); return answer(g, found); },
   start(g) { w = !g.lang.startsWith('zh') ? EN : g.lang === 'zh' ? ZH : HANT; clock = (t) => g.time(t); return look(g); },
   tap(g) {
     if (busy) return undefined;

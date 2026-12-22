@@ -12,6 +12,7 @@ const WORDS = {
     gone: '{n} has left your sky', goneSay: 'Swipe up to bring the star back.', unknown: 'No star called {n}',
     isNew: 'A new star', today: 'In touch today', ago: '{a}', notYet: 'No hello yet', next: 'For next time', nothing: 'Nothing to remember yet', isNewSay: 'Talked today? Then tap.', missed: 'I did not hear anything. Tap to try again.', small: 'A short hello is enough', sayNote: 'Tap and say what to ask next time',
     keys: { met: 'Tap: in touch today', next: 'Tap: for next time', again: 'Tap: say it again', undo: 'Up: undo', downSky: 'Down: sky', down: 'Down: next', sky: 'Swipe: sky', star: 'Swipe: next star' },
+    heard: 'In touch {a}', bright: 'This star is bright again.', whichHeard: 'Nothing noted yet. Say "I met {n} from {c}".',
     days: '{x} days ago', yesterday: 'Yesterday', weeks: '{x} weeks ago', months: '{x} months ago', year: 'Over a year ago', sample: ['Anna', 'Ben', 'Maya', 'Leo', 'Grandma', 'Tom'],
   },
   zh: {
@@ -24,18 +25,22 @@ const WORDS = {
     gone: '{n}离开了你的星空', goneSay: '上滑可以找回这颗星。', unknown: '没有叫{n}的星星',
     isNew: '一颗新星', today: '今天联系过', ago: '{a}', notYet: '还没打过招呼', next: '下次记得', nothing: '还没有要记的事', isNewSay: '今天联系过？轻点一下。', missed: '没有听到声音。轻点再试。', small: '简单问候一声就好', sayNote: '轻点一下，说说下次想问什么',
     keys: { met: '轻点：今天联系过', next: '轻点：下次记得', again: '轻点：重说', undo: '上滑：撤回', downSky: '下滑：星空', down: '下滑：下一颗', sky: '滑动：星空', star: '滑动：下一颗' },
+    heard: '{a}联系过', bright: '这颗星又亮起来了。', whichHeard: '还没有记下。说“我见了{c}的{n}”。',
     days: '{x}天前', yesterday: '昨天', weeks: '{x}周前', months: '{x}个月前', year: '一年多以前', sample: ['小安', '小本', '美雅', '小乐', '奶奶', '阿通'],
   },
 };
 // Our own words in Traditional characters; names stay as they were heard.
-const TRAD = Object.fromEntries([...'说个开这台电脑点动么联系会变来问听关于颗连销没试满刚离过还记简单声乐见谁们着删轻'].map((c, i) => [c, '說個開這臺電腦點動麼聯繫會變來問聽關於顆連銷沒試滿剛離過還記簡單聲樂見誰們著刪輕'[i]]));
+const TRAD = Object.fromEntries([...'说个开这台电脑点动么联系会变来问听关于颗连销没试满刚离过还记简单声乐见谁们着删轻这'].map((c, i) => [c, '說個開這臺電腦點動麼聯繫會變來問聽關於顆連銷沒試滿剛離過還記簡單聲樂見誰們著刪輕這'[i]]));
 const MOST = 24, QUIET = 14, DAY = 86400000;
-let w, zh, people = [], view = 'sky', order = [], at = 0, fresh = '', undo = null, banner = null, phase = 0, busy = false, timer = null, grow = 1, drawnDay = 0, walking = false;
+let w, zh, people = [], view = 'sky', order = [], at = 0, fresh = '', undo = null, banner = null, phase = 0, busy = false, timer = null, grow = 1, drawnDay = 0, walking = false, heard = '';   // heard: a sentence with the app not open, 'done' or 'look'
 
 const say = (s, o = {}) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const short = (s, most) => { let out = '', n = 0; for (const c of s) { n += c > '\u2e7f' ? 2 : 1; if (n > most) return `${out.trim()}…`; out += c; } return out; };
 const wide = (s, size) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.58), 0) * size;
-const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+/** The Traditional characters of names as simplified ones: 媽媽 is 妈妈. */
+const SIMPLE = Object.fromEntries('媽妈爺爷陳陈張张劉刘楊杨黃黄趙赵吳吴孫孙馬马許许鄭郑羅罗葉叶蘇苏盧卢蔣蒋鄧邓馮冯蕭萧韓韩歐欧鐘钟偉伟強强軍军華华國国麗丽榮荣傑杰寶宝龍龙鳳凤飛飞紅红艷艳豔艳蘭兰蓮莲靜静潔洁瓊琼瑩莹慶庆東东勝胜義义賢贤誠诚學学衛卫雲云風风嬌娇婭娅穎颖賓宾濤涛澤泽潤润銳锐輝辉燁烨曉晓夢梦樂乐貝贝會会員员師师親亲鄰邻醫医'.match(/../gu).map((p) => [p[0], p[1]]));
+const plainName = (s) => s.toLowerCase().replace(/[一-鿿]/g, (c) => SIMPLE[c] ?? c);
+const same = (a, b) => plainName(a) === plainName(b);
 /** The people of that name: two friends may share one, in different circles. */
 const called = (name) => people.filter((p) => same(p.name, name));
 const titleOf = (p) => (p.circle && called(p.name).length > 1 ? `${p.name} (${p.circle})` : p.name);
@@ -49,6 +54,8 @@ function ago(n) {
   if (n < 1) return w.today; if (n < 2) return w.yesterday; if (n < 14) return say(w.days, { x: n }); if (n < 60) return say(w.weeks, { x: Math.floor(n / 7) });
   return n < 365 ? say(w.months, { x: Math.floor(n / 30) }) : w.year;
 }
+/** "In touch 3 weeks ago" */
+const touchedOn = (n) => (n < 1 ? w.today : say(w.heard, { a: ago(n).toLowerCase() }));
 /** The same time, some days ago: by the calendar, so that a change of the clocks moves no day. */
 const daysAgo = (g, n) => { const d = g.now(); d.setDate(d.getDate() - n); return +d; };
 /** How bright, 4 to 15. A new star fades from the day it was added; a first hello makes it brighter still. */
@@ -172,12 +179,12 @@ function drawStar(g) {
   if (light > 6) shapes.push({ circle: [X, Y, r * 0.62], fill: 1 }, { circle: [X, Y, r * 0.4], fill: 2 });
   shapes.push(sparkle(X, Y, r * 0.55, Math.max(4, light - 5), 45), sparkle(X, Y, r, Math.max(6, light)), { circle: [X, Y, 5 + light * 0.5], fill: Math.max(7, light) });
   if (!p.last || light < 6) shapes.push({ circle: [X, Y, r * 0.8], line: 5, width: 1.5, dash: [3, 7] });
-  const name = short(p.name, 18), size = Math.max(28, Math.min(48, Math.floor(262 / wide(name, 1.06)))), when = p.last ? ago(n) : fresh === 'new' ? w.isNew : w.notYet, today = p.last && n < 1;
-  const tip = fresh === 'missed' ? w.missed : p.note || (fresh === 'new' && !p.last ? (called(p.name).length > 1 ? say(w.other, { n: short(p.name, 12) }) : w.isNewSay) : today ? w.sayNote : n >= QUIET ? w.small : w.nothing);
+  const name = short(p.name, 18), size = Math.max(28, Math.min(48, Math.floor(262 / wide(name, 1.06)))), when = p.last ? (heard ? touchedOn(n) : ago(n)) : fresh === 'new' ? w.isNew : w.notYet, today = p.last && n < 1;
+  const tip = heard && !p.note ? (heard === 'done' && light > 10 ? w.bright : n >= QUIET ? w.small : w.nothing) : fresh === 'missed' ? w.missed : p.note || (fresh === 'new' && !p.last ? (called(p.name).length > 1 ? say(w.other, { n: short(p.name, 12) }) : w.isNewSay) : today ? w.sayNote : n >= QUIET ? w.small : w.nothing);
   if (p.circle) shapes.push({ icon: 'people', at: [301, 34], size: 20, light: 8 }, { text: p.circle, at: [318, 34], size: 20, light: 4, room: 180 });
   if (walking && order.length > 1) shapes.push({ text: `${at + 1}/${order.length}`, at: [560, 34], size: 20, light: 4, align: 'right' });
   const [noteAs, fit] = noteSize(p.note), rows = noteAs < 20 ? 4 : fit, up = rows > 3 ? 1 : 0;             // a long note is written smaller, never cut
-  shapes.push({ text: name, at: [290, 80 - up * 10], size, bold: true, room: 272 }, { text: when, at: [291, 124 - up * 18], size: 24, light: today ? 15 : 4, room: 270 }, { path: [291, 152 - up * 24, 560, 152 - up * 24], line: 4 });
+  shapes.push({ text: name, at: [290, 80 - up * 10], size, bold: true, room: 272 }, ...(heard === 'done' ? [{ icon: 'check', at: [303, 124 - up * 18], size: 24 }] : []), { text: when, at: [heard === 'done' ? 322 : 291, 124 - up * 18], size: heard ? 20 : 24, light: today || heard === 'done' ? 15 : 4, room: heard === 'done' ? 240 : 270 }, { path: [291, 152 - up * 24, 560, 152 - up * 24], line: 4 });
   const label = isNext(p) ? w.next : w.before;
   if (p.note && fresh !== 'missed') {
     shapes.push({ icon: 'speech', at: [301, [176, 176, 176, 169, 144][rows]], size: 20, light: 8 }, { text: label, at: [318, [175, 175, 175, 168, 143][rows]], size: 20, light: 4 }, { text: p.note, at: [291, [208, 208, 218, 216, 205][rows]], size: noteAs, light: isNext(p) ? 15 : 4, room: 270, lines: 4 });
@@ -389,11 +396,56 @@ function move(g, by) {
   if (at < 0 || at >= order.length) toSky(g); else draw(g);
 }
 
+// ---- a sentence with the app not open
+const AFTER = /\s+(?:again|back|too|as well|at (?:work|school|church)|for (?:lunch|dinner|breakfast|coffee|tea|drinks))$|(?:一面|一次|一下|一起|刚刚?|剛剛?|刚才|剛才)$/i;
+const KIN = /^(?:sister|brother|cousin|friend|neighbou?r|colleague|wife|husband|son|daughter|boss|partner|aunt|uncle) (?=\S)/i;
+/** Who is meant, and only somebody in the sky: "Anna", "Anna from work", "my sister Lena", 同事的小明, 我妈. The whole text has to be the name. */
+function oneOf(s) {
+  const own = s.replace(/^(?:my|our)\s+/i, '').replace(/^我们?的?(?=.)/, '');
+  for (const t of [s, own, own.replace(KIN, ''), /^[妈媽爸奶爷爺哥姐弟妹]$/.test(own) ? own + own : '']) { const found = t && startsWith(t); if (found && !found.rest.trim()) return found; }
+  return null;
+}
+/** The people of a name gap, "Mum and Dad" too, or null when one of them is not in the sky. */
+function allOf(name, now) {
+  const t = when(`met ${tidy(name)}`, now).rest.replace(/^met\s*/, '').replace(AFTER, '').trim(), one = oneOf(t);
+  const list = one ? [one] : t.split(/\s+and\s+|(?<=[\u4e00-\u9fff])[和跟](?=[\u4e00-\u9fff])/i).map((s) => oneOf(s.trim()));
+  return list.every(Boolean) ? list : null;
+}
+/** Several people in one picture: how long ago it was for each. */
+function drawHeard(g, big, list, label) {
+  const days = list.map((p) => (p.last ? daysOf(g, p) : -1)), comma = zh ? '，' : ', ', colon = zh ? '：' : ': ';
+  const sub = days[0] >= 0 && days.every((n) => n === days[0]) ? touchedOn(days[0]) : list.map((p, i) => `${label(p)}${colon}${days[i] < 0 ? w.notYet : ago(days[i])}`).join(comma);
+  sky(g, people, { big: short(big, 30), sub, extra: heard === 'done' ? METEOR : [] });
+}
+/** The words of this language, and who is in the sky. */
+function read(g) {
+  zh = g.lang.startsWith('zh'); w = zh ? WORDS.zh : WORDS.en;
+  if (g.lang === 'zh-Hant') w = JSON.parse([...JSON.stringify(w)].map((c) => TRAD[c] ?? c).join(''));
+  people = g.load('people', []);
+}
+
 app({
   start(g) {
-    zh = g.lang.startsWith('zh'); w = zh ? WORDS.zh : WORDS.en;
-    if (g.lang === 'zh-Hant') w = JSON.parse([...JSON.stringify(w)].map((c) => TRAD[c] ?? c).join(''));
-    people = g.load('people', []); view = 'sky'; walking = false; order = []; at = 0; fresh = ''; undo = null; banner = null; busy = false; draw(g);
+    read(g); heard = ''; view = 'sky'; walking = false; order = []; at = 0; fresh = ''; undo = null; banner = null; busy = false; draw(g);
+  },
+  /** "I just called Anna": only for somebody who is in the sky. Of two Annas none is touched before it is clear which. */
+  said(g, words, found) {
+    read(g);
+    const list = allOf(found.name, g.now()), unsure = list?.find((o) => o.many)?.p, picks = [...new Set((list ?? []).map((o) => o.p))];
+    if (!list) return false;
+    heard = found.ask ? 'look' : 'done';
+    if (unsure) {
+      const all = called(unsure.name), big = say(w.which, { n: short(unsure.name, 14) });
+      if (found.ask) return drawHeard(g, big, all, (p) => p.circle || p.name);
+      return sky(g, people, { big, sub: say(w.whichHeard, { n: unsure.name, c: all.find((p) => p.circle)?.circle }) });
+    }
+    if (!found.ask) {
+      const before = JSON.stringify(people), { days } = when(tidy(words), g.now());
+      for (const p of picks) met(g, p, days);
+      if (JSON.stringify(people) !== before) keep(g);
+    }
+    if (picks.length > 1) return drawHeard(g, picks.map(titleOf).join(zh ? '、' : ', '), picks, titleOf);
+    order = picks; at = 0; return drawStar(g);
   },
   async tap(g) {
     if (busy) return;
