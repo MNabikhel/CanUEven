@@ -110,6 +110,11 @@ company, and it charges you for each app (the screen shows roughly how much).
 - **What a change may sound like without the app's name** stays narrow, because the sentence can go to a cloud service:
   "never pick the same person twice" needs "change Who Pays so that ..." in front. New, right after the app was on the
   display: "make the glass a bit wider", "draw a star instead of the microphone".
+- The ideas on the screen Apps stand open until something was built (the apps that came along do not count). Three of
+  them come from round 7: who pays tonight, the next birthday, truth or dare.
+- Tried on the simulated glasses with a stand-in for the model that answers with the helpers' apps: "Make me an app that
+  picks who pays tonight", open it, draw lots, "Make it more dramatic at the end", "Undo the last change". The computer
+  voice's "Undo that" was heard as "A new act".
 - **The model may answer "NO FAULT"** and is believed, once, if the app runs without an error.
 - **No complaint is sent twice the same way.** If the app works and only the same small fault is left, the build ends; if
   the app is broken, the model is told that its correction changed nothing and to write that part anew.

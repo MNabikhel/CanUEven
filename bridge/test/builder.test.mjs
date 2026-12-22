@@ -650,3 +650,8 @@ test('two tools of one connector: the wearer reads both reasons before the yes, 
   assert.equal(readReply(reply('to look', 'to look')).about.uses[0].why, 'to look');
   assert.ok(readReply(reply('to look', 'x'.repeat(119))).about.uses[0].why === 'to look');
 });
+
+test('the ideas are open for someone who has built nothing yet, not once there is an app of their own', async () => {
+  const { openIdeas } = await import('../panel/builder.js'), came = { id: 'a', included: true };
+  assert.equal(openIdeas([]), true); assert.equal(openIdeas([came]), true); assert.equal(openIdeas([came, { id: 'b' }]), false);
+});
