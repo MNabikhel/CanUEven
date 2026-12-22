@@ -754,3 +754,10 @@ test('hearing that does not work hides no way to the phone: the code is there as
   assert.ok(!setup.homeState({ health, pc: { targets: [] } }).code);
   assert.match(read('panel.js'), /id === 'connect' && \(now\.code/);
 });
+
+test('a computer too small for any model: Home says so and offers the settings, instead of asking for a model', () => {
+  const error = 'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.';
+  const health = { llm: { ok: false, code: 'no model', error }, stt: { ok: true } };
+  const is = setup.homeState({ health, pc: { targets: [{}] }, lm: { inUse: true, suggestion: null } });
+  assert.deepEqual([is.state, is.lead], ['fault', error]);
+});

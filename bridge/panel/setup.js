@@ -66,6 +66,7 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   if (!llm.ok && own && (lm?.missing || lm?.unopened)) return is('choose', 'Choose your AI', 'You can change this later in Settings.');
   if ((none || tooBig) && lm.download?.error) return is('no model', 'The download did not work', lm.download.error, true);
   if (tooBig) return is('no model', 'This model is too large', `The model in LM Studio needs more memory than this computer has. ${lm.suggestion.name} (${lm.suggestion.gb} GB) fits.`);
+  if (none && !lm.suggestion) return is('fault', 'A model is missing', llm.error);      // none that fits can be offered: the reason, and the settings
   if (none) return is('no model', 'One thing is missing: a model', 'LM Studio is running. It needs a model that answers.');
   if (!llm.ok && own && (lm?.starting || llm.starting)) return is('loading', 'Almost ready', 'LM Studio is starting. That takes a minute and needs nothing from you.');
   if (!llm.ok && own && llm.code === 'unreachable') return is('fault', 'LM Studio is not answering', lm?.startWhy || (llm.at && llm.at !== 'here' ? llm.error : 'Its server is off. The glasses wait until it is back.'));
