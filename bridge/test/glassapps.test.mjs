@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { openBox, LIMITS } from '../glassapps/box.mjs';
 import { layout, seen, linesOf } from '../glassapps/screen.mjs';
@@ -686,6 +686,71 @@ test('files that are damaged: the rule for cloud models stays, nothing half is p
   fs.writeFileSync(path.join(dir, id, 'data.json'), '{"a":'); store.kept(id); store.keep(id, { b: 1 }); assert.equal(fs.readFileSync(path.join(dir, id, 'data.damaged.json'), 'utf8'), '{"a":');
   fs.writeFileSync(path.join(dir, id, 'about.json'), ''); assert.equal(store.list()[0].broken, true); store.remove(id); assert.equal(store.list().length, 0);
 });
+// ---- files another program holds, and damaged ones -----------------------------------------------------------------
+/** While fn runs, files like this are there but cannot be opened, as when a virus scanner holds them. times: only that often. */
+async function heldWhile(which, fn, times = Infinity) {
+  const real = { readFileSync: fs.readFileSync, readdirSync: fs.readdirSync }; let n = 0;
+  for (const [name, f] of Object.entries(real)) fs[name] = (file, ...more) => { if (which.test(String(file)) && n++ < times) throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }); return f(file, ...more); };
+  try { return await fn(); } finally { Object.assign(fs, real); }
+}
+const LISTS = `app({ start(g) { this.all = g.load('all', []); g.show('has ' + this.all.length); }, tap(g) { this.all.push('new'); g.save('all', this.all); g.show('has ' + this.all.length); } });`;
+test('what an app kept is not written over when its file cannot be opened: it says so, and that is no mistake of the app', async () => {
+  const dir = folder(), before = makeGlassStore(dir, { included: folder() }), id = before.save('', { name: 'My App', stays: false }, LISTS), file = path.join(dir, id, 'data.json');
+  const all = Array.from({ length: 50 }, (_, i) => `entry ${i}`); before.keep(id, { all, second: 1 });
+  let o;
+  await heldWhile(/data\.json$/, async () => {
+    o = await opened(LISTS, { dir, id });
+    assert.match(o.page.text(), /could not be opened/); await o.page.touch('tap'); assert.match(o.page.text(), /could not be opened/, 'a tap tries again');
+    assert.equal(o.runner.fault(id), null, 'nobody is offered a repair');
+  });
+  o.runner.flush(); assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { all, second: 1 });
+  await o.page.touch('tap'); await o.page.shows(/has 50/); await o.page.touch('tap'); await o.page.shows(/has 51/); o.runner.close(o.page.view.id);
+  assert.equal(before.kept(id).all.length, 51); assert.equal(before.kept(id).second, 1);
+  await heldWhile(/data\.json$/, () => assert.equal(makeGlassStore(dir).kept(id).all.length, 51), 0);
+});
+test('a yes, the mark, the versions and the apps put away outlast files that cannot be opened for a moment', async () => {
+  const dir = folder(), included = folder(), store = makeGlassStore(dir, { included }), id = store.save('', { name: 'A', stays: true }, 'one');
+  for (const n of ['tea', 'pot']) { fs.mkdirSync(path.join(included, n)); fs.writeFileSync(path.join(included, n, 'about.json'), `{"kind":"glasses","name":"${n}"}`); fs.writeFileSync(path.join(included, n, 'app.js'), 'x'); }
+  store.save(id, { name: 'A2', stays: false }, 'two'); store.allow(id, { looked: true, yes: [{ connector: 'c', tools: ['t'] }] }); store.remove('tea'); store.keep('pot', { a: 1 });
+  const was = store.get(id), held = (e) => e.code === 'held' && /could not be opened/.test(e.message);
+  await heldWhile(/hidden\.json$/, () => { assert.throws(() => store.remove('pot'), held); assert.deepEqual(store.list().map((a) => a.id), [id, 'pot'], 'the one put away stays away'); });
+  assert.deepEqual([store.putAway(), store.kept('pot')], [['tea'], { a: 1 }], 'nothing was done by half');
+  await heldWhile(/allowed\.json$/, () => { assert.throws(() => store.allowed(id), held); assert.deepEqual(store.mayUse(id), []); });
+  assert.equal(store.allowed(id).yes.length, 1);
+  await heldWhile(/about\.json$/, () => {
+    assert.throws(() => store.save(id, { name: 'B', stays: false }, 'three'), held); assert.throws(() => store.stays(id), held); assert.throws(() => store.remove(id), held); assert.throws(() => store.undo(id), held);
+    const [a] = store.list(); assert.deepEqual([a.id, a.broken], [id, true]); assert.doesNotMatch(`${a.name} ${a.about}`, /damaged|deleted/);
+  });
+  await heldWhile(/before$/, () => { assert.throws(() => store.save(id, { name: 'B', stays: false }, 'three'), held); });
+  assert.deepEqual(store.get(id), was); assert.equal(store.code(id), 'two'); assert.equal(store.stays(id), true); assert.equal(fs.readdirSync(path.join(dir, id, 'before')).length, 1);
+  assert.deepEqual(fs.readdirSync(path.join(dir, id)).filter((n) => /new$/.test(n)), []);
+});
+test('an app that uses a connector while its list of yeses cannot be opened: no yes is lost, and it is no mistake of the app', async () => {
+  const uses = [{ connector: 'example', tools: ['events'] }], { page, runner, store, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('got ' + (await g.use('example', 'events')).events.length); } });`, { connectors: standInConnectors(), uses });
+  await page.touch('tap'); await page.shows(/wants to look at/); await page.touch('tap'); await page.shows(/got \d/); const yes = store.allowed(id).yes; assert.equal(yes.length, 1);
+  await heldWhile(/allowed\.json$/, async () => { await page.touch('tap'); await page.shows(/could not be opened/); });
+  assert.equal(runner.fault(id), null); assert.deepEqual(store.allowed(id).yes, yes);
+  await page.touch('tap'); await page.touch('tap'); await page.shows(/got \d/);
+});
+test('damaged files of an app: every copy of what it kept that may be of use stays, and a mark at the start of a file is no damage', () => {
+  const dir = folder(), store = makeGlassStore(dir, { included: folder() }), id = store.save('', { name: 'A' }, 'one'), at = (f) => path.join(dir, id, f), data = (text) => { fs.writeFileSync(at('data.json'), text); return store.kept(id); };
+  assert.deepEqual(data('\uFEFF{"a":1}'), { a: 1 });
+  assert.deepEqual(data('{"all":["fifty entries"'), {}); assert.deepEqual(data('{"b'), {}); assert.deepEqual(data('["c"]'), {});
+  assert.equal(fs.readFileSync(at('data.damaged.json'), 'utf8'), '{"all":["fifty entries"', 'the first copy is not written over'); assert.equal(fs.readFileSync(at('data.damaged.2.json'), 'utf8'), '["c"]', 'and a list by mistake is not thrown away');
+  store.forgetKept(id); assert.deepEqual(fs.readdirSync(path.join(dir, id)).filter((n) => /data/.test(n)), []);
+  fs.writeFileSync(at('allowed.json'), '[]'); assert.equal(store.allowed(id).looked, true);
+  store.save(id, { name: 'B' }, 'two'); for (const f of ['about.json', 'before/000001/about.json']) fs.writeFileSync(at(f), `\uFEFF${fs.readFileSync(at(f), 'utf8')}`);
+  assert.equal(store.get(id).name, 'B'); store.undo(id); assert.equal(store.get(id).name, 'A');
+  for (const text of ['{}', '[]', 'null', '{"kind":"glasses"}']) { fs.writeFileSync(at('about.json'), text); assert.equal(store.list()[0]?.broken, true, text); }
+});
+test('an app with a damaged about.json comes back from its earlier version, with what it kept, and stays with the model on this computer', () => {
+  const dir = folder(), store = makeGlassStore(dir, { included: folder() }), id = store.save('', { name: 'A', stays: false }, 'one'), about = path.join(dir, id, 'about.json');
+  fs.writeFileSync(about, '{"ki'); assert.deepEqual([store.list()[0].canUndo, store.list()[0].about], [false, 'Its files cannot be read. It can only be deleted.']); assert.throws(() => store.undo(id), /no earlier version/);
+  fs.writeFileSync(about, JSON.stringify({ kind: 'glasses', name: 'A', stays: false })); store.save(id, { name: 'B', stays: false }, 'two'); store.keep(id, { a: 1 });
+  fs.writeFileSync(about, '{"ki'); const [a] = store.list(); assert.deepEqual([a.broken, a.canUndo], [true, true]); assert.doesNotMatch(a.about, /only be deleted/);
+  store.keep(id, { a: 2 });
+  store.undo(id); assert.deepEqual([store.get(id).name, store.code(id), store.kept(id), store.stays(id)], ['A', 'one', { a: 2 }, true]);
+});
 test('names: short ones have to fit, deleting takes no near miss, two of one name are asked about', () => {
   const apps = ['Water', 'Talking', 'Notes', 'Tea Notes', 'The Tea-Notes'].map((name, i) => ({ id: String(i), name }));
   for (const said of ['start later', 'run later', 'delete later', 'stop walking', 'show me votes', 'delete the t notes', 'open an app', 'Open the app store', 'launch a mobile app', 'launch a successful app', 'open a web app', '打开一个应用', '打开手机应用']) assert.equal(appWish(said, apps, { heard: true }), null, said);
@@ -839,6 +904,15 @@ test('on the phone: the list, a reminder over an app, and deleting', async () =>
   p.tools.tick(); p.wait(70000); p.tools.tick(); await p.shows(/Tea is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
   p.tools.take({ kind: 'app', do: 'ready', app: { id, name: 'My App', about: 'two' } }); assert.match(p.shown, /"My App" is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
 });
+test('on the phone: a reminder comes also when the app that set it closed itself, or was closed at once', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.close(); }, down(g) { g.remind(g.now() + 60000, 'Tea is cold'); } });`);
+  for (const [touch, says] of [['tap', /Tea is ready/], ['down', /Tea is cold/]]) {
+    const p = phone(runner, ctx); p.tools.tick(); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); await p.shows(/hi/); await sleep(30);
+    p.tools[touch](); if (touch === 'down') { await sleep(5); p.tools.close(); }           // the touch is on its way, its answer is not here yet
+    await until(() => runner.reminders().length === 1); await p.shows(/HOME/); await until(() => runner.openNow().every((o) => o.session === 'none' || o.app !== id) || runner.openNow().length === 1); await sleep(50);
+    p.wait(70000); p.tools.tick(); await p.shows(says); p.wait(1000); p.tools.tap(); runner.forgetReminders();
+  }
+});
 test('the list on the glasses: the ones for fun have a heading of their own', async () => {
   const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
   for (const [lang, work, fun] of [['en', /^Your apps/, /^With friends, and for fun/], ['zh', /^你的应用/, /^和朋友一起玩/], ['zh-Hant', /^你的應用/, /^和朋友一起玩/]]) {
@@ -892,4 +966,32 @@ test('g.parts: what each number counts, and the price among them', async () => {
     // digits straight after Chinese words, as speech is often written down
     ['花了35块', [35], ['money'], 35], ['花了35元', [35], ['money'], 35], ['记体重70公斤', [70], ['kg'], 70], ['跑了3.5公里', [3.5], ['km'], 3.5], ['午饭花了12块5', [12.5], ['money'], 12.5], ['午饭35', [35], [''], 35], ['第3页', [], [], null], ['型号A4', [], [], null],
   ]) { const p = parts(said, Date.now()); assert.deepEqual([p.numbers, p.units, p.money], [numbers, units, money], said); }
+});
+
+// An app's yes can be taken back under Apps: what it kept still goes with the connection.
+test('Disconnect also takes what an app kept whose yes was taken back before', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-apps-')), store = makeGlassStore(dir), list = [{ id: 'mine', name: 'Mine', kind: 'calendar', made: 1 }]; let removed = null;
+  const connectors = { list: () => list, find: () => list, tools: async () => [{ name: 'events', reads: true, on: true }], call: async () => ({ data: 'Kranichfeld' }), onRemoved(f) { removed = f; } };
+  const runner = makeRunner({ store, connectors: () => connectors }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ async start(g) { g.show('wait'); g.save('k', await g.use('calendar', 'events')); g.show('read'); } });");
+  await runner.watchSources(); let { view } = await runner.open(id, { ctx });
+  const till = async (re) => { for (const end = Date.now() + 15000; !re.test(view.lines.join('\n')); view = await runner.look(view.id, -1, ctx)) { assert.ok(Date.now() < end, view.lines.join('\n')); await new Promise((r) => { setTimeout(r, 20); }); } };
+  await till(/wants to look/); view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx); await till(/read/); runner.close(view.id); assert.deepEqual(store.kept(id), { k: 'Kranichfeld' });
+  store.allow(id, { ...store.allowed(id), yes: [] });                              // what "Stop it using Mine" does
+  list.length = 0; removed({ id: 'mine', made: 1 }); assert.deepEqual(store.kept(id), {});
+});
+test('what an app kept in a file that is damaged counts as kept', () => {
+  const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");
+  fs.writeFileSync(path.join(dir, id, 'data.json'), '{"half'); assert.deepEqual(store.kept(id), {}); assert.equal(store.keptSize(id), 6);
+  store.forgetKept(id); assert.equal(store.keptSize(id), 0);
+});
+
+test('a yes written before `from` was: taken back, and Disconnect still takes what the app kept', () => {
+  const dir = folder(), code = `const [{ makeGlassStore }, { default: feature }, fs] = await Promise.all([import(${JSON.stringify(new URL('../glassapps/store.mjs', import.meta.url).href)}), import(${JSON.stringify(new URL('../features/glassapps.mjs', import.meta.url).href)}), import('node:fs')]);
+    const dir = ${JSON.stringify(dir)}, store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ start(g) {} });");
+    fs.writeFileSync(dir + '/' + id + '/allowed.json', JSON.stringify({ yes: [{ connector: 'mine', made: 1, name: 'Mine', tools: ['events'] }] }));
+    await feature.pc['POST glassapp-deny']({ appsFolder: dir, folder: dir + '/kept' }, { body: { id, connector: 'mine' } });
+    console.log(JSON.stringify(store.allowed(id).from)); process.exit(0);`;
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+  assert.equal(ran.stdout.trim(), '[{"connector":"mine","made":1}]', ran.stderr);
 });

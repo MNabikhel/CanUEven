@@ -769,6 +769,24 @@ test('"forget everything" takes a wish that waits for an answer, and a build und
     await w.call('ask-text', { text: 'the blue ones' }); await new Promise((r) => setTimeout(r, 300)); assert.equal(w.cloud.sent.length, 0); assert.equal((await jobs()).length, 1);
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
+test('an own app with a damaged about.json: Undo brings the earlier version back, and one whose file is busy counts as one that stays here', async () => {
+  const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more'))]), { id } = w.maker.begin('count my water'); await w.settled(id); w.maker.begin('shorter', { id }); await w.settled(id);
+  const about = path.join(w.dir, id, 'about.json'), real = fs.readFileSync;
+  fs.readFileSync = (f, ...more) => { if (String(f) === about) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return real(f, ...more); };
+  try { assert.equal(w.maker.marked(id), true); assert.equal(w.maker.list()[0].broken, true); assert.throws(() => w.maker.undo(id), /could not be opened/); } finally { fs.readFileSync = real; }
+  assert.equal(w.maker.marked(id), false);
+  fs.writeFileSync(about, '{"ki'); assert.deepEqual([w.maker.list()[0].broken, w.maker.list()[0].canUndo], [true, true]);
+  w.maker.undo(id); assert.equal(w.store.code(id), COUNTER); assert.deepEqual([w.maker.list()[0].broken, w.maker.list()[0].canRedo, w.maker.list()[0].stays], [undefined, false, true]);
+});
+test('"forget everything" takes the reminders and first-screen lines of apps with it on the computer, also when the page sends nothing after it', async () => {
+  const w = await twoModels(), run = await w.start({ PROVIDER: 'lmstudio' }), held = () => w.call('do/app-reminders');
+  try {
+    const { view } = await w.call('do/app-open', { id: 'focus-tree', lang: 'en' }); let now = view;
+    await until(async () => { now = await w.call('do/app-touch', { s: view.id, what: 'tap', n: now.n, seen: 5000, lang: 'en' }); const h = await held(); return h.reminders.length && h.home; });
+    const { reply } = await w.call('ask-text', { text: 'Forget everything' }); assert.doesNotMatch(reply, /reminders? from your apps/);
+    assert.deepEqual(await held(), { reminders: [], home: null, status: 200 });
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});
 test('forgetting stops a build under way: nothing is kept of it when the model answers later', async () => {
   let answer; const w = workshop([reply()]), ask = w.provider.ask;
   w.provider.ask = (q) => new Promise((r) => { answer = () => r(ask(q)); });
