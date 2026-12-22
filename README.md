@@ -243,13 +243,18 @@ where the problem is.
 | 1. The app | **Home** says **Ready for the glasses**, with a tick at Model and at Hearing. | The download, LM Studio's server, a model and the speech model are in place. |
 | 2. The model | Open **Try it**, type `What is the capital of France?`, press **Ask**. | The model answers, and how long it takes on this computer. (The AI writes this answer. A sum would not test it: CanUEven works those out itself.) |
 | 3. The voice | On **Try it**, press **Open the simulator**. Press **Click**, ask out loud, press **Click** again. | The microphone, speech-to-text and the glasses display work together. If Mandarin will be used, ask once in Mandarin. |
-| 4. The phone | Put the phone on the same Wi-Fi. Scan the code on **Home** with the phone's **camera**, open the link, and type a question on the page. | The phone can reach the computer through the Wi-Fi and the firewall. **Home** shows the phone as connected. |
+| 4. The phone | Put the phone on the same Wi-Fi. Scan the code on **Home** with the phone's **camera**, open the link, and type a question on the page. | The phone can reach the computer through the Wi-Fi and the firewall. **Home** shows the phone as connected. The card at the top of the page says how to go on to the glasses. |
 
 If check 4 fails and the first three pass, the cause is the network, not the app: see
 the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi).
 When all four pass, what is left for the glasses is steps 4 to 6.
 
 ### Step 4. Prepare the phone (once)
+
+The quickest way: scan the code on CanUEven's **Home** screen with the phone's **camera**. The
+page it opens shows that the phone reaches the computer, and a card at its top has a link for
+the sign-in below and says what comes next. Close that page afterwards: its address holds the
+key to your CanUEven.
 
 1. In any web browser, sign in at [hub.evenrealities.com](https://hub.evenrealities.com)
    with the same account the Even app on the phone uses. This switches on Even's
@@ -289,6 +294,12 @@ Double-click the start file and scan the code. LM Studio does not have to be ope
 first: CanUEven starts its server and loads the model. Leave the start window open
 while the glasses are in use; closing it stops the answers.
 
+The computer must not go to sleep while you use the glasses: a sleeping computer does not
+answer. On Windows, look in **Settings**, **System**, **Power** (on a laptop **Power & battery**)
+for the time until sleep. On a Mac, look in **System Settings** under **Energy**, or on a MacBook under
+**Battery**, **Options**, for the setting that prevents automatic sleeping. On a company
+computer, keep the setting your company chose.
+
 The code uses Even's developer mode, so the app on the glasses stops when the phone
 locks or the Even app goes to the background. Scan the code again to bring it back. A
 question you were still speaking then is not answered. Timers, reminders and lists stop too.
@@ -305,6 +316,11 @@ The default, with nothing to set up.
 - Office and guest Wi-Fi often stop devices from reaching each other. If the phone
   can't connect, use a home network, or the phone's hotspot with the computer joined to it.
 - The connection is not encrypted on that Wi-Fi. Use a network you trust.
+- A computer can have more connections than its Wi-Fi: a work VPN, or those that Docker, WSL
+  and virtual machines make. Home puts the Wi-Fi or cable first and calls the others
+  **Another connection, probably not for the phone**. It goes by their names, so it can be
+  wrong: every connection stays in the list for you to pick.
+- Some work VPNs keep other devices out while they are on. If the phone can't connect then, ask IT.
 
 ### From anywhere
 
@@ -794,7 +810,7 @@ Outside the folder, and not under CanUEven's control:
 | The start window says `Update: the downloaded version was not installed` | Everything was put back and CanUEven started as it was. **Settings > Updates** says why; download it again there. |
 | The simulator's display says `Closed with a double tap` | A double click is the double tap that closes an app on the glasses. Press **Click** once to open it again. |
 | The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi). Home names the port CanUEven listens on, under the code: on a company computer, that is the number IT needs. |
-| The computer has several network addresses | Pick another one under the code on Home. |
+| The computer has several network addresses | The likeliest one comes first. If the phone can't connect, pick another one under the code on Home. |
 | No **Scan QR** button in the Even app | Do [Step 4](#step-4-prepare-the-phone-once). |
 | Glasses: `The bridge key is wrong or old` | Scan the code on Home again. |
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings, then tap to try again. It also shows when the microphone did not come on within 30 seconds. |

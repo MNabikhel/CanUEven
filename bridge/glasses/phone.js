@@ -4,12 +4,15 @@
 import { wordsIn, pageLanguage, keepLanguage, inPlace } from './language.js';
 import { ZH as PRIVACY } from './privacy.js';
 
-const NO_COMPUTER = "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?";
+const NO_COMPUTER = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
 const withNames = ([en]) => en.includes('{'), goes = Object.entries(PRIVACY);
 export const ZH = {
   ...Object.fromEntries(goes.filter((e) => !withNames(e))), 'Cloud model in use.': '正在使用云端模型。', 'Model on the internet.': '模型在互联网上。',
   'What the glasses show:': '眼镜上显示的内容：', 'The answer appears here, as it would on the glasses:': '答案会显示在这里，和眼镜上一样：',
   'CanUEven (cloud AI)': 'CanUEven（云端 AI）', 'CanUEven (local AI)': 'CanUEven（本机 AI）', 'CanUEven (local AI with Work IQ)': 'CanUEven（本机 AI 加 Work IQ）',
+  // the way on from the phone's camera to the Even app
+  'This phone reaches your computer. Now the glasses:': '这部手机能连上你的电脑。接下来是眼镜：', 'Sign in once at': '先在 ', 'with your Even account.': ' 用你的 Even 账号登录一次。',
+  'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app: Even Hub, Scan QR. Scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。', 'Then close this page.': '然后关闭这个页面。',
   // the buttons
   More: '更多', Shorter: '短一点', 'Explain simply': '说简单点', 'In Mandarin': '用中文', 'In English': '用英文', "That's not what I said": '我说的不是这个', 'New conversation': '新对话',
   'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
@@ -43,7 +46,7 @@ export const ZH = {
   'Put your question right, then press Ask.': '请改好问题，再按“提问”。', 'Recording stopped. Tap to talk.': '录音已停止。轻点说话。', 'Recording stopped. Nothing was sent.': '录音已停止，什么也没有发送。',
   'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
   // what can be wrong
-  [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', 'The bridge key is wrong or old. Scan the QR code again.': '密钥不对或已过期。请再扫一次二维码。',
+  [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？电脑没有睡眠吧？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', 'The bridge key is wrong or old. Scan the QR code again.': '密钥不对或已过期。请再扫一次二维码。',
   'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在载入模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开 Home，再扫一次二维码。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开 Home，选择由谁来回答。',
@@ -56,7 +59,7 @@ export const FORMS = {
 };
 
 /** The parts of the page whose words are the page's own. Not the lens, what is typed, or the examples (look.js). */
-const PARTS = ['title', 'hint', 'cloud', 'answer-row', 'tool-row', 'talk-row', 'q', 's', 'photo-row', 'photo-small', 'touch', 'running', 'langs'];
+const PARTS = ['next', 'title', 'hint', 'cloud', 'answer-row', 'tool-row', 'talk-row', 'q', 's', 'photo-row', 'photo-small', 'touch', 'running', 'langs'];
 function start() {
   const $ = (id) => document.getElementById(id), shown = document.createElement('p');
   let t = (text) => text, lang = 'en';

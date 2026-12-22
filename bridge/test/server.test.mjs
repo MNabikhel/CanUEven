@@ -349,7 +349,7 @@ test("Home's standing notes are shown without being read out each time the scree
     + part('function note(', 'const lens =');
   const el = () => ({ hidden: true, textContent: '', className: '', value: '0', disabled: false, hasAttribute: () => false });
   const open = async (data) => {
-    const page = { say: el(), 'fw-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el() };
+    const page = { say: el(), 'fw-note': el(), 'vpn-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el() };
     const run = new Function('$', 'call', 'drawStatus', `let pc; const drawWays = () => drawCode(); ${code}; return refreshPc;`)(
       (id) => page[id], async () => data, () => {});
     await run();
@@ -365,7 +365,9 @@ test("Home's standing notes are shown without being read out each time the scree
   }
   // the program Windows asks about is Node.js with the browser, Electron with CanUEven's own window
   const win = await open({ version: '1', port: 45217, platform: 'win32', targets: [wifi], simulator: { available: true } });
-  assert.match(win['fw-note'].textContent, /When Windows asks about Node\.js or Electron/);
+  assert.match(win['fw-note'].textContent, /When Windows asks about Node\.js or Electron[^]*pressed Cancel[^]*tick Private for Node\.js\. On a company computer, IT may need to allow it\.$/);
+  assert.match((await open({ version: '1', port: 45217, platform: 'darwin', targets: [wifi], simulator: { available: true } }))['fw-note'].textContent, /when the Mac asked: System Settings, Network, Firewall, Options\.$/);
+  assert.doesNotMatch((await open({ version: '1', port: 45217, platform: 'linux', targets: [wifi], simulator: { available: true } }))['fw-note'].textContent, /Windows|Mac/);
 });
 
 test('the line a screen reader hears from cannot stretch the screen into an empty page', () => {

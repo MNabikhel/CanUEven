@@ -317,11 +317,12 @@ let waysKey = '';
 function drawWays() {
   const ways = pc?.targets ?? [], key = JSON.stringify(ways);
   if (key === waysKey) return;
+  const pick = $('way'), before = JSON.parse(waysKey || '[]')[pick.value]?.label;   // not the option's own words: they can be in Chinese
   waysKey = key;
-  const pick = $('way'), before = pick.value;
   pick.innerHTML = '';
   ways.forEach((w, i) => pick.add(new Option(w.label, i)));
-  if (before && before < ways.length) pick.value = before;
+  // the connection that was chosen, wherever it stands in the list now; if it is gone, the first
+  pick.value = String(Math.max(0, ways.findIndex((w) => w.label === before)));
   $('qr').hidden = !ways.length;
   // listening to this computer only is the reason there is no code, whatever else is set
   $('local-only').hidden = ways.length > 0 || !pc?.localOnly;
@@ -335,9 +336,11 @@ function drawCode() {
   // a firewall is the usual reason a phone on the Wi-Fi or the VPN gets nowhere; IT needs the port to allow it.
   // An address from anywhere comes in another way, so the note is left out for it.
   const fw = `Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port ${pc?.port}.${
-    pc?.platform === 'win32' ? ' When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. On a company computer, IT may need to allow it.' : ''}`;
+    pc?.platform === 'darwin' ? ' If you did not allow node when the Mac asked: System Settings, Network, Firewall, Options.'
+      : pc?.platform === 'win32' ? ' When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. If you pressed Cancel when Windows asked, it does not ask again: open Windows Security, Firewall & network protection, Allow an app through firewall, and tick Private for Node.js. On a company computer, IT may need to allow it.' : ''}`;
   // help that is always there, not news: shown without being read out each time the screen opens
   note('fw-note', (way?.kind === 'wifi' || way?.kind === 'vpn') && !pc?.localOnly && pc?.port ? fw : '', '', true);
+  $('vpn-note').hidden = !(way?.kind === 'wifi' && pc.targets.some((w) => w.otherVpn));
   if (!way) return;
   $('qr').src = `qr.svg?t=${$('way').value}&v=${encodeURIComponent(way.label)}`;
   $('step1').textContent = way.step;

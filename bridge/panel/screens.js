@@ -82,10 +82,22 @@ export const FORMS = {
   'On. Questions about your work are looked up in Microsoft 365, through {p}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".': '已打开。关于工作的问题会通过 {p} 在 Microsoft 365 里查找。每个回答的结尾都会注明是否来自 Work IQ。',
   'Something went wrong (code {n}). Close this page and use the one the start file opens.': '出错了（代码 {n}）。请关闭这个页面，用启动文件打开的那个页面。',
   'Not connected now. It last reached this computer at {t}. If the app on the glasses has stopped, scan the code again.': '现在没有连接。上次连上是 {t}。如果眼镜上的应用停了，请重新扫描二维码。',
-  "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。',
-  "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}. When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. On a company computer, IT may need to allow it.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。Windows 询问 Node.js 或 Electron（CanUEven 用它们运行）时，请允许用于专用网络，并把 Wi-Fi 设为专用。公司电脑可能需要 IT 来允许。',
 };
 export const HEARD = { English: '英语', Mandarin: '普通话', 'English or Mandarin': '英语和普通话', 'any language': '任何语言' };
+
+// The way from the phone's camera to the Even app, and the connections of this computer
+Object.assign(ZH, {
+  "New here? Scan the code with the phone's camera first. The page it opens says what to do next.": '第一次用？先用手机的相机扫描二维码。打开的页面会告诉你下一步做什么。',
+  'A VPN is on here. Some work VPNs keep other devices out. If the phone cannot connect, that may be why: ask IT.': '这台电脑开着 VPN。有些公司的 VPN 不让其他设备连进来。如果手机连不上，原因可能就在这里：请问 IT。',
+  "Your phone's browser reached this computer, so the Wi-Fi and the firewall let it through. In the Even app, open Even Hub and scan the code there. On an iPhone, also check Settings, Privacy & Security, Local Network: the Even app must be allowed.": '手机的浏览器连上了这台电脑，所以 Wi-Fi 和防火墙都没有问题。请在 Even 应用里打开 Even Hub，在那里扫描二维码。如果是 iPhone，还要看看“设置”“隐私与安全性”“本地网络”：必须允许 Even 应用。',
+});
+Object.assign(FORMS, {
+  'Another connection, probably not for the phone: {a}': '另一个连接，手机多半用不了：{a}',
+  "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}. If you did not allow node when the Mac asked: System Settings, Network, Firewall, Options.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。如果 Mac 询问时你没有允许 node：请打开“系统设置”“网络”“防火墙”“选项”。',
+  "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}. When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. If you pressed Cancel when Windows asked, it does not ask again: open Windows Security, Firewall & network protection, Allow an app through firewall, and tick Private for Node.js. On a company computer, IT may need to allow it.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。Windows 询问 Node.js 或 Electron（CanUEven 用它们运行）时，请允许用于专用网络，并把 Wi-Fi 设为专用。如果当时按了“取消”，Windows 不会再问：请打开“Windows 安全中心”“防火墙和网络保护”“允许应用通过防火墙”，在 Node.js 那一行勾选“专用”。公司电脑可能需要 IT 来允许。',
+  // after the longer ones, which begin with the same words
+  "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。',
+});
 
 /** Starts it: the two buttons in the menu, and the words. $: an element by its id. t: the words for what the page's
  *  script puts together itself. */

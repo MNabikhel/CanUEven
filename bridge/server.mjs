@@ -1299,7 +1299,7 @@ async function pcOnly(req, res, route, query) {
     if (thing && fs.existsSync(path.join(here, 'panel', thing[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel', thing[1])));
     if (route === 'pc') {
       return json(res, 200, {
-        targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
+        targets: (await targets()).map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
         encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
         simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
         wishesTo: cfg.builder?.provider.cloud ? SERVICES[cfg.builder.service]?.company ?? '' : '',      // wishes for apps leave this computer for this company

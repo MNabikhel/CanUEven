@@ -89,6 +89,9 @@
 
   /* ---- what can be said, what a touch does, what is running ---- */
   section { padding: 0 24px; margin-top: 30px; }
+  #next { margin: 0; padding: 14px 24px 16px; background: var(--surface); font-size: 16px; }
+  #next ol { margin: 6px 0; padding-left: 22px; } #next li { padding: 3px 0; } #next p { margin: 0; }
+  #next a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
   #sayings ul { list-style: none; margin: 0; padding: 0; }
   #sayings summary { min-height: 48px; padding: 12px 0; font-size: 16px; font-weight: 650; color: var(--soft); cursor: pointer; }
   #sayings li + li { border-top: 1px solid var(--line); }
@@ -112,7 +115,7 @@
   :lang(zh) .ok::before { content: "正常  "; }
   :lang(zh) .bad::before { content: "未就绪  "; }
 
-  @media (min-width: 640px) { body { padding-top: 24px; } .display { border: 1px solid var(--line); border-radius: 36px; } }
+  @media (min-width: 640px) { body { padding-top: 24px; } #next { margin-bottom: 14px; border-radius: 24px; } .display { border: 1px solid var(--line); border-radius: 36px; } }
   /* the phone on its side: the display and what to press fit together */
   @media (orientation: landscape) and (max-height: 500px) {
     body { padding-top: 0; }
@@ -126,6 +129,16 @@
 </head>
 <body>
 <main>
+<!-- opened with the phone's camera: the way on to the Even app -->
+<section id="next" aria-labelledby="next-head" hidden>
+  <h2 id="next-head">This phone reaches your computer. Now the glasses:</h2>
+  <ol>
+    <li>Sign in once at <a href="https://hub.evenrealities.com" target="_blank" rel="noopener noreferrer">hub.evenrealities.com</a> with your Even account.</li>
+    <li>Close the Even app fully and open it again.</li>
+    <li>In the Even app: Even Hub, Scan QR. Scan the same code.</li>
+  </ol>
+  <p>Then close this page.</p>
+</section>
 <div class="display">
   <h1 id="title">CanUEven</h1>
   <div id="langs" role="group" aria-label="Language of this page"><button id="lang-en" aria-pressed="true" lang="en">English</button><button id="lang-zh" aria-pressed="false" lang="zh">中文</button></div>
@@ -213,7 +226,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- talking to the bridge on the computer ------------------------------------------------
 // The page lives at /k/<bridge key>/ on the computer, so relative addresses carry the key.
-const CANT_REACH = "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?";
+const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
 const KEY_WRONG = 'The bridge key is wrong or old. Scan the QR code again.';
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
@@ -1281,7 +1294,14 @@ async function checkHealth() {
     if (!asked) { const said = health.stt.languages ?? ['en']; menuLang = said.length === 1 && said[0] === 'zh' ? (health.stt.chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en'; }
     check('c-stt', health.stt.ok, health.stt.ok ? 'Speech-to-text: ready' : `Speech-to-text: ${health.stt.error}`);
   } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Speech-to-text: unknown'); }
+  wayOn();
   return health;
+}
+/** Opened with a phone's own browser: how the page gets onto the glasses. Not on the computer itself, and not
+ *  where Work IQ needs an encrypted connection: that comes first then. */
+function wayOn() {
+  const here = /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  $('next').hidden = !(state === 'browser' && !here && !inSimulator && health && !health.workIq?.needsEncryption);
 }
 
 // ---- start --------------------------------------------------------------------------
@@ -1305,6 +1325,7 @@ else {
   if (state === 'refused') check('c-glasses', false, 'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.');
   else $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.';
 }
+wayOn();
 
 /** Drawn at once, before the microphone has answered: a timer can ring in that moment, and stays on top. */
 const stopped = () => { st('Recording stopped. Tap to talk.', 'recording stopped'); return show(voiceWords(menuLang).stopped, { rest: true, talks: true }); };

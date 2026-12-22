@@ -778,10 +778,10 @@ export async function readChatStream(body, onProgress) {
   return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(usage ? { usage } : {}) };
 }
 
-/** This PC's addresses on its networks, with the name of each connection. */
+/** This PC's addresses on its networks, with the name and hardware address (mac) of each connection. */
 export function lanInterfaces() {
   return Object.entries(os.networkInterfaces()).flatMap(([name, list]) => (list ?? [])
-    .filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address, netmask: a.netmask })));
+    .filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address, netmask: a.netmask, mac: a.mac })));
 }
 export const lanAddresses = () => lanInterfaces().map((a) => a.address);
 
@@ -797,12 +797,6 @@ export function defaultRouteAddress() {
     sock.once('error', () => done(null));
     try { sock.connect(9, '192.0.2.1', () => { try { done(sock.address().address); } catch { done(null); } }); } catch { done(null); }
   });
-}
-
-/** Addresses to offer the phone, best guess first. */
-export function phoneAddresses(all, preferred) {
-  const list = [...new Set(all)];
-  return preferred && list.includes(preferred) ? [preferred, ...list.filter((a) => a !== preferred)] : list;
 }
 
 /** True for a connection whose name says it is a private VPN such as Tailscale
@@ -842,22 +836,45 @@ export function cameOverVpn({ local, remote, interfaces }) {
   return inTailscaleRange(here) ? inTailscaleRange(there) : true;
 }
 
+// Adapters that programs make for themselves, and names work VPNs are known by. Names are a guess, so
+// they decide only the order and the label of a way, never whether it is offered or counts as encrypted.
+const VIRTUAL = /^(?:docker|br-|virbr|veth|vmnet|vboxnet|podman|lxc|lxdbr|cni|bridge\d|vnic|vEthernet)|virtualbox|vmware|hyper-v|\bWSL\b|host-only/i;
+const VPN_LIKE = /^(?:u?tun|tap|ppp|ipsec|gpd|cscotun|ztun|zcc)|vpn|anyconnect|globalprotect|pangp|fortinet|forticlient|zscaler|cloudflare/i;
+const OWN_VPN = /tailscale|zerotier|wireguard|^(?:wg|zt(?!un))/i;
+/** The connections, those a phone most likely reaches first; none is left out. Each gets its sort: 'usual' (the
+ *  connection this PC uses by default), 'ordinary', 'own vpn' (Tailscale and the like), 'other vpn', 'virtual', or
+ *  'no network' (169.254: nobody gave it an address). */
+export function sortWays(list, usual) {
+  const ORDER = ['usual', 'ordinary', 'own vpn', 'other vpn', 'virtual', 'no network'];
+  const sort = ({ name, address, netmask, mac }) => {
+    if (address.startsWith('169.254.')) return 'no network';
+    // On a Mac, Tailscale is one of several "utun": its address tells it from a work VPN
+    if (isVpnAddress(address, name) && (OWN_VPN.test(name) || (/^u?tun/i.test(name) && inTailscaleRange(address)))) return 'own vpn';
+    if (VPN_LIKE.test(name)) return 'other vpn';
+    // Hyper-V can take over the real network card: the default connection is then a "vEthernet"
+    if (VIRTUAL.test(name)) return address === usual ? 'usual' : 'virtual';
+    if (mac === '00:00:00:00:00:00' || netmask === '255.255.255.255') return 'other vpn';
+    return address === usual ? 'usual' : 'ordinary';
+  };
+  return list.map((a) => ({ ...a, sort: sort(a) })).sort((a, b) => ORDER.indexOf(a.sort) - ORDER.indexOf(b.sort));
+}
+
 /** The ways the phone can reach this PC, best first. Each has a label for the start page,
  *  the first step to tell the user, and the address the QR code holds. */
-export async function phoneTargets({ port, token, remoteUrl = '' }) {
+export async function phoneTargets({ port, token, remoteUrl = '', mine = lanInterfaces(), usual }) {
   const out = [];
   if (remoteUrl) {
     out.push({ kind: 'remote', label: `From anywhere: ${new URL(remoteUrl).host}`, url: `${remoteUrl}/k/${token}/`,
       step: 'Give the phone an internet connection (and switch on the VPN, if this address needs one).' });
   }
-  const mine = lanInterfaces();
-  for (const address of phoneAddresses(mine.map((a) => a.address), await defaultRouteAddress())) {
-    const name = mine.find((a) => a.address === address).name;
+  const once = mine.filter((a, i) => mine.findIndex((b) => b.address === a.address) === i);
+  for (const { address, name, sort } of sortWays(once, usual === undefined ? await defaultRouteAddress() : usual)) {
     const vpn = isVpnAddress(address, name);
     out.push({
       kind: vpn ? 'vpn' : 'wifi', url: `http://${address}:${port}/k/${token}/`,
-      label: `${vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
+      label: `${sort === 'other vpn' || sort === 'virtual' ? 'Another connection, probably not for the phone' : vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
       step: vpn ? 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.' : 'Put the phone on the same Wi-Fi as this computer.',
+      ...(sort === 'other vpn' && { otherVpn: true }),
     });
   }
   return out;

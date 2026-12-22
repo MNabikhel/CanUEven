@@ -86,6 +86,7 @@ globalThis.testRecheckMs = opts.recheckMs ?? 9000;
 globalThis.testHearMs = opts.hearMs ?? 10000;
 globalThis.testDrawMs = opts.drawMs ?? 3000;
 globalThis.testLateMs = opts.lateTaps ? [400, 1200, 10000] : [0, 0, 0];
+globalThis.location = { hostname: opts.host ?? '192.168.1.20' };
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
 const els = record.elements;
 // what the page builds itself: the large letters of the interpreter. How they look is tried in a browser.

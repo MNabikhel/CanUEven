@@ -333,7 +333,7 @@ test('glasses: questions and answers are not written to the console on the phone
     await page.until('the error', () => !document.getElementById('s').disabled && document.getElementById('st').textContent !== 'Asking the model...');
   };
   for (const [opts, message] of [
-    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?"],
+    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?"],
     [{ askError: '' }, 'The bridge answered 500.'],
   ]) {
     const own = await runPage({ ...opts, steps: typed });
@@ -1106,7 +1106,7 @@ test('phone: an answer mostly in Chinese is marked as Chinese, so a screen reade
 });
 
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
-const CANT_REACH = "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?";
+const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
 const voiceQuestion = async (page) => {
   page.tap();
   await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
@@ -1167,6 +1167,19 @@ test('an ordinary browser (no Even app): no Talk button, and the answer box says
   assert.equal(r.elements.lens.textContent, 'Local AI ready.');
   assert.ok(r.elements['c-glasses'].textContent.includes('This is an ordinary browser'));
   assert.equal(r.calls.length, 0);
+});
+
+test("the way on to the Even app is shown in a phone's own browser, and nowhere else", async () => {
+  const ready = { ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } };
+  const hidden = async (opts) => (await runPage(opts)).elements.next.hidden;
+  const [phone, noModel, here, simulator, glasses, refused, workIq] = await Promise.all([
+    { evenApp: false }, { evenApp: false, healthBroken: true }, { evenApp: false, host: 'localhost' }, { evenApp: false, simulator: true }, {}, { refuse: 'page' },
+    { evenApp: false, healthAfterStarting: { ...ready, workIq: { on: true, needsEncryption: true } } },
+  ].map(hidden));
+  assert.deepEqual({ phone, noModel, here, simulator, glasses, refused, workIq }, { phone: false, noModel: false, here: true, simulator: true, glasses: true, refused: true, workIq: true });
+  // it stands in the page, over nothing, and the site it leads to is not told the address with the key
+  assert.match(html, /<main>\s*<!--[^>]*-->\s*<section id="next"[^>]* hidden>/); assert.doesNotMatch(html.match(/#next \{[^}]*\}/)[0], /position|z-index/);
+  assert.match(html, /<a href="https:\/\/hub\.evenrealities\.com" target="_blank" rel="noopener noreferrer">/);
 });
 
 test('glasses that refuse the page: the phone says so, and does not call the Even app an ordinary browser', async () => {

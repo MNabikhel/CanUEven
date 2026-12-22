@@ -63,7 +63,7 @@ test('everything in the menu, on Home and on Try it has its Chinese words', () =
   const said = [...code.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g)].map((m) => (m[1] ?? m[2]).replace(/\\(.)/g, '$1').trim()).filter((x) => /^[A-Z][^]* [^]*\w[.?"]?$/.test(x));
   assert.ok(said.length > 50, String(said.length));
   assert.deepEqual(said.filter((x) => !has(x) && !/^(?:Any other chat model works too|LM Studio is loading it now|Not loaded yet|On another computer in your network$)/.test(x)), []);
-  for (const x of ['Model A. LM Studio on this computer. Not loaded yet: the first question will be slow while LM Studio loads it.', 'Model A. OpenAI, over the internet.', 'Listens for English or Mandarin. Runs on this computer.', 'Ready. Uses the command you set up.', 'Version 1.2.3', 'Answered in 1.2 seconds.', 'Same Wi-Fi: 192.168.1.5 (Wi-Fi)',
+  for (const x of ['Model A. LM Studio on this computer. Not loaded yet: the first question will be slow while LM Studio loads it.', 'Model A. OpenAI, over the internet.', 'Listens for English or Mandarin. Runs on this computer.', 'Ready. Uses the command you set up.', 'Version 1.2.3', 'Answered in 1.2 seconds.', 'Same Wi-Fi: 192.168.1.5 (Wi-Fi)', 'Another connection, probably not for the phone: 10.20.30.40 (gpd0)',
     'LM Studio is downloading Model A: 2.1 of 6.3 GB. It is loaded by itself when it is here.', 'Not connected now. It last reached this computer at 1:52 PM. If the app on the glasses has stopped, scan the code again.', "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port 8000."]) assert.ok(chinese(t(x)), x);
   assert.equal(t('Listens for English or Mandarin. Runs on this computer.'), '能听英语和普通话。在这台电脑上运行。');
   for (const [en, zh] of [...Object.entries(privacy), ...Object.entries(screens.FORMS)]) assert.deepEqual([...zh.matchAll(/\{\w+\}/g)].map(String).sort(), [...en.matchAll(/\{\w+\}/g)].map(String).sort(), en);
@@ -76,7 +76,8 @@ test('everything the phone page says itself has its Chinese words', () => {
   const body = app.slice(app.indexOf('<main>'), app.indexOf('</main>')).replace(/<section id="sayings"[\s\S]*?<\/section>/, ''), script = app.slice(app.indexOf('<script type="module">'));
   const said = [...script.matchAll(/\bst\((?:listening \? )?(?:'([^'\n]+)'|"([^"\n]+)")/g)].map((m) => m[1] ?? m[2]);
   assert.ok(said.length > 15, String(said.length));
-  assert.deepEqual([...seenIn(body), ...said].filter((x) => !['CanUEven', 'English'].includes(x) && !chinese(t(x))), []);
+  assert.deepEqual([...seenIn(body), ...said].filter((x) => !['CanUEven', 'English', 'hub.evenrealities.com'].includes(x) && !chinese(t(x))), []);
+  assert.ok(chinese(t(/const CANT_REACH = "([^"]+)"/.exec(app)[1])));
   assert.equal(t('Not ready: The connection to the computer was lost. Try again.'), '还没有就绪：和电脑的连接断开了。请再试一次。');
   assert.equal(t('Model: small-model'), '模型：small-model');
   assert.match(app, /id="lang-en"[\s\S]{0,120}id="lang-zh"[^>]*lang="zh">中文</);
@@ -93,6 +94,29 @@ test('what the computer answers when an app cannot be built or changed has its C
   assert.deepEqual([0, 74, 2.5e6].map(sizes), ['', 'Remembers what you entered.', 'Remembers what you entered (2.5 MB).']);   // the size only when it matters
   assert.match(NO_LOCAL, /press Change beside "Built by"/); assert.match(read('panel/builder.js'), /b\.cloud \? 'Change' : 'Choose'/);
   for (const lang of ['en', 'zh']) assert.equal(inWords(lang)('Counts {x} for you'), 'Counts {x} for you');
+});
+
+test('the firewall note has its Chinese words on every kind of computer', () => {
+  const code = read('panel.js'), from = code.indexOf('const fw = `') + 11, note = new Function('pc', `return ${code.slice(from, code.indexOf('`;', from) + 1)}`), t = wordsIn('zh', screens.ZH, screens.FORMS);
+  for (const platform of ['win32', 'darwin', 'linux']) { const said = t(note({ port: 8787, platform })); assert.match(said, /8787/); assert.doesNotMatch(said, /[a-z]{3,} [a-z]{2,}/, said); }
+});
+
+test('the code on Home stays with the connection that was chosen, and belongs to the label shown', () => {
+  const code = read('panel.js'), els = {}, el = () => ({ hidden: false, textContent: '', src: '' });
+  const pick = { options: [], at: 0, set innerHTML(_) { this.options = []; this.at = 0; }, add(o) { this.options.push({ value: o.value, text: `中文：${o.text}` }); }, get value() { return this.options[this.at]?.value ?? ''; }, set value(v) { this.at = this.options.findIndex((o) => o.value === String(v)); }, get selectedOptions() { return this.options.slice(this.at, this.at + 1); } };
+  const $ = (id) => (id === 'way' ? pick : (els[id] ??= el()));
+  const draw = new Function('$', 'note', 'Option', `let pc; ${code.slice(code.indexOf("let waysKey = ''"), code.indexOf("$('way').onchange"))}; return (now) => { pc = now; drawWays(); };`)($, () => {}, class { constructor(text, value) { this.text = text; this.value = String(value); } });
+  const chosen = () => pick.selectedOptions[0]?.text.replace('中文：', '') ?? '';             // on a Chinese screen the list is in Chinese
+  const way = (name, more = {}) => ({ label: `Same Wi-Fi: ${name}`, step: `Join ${name}.`, kind: 'wifi', ...more }), show = (...targets) => { draw({ targets, port: 1, platform: 'linux' }); return chosen(); };
+  const belongs = (targets) => { const q = new URL($('qr').src, 'http://x/').searchParams; assert.equal(targets[q.get('t')].label, chosen()); assert.equal(q.get('v'), chosen()); assert.equal($('step1').textContent, targets[q.get('t')].step); };
+  const [a, b, c] = ['a', 'b', 'c'].map((n) => way(n));
+  assert.equal(show(a, b), a.label); belongs([a, b]);
+  pick.value = '1'; assert.equal(show(c, a, b), b.label, 'a new way at the top changes nothing'); belongs([c, a, b]);
+  assert.equal(show(b), b.label); belongs([b]);
+  assert.equal(show(c, a), c.label, 'it is gone: the first'); belongs([c, a]);
+  // the line about a VPN: only when one that is not for the phone is among them, and the code is for the Wi-Fi
+  assert.equal($('vpn-note').hidden, true); const vpn = way('gpd0', { otherVpn: true });
+  show(a, vpn); assert.equal($('vpn-note').hidden, false); show({ ...way('t'), kind: 'vpn' }, vpn); assert.equal($('vpn-note').hidden, true); assert.equal(show(), ''); assert.equal($('qr').hidden, true);
 });
 
 test('a hint that the page has written anew is not put back to the old one when the language changes', () => {

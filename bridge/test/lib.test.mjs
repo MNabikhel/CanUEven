@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
-  languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
+  languageNote, isChinese, qrSvg, qrTerminal, sortWays, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
   speechPartMessage, claudePartMessage, plainSaveError,
@@ -858,12 +858,49 @@ test("the web browser is opened without CanUEven's keys or the bridge key", { sk
   for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
 });
 
-test('phoneAddresses puts the default connection first', async () => {
-  assert.deepEqual(phoneAddresses(['172.20.0.1', '192.168.1.7', '192.168.1.7'], '192.168.1.7'), ['192.168.1.7', '172.20.0.1']);
-  assert.deepEqual(phoneAddresses(['10.0.0.5'], null), ['10.0.0.5']);
-  assert.deepEqual(phoneAddresses(['10.0.0.5'], '192.168.9.9'), ['10.0.0.5']);
-  const mine = await defaultRouteAddress();
-  assert.ok(mine === null || lanAddresses().includes(mine));
+const WIFI = '255.255.255.0', ONE = '255.255.255.255', NO_MAC = '00:00:00:00:00:00';
+const adapter = (name, address, netmask = WIFI, mac = 'a4:00:00:00:00:01') => ({ name, address, netmask, mac });
+// made-up computers: [what it is, its connections as the system lists them, the default one, the order for the phone]
+const COMPUTERS = [
+  ['Windows, Wi-Fi with WSL and VMware', [adapter('vEthernet (WSL (Hyper-V firewall))', '172.28.0.1', '255.255.240.0'), adapter('VMware Network Adapter VMnet8', '192.168.88.1'), adapter('Ethernet 2', '169.254.7.7', '255.255.0.0'), adapter('Wi-Fi', '192.168.1.20')], '192.168.1.20', ['Wi-Fi', 'vEthernet (WSL (Hyper-V firewall))', 'VMware Network Adapter VMnet8', 'Ethernet 2']],
+  ['Windows, a work VPN as the default', [adapter('Ethernet 5', '10.20.30.40', ONE), adapter('VirtualBox Host-Only Network', '192.168.56.1'), adapter('Wi-Fi', '192.168.1.20')], '10.20.30.40', ['Wi-Fi', 'Ethernet 5', 'VirtualBox Host-Only Network']],
+  ['Windows, Hyper-V has taken over the network card', [adapter('vEthernet (Default Switch)', '172.20.0.1'), adapter('vEthernet (Office)', '192.168.1.20')], '192.168.1.20', ['vEthernet (Office)', 'vEthernet (Default Switch)']],
+  ['Windows, cable and Wi-Fi with Tailscale', [adapter('Tailscale', '100.101.1.2', ONE), adapter('Wi-Fi', '192.168.1.20'), adapter('Ethernet', '192.168.1.21')], '192.168.1.21', ['Ethernet', 'Wi-Fi', 'Tailscale']],
+  ['Mac, a work VPN beside Tailscale', [adapter('utun4', '10.20.30.40', ONE, NO_MAC), adapter('utun5', '100.101.1.2', ONE, NO_MAC), adapter('bridge100', '192.168.64.1'), adapter('en0', '192.168.1.20')], '10.20.30.40', ['en0', 'utun5', 'utun4', 'bridge100']],
+  ['Mac, Tailscale with an exit node', [adapter('utun5', '100.101.1.2', ONE, NO_MAC), adapter('en0', '192.168.1.20')], '100.101.1.2', ['en0', 'utun5']],
+  ['Mac, a hotspot that hands out the range Tailscale uses', [adapter('en0', '100.72.10.5')], '100.72.10.5', ['en0']],
+  ['Linux, GlobalProtect and Docker', [adapter('gpd0', '10.20.30.40', ONE, NO_MAC), adapter('docker0', '172.17.0.1', '255.255.0.0'), adapter('br-1a2b3c', '172.18.0.1', '255.255.0.0'), adapter('wlan0', '192.168.1.20')], '10.20.30.40', ['wlan0', 'gpd0', 'docker0', 'br-1a2b3c']],
+  ['Linux, WireGuard, ZeroTier and OpenVPN', [adapter('tun0', '10.9.0.2', WIFI, NO_MAC), adapter('ztabc123', '10.147.17.5'), adapter('wg0', '10.8.0.1', WIFI, NO_MAC), adapter('eth0', '192.168.1.20')], '192.168.1.20', ['eth0', 'ztabc123', 'wg0', 'tun0']],
+  ['a VPN with an address like those of Tailscale', [adapter('gpd0', '100.72.10.5', ONE, NO_MAC), adapter('ztun0', '100.64.0.9', ONE, NO_MAC), adapter('wlan0', '192.168.1.20')], '100.72.10.5', ['wlan0', 'gpd0', 'ztun0']],
+  ['only a VPN', [adapter('cscotun0', '10.20.30.40', ONE, NO_MAC)], '10.20.30.40', ['cscotun0']],
+  ['only a virtual adapter', [adapter('docker0', '172.17.0.1')], null, ['docker0']],
+  ['no network', [], null, []],
+];
+const ownVpn = (name) => /Tailscale|utun5|^zta|^wg/.test(name), notForPhone = (name) => /VMware|VirtualBox|WSL|Default Switch|Ethernet 5|utun4|bridge100|gpd|docker|br-|tun0/.test(name);
+
+test('the connections: those a phone most likely reaches come first, and none is dropped', async () => {
+  for (const [what, list, usual, order] of COMPUTERS) {
+    const sorted = sortWays(list, usual);
+    assert.deepEqual(sorted.map((a) => a.name), order, what);
+    const ways = await phoneTargets({ port: 1, token: 'K', mine: list, usual });
+    assert.deepEqual(ways.map((w) => w.label), sorted.map(({ name, address }) => `${notForPhone(name) ? 'Another connection, probably not for the phone' : ownVpn(name) ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`), what);
+  }
+  const real = await defaultRouteAddress(); assert.ok(real === null || lanAddresses().includes(real));
+  const twice = [adapter('eth0', '10.0.0.5'), adapter('eth1', '10.0.0.5')]; assert.equal((await phoneTargets({ port: 1, token: 'K', mine: twice, usual: null })).length, 1, 'one address is one way');
+});
+
+test('the new order and the new labels leave alone what counts as encrypted', async () => {
+  for (const [what, list, usual] of COMPUTERS) {
+    const ways = await phoneTargets({ port: 1, token: 'K', mine: list, usual });
+    for (const { name, address } of list) assert.equal(ways.find((w) => w.url === `http://${address}:1/k/K/`).kind, /tailscale|zerotier|wireguard|^(wg|tun|utun|zt)\d*/i.test(name) ? 'vpn' : 'wifi', `${what}: ${name}`);
+    assert.ok(!onlyEncrypted(ways, true).some((w) => /gpd0|cscotun0|Ethernet 5/.test(w.label)), 'a work VPN with a name nobody knows is not offered with Work IQ on');
+    assert.deepEqual(ways.filter((w) => w.otherVpn).map((w) => /\((.*)\)$/.exec(w.label)[1]).sort(), list.map((a) => a.name).filter((n) => /Ethernet 5|utun4|gpd|cscotun|tun0/.test(n)).sort(), what);
+  }
+});
+
+// What adapters are really called on GitHub's machines: names and kinds, no addresses. Nothing is printed elsewhere.
+test('the names of the connections of this machine', { skip: !process.env.GITHUB_ACTIONS && "only on GitHub's machines" }, async (t) => {
+  for (const a of sortWays(lanInterfaces(), await defaultRouteAddress())) t.diagnostic(`${process.platform}: "${a.name}" is ${a.sort}`);
 });
 
 test('cameOverVpn needs the phone itself on the VPN, not on the same Wi-Fi as this PC', () => {
