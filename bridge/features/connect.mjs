@@ -353,11 +353,14 @@ async function choose(c, id, want, changes, ctx) {
 
 const offers = new Map();                  // id -> { conn, made, tool, args, mark, until, doing }
 const fresh = (o) => (o && o.until > Date.now() ? o : null);
-function offer(conn, tool, args, plan) {
+function offer(conn, tool, args, plan) { return waiting({ conn: conn.id, made: conn.made, tool, args, mark: plan.mark }, plan); }
+/** For the assistant: the same question before something of our own that takes something away. does() answers { ok, en?, zh? }. */
+const offerOwn = (plan, does) => waiting({ does }, plan);
+function waiting(what, plan) {
   for (const [k, o] of offers) if (!fresh(o)) offers.delete(k);
   while (offers.size >= 10) offers.delete(offers.keys().next().value);
   const id = crypto.randomBytes(8).toString('hex');
-  offers.set(id, { conn: conn.id, made: conn.made, tool, args, mark: plan.mark, until: Date.now() + WAITS_MS });
+  offers.set(id, { ...what, until: Date.now() + WAITS_MS });
   setTimeout(() => { if (!fresh(offers.get(id))) offers.delete(id); }, WAITS_MS + 1000).unref();
   return { kind: 'connect', id, connector: plan.connector, title: plan.title, lines: plan.lines, removes: plan.removes };
 }
@@ -502,6 +505,7 @@ const connect = {
       const c = connectorsFor(ctx.folder);
       o.doing ??= (async () => {
         try {
+          if (o.does) return await o.does(ctx);
           if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: SAY.zh.late };
           await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, confirm: async (plan) => plan.mark === o.mark });
           return { ok: true };
@@ -539,3 +543,5 @@ const connect = {
   },
 };
 export default connect;
+// for the assistant (assistant/services.mjs)
+export { calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, choose, offer, offerOwn, flat };

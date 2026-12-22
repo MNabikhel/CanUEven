@@ -75,6 +75,7 @@
 //   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import builder from './builder.mjs';
+import assistant, { several } from './assistant.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
@@ -96,6 +97,7 @@ import shortcut from './shortcut.mjs';
 
 export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
+  several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,
   steps,
@@ -114,6 +116,7 @@ export const FEATURES = [
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
+  assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings

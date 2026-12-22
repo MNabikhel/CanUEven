@@ -11,8 +11,9 @@ const HAN = /\p{Script=Han}/u;
 const plain = (message) => Object.assign(new Error(message), { status: 400 });
 
 /** The apps that take part: those that came with CanUEven, and those made from its own templates. One whose code a
- *  model wrote does not; that is the owner's to decide. The only place where this is settled. */
-export const mayHear = (app) => Boolean(app && !app.broken && (app.included === true || (typeof app.recipe === 'string' && app.recipe)));
+ *  model wrote does not; that is the owner's to decide. The only place where this is settled.
+ *  named: the person named this app in the sentence, or it is on the display (assistant/apps.mjs): then any app may. */
+export const mayHear = (app, { named = false } = {}) => Boolean(app && !app.broken && (named || app.included === true || (typeof app.recipe === 'string' && app.recipe)));
 
 // ---- a sentence or a line in pieces: a word, or one Chinese character ------------------------------
 const PIECE = /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}])(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}]|['.:&/%+,-](?=(?!\p{Script=Han})[\p{L}\p{N}]))*%?|\S/gu;
@@ -78,8 +79,8 @@ export function checkHears(hears) {
   return Object.keys(out).length ? out : null;
 }
 /** The lines of an app that may hear: [{ say, ask, lang, gaps }]. */
-export function hearsOf(app) {
-  if (!mayHear(app)) return [];
+export function hearsOf(app, { named = false } = {}) {
+  if (!mayHear(app, { named })) return [];
   return ['en', 'zh'].flatMap((lang) => (app.hears?.[lang] ?? []).map((l) => (typeof l === 'string' ? { say: l, ask: false } : { say: l.say, ask: l.ask === true })).map((l) => ({ ...l, lang, gaps: GAPS.filter((g) => l.say.includes(`{${g}}`)).sort((a, b) => l.say.indexOf(`{${a}}`) - l.say.indexOf(`{${b}}`)) })));
 }
 
@@ -119,8 +120,8 @@ function fit(parts, p, said, at, tries) {
 const QUESTION = /[?？]\s*$|(?:吗|嗎|呢|没有|沒有|没|沒|是不是|对不对|對不對|对吧|對吧)[\s。.!！…]*$/u;
 const OPENING = /^(?:(?:so|well|oh|um+|uh+|er+|by the way|hey|okay|ok|对了|對了|那个|那個|嗯+|哦|呃)[\s,，]+)+/iu;
 /** The first line of this app that the sentence fits: { words, found }, or null. script(text): Chinese in the characters the wearer reads. */
-export async function whatFits(text, app, { script = async (t) => t } = {}) {
-  const lines = hearsOf(app);
+export async function whatFits(text, app, { script = async (t) => t, named = false } = {}) {
+  const lines = hearsOf(app, { named });
   if (!lines.length || typeof text !== 'string' || !text.trim() || text.length > MOST_SAID) return null;
   await loadSimple();
   const zh = HAN.test(text), asks = QUESTION.test(text), clean = text.normalize('NFC').replace(/[’‘]/g, "'").trim().replace(OPENING, '');

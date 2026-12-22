@@ -491,10 +491,10 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
 
   return {
     /** A sentence for an app that is not open: null, or what waits for commit() (api.md, "hears"). Nothing lasts before that. */
-    async say(app, words, found, { lang = 'en', hour12, ctx }) {
+    async say(app, words, found, { lang = 'en', hour12, ctx, named = false }) {
       let info;
       try { info = store.get(app); } catch { return null; }
-      if (!mayHear(info)) return null;
+      if (!mayHear(info, { named })) return null;
       const s = { app, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, ctx, closed: true, lines: null, lookers: new Set(), ...await wordsFor(app, lang, ctx) }, w = s.words;
       const looks = found?.ask === true, it = { app: { id: app, name: s.about.name }, looks };
       if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
@@ -647,6 +647,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     forgetReminders(app) { if (app === undefined) homes.clear(); else homes.delete(app); reminders = app === undefined ? [] : reminders.filter((r) => r.app !== app); },
     /** What went wrong last in an app: { message, line, what, at }, or null. For whoever builds it. */
     fault: (app) => faults.get(app) ?? null,
+    /** Has it looked at something connected, that this connection may not show? */
+    hidden,
     openNow: () => [...sessions.values()].map((s) => ({ session: s.id, app: s.app })),
     flush,
     end() { clearInterval(sweeper); for (const id of [...sessions.keys()]) close(id); flush(); },

@@ -218,7 +218,7 @@ For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
 
 | Call | Answers |
 | --- | --- |
-| `mayHear(app)` | may this app (from `store.list()`) take part? The only place where that is decided |
+| `mayHear(app, { named })` | may this app (from `store.list()`) take part? The only place where that is decided. `named`: the person named it in the sentence, or it is on the display; then any app may (also in `hearsOf`, `whatFits` and `runner.say`) |
 | `hearsOf(app)` | `[{ say, ask, lang, gaps }]` of an app, `[]` when it may not hear. `gaps`: `['text', 'name']` |
 | `whatFits(text, app, { script })` | `{ words, found }` or `null`: the first of its lines that the sentence fits. Async |
 | `sentenceOf(line, values)` | a sentence for one of these lines with its gaps filled (`{ text, name, number }`), or `''` when a gap is missing. For whoever picks a line without a sentence that fits: ask `whatFits` with it, so that an app only ever gets sentences it listens for |

@@ -1,0 +1,137 @@
+// One assistant for apps, our own tools and connected services: a person asks once, in their own words.
+// The contract for the rest of CanUEven is api.md in this folder.
+//
+// plan() settles from the person's words alone what will be looked at and changed. run() does exactly that. Nothing
+// that is found can add a step, and no model chooses anything after it has seen content.
+import crypto from 'node:crypto';
+import { ways } from './split.mjs';
+import { plain, fits } from './phrases.mjs';
+import { mayUse, near } from './allowed.mjs';
+import { byRule, deeds as ownDeeds } from './own.mjs';
+import { byApp, usable, isNamed, deeds as appDeeds } from './apps.mjs';
+import { byService, everywhere, deeds as serviceDeeds } from './services.mjs';
+import { ownThings } from './things.mjs';
+import { likely, choose } from './pick.mjs';
+import { carryOut, within, LOOK_MS } from './run.mjs';
+import { words } from './say.mjs';
+
+const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
+const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
+  zh: ['我有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
+const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
+const done = new Map();                    // id -> { undos, until, undone }
+let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
+
+const at = (ctx) => (ctx.about?.kind === 'app' ? String(ctx.about.app ?? '') : '');
+/** Every way to do one part, the surest first. before: what the part before it was about. */
+async function waysOf(part, ctx, may, before = {}, how = {}) {
+  const c = { ...ctx, text: part }, opts = { may, onDisplay: at(ctx) };
+  const named = before.app ? await byApp(part, c, { ...opts, app: before.app }) : [];
+  const own = named.length ? null : await byRule(part, c, may, how);
+  if (own?.opens) return [own];
+  const app = named.length ? named : await byApp(part, c, opts), service = app.length ? null : await byService(part, c, may);
+  // "add milk to my to-do list" is for the connected one; an app that listens for the whole sentence comes before a guess of ours
+  const all = [...app.filter((a) => a.named), ...(service ? [service] : []), ...(own ? [own] : []), ...app.filter((a) => !a.named)];
+  if (all.length || !before.about || !THEM.test(part)) return all;
+  return waysOf(part.replace(THEM, before.about), ctx, may);
+}
+const aboutOf = (way) => way?.about ?? '';
+/** The parts of a sentence, each with the ways to do it; null when one of them is no order. */
+async function together(parts, ctx, may, how) {
+  const steps = []; let before = {};
+  for (const part of parts) {
+    const got = await waysOf(part, ctx, may, before, how);
+    if (!got.length) return null;
+    steps.push({ part: plain(part), ways: got });
+    const opened = got[0].opens && got[0].of.id.startsWith('app:') ? usable(ctx, may).find((a) => `app:${a.id}` === got[0].of.id) : null;
+    before = { app: opened ?? null, about: aboutOf(got[0]) || before.about };
+  }
+  // an app decides itself whether a sentence is for it (its habit, its person): asked now, without any effect
+  for (const s of steps) if (s.ways.every((w) => w.app)) { const tried = await tryApps(s); if (!tried) return null; }
+  return steps;
+}
+async function tryApps(step) {
+  const mine = [];
+  for (let i = 0; i < step.ways.length; i += 2) mine.push(...(await Promise.all(step.ways.slice(i, i + 2).map(async (w) => ({ w, r: await w.go().catch(() => null) })))).filter((x) => x.r));
+  if (!mine.length) return false;
+  const [{ w, r }] = mine, several = mine.filter((x) => !x.r.sealed);
+  // two apps would take a change, and neither was named: the person says which
+  if (!w.named && several.length > 1 && several.some((x) => x.r.commit)) { step.ways = [{ of: w.of, go: async () => ({ which: several.map((x) => x.w.of) }) }]; return true; }
+  const { go } = w; let kept = r;
+  step.ways = [{ ...w, go: () => { const k = kept; kept = null; return k ? Promise.resolve(k) : go(); } }];
+  return true;
+}
+
+/** An order of several parts, each of them surely understood; null otherwise. Asked before the features for one order. */
+export async function planEarly(text, ctx) {
+  if (last && last.text === text && !last.seen && last.until > Date.now()) return { again: last.result };
+  const all = ways(text);
+  if (!all.length) return null;
+  const may = mayUse(ctx.folder);
+  for (const parts of all) { const steps = await together(parts, ctx, may); if (steps) return { text, steps }; }
+  return null;
+}
+/** Looks through everything for the same words, a few places at a time: a step for each place that has something. */
+async function lookEverywhere(about, ctx, may) {
+  const all = [...await ownThings(about, ctx, may), ...await everywhere(about, ctx, may)], out = [];
+  for (const w of all) if (w.prepare) { try { await w.prepare(); } catch (e) { if (ctx.cancel?.aborted) throw e; w.off = true; } }
+  const look = async (w) => {
+    if (w.off) return;
+    try { const r = await within(LOOK_MS, w.go(), ctx.cancel); if (r) out.push({ found: true, part: about, ways: [{ ...w, prepare: undefined, go: async () => r }] }); }
+    catch (e) { if (ctx.cancel?.aborted) throw e; if (e.code === 'late' || e.status) out.push({ part: about, ways: [{ ...w, prepare: undefined, go: async () => { throw e; } }] }); }
+  };
+  for (let i = 0; i < all.length; i += 4) await Promise.all(all.slice(i, i + 4).map(look));
+  // a place that failed is named only beside something that was found
+  return out.some((s) => s.found) ? out.sort((a, b) => order(all, a) - order(all, b)) : [];
+}
+const order = (all, s) => all.findIndex((w) => w.of.id === s.ways[0].of.id);
+/** What no feature for one order wanted: a question everywhere, a new way to say it, and at last the model's choice. */
+export async function planLate(text, ctx) {
+  const may = mayUse(ctx.folder), lang = ctx.zh ? 'zh' : 'en', wide = await fits(text, EVERYWHERE[lang], lang, ctx.script);
+  if (wide) {
+    const about = wide.values.text, found = await lookEverywhere(about, ctx, may);
+    if (found.length) return { text, steps: Object.assign(found, { wording: true }) };
+    return /everywhere|到处|到處|所有|全部/iu.test(text) ? { text, nothing: about } : null;     // nothing of the person's own: a question like any other
+  }
+  const one = await together([text], ctx, may, { whole: true });
+  if (one) return { text, steps: one };
+  const menu = await likely(text, [...ownDeeds().filter((d) => may(d.of.id)), ...appDeeds(ctx, may, text), ...serviceDeeds(ctx, may)]);
+  if (!menu.length) return null;
+  ctx.asks?.();                                                            // for measuring: the model is asked now
+  let picked;
+  try { picked = await choose(text, menu, ctx); } catch (e) { if (ctx.cancel?.aborted) throw e; return null; }
+  const steps = [];
+  for (const p of picked) {
+    const got = p.deed.app ? await byApp(p.sentence, { ...ctx, text: p.sentence }, { may, app: p.deed.app }) : await waysOf(p.sentence, ctx, may);
+    if (!got.length) return { text, unclear: true };
+    steps.push({ part: p.sentence, ways: got });
+  }
+  return steps.length ? { text, steps } : null;
+}
+
+/** Does a plan: { reply, tool?, lines, next }. */
+export async function run(plan, ctx) {
+  const say = words(ctx);
+  if (plan.again) return { ...plan.again, reply: `${say.already}\n${plan.again.reply}` };
+  if (plan.unclear) return { reply: say.unclear, lines: [], next: [] };
+  if (plan.nothing) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
+  Object.assign(plan.steps, { question: plan.text });
+  const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
+  if (got.undos.length) { for (const [k, v] of done) if (v.until < Date.now()) done.delete(k); done.set(id, { undos: got.undos, until: Date.now() + UNDO_MS, undone: null }); }
+  const lines = await Promise.all((got.words ? [{ from: '', text: got.words }, ...got.lines.filter((l) => l.of?.id === 'own:notes')] : got.lines).map(async (l) => ({ from: l.from, text: await ctx.script(l.text), ...(l.no ? { no: true } : {}) })));
+  const reply = lines.map((l) => (l.from ? `${l.from}: ${l.text}` : l.text)).join('\n') || (got.open ? '' : say.tap);
+  const only = !lines.length && !got.also.length && got.next.length + Boolean(got.open) === 1 ? got.next[0] ?? got.open : null;
+  const result = { reply: reply || got.open?.app?.name || say.tap, lines, next: got.next, tool: only ?? { kind: 'did', id, lines, also: got.also, next: got.next, open: got.open, undo: got.undos.length > 0 || got.also.length > 0 } };
+  if (got.undos.length && ctx.tools) last = { text: plan.text, until: Date.now() + AGAIN_MS, result, seen: false };
+  return result;
+}
+/** The page has shown the result of this order: the same words are a new order from now on. */
+export function seen(id) { if (last?.result.tool?.id === id) last.seen = true; }
+/** Takes back what an order changed in apps: { ok }. Twice is once. ok: false when it is too late, or something changed since. */
+export function undo(id, ctx) {
+  const d = done.get(String(id));
+  if (!d || d.until < Date.now()) return Promise.resolve({ ok: false });
+  return d.undone ??= (async () => { let ok = true; for (const u of d.undos) if (!(await u.undo(ctx)).ok) ok = false; if (last?.result.tool?.id === id) last = null; return { ok }; })();
+}
+export function forget(why) { if (why === 'idle') return; done.clear(); last = null; }
+export { mayUse, near, isNamed };

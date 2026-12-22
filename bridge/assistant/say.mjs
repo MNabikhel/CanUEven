@@ -1,0 +1,18 @@
+// What the assistant itself says, for someone who is not a developer. Traditional characters: ctx.script.
+export const SAY = {
+  en: {
+    none: (x) => `Not found: ${x}. Nothing was changed there.`, over: 'It would not do that. Nothing was changed there.', late: (n) => `${n} did not answer.`,
+    failed: (n) => `${n}: that did not work.`, unclear: 'I could not work that out. Say one thing at a time.\nNothing was changed.',
+    already: 'Already done:', from: (n) => `From ${n}`, cloud: (p) => `${p} would have to read this to answer. Allow it on the computer, under What the assistant may use.`,
+    undone: 'Taken back.', tooLate: 'That can not be taken back any more. Open the app to check.', nothing: 'Nothing to take back.',
+    tap: 'This waits for your tap.', which: (l) => `Which one: ${l}? Say its name too. Nothing was changed there.`, newer: (n) => `${n} has changed since. Say it again.`, phone: 'Open CanUEven on your phone for this.', everywhere: (x) => `Nothing about ${x} was found.`, nogap: 'Say it with the length, like "ten minutes".', found: 'found',
+  },
+  zh: {
+    none: (x) => `没有找到：${x}。那里什么都没有改。`, over: '没有做成。那里什么都没有改。', late: (n) => `${n}没有回应。`,
+    failed: (n) => `${n}：没有成功。`, unclear: '没听明白。请一次说一件事。\n什么都没有改。',
+    already: '已经做过了：', from: (n) => `来自${n}`, cloud: (p) => `要回答这个，${p} 需要读取这些内容。请在电脑上的“助手可以使用什么”里允许。`,
+    undone: '已撤销。', tooLate: '已经不能撤销了。请打开应用看看。', nothing: '没有可以撤销的。',
+    tap: '等你轻点确认。', which: (l) => `是哪一个：${l}？请把名字也说出来。那里什么都没有改。`, newer: (n) => `${n}之后又有改动，请再说一次。`, phone: '请在手机上打开 CanUEven 来做这个。', everywhere: (x) => `没有找到关于${x}的内容。`, nogap: '请说出时间长短，例如“十分钟”。', found: '找到',
+  },
+};
+export const words = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
