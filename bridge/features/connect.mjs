@@ -459,15 +459,15 @@ async function wanted(text, ctx) {
   let c, all;
   if (calendarRequest(text)?.do === 'link') return { do: 'link' };
   // a file that cannot be read must not stand in the way of ordinary questions
-  try { c = connectorsFor(ctx.folder); all = c.list(); } catch { const cal = ctx.cfg?.workIq ? null : slotsRequest(text) ?? calendarRequest(text); return cal?.sure ? cal : null; }
-  const slots = ctx.cfg?.workIq ? null : slotsRequest(text) ?? slotsAgain(text);         // free times (connect-slots.mjs)
-  if (slots) return calendars(c).length ? slots : { do: 'none' };
+  try { c = connectorsFor(ctx.folder); all = c.list(); } catch { const cal = ctx.cfg?.workIq ? null : calendarRequest(text); return cal?.sure ? cal : null; }
   const next = Date.now() - followable < FOLLOW_MS ? followUp(text) : '';
   if (next && daysOf(next)) return { do: 'day', when: next };
   const byName = namedCalendar(text, all.filter((x) => x.kind === 'calendar')) ?? namedRequest(text, all.filter((x) => x.kind !== 'calendar').map(({ id, name }) => ({ id, name })));
   if (byName) return { do: 'service', ...byName };
   // While Work IQ is on, "my next meeting" is a question for Work IQ, as before.
   if (ctx.cfg?.workIq) return null;
+  const slots = slotsRequest(text) ?? slotsAgain(text);         // free times (connect-slots.mjs)
+  if (slots) return calendars(c).length ? slots : { do: 'none' };
   const cal = calendarRequest(text);
   if (cal?.do === 'find') {
     if (!calendars(c).length || !cal.about) return null;
@@ -536,8 +536,8 @@ const connect = {
     if (asked.do === 'which') return { reply: say.which };
     if (asked.do === 'broken') return { reply: say.broken(asked.code === 'stopped' ? say.slow : asked.why) };
     try {
+      if (asked.do === 'slots' && calendars(c).length) { c.mayShow({ encrypted: ctx.encrypted }); return await slotsAnswer(c, asked, ctx, { slow: say.broken(say.slow) }); }
       c.mayShow({ encrypted: ctx.encrypted });
-      if (asked.do === 'slots') return await slotsAnswer(c, asked, ctx, { slow: say.broken(say.slow) });
       if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx); followable = Date.now(); return { reply }; }
       const conn = c.list().find((x) => x.id === asked.id);
       if (!conn) return { reply: say.none };

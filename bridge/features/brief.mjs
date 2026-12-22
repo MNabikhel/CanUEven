@@ -19,6 +19,9 @@ import { readKept } from './kept.mjs';
 import { listPapers, sentencesWith, toSimple } from './papers.mjs';
 import { near } from '../papers/find.mjs';
 
+// "What the assistant may use" (assistant/allowed.mjs): what is off there is neither read nor named. Without that file all is on.
+const switches = await import('../assistant/allowed.mjs').catch((e) => { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e; });
+
 const WAIT_MS = 3000;                      // how long one place may take
 const TOGETHER_MS = 150;                   // after the first place answered: those that are as quick come in their usual order
 const KEEP_MS = 10 * 60000, FETCHED_MS = 30000;   // how long a brief is held; once the page has all of it, only so long that a lost answer can be asked for again
@@ -188,13 +191,13 @@ const SAY = {
     calendar: 'calendar', todos: 'to-do list', notes: 'notes', papers: 'papers', todosShort: 'to-dos', today: 'today', tomorrow: 'tomorrow', yesterday: 'yesterday', now: 'now', soon: `in ${LEFT_MIN} min`, allDay: 'all day', until: (d) => `until ${d}`, online: 'Online',
     due: (d) => `due ${d}`, wasDue: (d) => `was due ${d}`, inCalendar: (w) => `In your calendar, ${w}`, onList: 'On your to-do list', noted: (d) => `You noted ${/^\d/.test(d) ? `on ${d}` : d}`, page: (n) => `, page ${n}`, sampleCalendar: (w) => `Sample calendar, ${w}`, sampleList: 'Sample to-do list',
     more: (n) => `+${n} more`, none: (x) => `Nothing here about ${x}`, searched: (l) => `Searched: ${l}`, silent: (l) => `${big(l)} did not answer.`, hidden: (l, many) => `${big(l)} ${many ? 'need' : 'needs'} the encrypted way.`, looking: (l) => `Still looking: ${l}`, part: 'Not all of your calendar could be read.', old: (t) => `Calendar as of ${t}.`, sample: 'Sample: this is made up.',
-    connect: 'Connect your calendar, or say: remember that ...', until24: (w, t) => `Nothing in your calendar until ${w}: ${t}.`, never: 'Nothing in your calendar in the next two months.', noCalendar: 'Your calendar did not answer. Ask again in a moment.', offCalendar: 'Your calendar is switched off. Switch it on under Connectors on the computer.', rowTodo: 'To-do', rowNote: 'Note', rowPaper: 'Paper', rowEvent: 'Calendar',
+    connect: 'Connect your calendar, or say: remember that ...', until24: (w, t) => `Nothing in your calendar until ${w}: ${t}.`, never: 'Nothing in your calendar in the next two months.', noCalendar: 'Your calendar did not answer. Ask again in a moment.', offCalendar: 'Your calendar is switched off. Switch it on under Connectors on the computer.', shutCalendar: 'Your calendar is switched off for questions. On the computer, switch it on under "What the assistant may use".', rowTodo: 'To-do', rowNote: 'Note', rowPaper: 'Paper', rowEvent: 'Calendar',
   },
   zh: {
     calendar: '日历', todos: '待办清单', notes: '笔记', papers: '文件', todosShort: '待办', today: '今天', tomorrow: '明天', yesterday: '昨天', now: '正在进行', soon: `${LEFT_MIN}分钟后`, allDay: '全天', until: (d) => `到${d}`, online: '线上',
     due: (d) => `${d}到期`, wasDue: (d) => `${d}已到期`, inCalendar: (w) => `在你的日历里，${w}`, onList: '在待办清单上', noted: (d) => (/^\d/.test(d) ? `你在${d}记下` : `你${d}记下`), page: (n) => `，第 ${n} 页`, sampleCalendar: (w) => `示例日历，${w}`, sampleList: '示例待办清单',
     more: (n) => `还有${n}条`, none: (x) => `这里没有关于${x}的内容`, searched: (l) => `查过：${l}`, silent: (l) => `${l}没有回应。`, hidden: (l) => `${l}需要加密连接。`, looking: (l) => `还在查：${l}`, part: '日历没有全部读到。', old: (t) => `日历截至 ${t}。`, sample: '示例：内容是虚构的。',
-    connect: '请先连接日历，或者说：记住……', until24: (w, t) => `到${w}的“${t}”之前没有安排。`, never: '接下来两个月日历上没有安排。', noCalendar: '你的日历没有回应，请稍后再问。', offCalendar: '日历已关闭，可在“连接”里重新打开。', rowTodo: '待办', rowNote: '笔记', rowPaper: '文件', rowEvent: '日历',
+    connect: '请先连接日历，或者说：记住……', until24: (w, t) => `到${w}的“${t}”之前没有安排。`, never: '接下来两个月日历上没有安排。', noCalendar: '你的日历没有回应，请稍后再问。', offCalendar: '日历已关闭，可在“连接”里重新打开。', shutCalendar: '日历已关闭，不能用来回答问题。请在电脑上的“助手可以使用什么”里打开。', rowTodo: '待办', rowNote: '笔记', rowPaper: '文件', rowEvent: '日历',
   },
 };
 const weekday = (day) => new Date(`${day}T12:00Z`).getUTCDay(), apart = (a, b) => Math.round((Date.parse(`${b}T12:00Z`) - Date.parse(`${a}T12:00Z`)) / DAY);
@@ -213,6 +216,11 @@ function timeWord(ms, { clock, hour12 }) { const n = clock.minute(ms), h = Math.
 // connection); read(env, signal) -> what it holds, whatever the question; finds(all, env) -> [{ icon,
 // row, line, head, text }], in their order: what stands on the display, already in words.
 const connected = (env) => (env.c ??= connectorsFor(env.ctx.folder));
+const may = (env, id) => (env.may ??= env.mayUse(env.ctx.folder))(id);
+const theCalendars = (env) => calendars(connected(env)).filter((x) => may(env, `service:${x.id}`));
+const theLists = (env) => todoLists(connected(env)).filter((x) => may(env, `service:${x.id}`));
+/** 'shut': there is one, and it is switched off for questions. */
+const open = (env, all, on) => (all.length && !on.length ? 'shut' : asItIs(on, env));
 const asItIs = (some, env) => {
   if (!some.length) return 'no';
   try { connected(env).mayShow({ encrypted: env.ctx.encrypted }); return 'yes'; } catch (e) { if (e.code === 'not-encrypted') return 'hidden'; throw e; }
@@ -244,9 +252,10 @@ function whenOf(e, env) {
 
 const CALENDAR = {
   id: 'calendar', service: true,
-  there: (env) => asItIs(calendars(connected(env)), env),
+  there: (env) => open(env, calendars(connected(env)), theCalendars(env)),
   async read(env, signal) {
-    const c = connected(env), on = new Set((await switchedOn(c, calendars(c), 'events', signal)).map((x) => x.name));
+    const all = connected(env), mine = theCalendars(env), c = { ...all, find: (what) => (what === 'calendar' ? mine : all.find(what)) };      // one that is off is not asked
+    const on = new Set((await switchedOn(c, mine, 'events', signal)).map((x) => x.name));
     // one that is switched off refuses, and is not named; when it is all that answered, the others were silent
     const got = await eventsFrom(c, { days: DAYS, most: 100 }, env.ctx, { signal }).catch(() => { throw new Error('No calendar answered.'); });
     return { ...got, silent: got.silent.filter((n) => on.has(n)) };
@@ -266,10 +275,10 @@ const CALENDAR = {
 };
 const TODOS = {
   id: 'todos', service: true,
-  there: (env) => asItIs(todoLists(connected(env)), env),
+  there: (env) => open(env, todoLists(connected(env)), theLists(env)),
   /** Whole, as it is: the service is not told what is looked for. */
   async read(env, signal) {
-    const c = connected(env), from = await switchedOn(c, todoLists(c), 'todos', signal), all = await Promise.allSettled(from.map(async (x) => (await c.call(x.id, 'todos', {}, { signal, encrypted: env.ctx.encrypted })).data?.todos ?? []));
+    const c = connected(env), from = await switchedOn(c, theLists(env), 'todos', signal), all = await Promise.allSettled(from.map(async (x) => (await c.call(x.id, 'todos', {}, { signal, encrypted: env.ctx.encrypted })).data?.todos ?? []));
     if (all.every((r) => r.status === 'rejected')) throw all[0].reason;
     return { todos: all.flatMap((r) => r.value ?? []).filter((t) => t && !t.done && flat(t.text)), sample: from[0].kind === 'example', silent: from.filter((_, i) => all[i].status === 'rejected').map((x) => x.name) };
   },
@@ -283,14 +292,14 @@ const TODOS = {
 };
 const NOTES = {
   id: 'notes',
-  there(env) { env.kept = readKept(env.ctx.folder); return !env.kept.on || !env.kept.items.some((i) => i.kind === 'said') ? 'no' : env.kept.encryptedOnly && !env.ctx.encrypted ? 'hidden' : 'yes'; },
+  there(env) { if (!may(env, 'own:notes')) return 'shut'; env.kept = readKept(env.ctx.folder); return !env.kept.on || !env.kept.items.some((i) => i.kind === 'said') ? 'no' : env.kept.encryptedOnly && !env.ctx.encrypted ? 'hidden' : 'yes'; },
   read: (env) => env.kept.items.filter((i) => i.kind === 'said'),
   finds: (items, env) => best(items, (i) => clean(i.text), env).sort((a, b) => b.at - a.at).slice(0, MOST.notes)
     .map((i) => ({ icon: 'pin', row: env.say.rowNote, line: q(i.text), head: env.say.noted(dayWord(env.clock.day(i.at), env, { past: true })), text: clean(i.text) })),
 };
 const PAPERS = {
   id: 'papers',
-  there: (env) => (listPapers(env.ctx).some((p) => p.kind !== 'damaged') ? 'yes' : 'no'),
+  there: (env) => (!may(env, 'own:papers') ? 'shut' : listPapers(env.ctx).some((p) => p.kind !== 'damaged') ? 'yes' : 'no'),
   read: () => null,                        // they are read where they are looked through
   async finds(_, env) {
     for (const level of [2, 1]) {
@@ -323,8 +332,8 @@ async function within(how, cancel) {
 const newId = () => crypto.randomBytes(8).toString('hex');
 
 /** Begins to look in all places at once. */
-function begin(asked, ctx, sources, simple, clockNow) {
-  const now = clockNow(), zh = Boolean(ctx.zh), clock = wallClock(ctx.zone), env = { ctx, asked, now, zh, clock, today: clock.day(now), hour12: ctx.hour12, say: zh ? SAY.zh : SAY.en, simple, want: asked.do === 'about' ? wantAbout(asked.about) : null, next: null };
+function begin(asked, ctx, sources, simple, clockNow, mayUse) {
+  const now = clockNow(), zh = Boolean(ctx.zh), clock = wallClock(ctx.zone), env = { ctx, mayUse, asked, now, zh, clock, today: clock.day(now), hour12: ctx.hour12, say: zh ? SAY.zh : SAY.en, simple, want: asked.do === 'about' ? wantAbout(asked.about) : null, next: null };
   const job = { id: newId(), env, now: clockNow, encrypted: Boolean(ctx.encrypted), until: now + KEEP_MS, places: [], items: [], came: [], big: '', under: '', title: big(clean(asked.about)), over: false, done: false };
   let known, first;
   const meeting = new Promise((r) => { known = (yes) => { if (!yes) { job.over = true; first(); } r(yes); }; });     // what the others are compared with is known: at once, or with the calendar
@@ -383,8 +392,8 @@ async function view(job) {
   ];
   let { big: large, under } = job;
   if (done && !job.items.length && !large) {
-    const usable = job.places.filter((p) => !['no', 'off'].includes(p.state)), hint = !usable.length && ['calendar', 'notes'].every((id) => job.places.some((p) => p.id === id));
-    if (env.asked.do === 'next') large = { silent: say.noCalendar, off: say.offCalendar, hidden: say.hidden(say.calendar, false) }[job.places.find((p) => p.id === 'calendar')?.state] ?? say.connect;
+    const usable = job.places.filter((p) => !['no', 'off', 'shut'].includes(p.state)), hint = !usable.length && ['calendar', 'notes'].every((id) => job.places.some((p) => p.id === id));
+    if (env.asked.do === 'next') large = { silent: say.noCalendar, off: say.offCalendar, shut: say.shutCalendar, hidden: say.hidden(say.calendar, false) }[job.places.find((p) => p.id === 'calendar')?.state] ?? say.connect;
     else { large = hint ? say.connect : say.none(job.title); const l = names('done', true); under = l.length ? say.searched(list(l, zh).replace(' and ', ', ').replace('和', '、')) : ''; }
   }
   const words = (t) => said(t, env);
@@ -403,7 +412,7 @@ function asText(v, zh) {
 }
 
 /** sources: which places may be looked in (sourcesFor). now: the clock, for the checks. */
-export function makeBrief({ sources = sourcesFor, now = Date.now } = {}) {
+export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switches?.mayUse ?? (() => () => true) } = {}) {
   const jobs = new Map();                  // id -> what was found, for the page that shows it
   const drop = () => { for (const [id, j] of jobs) if (j.until < now()) jobs.delete(id); };
   function hold(job) {
@@ -414,7 +423,7 @@ export function makeBrief({ sources = sourcesFor, now = Date.now } = {}) {
   }
   /** Looks, and comes back as soon as the first place has found something (all: when every place is through). */
   async function look(asked, ctx, all) {
-    const job = begin(asked, ctx, sources(ctx), await toSimple(), now);
+    const job = begin(asked, ctx, sources(ctx), await toSimple(), now, mayUse);
     await (all ? job.all : Promise.race([job.all, job.first.then(() => new Promise((r) => { setTimeout(r, TOGETHER_MS); }))]));
     return job;
   }
@@ -425,11 +434,11 @@ export function makeBrief({ sources = sourcesFor, now = Date.now } = {}) {
     quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
     group: 'mine',
     says(ctx) {
-      const there = usable(ctx, sources(ctx)), about = { en: 'Quoted from your own things, without the AI.', zh: '原句来自你自己的东西，不经过 AI。' };
+      const there = usable(ctx, sources(ctx), mayUse), about = { en: 'Quoted from your own things, without the AI.', zh: '原句来自你自己的东西，不经过 AI。' };
       return [...(there.includes('calendar') ? [{ en: 'Brief me', zh: '帮我准备下一个会议', command: true, about }] : []), ...(there.length ? [{ en: 'Brief me on Priya', zh: '说说小陈的事', about }] : [])];
     },
     /** "Brief me" is about the next meeting, so its example needs a calendar. */
-    lacks: (ctx) => (usable(ctx, sources(ctx)).includes('calendar') ? [] : ['brief']),
+    lacks: (ctx) => (usable(ctx, sources(ctx), mayUse).includes('calendar') ? [] : ['brief']),
     held() { drop(); return jobs.size ? { en: 'In memory: the last brief you asked for.', zh: '内存里：你上次要的简报。', memory: true, gone: { en: 'The brief is gone too.', zh: '简报也清除了。' }, questions: 0 } : null; },
     /** When only the idle time ran out, what the page is about to fetch stays its few seconds. */
     forget(why) { for (const [id, j] of jobs) if (why === 'idle' && !j.fetched) j.until = Math.min(j.until, now() + FETCHED_MS); else jobs.delete(id); },
@@ -468,9 +477,9 @@ export function makeBrief({ sources = sourcesFor, now = Date.now } = {}) {
   };
 }
 /** The places that have something to look in, whatever is in them. */
-function usable(ctx, places) {
-  const env = { ctx };
-  return places.filter((p) => { try { return p.there(env) !== 'no'; } catch { return false; } }).map((p) => p.id);
+function usable(ctx, places, mayUse) {
+  const env = { ctx, mayUse };
+  return places.filter((p) => { try { return !['no', 'shut'].includes(p.there(env)); } catch { return false; } }).map((p) => p.id);
 }
 /** A sentence for a service by its name, the calendar or free times: not looked up here first, or it would be looked up twice. */
 function forConnect(text, ctx) {

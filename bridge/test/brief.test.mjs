@@ -216,6 +216,13 @@ test('for real: what is switched off under Connectors is never read, and not nam
   const other = await fakeCalendar(() => [200, { 'Content-Type': 'text/calendar' }, 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:9\r\nDTSTART:20200101T060000Z\r\nDTEND:20200101T063000Z\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Run with Priya\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n']); t.after(() => other.close());
   await c.addCalendar({ address: other.address, name: 'Work' }); const three = await (await pick('Brief me on Priya', dir)).run(); assert.ok(texts(three.tool).includes('Run with Priya')); assert.equal(three.tool.notes, ''); assert.equal(web.asked, n);
 });
+test('for real: what "What the assistant may use" has off is not read, and not named', async (t) => {
+  const { dir, web, c } = await filled(t), id = c.find('calendar')[0].id, ALL_OFF = ['own:notes', 'own:papers', `service:${id}`, 'service:example'];
+  const brief = async (text, off) => { const f = makeBrief({ mayUse: () => (x) => !off.includes(x) }), ctx = ctxOf(text, { folder: dir }), want = await f.match(text, ctx); return want ? f.run(want, ctx) : null; };
+  const n = web.asked, some = await brief('Brief me on Priya', [`service:${id}`, 'own:notes']); assert.deepEqual(texts(some.tool), ['Priya Shah signs for the buyer.']); assert.equal(web.asked, n, 'not asked'); assert.doesNotMatch(some.reply, /calendar|note|Home/i);
+  const none = await brief('Brief me on Priya', ALL_OFF); assert.deepEqual(none.tool.items, []); assert.equal(none.tool.under, ''); assert.equal(web.asked, n);
+  assert.match((await brief('Brief me', ALL_OFF)).tool.big, /switched off for questions.*What the assistant may use/); assert.equal(web.asked, n);
+});
 test('for real: a calendar that never answers is left out after three seconds', { skip: ELSEWHERE }, async (t) => {
   let hangs = false;
   const { dir } = await filled(t), slow = http.createServer((req, res) => { if (hangs) return; res.writeHead(200, { 'Content-Type': 'text/calendar' }); res.end('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:2\r\nDTSTART:20200101T060000Z\r\nSUMMARY:Old\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'); }); await new Promise((r) => { slow.listen(0, '127.0.0.1', r); }); t.after(() => { slow.closeAllConnections(); slow.close(); });
