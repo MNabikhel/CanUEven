@@ -1,7 +1,7 @@
 // Speed of the computer's screens: until each can be read and pressed, a press until something changes,
 // and what each asks for while it sits open, seen and hidden. A real bridge with much made-up data,
 // the real page in Chromium, and a stand-in LM Studio that is fast, slow, silent or absent.
-//   node test/measure/computer.mjs open|sit|press [fast|slow|silent|absent ...]
+//   node test/measure/computer.mjs open|sit|press [fast|slow|silent|absent ...]   SIT_SCREENS: only these
 // MEASURE_MODELS: a folder that holds the speech models. SIT_S: how long each screen sits (30).
 import fs from 'node:fs';
 import http from 'node:http';
@@ -132,11 +132,14 @@ if (what === 'sit') {
   const seconds = Number(process.env.SIT_S || 30);
   for (const mode of modes) {
     const s = await start(mode), rows = [];
-    for (const screen of SCREENS) {
+    for (const screen of (process.env.SIT_SCREENS?.split(',') ?? SCREENS)) {
       for (const hidden of [false, true]) {
         let g = null;
         for (let go = 0; !g && go < 4; go++) g = await openPanel(s.base, screen, { hidden }).catch(async () => { await sleep(10000); return null; });   // a busy computer can take the browser down
         if (!g) continue;
+        // a page that never came up asks nothing: that is not a result
+        const up = await g.page.waitForFunction(READABLE[screen], null, { timeout: 60000, polling: 100 }).then(() => true, () => false);
+        if (!up) { console.log(screen, hidden, 'did not come up', g.errors); await g.close().catch(() => {}); continue; }
         await sleep(hidden ? 6000 : 10000);
         const from = performance.now();
         let bytes = 0;
