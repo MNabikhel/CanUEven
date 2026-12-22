@@ -335,12 +335,44 @@ export function npmInstall(bridgeDir, { withWindow = fs.existsSync(path.join(bri
 }
 
 /**
+ * Only one start at a time puts a version in place: two that did at once used the same folders,
+ * and the second said that nothing was installed while putting old files back. Another waits
+ * until the first has finished (and then finds nothing waiting). A turn left by a program that
+ * is gone, or older than a quarter of an hour, is taken over.
+ */
+function myTurn(localDir, log) {
+  const file = path.join(localDir, 'update-busy'), sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  for (let said = false; ;) {
+    try { fs.writeFileSync(file, String(process.pid), { flag: 'wx' }); return () => { try { fs.rmSync(file, { force: true }); } catch { /* taken over later */ } }; } catch (e) {
+      if (e.code !== 'EEXIST') return () => {};                        // a folder that cannot be written says so itself
+    }
+    let stale = false;
+    try {
+      const pid = Number(fs.readFileSync(file, 'utf8'));
+      stale = Date.now() - fs.statSync(file).mtimeMs > 15 * 60000;
+      if (pid > 0) try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') stale = true; }
+    } catch { sleep(50); continue; }                                   // just ended
+    if (stale) { try { fs.rmSync(file, { force: true }); } catch { sleep(200); } continue; }
+    if (!said) log('  Update:      another start is installing the new version. Waiting for it...');
+    said = true;
+    sleep(500);
+  }
+}
+
+/**
  * If a checked version is waiting, put it in place. Returns
  *   { applied: false }                     nothing was waiting
  *   { applied: true, version, from }       done: start again with the new files
  *   { applied: false, error, version }     it could not be done; everything is as it was
  */
-export function applyStaged({ projectDir, localDir, installParts = npmInstall, log = console.log }) {
+export function applyStaged(options) {
+  const { localDir, log = console.log } = options;
+  if (!fs.existsSync(path.join(localDir, 'update', 'ready.json'))) return { applied: false };
+  const done = myTurn(localDir, log);
+  try { return applyWaiting(options); } finally { done(); }
+}
+
+function applyWaiting({ projectDir, localDir, installParts = npmInstall, log = console.log }) {
   const dir = path.join(localDir, 'update');
   const ready = readJson(path.join(dir, 'ready.json'));
   if (!ready) return { applied: false };
