@@ -209,7 +209,7 @@ test('an app opens, answers touches, turns pages, and keeps what it saved', asyn
 test('what comes from the made-up calendar says Sample on every screen, whatever the app shows', async () => {
   const stand = standInConnectors(), connectors = { ...stand, list: () => stand.list().map((c) => ({ ...c, kind: 'example' })) };
   const { page } = await opened(`app({ async start(g) { await g.use('example', 'events'); g.show({ top: 'Today', body: 'one' }); }, tap(g) { g.show('two'); } });`, { connectors, uses: [{ connector: 'example', tools: ['events'], why: 'x' }] });
-  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/^Today[\s\S]*Sample/); await page.touch('tap'); assert.match(page.text(), /two[\s\S]*Sample/);
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/^Today .*Sample/); await page.touch('tap'); assert.match(page.text(), /^My App .*Sample\n\ntwo/);
 });
 test('reading: one yes for the connector, bound to that connection; a no holds until the app is opened again', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['events'], why: 'to show your meetings' }];

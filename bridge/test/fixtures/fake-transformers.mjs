@@ -52,6 +52,14 @@ export async function pipeline(task, name, opts) {
   };
   asr.model.generation_config = { is_multilingual: true, lang_to_id: LANGS };
   asr.processor = async () => ({ input_features: {} });
-  asr.tokenizer = { convert_tokens_to_ids: () => [0] };
+  // told some names first, it writes down what it was told; a token is one character
+  asr.model.generate = async ({ decoder_input_ids: ids }) => {
+    record({ call: 'generate', told: ids.filter((t) => t >= 100).map((t) => String.fromCodePoint(t - 100)).join('') });
+    return { tolist: () => [[...ids, ...[...'hello Priya'].map((c) => BigInt(c.codePointAt(0) + 100))]] };
+  };
+  asr.tokenizer = {
+    convert_tokens_to_ids: () => [0], encode: (text) => [...text].map((c) => c.codePointAt(0) + 100),
+    decode: (ids) => ids.filter((t) => t >= 100).map((t) => String.fromCodePoint(t - 100)).join(''),
+  };
   return asr;
 }

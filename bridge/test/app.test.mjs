@@ -31,7 +31,7 @@ function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  for (const file of ['index.js', 'card.js', 'blocks.js', 'tiles.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
+  for (const file of ['index.js', 'card.js', 'blocks.js', 'live.js', 'tiles.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -205,6 +205,13 @@ globalThis.fetch = async (route, init = {}) => {
   }
   // the computer could not answer, and its reason repeats the question
   if (opts.askError !== undefined) return new Response(JSON.stringify({ error: opts.askError }), { status: 500, headers: { 'content-type': 'application/json' } });
+  // listening along: what the computer answers to each piece of sound, in order; the last one stays (hear)
+  if (route.startsWith('hear?') && opts.hear) {
+    if (!init.body.length) return json(opts.hear[0].off ? { off: true } : { got: 0 });   // the page asks before it sends sound
+    const n = record.fetches.filter((f) => f.route.startsWith('hear?') && f.body.length).length, from = Number(new URLSearchParams(route.split('?')[1]).get('from'));
+    return json({ got: from + init.body.length, ...(opts.hear[n - 1] ?? opts.hear.at(-1)) });
+  }
+  if (route.startsWith('ask-audio') && opts.again && route.includes('id=')) return json({ resend: true });
   if (route.startsWith('ask-audio')) return json(opts.answer ?? { heard: 'what is two plus two', reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
   if (route.startsWith('ask-text')) return json({ reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
   if (route.startsWith('do/') && opts.do?.[route.slice(3)]) return json(opts.do[route.slice(3)]);
@@ -217,6 +224,7 @@ console.log = (...args) => { if (args[0] === '[app]' || String(args[0]).startsWi
 const evenApp = (type, jsonData) => window._listenEvenAppMessage({ type: 'listen_even_app_data', method: 'evenHubEvent', data: { type, jsonData } });
 const page = {
   calls: (method) => record.calls.filter((c) => c.method === method),
+  fetched: (route) => record.fetches.some((f) => f.route.startsWith(route)),
   drawn: () => framesOf(record.calls),
   screen: () => screens(record.calls).at(-1),             // { top, main, bottom } as it is now
   menu: (itemID) => evenApp('menuItemClickEvent', { itemID }),
@@ -1617,6 +1625,55 @@ test('phone without the glasses: a tool is shown with buttons, and they are gone
   assert.equal(r.elements['tool-row'].hidden, true);
 });
 
+// ---- the words while they are spoken --------------------------------------------------------
+test('listening along: the words show while they are spoken, and the tap sends only what the computer does not have', async () => {
+  const r = await runPage({ hear: [{ text: 'what is' }], again: false, steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2, 3, 4]);
+    await page.until('the words', () => page.drawn().includes('Listening...\nTap to send.\n\nwhat is'));
+    page.audio([5, 6]); page.tap();
+    await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+  } });
+  const [asked] = r.fetches.filter((f) => f.route.startsWith('ask-audio'));
+  assert.match(asked.route, /\?id=[0-9a-f]{24}&from=4&stream=live/); assert.deepEqual(asked.body, [5, 6]);
+  assert.ok(drawn(r).includes('Q: what is\n\nThinking...'));
+});
+test('listening along: a computer that has lost the sound gets all of it once more', async () => {
+  const r = await runPage({ hear: [{ text: 'what is' }], again: true, steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2, 3, 4]); await page.until('the words', () => page.drawn().some((t) => t.includes('what is')));
+    page.tap(); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+  } });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.body), [[], [1, 2, 3, 4]]);
+});
+test('sending after a pause: the display says so, the question goes out by itself, and a tap that comes too late does not start another', async () => {
+  const r = await runPage({ hear: [{ text: 'what is', auto: true }, { text: 'what is two', auto: true, done: true }], steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2]); await page.until('the promise', () => page.drawn().includes('Listening...\nPause to send, or tap.\n\nwhat is'));
+    page.audio([3, 4]); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    await page.wait(20); page.tap(); await page.wait(200);
+  } });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
+  assert.deepEqual(mic(r), [true, false], 'the microphone did not come on again');
+  assert.match(drawn(r).at(-1), /Four\./);
+});
+test('sending after a pause: when the computer stops listening along, the display stops promising it', async () => {
+  const r = await runPage({ hear: [{ text: 'what is', auto: true }, { off: true }], steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2]); await page.until('the promise', () => page.drawn().some((t) => t.includes('Pause to send')));
+    page.audio([3, 4]); await page.until('no promise', () => page.drawn().at(-1) === 'Listening...\nTap to send.\n\nwhat is');
+  } });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+});
+test('listening along: a recording that is called off is forgotten on the computer', async () => {
+  const r = await runPage({ hear: [{ text: 'what is' }], steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2]); await page.until('the words', () => page.drawn().some((t) => t.includes('what is')));
+    page.foregroundExit(); await page.until('forgotten', () => page.fetched('hear/forget'));
+  } });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+});
+
 // ---- the microphone of a tool that listens while it is open (hear and deaf in app.html) ----------
 const CAPTIONS = { kind: 'captions', do: 'start', listen: false, lang: 'en' };
 /** Runs the steps with captions opened by a question and waiting for the tap that starts the microphone. */
@@ -2182,6 +2239,26 @@ test('glasses: a hold in which nothing was heard says how to hold, not to tap', 
   });
   assert.equal(drawn(r).at(-1), "I didn't hear anything.\nHold the touchpad, speak, then let go.");
 });
+
+test('sending after a pause: while the touchpad is held, only letting go sends', async () => {
+  const r = await runPage({ hear: [{ text: 'what is two', auto: true, done: true }], steps: async (page) => {
+    page.hold();
+    await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.'));
+    page.audio([1, 2]); await page.until('the words', () => page.drawn().includes('Listening...\nLet go to send.\n\nwhat is two'));
+    await page.wait(500);
+  } });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+});
+
+test('listening along: with the standard speech model no sound leaves the page before the question is sent', async () => {
+  const r = await runPage({ hear: [{ off: true }], steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2, 3, 4]); await page.wait(700);
+    page.foregroundExit(); await page.wait(50);
+  } });
+  assert.deepEqual(r.fetches.filter((f) => /^(hear|ask-audio)/.test(f.route)).map((f) => f.body), [[]], 'asked once, without any sound');
+});
+
 test('tools: a timer that rings takes the display from captions, which are off and say why afterwards', async () => {
   const r = await withCaptions(async (page) => {
     const captions = page.opts.tool; page.opts.tool = { kind: 'timer', do: 'start', seconds: 2, label: '', lang: 'en' }; window.askText('timer'); await page.shows('Tap: pause');
@@ -2189,4 +2266,25 @@ test('tools: a timer that rings takes the display from captions, which are off a
     await page.shows("Time's up"); page.tap(); await page.shows('A timer rang');
   });
   assert.deepEqual(mic(r), [true, false]);
+});
+
+test('sending after a pause: a tap that comes just after it was meant to send, and does not stop the answer', async () => {
+  const r = await runPage({ hear: [{ text: 'what is', auto: true, done: true }], asks: [[[Q1, 50], [{ answer: 'The moon' }, 600], [done('The moon is a rock.'), 900]]], steps: `async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2]);
+    await page.until('sent', () => page.asked().length); page.tap();
+    await page.until('the end', () => page.screen().main === 'The moon is a rock.');
+  }` });
+  assert.deepEqual(r.stopped ?? [], []); assert.deepEqual(mic(r), [true, false]);
+});
+
+test('listening along: many words show their end, and the display keeps its three parts', async () => {
+  const long = [Array.from({ length: 80 }, (_, i) => `wonderful${i}`).join(' '), '明天早上的会议改到下午'.repeat(20) + '三点'];
+  const r = await runPage({ hear: long.map((text) => ({ text })), steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
+    const rebuilt = page.calls('rebuildPageContainer').length;
+    page.audio([1, 2]); await page.until('the end of it', () => page.screen().main.endsWith('wonderful79'));
+    page.audio([3, 4]); await page.until('the end of the Chinese', () => page.screen().main.endsWith('三点'));
+    if (page.calls('rebuildPageContainer').length !== rebuilt) throw new Error('the layout changed');
+  } });
+  assert.match(drawn(r).at(-1), /^Listening\.\.\.\nTap to send\.\n\n\.\.\./);
 });

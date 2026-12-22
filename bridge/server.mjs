@@ -50,6 +50,9 @@ import { makeMaker } from './builder/maker.mjs';
 import { makeBuilder, buildChanges, builderView, bestOf } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
+import { readWords, putRight } from './features/speech.mjs';
+import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
+import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -69,7 +72,12 @@ const MAX_AUDIO_BODY = 32000 * 31;         // 30 s of 16 kHz 16-bit sound, the p
 const LM_FETCH_EVERY_MS = Number(env.LM_FETCH_EVERY_MS) || 2000;   // how often a model download is looked at
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version;
-const DEFAULT_SPEECH_MODEL = 'Xenova/whisper-base';                       // the built-in one when STT_MODEL is not set
+const WHISPER = 'Xenova/whisper-base';                                    // the standard built-in speech model, and the only one for languages the other (speech.mjs) cannot hear
+/** The built-in speech model for these languages. better: the person chose "Hears better" in Settings,
+ *  a model with a licence of its own: without that choice nothing of it is ever downloaded.
+ *  STT_MODEL names another Whisper model instead. */
+const speechModelFor = (languages, better, chosen = '') => chosen || (better && hearsAll(languages) ? MODEL.name : WHISPER);
+const megabytes = (name) => ({ [MODEL.name]: MODEL.mb, [WHISPER]: 77 }[name] ?? 0);
 
 // ---- everything the Settings screen can change while the bridge runs -------------------
 /** Work out the configuration from the settings. Throws a sentence a person can act on,
@@ -105,15 +113,17 @@ function readConfig(env) {
     allowedHosts.push(u.hostname);
   }
 
+  const languages = speechLanguages(env.STT_LANGUAGE);                   // what speech may be in; [] = any language
   const workIq = workIqConfig(env, { cloud: provider.cloud, llmUrl });      // null, or { via, tools, server or command }
 
   return {
     provider, builder: makeBuilder(env, provider, { workIq: Boolean(workIq) }), llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
     system: env.SYSTEM || DEFAULT_SYSTEM,
     nameLanguage: !env.SYSTEM,                                           // with our own instruction, a Chinese question asks for a Chinese answer
-    sttModel: env.STT_MODEL || (sttMode === 'server' ? 'whisper-1' : DEFAULT_SPEECH_MODEL),
+    sttModel: sttMode === 'server' ? env.STT_MODEL || 'whisper-1' : speechModelFor(languages, env.BETTER_HEARING === '1', env.STT_MODEL),
     sttApiKey: env.STT_API_KEY || '',
-    languages: speechLanguages(env.STT_LANGUAGE),                        // what speech may be in; [] = any language
+    languages,
+    sendAfterPause: env.SEND_AFTER_PAUSE === '1',                        // a question goes out by itself when the person stops speaking
     chinese: chineseOf(env),                                             // Simplified or Traditional characters
     logText: env.LOG_TEXT === '1' && !workIq,                              // company information is never printed
     showThinking: env.SHOW_THINKING === '1',
@@ -613,65 +623,139 @@ async function startLmFetch() {
 }
 
 // ---- speech-to-text -----------------------------------------------------------------
-const speechModels = new Map();            // model name -> promise of { tf, asr }
+const speechModels = new Map();            // model name -> promise of { hear, live }
 // A failed download is not tried again for a while: the screens check the status every few
 // seconds, and a blocked download on a company network can be recorded each time. Memory only.
 const speechRetry = retryLater({ waitMs: 5 * 60 * 1000 });
 const downloadStarts = new Map();          // model name -> promise that resolves if its download begins
-const downloading = new Set();             // models being downloaded right now
-/** force: a spoken question tries the download at once, even within the wait. */
+const downloading = new Map();             // models being downloaded right now -> how much is here, 0 to 1 (null: not known)
+/** The built-in speech-to-text, ready to use: hear(audio, { languages, words }) answers
+ *  { text, until }, and live says whether it is quick enough to listen along.
+ *  force: a spoken question tries the download at once, even within the wait. */
 function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   if (speechModels.has(name)) return speechModels.get(name);
   let started;
   downloadStarts.set(name, new Promise((r) => { started = r; }));
-  const ready = (async () => {
-    let tf;
-    try { tf = await import('@huggingface/transformers'); } catch (e) {
-      throw new Error(speechPartMessage(e));
-    }
-    tf.env.cacheDir = paths.models;
-    const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
-    tf.env.allowRemoteModels = false;                                     // use the copy on disk: no network at all
-    let asr;
-    let fetched = false;
-    try { asr = await load(); } catch {
-      const before = force ? null : speechRetry.blocked(name);
-      if (before) throw before;                                           // it failed a moment ago: not again on every status check
-      const isDefault = name === DEFAULT_SPEECH_MODEL;
-      console.log(`Downloading the speech model ${name} from huggingface.co (one time${isDefault ? ', about 77 MB' : ''})...`);
-      downloading.add(name);
-      started();
-      tf.env.allowRemoteModels = true;
-      try { asr = await load(); } catch (e) {
-        downloading.delete(name);
-        // the library's own words ("fetch failed") say nothing to a person: they go to this window only
-        console.log(`The speech model download failed: ${String(e?.message ?? e).split('\n')[0]}`);
-        const plain = new Error(speechModelProblem(e?.message, name, { isDefault }));
-        speechRetry.failed(name, plain);
-        console.log(`Speech-to-text: NOT READY. ${plain.message}`);
-        throw plain;
-      } finally { tf.env.allowRemoteModels = false; }
-      fetched = true;
-    }
-    speechRetry.clear(name);
-    // warm up so the first question is not slow (a model for many languages is told which, or it says it assumes English)
-    try { await asr(new Float32Array(16000), asr.model.generation_config?.lang_to_id ? { language: 'en' } : {}); } catch (e) {
-      if (fetched) console.log(`Speech-to-text: NOT READY. ${e?.message ?? e}`);   // this window said it would tell
-      throw e;
-    }
-    if (fetched) console.log('Speech-to-text: ready.');
-    return { tf, asr };
-  })().finally(() => downloading.delete(name));
+  const ready = (name === MODEL.name ? betterSpeech : whisper)(name, force, started).finally(() => downloading.delete(name));
   speechModels.set(name, ready);
   ready.catch(() => speechModels.delete(name));                           // try again next time
   return ready;
+}
+/** One download of a speech model: said in the start window, and tried again only after a pause. */
+async function fetchSpeech(name, force, started, get) {
+  const before = force ? null : speechRetry.blocked(name);
+  if (before) throw before;                                               // it failed a moment ago: not again on every status check
+  const mb = megabytes(name);
+  console.log(`Downloading the speech model ${name} from huggingface.co (one time${mb ? `, about ${mb} MB` : ''})...`);
+  downloading.set(name, null);
+  started();
+  try { return await get(); } catch (e) {
+    downloading.delete(name);
+    if (name === MODEL.name && cfg.sttModel !== name) { console.log('The download of the speech model was stopped: it is no longer chosen in Settings.'); throw e; }
+    // the library's own words ("fetch failed") say nothing to a person: they go to this window only
+    console.log(`The speech model download failed: ${String(e?.message ?? e).split('\n')[0]}`);
+    const plain = new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb) }));
+    speechRetry.failed(name, plain);
+    console.log(`Speech-to-text: NOT READY. ${plain.message}`);
+    throw plain;
+  }
+}
+async function betterSpeech(name, force, started) {
+  let ort;
+  try { ort = await import('onnxruntime-node'); ort = ort.default ?? ort; } catch (e) { throw new Error(speechPartMessage(e)); }
+  const folder = path.join(paths.models, MODEL.folder);
+  const wanted = () => { if (cfg.sttModel !== name) throw new Error('the choice was taken back'); };
+  const fetched = !modelHere(folder, MODEL);
+  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
+  let speech;
+  try { speech = await openModel(folder, ort); } catch (e) {
+    console.log(`The speech model could not be opened: ${String(e?.message ?? e).split('\n')[0]}`);
+    if (!fetched && await removeDamaged(folder)) return betterSpeech(name, force, started);   // its files were damaged: once more from the start
+    throw new Error('The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.');
+  }
+  await speech.hear(new Float32Array(16000));                             // warm up so the first question is not slow
+  speechRetry.clear(name);
+  if (fetched) console.log('Speech-to-text: ready.');
+  return { hear: speech.hear, live: true };
+}
+// "My words" for Whisper: it is told the names as if they had just been said, and then hears them
+// more often. In English that helps; in Mandarin the other words got a little worse, and other
+// languages were not measured (docs/lanes/speech.md).
+const NAMES_HELP = ['en'], MOST_NAME_TOKENS = 100;                         // Whisper takes 223 at most, and a long list distracts it
+async function withNames(asr, audio, language, words) {
+  const { tokenizer } = asr, id = (mark) => tokenizer.convert_tokens_to_ids([mark])[0];
+  const names = [];
+  for (const { word } of words) {
+    if (/\p{Script=Han}/u.test(word)) continue;                           // written in Chinese: not for an English question
+    const more = tokenizer.encode(`${names.length ? ',' : ''} ${word}`, { add_special_tokens: false });
+    if (names.length + more.length > MOST_NAME_TOKENS) break;
+    names.push(...more);
+  }
+  if (!names.length) return '';
+  const start = [id('<|startofprev|>'), ...names, ...['<|startoftranscript|>', `<|${language}|>`, '<|transcribe|>', '<|notimestamps|>'].map(id)];
+  const { input_features } = await asr.processor(audio);
+  const out = await asr.model.generate({ inputs: input_features, decoder_input_ids: start, max_new_tokens: 224 });
+  return tokenizer.decode(out.tolist()[0].slice(start.length).map(Number), { skip_special_tokens: true }).trim();
+}
+async function whisper(name, force, started) {
+  let tf;
+  try { tf = await import('@huggingface/transformers'); } catch (e) { throw new Error(speechPartMessage(e)); }
+  tf.env.cacheDir = paths.models;
+  const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
+  tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
+  let asr, fetched = false;
+  try { asr = await load(); } catch {
+    asr = await fetchSpeech(name, force, started, async () => {
+      tf.env.allowRemoteModels = true;
+      try { return await load(); } finally { tf.env.allowRemoteModels = false; }
+    });
+    fetched = true;
+  }
+  speechRetry.clear(name);
+  // warm up so the first question is not slow (a model for many languages is told which, or it says it assumes English)
+  try { await asr(new Float32Array(16000), asr.model.generation_config?.lang_to_id ? { language: 'en' } : {}); } catch (e) {
+    if (fetched) console.log(`Speech-to-text: NOT READY. ${e?.message ?? e}`);   // this window said it would tell
+    throw e;
+  }
+  if (fetched) console.log('Speech-to-text: ready.');
+  return {
+    live: false,                                                          // it takes a second or more for each look at the sound
+    async hear(audio, { languages = [], words = [] } = {}) {
+      const { language, ahead } = await languageGuess({ tf, asr }, audio, languages);
+      const told = NAMES_HELP.includes(language) && audio.length <= 30 * 16000 ? await withNames(asr, audio, language, words) : '';
+      if (told) return { text: told, until: 0, language, ahead };
+      const out = await asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
+      return { text: out.text ?? '', until: 0, language, ahead };
+    },
+  };
+}
+/** Is the standard model here? It goes on hearing while the one that was chosen instead is on its
+ *  way, or cannot be fetched. */
+const standardHere = () => fs.existsSync(path.join(paths.models, ...WHISPER.split('/'), 'onnx', 'decoder_model_merged_quantized.onnx'));
+/** What is said while a speech model is on its way. */
+function gettingReady(name) {
+  const part = downloading.get(name), mb = megabytes(name);
+  return `Getting the speech model ready (a one-time download${mb ? ` of about ${mb} MB${part ? `, ${Math.floor(part * 100)}% done` : ''}` : ''}). Typed questions already work.`;
+}
+/** The model, or an error that says it is being downloaded: nobody waits minutes in front of "Thinking...". */
+async function readyAtOnce(name) {
+  const ready = builtInAsr(name, { force: true });                        // a question may try a failed download again at once
+  await Promise.race([ready.catch(() => {}), downloadStarts.get(name)]);
+  if (downloading.has(name)) { ready.catch(() => {}); throw new Error(gettingReady(name)); }
+  return ready;
+}
+async function speechNow(name) {
+  if (name !== MODEL.name) return builtInAsr(name, { force: true });       // a question may try a failed download again at once
+  if (!standardHere()) return readyAtOnce(name);
+  const better = builtInAsr(name).catch(() => null);
+  await Promise.race([better, downloadStarts.get(name)]);
+  return (downloading.has(name) ? null : await better) ?? builtInAsr(WHISPER);
 }
 
 /** Which of the allowed languages a recording is in. Whisper is asked once for its first
  *  word, which is always a language mark, and the likeliest of the allowed ones is taken.
  *  (Left to itself, the speech library assumes English.) Returns null for an English-only model. */
-async function spokenLanguage(speech, audio, allowed) { return (await languageGuess(speech, audio, allowed)).language; }
-/** The same, and how sure that is: { language, ahead }. ahead is how far it is in front of the next
+/** And how sure that is: { language, ahead }. ahead is how far it is in front of the next
  *  one (2.3 is ten times as likely); Infinity when there was nothing to choose. */
 async function languageGuess({ tf, asr }, audio, allowed) {
   const marks = asr.model.generation_config?.lang_to_id;
@@ -709,28 +793,59 @@ async function inChosenScript(text, chinese) {
 }
 
 const oneRecording = oneAtATime();        // one recording at a time
+let recordingsWaiting = 0;
 function transcribe(pcm) {
-  return oneRecording(() => transcribeNow(pcm, cfg));
+  recordingsWaiting++;
+  return oneRecording(() => transcribeNow(pcm, cfg)).finally(() => { recordingsWaiting--; });
+}
+// Listening along (listening.mjs). No look at the sound so far starts while a question is being
+// read, and the computer rests as long as the last one took.
+let nextLook = 0;
+const listening = makeListening({
+  most: MAX_AUDIO_BODY,
+  async hear(pcm, parts) {
+    const { sttMode, sttModel, languages, chinese } = cfg;
+    if (recordingsWaiting || Date.now() < nextLook || sttMode !== 'built-in' || !(await liveSpeech())) return null;
+    recordingsWaiting++;
+    try {
+      return await oneRecording(async () => {
+        const began = Date.now();
+        const out = await (await builtInAsr(sttModel)).hear(pcmToFloat32(pcm), { languages, words: readWords(paths.kept), parts });
+        nextLook = Date.now() + (Date.now() - began);
+        const whole = cleanTranscript(await inChosenScript(putRight(out.text, readWords(paths.kept)), chinese));
+        return { until: out.until, whole, text: soFar(whole) };
+      });
+    } finally { recordingsWaiting--; }
+  },
+});
+/** Is the speech model on, and one that is quick enough to listen along? Never waits for a download. */
+async function liveSpeech() {
+  if (cfg.sttMode !== 'built-in' || cfg.sttModel !== MODEL.name) return false;
+  const ready = speechModels.get(MODEL.name);
+  return Boolean(ready && (await Promise.race([ready.then((s) => s.live, () => false), new Promise((r) => setTimeout(r, 0, false))])));
 }
 /** A recording for a feature, in one of these languages whatever Settings says: { text, language, ahead }.
  *  Only the built-in speech model can tell which of several it is; language is then null elsewhere. */
 function hearIn(pcm, languages, cancel = null) {
+  recordingsWaiting++;
   return oneRecording(async () => {
     if (cancel?.aborted) throw new Error('The phone has gone away.');     // nobody waits for this any more
-    const now = cfg;
-    let guess = { language: languages.length === 1 ? languages[0] : null, ahead: 0 };
-    if (!guess.language && now.sttMode === 'built-in') guess = await languageGuess(await builtInAsr(now.sttModel, { force: true }), pcmToFloat32(pcm), languages);
-    const { language } = guess;                                            // only Chinese is put in the chosen characters: Japanese uses some of them too
-    return { ...guess, text: await transcribeNow(pcm, { ...now, languages: language ? [language] : languages, chinese: !language || language === 'zh' ? now.chinese : 'as it is' }) };
-  });
+    const now = cfg, only = languages.length === 1 ? languages[0] : null;
+    // only Chinese is put in the chosen characters: Japanese uses some of them too
+    const chinese = (language) => (!language || language === 'zh' ? now.chinese : 'as it is');
+    if (now.sttMode !== 'built-in') return { language: only, ahead: 0, text: await transcribeNow(pcm, { ...now, languages, chinese: chinese(only) }) };
+    // the one that hears better knows five languages: for any other one Whisper does it, downloaded when it is first needed
+    const other = now.sttModel === MODEL.name && !hearsAll(languages), words = readWords(paths.kept);
+    const out = await (await (other ? readyAtOnce(WHISPER) : speechNow(now.sttModel))).hear(pcmToFloat32(pcm), { languages, words });
+    const language = only ?? out.language ?? null;
+    return { language, ahead: only ? 0 : out.ahead ?? 0, text: await inChosenScript(putRight(out.text, words), chinese(language)) };
+  }).finally(() => { recordingsWaiting--; });
 }
 async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
+  const words = readWords(paths.kept);                                    // "My words", from the screen My things
   if (sttMode === 'built-in') {
-    const speech = await builtInAsr(sttModel, { force: true });           // a question may try a failed download again at once
-    const audio = pcmToFloat32(pcm);
-    const language = await spokenLanguage(speech, audio, languages);
-    const out = await speech.asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
-    return inChosenScript(out.text ?? '', chinese);
+    const { text } = await (await speechNow(sttModel)).hear(pcmToFloat32(pcm), { languages, words });
+    return inChosenScript(putRight(text, words), chinese);
   }
   const wav = wavFromPcm(pcm);
   if (sttMode === 'server') {
@@ -761,7 +876,7 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
       heard = null;
     }
     if (!heard || typeof heard !== 'object') throw new Error('The speech-to-text server sent something that is not a transcript. Check STT_URL.');
-    return inChosenScript(heard.text ?? '', chinese);
+    return inChosenScript(putRight(heard.text ?? '', words), chinese);
   }
   const [cmd, ...args] = parseCommand(sttCmd);
   if (isBatchFile(cmd)) {                                                  // refused before the recording is written
@@ -785,7 +900,7 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
       recordings.delete(f);
     } catch { /* still held open (Windows): removed when the bridge stops, or at its next start */ }
   }
-  return inChosenScript(heard, chinese);
+  return inChosenScript(putRight(heard, words), chinese);
 }
 // Recordings handed to the speech-to-text command right now, with the command reading each.
 // If the bridge is stopped meanwhile, both go with it.
@@ -807,12 +922,12 @@ function removeLeftRecordings() {
 
 // ---- status -------------------------------------------------------------------------
 async function health() {
-  const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, chinese, showThinking, workIq } = cfg;
+  const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, chinese, showThinking, workIq, sendAfterPause } = cfg;
   const out = {
     ok: false, showThinking,
     workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl }), ok: false },
-    stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, chinese, ok: false },
+    stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
   };
   try {
     const m = await provider.model();
@@ -822,12 +937,22 @@ async function health() {
   try {
     if (sttMode === 'built-in') {
       const speech = builtInAsr(sttModel);
-      await Promise.race([speech, downloadStarts.get(sttModel)]);         // a load from disk is waited for; a download is not
+      await Promise.race([speech.catch(() => {}), downloadStarts.get(sttModel)]);   // a load from disk is waited for; a download is not
+      const standard = sttModel === MODEL.name && standardHere();         // it does the work meanwhile
       if (downloading.has(sttModel)) {
-        out.stt.loading = true;
-        throw new Error(`Getting the speech model ready (a one-time download${sttModel === DEFAULT_SPEECH_MODEL ? ' of about 77 MB' : ''}). Typed questions already work.`);
+        const part = downloading.get(sttModel), done = part ? `, ${Math.floor(part * 100)}% done` : '', mb = megabytes(sttModel);
+        if (standard) out.stt.note = `The speech model that hears better is being downloaded (once, about ${mb} MB${done}). Until it is here, the standard one is used.`;
+        else {
+          out.stt.loading = true;
+          throw new Error(gettingReady(sttModel));
+        }
+      } else {
+        try { await speech; } catch (e) {
+          if (!standard) throw e;
+          await builtInAsr(WHISPER);
+          out.stt.note = `The standard speech model is used. ${e.message}`;
+        }
       }
-      await speech;
     } else if (sttMode === 'server') {
       // any answer counts, a redirect too (a root page that sends on to /docs); its page is not
       // wanted, and left unread it would hold the connection open until it is cleaned away
@@ -835,6 +960,7 @@ async function health() {
       await r.body?.cancel().catch(() => {});
     }
     out.stt.ok = true;
+    out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   out.ok = out.llm.ok && out.stt.ok;
   return out;
@@ -954,6 +1080,12 @@ async function applySettingsNow(input, overtaken) {
   // Work IQ is on: a phone that was let in over plain Wi-Fi until now gets no more answers. Home
   // says so at once, not only after the phone's next sign of life, up to half a minute later.
   if (cfg.workIq && phoneSeenAt > phoneSeenSafelyAt) { phoneRefusedAt = phoneSeenAt; phoneSeenAt = phoneSeenSafelyAt; }
+  if (cfg.sttModel !== MODEL.name) {                                      // taken back: out of memory, and chosen again it is tried at once
+    if (!downloading.has(MODEL.name)) speechModels.delete(MODEL.name);    // a download stops by itself (betterSpeech); there is never a second one next to it
+    speechRetry.clear(MODEL.name);
+  }
+  else if (cfg.sttMode === 'built-in') builtInAsr(MODEL.name).catch(() => {});   // chosen: the download starts now, not at the first question
+  listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
   if (otherWorkIq) forgetAll();                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
     forgetAll();                                                          // a new model starts a new conversation
@@ -1207,14 +1339,22 @@ async function api(req, res, route, query) {
     return json(res, 200, h);
   }
   if (route.startsWith('do/')) return refused ? json(res, 403, { error: NEEDS_ENCRYPTION }) : featureAnswer('phone', req, res, route.slice(3), query);
-  if (req.method === 'POST' && route === 'reset') { forgetAll(); return json(res, 200, { ok: true }); }
+  if (req.method === 'POST' && route === 'reset') { forgetAll(); listening.clear(); return json(res, 200, { ok: true }); }
+  if (req.method === 'POST' && (route === 'hear' || route === 'hear/forget')) return json(res, 200, await hearPiece(req, route, query, refused));
   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text' || route === 'ask-again')) {
     // The page stops recording at 30 seconds; the bridge holds to that too, whatever page sent it.
-    const body = route === 'ask-audio'
+    let text = '', how = 'typed', known = '';
+    let body = route === 'ask-audio'
       ? await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')
       : await readBody(req);
     const cameIn = forgotten;
-    let text = '', how = 'typed', again = '', turn = newTurn();
+    if (route === 'ask-audio' && query.has('id')) {                       // the computer listened along: this is only the last piece
+      const { id, from } = recordingPart(query);
+      const all = await listening.take(id, from, body);
+      if (!all) return json(res, 200, { resend: true });                   // it does not have the rest (any more): the page sends all of it
+      ({ pcm: body, text: known } = all);
+    }
+    let again = '', turn = newTurn();
     const instead = (query.get('instead') || '').slice(0, 40);            // the misheard question this one takes the place of
     if (route === 'ask-text') {
       try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }
@@ -1247,7 +1387,7 @@ async function api(req, res, route, query) {
       how = `audio ${seconds.toFixed(1)}s, level ${peak.toFixed(3)}`;
       const heardNothing = (why) => { log(`${how}: ${why}`); return finish({ heard: '', reply: "I didn't hear anything.", ...(page ? { silent: true } : {}) }); };
       if (!speech) return heardNothing('no speech');
-      text = cleanTranscript(await transcribe(body).catch(fromQuestion));
+      text = known || cleanTranscript(await transcribe(body).catch(fromQuestion));
       if (!text) return heardNothing('no words recognised');
     }
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
@@ -1327,6 +1467,24 @@ async function api(req, res, route, query) {
     return finish({ heard: text, reply, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
   notFound(res);
+}
+
+/** Which recording a piece belongs to, and the byte it starts at. */
+function recordingPart(query) {
+  const id = String(query.get('id') ?? ''), from = Number(query.get('from') ?? 0);
+  if (!/^[0-9a-f]{24}$/.test(id) || !Number.isSafeInteger(from) || from < 0) throw Object.assign(new Error('That is not a recording.'), { status: 400 });
+  return { id, from };
+}
+/** A piece of a recording that is still going on, or word that it was called off. */
+async function hearPiece(req, route, query, refused) {
+  const { id, from } = recordingPart(query);
+  const piece = await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.');
+  if (route === 'hear/forget') { listening.drop(id); return {}; }
+  if (refused || !(await liveSpeech())) { listening.drop(id); return { off: true }; }
+  if (!piece.length) return { got: 0 };                                   // the page asks first, before it sends any sound
+  const { got, text, pause, quiet, over } = await listening.more(id, from, piece);
+  if (over) return { over: true };
+  return { got, text: steady(text, pause) ? text : '', ...(cfg.sendAfterPause ? { auto: true, ...(finished(text, pause, quiet) ? { done: true } : {}) } : {}) };
 }
 
 /** What the phone and the glasses say while CanUEven is starting LM Studio's server. */

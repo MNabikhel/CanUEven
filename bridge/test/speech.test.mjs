@@ -1,4 +1,5 @@
-// The built-in speech-to-text, the one most people use: starts the real bridge with a stand-in
+// Whisper, the built-in speech-to-text most people use ("Hears better" is in
+// hearing.test.mjs): starts the real bridge with a stand-in
 // for the speech library (test/fixtures/fake-transformers.mjs) and checks what the bridge asks
 // of it. The real library and real Whisper models are not exercised here.
 import test, { after } from 'node:test';
