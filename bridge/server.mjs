@@ -407,7 +407,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     kept: () => kept,
     forget: forgetAll,
     apps: () => appList().length + maker.names().filter((a) => !a.included).length,
-    maker, builderView: () => builderView(env, now.builder),
+    maker, builderView: () => builderView(env, now.builder), cameBuilder: cameWith.builder,   // a wish goes where it went when it was said
     model: async () => (await now.provider.model()).id,
     // in turn, so that it does not land between another question and its answer; not when the conversation
     // was forgotten after the question came in (cameIn)

@@ -111,7 +111,7 @@ export default {
         return { reply: w.going, tool: watch(asked.id) };
       }
       if (asked.do === 'build') {
-        const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses' });
+        const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses', then: ctx.cameBuilder });
         if (job.state === 'asking') maker.expect(job.id);
         return { reply: job.question || w.building(ctx.cfg.builder?.provider.cloud), tool: watch(job.id) };
       }
@@ -122,7 +122,7 @@ export default {
         return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name: called, text } };
       }
       if (asked.unclear) return { reply: w.what(name) };
-      const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses' });
+      const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses', then: ctx.cameBuilder });
       const said = w[job.id === asked.id ? 'changing' : 'copy'](name);
       return { reply: job.stays && ctx.cfg.builder?.provider.cloud ? `${said} ${w.here}` : said, tool: watch(job.id) };
     } catch (e) { if (e.code === 'stays') return { reply: w.stays(maker.names().find((a) => a.id === asked.id)?.name || maker.job(asked.id)?.wish || '') }; if (e.status) return { reply: e.message }; throw e; }

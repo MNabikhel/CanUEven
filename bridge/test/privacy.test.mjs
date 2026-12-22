@@ -51,6 +51,20 @@ test('a wish for an app that waits for another one is not sent to a company chos
   assert.ok(!far.got('Quastelhof'), 'it was wished while nothing left the computer');
 });
 
+test('a wish said into the glasses is not sent to a company chosen while its speech was being turned into text', async (t) => {
+  const far = await service(t); let go; const gate = new Promise((r) => { go = r; }); let got = false;
+  const stt = http.createServer(async (req, res) => { for await (const c of req) void c; got = true; await gate; res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: 'Make me an app that counts Quastelhof laps' })); });
+  await new Promise((r) => stt.listen(0, '127.0.0.1', r)); t.after(() => { stt.closeAllConnections(); stt.close(); });
+  const w = await watched(t, { marks: ['Quastelhof'], env: { OPENAI_BASE_URL: far.url, STT_URL: `http://127.0.0.1:${stt.address().port}/v1` } });
+  const loud = Buffer.alloc(32000); for (let i = 16000; i < loud.length; i += 2) loud.writeInt16LE(Math.round(8000 * Math.sin(i / 20)), i);
+  const asked = w.post('ask-audio', loud, { headers: { 'Content-Type': 'application/octet-stream', 'X-Tools': Buffer.from('{}').toString('base64') } });
+  await until('the speech is with the speech program', () => got);
+  const r = await w.post('settings', { build: { provider: 'openai', apiKey: KEY, cloudOk: true } }, onPc); assert.equal(r.status, 200, r.text);
+  go(); await asked;
+  await until('the wish is settled', async () => (await w.get('pc/own-apps', onPc)).json.jobs.some((j) => j.state === 'failed'));
+  assert.ok(!far.got('Quastelhof'), 'it was said while nothing left the computer');
+});
+
 test('with LOG_TEXT=1, an error that repeats what a tool was given is not printed', async (t) => {
   const bad = http.createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; if (req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: [{ id: 'made-up/model' }] })); } res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: `cannot read this: ${body}` } })); });
   await new Promise((r) => bad.listen(0, '127.0.0.1', r)); t.after(() => { bad.closeAllConnections(); bad.close(); });
