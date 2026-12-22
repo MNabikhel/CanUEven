@@ -11,6 +11,7 @@ import { makeRunner } from '../glassapps/runner.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
 import { runPage } from './page.mjs';
 import steps from '../features/steps.mjs';
+import { fetchProgram } from '../app/window.mjs';
 import { checkForUpdate } from '../update.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits } from '../glasses/blocks.js';
@@ -158,4 +159,13 @@ test("the computer's clock set forward while steps are being written does not cu
   const more = steps.phone['GET steps-more']({}, { query: new URLSearchParams({ id: got.tool.id }) });
   assert.equal(more.broken, false, 'all of it arrived');
   assert.equal(more.steps.length, 4);
+});
+
+test("the computer's clock set forward during a first download does not call the download stuck", async (t) => {
+  const clock = clockOf(t), root = folder(), dir = path.join(root, 'node_modules', 'electron');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(new URL('./fixtures/fake-electron/install.js', import.meta.url), path.join(dir, 'install.js'));
+  const set = setTimeout(() => clock.set(3600e3), 1200);                  // a new computer setting its clock by itself
+  t.after(() => clearTimeout(set));
+  assert.deepEqual(await fetchProgram({ dir, local: path.join(root, '.local'), stuckMs: 2000, env: { ...process.env, FAKE_FETCH: 'slow', FAKE_FETCH_INTO: dir } }), { ok: true });
 });
