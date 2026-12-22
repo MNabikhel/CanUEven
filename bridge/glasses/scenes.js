@@ -2,7 +2,7 @@
 // at once; the small pictures (a tick, a number, a large line) follow and lie over them. Each scene
 // answers a drawn screen (draw.js) and says in words what the picture says. Where nothing can be
 // painted (canPaint in pick.js) a tool shows those words instead.
-import { cutDots, wrapDots } from './text.js';
+import { cutDots, wrapDots, pixelsOf } from './text.js';
 import { LINE } from './draw.js';
 import { picture, dotShapes, linesOfBold } from './pick.js';
 
@@ -113,5 +113,21 @@ export function saidScene({ icon, light = 15, top, said, note = '', keys, page, 
     words, page,
     texts: [text(8, 4, 560, [cutDots(top)], true), text(112, 66, 456, plain), ...(note ? [text(112, 196, 456, wrapDots(note, 446, 2), true)] : []), text(8, EDGE, 560, [keys], true)],
     pictures: [picture(16, 76, 80, 80, [{ circle: [40, 40, 36], line: light > 10 ? 9 : 5, width: 3 }, { icon, at: [40, 40], size: 46, width: 4, light }]), picture(112, 56, 456, 130, [large(said, 2, 65, size, 452, lines)])],
+  };
+}
+
+const ROW = 48, ROWS_FROM = 20, LIGHT = { done: 15, back: 6, not: 11 };
+/** What became of several orders: a row for each, { icon, words, state: 'done' | 'back' | 'not' | 'asks' | 'asking' | 'opens' }. */
+export function severalScene({ rows, at, keys, words }) {
+  return {
+    words,
+    texts: [...rows.map((r, i) => text(64, ROWS_FROM + i * ROW + 9, 430, [cutDots(r.words, 420)], i !== at)), text(8, EDGE, 560, [keys], true)],
+    pictures: rows.map((r, i) => {
+      const light = LIGHT[r.state] ?? 11, mid = ROW / 2, [size, lines] = sizeFor(r.words, 430, [[26, 1], [21, 1], [17, 2]]);
+      return picture(0, ROWS_FROM + i * ROW, 576, ROW, [...(i === at ? [{ box: [2, 2, 572, ROW - 4], round: 12, line: 6, width: 2 }] : []),
+        ...(r.icon ? [{ icon: r.icon, at: [34, mid], size: 26, light }] : []), large(r.words, 64, mid + 1, size || 17, 430, lines || 2, { light }),
+        ...(r.state === 'back' ? [{ path: [62, mid, 66 + Math.min(430, (pixelsOf(r.words) * (size || 17)) / 17), mid], line: 6, width: 3 }] : []),
+        ...(r.state === 'done' ? [tick(536, mid, 1.5, 15)] : r.state === 'not' ? [{ icon: 'cross', at: [536, mid], size: 24, light: 11 }] : [{ box: [525, mid - 11, 22, 22], round: 5, line: 6, width: 2 }])]);
+    }),
   };
 }

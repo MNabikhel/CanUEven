@@ -62,6 +62,7 @@
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
 //   waiting()         the tool that gets the display back when this one leaves (comesBack), or ''
 //   other(kind)       another tool, to use what it offers (the timer: start, leftOf)
+//   hand(tool, quietly, instead)   gives another tool what the computer sent for it (several.js)
 //   ask(text)         asks a question as if it had been typed
 //   finish(what)      records the end of a sentence that was begun (touch.js), null: not any more. unfinished(): is one
 //                     being said now, or still to be said
@@ -97,12 +98,13 @@ import write from './write.js';
 import bars from './bars.js';
 import words from './words.js';
 import face from './clock.js';
+import several from './several.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app, write, bars, words, face, builder];
+const TOOLS = [several, timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app, write, bars, words, face, builder];
 export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
@@ -159,6 +161,13 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
     sure: () => true, ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return which && which !== kind ? which : ''; }, isOpen: () => open === kind, others: () => notes(kind)[0]?.text ?? '',
     redraw: () => { if (open === kind) show(); },
+    /** Another tool gets what the computer sent. quietly: done, and not looked at. instead: nothing comes back when it leaves; otherwise this tool does. */
+    hand(tool, quietly = false, instead = false) {
+      if (!Object.hasOwn(tools, tool?.kind ?? '') || tool.kind === kind) return false;
+      if (quietly) { const was = { open, last, covered, under }; quiet = true; try { return Boolean(tools[tool.kind].take(tool)); } finally { quiet = false; ({ open, last, covered, under } = was); } }
+      if (instead) covered = null; else if (open === kind) covered = { which: kind, then: covered };
+      return Boolean(tools[tool.kind].take(tool));
+    },
     keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },

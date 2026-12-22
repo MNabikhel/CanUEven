@@ -137,6 +137,16 @@ export default {
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,
        *  0 when there are too many. */
       start(seconds, label, language, detail) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail).id : 0; },
+      /** For another tool: what take() would start, without opening it. Answers a function that takes just these away again, and that one
+       *  answers one that puts them back as they were; null when there are too many. */
+      put(tool) {
+        const wanted = tool.timers ?? [tool];
+        if (timers.length + wanted.length > MOST) return null;
+        lang = tool.lang ?? lang;
+        const made = wanted.map(({ seconds, label, at, clock }) => start(seconds, label, '', at && onThisClock(at, clock)));
+        const off = () => { const were = timers.filter((t) => made.includes(t)); were.forEach(remove); return () => { timers.push(...were.filter((t) => left(t) > 0).slice(0, MOST - timers.length)); return off; }; };
+        return off;
+      },
       /** A timer another tool has started is not wanted after all. */
       drop(id) { timers = timers.filter((t) => t.id !== id); },
       /** The seconds left of a timer another tool has started, or null when it is over or gone. */
