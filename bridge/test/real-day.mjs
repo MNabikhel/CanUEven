@@ -546,11 +546,16 @@ async function browser() {
       await p.waitForTimeout(1200);
       const sideways = () => p.evaluate(() => [document.documentElement, document.body, ...document.querySelectorAll('main')].some((e) => e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX !== 'hidden'));
       const wide = async (where) => { if (await sideways()) fault(`${name}${where}: it scrolls sideways`); };
+      // a narrow window may keep its menu behind one button
+      const openMenu = async () => { const shut = await p.$('nav button[aria-expanded="false"]:visible'); if (shut) { await shut.click({ timeout: 2000 }); await p.waitForTimeout(300); } };
+      // folded parts are unfolded, so that what is in them is tried too (all of them, also where only one stays open)
+      const unfold = () => p.evaluate(() => { for (const d of document.querySelectorAll('details')) { d.removeAttribute('name'); d.open = true; } });
+      if (route === 'panel') await openMenu();
       // the menu: whatever moves between the screens of one page (not the choice of language)
-      const items = () => p.$$('nav button:visible:not([lang]), nav a[href^="#"]:visible');
+      const items = () => p.$$('nav button:visible:not([lang]):not([aria-expanded]), nav a[href^="#"]:visible');
       const screens = route === 'panel' ? await Promise.all((await items()).map((e) => e.evaluate((x) => x.firstChild?.textContent.trim() || x.textContent.trim()))) : [''];
       expect(route !== 'panel' || screens.length >= 3, `${name}: the menu has ${screens.length} entries`);
-      const goTo = async (i) => { if (route === 'panel') { await (await items())[i]?.click({ timeout: 2000 }).catch(() => fault(`${name}: the menu item "${screens[i]}" cannot be pressed`)); await p.waitForTimeout(200); } };
+      const goTo = async (i) => { if (route === 'panel') { await openMenu(); await (await items())[i]?.click({ timeout: 2000 }).catch(() => fault(`${name}: the menu item "${screens[i]}" cannot be pressed`)); await p.waitForTimeout(200); } await unfold(); };
       const dead = [], looked = new Set();
       const inScreen = () => p.$$(route === 'panel' ? 'main button:visible' : 'button:visible');
       for (const [i, screen] of screens.entries()) {
