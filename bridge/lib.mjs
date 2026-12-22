@@ -840,12 +840,13 @@ export function cameOverVpn({ local, remote, interfaces }) {
 // they decide only the order and the label of a way, never whether it is offered or counts as encrypted.
 const VIRTUAL = /^(?:docker|br-|virbr|veth|vmnet|vboxnet|podman|lxc|lxdbr|cni|bridge\d|vnic|vEthernet)|virtualbox|vmware|hyper-v|\bWSL\b|host-only/i;
 const VPN_LIKE = /^(?:u?tun|tap|ppp|ipsec|gpd|cscotun|ztun|zcc)|vpn|anyconnect|globalprotect|pangp|fortinet|forticlient|zscaler|cloudflare/i;
+const MOBILE = /^ww(?:an|p)|cellular|mobile broadband|mobilfunk/i;                 // a phone network's card: no way in for the phone, and no VPN
 const OWN_VPN = /tailscale|zerotier|wireguard|^(?:wg|zt(?!un))/i;
 /** The connections, those a phone most likely reaches first; none is left out. Each gets its sort: 'usual' (the
- *  connection this PC uses by default), 'ordinary', 'own vpn' (Tailscale and the like), 'other vpn', 'virtual', or
- *  'no network' (169.254: nobody gave it an address). */
+ *  connection this PC uses by default), 'ordinary', 'own vpn' (Tailscale and the like), 'other vpn', 'mobile'
+ *  (a card for the mobile network), 'virtual', or 'no network' (169.254: nobody gave it an address). */
 export function sortWays(list, usual) {
-  const ORDER = ['usual', 'ordinary', 'own vpn', 'other vpn', 'virtual', 'no network'];
+  const ORDER = ['usual', 'ordinary', 'own vpn', 'other vpn', 'mobile', 'virtual', 'no network'];
   const sort = ({ name, address, netmask, mac }) => {
     if (address.startsWith('169.254.')) return 'no network';
     // On a Mac, Tailscale is one of several "utun": its address tells it from a work VPN
@@ -853,6 +854,7 @@ export function sortWays(list, usual) {
     if (VPN_LIKE.test(name)) return 'other vpn';
     // Hyper-V can take over the real network card: the default connection is then a "vEthernet"
     if (VIRTUAL.test(name)) return address === usual ? 'usual' : 'virtual';
+    if (MOBILE.test(name)) return 'mobile';
     if (mac === '00:00:00:00:00:00' || netmask === '255.255.255.255') return 'other vpn';
     return address === usual ? 'usual' : 'ordinary';
   };
@@ -872,7 +874,7 @@ export async function phoneTargets({ port, token, remoteUrl = '', mine = lanInte
     const vpn = isVpnAddress(address, name);
     out.push({
       kind: vpn ? 'vpn' : 'wifi', url: `http://${address}:${port}/k/${token}/`,
-      label: `${sort === 'other vpn' || sort === 'virtual' ? 'Another connection, probably not for the phone' : vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
+      label: `${['other vpn', 'mobile', 'virtual'].includes(sort) ? 'Another connection, probably not for the phone' : vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
       step: vpn ? 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.' : 'Put the phone on the same Wi-Fi as this computer.',
       ...(sort === 'other vpn' && { otherVpn: true }),
     });

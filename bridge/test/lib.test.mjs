@@ -872,11 +872,12 @@ const COMPUTERS = [
   ['Linux, GlobalProtect and Docker', [adapter('gpd0', '10.20.30.40', ONE, NO_MAC), adapter('docker0', '172.17.0.1', '255.255.0.0'), adapter('br-1a2b3c', '172.18.0.1', '255.255.0.0'), adapter('wlan0', '192.168.1.20')], '10.20.30.40', ['wlan0', 'gpd0', 'docker0', 'br-1a2b3c']],
   ['Linux, WireGuard, ZeroTier and OpenVPN', [adapter('tun0', '10.9.0.2', WIFI, NO_MAC), adapter('ztabc123', '10.147.17.5'), adapter('wg0', '10.8.0.1', WIFI, NO_MAC), adapter('eth0', '192.168.1.20')], '192.168.1.20', ['eth0', 'ztabc123', 'wg0', 'tun0']],
   ['a VPN with an address like those of Tailscale', [adapter('gpd0', '100.72.10.5', ONE, NO_MAC), adapter('ztun0', '100.64.0.9', ONE, NO_MAC), adapter('wlan0', '192.168.1.20')], '100.72.10.5', ['wlan0', 'gpd0', 'ztun0']],
+  ['Linux, a mobile network card', [adapter('wwan0', '10.133.7.9', '255.255.255.252', NO_MAC), adapter('eth0', '192.168.1.20')], '10.133.7.9', ['eth0', 'wwan0']],
   ['only a VPN', [adapter('cscotun0', '10.20.30.40', ONE, NO_MAC)], '10.20.30.40', ['cscotun0']],
   ['only a virtual adapter', [adapter('docker0', '172.17.0.1')], null, ['docker0']],
   ['no network', [], null, []],
 ];
-const ownVpn = (name) => /Tailscale|utun5|^zta|^wg/.test(name), notForPhone = (name) => /VMware|VirtualBox|WSL|Default Switch|Ethernet 5|utun4|bridge100|gpd|docker|br-|tun0/.test(name);
+const ownVpn = (name) => /Tailscale|utun5|^zta|^wg/.test(name), notForPhone = (name) => /VMware|VirtualBox|WSL|Default Switch|Ethernet 5|utun4|bridge100|gpd|docker|br-|tun0|wwan/.test(name);
 
 test('the connections: those a phone most likely reaches come first, and none is dropped', async () => {
   for (const [what, list, usual, order] of COMPUTERS) {

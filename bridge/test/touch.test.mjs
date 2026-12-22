@@ -346,6 +346,7 @@ test("Home: the phone's browser got through and no Even app followed", () => {
   const through = /^Your phone's browser reached this computer/;
   assert.match(second({ browserAt: now - 5 * min }).detail, through); assert.equal(second({ browserAt: now - 5 * min }).state, 'bad');
   assert.doesNotMatch(second({ browserAt: now - 1.5 * min }).detail, through, 'not before two minutes'); assert.doesNotMatch(second({ browserAt: now - 31 * min }).detail, through, 'nor after half an hour');
+  for (const kind of ['remote', 'vpn']) { const other = second({ browserAt: now - 5 * min }, { targets: [{ kind }, { kind: 'wifi' }] }); assert.match(other.detail, through); assert.doesNotMatch(other.detail, /Wi-Fi|firewall|Local Network/, 'the code on show is for another way in'); }
   assert.match(second({ browserAt: 0 }).detail, /^It was connected before/); assert.equal(second({ browserAt: now - 5 * min }, { phoneSeenAt: now - 1000 }).state, 'ok');
   assert.match(second({ browserAt: now - 5 * min }, { phoneOldCodeAt: now - 9000 }).detail, /old code/);
   assert.match(second({ browserAt: now - 5 * min }, { encryptedOnly: true, phoneRefusedAt: now - 9000 }).detail, /Work IQ/);

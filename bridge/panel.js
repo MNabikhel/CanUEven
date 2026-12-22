@@ -313,16 +313,18 @@ $('get-model').addEventListener('click', async () => {
 });
 
 // ---- Home: the code for the phone ---------------------------------------------------
-let waysKey = '';
+let waysKey = '', chosenWay = '';
+/** Which connection a way is, whatever heading it stands under: its address and name. */
+const wayOf = (w) => w.label.slice(w.label.indexOf(': '));
 function drawWays() {
   const ways = pc?.targets ?? [], key = JSON.stringify(ways);
   if (key === waysKey) return;
-  const pick = $('way'), before = JSON.parse(waysKey || '[]')[pick.value]?.label;   // not the option's own words: they can be in Chinese
+  const pick = $('way');
   waysKey = key;
   pick.innerHTML = '';
   ways.forEach((w, i) => pick.add(new Option(w.label, i)));
-  // the connection that was chosen, wherever it stands in the list now; if it is gone, the first
-  pick.value = String(Math.max(0, ways.findIndex((w) => w.label === before)));
+  // the connection the person chose, wherever it stands in the list now; if none was chosen or it is gone, the likeliest
+  pick.value = String(Math.max(0, ways.findIndex((w) => wayOf(w) === chosenWay)));
   $('qr').hidden = !ways.length;
   // listening to this computer only is the reason there is no code, whatever else is set
   $('local-only').hidden = ways.length > 0 || !pc?.localOnly;
@@ -336,8 +338,8 @@ function drawCode() {
   // a firewall is the usual reason a phone on the Wi-Fi or the VPN gets nowhere; IT needs the port to allow it.
   // An address from anywhere comes in another way, so the note is left out for it.
   const fw = `Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port ${pc?.port}.${
-    pc?.platform === 'darwin' ? ' If you did not allow node when the Mac asked: System Settings, Network, Firewall, Options.'
-      : pc?.platform === 'win32' ? ' When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. If you pressed Cancel when Windows asked, it does not ask again: open Windows Security, Firewall & network protection, Allow an app through firewall, and tick Private for Node.js. On a company computer, IT may need to allow it.' : ''}`;
+    pc?.platform === 'darwin' ? ' If you did not allow node or Electron when the Mac asked: System Settings, Network, Firewall, Options.'
+      : pc?.platform === 'win32' ? ' When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. If you pressed Cancel when Windows asked, it does not ask again: open Windows Security, Firewall & network protection, Allow an app through firewall, and tick Private for Node.js or Electron. On a company computer, IT may need to allow it.' : ''}`;
   // help that is always there, not news: shown without being read out each time the screen opens
   note('fw-note', (way?.kind === 'wifi' || way?.kind === 'vpn') && !pc?.localOnly && pc?.port ? fw : '', '', true);
   $('vpn-note').hidden = !(way?.kind === 'wifi' && pc.targets.some((w) => w.otherVpn));
@@ -345,7 +347,7 @@ function drawCode() {
   $('qr').src = `qr.svg?t=${$('way').value}&v=${encodeURIComponent(way.label)}`;
   $('step1').textContent = way.step;
 }
-$('way').onchange = drawCode;
+$('way').onchange = () => { const way = pc?.targets?.[$('way').value]; chosenWay = way ? wayOf(way) : ''; drawCode(); };
 
 async function refreshPc() {
   try { pc = await call('pc'); setup = await call('pc/setup'); } catch { return; }

@@ -105,15 +105,20 @@ test('the code on Home stays with the connection that was chosen, and belongs to
   const code = read('panel.js'), els = {}, el = () => ({ hidden: false, textContent: '', src: '' });
   const pick = { options: [], at: 0, set innerHTML(_) { this.options = []; this.at = 0; }, add(o) { this.options.push({ value: o.value, text: `中文：${o.text}` }); }, get value() { return this.options[this.at]?.value ?? ''; }, set value(v) { this.at = this.options.findIndex((o) => o.value === String(v)); }, get selectedOptions() { return this.options.slice(this.at, this.at + 1); } };
   const $ = (id) => (id === 'way' ? pick : (els[id] ??= el()));
-  const draw = new Function('$', 'note', 'Option', `let pc; ${code.slice(code.indexOf("let waysKey = ''"), code.indexOf("$('way').onchange"))}; return (now) => { pc = now; drawWays(); };`)($, () => {}, class { constructor(text, value) { this.text = text; this.value = String(value); } });
+  const draw = new Function('$', 'note', 'Option', `let pc; ${code.slice(code.indexOf("let waysKey = ''"), code.indexOf("async function refreshPc"))}; return (now) => { pc = now; drawWays(); };`)($, () => {}, class { constructor(text, value) { this.text = text; this.value = String(value); } });
+  const choose = (n) => { pick.value = String(n); pick.onchange(); };
   const chosen = () => pick.selectedOptions[0]?.text.replace('中文：', '') ?? '';             // on a Chinese screen the list is in Chinese
   const way = (name, more = {}) => ({ label: `Same Wi-Fi: ${name}`, step: `Join ${name}.`, kind: 'wifi', ...more }), show = (...targets) => { draw({ targets, port: 1, platform: 'linux' }); return chosen(); };
   const belongs = (targets) => { const q = new URL($('qr').src, 'http://x/').searchParams; assert.equal(targets[q.get('t')].label, chosen()); assert.equal(q.get('v'), chosen()); assert.equal($('step1').textContent, targets[q.get('t')].step); };
   const [a, b, c] = ['a', 'b', 'c'].map((n) => way(n));
   assert.equal(show(a, b), a.label); belongs([a, b]);
-  pick.value = '1'; assert.equal(show(c, a, b), b.label, 'a new way at the top changes nothing'); belongs([c, a, b]);
+  assert.equal(show(b), b.label, 'the Wi-Fi drops out'); assert.equal(show(a, b), a.label, 'and is back: nobody chose the other one'); belongs([a, b]);
+  choose(1); assert.equal(show(c, a, b), b.label, 'a new way at the top changes nothing'); belongs([c, a, b]);
   assert.equal(show(b), b.label); belongs([b]);
   assert.equal(show(c, a), c.label, 'it is gone: the first'); belongs([c, a]);
+  assert.equal(show(c, a, b), b.label, 'back again: still the chosen one'); belongs([c, a, b]);
+  const renamed = { ...b, label: b.label.replace('Same Wi-Fi', 'Another connection, probably not for the phone') };
+  assert.equal(show(a, renamed), renamed.label, 'the same connection under another heading'); belongs([a, renamed]);
   // the line about a VPN: only when one that is not for the phone is among them, and the code is for the Wi-Fi
   assert.equal($('vpn-note').hidden, true); const vpn = way('gpd0', { otherVpn: true });
   show(a, vpn); assert.equal($('vpn-note').hidden, false); show({ ...way('t'), kind: 'vpn' }, vpn); assert.equal($('vpn-note').hidden, true); assert.equal(show(), ''); assert.equal($('qr').hidden, true);
