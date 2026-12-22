@@ -3,4 +3,4 @@
 import fs from 'node:fs';
 
 if (process.env.FAKE_STT_ENV_LOG) fs.writeFileSync(process.env.FAKE_STT_ENV_LOG, JSON.stringify(Object.keys(process.env)));
-console.log('what is two plus two');
+console.log('what comes after three');

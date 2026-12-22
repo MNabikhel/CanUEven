@@ -268,7 +268,7 @@ const questionFirst = () => { for (const w of writing) w.abort(); };
 async function modelSays(ctx, { signal, enough, ...ask }) {
   let last = '', full = false;
   const stopped = new Promise((r) => { if (signal.aborted) r(''); else signal.addEventListener('abort', () => r(''), { once: true }); });
-  const said = ctx.write({ ...ask, signal, enough: (t) => { last = t; full = enough(t); return full; } }).then((t) => (t.trim().length < last.trim().length && full ? ctx.script(last) : t)).catch(() => '');
+  const said = ctx.write({ ...ask, unless: signal, enough: (t) => { last = t; full = enough(t); return full; } }).then((t) => (t.trim().length < last.trim().length && full ? ctx.script(last) : t)).catch(() => '');
   return Promise.race([said, stopped]);
 }
 const PATIENCE_MS = 15000;                 // how long "nothing found" may wait for the model's other words
@@ -323,7 +323,8 @@ async function plainLine(ctx, { body }) {
   if (line === null) return { plain: '', unsure: true };
   // a line that only repeats the sentence on the display is no help
   const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-  if (!line || flat(keyOf(paper, at)).includes(flat(line))) return { plain: '' };
+  const own = new Set(wordsOf(keyOf(paper, at))), words = wordsOf(line), nearlyAll = words.length > 6 && words.filter((w) => own.has(w)).length >= Math.max(words.length * 0.9, own.size * 0.8);   // the same sentence, "neighbours" spelled "neighbors"
+  if (!line || nearlyAll || flat(keyOf(paper, at)).includes(flat(line))) return { plain: '' };
   return { plain: line, ...markOf(ctx, question) };
 }
 const markOf = (ctx, question) => (ctx.cfg.workIq ? { mark: isChinese(question) ? '（未使用 Work IQ）' : '(not from Work IQ)' } : {});
@@ -369,7 +370,11 @@ async function look(ctx, question, only) {
 
 export default {
   name: 'papers',
-  says: [{ en: 'In my papers, how long is the notice period?', zh: '在我的文件里，通知期是多久？' }, { en: 'What papers do I have?', zh: '我有哪些文件？', command: true }],
+  says: [
+    { en: 'In my papers, when is the rent due?', zh: '在我的文件里，通知期是多久？', about: { en: 'Shows the sentence from the papers you added on My things.', zh: '显示您在 My things 里添加的文件中的原句。' } },
+    { en: 'What papers do I have?', zh: '我有哪些文件？', command: true, about: { en: 'Lists the papers you added.', zh: '列出您添加的文件。' } },
+  ],
+  ready(ctx) { try { return listPapers(ctx).length > 0; } catch { return false; } },
   async match(text, ctx) {
     questionFirst();
     if (/[\u3400-\u9fff]/.test(text)) await loadSimple();
@@ -395,6 +400,13 @@ export default {
     const also = others.map((p) => `${ctx.zh ? '另见：' : 'Also: '}${quote(p)}`);
     return { reply: [loose ? (ctx.zh ? '最接近的内容：' : 'The closest I found:') : '', quote(first), ...also].filter(Boolean).join('\n\n'), tool: { kind: 'papers', question: want.question, places, loose, plain: modelIsHere(ctx.cfg) } };
   },
+  quiet: true,                             // what is asked about a paper stays out of the log, also with LOG_TEXT=1
+  held(ctx) {
+    const n = listPapers(ctx).length;
+    return n ? { en: `${n} ${n === 1 ? 'paper' : 'papers'} you added. See and delete them on My things.`, zh: `您添加的 ${n} 份文件。可在 My things 里查看和删除。` } : null;
+  },
+  passed() { shown = null; },
+  forget() { shown = null; },
   phone: { 'POST papers-plain': plainLine },
   pc: {
     'GET papers': (ctx) => ({ papers: listPapers(ctx), plain: modelIsHere(ctx.cfg), most: MOST_FILE }),

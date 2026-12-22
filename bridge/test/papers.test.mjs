@@ -412,7 +412,7 @@ test('words from the model are tried when nothing is found, and a model that is 
 test('a plain line makes way for a question and is written after it; a phone that goes away ends it', async () => {
   let calls = 0; const seen = [];
   const ctx = context(); await add(ctx, 'Lease.txt', LEASE);
-  ctx.write = ({ signal }) => new Promise((resolve, reject) => { calls++; seen.push(signal); const t = setTimeout(() => resolve(calls > 1 ? 'Yes, with permission.' : 'late'), calls > 1 ? 5 : 5000); signal.addEventListener('abort', () => { clearTimeout(t); reject(new Error('stopped')); }); });
+  ctx.write = ({ unless: signal }) => new Promise((resolve, reject) => { calls++; seen.push(signal); const t = setTimeout(() => resolve(calls > 1 ? 'Yes, with permission.' : 'late'), calls > 1 ? 5 : 5000); signal.addEventListener('abort', () => { clearTimeout(t); reject(new Error('stopped')); }); });
   const { tool } = await askIt(ctx, 'In my papers, can I have a dog?'), body = { question: tool.question, id: tool.places[0].id, at: tool.places[0].at };
   const line = phone['POST papers-plain'](ctx, { body }); await sleep(20);
   assert.equal(await papersFeature.match('What is the capital of France?', ctx), null);
@@ -469,6 +469,8 @@ test('the plain line: the paper\'s word instead of the one that was heard, no ba
   says = 'You must give two weeks of notice.';
   await line('how long is the novice period', 'During probation, the notice period is two weeks.', 'notice'); assert.match(asked.at(-1), /Question: how long is the notice period/);
   says = 'NO'; assert.equal((await line('can I smoke on the balcony', 'Charcoal grills are not allowed on the balconies.', 'grills')).plain, '');
+  says = 'Dogs may be kept only with the written consent of the landlord, which may be withdrawn if neighbors complain.';
+  assert.equal((await line('are dogs allowed', says.replace('neighbors', 'neighbours'), 'Dogs')).plain, '', 'the same sentence once more is no help');
   says = 'The trip is on 22 January.';
   assert.deepEqual(await line('when is the trip', 'The trip costs $12. Please pay before 22 January.', 'costs'), { plain: '', unsure: true });
 });
