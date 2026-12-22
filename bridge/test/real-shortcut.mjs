@@ -49,9 +49,9 @@ function open(file, env) {
 
 /** Windows may name one folder in two ways (RUNNER~1 and runneradmin): the name of the file itself, which has to be there. */
 const real = (file) => fs.realpathSync.native(file).toLowerCase();
-/** What Windows itself reads in a shortcut. */
+/** What Windows itself reads in a shortcut: with the Explorer's own object, as WScript.Shell reads "??" for letters of another language. */
 const readBack = (file) => JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:CUE_LINK); ConvertTo-Json @{target=$s.TargetPath;folder=$s.WorkingDirectory}"],
+  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $s=(New-Object -ComObject Shell.Application).NameSpace([string](Split-Path -LiteralPath $env:CUE_LINK)).ParseName([string](Split-Path -LiteralPath $env:CUE_LINK -Leaf)).GetLink; ConvertTo-Json @{target=$s.Path;folder=$s.WorkingDirectory}"],
   { env: { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^psmodulepath$/i.test(n))), CUE_LINK: file } }).toString());
 
 /** The steps. project: a copy of CanUEven's folder, which may be renamed. temp: a folder for the made-up desktop and home.
@@ -68,6 +68,10 @@ export async function tryShortcut({ project, temp, say, minutes = 12 }) {
 
   let tidy = () => {};
   async function close() {
+    // The start window waits for a key when its program was ended, and holds the folder: it goes first, as when a person closes it.
+    if (windows) spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      "Get-CimInstance Win32_Process -Filter \"Name='cmd.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:CUE_FOLDER) -and $_.CommandLine.Contains('windows-start.bat') } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }"],
+      { env: { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^psmodulepath$/i.test(n))), CUE_FOLDER: path.basename(project) }, stdio: 'ignore' });
     for (const pid of listening(port)) if (windows) spawnSync('taskkill', ['/PID', pid, '/T', '/F'], { stdio: 'ignore' }); else try { process.kill(Number(pid), 'SIGTERM'); } catch { /* gone already */ }
     tidy(); tidy = () => {};
     for (let i = 0; i < 150; i++) { if (!(await answers(port))) return; await sleep(100); }
@@ -97,7 +101,7 @@ export async function tryShortcut({ project, temp, say, minutes = 12 }) {
     let seconds = await starts();
     say(seconds === false ? 'the shortcut was made and asks for the right file. NOT SEEN: the start, because Terminal did not open on this computer' : `the shortcut was made, and starts the app (up in ${seconds} s)`);
     await close();
-    // on Windows the start window can hold the folder a moment longer
+    // on Windows something can hold the folder a moment longer
     const moved = path.join(path.dirname(project), "CanUEven moved & it's 100% 眼镜 (2)");
     for (let i = 0; ; i++) try { fs.renameSync(project, moved); break; } catch (e) { if (i > 40) throw e; await sleep(500); }
     project = moved;
