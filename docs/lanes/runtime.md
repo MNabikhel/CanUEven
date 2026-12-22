@@ -25,9 +25,17 @@ Beside them the runtime keeps `data.json` (what `g.save` kept) and `allowed.json
 `error` is a sentence for the model, `line` is the line of app.js it is about (0 when not known). A trial
 touches no storage, connector, model or display.
 
-Connectors are reached through one object, `{ list(), tools(id), call(id, tool, args, { by, confirm }) }`:
+Connectors are used exactly as `bridge/connectors/api.md` of the lane connect says (`connectorsFor(ctx.folder)`:
+`list`, `tools`, `call`, `mayTell`). An app gets `data`, or `text` when there is none. The yes is bound to `id` and `made`.
+`uses[].connector` is a connector's id. When nothing with that id is connected, the first connector that has
+**all** the tools named is taken, the owner's own before the example: an app made with the made-up calendar
+(or one that comes with CanUEven and says "calendar") works with whatever calendar the owner connects.
 
-    list()     [{ id, name, connected }]          name is what a person reads: "Calendar"
-    tools(id)  [{ name, title, readOnly }]        anything but readOnly: true counts as changing something
-    call(...)  the tool's data: an object, a list or text. Fails with a plain sentence.
-               by: 'app:<id>'.  confirm: async () => true | false; the runtime shows the question itself
+On the glasses, `{ kind: 'app', do: 'ready', app: { id, name, about } }` as the `tool` of an answer shows
+"Next Up is ready. Tap to open." To open an app at once, for the builder's "Try it" too: ask "open <name>" as text.
+
+For the screen Apps: `GET pc/glassapps`, `POST pc/glassapp-delete {id}`, `glassapp-forget {id}` (what it kept),
+`glassapp-deny {id, connector}`, `glassapps-back {}`. `panel/glassapps.js` is a finished part made with them; it stands on My
+things for now, and the builder may move it to Apps. `fault` in that list is the last mistake of an app while it was really
+used: `{ message, line, what, at }`, to hand to the model that repairs it. From the bridge: `glassApps(ctx)` in
+`features/glassapps.mjs` gives `{ store, runner }`; call `runner.drop(id)` before a new version is saved or an app is removed.

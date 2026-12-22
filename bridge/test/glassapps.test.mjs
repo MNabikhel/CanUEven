@@ -1,0 +1,416 @@
+// Own apps on the glasses: the locked box and its limits, what an app may do outside of it, the screens,
+// the files, what a sentence asks for, and the tool on the phone.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openBox, LIMITS } from '../glassapps/box.mjs';
+import { layout, seen, linesOf } from '../glassapps/screen.mjs';
+import { makeGlassStore, checkAbout } from '../glassapps/store.mjs';
+import { makeRunner } from '../glassapps/runner.mjs';
+import { tryApp } from '../glassapps/trial.mjs';
+import { appWish, named } from '../features/glassapps.mjs';
+import { appRequest } from '../apps.mjs';
+import { makeTools } from '../glasses/index.js';
+import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+import { standInConnectors } from './glassapps/connectors.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const folders = [], runners = [];
+const folder = () => { const f = fs.mkdtempSync(path.join(os.tmpdir(), 'glassapps-')); folders.push(f); return f; };
+after(() => { for (const r of runners) r.end(); for (const f of folders) fs.rmSync(f, { recursive: true, force: true }); });
+const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const until = async (is, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await is(); if (v) return v; if (Date.now() > end) throw new Error(`waited in vain: ${is}`); await sleep(20); } };
+const example = (name) => ({ code: fs.readFileSync(path.join(here, 'glassapps', name, 'app.js'), 'utf8'), about: JSON.parse(fs.readFileSync(path.join(here, 'glassapps', name, 'about.json'), 'utf8')) });
+
+// ---- the box -----------------------------------------------------------------------------------
+/** Runs an app in a box and writes down what comes out of it. */
+async function box(code, { events = ['start'], limits, after: rest = 60, ...more } = {}) {
+  const heard = { show: [], failed: [], call: [], save: [], log: [], late: 0, ended: '', closed: false };
+  const b = openBox({ code, limits, ...more, on: {
+    show: (s) => heard.show.push(s), failed: (e) => heard.failed.push(e), call: (c) => heard.call.push(c), save: (m) => heard.save.push(m), log: (l) => heard.log.push(l),
+    late: () => { heard.late++; }, ended: (why) => { heard.ended = why; }, close: () => { heard.closed = true; },
+  } });
+  const ready = await b.ready;
+  for (const e of events) await b.event(e);
+  await sleep(rest);
+  b.end();
+  return { ...heard, ready, body: heard.show.at(-1)?.body.join('\n') };
+}
+
+test('nothing of the computer is inside the box', async () => {
+  const names = ['process', 'require', 'module', 'fetch', 'XMLHttpRequest', 'WebSocket', 'WebAssembly', 'Atomics', 'SharedArrayBuffer', 'window', 'document', 'navigator', 'localStorage', 'std', 'os', 'print', 'scriptArgs', 'Worker', 'Buffer', 'host', 'global'];
+  const r = await box(`app({ start(g) {
+    const there = ${JSON.stringify(names)}.filter((n) => { try { return typeof (0, eval)(n) !== 'undefined'; } catch { return false; } });
+    // whatever a function of ours is made of, it is the engine's own Function, and that sees the same nothing
+    const F = g.show.constructor, outer = F('return typeof process + typeof require + typeof this.process')();
+    g.show({ body: [there.join(' ') || 'nothing', outer] });
+  } });`);
+  assert.equal(r.body, 'nothing\nundefinedundefinedundefined');
+  const imported = await box(`app({ async start(g) { try { await import('node:fs'); g.show('in'); } catch (e) { g.show('out'); } } });`);
+  assert.equal(imported.body, 'out');
+});
+
+test('code that does not end is stopped, and cannot catch that', async () => {
+  const [loop, jobs, load, regex] = await Promise.all([
+    box('app({ start(g) { for (;;) { try { for (;;); } catch { } finally { } } } });'),
+    box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });'),
+    box('for (;;);'),
+    box(`app({ start(g) { /^(a+)+$/.test('a'.repeat(40) + 'b'); } });`),
+  ]);
+  for (const r of [loop, jobs, regex]) { assert.ok(r.late >= 1); assert.equal(r.ended, ''); }
+  assert.equal(load.ready.ok, false);
+});
+
+test('a function of the engine itself that does not come back is ended from outside', async () => {
+  const t = Date.now(), r = await box(`app({ start(g) { new Array(1e9).join('x'); } });`, { limits: { answerMs: 1000 } });
+  assert.equal(r.ended, 'slow');
+  assert.ok(Date.now() - t < 8000);
+});
+
+test('memory has an end, and so have depth and size', async () => {
+  const [much, deep, one, nested] = await Promise.all([
+    box(`app({ start(g) { const a = []; try { for (;;) a.push('x'.repeat(100000) + a.length); } catch (e) { a.length = 0; g.show('stopped'); } } });`),
+    box(`app({ start(g) { const f = () => f() + 1; try { f(); } catch (e) { g.show('stopped'); } } });`),
+    box(`app({ start(g) { try { new ArrayBuffer(2e9); } catch { g.show('stopped'); } } });`),
+    box(`app({ start(g) { try { JSON.parse('['.repeat(1e6)); } catch { g.show('stopped'); } } });`),
+  ]);
+  for (const r of [deep, one, nested]) assert.equal(r.body, 'stopped');
+  assert.ok(much.body === 'stopped' || much.late || much.failed.length, 'the box went on');
+});
+
+test('an app cannot flood the rest of CanUEven: screens, saves, calls and timers', async () => {
+  const shows = await box(`app({ start(g) { for (let i = 0; i < 2000; i++) { g.show('n' + i); g.save('n', i); } } });`);
+  assert.deepEqual([shows.show.length, shows.body, shows.save.length], [1, 'n1999', 1]);
+  const calls = await box(`app({ async start(g) { let no = 0; await Promise.all(Array.from({ length: 500 }, () => g.ask('x').catch(() => { no++; if (no === 499) g.show(String(no)); }))); } });`);
+  assert.deepEqual([calls.call.length, calls.body], [1, '499']);
+  const often = await box(`app({ async start(g) { let said = ''; for (let i = 0; i < 3; i++) await g.ask('x').catch((e) => { said = e.code; }); g.show(said); } });`, { limits: { often: { ...LIMITS.often, ask: 0 } } });
+  assert.deepEqual([often.call.length, often.body], [0, 'limit']);
+  const timers = await box(`app({ start(g) { let n = 0; try { for (;;) { setInterval(() => {}, 0); n++; } } catch (e) { g.show(n + ' ' + e.code); } } });`);
+  assert.equal(timers.body, '20 limit');
+  const fast = await box(`app({ start(g) { this.n = 0; setInterval(() => { g.show(String(++this.n)); }, 0); } });`, { after: 1050 });
+  assert.ok(fast.show.length <= 11, `${fast.show.length} screens in a second`);
+});
+
+test('storage is small, and comes back as it was', async () => {
+  const r = await box(`app({ start(g) {
+    const out = [];
+    try { g.save('big', 'x'.repeat(70000)); } catch (e) { out.push(e.code); }
+    try { for (let i = 0; i < 101; i++) g.save('k' + i, i); } catch (e) { out.push(e.message); }
+    g.save('__proto__', { a: 1 }); out.push(JSON.stringify(g.load('__proto__')));
+  } });`);
+  assert.equal(r.failed[0].message, 'An app can keep 100 things at most.');
+  const two = await box(`app({ start(g) { g.save('when', g.now()); g.show([typeof g.load('when'), g.load('list')[1].a, g.load('no'), g.load('no', 7)]); } });`, { kept: { list: [0, { a: 'yes' }] } });
+  assert.equal(two.body, 'number\nyes\n\n7');
+  const proto = await box(`app({ start(g) { g.save('__proto__', { a: 1 }); g.show(JSON.stringify(g.load('__proto__')) + ({}).a); } });`);
+  assert.equal(proto.body, '{"a":1}undefined');
+  assert.ok(proto.save[0].has('__proto__'));
+});
+
+test('what a hurried model writes works: times, formats, timers, a function instead of an object', async () => {
+  const r = await box(`app((g) => ({ start() {
+    const t = g.now(), later = t + 60000;
+    setTimeout(() => g.show([typeof later, t.getFullYear() > 2000, new Date(0).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+      new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(0)), (1234.5).toLocaleString('en-US'), Date.now() - t < 5000, null, undefined, 3].map(String)), 100);
+  } }));`, { after: 400 });
+  assert.equal(r.body, 'number\ntrue\n00:00\nThursday\n1,234.5\ntrue\nnull\nundefined\n3');
+});
+
+test('a mistake is told with its line', async () => {
+  const [slip, thrown, async] = await Promise.all([
+    box('app({\n  start(g) {\n    g.show("a" "b");\n  },\n});'), box('app({\n  start(g) {\n    nothing.here;\n  },\n});'), box('app({\n  async start(g) {\n    await null;\n    nothing.here;\n  },\n});')]);
+  assert.deepEqual([slip.failed[0].what, slip.failed[0].line], ['code', 3]); assert.match(slip.failed[0].message, /SyntaxError/);
+  assert.deepEqual([thrown.failed[0].what, thrown.failed[0].line], ['start', 3]); assert.match(thrown.failed[0].message, /nothing/);
+  assert.equal(async.failed[0].line, 4);
+});
+
+// ---- screens --------------------------------------------------------------------------------------
+test('whatever an app sends fits the display', () => {
+  const nasty = ['x'.repeat(5000), '字'.repeat(3000), 'word '.repeat(900), '\n\n\na\n\n\nb\n\n', '\u202e\u200b\u0000evil\u{e0041}', 'e\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301'.repeat(300), '😀'.repeat(500), '\ud800x', '𠀀'.repeat(900), ''];
+  for (const body of nasty) for (const mark of ['', '(not from Work IQ)']) {
+    const first = layout({ top: body, body, bottom: body }, { name: 'App', mark });
+    for (let page = 0; page < Math.min(first.pages, 60); page++) {
+      const { lines } = layout({ top: body, body, bottom: body }, { name: 'App', page, mark });
+      assert.ok(lines.length <= LINES, `${lines.length} lines`);
+      for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH + 3 && !/[\n\u0000-\u001f\u200b\u202e]/.test(l), JSON.stringify(l));
+      assert.ok(Buffer.byteLength(lines.join('\n')) <= 999, `${Buffer.byteLength(lines.join('\n'))} bytes`);
+    }
+  }
+  assert.equal(seen('a\u202eb\u200bc😀'), 'abc');
+});
+
+test('more than fits becomes pages, and nothing is lost', () => {
+  const words = Array.from({ length: 200 }, (_, i) => `w${i}`), all = [];
+  const { pages } = layout({ body: words.join(' ') });
+  for (let page = 0; page < pages; page++) { const { lines } = layout({ body: words.join(' ') }, { page }); all.push(...lines.slice(1, -1)); assert.match(lines.at(-1), new RegExp(`^${page + 1}/${pages} `)); }
+  assert.deepEqual(all.join(' ').split(/\s+/).filter(Boolean), words);
+  assert.deepEqual(layout({ top: 'Hi', body: ['a', '', '  b'], bottom: 'Tap: x' }).lines, ['Hi', '', 'a', '', '  b', '', 'Tap: x']);
+  assert.deepEqual(linesOf(['', 'a', '']), ['a']);
+});
+
+// ---- files -------------------------------------------------------------------------------------------
+test('apps are kept, changed, undone and deleted, and never reach outside their folder', () => {
+  const dir = folder(), included = folder(), store = makeGlassStore(dir, { included });
+  const id = store.save('', { name: 'Next Up', about: 'Meetings', uses: [{ connector: 'example', tools: ['events'], why: 'to look' }], asked: 'make me ...' }, 'one');
+  store.keep(id, { a: 1 });
+  store.save(id, { name: 'Next Up 2', uses: [] }, 'two');
+  assert.deepEqual([store.get(id).name, store.code(id), store.get(id).canUndo, store.get(id).asked, store.list().length], ['Next Up 2', 'two', true, 'make me ...', 1]);
+  store.undo(id);
+  assert.deepEqual([store.get(id).name, store.code(id), store.get(id).canUndo, store.kept(id)], ['Next Up', 'one', false, { a: 1 }]);
+  for (let i = 0; i < 14; i++) store.save(id, { name: `v${i}` }, String(i));
+  assert.equal(fs.readdirSync(path.join(dir, id, 'before')).length, 10);
+  for (const bad of ['../../etc', '..', '.', '', 'a/b', 'A', '__proto__']) for (const what of ['get', 'code', 'remove', 'allowed']) assert.throws(() => store[what](bad), /not here any more/, `${what} ${bad}`);
+  store.remove(id);
+  assert.equal(fs.existsSync(path.join(dir, id)), false);
+  fs.mkdirSync(path.join(included, 'tea')); fs.writeFileSync(path.join(included, 'tea', 'about.json'), '{"kind":"glasses","name":"Tea"}'); fs.writeFileSync(path.join(included, 'tea', 'app.js'), 'x');
+  assert.equal(store.get('tea').included, true);
+  assert.throws(() => store.save('tea', { name: 'x' }, 'y'), /cannot be changed/);
+  store.remove('tea'); assert.equal(store.list().length, 0); assert.ok(fs.existsSync(path.join(included, 'tea', 'app.js')));
+  store.bringBack(); assert.equal(store.list().length, 1);
+  assert.throws(() => checkAbout({ name: '' }), /needs a name/); assert.throws(() => checkAbout({ name: 'x', uses: [{ connector: 'a' }] }), /name the tools/);
+});
+
+// ---- an app that is open ----------------------------------------------------------------------------------
+/** A runner with one app, and a page that looks at it as the phone does. */
+async function opened(code, { uses = [], connectors = null, cfg = {}, write = async () => 'an answer', dir = folder(), limits, id: again = '' } = {}) {
+  const store = makeGlassStore(dir, { included: folder() }), runner = makeRunner({ store, connectors: () => connectors, limits });
+  runners.push(runner);
+  const ctx = { cfg, write, script: async (t) => t, hears: async (pcm) => pcm.toString(), encrypted: true, mark: '' };
+  const id = again || store.save('', { name: 'My App', uses }, code), { view } = await runner.open(id, { lang: 'en', ctx });
+  const page = { view, since: Date.now(), async see(v) { if (v.n !== page.view.n) page.since = Date.now(); page.view = v; return v; }, text: () => (page.view.lines ?? []).join('\n') };
+  page.look = async () => page.see(await runner.look(page.view.id, -1, ctx));
+  page.touch = async (what, seenFor = 5000, n = page.view.n) => page.see(await runner.touch(page.view.id, { what, n, seen: seenFor }, ctx));
+  page.shows = (re) => until(async () => { await page.look(); return re.test(page.text()); });
+  return { store, runner, ctx, id, page, dir };
+}
+
+test('an app opens, answers touches, turns pages, and keeps what it saved', async () => {
+  const code = `app({ start(g) { this.n = g.load('n', 0); this.draw(g); }, draw(g) { g.show({ body: 'n is ' + this.n }); }, tap(g) { this.n++; g.save('n', this.n); this.draw(g); }, down(g) { g.show(Array.from({ length: 20 }, (_, i) => 'line ' + i)); }, up(g) { g.show('top'); } });`;
+  const { page, runner, store, id, dir } = await opened(code);
+  assert.equal(page.text(), 'My App\n\nn is 0\n\nDouble tap: close');
+  await page.touch('tap'); await page.touch('tap'); assert.match(page.text(), /n is 2/);
+  await page.touch('down'); assert.match(page.text(), /line 0\n[^]*1\/3 {3}Swipe: more/);
+  await page.touch('down'); assert.match(page.text(), /line 7\n[^]*2\/3/);
+  await page.touch('up'); assert.match(page.text(), /1\/3/);
+  await page.touch('up'); assert.match(page.text(), /top/);
+  runner.close(page.view.id);
+  assert.deepEqual(store.kept(id), { n: 2 });
+  assert.match((await opened(code, { dir, id })).page.text(), /n is 2/);
+  assert.equal((await runner.look(page.view.id, 0, {})).gone, true);
+});
+
+test('reading: one yes for the connector, bound to that connection; a no holds until the app is opened again', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['events'], why: 'to show your meetings' }];
+  const code = `app({ async start(g) { g.show('wait'); await this.go(g); }, async go(g) { try { g.show((await g.use('example', 'events')).events[0].title); } catch (e) { g.show('no: ' + e.code); } }, tap(g) { return this.go(g); } });`;
+  const { page, runner, dir, id, store } = await opened(code, { connectors, uses });
+  await page.shows(/My App wants to look at/);
+  assert.match(page.text(), /Example calendar and to-dos\nto show your meetings/); assert.equal(page.view.asks, true);
+  await page.touch('tap', 200); assert.match(page.text(), /wants to look/);                    // too soon: meant for what was there before
+  await page.touch('tap', 5000, page.view.n - 1); assert.match(page.text(), /wants to look/);   // meant for another screen
+  assert.equal(connectors.calls.length, 0);
+  await page.touch('no'); await page.shows(/no: said-no/);
+  await page.touch('tap'); await page.shows(/no: said-no/); assert.equal(connectors.calls.length, 0);
+  runner.close(page.view.id);
+  const second = await opened(code, { connectors, uses, dir, id });
+  await second.page.shows(/wants to look/); await second.page.touch('tap'); await second.page.shows(/Coffee with Priya/);
+  assert.deepEqual(connectors.calls[0].by, { app: id, name: 'My App' });
+  await second.page.touch('tap'); await until(() => connectors.calls.length === 2);              // not asked again
+  connectors.connected[0].made = 2;                                                               // disconnected and connected again
+  await second.page.touch('tap'); await second.page.shows(/wants to look/);
+  assert.equal(store.allowed(id).yes[0].made, 1);
+});
+
+test('only what about.json names, and nothing without a connection', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['events'] }];
+  const code = (c, t) => `app({ async start(g) { try { await g.use('${c}', '${t}'); g.show('done'); } catch (e) { g.show(e.code); } } });`;
+  for (const [c, t] of [['example', 'todos'], ['example', 'finish_todo'], ['other', 'events'], ['__proto__', 'events']]) await (await opened(code(c, t), { connectors, uses })).page.shows(/not-allowed/);
+  await (await opened(code('example', 'events'), { uses })).page.shows(/not-connected/);
+  assert.equal(connectors.calls.length, 0);
+  // an app made with the example works with the owner's own, when that has the tools
+  connectors.connected = [{ id: 'mine', name: 'My calendar', kind: 'ics', made: 5 }];
+  await (await opened(code('example', 'events'), { connectors, uses })).page.shows(/My calendar/);
+});
+
+test('changing: every time a yes, for exactly what is shown', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['finish_todo', 'drop_todo'] }];
+  const code = `app({ start(g) { g.show('ready'); }, async tap(g) { try { await g.use('example', 'finish_todo', { id: 't1', note: 'word '.repeat(80) + 'END' }); g.show('done'); } catch (e) { g.show(e.code); g.use('example', 'finish_todo', { id: 't2' }).catch(() => g.show('second ' + e.code)); } } });`;
+  const { page } = await opened(code, { connectors, uses });
+  await page.touch('tap'); await page.shows(/wants to look at[^]*asks each time/);
+  await page.touch('tap'); await page.shows(/wants to change something/); assert.match(page.text(), /id: t1/); assert.doesNotMatch(page.text(), /END/);
+  await page.touch('tap'); assert.equal(connectors.calls.length, 0, 'a tap before the last page is no yes');
+  for (let i = 0; i < 5 && !/Tap: do it/.test(page.text()); i++) await page.touch('down');
+  assert.match(page.text(), /END/); await page.touch('no'); await page.shows(/second said-no/);    // and it cannot ask again and again
+  assert.equal(connectors.calls.length, 0);
+  await page.touch('tap'); await page.shows(/wants to change/);
+  for (let i = 0; i < 5 && !/Tap: do it/.test(page.text()); i++) await page.touch('tap');
+  await page.touch('tap'); await page.shows(/done/);
+  assert.deepEqual(connectors.calls.map((c) => c.args.id), ['t1']);
+});
+
+test('the microphone needs a touch for each recording', async () => {
+  const { page, runner, ctx } = await opened(`app({ async start(g) { g.show(['got', await g.listen('Say a name')]); g.show(['then', await g.listen('Another')]); } });`);
+  await page.shows(/Say a name[^]*Tap: speak/); assert.equal(page.view.hear, '');
+  await page.touch('tap'); assert.ok(page.view.hear); assert.match(page.text(), /Listening/);
+  await page.see(await runner.sound(page.view.id, { hear: page.view.hear, sound: Buffer.from('Priya') }, ctx));
+  await page.shows(/Another[^]*Tap: speak/); assert.equal(page.view.hear, '');
+  await page.touch('no'); await page.shows(/then/);
+  const tap = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Now')); } });`);
+  await tap.page.touch('tap'); await tap.page.shows(/Listening/);                                  // called from a tap: that tap is the one
+});
+
+test('asking the model: not a cloud service, once the app has looked at a connector', async () => {
+  const asked = [], write = async ({ want }) => { asked.push(want); return 'an answer'; };
+  const code = `app({ async start(g) { g.show('wait'); await g.use('example', 'events'); }, async tap(g) { try { g.show(await g.ask('sum up')); } catch (e) { g.show(e.code); } } });`;
+  const uses = [{ connector: 'example', tools: ['events'] }], cloud = { provider: { cloud: true, name: 'Anthropic' } };
+  const knowsNothing = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show(await g.ask('sum up')); } });`, { cfg: cloud, write });
+  await knowsNothing.page.touch('tap'); await knowsNothing.page.shows(/an answer/);
+  const seenIt = await opened(code, { connectors: standInConnectors(), uses, cfg: cloud, write });
+  await seenIt.page.shows(/wants to look/); await seenIt.page.touch('tap'); await until(() => seenIt.store.allowed(seenIt.id).looked);
+  const before = asked.length; await sleep(50); await seenIt.page.touch('tap'); await seenIt.page.shows(/not-allowed/); assert.equal(asked.length, before);
+  const yes = await opened(code, { connectors: standInConnectors({ cloudOk: true }), uses, cfg: cloud, write });
+  await yes.page.shows(/wants to look/); await yes.page.touch('tap'); await until(() => yes.store.allowed(yes.id).looked); await yes.page.touch('tap'); await yes.page.shows(/an answer/);
+});
+
+test('an app that fails or hangs is stopped with a plain sentence, and can be started again', async () => {
+  const hang = await opened('app({ start(g) { for (;;); } });');
+  assert.match(hang.page.text(), /took too long[^]*Tap: start again/);
+  assert.match(hang.runner.fault(hang.id).message, /loop/);
+  const slip = await opened(`app({ start(g) { g.show('fine'); }, tap(g) { nothing.here; }, down(g) { g.show('still here'); } });`);
+  await slip.page.touch('tap'); await slip.page.shows(/has a mistake[^]*Tap: go on/);
+  await slip.page.touch('tap'); assert.match(slip.page.text(), /fine/); await slip.page.touch('down'); assert.match(slip.page.text(), /still here/);
+  assert.equal(slip.runner.fault(slip.id).line, 1);
+  const stuck = await opened(`app({ start(g) { g.show('fine'); }, tap(g) { new Array(1e9).join('x'); } });`, { limits: { answerMs: 800 } });
+  await stuck.page.touch('tap'); await stuck.page.shows(/took too long/);
+  await stuck.page.touch('tap'); assert.match(stuck.page.text(), /fine/);
+  assert.match((await opened('let x = 1;')).page.text(), /mistake/);
+  const ticks = await opened(`app({ start(g) { g.show('fine'); }, tick() { nothing.here; } });`);
+  await ticks.page.shows(/mistake[^]*start again/);
+});
+
+test('without a page an app stands still, and other apps go on beside one that hangs', async () => {
+  const [stuck, good] = await Promise.all([opened(`app({ start(g) { g.show('a'); }, tap() { new Array(1e9).join('x'); } });`, { limits: { answerMs: 2500 } }), opened(`app({ start(g) { this.n = 0; g.show('0'); }, tick(g) { g.show('tick ' + ++this.n); } });`)]);
+  const hanging = stuck.page.touch('tap');
+  await good.page.shows(/tick 2/);
+  await hanging;
+  const from = Number(good.page.text().match(/tick (\d+)/)[1]);
+  await sleep(6000);                                                                                 // nobody looks: it goes on for three seconds
+  await good.page.look();
+  assert.ok(Number(good.page.text().match(/tick (\d+)/)[1]) - from <= 4, good.page.text());
+});
+
+test('screens nobody touched for come at most about twice a second', async () => {
+  const { runner, page, ctx } = await opened(`app({ start(g) { let n = 0; setInterval(() => g.show(String(n++)), 100); } });`);
+  let n = page.view.n, got = 0;
+  for (const end = Date.now() + 3000; Date.now() < end;) { const v = await runner.look(page.view.id, n, ctx); n = v.n; got++; }
+  assert.ok(got >= 4 && got <= 8, `${got} screens in three seconds`);
+});
+
+test('reminders: ten at most, called off, and gone with the app', async () => {
+  const { runner, id } = await opened(`app({ start(g) { for (let i = 0; i < 40; i++) g.remind(g.now() + i * 3600000 + 60000, 'r' + i); g.remind(g.now() + 60500, 'instead'); g.show('ok'); } });`);
+  const list = runner.reminders();
+  assert.equal(list.length, 10);
+  const texts = list.map((r) => runner.due(r.id).text); assert.ok(texts.includes('instead') && !texts.includes('r0'));
+  assert.deepEqual(runner.due(list[0].id), {});
+  const other = await opened(`app({ start(g) { g.remind(g.now() + 90000, 'x'); g.show('ok'); }, tap(g) { g.remind(null); } });`);
+  assert.equal(other.runner.reminders().length, 1); await other.page.touch('tap'); assert.equal(other.runner.reminders().length, 0);
+  runner.drop(id); assert.equal(runner.reminders().length, 0);
+});
+
+// ---- the example apps, and a trial run ------------------------------------------------------------------------
+test('the three example apps pass a trial run', async () => {
+  const now = Date.now(), use = (c, t) => (t === 'events' ? { events: [{ title: 'Coffee', start: now + 20 * 60000, end: now + 50 * 60000, time: '14:00', where: 'Café' }] } : t === 'todos' ? { todos: [{ id: '1', text: 'Milk' }] } : 'Done.');
+  for (const name of ['next-up', 'tea', 'tick-off']) {
+    const r = await tryApp({ ...example(name), steps: [{ say: 'Green tea' }, 'tap', { wait: 90000 }, 'down', 'up', 'tap'], answers: { use } });
+    assert.deepEqual([r.error, r.warnings], ['', []], name); assert.ok(r.screens.length >= 3, name);
+  }
+});
+
+test('a trial run names what is wrong, for the model that repairs it', async () => {
+  const run = (code, more) => tryApp({ code, ...more });
+  assert.match((await run('app({ start(g) { } });')).error, /shows nothing/);
+  assert.match((await run('let a = 1;')).error, /never calls app/);
+  assert.match((await run('app({ start(g) { for (;;); } });')).error, /loop/);
+  assert.match((await run(`app({ async start(g) { g.show('x'); await g.use('mail', 'send'); } });`)).error, /about\.json does not name/);
+  const w = await run(`app({ start(g) { g.show({ body: ['😀 ' + {}, '**bold**'], bottom: 'Tap: this line is far too long to fit on the display' }); } });`);
+  assert.equal(w.ok, true); assert.equal(w.warnings.length, 4);
+  const t = Date.now(); const long = await run(`app({ start(g) { this.at = g.now(); g.show('0'); }, tick(g) { g.show(String(Math.round((g.now() - this.at) / 1000))); } });`, { steps: [{ wait: 300000 }] });
+  assert.match(long.screens.at(-1).lines.join(' '), /300/); assert.ok(Date.now() - t < 10000);
+});
+
+// ---- what a sentence asks for -----------------------------------------------------------------------------------
+const APPS = ['Next Up', 'Tea Notes', 'Tick Off', '2048', '喝水记录'].map((name, i) => ({ id: String(i), name }));
+test('opening, listing, closing and deleting by voice', () => {
+  for (const [said, want] of [['Open Next Up.', 'open Next Up'], ['open nextup', 'open Next Up'], ['Please open the Next Up app', 'open Next Up'], ['Can you open next up, please?', 'open Next Up'], ['launch tea notes', 'open Tea Notes'], ['start the app Tick Off', 'open Tick Off'], ['Open 2048', 'open 2048'],
+    ['show me next up', 'open Next Up'], ['Delete the app Next Up', 'delete Next Up'], ['delete tea notes', 'delete Tea Notes'], ['close next up', 'close Next Up'], ['打开喝水记录。', 'open 喝水记录'], ['帮我打开喝水记录应用', 'open 喝水记录'], ['删除喝水记录', 'delete 喝水记录'], ['把喝水记录删掉', 'delete 喝水记录']]) {
+    const w = appWish(said, APPS); assert.equal(w && `${w.do} ${w.app?.name}`, want, said);
+  }
+  for (const said of ['Show my apps', 'What apps do I have?', 'list my apps', 'open my apps', 'my apps', '我有哪些应用？', '打开我的应用']) assert.equal(appWish(said, APPS)?.do, 'list', said);
+  assert.deepEqual(appWish('open the pizza app', APPS), { do: 'none', said: 'pizza' });
+  assert.equal(appWish('Open tea note.', APPS, { heard: true })?.app.name, 'Tea Notes');
+  assert.equal(appWish('Open tea note.', APPS)?.app, undefined);
+  assert.equal(named([{ name: 'Tea Notes' }, { name: 'Tea Votes' }], 'tea motes', { heard: true }), null, 'two that are as near: neither');
+});
+test('ordinary questions stay questions', () => {
+  for (const said of ['What is next up on the agenda?', 'Open question: is the moon hollow?', 'How do I open a jar?', 'start a timer for five minutes', 'Start an app business, how?', 'how do I delete an app on my phone', 'open the window', 'run a mile', 'show me how tea is made', 'play something', 'Delete that.', 'stop', 'close', 'open',
+    'What apps are good for running?', 'Is there an app for that?', 'remove the second sentence', 'show my list', 'Go to sleep', 'open an account', '打开窗户', '关闭', '应用是什么', '怎么打开应用', '删除刚才说的']) assert.equal(appWish(said, APPS, { heard: true }), null, said);
+  for (const said of ['open Next Up', 'show my apps']) assert.equal(appRequest(said), null, said);
+});
+
+// ---- the phone ------------------------------------------------------------------------------------------------------
+/** The page's tools with the runner behind them, as over the network. */
+function phone(runner, ctx, { mic = true } = {}) {
+  const it = { shown: '', mic: null, clock: 0, online: true };
+  const route = {
+    'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => { runner.close(b.s); return {}; }, 'app-due': async (b) => runner.due(b.id),
+    'app-sound': (b) => runner.sound(b.s, { hear: b.hear, why: b.why, sound: b.sound ? Buffer.from(b.sound, 'base64') : null }, ctx),
+  };
+  const wire = async (fn) => { if (!it.online) throw new Error("Can't reach the computer."); return structuredClone(await fn()); };
+  it.tools = makeTools({
+    draw: (t) => { it.shown = t; }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => Date.now() + it.clock, free: () => true,
+    get: (name) => wire(() => { const q = new URL(`http://x/${name}`); return q.pathname === '/app-reminders' ? { reminders: runner.reminders() } : runner.look(q.searchParams.get('s'), q.searchParams.get('n'), ctx); }),
+    post: (name, body) => wire(() => route[name](body)),
+    hear: async (fn) => { if (!mic) return false; it.mic = fn; return true; }, deaf: () => { it.mic = null; },
+  });
+  it.shows = (re) => until(() => re.test(it.shown)); it.wait = (ms) => { it.clock += ms; };
+  return it;
+}
+test('on the phone: open, touch, speak, answer a question, close', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); }, async down(g) { await g.use('example', 'events').then(() => g.show('read'), (e) => g.show(e.code)); }, up(g) { g.close(); } });`, { connectors: standInConnectors(), uses: [{ connector: 'example', tools: ['events'] }] });
+  const p = phone(runner, ctx), first = await runner.open(id, { lang: 'en', ctx });
+  p.tools.take({ kind: 'app', do: 'run', ...first }); assert.match(p.shown, /hi/);
+  p.tools.tap(); await p.shows(/Listening/); await until(() => p.mic); p.mic(new Uint8Array(Buffer.from('hel'))); p.mic(new Uint8Array(Buffer.from('lo')));
+  p.tools.tap(); assert.equal(p.mic, null); await p.shows(/heard hello/); assert.equal(p.mic, null, 'the microphone stays off');
+  p.tools.tap(); await until(() => p.mic); p.tools.close(); assert.equal(p.mic, null); await p.shows(/heard\n/);                 // a double tap throws the recording away
+  p.tools.down(); await p.shows(/wants to look at/); p.wait(1000); p.tools.close(); await p.shows(/said-no/); assert.equal(p.tools.open, 'app');
+  p.tools.up(); await p.shows(/HOME/); assert.equal(p.tools.open, '');
+  p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); const open = runner.openNow().length;
+  p.tools.close(); assert.equal(p.shown, 'HOME'); await until(() => runner.openNow().length === open - 1);
+});
+test('on the phone: another screen switches the microphone off and closes the app; no microphone is said', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  p.tools.tap(); await until(() => p.mic); const before = runner.openNow().length;
+  p.tools.away(); assert.equal(p.mic, null); await until(() => runner.openNow().length === before - 1);
+  const q = phone(runner, ctx, { mic: false }); q.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  q.tools.tap(); await q.shows(/microphone did not start/);
+});
+test('on the phone: the computer goes away and comes back, and a forgotten app opens again', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { this.n = 0; g.show('fresh'); }, tap(g) { g.show('n ' + ++this.n); } });`);
+  const p = phone(runner, ctx), first = await runner.open(id, { lang: 'en', ctx }); p.tools.take({ kind: 'app', do: 'run', ...first });
+  p.online = false; p.tools.tap(); await sleep(20); p.tools.tap(); await p.shows(/does not answer|reach the computer/);
+  p.online = true; p.tools.tap(); await p.shows(/fresh/);
+  runner.close(first.view.id);                                                                      // as after a restart of CanUEven: look answers closed, which closes it here
+  await p.shows(/HOME/);
+  const again = await runner.open(id, { lang: 'en', ctx }); p.tools.take({ kind: 'app', do: 'run', app: again.app, view: { ...again.view, id: 'unknown' } });
+  p.tools.tap(); await p.shows(/fresh/);
+});
+test('on the phone: the list, a reminder over an app, and deleting', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.show('hi'); } });`);
+  const p = phone(runner, ctx);
+  p.tools.take({ kind: 'app', do: 'list', apps: [{ id: 'x', name: 'Other', about: 'one' }, { id, name: 'My App', about: 'two' }] });
+  assert.match(p.shown, /> Other[^]*one/); p.tools.down(); assert.match(p.shown, /> My App[^]*two/); p.tools.tap(); await p.shows(/hi/);
+  p.tools.tick(); p.wait(70000); p.tools.tick(); await p.shows(/Tea is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
+  p.tools.take({ kind: 'app', do: 'ready', app: { id, name: 'My App', about: 'two' } }); assert.match(p.shown, /"My App" is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
+});
