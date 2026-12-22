@@ -39,8 +39,9 @@ eight" for what was just set (about 6); a tally counter by voice (5); bigger wri
 Sums, dates and conversions at once; big clear timers; "Keep this?" and finding the note again.
 
 ## Round 2 (new people; lane-joined 8cdb989 with talk's head beside it)
-Pharmacist, delivery driver, hairdresser, farmer, journalist, wedding planner, night guard, gym coach (more to come).
-First wording did what was meant: 39 of 127.
+Pharmacist, delivery driver, hairdresser, farmer, journalist, wedding planner, night guard, gym coach office worker, volunteer
+coordinator, and a cook and an appointments day in Even's simulator: 12 people, 215 moments. First wording did what was
+meant: 72 of 215, about one in three (stand-in model and speech).
 
 | fault | whose | state |
 |---|---|---|
@@ -53,3 +54,11 @@ First wording did what was meant: 39 of 127.
 | "remind me every hour" answers "When?" instead of saying it cannot repeat | talk | open |
 | a "Keep this?" offer is dropped without a word if the person holds to ask something else | keeping | sent |
 | "look at this letter", "take a picture, is this ivory or white": a model with no picture, no word that there is none | people | open |
+| "make a new list for the car, tyres, wiper blades and, the rattle..." loses the rattle, replaces the shopping list | talk head | sent |
+| calendar and to-do orders and questions go to the model ("when's my first meeting", "mark the budget one as done") | assistant | sent |
+| one unrelated question over an open app stops voice changes to it; "stop" does not stop a build | wishes | sent |
+| "open the counter again", "close the app" not understood (talk's head takes some) | talk | open |
+| "remind me twenty minutes before" an appointment just said sets nothing | talk | open |
+
+Even's simulator (cook, appointments): nothing clipped, no touch ignored, text redrawn in 0.2 s and a timer in under
+1 s (picture transfer over Bluetooth is not simulated). Tip lines and footers are faint.
