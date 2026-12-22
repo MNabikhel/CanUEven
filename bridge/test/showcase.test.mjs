@@ -34,6 +34,7 @@ const THERE = [
   'look-up',
   'meeting-pilot',
   'mind-reader',
+  'money-tank',
   'my-week',
   'next-meeting',
   'paper-kites',
