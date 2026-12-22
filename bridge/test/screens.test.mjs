@@ -85,16 +85,16 @@ test('why there is no hearing has its Chinese words where a person can put it ri
 /** What of these a person would read in English on a Chinese screen. */
 const stillEnglish = (said) => { const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
 const EXAMPLE_TITLES = [...(read('connectors/example.mjs') + read('connectors/events.mjs')).matchAll(/name: '\w+', title: '([^']+)'/g)].map((m) => m[1]);
-const NAMES_ONLY = ['OpenAI', 'Anthropic', 'ChatGPT (OpenAI)', 'Claude (Anthropic)', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
+const NAMES_ONLY = ['OpenAI', 'Anthropic', 'ChatGPT', 'Claude', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
 
 test('everything on Settings has its Chinese words, also what the computer answers there', () => {
   const js = read('panel.js'), cut = (a, b) => { const i = js.indexOf(a), j = js.indexOf(b, i); assert.ok(i > 0 && j > i, a); return js.slice(i, j); };
   const settings = screen('settings').replace(/<pre[\s\S]*?<\/pre>/, ''), said = [...seenIn(settings), ...sentencesIn(cut('/** LM Studio in Settings: one line', "let lmErrorFor = ''")), ...sentencesIn(cut('// ---- Settings ---', '// ---- the language ---'))];
   assert.ok(said.length > 110, String(said.length));
-  assert.deepEqual(stillEnglish(said.filter((x) => !/^(?:A (?:key|token) is 7\.|A window of its own$)/.test(x))), []);
-  // the lines are put together from a name and how it is set
-  for (const x of ['Work IQ: off', 'Work IQ: on', 'Thinking: off', 'Thinking: on', 'Thinking: on, and shown', 'Away from this Wi-Fi: not set up', 'Away from this Wi-Fi: set up', 'A window of its own: off', 'A window of its own: on', 'The API key has characters that can\'t be used, or is too long.', 'A key is saved, ends in ...1234. Leave empty to keep it.',
-    'It could not be used on this computer: the download was refused (403 Forbidden), on 2026-12-17. Ticking the box and saving tries once more at the next start.']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
+  assert.deepEqual(stillEnglish(said.filter((x) => !/^(?:A (?:key|token) is 7\.)/.test(x))), []);
+  // how a line stands, and what is put together
+  for (const x of ['Off', 'On', 'On, and shown', 'Not set up', 'Set up', 'All on', '3 off', 'Version 0.5.0', 'Version 9.9.9 is available.', 'Your key from OpenAI', 'Claude may read what my apps hold, when I ask about them', 'What you chose here cannot be read any more, so the assistant uses nothing until you set one switch.', 'The API key has characters that can\'t be used, or is too long.', 'A key is saved, ends in ...1234. Leave empty to keep it.',
+    'It could not be used on this computer: the download was refused (403 Forbidden), on 2026-12-17. Switching it on and saving tries once more at the next start.']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
   // what is refused: each sentence of the files that answer Settings
   const answers = refusedIn('settings.mjs', 'update.mjs').filter((x) => !/^(?:UPDATE_TEST_SOURCE|7 has characters|TimeoutError$|The (?:API key|model name|API token|server name|language|address)$)/.test(x)); assert.ok(answers.length > 40, String(answers.length));
   assert.deepEqual(stillEnglish(answers), []);
@@ -323,7 +323,7 @@ test('a key on Home: whose it is, a yes for that company only, one request, and 
   const sent = []; let answer = async () => ({ provider: 'openai' });
   const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;
   h.type('sk-ant-made-up'); assert.equal(els['home-key-part'].hidden, false); assert.equal(els['home-key-use'].textContent, 'Use Claude'); assert.equal(els['home-key-ok-text'].textContent, 'I understand. Send questions to Anthropic.');
-  assert.match(els['home-key-warn'].textContent, /go to Anthropic over the internet, and Anthropic charges[^]*papers never do[^]*confidential[^]*no audio is sent/); assert.match(read('panel.js'), /\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.cloudWarning\(service\.company\)/, 'the same warning in Settings');
+  assert.match(els['home-key-warn'].textContent, /go to Anthropic over the internet, and Anthropic charges[^]*papers never do[^]*confidential[^]*no audio is sent/); assert.match(read('panel.js'), /const \[goes, never, \.\.\.rest\] = cloudWarning\(service\.company\);\s+\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.\[goes, never, rest\]\.map/, 'the same warning in Settings, all of it');
   const may = () => els['home-key-use'].attrs['aria-disabled'] === 'false', blue = () => ['lm-get', 'home-key-next', 'home-key-use'].filter((id) => els[id]?.classes.has('next') && !els[id].hidden);
   assert.equal(may(), false, 'not without the tick'); assert.ok(blue().length < 2, 'one next step'); await els['home-key-use'].onclick(); assert.equal(sent.length, 0);
   h.tick(); assert.equal(may(), true); assert.deepEqual(blue(), ['home-key-use']);

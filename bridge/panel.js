@@ -30,7 +30,7 @@ const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
-let whenConnect = () => {};
+let whenConnect = () => {}, whenMay = () => {};
 let drawShortcut = () => {}, hasShortcut = () => false;
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 function go(name, fromPage = false) {
@@ -51,7 +51,7 @@ function go(name, fromPage = false) {
   window.scrollTo(0, 0);
   if (fromPage || wasOpen) $(name).querySelector('h1')?.focus({ preventScroll: true });       // the button that was pressed is gone
   drawStopped();
-  if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
+  if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); whenMay(); }
   if (name === 'apps') { refreshApps(); ownApps?.refresh(); }
   if (name === 'try') showSayings();
   if (name === 'connectors') whenConnect();
@@ -179,7 +179,7 @@ function drawGlass() {
 /** Private or not: in a few words, and pressed, all of it. Nothing is said while no AI is chosen. */
 function drawPrivacy(state) {
   const h = health, box = $('privacy'), goes = privacyOf(h, pc?.wishesTo, inScreen);
-  $('speech-goes').textContent = speechGoes(h);
+  $('speech-goes').textContent = speechGoes(h); $('speech-goes').hidden = !h || / no audio is sent\.$/.test(speechGoes(h));      // as usual: said where a cloud service is chosen
   const away = goes.kind === 'cloud', to = h?.llm.cloud ? h.llm.provider : h?.llm.at;
   box.hidden = state === 'choose' && !pc?.wishesTo;
   box.classList.toggle('away', Boolean(goes.kind)); box.classList.toggle('soft', !goes.kind);
@@ -841,10 +841,12 @@ function drawCloudModels(keep = '') {
   if (keep && keep !== OTHER && ![...pick.options].some((o) => o.value === keep)) pick.add(new Option(called(keep), keep));   // e.g. the saved one, before the list is fetched
   pick.add(new Option('Another model: type its name', OTHER));
   pick.value = keep;
-  $('model-name').hidden = pick.value !== OTHER;
+  $('model-name-part').hidden = pick.value !== OTHER;
   const company = SERVICES[p].company, saved = settings?.keys?.[p];
   $('cloud-model-help').textContent = list ? `These are the models ${company} offers this key. The usual one is a good choice if you are unsure.`
-    : saved ? 'Check the key to choose from the models it can use. Until then the usual one is used.' : 'Check the key to choose from the models it can use, once you have pasted it. Until then the usual one is used.';
+    : 'Check the key to choose from the models it can use. Until then the usual one is used.';
+  $('cloud-model-part').hidden = !(list || saved || $('api-key').value.trim());      // without a key there is nothing to choose from
+  $('key-does').hidden = !(saved || $('api-key').value.trim());
 }
 
 let keyAgain = false;                                           // a key pasted or checked while a check was running
@@ -894,17 +896,17 @@ function drawProviderPart() {
   drawWorkIqPart();
   if (!service) return;
   const switching = settings && settings.provider !== p;
-  $('cloud-warn-text').replaceChildren(...cloudWarning(service.company).map((s) => `${s} `));
+  const [goes, never, ...rest] = cloudWarning(service.company);
+  $('cloud-warn-text').replaceChildren(...[goes, never, rest].map((said) => { const p = el('p'); p.append(...[said].flat().flatMap((x, i) => (i ? [' ', el('span', '', x)] : [el('span', '', x)]))); return p; }));
+  $('key-label').textContent = `Your key from ${service.company}`;
   $('cloud-ok-row').hidden = !switching;
   $('cloud-ok-text').textContent = `I understand. Send questions to ${service.company}.`;
   $('cloud-ok').checked = false;
   const saved = settings?.keys?.[p];
   $('api-key').value = '';
   $('key-remove').hidden = !saved;
-  $('api-key').placeholder = saved ? `A key is ${saved}. Leave empty to keep it.` : 'Paste the key here';
-  $('key-help').innerHTML = '';
-  const a = Object.assign(document.createElement('a'), { href: service.keysAt, target: '_blank', rel: 'noopener', textContent: service.keysAt.replace('https://', '') });
-  $('key-help').append('The key is saved on this computer only and is never shown again. Create one here: ', a);
+  $('api-key').placeholder = saved ? `A key is ${saved}. Leave empty to keep it.` : '';
+  $('key-at').href = service.keysAt;
   note('key-note', '');
   $('model-name').value = '';
   drawCloudModels(switching ? '' : settings?.model ?? '');
@@ -915,7 +917,7 @@ function drawProviderPart() {
 function drawModels() {
   const pick = $('model-pick'), wanted = settings.provider === 'lmstudio' ? settings.model : '';
   pick.innerHTML = '';
-  pick.add(new Option('Whichever model is loaded in LM Studio', ''));
+  pick.add(new Option('Whichever is loaded in LM Studio', ''));
   for (const m of settings.models) pick.add(new Option(`${m.name}${m.loaded ? ' (loaded now)' : ''}`, m.id));
   if (wanted && !settings.models.some((m) => m.id === wanted)) pick.add(new Option(wanted, wanted));
   pick.value = wanted;
@@ -941,7 +943,7 @@ function drawSettings() {
   pauseWanted = settings.sendAfterPause;
   drawHearing();
   form.elements.thinks.value = settings.showThinking ? 'shown' : settings.think ? 'first' : 'off';
-  $('own-window').checked = Boolean(settings.window?.on);
+  $('own-window').checked = Boolean(settings.window?.on); $('own-window-off').checked = !settings.window?.on;
   drawWindow();
   $('remote').value = settings.remoteUrl;
   drawLm();
@@ -954,11 +956,11 @@ function drawSettings() {
 /** The rare choices, a line each: what is saved. One that is on is open when the screen is first seen. */
 let linesDrawn = false;
 function drawLines() {
-  const think = settings.showThinking ? 'on, and shown' : settings.think ? 'on' : 'off';
-  for (const [id, name, how, on] of [['workiq', 'Work IQ', settings.workIq?.on ? 'on' : 'off', settings.workIq?.on], ['thinking', 'Thinking', think, think !== 'off'],
-    ['remote', 'Away from this Wi-Fi', settings.remoteUrl ? 'set up' : 'not set up', settings.remoteUrl], ['window', 'A window of its own', settings.window?.on ? 'on' : 'off', settings.window?.on]]) {
+  const think = settings.showThinking ? 'On, and shown' : settings.think ? 'On' : 'Off';
+  for (const [id, how, on] of [['workiq', settings.workIq?.on ? 'On' : 'Off', settings.workIq?.on], ['thinking', think, think !== 'Off'],
+    ['remote', settings.remoteUrl ? 'Set up' : 'Not set up', settings.remoteUrl], ['window', settings.window?.on ? 'On' : 'Off', settings.window?.on]]) {
     const line = $(`line-${id}`);
-    news(line.querySelector('summary'), `${name}: ${how}`);
+    news(line.querySelector('.how'), how);
     if (!linesDrawn && on) line.open = true;
   }
   linesDrawn = true;
@@ -983,11 +985,20 @@ function changed() {
   asNow = now; edits += 1; dirty = now !== asSaved;
   note('saved', ''); drawUnsaved();
 }
-/** The bar under Settings is there while something is not saved, or was just answered (panel.html); any other screen has it in the menu. */
+/** What Save still waits for: the fields and ticks that are missing, in the order they stand. */
+function lacking() {
+  const p = chosen(), cloud = Boolean(SERVICES[p]);
+  return [cloud && !$('api-key').value.trim() && !settings?.keys?.[p] && 'api-key', cloud && settings?.provider !== p && !$('cloud-ok').checked && 'cloud-ok',
+    !cloud && $('workiq').checked && !settings?.workIq?.on && !$('workiq-ok').checked && 'workiq-ok'].filter(Boolean);
+}
+/** The bar under Settings is there while something is not saved, or was just answered (panel.html); the menu says it on every screen. */
 function drawUnsaved() {
   if (!dirty && $('save-bar').contains(document.activeElement)) $('settings').querySelector('h1').focus({ preventScroll: true });
   $('unsaved').hidden = $('undo').hidden = $('save').hidden = !dirty;
-  news(document.querySelector('.rail [data-go=settings]'), dirty && $('settings').hidden ? 'Settings: not saved' : 'Settings');
+  const no = dirty ? lacking() : [], key = no.includes('api-key'), tick = no.length > Number(key);
+  news($('unsaved'), key && tick ? 'To save, add your key and tick the box.' : key ? 'To save, add your key.' : tick ? 'To save, tick the box.' : 'Not saved yet');
+  $('save').classList.toggle('next', !no.length); $('save').setAttribute('aria-disabled', String(no.length > 0));
+  news(document.querySelector('.rail [data-go=settings]'), dirty ? 'Settings: not saved' : 'Settings');
 }
 // closing or loading the page again would lose it; what was typed is in no address and in no question
 addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
@@ -1023,6 +1034,7 @@ function drawHearing() {
   const stt = health?.stt, saved = settings.betterHearing && box.checked;
   $('better-part').hidden = Boolean(own);
   $('after-pause-note').hidden = !$('after-pause').disabled;
+  $('licence').hidden = !box.checked || settings.betterHearing;                // what to know before saying yes
   const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
       : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
@@ -1034,9 +1046,9 @@ let windowSaved = '';                                          // said once, aft
 function drawWindow() {
   const w = settings.window ?? {}, ticked = $('own-window').checked;
   if (windowSaved) note('window-note', windowSaved, 'good');
-  else if (w.problem && !w.on && !ticked) note('window-note', `It could not be used on this computer: ${w.problem}. Ticking the box and saving tries once more at the next start.`);
+  else if (w.problem && !w.on && !ticked) note('window-note', `It could not be used on this computer: ${w.problem}. Switching it on and saving tries once more at the next start.`);
   else if (w.problem && w.on && ticked) note('window-note', `The window cannot be fetched yet: ${w.problem}. Until then CanUEven opens in the web browser.`);
-  else if (w.here && !w.on && !w.problem) note('window-note', 'The program is here already, from an earlier version. Ticking the box downloads nothing.');
+  else if (w.here && !w.on && !w.problem) note('window-note', 'The program is here already, from an earlier version. Switching it on downloads nothing.');
   else note('window-note', '');
 }
 
@@ -1054,22 +1066,30 @@ async function loadSettings() {
  *  are. Whatever was changed here after Save was pressed ("sent" is the count at that moment)
  *  is kept, and the page says so. */
 async function showOtherSave(sent) {
-  const keep = () => note('saved', 'Another window saved the settings, so this page was not saved. What you changed here is still on the page: look it over, then save again. To see the settings as they are, reload the page.', 'bad');
-  if (edits !== sent) { keep(); return; }
+  const keep = async () => {
+    note('saved', 'Another window saved the settings, so this page was not saved. What you changed here is still on the page: look it over, then save again. To see the settings as they are, reload the page.', 'bad');
+    for (;;) {                                                 // looked over: the next save counts from what is saved now
+      const now = await call('settings').catch(() => null);
+      if (!now) return;
+      if (!now.saving) { settings.mark = now.mark; return; }
+      await sleep(1000);
+    }
+  };
+  if (edits !== sent) return keep();
   dirty = false;
   note('saved', 'Another window is saving the settings, so this change was not saved. The settings will be shown here as soon as that is done...', 'busy');
   for (;;) {
     let fresh;
-    try { fresh = await call('settings'); } catch (e) { if (edits === sent) note('saved', e.message, 'bad'); else keep(); return; }
-    if (edits !== sent) { keep(); return; }
+    try { fresh = await call('settings'); } catch (e) { if (edits === sent) note('saved', e.message, 'bad'); else await keep(); return undefined; }
+    if (edits !== sent) return keep();
     if (!fresh.saving) { settings = fresh; break; }
     await sleep(1000);
-    if (edits !== sent) { keep(); return; }
+    if (edits !== sent) return keep();
   }
   drawSettings();
   note('saved', 'The settings were saved from another window, so this change was not saved. This page now shows the settings as they are. If something is still missing, change it and save again.', 'bad');
   waysKey = '';
-  await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
+  return Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
 }
 
 form.addEventListener('input', changed);
@@ -1084,8 +1104,8 @@ $('api-key').addEventListener('input', () => {                           // anot
   drawCloudModels($('cloud-model').value);
 });
 $('cloud-model').addEventListener('change', () => {
-  $('model-name').hidden = $('cloud-model').value !== OTHER;
-  if (!$('model-name').hidden) $('model-name').focus();
+  $('model-name-part').hidden = $('cloud-model').value !== OTHER;
+  if (!$('model-name-part').hidden) $('model-name').focus();
 });
 for (const r of form.elements.provider) r.addEventListener('change', () => { drawProviderPart(); drawLm(); });
 $('key-remove').addEventListener('click', async () => {
@@ -1100,13 +1120,16 @@ $('key-remove').addEventListener('click', async () => {
 });
 $('workiq').addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
 for (const radio of form.elements.workiqVia) radio.addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
-$('own-window').addEventListener('change', () => { windowSaved = ''; drawWindow(); });
+for (const id of ['own-window', 'own-window-off']) $(id).addEventListener('change', () => { windowSaved = ''; drawWindow(); });
 $('language').addEventListener('change', () => { drawChinesePart(); drawHearing(); });
 $('better-hearing').addEventListener('change', drawHearing);
 $('after-pause').addEventListener('change', () => { pauseWanted = $('after-pause').checked; });
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!dirty) return;                                          // Enter in a field, with nothing to save
+  const [missing] = lacking();
+  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $(missing).focus(); return; }
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;
@@ -1115,7 +1138,7 @@ form.addEventListener('submit', async (e) => {
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
     const windowWas = Boolean(settings?.window?.on);
-    settings = await post('settings', data);
+    settings = await post('settings', { ...data, mark: settings?.mark });
     windowSaved = Boolean(settings.window?.on) === windowWas ? '' : settings.window.on
       ? settings.window.problem
         ? `Saved, but the window cannot be fetched yet: ${settings.window.problem}. Until then CanUEven opens in the web browser.`
@@ -1149,7 +1172,7 @@ let updDoing = '', updError = '';
 
 function drawUpdate() {
   if (!upd) return;
-  $('update-now').textContent = `This is version ${upd.version}.`;
+  $('update-now').textContent = `Version ${upd.version}`;
   const newer = found?.newer && found.latest !== upd.ready ? found.latest : '';
   const busy = Boolean(updDoing) || upd.busy;
   let text = '', kind = '';
@@ -1162,11 +1185,12 @@ function drawUpdate() {
   else if (upd.failed) { text = `Version ${upd.failed.version} was not installed at the last start: ${upd.failed.why}. Nothing was changed. You can download it again.`; kind = 'bad'; }
   else if (found) { text = 'This is the newest version.'; kind = 'good'; }
   note('update-note', text, kind);
-  $('update-check').disabled = busy;
+  $('update-check').disabled = busy; $('update-asks').hidden = !(found || upd.ready || updError);
   $('update-get').hidden = !newer || upd.checkout;
   $('update-get').disabled = busy;
   $('update-get').textContent = `Download version ${newer}`;
   $('update-forget').hidden = !upd.ready || busy;
+  $('update-does').hidden = $('update-get').hidden && $('update-forget').hidden && !newer;
 }
 
 async function loadUpdate() {
@@ -1210,6 +1234,10 @@ await import('./panel/connect.js').then(({ mountConnect }) => {
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
 await import('./panel/shortcut.js').then(({ mountShortcut }) => {
   ({ draw: drawShortcut, there: hasShortcut } = mountShortcut({ boxes: [$('shortcut-home'), $('shortcut-settings')], get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } }));
+}).catch(() => {});
+await import('./panel/may.js').then(({ mountMay }) => {
+  whenMay = mountMay({ line: $('line-may'), box: $('assistant-may'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, language: pageLanguage });
+  addEventListener('page-language', () => { if (!$('settings').hidden) whenMay(); });
 }).catch(() => {});
 go(location.hash.slice(1) || 'home');
 await Promise.all([refreshPc(), refreshHealth()]);
