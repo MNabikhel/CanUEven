@@ -21,17 +21,23 @@ export function makePicture(w, h) {
     w, h, light,
     /** A line through points [[x, y], ...], this thick, with round ends. */
     line(points, thick, level = BRIGHT) {
-      const r = thick / 2, xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
-      const parts = points.length > 1 ? points.slice(1).map((b, i) => [points[i], b]) : [[points[0], points[0]]];
-      lay(Math.min(...xs) - r - 1, Math.min(...ys) - r - 1, Math.max(...xs) + r + 1, Math.max(...ys) + r + 1, level, (x, y) => {
-        let near = Infinity;
-        for (const [[ax, ay], [bx, by]] of parts) {
-          const dx = bx - ax, dy = by - ay, long = dx * dx + dy * dy;
-          const t = long ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / long)) : 0;
-          near = Math.min(near, (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2);
+      const r = thick / 2, parts = points.length > 1 ? points.slice(1).map((b, i) => [points[i], b]) : [[points[0], points[0]]];
+      const x0 = Math.max(0, Math.floor(Math.min(...points.map((p) => p[0])) - r - 1)), y0 = Math.max(0, Math.floor(Math.min(...points.map((p) => p[1])) - r - 1));
+      const x1 = Math.min(w, Math.ceil(Math.max(...points.map((p) => p[0])) + r + 1)), y1 = Math.min(h, Math.ceil(Math.max(...points.map((p) => p[1])) + r + 1));
+      const wide = Math.max(0, x1 - x0), near = new Float64Array(wide * Math.max(0, y1 - y0)).fill(Infinity);   // the square of the distance to the nearest piece
+      // each piece looks only at the pixels around itself: a ring or a large digit is drawn many times as fast
+      for (const [[ax, ay], [bx, by]] of parts) {
+        const dx = bx - ax, dy = by - ay, long = dx * dx + dy * dy;
+        const right = Math.min(x1, Math.ceil(Math.max(ax, bx) + r + 1)), bottom = Math.min(y1, Math.ceil(Math.max(ay, by) + r + 1));
+        for (let py = Math.max(y0, Math.floor(Math.min(ay, by) - r - 1)); py < bottom; py++) {
+          for (let px = Math.max(x0, Math.floor(Math.min(ax, bx) - r - 1)); px < right; px++) {
+            const x = px + 0.5, y = py + 0.5, t = long ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / long)) : 0;
+            const u = x - ax - t * dx, v = y - ay - t * dy, far = u * u + v * v, at = (py - y0) * wide + px - x0;
+            if (far < near[at]) near[at] = far;
+          }
         }
-        return r + 0.5 - Math.sqrt(near);
-      });
+      }
+      lay(x0, y0, x1, y1, level, (x, y) => r + 0.5 - Math.sqrt(near[(Math.floor(y) - y0) * wide + Math.floor(x) - x0]));
       return picture;
     },
     box(x, y, wide, high, level = BRIGHT) { lay(x, y, x + wide, y + high, level, () => 1); return picture; },

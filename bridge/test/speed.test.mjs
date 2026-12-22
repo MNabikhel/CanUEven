@@ -11,6 +11,7 @@ import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
+import { makePicture, digits } from '../glasses/raster.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const KEY = 'speed-key-0123456789abcdefghijkl';
@@ -50,5 +51,31 @@ test('an app that has what it asks for at once opens on that screen, not on a wa
     assert.doesNotMatch(words, waiting, app);
     assert.ok(words.trim(), app);
     runner.touch(view.id, { what: 'no', n: -1 }, ctx).catch(() => {});
+  }
+});
+
+test('a ring and large digits are drawn without looking at every pixel once for every piece of the line', () => {
+  const real = Math.max;
+  let looked = 0;
+  // every pixel that is measured against a piece of a line asks Math.max for where on the piece it is nearest
+  Math.max = (...a) => { looked++; return real(...a); };
+  try {
+    makePicture(288, 144).ring(144, 72, 60, 8);
+    assert.ok(looked < 100000, `a ring of 72 pieces: ${looked} looks for ${130 * 130} pixels`);
+    looked = 0;
+    const time = digits('4:59', 120);
+    assert.ok(looked < 100000, `the digits of a time: ${looked} looks`);
+    assert.ok(time.light.some((v) => v === 15));
+  } finally { Math.max = real; }
+  // and the picture is the one that looking everywhere makes
+  const points = [[3.5, 2], [30, 25], [12, 38.5], [55, 7]], thick = 5, got = makePicture(64, 44).line(points, thick);
+  for (let y = 0; y < 44; y++) {
+    for (let x = 0; x < 64; x++) {
+      const near = Math.min(...points.slice(1).map(([bx, by], i) => {
+        const [ax, ay] = points[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x + 0.5 - ax) * dx + (y + 0.5 - ay) * dy) / (dx * dx + dy * dy)));
+        return Math.hypot(x + 0.5 - ax - t * dx, y + 0.5 - ay - t * dy);
+      }));
+      assert.equal(got.light[y * 64 + x], Math.round(15 * Math.max(0, Math.min(1, thick / 2 + 0.5 - near))), `${x},${y}`);
+    }
   }
 });
