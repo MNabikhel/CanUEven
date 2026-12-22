@@ -377,14 +377,15 @@ let drawing = Promise.resolve(), newestDraw = 0;           // one change to the 
  *  where the glasses do not take those, its words are shown instead. */
 function draw(screen, { full = false, same = true, limit = 10000, picture = null, drawn = null, voice = null } = {}) {
   const mine = ++newestDraw, stale = () => mine !== newestDraw;
-  const taken = (p) => Promise.race([p.catch(() => false), sleep(limit).then(() => false)]);
+  // No answer in time is not a no: the change may still arrive, and then nobody knows what stands there. The page is forgotten.
+  const LATE = Symbol(), taken = async (p) => { const got = await Promise.race([p.catch(() => false), sleep(limit).then(() => LATE)]); if (got === LATE) onLens = null; return got !== LATE && got; };
   if (Date.now() < noPicturesUntil) picture = voice = null;
   if (!picture) waitsForText++;
   const run = async () => {
     if (voice) {                           // the texts first: they say that the microphone is on; the sign follows
       waitsForText--;
       const { shapes, main, hear = '', tip = '', bottom } = voice, key = JSON.stringify(shapes);
-      const change = async (name, text) => { const done = await taken(bridge.textContainerUpgrade({ ...LINES[name], content: fit(text) || ' ' })); if (done) onLens[name] = text; return done; };
+      const change = async (name, text) => { const done = await taken(bridge.textContainerUpgrade({ ...LINES[name], content: fit(text) || ' ' })); if (done && onLens) onLens[name] = text; return done; };
       // hear: the word that the microphone is on. It stands below until the glasses have the sign that says so
       const below = hear && signOn !== key ? `${hear}   ${bottom}` : bottom;
       let ok = onLens?.full === 'voice' && onLens.menu === menuNow().key;
@@ -429,7 +430,7 @@ function draw(screen, { full = false, same = true, limit = 10000, picture = null
       const done = await taken(bridge.textContainerUpgrade({ ...LINES[name], content: fit(text) || ' ' }));
       if (done) onLens[name] = text;
       if (name === 'main' || !done) ok = done;
-      if (name === 'main' && !done) break;                                   // the line below says what to do with a text that is not there
+      if ((name === 'main' && !done) || !onLens) break;                                   // the line below says what to do with a text that is not there
     }
     return ok;
   };
@@ -480,6 +481,7 @@ const inOwn = (text) => wordsIn(menuLang, ZH, FORMS)(text), twoLines = (text) =>
 const problemText = (message) => `${inOwn(message).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${wordsFor(menuLang).retry}`;
 let leaving = false;                       // the glasses ask "exit?": nothing is drawn again until a touch shows that the person stays
 let draws = 0;                             // counts what was put on the display, so that a repeat never covers something newer
+let neverTaken = null;                     // draws the screen the glasses did not take at all, once they are back
 /** Answers whether the glasses took it. One that stays (an answer, a message) is drawn again when they
  *  did not, until they do or something newer is drawn. */
 function put(content, screen, { stays = false, ...options } = {}) {
@@ -492,11 +494,13 @@ function put(content, screen, { stays = false, ...options } = {}) {
       if (leaving) { lost--; continue; }
       ok = await draw(screen, options);
     }
+    if (!ok && draws === mine) neverTaken = () => { if (draws === mine && !tools.open) { onLens = null; put(content, screen, { stays, ...options }); } };
   })();
   return taken;
 }
 async function putOnce(content, screen, options) {
   draws++;
+  neverTaken = null;
   const drawn = options?.drawn;
   mirror($('lens'), content);
   $('lens-drawn').hidden = !drawn;
@@ -1346,9 +1350,18 @@ addEventListener('page-language', () => {
   if (menuLang !== was && home && !busy && !micWanted() && !closed && !leaving) { if (notReady()) goHome(); else showHome(); }
 });
 let goesTo = '';                           // the sentences about where questions go, as they stand on the page
+// Checks overtake each other: one that was lost on the way fails a minute later. Only one that is newer
+// than the last one heard from counts.
+let healthAsked = 0, healthSeen = 0;
 async function checkHealth() {
+  const mine = ++healthAsked;
+  let now = null, failed = null;
+  try { now = await call('health', {}, 60000); } catch (e) { failed = e; }
+  if (mine < healthSeen) return health;
+  healthSeen = mine;
   try {
-    health = await call('health', {}, 60000);
+    if (failed) throw failed;
+    health = now;
     const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
     const work = Boolean(health.workIq?.on);                               // answers can hold company information
@@ -1376,12 +1389,34 @@ function wayOn() {
 const healthCheck = checkHealth();
 // A quiet sign of life, so the app on the computer can tell whether this page is still open.
 // Its answer is used too: the model may have stopped, or another one may have been chosen, since the page opened.
+const BEAT_MS = 30000;
 setInterval(async () => {
   report();
-  const was = notReady();
   await checkHealth();
-  if (!was && notReady() && started && isHome() && !busy && !micWanted() && !closed && !leaving) goHome();
-}, 30000);
+  await upToDate();
+}, BEAT_MS);
+/** After a check: the first screen, and a "not ready" of CanUEven's own that is on the display, say how it
+ *  is now, whichever check saw it first. An answer or a problem from a question stays in view. */
+async function upToDate() {
+  if (!started || listening || starting || busy || closed || leaving || tools.open) return;
+  const was = $('lens').textContent;
+  // a question asked while LM Studio was starting got that as its answer: once LM Studio is no
+  // longer starting, "ready" takes its place, or why it is not ready (the start can fail, and
+  // "Ask again in a moment" would then be the wrong thing to say)
+  const askedTooSoon = was.startsWith('LM Studio is starting its server') && !health?.llm?.starting;
+  if (!/^(?:Not ready: |还没有选择 AI|還沒有選擇 AI|Work IQ is on, )/.test(was) && !askedTooSoon) {
+    if (notReady() && isHome() && !micWanted()) goHome();
+    return;
+  }
+  const ready = !notReady();
+  const why = ready ? '' : !health ? "Can't reach the computer." : health.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
+    : !health.llm.ok ? health.llm.error : health.stt.error;
+  const text = ready ? readyScreen() : health?.ok ? why : notReady(menuLang);
+  if (ready) st('Ready.', 'ready');
+  if (text === was) return;                // nothing has changed: the glasses are not drawn again
+  if (!ready) st(why, 'not ready: ' + why);
+  await (ready ? showHome() : show(text)); say(ready ? readyText() : why);
+}
 state = await startGlasses();
 glasses = state === 'glasses';
 report({ glasses: state });
@@ -1446,7 +1481,7 @@ if (glasses) {
       // The glasses' own menu has opened over a recording (the simulator sends "enter" then): the
       // display no longer says that the microphone is on, so it goes off.
       if (onSound) { tools.rest(); toolButtons(); }
-      if (listening || starting) { dropRecording(); stopped(); } else { tools.wake(); back(); }
+      if (listening || starting) { dropRecording(); stopped(); } else { tools.wake(); back(); neverTaken?.(); }
     }
   });
 }
@@ -1475,7 +1510,9 @@ if (glasses) {
     if (off || cased === true) offHead = true; else if (wearing === true || cased === false && inCase) offHead = false;
     if (typeof wearing === 'boolean') worn = wearing;
     if (typeof cased === 'boolean') inCase = cased;
+    const returned = !near && !away;
     near = !away;
+    if (returned && !listening && !starting) neverTaken?.();
     if (!offHead) toldOffAt = -Infinity;
     if (!stop) return;
     const why = `${away ? 'The glasses are out of reach' : 'The glasses were taken off'}, so the recording was stopped and thrown away.`;
@@ -1510,32 +1547,16 @@ else {
 started = true;
 
 // Until the computer is ready (LM Studio can still be starting its server when the code is
-// scanned), ask again now and then, and say "ready" once it is, on the glasses too. Nothing is
-// asked while a question is on its way. Only the start-up "Not ready" text is drawn over (and
-// the "LM Studio is starting" answer to a question asked too soon), and only with something
-// new: "ready", or why it is still not ready when that has changed (for example, LM Studio
-// could not be started after all).
+// scanned), ask again sooner than the sign of life does (upToDate). Nothing is asked while a
+// question is on its way.
 const RECHECK_MS = 9000;
 let rechecking = false;
 setInterval(async () => {
   if (health?.ok || busy || rechecking) return;
   rechecking = true;
-  const now = await checkHealth().finally(() => { rechecking = false; });
-  if (listening || starting || busy || closed || tools.open) return;   // what the page says now is not covered
-  const ready = now?.ok && !now.workIq?.needsEncryption;
-  if (ready) st('Ready.', 'ready');
-  const was = $('lens').textContent;
-  // a question asked while LM Studio was starting got that as its answer: once LM Studio is no
-  // longer starting, "ready" takes its place, or why it is not ready (the start can fail, and
-  // "Ask again in a moment" would then be the wrong thing to say)
-  const askedTooSoon = was.startsWith('LM Studio is starting its server') && !now?.llm?.starting;
-  if (!/^(?:Not ready: |还没有选择 AI|還沒有選擇 AI)/.test(was) && !askedTooSoon) return;  // an answer or a problem from a question stays in view
-  const why = !now ? "Can't reach the computer." : now.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
-    : !now.llm.ok ? now.llm.error : now.stt.error;
-  const text = ready ? readyScreen() : now?.ok ? why : notReady(menuLang);
-  if (text === was) return;                // nothing has changed: the glasses are not drawn again
-  if (!ready) st(why, 'not ready: ' + why);
-  await (ready ? showHome() : show(text)); say(ready ? readyText() : why);
+  await checkHealth().finally(() => { rechecking = false; });
+  if (health?.ok && !health.workIq?.needsEncryption && !listening && !starting && !busy && !closed && !tools.open) st('Ready.', 'ready');
+  await upToDate();
 }, RECHECK_MS);
 </script>
 </body>
