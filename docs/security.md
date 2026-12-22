@@ -313,7 +313,7 @@ else. The box is made so that:
 
 ### What the apps for work keep
 
-Everything an app keeps is in `bridge/apps/`, on this computer. These four are about your work and can hold
+Everything an app keeps is in `bridge/apps/`, on this computer. These six are about your work and can hold
 names. The other apps keep what you told them too.
 
 | App | What it keeps | How long |
@@ -321,6 +321,8 @@ names. The other apps keep what you told them too.
 | Time Plan | The things you said you want to do, with their times | The plan you are on and the last one, until a newer plan takes its place |
 | Work Time | Your projects, and how long you worked on each, day by day | The times for four weeks. A project stays until you take it off and its times are gone |
 | Speaking Time | The first names of your last meeting, and who talked how long | The names for 15 days. The times until you finish the meeting |
+| Day Board | Of your to-do list only numbers: one for each to-do, where it lies (Now, Later or Not today), and how many you finished. None of its words. Cards you said yourself, with their words | The numbers until the app next looks at your list. A card of your own until you finish or delete it; a finished one goes when you next open the app on another day. How many you finished: about a week |
+| Next Meeting | The lines you said about a meeting, two at most for each name. The name itself only as a number | Until you say "delete it", or 60 newer names have come |
 | My Week | Nothing. It looks in your calendar each time | |
 
 An app deletes what is too old when you next open it. A meeting you did not finish is deleted then too,

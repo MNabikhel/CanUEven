@@ -7,6 +7,7 @@
 //   steps                  what the person does, for the ones that need more than a sign-in
 //   at(home)               for a service at home: its connector's address from the address typed
 //   back                   how it wants this computer called when the browser comes back: 'localhost', or 127.0.0.1 when left out
+//   note, leak             of a calendar: what to know about its address, and how to end it
 //   from                   the page that says so
 // Only a service stands here whose own pages say that a program may introduce itself (nobody registers an app),
 // and that can answer a question in one look-up. Which were looked at and left out, and why, with every page
@@ -16,15 +17,15 @@ import { typedAddress } from './web.mjs';
 export const CALENDARS = [
   { id: 'google', name: 'Google Calendar', open: 'https://calendar.google.com/calendar/r/settings', link: 'Open Google Calendar\'s settings',
     steps: ['On the left, under "Settings for my calendars", choose your calendar.', 'Go down to "Secret address in iCal format" and press the copy button.', 'Come back here and paste it below.'],
-    note: 'If it leaks, press "Reset" beside it at Google. A work or school account may not have it: then your company does not allow it.', from: 'https://support.google.com/calendar/answer/37648' },
+    note: 'A work or school account may not have it: then your company does not allow it.', leak: 'Press "Reset" beside it at Google.', from: 'https://support.google.com/calendar/answer/37648' },
   { id: 'outlook', name: 'Outlook.com', open: 'https://outlook.live.com/calendar/', link: 'Open Outlook\'s calendar',
     steps: ['Open Settings, then Calendar, then "Shared calendars".', 'Under "Publish a calendar", choose your calendar and how much is shown, and press Publish.', 'Copy the ICS link (not the HTML one), come back here and paste it below.'],
-    note: 'Outlook makes a link that anyone who has it can read. "Unpublish" in the same place ends it.', from: 'https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-com' },
+    note: 'Outlook makes a link that anyone who has it can read.', leak: '"Unpublish" in the same place ends it.', from: 'https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-com' },
   { id: 'icloud', name: 'iCloud (Apple)', open: 'https://www.icloud.com/calendar', link: 'Open iCloud\'s calendar',
     steps: ['Point at your calendar in the list on the left and press the share icon.', 'Switch on "Public Calendar" and press Copy.', 'Come back here and paste it below.'],
-    note: 'Apple makes a public link: anyone who has it can read everything in this calendar. Switching "Public Calendar" off ends it.', from: 'https://support.apple.com/guide/icloud/share-a-calendar-mm6b1a9479/icloud' },
+    note: 'Apple makes a public link: anyone who has it can read everything in this calendar.', leak: 'Switching "Public Calendar" off ends it.', from: 'https://support.apple.com/guide/icloud/share-a-calendar-mm6b1a9479/icloud' },
   { id: 'other', name: 'Another calendar', open: '', link: '',
-    steps: ['In your calendar\'s settings, look for a private address, "iCal", "ICS" or "subscribe".', 'Copy it and paste it below.'], note: 'Anyone who has that address can read the calendar.', from: '' },
+    steps: ['In your calendar\'s settings, look for a private address, "iCal", "ICS" or "subscribe".', 'Copy it and paste it below.'], note: 'Anyone who has that address can read the calendar.', leak: '', from: '' },
 ];
 
 export const SERVICES = [
@@ -45,7 +46,7 @@ export const SERVICES = [
   { id: 'intercom', name: 'Intercom', address: 'https://mcp.intercom.com/mcp', about: 'Your conversations with customers. Not for accounts kept in Europe or Australia.', from: 'https://developers.intercom.com/docs/guides/mcp' },
   { id: 'everhour', name: 'Everhour', address: 'https://api.everhour.com/mcp', back: 'localhost', about: 'Your timer and time sheet.', from: 'https://developers.everhour.com/mcp-connect' },
   // older: before version 2026.8 Home Assistant has only this address
-  { id: 'home', name: 'Home Assistant', address: '', typed: 'http://homeassistant.local:8123', about: 'Your lights, heating and sensors, as far as you let voice assistants see them.',
-    steps: ['In Home Assistant, open Settings, then System, then AI, and switch the MCP server on.', 'Check that the address below is the one you open Home Assistant with.'],
+  { id: 'home', name: 'Home Assistant', address: '', typed: 'http://homeassistant.local:8123', about: 'Your lights, heating and sensors.',
+    steps: ['In Home Assistant, open Settings, then System, then AI, and switch the MCP server on.', 'CanUEven sees what you let voice assistants see there, and no more.', 'Check that the address below is the one you open Home Assistant with.'],
     at(home) { const u = typedAddress(home); return /\/api\/mcp(?:\/|$)/.test(u.pathname) ? u.href : `${u.origin}/api/mcp/assist`; }, older: (address) => address.replace(/\/api\/mcp\/assist$/, '/api/mcp'), from: 'https://www.home-assistant.io/integrations/mcp_server/' },
 ];

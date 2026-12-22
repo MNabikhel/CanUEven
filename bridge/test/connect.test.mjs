@@ -39,7 +39,7 @@ test('questions about the calendar are recognised, in both languages', () => {
 test('an ordinary question stays one', () => {
   for (const text of [
     'What is a calendar?', 'Who invented the calendar?', 'What day is tomorrow?', 'What is the Chinese calendar', 'What is the weather tomorrow?', 'How do I share my calendar with my wife?', 'What do I have to do to get a passport?', 'What do I have in common with a banana?',
-    'What should I say in my next meeting?', 'Write an agenda for my next meeting', 'How do I prepare for a meeting tomorrow', 'What is next?', 'What happened today in history?', 'Do I have to pay tax on this?', 'What is my day rate if I earn 200 a week', 'When is Easter?', 'When is my birthday?', 'What meetings did Churchill have in 1941?',
+    'What should I say in my next meeting?', 'Write an agenda for my next meeting', 'How do I prepare for a meeting tomorrow', 'What happened today in history?', 'Do I have to pay tax on this?', 'What is my day rate if I earn 200 a week', 'When is Easter?', 'When is my birthday?', 'What meetings did Churchill have in 1941?',
     'What can I do tomorrow in Paris?', 'Explain the Maya calendar to me', '日历是谁发明的？', '明天天气怎么样？', '今天是几号？', '下一个春节是什么时候？', '怎么安排会议？', '今天有什么新闻？',
   ]) { const got = calendarRequest(text); assert.ok(!got || got.do === 'find' && !['春节'].includes(got.about) || got === null, `${text}: ${JSON.stringify(got)}`); if (got) assert.fail(`${text}: ${JSON.stringify(got)}`); }
   for (const text of ['What is Notion?', 'Is Todoist better than TickTick?', 'What is new in Notion?', 'I have no notion of what this means', 'Who founded Todoist?', 'What does the notion of time mean?', 'Is there a home assistant that works offline?', 'How much is Todoist?', 'Put the kettle on', 'What is the difference between Todoist and Notion?', 'Write a poem in Notion of spring style']) assert.equal(namedRequest(text, NAMES), null, text);
@@ -72,7 +72,9 @@ test('the calendar is answered by code, with no model, also with a cloud service
   const server = await fakeCalendar(() => [200, { 'Content-Type': 'text/calendar' }, `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:1\nDTSTART:${day}T160000\nDTEND:${day}T164500\nSUMMARY:Dentist\nLOCATION:12 Mill Lane\nEND:VEVENT\nEND:VCALENDAR\n`]);
   t.after(() => server.close());
   const ctx = request(d, { cfg: CLOUD });
-  assert.match((await say('What is on my calendar tomorrow?', ctx)).reply, /No calendar is connected yet[^]*Connectors/);
+  assert.match((await say('What is on my calendar tomorrow?', ctx)).reply, /^I can't see your calendar\. Add it on the computer, under Connectors\.$/);
+  assert.equal((await say('Connect my calendar', ctx)).reply, 'That is done on the computer: open CanUEven, then Connectors.');
+  assert.equal(await say('What is next?', ctx), null); assert.equal(await say('What is on today?', ctx), null);
   assert.equal(await say('What do I have tomorrow?', ctx), null, 'without a calendar, only a question that names it is taken');
   await connectorsFor(d).addExample();
   assert.match((await say('What is on my calendar this week?', ctx)).reply, /Coffee with Priya[^]*Sample: this is made up\./);
@@ -204,6 +206,15 @@ test('the screen is told of problems in words, and never an address, a key or a 
   assert.equal((await ask('POST connect-remove', { id: 'calendar' })).ok, true); assert.ok(!fs.readFileSync(path.join(d, 'connectors.json'), 'utf8').includes('verysecret'));
 });
 
+test('a calendar is looked into once, to connect it, and then not before somebody asks', async (t) => {
+  let asked = 0; const d = folder(), ctx = request(d), ask = (name, body, q = '') => feature.pc[name](ctx, { body, query: new URLSearchParams(q) });
+  const server = await fakeCalendar(() => { asked++; return [200, {}, 'BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n']; }); t.after(() => server.close());
+  assert.equal((await ask('POST connect-calendar', { address: server.address })).ok, true); assert.equal(asked, 1);
+  // what the screen does by itself, and with Change: its list, and what the calendar may do
+  assert.deepEqual((await ask('GET connect')).todos, [], 'a calendar is no list for Day Board'); await ask('GET connect-tools', null, 'id=calendar&fresh=1'); await ask('POST connect-rename', { id: 'calendar', name: 'Mine' }); await ask('GET connect');
+  assert.equal(asked, 1);
+});
+
 test('sums, days and what was kept are not taken away from the other features', async () => {
   const d = folder(); await connectorsFor(d).addExample();
   for (const [text, name] of [['What day is tomorrow?', 'sure'], ['Set a timer for ten minutes', 'basics'], ['What time is it in Tokyo?', 'sure'], ['Add milk to the list', 'basics'], ['What do I have tomorrow?', 'connect']]) assert.equal((await featureFor(text, { ...request(d), text, typed: true, talk: () => [] }))?.feature.name, name, text);
@@ -218,7 +229,7 @@ test('a question about the to-do list, with none connected, says how to connect 
 });
 
 test('no name is used twice on the page: the menu opened a box of Home instead of the screen Connectors', () => {
-  const at = new URL('..', import.meta.url), html = fs.readFileSync(new URL('panel.html', at), 'utf8'), mine = fs.readFileSync(new URL('panel/connect.js', at), 'utf8');
+  const at = new URL('..', import.meta.url), html = fs.readFileSync(new URL('panel.html', at), 'utf8'), mine = ['connect', 'rows'].map((f) => fs.readFileSync(new URL(`panel/${f}.js`, at), 'utf8')).join('\n');
   const ids = [...html.matchAll(/\sid="([^"]+)"/g), ...mine.matchAll(/(?:\bid: |field\()'([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), []);
   assert.doesNotMatch(mine, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);

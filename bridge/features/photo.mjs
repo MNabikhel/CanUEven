@@ -24,9 +24,9 @@ const WORDS = {
     what: 'What is in this picture?', check: '(Can be misread. Check what matters.)', checkIq: '(Can be misread. Not from Work IQ.)', from: '(A picture is in use. It can be misread.)', risk: '(Do not rely on this for allergies or medicine. Read the paper itself, or ask.)', leave: 'Double tap: forget the picture',
   },
   zh: {
-    cloud: '图片只由你自己电脑上的模型来看，而现在选用的是云服务，所以图片不会发送。要使用图片，请在电脑上的设置里选择 LM Studio。',
-    other: (model, can) => `现在用的模型（${model}）看不了图片。这台电脑上的 ${can} 可以：请在电脑上的设置里选用它。`,
-    none: (model, get) => `现在用的模型（${model}）看不了图片。请在 LM Studio 里下载一个标有 Vision 的模型，例如 ${get}，然后在电脑上的设置里选用它。`,
+    cloud: '图片只由你自己电脑上的模型来看，而现在选用的是云服务，所以图片不会发送。要使用图片，请在电脑上的“设置”里选择 LM Studio。',
+    other: (model, can) => `现在用的模型（${model}）看不了图片。这台电脑上的 ${can} 可以：请在电脑上的“设置”里选用它。`,
+    none: (model, get) => `现在用的模型（${model}）看不了图片。请在 LM Studio 里下载一个标有 Vision 的模型，例如 ${get}，然后在电脑上的“设置”里选用它。`,
     blind: '电脑上的模型看不了这张图片。需要一个在 LM Studio 里标有 Vision 的模型。图片已忘掉。',
     odd: '这张图片用不了，请再拍一次。', gone: '图片还在发送时，对话已经结束。请再发一次。',
     take: '眼镜没有摄像头。请在手机上按“拍照或选择图片”，然后轻点提问。',

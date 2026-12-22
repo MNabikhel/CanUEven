@@ -26,7 +26,7 @@ export function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
+  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js', 'menu.js', 'language.js', 'phone.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -49,14 +49,14 @@ export function pageScript() {
 /** What stood on the display after each change of its middle text: "Q: <top line>\n\n<text>" for an
  *  answer, the text alone for anything else. The bottom line is left out (see screens()). */
 export function screens(calls) {
-  const now = { top: '', main: '', bottom: '' }, out = [];
+  const now = { top: '', main: '', tip: '', bottom: '' }, out = [];
   for (const c of calls) {
     if (c.method === 'textContainerUpgrade') now[c.data.containerName] = c.data.content.trim();
-    else if (c.method === 'rebuildPageContainer' && out.started) { now.top = now.bottom = ''; now.tool = c.data.textObject.some((t) => t.containerName === 'bottom') && !c.data.textObject.some((t) => t.containerName === 'top') && !c.data.imageObject; for (const t of c.data.textObject) now[t.containerName] = t.content.trim(); }
+    else if (c.method === 'rebuildPageContainer' && out.started) { now.top = now.bottom = now.tip = ''; now.tool = c.data.textObject.some((t) => t.containerName === 'bottom') && !c.data.textObject.some((t) => t.containerName === 'top') && !c.data.imageObject; for (const t of c.data.textObject) now[t.containerName] = t.content.trim(); }
     else { if (c.method === 'createStartUpPageContainer' || c.method === 'rebuildPageContainer') out.started = true; continue; }
     if (c.method === 'rebuildPageContainer' && out.length === 0 && now.main.endsWith('Starting...')) continue;
-    const shown = now.tool ? { top: '', main: `${now.main}\n${now.bottom}`, bottom: '' } : { top: now.top, main: now.main, bottom: now.bottom };   // a tool: its own line with the touches belongs to its text
-    if (c.method === 'rebuildPageContainer' || c.data.containerName === 'main') out.push(shown); else if (out.length && c.data.containerName === 'bottom') Object.assign(out.at(-1), shown);   // the top line is drawn before its text, the bottom line after it
+    const shown = now.tool ? { top: '', main: `${now.main}\n${now.bottom}`, tip: '', bottom: '' } : { top: now.top, main: now.main, tip: now.tip, bottom: now.bottom };   // a tool: its own line with the touches belongs to its text
+    if (c.method === 'rebuildPageContainer' || c.data.containerName === 'main') out.push(shown); else if (out.length && ['tip', 'bottom'].includes(c.data.containerName)) Object.assign(out.at(-1), shown);   // the top line is drawn before its text, the bottom line after it
   }
   return [...out];
 }
@@ -93,10 +93,22 @@ const els = record.elements;
 const built = () => ({
   textContent: '', hidden: false, value: '', style: {}, append() {}, setAttribute() {}, addEventListener() {}, focus() {},
   classList: { toggle() {}, remove() {}, contains: () => false }, scrollHeight: 0, scrollWidth: 0, clientHeight: 0, clientWidth: 0,
+  ...(opts.paints ? { getContext: () => brush() } : {}),
 });
+// (paints) a canvas that paints nothing, but whose dots are others once something else was painted on it
+const brush = () => {
+  let mark = 0;
+  return new Proxy({ font: '' }, { set(t, k, v) { t[k] = v; return true; }, get(t, k) {
+    if (k === 'measureText') return (text) => ({ width: String(text).length * 9, actualBoundingBoxAscent: 10, actualBoundingBoxDescent: 3 });
+    if (k === 'getImageData') return (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(mark % 200 + 40) });
+    if (k in t) return t[k];
+    return (...args) => { mark = k === 'fillRect' && args[2] >= 500 ? 0 : [...k + args.join()].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 100003, mark); };
+  } });
+};
 globalThis.document = {
   readyState: 'complete', title: '', addEventListener() {}, createElement: built, head: built(), body: built(), activeElement: null,
-  getElementById: (id) => (els[id] ??= {
+  getElementById: (id) => (id === 'lang-zh' ? null : els[id] ??= {   // the words of the phone page (glasses/phone.js) are tried in screens.test.mjs
+
     textContent: '', className: '', hidden: false, attributes: {}, style: {},
     setAttribute(name, value) { this.attributes[name] = String(value); },
     removeAttribute(name) { delete this.attributes[name]; },
@@ -119,7 +131,7 @@ const evenAppSide = {
     if (opts.refuse === 'page' && msg.method === 'rebuildPageContainer') return false;
     // a display update that is lost, slow or never answered, and a microphone-off that is refused (set by a step)
     // (a new page counts as an update of its main text; the small lines above and below are always taken)
-    const main = msg.method === 'rebuildPageContainer' ? msg.data.textObject.find((o) => o.containerName === 'main').content : msg.method === 'textContainerUpgrade' && msg.data.containerName === 'main' ? msg.data.content : null;
+    const main = msg.method === 'rebuildPageContainer' ? msg.data.textObject.find((o) => o.containerName === 'main')?.content ?? null : msg.method === 'textContainerUpgrade' && msg.data.containerName === 'main' ? msg.data.content : null;
     if (main !== null && page.draw) { const ok = await page.draw(main); if (ok) (page.arrived ??= []).push(main); return Boolean(ok); }
     if (msg.method === 'audioControl' && !msg.data?.isOpen && page.refuseOff) { page.refuseOff = false; return false; }
     // what the Even app keeps for the page (opts.store: what it holds at the start). Without it the
@@ -239,7 +251,7 @@ const page = {
   drawn: () => framesOf(record.calls),
   // what can be read now: a drawn screen (a timer, say) sends pictures, and its words stand on the phone
   last: () => (els['lens-drawn']?.hidden === false ? els.lens.textContent : framesOf(record.calls).at(-1)),
-  screen: () => screens(record.calls).at(-1),             // { top, main, bottom } as it is now
+  screen: () => screens(record.calls).at(-1),             // { top, main, tip, bottom } as it is now
   menu: (itemID) => evenApp('menuItemClickEvent', { itemID }),
   asked: () => record.fetches.filter((f) => f.route.startsWith('ask-audio')),
   sent: (what = '') => record.fetches.filter((f) => f.route.includes(what)).length,

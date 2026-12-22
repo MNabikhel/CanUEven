@@ -11,7 +11,7 @@ time.
 **An account from work is your company's to allow.** Ask before you connect one. For Microsoft 365 at
 work there is a separate way: [Work IQ](work-iq.md).
 
-**Just looking around?** Press **Try it with a made-up calendar**, then ask "What is on my calendar
+**Only want to look around?** Press **Just looking? Use a made-up calendar**, then ask "What is on my calendar
 today?". Everything from it says "Sample".
 
 ## Your calendar
@@ -27,8 +27,8 @@ calendar, never change it.
 | Another one | Look in its settings for "iCal", "ICS" or "subscribe" |
 
 **That address works like a key.** Whoever has it can read the calendar. The Outlook.com and iCloud
-ones make a link that anyone who has it can open. The screen says how to end each one. A change in your
-calendar can take a while to arrive, perhaps hours.
+ones make a link that anyone who has it can open. **If it leaks**, on the screen, says how to end each one. A
+change in your calendar can take a while to arrive, perhaps hours.
 
 Then ask: "What is on my calendar today?", "When is my next appointment?", "What do I have on Friday?",
 我明天有什么安排？
@@ -62,7 +62,7 @@ about it", "Move it to Friday", "Finish the first one". A question about somethi
 One question goes to one service. "What do I need to know before my meeting with Priya?" is not put
 together from several of them.
 
-**Another service** can be added by its address, if it has an "MCP server" (its help pages say so). People
+**Another service**, at the end of the list, can be added by its address, if it has an "MCP server" (its help pages say so). People
 who know what that is can also connect a program on the computer. Such a program can do everything you
 can on this computer, so add only one you trust.
 
@@ -76,8 +76,8 @@ Home. Which others were looked at, and which of them can probably be added by th
 
 - Before anything is added, changed, sent or deleted, the glasses show exactly what will be sent. **Tap
   does it. Double tap does not.**
-- Each connection has a list of what it can do, with a switch for each. What a service adds later stays
-  off until you switch it on.
+- **Change**, beside each connection, lists what it can do, with a switch for each. What a service adds
+  later stays off until you switch it on. **Rename** and **Disconnect** are there too.
 - **Disconnect** forgets the address or the sign-in. What your apps kept from it is deleted too.
 
 ## Who sees what
