@@ -16,7 +16,7 @@ const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? (turn
 /** The sentences of design section 3, which the engine holds. */
 export const FIXED = {
   keySaid: say('A key was pasted', '粘贴了一个密钥'),
-  key: say('That was a key. It was not sent or saved. Paste it in the marked field.', '这是一个密钥，没有发送，也没有保存。请粘贴到标出的输入框。'),
+  key: say('That was a key. It was not sent or saved. Choose who it is from, then paste it there.', '这是一个密钥，没有发送，也没有保存。请先选好是哪家的，再粘贴到那里。'),
   dontKnow: say("I don't know that, and I won't guess.", '这个我不知道，也不乱猜。'),
   noAnswer: say('That got no answer.', '没有得到回答。'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
@@ -29,6 +29,8 @@ export const FIXED = {
   asks: say('One question before it is built.', '制作前有一个问题。'),
   answerThere: say('The app builder asked you something. Answer it where the question stands.', '做应用时问了你一个问题，请在问题那里回答。'),
   notYet: say('That is not built yet.', '这个还没有做好。'),
+  notBuilt: say('The app was not made. The Apps screen says why.', '应用没有做成。原因在“应用”页面上。'),
+  dropped: say('Forgotten before it was answered.', '回答之前已经忘掉了。'),
   notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
 };
 const FALLBACK = { ...WRONG, 'not-yet': FIXED.notYet, 'not-better': FIXED.notBetter };
@@ -37,6 +39,11 @@ const ABOUT_CANUEVEN = /can ?u ?even|lm ?studio|work ?iq|\bglasses\b|\bsettings?
 const QUESTION = /[?？]\s*$|^(?:what|why|how|who|when|where|which|is|are|am|do|does|did|can|could|will|would|should)\b|(?:吗|嗎|么|麼)\s*$|^(?:为什么|為什麼|怎么|怎麼|什么|什麼|谁|誰)/i;
 
 /** A bare answer or thanks says nothing about what to change. */
+/** With an app open, only a sentence that says what to do is a change to it: talk is talk. */
+const CHANGE = /\b(?:make|add|change|remove|delete|use|show|put|turn|let|count|start|stop|fix|rename|give|hide|move|set|double|keep|replace|swap|don'?t|do not|no more|instead|should|bigger|smaller|larger|faster|slower|colou?rs?|more|less)\b|改|加|换|換|去掉|删|刪|让|讓|把|做成|显示|顯示|不要|太|大一点|大一點|小一点|小一點|快一点|慢一点/i;
+/** "Change it back", in words: what the "Take back" button does, for the newest change. */
+const BACK = /^(?:never ?mind[,. ]+)?(?:(?:change|put|set|switch|turn) (?:it|that) back|take (?:it|that) back|undo(?: that| it| the last (?:one|change))?)(?: please)?[\s.!。！]*$|^(?:改回去|撤回|撤销|撤銷|改回来|改回來)[\s.!。！]*$/i;
+
 const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
 
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
@@ -128,7 +135,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
   }
 
-  async function sentenceOf(text, { language, zone, at }, { signal, onWords }) {
+  async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
     const state = await look(hands, { language, now: now() });
     const context = { said: text, state, language, at };
     const rule = understand.rulesFor(text, state, at);
@@ -163,7 +170,14 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return keep(line);
     }
 
-    if (at.app && !QUESTION.test(text) && !NO_WISH.test(text)) {
+    // a game, or anything else that needs a screen: the glasses' rules leave it, and it is built for this computer
+    const wished = hands.wish?.(text);
+    if (wished) {
+      const c = checked('apps.build', { wish: wished.slice(0, 600) });
+      if (c) return perform(c, context);
+    }
+
+    if (at.app && CHANGE.test(text) && !QUESTION.test(text) && !NO_WISH.test(text)) {
       const c = checked('apps.change', { app: at.app, change: text.slice(0, 600) });
       if (c) return perform(c, context);
     }
@@ -176,6 +190,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
 
     const chosen = await modelPick(text, state, signal);
+    // "New conversation" while it was being sorted: nothing more is done with it, and it is not kept
+    if (forgets !== came.era) return newLine({ said: text, text: pick(language, FIXED.dropped) });
     if (chosen.action) {
       const c = checked(chosen.action, chosen.values);
       const kind = c && kindOf(c.id, state);
@@ -193,10 +209,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow) });
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
-    const era = forgets;
-    const got = await hands.ask(text, { signal, onWords, language });
+    const got = await hands.ask(text, { signal, onWords, language, came: came.mark });
     const line = newLine({ said: text, text: got.text });
-    return forgets === era ? keep(line) : line;                           // forgotten meanwhile: answered, not kept
+    return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
   async function sayIt({ text, language = 'en', zone = '', at = {} }, { signal, onWords } = {}) {
@@ -204,6 +219,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (!said) throw Object.assign(new Error(language === 'en' ? 'Type something first.' : '请先输入内容。'), { status: 400 });
     if (busy) throw Object.assign(new Error(language === 'en' ? 'One sentence at a time.' : '一次只能处理一句话。'), { status: 409 });
     busy = true;
+    // what was so when the sentence was sent: it goes nowhere else, and is not kept once forgotten
+    const came = { era: forgets, mark: hands.mark?.() };
     try {
       // first of all: a key goes nowhere, not even to the rules
       const key = caught(said);
@@ -212,7 +229,14 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         return add({ said: pick(language, FIXED.keySaid), text: pick(language, FIXED.key), press: { place: 'answers.key', notice: 'N1' }, show: { place: 'answers.key', ...(values ? { values } : {}) } });
       }
       const where = { screen: String(at?.screen ?? ''), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
-      try { return await sentenceOf(said, { language, zone: String(zone ?? '').slice(0, 64), at: where }, { signal, onWords }); }
+      if (BACK.test(said)) {
+        const newest = [...lines].reverse().find((l) => l.back && taken.has(l.id));
+        if (newest) return await takeBack({ id: newest.id, language });
+      }
+      try {
+        const line = await sentenceOf(said, { language, zone: String(zone ?? '').slice(0, 64), at: where }, { signal, onWords, came });
+        return line;
+      }
       catch (e) {
         if (signal?.aborted) return add({ said, text: pick(language, FIXED.stopped) });
         throw Object.assign(new Error(sentence(e, language)), { status: e?.status ?? 500 });
@@ -248,7 +272,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         continue;
       }
       jobs.delete(id);
-      if (own1?.state === 'failed' || own1?.error) { add({ said: '', text: pick(lang, FIXED.failed), open: { place: 'apps.building' } }); continue; }
+      if (own1?.state === 'failed' || own1?.error) { add({ said: '', text: pick(lang, FIXED.notBuilt), open: { place: 'apps.building' } }); continue; }
       const app = job.page ? own1 : apps.find((a) => a.id === id);
       if (!app) continue;                                                  // stopped
       await job.note?.();                                                  // Take back notices a change made after this one
@@ -285,19 +309,21 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       hands.log(`chat: ${action}`);
       return add({ said: '', text: pick(language, a.done(state)) });
     },
-    async back({ id, language = 'en' }) {
-      const one = taken.get(id);
-      taken.delete(id);
-      const line = lines.find((l) => l.id === id);
-      if (line) delete line.back;
-      if (!one) return add({ said: '', text: pick(language, FIXED.tooLate) });
-      hands.log('chat: back');
-      let got;
-      try { got = await backs.take(one.back); } catch (e) { return add({ said: '', text: sentence(e, language) }); }
-      if (got !== 'done') return add({ said: '', text: pick(language, got === 'changed' ? FIXED.changed : FIXED.tooLate) });
-      const how = one.change.now?.();
-      return add({ said: '', text: how ? `${pick(language, FIXED.taken)} ${pick(language, how)}` : pick(language, FIXED.taken) });
-    },
+    back: takeBack,
     forget,
   };
+
+  async function takeBack({ id, language = 'en' }) {
+    const one = taken.get(id);
+    taken.delete(id);
+    const line = lines.find((l) => l.id === id);
+    if (line) delete line.back;
+    if (!one) return add({ said: '', text: pick(language, FIXED.tooLate) });
+    hands.log('chat: back');
+    let got;
+    try { got = await backs.take(one.back); } catch (e) { return add({ said: '', text: sentence(e, language) }); }
+    if (got !== 'done') return add({ said: '', text: pick(language, got === 'changed' ? FIXED.changed : FIXED.tooLate) });
+    const how = one.change.now?.();
+    return add({ said: '', text: how ? `${pick(language, FIXED.taken)} ${pick(language, how)}` : pick(language, FIXED.taken) });
+  }
 }
