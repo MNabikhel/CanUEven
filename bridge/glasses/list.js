@@ -3,14 +3,14 @@ import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
   en: {
-    list: 'List', listKeys: 'Swipe: move  Tap: tick  Double tap: close', again: 'Say "show my list" to see your list again.', noList: 'There is no list yet.\nSay "make a packing list for a weekend".',
+    list: 'List', listKeys: 'Tap: tick   Swipe: move   Double tap: close', again: 'Say "show my list" to see your list again.', noList: 'There is no list yet.\nSay "make a packing list for a weekend".',
     allDone: 'All done!',
   },
   zh: {
-    list: '清单', listKeys: '滑动：移动  点一下：打勾  点两下：关闭', again: '说“显示清单”可以再看清单。', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！',
+    list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', again: '说“显示清单”可以再看清单。', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！',
   },
   'zh-Hant': {
-    list: '清單', listKeys: '滑動：移動  點一下：打勾  點兩下：關閉', again: '說「顯示清單」可以再看清單。', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！',
+    list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', again: '說「顯示清單」可以再看清單。', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！',
   },
 };
 

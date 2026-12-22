@@ -206,7 +206,7 @@ test('My Habits: a habit in the wearer\'s words, with its picture', async () => 
 });
 test('My Habits: a tap closes the ring, another opens it, and midnight brings a new one', async () => {
   const d = [today(20), today(21)], a = open('habits', { at: day(22, 23, 58), kept: { habits: [{ n: 'Read', i: 'book', d: [...d] }] } }); await a.start(); assert.match(a.text, /Read. Today is open. 2 days in a row/);
-  await a.tap(); assert.deepEqual(a.kept.habits[0].d, [...d, today(22)]); await a.tap(); assert.deepEqual(a.kept.habits[0].d, [...d, today(22)], 'a tap to hurry the ring takes nothing back'); assert.match(a.text, /Done today[^]*Tap: take it back/); await a.tap(); assert.deepEqual(a.kept.habits[0].d, d); assert.match(a.text, /Today is open/); await a.tap();
+  await a.tap(); assert.deepEqual(a.kept.habits[0].d, [...d, today(22)]); await a.tap(); assert.deepEqual(a.kept.habits[0].d, [...d, today(22)], 'a tap to hurry the ring takes nothing back'); assert.match(a.text, /Done today[^]*Tap: undo/); await a.tap(); assert.deepEqual(a.kept.habits[0].d, d); assert.match(a.text, /Today is open/); await a.tap();
   await a.wait(5); assert.match(a.text, /Today is open. 3 days in a row/); await a.tap(); assert.equal(a.kept.habits[0].d.at(-1), today(23));
   const b = open('habits', { at: day(22, 23, 59), kept: { habits: [{ n: 'Read', i: 'book', d: [] }] } }); await b.start(); await b.many('tap', 2); const late = open('habits', { at: day(23, 0, 1), kept: b.kept }); await late.start(); await late.tap(); assert.deepEqual(late.kept.habits[0].d, [today(23)]);
   const gap = open('habits', { at: day(26, 9), kept: { habits: [{ n: 'Read', i: 'book', d }] } }); await gap.start(); assert.match(gap.text, /2 stars in five weeks/, 'a missed day takes no star away');

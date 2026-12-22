@@ -8,20 +8,20 @@ import { makeSpeaker, SPEAK } from './speak.js';
 
 const WORDS = {
   en: {
-    title: 'Your decision', first: 'Tap: speak   Down: skip', keys: 'Tap: speak   Up: back   Down: skip', hint: 'Your words stay on your computer.', you: 'Noted', check: 'Tap: see your reasons   Up: say it again', matters: 'What matters most to you:', sumKeys: 'Up: back   Double tap: close', starNext: 'Tap: matters most   Down: next', starSum: 'Tap: matters most   Down: sum up', none: 'You gave no reasons yet, so there is nothing to weigh.',
+    title: 'Your decision', first: 'Tap: talk   Down: skip', keys: 'Tap: talk   Up: back   Down: skip', hint: 'Your words stay on your computer.', you: 'Noted', check: 'Tap: see your reasons   Up: say it again', matters: 'What matters most to you:', sumKeys: 'Up: back   Double tap: close', starNext: 'Tap: matters most   Down: next', starSum: 'Tap: matters most   Down: sum up', none: 'You gave no reasons yet, so there is nothing to weigh.',
     plus: 'For', minus: 'Against', star: 'Tap: matters most   Double tap: close', friend: 'To a friend',
     one: [['+', 'What is good about it?'], ['-', 'What worries you about it?'], ['+', 'What would you miss if you said no?'], ['-', 'What would you give up if you said yes?'], ['+', 'What could be better a year from now?'], ['-', 'What could go wrong?'], ['=', 'What would you tell a friend to do?']],
     two: [['+', 'What is good about {o}?'], ['-', 'What worries you about {o}?']],
   },
   zh: {
-    title: '你的决定', first: '点一下：说话   下滑：跳过', keys: '点一下：说话  上滑：返回  下滑：跳过', hint: '你说的话只留在你的电脑上。', you: '已记下', check: '点一下：看你的理由   上滑：重说', matters: '对你最重要的：', sumKeys: '上滑：返回   点两下：关闭', starNext: '点一下：最重要   下滑：下一条', starSum: '点一下：最重要   下滑：小结', none: '还没有说出理由，没有可以比较的内容。',
-    plus: '支持', minus: '反对', star: '点一下：最重要   点两下：关闭', friend: '给朋友的建议',
+    title: '你的决定', first: '轻点：说话   下滑：跳过', keys: '轻点：说话   上滑：返回   下滑：跳过', hint: '你说的话只留在你的电脑上。', you: '已记下', check: '轻点：看你的理由   上滑：重说', matters: '对你最重要的：', sumKeys: '上滑：返回   点两下：关闭', starNext: '轻点：最重要   下滑：下一条', starSum: '轻点：最重要   下滑：小结', none: '还没有说出理由，没有可以比较的内容。',
+    plus: '支持', minus: '反对', star: '轻点：最重要   点两下：关闭', friend: '给朋友的建议',
     one: [['+', '它好在哪里？'], ['-', '你担心什么？'], ['+', '如果拒绝，你会错过什么？'], ['-', '如果答应，你要放弃什么？'], ['+', '一年后，什么会变得更好？'], ['-', '可能会出什么问题？'], ['=', '你会建议朋友怎么做？']],
     two: [['+', '{o}：好在哪里？'], ['-', '{o}：你担心什么？']],
   },
   'zh-Hant': {
-    title: '你的決定', first: '點一下：說話   下滑：跳過', keys: '點一下：說話  上滑：返回  下滑：跳過', hint: '你說的話只留在你的電腦上。', you: '已記下', check: '點一下：看你的理由   上滑：重說', matters: '對你最重要的：', sumKeys: '上滑：返回   點兩下：關閉', starNext: '點一下：最重要   下滑：下一條', starSum: '點一下：最重要   下滑：小結', none: '還沒有說出理由，沒有可以比較的內容。',
-    plus: '支持', minus: '反對', star: '點一下：最重要   點兩下：關閉', friend: '給朋友的建議',
+    title: '你的決定', first: '輕點：說話   下滑：跳過', keys: '輕點：說話   上滑：返回   下滑：跳過', hint: '你說的話只留在你的電腦上。', you: '已記下', check: '輕點：看你的理由   上滑：重說', matters: '對你最重要的：', sumKeys: '上滑：返回   點兩下：關閉', starNext: '輕點：最重要   下滑：下一條', starSum: '輕點：最重要   下滑：小結', none: '還沒有說出理由，沒有可以比較的內容。',
+    plus: '支持', minus: '反對', star: '輕點：最重要   點兩下：關閉', friend: '給朋友的建議',
     one: [['+', '它好在哪裡？'], ['-', '你擔心什麼？'], ['+', '如果拒絕，你會錯過什麼？'], ['-', '如果答應，你要放棄什麼？'], ['+', '一年後，什麼會變得更好？'], ['-', '可能會出什麼問題？'], ['=', '你會建議朋友怎麼做？']],
     two: [['+', '{o}：好在哪裡？'], ['-', '{o}：你擔心什麼？']],
   },

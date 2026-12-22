@@ -7,29 +7,29 @@ const EN = {
   meeting: 'Meeting', wait: 'Looking for your meeting...',
   min: 'min', sec: 'sec', left: 'min left', leftHours: 'hours left', hours: 'hours', begun: '{t} has begun', leftSec: 'sec left', over: 'min over', until: 'until {t}', soon: 'min to go', soonHours: 'hours to go',
   own: 'How long is\nyour meeting?', ownSay: 'Ends at {t}', keysPick: 'Tap: start   Swipe: longer, shorter', keysNext: 'Tap: start now   Swipe: another',
-  ask: 'What will you\ntalk about?', askSay: 'Say the points, with "next" between them. They become marks on the ring.', keysAsk: 'Tap: speak   Down: skip   Up: back', keysAskAgain: 'Tap: speak   Swipe: keep them', hint: 'Say "next" between them: budget, next, hiring', hintOne: 'Say it again, or say "delete"', fix: 'Which one?', anew: 'All of them again', back: 'All is right', keysFix: 'Tap: say it again   Swipe: next', keysAnew: 'Tap: speak   Swipe: next', keysBack: 'Tap: go on   Swipe: next', nothing: 'I heard nothing. Tap to try again.',
+  ask: 'What will you\ntalk about?', askSay: 'Say the points, with "next" between them. They become marks on the ring.', keysAsk: 'Tap: talk   Up: back   Down: skip', keysAskAgain: 'Tap: talk   Swipe: keep them', hint: 'Say "next" between them: budget, next, hiring', hintOne: 'Say it again, or say "delete"', fix: 'Which one?', anew: 'All of them again', back: 'All is right', keysFix: 'Tap: say it again   Swipe: next', keysAnew: 'Tap: talk   Swipe: next', keysBack: 'Tap: go on   Swipe: next', nothing: 'I heard nothing. Tap to try again.',
   then: 'Then: {t}', last: 'The last point', all: 'All points done', allSay: 'You could finish early.', quiet: '5 minutes left', wrap: 'Time to wrap up', up: 'Time is up', few: 'Last minute',
   keysTick: 'Tap: done   Up: undo   Down: more', keysFirst: 'Tap: done   Up: change   Down: more', keysUndo: 'Tap: points   Up: undo   Down: more', keysNone: 'Tap: add your points   Swipe: more', keysEnd: 'Tap: finish   Up: undo   Down: more', keysOver: 'Tap: finish   Swipe: more',
-  more: 'What now?', finish: 'Tap: end the meeting', add: 'Swipe down: 5 minutes more', again: 'Swipe up: back', keysMore: 'Tap: end   Down: +5 min   Up: back',
+  more: 'What now?', finish: 'Tap: end the meeting', add: 'Down: 5 minutes more', again: 'Up: back', keysMore: 'Tap: end   Up: back   Down: +5 min',
   sum: 'Where the time went', early: '{n} min early', late: '{n} min over', exact: 'Right on time', rest: 'The rest', notDone: 'not reached', well: 'Well flown.', keysSum: 'Tap: next meeting   Swipe: go on', remind: 'Your meeting: 5 minutes left', short: '< 1', silent: 'Your calendar did not answer', silence: 'I heard nothing',
 };
 const ZH = {
   meeting: '会议', wait: '正在找你的会议……',
   min: '分钟', sec: '秒', left: '剩余分钟', leftHours: '剩余小时', hours: '小时', begun: '{t} 已经开始', leftSec: '秒', over: '超出分钟', until: '到{t}', soon: '分钟后开始', soonHours: '小时后开始',
   own: '会议开\n多久？', ownSay: '{t}结束', keysPick: '轻点：开始   滑动：调长短', keysNext: '轻点：现在开始   滑动：换一个',
-  ask: '要谈\n哪几点？', askSay: '中间说“下一个”，它们会变成圆环上的记号。', keysAsk: '轻点：请说   下滑：跳过   上滑：返回', keysAskAgain: '轻点：重新说   滑动：保留', hint: '中间说“下一个”：预算，下一个，招聘', hintOne: '重新说一遍，或者说“删掉”', fix: '改哪一点？', anew: '全部重新说', back: '都对了', keysFix: '轻点：重新说   滑动：下一点', keysAnew: '轻点：说出来   滑动：下一点', keysBack: '轻点：继续   滑动：下一点', nothing: '没有听到。轻点再试。',
+  ask: '要谈\n哪几点？', askSay: '中间说“下一个”，它们会变成圆环上的记号。', keysAsk: '轻点：请说   上滑：返回   下滑：跳过', keysAskAgain: '轻点：重新说   滑动：保留', hint: '中间说“下一个”：预算，下一个，招聘', hintOne: '重新说一遍，或者说“删掉”', fix: '改哪一点？', anew: '全部重新说', back: '都对了', keysFix: '轻点：重新说   滑动：下一点', keysAnew: '轻点：说出来   滑动：下一点', keysBack: '轻点：继续   滑动：下一点', nothing: '没有听到。轻点再试。',
   then: '接着：{t}', last: '最后一点', all: '都谈完了', allSay: '可以提前结束。', quiet: '还剩5分钟', wrap: '该收尾了', up: '时间到了', few: '最后一分钟',
   keysTick: '轻点：谈完   上滑：撤回   下滑：更多', keysFirst: '轻点：谈完   上滑：修改   下滑：更多', keysUndo: '轻点：要点   上滑：撤回   下滑：更多', keysNone: '轻点：加上要点   滑动：更多', keysEnd: '轻点：结束   上滑：撤回   下滑：更多', keysOver: '轻点：结束   滑动：更多',
-  more: '接下来？', finish: '轻点：结束会议', add: '下滑：再加5分钟', again: '上滑：返回', keysMore: '轻点：结束   下滑：加5分   上滑：返回',
+  more: '接下来？', finish: '轻点：结束会议', add: '下滑：再加5分钟', again: '上滑：返回', keysMore: '轻点：结束   上滑：返回   下滑：加5分',
   sum: '时间花在哪里', early: '提前{n}分钟', late: '超出{n}分钟', exact: '准时结束', rest: '其余', notDone: '没谈到', well: '飞得漂亮。', keysSum: '轻点：下一个会议   滑动：继续', remind: '你的会议还剩5分钟', short: '< 1', silent: '日历没有回应', silence: '没有听到',
 };
 const HANT = {
   ...ZH, meeting: '會議', wait: '正在找你的會議……', min: '分鐘', left: '剩餘分鐘', leftHours: '剩餘小時', hours: '小時', begun: '{t} 已經開始', over: '超出分鐘', soon: '分鐘後開始', soonHours: '小時後開始',
   own: '會議開\n多久？', ownSay: '{t}結束', keysPick: '輕點：開始   滑動：調長短', keysNext: '輕點：現在開始   滑動：換一個',
-  ask: '要談\n哪幾點？', askSay: '中間說「下一個」，它們會變成圓環上的記號。', keysAsk: '輕點：請說   下滑：跳過   上滑：返回', keysAskAgain: '輕點：重新說   滑動：保留', hint: '中間說「下一個」：預算，下一個，招聘', hintOne: '重新說一遍，或者說「刪掉」', fix: '改哪一點？', anew: '全部重新說', back: '都對了', keysFix: '輕點：重新說   滑動：下一點', keysAnew: '輕點：說出來   滑動：下一點', keysBack: '輕點：繼續   滑動：下一點', nothing: '沒有聽到。輕點再試。',
+  ask: '要談\n哪幾點？', askSay: '中間說「下一個」，它們會變成圓環上的記號。', keysAsk: '輕點：請說   上滑：返回   下滑：跳過', keysAskAgain: '輕點：重新說   滑動：保留', hint: '中間說「下一個」：預算，下一個，招聘', hintOne: '重新說一遍，或者說「刪掉」', fix: '改哪一點？', anew: '全部重新說', back: '都對了', keysFix: '輕點：重新說   滑動：下一點', keysAnew: '輕點：說出來   滑動：下一點', keysBack: '輕點：繼續   滑動：下一點', nothing: '沒有聽到。輕點再試。',
   then: '接著：{t}', last: '最後一點', all: '都談完了', allSay: '可以提前結束。', quiet: '還剩5分鐘', wrap: '該收尾了', up: '時間到了', few: '最後一分鐘',
   keysTick: '輕點：談完   上滑：撤回   下滑：更多', keysFirst: '輕點：談完   上滑：修改   下滑：更多', keysUndo: '輕點：要點   上滑：撤回   下滑：更多', keysNone: '輕點：加上要點   滑動：更多', keysEnd: '輕點：結束   上滑：撤回   下滑：更多', keysOver: '輕點：結束   滑動：更多',
-  more: '接下來？', finish: '輕點：結束會議', add: '下滑：再加5分鐘', keysMore: '輕點：結束   下滑：加5分   上滑：返回',
+  more: '接下來？', finish: '輕點：結束會議', add: '下滑：再加5分鐘', keysMore: '輕點：結束   上滑：返回   下滑：加5分',
   sum: '時間花在哪裡', early: '提前{n}分鐘', late: '超出{n}分鐘', exact: '準時結束', rest: '其餘', notDone: '沒談到', well: '飛得漂亮。', keysSum: '輕點：下一個會議   滑動：繼續', remind: '你的會議還剩5分鐘', silent: '日曆沒有回應', silence: '沒有聽到',
 };
 const MIN = 60000, LENGTHS = [5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120], MOST = 6;

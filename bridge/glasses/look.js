@@ -1,18 +1,18 @@
 // The examples on the phone page: tap one and it is asked, as if it had been said. Also what keeps
 // the keyboard and a screen reader in their place there. Kept out of app.html's own script, which
 // asks, listens and draws: if this file fails or is slow, all of that still works.
-import { SAYINGS, sayingsLanguage } from './sayings.js';
+import { sayingsFor, sayingsLanguage } from './sayings.js';
 import { keepKeyboard } from './keyboard.js';
 
 const $ = (id) => document.getElementById(id);
 const HEAD = { en: 'Tap one, or say it', zh: '点一句，或者直接说', 'zh-Hant': '點一句，或者直接說' };
 
 function draw(health) {
-  const lang = sayingsLanguage(health.stt?.languages, navigator.languages, health.stt?.chinese), work = Boolean(health.workIq?.on);
+  const lang = sayingsLanguage(health.stt?.languages, navigator.languages, health.stt?.chinese);
   $('sayings').lang = lang;
   $('sayings-head').textContent = HEAD[lang];
-  // apps are left out: they are built for minutes and open on the computer, not here
-  $('sayings-list').replaceChildren(...SAYINGS.filter((s) => s.by !== 'apps' && (s.needs !== 'workiq' || work)).map((s) => {
+  // building an app is left out: it takes minutes, too much for a tap by mistake
+  $('sayings-list').replaceChildren(...sayingsFor(health).filter((s) => s.by !== 'apps').map((s) => {
     const text = s.words[lang].say[0];
     const li = document.createElement('li'), b = document.createElement('button'), about = document.createElement('span');
     b.type = 'button'; b.className = 'saying'; b.textContent = text;

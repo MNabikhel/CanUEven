@@ -1674,7 +1674,7 @@ test('glasses: opening the menu over a recording switches the microphone off', a
 test('glasses: an answer covered by a recording that was thrown away comes back with a swipe up', async () => {
   await runPage({ asks: [[[Q1, 0], [done('A rock.'), 0]]], steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); await page.until('free', idle); await page.wait(450);
     page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.doubleTap();
-    await page.until('stopped', () => page.screen().main.startsWith('Recording stopped')); if (page.screen().bottom !== 'Swipe up: last answer') throw new Error(page.screen().bottom);
+    await page.until('stopped', () => page.screen().main.startsWith('Recording stopped')); if (page.screen().bottom !== 'Up: last answer') throw new Error(page.screen().bottom);
     page.swipeUp(); await page.until('the answer again', () => page.screen().main === 'A rock.' && page.screen().top === 'what is the moon');`) });
 });
 
@@ -1729,7 +1729,7 @@ test("glasses: \"That's not what I said\" replaces the misheard question, not th
   const stopped = await runPage({ asks: [FIRST_ASK, [[Q2, 0], [done('never'), 5000]], [[{ ...Q2, heard: 'what is a balloon', turn: 't3' }, 0], [done('Air.', { turn: 't3' }), 0]]],
     steps: steps(`${answered1} ${speak} await page.until('the question', () => page.screen().top === 'what is a baboon'); page.tap();
       await page.until('stopped', () => page.screen().main === 'Stopped.\\nTap to talk.'); await page.until('free', idle);
-      if (page.screen().top !== 'what is a baboon' || page.screen().bottom !== 'Swipe up: last answer') throw new Error(JSON.stringify(page.screen()));
+      if (page.screen().top !== 'what is a baboon' || page.screen().bottom !== 'Up: last answer') throw new Error(JSON.stringify(page.screen()));
       ${notWhatISaid} await page.until('the new answer', () => page.screen().main === 'Air.');`) });
   assert.deepEqual(askedAs(stopped), ['ask-audio', 'ask-audio', 'ask-audio?instead=t2']);
   const tool = await runPage({ asks: [FIRST_ASK, [[Q2, 0], [{ done: true, heard: 'set a timer', reply: 'Timer', tool: { kind: 'timer', do: 'start', seconds: 600, label: '', lang: 'en' } }, 0]], [[Q1, 0], [done('Air.'), 0]]],
@@ -1765,7 +1765,7 @@ test('glasses: "shorter" after a reload with nothing to shorten says so, and doe
 test('glasses: a refusal is a message, not the answer; "more" that breaks off can still be shortened', async () => {
   const r = await runPage({ asks: [FIRST_ASK, [[{ done: true, heard: '', reply: 'Work IQ needs an encrypted connection.' }, 0]], [[{ ...Q1, again: 'more' }, 0], [{ answer: 'It has' }, 50], [{ error: 'The model fell over.' }, 600]], [[{ ...Q1, again: 'shorter' }, 0], [done('Rock.', { again: 'shorter' }), 0]]],
     steps: steps(`${answered1} page.menu(1); await page.until('the refusal', () => page.screen().main === 'Work IQ needs an encrypted connection.'); await page.until('free', idle);
-      if (page.screen().top || page.screen().bottom !== 'Swipe up: last answer') throw new Error(JSON.stringify(page.screen()));
+      if (page.screen().top || page.screen().bottom !== 'Up: last answer') throw new Error(JSON.stringify(page.screen()));
       page.swipeUp(); await page.until('the answer', () => page.screen().main === 'A rock.'); await page.wait(650);
       page.swipeDown(); await page.until('broken off', () => page.screen().bottom.includes('Cut off')); await page.until('free', idle);
       page.menu(1); await page.until('shorter', () => page.screen().main === 'Rock.');`) });
@@ -1799,7 +1799,7 @@ test('glasses: when "more" has nothing to add, the page being read stays', async
 
 test('glasses: in a Chinese conversation, silence is answered in Chinese', async () => {
   const r = await runPage({ asks: [[[{ ...Q1, heard: '月亮是什么', lang: 'zh' }, 0], [done('一块石头。', { heard: '月亮是什么', lang: 'zh' }), 0]], [[{ done: true, heard: '', silent: true, reply: "I didn't hear anything." }, 0]]],
-    steps: steps(`${speak} await page.until('the answer', () => page.screen().main === '一块石头。'); await page.until('free', idle); await page.wait(450); ${speak} await page.until('nothing heard', () => page.screen().main === '没有听到声音。\\n点一下再试一次。');`) });
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().main === '一块石头。'); await page.until('free', idle); await page.wait(450); ${speak} await page.until('nothing heard', () => page.screen().main === '没有听到声音。\\n轻点再试一次。');`) });
   assert.equal(askedAs(r).length, 2);
 });
 

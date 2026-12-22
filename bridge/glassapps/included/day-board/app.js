@@ -9,9 +9,9 @@ const EN = {
   hint: 'Say "next" between them: call Mum, next, buy milk', hintOne: 'Say it again, or say "delete"', heard: 'cards', heardOne: 'card', wrong: 'Is one wrong? Swipe to it and say it again.', keysHeard: 'Tap: sort them   Swipe: change one', keysChange: 'Tap: say it again   Swipe: next', over: '{n} did not fit', full: 'That is plenty for one day.',
   clear: 'All clear', clearSay: 'Nothing on your list. Lovely.', keysClear: 'Tap: look again   Swipe: your own',
   trouble: 'Your list did not answer', keysTrouble: 'Tap: try again   Swipe: your own',
-  now: 'Now', later: 'Later', no: 'Not today', keysSort: 'Swipe: now, later   Tap: not today', sortWords: 'Card {a} of {b}: {t}',
+  now: 'Now', later: 'Later', no: 'Not today', keysSort: 'Tap: not today   Swipe: now, later', sortWords: 'Card {a} of {b}: {t}',
   board: 'Your day', keysGo: 'Tap: start', keysBack: 'Up: undo', keysAdd: 'Down: add', keysFinish: 'Tap: end',
-  hero: 'NOW', stamp: 'DONE', next: 'Then', last: 'The last one', keysNow: 'Tap: done   Down: later   Up: board', asking: 'Ticking it off...', left: 'Still here, as it was', failed: 'Not ticked off. Tap to try again.', only: 'It is the only card left', keysWait: 'One moment',
+  hero: 'NOW', stamp: 'DONE', next: 'Then', last: 'The last one', keysNow: 'Tap: done   Up: board   Down: later', asking: 'Ticking it off...', left: 'Still here, as it was', failed: 'Not ticked off. Tap to try again.', only: 'It is the only card left', keysWait: 'One moment',
   ends: 'done', endLine: 'Look at that pile.', endOne: 'And it counts.', endNone: 'A free day', endNoneLine: 'Nothing has to happen today.', rest: '{n} waiting for another day', more: '{n} more on your list', keysEndOwn: 'Tap: add a card', keysEnd: 'Tap: look for new ones',
   today: 'due today', tomorrow: 'due tomorrow', due: 'due {d}', late: 'was due {d}', months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
 };
@@ -20,18 +20,18 @@ const ZH = {
   hello: '今天想做\n什么？', helloSay: '说几件事，中间说“下一个”。', keysHello: '轻点：说出任务', keysReturn: '滑动：返回', helloWords: '还没有卡片。轻点，说出想做的事。', nothing: '没有听到。轻点再试。',
   hint: '中间说“下一个”：给妈妈打电话，下一个，买牛奶', hintOne: '重新说一遍，或者说“删掉”', heard: '张卡片', heardOne: '张卡片', wrong: '不对？滑到那张，重新说。', keysHeard: '轻点：开始分   滑动：改一张', keysChange: '轻点：重新说   滑动：下一张', over: '还有{n}件放不下', full: '一天有这些就够了。',
   clear: '全部完成', clearSay: '清单上没有事了，真好。', keysClear: '轻点：再看一次   滑动：自己说',
-  trouble: '清单没有回应', keysTrouble: '轻点：再试   滑动：自己说',
-  now: '现在', later: '稍后', no: '今天不做', keysSort: '滑动：现在、稍后   轻点：今天不做', sortWords: '第{a}张，共{b}张：{t}',
+  trouble: '清单没有回应', keysTrouble: '轻点：再试一次   滑动：自己说',
+  now: '现在', later: '稍后', no: '今天不做', keysSort: '轻点：今天不做   滑动：现在、稍后', sortWords: '第{a}张，共{b}张：{t}',
   board: '你的一天', keysGo: '轻点：开始', keysBack: '上滑：撤回', keysAdd: '下滑：添加', keysFinish: '轻点：结束',
-  hero: '现在', stamp: '完成', next: '接着', last: '最后一张', keysNow: '轻点：完成   下滑：稍后   上滑：总览', asking: '正在勾掉……', left: '还在这里，没有改动', failed: '没有勾掉。轻点再试。', only: '只剩这一张了', keysWait: '请稍等',
+  hero: '现在', stamp: '完成', next: '接着', last: '最后一张', keysNow: '轻点：完成   上滑：总览   下滑：稍后', asking: '正在勾掉……', left: '还在这里，没有改动', failed: '没有勾掉。轻点再试。', only: '只剩这一张了', keysWait: '请稍等',
   ends: '张完成', endLine: '看看这一叠。', endOne: '一张也算数。', endNone: '自由的一天', endNoneLine: '今天没有非做不可的事。', rest: '{n}张留到以后', more: '清单上还有{n}件', keysEndOwn: '轻点：添加卡片', keysEnd: '轻点：看看有没有新的',
   today: '今天到期', tomorrow: '明天到期', due: '{d}到期', late: '原定{d}',
 };
 const HANT = {
   ...ZH, hello: '今天想做\n什麼？', helloSay: '說幾件事，中間說「下一個」。', keysHello: '輕點：說出任務', keysReturn: '滑動：返回', helloWords: '還沒有卡片。輕點，說出想做的事。', nothing: '沒有聽到。輕點再試。',
-  hint: '中間說「下一個」：給媽媽打電話，下一個，買牛奶', hintOne: '重新說一遍，或者說「刪掉」', heard: '張卡片', heardOne: '張卡片', wrong: '不對？滑到那張，重新說。', keysHeard: '輕點：開始分   滑動：改一張', keysChange: '輕點：重新說   滑動：下一張', over: '還有{n}件放不下', full: '一天有這些就夠了。', clearSay: '清單上沒有事了，真好。', keysClear: '輕點：再看一次   滑動：自己說', trouble: '清單沒有回應', keysTrouble: '輕點：再試   滑動：自己說',
-  now: '現在', later: '稍後', no: '今天不做', keysSort: '滑動：現在、稍後   輕點：今天不做', sortWords: '第{a}張，共{b}張：{t}', keysGo: '輕點：開始', keysAdd: '下滑：新增', keysFinish: '輕點：結束',
-  hero: '現在', next: '接著', last: '最後一張', keysNow: '輕點：完成   下滑：稍後   上滑：總覽', asking: '正在勾掉……', left: '還在這裡，沒有改動', failed: '沒有勾掉。輕點再試。', only: '只剩這一張了', keysWait: '請稍等',
+  hint: '中間說「下一個」：給媽媽打電話，下一個，買牛奶', hintOne: '重新說一遍，或者說「刪掉」', heard: '張卡片', heardOne: '張卡片', wrong: '不對？滑到那張，重新說。', keysHeard: '輕點：開始分   滑動：改一張', keysChange: '輕點：重新說   滑動：下一張', over: '還有{n}件放不下', full: '一天有這些就夠了。', clearSay: '清單上沒有事了，真好。', keysClear: '輕點：再看一次   滑動：自己說', trouble: '清單沒有回應', keysTrouble: '輕點：再試一次   滑動：自己說',
+  now: '現在', later: '稍後', no: '今天不做', keysSort: '輕點：今天不做   滑動：現在、稍後', sortWords: '第{a}張，共{b}張：{t}', keysGo: '輕點：開始', keysAdd: '下滑：新增', keysFinish: '輕點：結束',
+  hero: '現在', next: '接著', last: '最後一張', keysNow: '輕點：完成   上滑：總覽   下滑：稍後', asking: '正在勾掉……', left: '還在這裡，沒有改動', failed: '沒有勾掉。輕點再試。', only: '只剩這一張了', keysWait: '請稍等',
   ends: '張完成', endLine: '看看這一疊。', endOne: '一張也算數。', endNoneLine: '今天沒有非做不可的事。', rest: '{n}張留到以後', more: '清單上還有{n}件', keysEndOwn: '輕點：新增卡片', keysEnd: '輕點：看看有沒有新的', today: '今天到期', tomorrow: '明天到期', due: '{d}到期',
 };
 const MOST = 12, STEP = 350;

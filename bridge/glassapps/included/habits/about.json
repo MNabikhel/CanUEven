@@ -2,5 +2,9 @@
   "kind": "glasses",
   "name": "My Habits",
   "about": "Up to six small habits: a tap closes today's ring, and the days become a starry sky",
+  "zh": {
+    "name": "我的习惯",
+    "about": "最多六个小习惯：轻点合上今天的圆环，日子变成星空"
+  },
   "uses": []
 }

@@ -15,20 +15,20 @@ const WORDS = {
     days: '{x} days ago', yesterday: 'Yesterday', weeks: '{x} weeks ago', months: '{x} months ago', year: 'Over a year ago', sample: ['Anna', 'Ben', 'Maya', 'Leo', 'Grandma', 'Tom'],
   },
   zh: {
-    example: '例子', first: '朋友，就是星星', firstSay: '说一个名字就开始。名字只留在这台电脑上。', firstKeys: '点一下：说一个名字   滑动：怎么看', fade: '久不联系，星星会变暗', fadeSay: '联系一次，它又亮起来。',
+    example: '例子', first: '朋友，就是星星', firstSay: '说一个名字就开始。名字只留在这台电脑上。', firstKeys: '轻点：说一个名字   滑动：怎么看', fade: '久不联系，星星会变暗', fadeSay: '联系一次，它又亮起来。',
     hint: '一个名字，或“同事的小明”', hintMore: '一个名字，或“今天见了小明”', noteHint: '下次想问{n}什么', more: '也可以说：“忘掉小明”，“问小明旅行的事”', speak: '直接说就好', wait: '正在听……', noteWait: '正在听，关于{n}……',
     hello: '跟{n}打个招呼？', quiet: '上次联系：{a}', shine: '每颗星都很亮', shineSay: '最近大家都有联系。', count: '说“同事的小明”，就能连成星座。',
-    skyKeys: '点一下：添一颗星   滑动：逐个看', undoKeys: '点一下：添一颗星   上滑：撤销   下滑：逐个看',
-    news: '{n}颗新星', oneNew: '一颗新星', newsSay: '今天和谁聊过？', pale: '有些星星在变暗', paleSay: '简单问候一声，它们就会亮着。', which: '哪一个{n}？', whichSay: '说“{c}的{n}”。', whose: '谁的提醒？', whoseSay: '说“删掉小明的提醒”。', other: '又一个{n}。今天联系过？点一下。', before: '上次说到',
+    skyKeys: '轻点：添一颗星   滑动：逐个看', undoKeys: '轻点：添一颗星   上滑：撤回   下滑：逐个看',
+    news: '{n}颗新星', oneNew: '一颗新星', newsSay: '今天和谁聊过？', pale: '有些星星在变暗', paleSay: '简单问候一声，它们就会亮着。', which: '哪一个{n}？', whichSay: '说“{c}的{n}”。', whose: '谁的提醒？', whoseSay: '说“删掉小明的提醒”。', other: '又一个{n}。今天联系过？轻点一下。', before: '上次说到',
     noName: '没有听清名字', noNameSay: '试试“小明”，或“同事的小明”。', full: '星空满了', fullSay: '已有24颗星。说“忘掉”加名字，可以空出位置。', trouble: '刚才没有成功',
     gone: '{n}离开了你的星空', goneSay: '上滑可以找回这颗星。', unknown: '没有叫{n}的星星',
-    isNew: '一颗新星', today: '今天联系过', ago: '{a}', notYet: '还没打过招呼', next: '下次记得', nothing: '还没有要记的事', isNewSay: '今天联系过？点一下。', missed: '没有听到声音。点一下再试。', small: '简单问候一声就好', sayNote: '点一下，说说下次想问什么',
-    keys: { met: '点一下：今天联系过', next: '点一下：下次记得', again: '点一下：重说', undo: '上滑：撤销', downSky: '下滑：星空', down: '下滑：下一颗', sky: '滑动：星空', star: '滑动：下一颗' },
+    isNew: '一颗新星', today: '今天联系过', ago: '{a}', notYet: '还没打过招呼', next: '下次记得', nothing: '还没有要记的事', isNewSay: '今天联系过？轻点一下。', missed: '没有听到声音。轻点再试。', small: '简单问候一声就好', sayNote: '轻点一下，说说下次想问什么',
+    keys: { met: '轻点：今天联系过', next: '轻点：下次记得', again: '轻点：重说', undo: '上滑：撤回', downSky: '下滑：星空', down: '下滑：下一颗', sky: '滑动：星空', star: '滑动：下一颗' },
     days: '{x}天前', yesterday: '昨天', weeks: '{x}周前', months: '{x}个月前', year: '一年多以前', sample: ['小安', '小本', '美雅', '小乐', '奶奶', '阿通'],
   },
 };
 // Our own words in Traditional characters; names stay as they were heard.
-const TRAD = Object.fromEntries([...'说个开这台电脑点动么联系会变来问听关于颗连销没试满刚离过还记简单声乐见谁们着删'].map((c, i) => [c, '說個開這臺電腦點動麼聯繫會變來問聽關於顆連銷沒試滿剛離過還記簡單聲樂見誰們著刪'[i]]));
+const TRAD = Object.fromEntries([...'说个开这台电脑点动么联系会变来问听关于颗连销没试满刚离过还记简单声乐见谁们着删轻'].map((c, i) => [c, '說個開這臺電腦點動麼聯繫會變來問聽關於顆連銷沒試滿剛離過還記簡單聲樂見誰們著刪輕'[i]]));
 const MOST = 24, QUIET = 14, DAY = 86400000;
 let w, zh, people = [], view = 'sky', order = [], at = 0, fresh = '', undo = null, banner = null, phase = 0, busy = false, timer = null, grow = 1, drawnDay = 0, walking = false;
 

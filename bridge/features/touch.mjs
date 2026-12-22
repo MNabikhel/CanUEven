@@ -2,6 +2,7 @@
 // everything", answered at once from facts, without the model. So they work while the model is
 // not ready too. How far the phone got is kept here as well, for the steps on Home.
 import { hostOnInternet, isLoopbackAddress } from '../lib.mjs';
+import { GROUPS, SAYINGS } from '../glasses/sayings.js';
 import { askedBefore, pictureHeld } from './photo.mjs';
 
 // ---- what was asked for ---------------------------------------------------------------
@@ -77,39 +78,45 @@ const who = (ctx, zh) => (isHere(ctx.cfg.llmUrl) ? (zh ? '你自己的电脑上'
 const farAway = ({ provider, llmUrl }) => (provider.cloud ? provider.name : hostOnInternet(llmUrl));
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
-const MOST_EACH = 3;                                        // sentences listed for one feature, so that the list stays one to swipe through
-/** What can be said, as the glasses list it: [{ say, about, lines? }]. An example with lines is not
- *  asked by a tap: the lines are shown instead. Other features add theirs with says (index.mjs). */
-export function helpItems(ctx, features = ctx.features ?? []) {
-  const zh = inChinese(ctx), { cfg } = ctx, { languages = [] } = cfg, far = farAway(cfg);
-  const items = [{ say: zh ? '天空为什么是蓝色的？' : 'Why is the sky blue?',
-    about: far ? (zh ? `什么都可以问。${far} 通过互联网回答。` : `Ask anything. ${far} answers, over the internet.`)
-      : isHere(cfg.llmUrl) ? (zh ? '什么都可以问，由你电脑上的模型回答。' : 'Ask anything. The model on your computer answers.')
-        : (zh ? '什么都可以问，由你网络里的模型回答。' : 'Ask anything. The model on your own network answers.') }];
-  if (cfg.workIq) items.push({ say: zh ? '我的下一个会议是什么时候？' : 'When is my next meeting?', about: zh ? '在 Microsoft 365 里查找。' : 'Looked up in Microsoft 365 with Work IQ.' });
-  for (const feature of features) {
-    if (feature.ready && !feature.ready(ctx)) continue;
-    for (const { en, zh: chinese, command, about } of (typeof feature.says === 'function' ? feature.says(ctx) : feature.says ?? []).slice(0, MOST_EACH)) {
-      const say = zh ? chinese : en, more = (zh ? about?.zh : about?.en) ?? '';
-      if (!say) continue;
-      items.push(command ? { say, about: more || (zh ? '点一下试试，或者自己说。' : 'Tap to try it, or say it yourself.') }
-        : { say, about: more || (zh ? '用你自己的话说完。' : 'Finish it in your own words.'), lines: [...(more ? [more] : []), zh ? '点一下开始说话，用你自己的话把这句说完。' : 'Say this with your own words in it: tap, speak, tap.'] });
-    }
-  }
-  if (!zh && (!languages.length || languages.includes('zh'))) items.push({ say: '法国的首都是哪里？', about: 'Mandarin works too. Just speak it.' });
-  if (zh && (!languages.length || languages.includes('en'))) items.push({ say: 'What is the capital of France?', about: '也可以说英语，直接说就行。' });
-  items.push({ say: zh ? '给我做一个应用，……' : 'Make me an app that ...', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.',
+const MOST_EACH = 3;                                        // sentences listed for one feature, so that a group stays short
+/** What can be said, in the groups help shows: [{ id, title, items: [{ say, about, lines?, heading? }] }], the best first and
+ *  only what these settings allow. An example with lines is not asked by a tap: the lines are shown
+ *  instead. Other features add theirs with says and group (index.mjs). */
+export function helpGroups(ctx, features = ctx.features ?? []) {
+  const zh = inChinese(ctx), { cfg } = ctx, { languages = [] } = cfg, far = farAway(cfg), groups = new Map(GROUPS.map((g) => [g.id, []]));
+  const add = (id, ...items) => (groups.get(id) ?? groups.get('other')).push(...items);
+  add('make', { say: zh ? '给我做一个应用，……' : 'Make me an app that ...', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.',
     lines: zh ? ['说“给我做一个应用”，再用自己的话说它要做什么，比如“记我的俯卧撑”。', '做好了眼镜会告诉你。']
       : ['Say "make me an app that", and in your own words what it should do, like "counts my push-ups".', 'The glasses say when it is ready.'] });
-  items.push({ say: zh ? '触摸板怎么用' : 'How to use the touchpad', about: zh ? '点、按住、滑动。' : 'Tap, hold and swipe.', heading: true,
-    lines: zh ? ['点一下：开始说话。再点一下：发送。', '按住：按着说话，松开就发送。', '滑动：在清单和这样的页面里移动。', '点两下：关闭打开的东西；没有打开的东西时，离开应用。']
-      : ['Tap: start talking. Tap again: send.', 'Hold: talk while you hold, let go to send.', 'Swipe: move in lists and pages like this.', 'Double tap: close what is open. With nothing open, leave the app.'] });
-  items.push({ say: zh ? '你知道我什么？' : 'What do you know about me?', about: zh ? '现在有什么在内存或磁盘里。' : 'What is in memory or saved right now.' });
+  add('ask', { say: zh ? '天空为什么是蓝色的？' : 'Why is the sky blue?',
+    about: far ? (zh ? `什么都可以问。${far} 通过互联网回答。` : `Ask anything. ${far} answers, over the internet.`)
+      : isHere(cfg.llmUrl) ? (zh ? '什么都可以问，由你电脑上的模型回答。' : 'Ask anything. The model on your computer answers.')
+        : (zh ? '什么都可以问，由你网络里的模型回答。' : 'Ask anything. The model on your own network answers.') });
+  if (cfg.workIq) add('ask', { say: zh ? '我的下一个会议是什么时候？' : 'When is my next meeting?', about: zh ? '在 Microsoft 365 里查找。' : 'Looked up in Microsoft 365 with Work IQ.' });
+  if (!zh && (!languages.length || languages.includes('zh'))) add('ask', { say: '法国的首都是哪里？', about: 'Mandarin works too. Just speak it.' });
+  if (zh && (!languages.length || languages.includes('en'))) add('ask', { say: 'What is the capital of France?', about: '也可以说英语，直接说就行。' });
+  add('about', { say: zh ? '触摸板怎么用' : 'How to use the touchpad', about: zh ? '点、按住、滑动。' : 'Tap, hold and swipe.', heading: true,
+    lines: zh ? ['轻点：开始说话。再轻点：发送。', '按住：按着说话，松开就发送。', '滑动：在清单和页面里移动。', '点两下：关闭或返回。没有打开什么时，离开应用。']
+      : ['Tap: talk. Tap again: send.', 'Hold: talk, and let go to send.', 'Swipe: move. "Up", "Down" are swipes too.', 'Double tap: close or go back. With nothing open, leave the app.'] });
+  // the order of the examples on the other screens, which is not that of who is asked first
+  const place = (f) => { const at = SAYINGS.findIndex((s) => s.by === f.name); return at < 0 ? 99 : at; };
+  for (const feature of [...features].sort((a, b) => place(a) - place(b))) {
+    if (feature.ready && !feature.ready(ctx)) continue;
+    for (const { en, zh: chinese, command, about, lines, group } of (typeof feature.says === 'function' ? feature.says(ctx) : feature.says ?? []).slice(0, MOST_EACH)) {
+      const say = zh ? chinese : en, more = (zh ? about?.zh : about?.en) ?? '';
+      if (!say) continue;
+      add(group ?? feature.group, lines ? { say, about: more, lines: zh ? lines.zh : lines.en, heading: true } : command ? { say, about: more || (zh ? '轻点试试，或者自己说。' : 'Tap to try it, or say it yourself.') }
+        : { say, about: more || (zh ? '用你自己的话说完。' : 'Finish it in your own words.'), lines: [...(more ? [more] : []), zh ? '轻点开始说话，用你自己的话把这句说完。' : 'Say this with your own words in it: tap, speak, tap.'] });
+    }
+  }
+  add('about', { say: zh ? '你知道我什么？' : 'What do you know about me?', about: zh ? '现在有什么在内存或磁盘里。' : 'What is in memory or saved right now.' },
   // not by a tap: it is the last in the list, and one tap too many would wipe everything
-  items.push({ say: zh ? '忘掉一切' : 'Forget everything', about: zh ? '清除对话、计时和清单。' : 'Clears the conversation, timers and lists.',
-    lines: zh ? ['说出“忘掉一切”，对话、计时和清单马上清除。', '只想换个话题？说“新对话”。'] : ['Say "forget everything", and the conversation, the timer and the list are gone at once.', 'Only a new subject? Say "new conversation".'] });
-  return items;
+    { say: zh ? '忘掉一切' : 'Forget everything', about: zh ? '清除对话、计时和清单。' : 'Clears the conversation, timers and lists.',
+      lines: zh ? ['说出“忘掉一切”，对话、计时和清单马上清除。', '只想换个话题？说“新对话”。'] : ['Say "forget everything", and the conversation, the timer and the list are gone at once.', 'Only a new subject? Say "new conversation".'] });
+  return GROUPS.map(({ id, words }) => ({ id, title: words[zh ? 'zh' : 'en'], items: groups.get(id) })).filter((g) => g.items.length);
 }
+/** The same without the groups. */
+export const helpItems = (ctx, features) => helpGroups(ctx, features).flatMap((g) => g.items);
 
 /** What other features hold: lines: one for each. disk: only those about what stays on the computer because the
  *  person asked. gone: what to say once those in memory are forgotten. questions: how many are held outside the conversation. */
@@ -183,11 +190,11 @@ export default {
       : Array.isArray(v) ? Promise.all(v.map(script)) : v && typeof v === 'object' ? Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await script(x)]))) : v);
     const done = async (reply, tool) => ({ reply, tool: { kind: 'touch', ...await script(tool), lang } });
     if (asked.do === 'help') {
-      const items = helpItems(ctx, features);
-      return done(`${zh ? '你可以说：' : 'You can say:'}\n${items.filter((i) => !i.heading).map((i) => `- ${i.say}`).join('\n')}`, { do: 'help', items });
+      const groups = helpGroups(ctx, features), said = groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.heading) })).filter((g) => g.items.length);
+      return done([zh ? '你可以说：' : 'You can say:', ...said.map((g) => `${g.title}\n${g.items.map((i) => `- ${i.say}`).join('\n')}`)].join('\n\n'), { do: 'help', groups });
     }
     if (asked.do === 'guide') {
-      const text = zh ? '在眼镜上：点一下触摸板，说出问题，再点一下发送。' : 'On the glasses: tap the touchpad, say your question, tap again to send.';
+      const text = zh ? '在眼镜上：轻点触摸板，说出问题，再轻点一下发送。' : 'On the glasses: tap the touchpad, say your question, tap again to send.';
       return done(text, { do: 'guide', text });
     }
     if (asked.do === 'hold') {

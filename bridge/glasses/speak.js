@@ -9,12 +9,12 @@ export const SPEAK = {
     noMic: 'The microphone did not start. You can type on the phone.', stopped: 'Recording stopped.', retry: 'Tap: send again   Up: say it again',
   },
   zh: {
-    listening: '正在听……说完点一下。', letGo: '正在听……松开就发送。', tooShort: '时间太短了。按住触摸板，说话，再松开。', starting: '正在打开麦克风……', hearing: '请稍等……', nothing: '没有听到声音。',
-    noMic: '麦克风没有打开。可以在手机上打字。', stopped: '录音已停止。', retry: '点一下：再发一次   上滑：重说',
+    listening: '正在听……说完轻点一下。', letGo: '正在听……松开就发送。', tooShort: '时间太短了。按住触摸板，说话，再松开。', starting: '正在打开麦克风……', hearing: '请稍等……', nothing: '没有听到声音。',
+    noMic: '麦克风没有打开。可以在手机上打字。', stopped: '录音已停止。', retry: '轻点：再发一次   上滑：重说',
   },
   'zh-Hant': {
-    listening: '正在聽……說完點一下。', letGo: '正在聽……放開就傳送。', tooShort: '時間太短了。按住觸控板，說話，再放開。', starting: '正在開啟麥克風……', hearing: '請稍等……', nothing: '沒有聽到聲音。',
-    noMic: '麥克風沒有開啟。可以在手機上打字。', stopped: '錄音已停止。', retry: '點一下：再傳一次   上滑：重說',
+    listening: '正在聽……說完輕點一下。', letGo: '正在聽……放開就傳送。', tooShort: '時間太短了。按住觸控板，說話，再放開。', starting: '正在開啟麥克風……', hearing: '請稍等……', nothing: '沒有聽到聲音。',
+    noMic: '麥克風沒有開啟。可以在手機上打字。', stopped: '錄音已停止。', retry: '輕點：再傳一次   上滑：重說',
   },
 };
 const MOST_MS = 30000, MOST_BYTES = 32000 * 30, START_MS = 8000, HEAR_MS = 90000, SHORT_MS = 400;

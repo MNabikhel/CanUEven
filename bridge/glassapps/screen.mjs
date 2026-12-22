@@ -61,6 +61,12 @@ export function pagesOf(lines, room) {
 /** The line with the touches alone, as it stands under a picture. tag: a word that has to be in it, or ''. */
 export const under = (bottom, close, tag = '') => light(cut([tag, keysLine(bottom ?? '') || close].filter(Boolean).join('   '), LINE_WIDTH));
 
+/** Would that line be cut? Measured before it is, so that one that only ends in "..." is not taken for a cut one. */
+export const underIsCut = (bottom, tag = '') => {
+  const whole = [tag, ...seen(bottom).trim().split(/\s{2,}/)].map((p) => p.replace(/\s+/g, ' ')).filter(Boolean).join('   ');
+  return widthOf(whole) > LINE_WIDTH || bytes(whole) > LINE_BYTES;
+};
+
 /** One screen: { lines, page, pages }. tag: a word that has to stand at the end of the top line ("Sample"), or ''. mark: a line that has to stand under the body, or ''. */
 export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Double tap: close', more = 'Swipe: more', mark = '', follow = false, tag = '' } = {}) {
   const pages = pagesOf(linesOf(body), LINES - 2 - (mark ? 1 : 0));

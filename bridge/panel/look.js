@@ -1,6 +1,6 @@
 // Two things for the computer's own screens: the examples on "What to say", and the tools (a
 // timer, a list, a quiz) on Try it, run by the same code as on the glasses (glasses/index.js).
-import { SAYINGS, sayingsLanguage } from '../glasses/sayings.js';
+import { sayingsFor, sayingsLanguage } from '../glasses/sayings.js';
 import { makeTools } from '../glasses/index.js';
 import { paintOn } from './picture.js';
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
@@ -32,22 +32,23 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build }
   }
 
   // ---- the examples ----
-  let picked = '', shown = '', stt = {};
+  let picked = '', shown = '', stt = {}, known = null;
   function sayings(health) {
     stt = health?.stt ?? stt;                                   // CanUEven has stopped: as it was
     const heard = stt.languages, has = (l) => !heard?.length || heard.includes(l), both = has('en') && has('zh');
     const lang = both && picked ? sayingsLanguage([picked], navigator.languages, stt.chinese) : sayingsLanguage(heard, navigator.languages, stt.chinese);
-    const work = Boolean(health?.workIq?.on);
+    known = health ?? known;
+    const some = sayingsFor(known);
     $('sayings-langs').hidden = !both;
     $('sayings-en').setAttribute('aria-pressed', String(lang === 'en'));
     $('sayings-zh').setAttribute('aria-pressed', String(lang !== 'en'));
     for (const l of ['en', 'zh']) $(`sayings-${l}`).onclick = () => { picked = l; sayings(health); };
-    const key = `${lang} ${work}`;
+    const key = `${lang} ${some.map((s) => s.id)}`;
     if (key === shown) return;                                  // the same examples: the keyboard stays where it is
     shown = key;
     const list = $('sayings-list');
     list.lang = lang;
-    list.replaceChildren(...SAYINGS.filter((s) => s.needs !== 'workiq' || work).map((s) => {
+    list.replaceChildren(...some.map((s) => {
       const { title, about, say: lines } = s.words[lang];
       const box = make('div', 'kind'), head = make('div'), ul = make('ul');
       head.append(make('h2', '', title));

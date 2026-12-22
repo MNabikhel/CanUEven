@@ -2,13 +2,18 @@
   "kind": "glasses",
   "name": "Meeting Pilot",
   "about": "A ring of the time left in your meeting, the points to talk about, and where the time went",
+  "zh": {
+    "name": "会议领航",
+    "about": "会议剩余时间的圆环、要谈的几点，还有时间用在了哪里"
+  },
   "uses": [
     {
       "connector": "calendar",
       "tools": [
         "events"
       ],
-      "why": "to know when your meeting ends"
+      "why": "to know when your meeting ends",
+      "whyZh": "知道你的会议什么时候结束"
     }
   ]
 }

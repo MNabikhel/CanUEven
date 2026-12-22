@@ -6,16 +6,16 @@ import { makeSpeaker, SPEAK } from './speak.js';
 
 const WORDS = {
   en: {
-    hint: 'Answer out loud, as you would for real.', first: 'Tap: speak', keys: 'Tap: speak   Up: redo   Down: finish', you: 'You', thinks: '{who} is thinking...', bye: 'Tap: how did it go?', wait: 'Looking at how it went...',
+    hint: 'Answer out loud, as you would for real.', first: 'Tap: talk', keys: 'Tap: talk   Up: say it again   Down: finish', you: 'You', thinks: '{who} is thinking...', bye: 'Tap: how did it go?', wait: 'Looking at how it went...',
     again: 'Tap: try again', next: 'Tap: next', title: 'How did that feel?', scene: 'You practise:', tough: 'tougher', toughHello: "I only have a minute. What is it?", once: 'Once more', tougher: 'Once more, but tougher', goOn: 'Go on talking', close: 'Close', say: 'Try:',
   },
   zh: {
-    hint: '大声回答，就像真的一样。', first: '点一下：说话', keys: '点一下：说话  上滑：重说  下滑：结束', you: '你', thinks: '{who}正在想……', bye: '点一下：看看表现如何', wait: '正在看刚才的表现……',
-    again: '点一下：再试一次', next: '点一下：继续', title: '感觉怎么样？', scene: '你在练习：', tough: '更难', toughHello: '我只有一分钟。什么事？', once: '再来一次', tougher: '再来一次，更难一点', goOn: '继续谈', close: '关闭', say: '试试：',
+    hint: '大声回答，就像真的一样。', first: '轻点：说话', keys: '轻点：说话   上滑：重说   下滑：结束', you: '你', thinks: '{who}正在想……', bye: '轻点：看看表现如何', wait: '正在看刚才的表现……',
+    again: '轻点：再试一次', next: '轻点：继续', title: '感觉怎么样？', scene: '你在练习：', tough: '更难', toughHello: '我只有一分钟。什么事？', once: '再来一次', tougher: '再来一次，更难一点', goOn: '继续谈', close: '关闭', say: '试试：',
   },
   'zh-Hant': {
-    hint: '大聲回答，就像真的一樣。', first: '點一下：說話', keys: '點一下：說話  上滑：重說  下滑：結束', you: '你', thinks: '{who}正在想……', bye: '點一下：看看表現如何', wait: '正在看剛才的表現……',
-    again: '點一下：再試一次', next: '點一下：繼續', title: '感覺怎麼樣？', scene: '你在練習：', tough: '更難', toughHello: '我只有一分鐘。什麼事？', once: '再來一次', tougher: '再來一次，更難一點', goOn: '繼續談', close: '關閉', say: '試試：',
+    hint: '大聲回答，就像真的一樣。', first: '輕點：說話', keys: '輕點：說話   上滑：重說   下滑：結束', you: '你', thinks: '{who}正在想……', bye: '輕點：看看表現如何', wait: '正在看剛才的表現……',
+    again: '輕點：再試一次', next: '輕點：繼續', title: '感覺怎麼樣？', scene: '你在練習：', tough: '更難', toughHello: '我只有一分鐘。什麼事？', once: '再來一次', tougher: '再來一次，更難一點', goOn: '繼續談', close: '關閉', say: '試試：',
   },
 };
 const OVER = ['bye', 'result', 'menu'];    // the talk is over

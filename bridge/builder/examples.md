@@ -26,7 +26,7 @@ app({
         { icon: 'cup', at: [330, 86], size: 56, light: 8 },
         { text: say, at: [302, 160], size: 28, light: 12, room: 260, lines: 2 },
       ],
-      bottom: done ? (zh ? '点一下：再泡一杯' : 'Tap: another cup') : this.end ? (zh ? '点一下：停止' : 'Tap: stop') : zh ? '点一下：开始   滑动：分钟' : 'Tap: start   Swipe: minutes',
+      bottom: done ? (zh ? '轻点：再泡一杯' : 'Tap: another cup') : this.end ? (zh ? '轻点：停止' : 'Tap: stop') : zh ? '轻点：开始   滑动：分钟' : 'Tap: start   Swipe: minutes',
       words: done ? say : `${say} ${time}`,
     });
   },
@@ -102,7 +102,7 @@ app({
         list.map((o, i) => ({ box: [x(o.start), 212, Math.max(6, x(o.end) - x(o.start)), 20], round: 5, fill: i === this.at ? 15 : 6 })),
         { circle: [30, 222, 6], fill: 15 },
       ],
-      bottom: list.length > 1 ? 'Swipe: next event   Tap: look again' : 'Tap: look again',
+      bottom: list.length > 1 ? 'Tap: look again   Swipe: next event' : 'Tap: look again',
       words: `${e.title}, ${this.soon(g, e)}`,
     });
   },

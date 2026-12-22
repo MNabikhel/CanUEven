@@ -5,15 +5,15 @@ import { makeMenu, MENU_KEYS, spaced } from './menu.js';
 
 const WORDS = {
   en: {
-    question: 'Question', quizKeys: 'Swipe: choose   Tap: answer', right: 'Right!', wrong: 'Not quite. It is:', next: 'Tap: next', yours: 'You said:',
+    question: 'Question', quizKeys: 'Tap: answer   Swipe: move', right: 'Right!', wrong: 'Not quite. It is:', next: 'Tap: next', yours: 'You said:',
     score: 'Your score', all: 'All right, well done!', ended: 'The AI wrote this quiz and can be wrong.', missed: 'The missed ones again', more: 'New questions', close: 'Close', writing: 'Writing new questions...',
   },
   zh: {
-    question: '问题', quizKeys: '滑动：选择   点一下：回答', right: '答对了！', wrong: '不对，答案是：', next: '点一下：下一题', yours: '你选了：',
+    question: '问题', quizKeys: '轻点：回答   滑动：移动', right: '答对了！', wrong: '不对，答案是：', next: '轻点：下一题', yours: '你选了：',
     score: '得分', all: '全部答对，真棒！', ended: '题目由 AI 编写，可能有错。', missed: '再答错过的题', more: '出新题', close: '关闭', writing: '正在出新题……',
   },
   'zh-Hant': {
-    question: '問題', quizKeys: '滑動：選擇   點一下：回答', right: '答對了！', wrong: '不對，答案是：', next: '點一下：下一題', yours: '你選了：',
+    question: '問題', quizKeys: '輕點：回答   滑動：移動', right: '答對了！', wrong: '不對，答案是：', next: '輕點：下一題', yours: '你選了：',
     score: '得分', all: '全部答對，真棒！', ended: '題目由 AI 編寫，可能有錯。', missed: '再答錯過的題', more: '出新題', close: '關閉', writing: '正在出新題……',
   },
 };

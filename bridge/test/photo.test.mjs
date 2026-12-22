@@ -237,7 +237,7 @@ test('glasses: when no picture can be read, it says why and the picture does not
   let shrunk = 0;
   const g = setUp({ shrink: async () => { shrunk++; return 'x'; }, answers: { 'photo-ready': { why: 'This model cannot see.', lang: 'en' } } });
   await g.send();
-  assert.match(g.screen, /This model cannot see\.\n\nTap: go back/); assert.equal(did(g, 'photo'), 0); assert.equal(shrunk, 0);
+  assert.match(g.screen, /This model cannot see\.\n\nTap: back/); assert.equal(did(g, 'photo'), 0); assert.equal(shrunk, 0);
   g.tools.tap(); assert.deepEqual(g.home, [''], 'the first screen, not an old answer');
   const bad = setUp({ shrink: async () => { throw new Error('EncodingError'); } });
   await bad.send(); assert.match(bad.screen, /could not be opened/); assert.equal(did(bad, 'photo'), 0);

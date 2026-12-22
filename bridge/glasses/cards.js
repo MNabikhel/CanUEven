@@ -10,11 +10,11 @@ const WORDS = {
     kept: 'Kept on the computer. Say "practise my cards".', early: 'Nothing is due today. A round for fun:', fewer: 'The AI wrote {n} good ones out of {all}.', keeping: 'Keeping them...', ai: 'The AI wrote these and can be wrong.',
   },
   zh: {
-    known: '已会', turn: '点一下：翻面', keys: '上滑：我会   下滑：还不会', done: '完成！{all} 张里一次答对 {n} 张。', missed: '再练没答对的', all: '全部再来一遍', swap: '反过来练', keep: '保存这些卡片', close: '关闭',
+    known: '已会', turn: '轻点：翻面', keys: '上滑：我会   下滑：还不会', done: '完成！{all} 张里一次答对 {n} 张。', missed: '再练没答对的', all: '全部再来一遍', swap: '反过来练', keep: '保存这些卡片', close: '关闭',
     kept: '已保存在电脑上。可以说“复习我的卡片”。', early: '今天没有到期的卡片，随便练练：', fewer: 'AI 写出了 {n} 张，共要 {all} 张。', keeping: '正在保存……', ai: '内容由 AI 编写，可能有错。',
   },
   'zh-Hant': {
-    known: '已會', turn: '點一下：翻面', keys: '上滑：我會   下滑：還不會', done: '完成！{all} 張裡一次答對 {n} 張。', missed: '再練沒答對的', all: '全部再來一遍', swap: '反過來練', keep: '儲存這些卡片', close: '關閉',
+    known: '已會', turn: '輕點：翻面', keys: '上滑：我會   下滑：還不會', done: '完成！{all} 張裡一次答對 {n} 張。', missed: '再練沒答對的', all: '全部再來一遍', swap: '反過來練', keep: '儲存這些卡片', close: '關閉',
     kept: '已儲存在電腦上。可以說「複習我的卡片」。', early: '今天沒有到期的卡片，隨便練練：', fewer: 'AI 寫出了 {n} 張，共要 {all} 張。', keeping: '正在儲存……', ai: '內容由 AI 編寫，可能有錯。',
   },
 };

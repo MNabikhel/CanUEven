@@ -316,8 +316,8 @@ const SAY = {
     noneThen: { today: '今天没有记下什么。', yesterday: '昨天没有记下什么。' },
     hidden: '记下的内容只在加密连接上显示，现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。',
     already: '这个已经记下了。', late: '没有记下：时间太久了，请再说一次。', offNow: '没有记下：电脑上已经关掉了这个功能。',
-    offer: (t) => `要记下这个吗？\n“${t}”\n（在眼镜上点一下才会记下。在这台电脑上，请用 My things。）`,
-    forget: '（在眼镜上点一下才会删除。在这台电脑上，请用 My things。）', forgetHead: '要忘掉这个吗？', more: (n) => `（还有 ${n} 条，在 My things 里）`,
+    offer: (t) => `要记下这个吗？\n“${t}”\n（在眼镜上轻点才会记下。在这台电脑上，请用 My things。）`,
+    forget: '（在眼镜上轻点才会删除。在这台电脑上，请用 My things。）', forgetHead: '要忘掉这个吗？', more: (n) => `（还有 ${n} 条，在 My things 里）`,
   },
 };
 const wordsFor = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
@@ -335,9 +335,10 @@ export default {
   name: 'kept',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
   /** Examples to say, for a help screen. command: a whole sentence that can be said as it is. */
+  group: 'kept',
   says: [
-    { en: 'Remember that I parked on level 3, row F', zh: '记住我把车停在三楼F排' }, { en: 'Where did I park?', zh: '我把车停在哪里了？', command: true },
-    { en: 'What do I know about Priya?', zh: '关于小李我知道什么？' }, { en: 'Keep that', zh: '记住这个', command: true },
+    { en: 'Remember that I parked on level 3, row F', zh: '记住我把车停在三楼F排', about: { en: 'Kept on your computer until you delete it.', zh: '留在你的电脑上，直到你删除。' } }, { en: 'Where did I park?', zh: '我把车停在哪里了？', command: true, about: { en: 'Your own words come back, with the day.', zh: '显示你当时说的话和日期。' } },
+    { en: 'What do I know about Priya?', zh: '关于小李我知道什么？', about: { en: 'Everything you kept with that name in it.', zh: '提到这个名字的内容都会显示。' } }, { en: 'Keep that', zh: '记住这个', command: true },
     { en: 'Forget that', zh: '忘掉这个', command: true }, { en: 'What did I ask you to remember?', zh: '我让你记住了什么？', command: true },
   ],
   ready: (ctx) => { try { return readKept(ctx.folder).on; } catch { return false; } },

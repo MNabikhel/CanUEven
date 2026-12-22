@@ -4,9 +4,9 @@ import { inLanguage, page } from './text.js';
 import { hill } from './blocks.js';
 
 const WORDS = {
-  en: { ready: 'Get comfortable. Stop if you feel dizzy.', in: 'Breathe in', hold: 'Hold', out: 'Breathe out', left: '{n} breaths left', one: 'Last breath', paused: 'Paused', keys: 'Tap: pause   Double tap: end', pausedKeys: 'Tap: go on   Double tap: end', done: 'Well done.', doneKeys: 'Tap: close   Swipe down: once more' },
-  zh: { ready: '找个舒服的姿势。头晕就停下。', in: '吸气', hold: '屏住', out: '呼气', left: '还有 {n} 次', one: '最后一次', paused: '已暂停', keys: '点一下：暂停   点两下：结束', pausedKeys: '点一下：继续   点两下：结束', done: '做得很好。', doneKeys: '点一下：关闭   下滑：再来一次' },
-  'zh-Hant': { ready: '找個舒服的姿勢。頭暈就停下。', in: '吸氣', hold: '屏住', out: '呼氣', left: '還有 {n} 次', one: '最後一次', paused: '已暫停', keys: '點一下：暫停   點兩下：結束', pausedKeys: '點一下：繼續   點兩下：結束', done: '做得很好。', doneKeys: '點一下：關閉   下滑：再來一次' },
+  en: { ready: 'Get comfortable. Stop if you feel dizzy.', in: 'Breathe in', hold: 'Hold', out: 'Breathe out', left: '{n} breaths left', one: 'Last breath', paused: 'Paused', keys: 'Tap: pause   Double tap: end', pausedKeys: 'Tap: go on   Double tap: end', done: 'Well done.', doneKeys: 'Tap: close   Down: once more' },
+  zh: { ready: '找个舒服的姿势。头晕就停下。', in: '吸气', hold: '屏住', out: '呼气', left: '还有 {n} 次', one: '最后一次', paused: '已暂停', keys: '轻点：暂停   点两下：结束', pausedKeys: '轻点：继续   点两下：结束', done: '做得很好。', doneKeys: '轻点：关闭   下滑：再来一次' },
+  'zh-Hant': { ready: '找個舒服的姿勢。頭暈就停下。', in: '吸氣', hold: '屏住', out: '呼氣', left: '還有 {n} 次', one: '最後一次', paused: '已暫停', keys: '輕點：暫停   點兩下：結束', pausedKeys: '輕點：繼續   點兩下：結束', done: '做得很好。', doneKeys: '輕點：關閉   下滑：再來一次' },
 };
 export const FRAME_MS = 500;               // two pictures a second, which is what the glasses keep up with
 const READY = 4;                           // seconds before the first breath

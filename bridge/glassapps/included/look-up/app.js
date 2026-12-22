@@ -2,18 +2,18 @@
 // Everything is worked out here from the time and the place: no internet, no model.
 const WORDS = {
   en: {
-    title: 'Look Up', where: ['Which planets are out tonight?', '', 'Say the big city nearest to you.', 'It is kept for next time.'], keysWhere: 'Tap: speak', hint: 'A big city near you', unknown: 'I don\'t know a city in "{t}". Try a bigger one nearby.',
+    title: 'Look Up', where: ['Which planets are out tonight?', '', 'Say the big city nearest to you.', 'It is kept for next time.'], keysWhere: 'Tap: talk', hint: 'A big city near you', unknown: 'I don\'t know a city in "{t}". Try a bigger one nearby.',
     winds: ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], low: 'just above the ground', overhead: 'almost straight up', fist1: 'one fist up', fists: '{n} fists up', look: 'Look {d}, {h}',
-    fist: 'Measure with a fist at arm\'s length.', notUp: '{n} is not up. It rises {t}.', sets: 'Sets {t}', allNight: 'Up until morning', near: 'Close to {o} right now', keys: 'Swipe: next   Tap: another place', keysLast: 'Swipe: back   Tap: another place',
+    fist: 'Measure with a fist at arm\'s length.', notUp: '{n} is not up. It rises {t}.', sets: 'Sets {t}', allNight: 'Up until morning', near: 'Close to {o} right now', keys: 'Tap: another place   Swipe: next', keysLast: 'Tap: another place   Swipe: back',
     day: 'The sun is still up. It sets {t}.', dusk: 'Not dark enough yet.', tonight: 'Swipe: the sky {t} tonight', at: '{t}', none: 'No planet is up. Swipe for the bright stars.', here: 'Up now: {l}', then: 'Up then: {l}', light: 'It does not get dark here tonight.', rise: 'The sun rises {t}.', bright: 'Too light for planets and stars.',
     atWord: 'at ', nowWord: 'now', inTime: 'in {h}:{m} h', place: 'Place: {p}', clouds: 'I can\'t see clouds, houses or trees.', phase: ['New moon', 'Growing crescent', 'Half moon, growing', 'Almost full, growing', 'Full moon', 'Just past full', 'Half moon, shrinking', 'Thin old crescent'], lit: '{n}% lit', more: 'and {n} more',
     names: { moon: 'The Moon', mercury: 'Mercury', venus: 'Venus', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' },
     tell: { mercury: 'A small steady light in the glow of the sun.', venus: 'The brightest light after the Moon. Pure white.', mars: 'Orange-red, and it does not twinkle.', jupiter: 'Very bright, creamy white, does not twinkle.', saturn: 'Quiet, yellowish, does not twinkle.' },
   },
   zh: {
-    title: '抬头看', where: ['今晚能看到哪些行星？', '', '请说离你最近的大城市。', '下次会记得。'], keysWhere: '点一下：说话', hint: '你附近的大城市', unknown: '“{t}”里没有我认识的城市。请说附近更大的城市。',
+    title: '抬头看', where: ['今晚能看到哪些行星？', '', '请说离你最近的大城市。', '下次会记得。'], keysWhere: '轻点：说话', hint: '你附近的大城市', unknown: '“{t}”里没有我认识的城市。请说附近更大的城市。',
     winds: ['北方', '东北方', '东方', '东南方', '南方', '西南方', '西方', '西北方'], low: '刚刚高过地面', overhead: '几乎在头顶', fist1: '高1拳', fists: '高{n}拳', look: '看{d}，{h}',
-    fist: '伸直手臂，一个拳头就是一拳高。', notUp: '{n}还没升起，{t} 升起。', sets: '{t} 落下', allNight: '整夜可见', near: '现在就在{o}旁边', keys: '滑动：下一个   点一下：换地方', keysLast: '滑动：返回   点一下：换地方',
+    fist: '伸直手臂，一个拳头就是一拳高。', notUp: '{n}还没升起，{t} 升起。', sets: '{t} 落下', allNight: '整夜可见', near: '现在就在{o}旁边', keys: '轻点：换地方   滑动：下一个', keysLast: '轻点：换地方   滑动：返回',
     day: '太阳还没下山，{t} 日落。', dusk: '天还不够黑。', tonight: '滑动：看今晚 {t} 的天空', at: '{t}', none: '现在没有行星。滑动看亮星。', here: '现在可见：{l}', then: '那时可见：{l}', light: '今晚这里天不会全黑。', rise: '{t} 日出。', bright: '太亮，看不到行星和星星。',
     atWord: '', nowWord: '现在', inTime: '{h}小时{m}分后', place: '地点：{p}', clouds: '我看不到云、房子和树。', phase: ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'], lit: '亮面{n}%', more: '还有{n}个',
     names: { moon: '月亮', mercury: '水星', venus: '金星', mars: '火星', jupiter: '木星', saturn: '土星' },

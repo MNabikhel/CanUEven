@@ -2,5 +2,9 @@
   "kind": "glasses",
   "name": "Look Up",
   "about": "Which planets and bright stars are in your sky tonight, and where to look",
+  "zh": {
+    "name": "抬头看",
+    "about": "今晚能看到哪些行星和亮星，往哪里看"
+  },
   "uses": []
 }

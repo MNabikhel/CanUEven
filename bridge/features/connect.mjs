@@ -215,7 +215,7 @@ const SAY = {
     noNext: '接下来两个月日历上没有安排。',
     cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开 Connectors 勾选。`,
     unsure: (c) => `我不确定要向 ${c} 查什么。请换个说法，例如“在 ${c} 里找……”。`, noReads: (c) => `${c} 里能回答这个问题的功能都已关闭。`,
-    source: (c) => `来自 ${c}`, nothing: (c) => `${c} 没有找到内容。`, offer: (p) => `要这样做吗？\n${p.text}\n（点一下才会执行。）`, late: '没有执行：时间太久了，请再说一次。', done: '完成了。', failed: '没有成功，请再试一次。', empty: '清单上没有内容。', due: '截止',
+    source: (c) => `来自 ${c}`, nothing: (c) => `${c} 没有找到内容。`, offer: (p) => `要这样做吗？\n${p.text}\n（轻点才会执行。）`, late: '没有执行：时间太久了，请再说一次。', done: '完成了。', failed: '没有成功，请再试一次。', empty: '清单上没有内容。', due: '截止',
     sample: '示例：内容是虚构的。', todos: (n) => `清单上还有 ${n} 项`, clear: '到那时没有要做的事。',
   },
 };
@@ -430,9 +430,20 @@ export const connectedTodos = {
 const connect = {
   name: 'connect',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
-  says: [
-    { en: 'What is on my calendar tomorrow?', zh: '我明天有什么安排？', command: true }, { en: 'When is my next appointment?', zh: '我的下一个安排是什么时候？', command: true },
-  ],
+  group: 'connect',
+  /** Only what is connected can be asked. With nothing connected, "About CanUEven" in help says how to. */
+  says(ctx) {
+    try {
+      const c = connectorsFor(ctx.folder), all = c.list(), other = all.find((x) => x.kind !== 'calendar' && x.kind !== 'example' && x.id !== theList(c)?.id);
+      if (!all.length) return [{ group: 'about', en: 'Your own calendar and to-dos', zh: '用上你自己的日历和待办', about: { en: 'Connect them first, on the computer.', zh: '先在电脑上连接。' },
+        lines: { en: ['On the computer, open CanUEven and go to Connectors. Add your calendar or another service there.', 'Then ask here: "What is on my calendar tomorrow?"'], zh: ['在电脑上打开 CanUEven，进入 Connectors，添加你的日历或别的服务。', '然后就可以在这里问：“我明天有什么安排？”'] } }];
+      return [
+        ...(!ctx.cfg?.workIq && calendars(c).length ? [{ en: 'What is on my calendar tomorrow?', zh: '我明天有什么安排？', command: true, about: { en: 'Looked up in your calendar, never changed.', zh: '在你的日历里查看，不会修改。' } }] : []),
+        ...(!ctx.cfg?.workIq && theList(c) ? [{ en: 'What is on my to-do list?', zh: '我的待办清单上有什么？', command: true, about: { en: 'You can add to it too: "add milk to my to-do list".', zh: '也可以添加：“把买牛奶加到我的待办清单”。' } }] : []),
+        ...(other ? [{ en: `In ${other.name}, find ...`, zh: `在${other.name}里找……`, about: { en: `Looks it up in ${other.name}.`, zh: `在 ${other.name} 里查找。` } }] : []),
+      ];
+    } catch { return []; }                                                  // a file that cannot be read: the screen Connectors says so
+  },
   /** For "what do you know about me?" */
   held(ctx) {
     const n = connectorsFor(ctx.folder).list().filter((c) => c.kind !== 'example').length;

@@ -276,8 +276,9 @@ test("tools: Even's menu after 'ask the AI', a page of help or a language takes 
   tools.take(NOTE('show', { ask: 'where is the car' })); const before = last(); seen.t += 1000; tools.tap(); await settle(); assert.match(last(), /One moment/); assert.deepEqual(posts, []);
   tools.untap(); await answer(false); assert.equal(last(), before); assert.deepEqual([...posts, ...asked], []);
   tools.tap(); await answer(true); assert.deepEqual([...posts, ...asked], ['kept-ask', 'where is the car']);
-  tools.take({ kind: 'touch', do: 'help', lang: 'en', items: [{ say: 'Quiz me', about: 'a quiz', lines: ['Say quiz me about rivers.'] }] }); const list = last();
-  tools.tap(); assert.match(last(), /about rivers/); tools.untap(); assert.equal(last(), list);
+  tools.take({ kind: 'touch', do: 'help', lang: 'en', groups: [{ id: 'do', title: 'Learn', items: [{ say: 'Quiz me', about: 'a quiz', lines: ['Say quiz me about rivers.'] }, { say: 'Teach me', about: 'cards' }] }] }); const list = last(); assert.match(list, /> Learn/);
+  tools.tap(); const group = last(); assert.match(group, /> Quiz me/); tools.untap(); assert.equal(last(), list, 'a group that was opened'); tools.tap();
+  tools.tap(); assert.match(last(), /about rivers/); tools.untap(); assert.equal(last(), group);
   tools.take({ ...TALK, do: 'choose', languages: [TALK.them, { ...TALK.them, code: 'fr', name: 'French' }] }); tools.down(); const choice = last(); assert.match(choice, /> French/);
   tools.tap(); assert.match(last(), /French > English/); tools.untap(); assert.equal(last(), choice); tools.tap(); assert.match(last(), /French > English/);
 });
@@ -515,13 +516,13 @@ test('glasses: with steps waiting behind, a tap talks where the display says so,
   }`) });
 });
 
-test('glasses: "Swipe up: last answer" brings the last answer, also with a paused talk behind it; the first screen offers only the talk', async () => {
+test('glasses: "Up: last answer" brings the last answer, also with a paused talk behind it; the first screen offers only the talk', async () => {
   await runPage({ tool: TALK_ABOUT, steps: scene(`async (page, { last, says, asks, answers }) => {
     page.swipeDown(); await page.wait(50); page.tap(); await says('Welcome everyone'); page.doubleTap(); await says('Paused');
     for (let i = 0; i < 6 && !last().includes('> Leave it for now'); i++) { page.swipeDown(); await page.wait(60); }
     page.tap(); await says('Talk paused.'); await page.wait(50); await asks(null); await says('Paris is it.');
     page.opts.askDelayMs = 900; askText('cap'); await says('Thinking'); await page.wait(50); page.tap(); await says('Stopped.'); await page.wait(100);
-    if (page.screen().bottom !== 'Swipe up: last answer') throw new Error('the bottom line: ' + page.screen().bottom);
+    if (page.screen().bottom !== 'Up: last answer') throw new Error('the bottom line: ' + page.screen().bottom);
     page.swipeUp(); await says('Paris is it.');
     // the first screen names the paused talk, and there a swipe up is the talk's
     page.opts.askDelayMs = 0; await asks(${JSON.stringify(TIMER(300))}); await says('Tea'); await page.wait(50); page.doubleTap(); await says('Local AI ready'); await page.wait(100);

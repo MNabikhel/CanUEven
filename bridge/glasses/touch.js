@@ -1,12 +1,12 @@
 // Help on the glasses, "what do you hold?" and "forget everything" (the tool), and the first
 // steps: a guided first question, shown once, and one tip at a time under the answers after it.
-import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES, STAY } from './text.js';
 
 const PASS = 'pass';                                        // as in index.js, which reads this file
 const WORDS = {
   en: {
-    help: 'What you can say', keys: 'Swipe: choose  Tap: try  Double tap: close', keysLines: 'Swipe: choose  Tap: show  Double tap: close', back: 'Tap: back   Double tap: close',
-    hold: 'What CanUEven holds', forget: 'Forgotten', fresh: 'New conversation', more: 'Swipe: more  Tap: talk  Double tap: close', last: 'Swipe: back  Tap: talk  Double tap: close', only: 'Tap: talk   Double tap: close', here: 'Kept for you: {t}', gone: 'Also gone: {t}',
+    help: 'What you can say', keys: 'Tap: try   Swipe: move   Double tap: close', keysLines: 'Tap: show   Swipe: move   Double tap: close', open: 'Tap: open   Swipe: move   Double tap: close', back: 'Tap: back   Double tap: close', tryBack: 'Tap: try   Swipe: move   Double tap: back', showBack: 'Tap: show   Swipe: move   Double tap: back',
+    hold: 'What CanUEven holds', forget: 'Forgotten', fresh: 'New conversation', more: 'Tap: talk   Swipe: more   Double tap: close', last: 'Tap: talk   Swipe: back   Double tap: close', only: 'Tap: talk   Double tap: close', here: 'Kept for you: {t}', gone: 'Also gone: {t}',
     first: ['Your first question:', '', '1. Tap the touchpad once.', '2. Say: Why is the sky blue?', '3. Tap once more to send it.'],
     listening: ['Listening...', 'Say: Why is the sky blue?', 'Then tap once to send.'],
     after: 'That is all it takes: tap, speak, tap. Ask "what can you do?" to see more.',
@@ -18,11 +18,11 @@ const WORDS = {
     },
   },
   zh: {
-    help: '你可以说', keys: '滑动：选择  点一下：试试  点两下：关闭', keysLines: '滑动：选择  点一下：看  点两下：关闭', back: '点一下：返回   点两下：关闭',
-    hold: 'CanUEven 保存了什么', forget: '已忘掉', fresh: '新对话', more: '滑动：更多  点一下：说话  点两下：关闭', last: '滑动：返回  点一下：说话  点两下：关闭', only: '点一下：说话   点两下：关闭', here: '为你留着：{t}', gone: '也清除了：{t}',
-    first: ['你的第一个问题：', '', '1. 点一下触摸板。', '2. 说：天空为什么是蓝色的？', '3. 再点一下发送。'],
-    listening: ['Listening...', '说：天空为什么是蓝色的？', '然后点一下发送。'],
-    after: '就这么简单：点一下，说话，再点一下。问“你能做什么”看看更多。',
+    help: '你可以说', keys: '轻点：试试   滑动：移动   点两下：关闭', keysLines: '轻点：看   滑动：移动   点两下：关闭', open: '轻点：打开   滑动：移动   点两下：关闭', back: '轻点：返回   点两下：关闭', tryBack: '轻点：试试   滑动：移动   点两下：返回', showBack: '轻点：看   滑动：移动   点两下：返回',
+    hold: 'CanUEven 保存了什么', forget: '已忘掉', fresh: '新对话', more: '轻点：说话   滑动：更多   点两下：关闭', last: '轻点：说话   滑动：返回   点两下：关闭', only: '轻点：说话   点两下：关闭', here: '为你留着：{t}', gone: '也清除了：{t}',
+    first: ['你的第一个问题：', '', '1. 轻点触摸板。', '2. 说：天空为什么是蓝色的？', '3. 再轻点一下发送。'],
+    listening: ['Listening...', '说：天空为什么是蓝色的？', '然后轻点发送。'],
+    after: '就这么简单：轻点，说话，再轻点一下。问“你能做什么”看看更多。',
     afterHold: '就这么简单：按住，说话，松开。问“你能做什么”看看更多。',
     silent: '等显示“Listening...”后，用平常的音量说话。',
     tip: '提示：', tips: {
@@ -31,11 +31,11 @@ const WORDS = {
     },
   },
   'zh-Hant': {
-    help: '你可以說', keys: '滑動：選擇  點一下：試試  點兩下：關閉', keysLines: '滑動：選擇  點一下：看  點兩下：關閉', back: '點一下：返回   點兩下：關閉',
-    hold: 'CanUEven 保存了什麼', forget: '已忘掉', fresh: '新對話', more: '滑動：更多  點一下：說話  點兩下：關閉', last: '滑動：返回  點一下：說話  點兩下：關閉', only: '點一下：說話   點兩下：關閉', here: '為你留著：{t}', gone: '也清除了：{t}',
-    first: ['你的第一個問題：', '', '1. 點一下觸控板。', '2. 說：天空為什麼是藍色的？', '3. 再點一下傳送。'],
-    listening: ['Listening...', '說：天空為什麼是藍色的？', '然後點一下傳送。'],
-    after: '就這麼簡單：點一下，說話，再點一下。問「你能做什麼」看看更多。',
+    help: '你可以說', keys: '輕點：試試   滑動：移動   點兩下：關閉', keysLines: '輕點：看   滑動：移動   點兩下：關閉', open: '輕點：打開   滑動：移動   點兩下：關閉', back: '輕點：返回   點兩下：關閉', tryBack: '輕點：試試   滑動：移動   點兩下：返回', showBack: '輕點：看   滑動：移動   點兩下：返回',
+    hold: 'CanUEven 保存了什麼', forget: '已忘掉', fresh: '新對話', more: '輕點：說話   滑動：更多   點兩下：關閉', last: '輕點：說話   滑動：返回   點兩下：關閉', only: '輕點：說話   點兩下：關閉', here: '為你留著：{t}', gone: '也清除了：{t}',
+    first: ['你的第一個問題：', '', '1. 輕點觸控板。', '2. 說：天空為什麼是藍色的？', '3. 再輕點一下傳送。'],
+    listening: ['Listening...', '說：天空為什麼是藍色的？', '然後輕點傳送。'],
+    after: '就這麼簡單：輕點，說話，再輕點一下。問「你能做什麼」看看更多。',
     afterHold: '就這麼簡單：按住，說話，放開。問「你能做什麼」看看更多。',
     silent: '等顯示「Listening...」後，用平常的音量說話。',
     tip: '提示：', tips: {
@@ -59,12 +59,17 @@ export function pagesOf(sentences, room) {
 export default {
   kind: 'touch',
   create({ open, leave, tell, ask, keeps = () => [], forget = () => {}, again = () => false }) {
-    let now = null;                                         // { do: 'help', items, at, inside } or { title, pages, at }
+    let now = null;                                         // { items, at, inside, title, from } or { title, pages, at }; from: the list this group was opened in
+    let before = null;                                      // as it was before the last tap
     const text = (title, sentences, lang) => { now = { title, pages: pagesOf(sentences, LINES - 3), at: 0, lang }; return open(); };
     return {
       take(tool) {
         const t = inLanguage(WORDS, tool.lang), mine = (words) => keeps().map((h) => words.replace('{t}', h));
-        if (tool.do === 'help') { now = { items: tool.items, at: 0, inside: false, lang: tool.lang }; return open(); }
+        if (tool.do === 'help') { 
+          // a group with one thing in it is that thing: nothing to open first
+          now = { items: tool.groups.map((g) => (g.items.length === 1 ? g.items[0] : { say: g.title, items: g.items })), at: 0, inside: false, lang: tool.lang };
+          return open();
+        }
         if (tool.do === 'guide') return again() ? leave() : tell(tool.text);
         if (tool.do === 'tell') return tell(tool.text);
         if (tool.do === 'hold') return text(t.hold, [tool.lines[0], ...mine(t.here), ...tool.lines.slice(1)], tool.lang);
@@ -81,17 +86,20 @@ export default {
         const item = now.items[now.at], all = now.items.length;
         if (now.inside) return [cut(item.say), '', ...item.lines.flatMap((l) => wrap(l, LINE_WIDTH, 4)).slice(0, LINES - 4), '', t.back];
         const room = 4, from = Math.max(0, Math.min(now.at - 1, all - room)), count = `  ${now.at + 1}/${all}`;
-        return [cut(t.help, LINE_WIDTH - widthOf(count)) + count,
+        return [cut(now.title ?? t.help, LINE_WIDTH - widthOf(count)) + count,
           ...now.items.slice(from, from + room).map((i, n) => `${from + n === now.at ? '>' : '  '} ${cut(i.say, LINE_WIDTH - 3)}`), '',
-          ...wrap(item.about, LINE_WIDTH, 2), item.lines ? t.keysLines : t.keys];
+          ...wrap(item.items ? item.items.map((i) => i.say).join(now.lang === 'en' ? ', ' : '；') : item.about, LINE_WIDTH, 2), item.items ? t.open : now.from ? (item.lines ? t.showBack : t.tryBack) : item.lines ? t.keysLines : t.keys];
       },
       tap() {
         if (now.pages) return PASS;                         // a tap talks, as on the first screen
         const item = now.items[now.at];
-        if (item.lines) now.inside = !now.inside; else ask(item.say);
+        before = { ...now };
+        if (item.items) now = { items: item.items, title: item.say, at: 0, inside: false, lang: now.lang, from: now }; else if (item.lines) now.inside = !now.inside; else ask(item.say);
         return undefined;
       },
-      untap() { if (now.items?.[now.at].lines) now.inside = !now.inside; },
+      /** In a group a double tap goes back to all of them. */
+      close() { if (!now.from) return undefined; now = now.from; return STAY; },
+      untap() { if (before) now = before; before = null; },
       up() { if (!now.inside) now.at = Math.max(0, now.at - 1); },
       down() { if (!now.inside) now.at = Math.min((now.pages ?? now.items).length - 1, now.at + 1); },
     };

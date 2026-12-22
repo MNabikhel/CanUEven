@@ -3,7 +3,7 @@
 const idea = (en, zh, hant, needs = '') => ({ en, zh, 'zh-Hant': hant, needs });
 export const IDEAS = [
   idea('An app that shows my next two meetings and counts down to them', '一个显示接下来两个会议并倒计时的应用', '一個顯示接下來兩個會議並倒數的應用', 'calendar'),
-  idea('My to-do list, where a tap ticks something off', '我的待办清单，点一下就勾掉', '我的待辦清單，點一下就勾掉', 'to-dos'),
+  idea('My to-do list, where a tap ticks something off', '我的待办清单，轻点就勾掉', '我的待辦清單，輕點就勾掉', 'to-dos'),
   idea('A counter for push-ups that remembers each day', '一个俯卧撑计数器，记住每天的数量', '一個伏地挺身計數器，記住每天的數量'),
   idea('Work out the tip and split the bill', '计算小费并平分账单', '計算小費並平分帳單'),
   idea('Keep score for badminton', '给羽毛球比赛记分', '幫羽毛球比賽記分'),

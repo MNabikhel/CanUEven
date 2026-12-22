@@ -2,13 +2,18 @@
   "kind": "glasses",
   "name": "Promises",
   "about": "What you said you would do, with the day worked out, and one tap to your to-do list",
+  "zh": {
+    "name": "承诺",
+    "about": "你答应要做的事，自动算好日期，轻点就加到待办清单"
+  },
   "uses": [
     {
       "connector": "todos",
       "tools": [
         "add_todo"
       ],
-      "why": "to add a promise when you ask for it"
+      "why": "to add a promise when you ask for it",
+      "whyZh": "你要求时，把承诺加到待办"
     }
   ]
 }

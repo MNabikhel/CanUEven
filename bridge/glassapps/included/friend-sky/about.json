@@ -2,5 +2,9 @@
   "kind": "glasses",
   "name": "Friend Sky",
   "about": "Your people as stars: bright when you were in touch, faint when it is time to say hello",
+  "zh": {
+    "name": "朋友星空",
+    "about": "朋友就是星星：刚联系过的很亮，该打招呼的会变暗"
+  },
   "uses": []
 }

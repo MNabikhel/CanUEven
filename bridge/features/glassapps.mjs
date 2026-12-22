@@ -98,12 +98,12 @@ const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 const lasting = (ctx, lang) => ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
 
 const glassapps = {
-  name: 'app',
+  name: 'app', group: 'apps',
   says: (ctx) => {
-    const app = glassApps(ctx).store.list()[0];
+    const all = glassApps(ctx).store.list(), app = all.find((a) => !a.included && !a.broken) ?? all.find((a) => !a.uses?.length && !a.broken);   // one that works before anything is connected
     return app ? [
-      { en: `Open ${app.name}`, zh: `打开${app.zh?.name ?? app.name}`, command: true, about: { en: app.about || 'One of your apps.', zh: app.zh?.about || app.about || '你的一个应用。' } },
-      { en: 'Show my apps', zh: '我有哪些应用', command: true, about: { en: 'Your apps for the glasses, to open with a tap.', zh: '眼镜上的应用，点一下就打开。' } },
+      { en: `Open ${app.name}`, zh: `打开${app.zh?.name ?? app.name}`, command: true, about: { en: app.about || 'One of your apps.', zh: app.zh?.about || '你的一个应用。' } },
+      { en: 'Show my apps', zh: '我有哪些应用', command: true, about: { en: 'Your apps for the glasses, to open with a tap.', zh: '眼镜上的应用，轻点就打开。' } },
     ] : [];
   },
   async match(text, ctx) {
@@ -128,14 +128,14 @@ const glassapps = {
       const ticket = crypto.randomBytes(9).toString('base64url');
       for (const [t, v] of deletions) if (v.until < Date.now()) deletions.delete(t);
       deletions.set(ticket, { id: asked.app.id, until: Date.now() + 5 * 60000 });
-      return { reply: zh ? `要删除“${asked.app.name}”吗？请在眼镜上点一下。` : `Delete "${asked.app.name}"? Tap on the glasses to do it.`, tool: { kind: 'app', do: 'delete', ticket, name: asked.app.name, included: asked.app.included } };
+      return { reply: zh ? `要删除“${asked.app.name}”吗？请在眼镜上轻点。` : `Delete "${asked.app.name}"? Tap on the glasses to do it.`, tool: { kind: 'app', do: 'delete', ticket, name: asked.app.name, included: asked.app.included } };
     }
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {
-      const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的 My things 里删除。' : 'Two have that name. Delete under My things.') : asked.what === 'near' ? (zh ? '是这个吗？' : 'Did you mean this?') : (zh ? '有几个应用同名：' : 'Which one?');
+      const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的 Apps 里删除。' : 'Two have that name. Delete under Apps.') : asked.what === 'near' ? (zh ? '是这个吗？' : 'Did you mean this?') : (zh ? '有几个应用同名：' : 'Which one?');
       return { reply: note, tool: { kind: 'app', do: 'list', note, apps: await listed(asked.apps, ctx) } };
     }
     const all = await listed(apps.list(), ctx), none = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';

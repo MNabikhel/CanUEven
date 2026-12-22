@@ -2,5 +2,9 @@
   "kind": "glasses",
   "name": "Score",
   "about": "Keeps score with a swipe: tennis, padel, table tennis or badminton, and who serves",
+  "zh": {
+    "name": "记分",
+    "about": "滑动记分：网球、板式网球、乒乓球、羽毛球，还有轮到谁发球"
+  },
   "uses": []
 }

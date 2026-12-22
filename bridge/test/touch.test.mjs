@@ -8,9 +8,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import touch, { touchRequest, helpItems, heldLines, report } from '../features/touch.mjs';
+import touch, { touchRequest, helpItems, helpGroups, heldLines, report } from '../features/touch.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
-import { SAYINGS } from '../glasses/sayings.js';
+import { connectorsFor } from '../connectors/index.mjs';
+import { sayingsFor } from '../glasses/sayings.js';
 import { appRequest } from '../apps.mjs';
 import { makeTools, makeFirst } from '../glasses/index.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
@@ -51,7 +52,7 @@ test('"how does this work" is a call for help at the start, and about the subjec
 const cfg = (more = {}) => ({ provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', languages: ['en', 'zh'], chinese: 'simplified', sttMode: 'built-in', forgetAfterMs: 600000, workIq: null, logText: false, ...more });
 const context = (text = 'help', { talk = [], apps = 0, ...more } = {}) => {
   const zh = /[\u3400-\u9fff]/.test(text), said = { forgot: 0 };
-  return Object.assign(said, { text, zh, cfg: cfg(more), features: FEATURES, talk: () => talk, apps: () => apps, model: async () => 'small-model', forget() { said.forgot++; talk = []; }, script: async (t) => t });
+  return Object.assign(said, { text, zh, appsFolder: path.join(os.tmpdir(), 'canueven-no-apps-here'), cfg: cfg(more), features: FEATURES, talk: () => talk, apps: () => apps, model: async () => 'small-model', forget() { said.forgot++; talk = []; }, script: async (t) => t });
 };
 const CLOUD = { provider: { cloud: true, name: 'OpenAI' } };
 const SETTINGS = [{}, CLOUD, { workIq: { via: 'program' } }, { languages: ['en'] }, { languages: ['zh'] }, { languages: [] }, { chinese: 'traditional' }];
@@ -75,19 +76,47 @@ test('help fits the settings: what it lists can be asked, and it says who answer
   assert.equal((await touch.run({ do: 'help' }, context('help', { languages: ['zh'], chinese: 'traditional' }))).tool.lang, 'zh-Hant', 'only Mandarin is spoken: help is in Chinese');
 });
 
-test('every feature that has examples on the phone is in help too', async () => {
-  for (const text of ['help', '帮助']) {
-    const listed = new Set();
-    for (const { say } of helpItems(context(text))) { const got = await featureFor(say.replace(/\.\.\.$|……$/, ' good morning'), { ...context(say) }); if (got) listed.add(got.feature.name); }
-    for (const by of new Set(SAYINGS.map((s) => s.by).filter((by) => by && by !== 'apps'))) assert.ok(listed.has(by), `${by} in ${text}`);
-  }
+test('every feature that has examples on the phone is in help too, and those switched off are in neither', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-help-'));
+  try {
+    await connectorsFor(folder).addExample();
+    for (const on of [true, false]) for (const text of ['help', '帮助']) {
+      fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on, items: [] }));
+      const more = { folder }, ctx = Object.assign(context(text), more), listed = new Set();
+      for (const { say } of helpItems(ctx)) { const got = await featureFor(say.replace(/\.\.\.$|……$/, ' good morning'), { ...ctx, text: say }); if (got) listed.add(got.feature.name); }
+      const off = FEATURES.filter((f) => f.ready && !f.ready(ctx)).map((f) => f.name), shown = new Set(sayingsFor({ off }).map((x) => x.by).filter((by) => by && by !== 'apps'));
+      assert.equal(shown.has('kept'), on); assert.ok(off.includes('papers') && !shown.has('papers'), 'there are none');
+      for (const by of shown) assert.ok(listed.has(by), `${by} in ${text}`);
+      for (const by of off) assert.ok(!listed.has(by), `${by} in ${text}`);
+    }
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('help is short enough to swipe through: the best first, nothing called "More", and only what is there', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-help-'));
+  try {
+    for (const text of ['help', '帮助']) {
+      const ctx = Object.assign(context(text), { folder }), ids = () => helpGroups(ctx).map((g) => g.id);
+      fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true, items: [] }));
+      assert.deepEqual(ids().slice(0, 2), ['apps', 'make']); assert.ok(ids().length <= 11 && !ids().includes('other'), ids().join());
+      for (const g of helpGroups(ctx)) assert.ok(g.items.length <= 7, `${g.id}: ${g.items.length}`);
+      // nothing is connected: how to do it, and no question that can not be answered yet
+      assert.ok(!ids().includes('connect')); assert.match(JSON.stringify(helpGroups(ctx).at(-1)), /Connectors/);
+      const c = connectorsFor(folder), id = await c.addExample();
+      assert.equal(ids()[2], 'connect', 'then it comes right after the apps'); assert.doesNotMatch(JSON.stringify(helpGroups(ctx)), /Connectors/);
+      const asks = helpGroups(ctx)[2].items; assert.equal(asks.length, 2);
+      for (const i of asks) assert.equal((await featureFor(i.say, { ...ctx, text: i.say }))?.feature.name, 'connect', i.say);
+      assert.ok(!helpGroups({ ...ctx, cfg: cfg({ workIq: {} }) }).some((g) => g.id === 'connect'), 'with Work IQ on, the calendar is a question for Work IQ');
+      c.remove(id);
+    }
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 });
 
 test('a model server on the internet is named: nothing says that questions stay on the own network', async () => {
   const far = { llmUrl: 'https://models.example.com/v1' };
   for (const text of ['help', '帮助']) {
     const ctx = context(text, { ...far, talk: [{ role: 'user', content: 'a' }] });
-    const all = [helpItems(ctx)[0].about, (await heldLines(ctx)).join('\n'), (await touch.run({ do: 'model' }, ctx)).reply, (await touch.run({ do: 'forget' }, ctx, [])).reply];
+    const all = [helpGroups(ctx).find((g) => g.id === 'ask').items[0].about, (await heldLines(ctx)).join('\n'), (await touch.run({ do: 'model' }, ctx)).reply, (await touch.run({ do: 'forget' }, ctx, [])).reply];
     for (const s of all) { assert.match(s, /models\.example\.com/); assert.doesNotMatch(s, /own network|自己的网络|你网络里/); }
     for (const s of all.slice(0, 3)) assert.match(s, /internet|互联网/);
   }
@@ -142,21 +171,32 @@ test('help on the glasses: swipes choose, a tap asks the example or explains it,
     const { tool } = await touch.run({ do: 'help' }, context(text, more));
     const g = setUp();
     g.tools.take(tool); fits(g.screen);
-    for (let i = 0; i < tool.items.length; i++) {
-      assert.ok(g.screen.includes(`> ${tool.items[i].say}`), g.screen);
-      if (tool.items[i].lines) { g.tools.tap(); fits(g.screen); assert.deepEqual(g.asked, []); g.tools.down(); g.tools.tap(); assert.ok(g.screen.includes(`> ${tool.items[i].say}`), 'back where it was'); }
+    /** Every line of a list: it is there, one with an explanation opens and closes, and the bottom line fits. */
+    const walk = (items) => items.forEach((item, i) => {
+      assert.ok(g.screen.includes(`> ${item.say}`), g.screen);
+      if (item.lines) { g.tools.tap(); fits(g.screen); assert.deepEqual(g.asked, []); g.tools.down(); g.tools.tap(); assert.ok(g.screen.includes(`> ${item.say}`), 'back where it was'); }
+      if (i < items.length - 1) { g.tools.down(); fits(g.screen); }
+    });
+    for (const group of tool.groups) {
+      if (group.items.length === 1) walk(group.items);
+      else {
+        assert.ok(g.screen.includes(`> ${group.title}`), g.screen); const list = g.screen;
+        g.tools.tap(); fits(g.screen); walk(group.items);
+        g.tools.close(); assert.equal(g.screen, list, 'a double tap goes back to the groups, at the same place'); assert.equal(g.home, 0);
+      }
       g.tools.down(); fits(g.screen);
     }
-    g.tools.up(); g.tools.tap(); assert.equal(g.asked[0], tool.items.at(-2).say);
+    g.tools.tap(); for (const _ of tool.groups.at(-1).items.slice(2)) g.tools.down(); g.tools.tap(); assert.equal(g.asked[0], tool.groups.at(-1).items.at(-2).say);
   }
   // every sentence of an explanation is there whole, and nothing in the list wipes anything by a tap
   for (const more of SETTINGS) for (const text of ['help', '帮助']) for (const i of helpItems(context(text, more))) {
-    if (i.lines) { const g = setUp(); g.tools.take({ kind: 'touch', do: 'help', items: [i], lang: 'en' }); g.tools.tap(); const flat = (t) => t.replace(/\s/g, ''); for (const l of i.lines) assert.ok(flat(g.screen).includes(flat(l)), `${l}\n${g.screen}`); }
+    if (i.lines) { const g = setUp(); g.tools.take({ kind: 'touch', do: 'help', groups: [{ id: 'x', title: 'x', items: [i] }], lang: 'en' }); g.tools.tap(); const flat = (t) => t.replace(/\s/g, ''); for (const l of i.lines) assert.ok(flat(g.screen).includes(flat(l)), `${l}\n${g.screen}`); }
     else assert.ok(!['forget', 'new'].includes(touchRequest(i.say)?.do), i.say);
   }
   const { tool } = await touch.run({ do: 'help' }, context()), g = setUp();
-  const second = tool.items[1].say;
-  g.tools.take(tool); g.tools.down(); g.tools.tap(); assert.deepEqual(g.asked, [second]); assert.ok(tool.items.some((i) => i.say === 'Set a timer for five minutes'));
+  const time = tool.groups.findIndex((x) => x.id === 'time');
+  g.tools.take(tool); for (let i = 0; i < time; i++) g.tools.down();
+  g.tools.tap(); g.tools.tap(); assert.deepEqual(g.asked, ['Set a timer for five minutes']);
   g.tools.take(tool); g.tools.close(); assert.equal(g.home, 1, 'a double tap closes it');
 });
 
@@ -306,6 +346,7 @@ const say = async (text) => (await call('POST', 'ask-text', { ...phone(), body: 
 test('bridge: help needs no model, and "forget everything" empties the conversation', async () => {
   const help = await say('What can you do?');
   assert.equal(help.tool.kind, 'touch'); assert.match(help.reply, /Set a timer/); assert.equal(asked, 0, 'the model was not asked');
+  const { off } = (await call('GET', 'health', phone())).json; assert.ok(off.includes('kept') && off.includes('papers') && !off.includes('app'), 'the phone page leaves out what is switched off');
   await say('what comes after three'); assert.match((await say('what do you hold')).reply, /last question and its answer/);
   assert.match((await say('forget everything')).reply, /last question and its answer are gone/); assert.match((await say('what do you hold')).reply, /no questions/);
   assert.equal(asked, 1); assert.ok(!log.includes('what comes after three') && !/what do you hold/.test(log), 'the log has no words'); assert.match(log, /-> touch/);

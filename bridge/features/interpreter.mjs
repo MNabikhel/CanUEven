@@ -281,6 +281,7 @@ export const unlooped = (text) => text.slice(0, 2000).replace(/((?=[^\p{L}]{0,5}
 export default {
   name: 'interpreter',
   match: (text) => interpreterRequest(text, pictureHeld()),
+  group: 'languages',
   says: [
     { en: 'Interpret Spanish', zh: '英语翻译', command: true, about: { en: 'Two people, two languages: you take turns.', zh: '两个人，两种语言，轮流说。' } },
     { en: 'How do I say in Mandarin: ...', zh: '用英语怎么说：……', about: { en: 'One sentence in another language.', zh: '把一句话说成另一种语言。' } },

@@ -4,8 +4,8 @@ import { inLanguage, PASS } from './text.js';
 
 const WORDS = {
   en: { keys: 'Tap: ask   Double tap: close', locale: undefined },
-  zh: { keys: '点一下：提问   点两下：关闭', locale: 'zh-CN' },
-  'zh-Hant': { keys: '點一下：提問   點兩下：關閉', locale: 'zh-TW' },
+  zh: { keys: '轻点：提问   点两下：关闭', locale: 'zh-CN' },
+  'zh-Hant': { keys: '輕點：提問   點兩下：關閉', locale: 'zh-TW' },
 };
 
 export default {

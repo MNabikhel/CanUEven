@@ -81,23 +81,23 @@ export const isChinese = (text) => {
 
 export const WORDS = {
   en: {
-    stop: 'Tap: stop', next: 'Swipe: next', more: 'Swipe: more', thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', back: 'Swipe up: last answer', source: '(source not known yet)',
-    again: 'Say it again.\nTap to send.', noAnswer: 'There is no answer yet.\nTap to talk.', fresh: 'New conversation.\nTap to talk.', problem: 'Swipe up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
+    stop: 'Tap: stop', next: 'Swipe: turn the page', more: 'Swipe: more', thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', back: 'Up: last answer', source: '(source not known yet)',
+    again: 'Say it again.\nTap to send.', noAnswer: 'There is no answer yet.\nTap to talk.', fresh: 'New conversation.\nTap to talk.', problem: 'Up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
     talk: 'Tap to talk.', silent: "I didn't hear anything.\nTap to try again.", gone: 'That conversation has been forgotten. Ask the question again.',
     notThis: "The menu can't change this screen.\nAsk for it in your own words.",
     menu: ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help', 'In English'],
   },
   zh: {
-    stop: '点一下：停止', next: '滑动：下一页', more: '滑动：再多讲些', thinking: '正在想...', stopped: '已停止', cut: '没有说完', back: '上滑：上一个回答', source: '（来源还不清楚）',
-    again: '请再说一遍。\n点一下发送。', noAnswer: '还没有回答。\n点一下说话。', fresh: '新的对话。\n点一下说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n点一下说话。',
-    talk: '点一下说话。', silent: '没有听到声音。\n点一下再试一次。', gone: '这段对话已经忘记了，请再问一次。',
+    stop: '轻点：停止', next: '滑动：翻页', more: '滑动：再多讲些', thinking: '正在想...', stopped: '已停止', cut: '没有说完', back: '上滑：上一个回答', source: '（来源还不清楚）',
+    again: '请再说一遍。\n轻点发送。', noAnswer: '还没有回答。\n轻点说话。', fresh: '新的对话。\n轻点说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n轻点说话。',
+    talk: '轻点说话。', silent: '没有听到声音。\n轻点再试一次。', gone: '这段对话已经忘记了，请再问一次。',
     notThis: '菜单不能修改这个画面。\n请直接说出你想要的。',
     menu: ['短一点', '简单解释', '用中文说', '我不是这么说的', '新的对话', '帮助', '用英文说'],
   },
   'zh-Hant': {
-    stop: '點一下：停止', next: '滑動：下一頁', more: '滑動：再多講些', thinking: '正在想...', stopped: '已停止', cut: '沒有說完', back: '上滑：上一個回答', source: '（來源還不清楚）',
-    again: '請再說一遍。\n點一下發送。', noAnswer: '還沒有回答。\n點一下說話。', fresh: '新的對話。\n點一下說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n點一下說話。',
-    talk: '點一下說話。', silent: '沒有聽到聲音。\n點一下再試一次。', gone: '這段對話已經忘記了，請再問一次。',
+    stop: '輕點：停止', next: '滑動：翻頁', more: '滑動：再多講些', thinking: '正在想...', stopped: '已停止', cut: '沒有說完', back: '上滑：上一個回答', source: '（來源還不清楚）',
+    again: '請再說一遍。\n輕點發送。', noAnswer: '還沒有回答。\n輕點說話。', fresh: '新的對話。\n輕點說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n輕點說話。',
+    talk: '輕點說話。', silent: '沒有聽到聲音。\n輕點再試一次。', gone: '這段對話已經忘記了，請再問一次。',
     notThis: '選單不能修改這個畫面。\n請直接說出你想要的。',
     menu: ['短一點', '簡單解釋', '用中文說', '我不是這麼說的', '新的對話', '幫助', '用英文說'],
   },
