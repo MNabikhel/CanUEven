@@ -159,8 +159,9 @@ test('a wearer goes on after a tip, a share, a rounded result, a Chinese sum and
     ["What's an 18% tip on $47.50?", 'Split that three ways', '$56.05 ÷ 3 ≈ $18.69 each, rounded up'], ['20% tip on $64', 'And split between three?', '$76.80 ÷ 3 = $25.60 each'], ['Split $120 between 4 people', 'Add 20% to that', '$30 + 20% = $36'],
     ['10 divided by 3', 'Times 3', '3 1/3 × 3 = 10'], ['80加20等于多少', '再乘以三', '100 × 3 = 300'], ['100 minus 37', 'Double it', '63 × 2 = 126'], ['100减37', '除以9', '63 ÷ 9 = 7'], ['How much is a 15% tip on $60?', 'Make it 18%', '18% of $60 = $10.80 tip'],
     ['120块加80块是多少', '四个人平分每人多少钱', '200元 ÷ 4 = 50元（每人）'], ['What is 20% off $85?', '10% off that', '$68 − 10% = $61.20'],
+    ['What is 5 miles in km?', 'And in feet?', '5 miles = 26,400 feet'], ['How many ounces are in 3 cups?', 'and in feet?', null], ["If it's 3 PM in London, what time is it in Tokyo?", 'and in New York?', /^10:00 am in New York, USA/],
     ['the square root of 2', 'times 2', null], ['What time is it in Tokyo?', 'times 2', null], ['20 is what percent of 80', 'times 2', null],
-  ]) { talk.length = 0; assert.ok(await ask(first), first); assert.equal(await ask(then), want, `${first} / ${then}`); }
+  ]) { talk.length = 0; assert.ok(await ask(first), first); const got = await ask(then); want instanceof RegExp ? assert.match(got, want) : assert.equal(got, want, `${first} / ${then}`); }
   await ask('Flip a coin');
   assert.match(await ask('Flip it again'), /^(?:Heads|Tails)$/);
   await ask('15 times 8');

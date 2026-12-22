@@ -106,6 +106,9 @@ export function changed(text, before) {
   const part = (en ? en[2] : zh[1]).trim(), PERCENT = /\d+(?:\.\d+)?\s?(?:%|percent)|百分之[\d一二三四五六七八九十]+/giu;
   if (new RegExp(`^(?:${PERCENT.source})$`, 'iu').test(part)) return was.match(PERCENT)?.length === 1 ? was.replace(PERCENT, part) : '';
   if (en && /^(?:(?:hey|ok|okay|so|and|please)[, ]+)*(?:what time is it|what(?:'s| is) the time)(?: right now| now)? in [^,]+$/i.test(was)) return `What time is it in ${part}?`;
+  // "5 miles in km", "and in feet?"
+  const last = en && /^in$/i.test(en[1] ?? '') && was.match(/^(.+ (?:in|to|into) )[a-z .'-]+$/i);
+  if (last) return last[1] + part;
   if (zh && /^(?:现在|現在)?.{1,12}?(?:现在|現在)?[几幾](?:点|點)[了钟鐘]?$/u.test(was)) return `${part}现在几点？`;
   return '';
 }
