@@ -17,7 +17,7 @@ export async function standIns(tree) {
     const out = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (lm.down) return req.socket.destroy();
     if (req.url === '/api/v1/models') return out(200, { models: [{ type: 'llm', key: 'google/gemma-3-1b', loaded_instances: lm.loaded ? [{ id: 'google/gemma-3-1b', config: { context_length: 16384 } }] : [] }] });
-    if (req.url.startsWith('/api/v1/models/load')) { lm.loads++; lm.loaded = true; return out(200, { status: 'loaded' }); }
+    if (req.url === '/api/v1/chat') { lm.loads++; lm.loaded = true; return out(200, { status: 'loaded' }); }        // how the bridge loads a model
     if (req.url.startsWith('/v1/models')) return out(200, { data: [{ id: 'gpt-test', created: 1 }], id: 'gpt-test' });
     if (!req.url.endsWith('/chat/completions')) return out(404, {});
     const b = JSON.parse(raw), last = b.messages.at(-1).content, text = typeof last === 'string' ? last : last.at(-1).text, sys = b.messages[0].content;
