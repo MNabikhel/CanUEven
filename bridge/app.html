@@ -163,6 +163,7 @@
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, DeviceConnectType, pickLoose } from './sdk.js';
 import { makeTools, makeFirst, makeSheet } from './glasses/index.js';
 import { linesOf, ROOM_LINES, isChinese, wordsFor, menuFor, menuDoes, menuLabel, splitMark, newCard, cardPages, cardText, cardScreen, oneLine } from './glasses/card.js';
+import { mirror } from './glasses/blocks.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -369,7 +370,7 @@ let draws = 0;                             // counts what was put on the display
 /** Answers whether the glasses took it. */
 async function put(content, screen, options) {
   draws++;
-  $('lens').textContent = content;
+  mirror($('lens'), content);
   markChinese($('lens'), content);
   answerButtons();
   if (!glasses) return true;
@@ -474,7 +475,8 @@ const tools = makeTools({
   draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => {
     if (under && card && under === cardText(card)) { toolText = null; showCard(); return; }   // a timer had covered the answer
-    const text = under || homeText(); drawTool(text, false); say(text);
+    const text = under && !under.includes(readyText()) ? under : homeText();   // the first screen is drawn anew: what it said about a timer is old by now
+    drawTool(text, false); say(text);
   },
   // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
@@ -526,7 +528,7 @@ function deaf() {
 }
 const toolDoes = (what) => { touched = true; const done = tools[what](); toolButtons(); return done; };
 setInterval(() => { tools.tick(); toolButtons(); }, 1000);
-for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => toolDoes(what);
+for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { if (!toolDoes(what) && what === 'tap') toggle(); };   // a tap the tool leaves to the page asks
 
 // ---- asking -------------------------------------------------------------------------
 /** Sends a question, or a change to an answer (again: 'more', 'shorter' ...), and shows what
@@ -540,6 +542,8 @@ async function ask(route, init, { question = '', again = '' } = {}) {
   if (!again) lastAsked = { q: question, turn: '' };
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again;
+  // the computer is told that tools can open here, and what is on the display (a step, for example)
+  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about })))) };
   try {
     r = await callAsk(route, init, (ev) => {
       if (ev.heard) {

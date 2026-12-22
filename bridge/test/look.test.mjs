@@ -126,7 +126,7 @@ test('text that is mostly Chinese is told apart from English and Japanese', () =
   for (const text of ['Set a timer', '', 'The word 茶 means tea', '東京の天気は晴れです']) assert.ok(!mostlyChinese(text), text);
 });
 
-test('Try it on the computer: a closed timer shows the time it really has left, and one that rings on another screen is marked in the menu', (t) => {
+test('Try it on the computer: a closed timer shows when it is up, and one that rings on another screen is marked in the menu', (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
   const before = [globalThis.document, globalThis.MutationObserver];
   t.after(() => { [globalThis.document, globalThis.MutationObserver] = before; });
@@ -140,9 +140,8 @@ test('Try it on the computer: a closed timer shows the time it really has left, 
   assert.equal($('lens').attrs['aria-live'], 'off', 'every second of a timer is not read out');
   $('t-close').onclick();
   assert.equal($('tool-row').hidden, true);
-  assert.match($('lens').textContent, /0:20/);
+  assert.match($('lens').textContent, /^0:20 timer: up at \d/);
   t.mock.timers.tick(10_000);
-  assert.match($('lens').textContent, /0:10/, 'the time left moves on');
   $('try').hidden = true;
   t.mock.timers.tick(11_000);
   assert.match($('lens').textContent, /Time's up/);
