@@ -858,6 +858,27 @@ test("the web browser is opened without CanUEven's keys or the bridge key", { sk
   for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
 });
 
+test('the web browser counts as opened only where the person sees it; it is asked everywhere, as before', { skip: process.platform === 'win32' && 'the stand-in for the browser opener is a shell script' }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-seen-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const empty = path.join(dir, 'empty'); fs.mkdirSync(empty);
+  for (const name of ['xdg-open', 'open']) fs.writeFileSync(path.join(dir, name), '#!/bin/sh\n: > "$ASKED"\n', { mode: 0o755 });
+  const opened = (name, more) => {
+    const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, ASKED: path.join(dir, name), OPEN_BROWSER: '' };
+    for (const n of ['DISPLAY', 'WAYLAND_DISPLAY', 'BROWSER', 'SSH_CONNECTION']) delete env[n];
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e',
+      `process.stdout.isTTY = true; const { openInBrowser } = await import(${JSON.stringify(new URL('../lib.mjs', import.meta.url).href)}); process.stdout.write(String(openInBrowser('http://localhost:18998/k/x/panel')));`], { encoding: 'utf8', env: { ...env, ...more } });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  const asked = async (name) => { for (let i = 0; i < 200 && !fs.existsSync(path.join(dir, name)); i++) await sleep(50); return fs.existsSync(path.join(dir, name)); };
+  assert.equal(opened('desktop', { DISPLAY: ':0' }), 'true'); assert.ok(await asked('desktop'));
+  // Over SSH the screen would open on the other computer: the person needs the whole text and the phone's code.
+  assert.equal(opened('ssh', { DISPLAY: ':0', SSH_CONNECTION: '192.0.2.1 50000 192.0.2.2 22' }), 'false'); assert.ok(await asked('ssh'));
+  if (process.platform === 'linux') { assert.equal(opened('bare', {}), 'false'); assert.ok(await asked('bare'), 'Linux inside Windows can open a browser without a desktop of its own'); }
+  assert.equal(opened('none', { DISPLAY: ':0', PATH: empty }), 'false', 'nothing to open it with');
+});
+
 test('phoneAddresses puts the default connection first', async () => {
   assert.deepEqual(phoneAddresses(['172.20.0.1', '192.168.1.7', '192.168.1.7'], '192.168.1.7'), ['192.168.1.7', '172.20.0.1']);
   assert.deepEqual(phoneAddresses(['10.0.0.5'], null), ['10.0.0.5']);

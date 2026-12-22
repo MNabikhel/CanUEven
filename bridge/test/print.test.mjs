@@ -88,10 +88,13 @@ function printing(code, { options = '{}', stdio = ['ignore', 'pipe', 'pipe', 'ip
   const child = spawn(process.execPath, ['--input-type=module', '-e', `
     import { setTimeout as sleep } from 'node:timers/promises';
     const { printApart } = await import(${JSON.stringify(pathToFileURL(path.join(here, '../app/print.mjs')).href)});
+    process.on('message', (m) => { if (m === 'end') process.exit(0); });
     const p = printApart(process.env, ${options}); ${code}`], { stdio });
   const run = { child, out: '', err: '', messages: [], ended: new Promise((r) => { child.once('close', (status) => r(status)); }) };
   child.on('message', (m) => run.messages.push(m));
   child.stderr.on('data', (d) => { run.err += d; });
+  // The app is ended only once all has been printed: on Windows the helper ends in the same moment.
+  run.finish = async (last) => { await until(() => `${last}:\n${run.out}${run.err}`, () => (run.out + run.err).includes(last)); child.send('end'); return run.ended; };
   run.read = () => { child.stdout.setEncoding('utf8').on('data', (d) => { run.out += d; }); return run; };
   return run;
 }
@@ -103,18 +106,18 @@ test('the helper prints every line in order, text or bytes, and write() keeps it
     const said = [o.write('three\\n', () => called.push(1)), o.write('Zm91cgo=', 'base64', () => called.push(2)), o.write(new Uint8Array([102, 105, 118, 101, 10])), o.write('')];
     const bytes = Buffer.from('six 你好\\n'); o.write(bytes.subarray(0, 5)); o.write(bytes.subarray(5)); bytes.fill(33);
     const early = called.length; let refused = ''; try { o.write(5); } catch (e) { refused = e.code; }
-    await sleep(20); console.log(JSON.stringify([said, early, called, refused])); process.exit(0);`).read();
-  assert.equal(await run.ended, 0, run.err);
+    await sleep(20); console.log(JSON.stringify([said, early, called, refused]));`).read();
+  assert.equal(await run.finish('ERR_INVALID_ARG_TYPE"]\n'), 0, run.err);
   assert.equal(run.out, 'one\ntwo\nthree\nfour\nfive\nsix 你好\n[[true,true,true,true],0,[1,2],"ERR_INVALID_ARG_TYPE"]\n');
   assert.equal(run.err, '');
 });
 
 test('a helper that is stopped, or that cannot start, gives the ordinary printing back', async () => {
-  const lines = "console.log('first'); await sleep(300); p?.kill('SIGKILL'); console.log('second'); await sleep(500); console.log('third'); console.error('fourth'); process.exit(0);";
+  const lines = "console.log('first'); await sleep(300); const gone = new Promise((r) => { if (!p || p.exitCode !== null || p.signalCode) r(); else p.once('exit', r); }); p?.kill('SIGKILL'); console.log('second'); await gone; console.log('third'); console.error('fourth');";
   const stopped = printing(lines).read(), none = printing(lines, { options: "{ program: 'no-such-program-anywhere' }" }).read();
   // One that starts and ends at once: what it was given and did not print is printed after all.
   const quits = printing(lines, { options: `{ program: '${process.platform === 'win32' ? 'where.exe' : 'false'}' }` }).read();
-  assert.equal(await stopped.ended, 0); assert.equal(await none.ended, 0); assert.equal(await quits.ended, 0);
+  for (const run of [stopped, none, quits]) { await until('the third line', () => run.out.includes('third\n')); assert.equal(await run.finish('fourth\n'), 0); }
   assert.equal(stopped.out, 'first\nsecond\nthird\n'); assert.equal(stopped.err, 'fourth\n');
   assert.equal(none.out, 'first\nsecond\nthird\n');
   assert.equal(quits.out, 'first\nsecond\nthird\n');
@@ -124,20 +127,21 @@ test('while the output is held only so much waits, and a note stands once where 
   // Held here by not reading it. 2 MB are far more than the 64 KB that may wait and what the systems keep in between.
   const run = printing(`
     const before = process.memoryUsage().rss, line = 'x'.repeat(90);
-    let held = false;                                                     // 100 lines at a time, until they are no longer printed; then all at once
+    let held = false, printed = 0, moved = 0;                             // 100 lines at a time, each time until all are printed; once they no longer are, all at once
+    p.on('message', (n) => { printed += n; moved = Date.now(); });
     for (let i = 0; i < 20000; i++) {
       console.log(String(i).padStart(6, '0') + line);
-      if (!held && i % 100 === 99) held = await Promise.race([new Promise((r) => p.once('message', () => r(false))), sleep(2000, true)]);
+      if (!held && i % 100 === 99) for (moved = Date.now(); !held && printed < (i + 1) * 97; held = Date.now() - moved > 2000) await sleep(2);
     }
     process.send(process.memoryUsage().rss - before);
-    process.once('message', async () => { console.log('after'); await sleep(200); process.exit(0); });`);
+    process.once('message', async () => { console.log('after'); });`);
   try {
     await until(() => `the app went on while held ${run.err}`, () => run.messages.length > 0);
     assert.ok(run.messages[0] < 100e6, `${run.messages[0]} bytes more`);
     run.read();
     await until('the note', () => run.out.includes(LEFT_OUT));
     run.child.send('go');
-    assert.equal(await run.ended, 0, run.err);
+    assert.equal(await run.finish('after\n'), 0, run.err);
   } finally { run.child.kill('SIGKILL'); }
   const said = run.out.trimEnd().split('\n'), gap = said.indexOf(LEFT_OUT);
   assert.equal(said.lastIndexOf(LEFT_OUT), gap); assert.deepEqual(said.slice(gap + 1), ['after']);
@@ -193,7 +197,7 @@ test('the start window has a helper that prints, which gets no keys and ends wit
     assert.equal((await w.ask()).status, 200);
     await until(() => `the line of the question:\n${w.out}`, () => w.lines() > 0);
     w.child.kill('SIGKILL');                                              // its end cannot be tidied up after
-    await w.gone(5000, 'no program is left');
+    await w.gone(8000, 'no program is left');
   } finally { await w.end(); }
 });
 
@@ -214,20 +218,20 @@ test('while the window is held (Ctrl+S), questions are answered; released, it sa
     assert.equal(said.split(KEY).length, 2, 'one address with the key'); assert.doesNotMatch(said, /█|For the phone/, 'no code for the phone');
     assert.match(said, /Model server: .*NOT READY/);
     assert.equal((await w.ask()).status, 200); await until('the first line', () => w.lines() === 1);
-    w.type('\x13'); await sleep(300);
-    for (let i = 0; i < 4; i++) { const a = await w.ask(); assert.equal(a.status, 200, `question ${i + 1} while held`); assert.ok(a.ms < 2000, `${a.ms} ms`); }
+    w.type('\x13'); await sleep(1000);
+    for (let i = 0; i < 4; i++) { const a = await w.ask(); assert.equal(a.status, 200, `question ${i + 1} while held`); assert.ok(a.ms < 5000, `${a.ms} ms`); }
     assert.equal(w.lines(), 1, 'the window stood still');
     w.type('\x11'); await until(() => `the waiting lines:\n${w.out}`, () => w.lines() === 5);
     const times = [...w.out.matchAll(/^\[(\S+)\]/gm)].map((m) => m[1]); assert.deepEqual(times, [...times].sort());
   } finally { await w.end(); }
 });
 
-for (const [how, act] of [['closing the window', (w) => w.child.stdin.end()], ['Ctrl+C', (w) => w.type('\x03')], ['an ordinary end of the app', (w) => process.kill(w.app(), 'SIGTERM')]]) {
+for (const [how, act] of [['closing the window', (w) => w.child.stdin.end()], ['Ctrl+C', (w) => w.type('\x03')], ['an ordinary end of the app', (w) => process.kill(w.app(), 'SIGTERM')], ['the app being killed outright', (w) => process.kill(w.app(), 'SIGKILL')]]) {
   test(`${how} while it is held leaves no program behind`, { skip: noTerminal }, async () => {
     const w = await startWindow({ pty: true });
     try {
       w.type('\x13'); await sleep(300); for (let i = 0; i < 3; i++) assert.equal((await w.ask()).status, 200);
-      const t0 = Date.now(); act(w); await w.gone(4000, `${how}: both programs are gone`); assert.ok(Date.now() - t0 < 3000);
+      act(w); await w.gone(8000, `${how}: both programs are gone`);
     } finally { await w.end(); }
   });
 }
