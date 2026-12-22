@@ -203,7 +203,7 @@ function drawPrivacy(state) {
   if ($('privacy-all').textContent !== goes.text) $('privacy-all').textContent = goes.text;
 }
 for (const b of document.querySelectorAll('.show-code')) {
-  b.onclick = () => { codeOpen = !codeOpen; drawStatus(); if (codeOpen) $('connect').scrollIntoView({ block: 'end' }); };
+  b.onclick = () => { codeOpen = !codeOpen; drawStatus(); if (codeOpen) $('connect').querySelector('.code').scrollIntoView({ block: 'center' }); };
 }
 
 // A wish for an app, and how some look: shown once this computer is ready.

@@ -269,7 +269,7 @@
     .setup, .pair, .stage { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
     .setup { row-gap: 32px; }                                                 /* the white border of the code lies outside its column */
     .pair { row-gap: 16px; } .pair > :first-child { padding: 0; }
-    .setup .code { width: 240px; }
+    .setup .code { width: min(240px, calc(100vh - 48px)); }
     .three { gap: 24px 16px; }
     .home-shots .title { flex-wrap: wrap; } .home-shots .title b { font-size: 14px; line-height: 20px; } .home-shots .title small { display: none; }
     .home-shots { gap: 12px; }
