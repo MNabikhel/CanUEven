@@ -1,6 +1,6 @@
 // What goes into the memory, and who may get it. One place, so that the rules hold for every way in.
-import { settings, all, add, remove } from './store.mjs';
-import { notToKeep } from './sentences.mjs';
+import { settings, all, add, remove, wipedSince } from './store.mjs';
+import { notToKeep, isMemoryOrder } from './sentences.mjs';
 import { turnDone } from './shown.mjs';
 import { isSecret } from './secrets.mjs';
 import { mayUse, cloudMemory } from '../assistant/allowed.mjs';
@@ -32,7 +32,7 @@ export function remember(folder, cfg, what, { at = Date.now(), log = () => {} } 
     // sent twice by a phone that lost the reply
     const last = all(folder, at).at(-1);
     if (last && last.said === said && at - last.at < AGAIN_MS) return last;
-    return add(folder, { at, said, answer, looked: Boolean(what.looked), via: what.via ?? '', app: what.app ?? '' });
+    return add(folder, { at, said, answer, looked: Boolean(what.looked), via: what.via ?? '', app: what.app ?? '', used: answer ? what.used : [] });
   } catch (e) {
     log(`what was said could not be remembered (${e.code ?? e.status ?? 'error'})`);       // never its words
     return null;
@@ -62,7 +62,9 @@ export function fromFeature(feature, said, reply, tool) {
 const NOISE = /^\s*(?:(?:oh |um+ |uh+ )?(?:never ?mind|scratch that|forget it|no|nope|yes|yeah|okay|ok|thanks|thank you|stop|cancel)|好的?|算了|不用了?|没事|沒事|谢谢|謝謝|嗯+)[\s.!?,。！？，]*$/i;
 let latest = null;                         // { turn, id, at }: so that a misheard sentence does not stay
 export function rememberTurn(folder, cfg, turn, what, more) {
-  const line = what && !notToKeep(what.said) && !NOISE.test(what.said) ? remember(folder, cfg, what, more) : null;
+  // askedAt: when everything was deleted while the answer was on its way, the question goes with it
+  const stays = what && !wipedSince(folder, more?.askedAt) && !notToKeep(what.said) && !isMemoryOrder(what.said) && !NOISE.test(what.said);
+  const line = stays ? remember(folder, cfg, what, { log: more?.log }) : null;
   turnDone(line?.id ?? null);
   if (line) latest = { turn, id: line.id, at: line.at };
   return line;

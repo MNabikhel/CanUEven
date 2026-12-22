@@ -120,8 +120,8 @@ export function all(folder, now = Date.now()) {
 export const damaged = (folder) => load(folder).damaged;
 
 /** Adds one line. Answers it. */
-export function add(folder, { id = crypto.randomBytes(8).toString('hex'), at = Date.now(), said, answer = '', looked = false, via = '', app = '' }) {
-  const line = { id, at, said: [...String(said)].slice(0, MOST_SAID).join(''), ...(answer ? { answer: cut(answer, MOST_ANSWER) } : {}), ...(looked ? { looked: true } : {}), ...(via ? { via } : {}), ...(app ? { app } : {}) };
+export function add(folder, { id = crypto.randomBytes(8).toString('hex'), at = Date.now(), said, answer = '', looked = false, via = '', app = '', used = [] }) {
+  const line = { id, at, said: [...String(said)].slice(0, MOST_SAID).join(''), ...(answer ? { answer: cut(answer, MOST_ANSWER) } : {}), ...(looked ? { looked: true } : {}), ...(via ? { via } : {}), ...(app ? { app } : {}), ...(used?.length ? { used: used.slice(-30) } : {}) };
   const held = load(folder), month = monthOf(at);
   let file;
   try { file = path.join(makeFolder(folder), month); } catch (e) { throw fail(e, folder); }
@@ -173,7 +173,16 @@ export function removeWhere(folder, goes) {
     for (const name of filesIn(folder).filter(isMonth)) {
       const file = path.join(dir, name), raws = fs.readFileSync(file, 'utf8').split('\n').filter((r) => r.trim());
       const stay = raws.filter((raw) => { const line = parse(raw); return line ? !ids.has(line.id) : !marks.some((m) => raw.includes(m)); });
-      if (stay.length === raws.length) continue;
+      // an answer that was given with a forgotten line beside the question may quote it: that answer goes too
+      let changed = stay.length !== raws.length;
+      for (let i = 0; i < stay.length; i += 1) {
+        const line = parse(stay[i]);
+        if (!line?.used?.some((id) => ids.has(id))) continue;
+        const { answer, used, ...rest } = line;
+        stay[i] = JSON.stringify(rest);
+        changed = true;
+      }
+      if (!changed) continue;
       if (stay.length) writeWhole(file, `${stay.join('\n')}\n`); else fs.rmSync(file);
     }
   } catch (e) { cache.delete(folder); throw fail(e, folder); }
@@ -189,9 +198,14 @@ export function prune(folder, now = Date.now()) {
   return removeWhere(folder, (l) => l.at < before || extra.has(l.id));
 }
 
+const wiped = new Map();                   // folder -> when everything, or a day, was last deleted
+export const wipe = (folder) => { wiped.set(folder, Date.now()); };
+export const wipedSince = (folder, at) => Number.isFinite(at) && (wiped.get(folder) ?? -Infinity) >= at;
+
 /** Everything, with what cannot be read and what was copied aside. The switch stays. Answers how many lines. */
 export function removeAll(folder) {
   const count = load(folder).lines.length, dir = memoryFolder(folder);
+  wipe(folder);
   try { for (const name of filesIn(folder)) if (name !== SETTINGS) fs.rmSync(path.join(dir, name), { force: true, recursive: true }); }
   catch (e) { throw fail(e, folder); }
   finally { cache.delete(folder); }

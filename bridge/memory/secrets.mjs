@@ -2,19 +2,31 @@
 // thing, not only for a value, so it rather leaves a harmless line out than keeps a secret one.
 import { isChinese } from '../lib.mjs';
 
-const DIGIT_WORD = '(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple)';
+const DIGIT_WORD = '(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|double|triple)';
 const EN = [
+  /\b(?:pwd|passwd|recovery words?|security (?:answer|question)|unlock (?:pattern|code))\b/i,
+  /\b(?:wi-?fi|wlan)(?: network)? (?:key\b|(?:is|:) *(?=\S*\d)\S{6,})/i,
+  // what opens something, with its number: "the alarm is 4471", "the key safe is 12-34-56"
+  /\b(?:alarm|safe|key ?safe|lock ?box|locker|padlock|gate|door|entry)(?: number)? *(?:is|:) *\d(?:[ -]?\d){2,}\b/i,
+  /\b(?:punch|key|tap|type|press|enter|dial)(?: in)? \d{3,}\b.*\b(?:get in|open|unlock)/i,
+  /\b(?:three|four|3|4) (?:digits|numbers) on the back\b|\bon the back of (?:my|the) card\b/i,
+  /\btoken\b(?=.*?(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[a-z])[\w-]{8,})/i,
+  /\b(?:nhs|medicare|insurance|social|licen[cs]e(?: number)?)\b(?=.*?(?:\d[ -]?){6,})/i,
+  /\b\d{3}-\d{2}-\d{4}\b/,                                                    // a social security number
   /\b(?:pass ?words?|pass ?codes?|pass ?phrases?|pin(?: ?(?:code|number))?s?(?=\b)(?! (?:it|this|that|the)\b)|cvv2?|cvc2?|one[- ]time (?:code|number)|verification code|security code|recovery (?:code|key|phrase)|seed phrase|private key|api[ -]?key|secret key|access token)\b/i,
   // a code with a number: "the gate code is 4471"
   new RegExp(`(?<!\\b(?:flight|dress|zip|post|postal|area|booking|country|error|promo|discount|voucher|colou?r) )\\b(?:code|combination|combo|otp)\\b(?=.*?(?:\\d[\\d -]{1,}\\d|(?:\\b${DIGIT_WORD}\\b[ ,-]*){3,}))`, 'i'),
   new RegExp(`(?:\\d[\\d -]{1,}\\d|(?:\\b${DIGIT_WORD}\\b[ ,-]*){3,}).*?\\b(?:is )?(?:the |my |our )?(?:\\w+ )?(?:code|combination|combo)\\b`, 'i'),
-  /\b(?:card|account|acct|iban|sort code|routing|swift|bic|social security|ssn|passport|national insurance|driving licen[cs]e|tax (?:id|number))\b(?=.*?(?:\d[ -]?){6,})/i,
-  /\b\d(?:[ -]?\d){12,}\b/,                                                    // as long as a card number
+  /\b(?:card|account|acct|iban|sort code|routing|swift|bic|social security|ssn|passport|national insurance|driving licen[cs]e|tax (?:id|number))\b(?=.*?(?:\d[ .-]?){6,})/i,
+  /\b\d(?:[ .-]?\d){12,}\b/,                                                    // as long as a card number
+  new RegExp(`(?:\\b${DIGIT_WORD}\\b[ ,-]*){10,}`, 'i'),                          // a long number said in words
   /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,}(?: ?[A-Z0-9]{1,3})?\b/,               // an IBAN
   /\b(?:sk|pk|ghp|gho|xox[abp]|AKIA|AIza|eyJ)[-_A-Za-z0-9.]{16,}/,
   /(?<![\w/.-])(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[a-z])(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20,}(?![\w/.-])/,
 ];
 const ZH = [
+  /暗[码碼]|[解开開][锁鎖](?:图案|圖案|手势|手勢)|卡片?背面/u,
+  /(?:开门|開門|进门|進門|解锁|解鎖|取款|提款|保[险險]柜|保險櫃)[^。！？]*?[\d〇零一二三四五六七八九][\d〇零一二三四五六七八九 .-]{2,}/u,
   /密[码碼]|口令|[验驗][证證][码碼]|安全[码碼]|[动動][态態][码碼]|助[记記][词詞]|私[钥鑰]|密[钥鑰]/u,
   /(?:[卡账賬帐帳][号號]|[银銀]行卡|信用卡|身[份分][证證]|[护護]照).*?[\d〇零一二三四五六七八九][\d〇零一二三四五六七八九 -]{2,}/u,
   /(?:[门門][禁锁鎖]|开锁|開鎖|保[险險]箱|取件|提[货貨])[^。！？]*?[\d〇零一二三四五六七八九]{3,}/u,

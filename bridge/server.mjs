@@ -57,7 +57,7 @@ import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { material, warm } from './features/memory.mjs';
-import { rememberTurn, misheardTurn, fromFeature, answerIsOwn } from './memory/note.mjs';
+import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering } from './memory/note.mjs';
 import { readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
@@ -188,6 +188,7 @@ const SAVE_FAILED = new Set(['ENOSPC', 'EACCES', 'EPERM', 'EROFS']);
  *  is called as it arrives. cancel is an AbortSignal: the phone went away, stop the model.
  *  Questions are answered one at a time, so the conversation stays in order. */
 let history = [], lastUsed = 0;
+const usedInTalk = new Set();               // remembered lines that stood beside a question of this conversation
 // Every question has a name of its own (turn), which its entries in the conversation carry. The
 // page sends it back to have that answer changed, or that question replaced. lastAsked is the last
 // question, answered by the model or not, for "No, I said ...": in memory only, like the rest.
@@ -274,6 +275,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const note = nowNote(text, Date.now(), zone, chinese) + (nameLanguage ? languageNote(text, chinese) : '');     // for the model only: not shown, not kept
     // what the person said before and helps here: to a model on this computer only, never with Work IQ (memory/note.mjs)
     const recalled = material(text, { folder: paths.kept, cfg: { provider, llmUrl: cfg.llmUrl, workIq }, lang: isChinese(text) ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en' });
+    if (talk.length <= 1) usedInTalk.clear();
+    for (const id of recalled?.ids ?? []) usedInTalk.add(id);
     const fromOutside = talk.some((m) => m.outside);                      // an earlier turn holds what something connected said
     const asked = note || recalled ? [...asBefore.slice(0, -1), { role: 'user', content: text + note + (recalled?.note ?? '') }] : asBefore;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
@@ -1575,8 +1578,10 @@ async function api(req, res, route, query) {
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     // what was said goes into the memory, when the person has switched it on (memory/note.mjs). Never anything
     // of a question asked, or answered, while Work IQ was on.
+    // ... and only if it was on when the question was asked: a yes given while the answer was on its way is for what comes after
+    const askedAt = Date.now(), wasOn = remembering(cfg, paths.kept);
     const askedUnder = cfg, via = route === 'ask-text' ? (onThisPc(req) ? 'computer' : 'typed') : 'spoken';
-    const noteSaid = (what) => rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, what && { ...what, via }, { log });
+    const noteSaid = (what) => rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via }, { log, askedAt });
     const tools = fromTools(req.headers['x-tools']);
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const forApp = route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
@@ -1672,7 +1677,7 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply: NEEDS_ENCRYPTION, refused: true });
     }
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${own ?? reply}"`);      // never the remembered lines
-    noteSaid({ said: text, answer: own ?? reply, looked: usedWorkIq || outside });
+    noteSaid({ said: text, answer: own ?? reply, looked: usedWorkIq || outside, used: [...usedInTalk] });
     return finish({ heard: text, reply, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
   notFound(res);
