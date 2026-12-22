@@ -6,8 +6,6 @@
 // the pieces of a picture that differ are sent, one at a time.
 import { gray4 } from './raster.js';
 
-const LONGEST_MS = 6000;                   // a call the glasses have not answered by then has failed
-const within = (call) => Promise.race([call, new Promise((r) => { setTimeout(() => r(false), LONGEST_MS); })]);
 const MOST_W = 288, MOST_H = 144, MOST_IMAGES = 4;
 /** The pieces of a picture that fit an image of the glasses. Widths stay even: two pixels share a byte. */
 export function pieces({ x, y, w, h }) {
@@ -21,14 +19,22 @@ export function pieces({ x, y, w, h }) {
 
 /** bridge(): Even's bridge. page(content): the ordinary page with this text.
  *  text(content): changes the text of the ordinary page, and answers whether it worked. */
-export function makeDisplay({ bridge, page, text }) {
+export function makeDisplay({ bridge, page, text, longestMs = 6000, restMs = 60000 }) {
   let layout = '';                         // the arrangement on the glasses now; '' is the ordinary page
   let shown = [], sent = [];               // the texts, and the bytes of each piece, on the glasses now
+  let unsure = false;                      // a call was not answered in time: nobody knows which page is on the glasses
+  let wordsUntil = 0;                      // the glasses refused a picture: words until then, not a new page every second
   let newest = 0, last = Promise.resolve();
+  /** What a call answers, or false when it has not answered in time. It may still arrive on the glasses later. */
+  const within = (call) => {
+    let timer;
+    const late = new Promise((r) => { timer = setTimeout(() => { unsure = true; r(false); }, longestMs); });
+    return Promise.race([call, late]).finally(() => clearTimeout(timer));
+  };
   /** One after another. A drawing that something newer waits for stops between two images. */
   const inTurn = (job) => {
     const mine = ++newest, run = last.then(() => job(() => mine !== newest));
-    last = within(run).catch(() => {});
+    last = run.catch(() => {});               // every call in a job has its time limit, so this always ends
     return run;
   };
   const names = (screen) => {
@@ -43,7 +49,8 @@ export function makeDisplay({ bridge, page, text }) {
     const { texts, images } = names(screen);
     if (images.length > MOST_IMAGES) return false;
     const now = JSON.stringify([...texts.map((t) => [box(t), Boolean(t.dim)]), ...images.map(box)]);
-    if (now !== layout) {
+    if (now !== layout || unsure) {
+      unsure = false;
       const plain = page(' ');
       const ok = await within(bridge().rebuildPageContainer({
         ...plain, containerTotalNum: plain.textObject.length + texts.length + images.length,
@@ -75,8 +82,9 @@ export function makeDisplay({ bridge, page, text }) {
   }
   /** Ordinary text over the whole display. */
   async function plain(content, stale = () => false) {
-    if (!layout) return text(content);
+    if (!layout && !unsure) return within(text(content));
     if (stale()) return true;
+    unsure = false;
     const ok = await within(bridge().rebuildPageContainer(page(content)));
     if (ok) { layout = ''; shown = []; sent = []; }
     return ok;
@@ -84,7 +92,13 @@ export function makeDisplay({ bridge, page, text }) {
   return {
     text: (content) => inTurn((stale) => plain(content, stale)),
     /** A drawn screen. Where the glasses do not take the pictures, its words are shown instead. */
-    drawing: (screen, words) => inTurn(async (stale) => await draw(screen, stale).catch(() => false) || plain(words)),
+    drawing: (screen, words) => inTurn(async (stale) => {
+      if (Date.now() >= wordsUntil) {
+        if (await draw(screen, stale).catch(() => false)) return true;
+        wordsUntil = Date.now() + restMs;
+      }
+      return stale() || plain(words, stale);
+    }),
   };
 }
 
@@ -101,7 +115,10 @@ export function mirror(canvas, screen) {
   }
   for (const p of screen.pictures) {
     const { w, h, light } = p.draw(), image = pen.createImageData(w, h);
-    for (let i = 0; i < light.length; i++) { image.data[i * 4] = light[i] * 3; image.data[i * 4 + 1] = light[i] * 17; image.data[i * 4 + 2] = light[i] * 3; image.data[i * 4 + 3] = 255; }
+    for (let i = 0; i < light.length; i++) {
+      const glow = Math.sqrt(light[i] / 15);   // the faint levels are easier to see on the glasses than on a phone
+      image.data.set([51 * glow, 255 * glow, 51 * glow, 255], i * 4);
+    }
     pen.putImageData(image, p.x, p.y);
   }
 }

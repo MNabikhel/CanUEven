@@ -27,8 +27,8 @@ export function around(top, pictures, bottom, { y = 6, under = 288 - 6 - bottom.
   return { texts: [...block(top, y, false), ...block(bottom, under, true)], pictures };
 }
 
-/** A time in digits that are read at a glance ("4:59", "1:04:59"), with lines above and under it. */
-export function bigTime(time, { top = [], bottom = [], words, dim = false }) {
+/** A time in digits that are read at a glance ("4:59", "1:04:59"), with lines above and under it, and a word beside it. */
+export function bigTime(time, { top = [], bottom = [], words, dim = false, beside = '' }) {
   const parts = time.split(':'), high = parts.length > 2 ? 96 : 120, level = dim ? HALF : BRIGHT;
   // the hours and minutes, and the seconds with their colon: only the pictures that change are sent
   const pieces = parts.map((p, i) => (i ? `:${p}` : p));
@@ -39,7 +39,9 @@ export function bigTime(time, { top = [], bottom = [], words, dim = false }) {
     x += w + Math.round(high * 0.09);
     return at;
   });
-  return { words, ...around(top, pictures, bottom) };
+  const screen = around(top, pictures, bottom);
+  if (beside) screen.texts.push({ x: x + 6, y: y + high - LINE - 2, w: 80, h: LINE + 2, text: beside });
+  return { words, ...screen };
 }
 const sizes = new Map();
 function size(text, high) {
@@ -51,7 +53,7 @@ function size(text, high) {
 export const MOST_BARS = 7;
 /** Bars, longest first or in the order given: rows [{ name, value, text }], text is the value as it is shown. */
 export function bars(rows, { top = [], bottom = [], words }) {
-  const h = rows.length * LINE, w = 240, y = 6 + top.length * LINE + 6;
+  const h = rows.length * LINE, w = 240, y = 6 + top.length * LINE + 3;
   const low = Math.min(0, ...rows.map((r) => r.value)), high = Math.max(0, ...rows.map((r) => r.value)), span = high - low || 1;
   const at = (v) => ((v - low) / span) * (w - 2);
   const draw = () => {
@@ -65,7 +67,7 @@ export function bars(rows, { top = [], bottom = [], words }) {
   const { texts } = around(top, [], bottom);
   return {
     words,
-    texts: [...texts, { x: LEFT, y, w: 168, h: h + 2, text: rows.map((r) => cut(r.name, 14)).join('\n') }, { x: 432, y, w: 140, h: h + 2, text: rows.map((r) => cut(r.text, 12)).join('\n') }],
+    texts: [...texts, { x: LEFT, y, w: 171, h: h + 2, text: rows.map((r) => cut(r.name, 17)).join('\n') }, { x: 432, y, w: 140, h: h + 2, text: rows.map((r) => cut(r.text, 12)).join('\n') }],
     pictures: [{ x: 180, y, w, h, key: JSON.stringify(rows.map((r) => r.value)), draw }],
   };
 }
@@ -114,7 +116,7 @@ export function bigWords(text, w, most) {
   pen.fillStyle = '#fff'; pen.font = font(px); pen.textBaseline = 'middle';
   const rtl = /[\u0590-\u08ff]/.test(text);
   pen.direction = rtl ? 'rtl' : 'ltr'; pen.textAlign = 'left';
-  lines.forEach((l, i) => { const line = l.trimEnd(); pen.fillText(line, rtl ? pen.measureText(line).width + 2 : 2, (i + 0.5) * px * 1.25); });
+  lines.forEach((l, i) => { const line = l.trimEnd(); pen.fillText(line, 2, (i + 0.5) * px * 1.25); });       // 2 is the left edge, whichever way the letters run
   const { data } = pen.getImageData(0, 0, w, h), picture = makePicture(w, h);
   for (let i = 0; i < picture.light.length; i++) picture.light[i] = data[i * 4] >> 4;
   return picture;

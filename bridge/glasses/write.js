@@ -6,11 +6,11 @@ import { cut, wrap, widthOf, inLanguage, LINE_WIDTH } from './text.js';
 
 const WORDS = {
   en: { keys: 'Tap: stroke by stroke', leave: 'Double tap: close', stroke: 'Stroke {n} of {all}', of: 'Character {n} of {all}',
-    next: 'Tap: next stroke', nextOne: 'Tap: next character', done: 'Tap: back to the word', move: 'Swipe: other character', again: 'Written.', byAi: 'The AI translated this and can be wrong.' },
+    next: 'Tap: next stroke', nextOne: 'Tap: next character', done: 'Tap: back to the word', back: 'Up: one stroke back', down: 'Down: next character', byAi: 'The AI translated this and can be wrong.' },
   zh: { keys: '点一下：看笔顺', leave: '点两下：关闭', stroke: '第 {n} 笔，共 {all} 笔', of: '第 {n} 个字，共 {all} 个',
-    next: '点一下：下一笔', nextOne: '点一下：下一个字', done: '点一下：回到整个词', move: '滑动：换字', again: '写完了。', byAi: '由 AI 翻译，可能有错。' },
+    next: '点一下：下一笔', nextOne: '点一下：下一个字', done: '点一下：回到整个词', back: '上滑：退回一笔', down: '下滑：下一个字', byAi: '由 AI 翻译，可能有错。' },
   'zh-Hant': { keys: '點一下：看筆順', leave: '點兩下：關閉', stroke: '第 {n} 筆，共 {all} 筆', of: '第 {n} 個字，共 {all} 個',
-    next: '點一下：下一筆', nextOne: '點一下：下一個字', done: '點一下：回到整個詞', move: '滑動：換字', again: '寫完了。', byAi: '由 AI 翻譯，可能有錯。' },
+    next: '點一下：下一筆', nextOne: '點一下：下一個字', done: '點一下：回到整個詞', back: '上滑：退回一筆', down: '下滑：下一個字', byAi: '由 AI 翻譯，可能有錯。' },
 };
 const fill = (s, n, all) => s.replace('{n}', n).replace('{all}', all);
 
@@ -28,11 +28,11 @@ export default {
     };
     const canWrite = () => word.chars.some((c) => c.strokes.length);
     function whole() {
-      const n = word.chars.length, side = n <= 4 ? 136 : 68, said = word.chars.map((c) => c.say).join(' ');
+      const n = word.chars.length, side = n === 1 ? 180 : n <= 4 ? 136 : 68, said = word.chars.map((c) => c.say).join(' ');
       const keys = [...(word.byAi ? [t().byAi] : []), ...(canWrite() ? [`${t().keys}   ${t().leave}`] : [t().leave])];
       const top = [cut(word.meaning, LINE_WIDTH), ...(word.mark ? [word.mark] : [])];
       const y = 4 + top.length * LINE + (n <= 4 ? 0 : 24), high = Math.min(side, 288 - 4 - (keys.length + 1) * LINE - 6 - y), under = y + high + 6;
-      const cell = n <= 4 ? 140 : 70;
+      const cell = n === 1 ? high : n <= 4 ? 140 : 70;
       // with few characters each has its sound under it; the text is moved to the middle by its likely width
       const sounds = n <= 4 ? word.chars.map((c, i) => ({ x: Math.round(8 + i * cell + Math.max(0, (high - widthOf(c.say) * 10) / 2)), y: under, w: 100, h: LINE + 2, text: c.say }))
         : [{ x: 8, y: under, w: 560, h: LINE + 2, text: said }];
@@ -40,8 +40,8 @@ export default {
         words: [word.meaning, word.chars.map((c) => c.ch).join(''), said, ...(word.mark ? [word.mark] : []), '', ...keys],
         texts: [{ x: 8, y: 4, w: 560, h: top.length * LINE + 2, text: top.join('\n') }, ...sounds,
           { x: 8, y: 288 - 4 - keys.length * LINE, w: 560, h: keys.length * LINE + 2, text: keys.join('\n'), dim: true }],
-        pictures: [{ x: 8, y, w: n * cell, h: high, key: word.chars.map((c) => c.ch).join(''), draw: () => {
-          const picture = makePicture(n * cell, high);
+        pictures: [{ x: 8, y, w: 2 * Math.ceil((n * cell) / 2), h: high, key: word.chars.map((c) => c.ch).join(''), draw: () => {
+          const picture = makePicture(2 * Math.ceil((n * cell) / 2), high);
           word.chars.forEach((c, i) => put(picture, c, i * cell, 0, high));
           return picture;
         } }],
@@ -50,7 +50,7 @@ export default {
     function one() {
       const c = word.chars[at], all = c.strokes.length, last = stroke >= all, side = 272;
       const lines = [`${c.say}`, ...(word.chars.length > 1 ? [fill(t().of, at + 1, word.chars.length)] : []), all ? fill(t().stroke, stroke, all) : ''];
-      const keys = [last ? (at < word.chars.length - 1 ? t().nextOne : t().done) : t().next, ...(word.chars.length > 1 ? [t().move] : []), t().leave];
+      const keys = [last ? (at < word.chars.length - 1 ? t().nextOne : t().done) : t().next, t().back, ...(word.chars.length > 1 && !last ? [t().down] : []), t().leave];
       return {
         words: [`${c.ch}  ${c.say}`, ...lines.slice(1), '', ...keys],
         texts: [{ x: 304, y: 8, w: 264, h: 4 * LINE + 2, text: lines.join('\n') }, { x: 304, y: 284 - 4 * LINE, w: 264, h: 4 * LINE + 2, text: keys.flatMap((k) => wrap(k, 24, 2)).slice(0, 4).join('\n'), dim: true }],
@@ -71,7 +71,7 @@ export default {
         else if (stroke < word.chars[at].strokes.length) stroke++;
         else go(at + 1);
       },
-      up() { if (at >= 0) go(at - 1); },
+      up() { if (at >= 0 && stroke > 1) stroke--; else if (at >= 0) go(at - 1); },
       down() { if (canWrite()) go(at + 1); },
       close() { word = null; },
     };

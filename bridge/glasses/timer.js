@@ -40,7 +40,7 @@ export default {
       },
       screen() {
         const t = w(), label = wrap(timer.label, LINE_WIDTH, 2);
-        if (timer.ringing) return bigTime(clock(timer.seconds), { top: [`*** ${t.timeUp} ***`, ...label], bottom: [t.ringKeys], words: [`*** ${t.timeUp} ***`, '', ...label, clock(timer.seconds), '', t.ringKeys] });
+        if (timer.ringing) return bigTime('0:00', { top: [`*** ${t.timeUp} ***`, ...label, clock(timer.seconds)], bottom: [t.ringKeys], words: [`*** ${t.timeUp} ***`, '', ...label, clock(timer.seconds), '', t.ringKeys] });
         const head = timer.pausedAt ? t.paused : t.timer, keys = timer.pausedAt ? [t.pausedKeys, t.leave] : [t.timerKeys, t.runsOn];
         return bigTime(clock(shown()), { top: [head, ...label], bottom: keys, dim: Boolean(timer.pausedAt), words: [head, ...label, '', `      ${clock(shown())}`, '', ...keys] });
       },

@@ -6,7 +6,7 @@ import drawn, { drawnRequest, saidNumbers, readNumber, showNumber, readBars, rea
 import { toolRequest } from '../features/basics.mjs';
 import { makeTools, PASS } from '../glasses/index.js';
 import { makePicture, gray4, digits } from '../glasses/raster.js';
-import { readStrokes, bigTime } from '../glasses/draw.js';
+import { readStrokes, bigTime, bigWords } from '../glasses/draw.js';
 import { makeDisplay, pieces } from '../glasses/display.js';
 import { widthOf } from '../glasses/text.js';
 
@@ -22,6 +22,12 @@ test('a clear request is drawn', () => {
     ['show me a big clock', { kind: 'clock' }], ['Big clock.', { kind: 'clock' }], ['open the clock', { kind: 'clock' }], ['打开大时钟', { kind: 'clock' }],
     ['Compare the calories of rice, bread and potatoes.', model('calories of rice, bread and potatoes')], ['compare the height of Everest and K2', model('height of Everest and K2')],
     ['compare France and Spain by population', model('population of France and Spain')], ['show me a bar chart of the population of Germany, France and Spain', model('the population of Germany, France and Spain')],
+    ['How do you write thank you in Mandarin Chinese?', write('thank you')], ['How do you write, thank you, in Chinese?', write('thank you')], ['How do you write the Chinese character for love?', write('love')],
+    ['Big clock please', { kind: 'clock' }], ['Spell Wednesday for me', { kind: 'spell', text: 'Wednesday' }], ['How do you spell necessary in English?', { kind: 'spell', text: 'necessary' }],
+    ['How do you write congratulations in Japanese?', write('congratulations', 'japanese')], ['名字怎么写', write('名字')], ['谢谢的谢字怎么写', write('谢')], ['谢谢的谢怎么写', write('谢')], ['帮我看看龟怎么写', write('龟')], ['谢谢用葡萄牙语怎么写', write('谢谢', 'portuguese')],
+    ['你好怎么写', write('你好')], ['我爱你怎么写？', write('我爱你')], ['谢谢你怎么写', write('谢谢你')], ['你好用日语怎么写', write('你好', 'japanese')], ['怎么写谢谢', write('谢谢')],
+    ['Right happy birthday in Chinese characters.', write('happy birthday')], ['How do you right thank you in Chinese?', write('thank you')],
+    ['中国和美国的人口比较', model('中国和美国的人口')], ['chart of the population of France and Spain', model('the population of France and Spain')],
     ['比较米饭、面包和土豆的热量', model('米饭、面包和土豆的热量')],
   ]) { assert.deepEqual(drawnRequest(said), want, said); assert.equal(toolRequest(said), null, said); }
 });
@@ -31,11 +37,17 @@ test('an ordinary question stays one', () => {
     'how do you say thank you in Chinese', 'what does the Chinese character for love look like in calligraphy history', 'compare rice and bread', 'compare the plots of Hamlet and Macbeth', 'compare the price of my two offers',
     'compare the calories', 'compare the advantages of trains and planes', 'what is a bar chart', 'when should I use a bar chart', 'how do I make a bar chart in Excel', 'what time is it', 'how does a clock work', 'who invented the clock',
     'how do you spell it', 'turn on spell check', 'spell check this for me', 'how many calories are in rice', 'show me the time in Tokyo', 'what is the population of France', 'how do you write clean code',
+    'How do you write checks in English?', 'how do you write love songs in Spanish', 'how do you write vertically in Japanese', 'How do you write from right to left in Arabic?', 'how are verbs written in Russian',
+    'Bars with live music and food', 'Make a chart of the pros and cons of nuclear energy', 'Graph of sine and cosine', 'Chart of accounts and ledgers', 'Compare the weight of evidence and arguments in this case', 'Compare the areas of concern and improvement',
+    'Compare the size of my team and yours', 'spell bee', 'How do you spell grey or gray?', 'What is the Chinese character for dragon and what does it mean?', 'bar chart of apple 3 kg, pear 5 lb',
+    'Compare the size of a horse, a cat and a dog, and explain why.', 'right turn signs in Spain', '他们怎么写', '大学申请怎么写',
+    '会议纪要怎么写', '周报怎么写', '请假条怎么写', '摘要怎么写', '地址用英文怎么写', '用图表说明原因和结果', '龙的繁体字怎么写', '比较我们部门和他们部门的人口',
     '作文怎么写', '简历怎么写', '这封信怎么写', '比较一下这两个方案', '比较苹果和安卓的优点', '现在几点', '时钟是谁发明的', '米饭的热量是多少', '你怎么写', '', '  ']) assert.equal(drawnRequest(said), null, said);
 });
 
 test('while Work IQ is on, a chart of numbers that were not said is left to it', () => {
   assert.equal(drawnRequest('show me a bar chart of sales in the north, south and west', { workIq: true }), null);
+  for (const said of ['compare the size of our sales pipeline in Berlin and Munich', 'compare the size of Berlin and Munich', 'Compare the average age of our customers and employees', '比较北京和上海的面积']) assert.equal(drawnRequest(said, { workIq: true }), null, said);
   assert.ok(drawnRequest('compare the calories of rice and bread', { workIq: true }));
   assert.ok(drawnRequest('bar chart of rent 900, food 400 and travel 150', { workIq: true }).rows);
 });
@@ -44,14 +56,30 @@ test('numbers that were said become bars without a model', () => {
   assert.deepEqual(saidNumbers('rent 900, food 400 and travel 150').map((r) => [r.name, r.value, r.text]), [['Rent', 900, '900'], ['Food', 400, '400'], ['Travel', 150, '150']]);
   assert.deepEqual(saidNumbers('rent $1,200 and food $400').map((r) => r.text), ['$1,200', '$400']);
   assert.deepEqual(saidNumbers('yes 60 percent and no 40 percent').map((r) => [r.value, r.text]), [[60, '60%'], [40, '40%']]);
+  const said = (s) => saidNumbers(s)?.map((r) => [r.name, r.value]) ?? null;
+  assert.deepEqual(said('revenue 1.5M and costs 900k'), [['Revenue', 1.5e6], ['Costs', 9e5]]);
+  assert.deepEqual(said('revenue 1.2m, costs 800k'), [['Revenue', 1.2e6], ['Costs', 8e5]]);
+  assert.deepEqual(said('revenue 2 mil and costs 1 mil'), [['Revenue', 2e6], ['Costs', 1e6]]);
+  assert.deepEqual(said('rent 1.5k and food 400'), [['Rent', 1500], ['Food', 400]]);
+  assert.deepEqual(said('Monday minus 5, Tuesday minus 3'), [['Monday', -5], ['Tuesday', -3]]);
+  assert.deepEqual(said('Q1 100, Q2 200 and Q3 300'), [['Q1', 100], ['Q2', 200], ['Q3', 300]]);
+  assert.deepEqual(said('R and D 100, sales 200'), [['R and D', 100], ['Sales', 200]]);
+  assert.deepEqual(said('房租900，吃饭400'), [['房租', 900], ['吃饭', 400]]);
+  assert.deepEqual(saidNumbers('the shed 5 m and the house 9 m').map((r) => r.text), ['5 m', '9 m']);
+  assert.deepEqual(said('rent nine hundred, food four hundred and travel one hundred and fifty'), [['Rent', 900], ['Food', 400], ['Travel', 150]]);
+  assert.deepEqual(said('Monday minus five, Tuesday twenty-one'), [['Monday', -5], ['Tuesday', 21]]);
+  assert.deepEqual(said('房租九百，吃饭四百，交通一百五十'), [['房租', 900], ['吃饭', 400], ['交通', 150]]);
+  assert.deepEqual(said('电费一百五，水费一千零二十，房贷一万二'), [['电费', 150], ['水费', 1020], ['房贷', 12000]]);
+  assert.ok(drawnRequest('Bar chart: rent 900, food 400').rows);
+  assert.equal(said('apple 3 kg, pear 5 lb'), null);
   assert.equal(saidNumbers('rent, food and travel'), null);
 });
 
 test('numbers are read as models write them', () => {
-  for (const [line, value] of [['130', 130], ['about 1,300 kcal', 1300], ['1.4 billion people', 1.4e9], ['84 million', 84e6], ['120-130', 125], ['-40 °C', -40], ['8,849 m', 8849], ['5 m', 5], ['9.6亿', 9.6e8], ['130 kcal (per 100 g)', 130], ['unknown', null]]) {
+  for (const [line, value] of [['130', 130], ['about 1,300 kcal', 1300], ['1.4 billion people', 1.4e9], ['84 million', 84e6], ['120-130', 125], ['-40 °C', -40], ['8,849 m', 8849], ['5 m', 5], ['9.6亿', 9.6e8], ['130 kcal (per 100 g)', 130], ['1.300.000', 1.3e6], ['12 000', 12000], ['37,68 million', 37.68e6], ['3 x 10^8 m/s', 3e8], ['14亿1000万', 1.41e9], ['700 K', 700], ['unknown', null]]) {
     assert.equal(readNumber(line)?.value ?? null, value, line);
   }
-  assert.equal(showNumber(1412000000), '1.41 billion'); assert.equal(showNumber(8849), '8,849'); assert.equal(showNumber(1.4e9, true), '14亿'); assert.equal(showNumber(0.66), '0.66');
+  assert.equal(showNumber(1412000000), '1.41 billion'); assert.equal(showNumber(8849), '8,849'); assert.equal(showNumber(1.4e9, true), '14亿'); assert.equal(showNumber(0.66), '0.66'); assert.equal(showNumber(0.001), '0.001'); assert.equal(showNumber(99999999, true), '1亿'); assert.equal(showNumber(1e15), '1000 trillion');
 });
 
 test("bars come out of a model's untidy reply, and not when the lines count different things", () => {
@@ -60,11 +88,17 @@ test("bars come out of a model's untidy reply, and not when the lines count diff
   assert.deepEqual(rows.map((r) => [r.name, r.value]), [['Rice', 130], ['Bread', 265], ['Potatoes', 77]]);
   assert.deepEqual(readBars('TITLE: Height\nEverest: 8.8 km\nK2: 8611 m').rows, []);
   assert.deepEqual(readBars('I cannot compare these.').rows, []);
+  assert.deepEqual(readBars('TITLE: Population (millions)\nFrance: 68\nGermany: 84 million').rows, []);
+  assert.equal(readBars('Light: 300000 km/s\nSound: 0.34 km/s').unit, 'km/s');
+  assert.equal(readBars('Everest: 8,849 meters\nK2: 8,611 m').rows.length, 2);
+  assert.deepEqual(readBars('Rice: 130\nBread: 265\nNote: values from 2020\nCake: 400', false, 'calories of rice and bread').rows.map((r) => r.name), ['Rice', 'Bread']);
 });
 
 test('a translation is read out of an untidy reply', () => {
   assert.equal(readChinese('Sure! 祝你一切顺利 (zhù nǐ yí qiè shùn lì)\n'), '祝你一切顺利');
   assert.equal(readChinese('no idea'), '');
+  for (const [reply, want] of [['好的！蓝天', '蓝天'], ['翻译：蓝天', '蓝天'], ['好的，祝你考试顺利', '祝你考试顺利'], ['T恤', 'T恤'], ['中文是：“蓝天”。', '蓝天'], ['好的', '好的']]) assert.equal(readChinese(reply), want, reply);
+  assert.deepEqual(readWords('Here is the translation:\nCiel bleu\nsyel bluh'), { text: 'Ciel bleu', say: 'syel bluh' });
   assert.deepEqual(readWords('Line 1: ありがとう\nLine 2: (arigatou)'), { text: 'ありがとう', say: 'arigatou' });
 });
 
@@ -96,7 +130,7 @@ test('a comparison shows only what was asked about, and says plainly when there 
   const { tool } = await drawn.run(want, ctx({ write: async () => 'TITLE: Calories\nRice: 130\nBread: 265\nPasta: 158\nCake: 400\n' }));
   assert.deepEqual(tool.rows.map((r) => r.name), ['Rice', 'Bread']);
   const none = await drawn.run(want, ctx({ write: async () => 'Bread has more.' }));
-  assert.ok(!none.tool && /no numbers/.test(none.reply));
+  assert.ok(!none.tool); assert.equal(none.reply, 'Bread has more.');
 });
 
 test('pictures: two pixels in a byte, the left one first, and nothing outside the picture', () => {
@@ -107,6 +141,20 @@ test('pictures: two pixels in a byte, the left one first, and nothing outside th
   assert.equal(ring.light[20 * 40 + 35], 15, 'right half'); assert.equal(ring.light[20 * 40 + 4], 0, 'not the left');
   const all = '0123456789'.split('').map((d) => digits(d, 60).light.join());
   assert.equal(new Set(all).size, 10);
+});
+
+test('things heard without a comma, or with "versus", all get their bar', async () => {
+  for (const said of ['compare the calories of rice bread and potatoes', 'compare the calories of rice versus bread versus potatoes']) {
+    const { tool } = await drawn.run(drawnRequest(said), ctx({ write: async () => 'TITLE: Calories\nRice: 130\nBread: 265\nPotatoes: 77\n' }));
+    assert.equal(tool.rows.length, 3, said);
+  }
+});
+
+test('large words begin at the left edge of their picture, also Arabic ones: a part of them was outside it', () => {
+  const at = [], pen = { canvas: {}, measureText: (t) => ({ width: t.length * 20 }), fillRect() {}, fillText: (t, x) => at.push([t, x]), getImageData: (x, y, w, h) => ({ data: new Uint8Array(w * h * 4) }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  try { for (const text of ['صباح الخير', 'good morning']) assert.equal(bigWords(text, 560, 120).w, 560); } finally { delete globalThis.document; }
+  assert.ok(at.length === 2 && at.every(([, x]) => x === 2) && pen.textAlign === 'left');
 });
 
 test('a big picture is cut into pieces the glasses take', () => {
@@ -136,7 +184,7 @@ function glasses({ slow = 0 } = {}) {
     },
   } };
 }
-const onGlasses = (g) => makeDisplay({ bridge: () => g.bridge, page: (content) => ({ containerTotalNum: 1, textObject: [{ containerID: 1, containerName: 'main', isEventCapture: 1, content }] }),
+const onGlasses = (g, more) => makeDisplay({ ...more, bridge: () => g.bridge, page: (content) => ({ containerTotalNum: 1, textObject: [{ containerID: 1, containerName: 'main', isEventCapture: 1, content }] }),
   text: (content) => g.bridge.textContainerUpgrade({ containerID: 1, containerName: 'main', content }) });
 const time = (t) => bigTime(t, { top: ['Timer'], bottom: ['keys'], words: ['words'] });
 
@@ -161,6 +209,22 @@ test('glasses that refuse an image, or a page with images, get the words', async
     await onGlasses(g).drawing(time('4:59'), 'the words');
     assert.match(g.now(), /the words$/, broken);
   }
+});
+
+test('glasses that refuse pictures are not given a new page every second', async () => {
+  const g = glasses(), d = onGlasses(g);
+  g.bridge.updateImageRawData = async () => 'sendFailed';
+  for (const t of ['0:50', '0:49', '0:48', '0:47']) await d.drawing(time(t), `left ${t}`);
+  assert.deepEqual(g.did, ['page 2: ', 'page 0: left 0:50', 'text 1: left 0:49', 'text 1: left 0:48', 'text 1: left 0:47']);
+});
+
+test('a page that is never answered does not come back over newer text, and the next text sets the page right', async () => {
+  const g = glasses(), d = onGlasses(g, { longestMs: 60 }), was = g.bridge.rebuildPageContainer;
+  g.bridge.rebuildPageContainer = (p) => (p.imageObject ? new Promise(() => {}) : was(p));
+  const drawing = d.drawing(time('4:59'), 'old words');
+  await new Promise((r) => { setTimeout(r, 10); });
+  await Promise.all([drawing, d.text('Listening...')]); await d.text('later');
+  assert.deepEqual(g.did, ['page 0: Listening...', 'text 1: later']);
 });
 
 // ---- the tools -------------------------------------------------------------------------------
@@ -205,9 +269,16 @@ test('a character is written stroke by stroke with taps, and swipes go to the ne
   tools.take({ kind: 'write', lang: 'en', meaning: 'Thanks', byAi: false, mark: '', chars: HAN(2) });
   assert.match(words, /^Thanks\n谢谢/);
   const keys = [];
-  for (const what of ['tap', 'tap', 'tap', 'up', 'down', 'down', 'down']) { tools[what](); keys.push(words.match(/Character (\d).*\nStroke (\d)/)?.slice(1).join('/') ?? 'word'); }
-  assert.deepEqual(keys, ['1/1', '1/2', '2/1', '1/1', '2/1', 'word', '1/1']);
+  for (const what of ['tap', 'tap', 'up', 'tap', 'tap', 'up', 'down', 'down', 'down']) { tools[what](); keys.push(words.match(/Character (\d).*\nStroke (\d)/)?.slice(1).join('/') ?? 'word'); }
+  assert.deepEqual(keys, ['1/1', '1/2', '1/1', '1/2', '2/1', '1/1', '2/1', 'word', '1/1']);
   assert.ok(d.pictures[0].draw().light.some((l) => l === 15));
+});
+
+test('the clock says that a timer runs on behind it', () => {
+  let words = '';
+  const tools = makeTools({ draw: (t) => { words = t; }, now: () => 1e12 });
+  tools.take({ kind: 'timer', do: 'start', seconds: 60, label: '', lang: 'en' }); tools.take({ kind: 'clock', lang: 'en' });
+  assert.match(words, /Timer: 1:00 left/);
 });
 
 test('the clock and the bars leave a tap to the page, and the clock is drawn again only when the minute changes', () => {

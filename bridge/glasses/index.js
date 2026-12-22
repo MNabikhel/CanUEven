@@ -19,6 +19,7 @@
 //   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did; before() runs just before drawing.
+//   others()          one line about what runs on behind this tool, or ''
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name) post(name, body)           the feature's own address on the computer ("do/name")
 //   ask(text)         asks a question as if it had been typed
@@ -62,8 +63,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     if (back?.which) openUp(back.which); else home(back?.text ?? '');
     return true;
   };
+  const notes = (but) => Object.entries(tools).filter(([kind]) => kind !== but).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n');
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
-    ...more, now, leave, open: () => openUp(kind), isOpen: () => open === kind,
+    ...more, now, leave, open: () => openUp(kind), isOpen: () => open === kind, others: () => notes(kind).split('\n')[0],
     redraw: () => { if (open === kind) show(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
     takeOver(before = () => {}) {
@@ -86,7 +88,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     take(tool) { return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
     get open() { return open; },
     /** One line for each tool that runs on while something else is on the display, or ''. */
-    get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
+    get note() { return notes(open); },
     tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
     /** A double tap: back to the page's own screen. */
     close() { if (!open) return false; tools[open].close?.(); return leave(); },

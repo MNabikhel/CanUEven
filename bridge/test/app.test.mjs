@@ -89,7 +89,7 @@ const evenAppSide = {
     if (opts.refuse && msg.method === 'createStartUpPageContainer') return 1;
     if (opts.refuse === 'page' && msg.method === 'rebuildPageContainer') return false;
     if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
-    if (msg.method === 'updateImageRawData') return opts.noPictures ? 'sendFailed' : 'success';
+    if (msg.method === 'updateImageRawData') { await wait(opts.pictureMs ?? 0); return opts.noPictures ? 'sendFailed' : 'success'; }
     // the microphone takes a moment to start on the glasses
     // (micStarts: what each start does, in order: it can wait until a step lets it go, and can then say no)
     const starts = record.calls.filter((c) => c.method === 'audioControl' && c.data?.isOpen).length;
@@ -1403,6 +1403,19 @@ test('glasses: a timer is drawn in large digits, only what changes is sent again
   assert.match(plain.textObject[0].content, /^Timer: 0:/);
   const sent = r.calls.filter((c) => c.method === 'updateImageRawData').map((c) => c.data.containerName);
   assert.deepEqual(sent.slice(0, 3), ['image1', 'image2', 'image2'], 'the minute is not sent again');
+});
+
+test('glasses: what a tool still wanted to draw never covers "Listening"', async () => {
+  await runPage({ pictureMs: 150, tool: { kind: 'timer', do: 'start', seconds: 50, label: 'tea', lang: 'en' }, steps: async (page) => {
+    const lens = () => document.getElementById('lens').textContent;
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('set a timer for fifty seconds');
+    await page.until('the first picture', () => page.calls('updateImageRawData').length >= 1);
+    page.doubleTap(); await page.wait(30); page.tap();
+    await page.until('listening', () => page.calls('audioControl').some((c) => c.data.isOpen));
+    await page.wait(900);
+    if (!lens().startsWith('Listening')) throw new Error('over the microphone: ' + lens());
+  } });
 });
 
 test('glasses that do not take pictures show the same thing in words', async () => {
