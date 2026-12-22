@@ -190,7 +190,7 @@ test('the box says what to do in both languages, and offers no second way after 
   const stopped = box({ now: { offered: true, platform: 'linux', state: 'none', ask: 'make' }, problem: 'CanUEven has stopped. Double-click the start file again and leave its window open.' });
   assert.match(stopped.lines.at(-1)[0], /^CanUEven has stopped/); assert.deepEqual(does(stopped), ['make', 'no'], 'and it can be pressed again');
   assert.equal(box({ now: { offered: false } }).hidden, true); assert.equal(box({ now: null }).hidden, true);
-  for (const x of ['Put CanUEven on this desktop', 'Put CanUEven in Applications', 'Put CanUEven in the app menu', 'Removed. The CanUEven folder is as it was.']) assert.ok(seen.has(x), x);
+  for (const x of ['Start CanUEven from the desktop', 'Start CanUEven from Applications', 'Start CanUEven from the app menu', 'Put it there', 'No thanks', 'Removed. The CanUEven folder is as it was.']) assert.ok(seen.has(x), x);
   for (const said of ['refused', 'foreign']) assert.match(box({ now: { offered: true, platform: 'linux', state: 'none', ask: '' }, said }).lines[0][0], /Start CanUEven from its folder, as before\.$/, 'and what to do now');
 });
 
