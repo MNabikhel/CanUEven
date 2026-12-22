@@ -53,7 +53,7 @@ export const ZH = {
   // Home: all is well
   'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码',
   'Everything works': '一切正常', 'Everything else works': '其他一切正常', 'What is running': '运行情况', Model: '模型', Hearing: '语音识别', 'Work IQ': 'Work IQ', Phone: '手机', Glasses: '眼镜', Connected: '已连接', 'Connected.': '已连接。', 'Show CanUEven': '正在显示 CanUEven', 'Not ready': '还没有就绪',
-  'Ready, on this computer': '就绪，在这台电脑上', 'Ready, on another computer in your network': '就绪，在你网络里的另一台电脑上', 'on this computer': '在这台电脑上', 'on another computer in your network': '在你网络里的另一台电脑上', "Microsoft's Work IQ program": 'Microsoft 的 Work IQ 程序',
+  'Ready, on this computer': '就绪，在这台电脑上', 'Ready, by a program you set up': '就绪，由你设置的程序识别', 'by a program you set up': '由你设置的程序识别', 'Ready, on another computer in your network': '就绪，在你网络里的另一台电脑上', 'on this computer': '在这台电脑上', 'on another computer in your network': '在你网络里的另一台电脑上', "Microsoft's Work IQ program": 'Microsoft 的 Work IQ 程序',
   // Home: the code
   'Put the phone on the same Wi-Fi as this computer.': '让手机和这台电脑连接同一个 Wi-Fi。', 'In the Even app, open': '在 Even 应用里打开 ', 'Even Hub': 'Even Hub', 'and tap': '，点 ', '.': '。', 'Scan QR': 'Scan QR', 'Scan this code.': '扫描这个二维码。',
   'Give the phone an internet connection (and switch on the VPN, if this address needs one).': '让手机连上互联网（如果这个地址需要 VPN，也请打开）。', 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.': '在手机上打开 VPN（例如 Tailscale）。用任何网络都可以。',
