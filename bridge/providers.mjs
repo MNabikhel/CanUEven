@@ -100,7 +100,7 @@ const notAnAnswer = (who) => `${who} sent something that is not an answer. Check
  *  saw may be over, and a question should never fail with an old error. */
 function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
   let value = null, error = null, at = 0, pending = null;
-  return async ({ retry = false } = {}) => {
+  const get = async ({ retry = false } = {}) => {
     if (value && Date.now() - at < okMs) return value;
     if (!retry && error && Date.now() - at < failMs) throw error;
     pending ??= (async () => {
@@ -110,12 +110,14 @@ function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
     })();
     return pending;
   };
+  get.forget = () => { value = null; };                                   // a question found it is no longer so
+  return get;
 }
 
 /** An account with no credit still passes the check, which asks nothing: only a question, which
  *  costs money, shows it. So a question that failed for that is remembered, the status says so,
  *  and the next question that is answered forgets it. check: the status check; ask: a question. */
-function creditAware(company, check, ask, isOut) {
+function creditAware(company, check, ask, isOut, forget = check.forget) {
   let out = false;
   return {
     model: async (opts) => {
@@ -124,7 +126,7 @@ function creditAware(company, check, ask, isOut) {
     },
     ask: async (question) => {
       try { const reply = await ask(question); out = false; return reply; }
-      catch (e) { if (isOut(e)) out = true; throw e; }
+      catch (e) { if (isOut(e)) out = true; else if (e.code === 'token') forget(); throw e; }
     },
   };
 }
@@ -595,7 +597,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return { state: String(said.status || 'failed'), got: Number(said.downloaded_bytes) || 0, total: Number(said.total_size_bytes) || 0, perSecond: Number(said.bytes_per_second) || 0 };
   }
 
-  return { name, cloud, model, ask, load, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit) : {}) };
+  return { name, cloud, model, ask, load, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit, cloudModel.forget) : {}) };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
@@ -625,7 +627,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // the internet connection, so it is not called one.
     if (deadline?.aborted || e instanceof sdk.APIConnectionTimeoutError) return tooSlow('Anthropic took too long to answer.');
     if (cancel?.aborted || e instanceof sdk.APIUserAbortError) return new Error('The question was cancelled.');
-    if (e instanceof sdk.AuthenticationError) return new Error('Anthropic did not accept the API key. Check it in the settings.');
+    if (e instanceof sdk.AuthenticationError) return Object.assign(new Error('Anthropic did not accept the API key. Check it in the settings.'), { code: 'token' });
     if (e instanceof sdk.APIError && e.status >= 300 && e.status < 400) return new Error("Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.");
     // Only the service's own sentence is shown: the SDK's message adds the status, request id
     // and address, which mean nothing on the glasses.

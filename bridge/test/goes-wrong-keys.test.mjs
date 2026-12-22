@@ -89,3 +89,14 @@ test('an answer that ends without saying it is finished is not shown as the whol
   service = 'asked:cut';
   assert.match(await said(makeProvider(env('openai')).ask({ ...question, onProgress: () => {} })), /stopped in the middle/);
 });
+
+test('a key that is revoked: the status says so at once, not a minute later', async () => {
+  for (const which of ['openai', 'anthropic']) {
+    service = 'ok';
+    const provider = makeProvider(env(which));
+    await provider.model();
+    service = 'revoked';
+    assert.match(await said(provider.ask(question)), /did not accept the API key/);
+    assert.match(await said(provider.model()), /did not accept the API key/, which);
+  }
+});
