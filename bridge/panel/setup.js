@@ -105,3 +105,12 @@ export function homeFacts({ health: h, pc, setup, now = Date.now() }) {
     ...(here ? [['Phone', 'Connected', true], ...(shows ? [['Glasses', 'Show CanUEven', true]] : [])] : []),
   ];
 }
+
+/** Where questions go, in the few words that stand in the menu. goes: all of it, by glasses/privacy.js. "On this computer"
+ *  is said only when nothing at all leaves it. */
+export function inFewWords(h, goes) {
+  const to = h?.llm.cloud ? h.llm.provider : h?.llm.at;
+  if (goes.kind === 'cloud' && to && to !== 'here' && to !== 'network') return `Questions go to ${to}`;
+  if (goes.kind === 'work') return 'Work IQ is on. Its answers pass through the Even app.';
+  return goes.title === 'Private' && [h.llm.at, h.stt.at].every((at) => !at || at === 'here') ? 'Private, on this computer' : goes.title;
+}

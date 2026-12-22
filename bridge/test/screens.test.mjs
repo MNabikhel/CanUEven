@@ -483,6 +483,15 @@ test('what is running is one fact a line, with its Chinese words, and says where
   assert.deepEqual(facts(null), []);
 });
 
+test('the few words in the menu promise no more than all of it does', () => {
+  const few = (llm = {}, more = {}, wishes = '') => { const h = { llm: { cloud: false, provider: 'LM Studio', at: 'here', ...llm }, stt: { at: 'here' }, services: { outside: [] }, ...more }; return setup.inFewWords(h, privacyOf(h, wishes)); };
+  assert.equal(few(), 'Private, on this computer'); assert.equal(setup.inFewWords(null, privacyOf(null)), 'Not running');
+  assert.equal(few({ cloud: true, provider: 'OpenAI', at: undefined }), 'Questions go to OpenAI'); assert.equal(few({ at: 'llm.example.com' }), 'Questions go to llm.example.com');
+  const less = [few({ at: 'network' }), few({}, { stt: { at: 'network' } }), few({}, { stt: { at: 'speech.example.com' } }), few({}, { services: { outside: ['Todoist'] } }), few({}, {}, 'Anthropic'), few({}, { workIq: { on: true } })];
+  for (const x of less) { assert.doesNotMatch(x, /on this computer/); assert.ok(chinese(inZh(x)), x); }
+  assert.equal(less[2], 'Speech goes to the internet'); assert.match(less[5], /^Work IQ is on\. .*Even app/);
+});
+
 test('Try it begins with six sentences: the calendar when there is one, sums when not', () => {
   assert.equal(FIRST.length, 7); assert.deepEqual(FIRST.slice(0, 2), ['calendar', 'sums']);
   for (const id of FIRST) assert.ok(SAYINGS.some((s) => s.id === id), id);
