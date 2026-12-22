@@ -18,6 +18,11 @@ export const ZH = {
   'The app will notice by itself when the server is on.': '服务器打开后，应用会自己发现。',
   'Getting LM Studio to load the model. This can take a minute...': '正在让 LM Studio 载入模型，可能要一分钟……',
   'The model is loaded.': '模型已载入。',
+  '  App parts:   ': '  应用组件：',
+  'not here yet, downloading them into this folder (one time, can take a few minutes)...': '还没有，正在下载到这个文件夹里（只需一次，可能要几分钟）……',
+  'another start is fetching them. Waiting for it...': '另一个启动窗口正在下载，请稍等……',
+  'downloaded.': '已下载。',
+  'already here, nothing to download': '已经有了，不用下载。',
 };
 
 export function startLanguage(locale = Intl.DateTimeFormat().resolvedOptions().locale) {

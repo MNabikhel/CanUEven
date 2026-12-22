@@ -24,6 +24,8 @@ import { fileURLToPath } from 'node:url';
 const windows = process.platform === 'win32', computer = `${process.platform}-${process.arch}`;
 const again = process.platform === 'linux' ? 'start this file again' : 'double-click this file again';
 const LINE = '  App parts:   ';
+// Chinese on a computer set to Chinese. Without the file for it (an update under way), English.
+const { say: words } = await import('./say.mjs').catch(() => ({ say: (english) => english }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
 const names = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
@@ -104,7 +106,7 @@ async function myTurn(local, say) {
       try { fs.rmSync(file, { force: true }); } catch (e) { await onceMore(e); }
       continue;
     }
-    if (!said) say(`${LINE}another start is fetching them. Waiting for it...`);
+    if (!said) say(`${words(LINE)}${words('another start is fetching them. Waiting for it...')}`);
     said = true;
     await sleep(1000);
   }
@@ -315,9 +317,10 @@ async function run({ base, deps = '', window }) {
         else { await remove(modules); await move(before, modules); }
       }
       if (!here()) {
-        if (start) say(`${LINE}${marked() ? 'made for another kind of computer, downloading them again' : 'not here yet, downloading them into this folder'} (one time, can take a few minutes)...`);
+        if (start) say(`${words(LINE)}${marked() ? 'made for another kind of computer, downloading them again (one time, can take a few minutes)...'
+          : words('not here yet, downloading them into this folder (one time, can take a few minutes)...')}`);
         failed = await fetchParts(base, start ? hasWindow(modules) : window, marked() ? undefined : marked);
-        if (!failed) say(`${LINE}downloaded.`);
+        if (!failed) say(`${words(LINE)}${words('downloaded.')}`);
         waited = true;
       }
     } catch (e) { failed = here() ? '' : e.code || '?'; }                   // only clearing up did not work: the next start tries again
@@ -326,7 +329,7 @@ async function run({ base, deps = '', window }) {
     if (!failed || reason(failed) === FULL) await remove(path.join(local, 'npm-cache', fs.existsSync(path.join(local, 'npm-cache', '_npx')) ? '_cacache' : ''));
     done();
   }
-  if (!failed) { mark(); if (start && !waited) say(`${LINE}already here, nothing to download`); return true; }
+  if (!failed) { mark(); if (start && !waited) say(`${words(LINE)}${words('already here, nothing to download')}`); return true; }
 
   const [what, todo] = reason(failed === '?' ? '' : failed);
   if (!start) {                                                           // the caller says how it goes on

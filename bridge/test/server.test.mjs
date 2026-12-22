@@ -7,7 +7,9 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { makePages } from '../pages.mjs';
 import { stillRunning, cleanEnv as withoutShellSettings } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
@@ -174,6 +176,70 @@ test('with the key, the phone gets the app page, the SDK and the status', async 
     const r = await request(port, method, k(route), { headers: foreign });
     assert.deepEqual(Object.keys(r.headers).filter((h) => h.startsWith('access-control-')), [], `${method} ${route}`);
   }
+});
+
+/** A request as a browser makes it, with the bytes as they came. */
+const bytesOf = (route, headers) => new Promise((resolve, reject) => {
+  http.get({ host: '127.0.0.1', port, path: k(route), headers }, (res) => {
+    const parts = []; res.on('data', (c) => parts.push(c)); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
+  }).on('error', reject);
+});
+const onDisk = (address) => fs.readFileSync(path.join(here, '..', ...(address === 'sdk.js' ? ['node_modules/@evenrealities/even_hub_sdk/dist/index.js'] : [address])));
+
+test('pages and scripts are sent compressed to a browser that takes it, and answers never are', async () => {
+  for (const route of ['', 'sdk.js', 'glasses/index.js']) {
+    const small = await bytesOf(route, { ...asPhone(port), 'Accept-Encoding': 'gzip, deflate' }), plain = await bytesOf(route, asPhone(port));
+    assert.equal(small.headers['content-encoding'], 'gzip', route); assert.equal(small.headers.vary, 'Accept-Encoding');
+    assert.ok(small.body.length < plain.body.length / 2, route);
+    assert.deepEqual(gunzipSync(small.body), plain.body, route);
+    for (const takes of ['identity', 'gzip;q=0', 'br']) assert.equal((await bytesOf(route, { ...asPhone(port), 'Accept-Encoding': takes })).headers['content-encoding'], undefined, takes);
+  }
+  const health = await bytesOf('health', { ...asPhone(port), 'Accept-Encoding': 'gzip' });
+  const asked = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json', 'Accept-Encoding': 'gzip' }, body: JSON.stringify({ text: 'What is two plus two?' }) });
+  for (const r of [health, asked]) { assert.equal(r.status, 200); assert.equal(r.headers['content-encoding'], undefined); assert.equal(r.headers['cache-control'], 'no-store'); }
+});
+
+test('each page names all the scripts it needs at once, by version; scripts go out packed and the browser keeps none', async () => {
+  for (const [route, headers] of [['', asPhone(port)], ['panel', onPc(port)]]) {
+    const page = await bytesOf(route, headers), html = page.body.toString();
+    assert.equal(page.headers['cache-control'], 'no-store', 'the page itself is asked for each time');
+    const [, version] = html.match(/["']\.\/v\/([0-9a-f]{16})\//), ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+    // what a browser would find, import by import: the same script under two addresses would run twice
+    // needed: before the page can start, not one that import() fetches when the script gets there
+    const found = new Set(), needed = new Set(), look = async (address, now) => {
+      if (found.has(address) && (!now || needed.has(address))) return;
+      found.add(address);
+      if (now) needed.add(address);
+      const r = await bytesOf(address, { ...headers, 'Accept-Encoding': 'gzip' });
+      assert.equal(r.status, 200, address); assert.equal(r.headers['cache-control'], 'no-store', address);
+      assert.equal(r.headers['content-encoding'], 'gzip', address);
+      const body = gunzipSync(r.body);
+      assert.deepEqual(body, onDisk(address.replace(`v/${version}/`, '')), address);
+      for (const [, later, to] of body.toString().matchAll(/(?:^(?:import|export)\b(?!\()[^'"]*?(?:from )?|\bimport(\()\s*)'(\.[^']+)'/gm)) await look(path.posix.join(path.posix.dirname(address), to), now && !later);
+    };
+    for (const [, , to] of html.replace(/<link rel="modulepreload"[^>]*>/g, '').matchAll(/(?:from |src=)(['"])([^'"]+\.js)\1/g)) { assert.ok(to.startsWith(`./v/${version}/`), to); await look(to.slice(2), true); }
+    assert.ok(needed.size >= 5); assert.deepEqual([...ahead].sort(), [...needed].sort(), route);
+  }
+  const old = await bytesOf('v/0123456789abcdef/glasses/index.js', asPhone(port));
+  assert.equal(old.headers['cache-control'], 'no-store', 'a version from before a restart: the script as it is now'); assert.deepEqual(old.body, onDisk('glasses/index.js'));
+  const [, mine] = (await bytesOf('panel', onPc(port))).body.toString().match(/v\/([0-9a-f]{16})\//);
+  for (const route of ['panel.js', 'panel/index.js', 'health', 'glasses/none.js', 'glasses/../server.js']) assert.equal((await bytesOf(`v/${mine}/${route}`, asPhone(port))).status, 404, route);
+});
+
+test('a script that changes has another address, and a page that is open keeps the scripts it came with', () => {
+  const dir = fs.mkdtempSync(path.join(dataDir, 'pages-')), at = (f) => path.join(dir, f), req = { headers: {} };
+  fs.writeFileSync(at('app.html'), '<head></head><script type="module">import "./one.js";</script>');
+  fs.writeFileSync(at('one.js'), "import './two.js'; const later = () => import('./three.js');"); fs.writeFileSync(at('two.js'), '1'); fs.writeFileSync(at('three.js'), '1');
+  const pages = makePages((address) => at(address)), open = () => pages.page(req, at('app.html')).body.toString(), versionOf = (html) => html.match(/v\/(\w+)\/one\.js/)[1];
+  const first = open(), was = versionOf(first);
+  assert.equal(versionOf(open()), was, 'nothing changed: the browser has them all');
+  assert.doesNotMatch(first, /three/, 'what is fetched only when needed is not fetched ahead');
+  fs.writeFileSync(at('two.js'), '2');
+  assert.equal(pages.script(req, 'two.js', was).body.toString(), '1', 'not half of one version and half of another');
+  assert.equal(pages.script(req, 'two.js').body.toString(), '2');
+  const now = versionOf(open()); assert.notEqual(now, was);
+  assert.equal(pages.script(req, 'two.js', now).body.toString(), '2');
+  fs.writeFileSync(at('three.js'), '2'); assert.notEqual(versionOf(open()), now, 'also one that is fetched later');
 });
 
 test('the bridge key is made on first start, readable only by this user, and kept', async () => {
