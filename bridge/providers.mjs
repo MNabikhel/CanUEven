@@ -123,7 +123,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   async function problem(r) {
     const text = await r.text();
     let detail = text;
-    try { detail = JSON.parse(text).error?.message ?? text; } catch { /* not JSON */ }
+    try { const said = JSON.parse(text).error; detail = typeof said === 'string' ? said : said?.message ?? text; } catch { /* not JSON */ }
     if (/^\s*</.test(detail)) {                                          // an error page: keep its words, not its markup
       detail = (detail.match(/<pre>([^<]*)<\/pre>/i)?.[1] || detail.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim() || r.statusText;
     }

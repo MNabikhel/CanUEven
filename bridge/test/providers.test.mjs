@@ -23,6 +23,7 @@ function reset(more = {}) {
     own: 4096,                       // the context LM Studio picks when the request names none
     job: null, catalogue: ['google/gemma-4-e4b'],
     finish: '',                      // the finish_reason of an answer ('length': cut off by the length limit)
+    refuse: null,                    // the body of a 400 that every question gets
     events: null,                    // server-sent events to answer a streamed question with
   }, more);
 }
@@ -78,6 +79,7 @@ const server = http.createServer((req, res) => {
     if (m && !m.loaded_instances.length) { await sleep(lm.loadMs); loadNow(m, lm.own); lm.loadDoneAt = Date.now(); }
     if (asked.messages.at(-1).content === 'Hi' && asked.max_tokens === 1) return json({ choices: [{ message: { role: 'assistant', content: '' } }] });
     if (lm.fail > 0) { lm.fail--; res.writeHead(500, { 'Content-Type': 'text/html' }); return res.end(PAGE); }
+    if (lm.refuse) return json(lm.refuse, 400);
     if (asked.stream && lm.events) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       return res.end(lm.events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
@@ -109,6 +111,13 @@ test('a 500 from the local model server is tried once more', async () => {
   const { message } = await provider().ask(question);
   assert.equal(message.content, 'Paris.');
   assert.equal(sent('/v1/chat/completions').length, 2);
+});
+
+test('an error the model server sends as plain text is shown without brackets and quotes', async () => {
+  reset({ refuse: { error: 'No models loaded. Please load a model.' } });
+  await assert.rejects(provider().ask(question), /^Error: The model server answered 400: No models loaded\. Please load a model\.$/);
+  reset({ refuse: { error: { message: 'No models loaded.' } } });
+  await assert.rejects(provider().ask(question), /^Error: The model server answered 400: No models loaded\.$/);
 });
 
 test("an error page from the model server is reported in words, without its markup", async () => {
