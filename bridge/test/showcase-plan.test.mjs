@@ -249,11 +249,11 @@ const texts = (s) => s.shapes.filter((x) => x.text).map((x) => x.text), head = (
 /** The filled columns of the week: { day: height }, and the one that is bright. */
 const columns = (s) => Object.fromEntries(s.shapes.filter((x) => x.box?.[2] === 46 && x.fill).map((x) => [(x.box[0] - 92) / 67, x.box[3]]));
 const bright = (s) => s.shapes.filter((x) => x.box?.[2] === 46 && x.fill > 10).map((x) => (x.box[0] - 92) / 67);
-/** The app with a calendar of these events. home.fail: a code, and the calendar fails with it. */
+/** The app with a calendar of these events. cal.fail: a code, and the calendar fails with it. */
 async function start(events, { at = day(22, 7), lang = 'en', most = 100 } = {}) {
-  const home = { events, fail: '' };
-  const a = open(ID, { lang, at, use: async (tool, args, now) => { if (home.fail) throw Object.assign(new Error('It did not work.'), { code: home.fail }); return eventsAnswer(home.events, { ...args, most: Math.min(args.most ?? 20, most) }, { now }); } });
-  await a.start(); return Object.assign(a, { home });
+  const cal = { events, fail: '' };
+  const a = open(ID, { lang, at, use: async (tool, args, now) => { if (cal.fail) throw Object.assign(new Error('It did not work.'), { code: cal.fail }); return eventsAnswer(cal.events, { ...args, most: Math.min(args.most ?? 20, most) }, { now }); } });
+  await a.start(); return Object.assign(a, { cal });
 }
 const WEEK = [event('Standup', day(23, 9), 30), event('Plan the fair', day(25, 9), 240), event('Call Priya', day(25, 11), 60), event('Print the posters', day(25, 14), 135), event('Dentist', day(28, 16), 45)];
 
@@ -288,6 +288,13 @@ test('whole days are marked, and fill nothing', async () => {
   assert.deepEqual(Object.keys(columns(a.screen)), ['4']); assert.deepEqual(a.screen.shapes.filter((x) => x.circle).map((x) => (x.circle[0] - 115) / 67), [1, 2]); assert.ok(texts(a.screen).includes('all day'));
   const only = await start([whole('Fair', day(23), day(25))]); assert.equal(head(only.screen), 'No busy hours ahead'); assert.match((await only.tap()).text, /all day Fair/);
 });
+test('with a clock of twelve hours no time of a day is cut, and the hours beside the column are written the same way', async () => {
+  const a = open(ID, { at: day(22, 7), hour12: true, use: async (tool, args, now) => eventsAnswer([event('Planning', day(22, 10, 30), 90), event('Ship', day(22, 22, 30), 24 * 60)], args, { now }) });
+  await a.start(); await a.down(); await a.tap();                              // Wednesday, the fullest, is chosen first: a swipe goes to the day after it
+  const seen = []; for (let i = 0; i < 7; i++) { seen.push(...texts(a.screen).filter((t) => /[AP]M/.test(t))); await a.down(); }
+  for (const t of ['10:30 AM', 'from 10:30 PM', 'until 10:30 PM', '8 AM', '12 AM']) assert.ok(seen.includes(t), `${t} in ${seen}`);
+  assert.ok(!seen.some((t) => t.includes('-')), 'from and to together are too long for the place they have');
+});
 test('over midnight counts on both days', async () => {
   const a = await start([event('Night train', day(24, 22), 480)]);
   assert.equal(head(a.screen), 'Friday is the fullest: 6 h'); assert.equal(head(await a.up()), 'Thursday: 2 h busy');
@@ -317,7 +324,7 @@ test('a long day goes over pages, and every title can be read in full', async ()
 });
 test('empty: says so, and a tap looks again', async () => {
   const a = await start([]); assert.match(a.text, /7 free days\nFree through Monday/); assert.equal(a.screen.bottom, 'Tap: look again');
-  a.home.events = WEEK; await a.tap(); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15');
+  a.cal.events = WEEK; await a.tap(); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15');
 });
 test('no calendar, a no, and one that does not answer each say what to do', async () => {
   const on = async (code, lang = 'en') => { const a = open(ID, { lang, use: async () => { throw Object.assign(new Error('503 at host'), { code }); } }); await a.start(); assert.doesNotMatch(a.text, /503/); return a; };
@@ -326,10 +333,10 @@ test('no calendar, a no, and one that does not answer each say what to do', asyn
   assert.match((await on('failed')).text, /does not answer[^]*Tap to try again/); assert.match((await on('not-connected', 'zh')).text, /还没有连接日历[^]*轻点/); assert.match((await on('failed', 'zh-Hant')).text, /行事曆沒有回應[^]*輕點/);
 });
 test('a calendar that fails later: the last picture stays, with its age, until it answers', async () => {
-  const a = await start(WEEK), before = columns(a.screen); a.home.fail = 'failed';
+  const a = await start(WEEK), before = columns(a.screen); a.cal.fail = 'failed';
   await a.wait(6); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); assert.deepEqual(columns(a.screen), before); assert.ok(texts(a.screen).includes('The calendar does not answer. As it was 6 min ago.'));
-  await a.wait(1); assert.match(a.text, /7\smin ago/); a.home.fail = ''; await a.wait(2); assert.doesNotMatch(a.text, /ago/);
-  a.home.fail = 'not-connected'; await a.wait(6); assert.match(a.text, /No calendar connected/); assert.doesNotMatch(a.text, /Friday/);
+  await a.wait(1); assert.match(a.text, /7\smin ago/); a.cal.fail = ''; await a.wait(2); assert.doesNotMatch(a.text, /ago/);
+  a.cal.fail = 'not-connected'; await a.wait(6); assert.match(a.text, /No calendar connected/); assert.doesNotMatch(a.text, /Friday/);
 });
 test('it looks again every five minutes, not every second', async () => {
   const a = await start(WEEK); await a.many('tick', 240); assert.equal(a.used.length, 1); await a.many('tick', 70); assert.equal(a.used.length, 2);
@@ -337,7 +344,7 @@ test('it looks again every five minutes, not every second', async () => {
 test('midnight and a long pause: the days move on, also when the calendar is silent', async () => {
   const a = await start(WEEK, { at: day(22, 23, 58) }); await a.up(); await a.up(); await a.up(); await a.tap(); assert.equal(head(a.screen), 'Today: free');
   await a.wait(3); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); assert.ok(texts(a.screen).includes('Tue')); assert.deepEqual(bright(a.screen), [2]);
-  a.home.fail = 'failed'; await a.wait(2 * 1440); assert.equal(head(a.screen), 'Today is the fullest: 6 h 15'); assert.equal(texts(a.screen).filter((t) => t === '?').length, 2, 'two days it knows nothing of');
+  a.cal.fail = 'failed'; await a.wait(2 * 1440); assert.equal(head(a.screen), 'Today is the fullest: 6 h 15'); assert.equal(texts(a.screen).filter((t) => t === '?').length, 2, 'two days it knows nothing of');
   await a.up(); assert.match(head(a.screen), /not known yet/); await a.wait(9 * 1440); assert.match(a.text, /Still no answer/); assert.doesNotMatch(a.text, /Today/);
 });
 test('nothing of the calendar is kept, and opened again it is all there', async () => {
@@ -350,7 +357,7 @@ test('any touch in any order: every touch that is offered changes the screen, an
     const a = await start(events, { lang });
     for (let i = 0; i < 150; i += 1) {
       const n = a.drawn.length, was = JSON.stringify([a.screen.shapes, a.screen.bottom]), swipe = /   /.test(a.screen.bottom), what = random(8);
-      if (what < 3) await a.tap(); else if (what < 5) await a.down(); else if (what < 7) await a.up(); else { await a.wait([0.1, 3, 45, 700][random(4)]); a.home.fail = random(3) ? '' : 'failed'; continue; }
+      if (what < 3) await a.tap(); else if (what < 5) await a.down(); else if (what < 7) await a.up(); else { await a.wait([0.1, 3, 45, 700][random(4)]); a.cal.fail = random(3) ? '' : 'failed'; continue; }
       if (what < 3 || swipe) assert.ok(a.drawn.slice(n).some((s) => JSON.stringify([s.shapes, s.bottom]) !== was), `${lang} ${what}: ${a.text}`);
     }
     for (const s of a.drawn) { assert.ok(!under(s.bottom, '', sample).endsWith('...'), s.bottom); assert.ok(s.shapes.every((x) => !x.at || (x.at[1] > 10 && x.at[1] < 250)), s.text); }

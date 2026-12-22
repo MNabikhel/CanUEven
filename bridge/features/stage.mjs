@@ -140,7 +140,7 @@ export default {
     const n = allTalks(ctx, true).length, on = stillSent();
     const en = [n && `${n} ${n === 1 ? 'talk' : 'talks'} on disk, to delete under My things`, on && 'a text sent to the glasses, in memory for ten minutes at most'].filter(Boolean).join('; ');
     const zh = [n && `磁盘上有 ${n} 份演讲，在 My things 里删除`, on && '内存里有一段发给眼镜的文字，最多留十分钟'].filter(Boolean).join('；');
-    return en ? { en: `From the computer: ${en}.`, zh: `来自电脑：${zh}。` } : null;
+    return en ? { en: `From the computer: ${en}.`, zh: `来自电脑：${zh}。`, ...(n ? { few: { en: `${n} ${n === 1 ? 'talk' : 'talks'}`, zh: `${n} 份演讲`, at: 'My things' } } : {}) } : null;
   },
   async match(text, ctx) {
     const asked = stageRequest(text);

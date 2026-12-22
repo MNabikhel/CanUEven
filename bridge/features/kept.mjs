@@ -347,7 +347,7 @@ export default {
   /** For "what do you hold?": how much, never what. */
   held(ctx) {
     let n; try { n = readKept(ctx.folder).items.length; } catch { return { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '磁盘上：你让它记住的东西。文件已损坏，请看 My things。' }; }
-    return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在 My things 里删除。` } : null;
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在 My things 里删除。`, few: { en: `${n} ${n === 1 ? 'note' : 'notes'}`, zh: `${n} 条笔记`, at: 'My things' } } : null;
   },
   /** Another feature took the question: "forget that" no longer means the thing shown before it. */
   passed() { last = null; passOn = ''; },

@@ -18,13 +18,13 @@ export const LIMITS = {
 };
 
 /** on: show(screen) save(changed) call({ id, op, args }) failed({ what, message, hint, line, ours, code })
- *  settled(what) remind({ at, text } | { none }) log(line) close() late() ended(why)
+ *  settled(what) remind({ at, text } | { none }) home({ text, until } | { none }) log(line) close() late() ended(why)
  *  ended is called once, when the box is over other than by end(): 'slow', 'broken' or 'memory'. */
-export function openBox({ code, lang = 'en', kept = {}, trial = false, limits = {}, on = {} }) {
+export function openBox({ code, lang = 'en', hour12, kept = {}, trial = false, limits = {}, on = {} }) {
   const L = { ...LIMITS, ...limits };
   code = tidyCode(code);
   const worker = new Worker(new URL('./box-worker.mjs', import.meta.url), {
-    workerData: { code, lang, kept, trial, limits: { ...L, atOnce: { ...L.atOnce } } },
+    workerData: { code, lang, hour12, kept, trial, limits: { ...L, atOnce: { ...L.atOnce } } },
     env: {}, argv: [], execArgv: [], stdin: false, stdout: true, stderr: true,
     resourceLimits: { maxOldGenerationSizeMb: 96, maxYoungGenerationSizeMb: 16, stackSizeMb: 8 },
   });

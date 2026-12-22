@@ -415,7 +415,7 @@ export default {
   quiet: true,                             // what is asked about a paper stays out of the log, also with LOG_TEXT=1
   held(ctx) {
     const n = listPapers(ctx).length;
-    return n ? { en: `${n} ${n === 1 ? 'paper' : 'papers'} you added. See and delete them on My things.`, zh: `你添加的 ${n} 份文件。可在 My things 里查看和删除。` } : null;
+    return n ? { en: `${n} ${n === 1 ? 'paper' : 'papers'} you added. See and delete them on My things.`, zh: `你添加的 ${n} 份文件。可在 My things 里查看和删除。`, few: { en: `${n} ${n === 1 ? 'paper' : 'papers'}`, zh: `${n} 份文件`, at: 'My things' } } : null;
   },
   passed() { shown = null; },
   forget() { shown = null; },

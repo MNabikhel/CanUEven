@@ -150,7 +150,7 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
 
   // 1. As it should go
   const good = await goes(steps(NORMAL, said), { ask: async () => told, use: madeUp(connected) });
-  if (!good.ok) return { problems: [failed(good, '')], broken: true, preview: null };
+  if (!good.ok) return { problems: [failed(good, '')], broken: true, preview: null, nearly: Boolean(good.screens?.length) };
   const first = good.screens.filter((s) => textOf(s).trim());
   if (!first.length) return { problems: ['Nothing was shown: start() has to call g.draw or g.show at once.'], broken: true, preview: null };
   // The preview: the last screen before the first touch, when what it waited for has arrived

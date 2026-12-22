@@ -10,8 +10,8 @@ G2** glasses an AI that runs on **your own computer**, in LM Studio.
   notes for a talk: [everything the glasses can do](docs/glasses.md).
 - **Say which app you want, and get it.** "Make me an app that counts my push-ups." The AI writes it,
   and it draws its own screens on your glasses: [apps, and how to ask for one](docs/apps.md).
-- **15 apps are already there**, from a focus timer that grows a forest to the planets over your
-  city tonight.
+- **19 apps are already there**, most of them for work: your week as columns, a plan for the next two
+  hours, who talks how long in a meeting.
 - **Connect your own things:** your calendar, to-dos, notes and home. Nothing is changed without your
   tap: [connectors](docs/connect.md).
 - **It all runs on your computer.** Nothing goes to an AI service on the internet unless you switch
@@ -137,6 +137,9 @@ The first start takes a few minutes; later starts take a few seconds and downloa
 
 ![Home: what is running, the first steps, and the code the phone scans](docs/app-home.png)
 
+No LM Studio yet? Then Home says **Choose where the answers come from** and offers two ways: LM Studio, or
+ChatGPT or Claude with a key of your own.
+
 When the Home screen says **Ready for the glasses**, the computer side is done. You can
 try it straight away: open **Try it**, type a question, press **Ask**. At the first
 start Home may say **Getting the speech model** for a few minutes; typed questions
@@ -237,7 +240,7 @@ where the problem is.
 
 | Check | How | What it proves |
 | --- | --- | --- |
-| 1. The app | **Home** says **Ready for the glasses**, with a tick at Model and at Speech-to-text. | The download, LM Studio's server, a model and the speech model are in place. |
+| 1. The app | **Home** says **Ready for the glasses**, with a tick at Model and at Hearing. | The download, LM Studio's server, a model and the speech model are in place. |
 | 2. The model | Open **Try it**, type `What is the capital of France?`, press **Ask**. | The model answers, and how long it takes on this computer. (The AI writes this answer. A sum would not test it: CanUEven works those out itself.) |
 | 3. The voice | On **Try it**, press **Open the simulator**. Press **Click**, ask out loud, press **Click** again. | The microphone, speech-to-text and the glasses display work together. If Mandarin will be used, ask once in Mandarin. |
 | 4. The phone | Put the phone on the same Wi-Fi. Scan the code on **Home** with the phone's **camera**, open the link, and type a question on the page. | The phone can reach the computer through the Wi-Fi and the firewall. **Home** shows the phone as connected. |
@@ -276,7 +279,7 @@ what to do.
 | Tap again | Sends the question. The answer appears. |
 | Or hold, speak, let go | The same with one touch |
 | Swipe down | Turns the page of a long answer |
-| Double tap | Closes a tool or an app. With nothing open, it leaves CanUEven; the glasses ask first. A recording under way is not answered. In Even's simulator there is nothing to go back to, so the display says the app was closed, and one click opens it again. |
+| Double tap | One step back: it cancels a recording or an answer, and closes a tool or an app. From the first screen it leaves CanUEven; the glasses ask first. In Even's simulator there is nothing to go back to, so the display says the app was closed, and one click opens it again. |
 
 Then ask the glasses **"What can you do?"**, or go on with [Use it on the glasses](#use-it-on-the-glasses).
 
@@ -363,9 +366,10 @@ medicine, allergies, contracts or an emergency.
 
 ## Apps, included and made for you
 
-**15 apps are included.** Say "show my apps", or "open" and a name: Day Board, Draw This, Focus
-Tree, Friend Sky, Last Time, Look Up, Meeting Pilot, Mind Reader, My Habits, Next Meeting,
-Promises, Ready Together, Score, Spin It, Three Cards. A double tap closes an app.
+**19 apps are included.** Say "show my apps", or "open" and a name. For work and your day: Time Plan,
+Work Time, My Week, Speaking Time, Next Meeting, Meeting Pilot, Day Board, Promises, Focus Tree, My
+Habits, Last Time, Ready Together. With friends, and for fun: Friend Sky, Look Up, Score, Draw This,
+Spin It, Mind Reader, Three Cards. A double tap closes an app.
 
 **Want another one? Say so.** "Make me an app that counts my push-ups." You can go on asking other
 things; the display says when it is ready. To change it, hold the touchpad while it is open and say
@@ -386,7 +390,7 @@ The model in LM Studio builds apps too, at no charge and without the internet. I
 ones and fails more often. An app runs in a locked box on your computer, without internet or your
 files, and asks on the glasses before it may look at anything you connected.
 
-**[All 15 apps in pictures, and how to ask for a good one](docs/apps.md)**
+**[All 19 apps in pictures, and how to ask for a good one](docs/apps.md)**
 
 ## Connect your own things
 
@@ -615,7 +619,7 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 | Screen | What it is for |
 | --- | --- |
 | **Home** | What is running, the first steps, and the code for the phone. If something is missing it says what, with a button where one helps. |
-| **What to say** | Sentences the glasses understand, in English or Mandarin. **Try** shows what happens. |
+| **What to say** | Sentences the glasses understand, in English or Mandarin, in seven groups. **Try** shows what happens. |
 | **Try it** | Answers a typed question and shows what the glasses would show, tools and apps too. It also opens Even's simulator: virtual glasses in a window that listen through the computer's microphone. |
 | **Apps** | Your apps, building new ones, and the model that builds |
 | **My things** | What you asked it to keep, your papers, talks, flash cards, names it should hear correctly, and text to send to the glasses |
@@ -627,6 +631,9 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 | ![The Try it screen with a question and its answer](docs/app-try.png) | ![The simulator: the phone page on the left, the glasses display with the app Spin It on the right](docs/simulator.png) |
 
 *Both with a stand-in for the AI model.*
+
+**Apps**, **What to say** and the page on the phone can be read in English or in Chinese, Simplified or
+Traditional. The other screens are in English.
 
 **Settings** changes things while the app runs. Only **Where CanUEven opens** waits for the
 next start.
@@ -854,12 +861,12 @@ In short. The details, with dates and figures, are in [docs/tested.md](docs/test
 
 | What | How it was tried |
 | --- | --- |
-| The rules above, and every tool | About 1,300 automated checks, with stand-ins for everything outside CanUEven. GitHub runs them on Linux, Windows and a Mac for every proposed change. |
+| The rules above, and every tool | About 1,470 automated checks, with stand-ins for everything outside CanUEven. GitHub runs them on Linux, Windows and a Mac for every proposed change. |
 | Questions and most tools on the glasses | Even's simulator on Linux, with computer voices and recordings of people |
 | The start files and an update | For real, by a program, on GitHub's Windows machine and Mac. Nobody has double-clicked them there. |
 | LM Studio | Its real server on Linux with small models, for version 0.5.0. Newer tools were tried with small models in another program, or with stand-ins. |
 | The screens on the computer, the page on the phone | Chromium on Linux, wide and narrow |
-| The 15 included apps | Their own checks, thousands of random touches, and painted pictures. The first seven were also used by voice in the simulator. |
+| The 19 included apps | Their own checks, random touches, and painted pictures. The first seven were also used by voice in the simulator. |
 | Building apps | Helper AIs in the place of a paid model, given exactly what it would get. A real 7B model made 3 of 8 simple apps right the first time. |
 | Connectors | Stand-ins, and the made-up calendar |
 
@@ -918,8 +925,8 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
-| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer |
-| `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 15 included ones (`included/`) |
+| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer, and their Chinese words (`words.js`) |
+| `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 19 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |
 | `bridge/papers/` | Reads PDF and Word files and finds the sentence that answers |

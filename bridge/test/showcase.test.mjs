@@ -228,7 +228,7 @@ test('Next Meeting counts down, says what is left, and brings back what was said
   const events = [event('Budget (7)', T(17, 10), T(17, 40), 'Room 4'), event('Design review', T(17, 40), T(18, 30))], kept = {}, use = async () => ({ events, more: 0 });
   const a = open('next-meeting', { kept, use, says: ['Tom waits for legal.'] });
   await a.start(); assert.match(a.text, /In 10 min\nBudget \(7\)\n17:10 - 17:40, Room 4\nStraight after: Design review/);
-  assert.match(a.text, /Say one line after it/); await a.wait(15); assert.match(a.text, /NOW {3}25 min left/); await a.wait(20); assert.match(a.text, /5 min left: who does what/);
+  assert.match(a.text, /After it, tap and say a note/); await a.wait(15); assert.match(a.text, /NOW {3}25 min left/); await a.wait(20); assert.match(a.text, /5 min left: who does what/);
   await a.tap(); assert.match(a.text, /FOR NEXT TIME: "Tom waits for legal"/); await a.wait(5); assert.match(a.text, /Design review/);
   const next = open('next-meeting', { kept, use: async () => ({ events: [event('Budget (8)', T(17, 5), T(17, 30))] }), at: new Date(T(17)) }); assert.doesNotMatch(JSON.stringify(kept), /budget/i, 'nothing of the calendar is written down'); Object.values(kept.notes)[0].on = T(17) - 7 * 86400000; await next.start(); assert.match(next.text, /LAST TIME: "Tom waits for legal"/);
 });
@@ -314,4 +314,38 @@ test('Ready Together: "already?" is no longer asked once the dish is due', async
 });
 test('All of them open on a picture, and draw every screen', async () => {
   for (const id of IDS) for (const lang of ['en', 'zh']) { const a = open(id, { lang }); await a.start(); assert.ok(a.screen.shapes?.length > 3, id); assert.doesNotMatch(fs.readFileSync(new URL(`../glassapps/included/${id}/app.js`, import.meta.url), 'utf8').replace(/: g\.show\(\{ top, body, bottom \}\)/, ''), /g\.show/, `${id}: a screen of text only`); }
+});
+
+test('An app that heard nothing says so: no included app stays on the screen it had', async () => {
+  const day = (h, title) => ({ title, start: +new Date(2026, 11, 22, h), end: +new Date(2026, 11, 22, h, 30), allDay: false, day: '2026-12-22', time: `${h}:00`, until: `${h}:30`, where: '' });
+  const use = async (tool) => (tool === 'events' ? { events: [day(16, 'Design review'), day(18, 'Lunch with Sam')], more: 0 } : { todos: [] });
+  const ways = ['tap', 'up', 'down'].flatMap((a) => [[a], ...['tap', 'up', 'down'].flatMap((b) => [[a, b], ...['tap', 'up', 'down'].map((c) => [a, b, c])])]), silent = [], spoken = new Set(), noExample = [];
+  for (const id of IDS) for (const lang of ['en', 'zh']) for (const way of ways) {
+    const a = open(id, { lang, use, hour12: true }); await a.start();
+    for (const [i, touch] of way.entries()) {
+      const before = a.text, asked = a.hints.length; await a[touch](); await a.wait(0);
+      if (a.hints.length === asked || i < way.length - 1) continue;
+      spoken.add(id); if (a.text === before && !asked) silent.push(`${id} ${lang}: ${way.join(', ')}`);
+      if (!/["“「：:]/.test(a.hints.at(-1))) noExample.push(`${id} ${lang}: ${a.hints.at(-1)}`);
+    }
+  }
+  assert.ok(spoken.size >= 7, [...spoken].join()); assert.deepEqual([...new Set(silent)], []); assert.deepEqual([...new Set(noExample)], [], 'each question comes with something to say');
+});
+test('What an app leaves for the first screen: until when, and nothing any more once it is over', async () => {
+  const tree = open('focus-tree', { hour12: true }); await tree.start(); assert.equal(tree.home, null); await tree.tap();
+  assert.equal(tree.home.text, 'until 5:25 PM'); assert.equal(+tree.home.until, +new Date(2026, 11, 22, 17, 25));
+  await tree.wait(18); await tree.tap(); assert.deepEqual(tree.home, { text: 'Paused, 7 minutes left', until: null }); await tree.wait(10); await tree.tap(); assert.equal(tree.home.text, 'until 5:35 PM');
+  await tree.wait(8); assert.equal(tree.home, null);
+  const dinner = open('ready-together', { says: ['chicken 75, potatoes 40, beans 8, eat at half past six'] }); await dinner.start(); await dinner.tap(); assert.equal(dinner.home, null, 'not before it was started');
+  assert.match(dinner.text, /now 17:00/); await dinner.tap(); assert.equal(dinner.home.text, 'eat at 18:30'); assert.ok(dinner.screen.shapes.some((s) => s.text === 'eat 18:30'), 'which time it is, is said');
+  await dinner.up(); assert.equal(dinner.home.text, 'eat at 18:40');
+});
+test('Ready Together: nothing heard keeps the plan, and the next tap asks for the same thing', async () => {
+  const a = open('ready-together', { says: ['chicken 75, potatoes 40', ''] }); await a.start(); await a.tap(); await a.many('up', 2); await a.tap(); assert.match(a.text, /did not hear anything\. Tap to try again/);
+  await a.say('potatoes 45'); assert.match(a.text, /Potatoes  45 min/); assert.match(a.text, /Chicken  75 min/);
+  await a.say(''); await a.down(); assert.match(a.text, /Chicken  75 min/); assert.doesNotMatch(a.text, /EXAMPLE/);
+});
+test('Promises: a no to the question adds nothing, and says only that', async () => {
+  const a = open('promises', { says: ['call the school'], use: () => { throw Object.assign(new Error('You said no to that.'), { code: 'said-no' }); } }); await a.start(); await a.tap(); await a.tap(); await a.tap();
+  assert.match(a.text, /Nothing was added\./); assert.doesNotMatch(a.text, /said no/);
 });

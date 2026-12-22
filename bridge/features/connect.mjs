@@ -15,6 +15,7 @@ import { withoutSecrets } from '../settings.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { dayText, timeText } from '../connectors/events.mjs';
+import { timeText as phoneTime } from '../glasses/text.js';
 
 const WAITS_MS = 3 * 60000;                // how long "Do this?" is good for
 const FOLLOW_MS = 5 * 60000;               // how long "and tomorrow?" is about the calendar
@@ -241,17 +242,20 @@ async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {
   const seen = new Set(), events = good.flatMap((g) => g.events).sort((a, b) => a.start - b.start || a.end - b.end).filter((e) => { const k = `${e.title}|${e.start}|${e.end}`; return !seen.has(k) && seen.add(k); });   // the same meeting in two calendars
   // one of several did not answer: what the others say is shown, and that it is not all
   const missing = all.find((r) => r.status === 'rejected')?.reason.message ?? '';
+  // the time as the phone writes it
+  for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true }); e.till = phoneTime(e.end, { hour12: true }); }
   return { events, sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing };
 }
 const HOUR = 3600000, cut = (t, most) => { const all = [...String(t)]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : String(t); };
 /** The time of something as it is on the day it is shown under: one that began the evening before does not begin tonight. */
 function timeOf(e, say, zh, on = e.day) {
+  const at = e.at ?? e.time, till = e.till ?? e.until;
   const last = dayText(Math.max(e.start, e.end - 1)), whole = e.allDay || (e.end - e.start >= 23 * HOUR && e.time === '00:00' && e.until === '00:00');
   if (whole) return say.allDay;
-  if (last === e.day) return e.end > e.start ? `${e.time}-${e.until}` : e.time;
-  if (on > e.day) return on < last ? say.allDay : say.until(e.until);
-  if (e.end - e.start <= 12 * HOUR) return `${e.time}-${e.until}`;            // over midnight
-  return `${e.time} ${zh ? '至' : 'to'} ${zh ? `周${'日一二三四五六'[new Date(`${last}T12:00`).getDay()]}` : dayName(last, false).replace(/^(?:Today|Tomorrow), /, '').slice(0, 3)} ${e.until}`;
+  if (last === e.day) return e.end > e.start ? `${at}-${till}` : at;
+  if (on > e.day) return on < last ? say.allDay : say.until(till);
+  if (e.end - e.start <= 12 * HOUR) return `${at}-${till}`;            // over midnight
+  return `${at} ${zh ? '至' : 'to'} ${zh ? `周${'日一二三四五六'[new Date(`${last}T12:00`).getDay()]}` : dayName(last, false).replace(/^(?:Today|Tomorrow), /, '').slice(0, 3)} ${till}`;
 }
 const placeOf = (e, say) => (/^\s*(?:https?:\/\/|www\.)\S+\s*$/i.test(e.where) ? say.online : cut(e.where, 80));
 async function calendarAnswer(c, asked, ctx) {
@@ -454,7 +458,7 @@ const connect = {
   /** For "what do you know about me?" */
   held(ctx) {
     const n = connectorsFor(ctx.folder).list().filter((c) => c.kind !== 'example').length;
-    return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在 Connectors 里）。它们的回答不会保存。` } : null;
+    return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在 Connectors 里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的连接方式`, at: 'Connectors' } } : null;
   },
   passed() { followable = 0; },
   forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them

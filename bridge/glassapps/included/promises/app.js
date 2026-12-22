@@ -2,13 +2,13 @@
 // day, shows it before it is kept, and can put it in your to-do list.
 const WORDS = {
   en: {
-    title: 'Promises', hello: ['What did you say you would do?', '', '"send Priya the budget by Friday"', '"call the school tomorrow"'], keysHello: 'Tap: talk', hint: 'What will you do, and by when?', make: 'Make a promise',
+    title: 'Promises', hello: ['What did you say you would do?', '', '"send Priya the budget by Friday"', '"call the school tomorrow"'], keysHello: 'Tap: talk', hint: 'What will you do, and by when? Like:\n"send Priya the budget by Friday"', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', noAdd: 'Nothing was added.', make: 'Make a promise',
     keysNew: 'Tap: talk   Swipe: your promises', keysItem: 'Tap: open   Swipe: move', noDay: 'no day', by: 'by {d}', today: 'today', tomorrow: 'tomorrow', inDays: '{d}, in {n} days', late: '{d}, {n} days late', yesterday: 'yesterday',
     check: 'Is this right?', keysCheck: 'Tap: keep it   Swipe: another day', kept: 'Kept.', keysKept: 'Tap: add to to-dos   Down: my list', keysOne: 'Tap: done   Up: change   Down: back', more: ['Another day', 'Into my to-do list', 'Delete it'], keysMore: 'Tap: choose   Swipe: move', leave: 'Leave it as it is', gone: 'Deleted.', done: 'Done. Well kept!', keysDone: 'Tap: my list   Down: not done yet', sending: 'One moment...', sent: 'It is in your to-do list.', inList: 'also in your to-do list', keysBack: 'Tap: my list',
     noList: 'It is kept here. To have it in your to-do list too, connect one on the computer, under Connectors.', full: 'That is 40 promises. Finish one first.', remind: 'Today: {t}', others: ' and {n} more', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), stampKept: 'KEPT', stampDone: 'DONE',
   },
   zh: {
-    title: '承诺', hello: ['你答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '轻点：说话', hint: '要做什么？什么时候之前？', make: '记一个承诺',
+    title: '承诺', hello: ['你答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '轻点：说话', hint: '要做什么？什么时候之前？比如：\n“周五前把预算发给小李”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', noAdd: '没有添加任何内容。', make: '记一个承诺',
     keysNew: '轻点：说话   滑动：看承诺', keysItem: '轻点：打开   滑动：移动', noDay: '没有日期', by: '期限：{d}', today: '今天', tomorrow: '明天', inDays: '{d}，还有{n}天', late: '{d}，晚了{n}天', yesterday: '昨天',
     check: '对吗？', keysCheck: '轻点：记下   滑动：换日期', kept: '记下了。', keysKept: '轻点：也放进待办清单   下滑：列表', keysOne: '轻点：完成   上滑：更改   下滑：返回', more: ['换日期', '放进待办清单', '删除'], keysMore: '轻点：选择   滑动：移动', leave: '不更改', gone: '已删除。', done: '做完了，说到做到！', keysDone: '轻点：列表   下滑：还没做完', sending: '请稍等……', sent: '已放进你的待办清单。', inList: '也在待办清单里', keysBack: '轻点：列表',
     noList: '已记在这里。想同时放进待办清单，请在电脑上的 Connectors 里添加一个。', full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampDone: '做到了',
@@ -163,7 +163,7 @@ function draw(g) {
     return put(g, { top: cut(one.text), body: all.map((n, i) => `${i === pick ? '> ' : '   '}${n === 3 ? w.leave : w.more[n]}`), bottom: w.keysMore }, [T(one.text, 288, 24, 22, { align: 'center', light: 9, room: 540 }), ...all.flatMap((n, i) => { const y = 74 + i * 50, on = i === pick; return [{ box: [60, y - 21, 456, 43], round: 14, line: on ? 15 : 4, width: 2, fill: on ? 1 : 0 }, { icon: icons[n], at: [92, y], size: 28, light: on ? 15 : 6 }, T(n === 3 ? w.leave : w.more[n], 126, y, 26, { bold: on, light: on ? 15 : 7, room: 380 })]; })]);
   }
   if (view === 'done') return put(g, { top: w.done, body: [cut(one.text, 160)], bottom: w.keysDone }, [...paper(one, 162, 180, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s)), stamp(w.stampDone, 420, 38, 15, 0.85), ...[[532, 30, 26], [556, 62, 18], [310, 32, 20]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 11 }))]);
-  if (view === 'message') return put(g, { top: w.title, body: message, bottom: w.keysBack }, [{ icon: one?.sent ? 'check' : 'speech', at: [288, 66], size: 84, light: 13 }, T(message, 288, 176, 28, { align: 'center', bold: true, room: 520, lines: 4 })]);
+  if (view === 'message') return put(g, { top: w.title, body: message === w.deaf ? [message, '', w.hello[2]] : message, bottom: message === w.deaf ? w.keysDeaf : w.keysBack }, [{ icon: message === w.deaf ? 'mic' : one?.sent ? 'check' : 'speech', at: [288, 66], size: 84, light: 13 }, T(message, 288, message === w.deaf ? 158 : 176, 28, { align: 'center', bold: true, room: 550, lines: 4 }), ...(message === w.deaf ? [T(w.hello[2], 288, 224, 22, { align: 'center', light: 9, room: 550 })] : [])]);
   if (!items.length) return put(g, { top: w.title, body: w.hello, bottom: w.keysHello }, [{ group: [{ box: [-128, -60, 256, 120], round: 16, line: 5, width: 2 }], at: [430, 96], turn: 5 }, { group: [{ box: [-128, -60, 256, 120], round: 16, line: 14, width: 2, fill: 0 }, ...[-24, 0].map((y, i) => ({ path: [-40, y, 100 - i * 30, y], line: 6, width: 4 })), { box: [-108, -34, 50, 60], round: 6, line: 10, width: 2 }], at: [420, 98], turn: -3 }, stamp(w.stampKept, 470, 148), T(w.hello[0], 20, 90, 32, { bold: true, room: 235, lines: 4 }), T(w.hello[2], 288, 226, 22, { align: 'center', light: 9, room: 540 })]);
   const from = Math.max(0, Math.min(at - 2, items.length - 4));
   const body = [w.make, ...items.map((i) => cut(i.text))].slice(from, from + 5).flatMap((t, i) => (from + i !== at ? [`   ${t}`] : at ? [`> ${t}`, `      ${dueText(items[at - 1].due, now)}`] : [`> ${t}`]));
@@ -178,7 +178,7 @@ async function toList(g) {
   try {
     await g.use('todos', 'add_todo', { text: it.text, ...(it.due ? { due: it.due } : {}) });
     it.sent = true; g.save('items', items); message = w.sent;
-  } catch (error) { message = error.code === 'not-connected' ? w.noList : error.message; } finally { busy = false; }
+  } catch (error) { message = error.code === 'not-connected' ? w.noList : error.code === 'said-no' ? w.noAdd : error.message; } finally { busy = false; }
   view = 'message'; draw(g);
 }
 const toRows = () => { at = Math.max(0, items.indexOf(one) + 1); view = 'list'; };
@@ -196,12 +196,13 @@ app({
     }
     if (view === 'kept') return toList(g);
     if (view === 'one') { items = items.filter((i) => i !== one); view = 'done'; draw(g); return keep(g); }
-    if (view === 'done' || view === 'message') { toRows(); return draw(g); }
+    if (view === 'done' || (view === 'message' && message !== w.deaf)) { toRows(); return draw(g); }
     if (at) { one = items[at - 1]; view = 'one'; return draw(g); }
     if (items.length >= 40) { message = w.full; view = 'message'; return draw(g); }
     busy = true;
     let text = '';
-    try { text = String(await g.listen(w.hint) ?? ''); } finally { busy = false; }
+    try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
+    if (!text) { message = w.deaf; view = 'message'; return draw(g); }
     const made = understand(text, g.now());
     if (made.text) { one = made; view = 'check'; }
     return draw(g);

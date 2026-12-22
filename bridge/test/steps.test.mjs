@@ -16,7 +16,7 @@ import { timerRequest } from '../features/timers.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits, hill, mirror } from '../glasses/blocks.js';
-import { clock, LINES, LINE_WIDTH } from '../glasses/text.js';
+import { clock, LINES, LINE_WIDTH, pixelsOf } from '../glasses/text.js';
 
 // ---- what is asked for ------------------------------------------------------------------
 const make = (topic, urgent = false) => ({ kind: 'steps', do: 'make', topic, urgent });
@@ -152,10 +152,11 @@ test('steps: a tap asks about this step, the answer turns pages, and the display
   assert.equal(g.tools.tap(), false, 'the tap is for the page, which asks');
   g.tools.away();
   assert.deepEqual([g.tools.about.kind, g.tools.about.at, g.tools.about.steps[1]], ['steps', 2, 'Cook for 2 minutes.']);
-  g.tools.take({ kind: 'steps', do: 'answer', ask: 'how hot', answer: 'Medium heat is right. '.repeat(30), lang: 'en' });
+  g.tools.take({ kind: 'steps', do: 'answer', ask: 'how hot', answer: 'Medium heat is right. '.repeat(45), lang: 'en' });
   assert.match(g.screen, /^Q: how hot\nMedium[\s\S]*Tap: back to step 2 {3}Swipe: page 1 of 3$/);
   g.tools.down(); g.tools.down(); g.tools.down(); assert.match(g.screen, /page 3 of 3/);
   g.tools.tap(); assert.match(g.screen, /^2 of 3/);
+  g.tools.take({ kind: 'steps', do: 'answer', ask: 'how hot', answer: 'Medium.', lang: 'en' }); g.tools.close(); assert.match(g.screen, /^2 of 3/, 'a double tap goes one step back'); assert.ok(g.tools.open);
   g.tools.away(); assert.equal(g.tools.about.before.q, 'how hot', 'the next question knows the last one');
 });
 
@@ -267,7 +268,7 @@ test('every screen of the new tools fits on the display, in each language', () =
   const long = 'a very long line that goes on and on until it has been cut off somewhere here and there', zh = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了还要再长一点点';
   // a line of blocks is measured as the simulator draws it: 20 dots a block, 5 a space, 560 in all
   const widthOf = (s) => (/^[▁-█\u3000 ]+$/.test(s) ? ([...s].reduce((n, ch) => n + (ch === ' ' ? 5 : 20), 0) / 560) * LINE_WIDTH
-    : [...s].reduce((n, ch) => n + (/[\u2e80-\ua4cf\uff00-\uff60▁-█]/.test(ch) ? 2 : 1), 0));
+    : (pixelsOf(s) / 560) * LINE_WIDTH);
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const text of [long, zh]) {
     const g = setUp(), mark = '(not from Work IQ)';
     g.tools.take({ kind: 'steps', do: 'start', title: text, urgent: true, need: [text, `${text}2`, `${text}3`, `${text}4`], steps: [{ text: `${text} ${text}`, seconds: 120 }, { text: text.repeat(3), seconds: 0 }], mark, lang });
@@ -282,7 +283,7 @@ test('every screen of the new tools fits on the display, in each language', () =
     for (const s of g.drawn) {
       const lines = s.split('\n');
       assert.ok(lines.length <= LINES, `${lines.length} lines:\n${s}`);
-      for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH + 6, `${widthOf(l)} wide: ${l}`);
+      for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH, `${widthOf(l)} wide: ${l}`);
       assert.ok(Buffer.byteLength(s) <= 999, `${Buffer.byteLength(s)} bytes: ${s}`);
     }
   }

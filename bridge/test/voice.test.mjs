@@ -91,10 +91,13 @@ test('api.md: what it says about a calendar is what the calendar does', () => {
 test('trying an app: a line that only ends in "..." is not a cut one, and "Sample" counts when the app has a connector', async () => {
   const app = (bottom) => `app({ start(g) { g.draw({ shapes: [{ circle: [288, 100, 40] }], words: 'A ring', bottom: ${JSON.stringify(bottom)} }); } });`;
   const uses = [{ connector: 'calendar', tools: ['events'], why: 'to show it' }], warned = async (bottom, more = {}) => (await tryApp({ code: app(bottom), about: { name: 'Ring', uses: more.uses ?? [] }, lang: more.lang ?? 'en', steps: [] })).warnings.join();
-  const full = 'Tap: start   Swipe: move   Double tap: close', most = 'Tap: start   Swipe: another day now';
-  assert.equal(widthOf(full), 44); assert.equal(await warned(full), ''); assert.match(await warned(full, { uses }), /cut when "Sample" stands before it/);
-  assert.equal(widthOf(most), 35); assert.equal(await warned(most, { uses }), ''); assert.ok(!underIsCut(most, 'Sample') && under(most, '', 'Sample').endsWith('another day now'));
-  assert.equal(await warned('One moment...'), ''); assert.equal(await warned(`${full.slice(0, -5)}st...`), '', 'exactly as wide as the line');
+  // filled with the narrowest letter until the next one would not fit: a line is measured by its dots, not by its letters
+  const fill = (start, end = '', before = '') => { let t = start; while (widthOf(`${before}${t}i${end}`) <= LINE_WIDTH) t += 'i'; return t + end; };
+  const full = fill('Tap: start   Swipe: move   Double tap: close, w'), most = fill('Tap: start   Swipe: another day n', '', 'Sample   ');
+  assert.equal(await warned(full), ''); assert.match(await warned(`${full}i`), /too long and is cut/); assert.match(await warned(full, { uses }), /cut when "Sample" stands before it/);
+  assert.equal(await warned(most, { uses }), ''); assert.ok(!underIsCut(most, 'Sample') && under(most, '', 'Sample').endsWith(most.slice(-14))); assert.match(await warned(`${most}i`, { uses }), /cut when "Sample" stands before it/);
+  const dots = fill('Tap: start   Swipe: move   Double tap: cl', '...');
+  assert.equal(await warned('One moment...'), ''); assert.equal(await warned(dots), '', 'exactly as wide as the line');
   assert.match(await warned(`${full} and then some...`), /too long and is cut/, 'cut, although it ends in dots itself');
-  assert.match(await warned('轻点：开始   滑动：移动   点两下：关闭一', { uses, lang: 'zh' }), /示例/);
+  assert.match(await warned(fill('轻点：开始   滑动：移动   点两下：关闭'), { uses, lang: 'zh' }), /示例/);
 });

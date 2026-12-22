@@ -38,7 +38,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
   async function draw(screen, stale) {
     const { texts, images } = names(screen), plain = page();
     if (images.length > MOST_IMAGES) return false;
-    const now = JSON.stringify([plain, ...texts.map((t) => [box(t), Boolean(t.dim)]), ...images.map(box)]);
+    const now = JSON.stringify([plain, screen.page ?? '', ...texts.map((t) => [box(t), Boolean(t.dim)]), ...images.map(box)]);
     // the very same screen again: the app came back, and the glasses may have lost it
     const again = now === layout && String(screen.words) === said && images.every((p, i) => sent[i]?.key === screen.pictures[p.n].key);
     if (now !== layout || again) {

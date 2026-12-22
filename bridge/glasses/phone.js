@@ -36,7 +36,7 @@ export const ZH = {
   'The glasses did not show that the microphone was on, so it was switched off. Nothing was sent. Tap to try again.': '眼镜没有显示麦克风已打开，所以已把它关闭。什么都没有发送。轻点重试。',
   'Wait a moment, then try again.': '请稍等，然后再试。', 'The microphone is on. Tap "Listening. Tap to send" or the glasses to send what you said first, then ask your typed question.': '麦克风开着。请先点“正在听。轻点发送”或眼镜，把说的话发出去，再提交输入的问题。',
   'The microphone is starting. Wait until the button says Listening, speak, then tap it to send; ask your typed question after that.': '麦克风正在打开。等按钮显示“正在听”后再说话，轻点发送，然后再提交输入的问题。',
-  'Put your question right, then press Ask.': '请改好问题，再按“提问”。', 'Recording stopped. Tap to talk.': '录音已停止。轻点说话。',
+  'Put your question right, then press Ask.': '请改好问题，再按“提问”。', 'Recording stopped. Tap to talk.': '录音已停止。轻点说话。', 'Recording stopped. Nothing was sent.': '录音已停止，什么也没有发送。',
   'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
   // what can be wrong
   [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', 'The bridge key is wrong or old. Scan the QR code again.': '密钥不对或已过期。请再扫一次二维码。',

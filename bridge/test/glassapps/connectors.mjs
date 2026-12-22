@@ -5,6 +5,7 @@ export function standInConnectors({ now = Date.now, cloudOk = false } = {}) {
   const calls = [], gone = [], todos = [{ id: 't1', text: 'Buy oat milk' }, { id: 't2', text: 'Post the parcel' }];
   const tools = [
     { name: 'events', title: 'Read the calendar', reads: true, on: true, args: [] }, { name: 'todos', title: 'Read the to-do list', reads: true, on: true, args: [] },
+    { name: 'add_todo', title: 'Add a to-do', reads: false, on: true, args: [] },
     { name: 'finish_todo', title: 'Tick off a to-do', reads: false, on: true, args: [] }, { name: 'drop_todo', title: 'Delete a to-do', reads: false, removes: true, on: true, args: [] },
   ];
   const it = {

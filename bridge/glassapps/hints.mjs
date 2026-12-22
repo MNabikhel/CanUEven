@@ -1,7 +1,7 @@
 // What a hurried model gets wrong most, and the sentence that leads it to the repair. The engine's
 // own messages are short ("not a function"), so the line of the app's code is looked at as well.
 // A hint is made from the code and the kind of error only, never from what the app was working with.
-const HAS = ['draw', 'show', 'ask', 'listen', 'use', 'save', 'load', 'now', 'lang', 'remind', 'close'];
+const HAS = ['draw', 'show', 'ask', 'listen', 'use', 'save', 'load', 'now', 'lang', 'remind', 'time', 'home', 'close'];
 const MISSING = {
   localStorage: 'Use g.save(key, value) and g.load(key).', sessionStorage: 'Use g.save(key, value) and g.load(key).',
   fetch: 'There is no network. Use g.use with a connector, or g.ask.', XMLHttpRequest: 'There is no network. Use g.use with a connector, or g.ask.', axios: 'There is no network. Use g.use with a connector, or g.ask.',

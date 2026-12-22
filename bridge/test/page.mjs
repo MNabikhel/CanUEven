@@ -26,7 +26,7 @@ export function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
+  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -52,10 +52,11 @@ export function screens(calls) {
   const now = { top: '', main: '', bottom: '' }, out = [];
   for (const c of calls) {
     if (c.method === 'textContainerUpgrade') now[c.data.containerName] = c.data.content.trim();
-    else if (c.method === 'rebuildPageContainer' && out.started) { now.top = now.bottom = ''; for (const t of c.data.textObject) now[t.containerName] = t.content.trim(); }
+    else if (c.method === 'rebuildPageContainer' && out.started) { now.top = now.bottom = ''; now.tool = c.data.textObject.some((t) => t.containerName === 'bottom') && !c.data.textObject.some((t) => t.containerName === 'top') && !c.data.imageObject; for (const t of c.data.textObject) now[t.containerName] = t.content.trim(); }
     else { if (c.method === 'createStartUpPageContainer' || c.method === 'rebuildPageContainer') out.started = true; continue; }
     if (c.method === 'rebuildPageContainer' && out.length === 0 && now.main.endsWith('Starting...')) continue;
-    if (c.method === 'rebuildPageContainer' || c.data.containerName === 'main') out.push({ ...now }); else if (out.length && c.data.containerName === 'bottom') out.at(-1).bottom = now.bottom;   // the top line is drawn before its text, the bottom line after it
+    const shown = now.tool ? { top: '', main: `${now.main}\n${now.bottom}`, bottom: '' } : { top: now.top, main: now.main, bottom: now.bottom };   // a tool: its own line with the touches belongs to its text
+    if (c.method === 'rebuildPageContainer' || c.data.containerName === 'main') out.push(shown); else if (out.length && c.data.containerName === 'bottom') Object.assign(out.at(-1), shown);   // the top line is drawn before its text, the bottom line after it
   }
   return [...out];
 }
@@ -146,6 +147,7 @@ const evenAppSide = {
   },
 };
 // the Even app's side of the bridge can appear a moment after the page has started
+if (opts.phoneLang) Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: opts.phoneLang } });
 if (opts.evenApp && opts.evenAppLateMs) nativeSetTimeout(() => { window.flutter_inappwebview = evenAppSide; }, opts.evenAppLateMs);
 else if (opts.evenApp) window.flutter_inappwebview = evenAppSide;
 const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });

@@ -139,6 +139,8 @@ test('"what do you hold?" says what is true, and nothing that is not', async () 
   assert.match(await from({ encrypted: false }), /not encrypted/); assert.doesNotMatch(await from({ encrypted: true }), /not encrypted/); assert.doesNotMatch(await from({ encrypted: false, here: true }), /not encrypted/);
   const kept = { name: 'kept', held: async () => ({ en: 'On disk: 3 notes. Delete them on My things.', zh: '磁盘上：3 条笔记。' }) };
   assert.ok((await heldLines(context('你保存了什么'), [kept])).includes('磁盘上：3 条笔记。'));
+  const page = await heldLines(context('x', { talk, apps: 1 }), [{ held: () => ({ en: 'On disk: 3 notes.', zh: '3 条笔记', few: { en: '3 notes', zh: '3 条笔记', at: 'My things' } }) }]);
+  assert.equal(page[1], 'On the computer: 3 notes, 1 app.', 'what is kept comes first'); assert.equal((await heldLines(context(), []))[1], 'On disk: nothing you said, from CanUEven.');
   const lines = await heldLines(context(), [kept]);
   assert.ok(lines.includes('On disk: 3 notes. Delete them on My things.')); assert.ok(!lines.some((l) => /nothing you said/.test(l)));
 });
@@ -171,8 +173,9 @@ test('every kind of file that is kept has its line in "what do you hold?", in bo
 });
 test('"forget everything" forgets at once, says what went and what stays; a new conversation leaves the tools alone', async () => {
   const talk = [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }, { role: 'assistant', content: 'd' }];
-  const ctx = context('forget everything', { talk, apps: 1 }), r = await touch.run({ do: 'forget' }, ctx, [{ held: () => ({ en: '3 notes', zh: '3 条笔记' }) }]);
-  assert.equal(ctx.forgot, 1); assert.match(r.reply, /last 2 questions and the answers are gone[\s\S]*Still on the computer[\s\S]*3 notes[\s\S]*1 app /);
+  const ctx = context('forget everything', { talk, apps: 1 }), r = await touch.run({ do: 'forget' }, ctx, [{ held: () => ({ en: 'What 14 apps have kept.', zh: '', few: { en: 'what 14 apps have kept', zh: '', at: 'Apps' } }) }, { held: () => ({ en: 'On disk: 3 notes.', zh: '3 条笔记', few: { en: '3 notes', zh: '3 条笔记', at: 'My things' } }) }, { held: () => ({ en: 'A file is damaged.', zh: '文件已损坏。' }) }]);
+  assert.equal(ctx.forgot, 1); assert.match(r.reply, /last 2 questions and the answers are gone[^]*Still on the computer: what 14 apps have kept, 3 notes, 1 app\. Delete them there: Apps and My things\.\nStill on the computer:\nA file is damaged\./);
+  assert.doesNotMatch(r.reply, /you asked for it/, 'nobody asked an app to keep something');
   assert.equal(r.tool.do, 'forget');
   assert.match((await touch.run({ do: 'forget' }, context('x', CLOUD), [])).reply, /already sent to OpenAI can't/);
   assert.match((await touch.run({ do: 'forget' }, context('x', { logText: true, talk: [{ role: 'user', content: 'a' }] }), [])).reply, /window on the computer still shows/);
@@ -199,26 +202,29 @@ test('help on the glasses: swipes choose, a tap asks the example or explains it,
     const { tool } = await touch.run({ do: 'help' }, context(text, more));
     const g = setUp();
     g.tools.take(tool); fits(g.screen);
-    /** Every line of a list: it is there, one with an explanation opens and closes, and the bottom line fits. */
-    const walk = (items) => items.forEach((item, i) => {
-      assert.ok(g.screen.includes(`> ${item.say}`), g.screen);
-      if (item.lines) { g.tools.tap(); fits(g.screen); assert.deepEqual(g.asked, []); g.tools.down(); g.tools.tap(); assert.ok(g.screen.includes(`> ${item.say}`), 'back where it was'); }
-      if (i < items.length - 1) { g.tools.down(); fits(g.screen); }
-    });
+    // the groups first, a tap opens one, and a double tap goes one step back
+    const all = [], of = tool.groups.length; assert.ok(g.screen.includes(`1/${of}`), g.screen);
     for (const group of tool.groups) {
-      if (group.items.length === 1) walk(group.items);
-      else {
-        assert.ok(g.screen.includes(`> ${group.title}`), g.screen); const list = g.screen;
-        g.tools.tap(); fits(g.screen); walk(group.items);
-        g.tools.close(); assert.equal(g.screen, list, 'a double tap goes back to the groups, at the same place'); assert.equal(g.home, 0);
+      assert.ok(g.screen.includes(`> ${group.title}`), g.screen); const list = g.screen;
+      g.tools.tap(); assert.ok(g.screen.startsWith(group.title), g.screen); fits(g.screen);
+      for (const item of group.items) {
+        all.push(item);
+        assert.ok(g.screen.includes(`> ${item.say}`), g.screen);
+        if (item.lines) {
+          g.tools.tap(); fits(g.screen); assert.deepEqual(g.asked, []); g.tools.down(); const inside = g.screen; g.tools.tap(); assert.ok(g.screen.includes(`> ${item.say}`), 'back where it was');
+          g.tools.tap(); assert.equal(g.screen, inside); g.tools.close(); assert.ok(g.screen.includes(`> ${item.say}`), 'a double tap goes back to its group first'); assert.equal(g.home, 0);
+        }
+        g.tools.down(); fits(g.screen);
       }
-      g.tools.down(); fits(g.screen);
+      g.tools.close(); assert.equal(g.screen, list, 'a double tap goes back to the groups, at the same place'); assert.equal(g.home, 0); g.tools.down();
     }
+    assert.equal(all.length, tool.groups.flatMap((x) => x.items).length, 'every sentence was there');
+    g.tools.tap(); g.tools.untap(); assert.ok(g.screen.includes(`${of}/${of}`), 'the first half of a menu touch is taken back');
     g.tools.tap(); for (const _ of tool.groups.at(-1).items.slice(2)) g.tools.down(); g.tools.tap(); assert.equal(g.asked[0], tool.groups.at(-1).items.at(-2).say);
   }
   // every sentence of an explanation is there whole, and nothing in the list wipes anything by a tap
   for (const more of SETTINGS) for (const text of ['help', '帮助']) for (const i of helpItems(context(text, more))) {
-    if (i.lines) { const g = setUp(); g.tools.take({ kind: 'touch', do: 'help', groups: [{ id: 'x', title: 'x', items: [i] }], lang: 'en' }); g.tools.tap(); const flat = (t) => t.replace(/\s/g, ''); for (const l of i.lines) assert.ok(flat(g.screen).includes(flat(l)), `${l}\n${g.screen}`); }
+    if (i.lines) { const g = setUp(); g.tools.take({ kind: 'touch', do: 'help', groups: [{ id: 'x', title: 'x', items: [i] }], lang: 'en' }); g.tools.tap(); g.tools.tap(); const flat = (t) => t.replace(/\s/g, ''); for (const l of i.lines) assert.ok(flat(g.screen).includes(flat(l)), `${l}\n${g.screen}`); }
     else assert.ok(!['forget', 'new'].includes(touchRequest(i.say)?.do), i.say);
   }
   const { tool } = await touch.run({ do: 'help' }, context()), g = setUp();

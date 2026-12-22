@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { wishFor, changeFor } from '../builder/wish.mjs';
+import { needsInternet, wishFor, changeFor } from '../builder/wish.mjs';
 import { IDEAS } from '../builder/ideas.mjs';
 import { instructions, firstMessage, readReply } from '../builder/prompt.mjs';
 import { readProblems, checkApp } from '../builder/check.mjs';
@@ -17,7 +17,7 @@ import { makeMaker } from '../builder/maker.mjs';
 import { makeBuilder, buildChanges, builderView, bestOf, costOf, ADVICE } from '../builder/model.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeTools } from '../glasses/index.js';
-import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+import { LINES, LINE_WIDTH, widthOf, twelve } from '../glasses/text.js';
 import { cleanEnv } from './helpers.mjs';
 
 const COUNTER = `app({
@@ -89,14 +89,14 @@ test('faults are found: broken code, an endless loop, a missing value, a dead to
 });
 
 // ---- the maker ----
-function workshop(replies, { connected = [], cloud = true } = {}, now = Date.now, log = () => {}) {
+function workshop(replies, { connected = [], looksUp, cloud = true } = {}, now = Date.now, log = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-builder-')), store = makeGlassStore(dir, { included: path.join(dir, 'none') });
   const asked = [], dropped = [], faults = new Map(), left = [...replies];
   const provider = { cloud, ask: async (q) => { asked.push(structuredClone(q.history)); const r = left.shift(); if (r instanceof Error) throw r; return { model: 'made-up', usage: { in: 1e4, out: 5e3 }, message: { content: r }, ...(r === 'REFUSED' ? { refused: true } : {}) }; } };
   const runner = { open: async () => {}, close() {}, openNow: () => [], drop: (id, { keep = false } = {}) => dropped.push(keep ? [id, true] : id), fault: (id) => faults.get(id) ?? null };
   let queue = Promise.resolve();
   const w = { builder: () => ({ provider, service: 'anthropic' }) };
-  const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, inTurn: (fn) => (queue = queue.then(fn)) });
+  const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, looksUp, inTurn: (fn) => (queue = queue.then(fn)) });
   const settled = (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; });
   return Object.assign(w, { dir, store, maker, asked, dropped, faults, settled, runner, provider });
 }
@@ -115,6 +115,23 @@ test('a model that never gets it right builds nothing, and a change that fails l
   const { id } = w.maker.begin('two'); await w.settled(id);
   w.maker.begin('make it worse', { id });
   const n = await w.settled(id); assert.deepEqual([n.state, n.change], ['failed', true]); assert.equal(w.store.code(id), COUNTER);
+});
+test('a small model that never gets a screen is told to be too small; one that nearly did it asks for other words, and so does a cloud service', async () => {
+  const none = 'I would write an app like this.', nearly = reply('Nearly', "app({ async start(g) { g.show('One'); await null; nothing.here(); } });");
+  const why = async (answers, cloud = false) => { const w = workshop(answers); w.provider.cloud = cloud; return (await w.settled(w.maker.begin('count laps').id)).why; };
+  assert.match(await why([none, none, none, none]), /too small for this app\. On the computer, open Apps and choose a stronger model/);
+  assert.match(await why([none, nearly, none, none]), /Say it in other words/); assert.match(await why([none, none, none, none], true), /Say it in other words/);
+});
+test('with a service connected that may know it, a wish for the weather goes to the model', async () => {
+  const w = workshop([reply()], { looksUp: () => true }); const { id } = w.maker.begin('shows the weather'); assert.equal((await w.settled(id)).state, 'ready'); assert.equal(w.asked.length, 1);
+});
+test('live scores, the weather and prices are refused before a model is asked; what the wearer says themselves is not', () => {
+  for (const [wish, needs] of [['shows live football scores', 'scores'], ['an app that shows me the NBA results', 'scores'], ['the weather for my walk', 'weather'], ['tells me if it will rain', 'weather'], ['shows the bitcoin price', 'prices'], ['the latest gold price', 'prices'], ['stock market', 'prices'], ['显示今天的天气', 'weather'], ['看足球比分', 'scores'], ['查匯率', 'prices']]) assert.equal(needsInternet(wish), needs, wish);
+  for (const wish of ['keeps the score of our tennis game', 'count my water', 'a diary for the weather', 'a quiz about the weather', 'compares the prices I say', 'a scoreboard for two teams', 'shows how long my tea has been steeping', '记录每天的天气', '比分牌', 'splits a bill']) assert.equal(needsInternet(wish), '', wish);
+  const w = workshop([]);
+  assert.throws(() => w.maker.begin('shows the weather'), (e) => e.status === 400 && /no internet, so it cannot show the weather\. Ask for one that works with what you say/.test(e.message));
+  assert.throws(() => w.maker.begin('看足球比分', { lang: 'zh' }), /显示不了实时比分/); assert.equal(w.asked.length, 0); assert.equal(w.maker.jobs().length, 0);
+  const { id } = w.maker.begin('an app', { unclear: true }); assert.throws(() => w.maker.answer(id, 'live scores'), /no internet/); assert.equal(w.maker.job(id).state, 'asking', 'and something else can be asked for');
 });
 test('one question at most: the answer goes to the model, a second question gets "decide yourself", and a bare wish asks without a model', async () => {
   const w = workshop(['QUESTION: Which sport?', 'QUESTION: And how many players?', reply('Score')]);
@@ -145,7 +162,7 @@ test('after a real mistake the model hears where, never the message', async () =
 });
 test('stopped, declined, cannot, and deleted while it was being changed', async () => {
   const w = workshop(['CANNOT: There is no weather here.', 'REFUSED', reply(), reply()]);
-  let n = await w.settled(w.maker.begin('weather').id); assert.deepEqual([n.state, n.cannot, n.why], ['failed', true, 'There is no weather here.']);
+  let n = await w.settled(w.maker.begin('when the tram comes').id); assert.deepEqual([n.state, n.cannot, n.why], ['failed', true, 'There is no weather here.']);
   n = await w.settled(w.maker.begin('something').id); assert.match(n.why, /declined/);
   const { id } = w.maker.begin('water'); await w.settled(id);
   w.maker.begin('x', { id }); w.store.remove(id);
@@ -181,7 +198,7 @@ test('the glasses say how far it is, what could not be built, and "ready"; a tap
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1); assert.match(g.on(), /count my water/);
   g.tools.close(); assert.equal(g.tools.open, ''); await g.pass(3); assert.match(g.tools.note, /Trying it out/);
   await g.pass(5); assert.match(g.on(), /"Water Count" is ready\.\n\nTap: open/); g.tools.tap(); await g.pass(1);
-  assert.deepEqual(g.posts.find(([n]) => n === 'app-open')?.[1], { id: 'a', lang: 'en' }, 'opened by its id'); assert.deepEqual(g.asks, [], 'its name is not said as a question');
+  assert.deepEqual(g.posts.find(([n]) => n === 'app-open')?.[1], { id: 'a', lang: 'en', hour12: twelve() }, 'opened by its id'); assert.deepEqual(g.asks, [], 'its name is not said as a question');
   const c = glasses([{ id: 'b', state: 'building', step: 'writing', request: 'weather' }, { id: 'b', state: 'failed', cannot: true, why: 'There is no weather here.' }]);
   c.tools.take({ kind: 'builder', do: 'watch', id: 'b', lang: 'en' }); await c.pass(5); assert.match(c.on(), /cannot be built[^]*no weather/);
 });
@@ -331,7 +348,7 @@ test('a long empty reply is read quickly', () => {
 test('a failed build reaches the glasses through the page as it is, and does not hold up the next', async () => {
   // as in app.html: an answer with "error" is a request that failed
   const g = glasses([]), news = { a: { id: 'a', state: 'failed', why: 'There is no weather here.', cannot: true }, b: { id: 'b', state: 'ready', name: 'B' } };
-  const w = workshop(['CANNOT: There is no weather here.']); const { id } = w.maker.begin('weather'); const n = await w.settled(id);
+  const w = workshop(['CANNOT: There is no weather here.']); const { id } = w.maker.begin('when the tram comes'); const n = await w.settled(id);
   assert.equal(n.error, undefined, 'the page takes "error" for a request that failed'); assert.match(n.why, /no weather/);
   g.news = (route) => { const k = route.at(-1); if (k === 'x') throw new Error('gone'); return news[k]; };
   for (const k of ['x', 'a', 'b']) g.tools.take({ kind: 'builder', do: 'watch', id: k, lang: 'en' });

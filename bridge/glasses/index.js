@@ -20,6 +20,7 @@
 //                     that has it switches off what it has switched on and stays; others get away(). why: 'left', 'worn' (the glasses came off), 'sound' (they are
 //                     out of reach) or 'display' (they do not take the screen that says it is on)
 //   picture()         shapes instead of the text of screen(): { shapes, bottom, words } for glasses/paint.js, or null
+//   voice()           the same as CanUEven's own listening screen: { shapes, main, bottom } (voice.js), or null
 //   shown()           what screen() or picture() answered last is on the display now (a page with confirms: true)
 //   covered(by)       another tool took the display, and the microphone went off with it
 //   words()           what a screen reader on the phone says instead of screen(). For a tool that shows
@@ -97,7 +98,7 @@ export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
 /** The tools of one page.
- *  draw(text, full, picture, drawn): put this on the display; picture and drawn are the same as shapes or as pictures, or null. say(text): read it out (a screen reader on the phone).
+ *  draw(text, full, picture, drawn, voice): put this on the display; picture, drawn and voice are the same as shapes, as pictures or as a sign with words, or null. say(text): read it out (a screen reader on the phone).
  *  home(under): nothing is open any more: show the page's own screen, or the text a tool that
  *  took over had covered (under). current(): the text on the display now.
  *  free(): may a tool take the display by itself now? now(): the time in milliseconds.
@@ -116,8 +117,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const show = () => {
     if (!open) return;
     const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
-    const text = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, key = keyOf(text, picture);
-    if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else draw(text); }
+    const text = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
+    if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
     else if (there === key) tools[open].shown?.();
   };
   const aloud = () => say(tools[open]?.words?.() ?? tools[open]?.picture?.()?.words ?? last);
@@ -197,6 +198,10 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (tools[open].close?.() !== STAY) return leave();
       if (open) { show(); aloud(); } return true;
     },
+    /** Would closing, or a tap, go back to a tool that a question was asked over? */
+    get waiting() { return Boolean(!open && waits()); },
+    /** A question was called off: the tool it was asked over is back. False when there is none. */
+    goBack: () => !open && Boolean(waits()) && openUp(under),
     /** The page tells that this is on the display now, for a page that was made with confirms: true. */
     shown(text, picture) { const key = keyOf(text, picture); if (open && key === last) { there = key; tools[open].shown?.(); } },
     /** What the question asked now is about (a step, for example), or null. */

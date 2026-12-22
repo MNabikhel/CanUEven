@@ -3,7 +3,7 @@
 const WORDS = {
   en: {
     title: 'Draw This', how: 'Describe it. Never name it. They draw it.', secs: '{n} seconds a turn', side: ['Sun', 'Moon'],
-    draws: '{s} draws', round: 'Round {n} of 3', ready: 'Pencil and paper ready?', never: 'Never say: {t}', got: 'Got it!', time: 'Time is up', wins: '{s} wins!', even: 'A tie!', left: '{n} seconds left',
+    draws: 'Team {s} draws', round: 'Round {n} of 3', ready: 'Pencil and paper ready?', never: 'Never say: {t}', got: 'Got it!', time: 'Time is up', wins: 'Team {s} wins!', even: 'A tie!', left: '{n} seconds left',
     home: 'Tap: start   Swipe: change the clock', homeOn: 'Tap: go on playing   Swipe: new game', go: 'Tap: show me the picture   Swipe: first page', play: 'Tap: they got it   Swipe: another one',
     next: 'Tap: next picture   Swipe: not yet', counts: 'Tap: go on   Swipe: the last one counts', not: 'Tap: go on   Swipe: it does not count', end: 'Tap: play again   Swipe: first page',
   },
@@ -123,8 +123,8 @@ app({
   },
   ready(g) {
     const { w, game } = this, s = w.side[game.side];
-    this.draw(g, [{ circle: [134, 128, 104], line: 4, width: 2 }, { icon: ICON[game.side], at: [134, 128], size: 156, width: 5, fill: 1 },
-      text(say(w.draws, { s }), 268, 74, 44, { bold: true, room: 294 }), text(w.ready, 268, 124, 24, { light: 11, room: 290 }),
+    this.draw(g, [{ circle: [134, 128, 104], line: 4, width: 2 }, { icon: 'pencil', at: [134, 134], size: 128, width: 5, fill: 1 }, { icon: ICON[game.side], at: [214, 46], size: 44, width: 3, fill: 1 },
+      text(say(w.draws, { s }), 268, 74, 33, { bold: true, room: 294 }), text(w.ready, 268, 124, 24, { light: 11, room: 290 }),
       ...this.scoreAt(268, 180, game.score), text(say(w.round, { n: game.round }), 268, 228, 20, { light: 8 })],
     'go', `${say(w.draws, { s })}. ${say(w.round, { n: game.round })}\n${w.side[0]} ${game.score[0]}, ${w.side[1]} ${game.score[1]}`);
   },

@@ -2,7 +2,7 @@
 // Everything is worked out here from the time and the place: no internet, no model.
 const WORDS = {
   en: {
-    title: 'Look Up', where: ['Which planets are out tonight?', '', 'Say the big city nearest to you.', 'It is kept for next time.'], keysWhere: 'Tap: talk', hint: 'A big city near you', unknown: 'I don\'t know a city in "{t}". Try a bigger one nearby.',
+    title: 'Look Up', where: ['Which planets are out tonight?', '', 'Say the big city nearest to you.', 'It is kept for next time.'], keysWhere: 'Tap: talk', hint: 'A big city near you, like: Madrid', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again', unknown: 'I don\'t know a city in "{t}". Try a bigger one nearby.',
     winds: ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], low: 'just above the ground', overhead: 'almost straight up', fist1: 'one fist up', fists: '{n} fists up', look: 'Look {d}, {h}',
     fist: 'Measure with a fist at arm\'s length.', notUp: '{n} is not up. It rises {t}.', sets: 'Sets {t}', allNight: 'Up until morning', near: 'Close to {o} right now', keys: 'Tap: another place   Swipe: next', keysLast: 'Tap: another place   Swipe: back',
     day: 'The sun is still up. It sets {t}.', dusk: 'Not dark enough yet.', tonight: 'Swipe: the sky {t} tonight', at: '{t}', none: 'No planet is up. Swipe for the bright stars.', here: 'Up now: {l}', then: 'Up then: {l}', light: 'It does not get dark here tonight.', rise: 'The sun rises {t}.', bright: 'Too light for planets and stars.',
@@ -11,7 +11,7 @@ const WORDS = {
     tell: { mercury: 'A small steady light in the glow of the sun.', venus: 'The brightest light after the Moon. Pure white.', mars: 'Orange-red, and it does not twinkle.', jupiter: 'Very bright, creamy white, does not twinkle.', saturn: 'Quiet, yellowish, does not twinkle.' },
   },
   zh: {
-    title: '抬头看', where: ['今晚能看到哪些行星？', '', '请说离你最近的大城市。', '下次会记得。'], keysWhere: '轻点：说话', hint: '你附近的大城市', unknown: '“{t}”里没有我认识的城市。请说附近更大的城市。',
+    title: '抬头看', where: ['今晚能看到哪些行星？', '', '请说离你最近的大城市。', '下次会记得。'], keysWhere: '轻点：说话', hint: '你附近的大城市，比如：广州', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次', unknown: '“{t}”里没有我认识的城市。请说附近更大的城市。',
     winds: ['北方', '东北方', '东方', '东南方', '南方', '西南方', '西方', '西北方'], low: '刚刚高过地面', overhead: '几乎在头顶', fist1: '高1拳', fists: '高{n}拳', look: '看{d}，{h}',
     fist: '伸直手臂，一个拳头就是一拳高。', notUp: '{n}还没升起，{t} 升起。', sets: '{t} 落下', allNight: '整夜可见', near: '现在就在{o}旁边', keys: '轻点：换地方   滑动：下一个', keysLast: '轻点：换地方   滑动：返回',
     day: '太阳还没下山，{t} 日落。', dusk: '天还不够黑。', tonight: '滑动：看今晚 {t} 的天空', at: '{t}', none: '现在没有行星。滑动看亮星。', here: '现在可见：{l}', then: '那时可见：{l}', light: '今晚这里天不会全黑。', rise: '{t} 日出。', bright: '太亮，看不到行星和星星。',
@@ -141,7 +141,7 @@ let wanted = '', w, zh, sight = null, seenAt = 0, seenNow = 0, chosen = false, p
 /** Far from where the clock of the computer is: its time says nothing there, so "in 3:10 h" instead. */
 const abroad = () => { const d = new Date(seenNow), gap = Math.abs(place.lon / 15 + d.getTimezoneOffset() / 60); return Math.min(gap, 24 - gap) > 3; };
 const clock = (t) => { if (place && abroad()) { const m = Math.max(0, Math.round((t - seenNow) / MIN)); return m < 2 ? w.nowWord : say(w.inTime, { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }); } return `${w.atWord}${hour(t)}`; };
-const hour = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+let hour = String;                         // g.time: the way the phone writes it
 const nameOf = (b) => (b.id === 'star' ? (zh ? b.cn : b.name) : w.names[b.id]);
 const height = (h) => (h < 8 ? w.low : h > 75 ? w.overhead : Math.round(h / 10) === 1 ? w.fist1 : say(w.fists, { n: Math.round(h / 10) }));
 const direction = (b) => (b.high > 75 ? `${height(b.high)[0].toUpperCase()}${height(b.high).slice(1)}` : say(w.look, { d: w.winds[Math.round(b.wind / 45) % 8], h: height(b.high) }));
@@ -275,6 +275,7 @@ function draw(g) {
 
 app({
   start(g) {
+    hour = (t) => g.time(t);
     zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
     place = CITIES.find((c) => c.en === g.load('city')) ?? null;
     draw(g);
@@ -287,6 +288,7 @@ app({
     const city = text ? cityIn(text) : null;
     if (city) { place = city; chosen = true; cards = []; page = 0; wrong = ''; wanted = Object.entries(PLANET_WORDS).find(([, r]) => r.test(text))?.[0] ?? ''; g.save('city', city.en); } else if (text && !place) wrong = text.slice(0, 40);
     else if (text) return put(g, { top: w.title, body: [say(w.unknown, { t: text.slice(0, 40) })], bottom: w.keys }, [...dark1(), T(say(w.unknown, { t: text.slice(0, 40) }), 288, 186, 26, { align: 'center', bold: true, room: 540, lines: 3 })]);
+    else if (!text) return put(g, { top: w.title, body: [w.deaf, '', w.hint], bottom: w.keysDeaf }, [...dark1(), T(w.deaf, 288, 166, 28, { align: 'center', bold: true, room: 550, lines: 2 }), T(w.hint, 288, 224, 22, { align: 'center', light: 9, room: 550 })]);
     draw(g);
   },
   up(g) { page -= 1; draw(g); },

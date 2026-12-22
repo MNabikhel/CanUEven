@@ -234,7 +234,7 @@ test('Friend Sky: 24 stars fit, all with a place of their own, and closing loses
 // ---- Draw This
 const names = (a) => a.text.match(/^Never say: (.+)$/m)?.[1];
 test('Draw This: a whole game, and the points add up', async () => {
-  const a = open('draw-this'); await a.start(); assert.match(a.text, /Draw This\n[^]*60 seconds a turn/); await a.tap(); assert.match(a.text, /^Sun draws\. Round 1 of 3\nSun 0, Moon 0/);
+  const a = open('draw-this'); await a.start(); assert.match(a.text, /Draw This\n[^]*60 seconds a turn/); await a.tap(); assert.match(a.text, /^Team Sun draws\. Round 1 of 3\nSun 0, Moon 0/);
   const score = [0, 0];
   for (let turn = 0; turn < 6; turn += 1) {
     const right = [3, 1, 0, 2, 1, 1][turn]; await a.tap(); assert.match(a.text, /60 seconds left/);
@@ -246,7 +246,7 @@ test('Draw This: a whole game, and the points add up', async () => {
 test('Draw This: no picture comes twice before all have been up, also at the next party', async () => {
   const kept = {}, seen = []; let all = 0;
   for (let party = 0; party < 4; party += 1) {
-    const a = open('draw-this', { kept, inside: ['PICTURES'] }); all = a.inside.PICTURES.length; await a.start(); if (!/Sun draws|Moon draws/.test(a.text)) await a.tap(); await a.tap(); seen.push(names(a));
+    const a = open('draw-this', { kept, inside: ['PICTURES'] }); all = a.inside.PICTURES.length; await a.start(); if (!/Team \w+ draws/.test(a.text)) await a.tap(); await a.tap(); seen.push(names(a));
     for (let i = 1; i < all / 4; i += 1) { await a.down(); seen.push(names(a)); }
   }
   assert.ok(all > 45); assert.equal(new Set(seen.slice(0, all)).size, Math.min(all, seen.length));

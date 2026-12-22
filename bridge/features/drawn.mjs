@@ -448,7 +448,7 @@ export default {
   ],
   match: (text, ctx) => drawnRequest(text, { workIq: Boolean(ctx?.cfg?.workIq) }),
   async run(asked, ctx) {
-    if (asked.kind === 'clock') return { reply: new Date().toLocaleTimeString(ctx.zh ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zoneName(ctx.zone) || undefined }), tool: { kind: 'clock' } };
+    if (asked.kind === 'clock') return { reply: new Date().toLocaleTimeString(ctx.zh ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit', hour12: ctx.hour12, timeZone: zoneName(ctx.zone) || undefined }), tool: { kind: 'clock' } };
     if (asked.kind === 'spell') return { reply: `${asked.text}\n${[...asked.text].join(' ')}`, tool: { kind: 'words', title: 'Spelling', text: asked.text, say: '', heard: !ctx.typed, byAi: false, mark: '' } };
     const out = asked.kind === 'bars' ? await chart(asked, ctx) : asked.to === 'chinese' ? await chineseWord(asked, ctx) : await otherWord(asked, ctx);
     if (out.tool) ctx.keepInTalk(ctx.text, out.reply);                    // so that "and pasta?" is understood

@@ -3,7 +3,7 @@
 // again after every change. Everything is worked out from kept moments, so the plan goes on while the app is closed.
 const EN = {
   ask: 'What do you\nwant to do?', like: 'Like: "email 20 minutes, then a walk, then write the report"', ended: 'Your last plan ended at {t}.', older: 'Your last plan was on another day.', waited: 'Your last plan was not started.',
-  hint: 'Say what you want to do', hintMore: 'Say what to add, or "walk 40 minutes"', nothing: 'I heard nothing. Tap to try again.', failed: 'That did not work. Tap to try again.', what: 'I heard no activity. Tap to try again.', full: '{n} blocks are the most. The rest is left out.',
+  hint: 'What do you want to do? Like:\n"emails 20 minutes, then a walk"', hintMore: 'Say what to add, or "walk 40 minutes"', nothing: 'I heard nothing. Tap to try again.', failed: 'That did not work. Tap to try again.', what: 'I heard no activity. Tap to try again.', full: '{n} blocks are the most. The rest is left out.',
   start: 'Start', goOn: 'Go on', more: 'Say more', anew: 'Start over', next: 'Your next two hours', free: '{t} free at the end', over: '{a} in all: {t} more than two hours',
   now: 'NOW', left: 'left', until: 'until {t}', then: 'until {t}, then {b}', last: 'until {t}, the last block', done: 'All done', up: 'Time is up', upSay: 'That was the last block.', freeUntil: 'Free until {t}',
   keysAsk: 'Tap: talk', keysAskAgain: 'Tap: talk   Up: last plan again', keysStart: 'Tap: start   Swipe: change', keysGoOn: 'Tap: go on   Swipe: change', keysOff: 'Tap: take it off   Swipe: move', keysMore: 'Tap: talk   Swipe: move', keysAnew: 'Tap: start over   Swipe: move',
@@ -12,7 +12,7 @@ const EN = {
 };
 const ZH = {
   ask: '接下来两小时\n想做什么？', like: '比如：“回邮件20分钟，然后散步，再写报告”', ended: '上一个计划在{t}结束了。', older: '上一个计划不是今天的。', waited: '上一个计划还没有开始。',
-  hint: '说说你想做什么', hintMore: '说要加什么，或者“散步40分钟”', nothing: '没有听到。轻点再试。', failed: '没有成功。轻点再试。', what: '没听出要做什么。轻点再试。', full: '最多{n}段，其余的没有加进去。',
+  hint: '你想做什么？比如：\n“回邮件20分钟，然后散步”', hintMore: '说要加什么，或者“散步40分钟”', nothing: '没有听到。轻点再试。', failed: '没有成功。轻点再试。', what: '没听出要做什么。轻点再试。', full: '最多{n}段，其余的没有加进去。',
   start: '开始', goOn: '继续', more: '再加', anew: '重来', next: '接下来的两小时', free: '最后还空{t}', over: '一共{a}，比两小时多{t}',
   now: '现在', left: '剩余', until: '到{t}', then: '到{t}，接着：{b}', last: '到{t}，最后一段', done: '都做完了', up: '时间到了', upSay: '这是最后一段。', freeUntil: '{t}之前都有空',
   keysAsk: '轻点：说话', keysAskAgain: '轻点：说话   上滑：再用上次的', keysStart: '轻点：开始   滑动：修改', keysGoOn: '轻点：继续   滑动：修改', keysOff: '轻点：去掉   滑动：移动', keysMore: '轻点：说话   滑动：移动', keysAnew: '轻点：重来   滑动：移动',
@@ -21,7 +21,7 @@ const ZH = {
 };
 const HANT = {
   ask: '接下來兩小時\n想做什麼？', like: '比如：「回郵件20分鐘，然後散步，再寫報告」', ended: '上一個計畫在{t}結束了。', older: '上一個計畫不是今天的。', waited: '上一個計畫還沒有開始。',
-  hint: '說說你想做什麼', hintMore: '說要加什麼，或者「散步40分鐘」', nothing: '沒有聽到。輕點再試。', failed: '沒有成功。輕點再試。', what: '沒聽出要做什麼。輕點再試。', full: '最多{n}段，其餘的沒有加進去。',
+  hint: '你想做什麼？比如：\n「回郵件20分鐘，然後散步」', hintMore: '說要加什麼，或者「散步40分鐘」', nothing: '沒有聽到。輕點再試。', failed: '沒有成功。輕點再試。', what: '沒聽出要做什麼。輕點再試。', full: '最多{n}段，其餘的沒有加進去。',
   start: '開始', goOn: '繼續', more: '再加', anew: '重來', next: '接下來的兩小時', free: '最後還空{t}', over: '一共{a}，比兩小時多{t}',
   now: '現在', left: '剩餘', until: '到{t}', then: '到{t}，接著：{b}', last: '到{t}，最後一段', done: '都做完了', up: '時間到了', upSay: '這是最後一段。', freeUntil: '{t}之前都有空',
   keysAsk: '輕點：說話', keysAskAgain: '輕點：說話   上滑：再用上次的', keysStart: '輕點：開始   滑動：修改', keysGoOn: '輕點：繼續   滑動：修改', keysOff: '輕點：去掉   滑動：移動', keysMore: '輕點：說話   滑動：移動', keysAnew: '輕點：重來   滑動：移動',
@@ -197,7 +197,7 @@ function remind(g) {
 
 // ---- drawing
 const LEFT = 30, WIDE = 516;
-const clock = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+let clock = String;                                                         // g.time, the way the phone writes it
 const long = (m) => fill(m < 60 ? w.min : m % 60 ? w.both : w.hour, { h: Math.floor(m / 60), m: w === EN && m > 59 ? String(m % 60).padStart(2, '0') : m % 60 });
 const text = (t, x, y, size, more) => ({ text: t, at: [x, y], size, room: WIDE, ...more });
 const width = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0);
@@ -386,6 +386,7 @@ async function use(g, what, at) {
 const touch = (what) => async (g) => { if (!busy) await use(g, what, phase(g)); };
 app({
   start(g) {
+    clock = (t) => g.time(t);
     w = g.lang === 'zh' ? ZH : g.lang === 'zh-Hant' ? HANT : EN;
     plan = { blocks: [], begin: 0, until: 0, at: 0, last: null, ...g.load('plan', {}) };
     if (phase(g) === 'run') changed(g);                                       // CanUEven may have been closed since, and then its reminders are gone

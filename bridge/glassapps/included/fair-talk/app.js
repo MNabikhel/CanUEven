@@ -274,8 +274,8 @@ function sum(g) {
 const framed = (rows, x, width, size, times = []) => { const high = Math.min(52, 228 / rows.length), top = 128 - (high * rows.length) / 2; return rows.flatMap((t, i) => [i === row && { box: [x, top + high * i + 1, width, high - 2], round: 8, line: 14, width: 2 }, T(t, x + 16, top + high * (i + 0.5) + 1, size, { bold: i === row, light: i === row ? 15 : 9, room: width - 32 }), times[i] && T(times[i], x + width - 16, top + high * (i + 0.5) + 1, size, { align: 'right', light: i === row ? 15 : 9 })].filter(Boolean)); };
 /** From the pause: what else there is to do. */
 const choices = () => ['finish', ...(m.people.length < MOST ? ['joins'] : []), ...(m.people.length > 2 ? ['takeOut'] : []), 'back'];
-function until() {
-  const long = LENGTHS[row], end = new Date(m.asks + long * MIN), time = say(w.ends, { t: `${end.getHours()}:${String(end.getMinutes()).padStart(2, '0')}` }), q = say(w.until, { n: short(nameOf(m.who), 12) }), n = say(w.minutes, { n: long });
+function until(g) {
+  const long = LENGTHS[row], end = new Date(m.asks + long * MIN), time = say(w.ends, { t: g.time(end) }), q = say(w.until, { n: short(nameOf(m.who), 12) }), n = say(w.minutes, { n: long });
   return { shapes: [T(n, 20, 100, 64, { bold: true, room: 230 }), T(time, 20, 160, 26, { light: 11, room: 230 }), ...title(q, 270, 90, 296, 32), T(w.hour, 270, 172, 20, { light: 10, room: 290, lines: 2 })], bottom: w.keysUntil, words: `${q.replace('\n', w.has ? ' ' : '')}\n${n}, ${time}\n${w.hour}` };
 }
 const more = () => ({ shapes: [{ icon: 'pause', at: [80, 126], size: 72, width: 8, light: 9 }, ...framed(choices().map((c) => w[c]), 160, 390, 28)], bottom: w.keysMore, words: choices().map((c, i) => (i === row ? '> ' : '') + w[c]).join('\n') });

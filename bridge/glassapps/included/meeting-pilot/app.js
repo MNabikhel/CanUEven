@@ -46,7 +46,12 @@ let w, screen = 'wait', events = [], picks = [], at = 0, over = [], m = null, bu
 
 const ms = (g) => g.now().getTime();
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
-const clock = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+let clock = String, left;                  // clock: g.time, the way the phone writes it. left: the line on the first screen of the glasses
+/** While a meeting runs, the first screen says until when. */
+function leave(g) {
+  const line = m && !m.ended && m.end > ms(g) ? say(w.until, { t: clock(m.end) }) : '';
+  if (line !== left) { left = line; g.home(line || null, line ? m.end : null); }
+}
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 function mark(text) { let a = 7, b = 52711; for (const c of text) { const n = c.codePointAt(0); a = Math.imul(a ^ n, 2654435761) ^ (a >>> 13); b = Math.imul(b ^ n, 1597334677) ^ (b >>> 15); } return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`; }
 
@@ -222,7 +227,7 @@ function waitScreen() {
   return { shapes: [...shapes, { icon: 'calendar', at: [288, 112], size: 58, width: 4 }, text(w.wait, 288, 222, 22, { align: 'center', light: 10 })], words: w.wait };
 }
 const show = (g, picture) => g.draw({ ...picture, words: inLines(picture.words) });
-function draw(g) { film++; shown = sign(g); show(g, { wait: waitScreen, pick: pickScreen, ask: askScreen, run: runScreen, fix: fixScreen, more: moreScreen, sum: sumScreen }[screen](g)); }
+function draw(g) { leave(g); film++; shown = sign(g); show(g, { wait: waitScreen, pick: pickScreen, ask: askScreen, run: runScreen, fix: fixScreen, more: moreScreen, sum: sumScreen }[screen](g)); }
 /** What the picture depends on: a tick draws only when this has changed. */
 const sign = (g) => (['run', 'more', 'fix'].includes(screen) ? JSON.stringify([screen, phase(g), waiting(g)?.key]) : screen === 'pick' ? `pick ${at} ${clock(ms(g))}` : screen);
 
@@ -279,7 +284,7 @@ function finish(g) { m.ended = Math.max(m.start + 1000, ms(g)); if (m.key) over.
 function go(g, to) { screen = to; note = ''; draw(g); }
 
 app({
-  start(g) { w = !g.lang.startsWith('zh') ? EN : g.lang === 'zh' ? ZH : HANT; return look(g); },
+  start(g) { w = !g.lang.startsWith('zh') ? EN : g.lang === 'zh' ? ZH : HANT; clock = (t) => g.time(t); return look(g); },
   tap(g) {
     if (busy) return undefined;
     if (screen === 'pick') return begin(g, picks[at]);

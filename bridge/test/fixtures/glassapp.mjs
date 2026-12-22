@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { ICON_NAMES } from '../../glasses/paint.js';
-import { wrap, widthOf, LINE_WIDTH } from '../../glasses/text.js';
+import { wrap, widthOf, timeText, LINE_WIDTH } from '../../glasses/text.js';
 
 export const INCLUDED = new URL('../../glassapps/included/', import.meta.url);
 export const aboutOf = (id) => JSON.parse(fs.readFileSync(new URL(`${id}/about.json`, INCLUDED), 'utf8'));
@@ -17,10 +17,10 @@ export async function aFewAtATime(list, does, most = 4) {
 }
 
 /** inside: names from the app's own code to look at ("understand"). */
-export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept = {}, says = [], use = null, ask = null, inside = [] } = {}) {
-  let now = +at, app = null, screen = null;
+export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept = {}, says = [], use = null, ask = null, inside = [], hour12 = false } = {}) {
+  let now = +at, app = null, screen = null, home = null;
   const drawn = [];
-  const reminders = [], used = [], heard = [...says];
+  const hints = [], reminders = [], used = [], heard = [...says];
   // setTimeout goes by the check's clock: what is due runs when the check lets time pass
   let timers = [], timer = 0;
   const later = (f, ms = 0) => { timers.push({ id: timer += 1, at: now + Math.max(100, ms), f }); return timer; }, never = (id) => { timers = timers.filter((t) => t.id !== id); };
@@ -28,7 +28,8 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
   const context = vm.createContext({ app: (a) => { app = a; }, setTimeout: later, clearTimeout: never, console, Date });
   vm.runInContext(`${codeOf(id)}\n;globalThis.inside = { ${inside.join(', ')} };`, context, { filename: `${id}/app.js` });
   const g = {
-    lang, now: () => new Date(now),
+    lang, now: () => new Date(now), time: (t) => { assert.ok(Number.isFinite(+t), `${id}: a time that is none`); return timeText(+t, { hour12 }); },
+    home(text, until = null) { if (text === null) { home = null; return; } assert.ok(typeof text === 'string' && text && widthOf(text) <= 40 && (until === null || +until > now), `${id}: a line for the first screen that would be refused: ${text}`); home = { text, until }; },
     show({ top = 'name', body = '', bottom = 'Double tap: close' }) {
       const lines = (Array.isArray(body) ? body : String(body).split('\n')).flatMap((l) => (widthOf(l) <= LINE_WIDTH ? [l] : wrap(l, LINE_WIDTH, 9)));
       const text = [top, ...lines, bottom].join('\n');
@@ -44,7 +45,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
       all(shapes); assert.ok(count > 0 && count <= 600 && size < 60000, `${id}: ${count} shapes, ${size} characters`);
       g.show({ top: words.split('\n')[0], body: words.split('\n').slice(1), bottom }); screen.shapes = JSON.parse(JSON.stringify(shapes)); drawn.push(screen);
     },
-    listen: async () => heard.shift() ?? '',
+    listen: async (hint) => { hints.push(hint ?? ''); return heard.shift() ?? ''; },
     ask: async (t) => { if (!ask) throw new Error('no model here'); return ask(t); },
     async use(connector, tool, args) {
       assert.ok(aboutOf(id).uses.some((u) => u.connector === connector && u.tools.includes(tool)), `${id} did not name ${connector}.${tool}`);
@@ -62,7 +63,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
   };
   const does = async (what) => { await app[what]?.(g); await new Promise(setImmediate); return screen; };
   return {
-    kept, drawn, reminders, used, inside: context.inside, get text() { return screen.text; }, get screen() { return screen; }, get now() { return now; },
+    kept, drawn, hints, reminders, used, get home() { return home; }, inside: context.inside, get text() { return screen.text; }, get screen() { return screen; }, get now() { return now; },
     start: () => does('start'), tap: () => does('tap'), up: () => does('up'), down: () => does('down'), say: (t) => { heard.push(t); return does('tap'); },
     /** Lets time pass; the app is asked to draw once a second at the end of it. */
     async wait(minutes) { pass(minutes * 60000); await does('tick'); return screen; },

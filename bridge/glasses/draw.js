@@ -6,6 +6,7 @@
 //   texts      [{ x, y, w, h, text, dim }]  at most 7. A line is 27 high; about 11 wide for a letter
 //   pictures   [{ x, y, w, h, key, draw }]  draw() answers a picture (raster.js) that is w by h.
 //              It is called only when key has changed, so put into key all that the picture shows
+//   page       (may be left out) another value makes a new page of it: the texts are there before the pictures
 // display.js puts it on the glasses. What the glasses allow, measured in Even's simulator 0.9.5
 // and read in Even's documentation (November 2026):
 //   - the display is 576 by 288. One image is at most 288 by 144, and a page has at most 4. A

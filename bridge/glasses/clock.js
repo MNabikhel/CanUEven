@@ -1,6 +1,6 @@
 // A clock with large digits. It is drawn again only when the minute changes.
 import { bigTime } from './draw.js';
-import { inLanguage, PASS } from './text.js';
+import { inLanguage, timeText, twelve, PASS } from './text.js';
 
 const WORDS = {
   en: { keys: 'Tap: ask   Double tap: close', locale: undefined },
@@ -16,11 +16,10 @@ export default {
       take(tool) { lang = tool.lang; return open(); },
       screen() {
         const t = inLanguage(WORDS, lang), date = new Date(now());
-        // the phone's own habit: 24 hours, or 12 with am and pm
-        const twelve = Boolean(new Intl.DateTimeFormat(t.locale, { hour: 'numeric' }).resolvedOptions().hour12), h = date.getHours();
-        const time = `${twelve ? h % 12 || 12 : h}:${String(date.getMinutes()).padStart(2, '0')}`;
+        // the phone's own habit: 24 hours, or 12 with AM and PM
+        const time = timeText(date, { short: true });
         const day = date.toLocaleDateString(lang === 'en' ? 'en-GB' : t.locale, { weekday: 'long', day: 'numeric', month: 'long' });
-        const half = twelve ? (h < 12 ? 'am' : 'pm') : '', behind = others() ? [others()] : [];   // a timer that runs on
+        const half = twelve() ? (date.getHours() < 12 ? 'AM' : 'PM') : '', behind = others() ? [others()] : [];   // a timer that runs on
         return bigTime(time, { top: [day], beside: half, bottom: [...behind, t.keys], words: [day, '', `      ${time}${half ? ` ${half}` : ''}`, '', ...behind, t.keys] });
       },
       tap: () => PASS,

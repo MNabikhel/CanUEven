@@ -111,7 +111,8 @@ cloud services, Microsoft's program and connected services.
   speech program, are started without it.
 - **A switch starts afresh.** When you choose another model or service, or switch Work IQ on or
   off, the conversation and the picture are forgotten. The phone can still have a practice talk,
-  steps or a quiz open from before. The next answer in the talk, a question about a step, or "more
+  steps or a quiz open from before. (For the rest of a quiz, the phone sends its subject and the
+  questions already asked back to the computer. Nothing of it is saved.) The next answer in the talk, a question about a step, or "more
   questions" is then refused before anything goes to a model, and you start again. The same
   happens after CanUEven was started again.
 
@@ -146,8 +147,8 @@ cloud services, Microsoft's program and connected services.
 - **While Work IQ is on, less can be kept.** No answer, and no cards made on the glasses. Your own
   words after "remember that ..." still can.
 - **"What do you know about me?"** names what is in memory and on the disk. **"Forget
-  everything"** clears the conversation, the picture, the timers, lists and steps, and reminders
-  from apps. It also stops an app for the glasses that is being built or waits for your answer, and
+  everything"** clears the conversation, the picture, the timers, lists and steps, and the
+  reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
   It deletes no files, and says which are still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
@@ -279,7 +280,7 @@ else. The box is made so that:
 | An app can | An app cannot |
 | --- | --- |
 | show words and drawings on the glasses | reach the internet |
-| hear you after your tap, 30 seconds at most, while the display says "Listening" | open files, start programs or change settings |
+| hear you after your tap, 30 seconds at most, while the display says "Listening" (正在听 in Chinese) | open files, start programs or change settings |
 | keep up to 64 KB on this computer | see the bridge key, your API keys, or your services' keys and sign-ins |
 | remind you of something, while CanUEven runs here and is open on the phone | see your conversation, what you kept, or another app's things |
 | ask the model that answers your questions | use Work IQ |
@@ -292,6 +293,11 @@ else. The box is made so that:
 - **What an app hears or finds, it can use.** It can keep it, show it, ask the model about it, or
   use it in a look-up at a service you allowed. If a cloud service answers your questions, an app
   that uses connected services may ask it only after the tick under Connectors.
+- **An app can stay open behind a question or Help.** Its microphone is off then. It comes back
+  afterwards.
+- **An app can leave one line on the first screen.** It is held in memory only, and goes at its time or
+  with "forget everything". If the app has looked at a connected service and you ticked "only over an
+  encrypted connection", the line is not shown on plain Wi-Fi.
 - **An app that hangs or uses too much is stopped.** Nothing apps show, hear or ask is in the log.
 - **Nobody has tried on purpose to break out of the box.** The checks were written by the maker of
   the box: endless loops, too much memory, floods of calls, and names an app must not see. An

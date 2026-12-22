@@ -186,15 +186,15 @@ test('the tip that a double tap leaves is not shown where a double tap does some
   const f = makeFirst({ load, about }); await f.start();
   assert.equal(f.answered(A, { heard: 'why', picture: true }), A);
   const own = 'Double tap: forget the picture.'; assert.equal(f.answered(own, { heard: 'why' }), own);
-  for (let i = 0; i < 2; i++) assert.match(f.answered(A, { heard: 'why' }), /double tap on an answer to leave/, 'leaving it out did not count as shown');
+  for (let i = 0; i < 2; i++) assert.match(f.answered(A, { heard: 'why' }), /double tap on an answer to close it/, 'leaving it out did not count as shown');
   assert.match(html, /answered\(text, \{[^}]*picture: pictured \}\)/);
 });
 
-test('the interpreter says "Listening..." in Chinese too: that is the word the answers about the microphone name', async () => {
+test('the interpreter says that it listens in the words that the answers about the microphone name', async () => {
   for (const lang of ['en', 'zh', 'zh-Hant']) {
     const drawn = [], tools = makeTools({ draw: (s) => drawn.push(s), hear: async () => true });
     tools.take({ ...TALK, lang }); tools.tap(); await new Promise((r) => { setTimeout(r, 0); });
-    assert.match(drawn.at(-1), /\nListening\.\.\.\n/, lang);
+    assert.match(drawn.at(-1), { en: /\nListening\.\.\.\n/, zh: /\n正在听……\n/, 'zh-Hant': /\n正在聽……\n/ }[lang], lang);
   }
 });
 
@@ -502,17 +502,16 @@ test('glasses: with steps waiting behind, a tap talks where the display says so,
   const talks = `const n = page.calls('audioControl').filter((c) => c.data.isOpen).length; page.tap(); await page.until('listening', () => page.calls('audioControl').filter((c) => c.data.isOpen).length === n + 1);`;
   await runPage({ tool: STEPS, steps: scene(`async (page, { last, says, asks, speak, answers }) => {
     page.menu(5); await says('New conversation.'); await page.wait(50); { ${talks} }
-    page.doubleTap(); await says('Recording stopped.'); await page.wait(50); { ${talks} }
-    page.doubleTap(); await says('Recording stopped.'); await page.wait(50);
+    page.doubleTap(); await says('1 of 2'); await page.wait(50);
     page.opts.askDelayMs = 900; answers(null); askText('cap'); await says('Thinking'); await page.wait(50); page.tap(); await says('Stopped.'); await page.wait(50); { ${talks} }
-    page.doubleTap(); await says('Recording stopped.'); page.opts.askDelayMs = 0; await page.wait(50);
+    page.doubleTap(); await says('1 of 2'); page.opts.askDelayMs = 0; await page.wait(50);
     await asks(null); await says('Paris is it.'); page.tap(); await says('1 of 2');
   }`) });
   // the message that nothing was heard, also in Chinese and with more under it the second time
   for (const lang of ['en', 'zh']) await runPage({ tool: STEPS, steps: scene(`async (page, { last, says, asks }) => {
     if ('${lang}' === 'zh') { page.opts.answer = { heard: '首都', reply: '巴黎。', lang: 'zh' }; page.tap(); await says('Listening'); page.audio([1]); page.tap(); await says('巴黎'); await page.wait(50); page.tap(); await says('1 of 2'); }
     page.opts.answer = { heard: '', silent: true, reply: "I didn't hear anything." };
-    for (let i = 0; i < 3; i++) { ${talks} await says('Listening'); page.audio([1]); page.tap(); await page.until('silence', () => /didn't hear|没有听到/.test(last())); await page.wait(50); }
+    for (let i = 0; i < 3; i++) { ${talks} await page.until('listening', () => /Listening|正在听/.test(last())); page.audio([1]); page.tap(); await page.until('silence', () => /didn't hear|没有听到/.test(last())); await page.wait(50); }
   }`) });
 });
 
@@ -572,10 +571,10 @@ test('glasses: a tap to stop that comes just after a failure or "I didn\'t hear 
 
 test('glasses: nothing that was lost is drawn over the question whether to leave; it is drawn once the person stays', async () => {
   const r = await runPage({ steps: scene(`async (page, { last, says }) => {
-    page.tap(); await says('Listening'); let lose = 1; page.draw = async (c) => !(c.includes('Recording stopped') && lose-- > 0);
-    page.doubleTap(); await page.until('asked to leave', () => page.calls('shutDownPageContainer').length === 1); await page.wait(1500);
-    document.getElementById('found').textContent = String((page.arrived ?? []).some((t) => t.includes('Recording stopped')));
-    page.foregroundEnter(); await page.until('drawn again', () => (page.arrived ?? []).some((t) => t.includes('Recording stopped')));
+    page.menu(5); await says('New conversation'); await page.wait(50); page.tap(); await says('Listening'); let lose = 1; page.draw = async (c) => !(c.includes('Local AI ready') && lose-- > 0);
+    page.doubleTap(); await says('Recording stopped'); page.doubleTap(); await says('Local AI ready'); page.doubleTap(); await page.until('asked to leave', () => page.calls('shutDownPageContainer').length === 1); await page.wait(1500);
+    document.getElementById('found').textContent = String((page.arrived ?? []).some((t) => t.includes('Local AI ready')));
+    page.foregroundEnter(); await page.until('drawn again', () => (page.arrived ?? []).some((t) => t.includes('Local AI ready')));
   }`) });
   assert.equal(r.elements.found.textContent, 'false');
 });

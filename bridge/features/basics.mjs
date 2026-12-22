@@ -155,12 +155,12 @@ export function readQuiz(reply, { random = Math.random, not = [] } = {}) {
 
 /** Is what has arrived so far all that is needed? A small model often does not stop by itself
  *  and repeats lines until its limit; the wearer should not wait for that. Only whole lines count. */
-export function enough(kind, sofar, not = []) {
+export function enough(kind, sofar, not = [], most = QUIZ_QUESTIONS + SPARE) {
   const whole = String(sofar ?? '').split('\n').slice(0, -1);
   if (kind === 'quiz') {
     // the last question is whole only when its second wrong answer, or the letter of the right one, has arrived
     const last = whole.join('\n').split(/^\W*Q/im).at(-1), done = (last.match(/^\W*WRONG/gim)?.length ?? 0) >= 2 || (!/^\W*WRONG/im.test(last) && /[:：]\s*\(?[A-D]\)?\s*$/i.test(last));
-    return (done && readQuiz(whole.join('\n'), { not }).length >= QUIZ_QUESTIONS + SPARE) || whole.length > 60;
+    return (done && readQuiz(whole.join('\n'), { not }).length >= most) || whole.length > 60;
   }
   return readList(whole.join('\n')).length >= 12 || whole.filter((l) => l.trim()).length > 25;
 }
@@ -182,13 +182,20 @@ function quizWant({ about, level = '', used = [], zh }) {
   const [en, cn] = LEVELS[level] ?? ['', ''];
   return zh ? `主题：${about}${cn}${used.length ? `\n不要再问这些问题：\n${used.join('\n')}` : ''}` : `The subject: ${about}.${en}${used.length ? `\nAsk other questions than these:\n${used.join('\n')}` : ''}`;
 }
-async function writeQuiz(ctx, { about, level = '', not = [], zh }) {
+async function writeQuiz(ctx, { about, level = '', not = [], most = QUIZ_QUESTIONS, zh }) {
   const used = not.slice(-15), want = quizWant({ about, level, used, zh });
-  const questions = readQuiz(await ctx.write({ system: QUIZ_RULES, want, enough: (t) => enough('quiz', t, used) }), { not: used });
-  if (ctx.cfg?.provider?.cloud) return questions.slice(0, QUIZ_QUESTIONS);
+  const questions = readQuiz(await ctx.write({ system: QUIZ_RULES, want, enough: (t) => enough('quiz', t, used, most + SPARE) }), { not: used });
+  if (ctx.cfg?.provider?.cloud) return questions.slice(0, most);
   const good = [];
-  for (const q of questions) if (good.length < QUIZ_QUESTIONS && await sure(ctx, q)) good.push(q);
-  return good.length ? good : questions.slice(0, QUIZ_QUESTIONS);
+  for (const q of questions) if (good.length < most && await sure(ctx, q)) good.push(q);
+  return good.length ? good : questions.slice(0, most);
+}
+/** The first question alone, as soon as it is written and checked: the glasses show it and fetch the others
+ *  ('quiz-more') while it is being answered. [] when that is not possible: then the whole quiz is written. */
+async function firstQuestion(ctx, { about, level, zh }) {
+  if (!ctx.tools || ctx.cfg?.provider?.cloud) return [];                  // a cloud service is quick, and paid by the call
+  const [q] = readQuiz(await ctx.write({ system: QUIZ_RULES, want: quizWant({ about, level, used: [], zh }), enough: (t) => enough('quiz', t, [], 1) }));
+  return q && await sure(ctx, q) ? [q] : [];
 }
 /** Asked its own question, does the model still give the answer it called right? Measured with a
  *  1.5B model: of 30 questions 5 did not pass, 4 of them wrong or unclear, in a quarter of a second each. */
@@ -208,7 +215,7 @@ export default {
       const zh = /^zh/.test(body?.lang), not = (Array.isArray(body?.not) ? body.not : []).slice(-15).map((q) => text(q, 200)).filter(Boolean);
       const old = settingsChanged(ctx, body?.since, zh);                  // its subject and questions can be from the time Work IQ was on
       if (old) return { over: await ctx.script(old) };
-      const questions = await writeQuiz(ctx, { about: text(body?.about, 200) || (zh ? '常识' : 'general knowledge'), level: text(body?.level, 10), not, zh });
+      const questions = await writeQuiz(ctx, { about: text(body?.about, 200) || (zh ? '常识' : 'general knowledge'), level: text(body?.level, 10), not, most: Math.min(QUIZ_QUESTIONS, Math.max(1, Math.floor(Number(body?.most)) || QUIZ_QUESTIONS)), zh });
       if (!questions.length) throw new Error(zh ? '模型没有写出新题目。' : 'The model did not come up with new questions.');
       return { questions };
     },
@@ -240,8 +247,9 @@ export default {
     const { reply, raw, check } = asked.picture ? await write({ system: QUIZ_SEEN, want: quizWant({ about, level, zh: ctx.zh }), enough: (t) => enough('quiz', t) }) : {};
     if (reply) return { reply };
     // the second look asks without the picture, so a quiz about one goes without it, and there is no "new questions"
-    const questions = asked.picture ? readQuiz(raw).slice(0, QUIZ_QUESTIONS) : await writeQuiz(ctx, { about, level, zh: ctx.zh });
-    if (questions.length) return made({ kind: 'quiz', do: 'start', title: (!asked.picture && title(asked.topic)) || (ctx.zh ? '小测验' : 'Quiz'), ...(asked.picture ? {} : { about, level }), questions }, check);
+    const one = asked.picture ? [] : await firstQuestion(ctx, { about, level, zh: ctx.zh });
+    const questions = asked.picture ? readQuiz(raw).slice(0, QUIZ_QUESTIONS) : one.length ? one : await writeQuiz(ctx, { about, level, zh: ctx.zh });
+    if (questions.length) return made({ kind: 'quiz', do: 'start', title: (!asked.picture && title(asked.topic)) || (ctx.zh ? '小测验' : 'Quiz'), ...(asked.picture ? {} : { about, level }), questions, ...(one.length ? { of: QUIZ_QUESTIONS } : {}) }, check);
     return { reply: ctx.zh ? '模型没有写出测验，请换个主题，或在电脑上换一个大一点的模型。' : 'The model could not write that quiz. Try another subject, or a bigger model on the computer.' };
   },
 };

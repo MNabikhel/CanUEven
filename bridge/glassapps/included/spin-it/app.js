@@ -7,7 +7,7 @@ const WORDS = {
     lines: { start: 'The wheel decides', ask: 'A friendly question for everyone', eat: 'Eight tasty answers', dare: 'Silly, short and harmless', names: '{n} on the wheel' },
     empty: 'Put your friends on the wheel', one: '{t} is on. One more, please', edit: 'New names?', editLine: 'Tap and say them, or "without {t}"', hintOff: 'Names, or "without {t}"', off: '{t} is off the wheel', notOn: 'No {t} on the wheel', listen: 'Say the names...', hint: 'Say "next" between names: Anna, next, Ben',
     heard: 'I heard {n}', none: 'I heard no name', noneLine: 'Like: Anna, next Ben, next Mia', kept: 'They are on the wheel', out: '{t} sits this out', spinning: 'Round and round', most: '12 names fit on the wheel',
-    spin: 'Tap: spin   Swipe: other wheels', stop: 'Tap: slow it down', soon: 'Here it comes', again: 'Tap: spin again   Swipe: other wheels', leave: 'Tap: spin again   Swipe: leave {t} out', back: 'Tap: spin   Swipe: everyone back in',
+    spin: 'Tap: spin   Swipe: other wheels', stop: 'Tap: slow it down', again: 'Tap: spin again   Swipe: other wheels', leave: 'Tap: spin again   Swipe: leave {t} out', back: 'Tap: spin   Swipe: everyone back in',
     say: 'Tap: say names   Swipe: other wheels', retry: 'Tap: try again   Swipe: back', add: 'Tap: add them   Swipe: only these', good: 'Tap: good   Swipe: undo',
   },
   zh: {
@@ -15,7 +15,7 @@ const WORDS = {
     lines: { start: '让转盘决定', ask: '每个人都来答一答', eat: '八种美味', dare: '好玩、简短、没有危险', names: '转盘上有{n}个人' },
     empty: '把朋友放上转盘', one: '{t}已经在了，再来一个', edit: '换名字？', editLine: '轻点说名字，或“去掉{t}”', hintOff: '说名字，或“去掉{t}”', off: '去掉了{t}', notOn: '转盘上没有{t}', listen: '请说名字……', hint: '名字之间说“下一个”：小明，下一个，小红',
     heard: '听到{n}个名字', none: '没有听到名字', noneLine: '像这样：小明，下一个，小红', kept: '都在转盘上了', out: '{t}先休息', spinning: '转呀转', most: '转盘最多放12个名字',
-    spin: '轻点：转   滑动：别的转盘', stop: '轻点：慢下来', soon: '快停了……', again: '轻点：再转   滑动：别的转盘', leave: '轻点：再转   滑动：{t}休息', back: '轻点：转   滑动：大家都回来',
+    spin: '轻点：转   滑动：别的转盘', stop: '轻点：慢下来', again: '轻点：再转   滑动：别的转盘', leave: '轻点：再转   滑动：{t}休息', back: '轻点：转   滑动：大家都回来',
     say: '轻点：说名字   滑动：别的转盘', retry: '轻点：再试一次   滑动：返回', add: '轻点：加上去   滑动：只要这些', good: '轻点：好   滑动：撤回',
   },
   'zh-Hant': {
@@ -23,7 +23,7 @@ const WORDS = {
     lines: { start: '讓轉盤決定', ask: '每個人都來答一答', eat: '八種美味', dare: '好玩、簡短、沒有危險', names: '轉盤上有{n}個人' },
     empty: '把朋友放上轉盤', one: '{t}已經在了，再來一個', edit: '換名字？', editLine: '輕點說名字，或「去掉{t}」', hintOff: '說名字，或「去掉{t}」', off: '去掉了{t}', notOn: '轉盤上沒有{t}', listen: '請說名字……', hint: '名字之間說「下一個」：小明，下一個，小紅',
     heard: '聽到{n}個名字', none: '沒有聽到名字', noneLine: '像這樣：小明，下一個，小紅', kept: '都在轉盤上了', out: '{t}先休息', spinning: '轉呀轉', most: '轉盤最多放12個名字',
-    spin: '輕點：轉   滑動：別的轉盤', stop: '輕點：慢下來', soon: '快停了……', again: '輕點：再轉   滑動：別的轉盤', leave: '輕點：再轉   滑動：{t}休息', back: '輕點：轉   滑動：大家都回來',
+    spin: '輕點：轉   滑動：別的轉盤', stop: '輕點：慢下來', again: '輕點：再轉   滑動：別的轉盤', leave: '輕點：再轉   滑動：{t}休息', back: '輕點：轉   滑動：大家都回來',
     say: '輕點：說名字   滑動：別的轉盤', retry: '輕點：再試一次   滑動：返回', add: '輕點：加上去   滑動：只要這些', good: '輕點：好   滑動：撤回',
   },
 };
@@ -195,7 +195,7 @@ app({
     this.drawn = +g.now(); const { w } = this, items = this.items(), now = items[under(rot, items.length)];
     // fast: a question mark; slow enough to follow: whatever the pointer is on just now
     const hero = speed > 0.42 ? text('?', 430, 146, 150, { bold: true, align: 'center', light: 12 }) : now.pic ? picture(now.pic, 430, 146, 120, 4, 11) : fit(now.text, 146, 60, { light: 11 });
-    g.draw({ shapes: [...wheel(items, rot, { speed }), text(w.wheels[this.page], 430, 44, 26, { light: 10, align: 'center', room: 270 }), hero], bottom: this.takes < 2000 ? w.soon : w.stop, words: `${w.spinning}...` });
+    g.draw({ shapes: [...wheel(items, rot, { speed }), text(w.wheels[this.page], 430, 44, 26, { light: 10, align: 'center', room: 270 }), hero], bottom: this.takes < 2000 ? '' : w.stop, words: `${w.spinning}...` });
   },
   result(g) {
     const { w, won } = this, age = Math.round((g.now() - this.since) / 1000), base = wheel(this.items(), this.rot, { won: true });

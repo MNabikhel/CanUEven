@@ -49,7 +49,7 @@ const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const two = (n) => String(n).padStart(2, '0');
 /** The midnight that begins a day; counted in days, not in 24 hours, for the change to summer time. */
 const midnight = (t, days = 0) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime(); };
-const clock = (t) => { const d = new Date(t); return `${d.getHours()}:${two(d.getMinutes())}`; };
+let clock = String;                                                         // g.time, the way the phone writes it
 function span(ms) { const m = Math.ceil(ms / MIN), h = Math.floor(m / 60); return say(!h ? w.min : m % 60 ? w.both : w.hours, { h, m: h ? two(m % 60) : m }); }
 const dateText = (t) => { const d = new Date(t); return zh ? `${d.getMonth() + 1}月${d.getDate()}日` : `${d.getDate()} ${w.months[d.getMonth()]}`; };
 
@@ -175,7 +175,7 @@ function when(e, d) {
   if (e.whole || (e.start < d.from && e.end >= d.to)) return w.dot;
   if (e.start < d.from) return say(w.until, { t: clock(e.end) });
   if (e.end > d.to + 720 * MIN) return say(w.from, { t: clock(e.start) });
-  return e.end > e.start ? `${clock(e.start)}-${clock(e.end)}` : clock(e.start);
+  return e.end > e.start && !twelve() ? `${clock(e.start)}-${clock(e.end)}` : clock(e.start);   // "10:30 AM-12:00 PM" is too long: the column shows how long it is
 }
 const LINE = 27, ROOM = 7;                                                  // the list of a day: seven lines, 27 dots each
 /** The events of a day on pages. An event is never torn apart, and only a title longer than a whole page is cut. */
@@ -189,6 +189,8 @@ function pagesOf(d, now) {
   }
   return pages;
 }
+/** The phone writes "3:07 PM". */
+const twelve = () => clock(new Date(2026, 0, 1, 13)) !== '13:00';
 /** The hours of the day as one tall column; what is on at the same time stands side by side. */
 function column(d, shown, now) {
   const hour = (t) => (t <= d.from ? 0 : t >= d.to ? 24 : new Date(t).getHours() + new Date(t).getMinutes() / 60), x = 62, y0 = 66, y1 = 240, wide = 48;
@@ -197,7 +199,7 @@ function column(d, shown, now) {
   for (const e of d.timed) { let n = lanes.findIndex((end) => end <= e.start); if (n < 0) n = lanes.length; lanes[n] = e.end; at.set(e, n); }
   const each = wide / Math.max(1, lanes.length), h = hour(now);
   return [
-    [from, Math.round((from + to) / 2), to].map((n) => T(`${n}:00`, 54, y(n), 18, { light: 7, align: 'right' })),
+    [from, Math.round((from + to) / 2), to].map((n) => T(twelve() ? clock(new Date(2026, 0, 1, n)).replace(':00', '') : `${n}:00`, 54, y(n), 18, { light: 7, align: 'right' })),
     { box: [x, y0, wide, y1 - y0], round: 6, line: 3, width: 2 },
     d.timed.map((e) => { const a = y(hour(e.start)), b = Math.max(a + 4, y(hour(e.end)) - 1); return { box: [x + at.get(e) * each + 1, a, Math.max(2, each - 2), b - a], round: Math.min(4, (b - a) / 2, each / 3), fill: e.end <= now ? 3 : shown.includes(e) ? 12 : 6 }; }),
     !d.i && h > from && h < to && { path: [x - 5, y(h), x + wide + 5, y(h)], line: 15, width: 2 },
@@ -209,7 +211,7 @@ function drawDay(g, days, d, now) {
   let y = 78;
   const rows = pages[page], shapes = rows.map((r) => {
     const here = y; y += r.lines.length * LINE;
-    return [T(r.time, 124, here, 19, { light: r.over ? 5 : 10, room: 110 }), r.lines.map((l, i) => T(l, 250, here + i * LINE, 22, { light: r.over ? 6 : 15, room: 318 }))];
+    return [T(r.time, 124, here, twelve() ? 18 : 19, { light: r.over ? 5 : 10, room: twelve() ? 130 : 110 }), r.lines.map((l, i) => T(l, twelve() ? 256 : 250, here + i * LINE, 22, { light: r.over ? 6 : 15, room: 312 }))];
   });
   const old = trouble && say(w.old, { t: span(Math.max(MIN, now - read.at)) }), count = pages.length > 1 ? `${page + 1} / ${pages.length}` : '';
   put(g, [
@@ -232,6 +234,7 @@ function move(g, by) {
 
 app({
   start(g) {
+    clock = (t) => g.time(t);
     zh = g.lang !== 'en'; w = g.lang === 'zh-Hant' ? HANT : zh ? ZH : EN;
     read = null; asked = 0; busy = false; waiting = false; trouble = ''; again = false; chosen = 0; open = false; page = 0;
     return look(g);

@@ -29,7 +29,8 @@ const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
 const WORDS = {
   en: {
     close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.',
-    again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', only: 'your connector', reads: 'It can look there from now on, and keep what it finds on this computer.', changes: 'It asks before each change.', add: '{app} wants to use', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
+    again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', add: '{app} wants to use', lookIn: '{app} wants to look at {what}.', addIn: '{app} wants to use {what}.', called: 'It is called: {name}.', calendar: 'your calendar', todos: 'your to-do list',
+    addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It can look there from now on, and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
     speak: 'Tap: talk   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: choose   Swipe: move',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
@@ -37,7 +38,8 @@ const WORDS = {
   },
   zh: {
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
-    again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', only: '你连接的服务', reads: '以后它都可以查看，也可以把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', add: '“{app}”想使用', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
+    again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', add: '“{app}”想使用', lookIn: '“{app}”想查看{what}。', addIn: '“{app}”想使用{what}。', called: '名称：{name}', calendar: '你的日历', todos: '你的待办清单',
+    addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，也可以把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开 Connectors。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 里的 Connectors 允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
@@ -57,6 +59,8 @@ const newId = () => crypto.randomBytes(12).toString('base64url');
 export function makeRunner({ store, connectors = () => null, now = Date.now, log = () => {}, limits = {} }) {
   const sessions = new Map(), faults = new Map(), datas = new Map();
   let reminders = [];
+  const homes = new Map();                   // the line an app left for the first screen: app -> { app, name, text, lang, until }
+  const homeOf = (app) => { const h = homes.get(app); if (h?.until && h.until <= now()) homes.delete(app); return homes.get(app) ?? null; };
 
   // ---- what apps keep: written a moment after the last change, and once more when they close ----------
   function dataOf(id) {
@@ -79,7 +83,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   // ---- the display --------------------------------------------------------------------------------------
   function compose(s) {
     const w = s.words, name = s.about.name, d = s.dialogs[0];
-    s.picture = null;
+    s.picture = null; s.voice = null;
     if (s.sealed) return layout({ top: name, body: w.sealed, bottom: null }, { more: w.more, close: w.close }).lines;
     if (d) {
       if (d.kind === 'yes') {
@@ -87,10 +91,12 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         return [...d.head, ...(d.pages[d.page].length + d.head.length < LINES - 1 ? [''] : []), ...d.pages[d.page], ...(d.pages[d.page].length + d.head.length < LINES - 2 ? [''] : []), `${count}${last ? d.foot : w.rest}`];
       }
       if (d.kind === 'pick') return layout({ top: d.head, body: d.options.map((o, i) => `${i === d.at ? '> ' : '  '}${oneLine(o.name, LINE_WIDTH - 4)}`), bottom: w.pick }, { follow: true }).lines;
+      if (d.kind !== 'speak') s.voice = { on: d.kind === 'hear', text: linesOf(d.hint || '').slice(0, 4).join('\n'), bottom: d.kind === 'hear' ? w.hearing : w.moment };
       return layout({ top: name, body: d.hint || fill(w.listens, { app: name }), bottom: d.kind === 'speak' ? w.speak : d.kind === 'hear' ? w.hearing : w.moment }, { more: w.more, close: w.close }).lines;
     }
     if (s.problem) return layout({ top: name, body: s.problem.text, bottom: s.problem.soft ? w.on : w.again }, { more: w.more, close: w.close }).lines;
     // it has just been told something and thinks about it: the old screen would say "Tap: talk" again
+    if (s.heardLast && s.waits.size && !s.stuck) s.voice = { on: false, text: '', bottom: w.moment };
     if (s.stuck || (s.heardLast && s.waits.size)) return layout({ top: name, body: w.moment, bottom: null }, { more: w.more, close: w.close }).lines;
     if (s.screen?.shapes) {
       const { shapes, words, bottom } = s.screen;
@@ -106,13 +112,15 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   }
   function draw(s) {
     if (s.closed) return;
-    const lines = compose(s), hear = s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '', key = JSON.stringify([lines, hear, s.dialogs[0]?.id ?? '', s.picture]);
+    const lines = compose(s), hear = s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '', key = JSON.stringify([lines, hear, s.dialogs[0]?.id ?? '', s.picture, s.voice]);
     if (key === s.key) return;
     s.key = key; s.lines = lines; s.n++;
     wake(s);
   }
-  const view = (s) => (s.closed ? { id: s.id, closed: true } : {
-    id: s.id, n: s.n, lines: s.lines, ...(s.picture ? { picture: s.picture } : {}), asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
+  // what an app left for the first screen can come from what it looked at: over a plain connection it stays away
+  const homeFor = (s) => (s.sealed ? null : homeOf(s.app));
+  const view = (s) => (s.closed ? { id: s.id, closed: true, home: homeFor(s) } : {
+    id: s.id, n: s.n, lines: s.lines, ...(s.picture ? { picture: s.picture } : {}), ...(s.voice ? { voice: s.voice } : {}), home: homeFor(s), asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
     reminders: reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at })),
   });
   const sent = (s) => { s.sentAt = now(); return view(s); };
@@ -195,6 +203,19 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     walk(data, 0);
   }
   const meant = (s, connector, args) => (args && typeof args === 'object' ? Object.values(args) : []).flatMap((v) => (['string', 'number'].includes(typeof v) && s.known.get(JSON.stringify([connector, String(v)])) || [])).slice(0, 5);
+  /** The to-do list's own two changes as a sentence, with all that is sent; null for anything out of the ordinary: that is shown field by field. */
+  function inWordsOf(s, plan, args, known) {
+    const w = s.words, only = (...names) => Object.keys(args ?? {}).every((k) => names.includes(k)), at = { app: s.about.name, where: plan.connector };
+    if (plan.removes) return null;
+    if (plan.tool === 'add_todo' && typeof args?.text === 'string' && only('text', 'due')) {
+      const due = String(args.due ?? ''), d = /^\d{4}-\d\d-\d\d$/.test(due) ? new Date(`${due}T12:00`) : null;
+      if (due && !(d && +d)) return null;
+      const year = d && d.getFullYear() !== new Date(now()).getFullYear() ? { year: 'numeric' } : {};
+      return { head: fill(w.addTodo, at), lines: [args.text, ...(d ? [fill(w.due, { day: d.toLocaleDateString(s.lang === 'en' ? 'en-GB' : s.lang === 'zh' ? 'zh-CN' : 'zh-TW', { weekday: 'long', day: 'numeric', month: 'long', ...year }).replace(',', '') })] : [])] };
+    }
+    if (plan.tool === 'finish_todo' && only('id') && known.length === 1) return { head: fill(w.tick, at), lines: known };
+    return null;
+  }
   async function useConnector(s, { connector, tool, args }) {
     const w = s.words, app = s.about.name, use = s.about.uses.find((u) => u.connector === connector);
     if (!use || !use.tools.includes(tool)) throw fail(`This app may not use "${oneLine(tool)}" of "${oneLine(connector)}": "uses" in about.json does not name it.`, 'not-allowed');
@@ -208,7 +229,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       s.allowing[which] ??= (async () => {
         const known = await all.tools(c.id).catch(() => []), reads = (t) => known.find((x) => x.name === t)?.reads === true, changes = use.tools.some((t) => !reads(t)), looks = use.tools.some(reads);
         const others = s.about.uses.filter((u) => u !== use).map((u) => all.list().find((x) => x.id === u.connector)?.name ?? u.connector);
-        const yes = await yesNo(s, fill(looks ? w.look : w.add, { app }), [oneLine(c.name, 80), ...(use.why ? [use.why] : []), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow);
+        const own = { calendar: w.calendar, todos: w.todos }[connector];
+        const yes = await yesNo(s, own ? fill(looks ? w.lookIn : w.addIn, { app, what: own }) : fill(looks ? w.look : w.add, { app }), [own ? fill(w.called, { name: oneLine(c.name, 80) }) : oneLine(c.name, 80), ...(use.why ? [use.why] : []), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow);
         if (yes) {
           const a = store.allowed(s.app), had = a.yes.find((y) => y.connector === c.id);
           store.allow(s.app, { ...a, yes: [...a.yes.filter((y) => y !== had), { connector: c.id, made: c.made, name: c.name, kind: c.kind, wants: [...new Set([...(had?.made === c.made ? had.wants ?? [] : []), use.connector])], tools: [...new Set([...(had?.made === c.made ? had.tools : []), ...use.tools])], at: now() }] });
@@ -219,7 +241,9 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     }
     const confirm = async (plan) => {
       if (s.closed || (s.noAt && s.noAt >= s.touchAt)) return false;            // after a no, the next question needs a touch in the app
-      const yes = await yesNo(s, fill(plan.removes ? w.removes : w.change, { app, where: plan.connector }), [plan.title, ...meant(s, c.id, args), ...plan.lines], w.does);
+      const said = connector === 'todos' ? inWordsOf(s, plan, args, meant(s, c.id, args)) : null;
+      const yes = said ? await yesNo(s, said.head, said.lines, w.does)
+        : await yesNo(s, fill(plan.removes ? w.removes : w.change, { app, where: plan.connector }), [plan.title, ...meant(s, c.id, args), ...plan.lines], w.does);
       if (!yes) s.noAt = now();
       return yes === true;
     };
@@ -322,12 +346,16 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     let box = null;
     const mine = (fn) => (...a) => { if (s.box === box && !s.closed) fn(...a); };  // a box that was ended says nothing any more
     box = s.box = openBox({
-      code, lang: s.lang, kept: Object.fromEntries(dataOf(s.app).map), limits,
+      code, lang: s.lang, hour12: s.hour12, kept: Object.fromEntries(dataOf(s.app).map), limits,
       on: {
         show: mine((screen) => inScript(s, screen, mine((x) => { s.screen = x; s.heardLast = false; if (s.fresh) { s.page = 0; s.fresh = false; } draw(s); }))),
         save: mine((changed) => { const d = dataOf(s.app); for (const [k, v] of changed) d.map.set(k, JSON.parse(v)); d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
         remind: mine((r) => inScript(s, r, mine((x) => remind(s, x)))),
+        home: mine((h) => inScript(s, h, mine((x) => {
+          if (x.none) homes.delete(s.app); else homes.set(s.app, { app: s.app, name: s.about.name, text: oneLine(x.text, 40), lang: s.lang, until: x.until || 0, at: now() });
+          draw(s); if (s.lines) { s.n++; wake(s); }
+        }))),
         close: mine(() => close(s.id)),
         settled: mine((what) => { if (what === 'start') s.startDone = true; if (what === 'tick' || what === 'timer') s.misses = 0; }),
         failed: mine((e) => {
@@ -393,6 +421,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   function dropApp(app, { keep = false } = {}) {                             // keep: a new version takes its place, and what it kept and will remind of stays
     for (const s of [...sessions.values()]) if (s.app === app) close(s.id);
     if (keep) { faults.delete(app); return; }
+    homes.delete(app);
     const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }
     reminders = reminders.filter((r) => r.app !== app); faults.delete(app);
   }
@@ -402,12 +431,12 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
 
   return {
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
-    async open(app, { lang = 'en', ctx }) {
+    async open(app, { lang = 'en', hour12, ctx }) {
       const about = await inWords(store.get(app), lang, ctx.script);
       const own = lang === 'en' ? WORDS.en : WORDS.zh, words = lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)])));
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
-        id: newId(), app, about, lang, words, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
+        id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
         touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
@@ -503,8 +532,13 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const own = r.lang === 'en' ? WORDS.en : WORDS.zh, text = !await hidden(r.app, ctx?.encrypted) ? r.text : r.lang === 'zh-Hant' && ctx?.script ? await ctx.script(own.sealedNote) : own.sealedNote;
       return { name: r.name, text, lang: r.lang };
     },
+    /** The newest line an app left for the first screen, or null. Not one of an app that looked at something connected, over a connection that may not show it. */
+    async home(ctx) {
+      for (const h of [...homes.keys()].map(homeOf).filter(Boolean).sort((a, b) => b.at - a.at)) if (!await hidden(h.app, ctx?.encrypted)) return h;
+      return null;
+    },
     /** Of one app, or all of them. */
-    forgetReminders(app) { reminders = app === undefined ? [] : reminders.filter((r) => r.app !== app); },
+    forgetReminders(app) { if (app === undefined) homes.clear(); else homes.delete(app); reminders = app === undefined ? [] : reminders.filter((r) => r.app !== app); },
     /** What went wrong last in an app: { message, line, what, at }, or null. For whoever builds it. */
     fault: (app) => faults.get(app) ?? null,
     openNow: () => [...sessions.values()].map((s) => ({ session: s.id, app: s.app })),
