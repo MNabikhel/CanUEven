@@ -18,7 +18,7 @@ const WORDS = {
     reminder: 'Reminder', inMinutes: 'in {m} min', inHours: 'in {h} h', inBoth: 'in {h} h {m}', soon: 'in less than a minute', talk: 'Tap: talk', whileOpen: 'Works while CanUEven is open on the phone.',
   },
   zh: {
-    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到时', timeUp: '时间到', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
+    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到点', timeUp: '时间到', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
     timerKeys: '轻点：暂停   上下滑：加减1分钟   点两下：关闭', pausedKeys: '轻点：继续   上下滑：加减1分钟   点两下：删除', ringKeys: '轻点：停止   上滑：加1分钟',
     manyKeys: '轻点：暂停   上滑：加1分钟   下滑：全部{n}个   点两下：关闭', manyPaused: '轻点：继续   上滑：加1分钟   下滑：全部{n}个   点两下：删除', atMany: '上滑：加1分钟   下滑：全部{n}个   点两下：关闭', atOne: '上滑：加1分钟   点两下：关闭',
     listKeys: '轻点：打开   滑动：移动   点两下：关闭', stepsKeys: '轻点：打开   滑动：移动   点两下：返回', backKeys: '轻点：回到步骤   上滑：加1分钟   下滑：暂停', backPaused: '轻点：回到步骤   上滑：加1分钟   下滑：继续', backMany: '轻点：回到步骤   上滑：加1分钟   下滑：全部{n}个', backHere: '轻点：返回',
@@ -28,7 +28,7 @@ const WORDS = {
     reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
   },
   'zh-Hant': {
-    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到時', timeUp: '時間到', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
+    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到點', timeUp: '時間到', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
     timerKeys: '輕點：暫停   上下滑：加減1分鐘   點兩下：關閉', pausedKeys: '輕點：繼續   上下滑：加減1分鐘   點兩下：刪除', ringKeys: '輕點：停止   上滑：加1分鐘',
     manyKeys: '輕點：暫停   上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', manyPaused: '輕點：繼續   上滑：加1分鐘   下滑：全部{n}個   點兩下：刪除', atMany: '上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', atOne: '上滑：加1分鐘   點兩下：關閉',
     listKeys: '輕點：打開   滑動：移動   點兩下：關閉', stepsKeys: '輕點：打開   滑動：移動   點兩下：返回', backKeys: '輕點：回到步驟   上滑：加1分鐘   下滑：暫停', backPaused: '輕點：回到步驟   上滑：加1分鐘   下滑：繼續', backMany: '輕點：回到步驟   上滑：加1分鐘   下滑：全部{n}個', backHere: '輕點：返回',

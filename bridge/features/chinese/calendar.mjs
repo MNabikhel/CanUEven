@@ -1,6 +1,7 @@
 // The calendar and connecting one, see ../chinese.mjs. A sentence is taken apart into the day, the hour and what
 // is left; what is left must be, whole, one of the ways of asking below. Anything more stays a question.
 // Said again for ../connect.mjs: "我明天有什么安排", "我周五上午10点有空吗", "下一个会议是什么时候", "连接日历".
+import { slotsRequest } from '../connect-slots.mjs';
 
 const NUM = '[一二三四五六七八九十\\d]{1,3}';
 const PART = '早上|早晨|上午|中午|下午|傍晚|晚上|凌晨';
@@ -114,6 +115,7 @@ export function means({ s }) {
   // "要干嘛" is about the calendar only when it is said of oneself or asked to be looked up
   const mine = /^(?:我(?:要|得)?|要)(?:干嘛?|干什么|干啥|做什么|做啥)$/u.test(rest) && (rest.startsWith('我') || /帮我|看/u.test(s));
   const whole = /周末|这周|下周|个月/u.test(on) ? on : when;                                     // connect.mjs knows no part of a week
+  if ((day || part) && FREE_WHEN.test(rest) && slotsRequest(s)) return null;                    // free times: connect-slots.mjs takes it as said
   if ((day || part) && (mine || FREE_WHEN.test(rest) || DAYS.some((p) => p.test(rest)))) return `我${whole}有什么安排`;
   return null;
 }
