@@ -18,6 +18,7 @@ import { readPdf } from '../papers/pdf.mjs';
 import { plainMarkdown, decodeText, unwrapped } from '../papers/plain.mjs';
 import { takeApart, find, sentences, stem } from '../papers/find.mjs';
 import papersFeature, { papersRequest, listPapers, readLine, modelIsHere } from '../features/papers.mjs';
+import { FEATURES, featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { allLines } from '../glasses/papers.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
@@ -589,4 +590,14 @@ test('through the bridge: a file goes in on the computer, the phone asks, and ne
   assert.match((await send('POST', 'pc/papers-ask', JSON.stringify({ question: 'when does the gate close' }), js)).body.places[0].key, /The gate closes at ten/);
   assert.deepEqual((await send('POST', 'pc/papers-clear', '{}', js)).body, {}); assert.deepEqual((await send('GET', 'pc/papers')).body.papers, []);
   assert.match(log, /typed -> papers/); for (const word of ['Lease', 'dog', 'landlord', 'swimming', 'gate', 'secret']) assert.ok(!log.includes(word), `the log holds "${word}"`);
+});
+
+test('"step by step, according to my papers" is looked up in the papers, not made up by the model', async () => {
+  const ctx = context(); await add(ctx, 'Lease.txt', LEASE);
+  const goes = async (text, on = ctx) => { const f = await featureFor(text, { ...on, text, talk: () => [], features: FEATURES }); return f && [f.feature.name, f.asked.do, f.asked.question ?? f.asked.topic]; };
+  for (const [text, question] of [['How do I end my lease according to my papers, step by step?', 'How do I end my lease'], ['How do I end my lease according to my papers?', 'How do I end my lease'], ['Step by step, how do I give notice based on my documents?', 'how do I give notice'],
+    ['How do I give notice according to my lease, step by step?', 'How do I give notice'], ['在我的文件里，怎么退租，一步一步告诉我', '怎么退租'], ['根据我的文件一步一步教我怎么退租', '怎么退租'], ['根據我的文件一步一步教我怎麼退租', '怎麼退租']]) assert.deepEqual(await goes(text), ['papers', 'find', question], text);
+  for (const text of ['How do I change a tyre, step by step?', 'Walk me through changing a tyre', '一步一步教我换轮胎', 'How do I write a letter to end my lease, step by step?']) assert.deepEqual((await goes(text)).slice(0, 2), ['steps', 'make'], text);
+  assert.deepEqual((await goes('How do I give notice according to my papers, step by step?', context())).slice(0, 2), ['papers', 'find'], 'none added: that is said');
+  for (const text of ['How do I add a picture to my documents?', 'How do I organise my papers?', 'How do I print from my files?']) assert.equal(await goes(text), null, text);
 });

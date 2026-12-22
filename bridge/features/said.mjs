@@ -90,6 +90,14 @@ const FROM = '計時器鐘鬧設置開關閉顯還剩個個給後間繼續複復
 const TO = '计时器钟闹设置开关闭显还剩个个给后间继续复复专注绪练习陪着带导骤验么样么面们两点数从头来这里里几';
 const SIMPLE = new Map([...FROM].map((ch, i) => [ch, [...TO][i]]));
 export const simplified = (text) => [...String(text ?? '')].map((ch) => SIMPLE.get(ch) ?? ch).join('');
+export const BY_STEP = /[\s,:]*\b(?:one step at a time|step[\s-]*by[\s-]*step|step for step)\b[\s,:]*/i;
+export const ZH_STEPWISE = /(?:一步一步|一步步|分步骤?|手把手|逐步)(?:地|的|来)?/u;
+/** The sentence without "step by step" and what goes with it, or '' when it is not there. */
+export function withoutStepwise(text) {
+  const s = String(text ?? ''), zh = simplified(s).match(new RegExp(`[，,\\s]*(?:教我|带我)?${ZH_STEPWISE.source}(?:教教?我|告诉我|带着?我)?`, 'u'));
+  if (zh) return `${s.slice(0, zh.index)}${/[，,]$/u.test(s.slice(0, zh.index)) || !s.slice(zh.index + zh[0].length) ? '' : ' '}${s.slice(zh.index + zh[0].length)}`.trim();
+  return BY_STEP.test(s) ? s.replace(BY_STEP, ' ').trim() : '';
+}
 /** A Chinese request in Simplified characters, without the polite words; cut(from, to) gives a piece as it was said. */
 export function bareZh(text) {
   const whole = String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '');

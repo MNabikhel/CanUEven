@@ -86,7 +86,8 @@ In "What it cannot guarantee":
   same when a timer rang over it.
 - Speaking on while the computer is still writing does not take a yes back.
   Only a double tap does, and it puts back what the new note replaced.
-- An offer is dropped when the conversation is forgotten.
+- An offer is dropped with a new conversation, "forget everything" and other settings. When only the
+  idle time ran out (at once with FORGET_AFTER_MIN=0) it stays its ten minutes: it is still on the display.
 - What someone wrote into the file by hand is left in it, also when CanUEven cannot read that part.
 - The tick for an encrypted connection is off at first: on plain Wi-Fi everything else travels the
   same way, and the feature would seem broken to someone who has just switched it on.

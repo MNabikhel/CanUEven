@@ -66,6 +66,28 @@ test('while a step is on the display, short words move, and anything else is a q
   assert.equal(await wants('when is my next meeting', { about, cfg: { workIq: {} } }), null, 'with Work IQ on, a question about work is looked up as always');
 });
 
+test('a reminder is a timer in whatever order it is said, and a time of day is answered in plain words', async () => {
+  for (const [said, seconds, label] of [['提醒我十分钟后关火', 600, '关火'], ['提醒我十分鐘後關火', 600, '關火'], ['十分钟后提醒我关火', 600, '关火'], ['提醒我十分钟后给妈妈打电话', 600, '给妈妈打电话'], ['二十分钟后叫醒我', 1200, ''],
+    ['In ten minutes, remind me to turn off the oven', 600, 'turn off the oven'], ['Wake me up in 20 minutes', 1200, 'Wake up'], ['定时十分钟', 600, ''], ['设个闹钟，十分钟', 600, ''], ['Pasta timer eight minutes', 480, 'Pasta']]) assert.deepEqual(timerRequest(said), T('start', { seconds, label }), said);
+  const basics = FEATURES.find((f) => f.name === 'basics');
+  for (const [said, zh] of [['Set an alarm for 7 am'], ['wake me up at half past seven'], ['Remind me at five to call Ann'], ['remind me to call Ann at 5 pm'], ['明天早上七点叫醒我', true], ['設一個七點的鬧鐘', true]]) {
+    assert.deepEqual(timerRequest(said), T('clock'), said);
+    const got = await basics.run(basics.match(said), { zh, text: said }); assert.equal(got.tool, undefined); assert.match(got.reply, zh ? /没有闹钟/ : /no alarm clock/);
+  }
+  for (const said of ['in 20 minutes what can I cook', 'remind me what happened at 5 pm', 'How long is a pasta timer eight minutes', 'I sleep in 20 minutes', 'why does the egg timer say 5 minutes', '他叫我十分钟后来', '三点提醒了我什么']) assert.equal(timerRequest(said), null, said);
+  // a verb before "timer" is not its name, and the time cannot be set or made less this way
+  for (const verb of ['Increase the timer to', 'Reduce the timer', 'Decrease timer', 'Shorten timer', 'Lower the timer', 'Change timer', 'Adjust pasta timer', 'Snooze timer', 'Skip timer', 'Advance timer', 'Continue timer', 'Turn timer', 'Get timer', 'Move timer', 'Boil the timer']) assert.equal(timerRequest(`${verb} five minutes`), null, verb);
+  for (const [said, more] of [['Increase timer five minutes', {}], ['increase the timer by five minutes', {}], ['Increase pasta timer five minutes', { name: 'pasta' }], ['Lengthen the pasta timer by five minutes', { name: 'pasta' }], ['Prolong the timer five minutes', {}]]) assert.deepEqual(timerRequest(said), T('add', { seconds: 300, ...more }), said);
+  // only the unit was left out: not a time of day
+  for (const said of ['Set a timer for 5', 'Set a timer for ten', 'start a timer for one', 'set a timer for 45', 'set a timer for twenty', 'set a timer to 5']) assert.equal(timerRequest(said), null, said);
+  for (const said of ['Set a timer for 5 pm', "set a timer for ten o'clock", 'set a timer for half past five', 'set a timer for noon', 'set a timer for 7:30', 'Set an alarm for 5', 'set an alarm for ten']) assert.deepEqual(timerRequest(said), T('clock'), said);
+  // 一点 is also "a bit", 三点 "three points", and a question about a time is not a request
+  for (const said of ['提醒我一点事情', '提醒我一點事情', '提醒我一点小事', '提醒我一点', '一点叫我生气的事', '十点叫我起床的人是谁', '七点叫我的人是誰', '一点提醒我都没有', '提醒我三点注意事项', '提醒我两点建议', '提醒我一点一滴']) assert.equal(timerRequest(said), null, said);
+  for (const said of ['提醒我一点钟开会', '提醒我下午一点开会', '提醒我一点开会', '提醒我一點開會', '提醒我一点半吃药', '提醒我在一点打电话', '一点提醒我关火', '一点叫我起床', '提醒我十一点睡觉', '叫我七点起床', '三点提醒我给妈妈打电话', '七点提醒我拿我的药']) assert.deepEqual(timerRequest(said), T('clock'), said);
+  for (const [said, more] of [['forget the timer', {}], ['forget my pasta timer', { name: 'pasta' }], ['忘掉计时器', {}], ['忘掉煮面的计时器', { name: '煮面' }], ['忘了那个计时器', {}]]) assert.deepEqual(timerRequest(said), T('stop', more), said);
+  for (const said of ['忘了设计时器', 'forget what I said about the timer', '忘掉关于计时器']) assert.equal(timerRequest(said), null, said);
+});
+
 // ---- what the model writes ---------------------------------------------------------------
 test("the steps come out of a model's reply however it marks them", () => {
   const texts = (s) => readSteps(s).steps.map((x) => x.text);
@@ -439,4 +461,117 @@ test('a model that gives no steps is said in plain words', async () => {
   Object.assign(lm, { lines: ['Sorry, no.'], pause: 0 });
   const got = await ask('walk me through changing a tyre', null);
   assert.equal(got.tool, undefined); assert.match(got.reply, /did not come up with steps/);
+});
+
+// ---- a step on the display comes first ----------------------------------------------------------
+const TYRE = { kind: 'steps', title: 'Changing a tyre', need: ['a jack'], steps: ['Park.', 'Lift the car.', 'Turn the nuts.'], at: 2 };
+const reset = () => fetch(`http://127.0.0.1:${port}/k/${KEY}/reset`, { method: 'POST' });
+
+test('"continue" and "go on" go to the next step, whatever was asked before; "shorter" is about the step', async () => {
+  Object.assign(lm, { lines: ['Use the jack.'], pause: 0 });
+  const next = { kind: 'steps', do: 'go', by: 1 };
+  await reset();
+  for (const before of ['', 'why is the sky blue']) {
+    if (before) await ask(before, null);
+    for (const text of ['Continue.', 'Go on', '继续']) { const { tool } = await ask(text, TYRE); assert.deepEqual({ ...tool, lang: undefined }, { ...next, lang: undefined }, `${text} after "${before}"`); }
+    for (const text of ['Shorter', 'Explain that more simply', 'Tell me more', 'Say it in English', '用英语说']) {
+      const got = await ask(text, { ...TYRE, before: { q: 'how do I lift it', a: 'With care.' } });
+      assert.equal(got.tool?.do, 'answer', `${text} after "${before}"`); assert.equal(got.tool.answer, 'Use the jack.');
+      const sent = lm.requests.at(-1).messages; assert.match(sent[0].content, /Changing a tyre/); assert.equal(sent[2].content, 'With care.');
+      if (text === '用英语说') assert.equal(sent.at(-1).content, text, 'no "answer in Chinese" with it');
+    }
+  }
+  // without a step they are about the last answer, as always
+  assert.equal((await ask('Shorter', null)).tool, undefined);
+  await reset(); assert.match((await ask('Continue', null)).reply, /no answer yet/);
+});
+
+test('a command for the step on the display is not taken by something kept', async () => {
+  const kept = { name: 'greedy', match: () => ({ do: 'show' }) };
+  for (const [text, want] of [['What do I need?', { do: 'go', to: 0 }], ['需要什么', { do: 'go', to: 0 }], ['What is the next step?', { do: 'go', by: 1 }], ["What’s next?", { do: 'go', by: 1 }], ['下一步是什么？', { do: 'go', by: 1 }], ['start again from the beginning', { do: 'go', to: 1 }]]) {
+    const aboutStep = FEATURES.filter((f) => f.onDisplay);
+    assert.deepEqual((await featureFor(text, { about: TYRE, cfg: {} }, [kept, ...aboutStep])).asked, want, text);
+    assert.equal((await featureFor(text, { about: null, cfg: {} }, [kept, ...aboutStep])).feature, kept, text);
+  }
+  assert.equal((await featureFor('How do I lift it?', { about: TYRE, cfg: {} }, [kept, ...FEATURES.filter((f) => f.onDisplay)])).feature, kept, 'a question still goes to whoever wants it');
+});
+
+test('"go to the last step" is the last one; "go back to the last step" the one before', async () => {
+  for (const text of ['Go to the last step', 'Show me the last step', 'the last step']) assert.equal((await ask(text, TYRE)).tool.to, 'last', text);
+  for (const text of ['Go back to the last step', 'previous step', 'Go to the previous step']) assert.equal((await ask(text, TYRE)).tool.by, -1, text);
+});
+
+test('a misheard timer: the right one takes its place, and "that is not what I said" stops it', async () => {
+  for (const [wrong, right] of [['Set a timer for fifteen minutes', 'No, I said fifty minutes'], ['设一个十五分钟的计时器', '不对，我说的是五十分钟']]) {
+    await reset(); assert.equal((await ask(wrong, null)).tool.instead, undefined);
+    const { tool } = await ask(right, null);
+    assert.deepEqual([tool.do, tool.seconds, tool.instead], ['start', 3000, [{ seconds: 900, label: '' }]], right);
+    const { tool: other } = await ask('set a timer for five minutes', null); assert.equal(other.instead, undefined, 'a second timer is one of its own');
+  }
+  for (const [text, instead] of [['Set a timer for 13 minutes for the pasta', [{ seconds: 780, label: 'pasta' }]], ['set a timer for five minutes for the eggs and ten minutes for the pasta', [{ seconds: 300, label: 'eggs' }, { seconds: 600, label: 'pasta' }]]]) {
+    const g = setUp(); g.tools.take(timer(1200, 'tea'));
+    g.tools.take((await ask(text, null)).tool); g.tools.away();
+    const no = await ask("That's not what I said", null), drawn = g.drawn.length;
+    assert.deepEqual([no.tool.kind, no.tool.do, no.tool.instead], ['timer', 'stop', instead]); assert.match(no.reply, /say it again/);
+    assert.equal(g.tools.take(no.tool), false, 'the page shows the reply itself'); assert.equal(g.drawn.length, drawn, 'nothing is drawn over it');
+    g.tools.take({ kind: 'timer', do: 'show', lang: 'en' }); assert.match(g.said.at(-1), /^Tea: 20:00$/, 'only what was there before runs on');
+    assert.equal((await ask("That's not what I said", null)).tool, undefined, 'only once');
+  }
+  await ask('show my timers', null); assert.equal((await ask("That's not what I said", null)).tool, undefined, 'nothing was started');
+});
+
+test('a misheard timer is taken away exactly, whatever else runs', () => {
+  const g = setUp(), list = () => { g.tools.take({ kind: 'timer', do: 'show', lang: 'en' }); return g.said.at(-1); }, wrong = (...instead) => g.tools.take({ kind: 'timer', do: 'stop', instead, lang: 'en' });
+  g.tools.take(timer(300, 'pasta')); g.tools.take(timer(300)); g.pass(5);
+  assert.equal(wrong({ seconds: 300, label: '' }), false); assert.equal(list(), 'Pasta: 4:55', 'one of the same length, with a name, stays');
+  // two that look the same: the newer one, also with a minute more on it
+  g.tools.take(timer(300, 'pasta')); g.tools.up(); wrong({ seconds: 300, label: 'pasta' }); assert.equal(list(), 'Pasta: 4:55');
+  // a correction puts the right one in its place, also when there is no room for one more
+  for (let i = 0; i < 7; i++) g.tools.take(timer(900)); g.tools.take({ ...timer(3000), instead: [{ seconds: 900, label: '' }] });
+  assert.equal(list().split('\n').length, 8); assert.match(list(), /50:00/);
+  // the ninth was never started, so an older one like it is not what was misheard
+  g.tools.take(timer(900)); assert.match(g.screen, /is the most/); wrong({ seconds: 900, label: '' }); assert.equal(list().split('\n').length, 8);
+});
+
+test('what is over is said to be over, not sent to the model', async () => {
+  const asked = lm.requests.length;
+  for (const about of [null, TYRE]) {
+    for (const text of ['Stop the breathing exercise', 'end the breathing', '停止呼吸练习']) { const got = await ask(text, about); assert.equal(got.tool, undefined, text); assert.match(got.reply, /has ended|已结束/, text); }
+    for (const text of ['忘掉步骤', '忘掉步驟', 'forget the steps']) assert.equal((await ask(text, about)).tool?.do, 'stop', text);
+    assert.deepEqual([(await ask('forget the focus session', about)).tool?.kind, (await ask('忘掉番茄钟', about)).tool?.do], ['focus', 'stop']);
+  }
+  assert.equal(lm.requests.length, asked);
+  for (const text of ['Why does breathing stop during sleep', 'how do I stop breathing so fast', '我忘了步骤']) assert.equal(stepsRequest(text), null, text);
+});
+
+test('a new conversation leaves the steps that are being written; "forget everything" ends them', async () => {
+  const written = async (id) => { let got; for (let i = 0; i < 40 && !got?.done; i++) { got = await fetchMore(id); await new Promise((r) => setTimeout(r, 50)); } return [got.steps.length, got.broken]; };
+  const slow = { lines: ['1. Park.\n', '2. Lift.\n', '3. Turn.\n', '4. Lower.\n'], pause: 200 };
+  for (const how of [reset, () => ask('New conversation', null), () => ask('change the subject', null)]) {
+    Object.assign(lm, slow); const { tool } = await ask('Walk me through changing a tyre', null); assert.ok(tool.id);
+    await how(); assert.deepEqual(await written(tool.id), [4, false]);
+  }
+  Object.assign(lm, slow); const { tool } = await ask('Walk me through changing a tyre', null);
+  assert.equal((await ask('Forget everything', null)).tool.do, 'forget');
+  assert.deepEqual(await fetchMore(tool.id), { need: [], steps: [], done: true, broken: true }); lm.pause = 0;
+});
+
+test('forgetting at once (FORGET_AFTER_MIN=0) does not take away steps on their way or an offer on the display', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), free = http.createServer(), its = await listen(free); await new Promise((r) => free.close(r));
+  const own = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
+    DATA_DIR: folder, SETTINGS_FILE: path.join(folder, 'settings.env'), PORT: String(its), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x', FORGET_AFTER_MIN: '0' }) });
+  const at = (route) => `http://127.0.0.1:${its}/k/${KEY}/${route}`, headers = { 'Content-Type': 'application/json', 'X-Tools': Buffer.from('{"about":null}').toString('base64') };
+  const post = async (route, body) => (await fetch(at(route), { method: 'POST', headers, body: JSON.stringify(body) })).json();
+  try {
+    for (let i = 0; i < 100; i++) { try { if ((await fetch(at('health'))).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
+    Object.assign(lm, { lines: ['1. Park.\n', '2. Lift.\n', '3. Lower.\n'], pause: 200 });
+    const { tool } = await post('ask-text', { text: 'Walk me through changing a tyre' }); assert.ok(tool.id);
+    await post('ask-text', { text: 'Set a timer for five minutes' });
+    let got; for (let i = 0; i < 40 && !got?.done; i++) { got = await (await fetch(at(`do/steps-more?id=${tool.id}`))).json(); await new Promise((r) => setTimeout(r, 50)); }
+    assert.deepEqual([got.steps.length, got.broken], [3, false]);
+    await post('pc/kept-switch', { on: true }); lm.pause = 0;
+    const offer = await post('ask-text', { text: 'Remember that the door is red' }); await new Promise((r) => setTimeout(r, 200));
+    await post('ask-text', { text: 'Why is the sky blue?' });
+    assert.deepEqual(await post('do/kept-yes', { id: offer.tool.id }), { ok: true });
+  } finally { const gone = new Promise((r) => own.on('exit', r)); own.kill(); await gone; fs.rmSync(folder, { recursive: true, force: true }); }
 });
