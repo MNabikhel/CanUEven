@@ -73,7 +73,10 @@ test('a first start, the next one, and an app that stops with a problem', { skip
   let r = await c.run();
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [1, 1, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +not on this (PC|computer), fetching[^]*App parts: +not here yet[^]*App parts: +downloaded\./);
-  assert.deepEqual(c.local(), ['deps-4', 'node'], 'no download is left over');
+  assert.deepEqual(c.local(), ['deps-5', 'node'], 'no download is left over');
+  r = await copy().run({ NODE_OLD: '1' });
+  assert.deepEqual([r.curl, r.npm, r.launched, r.code], [1, 1, 1, 0], r.out);
+  assert.match(r.out, /Node\.js: +the one on this (PC is|computer does not fit \()too old/);
   r = await c.run();
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [0, 0, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +already here[^]*App parts: +already here, nothing to download/);
@@ -100,10 +103,11 @@ test('a first start, the next one, and an app that stops with a problem', { skip
 test('why Node.js could not be fetched: one plain sentence for each case, and nothing is left behind', { skip }, async () => {
   const c = copy(), blocked = /the download was not used\. On a company computer, ask IT whether nodejs\.org is allowed\.|was refused\. On a company computer/;
   const cases = {
-    6: `This computer could not find the internet. Connect to Wi-Fi, then ${again}.`,
+    6: `This computer could not find the internet. Connect to Wi-Fi, then ${again}. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT.`,
     7: 'nodejs.org could not be reached, or the download was cut off. Try again. On a company computer, ask IT whether nodejs.org is allowed.',
     22: 'The download was refused. On a company computer, ask IT whether nodejs.org is allowed.',
-    23: 'The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder to Documents, then start it there.',
+    23: 'The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder into your own user folder, then start it there.',
+    5: 'This computer is set to use a proxy that could not be found. On a company computer, ask IT.',
     35: 'A security check on this network stands in between, so the download was not used. On a company computer, ask IT whether nodejs.org is allowed.',
     99: 'Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org. (code 99)',
   };
@@ -152,7 +156,7 @@ test('two starts fetch Node.js at once: the slower one leaves the copy of the ot
   fs.writeFileSync(go, '');
   const r = await slow;
   assert.deepEqual([r.code, r.launched > 0, fs.existsSync(mark)], [0, true, true], r.out);
-  assert.deepEqual(c.local(), ['deps-4', 'node']);
+  assert.deepEqual(c.local(), ['deps-5', 'node']);
 });
 
 test('two first starts at once: both open the app, and the parts are fetched once', { skip }, async () => {
@@ -160,7 +164,7 @@ test('two first starts at once: both open the app, and the parts are fetched onc
   fs.writeFileSync(other, '');
   const both = await Promise.all([c.run(), c.run()]);
   for (const r of both) assert.equal(r.code, 0, both.map((b) => b.out).join('\n----\n'));
-  assert.deepEqual(c.local(), ['deps-4', 'node']);
+  assert.deepEqual(c.local(), ['deps-5', 'node']);
   assert.equal(both.filter((r) => /App parts: +downloaded\./.test(r.out)).length, 1);
 });
 
