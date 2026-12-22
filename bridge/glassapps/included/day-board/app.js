@@ -372,7 +372,7 @@ function onBoard(g) {
     put(g, { ...p, words: lines.join('\n') }); return cut(lines.join(zh ? '；' : '. '), 1, 100);
   }
   if (cards.length) { const p = endScreen(g); put(g, p); return p.words.split('\n')[0]; }
-  const p = plain('sun', w.noCards, kept ? w.listed : w.helloSay, ''); put(g, p); return kept ? `${w.noCards}${zh ? '。' : '. '}${w.listed}` : w.noCards;
+  const p = plain(g, 'sun', w.noCards, kept ? w.listed : w.helloSay, ''); put(g, p); return kept ? `${w.noCards}${zh ? '。' : '. '}${w.listed}` : w.noCards;
 }
 
 app({

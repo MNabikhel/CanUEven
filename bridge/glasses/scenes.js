@@ -3,7 +3,7 @@
 // four pieces, of which only those that changed are sent. The words of the picture lie under it as ordinary
 // text, so that a new page says something before its pictures are there. Where nothing can be painted
 // (canPaint in pick.js) a tool shows its words instead.
-import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, SIGN, RING } from './lens.js';
+import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, MARK, SIGN, RING } from './lens.js';
 import { cutDots, wrapDots, pixelsOf } from './text.js';
 import { LINE } from './draw.js';
 import { region, linesOfBold, wideOf } from './pick.js';
@@ -179,22 +179,13 @@ export function yesScene({ icon, title, head, note = '', fields = [], all, foot,
   return y - lineOf(Z.small) / 2 - 2 > bottom ? null : scene({ title, words, page, foot, under: [L.left, 36, all], shapes });
 }
 
-const ROW = 48, ROWS_FROM = 20;
 /** The picture of what became of several orders (the `did` card of the assistant): a row for each, at most four,
- *  { icon, words, state: 'done' | 'back' | 'not' | 'asks' | 'asking' | 'opens' }. at: the row that is chosen, -1 for none.
- *  The glasses take four pictures on a page: the signs stand in one narrow column at each side, the words between
- *  them are text. */
+ *  { words, state: 'done' | 'back' | 'not' | 'asks' | 'asking' | 'opens' }. A tick for done, a cross for not done, a ring for the rest.
+ *  at: the row that is chosen, -1 for none. */
 export function severalScene({ rows, at = -1, keys, words }) {
-  const high = rows.length * ROW, mid = (i) => ROWS_FROM + i * ROW + ROW / 2;
-  const light = (r) => (r.state === 'done' ? L.on : L.quiet);
-  return {
-    words,
-    texts: [...rows.map((r, i) => text(L.mark, mid(i) - 14, 448, [cutDots(r.words, 440)], { dim: at >= 0 && i !== at })), text(L.left, L.foot, WIDE, [keys])],
-    pictures: [
-      region(4, ROWS_FROM, 56, high, rows.flatMap((r, i) => [...(i === at ? [{ box: [6, mid(i) - ROW / 2 + 3, 52, ROW - 6], round: 12, line: L.on, width: L.line }] : []),
-        ...(r.icon ? [{ icon: r.icon, at: [32, mid(i)], size: L.icon.mark, width: L.line, light: light(r) }] : [{ circle: [32, mid(i), 8], line: light(r), width: L.line, fill: light(r) }])])),
-      region(520, ROWS_FROM, 48, high, rows.map((r, i) => (r.state === 'done' || r.state === 'not' ? { icon: r.state === 'done' ? 'check' : 'cross', at: [544, mid(i)], size: L.icon.mark, width: L.line, light: light(r) }
-        : { box: [533, mid(i) - 11, 22, 22], round: 5, line: L.quiet, width: L.line }))),
-    ],
-  };
+  const room = L.right - L.mark, mid = (i) => 66 + i * 44;
+  return scene({ words, foot: [keys], under: [L.mark, 52, rows.map((r) => cutDots(r.words, room - 16))], shapes: rows.flatMap((r, i) => {
+    const lit = at < 0 || i === at, light = lit ? L.on : L.quiet, y = mid(i), icon = { done: 'check', not: 'cross' }[r.state];
+    return [icon ? { icon, at: [MARK, y], size: L.icon.mark, width: L.line, light } : spot(y, { lit, full: r.state === 'back' }), (lit ? T : quiet)(r.words, L.mark, y, Z.text, { bold: i === at, room })];
+  }) });
 }

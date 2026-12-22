@@ -1,8 +1,9 @@
 // The first hour and every day: "help" and "what can you do", "what do you hold?" and "forget
 // everything", answered at once from facts, without the model. So they work while the model is
 // not ready too. How far the phone got is kept here as well, for the steps on Home.
-import { hostOnInternet, lanInterfaces, hasSpeech, cleanTranscript } from '../lib.mjs';
+import { hostOnInternet, lanInterfaces, hasSpeech } from '../lib.mjs';
 import { isHere } from './said.mjs';
+import { heardWords } from './interpreter.mjs';
 import { GROUPS, SAYINGS } from '../glasses/sayings.js';
 import { askedBefore, pictureHeld } from './photo.mjs';
 
@@ -255,7 +256,7 @@ export default {
     'POST touch-hear': async (ctx, { body }) => {
       if (!Buffer.isBuffer(body)) throw Object.assign(new Error('That was no recording.'), { status: 400 });
       if (body.length > MAX_SOUND) throw Object.assign(new Error('That was longer than 30 seconds.'), { status: 413 });
-      return { heard: hasSpeech(body).speech ? cleanTranscript((await ctx.hear(body, ctx.cfg.languages)).text) : '' };
+      return { heard: hasSpeech(body).speech ? heardWords((await ctx.hear(body, ctx.cfg.languages)).text) : '' };   // a thank-you can be the end of the sentence
     },
     'POST seen': (ctx, { body }) => { if (!ctx.here) report(body, Date.now(), waysNow(ctx)); return {}; },   // the simulator on this computer is not the phone
   },

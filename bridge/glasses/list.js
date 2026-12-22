@@ -45,7 +45,7 @@ const NOTE_MS = 8000;                      // how long the line about what was j
 
 export default {
   kind: 'list',
-  create({ open, tell, now = Date.now }) {
+  create({ now = Date.now, open, tell }) {
     let list = null, before = null;         // before: what untap() goes back to, from just before the last tap
     let done = null;                        // the last change: { did, label, at, was } (was: the list before it), for "undo"
     let line = null;                        // a line at the top instead of the title: { text, at }
@@ -123,7 +123,7 @@ export default {
           return second ? [`${mark}${first}`, `          ${second}`] : [`${mark}${first}`];
         }), list.mark || '', t.listKeys];
         if (!canPaint()) return words;
-        return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note: line ? '' : list.mark || (done === all ? t.allDone : ''), clock: timeText(now()), before: list.items[list.at - 1], chosen: list.items[list.at],
+        return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note: list.mark || (done === all ? t.allDone : ''), clock: timeText(now()), before: list.items[list.at - 1], chosen: list.items[list.at],
           after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: t.listKeys, words });
       },
       tap() {
