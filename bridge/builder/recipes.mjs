@@ -538,7 +538,7 @@ const SET = '(?:(?:make|set|change|let|put|move|have)(?: it| that)?(?: to| be)? 
 const ADD = /^(?:and |also )*(?:add|include)(?: also)? (.+?)(?: to (?:it|(?:the|my) (?:daily )?(?:check|tick)?list|the (?:choices|names|options)))?(?:,? (?:too|as well))?$/i, DROP = /^(?:and |also )*(?:remove|delete|drop|leave out|take out|take off|without)(?: the| my)? (.+?)(?: from (?:it|(?:the|my) (?:daily )?(?:check|tick)?list|the (?:choices|names|options)))?$/i;
 const SWAP = /^(?:replace|swap) (.+?) (?:with|for|by) (.+)$|^change (.+?) (?:to|into) (.+)$/i, ZH_ADD = /^(?:再|也|还要|还)?(?:加上|加入|添加|增加|加)(?:一个|一项|个)?(.+?)$/u;
 const ZH_DROP = /^(?:去掉|删掉|删除|移除|去除|拿掉|不要)(.+?)了?$|^把(.+?)(?:去掉|删掉|删除|移除|拿掉)$/u, ZH_SWAP = /^把(.+?)(?:换成|改成|改为)(.+)$/u;
-const RENAME = /^(?:(?:re)?name it(?: to)?|rename (?:it|this|the app|this app)(?: to| as)?|call (?:it|this app|the app)|change (?:the|its) name to|the name (?:should be|is)) "?([\p{L}\d][\p{L}\d' &-]{0,39})"?$/iu, ZH_RENAME = /^(?:把?(?:它的)?名字(?:改成|改为|换成|叫)|改名(?:为|叫|成)?|(?:把它)?(?:改)?叫(?:它|做|作)?|叫它)"?([\p{L}\d ·-]{1,20})"?$/u;
+const RENAME = /^(?:(?:re)?name it(?: to)?|rename (?:it|this|the app|this app)(?: to| as)?|call (?:it|this app)|change (?:the|its) name to|the name (?:should be|is)) "?([\p{L}\d][\p{L}\d' &-]{0,39})"?$/iu, ZH_RENAME = /^(?:把?(?:它的)?名字(?:改成|改为|换成|叫)|改名(?:为|叫|成)?|(?:把它)?改叫(?:它|做|作)?|叫它(?:做|作)?)"?([\p{L}\d ·-]{1,20})"?$/u;
 /** Which line is meant: the same words, or the only one that holds them. */
 function meant(list, text) {
   const s = simple(tidy(text).toLowerCase()), low = list.map((t) => simple(t.toLowerCase())), at = low.indexOf(s);
@@ -546,12 +546,12 @@ function meant(list, text) {
   const holds = low.map((t, i) => [` ${t} `, i]).filter(([t]) => (HAN.test(s) ? size(s) > 1 && t.includes(s) : s && t.includes(` ${s} `)));
   return holds.length === 1 ? holds[0][1] : -1;
 }
-function changedList(list, s, most, many, least) {
+function changedList(list, s, most, many, least, knows) {
   const zh = HAN.test(s);
   let m = s.match(ADD) ?? (zh ? match(s, ZH_ADD) : null);
   if (m) {
     const more = /^(?:an?|the|more|some) /i.test(m[1]) ? null : lines(listOf(m[1], most, 1, many));
-    const next = more && [...list, ...more.filter((t) => !list.some((had) => had.toLowerCase() === t.toLowerCase()))];
+    const next = more?.every(knows) && [...list, ...more.filter((t) => !list.some((had) => had.toLowerCase() === t.toLowerCase()))];
     return next && next.length > list.length && next.length <= many ? next : null;
   }
   m = s.match(DROP) ?? (zh ? match(s, ZH_DROP) : null);
@@ -563,18 +563,20 @@ function changedList(list, s, most, many, least) {
   m = s.match(SWAP) ?? (zh ? match(s, ZH_SWAP) : null);
   if (!m) return null;
   const [from, to] = [m[1] ?? m[3], m[2] ?? m[4]], at = meant(list, from), fresh = entry(to, most);
-  return at >= 0 && fresh && !list.some((t) => t.toLowerCase() === fresh.toLowerCase()) ? list.map((t, i) => (i === at ? fresh : t)) : null;
+  return at >= 0 && fresh && knows(fresh) && !list.some((t) => t.toLowerCase() === fresh.toLowerCase()) ? list.map((t, i) => (i === at ? fresh : t)) : null;
 }
 const CHANGES = {
   count(f, s) {
     if (/^(?:no|remove the|without an?|drop the|delete the|take out the|forget the) (?:daily )?(?:goal|target)$/i.test(s) || /^(?:不要|去掉|取消|没有|删掉|不设)目标了?$|^目标(?:去掉|取消|不要)了?$/u.test(simple(s))) return { goal: 0 };
     const en = s.match(rx(`^${SET}(?:(?:the|my|a) )?(?:new )?(?:daily )?(?:goal|target)${TO} (${NUM})(?: ([\\p{L}' -]{1,40}?))?(?: (?:an?|per|each|every) day| daily)?$`)) ?? s.match(rx(`^${SET}(${NUM})(?: ([\\p{L}'-]{1,30}(?: of [\\p{L}]+)?))? (?:(?:an?|per|each|every) day|daily)$`));
+    if (en && /^(?:times|reps)$/i.test(en[2] ?? '') && !/goal|target/i.test(s) && !rx(`^${SET.slice(0, -1)}`).test(s)) return null;
     if (en) return goodGoal(numberOf(en[1])) && sameThing(en[2], f.thing) ? { goal: numberOf(en[1]) } : null;
     const zh = match(s, rx(`^把?(?:每天的?|每日的?)?目标(?:数)?(?:改成|改为|改到|换成|设为|设成|定为|变成|是|为|:)?(${ZN})(?:${ZH_UNIT})?(.{0,8})$`)) ?? match(s, rx(`^(?:改成|改为)?(?:每天|每日|一天)(${ZN})${ZH_UNIT}(.{0,8})$`));
     return zh && goodGoal(zhNumber(zh[1])) && (!zh[2] || simple(f.thing).endsWith(simple(zh[2]))) ? { goal: zhNumber(zh[1]) } : null;
   },
   rounds(f, s) {
     const zh = HAN.test(s), t = simple(s);
+    if (!(zh ? /改|换|设|变|每|加|减|多|少|不休息|不要休息|取消休息/u.test(t) : /^(?:make|set|change|let|put|move|have|add|do)\b|^(?:no|without) rest\b|\b(?:more|fewer|less) rounds?\b/i.test(s))) return null;
     const more = zh ? t.match(rx(`^(?:再加|再来|加|多|少|减)(${ZN})${ZH_ROUND}$`)) : s.match(rx(`^(?:add |do )?(${NUM}) (?:(?:more|fewer|less) rounds?|rounds? (?:more|fewer|less))$`));
     if (more) { const by = (zh ? zhNumber : numberOf)(more[1]) * (/^[少减]|fewer|less/iu.test(t) ? -1 : 1); return goodRounds(f.rounds + by) ? { rounds: f.rounds + by } : null; }
     const rest = zh ? t.replace(/^(?:把|将)?(?:它)?(?:改成|改为|换成|变成|设为|改)?(?:每(?:一)?(?:组|轮|次)的?(?=休息|练|训练|运动))?/u, '') : s.replace(rx(`^${SET}(?:(?:the|a) (?=work|rest|break|pause))?`), '');
@@ -583,19 +585,21 @@ const CHANGES = {
     const next = { ...('work' in p ? { work: p.work } : {}), ...('rest' in p ? { rest: p.rest } : {}), ...('rounds' in p ? { rounds: p.rounds } : {}) };
     return Object.keys(next).length && WHOLE.rounds({ ...f, ...next }) ? next : null;
   },
-  daily(f, s) { const items = changedList(f.items, s, ITEM, MOST_ITEMS, 1); return items && { items }; },
-  picker(f, s) { const choices = changedList(f.choices, s, CHOICE, MOST_CHOICES, 2); return choices && { choices }; },
+  daily(f, s) { const items = changedList(f.items, s, ITEM, MOST_ITEMS, 1, knownLine); return items && { items }; },
+  picker(f, s) { const choices = changedList(f.choices, s, CHOICE, MOST_CHOICES, 2, knownChoice); return choices && { choices }; },
   countdown(f, s, now) {
     if (/^(?:make it )?(?:every year|yearly)$|^每年(?:都数)?$/iu.test(simple(s))) return { yearly: true };
     const m = match(s, rx(`^${SET}(?:(?:the|its) )?(?:(?:new )?date )?(?:(?:to|is|it's|it is|on|now|for) ){0,3}(${DATE})(?: instead)?$`)) ?? match(s, rx(`^把?(?:它|日期|时间)?(?:改成|改到|改为|换成|换到|推迟到|提前到|是)?(${ZH_DATE})$`));
+    if (m && !/^(?:make|set|change|let|put|move|have)\b|\bdate\b|\binstead$|改|换|推迟|提前|日期/iu.test(simple(s))) return null;
     const at = m && dateOf(m[1], now);
     // a day years ahead stays in its year when only the day changes
     return at && !/\d{4}|year$|[今明后後]年/iu.test(m[1]) && f.year > now.getFullYear() + 1 && real(f.year, at.month, at.day) ? { ...at, year: f.year } : at;
   },
 };
 /** What a sentence changes in an app made this way: the whole recipe with its new fields; null when it is not surely a
- *  change of fields, or would change nothing. */
-export function changedRecipe(was, said, lang = 'en', now = new Date()) {
+ *  change of fields, or would change nothing. alreadySo: a sentence that asks for what is there already gives the recipe
+ *  with same: true instead. */
+export function changedRecipe(was, said, lang = 'en', now = new Date(), { alreadySo = false } = {}) {
   if (!whole(was) || typeof said !== 'string' || !said.trim() || said.length > LONGEST || /[?？]\s*$/.test(said)) return null;
   const zh = HAN.test(said), name = typeof was.name === 'string' && was.name.trim() ? was.name : was.fields.name;
   let s = even(said).replace(/[.! ]+$/, '');
@@ -607,8 +611,15 @@ export function changedRecipe(was, said, lang = 'en', now = new Date()) {
     return recipe(was.kind, { ...was.fields, name: next });
   }
   const next = CHANGES[was.kind](was.fields, s, now);
-  if (!next || Object.entries(next).every(([key, v]) => JSON.stringify(v) === JSON.stringify(was.fields[key]))) return null;
-  return recipe(was.kind, { ...was.fields, ...next }, name);
+  if (!next) return null;
+  if (Object.entries(next).every(([key, v]) => JSON.stringify(v) === JSON.stringify(was.fields[key]))) return alreadySo ? { ...recipe(was.kind, was.fields, name), same: true } : null;
+  const fields = { ...was.fields, ...next };
+  if (was.kind === 'countdown' && (next.month || next.day)) {
+    if (feastOf(name)) return null;                                          // Christmas on another day is another wish
+    const before = ['en', 'zh'].find((l) => dayText(was.fields, l) === name);
+    if (before) return recipe(was.kind, { ...fields, name: dayText(fields, before) });
+  }
+  return recipe(was.kind, fields, name);
 }
 
 // ---- the app ----

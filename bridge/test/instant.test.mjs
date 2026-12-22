@@ -51,6 +51,11 @@ test('a change to the fields is a new version without a model; it can be undone 
   w.maker.undo(id); assert.equal(goal(), 20); w.maker.redo(id); assert.equal(goal(), 50); assert.equal(w.store.kept(id).kept.n, 7); assert.deepEqual(w.asked, []);
   assert.equal(await w.maker.atOnce('make the number blink', { id }), null, 'anything else is for a model');
 });
+test('a change that is so already, or was made a moment ago, asks no model and makes no new version', async () => {
+  const w = workshop(), { id } = await w.maker.atOnce('counts my push-ups, goal 20'), before = w.store.get(id).updated;
+  assert.equal((await w.maker.atOnce('goal 20', { id }))?.id, id); assert.equal(w.store.get(id).updated, before);
+  const both = await Promise.all([w.maker.atOnce('goal 50', { id }), w.maker.atOnce('goal 50', { id })]); assert.deepEqual(both.map((b) => b?.id), [id, id]); assert.deepEqual(w.asked, []);
+});
 test('a model that changes such an app is told the form of what it kept, never what is in it; after that it is an ordinary app', async () => {
   const w = workshop(), { id } = await w.maker.atOnce('counts my push-ups, goal 20'); w.store.keep(id, { kept: { v: 1, day: '2026-12-22', n: 4711, past: {} } });
   w.maker.begin('make the number blink', { id }); await until(() => w.maker.news(id).state !== 'building');

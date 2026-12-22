@@ -100,7 +100,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     let was;
     try { was = store.get(id); } catch { return null; }
     if (was.included || !was.recipe || busy(jobs.get(id))) return null;
-    return changedRecipe({ ...was.recipe, name: was.name }, String(said), was.lang ?? 'en', new Date(now()));
+    return changedRecipe({ ...was.recipe, name: was.name }, String(said), was.lang ?? 'en', new Date(now()), { alreadySo: true });
   }
   /** A wish, or a change to an app made this way, that needs no model: { id, name, change } once it is saved. null: it is one
    *  for begin(). Nothing of it leaves this computer, also not with a cloud service chosen. */
@@ -109,13 +109,15 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     if (!wish || wish.length > MAX_REQUEST) return null;
     const was = id ? store.get(id) : null, recipe = was ? recipeChange(id, wish) : recipeFor(wish, lang, new Date(now()));
     if (!recipe) return null;
+    if (recipe.same) { look(id); return { id, name: was.name, change: true }; }       // "goal 20" when it is 20: no model, no new version
     const marked = stays === true || builder().workIq === true;           // as it was said: the settings can change below
     const speaks = was?.lang ?? lang, { about, code } = appOf(recipe, speaks);
     const seen = await tryApp({ code, about, lang: speaks, steps: [] }), first = seen.screens[0];      // its first picture; and it is not saved unless it opens
     if (!seen.ok || !first?.shapes) { log(`an app that needs no model did not open, so a model builds it (${recipe.kind})`); return null; }
-    if (was && (store.get(id).updated !== was.updated || busy(jobs.get(id)))) return null;               // changed meanwhile
+    if (was && busy(jobs.get(id))) return null;
+    if (was && store.get(id).updated !== was.updated) return atOnce(request, { id, lang, stays: marked });   // changed meanwhile: from what is there now
     // a name it got because another app had the same one stays, unless the change was about the name
-    const same = was && about.recipe.fields.name === was.recipe.fields.name, name = same ? was.name : freeName(about.name, id);
+    const same = was && recipe.name === was.name, name = same ? was.name : freeName(about.name, id);
     if (was) runner.drop(id, { keep: true });
     const stay = marked || builder().workIq === true;
     const mine = store.save(id, { ...about, name, request: was?.request || wish, asked: wish, model: '', cost: '', preview: [{ shapes: first.shapes, bottom: first.bottom, words: first.words }], lang: speaks, stays: stay }, code);

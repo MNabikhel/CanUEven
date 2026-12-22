@@ -144,10 +144,22 @@ const APPS = {
   'zh daily': { kind: 'daily', name: '每日清单', fields: { name: '每日清单', items: ['拉伸', '看书', '吃维生素'] } }, picker: { kind: 'picker', name: 'Who Pays', fields: { name: 'Who Pays', choices: ['Tom', 'Anna'] } },
   countdown: { kind: 'countdown', name: 'Trip', fields: { name: 'Trip', year: 2027, month: 6, day: 5, yearly: false } },
 };
+test('a sentence about something else changes nothing', () => {
+  const none = { count: ['叫车', '叫救护车', 'call the app store', 'call an ambulance', 'three times a day'], daily: ['add up my expenses', '加油', '加班'], picker: ['add Tom to the call', '加油'],
+    rounds: ['work for 30 minutes', 'pause for 5 minutes'], countdown: ['on July 1', 'it is on July 1'] };
+  for (const [app, says] of Object.entries(none)) for (const say of says) assert.deepEqual([say, changedRecipe(APPS[app.replace(/^zh /, '')], say, 'en', NOW)?.fields], [say, undefined]);
+});
+
+test('a new date renames what was named after the date, and a feast is not moved', () => {
+  const day = recipeFor('countdown to June 5', 'en', NOW), moved = changedRecipe(day, 'move it to June 8', 'en', NOW);
+  assert.deepEqual([moved.name, moved.fields.day], ['June 8', 8]);
+  assert.equal(changedRecipe(recipeFor('Christmas countdown', 'en', NOW), 'move it to June 8', 'en', NOW), null);
+});
+
 test('a sentence changes the fields, and only those', () => {
   const changes = [
     ['count', 'goal 50', { goal: 50 }], ['count', 'make the goal 50', { goal: 50 }], ['count', 'no goal', { goal: 0 }], ['count', '50 a day', { goal: 50 }], ['zh count', '目标50', { goal: 50 }], ['zh count', '把目标改成五十个', { goal: 50 }],
-    ['rounds', 'make it ten rounds', { rounds: 10 }], ['rounds', '改成10组', { rounds: 10 }], ['rounds', '再加两组', { rounds: 10 }], ['rounds', '50 seconds work', { work: 50 }], ['rounds', 'make the rest 30 seconds', { rest: 30 }], ['rounds', '把休息改成30秒', { rest: 30 }], ['rounds', 'no rest', { rest: 0 }],
+    ['rounds', 'make it ten rounds', { rounds: 10 }], ['rounds', '改成10组', { rounds: 10 }], ['rounds', '再加两组', { rounds: 10 }], ['rounds', 'make it 50 seconds work', { work: 50 }], ['rounds', 'make the rest 30 seconds', { rest: 30 }], ['rounds', '把休息改成30秒', { rest: 30 }], ['rounds', 'no rest', { rest: 0 }],
     ['daily', 'add yoga', { items: ['stretching', 'take vitamins', 'reading', 'yoga'] }], ['daily', 'remove vitamins', { items: ['stretching', 'reading'] }], ['zh daily', '加上冥想', { items: ['拉伸', '看书', '吃维生素', '冥想'] }], ['zh daily', '去掉看书', { items: ['拉伸', '吃维生素'] }],
     ['picker', 'add Mia', { choices: ['Tom', 'Anna', 'Mia'] }], ['countdown', 'change the date to June 7', { day: 7 }], ['countdown', '改成6月7日', { day: 7 }],
   ];
