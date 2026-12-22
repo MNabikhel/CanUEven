@@ -8,7 +8,7 @@
 // words would leave the computer, so nothing is sent until the wearer has said yes to that on the
 // glasses, each time (agreed() below). Nothing that was said is kept, not even in the conversation.
 import { isChinese, hasSpeech, cleanTranscript } from '../lib.mjs';
-import { LANGUAGES, languageOf, codeOf, simplify, EN_NAMES, ZH_NAMES } from './languages.mjs';
+import { LANGUAGES, TYPE, languageOf, codeOf, simplify, EN_NAMES, ZH_NAMES } from './languages.mjs';
 import { pieces, hasReading } from './readings.mjs';
 
 const MAX_SOUND = 32000 * 31;              // 30 seconds of 16 kHz 16-bit sound, and one to spare
@@ -41,7 +41,7 @@ function phrase(name, said, mine) {
 const N = `(${EN_NAMES})`;
 const START = [
   // "interpret Spanish", "start interpreting from Spanish", "interpreter for Spanish", "be my Spanish interpreter"
-  `(?:start |begin |open |turn on )?(?:an? |the )?interpret(?:er|ing|s)?(?: for me| for us)?(?: (?:from|to|in|into|between|for|with|and|english)){0,5}(?: a)? ${N}(?: speaker)?(?: (?:and|to|into|from) english)?(?: for (?:me|us))?`,
+  `(?:start |begin |open |turn on )?(?:an? |the )?interpret(?:er|ing|s|e)?(?: for me| for us)?(?: (?:from|to|in|into|between|for|with|and|english)){0,5}(?: a)? ${N}(?: speaker)?(?: (?:and|to|into|from) english)?(?: for (?:me|us))?`,
   `(?:start |begin |open |turn on |be |act as )(?:an? |the |my |our )*${N}(?: to english| english)? (?:interpreter|translator|interpreting)`,
   `${N} (?:interpreter|interpreting)`,
   `translate ${N}(?: (?:to|into) english)?(?: for (?:me|us))`,
@@ -62,6 +62,8 @@ function enRequest(whole) {
   const s = whole.replace(/[’]/g, "'").replace(POLITE, '');
   const bare = s.replace(/[?,]+/g, '').trim();
   for (const r of START) { const m = bare.match(r); if (m) return codeOf(m[1]) === 'en' ? null : { do: 'start', to: codeOf(m[1]), name: m[1] }; }
+  // "Interpret Spanish" was once heard as "Interpret Finish": it may be that or Finnish, so it asks
+  if (/^interpret(?:er|e)? finish$/i.test(bare)) return { do: 'choose' };
   if (/^(?:(?:start|open|show|turn on|go back to|back to) )(?:the |an? |my )?(?:interpreter|interpreting)$|^interpret(?:er)?(?: for (?:me|us))?$/i.test(bare)) return { do: 'choose' };
   const t = s.replace(/[?\s]+$/, '');
   for (const [r, language, said] of PHRASE) {
@@ -226,7 +228,7 @@ function described(code, ctx, small = false) {
     else if (misheard) note = `${l.en} is often misheard: about ${l.ear} words in 100${badly ? ', and a small model translates it badly' : ''}. Keep it short${badly ? ' and check' : ''}.`;
     else if (badly) note = `A small model translates ${l.en} badly. Keep it short, and check what it means.`;
   }
-  return { code, name: zh ? l.zh : l.en, own: l.own, listening: l.listening, intro: l.intro, online: l.online, dark: Boolean(l.dark), note };
+  return { code, name: zh ? l.zh : l.en, own: l.own, type: TYPE[code], listening: l.listening, intro: l.intro, online: l.online, dark: Boolean(l.dark), note };
 }
 // Tried with Qwen 2.5 of 1.5B: these came out usable. Japanese, Korean and Russian were half right,
 // Arabic, Polish and Finnish mostly wrong. The others are taken to be no better.
@@ -261,13 +263,17 @@ const heardWords = (text) => {
   return cleanTranscript(t) || (/^(?:thank you(?: very much| so much)?|bye(?: bye)?|谢谢|謝謝)[.!。！]?$/iu.test(t) ? t : '');
 };
 
+/** The speech model sometimes gets stuck and says the same words over and over: they are kept once.
+ *  Only with letters in them: the zeros of 1000000 stay. */
+export const unlooped = (text) => text.slice(0, 2000).replace(/((?=[^\p{L}]{0,5}\p{L}).{2,40}?)\1{3,}/gu, '$1');
+
 export default {
   name: 'interpreter',
   match: (text) => interpreterRequest(text),
   async run(asked, ctx) {
     const { zh } = ctx, mine = mineOf(ctx), small = await isSmall(ctx.cfg);
     if (asked.do === 'choose') {
-      const some = LANGUAGES.filter((l) => l.code !== mine).sort((a, b) => a.ear - b.ear).map((l) => described(l.code, ctx, small));
+      const some = LANGUAGES.filter((l) => l.code !== mine).map((l) => described(l.code, ctx, small));
       return { reply: zh ? '要翻译哪种语言？可以说“西班牙语翻译”。' : 'Which language? Say for example "interpret Spanish".', tool: { kind: 'interpreter', do: 'choose', mine, languages: some, online: online(ctx), mark: ctx.mark } };
     }
     if (!asked.to) return { reply: zh ? `对不起，这里做不了${asked.name}翻译。` : `Sorry, ${asked.name.charAt(0).toUpperCase()}${asked.name.slice(1).toLowerCase()} is not one of the languages the interpreter can do.` };
@@ -301,7 +307,7 @@ export default {
       const spoken = who === 'me' ? mine : them;
       // heard as the language of the other one: once more, as the right one
       if (known.length > 1 && out.language !== spoken) out = await ctx.hear(body, [spoken]);
-      return { heard: heardWords(out.text).slice(0, MAX_TEXT), side: who };
+      return { heard: unlooped(heardWords(out.text)).slice(0, MAX_TEXT), side: who };
     },
     /** { text, from, to, yes } -> { text, parts, check, same }: in the other language, how it sounds,
      *  numbers to look at and words that were left as they are. { online } instead when the wearer has to say yes to a cloud service first. */

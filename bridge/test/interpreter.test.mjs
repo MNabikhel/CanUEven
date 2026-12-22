@@ -3,7 +3,7 @@
 // features/languages.mjs, features/readings.mjs, glasses/interpreter.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import feature, { interpreterRequest, readTranslation, looksRight, whoSpoke, numbersToCheck, sameWords, translationPrompt } from '../features/interpreter.mjs';
+import feature, { interpreterRequest, unlooped, readTranslation, looksRight, whoSpoke, numbersToCheck, sameWords, translationPrompt } from '../features/interpreter.mjs';
 import { LANGUAGES, codeOf } from '../features/languages.mjs';
 import { pieces } from '../features/readings.mjs';
 import { toolRequest } from '../features/basics.mjs';
@@ -16,7 +16,7 @@ test('a clear request opens the interpreter, or shows one sentence', () => {
   for (const [said, want] of [
     ['Interpret Spanish.', 'start | es'], ['Interpreter Spanish', 'start | es'], ['Can you interpret French for me?', 'start | fr'], ['Start interpreting German', 'start | de'],
     ['Be my Italian interpreter', 'start | it'], ['interpret from Spanish to English', 'start | es'], ['interpret between English and Portuguese', 'start | pt'],
-    ['Help me talk to someone who speaks Japanese', 'start | ja'], ['start the interpreter', 'choose'], ['Interpret Cantonese', 'start | '], ['interpret Farsi', 'start | fa'],
+    ['Help me talk to someone who speaks Japanese', 'start | ja'], ['start the interpreter', 'choose'], ['Interpret Finish', 'choose'], ['Interprete French', 'start | fr'], ['Interpret Cantonese', 'start | '], ['interpret Farsi', 'start | fa'],
     ['How do I say in Mandarin: where is the station?', 'phrase | zh | where is the station?'], ['How do I say in Mandarin where is the station', 'phrase | zh | where is the station?'],
     ['How do you say where is the station in Mandarin?', 'phrase | zh | where is the station?'], ['How do I say, where is the station? In Mandarin.', 'phrase | zh | where is the station?'],
     ['How do you say thank you in Japanese?', 'phrase | ja | thank you'], ['Translate I am allergic to peanuts into Spanish', 'phrase | es | I am allergic to peanuts'],
@@ -143,6 +143,12 @@ test('with a speech model that knows only English, speech is always the one who 
   const c = ctxFor({ sttModel: 'Xenova/whisper-base.en', heard: [{ text: 'Where is the station?', language: 'en', ahead: 0 }] });
   assert.deepEqual(await hear(c), { heard: 'Where is the station?', side: 'me' }); assert.deepEqual(c.heardAs, [['en']]);
 });
+test('a speech model that got stuck and repeats itself is cut short; numbers and ordinary repeats stay', async () => {
+  const c = ctxFor({ heard: [{ text: `Hola. ${'y la otra '.repeat(60)}`, language: 'es', ahead: 9 }] });
+  assert.equal((await hear(c)).heard.trim(), 'Hola. y la otra');
+  for (const same of ['1000000000 yen', 'No, no, no.', 'ha ha ha', '好好好', 'Tel. 22222222']) assert.equal(unlooped(same), same);
+  const began = performance.now(); unlooped('ab'.repeat(500) + 'x'.repeat(1000)); unlooped('a b c d e '.repeat(3) + 'q w e r t y u i o p '.repeat(190)); assert.ok(performance.now() - began < 200);
+});
 test('a sentence is translated; nonsense is asked for once more and then not shown', async () => {
   let c = ctxFor();
   assert.deepEqual(await say(c, { text: 'Where is the station?', from: 'en', to: 'es' }), { text: answers.es, parts: [], check: [], same: [], mark: '' });
@@ -160,7 +166,7 @@ test('it says plainly which languages it does badly or not at all', async () => 
   const start = async (said, more) => { const c = ctxFor(more); return feature.run(interpreterRequest(said), c); };
   assert.equal((await start('interpret Spanish')).tool.them.note, '');
   assert.match((await start('interpret Czech')).tool.them.note, /often misheard: about 66 .*small model translates it badly/); assert.match((await start('interpret Hindi')).tool.them.note, /hardly understood/);
-  assert.match((await start('interpret Polish')).tool.them.note, /about 31 words in 100, and a small model translates it badly/); assert.equal((await start('interpret Polish', { model: 'gemma-3-27b' })).tool.them.note, 'Polish is often misheard: about 31 words in 100. Keep it short.');
+  assert.match((await start('interpret Polish')).tool.them.note, /about 51 words in 100, and a small model translates it badly/); assert.equal((await start('interpret Polish', { model: 'gemma-3-27b' })).tool.them.note, 'Polish is often misheard: about 51 words in 100. Keep it short.');
   assert.match((await start('interpret Spanish', { sttModel: 'Xenova/whisper-base.en' })).tool.them.note, /only English/);
   const no = await start('interpret Cantonese'); assert.match(no.reply, /Cantonese is not one/); assert.equal(no.tool, undefined);
   const one = await start('how do I say in Mandarin: where is the station'); assert.match(one.reply, /车站在哪里？\nchēzhàn zài nǎli/); assert.equal(one.tool.do, 'phrase');
@@ -168,7 +174,7 @@ test('it says plainly which languages it does badly or not at all', async () => 
 });
 
 // ---- on the glasses and the phone ---------------------------------------------------------
-const spanish = { code: 'es', name: 'Spanish', own: 'Español', listening: 'Escuchando', intro: 'Esta aplicación...', online: 'En línea.', dark: false, note: '' };
+const spanish = { code: 'es', name: 'Spanish', own: 'Español', listening: 'Escuchando', intro: 'Esta aplicación...', type: 'O escriba aquí', online: 'En línea.', dark: false, note: '' };
 const start = { kind: 'interpreter', do: 'start', mine: 'en', them: spanish, online: '', mark: '', lang: 'en' };
 const settle = () => new Promise((r) => setTimeout(r, 0));
 function setUp(replies = {}, more = {}) {
@@ -204,6 +210,12 @@ test('what the wearer says is on the phone at once, and its meaning follows', as
   g.tools.take(start); assert.equal(g.tools.typed('I am allergic to peanuts.'), true); await settle(); await settle();
   assert.equal(g.sheet.text, 'Soy alérgico a las almendras.'); assert.match(g.screen, /Checking what it means/);
   release(); await settle(); assert.match(g.screen, /Means: I am allergic to almonds\.[\s\S]*CHECK: peanuts/);
+});
+test('what was heard of the wearer is next to the translation: turning it back cannot show a sentence that was misheard', async () => {
+  const g = setUp({ 'interpret-hear': { heard: 'I am a mad headache', side: 'me' }, 'interpret-say': (_n, b) => ({ text: b.to === 'es' ? 'Soy un dolor de cabeza loco' : 'I am a mad headache', parts: [] }) });
+  g.tools.take(start); g.tools.tap(); await g.speak(); await settle();
+  assert.match(g.screen, /Soy un[\s\S]*Heard: I am a mad headache[\s\S]*Means: I am a mad headache/); assert.match(g.screen, /1\/2/); g.tools.down(); assert.match(g.screen, /Up: they spoke/);
+  assert.equal(g.sheet.labels.type, 'O escriba aquí / Or type here');
 });
 test('with a cloud service the wearer is asked first, each time, and a no leaves', async () => {
   const g = setUp(conversation), cloud = { ...start, online: 'OpenAI' };

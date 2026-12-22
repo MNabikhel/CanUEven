@@ -5,6 +5,9 @@
 //   ear    how many words in a hundred the built-in speech model gets wrong in this language, on
 //          read-out sentences (Whisper paper, table 13, "Whisper base", arXiv 2212.04356). In
 //          Chinese, Japanese and Thai it is characters, not words.
+//          Spanish, French, German, Italian, Mandarin and Polish: measured with the compressed
+//          model this app uses, on 15 recordings of people each (FLEURS); worse than the paper's.
+//   type   "or type here", for the other person (TYPE, below)
 //   script the letters it is written in, to see whether a model answered in the right ones
 //   dark   the glasses have no letters for it (seen in Even's simulator): it goes on the phone only
 //   intro, listening, online   for the other person: what this is, "listening", "it goes to an online service"
@@ -12,18 +15,18 @@ const L = (code, en, zh, own, ear, script, listening, intro, online, more = {}) 
 const latin = /\p{Script=Latin}/u, cyrillic = /\p{Script=Cyrillic}/u, arabic = /\p{Script=Arabic}/u;
 export const LANGUAGES = [
   L('en', 'English', '英语', 'English', 9, latin, 'Listening', 'This app translates what we say. It listens only while it says “Listening”.', 'What we say is sent to an online service.'),
-  L('zh', 'Mandarin', '中文', '中文', 34, /\p{Script=Han}/u, '正在听', '这个应用会翻译我们说的话。只有显示“正在听”时才会听。', '我们说的话会发送到网络服务。', { also: ['chinese', 'mandarin chinese', 'putonghua'], zhAlso: ['普通话', '汉语', '国语', '华语'] }),
-  L('es', 'Spanish', '西班牙语', 'Español', 10, latin, 'Escuchando', 'Esta aplicación traduce lo que decimos. Solo escucha cuando pone «Escuchando».', 'Lo que decimos se envía a un servicio en línea.', { also: ['castilian'] }),
-  L('fr', 'French', '法语', 'Français', 29, latin, 'J’écoute', 'Cette application traduit ce que nous disons. Elle n’écoute que lorsque « J’écoute » est affiché.', 'Nos paroles sont envoyées à un service en ligne.'),
-  L('de', 'German', '德语', 'Deutsch', 18, latin, 'Ich höre zu', 'Diese App übersetzt, was wir sagen. Sie hört nur zu, wenn hier „Ich höre zu“ steht.', 'Was wir sagen, wird an einen Online-Dienst gesendet.'),
-  L('it', 'Italian', '意大利语', 'Italiano', 18, latin, 'In ascolto', 'Questa app traduce quello che diciamo. Ascolta solo quando compare «In ascolto».', 'Quello che diciamo viene inviato a un servizio online.'),
+  L('zh', 'Mandarin', '中文', '中文', 39, /\p{Script=Han}/u, '正在听', '这个应用会翻译我们说的话。只有显示“正在听”时才会听。', '我们说的话会发送到网络服务。', { also: ['chinese', 'mandarin chinese', 'putonghua'], zhAlso: ['普通话', '汉语', '国语', '华语'] }),
+  L('es', 'Spanish', '西班牙语', 'Español', 14, latin, 'Escuchando', 'Esta aplicación traduce lo que decimos. Solo escucha cuando pone «Escuchando».', 'Lo que decimos se envía a un servicio en línea.', { also: ['castilian'] }),
+  L('fr', 'French', '法语', 'Français', 31, latin, 'J’écoute', 'Cette application traduit ce que nous disons. Elle n’écoute que lorsque « J’écoute » est affiché.', 'Nos paroles sont envoyées à un service en ligne.'),
+  L('de', 'German', '德语', 'Deutsch', 26, latin, 'Ich höre zu', 'Diese App übersetzt, was wir sagen. Sie hört nur zu, wenn hier „Ich höre zu“ steht.', 'Was wir sagen, wird an einen Online-Dienst gesendet.'),
+  L('it', 'Italian', '意大利语', 'Italiano', 26, latin, 'In ascolto', 'Questa app traduce quello che diciamo. Ascolta solo quando compare «In ascolto».', 'Quello che diciamo viene inviato a un servizio online.'),
   L('pt', 'Portuguese', '葡萄牙语', 'Português', 13, latin, 'Ouvindo', 'Este aplicativo traduz o que dizemos. Ele só ouve quando aparece “Ouvindo”.', 'O que dizemos é enviado a um serviço on-line.', { also: ['brazilian', 'brazilian portuguese'] }),
   L('nl', 'Dutch', '荷兰语', 'Nederlands', 33, latin, 'Ik luister', 'Deze app vertaalt wat we zeggen. Hij luistert alleen als er ‘Ik luister’ staat.', 'Wat we zeggen wordt naar een onlinedienst gestuurd.', { also: ['flemish'] }),
   L('sv', 'Swedish', '瑞典语', 'Svenska', 37, latin, 'Lyssnar', 'Den här appen översätter det vi säger. Den lyssnar bara när det står ”Lyssnar”.', 'Det vi säger skickas till en onlinetjänst.'),
   L('da', 'Danish', '丹麦语', 'Dansk', 58, latin, 'Lytter', 'Denne app oversætter det, vi siger. Den lytter kun, når der står »Lytter«.', 'Det, vi siger, sendes til en onlinetjeneste.'),
   L('no', 'Norwegian', '挪威语', 'Norsk', 44, latin, 'Lytter', 'Denne appen oversetter det vi sier. Den lytter bare når det står «Lytter».', 'Det vi sier, sendes til en nettjeneste.'),
   L('fi', 'Finnish', '芬兰语', 'Suomi', 43, latin, 'Kuuntelee', 'Tämä sovellus kääntää puheemme. Se kuuntelee vain, kun näytöllä lukee ”Kuuntelee”.', 'Puheemme lähetetään verkkopalveluun.'),
-  L('pl', 'Polish', '波兰语', 'Polski', 31, latin, 'Słucham', 'Ta aplikacja tłumaczy to, co mówimy. Słucha tylko wtedy, gdy widać napis „Słucham”.', 'To, co mówimy, jest wysyłane do usługi internetowej.'),
+  L('pl', 'Polish', '波兰语', 'Polski', 51, latin, 'Słucham', 'Ta aplikacja tłumaczy to, co mówimy. Słucha tylko wtedy, gdy widać napis „Słucham”.', 'To, co mówimy, jest wysyłane do usługi internetowej.'),
   L('cs', 'Czech', '捷克语', 'Čeština', 66, latin, 'Poslouchám', 'Tato aplikace překládá, co říkáme. Poslouchá jen tehdy, když je tu napsáno „Poslouchám“.', 'To, co říkáme, se odesílá do online služby.'),
   L('ro', 'Romanian', '罗马尼亚语', 'Română', 56, latin, 'Ascult', 'Această aplicație traduce ce spunem. Ascultă doar când scrie „Ascult”.', 'Ceea ce spunem este trimis unui serviciu online.'),
   L('hu', 'Hungarian', '匈牙利语', 'Magyar', 65, latin, 'Figyelek', 'Ez az alkalmazás lefordítja, amit mondunk. Csak akkor figyel, amikor ez látszik: „Figyelek”.', 'Amit mondunk, azt egy online szolgáltatás kapja meg.'),
@@ -54,6 +57,37 @@ const EN = new Map(LANGUAGES.flatMap((l) => [l.en.toLowerCase(), ...(l.also ?? [
 export const EN_NAMES = [...EN.keys(), ...OTHERS].sort((a, b) => b.length - a.length).join('|');
 // "西班牙语", "西班牙文" and "西班牙话", in Simplified and Traditional characters
 const SIMPLE = { 語: '语', 話: '话', 蘭: '兰', 臘: '腊', 羅: '罗', 馬: '马', 亞: '亚', 爾: '尔', 麥: '麦', 韓: '韩', 國: '国', 烏: '乌', 來: '来', 漢: '汉', 華: '华', 鮮: '鲜', 廣: '广', 東: '东', 粵: '粤', 義: '意', 臺: '台', 閩: '闽', 緬: '缅', 維: '维' };
+export const TYPE = {
+  en: 'Or type here',
+  zh: '也可以在这里打字',
+  es: 'O escriba aquí',
+  fr: 'Ou écrivez ici',
+  de: 'Oder hier tippen',
+  it: 'O scriva qui',
+  pt: 'Ou escreva aqui',
+  nl: 'Of typ hier',
+  sv: 'Eller skriv här',
+  da: 'Eller skriv her',
+  no: 'Eller skriv her',
+  fi: 'Tai kirjoita tähän',
+  pl: 'Lub napisz tutaj',
+  cs: 'Nebo pište sem',
+  ro: 'Sau scrieți aici',
+  hu: 'Vagy írja ide',
+  el: 'Ή γράψτε εδώ',
+  tr: 'Ya da buraya yazın',
+  ru: 'Или напишите здесь',
+  uk: 'Або напишіть тут',
+  ar: 'أو اكتب هنا',
+  he: 'או הקלידו כאן',
+  fa: 'یا اینجا بنویسید',
+  hi: 'या यहाँ लिखें',
+  th: 'หรือพิมพ์ที่นี่',
+  vi: 'Hoặc gõ vào đây',
+  id: 'Atau ketik di sini',
+  ja: 'ここに入力もできます',
+  ko: '또는 여기에 입력하세요',
+};
 export const simplify = (s) => String(s).replace(/./gu, (c) => SIMPLE[c] ?? c);
 const ZH = new Map(LANGUAGES.flatMap((l) => [l.zh, ...(l.zhAlso ?? [])].flatMap((n) => [n, n.replace(/[语话]$/u, '文')]).map((n) => [n, l.code])));
 export const ZH_NAMES = [...ZH.keys(), ...ZH_OTHERS].sort((a, b) => b.length - a.length).join('|');
