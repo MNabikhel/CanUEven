@@ -216,6 +216,12 @@ test('one double tap too many does not lose the talk; it can be left, and a swip
   const none = setUp(); assert.equal(none.tools.down(), false, 'without a paused talk a swipe is the page\'s own');
 });
 
+test('"what do you hold?" names a paused talk, and "forget everything" lets go of it', () => {
+  const g = setUp(), hold = { kind: 'touch', do: 'hold', lines: ['In memory: no questions.'], lang: 'en' };
+  g.tools.take(start()); g.tools.down(); g.tools.tap(); g.tools.away(); g.tools.take(hold); assert.match(g.screen, /a paused talk \(Monday update\)/);
+  g.tools.take({ ...hold, do: 'forget' }); assert.match(g.screen, /Also gone: a paused talk/); assert.equal(g.tools.note, ''); g.tools.close(); assert.equal(g.tools.down(), false);
+});
+
 test('a second tap right after the first takes the tick back; later it ticks the next point', async () => {
   const g = setUp(); g.tools.take(start()); g.tools.down(); g.tools.tap();
   g.tools.tap(); assert.match(g.screen, /1\/4/); g.tools.tap(); assert.match(g.screen, /0\/4\n> \[ {2}\] Welcome/);
@@ -347,6 +353,7 @@ test('talks are kept as files, opened by voice, changed and deleted, and only th
   assert.equal((await call(`do/stage-talk?id=${encodeURIComponent('../../x')}`, null, { phone: true })).status, 404); assert.equal((await call('pc/stage-delete', { id: '../../../x' })).status, 404);
   assert.match((await call('pc/stage-save', { text: '  \n ' })).json.error, /no text yet/); assert.match((await call('pc/stage-save', { text: 'x'.repeat(100_001) })).json.error, /too long/); assert.match((await call('pc/stage-save', { text: 'x', minutes: 'soon' })).json.error, /Minutes/);
   await call('pc/stage-save', { id, title: 'Changed', text: 'One' }); assert.equal((await call('pc/stage-talks')).json.talks.length, 2);
+  assert.match(JSON.stringify((await call('ask-text', { text: 'what do you hold about me' }, { phone: true })).json), /2 talks on disk, to delete under My things/);
   for (const t of (await call('pc/stage-talks')).json.talks) await call('pc/stage-delete', { id: t.id });
   assert.deepEqual(fs.readdirSync(path.join(dir, 'kept', 'talks')), []); assert.equal((await call('pc/stage-save', { id, text: 'x' })).status, 404, 'a deleted talk does not come back');
 });

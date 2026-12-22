@@ -80,6 +80,17 @@ failed; the background and Even's menu call `tools.hush()`, and coming back `too
 takes the display before the start-up text), `glasses/index.js`,
 `glasses/text.js` (`STAY`), `server.mjs` (`ctx.hear(pcm, languages)`), and the three `index` files.
 
+## Merged with other lanes
+
+The development branch at a461b46 (look, kept, photo, touch, the apps) is merged in. For it:
+
+- "What do you hold?" said that the microphone is on only while the display says "Listening". It now adds
+  "or, in a talk, Mic on". It also names the talks on disk, a paused talk and a text on its way.
+  "Forget everything" lets go of a paused talk; talks on disk stay, and it says where to delete them.
+- A long press does nothing while a talk listens: a resting finger would have ended the talk with a question.
+- Taking the glasses off pauses a talk (`tools.hush()` there too), so the display does not go on saying "Mic on".
+- `glasses/sayings.js` has a line for talks, and `STAY` and `PASS` both live in `glasses/text.js`.
+
 ## What was tried
 
 - **Real voices, English:** 5 min 53 s of a person reading aloud (LibriSpeech, a public test set), cut and

@@ -9,8 +9,8 @@
 //   screen()          the lines to show now, at most LINES lines of LINE_WIDTH (text.js), or a string
 //   tap() up() down() what a tap and the swipes do; the screen is drawn again after each. A tap that
 //                     answers PASS belongs to the page: it asks a question. All may be left out.
-//   close()           a double tap: the tool leaves the display (forget what should not stay), unless it
-//                     answers STAY: then it is drawn again (a talk under way asks first)
+//   close()           a double tap: the tool leaves the display (forget what should not stay). One that
+//                     answers STAY has something to say first: it is drawn again, and stays.
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
 //   hushed()          the app went to the background and the microphone was switched off. A tool that
@@ -18,27 +18,38 @@
 //   back()            a swipe while nothing is open: a tool that waits behind (a paused talk) opens and
 //                     answers true
 //   note()            one line for the first screen about what runs on behind it, or ''
+//   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
+//                     this tool, which then says so with tell()
+//   holds()           true while nothing may take over from this tool (a timer that rings)
 //   tick()            called every second, open or not
+//   keeps()           what it holds now, in a few words ("a list with 5 lines"), or ''; for "what do you hold?"
+//   forget()          let go of all of it: "forget everything"
 // and may use, from page:
 //   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again.
 //                     leave(true) goes to the page's own screen, whatever the tool had covered
 //   onGlasses()       is there a display, or only the page on the phone?
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
-//                     microphone or a question). Answers whether it did; before() runs just before drawing.
+//                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
+//                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name) post(name, body)           the feature's own address on the computer ("do/name")
 //   ask(text)         asks a question as if it had been typed
 //   hear(onSound) deaf()                 the microphone for as long as the tool is open: onSound gets
 //                     pieces of 16 kHz 16-bit mono sound; hear answers whether it is on. Closing the
 //                     tool or away() switches it off.
+//   keeps() forget()                     what all the tools hold; have all of them forget it
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import kept from './kept.js';
+import photo from './photo.js';
+import touch from './touch.js';
 import stage from './stage.js';
-import { STAY } from './text.js';
+import { PASS, STAY } from './text.js';
 
-const TOOLS = [timer, list, quiz, stage];
-export const PASS = 'pass';
+export { makeFirst } from './touch.js';
+const TOOLS = [timer, list, quiz, kept, photo, touch, stage];
+export { PASS, STAY };
 
 /** The tools of one page.
  *  draw(text): put this on the display. say(text): read it out (a screen reader on the phone).
@@ -67,10 +78,13 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
     ...more, now, leave, open: () => openUp(kind), isOpen: () => open === kind,
     redraw: () => { if (open === kind) show(); },
+    keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
+    forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
-    takeOver(before = () => {}) {
+    takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && !free()) return false;
-      if (open !== kind) covered = open ? { which: open } : { text: current() };
+      if (open !== kind && tools[open]?.holds?.()) return null;
+      if (open !== kind) covered = open ? { which: open } : bringBack ? { text: current() } : null;
       before();
       return openUp(kind);
     },
@@ -79,7 +93,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     if (!open) return what !== 'tap' && Object.values(tools).some((t) => t.back?.());
     const was = open;
     if (tools[open][what]?.() === PASS) return false;
-    if (open === was) { show(); if (what === 'tap') say(last); }
+    if (open === was) { show(); if (what !== 'close') say(last); }
     return true;
   };
 
@@ -91,7 +105,11 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
     tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
     /** A double tap: back to the page's own screen. */
-    close() { if (!open) return false; if (tools[open].close?.() === STAY) { show(); say(last); return true; } return leave(); },
+    close() {
+      if (!open) return free() && Object.values(tools).some((t) => t.dismiss?.());
+      if (tools[open].close?.() !== STAY) return leave();
+      show(); say(last); return true;
+    },
     /** The app went to the background: no tool keeps the microphone. */
     hush() { deaf(); if (open && tools[open].hushed?.() === STAY) show(); else this.away(); },
     /** The app is in front again: what is open is drawn once more. */
