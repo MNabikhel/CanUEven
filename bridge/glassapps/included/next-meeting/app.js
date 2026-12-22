@@ -4,13 +4,13 @@
 const WORDS = {
   en: {
     title: 'Next Meeting', sample: 'SAMPLE', wait: 'Looking at your calendar...', connect: ['These meetings are made up, to show you', 'how it looks. For your own: on the', 'computer, open Connectors and add', 'your calendar.'], keysSample: 'Swipe: back',
-    in: 'In {t}', soon: 'Starting now', left: 'NOW   {t} left', wrap: '{t} left: who does what, by when?', over: 'It is over.', min: '{n} min', day: '{n} days', after: 'Straight after: {e}', free: 'Then free for {t}', same: 'At the same time: {e}', read: 'Calendar last read at {t}', last: 'Last time: "{s}"', noted: 'For next time: "{s}"',
+    in: 'In {t}', soon: 'Starting now', left: 'NOW   {t} left', wrap: '{t} left: who does what, by when?', over: 'It is over.', min: '{n} min', day: '{n} days', after: 'Straight after: {e}', free: 'Then free for {t}', same: 'At the same time: {e}', read: 'Calendar last read at {t}', last: 'LAST TIME: "{s}"', noted: 'FOR NEXT TIME: "{s}"', tip: 'Say one line after it: you see it next time.',
     keys: 'Swipe: next   Tap: a line for next time', keysOver: 'Tap: say one line for next time', hint: 'One line to see next time', none: 'No meetings in the next 7 days.', keysAgain: 'Tap: look again', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), tomorrow: 'tomorrow', allDay: 'All day, {d}: {e}', today: 'today',
     samples: [['Budget with Priya', 'Room 4'], ['Design review', 'Room 4'], ['Lunch with Sam', 'Corner Café']], said: 'Tom waits for legal, I owe him dates',
   },
   zh: {
     title: '下个会议', sample: '示例', wait: '正在看你的日历……', connect: ['这些会议是编的，只为演示。', '想看自己的：在电脑上打开“连接”，', '添加你的日历。'], keysSample: '滑动：返回',
-    in: '还有{t}', soon: '现在开始', left: '进行中   还剩{t}', wrap: '还剩{t}：谁做什么，何时完成？', over: '结束了。', min: '{n}分钟', day: '{n}天', after: '紧接着：{e}', free: '之后空闲{t}', same: '同时还有：{e}', read: '日历上次读取：{t}', last: '上次：“{s}”', noted: '留给下次：“{s}”',
+    in: '还有{t}', soon: '现在开始', left: '进行中   还剩{t}', wrap: '还剩{t}：谁做什么，何时完成？', over: '结束了。', min: '{n}分钟', day: '{n}天', after: '紧接着：{e}', free: '之后空闲{t}', same: '同时还有：{e}', read: '日历上次读取：{t}', last: '【上次】“{s}”', noted: '【留给下次】“{s}”', tip: '结束后说一句，下次开会前会看到。',
     keys: '滑动：下一个   点一下：给下次留一句', keysOver: '点一下：给下次留一句话', hint: '下次想看到的一句话', none: '未来7天没有会议。', keysAgain: '点一下：再看一次', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], tomorrow: '明天', allDay: '{d}全天：{e}', today: '今天',
     samples: [['和小李谈预算', '4号会议室'], ['设计评审', '4号会议室'], ['和小王吃午饭', '街角咖啡馆']], said: '老张在等法务，我欠他日期',
   },
@@ -74,13 +74,14 @@ function draw(g) {
   const next = events.find((x) => x !== e && x.start >= until - MIN), key = nameKey(e.title), note = sample ? { text: w.said, on: 0 } : Object.hasOwn(notes, key) ? notes[key] : null;
   const day = dayName(e.start) === w.today || new Date(now).toDateString() === new Date(e.start).toDateString() ? '' : `${dayName(e.start)} `;
   const left = e.end - now, first = left <= 0 ? w.over : e.start > now + 12 * 60 * MIN ? `${dayName(e.start)} ${clock(e.start)}` : e.start > now ? say(w.in, { t: span(e.start - now) }) : now - e.start < MIN ? w.soon : left <= 5 * MIN ? say(w.wrap, { t: span(left) }) : say(w.left, { t: span(left) });
-  const body = [first.charAt(0).toUpperCase() + first.slice(1), short(e.title, note ? 42 : 80), `${day}${clock(e.start)} - ${clock(e.end)}${e.where ? `, ${short(e.where, 28)}` : ''}`];
+  const body = [first.charAt(0).toUpperCase() + first.slice(1), short(e.title, note ? 42 : 80), `${day}${clock(e.start)} - ${clock(e.end)}${e.where ? `, ${short(e.where, day ? 18 : 28)}` : ''}`];
   // said during or just after this one: for next time; said before it: from last time
-  if (note) body.push(short(say(note.about === mark(id(e)) ? w.noted : w.last, { s: note.text }), 86));
+  if (note) body.push('', short(say(note.about === mark(id(e)) ? w.noted : w.last, { s: note.text }), 74));
   if (same) body.push(short(say(w.same, { e: same.title })));
   if (next && next.start < until + 12 * 60 * MIN) body.push(next.start - until < 10 * MIN ? short(say(w.after, { e: next.title })) : say(w.free, { t: span(next.start - until) }));
   if (!sample && read && now - read > 11 * MIN) body.splice(1, 0, say(w.read, { t: clock(read) }));
-  body.splice(5);
+  if (!note && body.length < 5 && !Object.keys(notes).length) body.push(w.tip);
+  body.splice(note ? 6 : 5);
   g.show({ top: events.length > 1 ? `${top}   ${events.indexOf(e) + 1}/${events.length}` : top, body, bottom: left <= 0 ? w.keysOver : w.keys });
 }
 function move(g, by) {
