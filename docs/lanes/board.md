@@ -34,6 +34,10 @@ LANES AND PLANS (docs/lanes/plans/<key>.md; every lane has a chat and a computer
 - lane-talk: also plans one-breath and change-it
 - lane-connect-more: also plan waiting-question, last (its screen part when the new Connectors screen is in)
 - lane-wishes, lane-instant: as before
+- lane-desk: "put that on my computer"
+- lane-repair-answers: docs/lanes/faults/answers.md (server.mjs, providers.mjs, hearing, captions, interpreter, practice, the logic in app.html)
+- lane-repair-keeping: docs/lanes/faults/keeping.md (included apps, runner and store of apps, settings.mjs, saving, updates, own window)
+- faults of the others: docs/lanes/faults/talk.md, wishes.md, connect-more.md; computer-later.md waits for the new look
 
 DECIDED BY THE OWNER (2026-12-22): "yes have it connected to everything! maybe in settings we can restrict what is restricted but by default it should be transparent across everything"
 - One question may look in several connected services, apps, tools and own things (lists, notes, papers, calendar). All of it is ON by default. This replaces "one question is one look-up" in docs/security.md; the main chat changes that text when the piece goes in.
