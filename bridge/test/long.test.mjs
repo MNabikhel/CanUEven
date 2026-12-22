@@ -222,8 +222,8 @@ test('LM Studio that quits while the model loads: it is not said that the model 
     if (mode === 'hang') return;                                             // loading
     mode = 'loaded'; out({ output: [] });
   }); };
-  const listen = (port = 0) => new Promise((r) => { const s = http.createServer(handler); s.listen(port, '127.0.0.1', () => r(s)); });
-  let lm = await listen(); const { port } = lm.address();
+  const listen = (port) => new Promise((r) => { const s = http.createServer(handler); s.listen(port, '127.0.0.1', () => r(s)); });
+  const port = await freePort(); let lm = await listen(port);      // one of this file's own: it is bound again below
   t.after(() => { lm.closeAllConnections(); lm.close(); });
   const w = await watched(t, { env: { LLM_URL: `http://127.0.0.1:${port}/v1` } });
   const health = async () => (await w.get('health')).json;
