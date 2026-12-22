@@ -1,5 +1,5 @@
 // A stand-in for connectors/index.mjs with the same shape and the same errors: a made-up calendar and
-// to-do list. The real one is the lane connect's.
+// to-do list. The real one is in bridge/connectors.
 const plain = (message, code) => Object.assign(new Error(message), { code });
 export function standInConnectors({ now = Date.now, cloudOk = false } = {}) {
   const calls = [], gone = [], todos = [{ id: 't1', text: 'Buy oat milk' }, { id: 't2', text: 'Post the parcel' }];

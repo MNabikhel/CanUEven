@@ -10,7 +10,12 @@ const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const STEPS = ['tap', 'down', 'up', { wait: 3000 }, 'tap', 'tap'];
 const LONGEST = 30000;                     // of the whole trial, in real time
 
-/** See docs/lanes/runtime.md. -> { ok, error, line, screens: [{ after, lines, page, pages, shapes?, words?, bottom? }], touches: [{ touch, on, did }], calls, log, warnings, kept } */
+/** Tries an app with made-up answers; it touches no storage, connector, model or display.
+ *  steps: ['tap', 'down', 'up', 'tick', { wait: 3000 }, { say: 'a spoken answer' }]
+ *  answers: { ask: (text) => '...', use: (connector, tool, args) => ({...}) }, both may be async
+ *  tools: { calendar: ['events'] }, what is really connected, so that a made-up connector or tool is found
+ *  error is a sentence for the model, line the line of app.js it is about (0: not known).
+ *  -> { ok, error, line, screens: [{ after, lines, page, pages, shapes?, words?, bottom? }], touches: [{ touch, on, did }], calls, log, warnings, kept } */
 export async function tryApp(trial) {
   const first = await once(trial);
   if (!first.ok || !Object.keys(first.kept).length || trial.steps?.length === 0) return first;

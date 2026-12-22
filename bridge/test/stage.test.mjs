@@ -1,7 +1,7 @@
 // Speaking without notes: what is asked for and kept (features/stage.mjs), how words are compared with
 // a talk (glasses/stage-follow.js), how the sound is cut (glasses/stage-sound.js), and what the glasses
 // show and do with taps, swipes and the microphone (glasses/stage.js). The sound is made up here, and
-// the speech model is a stand-in; what real voices give is written down in docs/lanes/stage.md.
+// the speech model is a stand-in; what real voices give is written down in docs/tested.md.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

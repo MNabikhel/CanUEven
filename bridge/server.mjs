@@ -731,7 +731,7 @@ async function betterSpeech(name, force, started) {
 }
 // "My words" for Whisper: it is told the names as if they had just been said, and then hears them
 // more often. In English that helps; in Mandarin the other words got a little worse, and other
-// languages were not measured (docs/lanes/speech.md).
+// languages were not measured (docs/tested.md).
 const NAMES_HELP = ['en'], MOST_NAME_TOKENS = 100;                         // Whisper takes 223 at most, and a long list distracts it
 async function withNames(asr, audio, language, words) {
   const { tokenizer } = asr, id = (mark) => tokenizer.convert_tokens_to_ids([mark])[0];

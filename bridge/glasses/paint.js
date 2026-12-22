@@ -1,6 +1,6 @@
 // Draws a picture made of plain shapes: what an app for the glasses hands to g.draw, on a canvas of
 // 576 x 288. It runs in the page on the phone, on "Try it" and in the checks, always the same way.
-// The shapes are described in docs/lanes/APPS.md, "Drawn screens" (for apps: glassapps/api.md).
+// The shapes are described in glassapps/api.md, "A drawn screen".
 //
 // Nothing in a picture is code: it is a list of objects with numbers and words. What is not known, not
 // a number or far too much is left out, so a picture from an app can never stop the page.

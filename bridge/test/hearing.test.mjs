@@ -2,7 +2,7 @@
 // (listening.mjs, glasses/live.js), sending after a pause, and "My words". The bridge that is
 // started here is the real one, with a made-up model and a stand-in for the program that runs it
 // (fixtures/fake-speech-hook.mjs). How well the real model hears is not checked here:
-// docs/lanes/speech.md has the measurements.
+// docs/tested.md has the measurements.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
