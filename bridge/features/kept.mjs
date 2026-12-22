@@ -176,7 +176,7 @@ function enRequest(said) {
 // Read with the traditional forms of the characters used below written as simplified ones, one
 // for one, so that the wearer's own words are cut out of the text as it was.
 const FORMS = Object.fromEntries('記记 這这 個个 條条 來来 刪删 對对 說说 過过 關关 於于 麼么 嗎吗 裡里 裏里 兒儿 誰谁 幾几 點点 時时 讓让 顯显 開开 筆笔 錄录 東东 內内 們们 問问 請请 幫帮 給给 別别 車车 號号 剛刚 煩烦 應应 該该 還还 樣样 訴诉 複复 寫写 覆复 話话 將将 後后'.split(' ').map((p) => [...p]));
-const plainZh = (s) => [...s].map((c) => FORMS[c] ?? c).join('');
+export const plainZh = (s) => [...s].map((c) => FORMS[c] ?? c).join('');
 const ZH_POLITE = /^(?:嗯+|呃|啊|好的?|那|哦|请问|请你?|麻烦|你?能不能|你?可不可以|你?可以|帮我|给我|帮忙|你?帮我|你能|你(?=记住|记下|记一下)|我要你|我想让你|[，, ])+/u;
 const ZH_THIS = '(?:这个|这条|这|它|那个|那条|这个回答|这个答案|刚才的(?:回答|答案|那个)?|刚才说的(?:话)?|上一个(?:回答|答案)|回答|答案)';
 
@@ -227,7 +227,7 @@ const LOOSE = new Set(('a an the i me my mine we us our you your it its this tha
   + 'please again ago still just last put leave left go went going get got keep kept remember forget tell know store hide called name\'s everything anything something some any all not no come came say tell think yesterday today tonight morning afternoon evening night week earlier off').split(' '));
 const ALIKE = [['mum', 'mom', 'mother'], ['dad', 'father'], ['wifi', 'internet', 'network'], ['phone', 'mobile', 'cell'], ['code', 'pin', 'combination', 'password'], ['flat', 'apartment'], ['doctor', 'gp']];
 
-function stem(word) {
+export function stem(word) {
   if (word in NUMBERS) return String(NUMBERS[word]);
   if (Object.hasOwn(IRREGULAR, word)) return IRREGULAR[word];
   let w = word;
@@ -238,12 +238,12 @@ function stem(word) {
   if (/([bdgklmnprt])\1$/.test(w) && w !== word) w = w.slice(0, -1);
   return w.length > 3 && w.endsWith('e') ? w.slice(0, -1) : w;
 }
-const split = (text) => String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/wi[- ]?fi/g, 'wifi').replace(/'s\b/g, '').match(/[\p{L}\p{N}]+(?:'\p{L}+)?/gu) ?? [];
-const stems = (text) => split(text).map(stem);
-const telling = (text) => [...new Set(split(text).filter((w) => !LOOSE.has(w) && !/'(?:m|re|ve|ll|d|t)$/.test(w)).map(stem))];
+export const split = (text) => String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/wi[- ]?fi/g, 'wifi').replace(/'s\b/g, '').match(/[\p{L}\p{N}]+(?:'\p{L}+)?/gu) ?? [];
+export const stems = (text) => split(text).map(stem);
+export const telling = (text) => [...new Set(split(text).filter((w) => !LOOSE.has(w) && !/'(?:m|re|ve|ll|d|t)$/.test(w)).map(stem))];
 
 /** One letter more, less or different: a name the way speech-to-text heard it another day. */
-function nearly(a, b) {
+export function nearly(a, b) {
   if (a[0] !== b[0] || Math.max(a.length, b.length) < 5 || Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1 || /\d/.test(a + b)) return false;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
@@ -257,7 +257,7 @@ function within(word, there) {
 }
 
 const ZH_LOOSE = /什么时候|什么地方|哪里|哪儿|哪天|哪个|哪|什么|多少|何时|几点|几号|几月|几个|谁|我们|咱们|我|你|的|把|将|在|是|了|吗|呢|有|放|到|过|关于|知道|说|还记得|记得|记|请问|叫|[\s\p{P}]/gu;
-function zhTelling(text) {
+export function zhTelling(text) {
   const left = plainZh(text).replace(ZH_LOOSE, ' ').split(' ').map((r) => r.replace(/^停|停$/u, '')).filter(Boolean);
   return left.length ? left : /停/u.test(text) ? ['停'] : [];
 }
