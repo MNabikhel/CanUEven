@@ -41,6 +41,7 @@ import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, se
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
+import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
@@ -1767,8 +1768,8 @@ server.on('error', async (e) => {
     }
     // The running copy may be in the app's own window, which opens no browser, and this
     // start cannot tell: so promise nothing, only give the way in.
-    if (wantsScreen) console.log('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:');
-    else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
+    if (wantsScreen) console.log(say('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:'));
+    else console.log(say('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:'));
     console.log(`  ${startPage.replace(TOKEN, () => key)}\n`);
     process.exit(0);
   }

@@ -118,10 +118,12 @@ export function firstStartNote({ platform, localOnly, firstTime, lang }) {
 
 /** What follows once the model and speech-to-text were asked. With the screen open: only what is not
  *  ready and the safety notices, so often nothing (''). */
-export function stateText({ opened, provider, llmUrl, lmComing, health: h, sttMode, sttModel, workIq, logText }) {
-  const model = `  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})`
-    : lmComing ? 'LM Studio is starting its server. This can take a minute, and there is nothing to press: the app notices by itself when it is on.'
-    : h.llm.error?.startsWith('No AI is chosen yet') ? 'not chosen yet. Choose on the Home screen where the answers come from.' : `NOT READY. ${h.llm.error}`}`;
+export function stateText({ opened, provider, llmUrl, lmComing, health: h, sttMode, sttModel, workIq, logText, lang }) {
+  // nothing chosen yet: no address of a server, which would only puzzle
+  const unchosen = !h.llm.ok && !lmComing && h.llm.error?.startsWith('No AI is chosen yet');
+  const model = unchosen ? `  ${say('AI model: not chosen yet. Choose on the Home screen where the answers come from.', lang)}`
+    : `  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})`
+      : lmComing ? 'LM Studio is starting its server. This can take a minute, and there is nothing to press: the app notices by itself when it is on.' : `NOT READY. ${h.llm.error}`}`;
   const speech = `  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : h.stt.loading ? 'being downloaded, this window says when it is ready.' : `NOT READY. ${h.stt.error}`}`;
   const notes = [
     ...(provider.cloud ? [

@@ -703,10 +703,10 @@ test('without LM Studio the start window says so at once, and never to wait for 
   const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { env: { ...env, PATH: empty } });
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { said += d; });
   try {
-    for (const t0 = Date.now(); !/Model server: [^\n]*\n/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
+    for (const t0 = Date.now(); !/AI model: [^\n]*\n/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
     assert.match(said, /^LM Studio was not found on this computer\. The app screen shows the ways to get answers\./);
     assert.doesNotMatch(said, /Asking LM Studio|LM Studio is starting|nothing to press/);
-    assert.match(said, /Model server: .*not chosen yet/);
+    assert.match(said, /AI model: not chosen yet/);
     await sleep(1500);                                                    // the start of the server has given up by now
     assert.equal(said.match(/LM Studio (was not found|is not on this computer)/g).length, 1, `said twice:\n${said}`);
     assert.doesNotMatch(said, /Developer tab/, 'nothing has to be set up inside LM Studio');

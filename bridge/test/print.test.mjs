@@ -216,7 +216,7 @@ test('while the window is held (Ctrl+S), questions are answered; released, it sa
     const said = w.out.replaceAll('\r', '');
     assert.match(said, /CanUEven is running\. Its screen opens in your web browser\.\nLeave this window open: closing it stops CanUEven\./);
     assert.equal(said.split(KEY).length, 2, 'one address with the key'); assert.doesNotMatch(said, /█|For the phone/, 'no code for the phone');
-    assert.match(said, /Model server: .*not chosen yet/);
+    assert.match(said, /AI model: not chosen yet/);
     assert.equal((await w.ask()).status, 200); await until('the first line', () => w.lines() === 1);
     w.type('\x13'); await sleep(1000);
     for (let i = 0; i < 4; i++) { const a = await w.ask(); assert.equal(a.status, 200, `question ${i + 1} while held`); assert.ok(a.ms < 5000, `${a.ms} ms`); }
@@ -239,7 +239,7 @@ for (const [how, act] of [['closing the window', (w) => w.child.stdin.end()], ['
 test('nothing chosen is said plainly, and Windows\'s question is announced before it comes, once', () => {
   const none = 'No AI is chosen yet. Open Home and choose where the answers come from.';
   const said = stateText({ opened: true, provider: {}, llmUrl: 'http://127.0.0.1:1234/v1', health: { llm: { ok: false, error: none }, stt: { ok: true } }, sttMode: 'built-in', sttModel: 'x' });
-  assert.match(said, /Model server: .*not chosen yet\. Choose on the Home screen/);
+  assert.match(said, /AI model: not chosen yet\. Choose on the Home screen/);
   assert.doesNotMatch(said, /NOT READY/);
   const win = { platform: 'win32', localOnly: false, firstTime: true };
   assert.match(firstStartNote(win), /Windows may now ask[^]*Private networks[^]*company computer/);
@@ -255,6 +255,6 @@ test('the start window speaks Chinese on a computer set to Chinese, in the writi
   assert.match(firstStartNote({ platform: 'win32', firstTime: true, localOnly: false, lang: 'zh' }), /专用网络/);
   assert.equal(say('Starting CanUEven...', 'en'), 'Starting CanUEven...'); assert.equal(say('No such sentence', 'zh'), 'No such sentence');
   // every sentence with a translation is one the start window really prints
-  const source = ['../start.mjs', '../app/print.mjs'].map((f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('');
+  const source = ['../start.mjs', '../app/print.mjs', '../server.mjs'].map((f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('');
   for (const english of Object.keys(ZH)) assert.ok(source.includes(english), english);
 });
