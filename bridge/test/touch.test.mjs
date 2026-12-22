@@ -102,10 +102,10 @@ test('help is short enough to swipe through: the best first, nothing called "Mor
       for (const g of helpGroups(ctx)) assert.ok(g.items.length <= 8, `${g.id}: ${g.items.length}`);
       // nothing is connected: how to do it, and no question that can not be answered yet
       const mine = () => helpGroups(ctx)[1].items, has = () => mine().filter((i) => /calendar|to-do|我明天|待办/.test(i.say));
-      assert.equal(has().length, 0); assert.match(JSON.stringify(helpGroups(ctx).at(-1)), /Connectors/);
+      assert.equal(has().length, 0); assert.match(JSON.stringify(helpGroups(ctx).at(-1)), text === '帮助' ? /“连接”/ : /Connectors/);
       fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: false, items: [] })); assert.ok(!ids().includes('mine'), 'nothing of their own yet: no such group');
       const c = connectorsFor(folder), id = await c.addExample();
-      assert.equal(ids()[1], 'mine', 'then it comes right after the apps'); assert.doesNotMatch(JSON.stringify(helpGroups(ctx)), /Connectors/);
+      assert.equal(ids()[1], 'mine', 'then it comes right after the apps'); assert.doesNotMatch(JSON.stringify(helpGroups(ctx)), /Connectors|“连接”/);
       const asks = has(); assert.equal(asks.length, 2);
       for (const i of asks) assert.equal((await featureFor(i.say, { ...ctx, text: i.say }))?.feature.name, 'connect', i.say);
       assert.ok(!helpGroups({ ...ctx, cfg: cfg({ workIq: {} }) }).flatMap((g) => g.items).some((i) => /my calendar|我明天/.test(i.say)), 'with Work IQ on, the calendar is a question for Work IQ');
