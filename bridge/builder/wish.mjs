@@ -12,10 +12,16 @@ const bare = (text) => tidy(text).replace(/[.!。！\s]+$/u, '');
 // "Application" alone is also a form to fill in, and a tool or a game is mostly a real one.
 const WANT = /^(?:(?:hey|ok|okay|please)[\s,]+)*(?:i(?:'d| would)? (?:want|need|like)(?: to have)?|give me|i wish (?:i had|there was|for)) (?:an?|another|my own)\s+((?:[\w'-]+\s+){0,5}?(?:app\s+(?:that|which|where|to|for|on my glasses|with|called)\b.+|application\s+(?:that|which|where|on my glasses)\b.+|(?:tool|widget|game)\s+(?:for|on) (?:my|the) glasses\b.*))$/i;
 const FOR_GLASSES = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?((?:something|a thing|a (?:little |small )?(?:screen|program))\s+(?:(?:for|on) (?:my|the) glasses\s+(?:that|which|to|where)\b.+|(?:that|which) (?:shows|counts|tells|reminds|tracks|keeps track|lists|times|quizzes|remembers)\b.+))$/i;
+// "An app that counts my push-ups", "make something to track my water": nobody means a talk about one. Not "an app that I liked", nor something to show to people:
+// "something to show" and "something to list" can be a picture or an answer as well, so they are asked first (OFFER)
+const ONE_THAT = /^(?:(?:hey|ok|okay|please)[\s,]+)*(?:an?|another|my own)\s+((?:[\w'-]+\s+){0,3}?app\s+(?:(?:that|which)\s+(?!(?:i|we|you|he|she|they)\s+(?!can|could)|(?:everyone|everybody|people|nobody|was|were|crashed|keeps crashing|is (?:good|great|best|popular|free|called|like))\b)|(?:to|for)\s+(?!(?:that|this|it|my phone)$)).+)$/i;
+const SOMETHING = /^(?:(?:hey|ok|okay|please|can you|could you|would you|i want you to)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(something\s+(?:(?:to|that|which)\s+(?:(?:helps?|lets?)\s+me\s+)?(?:(?:keeps?\s+)?tracks?|counts?|reminds?\s+me|times?)|(?:that|which)\s+(?:shows|lists))\s+.+)$/i;
 const BARE = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(?:an?|another|my own|a new)\s+(?:(?:new|small|little|simple|personal|glasses)\s+)*(app|application|tool)(?:\s+(?:for|on)\s+(?:me|(?:my|the) glasses|work|home|the house))?(?:\s+please)?$/i;
 const ZH_WANT = /^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式))$/u;
 // 做一个应用，显示我接下来的两个会议: what it does comes after the word for it, with or without a comma
 const ZH_MAKE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[，,、：:]?[^？?]{2,300})$/u;
+const ZH_ONE_THAT = /^(?:一个|一個|一款)(?!很|非常|好|不错|不錯|最|更|新|旧|舊|老|有名|著名|有趣|免费|免費|流行|常用|[我你他她](?!的)|大家)([^？?，,。]{2,60}的小?(?:应用|應用|小程序|小程式))$/u;
+const ZH_SOMETHING = /^(?:请|請|麻烦|麻煩|你能|能不能)*(?:帮我|幫我|给我|給我)?(?:做|弄)(?:一个|一個|个|個|点|點)?小?(?:东西|東西)(?:来|來)?[，, ]*((?:帮我|幫我|给我|給我|能|可以|用来|用來)*(?:记|記|数|數|提醒|统计|統計).{1,200})$/u;
 const ZH_BARE = /^(?:请|請|帮我|幫我|给我|給我)*(?:做|创建|創建|制作|製作)(?:一个|一個|个|個)?(?:眼镜|眼鏡)?(?:上的)?(?:小)?(?:应用程序|應用程式|应用|應用|小程序|小程式|工具)(?:吧)?$/u;
 
 // ---- where it runs ----
@@ -57,17 +63,48 @@ export function wishFor(text) {
   if (!s || s.length > MAX_REQUEST) return null;
   if (BARE.test(s) || ZH_BARE.test(s)) return { wish: s, where: 'glasses', unclear: true };
   const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
-    : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT))?.[1]?.trim()) ?? null;
+    : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(ONE_THAT) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_ONE_THAT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
   return wish ? { wish, where: whereFor(wish), unclear: false } : null;
 }
 
+// "Build me a habit tracker": most likely an app, but nobody said the word, and building one can cost money. It is asked first.
+const OFFER = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own|another)\s+(?!(?:bigger|smaller|larger|better|shorter|longer)\b)(?:[\w'-]+\s+){0,3}?(?:tracker|counter|calculator|planner|dashboard|scoreboard|logger|picker)(?:\s+(?:for|to|that|which|of)\s+.+)?|something\s+to\s+(?:show|list)(?!\s+(?:to\s+)?(?:my|the|our)\s+(?:boss|friends?|kids?|children|family|parents?|mom|mum|dad|wife|husband|partner|colleagues?|team|class|teacher|guests?|clients?|customers?)\b)\s+(?!(?:at|in|on|to|off)\b).+)(?:\s+please)?$/i;
+const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個)([^，,。？?]{0,40}(?:记录器|記錄器|计数器|計數器|计算器|計算器|計算機|记分板|記分板|看板))(?:吧)?$/u;
+/** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
+export function offerFor(text) {
+  const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
+  if (!s || s.length > MAX_REQUEST || wishFor(s)) return '';
+  return (s.match(OFFER) ?? s.match(ZH_OFFER))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
+}
+
 // ---- the answer to the one question ----
-const NEVER = /^(?:never ?mind|cancel(?: (?:it|that|this|the app))?|stop(?: (?:it|that|this))?|forget (?:it|that|about it)|no,? thanks?(?: you)?|not now|don't (?:build|make) (?:it|that|one)|算了(?:吧)?|取消|不用了|不要了|不做了|停)$/i;
+const NEVER = /^(?:never ?mind|cancel(?: (?:it|that|this|the app))?|stop(?: (?:it|that|this))?|forget (?:it|that|about it)|no,? thanks?(?: you)?|not now|don't (?:build|make) (?:it|that|one)|算了(?:吧)?|取消|不用了|不要了|不做了|不要做了|别做了|別做了|别制作了|別製作了|停(?:下|下来|下來|止)?(?:吧)?)$/i;
 const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
 export function answerKind(text) {
   const s = tidy(text);
   return NEVER.test(bare(s)) ? 'stop' : ASKS.test(s) ? 'other' : 'answer';
+}
+
+// ---- an end to it: to one that is being made, or to one that is there ----
+const STOPS = /^(?:(?:stop|cancel|quit)(?: (building|making|creating|changing|working on))?(?: (?:the|this|that|my) (?:new )?(app|build))|(?:stop|cancel) (building|making|changing)(?: (?:it|that))?|(?:don't|do not) (build|make|change) (?:the|this|that) app)(?: please)?$/i;
+const ZH_STOPS = /^(?:停止|取消|停|别|別|不要)(?:再)?(?:(制作|製作|修改|做|改)(?:了)?)?(?:这个|這個|那个|那個)?(?:应用|應用)(?:了|吧)*$|^(?:停止|取消)(制作|製作|修改)$/u;
+/** "Stop building the habit tracker": the words after it, or ''. */
+export const stopsNamed = (text) => bare(text).replace(POLITE, '').match(/^(?:stop|cancel) (?:building|making|changing) (?:the |my )?(.+)$/i)?.[1]?.toLowerCase() ?? '';
+/** Is what is being made to stop? 'app': it names it ("stop building the app"), and building says that nothing else can be meant;
+ *  'it': only "stop", "cancel", "never mind", which is about whatever is on the display. */
+export function stopFor(text) {
+  const s = bare(text).replace(POLITE, ''), m = s.match(STOPS) ?? s.match(ZH_STOPS);
+  return m ? { what: 'app', building: Boolean(m[1] ?? m[3] ?? m[4]) || /^(?:build|制作|製作)$/i.test(m[2] ?? '') } : NEVER.test(s.replace(/,? (?:please|now)$/i, '')) || NEVER.test(bare(text)) ? { what: 'it' } : null;
+}
+const DELETES = /^(?:i(?: want|'d like) to )?(?:delete|remove|uninstall|get rid of) (?:(?:this|that|my|the) app|(it|this|that))(?: (?:from|on) (?:my|the) glasses)?(?: (?:please|again|now))?$/i;
+const ZH_GONE = '(?:删掉|刪掉|删除|刪除|删了|刪了|去掉|卸载|卸載)', ZH_THAT = '(?:(?:这个|這個|那个|那個|我的)(?:小)?(?:应用|應用|小程序|小程式)|(它|这个|這個))';
+const ZH_DELETES = new RegExp(`^(?:${ZH_GONE}${ZH_THAT}|(?:把)?${ZH_THAT}(?:给|給)?${ZH_GONE}|不要${ZH_THAT}了)(?:吧|了)?$`, 'u');
+/** Is a whole app to go? 'app': "delete this app"; 'it': "delete it", which counts only right after an app was on the display; ''. */
+export function deletes(text) {
+  const all = bare(text), told = (all.match(TOLD) ?? all.match(ZH_TOLD))?.[1];      // "change this: delete it"
+  const s = bare(told ?? all).replace(/[?？]$/, '').replace(POLITE, ''), m = s.match(DELETES) ?? s.match(ZH_DELETES);
+  return !m ? '' : m.slice(1).some(Boolean) ? 'it' : 'app';
 }
 
 // ---- changes to an app ----
@@ -90,6 +127,10 @@ const DRAWS = new RegExp(String.raw`^(?:(?:draw|paint) (?:an?|some|two|three|lit
 // "Make the glass a bit wider", "draw a star instead of the microphone": how something drawn looks, only right after it was on the display.
 // Not the lamps and rooms at home: "make the lights a bit brighter" is never about the app
 const LOOKS = new RegExp(String.raw`^(?!.*\b(?:rooms?|bedroom|bathroom|kitchen|hall(?:way)?|house|home|lights?|lamps?|lighting|blinds|curtains|tv|television|music|volume|radio)\b)(?:make the (?:[\w'-]+ ){1,3}?(?:(?:a )?(?:bit|little|lot|much) )?(?:bigger|larger|smaller|wider|narrower|taller|thicker|thinner|brighter|darker|rounder)|(?:draw|show|use) an? (?:[\w'-]+ ){1,3}instead of (?:the|an?) [\w'-]+(?: (?:when|if|once|at|after) .+)?)[?]?$`, 'i');
+// "I want it to go up to ten", "start at 20", "count down instead", "bigger numbers": said to what was on the display a moment ago
+const WISHES = new RegExp(String.raw`^(?!.*\b(?:rooms?|bedroom|bathroom|kitchen|house|home|lights?|lamps?|lighting|blinds|curtains|tv|television|music|volume|radio)\b)(?:(?:i want|i'd like|i would like|i need) it to (?!be (?:over|true|fair|friday|summer|winter|warm|cold)\b|stop(?! (?:at|when|after|if) )\b|rain|snow|end\b|work out)\w+.*|(?:start|begin|count(?: up| down)?|stop|end)(?: counting)? (?:at|from) (?:\d+|zero|one|two|three|four|five|six|ten|twelve|fifteen|twenty|thirty|fifty|a hundred|one hundred)|(?:count|show|use|start|sort) (?:[\w'-]+ ){1,5}instead|(?:reset|clear|restart|empty) it (?:every|each|at|when|after|on)\b.*|(?:(?:a )?(?:bit|little|lot|much) )?(?:bigger|larger|smaller|fewer|more|shorter|longer) (?:[\w'-]+ )?(?:${ANY_THING})(?: please)?)$`, 'i');
+const TOLD = /^change (?:this|it|this app|the app)\s*[:,]\s*(?!(?:please|now|then|okay|ok|thanks)$)(\S.*)$/i, ZH_TOLD = /^(?:改一下|修改一下|改|修改)(?:这个|這個)?(?:应用|應用)?\s*[：:，,]\s*(\S.*)$/u;
+const ZH_WISHES = /^(?!.*(?:灯|燈|房间|房間|客厅|客廳|卧室|臥室|电视|電視|音乐|音樂|音量|空调|空調))(?:我(?:想|要|希望)(?:让|讓|要)?它.+|(?:从|從)[\d一二两兩三四五六七八九十百]+(?:开始|開始).{0,6}|每(?:天|日|周|週|晚|个?小时|個?小時)(?:早上|晚上|早晨|零点|零點)?(?:都|自动|自動)?(?:清零|归零|歸零|重置|重新开始|重新開始)|(?:数字|數字|文字|字体|字體|字|标题|標題|按钮|按鈕)(?:再|要)?(?:大|小|粗|少|多|短|长|長|亮)(?:一)?(?:点|點|些)(?:儿|兒)?)$/u;
 const ZH_DRAWS = /^(?!.*(?:清单|清單|列表|日历|日曆|行事曆|备忘|備忘|冰箱|桌|家里|家裡|公司|锅|鍋|车|車|包里|包裡))(?:.{0,10}[，,后後时時])?(?:请|請)?(?:在|往).{1,8}(?:里|裡|上|下|旁边|旁邊|中间|中間)(?:面)?(?:再)?(?:(?:画|畫).|(?:放|加|添)(?:上)?[一两兩三几幾](?:个|個|条|條|只|隻|颗|顆|朵|棵|道))/u;
 const ZH_SURE = String.raw`(?:文字|字体|字體|字(?!典)|标题|標題|屏幕|螢幕|画面|畫面|应用|應用|倒计时|倒計時|按钮|按鈕|第[一二三四五六七八九十\d]+行|每行)`;
 const ZH_ANY = String.raw`(?:${ZH_SURE}|数字|數字|列表|清单|清單|提示|页面|頁面|时间|時間|名字)`;
@@ -102,16 +143,17 @@ const ZH_UNDO = /^(?:撤销|撤銷|撤回|取消(?:刚才的|剛才的)?(?:修�
 const REDO = /^(?:redo(?: (?:it|that|this|the (?:last )?change))?|put the (?:last )?change back|undo the undo|重做|(?:恢复|恢復)(?:刚才的|剛才的)?(?:修改|更改)|把(?:修改|更改)(?:加|改)回(?:来|來))$/iu;
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const about = (s, near) => {
+  if (deletes(s)) return false;                                            // the whole app: that is no change to it
   if (/[:：]\s*\S/.test(s)) return false;                                  // "fix the text: me and him goes home"
   if (ELSEWHERE.test(s) && !ON_SCREEN.test(s)) return false;
   if (/^(?:add|show) .* in [A-Z]/i.test(s) && / in [A-Z]/.test(s)) return false;      // "show the time in Tokyo"
-  if (/[\u3400-\u9fff]/u.test(s)) return !ZH_ASKS.test(s) && (near ? ZH_ON_IT_NOW.test(s) || ZH_JUST_NOW.test(s) || ZH_DRAWS.test(s) : ZH_ON_SCREEN.test(s));
-  return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s) || DRAWS.test(s) || LOOKS.test(s)));
+  if (/[\u3400-\u9fff]/u.test(s)) return !ZH_ASKS.test(s) && (near ? ZH_ON_IT_NOW.test(s) || ZH_JUST_NOW.test(s) || ZH_WISHES.test(s) || ZH_DRAWS.test(s) : ZH_ON_SCREEN.test(s));
+  return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s) || WISHES.test(s) || DRAWS.test(s) || LOOKS.test(s)));
 };
 
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
  *  id of the one looked at last, or ''; open: it is on the display, or was a moment ago.
- *  { id, undo } or { id, redo } or { id, change }, or null. */
+ *  { id, undo } or { id, redo } or { id, change }, or null. told: "change this: ...", which can mean nothing else. */
 export function changeFor(text, { names = [], current = '', open = false } = {}) {
   const whole = bare(text);
   if (!whole || whole.length > MAX_REQUEST) return null;
@@ -136,6 +178,8 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
     if (new RegExp(`^(?:make|let|have) ${app} `, 'iu').test(s)) return { id, change: s };
   }
   if (!current) return null;
+  const told = (s.match(TOLD) ?? s.match(ZH_TOLD))?.[1];
+  if (told) return { id: current, change: told, told: true };
   if (UNDO.test(s) || ZH_UNDO.test(s)) return { id: current, undo: true };
   if (REDO.test(s)) return { id: current, redo: true };
   return about(s, open) ? { id: current, change: s } : null;
