@@ -162,8 +162,8 @@ export async function makeShortcut(o, { point = false } = {}) {
     if (there && !point) { writeNote(o, { file, leave: '' }); return { said: 'elsewhere' }; }
     const fresh = beside(file); rubbish.push(fresh);
     if (o.platform !== 'win32') {                                           // Windows always has a desktop
-      const first = fs.mkdirSync(path.dirname(file), { recursive: true });
-      for (let d = path.dirname(file); first && d.length >= first.length; d = path.dirname(d)) empty.push(d);
+      for (let d = path.dirname(file); !fs.existsSync(d); d = path.dirname(d)) empty.push(d);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
     }
     if (o.platform === 'win32') fs.copyFileSync(link, fresh);
     else if (o.platform === 'linux') fs.writeFileSync(fresh, menuEntry(o), { mode: 0o644, flag: 'wx' });
