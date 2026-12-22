@@ -22,6 +22,7 @@ const clock = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String
 const THERE = [
   'big-climb',
   'day-board',
+  'door-run',
   'draw-this',
   'fair-split',
   'fair-talk',
