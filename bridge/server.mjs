@@ -572,10 +572,10 @@ const progressOf = (job) => ({ written: job.written, thinking: job.thinking, ...
 
 /** The apps for the screen: those being built first, then the saved ones, newest first. */
 function appList() {
-  const saved = appStore.list().map(({ id, name, request, model, created, updated, canUndo, stays }) => {
+  const saved = appStore.list().map(({ id, name, request, model, created, updated, canUndo, stays, broken, about }) => {
     const job = jobs.get(id);
     return {
-      id, name, request, model, created, updated, canUndo, stays: pageStays({ stays }), state: job?.state === 'building' ? 'changing' : 'ready',
+      id, name, request, model, created, updated, canUndo, ...(broken ? { broken, about } : { stays: pageStays({ stays }) }), state: job?.state === 'building' ? 'changing' : 'ready',
       ...(job?.state === 'building' ? { ...progressOf(job), ...(job.fixing ? { fixing: true } : {}) } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
     };
   });
@@ -1440,7 +1440,6 @@ async function pcOnly(req, res, route, query) {
     }
     if (what === 'undo') {
       if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is being changed right now. Undo when that is done.'), { status: 409 });
-      appStore.get(id);
       appStore.undo(id);
       jobs.delete(id);
       return json(res, 200, { ok: true });

@@ -153,6 +153,9 @@ const glassapps = {
       ...(n ? { few: { en: `what ${n} ${n === 1 ? 'app has' : 'apps have'} kept`, zh: `${n} 个应用保存的内容`, at: 'Apps' } } : {}) } : null;
   },
 
+  /** The page asks for this too, but only after the answer, and that can get lost. */
+  forget(why) { if (why === 'everything') runner?.forgetReminders(); },
+
   phone: {
     'POST app-open': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), { id, lang, hour12 } = need(body), l = langOf(lang);
@@ -172,9 +175,8 @@ const glassapps = {
     'POST app-forget': async (ctx) => { glassApps(ctx).runner.forgetReminders(); return {}; },         // "forget everything"; what apps keep has its own button
     'POST app-delete': async (ctx, { body }) => {
       const { ticket } = need(body), d = deletions.get(ticket), { store: apps, runner: run } = glassApps(ctx);
-      deletions.delete(ticket);
-      if (!d || d.until < Date.now()) return { gone: true };
-      run.drop(d.id); apps.remove(d.id);
+      if (!d || d.until < Date.now()) { deletions.delete(ticket); return { gone: true }; }
+      apps.remove(d.id); run.drop(d.id); deletions.delete(ticket);          // it can refuse: then nothing is lost, and the tap can be made again
       return { ok: true };
     },
   },
@@ -183,10 +185,10 @@ const glassapps = {
       const { store: apps, runner: run } = glassApps(ctx);
       return {
         putAway: apps.putAway().length,
-        apps: apps.list().map((a) => ({ id: a.id, name: a.name, about: a.about, included: a.included, canUndo: a.canUndo, broken: Boolean(a.broken), updated: a.updated, kept: apps.keptSize(a.id), fault: run.fault(a.id), allowed: apps.allowed(a.id).yes.map((y) => ({ connector: y.connector, name: y.name })) })),
+        apps: apps.list().map((a) => ({ id: a.id, name: a.name, about: a.about, included: a.included, canUndo: a.canUndo, broken: Boolean(a.broken), updated: a.updated, kept: apps.keptSize(a.id), fault: run.fault(a.id), allowed: apps.mayUse(a.id) })),
       };
     },
-    'POST glassapp-delete': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.allowed(id); run.drop(id); apps.remove(id); return {}; },
+    'POST glassapp-delete': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.remove(id); run.drop(id); return {}; },
     'POST glassapp-forget': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id); apps.forgetKept(id); return {}; },
     'POST glassapp-deny': async (ctx, { body }) => {
       const { store: apps, runner: run } = glassApps(ctx), { id, connector } = need(body), a = apps.allowed(id);
