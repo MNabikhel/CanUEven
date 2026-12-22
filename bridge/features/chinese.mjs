@@ -27,7 +27,8 @@ async function simplifier() {
   let convert = (c) => c;
   try { convert = (await import('opencc-js')).Converter({ from: 'tw', to: 'cn' }); } catch { /* the converter is missing: rules see what was said */ }
   const known = new Map();                  // one character at a time, so that places stay places
-  map = (text) => [...text].map((c) => { let to = known.get(c); if (to === undefined) { to = convert(c); if (to.length !== 1) to = c; known.set(c, to); } return to; }).join('');
+  // 么 is what Simplified writes; this converter takes it for the Traditional 幺
+  map = (text) => [...text].map((c) => { let to = known.get(c); if (to === undefined) { to = c === '么' ? c : convert(c); if (to.length !== 1) to = c; known.set(c, to); } return to; }).join('');
   return map;
 }
 
