@@ -495,6 +495,10 @@ test('before the computer has answered, the screen Apps shows no empty button an
   for (const id of ['came-end', 'build-line', 'own-box', 'own-back']) assert.match(screen('apps'), new RegExp(`id="${id}"[^>]* hidden`), id);
 });
 
+test('"Games and apps for this computer" is a short closed line: its name on one line, its list from the left edge', () => {
+  assert.match(screen('apps'), /<details class="short gap" id="page-apps" hidden><summary><span>Games and apps for this computer<\/span><svg/);
+});
+
 test('a second failure of the same build is drawn anew: what is said is why it failed now', () => ownScreen(async ({ own, pc, $, words }) => {
   const failed = (kind, why) => [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'failed', kind, why }];
   pc.jobs = failed('cannot', 'No camera.'); await own.refresh(); assert.match(words($('app-now')), /This app cannot be built\.[\s\S]*No camera\./);
