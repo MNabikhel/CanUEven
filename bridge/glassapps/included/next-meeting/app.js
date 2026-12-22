@@ -6,13 +6,13 @@ const WORDS = {
     title: 'Next Meeting', sample: 'SAMPLE', wait: 'Looking at your calendar...', connect: ['These meetings are made up, to show you', 'how it looks. For your own: on the', 'computer, open Connectors and add', 'your calendar.'], keysSample: 'Swipe: back',
     in: 'In {t}', soon: 'Starting now', left: 'NOW   {t} left', wrap: '{t} left: who does what, by when?', over: 'It is over.', min: '{n} min', day: '{n} days', after: 'Straight after: {e}', free: 'Then free for {t}', same: 'At the same time: {e}', read: 'Calendar last read at {t}', last: 'LAST TIME: "{s}"', noted: 'FOR NEXT TIME: "{s}"', tip: 'Say one line after it: you see it next time.',
     keys: 'Swipe: next   Tap: add a line', keysOver: 'Tap: say one line for next time', hint: 'One line to see next time', none: 'No meetings in the next 7 days.', keysAgain: 'Tap: look again', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), tomorrow: 'tomorrow', allDay: 'All day, {d}: {e}', today: 'today',
-    samples: [['Budget with Priya', 'Room 4'], ['Design review', 'Room 4'], ['Lunch with Sam', 'Corner Café']], said: 'Tom waits for legal, I owe him dates', minutes: 'minutes', hours: 'hours', minLeft: 'min left', hoursLeft: 'hours left', headLast: 'LAST TIME', headNext: 'FOR NEXT TIME',
+    samples: [['Budget with Priya', 'Room 4'], ['Design review', 'Room 4'], ['Lunch with Sam', 'Corner Café']], said: 'Tom waits for legal, I owe him dates', minutes: 'minutes', hours: 'hours', days: 'days', daysLeft: 'days left', until: 'until {t}', minLeft: 'min left', hoursLeft: 'hours left', headLast: 'LAST TIME', headNext: 'FOR NEXT TIME',
   },
   zh: {
     title: '下个会议', sample: '示例', wait: '正在看你的日历……', connect: ['这些会议是编的，只为演示。', '想看自己的：在电脑上打开“连接”，', '添加你的日历。'], keysSample: '滑动：返回',
     in: '还有{t}', soon: '现在开始', left: '进行中   还剩{t}', wrap: '还剩{t}：谁做什么，何时完成？', over: '结束了。', min: '{n}分钟', day: '{n}天', after: '紧接着：{e}', free: '之后空闲{t}', same: '同时还有：{e}', read: '日历上次读取：{t}', last: '【上次】“{s}”', noted: '【留给下次】“{s}”', tip: '结束后说一句，下次开会前会看到。',
     keys: '滑动：下一个   点一下：留一句', keysOver: '点一下：给下次留一句话', hint: '下次想看到的一句话', none: '未来7天没有会议。', keysAgain: '点一下：再看一次', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], tomorrow: '明天', allDay: '{d}全天：{e}', today: '今天',
-    samples: [['和小李谈预算', '4号会议室'], ['设计评审', '4号会议室'], ['和小王吃午饭', '街角咖啡馆']], said: '老张在等法务，我欠他日期', minutes: '分钟后', hours: '小时后', minLeft: '分钟剩余', hoursLeft: '小时剩余', headLast: '上次', headNext: '留给下次',
+    samples: [['和小李谈预算', '4号会议室'], ['设计评审', '4号会议室'], ['和小王吃午饭', '街角咖啡馆']], said: '老张在等法务，我欠他日期', minutes: '分钟后', hours: '小时后', days: '天后', daysLeft: '天剩余', until: '到{t}', minLeft: '分钟剩余', hoursLeft: '小时剩余', headLast: '上次', headNext: '留给下次',
   },
 };
 const MIN = 60000;
@@ -64,7 +64,8 @@ const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y
 const put = (g, { top, body, bottom }, shapes) => (g.draw ? g.draw({ shapes, bottom, words: [top, ...[body].flat()].filter((l) => l.trim()).join('\n') }) : g.show({ top, body, bottom }));
 const HOUR = 60 * MIN;
 /** The next twelve hours as the face of a clock: each meeting is an arc at its own time, the hand is now. */
-function dial(now, e, big, unit) {
+function dial(at0, e, big, unit) {
+  const now = Math.floor(at0 / MIN) * MIN;
   const cx = 130, cy = 128, r = 104, angle = (t) => { const d = new Date(t); return ((d.getHours() % 12) + d.getMinutes() / 60) * 30; }, out = [];
   for (let h = 0; h < 12; h += 1) { const a = h * 30 * Math.PI / 180, long = h % 3 ? 5 : 11; out.push({ path: [cx + Math.sin(a) * (r - 14), cy - Math.cos(a) * (r - 14), cx + Math.sin(a) * (r - 14 - long), cy - Math.cos(a) * (r - 14 - long)].map(Math.round), line: h % 3 ? 5 : 9, width: 2 }); }
   out.push({ circle: [cx, cy, r], line: 3, width: 2 });
@@ -84,6 +85,7 @@ function hero(now, e, day) {
   const t = till > 0 ? till : left, m = Math.max(1, Math.ceil(t / MIN));
   if (till > 12 * HOUR) return [clock(e.start), day];
   if (till <= 0 && till > -MIN) return ['0', w.soon];
+  if (m >= 48 * 60) return [`${Math.round(m / 1440)}`, till > 0 ? w.days : w.daysLeft];
   return [m < 60 ? `${m}` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, till > 0 ? (m < 60 ? w.minutes : w.hours) : m < 60 ? w.minLeft : w.hoursLeft];
 }
 /** What was said last time, on a card of its own: that is what this app is for. */
@@ -106,7 +108,9 @@ function draw(g) {
   const next = events.find((x) => x !== e && x.start >= until - MIN), key = nameKey(e.title), note = sample ? { text: w.said, on: 0 } : Object.hasOwn(notes, key) ? notes[key] : null;
   const day = dayName(e.start) === w.today || new Date(now).toDateString() === new Date(e.start).toDateString() ? '' : `${dayName(e.start)} `;
   const left = e.end - now, first = left <= 0 ? w.over : e.start > now + 12 * 60 * MIN ? `${dayName(e.start)} ${clock(e.start)}` : e.start > now ? say(w.in, { t: span(e.start - now) }) : now - e.start < MIN ? w.soon : left <= 5 * MIN ? say(w.wrap, { t: span(left) }) : say(w.left, { t: span(left) });
-  const body = [first.charAt(0).toUpperCase() + first.slice(1), short(e.title, note ? 42 : 80), `${day}${clock(e.start)} - ${clock(e.end)}${e.where ? `, ${short(e.where, day ? 18 : 28)}` : ''}`];
+  // over several days: until when, with its day
+  const many = e.end - e.start > 24 * HOUR, hours = many && e.start <= now ? say(w.until, { t: `${dayName(e.end)} ${clock(e.end)}` }) : `${day}${clock(e.start)} - ${many ? `${dayName(e.end)} ` : ''}${clock(e.end)}`;
+  const body = [first.charAt(0).toUpperCase() + first.slice(1), short(e.title, note ? 42 : 80), `${hours}${e.where ? `, ${short(e.where, day ? 18 : 28)}` : ''}`];
   // said during or just after this one: for next time; said before it: from last time
   if (note) body.push('', short(say(note.about === mark(id(e)) ? w.noted : w.last, { s: note.text }), 100));
   if (same) body.push(short(say(w.same, { e: same.title })));
@@ -116,9 +120,11 @@ function draw(g) {
   body.splice(note ? 6 : 5);
   // the picture: the dial with the minutes, beside it the meeting and what was said last time
   const lines = [...(same ? [say(w.same, { e: same.title })] : []), ...(next && next.start < until + 12 * HOUR ? [next.start - until < 10 * MIN ? say(w.after, { e: next.title }) : say(w.free, { t: span(next.start - until) })] : [])];
+  const today = days.find((d) => d.start <= now && d.end > now);
+  if (today) { lines.push(say(w.allDay, { d: w.today, e: today.title })); if (body.length < 5) body.push(short(lines.at(-1))); }
   const wrapUp = left > 0 && left <= 5 * MIN && e.start <= now, line1 = left <= 0 ? w.over : wrapUp ? say(w.wrap, { t: span(left) }).replace(/^[^:：]*[:：]\s*/, '') : '', noteNow = note && note.about === mark(id(e));
   const head = !sample && read && now - read > 11 * MIN ? say(w.read, { t: clock(read) }) : events.length > 1 ? `${events.indexOf(e) + 1} / ${events.length}` : '';
-  const picture = [...dial(now, e, ...hero(now, e, dayName(e.start))), ...markSample(), T(head, 262, 17, 18, { light: 7, room: 200 }), T(e.title, 262, note ? 56 : 68, wideText(e.title) > 34 ? 24 : 30, { bold: true, room: 308, lines: 2 }), T(`${day}${clock(e.start)} - ${clock(e.end)}${e.where ? `  ·  ${e.where}` : ''}`, 262, note ? 104 : 124, 21, { light: 11, room: 308 })];
+  const picture = [...dial(now, e, ...hero(now, e, dayName(e.start))), ...markSample(), T(head, 262, 17, 18, { light: 7, room: 200 }), T(e.title, 262, note ? 56 : 68, wideText(e.title) > 34 ? 24 : 30, { bold: true, room: 308, lines: 2 }), T(`${hours}${e.where ? `  ·  ${e.where}` : ''}`, 262, note ? 104 : 124, 21, { light: 11, room: 308 })];
   if (note) picture.push(...(line1 || lines.length ? [T(line1 || lines[0], 262, 130, 18, { light: line1 ? 14 : 7, room: 308 })] : []), ...quote(noteNow ? w.headNext : w.headLast, `"${note.text}"`));
   else picture.push(...[...(line1 ? [line1] : []), ...lines, ...(!Object.keys(notes).length ? [w.tip] : [])].slice(0, 2).map((l, n) => T(l, 262, 170 + n * 50, 20, { light: n || !line1 ? 8 : 14, room: 308, lines: 2 })));
   return put(g, { top: events.length > 1 ? `${top}   ${events.indexOf(e) + 1}/${events.length}` : top, body, bottom: left <= 0 ? w.keysOver : w.keys }, picture);

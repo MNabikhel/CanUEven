@@ -271,3 +271,26 @@ test('Promises: one that is kept can still be moved and deleted', async () => {
 test('All of them open on a picture', async () => {
   for (const id of IDS) for (const lang of ['en', 'zh']) { const a = open(id, { lang }); await a.start(); assert.ok(a.screen.shapes?.length > 3, id); }
 });
+test('Look Up: the lit side of the moon looks at the sun, on the map and in the view, north, south and at the equator', async () => {
+  const moon = (shapes) => { const i = shapes.findIndex((s, k) => s.circle && s.fill === 2 && shapes[k + 1]?.group); return i < 0 ? null : Math.cos((shapes[i + 1].turn * Math.PI) / 180); };
+  // on the map west is on the right. In the view the sun is left or right of the moon by the shorter way round
+  for (const [city, when, map, view] of [['Singapore', Date.UTC(2026, 2, 25, 12), 1, -1], ['Sydney', Date.UTC(2026, 2, 25, 9), 1, -1], ['London', Date.UTC(2026, 2, 25, 20), 1, 1], ['Quito', Date.UTC(2026, 5, 22, 0), 1, 1]]) {
+    const a = open('look-up', { at: new Date(when), kept: { city } }); await a.start();
+    assert.ok(moon(a.screen.shapes) * map > 0, `${city}, map: ${moon(a.screen.shapes)}`);
+    for (let i = 0; i < 9 && !/The Moon[\s\S]*lit/.test(a.text); i += 1) await a.down();
+    assert.ok(moon(a.screen.shapes) * view > 0, `${city}, view: ${moon(a.screen.shapes)}`);
+  }
+});
+test('Look Up: no stars are drawn while the sun is up', async () => {
+  const count = async (at) => { const a = open('look-up', { at: new Date(at), kept: { city: 'Reykjavik' } }); await a.start(); return a.screen.shapes.length; };
+  assert.ok(await count(Date.UTC(2026, 5, 22, 23)) < 25); assert.ok(await count(Date.UTC(2026, 11, 22, 22)) > 60);
+});
+test('a picture stays the same within a minute: each change is sent to the glasses by radio', async () => {
+  const at = new Date(2026, 11, 22, 17, 0, 5), dinner = open('ready-together', { at, says: ['chicken 75, beans 8, eat at half past nine'] }); await dinner.start(); await dinner.tap();
+  const meeting = open('next-meeting', { at, use: async () => ({ events: [{ title: 'Talk', start: +new Date(2026, 11, 22, 16, 30), end: +new Date(2026, 11, 22, 18, 0), where: '', allDay: false }] }) }); await meeting.start();
+  for (const a of [dinner, meeting]) { const seen = new Set(); for (let i = 0; i < 40; i += 1) { await a.wait(1 / 60); seen.add(JSON.stringify(a.screen.shapes)); } assert.ok(seen.size <= 2, `${seen.size} pictures`); }
+});
+test('Ready Together: "already?" is no longer asked once the dish is due', async () => {
+  const a = open('ready-together', { says: ['rice 20, fish 10, eat at 17:40'], at: new Date(2026, 11, 22, 17, 0) }); await a.start(); await a.tap(); await a.tap(); await a.tap(); assert.match(a.text, /already\?/);
+  for (let i = 0; i < 30; i += 1) await a.wait(1); assert.match(a.text, /NOW/);
+});

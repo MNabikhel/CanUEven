@@ -150,7 +150,7 @@ const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y
 const put = (g, { top, body, bottom }, shapes) => (g.draw ? g.draw({ shapes, bottom, words: [top, ...[body].flat()].filter((l) => l.trim()).join('\n') }) : g.show({ top, body, bottom }));
 /** The dinner as bars that all end at the same moment: now is the bright line, and it runs towards the finish. */
 function chart(g, { from = 74, to = 250, chosen = -1, finish = false } = {}) {
-  const now = ms(g), n = plan.dishes.length, row = Math.min(42, (to - from) / n), right = 522, left = 176, thick = Math.min(24, row - 8);
+  const now = Math.floor(ms(g) / MIN) * MIN, n = plan.dishes.length, row = Math.min(42, (to - from) / n), right = 522, left = 176, thick = Math.min(24, row - 8);
   const ends = finish ? plan.eat : Math.max(plan.eat, now), begin = Math.min(now, ...plan.dishes.map((d) => d.on || starts(d))), x = (t) => left + ((t - begin) / Math.max(MIN, ends - begin)) * (right - left);
   const size = Math.max(18, Math.min(24, row - 10)), out = [{ path: [right, from - 6, right, to], line: finish ? 15 : 8, width: finish ? 5 : 3 }, { icon: 'flag', at: [right + 22, from + 10], size: 34, light: finish ? 15 : 9 }];
   plan.dishes.forEach((d, i) => {
@@ -160,13 +160,16 @@ function chart(g, { from = 74, to = 250, chosen = -1, finish = false } = {}) {
     const a = x(start), b = Math.max(a + 6, x(end));
     out.push({ box: [a, y - thick / 2, b - a, thick], round: thick / 2, line: over ? 5 : going ? 13 : 7, width: 2, fill: over ? 3 : 1 });
     if (going && x(now) > a + 8) out.push({ box: [a, y - thick / 2, x(now) - a, thick], round: thick / 2, fill: 9 });
-    else if (b - a > 70) out.push(T(say(w.min, { n: d.min }), (a + b) / 2, y, Math.min(18, size), { align: 'center', light: 8 }));
+    else if ((b - a <= 70 || thick < 20) && !d.on) out.push(...(a < left + 40 ? [{ box: [a + 16, y - 9, 44, 18], fill: 0 }, T(d.min, a + 38, y, 18, { align: 'center', light: 9 })] : [T(d.min, a - 8, y, Math.min(20, size), { align: 'right', light: 9 })]));
+    else if (b - a > 70 && thick >= 20) out.push(T(say(w.min, { n: d.min }), (a + b) / 2, y, Math.min(18, size), { align: 'center', light: 8 }));
   });
   if (!finish && plan.going) out.push({ path: [x(now), from - 8, x(now), to], line: 15, width: 2 }, { area: [x(now) - 7, from - 16, x(now) + 7, from - 16, x(now), from - 5], fill: 15 });
   return out;
 }
+/** A name with room beside it for what matters more: the time. */
+const brief = (s, room = 15) => { const most = zhText(s) ? Math.floor(room / 2) : room; return s.length > most ? `${s.slice(0, most - 1).trim()}...` : s; };
 /** One big line and a small one beside it. */
-const headline = (big, small, more = {}) => [T(big, 12, 26, 32, { bold: true, room: 400, ...more }), T(small, 566, 26, 22, { align: 'right', light: 9, room: 150 })];
+const headline = (big, small, more = {}) => [T(big, 12, 26, 28, { bold: true, room: 480, ...more }), T(small, 566, 26, 22, { align: 'right', light: 9, room: 150 })];
 function draw(g) {
   const now = ms(g), top = (s) => `${plan.example ? `${w.example}   ` : ''}${s}   ${time(now)}`;
   if (view === 'hello') return put(g, { top: w.title, body: w.hello, bottom: w.helloKeys }, [...[[60, 300], [150, 210], [290, 70]].flatMap(([a, len], n) => [{ box: [130 + a, 22 + n * 28, len, 16], round: 8, line: 9 - n, width: 2, fill: 2 }]), { path: [490, 12, 490, 104], line: 15, width: 4 }, { icon: 'cup', at: [526, 58], size: 46 }, { icon: 'flame', at: [66, 58], size: 60, light: 12 }, T(w.hello[0], 288, 140, 26, { align: 'center', bold: true, room: 556 }), T(w.hello.slice(1).join(zhText(w.hello[1]) ? '' : ' '), 288, 204, 23, { align: 'center', light: 10, room: 500, lines: 2 })]);
@@ -186,9 +189,9 @@ function draw(g) {
   const body = (...lines) => [...lines, '', ...others.slice(0, 5 - lines.length - (warn ? 1 : 0)), ...(warn ? [warn] : [])];
   if (!next) return put(g, { top: head, body: body(say(w.allOn, { n: span(plan.eat - now) })), bottom: w.keysRun }, [...headline(say(w.allOn, { n: span(plan.eat - now) }), time(plan.eat), { size: 25, room: 480 }), ...chart(g), ...trouble]);
   if (view === 'sure') return put(g, { top: head, body: ['', say(w.early, { d: low(next.name) }), say(w.earlyWhy, { t: time(now + next.min * MIN) })], bottom: w.keysSure }, [{ icon: 'clock', at: [288, 52], size: 72, light: 12 }, T(say(w.early, { d: low(next.name) }), 288, 134, 32, { align: 'center', bold: true, room: 550, lines: 2 }), T(say(w.earlyWhy, { t: time(now + next.min * MIN) }), 288, 212, 24, { align: 'center', light: 10, room: 550 })]);
-  if (starts(next) > now) return put(g, { top: head, body: body(say(w.next, { d: low(next.name), n: span(starts(next) - now) })), bottom: w.keysRun }, [...headline(say(w.next, { d: low(next.name), n: span(starts(next) - now) }), time(plan.eat)), ...chart(g, { chosen: plan.dishes.indexOf(next) }), ...trouble]);
+  if (starts(next) > now) return put(g, { top: head, body: body(say(w.next, { d: low(next.name), n: span(starts(next) - now) })), bottom: w.keysRun }, [...headline(say(w.next, { d: brief(low(next.name)), n: span(starts(next) - now) }), time(plan.eat)), ...chart(g, { chosen: plan.dishes.indexOf(next) }), ...trouble]);
   const late = now - starts(next) >= MIN ? [say(w.late, { t: time(now + next.min * MIN) })] : [];
-  return put(g, { top: head, body: body(say(w.now, { d: low(next.name) }).replace(/^NOW/, '*** NOW'), ...late), bottom: w.keysNow }, [{ box: [4, 4, 568, 50], round: 14, fill: 13 }, { icon: 'bell', at: [34, 29], size: 34, light: 0, width: 3 }, T(say(w.now, { d: low(next.name) }), 64, 29, 32, { bold: true, light: 0, room: 495 }), ...chart(g, { from: 82, to: 82 + Math.min(late.length ? 140 : 168, plan.dishes.length * 42), chosen: plan.dishes.indexOf(next) }), ...late.map((l) => T(l, 288, 240, 20, { align: 'center', light: 10, room: 560 }))]);
+  return put(g, { top: head, body: body(say(w.now, { d: low(next.name) }).replace(/^NOW/, '*** NOW'), ...late), bottom: w.keysNow }, [{ box: [4, 4, 568, 50], round: 14, fill: 13 }, { icon: 'bell', at: [34, 29], size: 34, light: 0, width: 3 }, T(say(w.now, { d: brief(low(next.name), 20) }), 64, 29, 30, { bold: true, light: 0, room: 495 }), ...chart(g, { from: 82, to: 82 + Math.min(late.length ? 140 : 168, plan.dishes.length * 42), chosen: plan.dishes.indexOf(next) }), ...late.map((l) => T(l, 288, 240, 20, { align: 'center', light: 10, room: 560 }))]);
 }
 function take(g, dishes, eat, example = plan.example && !dishes.length) {
   if (plan.example && !example) plan = blank();
@@ -268,5 +271,5 @@ app({
     }
     draw(g);
   },
-  tick(g) { if (!busy && (view === 'run' || view === 'check')) draw(g); },
+  tick(g) { if (!busy && (view === 'run' || view === 'check' || view === 'sure')) { if (view === 'sure' && !(waiting()[0] && starts(waiting()[0]) > ms(g))) view = 'run'; draw(g); } },
 });
