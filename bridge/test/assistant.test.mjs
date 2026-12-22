@@ -162,3 +162,16 @@ test('taking back by voice: only timers and lines, or the app changed since', as
   const b = await say('Give me 25 minutes for the report and add three to Push-ups'); assert.deepEqual(store.kept(pushups), { n: 3 }); store.keep(pushups, { n: 9 });
   assert.match((await back(b.tool.id)).reply, /timer or list is taken back.*app can not/); assert.deepEqual(store.kept(pushups), { n: 9 }); store.forgetKept(pushups);
 });
+
+test('when the model fails at choosing, the answer says that nothing was done', async () => {
+  const q = 'stick an entry on my list: eggs';
+  try {
+    for (const bad of [() => { throw new Error('down'); }, () => 'Done! I added it.', () => 'USE 1\ntext: dragon fruit']) {
+      model = bad; const r = await say(q);
+      assert.ok(asked.length, 'the model was asked'); assert.equal(r?.by, 'assistant'); assert.match(r.reply, /nothing was (done|changed)/i); assert.equal(r.tool, undefined);
+    }
+    // the model says that nothing fits, and a question: both are answered as any other
+    model = () => 'NONE'; assert.equal(await say(q), null);
+    model = () => { throw new Error('down'); }; assert.equal(await say(`${q}?`), null);
+  } finally { model = () => 'NONE'; }
+});

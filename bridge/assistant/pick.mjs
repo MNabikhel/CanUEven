@@ -311,11 +311,11 @@ export async function honest(step, text) {
 /** The lengths of time in a sentence, in seconds. */
 function lengthsIn(low) { const out = []; let rest = low; for (let i = 0; i < 4; i++) { const t = lengthOfTime(rest); if (!t) break; out.push(t.seconds); rest = rest.slice(t.to); } return out; }
 
-/** One question to the model, and one more try when its reply cannot be read: [{ deed, values, sentence }]. [] when none fits.
+/** One question to the model, and one more try when its reply cannot be read: [{ deed, values, sentence }]. [] when none fits, with lost when neither reply could be used.
  *  Lines that are not on the menu and steps with nothing of the request in them (an example repeated) are noise and fall away.
  *  Any other step that is not honest takes the whole reply with it: the person would believe that both were done. */
 export async function choose(text, deeds, ctx) {
-  let hint = '';
+  let hint = '', lost = false;
   for (let i = 0; i < 2; i++) {
     const reply = await ctx.write({ system: SYSTEM, want: `${menu(deeds)}\n\n${EXAMPLE}\n\nRequest: ${text}${hint}`, most: 200, asIs: true });
     const steps = readSteps(reply, deeds);
@@ -329,10 +329,11 @@ export async function choose(text, deeds, ctx) {
         else if (!await isNoise(s, text)) bad = true;
       }
       if (good.length && !bad) return good;
+      lost = true;
       hint = '\nYour last reply used words that are not in the request, or left out a gap. Try once more, or write NONE.';
-    } else hint = '\nStart with USE and a number, or write NONE.';
+    } else { lost = true; hint = '\nStart with USE and a number, or write NONE.'; }
   }
-  return [];
+  return lost ? Object.assign([], { lost }) : [];                          // lost: two replies that could not be used, which is not NONE
 }
 /** Values were given, and not one word or number of them was said. */
 async function isNoise(step, text) {

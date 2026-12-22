@@ -20,6 +20,7 @@ const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
 const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
   zh: ['我有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
 const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
+const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$/u;
 const done = new Map();                    // id -> { undos, until, undone }
 let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
 
@@ -116,7 +117,10 @@ export async function planLate(text, ctx) {
   if (!menu.length) return null;
   ctx.asks?.();                                                            // for measuring: the model is asked now
   let picked;
-  try { picked = await choose(text, menu, ctx); } catch (e) { if (ctx.cancel?.aborted) throw e; return null; }
+  // No usable choice: an ordinary answer could claim that it was done, so it is said that nothing was. A question stays one.
+  const nothingDone = (failed) => (ASKED.test(text) ? null : { text, ...failed });
+  try { picked = await choose(text, menu, ctx); } catch (e) { if (ctx.cancel?.aborted) throw e; return nothingDone({ silent: true }); }
+  if (picked.lost) return nothingDone({ unclear: true });
   const steps = [];
   for (const p of picked) {
     const c = { ...ctx, text: p.sentence }, how = { may, named, words: false, onDisplay: at(ctx) };
@@ -134,6 +138,7 @@ export async function planLate(text, ctx) {
 export async function run(plan, ctx) {
   const say = words(ctx);
   if (plan.again) return { ...plan.again, reply: `${say.already}\n${plan.again.reply}` };
+  if (plan.silent) return { reply: say.silent, lines: [], next: [] };
   if (plan.unclear) return { reply: say.unclear, lines: [], next: [] };
   if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
   Object.assign(plan.steps, { question: plan.text });
