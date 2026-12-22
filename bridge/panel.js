@@ -71,6 +71,25 @@ function modelHelp(text, bad) {
   el.textContent = text; el.className = bad ? 'note bad' : 'help';
 }
 
+/** Where speech is turned into text, for the screens in Settings. */
+function speechGoes(h) {
+  const { mode, at } = h?.stt ?? {};
+  return mode === 'command' ? 'Speech is turned into text by the command you set up (STT_CMD).' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
+    : at && at !== 'here' ? `Speech goes over the internet to ${at} (STT_URL), to be turned into text.` : 'Speech is always turned into text on this computer: no audio is sent.';
+}
+/** Where questions, answers and speech go, in words: { title, text, kind }. h: the program's status (null: it has stopped). */
+function privacyOf(h) {
+  if (!h) return { title: 'Not running', text: 'CanUEven has stopped. Nothing is sent.', kind: '' };
+  const { cloud, provider, at } = h.llm, away = (where) => where && where !== 'here' && where !== 'network';
+  const sound = away(h.stt.at) ? ` What you say goes over the internet to ${h.stt.at}, to be turned into text.` : h.stt.at === 'network' ? ' What you say is turned into text on another computer in your network.' : '';
+  if (cloud) return { title: 'Cloud model in use', text: `Every question and answer is sent to ${provider}. Don't use it for company or confidential information unless that is approved.${sound}`, kind: 'cloud' };
+  if (away(at)) return { title: 'Model on the internet', text: `Every question and answer goes over the internet to ${at}. Don't use it for company or confidential information unless that is approved.${sound}`, kind: 'cloud' };
+  if (h.workIq?.on) return { title: 'Work IQ is on', text: `The model runs on this computer. Answers can hold company information: they reach the phone only over an encrypted connection.${sound}`, kind: 'work' };
+  if (away(h.stt.at)) return { title: 'Speech goes to the internet', text: `Questions and answers stay ${at === 'network' ? 'in your network' : 'on this computer'}.${sound}`, kind: 'cloud' };
+  if (at === 'network') return { title: 'In your network', text: `Questions and answers go to the model on another computer in your network.${sound}`, kind: '' };
+  return { title: 'Private', text: `Questions and answers stay on this computer.${sound}`, kind: '' };
+}
+
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 function drawStatus() {
   if (!askedHealth) return;
@@ -83,7 +102,7 @@ function drawStatus() {
   else if (noModel && fetching()) check('c-llm', 'busy', `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.`);
   else if (!h.llm.ok) check('c-llm', lm?.starting && !cloud ? 'busy' : 'bad', llmError);
   else {
-    const where = cloud ? `${cloud}, over the internet` : 'LM Studio on this computer';
+    const { at } = h.llm, where = cloud ? `${cloud}, over the internet` : at === 'network' ? 'On another computer in your network' : at && at !== 'here' ? `At ${at}, over the internet` : 'LM Studio on this computer';
     const state = h.llm.loading ? 'LM Studio is loading it now, which can take a minute.'
       : h.llm.loaded === false ? 'Not loaded yet: the first question will be slow while LM Studio loads it.' : '';
     check('c-llm', 'ok', `${h.llm.model}. ${where}.${state ? ` ${state}` : ''}`);
@@ -110,7 +129,7 @@ function drawStatus() {
   if (settings) drawHearing();
   if (!h) check('c-stt', '', 'Unknown.');
   else if (!h.stt.ok) check('c-stt', h.stt.loading ? 'busy' : 'bad', h.stt.error);
-  else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. Runs on this computer.${h.stt.note ? ` ${h.stt.note}` : ''}`);
+  else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. ${h.stt.mode === 'command' ? 'Uses the command you set up.' : h.stt.at === 'network' ? 'Runs on another computer in your network.' : h.stt.at && h.stt.at !== 'here' ? `Runs at ${h.stt.at}, over the internet.` : 'Runs on this computer.'}${h.stt.note ? ` ${h.stt.note}` : ''}`);
   // the phone
   // the page on the phone gives a sign of life every 30 seconds while it is open
   const last = pc?.phoneSeenAt, seen = Boolean(last) && Date.now() - last < 75000;
@@ -153,14 +172,12 @@ function drawStatus() {
 
   // private or not: always in view
   const box = $('privacy');
-  box.className = cloud ? 'privacy cloud' : work ? 'privacy work' : 'privacy';
-  box.innerHTML = '';
-  const b = document.createElement('b');
-  b.textContent = cloud ? 'Cloud model in use' : work ? 'Work IQ is on' : 'Private';
-  box.append(b, cloud ? `Every question and answer is sent to ${cloud}. Don't use it for company or confidential information unless that is approved.`
-    : work ? 'The model runs on this computer. Answers can hold company information: they reach the phone only over an encrypted connection.'
-      : 'Questions and answers stay on this computer.');
-  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'}`;
+  $('speech-goes').textContent = speechGoes(h);
+  const goes = privacyOf(h), b = document.createElement('b');
+  box.className = `privacy${goes.kind ? ` ${goes.kind}` : ''}`;
+  b.textContent = goes.title;
+  box.replaceChildren(b, goes.text);
+  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : goes.title === 'Model on the internet' ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'}`;
 }
 
 async function refreshHealth() {
@@ -732,7 +749,7 @@ function drawProviderPart() {
   const switching = settings && settings.provider !== p;
   $('cloud-warn-text').textContent = `With this choice, every question and answer is sent to ${service.company} over the internet, `
     + `and ${service.company} charges your account for each one. Don't use it for company or confidential information unless that is approved. `
-    + 'Speech is still turned into text on this computer: no audio is sent.';
+    + speechGoes(health);
   $('cloud-ok-row').hidden = !switching;
   $('cloud-ok-text').textContent = `I understand. Send questions to ${service.company}.`;
   $('cloud-ok').checked = false;

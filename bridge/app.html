@@ -1135,7 +1135,7 @@ window.addEventListener('pagehide', () => { if (onSound || micWanted()) micOff()
 
 // ---- status -------------------------------------------------------------------------
 let health = null;
-const readyText = () => (health?.llm.cloud ? 'Cloud AI ready.' : health?.workIq?.on ? 'Local AI with Work IQ ready.' : 'Local AI ready.');
+const readyText = () => (health?.llm.cloud || ![undefined, 'here', 'network'].includes(health?.llm.at) ? 'Cloud AI ready.' : health?.workIq?.on ? 'Local AI with Work IQ ready.' : 'Local AI ready.');
 const readyScreen = () => (glasses ? first.ready(readyText()) : readyText());
 async function checkHealth() {
   try {

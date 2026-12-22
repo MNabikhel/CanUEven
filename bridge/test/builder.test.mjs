@@ -484,10 +484,10 @@ async function twoModels(settings) {
       res.setHeader('content-type', 'application/json');
       if (req.method === 'GET') { res.end(JSON.stringify({ data: [{ id }], id })); return; }
       if (!/chat.completions/.test(req.url)) { res.statusCode = 404; res.end('{}'); return; }
-      sent.push(body); res.end(JSON.stringify({ model: id, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: says(body) } }] }));
-    });
+      sent.push(body); res.end(JSON.stringify({ model: id, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: (it.says ?? says)(body) } }] }));
+    }), it = { sent, says: null };
     await new Promise((r) => server.listen(0, '127.0.0.1', r)); kids.push(() => server.close());
-    return { sent, url: `http://127.0.0.1:${server.address().port}/v1` };
+    return Object.assign(it, { url: `http://127.0.0.1:${server.address().port}/v1` });
   };
   const says = (body) => (/one complete HTML file/.test(body) ? `<!doctype html><html><head><title>Page ${body.length}</title></head><body><p>hi</p><script>let a = 1;</script></body></html>` : reply());
   const lm = await model('here-model', says), cloud = await model('gpt-6.3-astra', says), key = 'try-key-0123456789abcdefgh', port = 20000 + Math.floor(Math.random() * 20000);
@@ -499,7 +499,7 @@ async function twoModels(settings) {
     return { stop: () => new Promise((r) => { child.once('exit', r); child.kill(); }), log: () => out };
   }
   const call = async (name, body) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
-  return { dir, lm, cloud, start, call, end: () => { for (const k of kids) k(); fs.rmSync(dir, { recursive: true, force: true }); }, settings };
+  return { dir, lm, cloud, start, call, url: (name) => `http://127.0.0.1:${port}/k/${key}/${name}`, end: () => { for (const k of kids) k(); fs.rmSync(dir, { recursive: true, force: true }); }, settings };
 }
 test('Work IQ, the whole program: apps and pages made while it was on never reach the cloud service that builds later', async () => {
   const w = await twoModels(), SECRET = 'Zanzibar merger';
@@ -664,4 +664,58 @@ test('an app may call a function of its own fetch; the one of the browser is sti
   assert.match(bad(app('async start(g) { g.show(await fetch("https://example.com")); }')), /uses fetch/);
   assert.match(bad(app('async fetch(g) { return (await fetch("https://example.com")).text(); }, start(g) { this.fetch(g); }')), /uses fetch/);
   assert.match(bad(app('start(g) { g.show(window.name); }')), /uses window/);
+});
+test('from Work IQ to a cloud service: what a practice talk, steps or a quiz on the page hold from before goes nowhere', async () => {
+  const w = await twoModels(), OLD = 'ORCHID costs 4 million', run = await w.start({ PROVIDER: 'lmstudio', WORK_IQ: '1' });
+  let on = '';
+  const post = async (name, body) => { const r = await w.call(`do/${name}`, body); if (r.status !== 200) throw new Error(r.error); return r; };
+  const page = () => { const t = makeTools({ draw: (x) => { on = x; }, post, get: (name) => w.call(`do/${name}`) }); return t; };
+  try {
+    const { since } = (await w.call('ask-text', { text: 'Let me practise telling my boss about the budget' })).tool; assert.ok(since);
+    const talk = page(), steps = page(), quiz = page(), q = { ask: 'Which?', choices: ['a', 'b'], right: 0, why: '' };
+    talk.take({ kind: 'practice', do: 'talk', about: OLD, role: 'the boss', lang: 'en', talk: [], since });
+    steps.take({ kind: 'steps', do: 'start', title: OLD, need: [], steps: [{ text: OLD, seconds: 0 }, { text: 'b', seconds: 0 }], lang: 'en', since }); steps.away();
+    const sends = { talk: { about: OLD, role: 'the boss', last: false, talk: [{ me: OLD, you: 'Why?' }, { me: 'So.' }], lang: 'en' }, quiz: { about: OLD, level: '', not: [OLD], lang: 'en' }, step: { ...steps.about } };
+    assert.equal(sends.step.since, since, 'the page sends the mark back');
+    const saved = await w.call('settings', { provider: 'openai', model: 'gpt-6.3-astra', apiKey: 'sk-test', cloudOk: true }); assert.equal(saved.status, 200, saved.error);
+    w.cloud.sent.length = 0;
+    const all = async (mark) => {
+      const x = { since: mark };
+      const step = await fetch(w.url('ask-text'), { method: 'POST', headers: { 'content-type': 'application/json', 'X-Tools': Buffer.from(JSON.stringify({ about: { ...sends.step, ...x } })).toString('base64') }, body: JSON.stringify({ text: 'how long does this take?' }) }).then((r) => r.json());
+      return [step.reply, (await w.call('do/practice-reply', { ...sends.talk, ...x })).over, (await w.call('do/practice-end', { about: OLD, lines: [OLD], lang: 'en', ...x })).over, (await w.call('do/quiz-more', { ...sends.quiz, ...x })).over];
+    };
+    for (const mark of [since, undefined, '']) for (const said of await all(mark)) assert.match(said ?? '', /settings were changed/, `mark ${mark}`);
+    // and the page itself: it says so and lets go of the talk
+    talk.typed('That is all I know.'); await until(() => /settings were changed/.test(on));
+    assert.ok(!w.cloud.sent.join().includes('ORCHID'), 'none of it reached the cloud service');
+    assert.deepEqual(w.cloud.sent.filter((s) => !/"max_tokens":1,/.test(s)), [], 'only the greeting that tries the service');
+    const now = (await w.call('ask-text', { text: 'Let me practise ordering a coffee' })).tool.since; assert.ok(now && now !== since);
+    assert.ok(!(await w.call('do/practice-reply', { ...sends.talk, about: 'coffee', talk: [{ me: 'Hello' }], since: now })).over, 'a new talk goes on');
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});
+test('"forget everything" takes a wish that waits for an answer, and a build under way, with it', async () => {
+  const w = await twoModels(), WISH = 'my ZORBLAX pills'; w.cloud.says = () => 'QUESTION: Which medicine is it?';
+  const run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' }), jobs = async () => (await w.call('pc/own-apps')).jobs;
+  try {
+    const { tool } = await w.call('ask-text', { text: `make me an app that reminds me of ${WISH}` });
+    await until(async () => (await jobs())[0]?.state === 'asking'); await w.call('do/builder-asked', { id: tool.id });
+    assert.match((await w.call('ask-text', { text: 'What do you know about me?' })).reply, /what you asked for in an app \(1 waiting for your answer\)/);
+    const gone = await w.call('ask-text', { text: 'Forget everything' }); assert.match(gone.reply, /What you asked for in an app that is not finished is gone/);
+    assert.deepEqual(await jobs(), []); w.cloud.sent.length = 0;
+    for (const text of ['the blue ones', 'What is the blue one called']) await w.call('ask-text', { text });
+    await new Promise((r) => setTimeout(r, 300)); assert.equal(w.cloud.sent.length, 0, 'what is said next is no answer to it');
+    // a new conversation keeps the wish, but what is said next is no answer to it either
+    w.cloud.says = () => 'QUESTION: Which medicine is it?';
+    const again = await w.call('ask-text', { text: `make me an app that reminds me of ${WISH}` }); await until(async () => (await jobs())[0]?.state === 'asking');
+    await w.call('do/builder-asked', { id: again.tool.id }); await w.call('ask-text', { text: 'New conversation' }); w.cloud.sent.length = 0;
+    await w.call('ask-text', { text: 'the blue ones' }); await new Promise((r) => setTimeout(r, 300)); assert.equal(w.cloud.sent.length, 0); assert.equal((await jobs()).length, 1);
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});
+test('forgetting stops a build under way: nothing is kept of it when the model answers later', async () => {
+  let answer; const w = workshop([reply()]), ask = w.provider.ask;
+  w.provider.ask = (q) => new Promise((r) => { answer = () => r(ask(q)); });
+  w.maker.begin('count my water'); await until(() => answer);
+  w.maker.forget('settings'); assert.equal(w.maker.jobs().length, 1, 'a change in Settings leaves it');
+  w.maker.forget('everything'); assert.equal(w.maker.jobs().length, 0);
+  answer(); await new Promise((r) => setTimeout(r, 200)); assert.equal(w.store.list().length, 0);
 });

@@ -289,7 +289,7 @@
   <button class="go" data-go="things" id="go-things" hidden>My things</button>
   <button class="go" data-go="connectors">Connectors</button>
   <button class="go" data-go="settings">Settings</button>
-  <div class="privacy" id="privacy"><b>Private</b>Questions and answers stay on this computer.</div>
+  <div class="privacy" id="privacy"><b>Checking...</b>Looking where your questions go.</div>
   <div class="version" id="version"></div>
 </nav>
 
@@ -604,7 +604,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
           <option value="en">English only</option>
           <option value="zh">Mandarin only</option>
         </select>
-        <p class="help">With both, the language is recognised for each question. Speech is always turned into text on this computer.</p>
+        <p class="help">With both, the language is recognised for each question. <span id="speech-goes"></span></p>
         <div id="chinese-part">
           <label class="field" for="chinese">Write Chinese in</label>
           <select id="chinese">

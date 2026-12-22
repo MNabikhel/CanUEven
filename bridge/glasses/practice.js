@@ -38,12 +38,16 @@ export default {
       p.talk.push({ them: p.them, me: text });
       return reply();
     }
+    /** The settings were changed: the talk went to nobody, and is let go of. While a timer rings over it, it is
+     *  said when the talk is back on the display; a tap there asks once more, and then it goes. */
+    function gone(why) { if (!page.isOpen()) { p.problem = why; return; } drop(); page.tell(why); }
     async function reply() {
       const mine = p, last = p.talk.length >= p.last;
       p.at = 'reply'; p.problem = ''; redraw();
       try {
-        const r = await post('practice-reply', { about: p.about, role: p.role, hard: p.hard, last, talk: p.talk, lang: p.lang }, AbortSignal.timeout?.(REPLY_MS));
+        const r = await post('practice-reply', { about: p.about, role: p.role, hard: p.hard, last, talk: p.talk, lang: p.lang, since: p.since }, AbortSignal.timeout?.(REPLY_MS));
         if (p !== mine || p.at !== 'reply') return;
+        if (r.over) return gone(r.over);
         p.them = r.reply; p.at = last ? 'bye' : 'talk';
       } catch (e) { if (p !== mine || p.at !== 'reply') return; p.problem = String(e?.message ?? e); }
       redraw();
@@ -53,8 +57,9 @@ export default {
       const mine = p;
       p.at = 'wait'; p.problem = ''; redraw();
       try {
-        const r = await post('practice-end', { about: p.about, lines: p.talk.map((t) => t.me), lang: p.lang });
+        const r = await post('practice-end', { about: p.about, lines: p.talk.map((t) => t.me), lang: p.lang, since: p.since });
         if (p !== mine || p.at !== 'wait') return;
+        if (r.over) return gone(r.over);
         p.result = { ...r }; p.at = 'result';
       } catch (e) { if (p !== mine || p.at !== 'wait') return; p.problem = String(e?.message ?? e); }
       redraw();

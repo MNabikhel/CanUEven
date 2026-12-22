@@ -12,7 +12,7 @@ import { spokenAgain } from '../answers.mjs';
 import { randomUUID } from 'node:crypto';
 import { isChinese, tidyForGlasses } from '../lib.mjs';
 import { papersWant } from './papers.mjs';
-import { BY_STEP, ZH_STEPWISE, lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
+import { BY_STEP, ZH_STEPWISE, lengthOfTime, short, tidy, bare, bareZh, settingsChanged } from './said.mjs';
 
 export const MOST_STEPS = 15;
 const LONGEST_STEP = 200;                  // in Latin letters; a Chinese character counts as two
@@ -345,6 +345,8 @@ export const aboutStep = {
   },
   async run(asked, ctx) {
     if (asked.do !== 'ask') return { reply: onGlasses(ctx.zh), tool: { kind: 'steps', ...asked } };
+    const over = settingsChanged(ctx, ctx.about.since);
+    if (over) { const text = await ctx.script(over); return { reply: text, tool: { kind: 'steps', do: 'stop', text } }; }   // the page lets go of them
     const { title, need, steps, at, before } = ctx.about, n = Number(at) || 0;
     const task = [`The task: ${line(title, 200)}`, ...(Array.isArray(need) && need.length ? [`Needed: ${line(need.join(', '), 1000)}`] : []),
       ...steps.slice(0, MOST_STEPS).map((s, i) => `${i + 1}. ${line(s, 400)}${i + 1 === n ? '   <- they are on this step' : ''}`), ...(n ? [] : ['They have not started yet.'])].join('\n');

@@ -55,6 +55,15 @@ export default {
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     return change && !await others() ? { do: 'change', ...change } : null;
   },
+  /** For "what do you know about me?": wishes that are no app yet. "Forget everything" drops them (maker.forget). */
+  held({ maker }, why) {
+    const jobs = maker?.jobs() ?? [], all = jobs.length, n = (state) => jobs.filter((j) => j.state === state).length, asks = n('asking'), builds = n('building'), failed = n('failed');
+    if (!all) return null;
+    const en = [asks && `${asks} waiting for your answer`, builds && `${builds} being built`, failed && `${failed} that did not work`].filter(Boolean).join(', ');
+    const zh = [asks && `${asks} 个在等你回答`, builds && `${builds} 个正在制作`, failed && `${failed} 个没有做成`].filter(Boolean).join('，');
+    return { en: `In memory: what you asked for in ${all === 1 ? 'an app' : `${all} apps`} (${en}).`, zh: `内存里：你想要的 ${all} 个应用（${zh}）。`, memory: true,
+      ...(why === 'everything' ? { gone: { en: builds ? 'The app being built is stopped, and what you asked for is gone.' : 'What you asked for in an app that is not finished is gone.', zh: builds ? '正在制作的应用已停止，你的要求也清除了。' : '没有做完的应用，你的要求也清除了。' } } : {}) };
+  },
   /** Is what was said about an app whose words stay out of the log? */
   secret: (asked, ctx) => Boolean(asked.id) && ctx.maker.marked(asked.id),
   async run(asked, ctx) {

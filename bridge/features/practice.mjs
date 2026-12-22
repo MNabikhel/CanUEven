@@ -9,6 +9,7 @@
 import { isChinese, hasSpeech, cleanTranscript } from '../lib.mjs';
 import { LANGUAGES } from './cards.mjs';
 import { number } from './basics.mjs';
+import { settingsChanged } from './said.mjs';
 
 export const TURNS = 5;
 const MAX_SOUND = 32000 * 31;               // 30 seconds of 16 kHz 16-bit sound, and a little
@@ -236,6 +237,8 @@ export function isBetter(now, was, about = '') {
 
 // ---- the feature, as features/index.mjs wants it ------------------------------------------
 const lang = (ctx, body) => body?.lang === 'zh' || body?.lang === 'zh-Hant';
+/** A talk from before the settings changed goes to no model: what to say instead, or ''. */
+const changed = async (ctx, body, zh) => { const text = settingsChanged(ctx, body?.since, zh); return text && ctx.script(text); };
 export default {
   name: 'practice',
   group: 'talk',
@@ -269,6 +272,8 @@ export default {
     'POST practice-reply': async (ctx, { body }) => {
       const zh = lang(ctx, body), talk = (Array.isArray(body?.talk) ? body.talk : []).slice(-12).map((t) => ({ them: some(t?.them, 400), me: some(t?.me, 1000) })).filter((t) => t.me);
       if (!talk.length) throw Object.assign(new Error('Say something first.'), { status: 400 });
+      const over = await changed(ctx, body, zh);
+      if (over) return { over };
       const history = [{ role: 'user', content: zh ? '（对话开始）' : '(The conversation begins.)' }];
       for (const { them, me } of talk) history.push({ role: 'assistant', content: them || '...' }, { role: 'user', content: me });
       const { content } = history.pop();
@@ -285,6 +290,8 @@ export default {
     'POST practice-end': async (ctx, { body }) => {
       const zh = lang(ctx, body), about = some(body?.about, 200), lines = (Array.isArray(body?.lines) ? body.lines : []).slice(-20).map((l) => some(l, 1000)).filter(Boolean);
       if (!lines.length) throw Object.assign(new Error('Say something first.'), { status: 400 });
+      const over = await changed(ctx, body, zh);
+      if (over) return { over };
       const { good, line, weak, better } = howItWent({ lines, about, zh });
       let say = '';
       if (weak && words(weak) > 2) {

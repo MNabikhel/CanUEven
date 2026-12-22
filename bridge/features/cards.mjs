@@ -222,6 +222,10 @@ export default {
     const title = cut(big(topic), TITLE);
     return { reply: `${title}\n${cards.map(([f, b]) => `${f} = ${b}`).join('\n')}\n${open}`, tool: { kind: 'cards', do: 'start', title, cards, wanted: count, mark: ctx.mark, keep: !ctx.cfg.workIq } };
   },
+  held(ctx) {
+    const n = cardStore(ctx.folder).all().length;
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'set' : 'sets'} of flash cards. Delete under My things.`, zh: `磁盘上：${n} 组记忆卡片。在 My things 里删除。` } : null;
+  },
   phone: {
     /** The wearer chose "Keep these cards". missed: the fronts that were missed the first time. */
     'POST cards-keep': async (ctx, { body }) => {

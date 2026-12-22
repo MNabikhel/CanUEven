@@ -162,7 +162,7 @@ const glassapps = {
     },
     'POST app-close': async (ctx, { body }) => { glassApps(ctx).runner.close(need(body).s); return {}; },
     'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders() }),
-    'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id),
+    'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id, ctx),
     'POST app-forget': async (ctx) => { glassApps(ctx).runner.forgetReminders(); return {}; },         // "forget everything"; what apps keep has its own button
     'POST app-delete': async (ctx, { body }) => {
       const { ticket } = need(body), d = deletions.get(ticket), { store: apps, runner: run } = glassApps(ctx);

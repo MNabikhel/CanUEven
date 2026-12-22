@@ -110,6 +110,12 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     jobs.get(id)?.stop.abort(); jobs.delete(id); done.delete(id);
     stopped.add(id); if (stopped.size > 50) stopped.delete([...stopped][0]);
   }
+  /** "Forget everything": what is being made, waits for an answer or did not work goes, with the wish in it, and so do
+   *  undone changes. Finished apps stay. A new conversation: what is said next is no answer to a question from before. */
+  function forget(why) {
+    if (why === 'everything') { for (const id of [...jobs.keys()]) drop(id); done.clear(); undone.clear(); }
+    if (why === 'everything' || why === 'new') waiting = { id: '', until: 0 };
+  }
   const modelFor = (job) => whoBuilds(job, builder());
   /** What is printed only when questions are printed too: never of an app that stays here. */
   const logOf = (job, line, text) => (job.stays ? log(line) : log(line, text));
@@ -192,7 +198,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays });
 
   return {
-    begin, answer, expect, answering, look, drop, current: currentApp,
+    begin, answer, expect, answering, look, drop, forget, current: currentApp,
     /** Something else was said: "make the text shorter" is not about the app from before any more. */
     passed() { current = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),

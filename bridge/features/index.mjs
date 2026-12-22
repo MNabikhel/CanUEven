@@ -20,10 +20,10 @@
 //   claims(text, ctx) true when a sentence that touch.mjs would answer is meant for this feature after all
 //   onDisplay(text, ctx)  true when a sentence is a command for what is on the display now ("continue" on a step):
 //                     then no other feature is asked, nor the last answer changed
-//   held(ctx)         { en, zh }: one line about what it keeps on this computer and where to delete it,
+//   held(ctx, why)    { en, zh }: one line about what it keeps on this computer and where to delete it,
 //                     or null: for "what do you hold?" and "forget everything". May be async, and left out.
 //                     For something in memory only: { en, zh, memory: true, gone: { en, zh }, questions },
-//                     with what to say once it is forgotten, and how many questions it holds outside the conversation
+//                     with what to say once it is forgotten (why: 'everything' or 'new' when that is about to happen), and how many questions it holds outside the conversation
 //   quiet             true: its sentences are left out of the log, also with LOG_TEXT=1
 //   passed()          another feature took the question; forget(): the conversation was forgotten
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
@@ -41,6 +41,9 @@
 //   tools             true when the screen that asked can open a tool (the phone page), not only show text
 //   about             what is on the glasses while the question is asked, when a tool said so (about() in
 //                     glasses/index.js): { kind, ... }, or null. It comes from the page: only words for the model
+//   since             a mark that is new after a start and after another model, service or Work IQ switch. A tool
+//                     whose words the page sends back for a model gets it (COMES_BACK in server.mjs) and has to
+//                     bring it back (settingsChanged in said.mjs)
 //   zone              the time zone the phone says it is in ("Europe/Berlin"), or ''. Not checked
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)

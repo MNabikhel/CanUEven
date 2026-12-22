@@ -24,7 +24,7 @@ const mixed = (questions) => shuffle(questions).map((q) => { const order = shuff
 
 export default {
   kind: 'quiz',
-  create({ open, leave, post, redraw }) {
+  create({ open, leave, post, redraw, tell, isOpen }) {
     let quiz = null, before = null;         // before: as it was when it was last tapped
     const w = () => inLanguage(WORDS, quiz.lang);
     const over = () => quiz.n >= quiz.questions.length;
@@ -45,8 +45,11 @@ export default {
       if (quiz.busy) return;
       quiz.busy = true;
       try {
-        const { questions } = await post('quiz-more', { about: quiz.about, level: quiz.level, not: [...quiz.asked], lang: quiz.lang });
-        if (quiz === mine) { quiz.asked.push(...questions.map((q) => q.ask)); begin(questions); }
+        const { questions, over: old } = await post('quiz-more', { about: quiz.about, level: quiz.level, not: [...quiz.asked], lang: quiz.lang, since: quiz.since });
+        if (old) {                                                       // the settings were changed: nothing was sent
+          if (quiz === mine && isOpen()) { quiz = null; tell(old); return; }
+          mine.note = old;                                               // a timer rings over it: said when the quiz is back on the display
+        } else if (quiz === mine) { quiz.asked.push(...questions.map((q) => q.ask)); begin(questions); }
       } catch (e) { mine.note = String(e?.message ?? e); }
       mine.busy = false;
       if (quiz === mine) redraw();
@@ -62,7 +65,7 @@ export default {
     }
     return {
       take(tool) {
-        quiz = { lang: tool.lang, mark: tool.mark, title: tool.title, about: tool.about ?? '', level: tool.level ?? '', asked: tool.questions.map((q) => q.ask), busy: false };
+        quiz = { lang: tool.lang, since: tool.since, mark: tool.mark, title: tool.title, about: tool.about ?? '', level: tool.level ?? '', asked: tool.questions.map((q) => q.ask), busy: false };
         begin(tool.questions);
         return open();
       },

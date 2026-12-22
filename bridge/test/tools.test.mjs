@@ -176,3 +176,20 @@ test('a screen without the tools gets the same thing as text', () => {
   assert.match(toolText({ kind: 'list', do: 'start', title: 'List', items: ['a', 'b'] }), /List\n- a\n- b/);
   assert.match(toolText({ kind: 'quiz', title: 'Planets', questions: readQuiz(QUIZ) }), /1\. Which planet[\s\S]*B\. Jupiter/);
 });
+
+test('a quiz or a practice talk from before the settings changed, refused while a timer rings over it: it says so afterwards, and nothing breaks', async () => {
+  const OLD = 'The settings were changed. Start this again.', soon = () => new Promise((r) => { setTimeout(r, 5); });
+  const start = {
+    quiz(t) { t.take({ kind: 'quiz', title: 'Planets', about: 'planets', lang: 'en', since: 'old', questions: [{ ask: 'Which?', choices: ['a', 'b'], right: 0 }] }); t.tap(); t.tap(); t.tap(); },
+    practice(t) { t.take({ kind: 'practice', do: 'talk', about: 'x', role: 'the boss', lang: 'en', talk: [], since: 'old' }); t.typed('Hello.'); },
+  };
+  for (const [kind, go] of Object.entries(start)) {
+    let on = '', at = 1000, answer = null;
+    const t = makeTools({ draw: (x) => { on = x; }, home: (x) => { on = x || 'home'; }, now: () => at, post: () => new Promise((r) => { answer = r; }) });
+    t.take({ kind: 'timer', do: 'start', seconds: 60, label: '', lang: 'en' });
+    go(t); assert.ok(answer, `${kind} waits for the computer`);
+    at += 61000; t.tick(); assert.ok(t.rings, 'the timer covers it');
+    answer({ over: OLD }); await soon(); assert.ok(t.rings, 'and goes on ringing');
+    t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
+  }
+});

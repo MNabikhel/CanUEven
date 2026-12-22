@@ -55,6 +55,10 @@ const view = (folder) => ({ words: readWords(folder), most: MOST_WORDS });
 
 export default {
   name: 'speech',
+  held(ctx) {
+    const n = readWords(ctx.folder).length;
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'name or word' : 'names and words'} you added. Delete under My things.`, zh: `磁盘上：你添加的 ${n} 个名字或词语。在 My things 里删除。` } : null;
+  },
   pc: {
     'GET words': (ctx) => view(ctx.folder),
     /** { add: 'Priya', heard: 'prayer' }, { remove: 'Priya' } or { removeAll: true } */
