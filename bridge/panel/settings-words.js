@@ -276,12 +276,6 @@ Object.assign(FORMS, {
   '{h} gave no proper answer. It may have been done all the same: look in {n} before you ask for it again.': '{h} 没有给出正确的回应。它可能还是执行了：请先到 {n} 里看一下，再决定要不要重新说。',
 });
 
-// ---- connect-more: a question on the glasses that waits for a connection
-Object.assign(ZH, {
-  'Your glasses are waiting for this.': '眼镜正在等这个。', 'Go there': '去连接', 'Connected. Look at your glasses.': '已连接。请看眼镜。',
-  'This looks like your Google calendar.': '这看起来是你的 Google 日历。', 'This looks like your Outlook calendar.': '这看起来是你的 Outlook 日历。', 'This looks like your iCloud calendar.': '这看起来是你的 iCloud 日历。', 'This looks like a calendar address.': '这看起来是一个日历地址。',
-});
-
 // ---- connect-more: what a connector says when something cannot be done ------------------------------------------------
 Object.assign(ZH, {
   'The sign-in was stopped. To connect the service, begin again under Connectors.': '登录已停止。要连接这个服务，请在“连接”里重新开始。',

@@ -87,7 +87,7 @@ import cards from './cards.mjs';
 import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
-import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
+import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
@@ -100,7 +100,6 @@ export const FEATURES = [
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,
   steps,
-  waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   drawn,
