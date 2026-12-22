@@ -42,7 +42,8 @@ function enRequest(whole) {
   const stepwise = BY_STEP.test(s), plain = tidy(s.replace(BY_STEP, ' '));
   const through = plain.match(/^(?:walk|talk|guide|take|lead|coach|run|bring|step) (?:me|us) (?:through|thru)\s+(.+)$/i);
   const goes = plain.match(/^(?:go|run|step|work) (?:through|thru)\s+(.+)$/i), starts = plain.match(new RegExp(`^(?:start|begin|do|open|show(?: me)?|give me|read(?: me)?|follow) ((?:my|our|the) .*\\b${NOUN})$`, 'i'));
-  const on = plain.match(/^(?:continue|resume|(?:go|carry) on)(?: with)?\s+((?:my|our|the) .+)$/i) ?? plain.match(/^(?:go )?back to ((?:my|our) .+)$/i);
+  // "back to my car" is said of many things: it has to name a list
+  const on = plain.match(/^(?:continue|resume|(?:go|carry) on)(?: with)?\s+((?:my|our|the) .+)$/i) ?? plain.match(new RegExp(`^(?:go )?back to ((?:my|our) .*\\b${NOUN})$`, 'i'));
   let what = through?.[1] ?? (goes && (stepwise || /^(?:my|our)\b/i.test(goes[1])) ? goes[1] : '') ?? '';
   what ||= starts?.[1] || on?.[1] || '';
   if (!what && stepwise) what = stepsRequest(whole)?.topic ?? plain.match(/^(?:(?:show|tell|give|read)(?: me)?\s+)?((?:my|our)\s+.+)$/i)?.[1] ?? '';
@@ -193,16 +194,21 @@ const SAY = {
 };
 const nameOf = (source, ctx, t) => (source.kind === 'note' ? t.note(dayOf(source.at, Date.now(), ctx.lang)) : source.name);
 
+/** CanUEven's own words around the paper's, in the wearer's characters: the paper's words and its name stay as they are. */
+async function inTheirs(ctx) {
+  const t = SAY[ctx.zh ? 'zh' : 'en'], MARK = '\u0001', [from, byAi] = await Promise.all([t.from(MARK), t.byAi(MARK)].map((s) => ctx.script(s)));
+  return { from: (name, ai) => (ai ? byAi : from).replace(MARK, () => name), hurt: await ctx.script(t.hurt) };
+}
 /** What the glasses get. at: the screen to begin with. */
-function toolOf({ key, source, got, byAi, at, urgent }, ctx) {
+function toolOf({ key, source, got, byAi, at, urgent, from = (n) => n, hurt }, ctx) {
   const t = SAY[ctx.zh ? 'zh' : 'en'], name = nameOf(source, ctx, t), steps = [], of = got.steps.length;
   const put = (text, more, seconds = 0) => { const all = onScreens(text); all.forEach((part, i) => steps.push({ text: part, seconds: i === all.length - 1 ? seconds : 0, ...more, ...(all.length > 1 ? { part: `${i + 1}/${all.length}`, more: i < all.length - 1 } : {}) })); };
-  if (source.note) put(t.hurt, { where: 'before' });
+  if (source.note) put(hurt ?? t.hurt, { where: 'before' });
   if (got.before) put(got.before, { where: 'before' });
   for (const s of got.steps) put(s.text, { n: s.n }, timeIn(s.text));
   if (got.after) put(got.after, { where: 'after' });
   const title = got.title || (source.kind === 'note' ? source.title : name.replace(/\.\w{1,8}$/, ''));
-  return { kind: 'steps', do: 'start', walk: key, title, urgent, need: [], steps, of, mark: cut((byAi ? t.byAi : t.from)(name), LINE_WIDTH), ...(at ? { at } : {}) };
+  return { kind: 'steps', do: 'start', walk: key, title, urgent, need: [], steps, of, mark: cut(from(name, byAi), LINE_WIDTH), ...(at ? { at } : {}) };
 }
 const replyOf = (tool, got) => [tool.title, got.before, ...got.steps.map((s) => `${s.n}. ${s.text}`), got.after, tool.mark].filter(Boolean).join('\n');
 
@@ -223,11 +229,14 @@ export default {
     if (!found.length && want.source && !PAPERS.test(want.source) && !NOTES.test(want.source)) found = candidates({ ...want, topic: want.whole, source: '' }, all);
     // a note that is no list of things to do is only a note
     found = found.filter((f) => f.source.kind !== 'note' || cutSteps(f.source.text, f).sure);
-    if (!found.length) return want.own && !want.goOn ? { do: 'none' } : null;
+    // "continue with my closing checklist" with no such paper any more: the AI is not to carry one on out of nothing
+    if (!found.length) return want.own && !(want.goOn && ctx.about?.kind === 'steps') ? { do: 'none' } : null;
+    // going on: the walk they left in one of these texts, also when it was asked for by other words than now
+    const held = want.goOn && [...places.keys()].reverse().find((k) => !places.get(k).done && found.some((f) => `${f.source.kind}:${f.source.id}` === k.slice(0, k.lastIndexOf(':'))));
+    if (held) return { do: 'again', key: held };
     const [best] = found, equal = found.filter((f) => f.rank === best.rank && f.extra === best.extra && f.source !== best.source && f.source.kind === best.source.kind);
     if (equal.length && best.source.kind === 'paper') return { do: 'which', names: [best, ...equal].slice(0, 3).map((f) => f.source.name) };
     const key = `${best.source.kind}:${best.source.id}:${best.from}`;
-    if (want.goOn && places.has(key) && !places.get(key).done) return { do: 'again', key };
     return { do: 'start', found: best, key, urgent: isUrgent(text) };
   },
   async run(asked, ctx) {
@@ -238,8 +247,9 @@ export default {
     if (asked.do === 'again') {
       const was = again(ctx, asked.key);
       if (!was) { places.delete(asked.key); return { reply: t.gone }; }
+      last = asked.key;
       if (was.place.done) return { reply: t.done };
-      const tool = toolOf({ key: asked.key, source: was.source, got: was.got, byAi: Boolean(was.place.starts), at: was.place.at }, ctx);
+      const tool = toolOf({ key: asked.key, source: was.source, got: was.got, byAi: Boolean(was.place.starts), at: was.place.at, ...(await inTheirs(ctx)) }, ctx);
       return { reply: replyOf(tool, was.got), tool: { ...tool, do: 'again' } };
     }
     const { source, from, to, open } = asked.found, text = source.text, range = { from, to };
@@ -248,7 +258,7 @@ export default {
     if (got.steps.length > MOST_STEPS) return { reply: t.all };
     if (open || (!starts && !(got.sure && got.steps.length))) return passage(asked, ctx, t);
     keep(asked.key, { kind: source.kind, id: source.id, from, to, print: print(text), starts, at: 0, done: false });
-    const tool = toolOf({ key: asked.key, source, got, byAi: Boolean(starts), urgent: asked.urgent }, ctx);
+    const tool = toolOf({ key: asked.key, source, got, byAi: Boolean(starts), urgent: asked.urgent, ...(await inTheirs(ctx)) }, ctx);
     return { reply: replyOf(tool, got), tool };
   },
   forget(why) { if (why === 'everything') { places.clear(); last = ''; } },
@@ -274,8 +284,8 @@ function passage({ found: { source, from, to } }, ctx, t) {
 export function aroundStep(ctx, key, at) {
   const was = again(ctx, String(key));
   if (!was) return null;
-  const { got, source } = was, tool = toolOf({ key, source, got }, ctx), n = tool.steps[Math.max(0, (Number(at) || 1) - 1)]?.n ?? 1;
-  const lines = [...(got.before ? [got.before] : []), ...got.steps.filter((s) => Math.abs(s.n - n) <= 6).map((s) => `${s.n}. ${s.text}${s.n === n ? '   <- they are on this step' : ''}`), ...(got.after ? [got.after] : [])];
+  const { got, source } = was, tool = toolOf({ key, source, got }, ctx), on = tool.steps[(Number(at) || 0) - 1]?.n, n = on ?? (Number(at) > 1 ? got.steps.length : 1);
+  const lines = [...(got.before ? [got.before] : []), ...got.steps.filter((s) => Math.abs(s.n - n) <= 6).map((s) => `${s.n}. ${s.text}${s.n === on ? '   <- they are on this step' : ''}`), ...(got.after ? [got.after] : [])];
   return { title: tool.title, text: lines.join('\n').slice(0, 6000), says: SAY[ctx.zh ? 'zh' : 'en'].ai };
 }
 /** Without a model on this computer: the sentence of that very paper that answers it, or null. */

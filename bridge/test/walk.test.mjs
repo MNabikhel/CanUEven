@@ -229,3 +229,50 @@ test('a paper that could not be read whole says so before the first step', async
 test('the feature is on the list right before the steps of the AI', () => {
   const names = FEATURES.map((f) => f.name); assert.equal(names.indexOf('walk'), names.indexOf('steps') - 1); assert.ok(listPapers && papersFeature);
 });
+
+// ---- as a wearer met them ----------------------------------------------------------------------
+test('under an answer, the step to go back to is the one they are on', async () => {
+  const { tool } = await ask(own({ papers: [{ name: 'closing.txt', text: `Closing the shop\n\nDo this every evening.\n\n${LIST.text.split('\n\n')[1]}` }] }), 'Walk me through closing the shop'), g = setUp();
+  g.tools.take({ ...tool, lang: 'en' });
+  const answer = () => g.tools.take({ kind: 'steps', do: 'answer', ask: 'which code', answer: 'That one.', lang: 'en' });
+  assert.match(g.screen, /^Before step 1/); answer(); assert.match(g.screen, /Tap: back to the steps/);
+  g.tools.tap(); g.tools.down(); g.tools.down(); assert.match(g.screen, /^2 of 3/); answer(); assert.match(g.screen, /Tap: back to step 2/);
+});
+
+test('"continue with my checklist" goes on from the place, and never to the AI when the paper is gone', async () => {
+  walk.forget('everything');
+  const ctx = own({ papers: [{ name: 'closing.txt', text: 'Marigold Bakery\n\nClosing the shop\n\n1. Lock the door.\n2. Count the till.\n3. Set the alarm.\n\nOpening the shop\n\n1. Unlock.\n2. Lights on.' }] });
+  const { tool } = await ask(ctx, 'Walk me through closing the shop');
+  walk.phone['POST walk-at'](ctx, { body: { walk: tool.walk, at: 2 } });
+  const on = await ask(ctx, 'continue with my closing checklist');
+  assert.deepEqual([on.tool.do, on.tool.at, on.tool.walk], ['again', 2, tool.walk]);
+  fs.rmSync(path.join(ctx.folder, 'papers'), { recursive: true });
+  assert.match((await ask(ctx, 'continue with my closing checklist')).reply, /no paper or note of yours|not here any more/);
+  assert.equal(await walk.match('go back to my car', Object.assign(own({ papers: [{ name: 'car.txt', text: LIST.text }] }), { text: 'go back to my car', zh: false })), null);
+});
+
+test('in Traditional characters the line that says where it is from is in them too, and the file keeps its name', async () => {
+  const ctx = own({ papers: [{ name: '打烊检查.txt', note2: 'x', text: '打烊检查\n\n一、关灯。\n二、锁门。' }], script: async (t) => t.replaceAll('来', '來').replaceAll('检', '檢') });
+  const { tool } = await ask(ctx, '带我一步一步做打烊检查');
+  assert.equal(tool.mark, '來自：打烊检查.txt');
+  assert.equal(tool.steps.at(-1).text, '锁门。', 'the words of the paper are not converted');
+});
+
+test('before the first step no step is marked as theirs, and a question about the paper is not logged', async () => {
+  const ctx = own({ papers: [{ name: 'closing.txt', text: 'Closing the shop\n\nDo this every evening.\n\n1. Lock the door.\n2. Set the alarm.' }], model: 'Yes.' }), { tool } = await ask(ctx, 'Walk me through closing the shop');
+  Object.assign(ctx, { about: { kind: 'steps', walk: tool.walk, title: tool.title, need: [], steps: [], at: 1 }, text: 'is this every day' });
+  await aboutStep.run({ do: 'ask' }, ctx);
+  assert.doesNotMatch(ctx.asked[0].system, /<- they are on this step/);
+  assert.equal(aboutStep.secret({ do: 'ask' }, ctx), true);
+  assert.equal(aboutStep.secret({ do: 'ask' }, { about: { kind: 'steps', steps: [] } }), false);
+});
+
+test('"where was I?" is about the walk gone back to last, also before the first swipe there', async () => {
+  walk.forget('everything');
+  const ctx = own({ papers: [LIST, { name: 'fish.txt', text: 'Feeding the fish\n\n1. Turn off the pump.\n2. Add the flakes.' }] });
+  const at = async (said, n) => { const { tool } = await ask(ctx, said); walk.phone['POST walk-at'](ctx, { body: { walk: tool.walk, at: n } }); return tool; };
+  const shop = await at('Walk me through closing the shop', 2);
+  await at('Walk me through feeding the fish', 2);
+  assert.equal((await ask(ctx, 'continue with my closing checklist')).tool.walk, shop.walk);
+  assert.equal((await ask(ctx, 'Where was I?')).tool.walk, shop.walk);
+});

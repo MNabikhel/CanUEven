@@ -336,6 +336,7 @@ const line = (s, most) => String(s ?? '').replace(/\s+/g, ' ').slice(0, most);
 
 export const aboutStep = {
   name: 'steps',
+  secret: (asked, ctx) => Boolean(ctx.about?.walk),       // a question about their own paper stays out of the log, as in walk.mjs
   /** "Start over" is a new conversation, and "the first step" the tour, only when no step is on the display. */
   claims: (text, ctx) => ctx.about?.kind === 'steps' && (duringSteps(text).do !== 'ask' || !touchRequest(text, true)),
   onDisplay: (text, ctx) => onStep(ctx?.about) && duringSteps(text).do !== 'ask',

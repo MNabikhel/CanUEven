@@ -88,3 +88,41 @@ test('where a model says the steps begin: the words are still the paper\'s own, 
   const text = 'Lock the door. Count the till.\nSet the alarm.';
   for (const starts of [null, [], [0], [1, 1], [1, 0], [0, 9], [0, 1.5], [-1, 1]]) assert.equal(cutAt(text, { from: 0, to: text.length }, starts), null, String(starts));
 });
+
+// ---- papers written after the cutter, to catch it out ------------------------------------------
+const texts = (cut) => cut.steps.map((s) => s.text);
+test('a line that a page says again is not taken for the header of the page', () => {
+  for (const text of ['Kneading\n\nAdd the flour.\nKnead the dough.\nCover the bowl.\n\fWait an hour.\nPunch it down.\nKnead the dough.\nCover the bowl.\n\fShape the loaves.\nBake for 30 minutes.\nKnead the dough.',
+    'Sauna\n\n1. Open the vent.\nCheck the gauge.\n\fCheck the gauge.\n2. Close the vent.\n3. Leave.', 'Fryer\n\n1. Switch it off.\nNever add water.\n\fNever add water.\n2. Drain it.\n3. Wipe it.']) {
+    const all = whole(cutSteps(text));
+    assert.equal(all, bare(text), text);
+  }
+  const headed = cutSteps('Marigold Bakery\n\n1. Lock the door.\n2. Count the till.\n\fMarigold Bakery\n3. Set the alarm.\n4. Leave.');
+  assert.deepEqual(texts(headed), ['Lock the door.', 'Count the till.', 'Set the alarm.', 'Leave.'], 'the header is still left out');
+});
+
+test('two things to do are two steps, and a heading is no step', () => {
+  assert.deepEqual(texts(cutSteps('Things\n\nCall the plumber\nBuy printer paper\nBook the van\nPay the water bill')), ['Call the plumber', 'Buy printer paper', 'Book the van', 'Pay the water bill']);
+  for (const head of ['开店步骤', '开店清单', 'Opening checklist']) {
+    const cut = cutSteps(`${head}\n打开卷帘门\n开灯\n把收银机的钱数一遍\n打开音乐`);
+    assert.deepEqual([cut.title, cut.steps.length], [head, 4], head);
+  }
+});
+
+test('"first" and "then" inside a phrase begin no step', () => {
+  for (const text of ['Start up\n\nTurn the key. Check the first light, then press start, then wait for the hum. Finally close the lid.',
+    'Proofing\n\nFirst mix the dough. Wait until it doubles, by then the oven is hot. Then bake it. Finally cool it.']) {
+    const cut = cutSteps(text);
+    for (const s of cut.steps) assert.doesNotMatch(s.text, /(?:\bthe|\bby)$|^(?:first light|then the oven)/i, s.text);
+    assert.equal(whole(cut), bare(text));
+  }
+  const van = cutSteps('Van\n\nOpen the back. Put the boxes on the left, then the sacks. Then shut the doors. Finally lock the van.');
+  assert.match(van.steps[0].text, /^Open the back\./, 'what is done before the first "then" is a step, not an introduction');
+});
+
+test('a story in Chinese is no list of steps, and boxes to tick are one', () => {
+  assert.equal(cutSteps('我的周末\n\n早上先去了市场，然后见了朋友，接着看了电影，最后回家睡觉。').sure, false);
+  assert.equal(cutSteps('泡茶\n\n先把水烧开，然后放两克茶叶，接着倒入热水，最后等三分钟。').sure, true);
+  const bins = cutSteps('Bin day\n\n☐ Green bin out\n☐ Glass box out\n☐ Lock the gate');
+  assert.deepEqual([bins.sure, bins.steps.length], [true, 3]);
+});

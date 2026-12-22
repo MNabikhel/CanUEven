@@ -22,14 +22,16 @@ function linesOf(text, from, to) {
     at += piece.length;
   }
   if (pages.length === 1) return pages[0];
+  // A header or footer says the same at the same height on a page: so many lines from its top, or from its foot. A line
+  // that tells the reader something to do is never taken for one: an instruction said twice stays twice
   const seen = new Set(), out = [];
-  for (const [p, page] of pages.entries()) {
+  for (const page of pages) {
+    const places = page.map((line, i) => [...(i < EDGE ? [`top ${i} ${line.s}`] : []), ...(i >= page.length - EDGE ? [`foot ${page.length - i} ${line.s}`] : [])]);
     for (const [i, line] of page.entries()) {
-      const edge = i < EDGE || i >= page.length - EDGE;
-      if (edge && (PAGE_NO.test(line.s) || (p && seen.has(line.s) && !markOf(line.s)))) continue;    // the same header again
+      if (places[i].length && (PAGE_NO.test(line.s) || (places[i].some((x) => seen.has(x)) && !markOf(line.s) && !doing(line.s) && !isWarning(line.s)))) continue;
       out.push(line);
     }
-    for (const [i, line] of page.entries()) if (i < EDGE || i >= page.length - EDGE) seen.add(line.s);
+    for (const x of places.flat()) seen.add(x);
   }
   return out;
 }
@@ -55,6 +57,7 @@ const STYLES = [
   ['comma', /^(\d{1,3})\s*、\s*/u],
   ['table', /^(\d{1,3})(?:\t| {2,})\s*(?=\S)/u],
 ];
+const BOX = /^(?:[☐☑☒]|\[[ xX]?\])/u;
 const BULLET = /^(?:[•☐☑☒●▪◦■□✓✔‣]\s*|\[[ xX]?\]\s*|[*–—-]\s+)/u;
 /** { style, n, mark, rest } | null */
 function markOf(s) {
@@ -70,7 +73,8 @@ function markOf(s) {
 }
 
 // ---- does it say what to do? --------------------------------------------------------------------
-const VERBS = new Set(('add adjust arm ask attach bag bake boil book bring brush call carry change charge check choose clean clear click close collect connect cook cool copy count cover cut defrost dial dip disconnect disarm do dock drain draw drive drop dry empty enter fasten feed fetch fill find finish fit fix flush fold follow gather get give go grab grease hand hang have heat hold insert inspect keep label lay leave let lift light load lock log look loosen lower make mark measure mix mop move note open order pack park pay peel place plug point polish pour prepare press print pull pump punch push put raise read record refill release remove repeat replace reset restart return ring rinse roll rub run sanitise sanitize save say scan scrub seal secure see select send serve set shake shut sign slide slot soak sort sprinkle stack stand staple start stay stick stir stop store strip sweep swipe switch take tape tap tell test tick tidy tie tighten tip top turn type unlock unplug unscrew untie update use vacuum wait warm wash water wear weigh wind wipe wrap write').split(' '));
+const VERBS = new Set(('add adjust arm ask attach bag bake boil book bring brush call carry change charge check choose clean clear click close collect connect cook cool copy count cover cut defrost dial dip disconnect disarm do dock drain draw drive drop dry empty enter fasten feed fetch fill find finish fit fix flush fold follow gather get give go grab grease hand hang have heat hold insert inspect keep label lay leave let lift light load lock log look loosen lower make mark measure mix mop move note open order pack park pay peel place plug point polish pour prepare press print pull pump punch push put raise read record refill release remove repeat replace reset restart return ring rinse roll rub run sanitise sanitize save say scan scrub seal secure see select send serve set shake shut sign slide slot soak sort sprinkle stack stand staple start stay stick stir stop store strip sweep swipe switch take tape tap tell test tick tidy tie tighten tip top turn type unlock unplug unscrew untie update use vacuum wait warm wash water wear weigh wind wipe wrap write '
+  + 'beat bring buy chop email grate grind knead order peel phone shape slice spread strain tamp walk whisk').split(' ').filter(Boolean));
 const LEAD = /^(?:(?:first(?:ly)?|second(?:ly)?|third(?:ly)?|then|next|now|finally|lastly|also|and|after that|afterwards|when (?:done|finished|ready)|at the end|please|always|never|do not|don't|carefully|slowly|gently|briefly|once more|again)\b[\s,:]*)+/iu;
 const ZH_LEAD = /^(?:(?:首先|然后|然後|接着|接著|之后|之後|随后|隨後|最后|最後|先|再|请|請|记得|記得|务必|務必|小心地?|慢慢地?|轻轻地?|輕輕地?|马上|馬上|立即)[\s，,]*)+/u;
 const ZH_VERB = /^(?:[锁鎖清关關开開打放把将將检檢查倒插按取拉冲沖擦加写寫记記停挂掛搬扫掃贴貼装裝让讓用拿洗切煮炒收调調输輸看喊盖蓋拔涂塗等换換填启啟设設给給叫呼保拧擰推去做数數点點戴穿泡晾扣拖整带帶交扔拍称稱量剪拌蒸烤抹摆擺送领領签簽扶抬压壓接连連断斷退进進]|确认|確認|核对|核對|长按|長按|在|从|從|对|對|小火|大火|中火)/u;
@@ -83,6 +87,8 @@ function doing(s) {
   const word = bare.replace(LEAD, '').match(/^[A-Za-z]+/)?.[0].toLowerCase();
   return Boolean(word) && VERBS.has(word) && !/^\w+\s+(?:is|are|was|were|has been|costs?)\b/iu.test(bare.replace(LEAD, ''));
 }
+/** A part that begins with "then" or 然后: does something get done in it? The word alone does not say so: "然后见了朋友" tells what happened. */
+const doneNext = (s) => (/\p{Script=Han}/u.test(s.slice(0, 8)) ? ZH_VERB.test(s.replace(ZH_LEAD, '')) || ZH_DOING.test(s) : doing(s));
 const share = (groups) => (groups.length ? groups.filter((g) => g.some(doing)).length / groups.length : 0);
 
 const WARNING = /^(?:[⚠❗‼!]|(?:warning|caution|careful|danger|attention|important|beware|note|never|do not|don't|always|make sure|警告|注意|小心|危险|危險|当心|當心|重要|切勿|禁止|严禁|嚴禁|务必|務必|千万|千萬|不要))/iu;
@@ -181,7 +187,8 @@ function bulleted(body, title) {
   const rest = (i) => markOf(body[i].s).rest;
   const rated = lists.filter((l) => l.length > 1).map((heads) => ({ heads, share: share(heads.map((i) => [rest(i)])) }));
   if (!rated.length) return null;
-  const good = rated.filter((r) => r.share >= 0.6), { heads } = good[0] ?? rated[0];
+  // boxes to tick are a checklist, whatever stands beside them
+  const good = rated.filter((r) => r.share >= 0.6 || r.heads.every((i) => BOX.test(body[i].s))), { heads } = good[0] ?? rated[0];
   // what comes after the list and begins another one is not part of its last step
   const next = lists.find((l) => l[0] > heads.at(-1))?.[0];
   let end = next ?? body.length;
@@ -200,21 +207,26 @@ function plainLines(body, title) {
   return { how: 'lines', sure: true, title, before: join(body.slice(0, heads[0])), ...fromHeads(body, heads, false) };
 }
 
-const THEN = /(?:(?<=^|[.!?;,]\s|\n)(?:first(?:ly)?|then|next|after that|afterwards|finally|lastly|and then)\b|(?<=\s)(?:first|then)\b|(?<=^|[。！？；，,\n]|时候|時候)(?:首先|先|然后|然後|接着|接著|之后|之後|随后|隨後|最后|最後))/giu;
+// in the middle of a sentence only where it can begin something: not "the first light", not "by then"
+const THEN = /(?:(?<=^|[.!?;,]\s|\n)(?:first(?:ly)?|then|next|after that|afterwards|finally|lastly|and then)\b|(?<=\s)(?=first\b)(?<!\b(?:the|a|an|at|your|our|my|his|her|their|its|very|on|in|for)\s+)first\b(?![-\s]+(?:aid|floor|thing|time|one)\b)|(?<=\s)(?=then\b)(?<!\b(?:by|until|since|from|just|even|if|not|now|than)\s+)then\b|(?<=^|[。！？；，,\n]|时候|時候)(?:首先|先|然后|然後|接着|接著|之后|之後|随后|隨後|最后|最後))/giu;
 function thens(text, body, title) {
   const from = body[0]?.from ?? 0, to = body.at(-1)?.to ?? 0, at = [];
   for (const l of body) for (const m of l.s.matchAll(THEN)) at.push(l.from + m.index);
   if (at.length < 3) return null;
   const clean = (s) => s.split(/[\n\f]/).map((x) => x.trim()).filter(Boolean).join('\n');
-  const pieces = at.map((a, i) => clean(text.slice(a, at[i + 1] ?? to))).filter(Boolean);
-  const sure = share(pieces.map((p) => [p])) >= 0.75;
-  return { how: 'then', sure, title, before: clean(text.slice(from, at[0])), steps: pieces.map((t, i) => ({ text: t, n: i + 1, mark: '', repeats: '' })), after: '' };
+  const pieces = at.map((a, i) => clean(text.slice(a, at[i + 1] ?? to))).filter(Boolean), sure = pieces.filter(doneNext).length >= pieces.length * 0.75;
+  // "Open the back, then ...": what is to be done before the first "then" is a step too
+  let before = clean(text.slice(from, at[0]));
+  if (before && doneNext(before) && !/(?:时候|時候|时|時)[，,：:]?$/u.test(before)) { pieces.unshift(before); before = ''; }     // "关店的时候，" only says when
+  return { how: 'then', sure, title, before, steps: pieces.map((t, i) => ({ text: t, n: i + 1, mark: '', repeats: '' })), after: '' };
 }
 
+/** A first line that names the list: "开店步骤", "Opening checklist". */
+const LIST_NAME = /(?:步骤|步驟|清单|清單|流程|检查表|檢查表|\b(?:checklist|procedure|instructions|routine|steps))$/iu;
 /** The steps of this part of a paper: { how, sure, title, before, steps: [{ text, n, mark, repeats }], after }. */
 export function cutSteps(text, { from = 0, to = text.length } = {}) {
   const lines = linesOf(text, from, to);
-  const named = lines.length > 1 && headLike(lines[0].s) && (lines[1].blank || Boolean(markOf(lines[1].s)) || ENDS.test(lines[1].s) || isHead(lines, 0));
+  const named = lines.length > 1 && headLike(lines[0].s) && (LIST_NAME.test(lines[0].s) || lines[1].blank || Boolean(markOf(lines[1].s)) || ENDS.test(lines[1].s) || isHead(lines, 0));
   const title = named ? lines[0].s : '', body = named ? lines.slice(1) : lines;
   if (!body.length) return none(title, '');
   const found = [numbered(body, title), bulleted(body, title), plainLines(body, title), thens(text, body, title)].filter(Boolean);

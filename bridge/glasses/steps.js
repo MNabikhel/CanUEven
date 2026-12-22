@@ -118,7 +118,8 @@ export default {
         const t = w(), many = it.steps.length;
         if (it.answer) {
           const { ask, pages, at, mark } = it.answer;
-          const back = (it.at ? fill(t.back, { n: it.at }) : t.backStart) + (pages.length > 1 ? fill(t.pages, { n: at + 1, k: pages.length }) : '');
+          const n = it.at && (it.walk ? step()?.n : it.at);      // out of a paper, a screen is not a step: the screens before and after have no number
+          const back = (n ? fill(t.back, { n }) : t.backStart) + (pages.length > 1 ? fill(t.pages, { n: at + 1, k: pages.length }) : '');
           return page([cut(`Q: ${ask}`), ...pages[at]], [...(mark ? [mark] : []), back]);
         }
         if (it.at === 0) {
