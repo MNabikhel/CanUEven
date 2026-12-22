@@ -3,6 +3,7 @@
 // a glance; several are a list, the one that is up first at the top.
 import { cut, wrap, clock, page, inLanguage, LINE_WIDTH } from './text.js';
 import { bigDigits } from './blocks.js';
+import { bigTime } from './draw.js';
 
 const WORDS = {
   en: {
@@ -130,7 +131,9 @@ export default {
           const keys = waiting() ? [t.backKeys, many ? fill(t.downAll, { n: timers.length }) : it.pausedAt ? t.downGo : t.downPause]
             : [it.pausedAt ? t.pausedKeys : t.timerKeys, many ? fill(it.pausedAt ? t.pausedOthers : t.others, { n: timers.length }) : it.pausedAt ? t.leave : t.runsOn];
           const state = it.pausedAt ? `  (${t.paused})` : '';
-          return [cut(it.label ? big(it.label) : t.timer, LINE_WIDTH - 12) + state, '', ...bigDigits(clock(shown(it))), ...keys];
+          const head = cut(it.label ? big(it.label) : t.timer, LINE_WIDTH - 12) + state, time = clock(shown(it));
+          // a picture; the digits made of text are for glasses that take none
+          return bigTime(time, { top: [head], bottom: keys, dim: Boolean(it.pausedAt), words: [head, '', ...bigDigits(time), ...keys] });
         }
         const all = sorted(), here = Math.max(0, all.indexOf(at())), from = Math.max(0, Math.min(here - 2, all.length - ROWS));
         return page([cut(view.head ?? (view.pick ? fill(t[view.pick], { t: clock(view.seconds ?? 0) }) : fill(t.timers, { n: all.length }))),

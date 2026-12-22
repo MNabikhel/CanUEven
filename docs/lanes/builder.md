@@ -11,7 +11,8 @@ go on asking other things. A minute or a few later the display says:
 
     Tap: open   Double tap: later
 
-After that, "open Next Up" opens it at any time. If the app wants to look at a calendar or a to-do
+After that, "open Next Up" opens it at any time. Apps built by a frontier model draw their screens: a ring
+that empties, one large number, bars for the week, instead of lines of text. If the app wants to look at a calendar or a to-do
 list that you connected, the glasses ask you first.
 
 - **Change it by voice.** While the app is open, hold the touchpad and say "make the text shorter" or
@@ -19,12 +20,12 @@ list that you connected, the glasses ask you first.
 - **Not better?** Say "undo that".
 - **A question back.** If your wish can mean quite different apps, the glasses ask one short question. Tap
   and answer, or double tap for "you decide".
-- **Some wishes cannot be met.** An app on the glasses has no live weather, news or prices, and shows
-  no pictures. Then you are told so, instead of getting an app that makes things up.
+- **Some wishes cannot be met.** An app on the glasses has no live weather, news or prices, and
+  cannot show photos or react faster than about once a second. Then you are told so, instead of getting an app that makes things up.
 - **Games that move** ("create a ping pong game") are built as pages that you play on the computer.
 
 On the computer, the screen **Apps** does the same with the keyboard. It has a dozen ideas to start from,
-shows the first screen of each app, and lets you change, undo and delete.
+shows pictures of each new app's first screens, and lets you change, undo and delete.
 
 ### Which AI builds the apps
 
@@ -49,7 +50,9 @@ company, and it charges you for each app (the screen shows roughly how much).
 - **After a mistake in real use** ("Have it repaired") it gets the kind of mistake and the line of code. It does
   not get the message, because that can quote what a connector sent.
 - **While Work IQ is on, no cloud service builds.** This is looked at again before every request, so
-  switching Work IQ on stops a build that is under way from sending more.
+  switching Work IQ on stops a build that is under way from sending more. A build begun with the model on this
+  computer stays there. An app made under Work IQ and changed later, with Work IQ off and a cloud service
+  building, does send its code to that service.
 - **A model's code is not trusted.** It is tried and used only in the locked box (see the runtime's notes).
   The trial uses made-up touches and answers, and reaches no connector and no storage.
 - **Not in the log:** wishes, code and the model's words. The log has the name of the model, the length and the time.
@@ -65,11 +68,53 @@ company, and it charges you for each app (the screen shows roughly how much).
 - **One build at a time**, in the same queue as questions, three waiting at most.
 - **Trial runs.** The app goes through a normal run, five long random walks, one with nothing found and one where
   everything is refused. Errors, unreadable text, touches that do nothing, code that is never reached, and changes
-  made before the first touch go back to the model, three times at most. The best version is kept.
-- **"Make the text shorter"** means the app that was opened, built or changed last, for 20 minutes.
+  made before the first touch go back to the model, three times at most. The best version is kept. The app is saved as soon as it passes; Apps then shows up to
+  three painted screens, and Undo is there for one that does not please.
+- **Drawn screens.** A cloud model gets two complete drawn examples, and is asked once more for a drawing when the
+  first try is only text. A model on this computer gets one example and is never sent back for that. The check works
+  out what the model cannot see: text too small, over an edge, covered, or too close in brightness, and large bright
+  areas. It measures letters roughly, so it misses some of these.
+- **"Make the text shorter"** means the app that was opened, built or changed last: for about 90 seconds after a touch
+  while nothing else was asked, or for 3 minutes right after a build or change. An answer in between takes the
+  sentence for itself.
+- **Putting an undone change back** works until CanUEven is closed.
+- **The whole name of an app wins.** "Open Tea Timer" is the app, "show the timer" is the timer.
 - **An included app is not changed.** The change is saved as an app of the owner's own.
 - **One text about frontier models**, `ADVICE` in `bridge/builder/model.mjs`. Nothing is switched on by itself.
   Claude Opus 5.6 is marked as recommended at Anthropic and GPT-6.3 Astra at OpenAI, and only when the key can use
   them. Prices are from the two companies' published pages on 2026-12-22; they age, so the screen says "about".
 - The computer's screen for apps moved from My things to Apps (`bridge/panel/glassapps.js` is gone; its buttons are
   in `bridge/panel/builder.js`).
+
+## What was tried, with what, and what was not
+
+**The instructions, with helper agents in the place of a frontier model.** They got exactly what the model gets, had
+one attempt, and their apps were run in the locked box. "Right" means an app that passes the check, or an honest no
+where the wish cannot be met.
+
+| Round | Right the first time | |
+| --- | --- | --- |
+| 1: 24 wishes, text screens | 23 | the check was adjusted on these |
+| 2: 24 new wishes | 23 | nothing adjusted in between |
+| 3: 10 new wishes, connectors by kind | 10 | |
+| 4: 24 new wishes, drawn screens | 17 | six of the seven others were faults of the check, corrected since; run again: 23 |
+| 5: 12 new wishes, drawn screens | 12 | nothing adjusted in between |
+| 8 changes to apps that exist | 8 | |
+
+The check cannot tell whether an app is pleasant or its facts are right (star positions and grams of protein came
+from the helpers' memory). The painted screens of rounds 4 and 5 were looked at.
+
+**A real small model.** Qwen2.5-Coder 7B, on this computer's processor: 3 of 8 simple wishes gave a usable app the
+first time. That was before the drawn screens; it was not tried with them.
+
+**In Chromium, with a stand-in model:** building, the question back, change, undo, put back, delete, the choice of the
+model with its prices, the painted previews, phone width, dark colours, and the same by typing on Try it.
+
+**On Even's simulator, with real speech recognition and a stand-in model:** build by voice, open with a tap, change
+with a hold, undo, question and answer, a refused wish, and a drawn timer that starts and counts.
+
+**Reviews.** Three helpers who did not write it found 13, 15 and 8 faults. All are corrected, each serious one with a
+check, except one: a wish in Traditional Chinese gets Simplified screens until Traditional is chosen in Settings.
+
+**Not tried:** real glasses, a real cloud service or key (so also not the real prices of a build or its time), Windows
+and Mac, LM Studio itself, and a real calendar.

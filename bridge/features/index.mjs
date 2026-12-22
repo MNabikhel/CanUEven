@@ -61,6 +61,7 @@
 import builder from './builder.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import drawn from './drawn.mjs';
 import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
 import stage from './stage.mjs';
@@ -72,23 +73,24 @@ import interpreter from './interpreter.mjs';
 import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
-import glassapps, { byName } from './glassapps.mjs';
 import speech from './speech.mjs';
+import glassapps, { byName } from './glassapps.mjs';
 
 export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,
-  connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   steps,
+  connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
+  drawn,
+  glassapps,
   captions,
   stage,
   practice,
   cards,
   sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
   interpreter,
-  glassapps,
   papers,                                  // before kept: "in my papers" names the papers
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it

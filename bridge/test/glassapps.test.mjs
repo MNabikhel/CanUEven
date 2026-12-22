@@ -603,6 +603,9 @@ test('opening, listing, closing and deleting by voice', () => {
   assert.equal(named([{ name: 'Tea Notes' }, { name: 'Tea Votes' }], 'tea motes', { heard: true }), null, 'two that are as near: neither');
 });
 test('ordinary questions stay questions', () => {
+  const drawn = ['Friend Sky', 'Look Up', 'Spin It', 'Score', 'Three Cards'].map((name, i) => ({ id: String(i), name }));
+  for (const [said, want] of [['Open Friends Guy.', 'Friend Sky'], ['open lock up', 'Look Up'], ['open spin eat', undefined], ['open the store', undefined], ['open three card', 'Three Cards'], ['show friends guy', undefined]]) assert.equal(appWish(said, drawn, { heard: true })?.app?.name, want, said);
+  assert.equal(appWish('Open Friends Guy', drawn), null, 'typed: letter by letter');
   for (const said of ['What is next up on the agenda?', 'Open question: is the moon hollow?', 'How do I open a jar?', 'start a timer for five minutes', 'Start an app business, how?', 'how do I delete an app on my phone', 'open the window', 'run a mile', 'show me how tea is made', 'play something', 'Delete that.', 'stop', 'close', 'open',
     'What apps are good for running?', 'Is there an app for that?', 'remove the second sentence', 'show my list', 'Go to sleep', 'open an account', '打开窗户', '关闭', '应用是什么', '怎么打开应用', '删除刚才说的']) assert.equal(appWish(said, APPS, { heard: true }), null, said);
   for (const said of ['open Next Up', 'show my apps']) assert.equal(appRequest(said), null, said);

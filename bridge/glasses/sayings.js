@@ -58,6 +58,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'drawn', by: 'drawn',
+    words: {
+      en: { title: 'See it large, or as bars', about: 'Chinese characters stroke by stroke, numbers side by side, a big clock.', say: ['How do you write thank you in Chinese?', 'Compare calories of rice and bread', 'Show the clock'] },
+      zh: { title: '大字和条形图', about: '汉字一笔一笔写给你看，数字并排比较，还有大时钟。', say: ['谢谢怎么写？', '比较米饭和面包的热量', '显示时钟'] },
+      'zh-Hant': { title: '大字和長條圖', about: '漢字一筆一筆寫給你看，數字並排比較，還有大時鐘。', say: ['謝謝怎麼寫？', '比較米飯和麵包的熱量', '顯示時鐘'] },
+    },
+  },
+  {
     id: 'interpreter', by: 'interpreter',
     words: {
       en: { title: 'Talk across two languages', about: 'You take turns. Their words come on the glasses, yours on the phone.', say: ['Interpret Spanish', 'How do I say in Mandarin: where is the station?'] },

@@ -108,7 +108,7 @@ function court(s, a, b, { dim = false, won = -1 } = {}) {
 const band = (text, y = 222, size = 24, light = 15) => (text ? [{ box: [288 - 205, y - size + 3, 410, size * 2 - 6], round: 14, fill: 0 }, T(text, 288, y, size, { align: 'center', light, bold: true, room: 400 })] : []);
 function draw(g) {
   if (view === 'pick') {
-    const cards = SPORTS.flatMap((sport, i) => { const x = 78 + i * 140, on = i === at; return [{ box: [x - 62, on ? 58 : 72, 124, on ? 128 : 104], round: 16, line: on ? 15 : 4, width: on ? 3 : 2, ...(on ? { fill: 1 } : {}) }, { group: PICTURES[sport](on ? 15 : 6), at: [x, on ? 122 : 124], scale: on ? 1.15 : 0.85 }]; });
+    const cards = SPORTS.flatMap((sport, i) => { const x = 78 + i * 140, on = i === at; return [{ box: [x - 62, on ? 58 : 72, 124, on ? 128 : 104], round: 16, line: on ? 15 : 4, width: on ? 3 : 2, fill: 0 }, { group: PICTURES[sport](on ? 15 : 6), at: [x, on ? 122 : 124], scale: on ? 1.15 : 0.85 }]; });
     return put(g, { top: w.title, body: [w.pick, '', ...SPORTS.map((s, i) => `${i === at ? '> ' : '   '}${w.sports[s]}`)], bottom: w.keysPick }, [T(w.pick, 288, 28, 24, { align: 'center', light: 9 }), ...cards, T(w.sports[SPORTS[at]], 288, 222, 36, { align: 'center', bold: true })]);
   }
   if (view === 'first') {
@@ -126,12 +126,12 @@ function draw(g) {
   if (view === 'old') return ask(w.old, w.keysOld);
   if (s.over) {
     const [x, y] = isTennis ? s.sets : s.g, us = x > y, rays = us ? Array.from({ length: 16 }, (_, i) => { const r = (i * Math.PI) / 8, from = 92 + (i % 2) * 14; return { path: [288 + Math.sin(r) * from * 1.9, 92 + Math.cos(r) * from * 0.75, 288 + Math.sin(r) * (from + 24) * 1.9, 92 + Math.cos(r) * (from + 24) * 0.75], line: i % 2 ? 5 : 9, width: 3 }; }) : [];
-    return put(g, { top, body: ['', us ? w.won : w.lost, s.past.join('   ')], bottom: w.keysWon }, [...rays, T(us ? w.won : w.lost, 288, 60, 40, { align: 'center', bold: true, room: 330 }), T(`${x} : ${y}`, 288, 126, 84, { align: 'center', bold: true }), T(s.past.join('    '), 288, 222, 26, { align: 'center', light: 9, room: 540 })]);
+    return put(g, { top, body: ['', us ? w.won : w.lost, s.past.join('   ')], bottom: w.keysWon }, [...rays, T(us ? w.won : w.lost, 288, 60, 40, { align: 'center', bold: true, room: 330 }), T(`${x} : ${y}`, 288, 126, 84, { align: 'center', bold: true }), T(s.past.join('  ·  '), 288, 222, 26, { align: 'center', light: 9, room: 540 })]);
   }
   const serve = match.sport === 'count' ? '' : `${s.serve ? w.theyServe : w.weServe}${match.sport === 'table' ? '' : `, ${s.right ? w.right : w.left}`}`;
-  const news = [more, w[s.said], s.ends ? w.ends.replace(/[>< *]+$|^[>< *]+/g, '') : ''].filter(Boolean).join('   ');
+  const news = [more, w[s.said], s.ends ? w.ends.replace(/[>< *]+$|^[>< *]+/g, '') : ''].filter(Boolean).join('  ·  ');
   return put(g, { top, body: ['', line, isTennis ? `${s.past.length ? `${s.past.join(' ')}   ` : ''}${w.games} ${s.g.join('-')}` : s.past.join('   '), '', [serve, more].filter(Boolean).join('   '), [w[s.said], s.ends ? w.ends : ''].filter(Boolean).join('   ')], bottom: w.keys },
-    [...court(s, a, b), ...(news ? band(news, 227, 22) : s.past.length ? band(s.past.join('   '), 230, 18, 6) : [])]);
+    [...court(s, a, b), ...(news ? band(news, 227, 22) : s.past.length ? band(s.past.join('  ·  '), 230, 18, 6) : [])]);
 }
 const fresh = (g) => { match = null; view = 'pick'; at = Math.max(0, SPORTS.indexOf(g.load('sport'))); g.save('match', null); };
 function point(g, who) {
