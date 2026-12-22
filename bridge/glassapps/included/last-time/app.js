@@ -47,48 +47,115 @@ function day(t, now) {
 const both = (t, now) => (now - t < MIN ? w.now : daysAgo(t, now) === 1 && now - t > 24 * HOUR ? day(t, now) : `${say(w.ago, { t: span(now - t) })}, ${day(t, now)}`);
 
 // ---- what was said
-const NUMBERS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
-const number = (s) => (/^\d/.test(s) ? Number(s) : /^an?$/i.test(s) ? 1 : NUMBERS.includes(s.toLowerCase()) ? NUMBERS.indexOf(s.toLowerCase()) : s === '半' ? 0.5 : s.length > 1 && s[0] === '十' ? 10 + '一二三四五六七八九'.indexOf(s[1]) + 1 : s === '十' ? 10 : '一二三四五六七八九'.indexOf(s.replace(/[两兩]/, '二')) + 1);
-const N = `(\\d+(?:\\.\\d+)?|an?|${NUMBERS.slice(1).join('|')})`, ZN = '(\\d+|半|十[一二三四五六七八九]?|[一二两兩三四五六七八九])';
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = 'twenty thirty forty fifty'.split(' ');
+/** "2.5", "an", "twenty-five", "oh five", 半, 二十五, 廿, 零五, 二〇 */
+function number(s) {
+  if (/^\d/.test(s)) return Number(s);
+  if (/[a-z]/i.test(s)) return s.toLowerCase().split(/[ -]/).reduce((n, x) => n + (TENS.includes(x) ? (TENS.indexOf(x) + 2) * 10 : /^an?$/.test(x) ? 1 : Math.max(0, ONES.indexOf(x))), 0);
+  let sum = 0, digit = 0;
+  for (const c of s.replace(/[两兩]/g, '二').replace(/廿/g, '二十')) if (c === '半') return 0.5; else if (c === '百' || c === '十') { sum += (digit || 1) * (c === '十' ? 10 : 100); digit = 0; } else digit = digit * 10 + Math.max(0, '零一二三四五六七八九'.indexOf(c));
+  return sum + digit;
+}
+const ONE = `(?:${ONES.slice(1, 10).join('|')})`, FROM10 = `(?:(?:${TENS.join('|')})(?:[ -]${ONE})?|${ONES.slice(10).join('|')})`, W = `(?:${FROM10}|${ONE})\\b`, HOURS = `(?:\\d{1,2}|${W})`;
+// a Chinese number is never cut in half: 二十 is not 二 and 十
+const C = '一二两兩三四五六七八九', ANY = `\\d${C}十百廿零〇`, ZN = `(?<![.${ANY}])(?:\\d+(?:\\.\\d+)?|(?:[${C}]百)?[零〇]?(?:[${C}]?十[${C}]?|廿[${C}]?|[${C}])|[${C}]百)`;
+const UNIT = '(min(?:ute)?|h(?:ou)?r|h|day|week|month|year)s?\\b', LONG = `(half an?|(?:a|one|three) quarters?(?: of)?(?: an)?|(?:\\d+(?:\\.\\d+)?|an?|${W}))(?: and a (half|quarter))?[ -]?${UNIT}(?: and a (half|quarter)\\b)?`;
+const ZLONG = `(半|${ZN})[个個]?(半)?(分[钟鐘]?|刻[钟鐘]?|小[时時]|[钟鐘][头頭]?|天|日|周|週|星期|礼拜|禮拜|月|年)(半)?`, bare = (s) => s.replace(/\((?!\?)/g, '(?:');
+const several = (one, and) => `(${bare(one)}(?:${and}${bare(one)}){0,3})`;
+const AGO = new RegExp(`\\b(?:(?:just )?(?:about|around|roughly|maybe|nearly|almost|over|under) )?${several(LONG, '(?:,? and |, | )')}(?: or so)? (?:ago|back)\\b`, 'i'), ZAGO = new RegExp(`(?:大概|大约|大約|差不多|约|約|快)*${several(ZLONG, '[零又]?')}(?:左右)?[之以]?前(?!面)`);
+const LENGTHS = { m: [0, 0, MIN], h: [0, 0, HOUR], d: [0, 1], w: [0, 7], mo: [1], y: [12], 分: [0, 0, MIN], 刻: [0, 0, 15 * MIN], 小: [0, 0, HOUR], 钟: [0, 0, HOUR], 鐘: [0, 0, HOUR], 天: [0, 1], 日: [0, 1], 周: [0, 7], 週: [0, 7], 星: [0, 7], 礼: [0, 7], 禮: [0, 7], 月: [1], 年: [12] };
+/** So long before now: [the moment, whether it was said in whole days only]. Days and months go by the calendar, also where the clocks change. */
+function earlier(words, now) {
+  let months = 0, days = 0, rest = 0; const half = (s) => (!s ? 0 : /quarter/i.test(s) ? 0.25 : 0.5);
+  for (const m of [...words.matchAll(new RegExp(LONG, 'gi')), ...words.matchAll(new RegExp(ZLONG, 'g'))]) {
+    const n = (/^half/i.test(m[1]) ? 0.5 : /quarter/i.test(m[1]) ? (/three/i.test(m[1]) ? 0.75 : 0.25) : number(m[1])) + half(m[2]) + half(m[4]), [mo = 0, d = 0, t = 0] = LENGTHS[/^mo/i.test(m[3]) ? 'mo' : m[3][0].toLowerCase()];
+    months += Math.floor(n * mo); days += n * d + (n * mo % 1) * 30; rest += n * t;
+  }
+  const d = new Date(now), first = new Date(d.getFullYear(), d.getMonth() - months, 1), last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  if (months || days >= 1) d.setFullYear(first.getFullYear(), first.getMonth(), Math.min(d.getDate(), last) - Math.floor(days));
+  return [d.getTime() - (days % 1) * 24 * HOUR - rest, !rest];
+}
+const ENDS = `(?=\\s*(?:$|[,.;!?]|(?:and(?! a (?:half|quarter)| ${HOURS})|but|with|for|because|before|after|so|then|when|while|i|we)\\b))`, NOON = 'noon|midday|midnight';
+// a time of day: 1 "at", 2 to 4 "ten past eight", 5 and 6 "half eight", 7 to 11 the hour with its minutes, 12 "noon", 13 "o'clock", 14 "pm"
+const CLOCK = new RegExp(`\\b(?:(at|around|about)(?: (?:about|around|exactly))? )?(?:(half|(?:a )?quarter|${HOURS}(?: minutes?)?) (past|after|to|before|till|of) (${HOURS}|${NOON})|(half) (${HOURS})|(\\d{1,2}|${W})(?:([:.])(\\d\\d)| ?(\\d\\d)|[ -]((?:oh|o)[ -]${ONE}|${FROM10}))?|(?:(?:12|twelve) )?(${NOON}))( ?o['’]?clock)?(?: ?([ap])\\.? ?m\\b\\.?)?(?: ?ish| sharp| exactly)?${ENDS}`, 'gi');
+const HAN_CLOCK = `[点點](?:[钟鐘](?!头|頭))?`, NO_MORE = `(?![半多前后後来來过過差]|左近|[之以][前后後]|的(?![时時]候))`;
+// 1 and 2: 差五分 before it, 3 the hour, 4 半, 5 刻, 6 the minutes, 7 the same without 分, 8 and 9 差五分 behind it; 10 and 11 are 8:20
+const ZCLOCK = new RegExp(`(?:大概|大约|大約|差不多|约|約|就?在|于|於|是)*(?:(?:差(${ZN})(分[钟鐘]?|刻[钟鐘]?)(?:不?到)?)?(?<![第快])(${ZN}|(?<![.${ANY}])[零〇])(?:${HAN_CLOCK}|[时時](?=[${ANY}]{1,3}分))(?:[过過]?(?:(半)|([一三])刻[钟鐘]?|([二三四五][零〇]|${ZN})分[钟鐘]?|(\\d\\d|[二三四五]?十[${C}]?|廿[${C}]?|[零〇][${C}]|[二三四五][零〇])(?![${ANY}分%片粒颗顆个個杯瓶次斤块塊碗条條本只隻张張毫克公度])|差(${ZN})(分[钟鐘]?|刻[钟鐘]?))|(?![${ANY.replace(/两兩/, '')}]))|(?<![\\d:：.])(\\d{1,2})[:：](\\d\\d)(?![\\d:：])(?=\\s*(?:[\\u4e00-\\u9fff,，。]|$)))${NO_MORE}(?:左右|整|的?[时時]候)?`, 'g');
+const PART = '(?: (morning|afternoon|evening|night))?', ZPART = '(凌晨|清晨|清早|早晨|早上|上午|中午|正午|下午|午后|午後|傍晚|晚上|夜里|夜裡|夜晚|半夜|深夜|午夜)(?![茶饭飯餐觉覺好]|的(?![时時]候))', WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const DAY = new RegExp(`(?<!\\b(?:the|my|our|a|every) )\\b(?:(the day before yesterday)|(yesterday)|(last)(?= night)|(this)(?= (?:morning|afternoon|evening))|(tonight|today)|((?:(?:on|last|this|past) )*)(sun|mon|tues|wednes|thurs|fri|satur)day)${PART}\\b(?!['’])`, 'i');
+const ZDAY = new RegExp(`(?:(大前|前|昨|今)(?:天|日)(?!的(?!${bare(ZPART)}))|([昨今前])(?=[晚早夜晨])|(上上|上|这|這|本)?[个個]?(?:周|週|星期|礼拜|禮拜)([一二三四五六日天]))的?(?:${ZPART}|([早晚夜晨]))?`);
+const LONE = new RegExp(`(?:\\bin the (morning|afternoon|evening)|\\bat (night))\\b|${ZPART}|([早晚])(?=${ZN}[点點])`, 'i');
+/** What sounds like a time, and was not understood: it is asked about, and never taken as now. */
+const TIMELY = new RegExp(`\\b(?:yesterday(?!['’])|tonight|last (?:night|week|weekend|month|year|spring|summer|autumn|fall|winter)|this (?:morning|afternoon|evening|week|weekend|month)|earlier|ago|recently|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|the other (?:day|night|week)|in the (?:morning|afternoon|evening)|at (?:night|(?:lunch|dinner|tea|supper|bed)(?:time)?|breakfast)${ENDS})\\b|\\b(?:${W}|an?|\\d+) (?:minute|hour|day|week)s? (?:before|after|back)\\b`
+  + `|\\b(?:at|around|before|after|since|until|till|between|by|from) (?:${NOON}|${HOURS}(?:[:.]\\d\\d| ?[ap]\\.?m\\b| ?o['’]?clock|(?: (?:to|and|or))? (?:${HOURS}|[a-z]+ty)${ENDS}|${ENDS}))|\\bon the \\d{1,2}(?:st|nd|rd|th)${ENDS}|\\b(?:jan|febr)uary|\\b(?:march|april|may|june|july|august|(?:sept|octo|novem|decem)(?:em)?ber) (?:the )?\\d|\\d(?:st|nd|rd|th)?(?: of)? (?:march|april|may|june|july|august|(?:sept|octo|novem|decem)(?:em)?ber)\\b`
+  + `|昨(?!天的)|前天|刚才那|早些|之前|以前|[天周週月年时時头頭钟鐘分期拜日]前(?!面)|前[几幾两兩][天周週个個]|前[阵陣段]|(?:上|这|這|本)[个個]?(?:周|週|星期|礼拜|禮拜|月)|[周週]末|去年|快[${ANY}]+[点點]|[早晚]一[点點]|[${ANY}]+[点點](?:半|[${ANY}]+分?|[钟鐘])?(?:多|过|過|[之以]?[前后後])|[${ANY}]月[${ANY}]+[日号號]`, 'i');
+const EARLY = /morning|早|晨|上午/i, NOONISH = /^(?:noon|midday)$|[中正]午/i, NIGHT = /night|晚|夜/i;
 /** Takes the time out of what was said: [the rest, the moment, 0 for now, or -1: a time that is not clear]. */
 function timeIn(text, now) {
-  const units = { min: MIN, 分: MIN, hour: HOUR, 小: HOUR, 鐘: HOUR, 钟: HOUR, day: 24 * HOUR, 天: 24 * HOUR, week: 7 * 24 * HOUR, 周: 7 * 24 * HOUR, 週: 7 * 24 * HOUR, 星: 7 * 24 * HOUR, 礼: 7 * 24 * HOUR, 禮: 7 * 24 * HOUR };
-  const ago = [[new RegExp(`\\b(?:about |around )?${N} hours? and a half ago\\b|\\b(?:about |around )?${N} and a half hours? ago\\b`, 'i'), (m) => (number(m[1] ?? m[2]) + 0.5) * HOUR], [/\b(?:about |around )?half an hour ago\b/i, () => 30 * MIN],
-    [new RegExp(`\\b(?:about |around )?${N} (min|hour|day|week)(?:ute)?s? ago\\b`, 'i'), (m) => number(m[1]) * units[m[2].toLowerCase()]], [new RegExp(`(?:大概|大约)?${ZN}\\s*[个個]?半(小)[时時]前`), (m) => (number(m[1]) + 0.5) * HOUR], [new RegExp(`(?:大概|大约)?${ZN}\\s*[个個]?(分|小|钟|鐘|天|周|週|星|礼|禮)[钟鐘时時头頭期拜]*(?:之|以)?前`), (m) => number(m[1]) * units[m[2]]]];
-  const without = (m) => `${text.slice(0, m.index)} ${text.slice(m.index + m[0].length)}`;
-  for (const [find, long] of ago) { const m = find.exec(text); if (m) return [without(m), now - long(m)]; }
-  const oclock = new RegExp(`\\b(?:(yesterday|last night|this morning|today) )?(?:at|around|about) (?:(half past|quarter past|quarter to) )?${N}(?:[:. ](\\d\\d|thirty|fifteen))?(?: ?(o'clock|am|pm|a\\.m\\.?|p\\.m\\.?))?(?: (yesterday|last night|this morning|in the morning|this afternoon|this evening|tonight|today))?(?=[\\s.,!]*$|,)`, 'i').exec(text);
-  const cn = new RegExp(`(昨天|昨晚|今天|今早)?(早上|上午|中午|下午|晚上)?${ZN}[点點](半|${ZN}分?)?`).exec(text);
-  let h, m, past = false, late = false, early = false, found;
-  if (oclock) {
-    found = oclock; h = number(oclock[3]); m = { thirty: 30, fifteen: 15 }[oclock[4]] ?? Number(oclock[4] ?? 0);
-    if (oclock[2]) { m = /half/i.test(oclock[2]) ? 30 : /to/i.test(oclock[2]) ? 45 : 15; if (/to/i.test(oclock[2])) h -= 1; }
-    const part = `${oclock[1] ?? ''} ${oclock[6] ?? ''}`.toLowerCase(); past = /yesterday|last night/.test(part); late = /^p/i.test(oclock[5] ?? '') || /night|afternoon|evening/.test(part); early = /^a/i.test(oclock[5] ?? '') || /morning/.test(part);
-  } else if (cn) { found = cn; h = number(cn[3]); m = cn[4] === '半' ? 30 : cn[5] ? number(cn[5]) : 0; past = /昨/.test(cn[1] ?? ''); late = /下午|晚/.test(`${cn[1] ?? ''}${cn[2] ?? ''}`); early = /早|上午/.test(`${cn[1] ?? ''}${cn[2] ?? ''}`); }
-  if (found && h <= 24 && m < 60) {
-    // the latest such time that is already over
-    const hours = late ? [h % 12 + 12] : early || h > 12 || h === 0 ? [h % 24] : [h % 12, h % 12 + 12], times = [];
-    for (const back of past ? [1] : [0, 1]) for (const x of hours) { const d = new Date(now); d.setDate(d.getDate() - back); d.setHours(x, m, 0, 0); if (d.getTime() <= now) times.push(d.getTime()); }
-    if (times.length) return [without(found), Math.max(...times)];
+  let rest = text.replace(/(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff\d])|(?<=\d)\s+(?=[\u4e00-\u9fff])/g, ''), backs = null, part = '', exact = 0, plain = false, today = false, m;
+  const take = (x) => { rest = `${rest.slice(0, x.index)} ${rest.slice(x.index + x[0].length)}`; }, unclear = [text, -1], weekday = new Date(now).getDay(), late = new Date(now).getHours() < 5 ? [0, 1] : [0];      // after midnight "tonight" is still the evening before
+  if ((m = AGO.exec(rest) ?? ZAGO.exec(rest))) {
+    const [t, days] = earlier(m[1], now); take(m);
+    if (!(t > 0)) return unclear;
+    if (!days) return [rest, t];
+    exact = t; backs = [daysAgo(t, now)];
+  } else if ((m = DAY.exec(rest))) {
+    take(m); part = m[8] ?? (/tonight/i.test(m[5] ?? '') ? 'night' : ''); today = /today/i.test(m[5] ?? '');
+    if (m[7]) { const n = (weekday - WEEK.indexOf(m[7].slice(0, 3).toLowerCase()) + 7) % 7; backs = /last/i.test(m[6]) ? [n || 7] : [n, n + 7]; plain = true; } else { backs = m[1] ? [2] : m[2] || m[3] ? [1] : late; plain = Boolean(m[8] && (m[1] || m[2])); }
+  } else if ((m = ZDAY.exec(rest))) {
+    take(m); part = m[5] ?? m[6] ?? ''; const day = m[1] ?? m[2]; today = day === '今' && !part;
+    if (day) { backs = day === '今' ? late : [{ 昨: 1, 前: 2, 大前: 3 }[day]]; plain = Boolean(m[5]) && day !== '今'; } else {
+      const n = '日一二三四五六'.indexOf(m[4].replace('天', '日')), ago = (weekday + 6) % 7 - (n + 6) % 7; plain = true;      // 上周五 is the one of the week before, a week begins on Monday
+      backs = !m[3] ? [(ago + 7) % 7, (ago + 7) % 7 + 7] : [ago + 7 * (m[3].match(/上/g) ?? []).length].filter((x) => x >= 0);
+    }
   }
+  if (!part && (m = LONE.exec(rest))) { take(m); part = m[1] ?? m[2] ?? m[3] ?? m[4]; plain = Boolean(backs) && backs !== late; }
+  const latest = (hours, minutes) => {                                        // the latest such time that is already over
+    const d = new Date(now), times = [];
+    for (const back of backs ?? [0, 1]) for (const h of hours) { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back, h, minutes).getTime(), twice = t + HOUR; times.push(t, ...(new Date(twice).getHours() === new Date(t).getHours() ? [twice] : [])); }      // when the clocks go back an hour comes twice
+    return Math.max(-1, ...times.filter((t) => t <= now));
+  };
+  const upTo = (h, minutes, half, zero) => {
+    const night = NIGHT.test(part), early = half ? half === 'a' : EARLY.test(part) || part === '凌晨', next = h === 12 && minutes < 0 ? [24] : [];      // ten to twelve belongs to the day before
+    if (NOONISH.test(part)) return latest([h > 9 ? h : h + 12], minutes);
+    if (night && half !== 'p' && (h === 12 || h < 5)) return latest([h % 12 + 24], minutes);      // "last night at one" is today
+    return latest(h > 12 || h === 0 || zero ? [h] : early ? [h % 12, ...next] : half || part ? [h % 12 + 12] : [h % 12, h % 12 + 12, ...next], minutes);
+  };
+  for (const c of rest.matchAll(CLOCK)) {
+    const [, lead, some, way, to, half, by, hour, sign, m1, m2, m3, noon, oclock, pm] = c, whole = to ?? by ?? hour ?? noon, front = rest.slice(0, c.index);
+    if (/\b(?:in|of|the|my|and|or|to|no|until|till|since|before|after|by|from|between|than)\s*$/i.test(front) || (!lead && !(some && (/past/i.test(way) || /quarter|half|min/i.test(some))) && !(half && pm) && !oclock && !pm && sign !== ':' && !(part && sign)) || (m2 && !/^at$/i.test(lead ?? '') && !/ \d\d/.test(c[0]))) continue;
+    let h = number(whole), minutes = half || /half/i.test(some ?? '') ? 30 : /quarter/i.test(some ?? '') ? 15 : number((some ?? m1 ?? m2 ?? m3 ?? '0').replace(/ min.*/i, '')), noonish = pm?.toLowerCase();
+    if (/noon|mid/i.test(whole)) { h = 12; if (/night/i.test(whole)) part = 'night'; else noonish = 'p'; }
+    if (/^(?:to|before|till|of)$/i.test(way ?? '')) minutes = -minutes;
+    if (h > 24 || Math.abs(minutes) > 59) return unclear;
+    take(c); return ((m = upTo(h, minutes, noonish, /^0/.test(whole))) < 0 ? unclear : [rest, m]);
+  }
+  for (const c of rest.matchAll(ZCLOCK)) {
+    const [, n1, u1, hour, half, quarter, m1, m2, n2, u2, h3, m3] = c, front = rest.slice(0, c.index), short = n1 ?? n2;
+    if (h3 && !/[\u4e00-\u9fff]/.test(rest)) continue;
+    // 吃了三点建议, 喝了一点水: how much, not when
+    if (hour && !half && !quarter && !short && !m1 && !m2 && (/[了过過有提说說讲講]$/.test(front) || (/^[一1]$/.test(hour) && !/[钟鐘整]|左右|[时時]候/.test(c[0]) && !/^[^一]/.test(c[0]) && !/(?:^|[\s,，我们們])$/.test(front)))) continue;
+    const h = number(hour ?? h3), minutes = half ? 30 : quarter ? number(quarter) * 15 : short ? -number(short) * (/刻/.test(u1 ?? u2) ? 15 : 1) : number(m1 ?? m2 ?? m3 ?? '0');
+    if (h > 24 || Math.abs(minutes) > 59) return unclear;
+    take(c); return ((m = upTo(h, minutes, '', /^0\d/.test(hour ?? h3))) < 0 ? unclear : [rest, m]);
+  }
+  if (NOONISH.test(part)) return (m = latest([12], 0)) < 0 ? unclear : [rest, m];
   // a day without an hour: the middle of the part of the day that was said; the wearer sees it and says yes
-  const PARTS = [[/morning|早|上午/i, 8], [/afternoon|下午/i, 15], [/evening|night|晚/i, 20], [/./, 12]], at1 = (back, said) => { const d = new Date(now); d.setDate(d.getDate() - back); d.setHours(PARTS.find(([p]) => p.test(said))[1], 0, 0, 0); return d.getTime(); };
-  const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-  const named = /\b(?:on |last |this )*(sun|mon|tues|wednes|thurs|fri|satur)day( morning| afternoon| evening| night)?\b/i.exec(text) ?? /(?:上个?|上個|这个?|這個)?(?:周|週|星期|礼拜|禮拜)([一二三四五六日天])(早上|上午|中午|下午|晚上)?/.exec(text);
-  if (named) { const n = /[a-z]/i.test(named[1]) ? WEEK.indexOf(named[1].slice(0, 3).toLowerCase()) : '日一二三四五六'.indexOf(named[1].replace('天', '日')); return [without(named), at1((new Date(now).getDay() - n + 7) % 7 || 7, `${named[2] ?? ''}.`)]; }
-  const eve = /\byesterday (morning|afternoon|evening|night)\b/i.exec(text) ?? /昨天(早上|上午|中午|下午|晚上)/.exec(text);
-  if (eve) return [without(eve), at1(1, eve[1])];
-  if (/\b(yesterday|last (?:night|week)|this (?:morning|afternoon)|earlier|ago|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|the other day)\b|昨|前天|早上|上午|刚才那|早些|之前|以前|[周週]/i.test(text)) return [text, -1];
-  return [text, 0];
+  if (part === '午夜') return [rest, latest([0], 0)];
+  if (exact && !part) return [rest, exact];
+  if ((plain || exact) && !/凌|半|深/.test(part)) { if (backs.length > 1) backs = [backs[0] || 7]; m = latest([EARLY.test(part) ? 8 : /afternoon|[下午][午后後]/i.test(part) ? 15 : part ? 20 : 12], 0); return m < 0 ? unclear : [rest, m]; }
+  if ((backs && !today) || part || TIMELY.test(rest)) return unclear;
+  return [rest, 0];
 }
+const HAN_GAP = /(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g;
 function tidy(text) {
-  let t = text.replace(/["“”]/g, '').replace(/\s+/g, ' ').replace(/[\s.!?。！？,，]+$/u, '').trim(), was;
+  let t = text.replace(/["“”]/g, '').replace(/\s+/g, ' ').replace(HAN_GAP, '').replace(/[\s.!?。！？,，]+$/u, '').trim(), was;
   do { was = t; t = t.replace(/^(?:um|uh|okay|ok|well|so|and|i|i've|i have|we|we've|just|just now|now|today|already)[\s,]+/i, '').replace(/[\s,]+(?:just now|now|today|again|already)$/i, '').replace(/^(?:我们|我們|我|刚才|剛才|刚刚|剛剛|刚|剛|今天|已经|已經|[\s,，])/, ''); } while (t !== was);
   return t.slice(0, 90).trim().replace(/^[a-z]/, (c) => c.toUpperCase());
 }
 /** What is the same thing in other words: "I took my pills", "have taken the pill", "take the pill". */
 const FORMS = { took: 'take', taken: 'take', taking: 'take', fed: 'feed', gave: 'give', given: 'give', did: 'do', done: 'do', had: 'have', went: 'go', gone: 'go', ate: 'eat', eaten: 'eat', drank: 'drink', ran: 'run', swam: 'swim', slept: 'sleep', made: 'make', put: 'put', cut: 'cut', got: 'get', saw: 'see', called: 'call', rang: 'ring', wrote: 'write', paid: 'pay', swept: 'sweep', wound: 'wind', built: 'build', bought: 'buy' };
-const meaning = (s) => s.toLowerCase().replace(/[’']s\b/g, '').replace(/[^a-z0-9\u4e00-\u9fff ]+/g, ' ').replace(/\b(?:the|my|our|an|some|have|has|had)\b/g, ' ').replace(/\ba (?=\w)/g, ' ').replace(/[了的过過]/g, '')
+const meaning = (s) => s.toLowerCase().replace(HAN_GAP, '').replace(/[’']s\b/g, '').replace(/[^a-z0-9\u4e00-\u9fff ]+/g, ' ').replace(/\b(?:the|my|our|an|some|have|has|had)\b/g, ' ').replace(/\ba (?=\w)/g, ' ').replace(/[了的过過]/g, '')
   .split(/\s+/).filter(Boolean).map((x) => (FORMS[x] ?? x).replace(/ies$/, 'y').replace(/(?<=[a-z]{2}(?:sh|ch|x|ss))es$/, '').replace(/(?<=[a-z]{2}[^s])s$/, '').replace(/(?<=[a-z]{2})ed$/, '').replace(/(?<=[a-z]{3})e$/, '')).join(' ');
 const known = (name) => things.find((t) => meaning(t.name) === meaning(name));
 function understand(text, now) {
@@ -152,14 +219,14 @@ async function speak(g) {
   busy = true;
   let text = '';
   try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
-  const said = understand(text, ms(g)), found = said.name && known(said.name);
+  const said = understand(text, ms(g)), whole = said.name && known(tidy(text)), found = said.name && (known(said.name) ?? whole);      // whole: a name on the list that holds a time itself, "Took the pill at night"
   since = ms(g);
   if (!text) tell([w.deaf, w.hello.at(-1)]);
   else if (said.not) tell(w.not);
   else if (said.name) {
-    if (said.asks) { if (found) see(found); else tell([w.unknown, `"${cut(said.name, 80)}"`]); } else if (said.time === -1) tell(w.vague);
+    if (said.asks) { if (found) see(found); else tell([w.unknown, `"${cut(said.name, 80)}"`]); } else if (said.time === -1 && !whole) tell(w.vague);
     else if (!found && things.length >= 20) tell([w.full]);
-    else see(found ?? { name: said.name, times: [] }, said.time);
+    else see(found ?? { name: said.name, times: [] }, Math.max(0, said.time));
   }
   draw(g);
 }

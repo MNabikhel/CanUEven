@@ -32,7 +32,7 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
-  openInBrowser, plainSaveError, fitsMemory, savedKey,
+  openInBrowser, plainSaveError, writeText, fitsMemory, savedKey,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -56,7 +56,7 @@ import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
-import { readWords, putRight } from './features/speech.mjs';
+import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
@@ -162,7 +162,8 @@ let cfg;
 try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
 
 // ---- bridge key ---------------------------------------------------------------------
-const oldKey = env.BRIDGE_TOKEN || savedKey(paths.token);
+let oldKey;
+try { oldKey = env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
 const TOKEN = oldKey || newToken();
 /** A folder that cannot be written (or a full disk) is said in plain words, with the
  *  "Refusing to start" the start windows look for, rather than as a program error. */
@@ -175,11 +176,11 @@ if (!oldKey) orRefuse(() => fs.mkdirSync(paths.dir, { recursive: true }));
 function saveNewKey() {
   if (oldKey) return;
   const damaged = fs.existsSync(paths.token);
-  orRefuse(() => fs.writeFileSync(paths.token, TOKEN + '\n', { mode: 0o600 }));
+  orRefuse(() => writeText(paths.token, TOKEN + '\n'));
   if (damaged) console.log('The file with the key to CanUEven (.bridge-token) was damaged, so there is a new key. If a phone was connected before, scan the new code on Home.');
 }
 // The errors from saving a file (Settings, a built app) that plainSaveError puts in plain words
-const SAVE_FAILED = new Set(['ENOSPC', 'EACCES', 'EPERM', 'EROFS']);
+const SAVE_FAILED = new Set(['ENOSPC', 'EDQUOT', 'EBUSY', 'EACCES', 'EPERM', 'EROFS', 'EEXIST', 'ENOTDIR']);
 
 // ---- asking the model ----------------------------------------------------------------
 /** Ask the model. With onProgress, the reply is streamed and onProgress({ thinking, answer })
@@ -576,10 +577,10 @@ const progressOf = (job) => ({ written: job.written, thinking: job.thinking, ...
 
 /** The apps for the screen: those being built first, then the saved ones, newest first. */
 function appList() {
-  const saved = appStore.list().map(({ id, name, request, model, created, updated, canUndo, stays }) => {
+  const saved = appStore.list().map(({ id, name, request, model, created, updated, canUndo, stays, broken, about }) => {
     const job = jobs.get(id);
     return {
-      id, name, request, model, created, updated, canUndo, stays: pageStays({ stays }), state: job?.state === 'building' ? 'changing' : 'ready',
+      id, name, request, model, created, updated, canUndo, ...(broken ? { broken, about } : { stays: pageStays({ stays }) }), state: job?.state === 'building' ? 'changing' : 'ready',
       ...(job?.state === 'building' ? { ...progressOf(job), ...(job.fixing ? { fixing: true } : {}) } : {}), ...(job?.state === 'failed' ? { error: job.error } : {}),
     };
   });
@@ -660,7 +661,8 @@ function lmStudioNow(serverOn) {
  *  chosen in Settings. Then only one that does fit. */
 function lmOffer(seen) {
   const usual = suggestModel(), smaller = smallerModel();
-  return seen.server && (seen.code === 'no model' || (seen.model?.tooBig && fitsMemory(usual.gb * 1e9, memoryHere()))) ? { usual, smaller } : null;
+  // never one that cannot run here: on a very small computer nothing is offered (lib.mjs says what works instead)
+  return seen.server && (seen.code === 'no model' || seen.model?.tooBig) && fitsMemory(usual.gb * 1e9, memoryHere()) ? { usual, smaller } : null;
 }
 async function lmStudioView() {
   const { provider } = cfg;
@@ -1336,6 +1338,11 @@ const baseHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'no
 const send = (res, code, type, body, extra = {}) => { res.writeHead(code, { 'Content-Type': type, ...baseHeaders, ...extra }); res.end(body); };
 const json = (res, code, obj) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(obj));
 const notFound = (res) => send(res, 404, 'text/plain', 'not found');
+// A phone that opens its page with a missing, old or wrong key is told what to do. Only for that page, opened by a
+// browser; fixed words that name nothing. Every other address without the key stays "not found" (docs/security.md).
+const OLD_CODE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>This code is old</title>'
+  + '<body><p>This code is old. Scan the new one on your computer.</p><p lang="zh">这个二维码已失效。请扫描电脑上的新二维码。</p>';
+const opensPage = (req, pathname) => req.method === 'GET' && /^\/k(\/[^/]*\/?)?$/.test(pathname) && /\btext\/html\b/.test(req.headers.accept || '');
 const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
 // The app's own screen loads nothing from anywhere but this bridge.
 const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
@@ -1444,7 +1451,6 @@ async function pcOnly(req, res, route, query) {
     }
     if (what === 'undo') {
       if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is being changed right now. Undo when that is done.'), { status: 409 });
-      appStore.get(id);
       appStore.undo(id);
       jobs.delete(id);
       return json(res, 200, { ok: true });
@@ -1698,6 +1704,7 @@ const server = http.createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://bridge');
     const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/);
     if (m && !tokenOk(m[1], TOKEN) && !onThisPc(req)) phoneOldCodeAt = Date.now();
+    if (opensPage(req, pathname) && !tokenOk(pathname.split('/')[2] ?? '', TOKEN)) return send(res, 404, 'text/html; charset=utf-8', OLD_CODE, { 'Content-Security-Policy': "default-src 'none'" });
     if (m) return tokenOk(m[1], TOKEN) ? await api(req, res, m[2], searchParams) : notFound(res);
     const bare = pathname.match(/^\/k\/([^/]+)$/);                        // key without the final slash
     if (bare && tokenOk(bare[1], TOKEN)) return send(res, 302, 'text/plain', '', { Location: `/k/${TOKEN}/` });
@@ -1755,7 +1762,8 @@ server.on('error', async (e) => {
       console.error('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.');
       process.exit(1);
     }
-    const key = env.BRIDGE_TOKEN || savedKey(paths.token);                // the running copy's: it may have saved it after this start looked
+    let key;                                                               // the running copy's: it may have saved it after this start looked
+    try { key = env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(`CanUEven is already running. ${e.message}`); process.exit(1); }
     if (!key) {
       console.error('CanUEven is already running, and the file with its key (.bridge-token) is gone. For a new key, close CanUEven (its start window too), then start it again.');
       process.exit(1);

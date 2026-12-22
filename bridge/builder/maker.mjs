@@ -227,12 +227,13 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
     jobs: () => [...jobs.values()].map(view),
     /** Its words stay out of the log and away from cloud services. */
-    marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch { return false; } },
+    marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch (e) { return e.status !== 404; } },      // cannot be read: rather too careful
     names: () => store.list().map(({ id, name, included }) => ({ id, name, included })),
     undo(id) {
       if (busy(jobs.get(id))) throw fail('It is being changed right now. Undo when that is done.', 409);
-      const was = { about: store.get(id), code: store.code(id) };
-      store.undo(id, (name) => freeName(name, id)); undone.set(id, was);                                 // it can refuse: only then is an open one closed
+      let was = null;                                                      // damaged: nothing to put back later
+      try { was = { about: store.get(id), code: store.code(id) }; } catch (e) { if (e.code === 'held') throw e; }
+      store.undo(id, (name) => freeName(name, id)); if (was) undone.set(id, was); else undone.delete(id);      // it can refuse: only then is an open one closed
       return changed(id);
     },
     /** The change that was undone, once more. Kept until CanUEven closes. */
@@ -244,8 +245,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       return changed(id);
     },
     /** The apps for the screen, newest first. */
-    list: () => store.list().map(({ id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, broken }) => ({ modelName: nameOf(model),
-      id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, stays: !broken && store.stays(id), kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.allowed(id).yes.map(({ connector, name }) => ({ connector, name })) })),
+    list: () => store.list().map(({ id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, broken, stays }) => ({ modelName: nameOf(model),
+      id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, stays: !broken && !included && stays !== false, kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.mayUse(id) })),
     /** It stopped with a mistake while it was really used. The model hears where and what kind, never the
      *  message: that can quote what a connector sent. */
     repair(id, lang = store.get(id).lang ?? 'en') {
