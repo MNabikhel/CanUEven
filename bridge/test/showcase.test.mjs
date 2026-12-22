@@ -23,6 +23,7 @@ const THERE = [
   'day-board',
   'draw-this',
   'fair-talk',
+  'far-windows',
   'focus-tree',
   'friend-sky',
   'habits',
