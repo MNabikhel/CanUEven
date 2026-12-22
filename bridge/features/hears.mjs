@@ -67,9 +67,9 @@ export default {
     const all = store.list(), off = all.filter((a) => !a.broken && appOff(ctx, a));
     for (const app of all.filter((a) => !off.includes(a)).filter(mayHear)) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
     if (!fits.length) {
-      // the sentence was for an app that is switched off, by name or by what it listens for: said, and nothing is asked of it
-      const named = off.length ? namedIn(text, off) : null;
-      if (named?.sure) return { off: named.app };
+      // the sentence was for an app that is switched off (it says which, or the app listens for it): said, and nothing is asked of it
+      const called = off.length ? namedIn(text, off) : null;
+      if (called?.sure) return { off: called.app };
       for (const app of off.filter(mayHear)) if (await whatFits(text, app, { script: ctx.script })) return { off: app };
       return null;
     }

@@ -12,6 +12,8 @@ For whoever builds on it (the glasses, the chat on the computer, the screen Sett
 3. Changes in own apps are held back and written together, after a last look whether the person stopped. They can be taken back for ten minutes.
 4. A change in a service, sending, spending and taking something away each need **their own tap** ("Do this?"). They come out as `next`.
 5. Switched off under "What the assistant may use": not looked in, not named to a model, not changed, also not by way of an app that works with it.
+   That holds for all that is said or typed, a direct order too (`features/off.mjs`: the one sentence that says so).
+   A timer that runs can still be stopped, and what a person opens by hand is not the assistant.
 6. A cloud model gets app content and app names only after `cloudApps` was ticked, content of services after `cloudOk`. Notes and papers go only to a model on this
    very computer. An app that heard Work IQ is never named to a model elsewhere. While Work IQ is on, connected services take no part.
 7. An app whose code a model wrote gets words only when the person names it in that sentence, or when it is on the display. Never because a phrase fits.

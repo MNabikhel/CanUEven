@@ -18,7 +18,7 @@ export function glassApps(ctx) {
     store = makeGlassStore(ctx.appsFolder);
     // the part connectors/ is looked for once an app wants it; it may not be there
     const bring = () => import('../connectors/index.mjs').then((m) => m.connectorsFor(ctx.folder), (e) => { if (e.code !== 'ERR_MODULE_NOT_FOUND') console.log(`Connectors could not be used: ${e.message}`); return null; });
-    runner = makeRunner({ store, may: (id) => mayUse(ctx.folder)(id), connectors: () => (connectors ??= bring()), log: (line) => console.log(line) });
+    runner = makeRunner({ store, may: (id) => !ctx.folder || mayUse(ctx.folder)(id), connectors: () => (connectors ??= bring()), log: (line) => console.log(line) });
     process.on('exit', () => runner.flush());
     runner.watchSources().catch((e) => console.log(`Connectors could not be used: ${e.message}`));
   }

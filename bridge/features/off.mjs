@@ -5,7 +5,7 @@ import { mayUse, OWN } from '../assistant/allowed.mjs';
 
 export const OFF = {
   en: (n) => `${n} is switched off for the assistant. You can switch it on in Settings on the computer, under "What the assistant may use".`,
-  zh: (n) => `“${n}”已对助手关闭。可以在电脑上的“设置”里，在“助手可以使用的内容”中打开。`,
+  zh: (n) => `“${n}”对助手已关闭。可以在电脑上的“设置”里，在“助手可以使用的内容”中打开。`,
 };
 export const isOff = (ctx, id) => Boolean(ctx?.folder) && !mayUse(ctx.folder)(id);
 /** Each of these is { en, zh }, the name of what is off, or null. */

@@ -5,6 +5,9 @@
 import { planEarly, planWide, planLate, run, undo, seen, forget } from '../assistant/index.mjs';
 import { planNamed } from '../assistant/services.mjs';
 import { rows, setUse, setCloudApps } from '../assistant/allowed.mjs';
+import { ways } from '../assistant/split.mjs';
+import { byRule } from '../assistant/own.mjs';
+import { isOff, offSaid } from './off.mjs';
 import { words } from '../assistant/say.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
 
@@ -38,4 +41,25 @@ export const several = {
   },
 };
 export const everywhere = { name: 'assistant', quiet: true, talks: true, match: planWide, run: several.run };
-export default { name: 'assistant', quiet: true, talks: true, match: planLate, run: several.run };
+// An order of several parts, or one said another way, for something that is switched off: planLate finds no way to do
+// it, and the model must not be left to say that it was done. Matching by rule has no effect.
+async function offAsked(text, ctx) {
+  if (!text || text.length > 300) return null;
+  for (const parts of [...ways(text), [text]]) {
+    const got = [];
+    for (const part of parts) got.push(await byRule(part, { ...ctx, text: part }, () => true, { whole: parts.length === 1 }));
+    if (!got.every(Boolean)) continue;
+    const off = got.find((g) => isOff(ctx, g.of.id));
+    return off ? { off: off.of } : null;
+  }
+  return null;
+}
+export default {
+  name: 'assistant', quiet: true, talks: true,
+  match: async (text, ctx) => await offAsked(text, ctx) ?? planLate(text, ctx),
+  async run(plan, ctx) {
+    if (!plan.off) return several.run(plan, ctx);
+    const { reply } = await offSaid(ctx, { en: plan.off.name, zh: plan.off.zh || plan.off.name });
+    return { reply: `${reply}\n${await ctx.script(ctx.zh ? '什么都没有改。' : 'Nothing was changed.')}` };
+  },
+};
