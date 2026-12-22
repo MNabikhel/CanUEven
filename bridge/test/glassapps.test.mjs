@@ -15,6 +15,7 @@ import { appWish, named } from '../features/glassapps.mjs';
 import { appRequest } from '../apps.mjs';
 import { makeTools } from '../glasses/index.js';
 import { makeTiles } from '../glasses/tiles.js';
+import { linesThatFit } from '../glasses/paint.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
 import { standInConnectors } from './glassapps/connectors.mjs';
 
@@ -339,13 +340,25 @@ test('a picture says "Sample", and a question before a change is never a picture
   await page.touch('tap'); await page.shows(/wants to change/); assert.equal(page.view.picture, undefined);
 });
 
+test('a painted text never begins a line with a Chinese full stop or comma, nor ends one with an opening bracket', () => {
+  const at = (n) => (t) => [...t].reduce((w, ch) => w + (ch > '\u2e80' ? 2 : 1), 0) <= n;
+  assert.deepEqual(linesThatFit('今天天气很好。我们去公园吧', at(12)), ['今天天气很', '好。我们去公', '园吧']);
+  assert.deepEqual(linesThatFit('他说「你好」。再见', at(6)), ['他说', '「你', '好」。', '再见']);
+  assert.deepEqual(linesThatFit('see you in Berlin tomorrow', at(10)), ['see you in', 'Berlin', 'tomorrow']);
+  assert.deepEqual(linesThatFit('好。。。', at(2)).join(''), '好。。。', 'nothing is lost where it cannot be helped');
+  for (const words of ['第一，第二，第三。（完）', '买牛奶、鸡蛋、面包，然后回家！']) for (let n = 6; n < 20; n++) {
+    const lines = linesThatFit(words, at(n));
+    assert.equal(lines.join(''), words); for (const l of lines) assert.ok(at(n)(l) && !/^[，。、！）]|（$/.test(l), `${n}: ${lines.join('/')}`);
+  }
+});
+
 test('pictures on the glasses: one after the other, only what changed, and what is newer stops them', async () => {
   let level = 0, half = false; const sent = [];
   globalThis.Path2D ??= class { arc() {} };
   const c = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(half && x ? 0 : level) }) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
   let takes = true; const t = makeTiles({ canvas: () => c, update: async (u) => { sent.push([u.containerID, u.imageData.length]); return takes; } });
   assert.equal(await t.send([]), 'done'); assert.equal(sent.length, 0);                       // black on black
-  level = 255; assert.equal(await t.send([]), 'done'); assert.deepEqual(sent.map((x) => x[1]).sort((a, b) => a - b), [288 * 112, 288 * 112, 288 * 144, 288 * 144]);
+  level = 255; assert.equal(await t.send([]), 'done'); assert.deepEqual(sent.map((x) => x[1]).sort((a, b) => a - b), [144 * 112, 144 * 112, 144 * 144, 144 * 144], 'two dots in a byte');
   assert.equal(await t.send([]), 'done'); assert.equal(sent.length, 4);
   half = true; await t.send([]); assert.deepEqual(sent.slice(4).map((x) => x[0]), [12, 14]);
   half = false; assert.equal(await t.send([], () => sent.length === 7), 'stopped'); assert.equal(sent.length, 7);

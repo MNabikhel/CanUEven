@@ -1521,7 +1521,7 @@ test('an app that draws: when the glasses take no picture, the same screen comes
     await page.until('the words', () => page.drawn().at(-1).includes('17 minutes left'));
   } });
   const pages = r.calls.filter((c) => c.method === 'rebuildPageContainer');
-  assert.ok(pages.some((c) => c.data.imageObject?.length === 4 && c.data.textObject[0].content === 'Tap: pause'), 'the page with four pictures is asked for');
+  assert.ok(pages.some((c) => c.data.imageObject?.length === 4 && c.data.textObject.find((t) => t.isEventCapture).content === ' ' && c.data.textObject.some((t) => !t.isEventCapture && t.content === 'Tap: pause')), 'the page with four pictures is asked for');
   assert.equal(pages.at(-1).data.imageObject, undefined); assert.match(pages.at(-1).data.textObject[0].content, /17 minutes left/);
 });
 
