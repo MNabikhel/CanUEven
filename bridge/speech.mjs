@@ -44,8 +44,8 @@ export async function removeDamaged(folder, model = MODEL) {
 }
 
 /** Download what is missing. progress(part) is called with 0 to 1. Throws what fetch or the
- *  disk said; the caller puts it in plain words. */
-export async function fetchModel(folder, { model = MODEL, progress = () => {}, get = fetch, stalledMs = 60000 } = {}) {
+ *  disk said; the caller puts it in plain words. signal: ends it at once, also while nothing arrives. */
+export async function fetchModel(folder, { model = MODEL, progress = () => {}, get = fetch, stalledMs = 60000, signal } = {}) {
   fs.mkdirSync(folder, { recursive: true });
   const all = model.files.reduce((n, f) => n + f.bytes, 0);
   let before = 0;
@@ -54,13 +54,14 @@ export async function fetchModel(folder, { model = MODEL, progress = () => {}, g
     let there = false;
     try { there = fs.statSync(file).size === f.bytes; } catch { /* not here yet */ }
     if (!there) {
+      signal?.throwIfAborted();
       const out = await fs.promises.open(part, 'w');
       const stop = new AbortController();
       // a connection that goes quiet is given up, however long the whole download takes
       let quiet = setTimeout(() => stop.abort(new Error('fetch failed: the download stopped')), stalledMs);
       let failed = null;
       try {
-        const r = await get(model.from + f.name, { signal: stop.signal });
+        const r = await get(model.from + f.name, { signal: signal ? AbortSignal.any([stop.signal, signal]) : stop.signal });
         if (!r.ok) throw new Error(r.status === 404 ? 'Could not locate file' : `${r.status} from the server`);
         const sum = crypto.createHash('sha256');
         let got = 0;
@@ -73,7 +74,7 @@ export async function fetchModel(folder, { model = MODEL, progress = () => {}, g
           progress((before + got) / all);
         }
         if (got !== f.bytes || sum.digest('hex') !== f.sha256) throw new Error('what arrived is not the speech model (a filter on the network may have changed it)');
-      } catch (e) { failed = stop.signal.aborted ? stop.signal.reason : e; } finally { clearTimeout(quiet); await out.close(); }
+      } catch (e) { failed = signal?.aborted ? signal.reason : stop.signal.aborted ? stop.signal.reason : e; } finally { clearTimeout(quiet); await out.close(); }
       if (failed) { fs.rmSync(part, { force: true }); throw failed; }
       fs.renameSync(part, file);
     }

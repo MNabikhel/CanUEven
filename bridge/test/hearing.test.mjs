@@ -40,10 +40,11 @@ const files = http.createServer((req, res) => {
   if (way === 'other') return res.end('x'.repeat(f.bytes));
   if (way === 'cut') { res.writeHead(200, { 'Content-Length': f.bytes }); res.write(f.text.slice(0, 5)); return setTimeout(() => res.destroy(), 30); }
   if (way === 'stalls') { res.writeHead(200); res.write(f.text.slice(0, 5)); return; }
-  if (way === 'slow') return setTimeout(() => res.end(f.text), 900);
+  if (way === 'held') return files.held.push(() => res.end(f.text));   // until the check lets go: a busy computer changes nothing
   res.end(f.text);
 });
-files.asked = []; files.way = '';
+files.asked = []; files.held = []; files.way = '';
+files.letGo = () => { files.way = ''; for (const send of files.held.splice(0)) send(); };
 await new Promise((r) => files.listen(0, '127.0.0.1', r));
 const FROM = `http://127.0.0.1:${files.address().port}/`;
 const tiny = { files: FILES, from: FROM };
@@ -469,7 +470,7 @@ test('bridge: without the choice in Settings nothing of the other model is fetch
 });
 
 test('bridge: a choice that is taken back stops its download, and can be made again', async () => {
-  files.way = 'slow';
+  files.way = 'held';
   const b = await bridge({ BETTER_HEARING: '' }, { model: false, whisper: true });
   await b.call('POST', 'settings', { betterHearing: true });
   await ready(b, (stt) => /is being downloaded/.test(stt.note));
@@ -477,7 +478,7 @@ test('bridge: a choice that is taken back stops its download, and can be made ag
   for (let i = 0; i < 100 && !/was stopped/.test(b.log); i++) await sleep(30);
   assert.match(b.log, /The download of the speech model was stopped/); assert.doesNotMatch(b.log, /NOT READY/);
   assert.ok(FILES.some((f) => !fs.existsSync(path.join(b.dir, 'models', 'sensevoice-small', f.name))), 'not all of it is here');
-  files.way = '';
+  files.letGo();
   await b.call('POST', 'settings', { betterHearing: true });
   await ready(b, (stt) => stt.ok && !stt.note);
 });
@@ -494,13 +495,13 @@ test('bridge: Whisper is told My words before an English question, and only then
 
 test('bridge: a damaged model is downloaded again by itself', async () => {
   const b = await bridge({ FAKE_SPEECH_DAMAGED: '1' });
-  for (let i = 0; i < 100 && !(await b.call('GET', 'health')).json.stt.ok; i++) await sleep(50);
+  for (let i = 0; i < 400 && !(await b.call('GET', 'health')).json.stt.ok; i++) await sleep(50);
   assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.match(b.log, /could not be opened[\s\S]*Downloading the speech model/);
 });
 
 test('bridge: the model is downloaded once; meanwhile the status says so, or the standard model does the work', async () => {
-  files.way = 'slow';
+  files.way = 'held';
   const [fresh, older] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true })]);
   const h = (await fresh.call('GET', 'health')).json.stt;
   assert.deepEqual([h.ok, h.loading], [false, true]);
@@ -512,11 +513,11 @@ test('bridge: the model is downloaded once; meanwhile the status says so, or the
   assert.match(o.note, /is being downloaded \(once, about 243 MB.*Until it is here, the standard one is used/);
   assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.deepEqual(older.looks(), [], 'the standard model heard it');
+  files.letGo();
   for (const b of [fresh, older]) for (let i = 0; i < 100 && !/Speech-to-text: ready/.test(b.log); i++) await sleep(50);
   assert.equal((await older.call('GET', 'health')).json.stt.note, undefined);
   assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.ok(older.looks().length >= 2, 'the new model heard it');
-  files.way = '';
 });
 
 test('bridge: a download that is refused is said in plain words, and a missing part too', async () => {

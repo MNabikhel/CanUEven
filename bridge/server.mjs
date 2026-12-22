@@ -765,13 +765,14 @@ function notOpened(e) {
 }
 let translated = null;                                                     // asked once: the screens look every few seconds
 const noSpeechPart = async (e) => new Error(speechPartMessage(e, process.platform, process.arch, await (translated ??= isTranslated())));
+let betterChoice = null;                                                   // ends the download when the choice is taken back
 async function betterSpeech(name, force, started) {
   let ort;
   try { ort = await import('onnxruntime-node'); ort = ort.default ?? ort; } catch (e) { throw await noSpeechPart(e); }
   const folder = path.join(paths.models, MODEL.folder);
-  const wanted = () => { if (cfg.sttModel !== name) throw new Error('the choice was taken back'); };
+  const choice = betterChoice = new AbortController(), wanted = () => { if (cfg.sttModel !== name) throw new Error('the choice was taken back'); };
   const fetched = !modelHere(folder, MODEL);
-  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
+  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
   let speech;
   try { speech = await openModel(folder, ort); } catch (e) {
     const plain = notOpened(e);
@@ -1247,7 +1248,8 @@ async function applySettingsNow(input, overtaken) {
   // Work IQ is on: a phone that was let in over plain Wi-Fi until now gets no more answers. Home
   // says so at once, not only after the phone's next sign of life, up to half a minute later.
   if (cfg.workIq && phoneSeenAt > phoneSeenSafelyAt) { phoneRefusedAt = phoneSeenAt; phoneSeenAt = phoneSeenSafelyAt; }
-  if (cfg.sttModel !== MODEL.name) {                                      // taken back: out of memory, and chosen again it is tried at once
+  if (cfg.sttModel !== MODEL.name) {
+    betterChoice?.abort(new Error('the choice was taken back'));          // taken back: out of memory, and chosen again it is tried at once
     if (!downloading.has(MODEL.name)) speechModels.delete(MODEL.name);    // a download stops by itself (betterSpeech); there is never a second one next to it
     speechRetry.clear(MODEL.name);
   }
