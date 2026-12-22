@@ -71,8 +71,8 @@ export function wishFor(text) {
 }
 
 // "Build me a habit tracker": most likely an app, but nobody said the word, and building one can cost money. It is asked first.
-const OFFER = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own|another)\s+(?!(?:bigger|smaller|larger|better|shorter|longer)\b)(?:[\w'-]+\s+){0,3}?(?:tracker|counter|calculator|planner|dashboard|scoreboard|logger|picker)(?:\s+(?:for|to|that|which|of)\s+.+)?|something\s+to\s+(?:show|list)(?!\s+(?:to\s+)?(?:my|the|our)\s+(?:boss|friends?|kids?|children|family|parents?|mom|mum|dad|wife|husband|partner|colleagues?|team|class|teacher|guests?|clients?|customers?)\b)\s+(?!(?:at|in|on|to|off)\b).+)(?:\s+please)?$/i;
-const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個)([^，,。？?]{0,40}(?:记录器|記錄器|计数器|計數器|计算器|計算器|計算機|记分板|記分板|看板))(?:吧)?$/u;
+const OFFER = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own|another)\s+(?!(?:bigger|smaller|larger|better|shorter|longer)\b)(?:[\w'-]+\s+){0,3}?(?:tracker|counter|calculator|planner|dashboard|scoreboard|logger|picker|countdown)(?:\s+(?:for|to|until|till|that|which|of)\s+.+)?|something\s+to\s+(?:show|list)(?!\s+(?:to\s+)?(?:my|the|our)\s+(?:boss|friends?|kids?|children|family|parents?|mom|mum|dad|wife|husband|partner|colleagues?|team|class|teacher|guests?|clients?|customers?)\b)\s+(?!(?:at|in|on|to|off)\b).+)(?:\s+please)?$/i;
+const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個)([^，,。？?]{0,40}(?:记录器|記錄器|计数器|計數器|计算器|計算器|計算機|记分板|記分板|看板|倒计时|倒計時|倒数日|倒數日))(?:吧)?$/u;
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;

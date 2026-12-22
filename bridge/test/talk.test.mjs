@@ -6,7 +6,7 @@ import { clockAnswer, timerRequest } from '../features/timers.mjs';
 import { featureFor } from '../features/index.mjs';
 import { meaning } from '../features/talk.mjs';
 import { loosen } from '../talk/words.mjs';
-import { wishFor, needsInternet, answerKind } from '../builder/wish.mjs';
+import { wishFor, offerFor, needsInternet, answerKind } from '../builder/wish.mjs';
 
 test('"at three", said in the evening, is the next three that is not at night, and the answer says which', () => {
   const now = (iso) => Date.parse(iso), next = (h, iso, half = '') => nextTime({ h, m: 0, half }, { zone: 'UTC', now: now(iso) });
@@ -73,4 +73,12 @@ test('what a reviewer said as a wearer: a "don\'t", a refusal, a question in bet
   for (const kind of ['list', 'timer']) none('undo', on({ kind, last: { kind, did: 'start', label: '' } }, { last: answered }));
   assert.equal(meaning('stop the timer', on(timer, { last: answered }))?.say, 'Stop the timer');
   assert.equal(timerRequest('Set a timer for ten minutes and tell me a joke'), null);
+});
+
+test('a countdown nobody called an app is offered, and built only after the tap', () => {
+  for (const t of ['make me a countdown to Christmas', 'create a Christmas countdown', '帮我做一个圣诞节倒计时']) {
+    assert.ok(offerFor(t), t);
+    assert.equal(wishFor(t), null, t);
+  }
+  for (const t of ['write me a poem', 'countdown to Christmas', 'how long is the countdown to Christmas']) assert.equal(offerFor(t), '', t);
 });
