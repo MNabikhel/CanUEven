@@ -125,7 +125,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const on = document.activeElement, had = $(box).contains(on) ? on : null, { app, act: does } = had?.dataset ?? {}, spot = had?.selectionStart;
     $(box).replaceChildren(...kids);
     if (!had) return;
-    const now = [does, ...next].map((d) => find(box, app, d)).find(Boolean);
+    const now = [does, ...next].map((d) => find(box, app, d)).find(Boolean) ?? $(box).querySelector?.('button.next');
     now?.focus({ preventScroll: true }); if (now?.setSelectionRange && spot != null) now.setSelectionRange(spot, spot);
   }
   /** What an app remembers, and how much only when it matters. */
@@ -184,7 +184,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       return make('div', { className: 'arrive' }, make(j.change ? 'h3' : 'h2', { textContent: title }),
         ...(f.why ? [make('p', { className: 'soft', textContent: t(f.why) })] : []), ...(j.change ? [make('p', { className: 'soft', textContent: t('The app is as it was.') })] : []),
         make('p', { className: 'soft', textContent: t('Your wish: {n}', { n: j.request }) }),
-        make('p', { className: 'buttons', style: 'margin-top:20px' }, ...f.ways.map((w, i) => button(t(WAYS[w]), i ? 'btn' : 'btn next', id, w, ways[w])), button(t('Remove'), 'btn', id, 'drop', () => drop(j, false))));
+        make('p', { className: 'buttons', style: 'margin-top:20px' }, ...f.ways.map((w, i) => button(t(WAYS[w]), i ? 'btn' : 'btn next', id, w, ways[w])), button(t('Remove'), 'btn', id, 'remove', () => drop(j, false))));
     }
     const line = make('p', { className: 'small soft', textContent: status(j) }); details_.set(id, line);
     const title = make('h3', { textContent: t(j.change ? 'Changing: {n}' : 'Building: {n}', { n: name }) }), end = button(t('Stop'), 'btn', id, 'drop', () => drop(j), t('Stop building "{n}"', { n: name }));

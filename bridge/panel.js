@@ -71,7 +71,8 @@ function leaveApp() {
   go('apps', true);
   if (stepped) history.back();
 }
-window.addEventListener('popstate', () => go(location.hash.slice(1) || 'home', true));
+// a moment later: the browser first looks for an element by that name, and takes the keyboard off the page for it
+window.addEventListener('popstate', () => setTimeout(() => go(location.hash.slice(1) || 'home', true)));
 /** In a narrow window the menu is behind a button. */
 function openMenu(open) { $('menu').classList.toggle('open', open); $('menu-open').setAttribute('aria-expanded', String(open)); }
 $('menu-open').onclick = () => openMenu(!$('menu').classList.contains('open'));
