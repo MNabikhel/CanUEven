@@ -141,7 +141,7 @@ test('a sign-in page in place of a calendar: the copy is used, and without one t
   assert.match(reply, /sent a web page instead of your calendar\. If this network has a sign-in page, sign in there, then ask again\./);
   assert.match((await say('我明天有什么安排？', ctxOf(dir, [], { zh: true }))).reply, /网页/);
   // pasted when connecting: that one is about the address
-  await assert.rejects(c.addCalendar({ address: `${cal.origin}/other.ics` }), /There is no calendar at that address/);
+  await assert.rejects(c.addCalendar({ address: `${cal.origin}/other.ics` }), /gave a web page, not a calendar[\s\S]*sign-in page/);
 });
 
 test('one calendar of two does not answer: which one, and that this is not all', async () => {
