@@ -1,7 +1,7 @@
 // Can a drawn screen be read? The model never sees what it drew, so what a person would see at once is worked
 // out here: letters over letters, words that run off the edge, letters too small, large bright areas. Letters are
 // measured roughly and to the model's advantage, since each device has a font of its own.
-const W = 576, FLOOR = 256, SMALLEST = 18, DAZZLES = 24000, BRIGHT = 9;
+const W = 576, FLOOR = 256, SMALLEST = 18, DAZZLES = 24000, BRIGHT = 9, DIM = 8;
 const wide = (c) => (/[\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(c) ? 1 : /[iljtfrI.,:;'!| ()[\]]/.test(c) ? 0.27 : /[mwMW@%]/.test(c) ? 0.8 : /[A-Z]/.test(c) ? 0.62 : 0.52);
 const lengthOf = (text, size) => [...String(text)].reduce((n, c) => n + wide(c), 0) * size;
 
@@ -35,7 +35,7 @@ const partOf = ({ kind, s }) => {
 const share = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 const short = (t) => `"${[...String(t)].slice(0, 30).join('')}"`;
 
-/** What is wrong with the look of one picture: { small, off, over, hidden, bright }, each a sentence or missing. */
+/** What is wrong with the look of one picture: { small, off, over, hidden, dim, bright }, each a sentence or missing. */
 export function drawingProblems(shapes) {
   const all = flat(shapes), out = {}, texts = all.map((t, i) => ({ ...t, i })).filter((t) => t.kind === 'text' && t.s.text.trim() && (t.s.light ?? 15) > 0);
   for (const t of texts) {
@@ -58,6 +58,10 @@ export function drawingProblems(shapes) {
     // something filled that was painted in between, over the first of the two, has cleared the place
     if (!all.slice(a.i + 1, b.i).some((c) => c.kind !== 'text' && fillOf(c) !== undefined && share(a, c) > 0.8 * share(a, b))) out.over = `The texts ${short(a.s.text)} and ${short(b.s.text)} are drawn over each other. Leave more room between them, also when they are longer than in this example.`;
   }
+  // icons and lines count too, so this looks at every shape and not only at those with a box above
+  const lightOf = (s) => (s.group ? Math.max(0, ...s.group.map(lightOf)) : s.text !== undefined || s.icon !== undefined ? s.light ?? 15 : Math.max(s.fill ?? 0, s.line ?? (s.fill === undefined ? 15 : 0)));
+  const brightest = Math.max(0, ...shapes.map(lightOf));
+  if (shapes.length && brightest < DIM) out.dim = `Nothing on the picture is brighter than ${brightest}, which is too dim to see through the glasses in daylight. Draw what matters most with 12 to 15.`;
   const large = all.find((s) => s.kind !== 'text' && (fillOf(s) ?? 0) > BRIGHT && s.w * s.h * partOf(s) > DAZZLES);
   if (large) out.bright = `The ${large.kind} of ${Math.round(large.w)} x ${Math.round(large.h)} is filled with brightness ${fillOf(large)}, which dazzles. Fill large areas with 1 to 4.`;
   return out;

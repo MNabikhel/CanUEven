@@ -89,7 +89,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
       if (a.fault && !working) buttons.append(button('Have it repaired', 'act', id, 'repair', async () => { const r = await act('own-apps-repair', { id }, 'The model is repairing it.'); if (r) watching = r.id; }, `Have "${name}" repaired`));
       if (!a.broken) buttons.append(button('Try it', a.fault ? 'plain' : 'act', id, 'open', () => tryIt(a.lang?.startsWith('zh') ? `打开${a.name}` : `open ${a.name}`), `Try "${name}" on this computer`));
       if (!working) {
-        if (!a.broken) buttons.append(button('Change', 'plain', id, 'change', () => { changing = changing === id ? '' : id; draft = ''; forgetting = ''; draw(); find(id, 'change-text')?.focus(); }, `Change "${name}"`));
+        if (!a.broken) buttons.append(button(away ? 'Make it my own' : 'Change', 'plain', id, 'change', () => { changing = changing === id ? '' : id; draft = ''; forgetting = ''; draw(); find(id, 'change-text')?.focus(); }, away ? `Make "${name}" my own` : `Change "${name}"`));
         if (!a.broken) buttons.lastChild.setAttribute('aria-expanded', String(changing === id));
         buttons.append(button(away ? 'Put away' : 'Delete', 'plain', id, 'delete', () => { asking = id; draw(); find(id, 'keep')?.focus(); }, `${away ? 'Put away' : 'Delete'} "${name}"`));
       }

@@ -72,14 +72,14 @@ company, and it charges you for each app (the screen shows roughly how much).
   three painted screens, and Undo is there for one that does not please.
 - **Drawn screens.** A cloud model gets two complete drawn examples, and is asked once more for a drawing when the
   first try is only text. A model on this computer gets one example and is never sent back for that. The check works
-  out what the model cannot see: text too small, over an edge, covered, or too close in brightness, and large bright
+  out what the model cannot see: text too small, over an edge, covered, too close in brightness or too dim, and large bright
   areas. It measures letters roughly, so it misses some of these.
 - **"Make the text shorter"** means the app that was opened, built or changed last: for about 90 seconds after a touch
   while nothing else was asked, or for 3 minutes right after a build or change. An answer in between takes the
   sentence for itself.
 - **Putting an undone change back** works until CanUEven is closed.
 - **The whole name of an app wins.** "Open Tea Timer" is the app, "show the timer" is the timer.
-- **An included app is not changed.** The change is saved as an app of the owner's own.
+- **An included app is not changed.** Its button says "Make it my own". The change is saved as an app of the owner's own.
 - **One text about frontier models**, `ADVICE` in `bridge/builder/model.mjs`. Nothing is switched on by itself.
   Claude Opus 5.6 is marked as recommended at Anthropic and GPT-6.3 Astra at OpenAI, and only when the key can use
   them. Prices are from the two companies' published pages on 2026-12-22; they age, so the screen says "about".
