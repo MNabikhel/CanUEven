@@ -253,7 +253,9 @@ function featureContext({ text = '', typed = true, encrypted = false, here = fal
     model: async () => (await now.provider.model()).id,
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); idleFrom(now.forgetAfterMs); },
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
-    folder: paths.kept,
+    folder: paths.kept, appsFolder: paths.apps,
+    later: (more = {}) => featureContext({ text, typed, encrypted, here, ...more }),       // the same, with the settings as they are then, and not over when this request is
+    hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null }) => inTurn(async () => {
       const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
       if (off.aborted) throw new Error('The question was cancelled.');

@@ -8,7 +8,7 @@ cd /d "%~dp0bridge"
 
 set "NODE_VERSION=v22.24.0"
 rem DEPS is raised whenever the parts the app needs change
-set "DEPS=3"
+set "DEPS=4"
 set "npm_config_cache=%CD%\.local\npm-cache"
 set "npm_config_update_notifier=false"
 

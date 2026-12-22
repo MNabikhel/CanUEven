@@ -1,0 +1,1 @@
+{ "kind": "glasses", "name": "Next Up", "about": "Your next two meetings, with a countdown", "uses": [{ "connector": "example", "tools": ["events"], "why": "to show your next meetings" }] }

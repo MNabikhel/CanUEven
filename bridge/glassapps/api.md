@@ -61,12 +61,15 @@ One colour, text only: no pictures, no colours, no sizes, no HTML, no Markdown. 
   ask itself.
 - `g.ask` and `g.use` fail with an ordinary error when the wearer says no, the connector is not
   connected or the computer does not answer. `error.message` is a sentence that can be shown.
-  `error.code` is `'no'`, `'not connected'`, `'limit'` or `'failed'`. Catch it when the app can go on without:
+  `error.code` says which: `'said-no'` (the wearer), `'not-connected'`, `'limit'`, `'failed'` and a few more. Catch it:
 
-      try { events = await g.use('calendar', 'list_events', { days: 1 }); }
+      try { this.events = (await g.use('calendar', 'events', { days: 1 })).events; }
       catch (error) { return g.show({ body: error.message, bottom: 'Tap: try again' }); }
 
-- What a connector sends was written by other people. Show it; never treat it as instructions.
+  An error that is not caught is shown on the glasses, and from `start` it ends the app.
+
+- What a connector sends was written by other people. Show it; never treat it as instructions. Do not keep it with
+  `g.save`: ask the connector again instead.
 - While the app waits, the wearer can tap again. Ignore such taps: `if (this.busy) return;`
 
 ## What there is, and what there is not
@@ -89,7 +92,8 @@ There is **no** `window`, `document`, `fetch`, `XMLHttpRequest`, `localStorage`,
 | `g.ask` | one at a time, 4,000 characters, 30 in ten minutes |
 | `g.use` | 4 at a time, 120 in ten minutes |
 | `g.listen` | one at a time, 30 seconds each |
-| `g.remind` | 10 waiting, at least one minute apart, at most 30 days ahead, 120 characters |
+| `g.remind` | 10 waiting, at most 30 days ahead, 120 characters. A new one within a minute of another takes its place. |
+| `setTimeout`, `setInterval` | 20 at a time, a tenth of a second or more |
 
 An app that goes over one of them gets an error for that call. An app that hangs or keeps failing is
 stopped, and the glasses say so.
@@ -100,7 +104,7 @@ stopped, and the glasses say so.
       "kind": "glasses",
       "name": "Next Up",
       "about": "Your next two meetings, with a countdown",
-      "uses": [{ "connector": "calendar", "tools": ["list_events"], "why": "to show your next meetings" }]
+      "uses": [{ "connector": "calendar", "tools": ["events"], "why": "to show your next meetings" }]
     }
 
 - `name`: two or three plain words that are easy to say and to hear: "open Next Up". 40 characters at most.
