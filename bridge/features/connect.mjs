@@ -321,13 +321,13 @@ export default {
   async match(text, ctx) {
     let c, all;
     // a file that cannot be read must not stand in the way of ordinary questions
-    try { c = connectorsFor(ctx.folder); all = c.list(); } catch { const cal = ctx.cfg.workIq ? null : calendarRequest(text); return cal?.sure ? cal : null; }
+    try { c = connectorsFor(ctx.folder); all = c.list(); } catch { const cal = ctx.cfg?.workIq ? null : calendarRequest(text); return cal?.sure ? cal : null; }
     const next = Date.now() - followable < FOLLOW_MS ? followUp(text) : '';
     if (next) return { do: 'day', when: next };
     const named = namedRequest(text, all.map(({ id, name }) => ({ id, name })));
     if (named) return { do: 'service', ...named };
     // While Work IQ is on, "my next meeting" is a question for Work IQ, as before.
-    if (ctx.cfg.workIq) return null;
+    if (ctx.cfg?.workIq) return null;
     const cal = calendarRequest(text);
     if (cal?.do === 'find') {
       if (!calendars(c).length) return null;
@@ -378,7 +378,7 @@ export default {
 
   // The screen Connectors (panel/connect.js), only on this computer.
   pc: {
-    'GET connect': screen((c, _, ctx) => ({ ...c.view(), cloud: cloudOf(ctx), workIq: Boolean(ctx.cfg.workIq), calendars: CALENDARS.map(({ from, ...x }) => x), services: SERVICES.map(({ id, name, about, address, typed, steps }) => ({ id, name, about, steps, typed, where: address ? new URL(address).host : '' })) })),
+    'GET connect': screen((c, _, ctx) => ({ ...c.view(), cloud: cloudOf(ctx), workIq: Boolean(ctx.cfg?.workIq), calendars: CALENDARS.map(({ from, ...x }) => x), services: SERVICES.map(({ id, name, about, address, typed, steps }) => ({ id, name, about, steps, typed, where: address ? new URL(address).host : '' })) })),
     'GET connect-tools': screen(async (c, _, ctx, query) => ({ tools: (await c.tools(query.get('id'), { fresh: query.get('fresh') === '1' })).filter((t) => !t.via) })),
     'GET connect-flow': screen((c, _, ctx, query) => ({ ...c.flow(query.get('flow')) })),
     'POST connect-calendar': screen((c, b) => c.addCalendar({ address: b.address, name: b.name })),
