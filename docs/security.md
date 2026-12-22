@@ -94,9 +94,8 @@ cloud services, Microsoft's program and connected services.
   does not send the key to whatever program holds its address.
 - **No look-alike addresses.** Requests that name the computer by anything other than its
   network address, `localhost`, or a name you allowed are refused. This stops a web page
-  elsewhere from reaching CanUEven through your browser. No other website may use it. A question
-  or a change sent by a page of another website is refused, also with the key, and such a page can
-  read none of the answers.
+  elsewhere from reaching CanUEven through your browser. No other website may call it. A page
+  of another website is refused, also with the key.
 - **The computer's screens open only on the computer.** Home, Settings, Connectors, Apps and My
   things, with everything that can be set or deleted there, are served only to the computer
   itself. A phone that has the key still gets "not found". The phone has a few actions of its own,
@@ -211,8 +210,8 @@ picture to your own model once more. With a cloud service chosen, no picture is 
 - It is off unless you switch it on, with a tick that says the company allows it. It cannot be on
   together with a cloud service for questions, an LM Studio on another computer, or a speech
   service on the internet.
-- It only reads. The model is offered only the tool that asks, unless you name others by hand
-  (`WORK_IQ_TOOLS`). The tools that create, change,
+- It only reads. The model is offered only the tool that asks, unless you name other reading tools
+  by hand (`WORK_IQ_TOOLS`). The tools that create, change,
   delete or send cannot be offered, and neither can the one that accepts Microsoft's licence
   terms. With Microsoft's program, only the question is handed over, with at most two look-ups
   for one question.
@@ -266,9 +265,7 @@ Nothing is connected until you do it, one at a time.
 - Looking something up needs your question, or an app that you allowed to look: it can look
   whenever it is open.
 - Adding, changing, sending or deleting needs a tap for each single time, on a screen that shows
-  exactly what will be sent. If you disconnected the service or switched this off meanwhile, or
-  the service changed what that function takes, nothing is sent. The thing itself is not read
-  again, so it can have been renamed or changed there since you saw it.
+  exactly what will be sent. If the service changed anything meanwhile, nothing is sent.
 - For each service there is a list of what it can do, with a switch for each. What a service
   adds later stays off until you switch it on.
 
@@ -503,7 +500,7 @@ Enforced by the app while Work IQ is on:
 2. **On this computer only.** Questions are not answered by a cloud service, apps are not built
    by one, and speech does not go to a service on the internet.
 3. **Read-only.** Only the tool that asks is offered to the model, unless the settings file names
-   others by hand (`WORK_IQ_TOOLS`).
+   other reading tools by hand (`WORK_IQ_TOOLS`).
 4. **No logging by CanUEven**, whatever `LOG_TEXT` says.
 
 To arrange before switching it on:
