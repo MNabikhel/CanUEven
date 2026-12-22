@@ -17,6 +17,13 @@
 //                     that has it switches off what it has switched on and stays; others get away().
 //   typed(text, side) a sentence typed on the phone while the tool is open, for a tool that wants it
 //                     instead of a question. Answers whether it was taken.
+//   hold() letGo()    holding the touchpad and letting go, for a tool that listens. Without them a hold
+//                     asks a question, which closes the tool.
+//   talk()            the phone's Talk button, for the same tool: never more than starting and ending a turn
+//   listens()         would a tap switch the microphone on now?
+//   untap()           Even's own menu opens with a tap and then a hold: the tap just made was meant for the
+//                     menu, so what it did is taken back. See sure().
+//   aside(on)         another tool covers this one (true), or it is back (false). Not for a timer that rings.
 //   note()            one line for the first screen about what runs on behind it, or ''
 //   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
 //                     this tool, which then says so with tell()
@@ -38,6 +45,8 @@
 //                     pieces of 16 kHz 16-bit mono sound and who the glasses think is speaking ('self',
 //                     'other', 'unknown'); hear answers whether it is on. Closing the
 //                     tool or away() switches it off.
+//   sure()            true when a tap was surely not the first half of Even's menu; otherwise a promise of
+//                     true or, when it was, false. What cannot be taken back (words sent, a note deleted) waits for it.
 //   keeps() forget()                     what all the tools hold; have all of them forget it
 import timer from './timer.js';
 import list from './list.js';
@@ -70,7 +79,11 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     const screen = tools[open].screen(), text = Array.isArray(screen) ? screen.join('\n') : screen;
     if (text !== last) { last = text; draw(text); }
   };
-  const openUp = (which) => { if (open && open !== which) deaf(); open = which; last = ''; show(); say(last); return true; };
+  const openUp = (which) => {
+    if (open && open !== which) { deaf(); if (!tools[which].holds?.()) tools[open].aside?.(true); }
+    open = which; tools[which].aside?.(false);
+    last = ''; show(); say(last); return true;
+  };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */
   const leave = () => {
     const back = covered;
@@ -79,7 +92,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     return true;
   };
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
-    ...more, now, leave, open: () => openUp(kind), isOpen: () => open === kind,
+    sure: () => true, ...more, now, leave, open: () => openUp(kind), isOpen: () => open === kind,
     redraw: () => { if (open === kind) show(); },
     keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
@@ -99,14 +112,25 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     if (open === was) { show(); if (what !== 'close') say(last); }
     return true;
   };
+  let tapped = '';                         // the tool that the last tap acted on
+  const touch = (what) => { tapped = ''; return does(what); };
+  /** The open tool, or the one it covers while it is only a timer that rings. */
+  const meant = () => tools[tools[open]?.holds?.() && covered?.which || open];
 
   return {
     /** A tool from the computer. True when this page knows it and has shown it. */
-    take(tool) { return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
+    take(tool) { tapped = ''; return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
     get open() { return open; },
     /** One line for each tool that runs on while something else is on the display, or ''. */
     get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
-    tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
+    tap() { const was = open, done = does('tap'); tapped = done ? was : ''; return done; },
+    up: () => touch('up'), down: () => touch('down'),
+    /** These are the open tool's only when it has a use for them. */
+    hold: () => Boolean(meant()?.hold) && touch('hold'), letGo: () => Boolean(meant()?.letGo) && touch('letGo'), talk: () => Boolean(meant()?.talk) && touch('talk'),
+    /** Would a tap switch the microphone on for a tool? */
+    get listens() { return Boolean(tools[open]?.listens?.()); },
+    /** The last tap was the first half of Even's own menu: what it did on a tool is taken back. */
+    untap() { const t = tools[tapped]; tapped = ''; t?.untap?.(); show(); },
     /** A double tap: back to the page's own screen. */
     close() {
       if (!open) return free() && Object.values(tools).some((t) => t.dismiss?.());
@@ -120,7 +144,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     /** It is back: what is open is drawn again, whatever was drawn meanwhile. */
     wake() { last = ''; show(); },
     /** A sentence typed on the phone: true or false (not now) from the open tool, null when it is a question. */
-    typed(text, side) { return tools[open]?.typed ? Boolean(tools[open].typed(text, side)) : null; },
+    typed(text, side) { return meant()?.typed ? Boolean(meant().typed(text, side)) : null; },
     /** Called every second. */
     tick() { for (const t of Object.values(tools)) t.tick?.(); show(); },
   };

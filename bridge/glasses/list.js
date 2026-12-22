@@ -17,7 +17,7 @@ const WORDS = {
 export default {
   kind: 'list',
   create({ open, tell }) {
-    let list = null;
+    let list = null, before = null;         // before: the line that was tapped last, as it was
     const lines = (items) => items.map((text) => ({ text, done: false }));
     return {
       take(tool) {
@@ -41,10 +41,12 @@ export default {
       },
       tap() {
         const item = list.items[list.at];
+        before = { item, done: item.done, at: list.at };
         item.done = !item.done;
         const next = item.done ? list.items.findIndex((i, n) => n > list.at && !i.done) : -1;
         if (next !== -1) list.at = next;                                  // on to the next one that is open
       },
+      untap() { before.item.done = before.done; list.at = before.at; },
       note: () => (list ? inLanguage(WORDS, list.lang).again : ''),
       keeps: () => (list ? `${list.title || inLanguage(WORDS, list.lang).list} (${list.items.length})` : ''),
       forget() { list = null; },

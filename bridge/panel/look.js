@@ -5,6 +5,12 @@ import { makeTools } from '../glasses/index.js';
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
 
 const HOME = 'The answer appears here.';
+// It needs a microphone and a phone to hold out, and this screen has neither.
+const ELSEWHERE = {
+  en: 'The interpreter works on the glasses, and on the page that opens on your phone. Ask for it there. Here you can try one sentence: "How do I say in Spanish: where is the station?"',
+  zh: '翻译在眼镜上和手机打开的页面里使用，请在那里说这句话。在这里可以试一句话，例如“用西班牙语怎么说：车站在哪里？”',
+  'zh-Hant': '翻譯在眼鏡上和手機打開的頁面裡使用，請在那裡說這句話。在這裡可以試一句話，例如「用西班牙語怎麼說：車站在哪裡？」',
+};
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 
 /** $: an element by its id. draw(text): into the black box. say(text): read out. busy(): is a
@@ -84,7 +90,14 @@ export function makeLook({ $, draw, say, busy, call, post, tryIt, build }) {
   return {
     sayings,
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
-    open(tool) { $('lens').setAttribute('aria-live', 'off'); const done = tools.take(tool); buttons(); return done; },
+    open(tool) {
+      if (tool?.kind === 'interpreter') {
+        if (tool.do === 'phrase') return false;                 // the answer in words says all of it
+        const text = ELSEWHERE[tool.lang] ?? ELSEWHERE.en;
+        draw(text); say(text); return true;
+      }
+      $('lens').setAttribute('aria-live', 'off'); const done = tools.take(tool); buttons(); return done;
+    },
     /** A question takes the black box; a running timer runs on. */
     away() { tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
   };

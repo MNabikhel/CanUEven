@@ -19,7 +19,7 @@ const WORDS = {
 export default {
   kind: 'quiz',
   create({ open, leave }) {
-    let quiz = null;
+    let quiz = null, before = null;         // before: as it was when it was last tapped
     const over = () => quiz.n >= quiz.questions.length;
     const move = (by) => { if (!quiz.answered && !over()) quiz.at = Math.max(0, Math.min(quiz.questions[quiz.n].choices.length - 1, quiz.at + by)); };
     return {
@@ -32,10 +32,12 @@ export default {
         return [head, ...wrap(q.ask, LINE_WIDTH, 3), ...q.choices.map((c, i) => `${i === quiz.at ? '>' : '  '} ${'ABCD'[i]}. ${cut(c, LINE_WIDTH - 6)}`), t.quizKeys];
       },
       tap() {
+        before = { ...quiz };
         if (over()) { quiz = null; return leave(); }
         if (!quiz.answered) { quiz.answered = true; if (quiz.at === quiz.questions[quiz.n].right) quiz.score++; }
         else { quiz.n++; quiz.at = 0; quiz.answered = false; }
       },
+      untap() { quiz = before; open(); },
       up: () => move(-1),
       down: () => move(1),
       close() { quiz = null; },

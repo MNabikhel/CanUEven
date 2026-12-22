@@ -21,7 +21,7 @@ const WORDS = {
 export default {
   kind: 'timer',
   create({ now, open, leave, tell, takeOver }) {
-    let timer = null;
+    let timer = null, before = null;        // before: as it was when it was last tapped
     const w = () => inLanguage(WORDS, timer?.lang);
     const left = () => (timer.pausedAt ? timer.end - timer.pausedAt : timer.end - now()) / 1000;
     /** Between the seconds of the last minute the display changes every second, before it every
@@ -43,9 +43,12 @@ export default {
         return [timer.pausedAt ? t.paused : t.timer, ...label, '', `      ${clock(shown())}`, '', timer.pausedAt ? t.pausedKeys : t.timerKeys, timer.pausedAt ? t.leave : t.runsOn];
       },
       tap() {
+        before = { ...timer, ringing: false };
         if (timer.ringing) { timer = null; return leave(); }
         if (timer.pausedAt) { timer.end += now() - timer.pausedAt; timer.pausedAt = 0; } else timer.pausedAt = now();
       },
+      /** It runs on as if it was not touched; one that rang rings again at the next tick. */
+      untap() { timer = before; },
       /** A minute more, also on a timer that has just run out. */
       up() {
         timer.end = (timer.ringing ? now() : timer.end) + 60000;

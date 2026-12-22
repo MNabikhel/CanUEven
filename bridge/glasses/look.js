@@ -21,7 +21,7 @@ function draw(health) {
     b.onclick = () => {
       if ($('s').disabled) return;           // one question at a time
       $('q').value = text;
-      window.askText(text);
+      window.tryIt(text);
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });   // the answer comes at the top
     };
