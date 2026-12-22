@@ -84,17 +84,19 @@ export function sentences(health, lang) {
 
 /** Which buttons stand at the thumb. where: 'glasses', 'browser', 'refused' or '' while that is not known; tool: one is
  *  on the display; asking: something else is to be asked than what a touch does; types: the box was asked for; words:
- *  the tool waits for words in it; picture: a picture can be sent. Without the glasses there is no microphone. */
+ *  the tool waits for words in it, or shows a picture to ask about; picture: a picture can be sent. Without the glasses there is no microphone. */
 export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, busy = false, hears = false, picture = true }) {
   const mic = where !== 'browser' && where !== 'refused', box = types || !mic;
   if (tool && !asking && !busy && !hears) return words ? 'touch type' : 'touch';
   if (busy || hears) return box ? 'type talk' : 'talk more';               // whatever else is there: the way to stop or to send
   return [box ? 'type' : 'talk', ...(mic || picture ? ['more'] : [])].join(' ');
 }
-/** Does the display say this already? Then it is not said once more above the buttons. */
+/** Does the display say this already? Then it is not said once more above the buttons. still: it shows what it showed
+ *  before the question, so nothing there says yet that an answer is on its way. */
 const DISPLAY_SAYS = /^(?:Starting\.\.\.|Ready\.|Answered\.|Listening\.|Sending your question|Asking the model|Stopped\.$|New conversation\.|Closed\.|Recording stopped\. Tap|I didn't hear anything)/;
-export function saidTwice(status, display, t = (text) => text) {
+export function saidTwice(status, display, t = (text) => text, still = false) {
   const plain = (text) => text.replace(/\s+/g, ' ').replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '').trim(), all = plain(display), solid = all.replaceAll(' ', '');
+  if (still && /^(?:Sending your question|Asking the model)/.test(status)) return false;
   return !plain(status) || DISPLAY_SAYS.test(status) || all.includes(plain(status)) || solid.includes(plain(t(status)).replaceAll(' ', ''));
 }
 
@@ -104,10 +106,10 @@ const PARTS = ['next', 'title', 'hint', 'cloud', 'photo-off', 'photo-small', 'ph
 export let toType = () => {};
 function start() {
   const $ = (id) => document.getElementById(id), shown = document.createElement('p'), low = $('low'), middle = $('middle'), page = document.body, lens = $('lens');
-  let t = (text) => text, lang = 'en', types = false, asking = false;
+  let t = (text) => text, lang = 'en', types = false, asking = false, before = null, newest = 0;   // before: what the display showed when the question went out
   shown.id = 'st-zh'; shown.className = 'small soft'; shown.hidden = true; $('st').after(shown);
   const status = () => {
-    const zh = lang !== 'en', text = $('st').textContent, twice = saidTwice(text, lens.textContent, t);
+    const zh = lang !== 'en', text = $('st').textContent, twice = saidTwice(text, lens.textContent, t, lens.textContent === before);
     $('st').hidden = zh || twice; shown.hidden = !zh || twice; if (zh) shown.textContent = t(text);
   };
 
@@ -115,7 +117,8 @@ function start() {
   function layout() {
     const busy = lens.getAttribute('aria-busy') === 'true', hears = $('b').getAttribute('aria-pressed') === 'true', where = low.dataset.glasses, open = !$('tool-row').hidden, tool = open && !busy && !hears;
     if (!open) asking = false;
-    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
+    if (!busy) before = null; else before ??= lens.textContent;
+    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
     const was = page.dataset.view, view = tool ? 'tool' : !$('answer-row').hidden ? 'answer' : (busy || hears) && was !== 'rest' ? 'wait' : 'rest';
     const at = document.activeElement;
     low.dataset.show = show; low.dataset.now = busy ? 'busy' : hears ? 'hears' : 'rest';
@@ -139,6 +142,12 @@ function start() {
       const part = (name, words, hidden = false) => { const el = document.createElement('span'); el.className = name; el.textContent = words; el.hidden = hidden; return el; };
       if (asked || (touch && said)) lens.replaceChildren(...(asked ? [part('', 'Q: ', true), part('asked', asked), part('', gap, true)] : []), said, ...(touch ? [part('touches', touch)] : []));
       if (!asked || lens.dataset.asked !== asked) { lens.scrollTop = 0; lens.dataset.asked = asked; }                    // another answer starts at its top
+      const from = asked ? Number(lens.dataset.from) || 0 : 0;                 // "Tell me more": to the part that has come
+      if (from && from !== newest && lens.firstElementChild) {
+        const place = document.createRange(), node = [...lens.childNodes].find((n) => n.nodeType === 3), at = from - 5 - asked.length;
+        if (at <= node.length) { place.setStart(node, at); lens.scrollTop += place.getBoundingClientRect().top - lens.getBoundingClientRect().top - 8; }
+      }
+      newest = from;
     }
     if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else lens.removeAttribute('tabindex');   // the keyboard can scroll it
   }
@@ -147,11 +156,16 @@ function start() {
   function checks() {
     const all = [...$('checks').children], bad = all.some((el) => el.className === 'bad'), name = bad ? 'What is not ready' : all.every((el) => el.className === 'ok') ? 'Everything works' : 'What is running';
     if ($('running').dataset.says !== name) { $('running').dataset.says = name; $('running-head').textContent = t(name); }
-    if (bad !== not) { not = bad; if (bad) { opened = !$('running').open; $('running').open = true; } else if (opened) $('running').open = false; }
+    if (bad !== not) {                     // what is wrong comes first, above the sentences
+      const line = $('running'), had = line.contains(document.activeElement) && document.activeElement;
+      if (bad) $('rest').prepend(line); else $('lang-en').before(line);
+      if (had) had.focus({ preventScroll: true });
+      not = bad; if (bad) { opened = !$('running').open; $('running').open = true; } else if (opened) $('running').open = false;
+    }
   }
   const watch = (el, does, what) => new MutationObserver(does).observe(el, what);
   watch(lens, () => { dress(); status(); layout(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
-  for (const id of ['tool-row', 'answer-row', 'talk-row', 'photo-take']) watch($(id), () => { layout(); if (id === 'tool-row') dress(); }, { attributes: true, attributeFilter: ['hidden'] });
+  for (const id of ['tool-row', 'answer-row', 'talk-row', 'photo-take']) watch($(id), () => { layout(); if (id === 'tool-row') dress(); }, { attributes: true, attributeFilter: ['hidden', 'data-tool'] });
   watch($('b'), layout, { attributes: true, attributeFilter: ['aria-pressed'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
   watch($('checks'), checks, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
