@@ -386,12 +386,14 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     keepInTalk(q, a, seen = null) {
       kept = true;
       aside = false;
+      const answered = { role: 'assistant', content: a, turn, seen };
       inTurn(async () => {
         if (cameIn !== forgotten) return;
-        history.push({ role: 'user', content: q, turn }, { role: 'assistant', content: a, turn, seen });
+        history.push({ role: 'user', content: q, turn }, answered);
         while (history.length > 10) history.shift();
         lastUsed = Date.now(); idleFrom(now.forgetAfterMs);
       });
+      return (a2) => { answered.content = a2; };                            // the rest of an answer that is still being written
     },
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
@@ -1563,12 +1565,13 @@ async function api(req, res, route, query) {
     }
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     const tools = fromTools(req.headers['x-tools']);
+    for (const f of FEATURES) f.comesNext?.(text ?? '', route === 'ask-again' || misheard ? null : tools.about);   // what still writes for an earlier question makes way
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const forApp = route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
     if (route !== 'ask-again' && !forApp) {
       const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
       let said = spokenAgain(text);
-      if (onStep(tools.about) && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step on the display (aboutStep), not an older answer
+      if ((onStep(tools.about) || tools.about?.kind === 'shape') && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step or the picture on the display (aboutStep, aboutShape), not an older answer
       if (said === 'wrong') {
         if (last) await dropTurn(last.turn);
         const started = last?.timers;                                     // it must not ring for something that was never said

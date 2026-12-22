@@ -28,14 +28,14 @@ const ctxFor = (text, more = {}) => ({ text, zh: /[\u3400-\u9fff]/.test(text), l
 test('what a question of this kind is about, in English and in both kinds of Chinese characters', () => {
   for (const [said, about, guess] of [
     ['How does rain form?', 'rain', ''], ['Show me how a heat pump works', 'a heat pump', ''], ['What is the history of Berlin?', 'Berlin', 'line'], ['What are the stages of buying a house?', 'buying a house', 'chain'],
-    ['The life cycle of a butterfly', 'a butterfly', 'circle'], ['How is cheese made?', 'cheese', 'chain'], ['show me the water cycle', 'water cycle', 'circle'],
+    ['The life cycle of a butterfly', 'a butterfly', 'life'], ['How is cheese made?', 'cheese', 'chain'], ['show me the water cycle', 'water cycle', 'circle'],
     ['画给我看热泵怎么工作', '热泵', ''], ['雨是怎么形成的？', '雨', ''], ['雨是怎麼形成的？', '雨', ''], ['柏林的历史', '柏林', 'line'], ['柏林的歷史', '柏林', 'line'], ['买房有哪些步骤？', '买房', 'chain'], ['買房有哪些步驟？', '买房', 'chain'],
   ]) assert.deepEqual(shapeRequest(said), { about, guess }, said);
   for (const said of ['draw that', 'Can you draw that for me?', '画出来', '畫出來', '把它画出来']) assert.deepEqual(shapeRequest(said), { last: true }, said);
 });
 test('one\'s own things, instructions, and whatever can hurt somebody stay words', () => {
   for (const said of ['How do I tie a tie?', 'Show me how to tie a tie', 'What are the steps to reset a router?', 'How does it work?', 'How does this work?', 'How does my car work?', 'What is the history of our company?', 'How does insulin work?', 'What are the stages of grief?', 'stages of labour',
-    'How does a heart attack develop?', 'How does CPR work', 'How does CanUEven work?', 'How does the timer work?', 'show me my apps', 'Show me the clock', 'How does a car engine work and why is it loud?', 'the history of', '', 'draw me a cat',
+    'How does a heart attack develop?', 'How does CPR work', 'How does CanUEven work?', 'How does the timer work?', 'show me my apps', 'Show me the clock', 'How does a car engine work and why is it loud?', 'the history of', '', 'draw me a cat', 'timeline for tomorrow', 'history of today', 'stages of the meeting', 'history of the conversation', 'how does the interpreter work', 'How does Work IQ work?', '今天的流程', '聊天的历史', '字幕怎么工作',
     '我该怎么工作', '胰岛素是怎么工作的', '胰島素是怎麼運作的', '它是怎么工作的', '我们公司的历史', '我們公司的歷史', '疫苗如何工作', '怎么打领带']) assert.equal(shapeRequest(said), null, said);
 });
 test('eighty questions are drawn and eighty stay words, whatever feature looks first', async () => {
@@ -74,14 +74,30 @@ test('an untidy reply is read all the same', () => {
 });
 test('it ends: seven stations at most, round again, and a title for the second time', () => {
   const row = (i) => `Part ${i} | gear | Something happens here.\n`;
-  const many = readShape(`TITLE: X\nSHAPE: chain\n${Array.from({ length: 30 }, (_, i) => row(i)).join('')}`); assert.equal(many.stations.length, 7); assert.ok(many.full);
+  const many = readShape(`TITLE: X\nSHAPE: chain\n${Array.from({ length: 30 }, (_, i) => row(i)).join('')}`); assert.equal(many.stations.length, 7); assert.ok(many.full && many.more); assert.ok(!readShape(Array.from({ length: 7 }, (_, i) => row(i)).join('')).more);
   assert.ok(readShape(`${row(1)}${row(2)}${row(3)}${row(1)}`).full); assert.equal(readShape(`${row(1)}${row(1)}${row(2)}`).stations.length, 2);
-  assert.ok(readShape(`TITLE: X\n${row(1)}TITLE: Y\n${row(2)}`).full);
+  assert.ok(readShape(`TITLE: X\n${row(1)}${row(2)}${row(3)}TITLE: Y\n${row(4)}`).full);
+});
+test('what small models get wrong is put right', () => {
+  const all = (t, o) => readShape(t, o).stations.map((s) => [s.year, s.name, s.icon, s.text]);
+  assert.deepEqual(all('Name, Sign, Sentence\nHarvest, tree, Farmers pick the pods.\nRoast, flame, They are roasted, then cooled.\nInternet - globe - Data comes to your house.'), [['', 'Harvest', 'tree', 'Farmers pick the pods.'], ['', 'Roast', 'flame', 'They are roasted, then cooled.'], ['', 'Internet', 'globe', 'Data comes to your house.']], 'the rows of a table lose their bars on the way');
+  assert.deepEqual(all('SHAPE: line, 3\n1914 | War | Europe goes to war.\n476 AD | Fall | Rome falls.\n0 seconds | Big Bang | bolt | It begins.', { kind: 'line' }).map((s) => s.slice(0, 3)), [['1914', 'War', ''], ['476 AD', 'Fall', ''], ['0 seconds', 'Big Bang', 'bolt']]);
+  assert.deepEqual(all('年份 | 事件 | 說明\n1765年珍妮纺纱机 | 哈格里夫斯造出纺纱机。\n1840年前后 | 完成 | 英国完成工业革命。').map((s) => s.slice(0, 2)), [['1765年', '珍妮纺纱机'], ['1840年前后', '完成']]);
+  assert.deepEqual(all('Egg | egg | It is laid.\nTITLE: Silk\nSHAPE: circle, 4\nLarva | caterpillar | It eats.'), [['', 'Larva', 'caterpillar', 'It eats.']], 'thinking aloud before the form');
+  assert.deepEqual(all('name: Fission\nsign: bolt\nsentence: Atoms are split.\nname: Steam | sign: heat | sentence: Water boils.\n[name] | [sign] | [sentence]\nThat is all | I hope it helps!\nTurbine | gear | It turns.<|im_end|>\nMore | sun | No.'), [['', 'Fission', 'bolt', 'Atoms are split.'], ['', 'Steam', 'heat', 'Water boils.'], ['', 'Turbine', 'gear', 'It turns.']]);
+  assert.deepEqual(all('Step 1 | tree | Trees are cut in the mountain forest.\nVote | check (voting) | Each has two votes.\n上升 | 上 | 岩浆上升到地面。'), [['', 'Trees are cut', 'tree', 'Trees are cut in the mountain forest.'], ['', 'Vote', 'check', 'Each has two votes.'], ['', '上升', '', '岩浆上升到地面。']]);
+  assert.deepEqual(all('1789 | The Estates-General meets and quarrels about votes.\n1793 | King Louis XVI is executed in Paris in January.').map((s) => s[1]), ['The Estates-General meets', 'King Louis XVI']);
+  assert.ok(readShape(`${['A', 'B', 'C', 'C', 'B'].map((n) => `${n} | sun | x.`).join('\n')}`).full, 'it repeats itself');
+  assert.match(plainAnswer('Steel is made from iron ore | coal | limestone in a blast furnace. The iron is molten. Then oxygen is blown in. At last it is cast.'), /At last it is cast/);
 });
 test('years put themselves in order, and a history without years is a chain', () => {
-  for (const [said, want] of [['1237', 1237], ['c. 3000 BC', -3000], ['1960s', 1960], ['19th century', 1850], ['3rd century BCE', -250], ['前221年', -221], ['公元前221年', -221], ['May 1945', 1945], ['today', Infinity], ['4.6 billion years ago', -4.6e9], ['1939-1945', 1939], ['79 AD', 79], ['20世纪', 1950], ['Step 1', null], ['Bronze Age', null], ['', null]]) assert.equal(yearOf(said), want, said);
+  for (const [said, want] of [['1237', 1237], ['c. 3000 BC', -3000], ['1960s', 1960], ['19th century', 1850], ['3rd century BCE', -250], ['前221年', -221], ['公元前221年', -221], ['May 1945', 1945], ['today', Infinity], ['4.6 billion years ago', -4.6e9], ['1939-1945', 1939], ['79 AD', 79], ['1840年前后', 1840], ['1945年后', 1945], ['20世纪', 1950], ['19世纪70年代', 1870], ['late 19th century', 1885], ['19世纪末', 1885], ['380,000 years', null], ['About 200 million years', null], ['Step 1', null], ['Bronze Age', null], ['', null]]) assert.equal(yearOf(said), want, said);
   assert.deepEqual(readShape('SHAPE: line\n1989 | C | c.\n1237 | A | a.\n1871 | B | b.').stations.map((s) => s.name), ['A', 'B', 'C']);
-  assert.equal(readShape('SHAPE: line\nEarly | A | a.\nLater | B | b.\nLast | C | c.').kind, 'chain');
+  assert.equal(readShape('A | sun | a.\nB | sun | b.\nC | sun | c.', { guess: 'line' }).kind, 'chain');
+  const start = readShape('SHAPE: line, 3\nA tiny fraction of a second | Inflation | Space grows.\n3 minutes | Nuclei | They form.\n380,000 years | Light | It is free.'); assert.equal(start.kind, 'line'); assert.deepEqual(start.stations.map((x) => [x.year, x.name]), [['A tiny fraction of a second', 'Inflation'], ['3 minutes', 'Nuclei'], ['380,000 years', 'Light']], 'times without a year stay as they were written');
+  assert.equal(readShape('SHAPE: circle\n1789 | Storming | a.\n1792 | Republic | b.', { guess: 'line' }).kind, 'line');
+  assert.equal(readShape('SHAPE: chain\nA | star | a.\nB | sun | b.', { guess: 'life' }).kind, 'chain'); assert.equal(readShape('SHAPE: chain\nA | star | a.\nB | sun | b.', { guess: 'circle' }).kind, 'circle');
+  assert.deepEqual(readShape('New moon | moon | a.\nFull moon | moon | b.\nTides | moon | c.').stations.map((x) => x.icon), ['', '', 'moon']);
   assert.equal(readShape('SHAPE: chain\n1237 | A | a.\n1871 | B | b.\n1900 | C | c.', { guess: 'line' }).kind, 'line');
 });
 test('what is hostile or endless in a reply does no harm', () => {
@@ -90,7 +106,7 @@ test('what is hostile or endless in a reply does no harm', () => {
   const [long] = readShape(`${'word '.repeat(60)}| sun | ${'a very long sentence that never ends '.repeat(40)}`).stations;
   assert.ok(long.name.length <= 60 && long.text.length <= 150 && long.text.endsWith('...'));
   for (const reply of ['', '|', '|||\n|||\n|||', '- - -', '\n\n', '{"a":1}', 'NONE', 'TITLE:\nSHAPE:\n', '|'.repeat(5000)]) { assert.equal(readShape(reply).stations.length, 0, reply.slice(0, 20)); assert.equal(plainAnswer(reply), '', reply.slice(0, 20)); }
-  assert.equal(signOf('constructor'), ''); assert.equal(signOf('__proto__'), '');
+  assert.equal(signOf('constructor'), ''); assert.equal(signOf('up'), ''); assert.equal(signOf('__proto__'), '');
 });
 test('every sign the model is offered can be painted', () => {
   const offered = SHAPE_RULES.match(/none fits: ([^.]+)\./)[1].split(', ');
@@ -117,7 +133,7 @@ function fits(s, note) {
   }
 }
 test('three to seven stations of every shape fit, with the shortest and the longest words, while they grow and when they are whole', () => {
-  const NAMES = ['Rain', 'Internationalisation of communication networks', 'A name that is as long as the reader lets it be, all sixty', '水', '一个非常非常长的站点名字放不下怎么办呢真的很长'], YEARS = ['1237', 'c. 3300 BC', '4.6 billion years ago', '公元前221年', ''];
+  const NAMES = ['Rain', 'Internationalisation of communication networks', 'A name that is as long as the reader lets it be, all sixty', '水', '一个非常非常长的站点名字放不下怎么办呢真的很长'], YEARS = ['1237', '27 BC', 'AD 117', '14 July 1789', 'A tiny fraction of a sec...', 'c. 3300 BC', '4.6 billion years ago', '公元前221年', ''];
   const SAID = `${'Wide words want more room '.repeat(6)}`.slice(0, 147) + '...', SAID_ZH = '很长的一句话一直写下去写到电脑把它截断为止'.repeat(4).slice(0, 75);
   for (const kind of ['chain', 'circle', 'line']) for (const name of NAMES) for (const year of kind === 'line' ? YEARS : ['']) for (const icon of ['sun', '']) for (let n = 2; n <= 7; n++) {
     const stations = Array.from({ length: n }, (_, i) => ({ year, name, icon, text: i % 2 ? SAID : SAID_ZH })), base = { kind, title: name.repeat(3), stations, keys: 'Tap: ask', words: [] }, note = `${kind} ${n} ${name.slice(0, 8)} ${year}`;
@@ -142,7 +158,7 @@ function worn({ get = async () => ({}) } = {}) {
 const settle = () => new Promise((r) => setTimeout(r, 5));
 test('one station is bright with its words; a swipe moves, and after the last one all of it is shown', () => {
   const g = worn(); assert.ok(g.tools.take(toolOf(RAIN)));
-  const bright = () => JSON.parse(g.scene.pictures[0].key).filter((s) => s.icon && s.light === 15).map((s) => s.icon);
+  const bright = () => JSON.parse(g.scene.pictures.at(-1).key).filter((s) => s.icon && s.light === 15).map((s) => s.icon);
   assert.match(g.all(), /How rain forms {3}1\/5[^]*Water rises[^]*The sun warms/); assert.deepEqual(bright(), ['sun']);
   assert.match(g.all(), /can be wrong/, 'it always says who wrote it');
   g.tools.up(); assert.match(g.all(), /1\/5/); g.tools.down(); assert.match(g.all(), /2\/5[^]*Vapour cools/); assert.deepEqual(bright(), ['wind']); assert.doesNotMatch(g.all(), /Rain falls/);
@@ -156,7 +172,7 @@ test('within a picture a swipe sends the words and what changed, and never a new
 });
 test('it grows: what comes later takes its place without moving what is there, and the reader stays where they are', async () => {
   const whole = toolOf(RAIN), replies = [{ ...whole, stations: whole.stations.slice(0, 3), done: false }, { ...whole, done: true }];
-  const g = worn({ get: async () => replies.shift() }), signs = () => JSON.parse(g.scene.pictures[0].key).filter((s) => s.icon).map((s) => [s.icon, ...s.at.map(Math.round)]);
+  const g = worn({ get: async () => replies.shift() }), signs = () => JSON.parse(g.scene.pictures.at(-1).key).filter((s) => s.icon).map((s) => [s.icon, ...s.at.map(Math.round)]);
   g.tools.take({ ...whole, stations: whole.stations.slice(0, 2), id: 'x1' }); const first = signs(); assert.equal(first.length, 2); assert.doesNotMatch(g.all(), /1\/2/, 'no total before it is known');
   g.tools.tick(); await settle(); assert.deepEqual(signs().slice(0, 2), first); assert.equal(signs().length, 3); assert.match(g.all(), /Water rises/);
   for (let i = 0; i < 5; i++) g.tools.down(); assert.match(g.all(), /Clouds form/, 'the last one there is, not yet the whole');
@@ -171,7 +187,7 @@ test('closed, it tells the computer to stop; a lost connection leaves what is th
   const whole = toolOf(RAIN), some = { ...whole, stations: whole.stations.slice(0, 3), id: 'x1' };
   const g = worn(); g.tools.take(some); g.tools.close(); assert.deepEqual(g.asked, ['shape-more?id=x1&stop=1']); assert.equal(g.home, 1); assert.equal(g.tools.tap(), false);
   const h = worn({ get: async () => { throw new Error('lost'); } }); h.tools.take(some); for (let i = 0; i < 5; i++) { h.tools.tick(); await settle(); }
-  assert.match(h.all(), /1\/3[^]*Water rises/); for (let i = 0; i < 3; i++) h.tools.down(); assert.match(h.all(), /The rest did not arrive/);
+  assert.match(h.all(), /1\/3 {3}The rest did not arrive[^]*Water rises/); for (let i = 0; i < 3; i++) h.tools.down(); assert.match(h.all(), /The rest did not arrive/);
 });
 test('a tap asks about the station on the display, and the picture is there again afterwards', () => {
   const g = worn(); g.tools.take(toolOf(RAIN)); g.tools.down(); assert.equal(g.tools.tap(), false, 'the tap belongs to the page');
@@ -231,6 +247,7 @@ test('it opens on two stations only when a third is surely coming', async () => 
   assert.equal(r.tool, undefined, 'two are no picture'); assert.match(r.reply, /Water rises: The sun warms[^]*Vapour cools/); assert.doesNotMatch(r.reply, /TITLE|SHAPE|\|/);
   model([title, kind, one, two, three.slice(0, 20)], { cut: true }); const cut = await ask('How does rain form?');
   assert.equal(cut.tool.stations.length, 2); const end = await wholeOf(cut.tool.id); assert.ok(end.broken); assert.equal(end.stations.length, 2, 'what is there stays');
+  model(['TITLE: X\n', 'SHAPE: chain, 9\n', ...Array.from({ length: 9 }, (_, i) => `Part ${i} | gear | It turns.\n`)]); const many = await ask('How does a clock work?'); assert.ok((many.tool.id ? await wholeOf(many.tool.id) : many.tool).more, 'it says that there was more');
 });
 test('a reply that is no picture is an ordinary answer, shown as it is written', async () => {
   const words = 'Rain forms when the sun warms water, which rises as vapour. High up it cools and becomes drops. These gather in clouds. When they are heavy enough they fall. Then the water flows back to the sea and all of it begins again, day after day.';
@@ -245,12 +262,40 @@ test('the lines of a picture are never shown while they are written', async () =
 });
 test('an endless model is stopped, and so is one whose picture was closed or forgotten', async () => {
   const endless = ['TITLE: X\n', 'SHAPE: chain\n', ...Array.from({ length: 400 }, (_, i) => `Part ${i} | gear | It turns.\n`)];
-  model(endless, { pause: 5 }); let was = lm.stopped; const seven = await wholeOf((await ask('How does a clock work?')).tool.id); assert.equal(seven.stations.length, 7); assert.equal(lm.stopped, was + 1);
+  model(endless, { pause: 5 }); let was = lm.stopped; const seven = await wholeOf((await ask('How does a clock work?')).tool.id); assert.equal(seven.stations.length, 7); assert.ok(lm.stopped > was);
   for (const end of [(id) => more(id, '&stop=1'), () => ask('Forget everything')]) {
     model(['TITLE: X\n', 'SHAPE: chain\n', ...[1, 2, 3].map((i) => `Part ${i} | gear | It turns.\n`), ...Array(300).fill('and so on ')], { pause: 20 }); was = lm.stopped;
     const { tool } = await ask('How does a clock work?'); await end(tool.id); for (let i = 0; i < 40 && lm.stopped === was; i++) await new Promise((r) => setTimeout(r, 50));
     assert.equal(lm.stopped, was + 1); assert.deepEqual(await more(tool.id), { stations: [], done: true, broken: true });
   }
+});
+const LONG = ['TITLE: How rain forms\n', 'SHAPE: circle, 5\n', 'Water rises | sun | The sun warms the sea.\n', 'Clouds form | cloud | Drops gather.\n', 'Rain falls | rain | They fall.\n', ...Array(200).fill('and so on ')];
+const said = () => lm.requests.at(-1).messages.map((m) => String(m.content));
+test('another question never waits for a picture, and finds it in its place in the conversation', async () => {
+  await ask('Forget everything'); lm.pause = 40;
+  lm.reply = [[...LONG], ['Paris.'], ['Madrid.']]; const { tool } = await ask('How does rain form?'), from = Date.now();
+  assert.equal((await ask('What is the capital of France?')).reply, 'Paris.'); assert.ok(Date.now() - from < 2000, `${Date.now() - from} ms`);
+  const left = await more(tool.id); assert.ok(left.done && left.broken, 'the picture says that the rest is missing');
+  await ask('And of Spain?'); const talk = said(), at = (w) => talk.findIndex((t) => t.includes(w)); assert.ok(at('How does rain form') > -1 && at('How does rain form') < at('Clouds form') && at('Clouds form') < at('capital of France') && at('capital of France') < at('Paris.'), talk.join(' / '));
+});
+test('a picture that was misheard goes, one that was closed stays in the conversation', async () => {
+  await ask('Forget everything'); lm.pause = 40; const about = (tool) => ({ kind: 'shape', since: tool.since, title: tool.title, stations: tool.stations, at: 0 });
+  lm.reply = [[...LONG], ['TITLE: Snow\n', 'SHAPE: chain, 3\n', 'A | snow | It is cold.\n', 'B | snow | It falls.\n', 'C | snow | It lies.\n'], ['Because.']];
+  const first = await ask('How does rain form?'), snow = await ask('No, I said how does snow form?', about(first.tool)); assert.equal(snow.tool.title, 'Snow'); await wholeOf(snow.tool.id);
+  await ask('Why is that so?'); assert.doesNotMatch(said().join('\n'), /Clouds form/); assert.match(said().join('\n'), /It falls/);
+  await ask('Forget everything'); lm.reply = [[...LONG], ['Because.']]; const closed = await ask('How does rain form?'); await more(closed.tool.id, '&stop=1'); await ask('Why is that so?'); assert.match(said().join('\n'), /Water rises/);
+});
+test('"shorter" and "next" over a picture are about the picture; moving works with Work IQ on, too', async () => {
+  await ask('Forget everything'); model([[...lines(RAIN)], ['Water goes round.']]); const { tool } = await ask('How does rain form?'), about = { kind: 'shape', since: tool.since, title: tool.title, stations: tool.stations, at: 0 };
+  assert.equal((await ask('shorter', about)).reply, 'Water goes round.'); assert.match(said()[0], /they are looking at this one/); assert.equal((await ask('continue', about)).tool?.by, 1);
+  assert.deepEqual(aboutShape.match('next', ctxFor('next', { about, cfg: { workIq: { via: 'x' } } })).do, 'go');
+});
+test('"forget everything" also ends a picture that has not opened yet', async () => {
+  model(['TITLE: X\n', ...Array(100).fill('SHAPE: chain, 5\n')], { pause: 40 }); const was = lm.stopped, waiting = ask('How does a clock work?'); await new Promise((r) => setTimeout(r, 300));
+  await ask('Forget everything'); const r = await waiting; assert.equal(r.tool, undefined); for (let i = 0; i < 20 && lm.stopped === was; i++) await new Promise((x) => setTimeout(x, 50)); assert.ok(lm.stopped > was);
+});
+test('a short answer in words is an answer', async () => {
+  for (const words of ['It grows by budding.', '水汽上升遇冷，凝成水滴落下。']) { model([words]); const n = lm.requests.length; assert.equal((await ask('How does rain form?')).reply, words); assert.equal(lm.requests.length, n + 1); }
 });
 test('"draw that" draws the last answer, and says so when there is nothing in it to draw', async () => {
   model(['Ore is melted, carbon is blown out, and the steel is rolled.']); await ask('What is steel?');

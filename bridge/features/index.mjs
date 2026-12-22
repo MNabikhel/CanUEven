@@ -32,6 +32,8 @@
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
 //   pc                the same, only for CanUEven's own screens on this computer. fn.most: how many
 //                     bytes it takes, when that is more than 2 MB (a file the owner adds)
+//   comesNext(text, about)  a new question has come in, before anything is done with it (text can be '', about: what is
+//                     on the display): what still writes for an earlier one ends. May be left out.
 //   forget(why)       the conversation is forgotten: forget what the feature holds in memory about it. why: 'idle' (its
 //                     time ran out, at once with FORGET_AFTER_MIN=0), 'new' (a new conversation), 'everything' or
 //                     'settings' (another model, Work IQ). What the page is about to fetch, or a tap is to confirm,
@@ -64,6 +66,7 @@
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a, seen)  makes a question and its answer part of the conversation, unless that was forgotten since.
+//                     Answers a function that puts more words in the answer's place while it is still being written
 //                     seen: { id, turn, note } of an answer from a picture (photo.mjs), so that "tell me more" looks again
 //   aside             true when the last thing answered is not in the conversation (a list, a timer)
 //   features          FEATURES, for the one that lists what can be said
