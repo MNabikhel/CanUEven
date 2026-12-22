@@ -2,7 +2,13 @@
 // its own, so nothing here depends on the date or on how fast the machine is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { makeTools } from '../glasses/index.js';
+import { calendarDriver } from '../connectors/calendar.mjs';
+import { makeConnectors } from '../connectors/index.mjs';
+import { fakeCalendar } from './fixtures/connect-servers.mjs';
 
 const HOUR = 3600000;
 /** The tools of the glasses with a clock that can be moved. */
@@ -39,4 +45,32 @@ test('a focus round and its rest that both ended while the phone slept: no rest 
   const short = phone();                                                   // slept for less than the rest: it rests
   short.tools.take(focus); short.pass(60); short.t += 27 * 60000; short.tools.tick();
   assert.match(short.screen, /Time to rest/);
+});
+
+test('a clock set back on the computer: the calendar is read again, not believed fresh until the clock catches up', async (t) => {
+  let title = 'Old name';
+  const ics = () => `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:${title}\r\nDTSTART:20270116T090000Z\r\nDTEND:20270116T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
+  const web = await fakeCalendar(() => [200, {}, ics()]);
+  t.after(() => web.close());
+  let now = Date.UTC(2027, 0, 15, 12);
+  const d = calendarDriver({ connection: { secret: { address: web.address } }, now: () => now });
+  const titles = async () => (await d.call('events', { days: 3 })).data.events.map((e) => e.title);
+  assert.deepEqual(await titles(), ['Old name']);
+  title = 'New name'; now -= HOUR;
+  assert.deepEqual(await titles(), ['New name']);
+  assert.equal(web.asked, 2);
+  await titles(); assert.equal(web.asked, 2);                              // and then fresh for five minutes as before
+});
+
+test('a clock set back does not lock an app out of a connector for as long as the jump', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'week-clock-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let now = Date.UTC(2027, 0, 15, 12);
+  const c = makeConnectors(dir, { now: () => now });
+  await c.addExample();
+  const ask = () => c.call('example', 'todos', {}, { by: { app: 'busy' } });
+  for (let i = 0; i < 30; i++) await ask();
+  await assert.rejects(ask(), { code: 'too-many' });
+  now -= HOUR;
+  await ask();
 });

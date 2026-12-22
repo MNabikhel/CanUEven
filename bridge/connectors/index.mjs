@@ -114,7 +114,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
   });
 
   function count(who) {
-    const t = now(), mine = (used.get(who) ?? []).filter((x) => t - x < 60000);
+    const t = now(), mine = (used.get(who) ?? []).filter((x) => Math.abs(t - x) < 60000);   // the clock can be set back
     if (mine.length >= PER_MINUTE) throw plain('That asks a connected service too often. Wait a minute.', 'too-many', 429);
     mine.push(t); used.set(who, mine);
     if (used.size > 200) for (const [k, v] of used) if (t - v.at(-1) > 60000) used.delete(k);
