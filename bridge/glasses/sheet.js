@@ -50,7 +50,7 @@ export function makeSheet({ tap, typed, doc = document, win = window }) {
     el.show.onclick = () => { hidden = ''; put(true); fit(); };
     // who typed it is asked only when something is typed: before that they look like a choice of language
     el.box.oninput = sides;
-    el.sides.forEach((b, n) => { b.onclick = () => { if (typed(el.box.value, last.type[n].side)) { el.box.value = ''; sides(); } }; });
+    el.sides.forEach((b, n) => { b.onclick = () => { if (typed(el.box.value, last.type[n].side)) { el.box.value = ''; sides(); el.box.focus(); } }; });
     root.addEventListener('keydown', (e) => { if (e.key === 'Escape') el.hide.onclick(); });
     win.addEventListener('resize', fit);
   }
@@ -75,7 +75,9 @@ export function makeSheet({ tap, typed, doc = document, win = window }) {
   function put(on) {
     if (on === !root.hidden) return;
     root.hidden = !on; if (on) el.show.hidden = true;
-    if (on) { before = doc.activeElement; el.talk.hidden ? el.hide.focus() : el.talk.focus(); } else before?.focus?.();
+    if (on) before = doc.activeElement;
+    for (const c of doc.body.children ?? []) if (c !== root && c !== el.show && c.id !== 'say') c.inert = on;
+    if (on) { el.talk.hidden ? el.hide.focus() : el.talk.focus(); } else before?.focus?.();
   }
   function sheet(what) {
     note('');

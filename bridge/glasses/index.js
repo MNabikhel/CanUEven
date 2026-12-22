@@ -119,6 +119,7 @@ export { makeSheet } from './sheet.js';      // words in large letters over the 
 export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, now = Date.now, kinds = TOOLS, ...more }) {
   let open = '';                           // the kind of the tool on the display, or ''
   let last = '';                           // what was drawn last, so that nothing is drawn twice
+  let shownText = '';                      // its words alone, without the shapes that the key holds
   let there = '';                          // what the page has said is really on the display (confirms)
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
   let under = '';                          // the tool that gets the display back after a question
@@ -129,11 +130,16 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const show = () => {
     if (!open) return;
     const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
-    const text = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
+    const text = shownText = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
     if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
     else if (there === key) tools[open].shown?.();
   };
-  const aloud = () => say(tools[open]?.words?.() ?? tools[open]?.picture?.()?.words ?? last);
+  let said = '';
+  const aloud = (how) => {
+    const text = tools[open]?.words?.() ?? tools[open]?.picture?.()?.words ?? shownText, plain = (s) => s.replace(/\d+/g, '');
+    if (how && (how === 'words' ? plain(text) === plain(said) : text === said)) return;
+    said = text; say(text);
+  };
   const openUp = (which) => {
     if (open && open !== which) { const was = tools[open]; open = ''; deaf(); was.covered?.(which); if (!tools[which].holds?.()) was.aside?.(true); }
     if (open !== which) tools[which].comesUp?.();
@@ -158,7 +164,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   };
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
     sure: () => true, ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return which && which !== kind ? which : ''; }, isOpen: () => open === kind, others: () => notes(kind)[0]?.text ?? '',
-    redraw: () => { if (open === kind) show(); },
+    redraw: (how) => { if (open === kind) { show(); if (how) aloud(how); } },
     keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
@@ -183,7 +189,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     }
     const was = open;
     if (tools[open][what]?.() === PASS) return false;
-    if (open === was) { show(); if (what !== 'close') aloud(); }
+    if (open === was) { show(); if (what !== 'close') aloud('new'); }
     return true;
   };
   let tapped = '';                         // the tool that the last tap acted on

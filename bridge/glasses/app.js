@@ -90,7 +90,7 @@ export default {
     /** What an answer about an app says of its line on the first screen, and of its reminders. */
     function homeOf(app, view) { if (view.home !== undefined) { if (view.home) line = view.home; else if (line?.app === app) line = null; } }
     function remindersOf(view) { for (const r of view.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r }); }
-    function arrived(run, view) {
+    function arrived(run, view, asked) {
       remindersOf(view ?? {});                                                       // also of one that is closed by now
       if (run.over) { if (run.over !== 'there' && view?.id && !view.closed && !view.gone) quietly('app-close', { s: view.id }); return; }
       run.fails = 0;
@@ -108,7 +108,7 @@ export default {
       if (it === run && isOpen()) {
         if (view.hear && run.heard !== view.hear) startHearing(run, view.hear);
         else if (!view.hear && run.hearing) stopHearing(run, false);
-        redraw();
+        redraw(asked ? 'new' : 'words');
       }
       look(run);
     }
@@ -188,7 +188,7 @@ export default {
       if ((run.queued ?? 0) >= 6) return;
       if (!run.queued) run.waitsFrom = now();
       run.queued = (run.queued ?? 0) + 1;
-      run.sending = run.sending.then(() => wait).then((ok) => (run.over || !ok ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v); }, () => { run.queued--; failed(run); });
+      run.sending = run.sending.then(() => wait).then((ok) => (run.over || !ok ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v, true); }, () => { run.queued--; failed(run); });
     }
 
     // the microphone, for one answer: on only while the screen says "Listening"
@@ -208,7 +208,7 @@ export default {
         sound(run, { hear: id, why: 'mic' });
       });
     }
-    const sound = (run, body) => { Promise.resolve().then(() => post('app-sound', { s: run.view?.id, lang: run.lang, ...body })).then((v) => arrived(run, v), () => { if (!run.over) run.unsent = body; failed(run); }); };   // lost on the way: sent again
+    const sound = (run, body) => { Promise.resolve().then(() => post('app-sound', { s: run.view?.id, lang: run.lang, ...body })).then((v) => arrived(run, v, true), () => { if (!run.over) run.unsent = body; failed(run); }); };   // lost on the way: sent again
     /** done: what was heard is sent; or else it is thrown away. */
     function stopHearing(run, done, tellThere = done, why = 'covered') {
       const h = run.hearing;
