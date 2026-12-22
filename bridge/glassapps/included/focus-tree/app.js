@@ -136,6 +136,16 @@ function plant(g, entry) {
   if (!entry.stump) forest.all += 1;
   g.save('forest', forest);
 }
+/** What was kept, as far as it can be read: a damaged tree is left out, and a time from a clock that was wrong begins now. */
+function read(g) {
+  const seed = (n) => Number.isInteger(n) && n >= 0, time = (t) => t > 0 && t < 8e15 && typeof t === 'number', f = g.load('forest'), r = g.load('run');
+  const list = (Array.isArray(f?.list) ? f.list : []).filter((t) => time(t?.t) && t.m >= 0 && t.m <= 1440 && typeof t.m === 'number' && (t.stump || seed(t.s)));
+  forest = { all: seed(f?.all) ? f.all : list.filter((t) => !t.stump).length, list, next: seed(f?.next) ? f.next : 0 };
+  run = time(r?.start) && Number.isInteger(r.minutes) && r.minutes > 0 && r.minutes <= 1440 && seed(r.seed) && (!r.paused || time(r.paused)) ? r : null;
+  if (run) run.start = Math.min(run.start, run.paused || now(g));
+}
+/** Set again when the app is opened: reminders are gone when CanUEven was closed. */
+function remind(g) { g.remind(null); if (run && !run.done && !run.paused) g.remind(new Date(run.start + run.minutes * MINUTE), w.remind); }
 /** Is the time over, also while the app was closed? Then the tree stands in the forest. */
 function settle(g) {
   if (!run || run.done || run.paused || gone(g) < run.minutes * MINUTE) return false;
@@ -241,17 +251,18 @@ function fresh(g) { run = null; undo = null; g.save('run', null); forest.next = 
 function finish(g) { leave(g); view = 'done'; play(g, 0, 3, (i) => done(g, i)); }
 
 function load(g) {
-  w = WORDS[g.lang] ?? WORDS.en; forest = g.load('forest') ?? { all: 0, list: [] }; minutes = g.load('minutes', 25); run = g.load('run'); seen = null;
+  w = WORDS[g.lang] ?? WORDS.en; read(g); minutes = g.load('minutes', 25); seen = null;
   if (!TIMES.includes(minutes)) minutes = 25;
   if (!run && !forest.next) forest.next = 100 + newSeed(g);
 }
-function sow(g, m) { run = { start: now(g), minutes: m, seed: forest.next }; g.save('run', run); g.remind(new Date(run.start + m * MINUTE), w.remind); view = 'run'; drawn = null; leave(g); }
+function sow(g, m) { run = { start: now(g), minutes: m, seed: forest.next }; g.save('run', run); remind(g); view = 'run'; drawn = null; leave(g); }
 
 app({
   start(g) {
     load(g);
     if (settle(g)) return finish(g);
     if (run?.done) fresh(g);                                                // seen before: a new seed is ready
+    if (run) remind(g);
     view = back(); draw(g);
   },
   tap(g) {
@@ -262,7 +273,7 @@ app({
     }
     if (view === 'forest') { const n = inWeek(g, ago).length; seen = n && seen !== 0 ? (seen ?? n) - 1 : null; }       // the newest first, then the whole forest again
     else if (view === 'run' && run.paused) go(g);
-    else if (view === 'run') { run.paused = now(g); g.save('run', run); g.remind(null); }
+    else if (view === 'run') { run.paused = now(g); g.save('run', run); remind(g); }
     else if (view === 'done') fresh(g);
     else if (view === 'stopped') { run = undo.run; if (!undo.short) { forest.list = forest.list.filter((t) => t !== undo.entry); g.save('forest', forest); } undo = null; go(g); view = 'run'; }
     draw(g);
@@ -290,7 +301,7 @@ app({
   },
 });
 /** Goes on after a rest: the start moves by as long as the rest was. */
-function go(g) { run.start += now(g) - run.paused; run.paused = null; g.save('run', run); g.remind(new Date(run.start + run.minutes * MINUTE), w.remind); }
+function go(g) { run.start += now(g) - run.paused; run.paused = null; g.save('run', run); remind(g); }
 function swipe(g, up) {
   if (settle(g)) return finish(g);
   if (view === 'home' && up) { minutes = TIMES[(TIMES.indexOf(minutes) + 1) % TIMES.length]; g.save('minutes', minutes); }

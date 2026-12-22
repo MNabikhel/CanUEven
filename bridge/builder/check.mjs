@@ -29,10 +29,12 @@ export function readProblems(code, about, connected = []) {
   for (const [, , connector, , tool] of code.matchAll(/\.use\(\s*(['"`])([^'"`$]+)\1\s*,\s*(['"`])([^'"`$]+)\3/g)) {
     if (!named.has(`${connector} ${tool}`) && !out.some((p) => p.includes(`"${connector}"`) || p.includes(`"${tool}"`))) out.push(`The code calls g.use('${connector}', '${tool}'), but no USES line names it.`);
   }
-  const bare = code.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|\/\/.*$/gm, '""');       // "Open the window." is not code
+  const bare = code.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|\/\/.*$|\/\*[^]*?\*\//gm, '""');       // "Open the window." is not code
   // this.fetch() and a method "fetch(g) {" are the app's own
   const NAMES = '(fetch|XMLHttpRequest|localStorage|require|document|window)', outside = bare.replace(new RegExp(`\\b${NAMES}\\s*\\([^()]*\\)\\s*\\{`, 'g'), '{').match(new RegExp(`(?<![\\w$.])${NAMES}\\s*[.(]`))?.[1];
-  if (outside && !new RegExp(`(?:function|const|let|var)\\s+${outside}\\b`).test(code)) out.push(`The code uses ${outside}, which does not exist here. Only g reaches outside the app.`);
+  // a name the app gives something of its own: const window, window => ..., (i, window) => ..., line(g, window) { ... }
+  const own = (name) => new RegExp(`(?:function|const|let|var)\\s+${name}\\b|(?<![\\w$.])${name}\\s*=>|(?<!\\b(?:if|while|for|switch)\\s*)\\([^()]*(?<![\\w$.])${name}\\b(?!\\s*[.(])[^()]*\\)\\s*(?:=>|\\{)`).test(bare);
+  if (outside && !own(outside)) out.push(`The code uses ${outside}, which does not exist here. Only g reaches outside the app.`);
   return [...new Set(out)];
 }
 

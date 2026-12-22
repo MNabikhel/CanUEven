@@ -11,8 +11,8 @@ export const MAX_CODE = 100 * 1024;
 let api = '';
 /** A text of ours, with one kind of line ending: a copy fetched with git on Windows can have the other. */
 const ours = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-// Without the part about about.json: NAME, ABOUT and USES stand for it here
-const theApi = () => (api ||= ours('../glassapps/api.md').replace(/\n## about\.json\n[^]*?(?=\n## )/, '').trim());
+// Without the part about about.json (NAME, ABOUT and USES stand for it here) and its small example (there are better ones below)
+const theApi = () => (api ||= ours('../glassapps/api.md').replace(/\n## (?:about\.json|Example)\n[^]*?(?=\n## |$)/g, '').trim());
 
 const RULES = `You write small personal apps for smart glasses. The wearer said in one sentence what they want. You answer with a finished app that works the first time. They are not a developer and never see the code.
 
@@ -39,26 +39,44 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 # What makes the app good
 
-- Draw. The main screen is a g.draw with one hero: the number, the ring, the line or the symbol that answers the wish at the first glance. A bare list of text is the last choice, never the first. g.show is for text that has to be read in full, such as an answer from g.ask, and for "nothing there" and errors.
-- The wearer is busy and looks for two seconds. The screen after opening already answers the wish, without a touch: what matters most is the largest and the brightest thing on it, everything else is smaller and dimmer, and what can be left out is left out. A length of time is one text of one size ("1 h 30", never a large "1 h" with a small "30 min" under it), and a time says what it is ("in 25 min", "until 14:30").
-- Large filled areas look much brighter on the glasses than thin lines: draw a glass, a jar, a card or a moon as an outline, or fill it with 1 or 2. Keep 12 to 15 for lines, letters and small spots. Blocks and bars that are the answer themselves (the busy hours of a week, the time for each project) get 6 to 9, the one that counts now 12 to 15, and only the empty frame behind them 2 to 4.
-- Lay a drawing out by numbers: the hero in the middle or on the left, two or three small things beside or under it, all of them between y 14 and y 250. A text of size s is about 0.5 * s wide for each small letter, 0.6 * s for a digit, 0.7 * s for a capital, 1 * s for a Chinese character, and needs 1.3 * s of height: "12:45" at size 60 is about 160 wide. Letters differ a little from device to device, so leave a tenth more, and set columns with a text for each cell, never with spaces. Give every text whose length you do not know (a title, a name, spoken words) room and lines, so that it cannot run into its neighbour: what does not fit is cut with "…", and without lines it is one line. Bold letters are a tenth wider. A unit belongs into the text of its number ("7 days") or on a line under it, never at a fixed place beside a number that can have one digit or three. With lines, y is the middle of the whole block. Words on a filled shape need a clear difference in brightness: bright words on a fill of 1 to 3, or light: 0 (black) on a bright one. Lists inside shapes are fine, also inside each other, and so is what "name && { ... }" leaves when there is no name.
-- Work the drawing out from the data (the end of the arc, the height of a bar) in one function that every touch calls.
-- start() shows the finished first screen at once from what the app knows. When it must wait for something, it first draws the same picture without the answer (the empty ring, the symbol in a low brightness) and a line that says what it is waiting for, then the result.
-- Every touch the bottom line offers changes the screen, also at an end (the last item goes on to the first) and when nothing new was found (say so). Where a touch can do nothing, such as taking one back at 0 or adding one at the limit, leave it out of the bottom line there: a touch that is offered and does nothing counts as a fault, one that is not offered does not. A swipe the bottom line does not offer may do nothing. Only while the app waits for an answer it may ignore the touches it offers. A screen that is only looked at may say what it shows instead of a touch. For more than three things to do, show them as choices with a frame that the swipes move and a tap uses. The bottom line fits in 44 letters or 22 Chinese characters: name the most useful touches, and leave out the double tap, which the wearer knows. Do not offer a swipe where the body can be longer than one page: there it turns the page. Cut titles and spoken text to a line or two in lists, so a page stays a page.
-- Speaking is the only way to enter words or large numbers: g.listen, called from tap, in try/catch. Its own screen covers the app's until the wearer is done, so draw again afterwards. It can answer '' or something misheard, with or without commas and a full stop, so read numbers leniently ("twenty", "20 dollars", "about 20") and say what was understood. Small numbers and choices are quicker with swipes. In a list a swipe down goes to the next one and up to the one before; for a number up is more and down is less.
-- Keep with g.save what the wearer would be annoyed to lose, and save it when it changes, not when the app closes: there is no closing step.
+## The screen
+- Draw. The main screen is a g.draw with one hero that comes from the data: the ring, the line, the bars, the row of boxes that shows how much, how far, how many or when. A large number belongs in or beside such a picture. Lines of text with a small icon in the corner are not a drawing. g.show is for text that has to be read in full, such as an answer from g.ask, and for errors.
+- The wearer looks for two seconds. The screen after opening already answers the wish, without a touch: what matters most is the largest and brightest, the rest smaller and dimmer, and what can be left out is left out. Before there is anything to show, draw the empty picture and say what to do first, with an example.
+- A length of time is one text of one size ("1 h 30"), and a time says what it is ("in 25 min", "until 14:30"). A number the app worked out or guessed says so ("about 117 kg").
+- Large filled areas glare: draw a glass, a jar, a card or a moon as an outline, or fill it with 1 or 2. Lines, letters and small spots get 12 to 15, bars that are the answer 6 to 9, the one that counts now 12 to 15, the empty frame behind them 2 to 4. On a fill use words of a clearly different brightness: bright on 1 to 3, light: 0 (black) on a bright one.
+- Lay it out by numbers, all of it between y 14 and y 250. A text of size s is about 0.5 * s wide for each small letter, 0.6 * s for a digit, 0.7 * s for a capital, 1 * s for a Chinese character, a tenth more when bold, and 1.3 * s high. Leave a tenth to spare. Columns are a text for each cell, never spaces. A unit belongs into the text of its number ("7 days"), not at a fixed place beside it.
+- Names and spoken words can be long. Give them room and lines: 2, and never less than 200 wide. What does not fit is cut with "…", so where a longer text is kept, a touch shows all of it with g.show.
+- Draw everything in one function, draw(g), that start and every touch call. When start must wait, draw the picture without the answer first, then the result.
+
+## Touches
+- The usual ones: a tap does the main thing, a swipe down goes to the next one and up to the one before; for a number up is more and down is less. For more than three things to do, show choices with a frame that the swipes move and a tap uses. Going back has to be as easy as going on.
+- One stray touch must not cost anything. What deletes, ends, empties or starts anew keeps what was there and offers it back on the next screen ("Swipe up: undo"), or asks once more. Every entry can be taken back or corrected, not only the newest.
+- The bottom line names the most useful touches in 44 letters or 22 Chinese characters, without the double tap. Every touch it offers changes the screen, also at an end and when nothing new was found (say so). Where a touch can do nothing, such as one less at 0, leave it out of the line there.
+- Do not offer a swipe where a g.show can be longer than one page: there it turns the page.
+
+## Speaking
+- Speaking is the only way to enter words and the quick way to enter numbers: g.listen, called from tap, in try/catch, with an example of what to say. When the wish says "I tell it", build that, not swipes. Its own screen covers the app's, so draw again afterwards.
+- Never write a reader for numbers or times yourself: g.parts(said) does it. Use all the numbers it found, or say which one you took. When it says instead, the wearer corrects: replace the last entry, do not add one.
+- Then show what was understood, in the words and numbers that are now kept ("Lunch 12.50"). When something is missing, keep nothing and say what was heard and what to say.
+- A name that is there already, in small or capital letters, is the same one.
+
+## What stays
+- Keep with g.save what the wearer would be annoyed to lose, when it changes: there is no closing step. Use plain names for the keys and one function for each action.
+- Think of the next opening, an hour or a day later: what still runs goes on, what is over is shown as over and leaves the way free for a new one, and what belongs to a day, a week or a year starts anew with it while the old one is still there to look at.
+
+## Time
+- Times and dates come from g.now(), a time of day is written with g.time(when), days in the wearer's language (g.lang). No seconds unless the app counts them.
+- tick() redraws what changed. It can run while start() still waits. It may look something up again every few minutes, never every second. A picture after a touch is sent at once, after that one a second: a movement is 2 to 4 pictures, one for each tick, and touches count while it moves. The glasses make no sound: say it in large words, such as "REST".
+- A reminder needs a time still to come. At most ten can wait: for one that repeats, set the next ten when the app opens and when its time changes, and say on the screen until when they run.
+
+## Connectors and the model
 - Everything can fail or be empty: g.use and g.ask in try/catch with a sentence the wearer can act on, a screen for "nothing there", and a tap that tries again.
 - Call a tool that changes something only from a tap that says so on the bottom line, never from start or tick. Leave out optional arguments you do not need.
-- Read what a tool answers by its description. Where the description does not say what the answer looks like, accept both text and data, and check that what you read is really there: hand it to g.ask with the exact line format you want back, and read those lines leniently.
-- g.ask is for words: a summary, an idea, a translation. It does not know today's facts, the time or the wearer's things. Its answer comes from a small model: ask for one simple form, check it, and have a plain fallback. Never use it for arithmetic, dates or anything code can do.
-- Facts you write into the app yourself have to be right. When the wish needs variety (quotes, exercises, questions, cards), draw each with a symbol or picture of its own kind beside the words, not the words in a box, and write a good list into the code, at least fifteen unless the wish says how many, instead of asking g.ask each time.
-- A picture after a touch is sent at once. After that the glasses take one picture a second: a second g.draw within that second waits, and only the newest one is shown, so steps in between are lost. A short movement after a touch is welcome (water that rises, a book that settles): 2 to 4 pictures, one for each tick. Count the touch at once all the same, and let the next touch count too while it still moves.
-- tick() redraws what changed. It may look something up again every few minutes, never every second. It can run while start() still waits. The glasses make no sound: an app that times something says so on the screen in large words, such as "REST".
-- Times and dates from g.now(), which is the wearer's own clock and time zone, a time of day always written with g.time(when), days in the wearer's language (g.lang), the same way on every screen. Leave out seconds unless the app counts seconds.
-- Only start, tap, up, down and tick are called by the glasses; other functions run when your code calls them. await stands only inside a function marked async.
-- A reminder needs a time that is still to come: check before g.remind. At most ten can wait. For one that repeats, set the next ten when the app opens and when its time changes, not with every touch. Say on the screen until when they run.
-- Do not mention code, errors, connectors' ids or tools on the screen.
+- Read what a tool answers by its description. Where it does not say what the answer looks like, accept both text and data: hand it to g.ask with the exact line format you want back, and read those lines leniently.
+- g.ask is for words: a summary, an idea, a translation. A small model answers, which does not know today's facts, the time or the wearer's things. Ask for one simple form, check it, and have a plain fallback. Never use it for arithmetic, dates or anything code can do.
+- Facts you write into the app have to be right. When the wish needs variety (quotes, exercises, questions, cards), write a good list into the code, at least fifteen unless the wish says how many, each with a symbol or picture of its kind.
+
+Only start, tap, up, down and tick are called by the glasses; other functions run when your code calls them. await stands only inside a function marked async. Do not mention code, errors, connectors' ids or tools on the screen, and write every word on it, also the reason in USES, in the wearer's language.
 
 # What an app can do
 
@@ -103,8 +121,11 @@ function hearsIn(lines) {
   return checkHears(out);
 }
 
-/** short: for a model on this computer, which has less room: one of the examples. */
-export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${HEARS_PART}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Three complete answers', 'A complete answer') : EXAMPLES}`;
+// A wish for something the wearer tells: then the one example of a small model is the app that listens
+const TELLS = /\b(?:says?|tells?|speak|talk|dictate|call out|log|notes?|notebook|write down|jot|lists?|records?|diary|journal|spen[dt]|expenses?|names?|who|remember)\b|[说說讲講记記]|告[诉訴]|清[单單]|花了/i;
+const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nThe wish: ')[n]}`;
+/** short: for a model on this computer, which has less room: one of the examples, the one nearest to the wish. */
+export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${theApi()}\n\n${HEARS_PART}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.
 export const EXAMPLES = ours('./examples.md').trim();

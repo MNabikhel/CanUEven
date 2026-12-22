@@ -37,6 +37,23 @@ test('a sentence fits a line as a whole, with polite words, an end mark and trad
   ]) { const f = await whatFits(said, a, { script: same }); assert.ok(f, said); const { say, ...found } = f.found; assert.ok(say); assert.deepEqual(found, { ask: false, ...want }, said); assert.doesNotMatch(f.words, /[.?。？!]$/); }
   for (const no of ['I just watered the plants?', 'I took the wrong train, what now', 'I took the train. What now', 'I just moved to Berlin', 'Why I watered the plants', 'point for', '我刚浇了花吗', '我浇了花没有', 'I did many push-ups', 'I watered', '', 'I watered ' + 'x '.repeat(90)]) assert.equal(await whatFits(no, a), null, no);
 });
+test('a comma or colon before or inside a gap is a space, and "now" stays where something is moved to it', async () => {
+  const a = app({ en: ['note for my next meeting {text}', 'plan {text}', 'move {text}', 'I did {number} push-ups', 'point for {name}'], zh: ['记一下{text}'] });
+  for (const [said, gaps] of [
+    ['Note for my next meeting: ask about dates', { text: 'ask about dates' }], ['Plan email ten minutes, then the report', { text: 'email ten minutes, then the report' }], ['Plan, the report.', { text: 'the report' }],
+    ['I did: twenty push-ups', { number: 20 }], ['记一下：买牛奶、鸡蛋', { text: '买牛奶、鸡蛋' }], ['Move the call to now', { text: 'the call to now' }], ['Move it to right now.', { text: 'it to right now' }],
+    ['Plan the report now', { text: 'the report' }], ['Move the call, right now', { text: 'the call' }],
+  ]) { const f = await whatFits(said, a, { script: same }); assert.ok(f, said); const { say, ask, ...found } = f.found; assert.deepEqual(found, gaps, said); }
+  for (const no of ['Plan the report. Then the email', 'Plan the report; then the email', 'point for Anna, Ben and Cleo']) assert.equal(await whatFits(no, a), null, no);
+});
+test('a plan, a request or a second order is not noted as done', async () => {
+  const real = (id) => ({ ...JSON.parse(fs.readFileSync(new URL(`../glassapps/included/${id}/about.json`, import.meta.url), 'utf8')), included: true });
+  const [last, work, sky, promises] = ['last-time', 'work-bars', 'friend-sky', 'promises'].map(real);
+  for (const [app, no] of [[last, '我要吃药了'], [last, '我想吃药了'], [last, '可以吃药了'], [last, '要吃药了'], [last, '该吃药了'], [last, '我要喂猫了'], [last, '我要浇了花'], [last, '我想我喂了猫'], [last, '帮我喂了猫'], [last, '请帮我浇了花'],
+    [work, '我想停止工作'], [work, '我要停止工作了'], [sky, '我想给妈妈打电话了'], [sky, '我想见了小明'],
+    [promises, 'I promised Anna to call her, remind me at five'], [promises, 'I promised Tom a story, tell me one'], [promises, 'I promised Tom to tell him a joke, give me one'], [promises, 'I promised Anna a call: and then set a timer'], [promises, '我答应了安娜给她打电话，提醒我五点']]) assert.equal(await whatFits(no, app, { script: same }), null, no);
+  for (const [app, yes] of [[work, '请开始做报告'], [work, '帮我停止工作'], [promises, 'I promised Anna to tell me the truth'], [promises, 'I promised Anna the report, by Friday']]) assert.ok(await whatFits(yes, app, { script: same }), yes);
+});
 test('a sentence as speech really writes it: fillers, "I\'ve", a left-out "I", marks, digits and words', async () => {
   const a = app({ en: ['I [just] (watered|fed|took|gave|saw) {text}', 'I promised {text}', { say: 'when did I last {text}', ask: true }, 'one point for {name}', 'I called {name}'], zh: ['我[刚](浇|喂)了{text}', { say: '我上次{text}是什么时候', ask: true }, '{name}得一分', '开始做{text}'] });
   for (const [said, words] of [
@@ -203,10 +220,27 @@ test('one app: done at run and not at match; a tap on undo that arrives twice is
   const look = await feature.run(await feature.match('what did I eat', ctx), ctx); assert.equal(look.tool.ticket, '');
   store.remove(id);
 });
+test('a sentence that takes something away is written only after a tap, and asked again when what is kept changed', async () => {
+  const ctx = ctxOf(), { store, runner } = glassApps(ctx); runners.push(runner);
+  const id = store.save('', { name: 'Eats', stays: false, hears: { en: ['I ate {text}'] }, recipe: 'daily' }, `app({ start(g) { g.show('start'); }, said(g, words, found) { g.save('list', g.load('list', []).filter((x) => x !== found.text)); g.show('Left: ' + g.load('list', []).join(' ')); return true; } });`);
+  store.keep(id, { list: ['bread', 'jam'] });
+  const said = () => feature.match('I ate bread', ctx).then((m) => feature.run(m, ctx)), pick = feature.phone['POST app-said'];
+  const { tool, reply } = await said();
+  assert.equal(tool.do, 'visit'); assert.equal(tool.asks, true); assert.match(tool.view.lines.at(-1), /^Tap: do it {3}Double tap: don't$/); assert.match(reply, /nothing is changed yet/); assert.deepEqual(store.kept(id), { list: ['bread', 'jam'] });
+  assert.deepEqual(await feature.phone['POST app-undo'](ctx, { body: { ticket: tool.ticket } }), { ok: false });
+  const [a, b] = await Promise.all([1, 2].map(() => pick(ctx, { body: { ticket: tool.ticket } })));
+  assert.equal(a, b); assert.equal(a.tool.asks, undefined); assert.match(a.tool.view.lines.at(-1), /^Tap: open {3}Up: undo$/); assert.deepEqual(store.kept(id), { list: ['jam'] });
+  assert.ok((await feature.phone['POST app-undo'](ctx, { body: { ticket: a.tool.ticket } })).ok); assert.deepEqual(store.kept(id), { list: ['bread', 'jam'] });
+  const again = (await said()).tool; store.keep(id, { list: ['bread', 'jam', 'tea'] });
+  const fresh = await pick(ctx, { body: { ticket: again.ticket } });
+  assert.equal(fresh.tool.asks, true, 'the tap was for what was shown'); assert.deepEqual(store.kept(id), { list: ['bread', 'jam', 'tea'] });
+  await pick(ctx, { body: { ticket: fresh.tool.ticket } }); assert.deepEqual(store.kept(id), { list: ['jam', 'tea'] });
+  store.remove(id);
+});
 test('two apps fit: nothing is done before the tap on one of them, and then once', async () => {
   const ctx = ctxOf(), { store } = glassApps(ctx), ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, hears: HEARS, recipe: 'daily' }, EATS));
   const { tool } = await feature.run(await feature.match('I ate bread', ctx), ctx);
-  assert.equal(tool.do, 'list'); assert.equal(tool.note, 'Which one?'); assert.deepEqual(tool.apps.map((a) => a.name).sort(), ['One', 'Two']); for (const id of ids) assert.deepEqual(store.kept(id), {});
+  assert.equal(tool.do, 'list'); assert.equal(tool.note, 'Which one?'); for (const a of tool.apps) assert.doesNotMatch(a.about, /Eaten|bread/, 'what the app is for, not what would be noted'); assert.deepEqual(tool.apps.map((a) => a.name).sort(), ['One', 'Two']); for (const id of ids) assert.deepEqual(store.kept(id), {});
   const pick = feature.phone['POST app-said'], one = tool.apps.find((a) => a.name === 'One'), body = { ticket: one.ticket };
   const [a, b] = await Promise.all([pick(ctx, { body }), pick(ctx, { body })]);
   assert.equal(a, b); assert.equal(a.tool.do, 'visit'); assert.deepEqual(store.kept(one.id), { list: ['bread'] }); assert.deepEqual(store.kept(ids.find((i) => i !== one.id)), {});

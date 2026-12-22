@@ -57,7 +57,7 @@ take no pictures.
 | `{ arc: [x, y, r, from, to] }` | part of a ring, in degrees: 0 is up, 90 is right. With `fill` a slice of a pie |
 | `{ path: [x1, y1, x2, y2, ...], smooth: true, dash: [4, 6] }` | a line through points; `smooth` makes it a curve |
 | `{ area: [x1, y1, x2, y2, ...], fill: 4 }` | a closed shape. With `smooth` its corners are round too: for a hill with a flat foot, leave `smooth` out |
-| `{ text: '24', at: [x, y], size: 84, bold: true, align: 'center', light: 15, room: 260, lines: 2 }` | `y` is the middle of the letters. `align`: `left`, `center`, `right`. `room`: the most it may be wide, then it is broken into `lines` |
+| `{ text: '24', at: [x, y], size: 84, bold: true, align: 'center', light: 15, room: 260, lines: 2 }` | `y` is the middle of the letters. `align`: `left`, `center`, `right`. `room`: the most it may be wide, then it is broken into `lines`, made a little smaller, and at last cut |
 | `{ icon: 'heart', at: [x, y], size: 28, light: 15 }` | `x, y` is the middle |
 | `{ group: [ ... ], at: [x, y], turn: 30, scale: 1.2 }` | shapes that move, turn and grow together, drawn around `0, 0` |
 
@@ -78,6 +78,8 @@ take no pictures.
 
 `g.show({ top, body, bottom })` replaces the whole screen.
 
+A few words are drawn large, in the middle, when the app draws elsewhere.
+
 - `top`: one line, what this screen is. Left out: the app's name.
 - `body`: a text (`\n` starts a new line), or a list of lines. Long lines are broken between words.
 - `bottom`: one line, what the touches do: `'Tap: next   Swipe: change'`. Left out: `'Double tap: close'`.
@@ -97,7 +99,8 @@ take no pictures.
 | `g.draw({ shapes, bottom, words })` | draws a picture |
 | `g.show({ top, body, bottom })` | shows text |
 | `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put everything it needs into `text`, and say how short the answer must be. For JSON: ask for JSON only, and use `try` around `JSON.parse`. |
-| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown large while listening, up to four lines: what to say, and an example (`'A name, like: Anna'`). When `''` comes back, say so: "I did not hear anything. Tap to try again." The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Numbers may come as words or as digits ("five", "5"): understand both. |
+| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown large while listening, up to four lines: what to say, and an example (`'A name, like: Anna'`). When `''` comes back, say so: "I did not hear anything. Tap to try again." The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Read it with `g.parts`. |
+| `g.parts(said)` | what was said, taken apart, in English and Chinese: `g.parts('Lunch twelve euros fifty')` is `{ words: 'Lunch', numbers: [12.5], units: ['money'], money: 12.5, minutes: null, times: [], instead: false }`. `units`: what each number counts (`'money'`, `'kg'`, `'km'`, `'percent'`, or the word behind it, `'reps'`), or `''`. `money`: the price among them. `minutes`: a length of time ("an hour and a half" is 90). `times`: times of day, each a `Date`, the next one there is; "at 8" is in `numbers` too. `instead: true`: the wearer corrects ("no, 14"). |
 | `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). `args` is always an object: `{ id: 't1' }`. Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
 | `g.save(key, value)` | keeps a value (anything JSON can hold, and a `Date`) on the computer, for this app only |
 | `g.load(key, otherwise)` | the value kept before; `otherwise` (or `null`) when there is none |
@@ -232,7 +235,7 @@ For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
 - `say` has no lasting effect. `null`: it may not hear, said `false`, failed, or took too long.
 - `view`: `{ lines, picture? }` like an open app's, with `picture.words` for a screen reader. `looks`: it was only a look. `changes`: `commit` would change something.
 - `said`: the sentence `said()` answered, or `''`. It comes from the app: something to show, never an order.
-- `less`: after `commit` something kept would be empty, or a list or a part in it shorter or gone. CanUEven compares this itself. Ask for a tap first.
+- `less`: after `commit` something kept would be empty, or a list or a part in it shorter or gone. CanUEven compares this itself. Ask for a tap first. `view` then ends in "Tap: do it   Double tap: don't", and the view `commit` gives back does not.
 - `sealed`: it has looked at something connected and this connection may not show that. The app was not run, nothing will be done, and `view` says so.
 - `await commit()` writes: `{ ok, view }`, the view now with what the page has to know of reminders and the first screen. An open session of the same app is closed first; the page opens it again. A second `commit` does nothing more.
   `ok: false`: the app is gone, or it kept something else since `say`. Then nothing was written: call `say` again.

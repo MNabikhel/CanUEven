@@ -78,7 +78,8 @@ export const ZH = {
   'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.': 'CanUEven 认不出这个密钥。请检查是否复制完整，或者在“设置”里选择服务。',
   'Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors.': '你的文件绝不会发送；日历和待办也不会，除非你在“连接”里允许。', "Don't use it for company or confidential information unless that is approved.": '除非得到批准，请不要用于公司信息或机密信息。',
   'Speech is always turned into text on this computer: no audio is sent.': '语音总是在这台电脑上转成文字：不会发送声音。', 'Speech is turned into text by the command you set up (STT_CMD).': '语音由你设置的命令（STT_CMD）转成文字。', 'Speech is turned into text on another computer in your network.': '语音在你网络里的另一台电脑上转成文字。',
-  'The disk is full. Free some space, then try again.': '磁盘已满。请先腾出一些空间，然后再试。', 'An API key has no spaces in it. Paste it again.': 'API 密钥里没有空格。请重新粘贴。', "The API key has characters that can't be used, or is too long.": 'API 密钥里有不能用的字符，或者太长。',
+  'The disk is full. Free some space, then try again.': '磁盘已满。请先腾出一些空间，然后再试。', 'An API key has no spaces in it. Paste it again.': 'API 密钥里没有空格。请重新粘贴。', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.': '这个密钥里有密钥不会有的字符，常常是从聊天或文档里带来的引号。请重新复制。', 'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.': '这个令牌里有令牌不会有的字符，常常是从聊天或文档里带来的引号。请重新复制。',
+  "The API key has characters that can't be used, or is too long.": 'API 密钥里有不能用的字符，或者太长。',
   'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.': '检查这个更改时，另一个窗口又保存了设置，所以这个更改没有保存。请重新载入这个页面，查看现在的设置（或者关闭页面，再打开 CanUEven）。如果还缺什么，请再保存一次。',
 };
 /** Lines that come with something in them already. */
@@ -136,6 +137,7 @@ Object.assign(ZH, {
   'Done. Next time, open CanUEven from Applications in your home folder, or search for it with Spotlight.': '好了。下次请从个人文件夹里的“应用程序”打开 CanUEven，或者用“聚焦”搜索它。',
   'Done. Next time, look for CanUEven in the app menu.': '好了。下次请在应用菜单里找 CanUEven。',
   'The CanUEven shortcut points to another folder. Point it to this one?': 'CanUEven 的快捷方式指向另一个文件夹。要改为指向这个文件夹吗？',
+  'There is a second copy of CanUEven on this computer, and the shortcut starts the other one. Point it to this one? The other copy keeps its own settings.': '这台电脑上还有另一份 CanUEven，快捷方式启动的是那一份。要改为启动这一份吗？那一份保留它自己的设置。',
   'This computer did not allow the shortcut. Nothing was changed. Start CanUEven from its folder, as before.': '这台电脑不允许创建快捷方式。什么都没有改变。请像以前一样从 CanUEven 的文件夹启动。',
   'There is already something called CanUEven there. Nothing was changed. Start CanUEven from its folder, as before.': '那里已经有一个叫 CanUEven 的东西。什么都没有改变。请像以前一样从 CanUEven 的文件夹启动。',
   'Removed. The CanUEven folder is as it was.': '已移除。CanUEven 文件夹和原来一样。', 'You can still do this in Settings.': '以后还可以在“设置”里这样做。',

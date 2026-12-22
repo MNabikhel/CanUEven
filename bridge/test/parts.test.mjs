@@ -50,10 +50,11 @@ function copy(files = PARTS) {
         base, mostMs: Infinity, free: () => 5e9, say: (line) => { said += `${line}\n`; }, ...more,
         install(dir, { withWindow }) {
           const fresh = path.join(dir, 'node_modules');
-          c.asked.push({ withWindow, empty: !fs.existsSync(fresh), told: fs.readdirSync(dir).sort(), stillHere: c.read('one/lib/more.js') });
+          const had = !fs.existsSync(fresh) ? [] : fs.readdirSync(fresh, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => fs.statSync(path.join(fresh, f)).isFile()).sort();
+          c.asked.push({ withWindow, had, stillHere: c.read('one/lib/more.js') });
           c.during?.();
           if (c.npm === 'throws') throw new Error('no npm');
-          if (c.npm !== 'works') { fs.mkdirSync(fresh); fs.writeFileSync(path.join(fresh, 'half'), ''); return c.npm === 'half'; }
+          if (c.npm !== 'works') { fs.mkdirSync(fresh, { recursive: true }); fs.writeFileSync(path.join(fresh, 'half'), ''); return c.npm === 'half'; }
           write(fresh, { ...PARTS, ...(withWindow ? WINDOW : {}) });
           return true;
         },
@@ -80,18 +81,31 @@ test('parts that are whole: nothing is said or fetched, and the list names each 
   assert.deepEqual(c.asked, []);
 });
 
-test('a file cut short, or files that are gone: all parts are fetched again, once', async () => {
-  for (const [hurt, how] of [[(c) => c.cut('one/lib/more.js'), 'one file is'], [(c) => c.lose('@scope'), '2 files are']]) {
+/** What npm is handed of a copy that is whole: everything but the parts named, and npm's record. */
+const without = (...gone) => [...Object.keys(PARTS).filter((f) => !f.includes(`/${other}/`) && !gone.some((part) => f.startsWith(`${part}/`))), '.package-lock.json'].sort();
+
+test('a file cut short, or files that are gone: what is whole is used again, only the rest is fetched', async () => {
+  for (const [hurt, how, gone] of [[(c) => c.cut('one/lib/more.js'), 'one file is', ['one']], [(c) => c.lose('@scope'), '2 files are', ['@scope/two']]]) {
     const c = await started();
     hurt(c);
     const { answer, said } = await c.look();
     assert.equal(answer, 'repaired');
     assert.match(said, new RegExp(`^  App parts:   ${how} damaged or gone\\.\\n +Fetching the parts again \\(one time, can take a few minutes\\)\\.\\.\\.\\n  App parts:   repaired\\.\\n$`));
-    assert.deepEqual(c.asked.map(({ stillHere, ...a }) => a), [{ withWindow: false, empty: true, told: ['.npmrc', 'package-lock.json', 'package.json'] }], 'npm starts from an empty place: it does not see a file that was cut short');
+    const [asked] = c.asked;
+    assert.deepEqual(asked.had.filter((f) => !f.includes(`/${other}/`)), without(...gone), 'npm does not see a damaged part, not even its whole files: it fetches all of that part');
     for (const [name, text] of Object.entries(PARTS)) assert.equal(c.read(name), text);
     assert.deepEqual(fs.readdirSync(path.join(c.base, '.local')), ['parts.json'], 'nothing else stays');
     assert.equal((await c.look()).answer, 'whole');
   }
+});
+
+test('a file of the right size that holds nothing (after a power cut) is not used again in a repair', async () => {
+  const c = await started();
+  fs.writeFileSync(path.join(c.modules, '@scope', 'two', 'index.js'), Buffer.alloc(PARTS['@scope/two/index.js'].length));
+  c.cut('one/lib/more.js');
+  assert.equal((await c.look()).answer, 'repaired');
+  assert.deepEqual(c.asked[0].had.filter((f) => !f.includes(`/${other}/`)), without('one', '@scope/two'));
+  assert.equal(c.read('@scope/two/index.js'), PARTS['@scope/two/index.js']);
 });
 
 test('files that are damaged again right after a repair are not fetched at every start', async () => {
@@ -311,14 +325,17 @@ test('another program holds the port: CanUEven takes the next free one, says so,
 
 test('the port is not changed when it was chosen, with an address of the own, or where the choice cannot be kept', async () => {
   const typed = await launcher(), inFile = await launcher({ settings: 'PORT=USUAL\n' }), address = await launcher({ settings: 'REMOTE_URL=https://pc.example.net\n' });
-  const none = await launcher({ tries: 1 }), locked = await launcher();
+  const none = await launcher({ tries: 1 }), locked = await launcher(), unicode = await launcher();
+  fs.writeFileSync(path.join(unicode.base, '.env'), Buffer.from(`\ufeffPORT=${unicode.usual}\r\n`, 'utf16le'));   // as Windows' own editors save "Unicode"
   fs.mkdirSync(path.join(locked.base, '.env'));                           // a folder in place of the settings file: it can be neither read nor written
-  const programs = await Promise.all([typed, inFile, address, none, locked].map((l) => holds(l.usual)).concat(holds(none.usual + 1)));
+  const programs = await Promise.all([typed, inFile, address, none, locked, unicode].map((l) => holds(l.usual)).concat(holds(none.usual + 1)));
   try {
-    const before = [typed, inFile, address, none].map((l) => l.saved());
-    const said = await Promise.all([typed.start({ PORT: String(typed.usual) }), ...[inFile, address, none, locked].map((l) => l.start())].map((r) => r.done));
+    const before = [typed, inFile, address, none, unicode].map((l) => l.saved());
+    const said = await Promise.all([typed.start({ PORT: String(typed.usual) }), ...[inFile, address, none, locked, unicode].map((l) => l.start())].map((r) => r.done));
+    const [{ out: cannot }] = said.splice(4, 1); assert.match(cannot, /^The settings file cannot be opened, so CanUEven uses its usual settings now: .*\nTHE APP STARTED, PORT=undefined\n$/);
     for (const { out } of said) assert.match(out, /^THE APP STARTED, PORT=(\d+|undefined)\n$/);
-    assert.deepEqual([typed, inFile, address, none].map((l) => l.saved()), before);
+    assert.equal(said.at(-1).out, `THE APP STARTED, PORT=${unicode.usual}\n`);
+    assert.deepEqual([typed, inFile, address, none, unicode].map((l) => l.saved()), before);
   } finally { await Promise.all(programs.map((p) => p.close())); }
 });
 

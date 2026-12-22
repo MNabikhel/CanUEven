@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
-import { appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, BUILDER } from '../apps.mjs';
+import { appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, makeStore, BUILDER } from '../apps.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -370,6 +370,9 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
   button('aaa', 'delete-yes').onclick();
   assert.deepEqual(removed, ['aaa'], 'Delete, then Delete again, deletes it');
   assert.doesNotMatch(panel, /\bconfirm\(/, 'no pop-up question');
+  page.list = [{ id: 'ccc', name: 'A damaged app', about: 'Its files cannot be read. It can only be deleted.', broken: true, state: 'ready', canUndo: false }]; vm.runInContext('apps = list; drawApps()', page);
+  assert.deepEqual([button('ccc', 'open'), button('ccc', 'back')], [undefined, undefined], 'a damaged one is not opened'); assert.ok(button('ccc', 'delete')); assert.match(list.children[0].text(), /only be deleted/);
+  page.list = [{ ...page.list[0], canUndo: true }]; vm.runInContext('apps = list; drawApps()', page); assert.ok(button('ccc', 'back'));
 });
 
 test('while an app is built or changed the Apps list stays put, and a finished change is heard', async () => {
@@ -700,6 +703,33 @@ test('deleting an app removes its files and closes its address', async () => {
   assert.ok(!(await list(port)).some((a) => a.id === pong));
 });
 
+test('pages on disk: a damaged one is shown and can go or come back, a busy file loses nothing, and no half file is left', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-pages-')), pages = makeStore(dir), [a, b, c, d] = ['a', 'b', 'c', 'd'].map((x) => x.repeat(12)), at = (f) => path.join(dir, f), read = (f) => fs.readFileSync(at(f), 'utf8');
+  try {
+    pages.save(a, { name: 'Pong', stays: false }, '<p>1'); pages.save(a, { name: 'Pong 2', stays: false }, '<p>2', true);
+    pages.save(b, { name: 'B' }, '<p>'); fs.writeFileSync(at(`${b}.json`), '{"na'); fs.writeFileSync(at(`${c}.html`), '<p>alone'); pages.save(d, { name: 'D', updated: 5 }, '<p>'); fs.writeFileSync(at(`${d}.json`), `\uFEFF${read(`${d}.json`)}`);
+    const of = (id) => pages.list().find((x) => x.id === id);
+    assert.deepEqual([b, c].map((id) => [of(id)?.broken, of(id)?.canUndo]), [[true, false], [true, false]]); assert.equal(of(d).name, 'D', 'a mark at the start is no damage');
+    pages.markUnknown(); assert.equal(read(`${b}.json`), '{"na', 'nothing is written over a damaged one'); assert.equal(pages.get(d).stays, true);
+    for (const id of [b, c]) pages.remove(id); assert.deepEqual(pages.list().map((x) => x.id).sort(), [a, d]);
+    // busy: nothing is taken for gone or damaged, and nothing is written
+    const real = { readFileSync: fs.readFileSync, renameSync: fs.renameSync }, busy = (name, which, fn) => { fs[name] = (f, ...more) => { if (which.test(name === 'renameSync' ? String(more[0]) : String(f))) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return real[name](f, ...more); }; try { fn(); } finally { fs[name] = real[name]; } };
+    busy('readFileSync', /a\.json$/, () => { assert.doesNotMatch(of(a).name + of(a).about, /damaged|deleted/); for (const f of [() => pages.get(a), () => pages.undo(a), () => pages.save(a, { name: 'x', stays: false }, 'y', true), () => pages.markUnknown()]) assert.throws(f, /could not be opened/); });
+    assert.deepEqual([pages.get(a).name, pages.html(a)], ['Pong 2', '<p>2']);
+    busy('renameSync', /a\.json$/, () => assert.throws(() => pages.undo(a)));
+    assert.equal(pages.get(a).canUndo, true, 'an undo that stopped half way can be done again'); assert.ok(!fs.readdirSync(dir).some((f) => /new|tmp/.test(f)));
+    fs.writeFileSync(at(`${a}.json`), '[]'); assert.deepEqual([of(a).broken, of(a).canUndo], [true, true]);
+    pages.undo(a); assert.deepEqual([pages.get(a).name, pages.html(a), pages.get(a).stays, pages.get(a).canUndo], ['Pong', '<p>1', true, false]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test('a damaged page stands in the list with its own words, and can be brought back or deleted, not opened', async () => {
+  const id = 'e'.repeat(12), at = (f) => path.join(dataDir, 'apps', `${id}.${f}`); fs.mkdirSync(path.join(dataDir, 'apps'), { recursive: true });
+  for (const [f, text] of [['html', '<p>2'], ['json', '{"na'], ['prev.html', '<p>1'], ['prev.json', '{"name":"Back","request":"back","stays":false}']]) fs.writeFileSync(at(f), text);
+  const a = (await list(port)).find((x) => x.id === id); assert.deepEqual([a?.broken, a?.canUndo, a?.name], [true, true, 'A damaged app']); assert.match(a.about, /still there/);
+  assert.notEqual((await post(port, `apps/${id}/open`)).status, 200);
+  assert.equal((await post(port, `apps/${id}/undo`)).status, 200); assert.equal((await list(port)).find((x) => x.id === id).name, 'Back');
+  assert.equal((await post(port, `apps/${id}/delete`)).status, 200); assert.ok(!(await list(port)).some((x) => x.id === id));
+});
 test('descriptions are not written to the log', () => {
   assert.ok(!/ping pong|乒乓/.test(log), log);
   assert.match(log, /app built by test\/coder/);

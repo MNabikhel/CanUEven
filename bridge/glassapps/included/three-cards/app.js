@@ -153,9 +153,12 @@ function keep(g) {
   if (!play) { today = now; g.save('today', now); } else g.save('table', now);
 }
 const put = (d) => { ({ cards, open, lines, friend } = d); reading = d.reading ?? ''; };
+const isCard = (c) => Number.isInteger(c) && c >= 0 && c < CARDS.length;
+/** A round that was kept, or null when it is damaged. */
+const whole = (r) => (r && Array.isArray(r.cards) && r.cards.length === 3 && r.cards.every(isCard) && [1, 2, 3].includes(r.open) && Array.isArray(r.lines) && r.lines.length >= r.open && r.lines.every((n) => Number.isInteger(n) && n >= 0) ? r : null);
 function newDay(g) {
   day = dayOf(g); before = null; cards = []; news = []; today = null; play = false; friend = g.load('friend', false);
-  const kept = g.load('today'), other = g.load('table');
+  const kept = whole(g.load('today')), other = whole(g.load('table'));
   if (kept?.day === day) today = kept;
   if (!today) return deal();
   play = other?.day === day && other.open < 3; put(play ? other : today);
@@ -218,7 +221,7 @@ function turnCard(g) {
 function show(g) {
   const c = cards[open], key = `${friend ? 'ask' : 'line'}${c}`;
   if (!play && !seen.includes(c)) { news.push(c); seen.push(c); g.save('seen', seen); }
-  lines[open] = turns[key] ?? 0; turns[key] = lines[open] + 1; g.save('turns', turns);
+  lines[open] = Number.isInteger(turns[key]) ? Math.abs(turns[key]) : 0; turns[key] = lines[open] + 1; g.save('turns', turns);
   stop(); look = open; open++; view = 'card'; before = null; keep(g); draw(g);
 }
 
@@ -268,7 +271,7 @@ app({
   start(g) {
     zh = g.lang.startsWith('zh'); w = zh ? WORDS.zh : WORDS.en;
     turned = g.lang === 'zh-Hant' ? (s) => [...s].map((c) => TRAD[c] ?? c).join('') : (s) => s;
-    w = JSON.parse(turned(JSON.stringify(w))); seen = g.load('seen', []); turns = g.load('turns', {});
+    w = JSON.parse(turned(JSON.stringify(w))); seen = [g.load('seen', [])].flat().filter((c, i, all) => isCard(c) && all.indexOf(c) === i); turns = { ...g.load('turns', {}) };
     newDay(g); draw(g);
   },
   tap(g) {

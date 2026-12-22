@@ -126,6 +126,33 @@ test('another device gets nothing without the bridge key', async () => {
   assert.equal(lm.requests.length, 0);
 });
 
+test('a phone that opens the page with a missing, old or wrong key is told to scan the new code, and learns nothing else', async () => {
+  const browser = { ...asPhone(port), Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
+  const open = (p, more = {}) => request(port, more.method ?? 'GET', p, { headers: { ...browser, ...more.headers } });
+  const said = new Set();
+  for (const p of ['/k/', '/k', '/k//', '/k/wrong-key/', '/k/wrong-key', `/k/${KEY.slice(0, -1)}/`, '/k/wrong-key/?a=1']) {
+    const r = await open(p);
+    assert.equal(r.status, 404, p);
+    assert.match(r.text, /This code is old\. Scan the new one on your computer\./, p);
+    assert.match(r.text, /请扫描电脑上的新二维码/, p);
+    said.add(r.text);
+  }
+  assert.equal(said.size, 1, 'the same answer, whether the key is missing, old or wrong');
+  const [text] = said;
+  // fixed words: nothing of this computer, of the key or of the state, nothing that runs or leads anywhere
+  assert.doesNotMatch(text, /CanUEven|localhost|127\.0\.0\.1|192\.168|\/k\/|https?:|\d+\.\d+\.\d+|model|LM Studio|<script|<a\b|<link|<form|<img|href=|src=|\bon\w+=/i);
+  assert.ok(!text.includes(KEY.slice(0, 8)) && !text.includes(os.hostname()), 'no key and no name of the computer');
+  // every other address without the key, and everything that is not a browser opening the page
+  for (const p of ['/', '/health', '/sdk.js', '/panel', '/k/wrong-key/health', '/k/wrong-key/panel', '/k/wrong-key/index.html', '/kk/', '/t/abcdefghijklmnopqrstuvwxyz/']) assert.equal((await open(p)).text, 'not found', p);
+  for (const more of [{ headers: { Accept: '*/*' } }, { headers: { Accept: 'application/json' } }, { method: 'HEAD' }]) assert.doesNotMatch((await open('/k/wrong-key/', more)).text, /code is old/, JSON.stringify(more));
+  assert.equal((await open('/k/wrong-key/', { method: 'POST' })).text, 'not found');
+  // the name of the computer is looked at first
+  const elsewhere = await open('/k/wrong-key/', { headers: { Host: 'look-alike.example' } });
+  assert.equal(elsewhere.status, 421); assert.doesNotMatch(elsewhere.text, /code is old/);
+  // and with the right key nothing changes
+  assert.equal((await open(k(''))).status, 200);
+});
+
 test('with the key, the phone gets the app page, the SDK and the status', async () => {
   const page = await request(port, 'GET', k(''), { headers: asPhone(port) });
   assert.equal(page.status, 200);
@@ -997,6 +1024,20 @@ test('a damaged key file gives a new key; a second start gives the address of th
   }
 });
 
+test('a key file that cannot be opened stops the start with a plain sentence, and the key in it stays', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-held-key-')), file = path.join(dir, '.bridge-token'), key = 'made-up-key-of-the-phone-1234567';
+  const env = { ...cleanEnv, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: '', PORT: String(await freePort()), HOST: '127.0.0.1', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0' };
+  fs.writeFileSync(file, `${key}\n`);
+  const hold = "import fs from 'node:fs'; const read = fs.readFileSync; fs.readFileSync = (file, ...rest) => { if (String(file).endsWith('.bridge-token')) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return read(file, ...rest); };";
+  try {
+    const c = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(hold)}`, serverFile], { env }); let said = '';
+    for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { said += d; if (/App screen:/.test(said)) c.kill(); });
+    const code = await new Promise((r) => { c.on('close', r); });
+    assert.equal(fs.readFileSync(file, 'utf8'), `${key}\n`, 'every phone that was connected still is');
+    assert.equal(code, 1, said); assert.match(said, /Refusing to start: The file with the key to CanUEven cannot be opened: .*Close other programs that use it, then start CanUEven again\./); assert.ok(!said.includes(key));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a request to show the screen that a stopped second start left behind is cleared without opening anything', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-left-request-'));
   const p2 = await freePort();
@@ -1078,7 +1119,7 @@ test("why LM Studio's server could not be started is kept for this PC's screen, 
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, '');
     const started = (await request(p2, 'POST', k('start-lm-studio'), { headers: onPc(p2) })).json;
     assert.equal(started.running, false);
-    assert.match(started.why, /Couldn't find LM Studio|has not been opened yet/);                // the second where a real one is in /Applications
+    assert.match(started.why, /LM Studio is not on this computer yet|has not been opened yet/);                // the second where a real one is in /Applications
     // the next look still says why, so the screen does not fall back to asking whether it is running
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, started.why);
     // the reason can quote LM Studio's own program: it stays off the status the phone reads
