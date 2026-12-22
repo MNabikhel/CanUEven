@@ -1,0 +1,14 @@
+{
+  "kind": "glasses",
+  "name": "Meeting Pilot",
+  "about": "A ring of the time left in your meeting, the points to talk about, and where the time went",
+  "uses": [
+    {
+      "connector": "calendar",
+      "tools": [
+        "events"
+      ],
+      "why": "to know when your meeting ends"
+    }
+  ]
+}
