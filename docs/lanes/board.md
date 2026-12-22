@@ -37,12 +37,27 @@ LANES AND PLANS (docs/lanes/plans/<key>.md; every lane has a chat and a computer
 - lane-desk: "put that on my computer"
 - lane-repair-answers: docs/lanes/faults/answers.md (server.mjs, providers.mjs, hearing, captions, interpreter, practice, the logic in app.html)
 - lane-repair-keeping: docs/lanes/faults/keeping.md (included apps, runner and store of apps, settings.mjs, saving, updates, own window)
+- lane-joined: joins everybody's finished work all the time and tells two teams at once when their pieces collide; the main chat takes it from there
+- lane-firstday: ten people on their first day: start files, app/*, what is chosen when nothing is chosen
+- lane-promises: test/promises.test.mjs, every promise of docs/security.md with a check, and a small helper for other teams' checks
+- lane-stepbystep: own instructions step by step out of papers; world clocks
 - faults of the others: docs/lanes/faults/talk.md, wishes.md, connect-more.md; computer-later.md waits for the new look
+
+SETTLED BY THE MAIN CHAT (21:10 UTC), for everyone who joins or goes on:
+- Several orders in one sentence: lane-assistant decides, carries out and takes back; `{ kind: 'did', ... }` is the one shape. lane-talk keeps the rules that understand each single order (the assistant calls them) and the "order plus an ordinary question" case (twoWishes). lane-talk's drawing glasses/several.js becomes the picture of `did`; there is no second kind.
+- twoWishes never asks `hears` about half a sentence: its match() runs an app's code.
+- Fault for lane-talk: "Start captions and set a timer for ten minutes" starts a timer called "captions and set a".
+- lane-overheard: bestPlaces() in features/papers.mjs asks mayUse(folder)('own:papers') of assistant/allowed.mjs as soon as lane-assistant is in.
+- Bottom lines on the glasses follow test/voice.test.mjs and test/first-screen.test.mjs: lane-overheard (glasses/captions.js) and lane-hears ("轻点：打开   上滑：撤销" in glassapps/runner.mjs) put their words right.
+- The switches are at pc/assistant-may, on the computer only.
+
+EVERY LANE CHANGED HANDS at about 21:10 UTC: a new chat goes on from the same branch. Its task: docs/lanes/tasks/<lane>.md. Where it stood: docs/lanes/<lane>-handover.md on its own branch.
+Helpers: use only the model and the effort (medium) that the main chat gave you, always named when you start one, and only as many as really have separate work.
 
 DECIDED BY THE OWNER (2026-12-22): "yes have it connected to everything! maybe in settings we can restrict what is restricted but by default it should be transparent across everything"
 - One question may look in several connected services, apps, tools and own things (lists, notes, papers, calendar). All of it is ON by default. This replaces "one question is one look-up" in docs/security.md; the main chat changes that text when the piece goes in.
 - Settings gets one short list, "What the assistant may use": every app, service and kind of own things with a switch, all on. Off means: not looked in, not named to a model, not changed, also not by way of another app. lane-assistant builds the rule, the keeping and the address; the screen follows on the new Settings.
-- The assistant uses EVERY app, also those written by a model ("ensure the ai agent has full access to all the apps"). Such an app gets words only when the PERSON names it in that sentence, as a whole word, or when it is on the display. That is worked out once, from the person's own sentence, before any model is asked; a model's choice never counts as naming.
+- The assistant uses EVERY app, also those written by a model ("ensure the ai agent has full access to all the apps"). Such an app gets words only when the PERSON names it in that sentence, as a whole word, or when it is on the display. That is worked out once, from the person's own sentence, before any model is asked; a model's choice never counts as naming. (The access is the owner's decision. This limit to it is the main chat's reading of it, the careful one. Apps that pick up sentences WITHOUT being named are still not decided.)
 - Notes may be read by a model on this computer.
 - "Put that on my computer" / "Write a reply to Priya": YES. The text waits in memory only, until the person copies it or closes CanUEven; it is not written to a file, and CanUEven never sends it. While Work IQ is on, only the person's own words can be put there. Lane: lane-desk (new files; one card on Home, on the new look).
 - Unchanged: a change in a service, deleting, sending and spending need the person's tap; the plan is fixed before anything is read, and content never adds a step; looking happens only after a question; what leaves the computer for a cloud model still needs the person's tick for it; Work IQ content stays with the local model and goes to no app or other service.
