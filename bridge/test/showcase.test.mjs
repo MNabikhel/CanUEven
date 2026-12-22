@@ -10,6 +10,8 @@ import { tryApp } from '../glassapps/trial.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { exampleDriver } from '../connectors/example.mjs';
+import { eventsAnswer } from '../connectors/events.mjs';
+import { standInConnectors } from './glassapps/connectors.mjs';
 import { open, aboutOf, codeOf, INCLUDED, aFewAtATime } from './fixtures/glassapp.mjs';
 
 const IDS = fs.readdirSync(INCLUDED, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
@@ -220,25 +222,69 @@ test('Mind Reader is right every time', async () => {
 
 // ---- Next Meeting
 const T = (h, m = 0) => +new Date(2026, 11, 22, h, m), event = (title, start, end, where = '') => ({ title, start, end, allDay: false, day: '', time: '', until: '', where });
-test('Next Meeting: made-up meetings say so, and are not written down', async () => {
-  const a = open('next-meeting', { says: ['Tom has the numbers'] }); await a.start(); assert.match(a.text, /^SAMPLE[\s\S]*Budget with Priya/); await a.tap(); assert.match(a.text, /Tom has the numbers/); assert.equal(a.kept.notes, undefined);
-  await a.many('down', 5); assert.match(a.text, /made up/);
+test('Next Meeting without a calendar says so at once, and shows nothing made up', async () => {
+  for (const [lang, says, how, again] of [['en', /^No calendar connected yet/, /open Connectors in CanUEven/, /Still no calendar[^]*Tap: look again/], ['zh', /^还没有连接日历/, /“连接”，添加日历/, /还是没有日历[^]*轻点：再看一次/]]) {
+    const a = open('next-meeting', { lang }); await a.start(); assert.match(a.text, says); assert.match(a.text, how); await a.down(); assert.match(a.text, says); await a.tap(); assert.match(a.text, again); assert.deepEqual([a.hints.length, a.home, a.used.length], [0, null, 2]);
+  }
+  let there = false; const b = open('next-meeting', { use: async () => { if (!there) throw Object.assign(new Error('None.'), { code: 'not-connected' }); return { events: [event('Budget', T(18), T(19))] }; } });
+  await b.start(); there = true; await b.tap(); assert.match(b.text, /In 1 h\nBudget/); assert.equal(b.home.text, 'Budget, 18:00'); there = false; await b.wait(6); assert.match(b.text, /No calendar connected/); assert.equal(b.home, null, 'and its line goes too');
 });
 test('Next Meeting counts down, says what is left, and brings back what was said', async () => {
   const events = [event('Budget (7)', T(17, 10), T(17, 40), 'Room 4'), event('Design review', T(17, 40), T(18, 30))], kept = {}, use = async () => ({ events, more: 0 });
   const a = open('next-meeting', { kept, use, says: ['Tom waits for legal.'] });
   await a.start(); assert.match(a.text, /In 10 min\nBudget \(7\)\n17:10 - 17:40, Room 4\nStraight after: Design review/);
-  assert.match(a.text, /After it, tap and add a note/); await a.wait(15); assert.match(a.text, /NOW {3}25 min left/); await a.wait(20); assert.match(a.text, /5 min left: who does what/);
-  await a.tap(); assert.match(a.text, /FOR NEXT TIME: "Tom waits for legal"/); await a.wait(5); assert.match(a.text, /Design review/);
-  const next = open('next-meeting', { kept, use: async () => ({ events: [event('Budget (8)', T(17, 5), T(17, 30))] }), at: new Date(T(17)) }); assert.doesNotMatch(JSON.stringify(kept), /budget/i, 'nothing of the calendar is written down'); Object.values(kept.notes)[0].on = T(17) - 7 * 86400000; await next.start(); assert.match(next.text, /LAST TIME: "Tom waits for legal"/);
+  assert.match(a.text, /Tap: add a note {3}Swipe: next/); await a.wait(15); assert.match(a.text, /NOW {3}25 min left/); await a.wait(20); assert.match(a.text, /5 min left: who does what/);
+  await a.tap(); assert.match(a.text, /^Budget \(7\), for next time\n"Tom waits for legal"\nTap: keep {3}Swipe: say it again/); assert.equal(kept.notes, undefined, 'nothing is kept before the yes'); await a.tap(); assert.match(a.text, /FOR NEXT TIME: "Tom waits for legal"/); await a.wait(5); assert.match(a.text, /Design review/);
+  const next = open('next-meeting', { kept, use: async () => ({ events: [event('Budget (8)', T(17, 5), T(17, 30))] }), at: new Date(T(17)) }); assert.doesNotMatch(JSON.stringify(kept), /budget/i, 'nothing of the calendar is written down'); Object.values(kept.notes)[0][0].on = T(17) - 7 * 86400000; await next.start(); assert.match(next.text, /LAST TIME: "Tom waits for legal"/);
 });
 test('Next Meeting: free means free, whole days are named, and an old reading says so', async () => {
   let fail = false; const use = async () => { if (fail) throw Object.assign(new Error('No answer.'), { code: 'failed' }); return { events: [event('Standup', T(17, 5), T(17, 30)), event('Workshop', T(17, 15), T(19)), event('Dinner', T(20), T(21)), { ...event('Sam birthday', T(24), T(48)), allDay: true }] }; };
-  const a = open('next-meeting', { use }); await a.start(); assert.match(a.text, /Standup[\s\S]*At the same time: Workshop\nThen free for 1:00 h/); fail = true; await a.wait(12); assert.match(a.text, /last read at 17:00/);
+  const a = open('next-meeting', { use }); await a.start(); assert.match(a.text, /Standup[\s\S]*At the same time: Workshop\nThen free for 1 h/); fail = true; await a.wait(12); assert.match(a.text, /last read at 17:00/);
   const b = open('next-meeting', { use: async () => ({ events: [{ ...event('Sam birthday', T(24), T(48)), allDay: true }, event('Constructor', T(17, 5), T(18))] }) }); await b.start(); assert.match(b.text, /Constructor/); assert.doesNotMatch(b.text, /LAST TIME/); await b.wait(75); assert.match(b.text, /No meetings[\s\S]*All day, tomorrow: Sam birthday/);
   const far = 'Building 7, second floor, meeting room Lakeview', p = open('next-meeting', { use: async () => ({ events: [{ ...event('Budget', T(17, 25), T(17, 55)), where: far }, event('Review', T(18, 30), T(19))] }) }); await p.start();
   const place = p.screen.shapes.find((x) => x.text === far); assert.equal(place?.lines, 2, 'the whole place, on lines of its own'); assert.ok(p.text.replace(/\s+/g, ' ').includes(far), p.text); assert.match(p.screen.bottom, /^Tap: add a note /);
-  const c = open('next-meeting'); await c.start(); await c.wait(400); assert.match(c.text, /^SAMPLE[\s\S]*Budget/);
+});
+const asCalendar = (events) => async (tool, args, now) => eventsAnswer(events, args, { now });       // as a real one: it leaves out what was over by then
+const said = (a) => Object.values(a.kept.notes ?? {}).map((l) => l.map((n) => n.text));
+test('Next Meeting: with meetings back to back, the note goes to the one that has just ended, and the line below names it', async () => {
+  const events = [event('Budget with Priya', T(10), T(10, 45)), event('Client call', T(10, 45), T(11, 30)), event('Design review', T(14), T(15))], use = asCalendar(events), kept = {};
+  const a = open('next-meeting', { use, kept, at: new Date(T(10, 50)), says: ['Priya sends the plan', '', 'Priya sends the plan on Friday'] });
+  await a.start(); assert.match(a.text, /Client call[^]*Tap: note on Budget with Priya {3}Swipe: next/, 'opened only after its end, too'); await a.tap(); await a.up(); assert.match(a.text, /"Priya sends the plan"/, 'nothing said again: the first words are still there'); await a.down(); assert.match(a.text, /plan on Friday"/); await a.tap();
+  assert.match(a.text, /Budget with Priya\n[^]*FOR NEXT TIME: "Priya sends the plan on Friday"/, 'it is seen where it went'); await a.wait(0.1); assert.match(a.text, /Client call/); assert.doesNotMatch(a.text, /Friday/);
+  await a.down(); assert.match(a.text, /Design review[^]*Tap: add a note/); await a.up(); assert.match(a.text, /Client call[^]*Tap: add a note/, 'swiped to: the tap is for the one shown'); await a.say('ask for the date'); await a.tap(); assert.match(a.text, /Client call[^]*FOR NEXT TIME: "ask for the date"/);
+  await a.up(); assert.match(a.text, /Budget with Priya[^]*Tap: note on Budget/); await a.down(); const late = open('next-meeting', { use, kept, at: new Date(T(10, 56)) }); await late.start(); assert.match(late.text, /Client call[^]*Tap: add a note/, 'after ten minutes the tap is for the present one');
+  assert.doesNotMatch(JSON.stringify(kept), /budget|client/i);
+});
+test('Next Meeting: of overlapping ones the last to end is asked about, and a long name is cut to fit', async () => {
+  const long = 'WWW Quarterly planning workshop with everybody', use = asCalendar([event(long, T(9), T(10, 40)), event('Stand-up', T(10), T(10, 35)), event('Focus time', T(10, 30), T(12))]);
+  for (const [lang, says] of [['en', /^Tap: note on WWW \S.*\.\.\. {3}Swipe: next$/], ['zh', /^轻点：给“WWW .*\.\.\.”记一句 {3}滑动：下一个$/]]) { const a = open('next-meeting', { use, lang, at: new Date(T(10, 43)) }); await a.start(); assert.match(a.text, /Focus time/); assert.match(a.screen.bottom, says); }
+});
+test('Next Meeting: a second note stays beside the first, a third lets the oldest go, "delete it" takes the newest after a yes, and a note of an earlier version still loads', async () => {
+  const use = async () => ({ events: [event('Budget', T(17, 5), T(17, 30))] }), a = open('next-meeting', { use, says: ['one', 'two', 'three', 'Delete it.', 'delete it'] });
+  await a.start(); for (const n of ['one', 'two', 'three']) { await a.tap(); assert.match(a.text, new RegExp(`"${n}"`)); await a.tap(); } assert.deepEqual(said(a), [['three', 'two']]); assert.match(a.text, /FOR NEXT TIME: "three"\n"two"/);
+  await a.tap(); assert.match(a.hints.at(-1), /or "delete it"/); assert.match(a.text, /delete this note\?\n"three"\nTap: delete {3}Swipe: leave it/); await a.down(); assert.deepEqual(said(a), [['three', 'two']]); await a.tap(); await a.tap(); assert.deepEqual(said(a), [['two']]);
+  const [key] = Object.keys(a.kept.notes), old = open('next-meeting', { use, kept: { notes: { [key]: { text: 'Tom waits', on: T(9), about: 'x' } } }, says: ['ask Tom'] }); await old.start(); assert.match(old.text, /LAST TIME: "Tom waits"/); await old.tap(); await old.tap(); assert.deepEqual(said(old), [['ask Tom', 'Tom waits']]);
+  const none = open('next-meeting', { use, says: ['delete it'] }); await none.start(); await none.tap(); assert.match(none.text, /There is no note/); await none.down(); assert.match(none.text, /Budget/);
+});
+test('Next Meeting leaves the meetings of today on the first screen, each until it starts, and looks nothing up for it', async () => {
+  const a = open('next-meeting', { hour12: true, use: asCalendar([event('Team lunch', T(16), T(18)), event('Coffee with Priya', T(18, 30), T(19)), event('A dinner with a name that is much too long for a line', T(20), T(21)), event('Dentist', T(33), T(34))]) });
+  await a.start(); assert.equal(a.home.text, 'Coffee with Priya, 6:30 PM'); assert.equal(a.used.length, 1);
+  assert.deepEqual(a.home.then.map((x) => x.until), [T(20)]); assert.match(a.home.then[0].text, /^A dinner with a name .*\.\.\., 8:00 PM$/);
+  const none = open('next-meeting', { use: asCalendar([event('Dentist', T(33), T(34))]) }); await none.start(); assert.equal(none.home, null, 'only what is today');
+});
+test('Next Meeting on the first screen: not over plain Wi-Fi when that is ticked, and a made-up calendar says so', async () => {
+  const at = Date.now(); if (new Date(at + 120000).getDate() !== new Date(at).getDate()) return;      // in the last two minutes of a day nothing of today is left
+  for (const kind of ['calendar', 'example']) {
+    let only = false; const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'next-')), stand = standInConnectors(); stand.connected[0].kind = kind; stand.find = stand.list;
+    const connectors = { ...stand, call: async () => ({ data: { events: [{ title: 'Coffee', start: at + 90000, end: at + 200000, allDay: false, where: '' }] }, text: '' }), mayShow({ encrypted }) { if (only && !encrypted) throw Object.assign(new Error('only encrypted'), { code: 'not-encrypted' }); } };
+    const ctx = { cfg: {}, script: async (t) => t, hears: async () => '', encrypted: true, mark: '' }, runner = makeRunner({ store: makeGlassStore(dir), connectors: () => connectors });
+    try {
+      let { view } = await runner.open('next-meeting', { lang: 'en', ctx }); const till = async (ok) => { for (let i = 0; i < 400 && !ok(view); i += 1) { await new Promise((r) => { setTimeout(r, 25); }); view = await runner.look(view.id, -1, ctx); } assert.ok(ok(view), JSON.stringify(view.lines)); };
+      await till((v) => v.asks); view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx); await till((v) => v.home);
+      const { text } = await runner.home(ctx); if (kind === 'example') assert.match(text, /^Sample: Coffee, /); else assert.match(text, /^Coffee, \d/);
+      only = true; assert.equal(await runner.home({ ...ctx, encrypted: false }), null); assert.match((await runner.home(ctx)).text, /Coffee/);
+    } finally { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); }
+  }
 });
 test('Next Meeting: a no and an error are shown as a sentence, with a way to try again', async () => {
   let no = true; const a = open('next-meeting', { use: async () => { if (no) throw Object.assign(new Error('You said no.'), { code: 'said-no' }); return { events: [] }; } });

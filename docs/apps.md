@@ -49,7 +49,7 @@ my apps".
 | App | What it does |
 | --- | --- |
 | **Speaking Time** | Who has talked how long. It knows no voices: you swipe to whoever speaks. |
-| **Next Meeting** | Your next twelve hours as a clock face, and how long until the next meeting. Say one line afterwards, and you see it before the next meeting with that name. |
+| **Next Meeting** | Your next twelve hours as a clock face, and how long until the next meeting. For ten minutes after a meeting, a tap adds a line about it, also when the next one is running. You see it before the next meeting with that name. Once opened, it leaves today's next meeting on the first screen of the glasses. |
 | **Meeting Pilot** | A small plane flies round a ring that shows the time left. Tick off your points with a tap, and see how long each took. |
 
 **With other people**
@@ -71,8 +71,7 @@ my apps".
 
 Next Meeting, Meeting Pilot and My Week use your calendar, Day Board and Promises your to-do list, if you
 connected one and say yes on the glasses. What the ones for work keep, and for how long, is in
-[security.md](security.md#what-the-apps-for-work-keep). Next Meeting shows made-up meetings marked SAMPLE until
-then. See [connect.md](connect.md). Eighteen of the 19 never ask the AI: what you
+[security.md](security.md#what-the-apps-for-work-keep). See [connect.md](connect.md). Eighteen of the 19 never ask the AI: what you
 say becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
 short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
 questions, they go there.

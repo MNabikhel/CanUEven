@@ -357,8 +357,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         save: mine((changed) => { const d = dataOf(s.app); for (const [k, v] of changed) d.map.set(k, JSON.parse(v)); d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
         remind: mine((r) => inScript(s, r, mine((x) => remind(s, x)))),
-        home: mine((h) => inScript(s, h, mine((x) => {
-          const [first, ...then] = (x.lines ?? []).map((l) => ({ text: oneLine(l.text, 40), until: l.until || 0 }));
+        home: mine((h) => inScript(s, h, mine((x) => {                               // a made-up meeting says so there too
+          const [first, ...then] = (x.lines ?? []).map((l) => ({ text: oneLine(s.sample ? `${w.sample}: ${l.text}` : l.text, 40), until: l.until || 0 }));
           if (!first) homes.delete(s.app); else homes.set(s.app, { app: s.app, name: s.about.name, lang: s.lang, at: now(), ...first, ...(then.length ? { then } : {}) });
           draw(s); if (s.lines) { s.n++; wake(s); }
         }))),
