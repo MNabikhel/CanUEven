@@ -68,6 +68,7 @@ CanUEven itself.
 | Tool | Say, for example | In Mandarin | By the AI? |
 | --- | --- | --- | --- |
 | Sums, tips, units, dates, time zones | "What is 15 percent of 80?", "What time is it in Tokyo?", "How many days until Christmas?", "Flip a coin" | 十五乘以八等于多少 | No |
+| How something works, forms or happened | "How does rain form?", "What is the history of Berlin?", "The life cycle of a butterfly", "Draw that" | 雨是怎么形成的？, 柏林的历史, 画出来 | Yes |
 | Timers, up to eight | "Set a timer for ten minutes", "Start a ten minute pasta timer", "Increase the pasta timer by five minutes", "Remind me at three to call home" | 十分钟计时, 三点提醒我打电话回家 | No |
 | Step by step | "Walk me through changing a tyre", "How do I make pancakes, step by step" | 一步一步教我换轮胎 | Yes |
 | Focus, breathing | "Start a focus session", "Start a breathing exercise" | 开始专注 | No |
@@ -80,6 +81,7 @@ CanUEven itself.
 | Captions | "Start captions", "Listen along" | 开始字幕, 旁听 | Only "What did I miss?" |
 | Speak without notes | "Open my talk", "Rehearse my talk" | 打开我的演讲 | No |
 | Remember that | "Remember that I parked on level 3, row F", "Where did I park?" | 记住我把车停在三楼F排 | No |
+| Something you did, for an app that is closed | "I just watered the plants", "When did I last water the plants?" ([more](apps.md#say-it-without-opening-the-app)) | 我刚浇了花 | No |
 | Ask my papers | "In my papers, how long is the notice period?" | 在我的文件里，通知期是多久？ | One line, marked "AI:" |
 | Look at this | Send a picture from the phone, then ask | | Yes |
 | Write it large, compare | "How do you write thank you in Chinese?", "Compare calories of rice and bread", "Show the clock" | 谢谢怎么写？ | Translations and numbers you did not say |
@@ -95,6 +97,13 @@ me at three to call home" is a timer too: it is up the next time your phone's cl
 at most twelve hours ahead. The glasses make no sound, so they cannot wake you: use an alarm on your
 phone. The phone has to stay unlocked with the page open, so do not rely on a timer or a reminder
 for anything that matters.
+
+**Pictures that explain.** Ask how something works or forms, for its history, its stages or a life
+cycle, and the answer grows as a small picture: a row of steps, a line of years or a circle. Swipe
+to move from one station to the next; after the last one you see all of it at once. Tap to ask about
+the part you are looking at. "Close the picture" closes it. Questions about your health, a medicine or
+an emergency, and about your own things, are answered in words. The AI writes the picture, so it can
+be wrong.
 
 **Your calendar.** Once it is connected on the computer, also ask "What is my day like?", "What is
 next?" or "Am I free at 3?". Events that last all day are named, but do not count as busy.

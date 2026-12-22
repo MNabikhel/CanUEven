@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { held, utf16 } from './helpers.mjs';
 import { makeConnectors } from '../connectors/index.mjs';
 import { onlyReads, saysItChanges, checkArgs, linesOf, argsOf, oneLine } from '../connectors/rules.mjs';
 import { FILE } from '../connectors/store.mjs';
@@ -76,6 +77,14 @@ test('the file is for this user only, and a damaged one is never written over', 
   fs.writeFileSync(file, '{ "list": [');
   await assert.rejects(c.addExample(), code('file'));
   assert.equal(fs.readFileSync(file, 'utf8'), '{ "list": [');
+});
+
+test('the file with the connections: from a Windows editor it is read, and held by another program it is left alone', async (t) => {
+  const dir = folder(), c = makeConnectors(dir), file = path.join(dir, FILE); await c.addExample();
+  fs.writeFileSync(file, utf16(fs.readFileSync(file, 'utf8'))); assert.equal(c.list().length, 1); c.set({ encryptedOnly: true });
+  const before = fs.readFileSync(file, 'utf8'); assert.match(before, /^\{/);
+  const soon = held(t, file, { times: 2, code: 'EBUSY' }); c.set({ encryptedOnly: true }); soon();
+  const free = held(t, file); assert.throws(() => c.set({ encryptedOnly: false }), code('file')); free(); assert.equal(fs.readFileSync(file, 'utf8'), before);
 });
 
 test('a cloud model is shown what was found only after a yes for that one service', async () => {

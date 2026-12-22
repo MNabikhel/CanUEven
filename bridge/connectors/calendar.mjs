@@ -7,13 +7,12 @@ import { readCalendar } from './ics.mjs';
 import { EVENTS_TOOL, eventsAnswer, eventsWindow } from './events.mjs';
 import { plain } from './store.mjs';
 
-const FRESH_MS = 5 * 60000, KEEP_MS = 24 * 3600000, MOST = 25 * 1024 * 1024;
+const FRESH_MS = 5 * 60000, KEEP_MS = 24 * 3600000, MOST = 25 * 1024 * 1024, WAIT_WITH_COPY_MS = 4000;
 
 /** A pasted address, checked for the mistakes people make: the address of the web page instead of the calendar's. */
 export function calendarAddress(text) {
   const u = typedAddress(text), host = u.hostname, path = u.pathname;
   if (/(?:^|\.)google\.com$/.test(host) && !/\/ical\/.+\.ics$/.test(path)) throw plain('That is the address of a Google page, not of the calendar. In Google Calendar\'s settings, choose your calendar on the left, go down to "Secret address in iCal format" and copy that.', 'address');
-  if (/(?:^|\.)google\.com$/.test(host) && /\/public\/basic\.ics$/.test(path)) throw plain('That is the public address, which works only for a calendar everyone may see. Copy the one below it, "Secret address in iCal format".', 'address');
   if (/(?:^|\.)(?:outlook\.(?:live|office|office365)\.com|office\.com)$/.test(host) && /\.html$/i.test(path)) { u.pathname = path.replace(/\.html$/i, '.ics'); return u; }
   if (/(?:^|\.)(?:outlook\.(?:live|office|office365)\.com|office\.com)$/.test(host) && !/\.ics$/i.test(path)) throw plain('That is the address of an Outlook page, not of the calendar. In Outlook on the web, open Settings, Calendar, Shared calendars, and under "Publish a calendar" copy the ICS link.', 'address');
   if (host === 'www.icloud.com' || host === 'icloud.com') throw plain('That is the address of an iCloud page. In the Calendar app, share the calendar as a Public Calendar and copy the link, which begins with webcal://', 'address');
@@ -22,41 +21,54 @@ export function calendarAddress(text) {
 
 export function calendarDriver({ connection, now = Date.now }) {
   const address = connection.secret?.address ?? '';
-  let held = null, asking = null;                                          // { at, calendar, tag }
+  let held = null, asking = null, drop, slow = false;                        // held: { at, calendar, tag }; slow: the last reading took long
+  /** Held for a day after it was last read, also when nobody asks again. */
+  function keep(it) { held = { ...it, at: now() }; clearTimeout(drop); drop = setTimeout(() => { held = null; }, KEEP_MS); drop.unref?.(); return held; }
+  const letGo = () => { clearTimeout(drop); held = null; };
   async function load(signal) {
-    const home = new URL(address);
-    const r = await read(home, { allowed: guard(home), hops: 4, signal, timeoutMs: 40000, most: MOST, headers: { Accept: 'text/calendar, */*;q=0.5', ...(held?.tag ? { 'If-None-Match': held.tag } : {}) } });
-    if (r.status === 304 && held) { held.at = now(); return held; }
+    const home = new URL(address), had = held;
+    const r = await read(home, { allowed: guard(home), hops: 4, signal, timeoutMs: 40000, most: MOST, headers: { Accept: 'text/calendar, */*;q=0.5', ...(had?.tag ? { 'If-None-Match': had.tag } : {}) } });
+    if (r.status === 304 && had) return keep(had);
     if ([401, 403, 404, 410].includes(r.status)) throw plain(`The calendar's address does not work any more (${home.host} answers ${r.status}). Copy the address again and connect it anew.`, 'sign-in', 502);
     if (r.status !== 200) throw plain(`${home.host} did not give the calendar (it answers ${r.status}). Try again later.`, 'unreachable', 502);
-    held = { at: now(), calendar: readCalendar(r.text), tag: typeof r.headers.etag === 'string' ? r.headers.etag.slice(0, 300) : '' };
-    return held;
+    return keep({ calendar: readCalendar(r.text), tag: typeof r.headers.etag === 'string' ? r.headers.etag.slice(0, 300) : '' });
   }
+  /** { at, calendar }: the time goes with it, for the day can be over before the answer is made. */
   async function calendar(signal) {
-    if (held && now() - held.at < FRESH_MS) return held.calendar;
-    asking ??= load(null).finally(() => { asking = null; });
-    const mine = asking;
+    if (held && now() - held.at < FRESH_MS) return held;
+    const copy = held && now() - held.at < KEEP_MS ? held : null;
+    // already being read and there is a copy: answered from the copy, not waited for again
+    if (asking && slow && copy) return copy;
+    asking ??= load(null).finally(() => { asking = null; slow = false; });
+    let mine = asking;
     mine.catch(() => {});
+    // a server that hangs must not make every question wait, when there is a copy
+    let timer = null;
+    if (copy) mine = Promise.race([mine, new Promise((ok) => { timer = setTimeout(() => { slow = true; ok(copy); }, WAIT_WITH_COPY_MS); timer.unref?.(); })]);
     const stop = signal ? new Promise((_, no) => { if (signal.aborted) no(plain('Stopped.', 'stopped')); signal.addEventListener('abort', () => no(plain('Stopped.', 'stopped')), { once: true }); }) : null;
-    try { return (await (stop ? Promise.race([mine, stop]) : mine)).calendar; }
+    try { return await (stop ? Promise.race([mine, stop]) : mine); }
     catch (e) {
       // off the internet for a while: yesterday's copy is better than none, and says so
-      if (held && ['unreachable', 'slow'].includes(e.code) && now() - held.at < KEEP_MS) return held.calendar;
+      if (held && ['unreachable', 'slow'].includes(e.code) && now() - held.at < KEEP_MS) return held;
       throw e;
-    }
+    } finally { clearTimeout(timer); }
   }
   return {
-    async tools({ fresh = false } = {}) { if (fresh) held = null; return [EVENTS_TOOL]; },
+    async tools({ fresh = false } = {}) { if (fresh) letGo(); return [EVENTS_TOOL]; },
     async call(name, args, { signal } = {}) {
-      const c = await calendar(signal), w = eventsWindow(args, now()), data = eventsAnswer(c.events(w.from, w.to), args, { now: now() });
-      if (now() - held.at > 30 * 60000) data.old = Math.round((now() - held.at) / 60000);
+      const { calendar: c, at } = await calendar(signal), w = eventsWindow(args, now()), data = eventsAnswer(c.events(w.from, w.to), args, { now: now() });
+      if (now() - at > 30 * 60000) data.old = Math.round((now() - at) / 60000);
       return { data, text: JSON.stringify(data), failed: false };
     },
     /** Reads it once, when it is connected: { name, count }. */
     async check() {
-      held = null;
-      const c = await calendar(null).catch((e) => { throw e.code === 'sign-in' ? plain(`${new URL(address).host} has no calendar at this address. Copy the whole address once more and paste it.`, 'failed') : e; });
+      letGo();
+      const { calendar: c } = await calendar(null).catch((e) => {
+        if (e.code !== 'sign-in') throw e;
+        const at = new URL(address), open = /(?:^|\.)google\.com$/.test(at.hostname) && /\/public\/basic\.ics$/.test(at.pathname);
+        throw plain(open || /\/public\/basic\.ics$/.test(at.pathname) ? `That is the public address, which works only for a calendar everyone may see. Copy the one below it, "Secret address in iCal format".` : `${at.host} has no calendar at this address. Copy the whole address once more and paste it.`, 'failed');
+      });
       return { name: c.name, count: c.count }; },
-    stop() { held = null; },
+    stop() { letGo(); },
   };
 }

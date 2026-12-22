@@ -10,13 +10,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { stageRequest, readTalk, writeTalk, named } from '../features/stage.mjs';
+import stage, { stageRequest, readTalk, writeTalk, named } from '../features/stage.mjs';
 import { wordsOf, alike, soundOf, pointLines, readPoint, pointSpotter, scriptFollower, notHeard } from '../glasses/stage-follow.js';
 import { phraseCutter } from '../glasses/stage-sound.js';
 import { linesOf } from '../glasses/stage.js';
 import { makeTools } from '../glasses/index.js';
 import { LINES, pixelsOf } from '../glasses/text.js';
-import { cleanEnv, stopped } from './helpers.mjs';
+import { cleanEnv, stopped, held, fullDisk, utf16 } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 // ---- what is said ----------------------------------------------------------------------
@@ -336,9 +336,26 @@ test('a file that cannot be read is listed and can be deleted, and half a file i
   const folder = path.join(dir, 'kept', 'talks'), id = 'b'.repeat(12);
   fs.mkdirSync(folder, { recursive: true }); fs.writeFileSync(path.join(folder, `${id}.txt`), 'not a talk'); fs.writeFileSync(path.join(folder, `${'c'.repeat(12)}.txt.new`), 'Title: half'); fs.writeFileSync(path.join(folder, 'mine.txt'), 'the owner put this here');
   assert.deepEqual((await call('pc/stage-talks')).json.talks, [{ id, title: `${id}.txt`, bad: true, at: 0 }]); assert.deepEqual(fs.readdirSync(folder).sort(), [`${id}.txt`, 'mine.txt']);
-  assert.match((await call('ask-text', { text: 'open my talk' }, { phone: true })).json.reply, /no talks yet/);
+  assert.match((await call('ask-text', { text: 'open my talk' }, { phone: true })).json.reply, /cannot be read.*My things/);
   await call('pc/stage-delete', { id }); assert.deepEqual(fs.readdirSync(folder), ['mine.txt']); fs.rmSync(path.join(folder, 'mine.txt'));
   assert.match((await call('pc/stage-save', { text: '#', kind: 'points' })).json.error, /at least one point/);
+});
+
+test('a talk that another program holds is not called gone, is never written over, and a full disk is said plainly', async (t) => {
+  const ctx = { folder: fs.mkdtempSync(path.join(dir, 'held-')), zh: false, cfg: {}, script: async (s) => s }, folder = path.join(ctx.folder, 'talks'), { pc, phone } = stage;
+  const { id } = await pc['POST stage-save'](ctx, { body: { title: 'Monday', text: 'one\ntwo', kind: 'points' } }), file = path.join(folder, `${id}.txt`), before = fs.readFileSync(file, 'utf8');
+  const save = () => pc['POST stage-save'](ctx, { body: { id, title: 'Monday', text: 'other' } }), opened = async () => stage.run(await stage.match('Open my talk', ctx), ctx);
+  const free = held(t, file), closed = (e) => e.status === 500 && /cannot be opened.*Close other programs/.test(e.message);
+  await assert.rejects(phone['GET stage-talk'](ctx, { query: new URLSearchParams({ id }) }), closed); await assert.rejects(save(), closed);
+  assert.match((await opened()).reply, /cannot be read/); assert.equal((await pc['GET stage-talks'](ctx)).talks[0].bad, true); free();
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  fs.writeFileSync(file, utf16(before)); assert.equal((await opened()).tool.talk.title, 'Monday', 'saved by a Windows editor');
+  const room = fullDisk(t); await assert.rejects(save(), { status: 500, message: 'The disk is full. Free some space, then try again.' }); room();
+  assert.deepEqual(fs.readdirSync(folder), [`${id}.txt`]);
+  // the folder itself cannot be looked into
+  fs.rmSync(folder, { recursive: true }); fs.writeFileSync(folder, 'a file in its place');
+  await assert.rejects(pc['GET stage-talks'](ctx), /talks cannot be opened/); await assert.rejects(opened(), /talks cannot be opened/); assert.match(stage.held(ctx).en, /cannot be opened/);
+  assert.equal(await stage.match('open the budget talk', ctx), null, 'an ordinary question goes on');
 });
 
 test('talks are kept as files, opened by voice, changed and deleted, and only this computer may do that', async () => {

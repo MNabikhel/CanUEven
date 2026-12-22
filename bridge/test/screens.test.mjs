@@ -117,7 +117,7 @@ test('what is wrong with the speech model is said in Chinese under "Hears better
 });
 
 test('everything on Connectors has its Chinese words, also what a calendar or a service answers there', () => {
-  const NAMES = ['Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape'];
+  const NAMES = ['Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape', 'Linear', 'ClickUp', 'Sunsama', 'Morgen', 'Granola', 'Evernote', 'Capacities', 'Attio', 'Close', 'Intercom', 'Everhour'];
   const said = [...seenIn(screen('connectors')), ...sentencesIn(read('panel/connect.js')), ...sentencesIn(read('panel/rows.js')), ...sentencesIn(JSON.stringify([CALENDARS, SERVICES].flat().map(({ from, open, address, ...x }) => x))), ...EXAMPLE_TITLES];
   assert.ok(said.length > 120, String(said.length)); assert.deepEqual(stillEnglish(said).filter((x) => !NAMES.includes(x)), []);
   const answers = refusedIn(...['calendar', 'events', 'example', 'ics', 'index', 'rules', 'service', 'signin', 'store', 'web'].map((f) => `connectors/${f}.mjs`)); assert.ok(answers.length > 70, String(answers.length));
@@ -338,7 +338,8 @@ test('a key on Home: whose it is, a yes for that company only, one request, and 
   // with Work IQ on there is no field, only the way to Settings
   h.type('sk-ant-made-up'); page.lm = { missing: true, get: { can: true, url: '' } }; page.health = { workIq: { on: true } }; h.run('drawWaysToAnswer()'); assert.equal(els['home-key-box'].hidden, true); assert.equal(key(), '');
   assert.match(screen('home').replace(/<div id="home-key-box">[\s\S]*?<p class="help"><button class="link" id="use-cloud"/, '#'), /#>More choices in Settings/);
-  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'I understand. Send questions to Anthropic.', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.']) assert.ok(chinese(t(x)), x);
+  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'I understand. Send questions to Anthropic.', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
+    'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`)]) assert.ok(chinese(t(x)), x);
 });
 
 test('Home gives the way that works on this computer, and says how much a download needs', () => {

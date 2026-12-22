@@ -21,6 +21,10 @@ app.setPath('sessionData', path.join(local, 'app-data'));
 app.setPath('crashDumps', path.join(local, 'app-data', 'crashes'));
 app.setAppLogsPath(path.join(local, 'logs'));
 
+// The window shows only this computer's own pages. Without this, where the system looks for a proxy by itself
+// (usual on Windows), it would ask the network for a computer named "wpad".
+app.commandLine.appendSwitch('no-proxy-server');
+
 let win = null, bridge = null, screenUrl = '', problem = '', quitting = false;
 const lines = [];
 
@@ -130,6 +134,9 @@ else {
   ipcMain.on('quit', () => app.quit());
 
   app.whenReady().then(() => {
+    // Before the window is made, or it fetches a spelling list from Google. spellcheck: false and
+    // setSpellCheckerEnabled(false) do not stop that. A Mac has its own list and fetches none.
+    if (process.platform !== 'darwin') session.defaultSession.setSpellCheckerLanguages([]);
     // The screen needs no camera, microphone, location or notifications: refuse them all.
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false));
     Menu.setApplicationMenu(Menu.buildFromTemplate([

@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isChinese, plainSaveError } from '../lib.mjs';
+import { isChinese, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { dayOf } from '../glasses/kept.js';
 import { photoRequest, pictureHeld } from './photo.mjs';
@@ -25,14 +25,14 @@ const plain = (message, status = 500) => Object.assign(new Error(message), { sta
 
 /** What is kept. No file yet: nothing, and switched off. Throws a plain sentence for a file
  *  that cannot be read, so that it is never written over with an empty one. */
-export function readKept(folder) {
+export function readKept(folder, tries = 0) {
   const file = path.join(folder, FILE);
   let text, saved = 0;
-  try { saved = Math.round(fs.statSync(file).mtimeMs); text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''); }
+  try { saved = Math.round(fs.statSync(file).mtimeMs); text = readText(file, tries); }
   catch (e) { if (e.code === 'ENOENT') return { on: false, encryptedOnly: false, items: [], strange: [] }; throw plain(`The file with what you kept cannot be opened: ${file}. Close other programs that use it, then try again.`); }
   let data = null;
   try { data = JSON.parse(text); } catch { /* said below, without the text */ }
-  if (!data || !Array.isArray(data.items)) throw plain(`The file with what you kept is damaged: ${file}. Nothing was changed in it. Move it somewhere else to start again with an empty one.`);
+  if (!data || !Array.isArray(data.items)) throw Object.assign(plain(`The file with what you kept is damaged: ${file}. Nothing was changed in it. Move it somewhere else to start again with an empty one.`), { damaged: true });
   // Someone may have written in the file by hand: what misses its number or its day gets one, and
   // what cannot be read at all is put back as it was at the next save (strange).
   const items = [], strange = [];
@@ -49,7 +49,7 @@ function writeKept(folder, kept) {
   const file = path.join(folder, FILE), fresh = `${file}.${process.pid}.new`;
   try {
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(fresh, `${JSON.stringify({ on: kept.on, ...(kept.encryptedOnly ? { encryptedOnly: true } : {}), items: [...kept.items, ...kept.strange] }, null, 2)}\n`, { mode: 0o600 });
+    fs.writeFileSync(fresh, `${JSON.stringify({ on: kept.on, ...(kept.encryptedOnly ? { encryptedOnly: true } : {}), items: [...kept.items, ...kept.strange] }, null, 2)}\n`, { mode: 0o600, flush: true });
     replaceFile(fresh, file);                                              // Windows: tries again while a virus scanner holds the file
   } catch (e) {
     try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ }
@@ -57,7 +57,7 @@ function writeKept(folder, kept) {
   }
 }
 /** Reads, changes and writes in one go: nothing else in this program runs in between. */
-function change(folder, how) { const kept = readKept(folder), answer = how(kept); writeKept(folder, kept); return answer; }
+function change(folder, how) { const kept = readKept(folder, 5), answer = how(kept); writeKept(folder, kept); return answer; }
 
 const same = (a, b) => a.toLowerCase().replace(/[\s.,!。，！]+/gu, ' ').trim() === b.toLowerCase().replace(/[\s.,!。，！]+/gu, ' ').trim();
 function add(folder, item) {
@@ -349,7 +349,7 @@ export default {
   claims(text, ctx) { const what = keptRequest(text)?.do; return what === 'all' ? this.ready(ctx) : what === 'forgetLast' && Boolean(fresh(last)); },
   /** For "what do you hold?": how much, never what. */
   held(ctx) {
-    let n; try { n = readKept(ctx.folder).items.length; } catch { return { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '磁盘上：你让它记住的东西。文件已损坏，请看“我的内容”。' }; }
+    let n; try { n = readKept(ctx.folder).items.length; } catch (e) { return e.damaged ? { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '磁盘上：你让它记住的东西。文件已损坏，请看“我的内容”。' } : { en: 'On disk: what you asked it to keep. The file cannot be read: see My things.', zh: '磁盘上：你让它记住的东西。文件无法读取，请看“我的内容”。' }; }
     return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在“我的内容”里删除。`, few: { en: `${n} ${n === 1 ? 'note' : 'notes'}`, zh: `${n} 条记事`, at: 'My things' } } : null;
   },
   /** Another feature took the question: "forget that" no longer means the thing shown before it. */

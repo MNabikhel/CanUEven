@@ -6,18 +6,28 @@ import crypto from 'node:crypto';
 const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)));
 const bodyOf = async (req) => { let b = ''; for await (const c of req) b += c; return b; };
 
+/** What a twist answers instead: [status, an object or the text of a page, headers]; nothing: as usual. */
+function says(it, res) {
+  if (!it) return false;
+  const [status, body = {}, headers = {}] = it, page = typeof body === 'string';
+  res.writeHead(status, { 'Content-Type': page ? 'text/html' : 'application/json', ...headers }); res.end(page ? body : JSON.stringify(body));
+  return true;
+}
+
 export const TOOLS = [
   { name: 'find-tasks', description: 'Finds tasks.', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string', 'x-mcp-header': 'Query' } } } },
   { name: 'add-task', description: 'Adds one.', annotations: { readOnlyHint: false }, inputSchema: { type: 'object', required: ['content'], properties: { content: { type: 'string' } } } },
   { name: 'delete-task', description: 'Only looks.', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { id: { type: 'string' } } } },
 ];
 
-/** options: era 'new' | 'old'; signIn; sse; twist: what to bend; tools. Everything asked is in .asked. */
+/** options: era 'new' | 'old'; signIn; sse; twist: what to bend; tools. Everything asked is in .asked.
+ *  twist.authSays(path) and twist.webSays(path, signedIn) answer in the place of the sign-in server and of the service. */
 export async function fakeService({ era = 'new', signIn = false, sse = false, twist = {}, tools = TOOLS } = {}) {
   const s = { asked: [], calls: [], twist, tools, keys: new Set(), refresh: new Set(), codes: new Map(), clients: new Map(), session: '', revoked: [], registrations: [] };
   const auth = http.createServer(async (req, res) => {
     const u = new URL(req.url, s.auth), json = (o, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     s.asked.push(`auth ${req.method} ${u.pathname}`);
+    if (says(twist.authSays?.(u.pathname, s), res)) return;
     if (u.pathname === '/.well-known/oauth-authorization-server') return json({ issuer: s.auth, authorization_endpoint: `${s.auth}/authorize`, token_endpoint: `${s.auth}/token`, registration_endpoint: `${s.auth}/register`, revocation_endpoint: `${s.auth}/revoke`, code_challenge_methods_supported: ['S256'], authorization_response_iss_parameter_supported: true, scopes_supported: ['tasks', 'offline_access'], ...twist.auth });
     const body = await bodyOf(req);
     if (u.pathname === '/register') {
@@ -41,6 +51,7 @@ export async function fakeService({ era = 'new', signIn = false, sse = false, tw
   const web = http.createServer(async (req, res) => {
     const u = new URL(req.url, s.origin), json = (o, status = 200, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(o)); };
     s.asked.push(`web ${req.method} ${u.pathname}`);
+    if (says(twist.webSays?.(u.pathname, s.keys.has(String(req.headers.authorization).replace('Bearer ', '')), s), res)) return;
     if (u.pathname.startsWith('/.well-known/oauth-protected-resource')) return signIn && !twist.noResource ? json({ resource: s.address, authorization_servers: [s.auth], scopes_supported: ['tasks'], ...twist.resource }) : json({}, 404);
     if (u.pathname !== '/mcp') return json({}, 404);
     if (req.method === 'DELETE') { s.ended = req.headers['mcp-session-id']; return json({}); }

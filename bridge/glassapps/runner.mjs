@@ -12,9 +12,10 @@
 //   - Without a sign of the page an app stands still, and after two minutes it is closed.
 import crypto from 'node:crypto';
 import { openBox, LIMITS } from './box.mjs';
-import { layout, under, linesOf, pagesOf, oneLine, exact } from './screen.mjs';
+import { layout, under, linesOf, pagesOf, oneLine, exact, seen } from './screen.mjs';
 import { questionShapes } from './question.mjs';
 import { inWords } from './store.mjs';
+import { mayHear } from './hears.mjs';
 import { LINES, LINE_WIDTH, nextLine } from '../glasses/text.js';
 
 const DRAW_GAP_MS = 1000;                  // between two pictures: they take longer to reach the glasses
@@ -22,6 +23,8 @@ const GAP_MS = 450;                        // between two screens the wearer did
 const LOOK_MS = 20000;                     // a question for the newest screen is answered at the latest after this
 const AWAY_MS = 3000, GONE_MS = 2 * 60000; // no sign of the page: the app stands still; it is closed
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
+const MOST_SENTENCE = 200;                 // characters of the sentence said() may answer
+const SAID_MS = 1500, SAID_START_MS = 5000, UNDO_MS = 10 * 60000;   // for a sentence an app takes without being opened; for its box to be there; to take it back
 const SPEAK_MS = 300, STUCK_MS = 1000;
 const TOUCH_MS = 8000;                     // a touch allows a recording for this long
 const HEAR_MS = 60000, TYPE_MS = 10 * 60000, ASK_MS = 2 * 60000;
@@ -29,22 +32,24 @@ const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
 
 const WORDS = {
   en: {
-    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.',
+    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.', held: 'A file of this app could not be opened. Another program on the computer may be using it. Nothing was changed. Try again in a moment.',
     again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', add: '{app} wants to use', lookIn: '{app} wants to look at {what}', addIn: '{app} wants to use {what}', why: 'Why: {why}.', calledCalendar: 'Calendar: {name}.', calledTodos: 'To-do list: {name}.', calendar: 'your calendar', todos: 'your to-do list',
     addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It may look from now on and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
     speak: 'Tap: talk   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', typing: 'Type it in the box below.', typingKeys: 'Double tap: skip', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: choose   Swipe: move',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
     sealed: 'This app has looked at what you connected. That is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".', sealedNote: 'What it says is shown only over an encrypted connection. Use the code for "From anywhere" on Home.',
+    visit: 'Tap: open   Up: undo', visitAsk: "Tap: do it   Double tap: don't", visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
   },
   zh: {
-    close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
+    close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。', held: '这个应用的一个文件暂时打不开，可能正被电脑上的另一个程序使用。什么都没有改动，请稍后再试。',
     again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', add: '“{app}”想使用', lookIn: '“{app}”想查看{what}', addIn: '“{app}”想使用{what}', why: '原因：{why}。', calledCalendar: '日历：{name}。', calledTodos: '待办清单：{name}。', calendar: '你的日历', todos: '你的待办清单',
     addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，并把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', typing: '请在下面的框里输入。', typingKeys: '点两下：跳过', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
     sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用“主页”里“在任何地方”的二维码。',
+    visit: '轻点：打开   上滑：撤回', visitAsk: '轻点：执行   点两下：不要', visitLook: '轻点：打开', takenBack: '已撤回', notDone: '什么也没有记下。',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
@@ -122,9 +127,10 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   }
   // what an app left for the first screen can come from what it looked at: over a plain connection it stays away
   const homeFor = (s) => (s.sealed ? null : homeOf(s.app));
-  const view = (s) => (s.closed ? { id: s.id, closed: true, home: homeFor(s) } : {
+  const toCome = (s) => reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at }));
+  const view = (s) => (s.closed ? { id: s.id, closed: true, home: homeFor(s), reminders: toCome(s) } : {
     id: s.id, n: s.n, lines: s.lines, ...(s.picture ? { picture: s.picture } : {}), ...(s.voice ? { voice: s.voice } : {}), home: homeFor(s), asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
-    reminders: reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at })),
+    reminders: toCome(s),
   });
   const sent = (s) => { s.sentAt = now(); return view(s); };
   /** Tell the page that is waiting, but not more often than the glasses can draw. */
@@ -151,7 +157,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (now) { stopBox(s); s.problem = null; draw(s); } else { await Promise.race([begin(s), sleep(2500)]); draw(s); }
     return now;
   }
-  const begin = (s) => start(s).catch((e) => { log(`an app could not be opened: ${e.message}`); trouble(s, { text: s.words.bug, message: e.message, what: 'start' }); });
+  const begin = (s) => start(s).catch((e) => { log(`an app could not be opened: ${e.message}`); const held = e.code === 'held' && s.words.held; trouble(s, { text: held || s.words.bug, message: held || e.message, what: 'start' }); });
   /** The screen, for the page. */
   const answer = async (s) => { await seal(s); return sent(s); };
 
@@ -271,14 +277,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     return value;
   }
   /** Whether something in this app may come from the made-up calendar: it can have kept it. */
-  const samples = (app) => { try { return store.allowed(app).yes.some((y) => y.kind === 'example'); } catch { return false; } };
+  const samples = (app) => store.allowed(app).yes.some((y) => y.kind === 'example');
   /** What an app knows of a connection goes when the connection goes: what it kept, its reminders, the yes. */
   function sourceGone(isGone) {
     for (const { id: app } of store.list()) {
       try {
-        const a = store.allowed(app), yes = a.yes.filter((y) => !isGone(y));
-        if (yes.length === a.yes.length) continue;
-        dropApp(app); store.forgetKept(app); store.allow(app, { ...a, yes });
+        const a = store.allowed(app), here = (y) => !isGone(y), yes = a.yes.filter(here), from = (a.from ?? []).filter(here);
+        if (yes.length === a.yes.length && from.length === (a.from ?? []).length) continue;
+        dropApp(app); store.forgetKept(app); store.allow(app, { ...a, yes, from });
       } catch (e) { log(`what an app kept of a connection could not be cleared: ${e.message}`); }                  // the yes stays written, so the next start tries again
     }
   }
@@ -322,7 +328,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   function call(s, box, { id, op, args }) {
     s.waits.add(id);
     const { waits } = s;
-    DOES[op](s, args).finally(() => waits.delete(id)).then((value) => box.answer(id, value), (e) => box.refuse(id, e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
+    DOES[op](s, args).finally(() => waits.delete(id)).then((value) => box.answer(id, value), (e) => box.refuse(id, e?.code === 'held' ? s.words.held : e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
       .then(() => draw(s));
   }
 
@@ -330,6 +336,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   /** Kept for whoever repairs the app, and that may be a model in the cloud. Once the app has looked at
    *  something connected, an error can quote it: then only its kind is kept. own: the words are ours. */
   function noteFault(s, { message, hint = '', line = 0, what = '', code = '', own = false }) {
+    if (message === s.words.held) return;                                      // another program had its file open: no mistake of the app, so no repair is offered
     let looked = true;
     try { looked = store.allowed(s.app).looked; } catch { /* then rather too little */ }
     const kind = String(message).match(/^\w*Error(?=:)/)?.[0] ?? 'An error', codes = ['said-no', 'not-connected', 'not-allowed', 'limit', 'failed'];
@@ -367,9 +374,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         save: mine((changed) => { const d = dataOf(s.app); for (const [k, v] of changed) d.map.set(k, JSON.parse(v)); d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
         remind: mine((r) => inScript(s, r, mine((x) => remind(s, x)))),
-        home: mine((h) => inScript(s, h, mine((x) => {                               // a made-up meeting says so there too
-          const [first, ...then] = (x.lines ?? []).map((l) => ({ text: oneLine(s.sample ? `${w.sample}: ${l.text}` : l.text, 40), until: l.until || 0 }));
-          if (!first) homes.delete(s.app); else homes.set(s.app, { app: s.app, name: s.about.name, lang: s.lang, at: now(), ...first, ...(then.length ? { then } : {}) });
+        home: mine((h) => inScript(s, h, mine((x) => {
+          leaveLine(s, x);
           draw(s); if (s.lines) { s.n++; wake(s); }
         }))),
         close: mine(() => close(s.id)),
@@ -418,7 +424,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     sessions.delete(id);
     stopBox(s);
     writeData(s.app);
-    if (!datas.get(s.app)?.fresh && ![...sessions.values()].some((x) => x.app === s.app)) datas.delete(s.app);
+    letGo(s.app);
     clearTimeout(s.bell); s.bell = null;
     wake(s);
   }
@@ -434,6 +440,62 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     wake(s);
   }
 
+  /** The line an app leaves for the first screen, or none. */
+  function leaveLine(s, { lines = [] }) {                                              // a made-up meeting says so there too
+    const [first, ...then] = lines.map((l) => ({ text: oneLine(s.sample ? `${s.words.sample}: ${l.text}` : l.text, 40), until: l.until || 0 }));
+    if (!first) homes.delete(s.app); else homes.set(s.app, { app: s.app, name: s.about.name, lang: s.lang, at: now(), ...first, ...(then.length ? { then } : {}) });
+  }
+
+  // ---- a sentence for an app that is not open (api.md, "hears") --------------------------------------------------------------
+  /** Runs said(g, words, found) in a box of its own. What it wants is written down, not done: { screen, saves, asked }, or null for "not mine", a mistake, or too long. */
+  async function hearOut(s, words, found) {
+    const out = { screen: null, said: '', saves: new Map(), asked: [] };
+    let ok = true, isOver;
+    const over = new Promise((r) => { isOver = r; }), no = () => { ok = false; isOver(); };
+    const box = openBox({
+      code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: Object.fromEntries(dataOf(s.app).map), limits,
+      on: { show: (x) => { out.screen = x; }, save: (changed) => { for (const [k, v] of changed) out.saves.set(k, v); }, remind: (x) => out.asked.push(['remind', x]), home: (x) => out.asked.push(['home', x]), notMine: no, sentence: ({ text }) => { out.said = [...seen(text).replace(/\s+/g, ' ').trim()].slice(0, MOST_SENTENCE).join(''); }, failed: no, late: no, ended: no, settled: (what) => { if (what === 'said') isOver(); } },
+    });
+    letGo(s.app);
+    try {
+      let timer;
+      const within = (ms, what) => Promise.race([what, new Promise((r) => { timer = setTimeout(() => r(null), ms); })]).finally(() => clearTimeout(timer));
+      const ready = await within(SAID_START_MS, box.ready);
+      if (!ready?.ok || !ready.has.includes('said')) return null;
+      if (await within(SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null || !ok || !(out.screen || out.said)) return null;
+      const turned = (x) => new Promise((r) => { inScript(s, x, r); });
+      if (out.said) out.said = (await turned({ text: out.said })).text;
+      out.screen = out.screen ? await turned(out.screen) : { top: null, body: out.said };      // a sentence and no picture: then that is what is shown
+      out.asked = await Promise.all(out.asked.map(async ([what, x]) => [what, await turned(x)]));
+      return out;
+    } finally { box.end(); }
+  }
+  /** Its screen as the page gets it, with a bottom line that is CanUEven's. */
+  function visitView(s, screen, bottom) {
+    const w = s.words, tag = s.sample ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag };
+    if (!screen?.shapes) return { lines: layout({ ...screen, bottom }, more).lines };
+    return {
+      lines: layout({ top: null, body: screen.words || s.about.name, bottom }, more).lines,
+      picture: { shapes: screen.shapes, bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words].join('. ') },
+    };
+  }
+  /** Would there be less than before: something kept is empty now, or a list in it is shorter or a part of it gone? Looked at here, for an app can be wrong about it. */
+  function isLess(was, now) {
+    const empty = (v) => v === null || v === undefined || v === '' || (typeof v === 'object' && !Object.keys(v).length);
+    if (empty(was)) return false;
+    if (empty(now)) return true;
+    if (typeof was !== 'object') return false;
+    if (typeof now !== 'object' || Array.isArray(was) !== Array.isArray(now)) return true;
+    if (Array.isArray(was)) return now.length < was.length || was.some((v, i) => typeof v === 'object' && isLess(v, now[i]));
+    return Object.keys(was).some((k) => isLess(was[k], now[k]));
+  }
+  /** What the app keeps now, to see whether it is still the same. */
+  const keptNow = (app) => JSON.stringify([...dataOf(app).map].sort(([a], [b]) => (a < b ? -1 : 1)));
+  /** Not held in memory for longer than it is used. */
+  function letGo(app) { if (!datas.get(app)?.fresh && ![...sessions.values()].some((x) => x.app === app)) datas.delete(app); }
+  const news = (s) => ({ home: homeOf(s.app), reminders: reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at })) });
+  const endOpen = (app) => { for (const x of [...sessions.values()]) if (x.app === app) close(x.id); };
+
   function dropApp(app, { keep = false } = {}) {                             // keep: a new version takes its place, and what it kept and will remind of stays
     for (const s of [...sessions.values()]) if (s.app === app) close(s.id);
     if (keep) { faults.delete(app); return; }
@@ -445,11 +507,61 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   const there = (id) => sessions.get(String(id)) ?? null;
   const contact = (s, ctx) => { s.seenAt = now(); if (ctx) s.ctx = ctx; };
 
+  /** The app's name and CanUEven's own words, in the wearer's language. */
+  async function wordsFor(app, lang, ctx) {
+    const about = await inWords(store.get(app), lang, ctx.script), own = lang === 'en' ? WORDS.en : WORDS.zh;
+    return { about, words: lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)]))) };
+  }
+
   return {
+    /** A sentence for an app that is not open: null, or what waits for commit() (api.md, "hears"). Nothing lasts before that. */
+    async say(app, words, found, { lang = 'en', hour12, ctx, named = false }) {
+      let info;
+      try { info = store.get(app); } catch { return null; }
+      if (!mayHear(info, { named })) return null;
+      const s = { app, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, ctx, closed: true, sample: samples(app), lines: null, lookers: new Set(), ...await wordsFor(app, lang, ctx) }, w = s.words;
+      const looks = found?.ask === true, it = { app: { id: app, name: s.about.name, about: s.about.about }, looks };
+      if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, less: false, said: '', sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
+      const before = { kept: keptNow(app), data: Object.fromEntries(dataOf(app).map), any: store.keptSize(app) > 0 || dataOf(app).map.size > 0, reminders: reminders.filter((r) => r.app === app), home: homes.get(app) };
+      const out = await hearOut(s, words, found).catch(() => null);
+      letGo(app);
+      if (!out) return null;
+      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && [...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v))), view = visitView(s, out.screen, less ? w.visitAsk : changes ? w.visit : w.visitLook);
+      const noted = less ? visitView(s, out.screen, w.visit) : view;   // after the tap the question is gone
+      const sameAs = (kept) => { try { store.get(app); return keptNow(app) === kept; } catch { return false; } finally { letGo(app); } };
+      let done = null, undone = null, after = '', until = 0;
+      /** Writes at once and says when that fails: "noted" is only said of what is on the disk. */
+      function put(data, any = true) {
+        const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }
+        if (any) store.keep(app, data); else store.keepNothing(app);
+      }
+      // over: the request that wants it, when that is another one: its connection may not be encrypted
+      const commit = async (over = ctx) => {
+        if (await hidden(app, over.encrypted) || !sameAs(before.kept)) return { ok: false };
+        if (!changes) return { ok: true, view };
+        endOpen(app);
+        if (ctx.cfg?.workIq) store.heardWork(app);
+        if (out.saves.size) put({ ...before.data, ...Object.fromEntries([...out.saves].map(([k, v]) => [k, JSON.parse(v)])) });
+        for (const [what, x] of out.asked) if (what === 'remind') remind(s, x); else leaveLine(s, x);
+        after = keptNow(app); letGo(app); until = now() + UNDO_MS;
+        return { ok: true, view: { ...noted, ...news(s) } };
+      };
+      const undo = async (over = ctx) => {
+        if (!(await done)?.ok || !changes || now() > until || !sameAs(after)) return { ok: false };
+        endOpen(app);
+        if (out.saves.size) put(before.data, before.any);
+        reminders = [...reminders.filter((r) => r.app !== app), ...before.reminders];
+        if (before.home) homes.set(app, before.home); else homes.delete(app);
+        // the picture from before is the app's own: the same words again, only looking
+        const was = await hidden(app, over.encrypted) ? null : await hearOut(s, words, { ...found, ask: true }).catch(() => null);
+        letGo(app);
+        return { ok: true, view: { ...(was ? visitView(s, was.screen, w.takenBack) : { lines: layout({ top: s.about.name, body: w.takenBack, bottom: null }, { close: w.close }).lines }), ...news(s) } };
+      };
+      return { ...it, changes, less, said: out.said, sealed: false, view, commit: (over) => (done ??= commit(over)), undo: (over) => (done ? undone ??= undo(over) : Promise.resolve({ ok: false })) };
+    },
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
     async open(app, { lang = 'en', hour12, ctx }) {
-      const about = await inWords(store.get(app), lang, ctx.script);
-      const own = lang === 'en' ? WORDS.en : WORDS.zh, words = lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)])));
+      const { about, words } = await wordsFor(app, lang, ctx);
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
         id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
@@ -499,7 +611,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (!['tap', 'up', 'down'].includes(what)) return answer(s);
       if (s.problem) {
         if (what === 'tap' && s.problem.soft) { s.problem = null; draw(s); }
-        else if (what === 'tap') { s.problem = null; await Promise.race([start(s).catch((e) => trouble(s, { text: s.words.bug, message: e.message })), sleep(2500)]); draw(s); }
+        else if (what === 'tap') { s.problem = null; await Promise.race([begin(s), sleep(2500)]); draw(s); }
         return answer(s);
       }
       if (what !== 'tap' && s.pages > 1 && !s.marked && !(what === 'up' ? s.page === 0 : s.page === s.pages - 1)) { s.page += what === 'up' ? -1 : 1; draw(s); return answer(s); }
@@ -560,6 +672,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     forgetReminders(app) { if (app === undefined) homes.clear(); else homes.delete(app); reminders = app === undefined ? [] : reminders.filter((r) => r.app !== app); },
     /** What went wrong last in an app: { message, line, what, at }, or null. For whoever builds it. */
     fault: (app) => faults.get(app) ?? null,
+    /** Has it looked at something connected, that this connection may not show? */
+    hidden,
     openNow: () => [...sessions.values()].map((s) => ({ session: s.id, app: s.app })),
     flush,
     end() { clearInterval(sweeper); for (const id of [...sessions.keys()]) close(id); flush(); },

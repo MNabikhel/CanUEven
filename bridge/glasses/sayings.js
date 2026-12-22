@@ -73,6 +73,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'hears', group: 'mine', by: 'hears',
+    words: {
+      en: { title: 'Say what you just did', about: 'The app for it notes it, without being opened. Swipe up to undo.', say: ['I just watered the plants', 'When did I last water the plants?'] },
+      zh: { title: '说你刚做了什么', about: '不用打开应用，它会自己记下来。上滑可以撤回。', say: ['我刚浇了花', '我上次浇花是什么时候？'] },
+      'zh-Hant': { title: '說你剛做了什麼', about: '不用打開應用，它會自己記下來。上滑可以撤回。', say: ['我剛澆了花', '我上次澆花是什麼時候？'] },
+    },
+  },
+  {
     id: 'papers', group: 'mine', by: 'papers',
     words: {
       en: { title: 'Ask your papers', about: 'Shows the sentence from the papers you added on My things.', say: ['In my papers, when is the rent due?', 'What do my papers say about the deposit?', 'What papers do I have?'] },
@@ -158,6 +166,14 @@ export const SAYINGS = [
       en: { title: 'Learn with flash cards', about: 'The AI makes the cards and can be wrong. You can also write your own, on My things on your computer.', say: ['Teach me ten Spanish words', 'Practise my flash cards'] },
       zh: { title: '用卡片学习', about: '卡片由 AI 制作，可能有错。也可以在电脑上的“我的内容”里自己写。', say: ['教我十个西班牙语单词', '复习我的卡片'] },
       'zh-Hant': { title: '用卡片學習', about: '卡片由 AI 製作，可能有錯。也可以在電腦上的「我的內容」裡自己寫。', say: ['教我十個西班牙語單詞', '複習我的卡片'] },
+    },
+  },
+  {
+    id: 'shape', group: 'learn', by: 'shape', needs: 'no workiq',
+    words: {
+      en: { title: 'See how something works', about: 'A picture that grows: how it works, its stages, its history. The AI writes it and can be wrong.', say: ['How does rain form?', 'What are the stages of buying a house?', 'The life cycle of a butterfly'] },
+      zh: { title: '看懂一件事', about: '一张会长大的图：怎么工作、有哪些阶段、有什么历史。由 AI 编写，可能有错。', say: ['雨是怎么形成的？', '买房有哪些步骤？', '柏林的历史'] },
+      'zh-Hant': { title: '看懂一件事', about: '一張會長大的圖：怎麼工作、有哪些階段、有什麼歷史。由 AI 編寫，可能有錯。', say: ['雨是怎麼形成的？', '買房有哪些步驟？', '柏林的歷史'] },
     },
   },
   {

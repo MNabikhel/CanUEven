@@ -5,6 +5,7 @@
 // Nothing in a picture is code: it is a list of objects with numbers and words. What is not known, not
 // a number or far too much is left out, so a picture from an app can never stop the page.
 
+import { SIGNS } from './signs.js';
 export const WIDTH = 576, HEIGHT = 288;
 export const MOST_SHAPES = 600, MOST_POINTS = 4000, MOST_DEEP = 6;
 export const FONT = '"Noto Sans", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
@@ -99,15 +100,17 @@ const KINDS = {
     c.font = `${s.bold ? 700 : s.thin ? 300 : 500} ${size}px ${FONT}`; c.fillStyle = grey(s.light); c.textBaseline = 'middle'; c.textAlign = ['left', 'center', 'right'].includes(s.align) ? s.align : 'left';
     const room = num(s.room, 0, 0, 2000);                             // the most it may be wide: broken into lines, or made narrower
     if (!room) { c.fillText(words, x || 0, y || 0); return; }
-    const lines = linesThatFit(words, (t) => c.measureText(t).width <= room);
-    const most = Math.round(num(s.lines, 1, 1, 12)), shown = lines.slice(0, most), high = size * 1.22;
+    const most = Math.round(num(s.lines, 1, 1, 12)); let own = size, lines = linesThatFit(words, (t) => c.measureText(t).width <= room);
+    // a little smaller rather than cut: a name nobody could foresee ("Printer cartridges black") is then read in full
+    while (lines.length > most && own * 0.93 >= Math.max(18, size * 0.74)) { own *= 0.93; c.font = c.font.replace(/[\d.]+px/, `${own}px`); lines = linesThatFit(words, (t) => c.measureText(t).width <= room); }
+    const shown = lines.slice(0, most), high = own * 1.22;
     if (lines.length > most) shown[most - 1] = `${shown[most - 1].replace(/[\s,.;:]+$/, '')}…`;
     shown.forEach((l, i) => c.fillText(l, x || 0, (y || 0) + (i - (shown.length - 1) / 2) * high, room));
   },
   icon(c, s) {
-    if (!Object.hasOwn(ICONS, s.icon)) return;
+    const sign = Object.hasOwn(ICONS, s.icon) ? ICONS[s.icon] : Object.hasOwn(SIGNS, s.icon) ? SIGNS[s.icon] : ''; if (!sign) return;   // signs.js: for shape.js
     const [x, y] = nums(s.at), size = num(s.size, 24, 8, 300), k = size / 24;
-    c.save(); c.translate((x || 0) - size / 2, (y || 0) - size / 2); c.scale(k, k); ink(c, new Path2D(ICONS[s.icon]), { line: s.light ?? 15, ...s, width: num(s.width, Math.max(2, size / 14)) }, k); c.restore();
+    c.save(); c.translate((x || 0) - size / 2, (y || 0) - size / 2); c.scale(k, k); ink(c, new Path2D(sign), { line: s.light ?? 15, ...s, width: num(s.width, Math.max(2, size / 14)) }, k); c.restore();
   },
 };
 
