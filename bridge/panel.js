@@ -339,11 +339,11 @@ const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => 
 lookFile().catch(() => {});                                       // it also keeps the keyboard and a screen reader in their place
 const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => false);
 
-// A question is answered in one piece, or piece by piece when "show thinking" is on.
+// A question is answered piece by piece as the model writes it.
 async function ask(text, onEvent) {
   let r;
   try {
-    r = await fetch('ask-text?stream=auto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
   } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
     const body = await r.json().catch(() => ({}));

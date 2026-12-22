@@ -18,6 +18,7 @@ import kept from './kept.js';
 import glassapps from './glassapps.js';
 import { talks, send } from './stage.js';
 import cards from './cards.js';
+import papers from './papers.js';
 
 export const PARTS = [
   kept,
@@ -25,4 +26,5 @@ export const PARTS = [
   talks,
   send,
   cards,
+  papers,
 ];

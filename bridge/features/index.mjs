@@ -21,7 +21,8 @@
 //   passed()          another feature took the question; forget(): the conversation was forgotten
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
-//   pc                the same, only for CanUEven's own screens on this computer.
+//   pc                the same, only for CanUEven's own screens on this computer. fn.most: how many
+//                     bytes it takes, when that is more than 2 MB (a file the owner adds)
 //   forget()          the conversation is forgotten (Reset, the idle time, another model): forget what
 //                     the feature holds in memory about it. May be left out.
 //   last: true        asked after all the others, wherever its line stands
@@ -56,9 +57,11 @@
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import captions from './captions.mjs';
 import stage from './stage.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
+import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect from './connect.mjs';
@@ -69,6 +72,7 @@ import glassapps from './glassapps.mjs';
 export const FEATURES = [
   touch,
   basics,
+  captions,
   stage,
   practice,
   cards,
@@ -76,6 +80,7 @@ export const FEATURES = [
   interpreter,
   glassapps,
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
+  papers,                                  // before kept: "in my papers" names the papers
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   photo,                                   // it says last: true, with a picture held it wants every question
 ];
