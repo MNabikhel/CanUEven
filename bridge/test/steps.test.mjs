@@ -251,6 +251,15 @@ test('timers: several run at once, in a list with the next one first, and are fo
   for (let i = 0; i < 8; i++) g.tools.take(timer(300)); g.tools.take(timer(300)); assert.match(g.screen, /8 timers at once is the most/);
 });
 
+test('timers: a name is found as whole words, never as letters inside another', () => {
+  const g = setUp(), say = (does, name) => g.tools.take({ kind: 'timer', do: does, name, lang: 'en' });
+  g.tools.take(timer(300, 'tea')); g.tools.take(timer(600, 'Joanne')); g.tools.take(timer(900, 'Toner for Jade')); g.tools.take(timer(400, 'eggs'));
+  say('stop', 'steak'); assert.match(g.screen, /There is no "steak timer"/, '"steak" is not "tea"');
+  say('stop', 'Ann'); assert.match(g.screen, /There is no "Ann timer"/, '"Ann" is not "Joanne"');
+  say('stop', "Jade's"); assert.match(g.screen, /Toner for Jade: stopped/);
+  say('stop', 'egg'); assert.match(g.screen, /Eggs: stopped/);
+});
+
 test('timers: two that are up at once ring one after the other, and a late one says how late', () => {
   let free = false;
   const g = setUp({ free: () => free });
