@@ -17,6 +17,7 @@ import { makeConnectors } from '../connectors/index.mjs';
 import { serviceClient } from '../connectors/service.mjs';
 import { renew } from '../connectors/signin.mjs';
 import { fetchModel, MODEL } from '../speech.mjs';
+import { reason, codeFrom } from '../app/fetch-parts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PAGE = '<!DOCTYPE html>\n<html><head><title>Hotel Wi-Fi</title></head><body><form>Room number</form></body></html>';
@@ -81,6 +82,12 @@ test('a connected service behind a sign-in page is not called a wrong address on
   for (answer of [page(), redirect]) await says(serviceClient(`${at}/mcp`, { name: 'Tasks' }).tools(), /sign in to this network in your browser/i);
   const auth = { server: { token: `${at}/token`, resource: at }, client: { id: 'x' }, keys: { refresh: 'made-up' } };
   for (answer of [page(), redirect, page(511)]) await assert.rejects(renew(`${at}/mcp`, auth, { name: 'Tasks' }), (e) => e.code === 'unreachable' && !/run out/.test(e.message), `answer ${answer[0]}`);
+});
+
+test('the app parts: a sign-in page in place of a part is named as that', () => {
+  const [what, todo] = reason(codeFrom('npm error code EINTEGRITY\nnpm error sha512 integrity checksum failed'));
+  assert.match(what, SIGN_IN);
+  assert.match(todo, WHAT_NOW);
 });
 
 test('the better speech model: a sign-in page is not kept, and is named', async (t) => {

@@ -38,7 +38,10 @@ const REFUSED = ['The download was refused.', 'On a company computer, ask IT whe
 const NOT_SAVED = ['CanUEven may not save in this folder.', `Move the CanUEven folder into your own user folder, then start it there.`];
 const HELD = ['Another program is holding a file.', 'Wait a minute, then start again.'];
 const CHECKED = ['A security check on this network stands in between, so the download was not used.', 'On a company computer, ask IT whether registry.npmjs.org is allowed.'];
+// EINTEGRITY: what arrived is not the part that was asked for, which is what a network's sign-in page in its place gives
+const SIGN_IN = ['What arrived was not the app parts, so it was not used. A hotel or company network\'s sign-in page does this.', `Open any website in your browser, sign in if it asks, then ${again}. On a company computer, ask IT whether registry.npmjs.org is allowed.`];
 const REASONS = {
+  EINTEGRITY: SIGN_IN,
   ENOSPC: FULL, EDQUOT: FULL, ENOTFOUND: OFFLINE, EAI_AGAIN: OFFLINE,
   ECONNREFUSED: NOT_REACHED, ECONNRESET: NOT_REACHED, ETIMEDOUT: NOT_REACHED, ERR_SOCKET_TIMEOUT: NOT_REACHED, ENETUNREACH: NOT_REACHED, EHOSTUNREACH: NOT_REACHED,
   E401: REFUSED, E403: REFUSED, E407: REFUSED, EACCES: NOT_SAVED, EROFS: NOT_SAVED, EPERM: HELD, EBUSY: HELD,
