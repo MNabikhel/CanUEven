@@ -254,7 +254,7 @@ test('bridge: the picture goes with every question until it is forgotten, and ot
   assert.deepEqual(lm.requests[2].messages.map((m) => m.role), ['system', 'user', 'assistant', 'user', 'assistant', 'user']);
   const gone = await b.ask('Forget the picture.');
   assert.match(gone.reply, /forgotten/); assert.equal(gone.tool.do, 'gone');
-  await b.ask('what is two plus two');
+  await b.ask('what comes after three');
   assert.deepEqual(pictures(lm.requests.at(-1)), []);
   assert.equal((await b.call('GET', 'do/photo')).json.id, 0);
 });
@@ -273,7 +273,7 @@ test('bridge: Reset forgets the picture, also when an answer about it is on its 
   const asked = b.ask('What is it?'); await new Promise((r) => setTimeout(r, 100));
   await b.call('POST', 'reset', {}); await asked; Object.assign(lm, { pieces: ['Four.'], pause: 0 });
   assert.equal((await b.call('GET', 'do/photo')).json.id, 0);
-  await b.ask('what is two plus two');
+  await b.ask('what comes after three');
   assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /What is it|slow answer|image_url/);
 });
 test('bridge: every answer says that it is from the picture and can be misread; one that is cut off shows it', async () => {
@@ -299,7 +299,7 @@ test('bridge: with a picture held, "forget it" is enough, also misheard; without
 });
 test('bridge: what was forgotten while it waited for its turn is not sent any more', async () => {
   Object.assign(lm, { slow: 400, pieces: ['Four.'] }); lm.requests.length = 0;
-  const first = b.ask('what is two plus two'); await new Promise((r) => setTimeout(r, 100));
+  const first = b.ask('what comes after three'); await new Promise((r) => setTimeout(r, 100));
   const { id } = await b.send(), look = b.call('GET', `do/photo-read?id=${id}`), asked = b.ask('What is it?');
   await new Promise((r) => setTimeout(r, 100)); await b.call('POST', 'reset', {});
   await first; assert.deepEqual((await look).json.lines, []); assert.match((await asked).reply, /forgotten/); lm.slow = 0;
@@ -308,7 +308,7 @@ test('bridge: what was forgotten while it waited for its turn is not sent any mo
 test('bridge: a picture does not outlive the idle time when the computer slept through it', async () => {
   lm.pieces = ['A letter.']; await sleeper.send(); await sleeper.ask('What is it?');
   fs.writeFileSync(path.join(dir, 'slept'), '');                            // the clock is an hour on, and no timer has run
-  await sleeper.ask('what is two plus two');
+  await sleeper.ask('what comes after three');
   assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /image_url|What is it/); assert.equal((await sleeper.call('GET', 'do/photo')).json.id, 0);
 });
 test('bridge: with Work IQ on, what was read in a picture stays out of the conversation', async () => {
@@ -337,7 +337,7 @@ test('bridge: a model that cannot see is named before anything is sent, with one
   const kept = await b.send(); assert.match((await b.call('GET', `do/photo-read?id=${kept.id}`)).json.why, /5000 tokens/); assert.equal((await b.call('GET', 'do/photo')).json.id, kept.id);
   await b.call('POST', 'do/photo-done', {});
   Object.assign(lm, { models: [VISION], refuse: '', pieces: ['Four.'] });
-  assert.equal((await b.ask('two plus two')).reply, 'Four.');
+  assert.equal((await b.ask('what comes after three')).reply, 'Four.');
   assert.match((await b.ask('What does this say?')).reply, /Take or choose a picture/);
 });
 test('bridge: with a cloud service chosen no picture is held or sent', async () => {
@@ -348,7 +348,7 @@ test('bridge: with a cloud service chosen no picture is held or sent', async () 
 });
 test('bridge: where conversations are not kept, a picture still waits for its questions', async () => {
   Object.assign(lm, { slow: 200, pieces: ['A letter.'] });
-  const before = brief.ask('what is two plus two'); await new Promise((r) => setTimeout(r, 80));
+  const before = brief.ask('what comes after three'); await new Promise((r) => setTimeout(r, 80));
   await brief.send(); await before; lm.slow = 0; await new Promise((r) => setTimeout(r, 50));
   await brief.ask('What is it?'); await brief.ask('Who sent it?');
   assert.equal(pictures(lm.requests.at(-1)).length, 1);

@@ -175,7 +175,7 @@ test('Promises: one tap keeps it, another puts it in the to-do list with its day
   const a = open('promises', { says: ['send Priya the budget by Friday'], use: async () => ({ added: {} }) });
   await a.start(); await a.tap(); assert.match(a.text, /Send Priya the budget\n\nby Fri 25 Dec, in 3 days/); assert.equal(a.kept.items, undefined); await a.up(); assert.match(a.text, /Sat 26 Dec/); await a.down();
   await a.tap(); assert.equal(a.kept.items.length, 1); assert.deepEqual(a.reminders.map((r) => [clock(r.when), r.text]), [['9:00', 'Today: Send Priya the budget']]);
-  await a.tap(); assert.deepEqual(inBox(a.used), [{ connector: 'todo', tool: 'add_todo', args: { text: 'Send Priya the budget', due: '2026-12-25' } }]); assert.match(a.text, /in your to-do list/);
+  await a.tap(); assert.deepEqual(inBox(a.used), [{ connector: 'todos', tool: 'add_todo', args: { text: 'Send Priya the budget', due: '2026-12-25' } }]); assert.match(a.text, /in your to-do list/);
   await a.tap(); await a.tap(); await a.tap(); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0); await a.down(); assert.equal(a.kept.items.length, 1);
   const b = open('promises', { kept: a.kept, at: new Date(2026, 11, 28, 9) }); await b.start(); await b.down(); assert.match(b.text, /3 days late/);
 });

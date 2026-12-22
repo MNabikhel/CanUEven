@@ -70,7 +70,7 @@ export function makeLook({ $, draw, say, busy, call, post, tryIt, build }) {
     current: () => (atHome() ? '' : $('lens').textContent),     // the empty box is drawn afresh, not put back: its time has moved on
     home(under) { if (under) draw(under); else drawHome(); say($('lens').textContent); },
     get: (name) => call(`do/${name}`), post: (name, body) => post(`do/${name}`, body),
-    ask: tryIt, hear: async () => false, deaf() {},             // there is no microphone on this screen
+    ask: tryIt, hear: async () => false, deaf() {}, voice: () => false,             // there is no microphone on this screen
   });
   for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { tools[what](); buttons(); };
   setInterval(() => {

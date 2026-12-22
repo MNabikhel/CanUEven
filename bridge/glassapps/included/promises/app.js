@@ -107,7 +107,7 @@ async function toList(g) {
   busy = true; const it = one;
   g.show({ top: w.title, body: ['', w.sending] });
   try {
-    await g.use('todo', 'add_todo', { text: it.text, ...(it.due ? { due: it.due } : {}) });
+    await g.use('todos', 'add_todo', { text: it.text, ...(it.due ? { due: it.due } : {}) });
     it.sent = true; g.save('items', items); message = w.sent;
   } catch (error) { message = error.code === 'not connected' ? w.noList : error.message; } finally { busy = false; }
   view = 'message'; draw(g);

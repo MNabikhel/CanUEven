@@ -285,9 +285,9 @@ const say = async (text) => (await call('POST', 'ask-text', { ...phone(), body: 
 test('bridge: help needs no model, and "forget everything" empties the conversation', async () => {
   const help = await say('What can you do?');
   assert.equal(help.tool.kind, 'touch'); assert.match(help.reply, /Set a timer/); assert.equal(asked, 0, 'the model was not asked');
-  await say('what is two plus two'); assert.match((await say('what do you hold')).reply, /last question and its answer/);
+  await say('what comes after three'); assert.match((await say('what do you hold')).reply, /last question and its answer/);
   assert.match((await say('forget everything')).reply, /last question and its answer are gone/); assert.match((await say('what do you hold')).reply, /no questions/);
-  assert.equal(asked, 1); assert.ok(!log.includes('two plus two') && !/what do you hold/.test(log), 'the log has no words'); assert.match(log, /-> touch/);
+  assert.equal(asked, 1); assert.ok(!log.includes('what comes after three') && !/what do you hold/.test(log), 'the log has no words'); assert.match(log, /-> touch/);
   assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), [], 'nothing is written down');
 });
 
