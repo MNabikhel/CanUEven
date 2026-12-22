@@ -273,7 +273,8 @@ const ZH = [
     (m) => ({ to: /主页|首页/.test(m[1]) ? 'home' : /应用/.test(m[1]) ? 'apps' : /我的/.test(m[1]) ? 'things' : /连接/.test(m[1]) ? 'connectors' : /设置/.test(m[1]) ? 'settings' : 'sayings' })),
 ];
 // Chinese sentences that are questions by their last character: only these may take them
-const ZH_ASKING = new Set(['look.status', 'update.check', 'answers.key-check', 'look.privacy', 'look.kept']);
+/** What a question may do: these only look or show. */
+const ZH_ASKING = new Set(['look.status', 'update.check', 'answers.key-check', 'look.privacy', 'look.kept', 'apps.list', 'connect.list', 'phone.code']);
 
 // ---- values that are words of the sentence ------------------------------------------------------------------
 const WORDS_MOST = { model: 120, word: 40, heard: 80, app: 60 };
@@ -303,8 +304,10 @@ export function rulesFor(text, state, _at) {
   if (!whole || whole.length > 200) return null;
   const inChinese = chinese(whole), said = inChinese ? evenedChinese(whole) : evenedEnglish(whole);
   if (!said) return null;
-  // "关闭了吗？" asks whether it is off: no order
-  const asking = inChinese && /(?:吗|(?<![什怎这那多要])么|嗎|(?<![什怎這那多要])麼|没有|沒有)[\s?？。.!！]*$/u.test(whole) && !/(?:好吗|行吗|可以吗|好嗎|行嗎|可以嗎)[\s?？。.!！]*$/u.test(whole);
+  // a question never changes anything: "thinking on?" and "关闭了吗？" ask how it is. "Can you ...?" is an order.
+  const asking = inChinese
+    ? /(?:[?？]|(?:吗|(?<![什怎这那多要])么|嗎|(?<![什怎這那多要])麼|没有|沒有))[\s?？。.!！]*$/u.test(whole) && !/(?:好吗|行吗|可以吗|好嗎|行嗎|可以嗎)[\s?？。.!！]*$/u.test(whole)
+    : /[?？]\s*$/.test(whole) && !/^(?:(?:can|could|would|will) (?:you|u|we)\b|please\b)|\bplease\s*[?？]/i.test(whole);
   for (const r of inChinese ? ZH : EN) {
     // the Chinese form without its ending too: "有新版本吗" keeps its 吗 only when it is stripped nowhere
     const m = r.re.exec(said);

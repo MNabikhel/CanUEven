@@ -361,3 +361,36 @@ test('with a cloud service answering, the chat never switches on what the assist
   assert.deepEqual(sent, []);
   assert.ok(!said.change);
 });
+
+test('a model with a long name is saved whole', async () => {
+  const long = 'deepseek-r1-distill-qwen-14b-abliterated-v2-gguf', s = standIn();
+  s.world.settings.models = [{ id: long }];
+  await s.engine.act({ action: 'answers.model-local', values: { model: 'deepseek' } });
+  assert.deepEqual(s.did.saved, [{ model: long }]);
+});
+
+test('a bare yes or undo is answered here: no model is asked and nothing is done', async () => {
+  const s = standIn();
+  for (const text of ['yes', 'undo', '好的', '撤回']) await s.engine.say({ text, language: 'en' }, {});
+  assert.deepEqual([s.did.asked, s.did.written, s.did.saved], [[], [], []]);
+});
+
+test('"Do you mean this?" says what a yes would set', async () => {
+  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"no"}}' });
+  assert.equal((await s.engine.say({ text: 'quicker please', language: 'en' }, {})).choose[0].label, 'Change thinking: off');
+});
+
+test('with no update waiting there is nothing to cancel, and with a cloud service nothing to load', async () => {
+  const s = standIn();
+  assert.match((await s.engine.act({ action: 'update.forget' })).text, /^No update is waiting/);
+  assert.deepEqual(s.did.other, []);
+  s.world.settings.provider = 'anthropic';
+  assert.match((await s.engine.act({ action: 'lm.reload' })).text, /^Claude answers/);
+  assert.deepEqual(s.did.other, []);
+});
+
+test('a question changes nothing; "can you ...?" is an order', async () => {
+  const { rulesFor } = await import('../chat/understand.mjs');
+  for (const q of ['thinking on?', 'work iq off?', '关闭思考？', '打开思考?']) assert.equal(rulesFor(q, {}), null, q);
+  for (const q of ['can you turn on thinking?', 'turn on thinking', '关闭思考']) assert.equal(rulesFor(q, {})?.action, 'answers.think', q);
+});

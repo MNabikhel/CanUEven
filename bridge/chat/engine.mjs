@@ -1,6 +1,6 @@
 // What happens to a sentence (design 4.3), and what the chat holds of it: the lines and the take-backs, in memory
 // only. Nothing here is written to a file, and the log gets "chat: <action id>" and nothing else.
-import { ACTIONS, WRONG, checked, kindOf } from './actions.mjs';
+import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
 import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
@@ -30,6 +30,9 @@ export const FIXED = {
   notYet: say('That is not built yet.', '这个还没有做好。'),
   notBuilt: say('The app was not made. The Apps screen says why.', '应用没有做成。原因在“应用”页面上。'),
   dropped: say('Forgotten before it was answered.', '回答之前已经忘掉了。'),
+  noBack: say('There is nothing here to take back.', '这里没有可以撤回的。'),
+  noYes: say('Nothing is waiting for a yes.', '现在没有等你确认的事。'),
+  pressIt: say('Press its button to go ahead.', '请按那个按钮继续。'),
   notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
 };
 const FALLBACK = { ...WRONG, 'not-yet': FIXED.notYet, 'not-better': FIXED.notBetter };
@@ -42,6 +45,11 @@ const QUESTION = /[?？]\s*$|^(?:what|why|how|who|when|where|which|is|are|am|do|
 const CHANGE = /\b(?:make|add|change|remove|delete|use|show|put|turn|let|count|start|stop|fix|rename|give|hide|move|set|double|keep|replace|swap|don'?t|do not|no more|instead|should|bigger|smaller|larger|faster|slower|colou?rs?|more|less)\b|改|加|换|換|去掉|删|刪|让|讓|把|做成|显示|顯示|不要|太|大一点|大一點|小一点|小一點|快一点|慢一点/i;
 /** "Change it back", in words: what the "Take back" button does, for the newest change. */
 const BACK = /^(?:never ?mind[,. ]+)?(?:(?:change|put|set|switch|turn) (?:it|that) back|take (?:it|that) back|undo(?: that| it| the last (?:one|change))?)(?: please)?[\s.!。！]*$|^(?:改回去|撤回|撤销|撤銷|改回来|改回來)[\s.!。！]*$/i;
+
+/** A bare yes: nothing is ever done by it. */
+const YES = /^(?:yes|yeah|yep|ok|okay|sure|do it|go ahead|好|好的|好啊|是|是的|确认|確認)(?: please)?[\s.!。！]*$/i;
+/** The value a button would set, in words: "Do you mean this?" has to say it. */
+const VALUE = { yes: say('on', '开'), no: say('off', '关'), 'en,zh': say('English and Chinese', '中文和英文'), en: say('English', '英文'), zh: say('Chinese', '中文'), simplified: say('simplified', '简体'), traditional: say('traditional', '繁体') };
 
 const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
 
@@ -91,9 +99,14 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const may = offer && kindOf(offer.id, state) === 'chat';
     return {
       said, text: pick(language, w), ...(w.long ? { long: true } : {}), ...(w.place ? { show: { place: w.place } } : {}),
-      ...(may ? { choose: [{ label: pick(language, ACTIONS[offer.id].label), do: { action: offer.id, values: offer.values } }] } : {}),
+      ...(may ? { choose: [{ label: labelled(offer.id, offer.values, language), do: { action: offer.id, values: offer.values } }] } : {}),
     };
   }
+
+  const labelled = (id, values, lang) => {
+    const set = Object.values(values).map((v) => (VALUE[v] ? pick(lang, VALUE[v]) : String(v))).join(', ');
+    return set ? `${pick(lang, ACTIONS[id].label)}: ${set}` : pick(lang, ACTIONS[id].label);
+  };
 
   // ---- one action -------------------------------------------------------------------------
   async function perform({ id, values }, { said, state, language, at }) {
@@ -123,10 +136,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   // ---- a sentence -------------------------------------------------------------------------
   async function modelPick(text, state, signal) {
     const near = state.ai === 'here';
+    // what is switched off is not named to the model
+    const names = state.names && Object.fromEntries(Object.entries(state.names).map(([k, v]) => [k, v.filter((x) => !state.off?.has(`${k === 'apps' ? 'app' : 'service'}:${x?.id}`))]));
     const passages = found(text, state, 3).map((f) => ({ id: f.id, ...words(f.id, state, 'en') }));
     const actions = Object.entries(ACTIONS).filter(([id]) => kindOf(id, state) !== 'press').map(([id, a]) => ({ id, kind: a.kind, about: a.about, values: a.values }));
     try {
-      const prompt = understand.pickPrompt({ text, state: near ? state : forCloud(state), actions, passages });
+      const prompt = understand.pickPrompt({ text, state: near ? { ...state, names } : forCloud(state), actions, passages });
       return understand.pickFrom(await hands.write(prompt, { signal }), text);
     } catch (e) {
       if (signal?.aborted) throw e;
@@ -149,6 +164,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     // the glasses' own rules: timers, notes, the calendar, apps
     const part = await assistant.order(text, { ...at, zone, signal, language, cloudBuilder: state.builder === 'cloud' });
+    if (part?.off) return keep(newLine({ said: text, text: pick(language, offSaid(part.off.en, part.off.zh)), open: { place: 'assistant.may' } }));
     // an answer to the builder's own question is typed where the question stands, and makes no new app
     if (part?.spends === 'answer') return keep(newLine({ said: text, text: pick(language, FIXED.answerThere), show: { place: 'apps.building' } }));
     if (part?.spends) {
@@ -169,6 +185,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return keep(line);
     }
 
+    // "undo" or "yes" with nothing waiting for it: said here, and no model claims to have done something
+    if (BACK.test(text)) return add({ said: text, text: pick(language, FIXED.noBack) });
+    if (YES.test(text)) { const last = lines.at(-1); return add({ said: text, text: pick(language, last?.choose || last?.press ? FIXED.pressIt : FIXED.noYes) }); }
     // a game, or anything else that needs a screen: the glasses' rules leave it, and it is built for this computer
     const wished = hands.wish?.(text);
     if (wished) {
@@ -194,7 +213,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const kind = c && kindOf(c.id, state);
       // a model never runs anything and never opens a press; with a cloud builder a wish shows where to press
       if (kind === 'show' || (kind === 'press' && ACTIONS[c.id].kind === 'chat')) return perform(c, context);
-      if (kind === 'chat') return add({ said: text, text: pick(language, FIXED.meant), choose: [{ label: pick(language, ACTIONS[c.id].label), do: { action: c.id, values: c.values } }] });
+      if (kind === 'chat') return add({ said: text, text: pick(language, FIXED.meant), choose: [{ label: labelled(c.id, c.values, language), do: { action: c.id, values: c.values } }] });
     }
     // a model that names nothing does not lose a question the written help answers for sure
     // only a passage the model was shown: another one may say what is not so here

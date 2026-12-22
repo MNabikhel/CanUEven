@@ -579,7 +579,7 @@ zh: 先断开服务、移除快捷方式。再关掉 CanUEven 删除它的文件
 ## what-can-glasses
 ask: what can my glasses do; what can i ask; what is this for; what features are there; what can i do with it
 问: 我的眼镜能做什么; 这个有什么用; 有什么功能; 能用来干什么
-en: Answer questions, keep time and lists, translate, show steps, keep notes and open 19 apps. All of it is under What you can say.
+en: Answer questions, keep time and lists, translate, show steps, keep notes and open apps. See Try it, More to say.
 zh: 回答问题、计时、列清单、翻译、一步步带你做、记事，还能打开 19 个应用。全部在“可以说什么”里。
 place: home.sayings
 

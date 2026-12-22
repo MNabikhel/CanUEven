@@ -83,6 +83,7 @@ body.has-chat #glasses:has(#tool-row[hidden]) > .field:has(input:placeholder-sho
   .chat-came { gap: 4px 16px; padding-bottom: 12px; }
   .chat-big { font-size: 16px; line-height: 24px; }
   .chat .chat-starts { grid-template-columns: minmax(0, 1fr); }
+  .chat .chat-starts li:nth-child(n+2) { display: none; }
   .chat .chat-starts button { font-size: 16px; line-height: 24px; }
   .chat .chat-field input { font-size: 16px; line-height: 24px; }
   .chat.chat-whole { min-height: calc(100vh - 60px); padding: 24px 0 0; }

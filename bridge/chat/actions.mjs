@@ -76,10 +76,16 @@ export function appsMeant(state, asked, at) {
   if (is.length) return is.slice(0, 1);
   return apps.filter((a) => a.name && (a.name.toLowerCase().includes(want) || want.includes(a.name.toLowerCase())));
 }
+/** What is switched off under "What the assistant may use": the answer, with the way to the switch. */
+export const offSaid = (en, zh = en) => say(`${en} is switched off for the assistant. You can switch it on in Settings.`, `“${zh}”对助手是关闭的。可以在设置里打开。`);
 /** Runs fn with the one app that is meant; otherwise asks which. */
 async function onApp(hands, id, values, fn) {
   const found = appsMeant(hands.state, values.app, hands.at);
-  if (found.length === 1) return fn(found[0]);
+  if (found.length === 1) {
+    // off means off: it is not read, opened or changed
+    if (hands.state.off?.has(`app:${found[0].id}`)) return { ...offSaid(found[0].name), place: 'assistant.may' };
+    return fn(found[0]);
+  }
   if (!found.length) return say('I do not see which app you mean. Say its name.', '不知道是哪个应用。请说出它的名字。', { place: 'apps.list' });
   return say('Which app do you mean?', '是哪个应用？', {
     place: 'apps.list', choose: found.slice(0, 3).map((a) => ({ label: a.name, do: { action: id, values: { ...values, app: a.id } } })),
@@ -132,7 +138,7 @@ function lookAt(state, ids, good) {
 const look = (about, label, ids, good) => ({ kind: 'chat', place: 'home.trouble', about, label, run: async (hands) => lookAt(hands.state, ids, good) });
 
 // ---- the ones that only open a place ----------------------------------------------------
-const NEEDS_PRESS = say('That needs your own press. Read what stands there, then press.', '这一步要你自己按。请先阅读旁边的说明，再按按钮。');
+const NEEDS_PRESS = say('Read it, then press the button yourself.', '请先阅读说明，再亲自按按钮。');
 const press = (place, notice, about, label, more = {}) => ({ kind: 'press', place, notice, about, label, en: NEEDS_PRESS.en, zh: NEEDS_PRESS.zh, done: () => say('Done.', '好了。'), ...more });
 const show = (place, about, en, zh) => ({ kind: 'show', place, about, label: say('Show me', '打开看看'), en, zh });
 const done = (en, zh) => () => say(en, zh);
@@ -181,8 +187,13 @@ export const ACTIONS = {
   },
   'lm.reload': {
     kind: 'chat', place: 'answers.model', about: 'Load the model into memory again', label: say('Load the model again', '重新加载模型'),
-    can: (s) => (s.lm === 'ready' ? true : 'lm-server'),
-    async run(hands) { await hands.lm.reload(); return say('The model was loaded again.', '模型已重新加载。'); },
+    can: (s) => (s.lm === 'ready' || s.answers === 'claude' || s.answers === 'chatgpt' ? true : 'lm-server'),
+    async run(hands) {
+      const far = { claude: 'Claude', chatgpt: 'ChatGPT' }[hands.state.answers];
+      if (far) return say(`${far} answers at the moment, so there is no model on this computer to load.`, `现在由 ${far} 回答，这台电脑上没有要加载的模型。`);
+      await hands.lm.reload();
+      return say('The model was loaded again.', '模型已重新加载。');
+    },
   },
   'answers.local': {
     kind: 'chat', place: 'answers.from', about: 'Answer questions with the model on this computer', label: say('Keep questions on this computer', '让提问留在这台电脑上'),
@@ -231,7 +242,7 @@ export const ACTIONS = {
     kind: 'chat', place: 'work.iq', about: 'Turn Work IQ off', label: say('Turn off Work IQ', '关闭 Work IQ'),
     async run(hands) {
       await hands.save({ workIq: false });                                  // on again needs its tick: no Take back
-      return say('Work IQ is off.', 'Work IQ 已关闭。');
+      return say('Work IQ is off. You can switch it on again in Settings.', 'Work IQ 已关闭。可以在设置里再打开。');
     },
   },
 
@@ -338,7 +349,11 @@ export const ACTIONS = {
   },
   'update.forget': {
     kind: 'chat', place: 'update', about: 'Do not install the downloaded update', label: say("Don't install the update", '不安装更新'),
-    async run(hands) { await hands.update('forget'); return say('The downloaded version will not be installed.', '下载好的版本不会安装。'); },
+    async run(hands) {
+      if (!hands.state.updateWaiting) return say('No update is waiting, so there is nothing to cancel.', '现在没有等待安装的更新，没有可取消的。');
+      await hands.update('forget');
+      return say('The downloaded version will not be installed.', '下载好的版本不会安装。');
+    },
   },
 
   // ---- phone and trying ------------------------------------------------------------------
