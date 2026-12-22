@@ -31,9 +31,9 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const COUNTS = ['two', 'three', 'four', 'five', 'six', 'seven'];
 const MONTH = `(?:${MONTHS.map((m) => (m.length > 4 ? `${m.slice(0, 3)}(?:${m.slice(3)})?` : m)).join('|')})`, NTH = '\\d{1,2}(?:st|nd|rd|th)?', PART = '(?:morning|afternoon|evening|night)';
 const DATE = `(?:on )?(?:the )?(?:${MONTH} (?:the )?${NTH}|${NTH} (?:of )?${MONTH}|\\d{1,2}(?:st|nd|rd|th)|christmas(?: eve| day)?|boxing day|new year'?s(?: eve| day)?)`;
-const WHEN = `(?:later )?today|tonight|this ${PART}|tomorrow(?: ${PART})?|the day after tomorrow|the rest of the week|this week|next week|this month|next month|the next (?:${COUNTS.join('|')}|[2-9]|1\\d) days|(?:this |the |at the |on the )?weekend|(?:on |this |next )?(?:${WEEK.join('|')})(?: ${PART})?|${DATE}(?: ${PART})?`;
+export const WHEN = `(?:later )?today|tonight|this ${PART}|tomorrow(?: ${PART})?|the day after tomorrow|the rest of the week|this week|next week|the week after next|in (?:${COUNTS.join('|')}|[2-9]|1\\d) days|this month|next month|the next (?:${COUNTS.join('|')}|[2-9]|1\\d) days|(?:this |the |at the |on the )?weekend|(?:on |this |next )?(?:${WEEK.join('|')})(?: next week)?(?: ${PART})?|${DATE}(?: ${PART})?`;
 const ZH_PART = '(?:早上|上午|中午|下午|晚上)', ZH_NUM = '[一二三四五六七八九十\\d]{1,3}';
-const ZH_WHEN = `(?:今天|明天|后天|(?:这|下)?(?:周|星期|礼拜)[一二三四五六日天]|(?:${ZH_NUM}月)?${ZH_NUM}[号日])${ZH_PART}?|今晚|明晚|这周末|这个周末|周末|这周|这个星期|这星期|本周|下周|下个星期|下星期|这个月|下个月`;
+export const ZH_WHEN = `(?:今天|明天|大?后天|(?:这|下)?(?:周|星期|礼拜)[一二三四五六日天]|(?:${ZH_NUM}月)?${ZH_NUM}[号日])${ZH_PART}?|今晚|明晚|下周末|下下周|这周末|这个周末|周末|这周|这个星期|这星期|本周|下周|下个星期|下星期|这个月|下个月`;
 const zhNumber = (t) => { if (/^\d+$/.test(t)) return Number(t); const m = t.match(/^([一二三四五六七八九])?(十)?([一二三四五六七八九])?$/), n = (c) => '一二三四五六七八九'.indexOf(c) + 1; return !m ? 0 : m[2] ? (m[1] ? n(m[1]) : 1) * 10 + (m[3] ? n(m[3]) : 0) : n(m[1] ?? ''); };
 
 /** "December 24th", "the 24th", "christmas eve", "十二月二十四号" -> { m, d }; m: 0 when only the day was said. */
@@ -58,6 +58,8 @@ export function daysOf(when, now = Date.now()) {
   const from = (n, days = 1) => { const d = new Date(now); d.setDate(d.getDate() + n); return { from: n ? dayText(d) : '', days }; };
   const some = w.match(/^the next (\w+) days$/);
   if (some) return from(0, COUNTS.indexOf(some[1]) + 2 || Math.min(62, Number(some[1])) || 1);
+  const later = w.match(/^in (\w+) days$/);
+  if (later) return from(COUNTS.indexOf(later[1]) + 2 || Number(later[1]) || 1);
   if (/this month|这个月|next month|下个月/.test(w)) {
     const d = new Date(now), next = /next|下/.test(w) ? 1 : 0, last = new Date(d.getFullYear(), d.getMonth() + 1 + next, 0).getDate();
     return next ? { from: dayText(new Date(d.getFullYear(), d.getMonth() + 1, 1)), days: last } : from(0, last - d.getDate() + 1);
@@ -73,12 +75,16 @@ export function daysOf(when, now = Date.now()) {
     return null;
   }
   if (!w || /today|tonight|this (?:morning|afternoon|evening|night)|今天|今晚/.test(w)) return from(0);
+  if (/大后天/.test(w)) return from(3);
   if (/day after tomorrow|后天/.test(w)) return from(2);
   if (/tomorrow|明天|明晚/.test(w)) return from(1);
+  if (/下周末/.test(w)) return from(today === 0 ? 6 : 13 - today, 2);
   if (/weekend|周末/.test(w)) return today === 0 ? from(0) : from(6 - today, 2);
   const monday = (8 - today) % 7 || 7;
+  if (/week after next|下下周/.test(w)) return from(monday + 7, 7);
   const day = WEEK.findIndex((d) => w.includes(d)), zh = w.match(/(下)?(?:周|星期|礼拜)([一二三四五六日天])/u);
   if (zh) { const n = '日一二三四五六'.indexOf(zh[2].replace('天', '日')); return zh[1] ? from(monday + (n + 6) % 7) : from((n - today + 7) % 7); }
+  if (day >= 0 && /next week/.test(w)) return from(monday + (day + 6) % 7);          // "Wednesday next week", as 下周三
   if (day >= 0) return from((day - today + 7) % 7 || (/next/.test(w) ? 7 : 0));
   if (/next week|下周|下个星期|下星期/.test(w)) return from(monday, 7);
   return from(0, monday);                                                  // the rest of this week
@@ -104,6 +110,7 @@ const EN = [
   [new RegExp(`^(?:what|when|what time|where)(?:'s| is| does) my first (?:meeting|appointment|event)(?: start| begin)? (${WHEN})$`, 'i'), 'day', true],
   [/^(?:what|when|what time|where)(?:'s| is| does) (?:my )?next (?:meeting|appointment|event)(?: start| begin)?$/i, 'next', true],
   [new RegExp(`^(?:what|when)(?:'s| is) (?:next|coming up)(?: (?:on|in) my ${CAL})$`, 'i'), 'next', true],
+  [/^what do i have next$/i, 'next'],                                                                // not sure: what talk/calendar.mjs says for "what's next?"
   [/^what(?:'s| is) (?:up )?next(?: for me| today)?$|^what(?:'s| is) coming up$/i, 'next', 'connected'], [/^what (?:do i have|have i got) (?:next|coming up)$/i, 'next', true],
   [new RegExp(`^(?:what(?:'s| is| do i have)|show|check|look at)(?: (?:on|in|at))? my ${CAL} (?:for|on) .{2,40}$`, 'i'), 'which', true],       // a day that is not understood is not today
   [/^(?:when|what time|where)(?:'s| is| are) my ((?:next )?[\p{L}\p{N}' -]{2,50}?)( (?:appointment|meeting|lesson|class|call))?$/iu, 'find'],
@@ -115,6 +122,8 @@ const ZH = [
   [new RegExp(`^我(${ZH_WHEN})(?:会|很)?忙(?:不忙|吗)$`, 'u'), 'day', true], [/^(今天|明天)(?:会|很)?忙(?:不忙|吗)$/u, 'day', 'connected'],
   [/^(?:我)?接下来(?:我)?(?:还)?(?:有(?:什么|哪些)(?:事情?)?|是什么|要做什么)$/u, 'next', 'connected'], [/^(?:我)?接下来(?:我)?(?:还)?有(?:什么|哪些)(?:安排|会议?|日程|活动)$/u, 'next', true],
   [/^(?:我(?:的)?)?下一?(?:个|场|次)(?:会议?|安排|日程|约会|活动)(?:是|在)?(?:什么时候|几点|什么|在几点|哪里|哪儿)?(?:开始)?$/u, 'next', true],
+  [new RegExp(`^我(${ZH_WHEN})有什么事$`, 'u'), 'day'],
+  [/^我接下来有什么事$/u, 'next'],
   [/^(?:我的?)(.{1,12}?)(预约|会议?|课)?(?:是|在)?(?:什么时候|几点)$/u, 'find'],
 ];
 // "Am I free at three?" says an hour; clockOf reads it
@@ -255,7 +264,11 @@ function dayName(day, zh, now = Date.now()) {
 }
 
 // ---- the calendar, by code ------------------------------------------------------------------
-let followable = 0;
+let followable = 0, shownDay = '';
+/** Was the last answer about the calendar? Then "and tomorrow?" is too. */
+export const calendarOpen = () => Date.now() - followable < FOLLOW_MS;
+/** The day (or days) that answer was about, as it was said: "and in the evening?" is about that one. '' for today or the next appointment. */
+export const calendarDay = () => (calendarOpen() ? shownDay : '');
 /** Everything with a calendar in it: the owner's own, or, with none of those, the made-up one. */
 const calendars = (c) => { const all = c.find('calendar'), own = all.filter((x) => x.kind !== 'example'); return own.length ? own : all; };
 async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {
@@ -551,11 +564,11 @@ const connect = {
     try {
       c.mayShow({ encrypted: ctx.encrypted });
       if (asked.do !== 'service' && calendars(all).length && !calendars(c).length) return { reply: say.off(calendars(all)[0].name) };
-      if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx); followable = Date.now(); return { reply }; }
+      if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx); followable = Date.now(); shownDay = asked.when ?? ''; return { reply }; }
       const conn = c.list().find((x) => x.id === asked.id);
       if (!conn) return { reply: say.none };
       if (!may(conn)) return { reply: say.off(conn.name) };
-      if (conn.kind === 'calendar') { const reply = await calendarAnswer(c, { ...asked, do: 'day' }, ctx); followable = Date.now(); return { reply }; }
+      if (conn.kind === 'calendar') { const reply = await calendarAnswer(c, { ...asked, do: 'day' }, ctx); followable = Date.now(); shownDay = asked.when ?? ''; return { reply }; }
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
       const shared = easy.plain || easy.task ? (await c.tools(conn.id, { signal: ctx.cancel })).filter((t) => t.on).map((t) => t.name) : [];
       if (easy.plain && shared.includes('todos')) return { reply: await todosPlain(c, conn, easy.when, ctx) };

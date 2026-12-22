@@ -26,7 +26,7 @@ const ORDERS = [
   ['I did my workout and set a timer for ten minutes', /workout|10/i],
   ['Point for me and give me one minute', /./],
   ['What did I promise?', /slides|bank/i],
-  ['When did I last call Anna and set a timer for one minute', /Anna/],
+  ['When did I last call Anna and set a timer for one minute', /Timer 1:00/],
   ['Start working on the report and give me 25 minutes', /report|25/i],
   ['I promised Sam the notes by Friday and set a timer for two minutes', /Sam|notes/i],
   ['Note for my next meeting ask about dates and set a timer for two minutes', /meeting|2/i],
@@ -48,7 +48,7 @@ const ORDERS = [
   ['Can you help me plan a trip to Rome?', 'ask'],
   ['I had a dream about my timer last night', 'ask'],
   ['My list of reasons to travel is long, what would you add?', 'ask'],
-  ['Skip the introduction and get to the point', 'ask'],
+  ['Skip the introduction and get to the point', /already short/],
   ['Give me a minute', 'ask'],
   ['Should I add salt to the water?', 'ask'],
   // Chinese

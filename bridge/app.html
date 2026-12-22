@@ -753,7 +753,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
-  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, hour12: twelve() })))) };
+  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, hour12: twelve() })))) };
   try {
     const onEvent = (ev) => {
       if (ev.heard) {
@@ -1152,7 +1152,9 @@ async function listenShown() {
 /** An answer that is a tool opens it. False for an ordinary answer. */
 function openTool(r) {
   if (r.tool && glasses) first.opened(r.tool);
+  for (const { tool } of r.also ?? []) tools.behind(tool);                 // an order that came with a question: it runs on behind the answer
   const done = Boolean(r.tool) && tools.take(r.tool);
+  if (done && r.under) tools.under(r.under);
   toolButtons();
   return done;
 }
