@@ -10,6 +10,7 @@ import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
 import { runPage } from './page.mjs';
+import steps from '../features/steps.mjs';
 import { checkForUpdate } from '../update.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits } from '../glasses/blocks.js';
@@ -141,4 +142,20 @@ test("the phone page says so when the computer's date or time is wrong, and only
   assert.notEqual(right.elements['c-clock']?.hidden, false, 'a minute apart is not worth a word');
   const server = fs.readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
   assert.match(server, /h\.now = Date\.now\(\)/, 'the computer sends its time with the status');
+});
+
+test("the computer's clock set forward while steps are being written does not cut them short", async (t) => {
+  const clock = clockOf(t);
+  let goOn, whole = '1. Loosen the nuts.\n2. Lift the car.\n';
+  const write = ({ enough }) => new Promise((resolve) => {
+    enough(whole);
+    goOn = () => { const cut = enough(whole + '3. Take the wheel off.\n'); resolve(cut ? whole : whole + '3. Take the wheel off.\n4. Put the new one on.\n'); };
+  });
+  const got = await steps.run({ kind: 'steps', do: 'make', topic: 'changing a tyre' }, { tools: true, write, zh: false, text: 'walk me through changing a tyre' });
+  clock.set(3600e3);
+  goOn();
+  await sleep(20);
+  const more = steps.phone['GET steps-more']({}, { query: new URLSearchParams({ id: got.tool.id }) });
+  assert.equal(more.broken, false, 'all of it arrived');
+  assert.equal(more.steps.length, 4);
 });

@@ -234,7 +234,7 @@ const KEEP_MS = 5 * 60 * 1000;
 
 /** Asks the model for the steps. first: answers as soon as the first step is whole, with a job that goes on. */
 function writeSteps(ctx, first) {
-  const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: Date.now() };
+  const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: performance.now() };
   return new Promise((resolve, reject) => {
     let shown = false, cut = false;        // cut: stopped here before the model was done
     const enough = (sofar) => {
@@ -243,14 +243,14 @@ function writeSteps(ctx, first) {
       job.steps = whole.steps.slice(0, -1);                                // the newest can still get another line
       if (first && !shown && job.steps.length) {
         shown = true;
-        for (const [id, old] of jobs) if (Date.now() - old.asked > KEEP_MS) jobs.delete(id);
+        for (const [id, old] of jobs) if (performance.now() - old.asked > KEEP_MS) jobs.delete(id);
         jobs.set(job.id, job);
         setTimeout(() => jobs.delete(job.id), KEEP_MS).unref();
-        job.asked = Date.now();
+        job.asked = performance.now();
         resolve({ ...job, need: [...job.need], steps: [...job.steps] });
       }
       // a line without an end is a model that repeats itself
-      return (cut ||= whole.more || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && Date.now() - job.asked > GONE_MS));
+      return (cut ||= whole.more || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && performance.now() - job.asked > GONE_MS));
     };
     ctx.write({ system: STEPS_RULES, want: ctx.text, enough }).then((reply) => {
       const { need, steps, more } = readSteps(reply);
@@ -292,12 +292,12 @@ export default {
   },
   /** Steps that are still being written go with "forget everything" and with other settings (asked: 0 stops the model).
    *  A new conversation and the idle time leave them, as they leave the steps on the glasses: KEEP_MS ends them. */
-  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) job.asked = 0; jobs.clear(); },
+  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) job.asked = -Infinity; jobs.clear(); },
   phone: {
     'GET steps-more': (ctx, { query }) => {
       const job = jobs.get(query.get('id'));
       if (!job) return { need: [], steps: [], done: true, broken: true };
-      job.asked = Date.now();
+      job.asked = performance.now();
       if (job.done) setTimeout(() => jobs.delete(job.id), 30000).unref();  // not at once: this answer can get lost on the way
       return { need: job.need, steps: job.steps, done: job.done, broken: job.broken };
     },
