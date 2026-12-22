@@ -1,0 +1,221 @@
+// The apps that come with CanUEven (glassapps/included): what they understand, what they work out,
+// and that every screen fits on the glasses in both languages.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { open, aboutOf, codeOf, INCLUDED } from './fixtures/glassapp.mjs';
+
+const IDS = fs.readdirSync(INCLUDED, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+const inBox = (x) => JSON.parse(JSON.stringify(x));                        // what comes out of another context, to compare it
+const clock = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+test('there are seven, each with a name to say and one sentence', () => {
+  assert.deepEqual(IDS, ['last-time', 'look-up', 'mind-reader', 'next-meeting', 'promises', 'ready-together', 'score']);
+  for (const id of IDS) {
+    const about = aboutOf(id);
+    assert.equal(about.kind, 'glasses'); assert.match(about.name, /^[A-Z][A-Za-z]+( [A-Z][A-Za-z]+)?$/); assert.ok(about.about.length > 20 && about.about.length < 100); assert.ok(Array.isArray(about.uses));
+    assert.ok(codeOf(id).length < 60000, id);
+    assert.doesNotMatch(codeOf(id), /\p{Extended_Pictographic}/u, `${id}: the glasses draw no emoji`);
+  }
+});
+
+test('any touch in any order draws a screen that fits, in both languages', async () => {
+  let seed = 7; const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const said = ['chicken 75, potatoes 40 minutes and beans 8, eat at half past nine', 'London', 'I just fed the baby', '474,552', '14 June 1988', 'one lamp, two shoes, three oranges, a very long name of a thing nobody owns, five', 'send Priya the budget by Friday', '伦敦', '鸡75分钟，土豆四十分钟', '周五前把预算发给小李', '', 'hm'];
+  for (const id of IDS) for (const lang of ['en', 'zh', 'zh-Hant']) {
+    const a = open(id, { lang, says: Array.from({ length: 200 }, () => said[random(said.length)]) });
+    await a.start();
+    for (let i = 0; i < 400; i += 1) { const what = random(9); if (what < 4) await a.tap(); else if (what < 6) await a.many('down', 1); else if (what < 8) await a.many('up', 1); else await a.wait([0.1, 3, 45, 700][random(4)]); }
+    const again = open(id, { lang, kept: a.kept, at: new Date(a.now) });
+    await again.start();                                                   // what it kept can be read again
+  }
+});
+
+// ---- Ready Together
+test('Ready Together hears dishes and minutes, however they are said', () => {
+  const at = +new Date(2026, 11, 22, 17, 0), { inside } = open('ready-together', { inside: ['understand'] });
+  for (const [said, dishes, eat = ''] of [
+    ['chicken 75, potatoes 40, beans 8', 'Chicken 75 Potatoes 40 Beans 8'], ['Chicken 75 potatoes 40 beans 8.', 'Chicken 75 Potatoes 40 Beans 8'], ["We're having lasagna for 45 minutes and garlic bread for 12, and we eat at 7.", 'Lasagna 45 Garlic bread 12', '19:00'], ['Rice takes 20 minutes.', 'Rice 20'], ['chicken, 75 minutes, potatoes, 40 minutes.', 'Chicken 75 Potatoes 40'],
+    ['The chicken takes an hour and a half, the rice needs twenty five minutes and the beans take eight.', 'Chicken 90 Rice 25 Beans 8'], ['mac and cheese 20, salad 10', 'Mac and cheese 20 Salad 10'], ['Roast beef 1 hour 15 minutes, carrots half an hour', 'Roast beef 75 Carrots 30'],
+    ['75 minutes for the chicken, 40 minutes for the potatoes', 'Chicken 75 Potatoes 40'], ['chicken 75, beans 8, eat at half past six', 'Chicken 75 Beans 8', '18:30'], ["We're making lasagna 45 minutes and garlic bread 12 minutes, and we want to eat at 7.", 'Lasagna 45 Garlic bread 12', '19:00'],
+    ['Dinner at 7:15, rice 20', 'Rice 20', '19:15'], ['rice 20, ready by quarter to eight', 'Rice 20', '19:45'], ['chicken at 180 degrees 75 minutes', 'Chicken 75'], ['what a nice day', ''], ['rice 20, eat at seven thirty', 'Rice 20', '19:30'], ['rice 20, eat at ten to seven', 'Rice 20', '18:50'], ['rice 20 and we eat at twenty past seven', 'Rice 20', '19:20'], ['rice 20, eat at half six', 'Rice 20', '18:30'], ['rice 20, we want to eat in two hours', 'Rice 20', '19:00'], ['rice 20, eat at 8pm', 'Rice 20', '20:00'], ['rice 20, eat at midnight', 'Rice 20', '0:00'], ['rice 20, lunch at noon', 'Rice 20', '12:00'],
+    ['chicken at 200 for 45 minutes', 'Chicken 45'], ['Chicken 75 minutes at 180', 'Chicken 75'], ['beans 8 to 10 minutes', 'Beans 10'], ['beans 8-10 minutes, rice 20', 'Beans 10 Rice 20'], ['Chicken 1 hour, 15 minutes, beans 8', 'Chicken 75 Beans 8'], ['rice for 4 people 20 minutes', 'Rice 20'], ['stew three quarters of an hour', 'Stew 45'], ['stew an hour and a quarter', 'Stew 75'],
+    ['米饭二十分钟，六点三刻吃饭', '米饭 20', '18:45'], ['米饭二十分钟，中午一点吃饭', '米饭 20', '13:00'], ['米饭二十分钟，晚上十二点半吃饭', '米饭 20', '0:30'], ['鱼一刻钟', '鱼 15'], ['米饭二十分钟，两个小时后吃饭', '米饭 20', '19:00'],
+    ['鸡75分钟，土豆40分钟，青菜8分钟', '鸡 75 土豆 40 青菜 8'], ['三文鱼二十分钟，米饭半个小时，六点半吃饭', '三文鱼 20 米饭 30', '18:30'], ['牛肉一个半小时，晚上七点开饭', '牛肉 90', '19:00'],
+  ]) {
+    const got = inside.understand(said, at);
+    assert.equal(got.dishes.map((d) => `${d.name} ${d.min}`).join(' '), dishes, said); assert.equal(got.eat ? clock(got.eat) : '', eat, said);
+  }
+});
+test('Ready Together: everything is done at the same moment, and a late start moves the rest', async () => {
+  const a = open('ready-together', { says: ['chicken 75, potatoes 40, beans 8, eat at half past six'] });
+  await a.start(); await a.tap(); assert.match(a.text, /> Go/); assert.match(a.text, /Eat at 18:30/);
+  await a.tap(); assert.match(a.text, /Next: chicken in 15 min/);
+  assert.deepEqual(a.reminders.map((r) => clock(r.when)), ['17:15', '17:50', '18:22']);
+  await a.wait(15); assert.match(a.text, /NOW: start chicken/);
+  await a.wait(6); assert.match(a.text, /Dinner moves to 18:36/);
+  await a.tap(); assert.match(a.text, /Eat at 18:36[\s\S]*Next: potatoes in 35 min/); assert.deepEqual(a.reminders.map((r) => clock(r.when)), ['17:56', '18:28']);
+  await a.up(); assert.match(a.text, /Eat at 18:46/);
+  await a.tap(); assert.match(a.text, /already\?/, 'a stray tap starts nothing'); await a.down(); assert.match(a.text, /Next: potatoes/);
+  const again = open('ready-together', { kept: a.kept, at: new Date(a.now) }); await again.start(); assert.match(again.text, /Eat at 18:46[\s\S]*Next: potatoes/, 'closing it loses nothing');
+  await a.wait(45); await a.tap(); await a.wait(33); assert.match(a.text, /NOW: start beans/); await a.tap(); assert.match(a.text, /Everything is on/); await a.wait(9); assert.match(a.text, /Enjoy/);
+  await a.tap(); assert.match(a.text, /Say each dish/); assert.equal(a.reminders.length, 0);
+});
+test('Ready Together: one dish can be put right or taken away', async () => {
+  const a = open('ready-together', { says: ['chicken 75, beans 80', 'beans 8', 'take it off', 'hm'] });
+  await a.start(); await a.tap(); await a.many('up', 2); assert.match(a.text, /> Beans {2}80/); await a.tap(); assert.match(a.text, /Beans {2}8 min/);
+  await a.many('up', 9); await a.tap(); assert.doesNotMatch(a.text, /Chicken/); assert.match(a.text, /Beans/);
+});
+test('Ready Together: correcting a dish keeps the dish', async () => {
+  for (const [said, is] of [['No, 50 minutes', 'Beans  50'], ['it takes 50 minutes', 'Beans  50'], ['make it 50', 'Beans  50'], ['beans without skin 40', 'Beans without skin  40'], ['8 to 10', 'Beans  10']]) {
+    const a = open('ready-together', { says: ['chicken 75, beans 8', said] }); await a.start(); await a.tap(); await a.many('up', 2); await a.tap(); assert.ok(a.text.includes(is), `${said}: ${a.text}`);
+  }
+});
+test('Ready Together: the example says what it is, and is not kept until it is started', async () => {
+  const a = open('ready-together', { says: ['rice 20'] }); await a.start(); await a.down(); assert.match(a.text, /^EXAMPLE/); assert.equal(a.kept.plan ?? null, null);
+  await a.many('down', 1); await a.tap(); assert.doesNotMatch(a.text, /EXAMPLE|Roast/); assert.match(a.text, /Rice/);
+});
+test('Ready Together: two dishes that start together share a reminder', async () => {
+  const a = open('ready-together', { says: ['rice 20, fish 20, eat at 6'] });
+  await a.start(); await a.tap(); await a.tap(); assert.equal(a.reminders.length, 1); assert.match(a.reminders[0].text, /rice, fish/);
+});
+
+// ---- Look Up. The heights and directions were compared with the library astronomy-engine 2.1.19
+// for 2,000 moments and five cities: at most 0.17 degrees apart. A few of its answers stay here.
+test('Look Up finds the sky where it is', () => {
+  const { inside } = open('look-up', { inside: ['look', 'cityIn'] });
+  for (const [city, when, id, high, wind] of JSON.parse(fs.readFileSync(new URL('./fixtures/sky.json', import.meta.url), 'utf8'))) {
+    const s = inside.look(id, Date.parse(when), inside.cityIn(city));
+    assert.ok(Math.abs(s.high - high) < 0.3 && Math.abs(((s.wind - wind + 540) % 360) - 180) * Math.cos((high * Math.PI) / 180) < 0.3, `${id} over ${city}: ${s.high} ${s.wind}, not ${high} ${wind}`);
+  }
+});
+test('Look Up knows the city in what was said', () => {
+  const { inside } = open('look-up', { inside: ['cityIn'] });
+  for (const [said, city] of [['London.', 'London'], ["I'm near New York City", 'New York'], ['São Paulo', 'Sao Paulo'], ['St. Louis', 'Saint Louis'], ['我在北京', 'Beijing'], ['東京', 'Tokyo'], ['紐約', 'New York'], ['Zürich', 'Zurich'], ['München', 'Munich'], ['Edin Borov.', 'Edinburgh'], ['NYC', 'New York'], ['Malmö', 'Malmo'], ['雪梨', 'Sydney'], ['紐奧良', 'New Orleans'], ['聖地牙哥', 'San Diego'], ['Little Snoring', null], ['What time is it', null], ['Yorkshire', null]]) assert.equal(inside.cityIn(said)?.en ?? null, city, said);
+});
+test('Look Up: by day it shows tonight, in the dark what is up now, and a town in the far north has no night in June', async () => {
+  const a = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 13, 0)), says: ['London'] });
+  await a.start(); assert.match(a.text, /Say the big city/); await a.tap(); assert.match(a.text, /sun is still up/); assert.match(a.text, /Up then: .*Saturn/); await a.down(); assert.match(a.text, /Look (north|south|east|west)/); assert.equal(a.kept.city, 'London');
+  const b = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 22, 0)), kept: { city: 'London' } });
+  await b.start(); assert.match(b.text, /Up now: The Moon/); await b.many('down', 40); assert.match(b.text, /Place: London/);
+  const dawn = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 7, 20)), kept: { city: 'London' } }); await dawn.start(); assert.match(dawn.text, /The sun rises at[\s\S]*Up now: .*Venus, Jupiter/);
+  const oslo = open('look-up', { at: new Date(Date.UTC(2026, 5, 21, 10, 0)), kept: { city: 'Oslo' } }); await oslo.start(); assert.match(oslo.text, /not get dark/); assert.doesNotMatch(oslo.text, /Up now: .*Venus/);
+  const c = open('look-up', { at: new Date(Date.UTC(2026, 5, 21, 22, 0)), kept: { city: 'Reykjavik' } }); await c.start(); assert.match(c.text, /does not get dark/);
+});
+
+// ---- Last Time
+test('Last Time: two taps note it, a stray one is taken back, and it never gives advice', async () => {
+  const a = open('last-time', { says: ["I've just fed the baby.", 'took the pill', 'I fed the baby'] });
+  await a.start(); await a.tap(); assert.match(a.text, /^Fed the baby\nNot noted yet/); await a.tap(); assert.match(a.text, /Noted: today 17:00/);
+  await a.tap(); await a.wait(130); assert.match(a.text, /> Fed the baby\n\s+2 h 10 min ago, today 17:00/);
+  await a.tap(); await a.tap(); assert.match(a.text, /Noted: today 19:10/); await a.down(); assert.match(a.text, /2 h 10 min ago/, 'taken back');
+  await a.up(); await a.up(); assert.match(a.text, /Did you do it today 19:00\?/); await a.tap(); assert.deepEqual(a.kept.things[0].times.map(clock), ['19:00', '17:00']);
+  await a.tap(); await a.down(); await a.tap(); assert.match(a.text, /^Took the pill/); await a.down(); assert.doesNotMatch(a.text, /pill/, 'never done, never kept');
+  await a.many('down', 1); await a.tap(); assert.match(a.text, /^Fed the baby/, 'the same thing said again is found');
+});
+
+test('Last Time hears the time, other words for the same thing, questions and a "not"', () => {
+  const now = +new Date(2026, 11, 22, 17, 0), { inside } = open('last-time', { inside: ['understand', 'meaning'] });
+  const is = (said) => { const u = inside.understand(said, now); return u.not ? 'not' : `${u.asks ? '? ' : ''}${u.name}${u.time === -1 ? ' vague' : u.time ? ` ${new Date(u.time).getDate()}. ${clock(u.time)}` : ''}`; };
+  for (const [said, want] of [['Took the pill an hour ago.', 'Took the pill 22. 16:00'], ['I fed the baby 20 minutes ago', 'Fed the baby 22. 16:40'], ['Took the pill at eight.', 'Took the pill 22. 8:00'], ['Took the pill at 8:30 this morning', 'Took the pill 22. 8:30'], ['took the pill at half past nine last night', 'Took the pill 21. 21:30'], ['I took the pill at 6 pm', 'Took the pill 21. 18:00'], ['Took the pill this morning', 'Took the pill this morning vague'],
+    ["I didn't take the pill", 'not'], ['我没吃药', 'not'], ['When did I last take the pill?', '? Take the pill'], ['Did I feed the baby?', '? Feed the baby'], ['我两个小时前吃了药', '吃了药 22. 15:00'], ['我八点吃了药', '吃了药 22. 8:00'], ['我上次什么时候吃药？', '? 吃药'], ['Watered the plants.', 'Watered the plants']]) assert.equal(is(said), want, said);
+  for (const [a, b, same] of [['Took the pill', 'taken my pills', true], ['Water the plants', 'Watered the plants', true], ['吃了药', '吃药', true], ['Took vitamin', 'took vitamin A', false], ['I gave Grandma her evening blood pressure tablet number one', 'I gave Grandma her evening blood pressure tablet number two', false], ['Fed the cat', 'Fed the baby', false]]) assert.equal(inside.meaning(a) === inside.meaning(b), same, `${a} / ${b}`);
+});
+test('Last Time: a wrong time can still be taken away later, and undo gives back exactly what was there', async () => {
+  const times = Array.from({ length: 30 }, (_, i) => +new Date(2026, 11, 22, 16) - i * 3600000), a = open('last-time', { kept: { things: [{ name: 'Fed the baby', times: [...times] }] } });
+  await a.start(); await a.tap(); await a.tap(); await a.down(); assert.deepEqual(a.kept.things[0].times, times);
+  await a.tap(); await a.wait(3); await a.many('down', 2); assert.match(a.text, /> Take back/); await a.tap(); await a.many('up', 1); await a.tap(); assert.match(a.text, /Last noted: today 17:00/); await a.up(); assert.equal(a.kept.things[0].times[0], times[0]);
+});
+
+// ---- Score
+test('Score follows the rules of each game', () => {
+  const { inside } = open('score', { inside: ['rally', 'tennis', 'RULES'] }), play = (s) => [...s].map(Number), { rally, tennis, RULES } = inside;
+  const table = (s, first = 0) => rally(play(s), first, RULES.table);
+  assert.deepEqual([0, 1, 2, 3, 4].map((n) => table('0'.repeat(n)).serve), [0, 0, 1, 1, 0]);
+  const tens = '01'.repeat(10); assert.deepEqual(['', '0', '01'].map((s) => table(tens + s).serve), [0, 1, 0]); assert.deepEqual(inBox(table(`${tens}00`).past), ['12-10']);
+  assert.equal(table('0'.repeat(11)).serve, 1); assert.ok(table('0'.repeat(11)).ends); assert.ok(table('0'.repeat(33)).over);
+  const decider = '0'.repeat(22) + '1'.repeat(22); assert.ok(table(`${decider}00000`).ends); assert.ok(!table(`${decider}000001`).ends);
+  assert.ok(!table(`${decider}0000011111`).ends, 'ends change once in the last game');
+  const badminton = (s) => rally(play(s), 0, RULES.badminton); assert.equal(badminton('1').serve, 1); assert.equal(badminton('01').right, false); assert.deepEqual(inBox(badminton(`${'01'.repeat(29)}1`).past), ['29-30']);
+  const G = '0000', H = '1111', sixes = (G + H).repeat(6);
+  assert.deepEqual(inBox(tennis(play(G), 0).g), [1, 0]); assert.equal(tennis(play(G), 0).serve, 1); assert.ok(tennis(play(G), 0).ends);
+  assert.deepEqual(inBox(tennis(play(G.repeat(6)), 0).past), ['6-0']); assert.equal(tennis(play(sixes), 0).tie, true);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((n) => tennis(play(sixes + '01'.repeat(3).slice(0, n)), 0).serve), [0, 1, 1, 0, 0, 1]); assert.ok(tennis(play(`${sixes}010101`), 0).ends);
+  const tie = tennis(play(`${sixes}0000000`), 0); assert.deepEqual([inBox(tie.past), inBox(tie.sets), tie.serve], [['7-6'], [1, 0], 1]); assert.ok(tennis(play(G.repeat(12)), 0).over);
+});
+test('Score: one swipe that arrives twice counts once, closing loses nothing, undo asks first', async () => {
+  const a = open('score'); await a.start(); await a.tap(); await a.down(); await a.many('up', 3); assert.match(a.text, /WE {2}3 {2}: {2}0 {2}THEY[\s\S]*We serve/);
+  await a.down(); assert.match(a.text, /3 {2}: {2}0/, 'too soon after the last'); await a.wait(0.1); await a.down(); assert.match(a.text, /3 {2}: {2}1/);
+  const b = open('score', { kept: a.kept, at: new Date(a.now + 60000) }); await b.start(); assert.match(b.text, /3 {2}: {2}1/);
+  await b.tap(); assert.match(b.text, /Take back the last point \(theirs\)/); await b.up(); assert.match(b.text, /3 {2}: {2}1/); await b.tap(); await b.tap(); assert.match(b.text, /3 {2}: {2}0/);
+  await b.wait(0.1); await b.up(); await b.tap(); await b.down(); assert.match(b.text, /Throw this match away/); await b.up(); assert.match(b.text, /4 {2}: {2}0/); assert.equal(b.kept.match.points, '0000');
+  const two = open('score'); await two.start(); await two.tap(); await two.up(); await two.up(); assert.match(two.text, /0 {2}: {2}0/, 'the swipe that chose who serves is no point');
+  const late = open('score', { kept: a.kept, at: new Date(a.now + 5 * 3600000) }); await late.start(); assert.match(late.text, /Go on with this match/);
+});
+
+// ---- Mind Reader
+test('Mind Reader is right every time', async () => {
+  const { inside, start } = open('mind-reader', { inside: ['TRICKS', 'dateIn', 'thingsIn', 'numberIn'] }), now = new Date(2026, 11, 22); await start(); const day = (s) => { const d = inside.dateIn(s, now); return d && `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  for (const [said, is] of [['June 14th, 1988.', '1988-6-14'], ['the 14th of June 1988', '1988-6-14'], ["It's the twenty first of May nineteen ninety four", '1994-5-21'], ['14 June 88', '1988-6-14'], ['Maybe June 14, 1988', '1988-6-14'], ['Mary, 14 June 1988', '1988-6-14'], ["That's an easy one, June 14, 1988", '1988-6-14'], ['June fourteenth nineteen oh five', '1905-6-14'], ['06/14/1988', '1988-6-14'], ['14.6.1988', '1988-6-14'], ['6/7/1988', null], ['June twentieth nineteen ninety', '1990-6-20'], ['两千零四年六月四号', '2004-6-4'], ['六月十四号，一九八八年', '1988-6-14'], ['14 June 1988', '1988-6-14'], ['March 3rd, 2001.', '2001-3-3'], ['1st of March, 2001', '2001-3-1'], ['March 3rd two thousand and four', '2004-3-3'], ['1988年6月14日', '1988-6-14'], ['一九八八年十二月二十一日', '1988-12-21'], ['30 February 1990', null], ['June 14th', null], ['June 14, 2030', null], ['hello', null]]) assert.equal(day(said), is, said);
+  assert.deepEqual(inBox(inside.thingsIn('One, lamp, two, shoes, a red umbrella and the cat.')), ['lamp', 'shoes', 'red umbrella', 'cat']);
+  assert.deepEqual(inBox(inside.thingsIn('lamp shoe orange')), ['lamp', 'shoe', 'orange']); assert.equal(inside.thingsIn('Lamp Shoes Umbrella Orange Bicycle Piano Candle Spoon Window Cat').length, 10);
+  for (let n = 10; n < 100; n += 1) assert.match(inside.TRICKS[2](`${n ** 3}`.replace(/\B(?=(\d{3})+$)/g, ','), now).body?.join() ?? '', new RegExp(`\\* ${n} \\*`));
+  assert.ok(inside.TRICKS[2]('474,553', now).bad); for (const [said, n] of [['four seven four five five two', 474552], ['四十五。', 45], ['四七四五五二', 474552], ['四十七万四千五百五十二', 474552], ['four oh five two two four', 405224], ['45, no, 46', 46], ['47', 47]]) assert.equal(inside.numberIn(said), n, said);
+  assert.deepEqual(inBox(inside.thingsIn('1. Lamp 2. Shoe 3. Orange')), ['Lamp', 'Shoe', 'Orange']); assert.deepEqual(inBox(inside.thingsIn('number one lamp number two shoe number three three oranges')), ['lamp', 'shoe', 'three oranges']);
+  for (let n = 35; n < 100; n += 1) {
+    const s = inside.TRICKS[3](`${n}.`, now).body.slice(0, 4).map((r) => r.split('  -  ').map(Number)), sum = (x) => x.reduce((p, q) => p + q, 0);
+    assert.equal(new Set(s.flat()).size, 16);
+    for (const line of [...s, ...[0, 1, 2, 3].map((c) => s.map((r) => r[c])), s.map((r, i) => r[i]), s.map((r, i) => r[3 - i]), [s[0][0], s[0][3], s[3][0], s[3][3]]]) assert.equal(sum(line), n);
+  }
+  const a = open('mind-reader', { says: ['14th of June 1988', '22 December 1990'] }); await a.start(); await a.tap(); await a.tap(); assert.match(a.text, /\*\*\* Tuesday \*\*\*[\s\S]*Turns 39 in 174 days/); await a.tap(); assert.match(a.text, /birthday today/);
+});
+
+// ---- Next Meeting
+const T = (h, m = 0) => +new Date(2026, 11, 22, h, m), event = (title, start, end, where = '') => ({ title, start, end, allDay: false, day: '', time: '', until: '', where });
+test('Next Meeting: made-up meetings say so, and are not written down', async () => {
+  const a = open('next-meeting', { says: ['Tom has the numbers'] }); await a.start(); assert.match(a.text, /^SAMPLE[\s\S]*Budget with Priya/); await a.tap(); assert.match(a.text, /Tom has the numbers/); assert.equal(a.kept.notes, undefined);
+  await a.many('down', 5); assert.match(a.text, /made up/);
+});
+test('Next Meeting counts down, says what is left, and brings back what was said', async () => {
+  const events = [event('Budget (7)', T(17, 10), T(17, 40), 'Room 4'), event('Design review', T(17, 40), T(18, 30))], kept = {}, use = async () => ({ events, more: 0 });
+  const a = open('next-meeting', { kept, use, says: ['Tom waits for legal.'] });
+  await a.start(); assert.match(a.text, /In 10 min\nBudget \(7\)\n17:10 - 17:40, Room 4\nStraight after: Design review/);
+  await a.wait(15); assert.match(a.text, /NOW {3}25 min left/); await a.wait(20); assert.match(a.text, /5 min left: who does what/);
+  await a.tap(); assert.match(a.text, /For next time: "Tom waits for legal"/); await a.wait(5); assert.match(a.text, /Design review/);
+  const next = open('next-meeting', { kept, use: async () => ({ events: [event('Budget (8)', T(17, 5), T(17, 30))] }), at: new Date(T(17)) }); kept.notes.budget.on = T(17) - 7 * 86400000; await next.start(); assert.match(next.text, /Last time: "Tom waits for legal"/);
+});
+test('Next Meeting: free means free, whole days are named, and an old reading says so', async () => {
+  let fail = false; const use = async () => { if (fail) throw Object.assign(new Error('No answer.'), { code: 'failed' }); return { events: [event('Standup', T(17, 5), T(17, 30)), event('Workshop', T(17, 15), T(19)), event('Dinner', T(20), T(21)), { ...event('Sam birthday', T(24), T(48)), allDay: true }] }; };
+  const a = open('next-meeting', { use }); await a.start(); assert.match(a.text, /Standup[\s\S]*At the same time: Workshop\nThen free for 1:00 h/); fail = true; await a.wait(12); assert.match(a.text, /last read at 17:00/);
+  const b = open('next-meeting', { use: async () => ({ events: [{ ...event('Sam birthday', T(24), T(48)), allDay: true }, event('Constructor', T(17, 5), T(18))] }) }); await b.start(); assert.match(b.text, /Constructor/); assert.doesNotMatch(b.text, /Last time/); await b.wait(75); assert.match(b.text, /No meetings[\s\S]*All day, tomorrow: Sam birthday/);
+  const c = open('next-meeting'); await c.start(); await c.wait(400); assert.match(c.text, /^SAMPLE[\s\S]*Budget/);
+});
+test('Next Meeting: a no and an error are shown as a sentence, with a way to try again', async () => {
+  let no = true; const a = open('next-meeting', { use: async () => { if (no) throw Object.assign(new Error('You said no.'), { code: 'no' }); return { events: [] }; } });
+  await a.start(); assert.match(a.text, /You said no\.[\s\S]*Tap: look again/); no = false; await a.tap(); assert.match(a.text, /No meetings/);
+});
+
+// ---- Promises
+test('Promises works out the day (this is a Tuesday)', () => {
+  const now = new Date(2026, 11, 22, 17), { inside } = open('promises', { inside: ['understand'] });
+  for (const [said, text, due] of [
+    ["I'll send Priya the budget by Friday.", 'Send Priya the budget', '2026-12-25'], ['By Friday send Priya the budget', 'Send Priya the budget', '2026-12-25'], ['call the school tomorrow', 'Call the school', '2026-12-23'], ['Call mum tomorrow morning', 'Call mum (morning)', '2026-12-23'],
+    ['I said I would book the room for next Tuesday', 'Book the room', '2026-12-29'], ['pay the bill in two weeks', 'Pay the bill', '2027-01-05'], ['finish the report by the end of the month', 'Finish the report', '2026-12-31'], ['send it on January 8th', 'Send it', '2027-01-08'], ['send it by the 8th of January', 'Send it', '2027-01-08'],
+    ['book Sunday lunch', 'Book Sunday lunch', ''], ['water the plants', 'Water the plants', ''], ['ask Tom before Friday', 'Ask Tom', '2026-12-24'], ['send the slides next week', 'Send the slides', '2027-01-01'], ['send the slides Friday next week', 'Send the slides', '2027-01-01'], ['give Ana 3 books by Monday', 'Give Ana 3 books', '2026-12-28'],
+    ["send Priya today's notes by Friday", "Send Priya today's notes", '2026-12-25'], ["Prepare for tomorrow's meeting", "Prepare for tomorrow's meeting", ''], ['send the March 15 report to Tom', 'Send the March 15 report to Tom', ''], ['send it by the 25th of next month', 'Send it', '2027-01-25'], ['send it by the end of next week', 'Send it', '2027-01-01'], ['send it by end of day', 'Send it', '2026-12-22'],
+    ['turn the heating on', 'Turn the heating on', ''], ['visit mum this weekend', 'Visit mum', '2026-12-26'], ['renew the passport in three months', 'Renew the passport', '2027-03-22'], ['下周末去看妈妈', '去看妈妈', '2027-01-02'], ['下个月底交报告', '交报告', '2027-01-31'], ['下个月25号交报告', '交报告', '2027-01-25'], ['发本周日程给小李', '发本周日程给小李', ''], ['去3号楼拿钥匙', '去3号楼拿钥匙', ''], ['把明天的会议取消', '把明天的会议取消', ''],
+    ['下周交报告', '交报告', '2027-01-01'], ['十二月二十五号交报告', '交报告', '2026-12-25'], ['明天请假', '请假', '2026-12-23'], ['周五请客', '请客', '2026-12-25'], ['要求退款', '要求退款', ''], ['在线付款', '在线付款', ''], ['周五前把预算发给小李', '把预算发给小李', '2026-12-25'], ['明天给学校打电话。', '给学校打电话', '2026-12-23'], ['下周三交报告', '交报告', '2026-12-30'], ['1月8号之前付账单', '付账单', '2027-01-08'], ['三天内回复老张', '回复老张', '2026-12-25'],
+  ]) { const zh = open('promises', { lang: /[a-z]/i.test(said) ? 'en' : 'zh', inside: ['understand'] }); assert.deepEqual(inBox(zh.inside.understand(said, now)), { text, due }, said); }
+  assert.equal(inside.understand('   ', now).text, '');
+});
+test('Promises: one tap keeps it, another puts it in the to-do list with its day', async () => {
+  const a = open('promises', { says: ['send Priya the budget by Friday'], use: async () => ({ added: {} }) });
+  await a.start(); await a.tap(); assert.match(a.text, /Send Priya the budget\n\nby Fri 25 Dec, in 3 days/); assert.equal(a.kept.items, undefined); await a.up(); assert.match(a.text, /Sat 26 Dec/); await a.down();
+  await a.tap(); assert.equal(a.kept.items.length, 1); assert.deepEqual(a.reminders.map((r) => [clock(r.when), r.text]), [['9:00', 'Today: Send Priya the budget']]);
+  await a.tap(); assert.deepEqual(inBox(a.used), [{ connector: 'todos', tool: 'add_todo', args: { text: 'Send Priya the budget', due: '2026-12-25' } }]); assert.match(a.text, /in your to-do list/);
+  await a.tap(); await a.tap(); await a.tap(); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0); await a.down(); assert.equal(a.kept.items.length, 1);
+  const b = open('promises', { kept: a.kept, at: new Date(2026, 11, 28, 9) }); await b.start(); await b.down(); assert.match(b.text, /3 days late/);
+});
+test('Promises: with no to-do list connected it is still kept', async () => {
+  const a = open('promises', { says: ['call the school'] }); await a.start(); await a.tap(); await a.tap(); await a.tap(); assert.match(a.text, /It is kept here/); assert.equal(a.kept.items.length, 1);
+});

@@ -1,0 +1,14 @@
+{
+  "kind": "glasses",
+  "name": "Next Meeting",
+  "about": "What is next in your calendar, how much time is left, and what you said last time",
+  "uses": [
+    {
+      "connector": "calendar",
+      "tools": [
+        "events"
+      ],
+      "why": "to show your next meetings"
+    }
+  ]
+}
