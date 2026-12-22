@@ -98,7 +98,11 @@ test('Work IQ on and plain Wi-Fi: a question that looks everywhere shows nothing
   for (const m of marks) w.stays(m, { in: FILES, model: false });
 });
 
-// ---- faults: the switch holds in the assistant's own paths, not in the features beside it --------------------
+// ---- off means off: for everything that is said or typed, a direct order too (the main chat, 2026-12-22) ------
+// Nothing is read, recorded, changed or started there, and the answer is one plain sentence that does not say what is
+// in there, nor that something was found. What a person opens by hand is not the assistant and stays as it is.
+const OFF = /switched off/i;
+
 test('an app that is switched off is not changed by a sentence it listens for', fault('features/hears.mjs does not ask mayUse'), async (t) => {
   const w = await watched(t, { answer: 'NONE' });
   await use(w, 'app:last-time', false);
@@ -119,22 +123,49 @@ test('a calendar that is switched off is not looked in by way of an app that rea
   assert.doesNotMatch(lines, /Priya|Corner Caf|Dentist/);
 });
 
-test('notes that are switched off are not looked in', fault('features/kept.mjs does not ask mayUse'), async (t) => {
+test('notes that are switched off: "show my notes" says so, and shows nothing of them', fault('features/kept.mjs does not ask mayUse'), async (t) => {
   const w = await watched(t, { answer: 'NONE', before: (dir) => note(dir, 'The Lisbon hotel is Hagelzucker') });
   await use(w, 'own:notes', false);
-  for (const q of ['What do I have about Lisbon?', 'show my notes']) assert.doesNotMatch(all(await w.ask(q, PHONE)), /Hagelzucker/, q);
+  for (const q of ['show my notes', 'What do I have about Lisbon?']) {
+    const got = await w.ask(q, PHONE);
+    assert.doesNotMatch(all(got), /Hagelzucker/, q);
+    if (q === 'show my notes') assert.match(got.reply, OFF, q);
+  }
+  assert.equal(w.model.got('Hagelzucker'), false);
 });
 
-test('papers that are switched off are not looked in', fault('features/papers.mjs does not ask mayUse'), async (t) => {
+test('papers that are switched off: a question to them says so, and quotes nothing', fault('features/papers.mjs does not ask mayUse'), async (t) => {
   const w = await watched(t, { answer: 'NONE' });
   await paper(w, 'The Lisbon museum is called Mondfalter. It opens at nine.');
   await use(w, 'own:papers', false);
-  assert.doesNotMatch(all(await w.ask('What do my papers say about the museum?', PHONE)), /Mondfalter/);
+  const got = await w.ask('What do my papers say about the museum?', PHONE);
+  assert.doesNotMatch(all(got), /Mondfalter/);
+  assert.match(got.reply, OFF);
+  assert.equal(w.model.got('Mondfalter'), false);
 });
 
-test('timers and checklists that are switched off are not changed', fault('features/basics.mjs does not ask mayUse'), async (t) => {
+test('timers and checklists that are switched off are not started or changed, and it says so', fault('features/basics.mjs does not ask mayUse'), async (t) => {
   const w = await watched(t, { answer: 'NONE' });
   await use(w, 'own:timers', false); await use(w, 'own:lists', false);
-  assert.notEqual((await w.ask('set a timer for five minutes', PHONE)).tool?.kind, 'timer');
-  assert.notEqual((await w.ask('add milk to my shopping list', PHONE)).tool?.kind, 'list');
+  for (const [q, kind] of [['set a timer for five minutes', 'timer'], ['add milk to my shopping list', 'list']]) {
+    const got = await w.ask(q, PHONE);
+    assert.notEqual(got.tool?.kind, kind, q);
+    assert.match(got.reply, OFF, q);
+  }
+});
+
+test('an app that is switched off is not opened by saying so, and still opens by hand', fault('a spoken "open ..." does not ask mayUse'), async (t) => {
+  const w = await watched(t, { answer: 'NONE' });
+  await use(w, 'app:last-time', false);
+  const said = await w.ask('open Last Time', PHONE);
+  assert.match(said.reply, OFF, all(said));
+  assert.ok((await w.post('do/app-open', { id: 'last-time', lang: 'en' }, PC)).json?.view, 'by hand it opens');
+});
+
+test('a timer that runs when timers are switched off can still be stopped by saying so', { skip }, async (t) => {
+  const w = await watched(t, { answer: 'NONE' });
+  assert.equal((await w.ask('set a timer for five minutes', PHONE)).tool?.kind, 'timer');
+  await use(w, 'own:timers', false);
+  const got = await w.ask('stop the timer', PHONE);
+  assert.equal(got.tool?.do, 'stop', all(got));
 });
