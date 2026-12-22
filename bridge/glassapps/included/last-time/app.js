@@ -2,127 +2,186 @@
 // It only says when. It never says that something is due or allowed.
 const WORDS = {
   en: {
-    title: 'Last Time', hello: ['When did I last do that?', '', 'Say something you did just now:', '"fed the baby", "took the pill",', '"watered the plants"'], helloKeys: 'Tap: speak', hint: 'What did you do?',
-    fresh: 'Something new', remove: 'Remove one', keysList: 'Tap: open   Swipe: move', keysRemove: 'Tap: remove it for good', stop: 'Keep them all',
-    never: 'Not noted yet', now: 'just now', ago: '{t} ago', days: '{n} days ago', day: 'yesterday', today: 'today', yesterday: 'yesterday', before: 'Before that:', about: 'Most often {t} apart',
-    ask: 'Did you do it now?', askEarlier: 'Did you do it at {t}?', keysAsk: 'Tap: yes   Up: earlier   Down: back', noted: 'Noted: {t}', keysNoted: 'Tap: my list   Down: take it back', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '),
-    full: '20 things fit. Remove one first.',
+    title: 'Last Time', hello: ['When did I last do that?', '', 'Say something you did just now:', '"fed the baby", "took the pill",', '"watered the plants an hour ago"'], helloKeys: 'Tap: speak', hint: 'What did you do?',
+    fresh: 'Something new', remove: 'Take back or remove', which: 'Which one?', keysList: 'Tap: open   Swipe: move', keysRemove: 'Tap: this one   Swipe: move', stop: 'Leave all as it is',
+    cut: 'Last noted: {t}', keysCut: 'Up: only that time   Down: all   Tap: no',
+    never: 'Not noted yet', now: 'just now', ago: '{t} ago', today: 'today', yesterday: 'yesterday', before: 'Before that:', about: 'Most often {t} apart',
+    ask: 'Did you do it now?', askEarlier: 'Did you do it {t}?', keysAsk: 'Tap: yes   Up: earlier   Down: back', noted: 'Noted: {t}', keysNoted: 'Tap: my list   Down: take it back', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '),
+    full: '20 things fit. Remove one first.', not: ['Nothing was noted.', 'Say what you did, not what you did not.'], vague: ['When was that? Say it with the time:', '"took the pill at eight" or', '"took the pill two hours ago"'], unknown: 'Nothing noted for:', keysBack: 'Tap: my list',
   },
   zh: {
-    title: '上一次', hello: ['我上次是什么时候做的？', '', '说一件刚做的事：', '“喂了宝宝”，“吃了药”，', '“浇了花”'], helloKeys: '点一下：说话', hint: '您做了什么？',
-    fresh: '添加新的', remove: '删除一项', keysList: '点一下：打开   滑动：移动', keysRemove: '点一下：永久删除', stop: '全部保留',
-    never: '还没有记录', now: '刚刚', ago: '{t}前', days: '{n}天前', day: '昨天', today: '今天', yesterday: '昨天', before: '再之前：', about: '多数相隔{t}',
-    ask: '是现在做的吗？', askEarlier: '是在 {t} 做的吗？', keysAsk: '点一下：是   上滑：更早   下滑：返回', noted: '已记下：{t}', keysNoted: '点一下：列表   下滑：撤回', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
-    full: '最多20项，请先删除一项。',
+    title: '上一次', hello: ['我上次是什么时候做的？', '', '说一件刚做的事：', '“喂了宝宝”，“吃了药”，', '“一小时前浇了花”'], helloKeys: '点一下：说话', hint: '您做了什么？',
+    fresh: '添加新的', remove: '撤回或删除', which: '哪一项？', keysList: '点一下：打开   滑动：移动', keysRemove: '点一下：这一项   滑动：移动', stop: '都不动',
+    cut: '最近一次：{t}', keysCut: '上滑：只删这次  下滑：全删  点一下：不删',
+    never: '还没有记录', now: '刚刚', ago: '{t}前', today: '今天', yesterday: '昨天', before: '再之前：', about: '多数相隔{t}',
+    ask: '是现在做的吗？', askEarlier: '是{t}做的吗？', keysAsk: '点一下：是   上滑：更早   下滑：返回', noted: '已记下：{t}', keysNoted: '点一下：列表   下滑：撤回', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+    full: '最多20项，请先删除一项。', not: ['什么都没有记。', '请说做了什么，不要说没做什么。'], vague: ['是什么时候？请带上时间说：', '“八点吃了药”或', '“两小时前吃了药”'], unknown: '没有记录：', keysBack: '点一下：列表',
   },
 };
 const ms = (g) => g.now().getTime();
 const MIN = 60000, HOUR = 60 * MIN;
-let w, zh, things = [], at = 0, view = 'list', open = null, earlier = 0, busy = false, since = 0, note = '';
+// view: list, remove (choose one), cut (what to take away), one (did you do it?), noted, message
+let w, zh, things = [], at = 0, view = 'list', open = null, when = 0, busy = false, since = 0, note = 0, before = [], message = [];
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
-const clock = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
-const midnight = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const daysAgo = (ms, now) => Math.round((midnight(now) - midnight(ms)) / (24 * HOUR));
-function span(ms) {
-  const m = Math.round(ms / MIN), h = Math.floor(m / 60);
+const clock = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const daysAgo = (t, now) => { const a = new Date(t), b = new Date(now); return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / (24 * HOUR)); };
+/** A long name keeps its beginning and its end: that is where "tablet one" and "tablet two" differ. */
+const wide = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0);
+function cut(s, most) {
+  if (wide(s) <= most) return s;
+  let head = '', tail = '';
+  for (const c of s) if (wide(head + c) <= most * 0.55 - 3) head += c; else break;
+  for (const c of [...s].reverse()) if (wide(c + tail) <= most * 0.45) tail = c + tail; else break;
+  return `${head.trim()}...${tail.trim()}`;
+}
+function span(t) {
+  const m = Math.round(t / MIN), h = Math.floor(m / 60);
   if (m >= 48 * 60) return zh ? `${Math.round(m / 1440)}天` : `${Math.round(m / 1440)} days`;
   return zh ? `${h ? `${h}小时` : ''}${m % 60 || !h ? `${m % 60}分钟` : ''}` : `${h ? `${h} h ` : ''}${m % 60 || !h ? `${m % 60} min` : ''}`.trim();
 }
-function ago(ms, now) {
-  const days = daysAgo(ms, now);
-  if (now - ms < MIN) return w.now;
-  if (now - ms < 24 * HOUR) return say(w.ago, { t: span(now - ms) });
-  return days <= 1 ? w.day : say(w.days, { n: days });
+/** "today 8:05", "Mon 21:10", "3 Dec 8:00" */
+function day(t, now) {
+  const days = daysAgo(t, now), d = new Date(t);
+  return `${days === 0 ? w.today : days === 1 ? w.yesterday : days < 7 ? w.week[d.getDay()] : zh ? `${d.getMonth() + 1}月${d.getDate()}日` : `${d.getDate()} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()]}`} ${clock(t)}`;
 }
-/** "today 8:05", "Mon 21:10", "3.12. 8:00" */
-function when(ms, now) {
-  const days = daysAgo(ms, now), d = new Date(ms);
-  return `${days === 0 ? w.today : days === 1 ? w.yesterday : days < 7 ? w.week[d.getDay()] : zh ? `${d.getMonth() + 1}月${d.getDate()}日` : `${d.getDate()} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()]}`} ${clock(ms)}`;
-}
-/** "I've just fed the baby." -> "Fed the baby" */
-function tidy(text) {
-  let t = text.replace(/["“”]/g, '').replace(/[\s.!?。！？,，]+$/u, '').trim(), was;
-  do { was = t; t = t.replace(/^(?:um|uh|okay|ok|well|so|i|i've|i have|we|we've|just|just now|now|today)[\s,]+/i, '').replace(/[\s,]+(?:just now|now|today|again)$/i, '').replace(/^(?:我们|我們|我|刚才|剛才|刚刚|剛剛|刚|剛|今天|已经|已經)/, ''); } while (t !== was);
-  return t.slice(0, 40).trim().replace(/^[a-z]/, (c) => c.toUpperCase());
-}
-const same = (a, b) => { const k = (s) => s.toLowerCase().replace(/^([a-z]+?)e?d\b/, '$1').replace(/\b(the|my|a|an|some)\b|[\s了的]/g, ''); return k(a) === k(b); };
-const keep = (g) => g.save('things', things);
-const rows = () => (view === 'remove' ? [...things.map((t) => t.name), w.stop] : [...things.map((t) => t.name), w.fresh, w.remove]);
+const both = (t, now) => (now - t < MIN ? w.now : daysAgo(t, now) === 1 && now - t > 24 * HOUR ? day(t, now) : `${say(w.ago, { t: span(now - t) })}, ${day(t, now)}`);
 
+// ---- what was said
+const NUMBERS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
+const number = (s) => (/^\d/.test(s) ? Number(s) : /^an?$/i.test(s) ? 1 : NUMBERS.includes(s.toLowerCase()) ? NUMBERS.indexOf(s.toLowerCase()) : s === '半' ? 0.5 : s.length > 1 && s[0] === '十' ? 10 + '一二三四五六七八九'.indexOf(s[1]) + 1 : s === '十' ? 10 : '一二三四五六七八九'.indexOf(s.replace(/[两兩]/, '二')) + 1);
+const N = `(\\d+(?:\\.\\d+)?|an?|${NUMBERS.slice(1).join('|')})`, ZN = '(\\d+|半|十[一二三四五六七八九]?|[一二两兩三四五六七八九])';
+/** Takes the time out of what was said: [the rest, the moment, 0 for now, or -1: a time that is not clear]. */
+function timeIn(text, now) {
+  const units = { min: MIN, 分: MIN, hour: HOUR, 小: HOUR, 鐘: HOUR, 钟: HOUR, day: 24 * HOUR, 天: 24 * HOUR };
+  const ago = [[new RegExp(`\\b(?:about |around )?${N} hours? and a half ago\\b|\\b(?:about |around )?${N} and a half hours? ago\\b`, 'i'), (m) => (number(m[1] ?? m[2]) + 0.5) * HOUR], [/\b(?:about |around )?half an hour ago\b/i, () => 30 * MIN],
+    [new RegExp(`\\b(?:about |around )?${N} (min|hour|day)(?:ute)?s? ago\\b`, 'i'), (m) => number(m[1]) * units[m[2].toLowerCase()]], [new RegExp(`(?:大概|大约)?${ZN}\\s*[个個]?半(小)[时時]前`), (m) => (number(m[1]) + 0.5) * HOUR], [new RegExp(`(?:大概|大约)?${ZN}\\s*[个個]?(分|小|钟|鐘|天)[钟鐘时時头頭]*(?:之|以)?前`), (m) => number(m[1]) * units[m[2]]]];
+  const without = (m) => `${text.slice(0, m.index)} ${text.slice(m.index + m[0].length)}`;
+  for (const [find, long] of ago) { const m = find.exec(text); if (m) return [without(m), now - long(m)]; }
+  const oclock = new RegExp(`\\b(?:(yesterday|last night|this morning|today) )?(?:at|around|about) (?:(half past|quarter past|quarter to) )?${N}(?:[:. ](\\d\\d|thirty|fifteen))?(?: ?(o'clock|am|pm|a\\.m\\.?|p\\.m\\.?))?(?: (yesterday|last night|this morning|in the morning|this afternoon|this evening|tonight|today))?(?=[\\s.,!]*$|,)`, 'i').exec(text);
+  const cn = new RegExp(`(昨天|昨晚|今天|今早)?(早上|上午|中午|下午|晚上)?${ZN}[点點](半|${ZN}分?)?`).exec(text);
+  let h, m, past = false, late = false, early = false, found;
+  if (oclock) {
+    found = oclock; h = number(oclock[3]); m = { thirty: 30, fifteen: 15 }[oclock[4]] ?? Number(oclock[4] ?? 0);
+    if (oclock[2]) { m = /half/i.test(oclock[2]) ? 30 : /to/i.test(oclock[2]) ? 45 : 15; if (/to/i.test(oclock[2])) h -= 1; }
+    const part = `${oclock[1] ?? ''} ${oclock[6] ?? ''}`.toLowerCase(); past = /yesterday|last night/.test(part); late = /^p/i.test(oclock[5] ?? '') || /night|afternoon|evening/.test(part); early = /^a/i.test(oclock[5] ?? '') || /morning/.test(part);
+  } else if (cn) { found = cn; h = number(cn[3]); m = cn[4] === '半' ? 30 : cn[5] ? number(cn[5]) : 0; past = /昨/.test(cn[1] ?? ''); late = /下午|晚/.test(`${cn[1] ?? ''}${cn[2] ?? ''}`); early = /早|上午/.test(`${cn[1] ?? ''}${cn[2] ?? ''}`); }
+  if (found && h <= 24 && m < 60) {
+    // the latest such time that is already over
+    const hours = late ? [h % 12 + 12] : early || h > 12 || h === 0 ? [h % 24] : [h % 12, h % 12 + 12], times = [];
+    for (const back of past ? [1] : [0, 1]) for (const x of hours) { const d = new Date(now); d.setDate(d.getDate() - back); d.setHours(x, m, 0, 0); if (d.getTime() <= now) times.push(d.getTime()); }
+    if (times.length) return [without(found), Math.max(...times)];
+  }
+  if (/\b(yesterday|last (?:night|week)|this (?:morning|afternoon)|earlier|ago|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|the other day)\b|昨|前天|早上|上午|刚才那|早些|之前|以前|[周週]/i.test(text)) return [text, -1];
+  return [text, 0];
+}
+function tidy(text) {
+  let t = text.replace(/["“”]/g, '').replace(/\s+/g, ' ').replace(/[\s.!?。！？,，]+$/u, '').trim(), was;
+  do { was = t; t = t.replace(/^(?:um|uh|okay|ok|well|so|and|i|i've|i have|we|we've|just|just now|now|today|already)[\s,]+/i, '').replace(/[\s,]+(?:just now|now|today|again|already)$/i, '').replace(/^(?:我们|我們|我|刚才|剛才|刚刚|剛剛|刚|剛|今天|已经|已經|[\s,，])/, ''); } while (t !== was);
+  return t.slice(0, 90).trim().replace(/^[a-z]/, (c) => c.toUpperCase());
+}
+/** What is the same thing in other words: "I took my pills", "have taken the pill", "take the pill". */
+const FORMS = { took: 'take', taken: 'take', taking: 'take', fed: 'feed', gave: 'give', given: 'give', did: 'do', done: 'do', had: 'have', went: 'go', gone: 'go', ate: 'eat', eaten: 'eat', drank: 'drink', ran: 'run', swam: 'swim', slept: 'sleep', made: 'make', put: 'put', cut: 'cut', got: 'get', saw: 'see', called: 'call', rang: 'ring', wrote: 'write', paid: 'pay', swept: 'sweep', wound: 'wind', built: 'build', bought: 'buy' };
+const meaning = (s) => s.toLowerCase().replace(/[’']s\b/g, '').replace(/[^a-z0-9\u4e00-\u9fff ]+/g, ' ').replace(/\b(?:the|my|our|an|some|have|has)\b/g, ' ').replace(/\ba (?=\w)/g, ' ').replace(/[了的过過]/g, '')
+  .split(/\s+/).filter(Boolean).map((x) => FORMS[x] ?? x.replace(/ies$/, 'y').replace(/(?<=[a-z]{2}(?:sh|ch|x|ss))es$/, '').replace(/(?<=[a-z]{2}[^s])s$/, '').replace(/(?<=[a-z]{2})ed$/, '').replace(/(?<=[a-z]{3})e$/, '')).join(' ');
+const known = (name) => things.find((t) => meaning(t.name) === meaning(name));
+function understand(text, now) {
+  const asks = /^(?:when|how long|did i|have i|what time)\b|什么时候|甚麼時候|什麼時候|多久|[吗嗎][？?。]?$/i.test(text.trim());
+  if (asks) return { asks, name: tidy(text.replace(/^(?:when (?:did|was the last time|have) i(?: last)?|when was the last time (?:that )?i|how long (?:ago did i|since i|is it since i)|what time did i|did i|have i)\s*(?:last|already)?/i, '').replace(/上次|上一次|(?:是)?(?:什么|甚麼|什麼)[时時]候|多久(?:没|沒)?|[吗嗎]|是/g, '')) };
+  if (/\b(?:didn't|did not|haven't|have not|hasn't|don't|never|forgot|not)\b|[没沒]|忘/i.test(text.replace(/’/g, "'"))) return { not: true };
+  const [rest, time] = timeIn(text, now);
+  return { name: tidy(rest), time };
+}
+
+// ---- the screens
+const keep = (g) => g.save('things', things);
+const rows = () => [...things.map((t) => t.name), ...(view === 'remove' ? [w.stop] : [w.fresh, w.remove])];
 function draw(g) {
   const now = ms(g);
+  if (view === 'message') return g.show({ top: w.title, body: message, bottom: w.keysBack });
+  if (view === 'cut') return g.show({ top: cut(open.name, 44), body: ['', say(w.cut, { t: day(open.times[0], now) })], bottom: w.keysCut });
   if (view === 'one' || view === 'noted') {
-    const [last, ...before] = open.times, asked = now - earlier * MIN;
-    const gaps = open.times.slice(0, -1).map((t, i) => t - open.times[i + 1]).sort((a, b) => a - b);
-    const body = [last ? `${ago(last, now)}, ${when(last, now)}` : w.never];
-    if (before.length) body.push(`${w.before} ${before.slice(0, 2).map((t) => when(t, now)).join(', ')}`);
+    const [last, ...older] = open.times, gaps = open.times.slice(0, -1).map((t, i) => t - open.times[i + 1]).sort((a, b) => a - b);
+    const body = [last ? both(last, now) : w.never];
+    if (older.length) body.push(`${w.before} ${older.slice(0, 2).map((t) => day(t, now)).join(', ')}`);
     if (gaps.length >= 3) body.push(say(w.about, { t: span(gaps[Math.floor(gaps.length / 2)]) }));
-    body.push('', view === 'noted' ? say(w.noted, { t: when(note, now) }) : earlier ? say(w.askEarlier, { t: when(asked, now) }) : w.ask);
-    return g.show({ top: open.name, body, bottom: view === 'noted' ? w.keysNoted : w.keysAsk });
+    body.push('', view === 'noted' ? say(w.noted, { t: day(note, now) }) : when ? say(w.askEarlier, { t: day(when, now) }) : w.ask);
+    return g.show({ top: cut(open.name, 44), body, bottom: view === 'noted' ? w.keysNoted : w.keysAsk });
   }
   if (!things.length) return g.show({ top: w.title, body: w.hello, bottom: w.helloKeys });
   // the chosen thing takes a second line: how long ago, and the time of day
   const all = rows(), from = Math.max(0, Math.min(at - 2, all.length - 5));
   const body = all.slice(from, from + 5).flatMap((name, i) => {
-    const n = from + i, last = things[n]?.times[0];
-    if (n !== at) return [`   ${name}`];
-    return things[n] ? [`> ${name}`, `      ${last ? `${ago(last, now)}, ${when(last, now)}` : w.never}`] : [`> ${name}`];
+    const n = from + i;
+    if (n !== at) return [`   ${cut(name, 38)}`];
+    return things[n] ? [`> ${cut(name, 38)}`, `      ${both(things[n].times[0], now)}`] : [`> ${name}`];
   });
-  g.show({ top: note === 'full' ? w.full : `${w.title}   ${clock(now)}`, body, bottom: view === 'remove' && at < things.length ? w.keysRemove : w.keysList });
+  g.show({ top: view === 'remove' ? w.which : `${w.title}   ${clock(now)}`, body, bottom: view === 'remove' ? w.keysRemove : w.keysList });
 }
+const tell = (lines) => { message = lines; view = 'message'; };
+/** Opens one thing. A new one joins the list only with its first "yes". */
+const see = (thing, time = 0) => { open = thing; when = time; view = 'one'; };
+const back = () => { at = Math.max(0, things.indexOf(open)); view = 'list'; open = null; when = 0; };
 async function speak(g) {
-  if (busy) return;
   busy = true;
   let text = '';
-  try { text = tidy(String(await g.listen(w.hint) ?? '')); } finally { busy = false; }
-  if (text) {
-    open = things.find((t) => same(t.name, text));
-    if (!open) { open = { name: text, times: [] }; things.push(open); }    // written down only with its first "yes"
-    at = things.indexOf(open); view = 'one'; earlier = 0; since = ms(g);
+  try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
+  const said = understand(text, ms(g)), found = said.name && known(said.name);
+  since = ms(g);
+  if (said.not) tell(w.not);
+  else if (said.name) {
+    if (said.asks) { if (found) see(found); else tell([w.unknown, `"${cut(said.name, 80)}"`]); } else if (said.time === -1) tell(w.vague);
+    else if (!found && things.length >= 20) tell([w.full]);
+    else see(found ?? { name: said.name, times: [] }, said.time);
   }
   draw(g);
 }
-const back = () => { things = things.filter((t) => t.times.length || t.kept); at = Math.max(0, things.indexOf(open)); view = 'list'; open = null; earlier = 0; note = ''; };
 
 app({
   start(g) {
     zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
-    things = g.load('things') ?? [];
-    at = Math.max(0, things.reduce((best, t, i) => ((t.times[0] ?? 0) > (things[best]?.times[0] ?? 0) ? i : best), 0));
+    things = g.load('things', []);
+    at = Math.max(0, things.reduce((best, t, i) => (t.times[0] > (things[best]?.times[0] ?? 0) ? i : best), 0));
     draw(g);
   },
   tap(g) {
+    if (busy) return undefined;
     since = ms(g);
     if (view === 'noted') back();
-    else if (view === 'one') {
-      note = ms(g) - earlier * MIN;
-      open.times = [note, ...open.times].sort((a, b) => b - a).slice(0, 12); open.kept = true;
+    else if (view === 'message' || view === 'cut') { view = 'list'; at = 0; open = null; } else if (view === 'one') {
+      before = open.times; note = when || ms(g);
+      open.times = [note, ...open.times.slice(0, 29)].sort((a, b) => b - a);
+      if (!things.includes(open)) things.push(open);
       view = 'noted'; keep(g);
     } else if (!things.length) return speak(g);
-    else if (view === 'remove') {
-      if (at < things.length) { things.splice(at, 1); keep(g); }
-      view = 'list'; at = 0;
-    } else if (at < things.length) { open = things[at]; view = 'one'; earlier = 0; } else if (at === things.length) {
-      if (things.length < 20) return speak(g);
-      note = 'full';
-    } else { view = 'remove'; at = things.length; }
-    draw(g);
+    else if (view === 'remove') { if (at < things.length) { open = things[at]; view = 'cut'; } else { view = 'list'; at = 0; } } else if (at < things.length) see(things[at]);
+    else if (at === things.length) return speak(g);
+    else { view = 'remove'; at = things.length; }
+    return draw(g);
   },
   up(g) {
-    since = ms(g); if (note === 'full') note = '';
-    if (view === 'one') earlier += earlier < 30 ? 5 : earlier < 120 ? 15 : 60;
-    else if (view !== 'noted') at = Math.max(0, at - 1);
+    if (busy) return;
+    since = ms(g);
+    if (view === 'one') { const ago = (ms(g) - (when || ms(g))) / MIN; when = (when || ms(g)) - (ago < 30 ? 5 : ago < 120 ? 15 : 60) * MIN; } else if (view === 'cut') {
+      open.times.shift();
+      if (!open.times.length) things = things.filter((t) => t !== open);
+      keep(g); back();
+    } else if (view === 'list' || view === 'remove') at = Math.max(0, at - 1);
     draw(g);
   },
   down(g) {
-    since = ms(g); if (note === 'full') note = '';
-    if (view === 'noted') { open.times.splice(open.times.indexOf(note), 1); note = ''; earlier = 0; view = 'one'; keep(g); } else if (view === 'one') back();
-    else if (things.length) at = Math.min(rows().length - 1, at + 1);
+    if (busy) return;
+    since = ms(g);
+    if (view === 'noted') {
+      open.times = before; note = 0; when = 0; view = 'one';
+      if (!before.length) things = things.filter((t) => t !== open);
+      keep(g);
+    } else if (view === 'one') back();
+    else if (view === 'cut') { things = things.filter((t) => t !== open); keep(g); back(); } else if (view !== 'message' && things.length) at = Math.min(rows().length - 1, at + 1);
     draw(g);
   },
   tick(g) {
     if (busy) return;
-    if (view === 'noted' && ms(g) - since > 15000) back();
+    if (view === 'noted' && ms(g) - since > 60000) back();
     draw(g);
   },
 });

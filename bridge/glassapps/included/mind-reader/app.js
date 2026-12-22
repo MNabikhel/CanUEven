@@ -42,37 +42,61 @@ const TH = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seven
 const one = (s) => TH[s] ?? Math.max(0, ONES.indexOf(s));
 const plainNumbers = (text) => text.toLowerCase()
   .replace(new RegExp(`\\b(${Object.keys(TENS).join('|')})(?:[ -](${[...ONES.slice(1, 10), ...Object.keys(TH).slice(0, 9)].join('|')}))?\\b`, 'g'), (_, t, o) => TENS[t] + (o ? one(o) : 0))
-  .replace(new RegExp(`\\b(${[...ONES, ...Object.keys(TH)].join('|')})\\b`, 'g'), (o) => one(o))
-  .replace(/[〇零一二三四五六七八九]{4}(?=年)/g, (s) => [...s].map((c) => '零一二三四五六七八九'.indexOf(c.replace('〇', '零'))).join(''))
-  .replace(/([二三四五六七八九])?十([一二三四五六七八九])?(?=[月日号號]|$)/g, (_, a, b) => ('一二三四五六七八九'.indexOf(a ?? '一') + 1) * 10 + (b ? '一二三四五六七八九'.indexOf(b) + 1 : 0))
-  .replace(/[一二三四五六七八九](?=[月日号號])/g, (c) => '一二三四五六七八九'.indexOf(c) + 1);
-const MONTH = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/;
-/** The date in "the 14th of June 1988": a Date, or null when a part is missing or there is no such day. */
+  .replace(new RegExp(`\\b(${[...ONES, ...Object.keys(TH)].join('|')})\\b`, 'g'), (o) => one(o));
+const MONTH = '(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\\.?';
+/** A year at the beginning of the text: "1988", "19 88", "19 oh 5", "2 thousand and 4", "'88". */
+function yearIn(t) {
+  let m = /^[\s,.']*(\d{4})\b/.exec(t); if (m) return Number(m[1]);
+  m = /^[\s,.]*(1[89]|20) (\d\d)\b/.exec(t); if (m) return Number(m[1] + m[2]);
+  m = /^[\s,.]*(1[89]|20) (?:oh|o|0|hundred(?: and)?) ?(\d)\b/.exec(t); if (m) return Number(m[1]) * 100 + Number(m[2]);
+  m = /^[\s,.]*2 thousand(?:(?: and)? (\d{1,2}))?\b/.exec(t); if (m) return 2000 + Number(m[1] ?? 0);
+  m = /^[\s,.']*(\d\d)\b/.exec(t); return m ? Number(m[1]) : 0;
+}
+/** Chinese numbers: "四十五", "四十七万四千五百五十二", and digits read out one by one. */
+function zhNumber(s) {
+  s = s.replace(/[〇]/g, '零').replace(/[两兩]/g, '二').replace(/萬/g, '万');
+  const digit = (c) => '零一二三四五六七八九'.indexOf(c);
+  if (!/[十百千万]/.test(s)) return [...s].map(digit).join('');
+  let all = 0, part = 0, n = 0;
+  for (const c of s) { if (c === '万') { all += (part + n) * 10000; part = 0; n = 0; } else if ('十百千'.includes(c)) { part += (n || 1) * { 十: 10, 百: 100, 千: 1000 }[c]; n = 0; } else n = digit(c); }
+  return `${all + part + n}`;
+}
+const cnNumbers = (text) => text.replace(/[〇零一二两兩三四五六七八九十百千万萬]+/g, zhNumber);
+/** The date in "the 14th of June 1988": a Date, or null when a part is missing, not certain, or there is no such day. */
 function dateIn(text, now) {
-  let t = plainNumbers(text).replace(/(\d)(?:st|nd|rd|th)\b/g, '$1').replace(/\b(19|20) (\d\d)\b/g, '$1$2').replace(/\b2 thousand(?: and)?(?: (\d{1,2}))?\b/g, (_, n) => 2000 + Number(n ?? 0));
   let y, m, d;
-  const cn = /(\d{4}|\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})/.exec(t), word = MONTH.exec(t), iso = /\b(\d{4})[-/. ](\d{1,2})[-/. ](\d{1,2})\b/.exec(t);
-  if (cn) [y, m, d] = cn.slice(1).map(Number);
-  else if (word) {
-    m = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(word[1]) + 1;
-    t = t.replace(word[0], ' ');
-    y = Number(/\b\d{4}\b/.exec(t)?.[0] ?? NaN); const rest = t.replace(/\b\d{4}\b/, ' ').match(/\d+/g) ?? [];
-    d = Number(rest[0]); if (Number.isNaN(y) && rest.length > 1) y = Number(rest[1]);
-  } else if (iso) [y, m, d] = iso.slice(1).map(Number);
+  if (/[年月]/.test(text)) { const t = cnNumbers(text); y = Number(/(\d{4}|\d{2})\s*年/.exec(t)?.[1]); [, m, d] = (/(\d{1,2})\s*月\s*(\d{1,2})/.exec(t) ?? []).map(Number); } else {
+    const t = plainNumbers(text).replace(/(\d)(?:st|nd|rd|th)\b/g, '$1');
+    const after = new RegExp(`\\b${MONTH}(?: the)? (\\d{1,2})\\b`).exec(t), first = new RegExp(`\\b(\\d{1,2})(?: of)? ${MONTH}(?![a-z])`).exec(t);
+    const rest = (x) => t.slice(x.index + x[0].length), names = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+    const digits = /\b(\d{1,4})[-/.](\d{1,2})[-/.](\d{1,4})\b/.exec(t);
+    if (after && yearIn(rest(after)) && !(first && yearIn(rest(first)) > 99 && first.index < after.index && !/^[\s,.]*(?:\d{4}|(?:1[89]|20) \S+)/.test(rest(after)))) { m = names.indexOf(after[1].slice(0, 3)) + 1; d = Number(after[2]); y = yearIn(rest(after)); } else if (first) { m = names.indexOf(first[2].slice(0, 3)) + 1; d = Number(first[1]); y = yearIn(rest(first)); } else if (digits) {
+      const [a, b, c] = digits.slice(1).map(Number);
+      if (digits[1].length === 4) [y, m, d] = [a, b, c]; else if (a > 12 || a === b) [d, m, y] = [a, b, c]; else if (b > 12) [m, d, y] = [a, b, c];   // 6/7/1988 could be June or July: not certain
+    }
+  }
   if (!y || !m || !d) return null;
   if (y < 100) y += y > now.getFullYear() % 100 ? 1900 : 2000;
   const date = new Date(y, m - 1, d);
   return date.getMonth() === m - 1 && date.getDate() === d && y >= 1850 && date <= now ? date : null;
 }
-/** What was called out, one by one: at the commas, or word by word when there are none. */
+/** What was called out, one by one: at the commas or their numbers, or word by word when there are none. */
 function thingsIn(text) {
-  const tidy = (s) => s.replace(/^\s*(?:number\s+)?(?:\d+|and|then|a|an|the|um|uh|还有|還有|然后|然後|和)(?=[\s\u4e00-\u9fff]|$)[\s:.]*/i, '').replace(/["“”.!?。！？]/g, '').trim();
+  const tidy = (s) => s.replace(/^\s*(?:and|then|a|an|the|um|uh|还有|還有|然后|然後|和)(?=[\s\u4e00-\u9fff]|$)[\s:.]*/i, '').replace(/["“”.!?。！？]/g, '').trim();
+  const isNumber = (s) => /^\d+$/.test(s) || ONES.includes(s.toLowerCase());
+  text = text.replace(new RegExp(`\\bnumber (?:\\d+|${ONES.join('|')})\\b[\\s,.:]*`, 'gi'), ', ');
+  if (/(?:^|\s)1[.):]? .*\s2[.):]? /.test(text)) text = text.replace(/(^|\s)\d{1,2}[.):]? /g, ', ');
   let parts = text.split(/[,，、;；.。!！?？\n]+|\s+and\s+/).map(tidy).map(tidy).filter(Boolean);
   if (parts.length < 3 && parts.some((p) => /\s/.test(p))) parts = parts.join(' ').split(/\s+/).map(tidy).filter(Boolean);
-  return parts.slice(0, 14).map((p) => (p.length > 17 ? `${p.slice(0, 16)}...` : p));
+  if (parts.filter(isNumber).length >= 2) parts = parts.filter((p) => !isNumber(p));
+  const short = (s) => { let out = '', n = 0; for (const c of s) { n += c > '\u2e7f' ? 2 : 1; if (n > 16) return `${out.trim()}...`; out += c; } return out; };
+  return parts.slice(0, 14).map(short);
 }
-/** The number in "474,552", or read out one digit at a time. */
-const numberIn = (text) => Number(plainNumbers(text).replace(/\D/g, '').slice(0, 9)) || 0;
+/** The number in "474,552", or read out one digit at a time. After "no" or "sorry" only what follows counts. */
+function numberIn(text) {
+  const t = cnNumbers(plainNumbers(text.replace(/\b(?:oh|o)\b/gi, 'zero'))).split(/\b(?:no|sorry|wait|i mean)\b|不对|不對|不是/);
+  return Number(t.filter((x) => /\d/.test(x)).at(-1)?.replace(/\D/g, '').slice(0, 9) ?? 0) || 0;
+}
 
 const TRICKS = [
   (text, now) => {
@@ -120,6 +144,6 @@ app({
     if (text) { result = { ...TRICKS[at](text, g.now()), text }; view = 'done'; }
     draw(g);
   },
-  up(g) { if (view === 'menu') at = Math.max(0, at - 1); else if (view === 'how') view = 'menu'; draw(g); },
-  down(g) { if (view === 'menu') at = Math.min(TRICKS.length - 1, at + 1); else if (view === 'done') { view = 'menu'; result = null; } draw(g); },
+  up(g) { if (busy) return; if (view === 'menu') at = Math.max(0, at - 1); else if (view === 'how') view = 'menu'; draw(g); },
+  down(g) { if (busy) return; if (view === 'menu') at = Math.min(TRICKS.length - 1, at + 1); else if (view === 'done') { view = 'menu'; result = null; } draw(g); },
 });

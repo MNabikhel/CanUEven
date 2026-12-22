@@ -4,7 +4,7 @@ const WORDS = {
   en: {
     title: 'Ready Together', hello: ['Say each dish and how long it takes:', '"chicken 75, potatoes 40, beans 8,', 'eat at half past six"'],
     helloKeys: 'Tap: speak   Down: show me an example', hint: 'The dishes and their minutes', hintOne: 'This dish again, or "remove it"',
-    none: 'No dish with minutes in that. I heard:', again: 'Tap: speak again   Down: an example',
+    example: 'EXAMPLE', none: 'No dish with minutes in that. I heard:', again: 'Tap: speak again   Down: an example',
     eatAt: 'Eat at {t}', add: 'Add a dish', fresh: 'Start again with a new dinner', go: 'Go: the plan is right', min: '{n} min',
     keysGo: 'Tap: go   Up: check the dishes', keysDish: 'Tap: say this dish again   Swipe: move', keysEat: 'Tap: change the time   Swipe: move', keysRow: 'Tap: choose   Swipe: move',
     keysTime: 'Up: later   Down: earlier   Tap: good', soon: 'Too soon: {n} more min are needed.',
@@ -16,7 +16,7 @@ const WORDS = {
   zh: {
     title: '一起上桌', hello: ['说出每道菜和需要的时间：', '“鸡75分钟，土豆40分钟，青菜8分钟，', '六点半吃饭”'],
     helloKeys: '点一下：说话   下滑：看例子', hint: '每道菜和分钟数', hintOne: '再说一次这道菜，或说“去掉”',
-    none: '没有听到带分钟数的菜。我听到的是：', again: '点一下：再说一次   下滑：看例子',
+    example: '示例', none: '没有听到带分钟数的菜。我听到的是：', again: '点一下：再说一次   下滑：看例子',
     eatAt: '{t} 开饭', add: '加一道菜', fresh: '重新开始', go: '开始：计划没问题', min: '{n}分钟',
     keysGo: '点一下：开始   上滑：检查', keysDish: '点一下：重说这道菜   滑动：移动', keysEat: '点一下：改时间   滑动：移动', keysRow: '点一下：选择   滑动：移动',
     keysTime: '上滑：晚一点   下滑：早一点   点一下：好', soon: '太早了：还需要多{n}分钟。',
@@ -43,51 +43,63 @@ function zhNumber(s) {
   for (const c of s) { const n = '零一二三四五六七八九'.indexOf(c.replace(/[两兩]/, '二')); if (c === '百') { sum += (digit || 1) * 100; digit = 0; } else if (c === '十') { sum += (digit || 1) * 10; digit = 0; } else digit = n; }
   return sum + digit;
 }
-function plainNumbers(text) {
-  return text.toLowerCase().replace(/[’]/g, "'")
-    .replace(new RegExp(`\\b(${Object.keys(TENS).join('|')})(?:[ -](${ONES.slice(1, 10).join('|')}))?\\b`, 'g'), (_, t, o) => TENS[t] + (o ? ONES.indexOf(o) : 0))
-    .replace(new RegExp(`\\b(${ONES.join('|')})\\b`, 'g'), (o) => ONES.indexOf(o))
-    .replace(/[零一二两兩三四五六七八九十百]+(?=\s*(?:分|个|個|小|点|點|刻|$|[,，。、]))/g, zhNumber);
-}
-/** The heat of the oven is not a time: "chicken at 180 degrees 75 minutes". */
-const noHeat = (s) => s.replace(/(?:\bat )?\b\d{2,3} ?(?:degrees|°)(?: (?:celsius|fahrenheit|c|f)\b)?|\d{2,3} ?度/g, ' ');
-/** The minutes in one form: "1 hour and 15 minutes", "half an hour", "an hour and a half" become "75 min". */
-const plainMinutes = (s) => s
-  .replace(/\b(\d+|an?) hours? and (?:a|1) half\b|\b(\d+) and (?:a|1) half hours?\b/g, (_, a, b) => ` ${(Number(a ?? b) || 1) * 60 + 30} min `)
-  .replace(/\b(?:half an|a half|half a) hour\b/g, ' 30 min ')
-  .replace(/\b(\d+|an?) hours?(?: and)? (\d+)(?: ?min(?:ute)?s?)?\b/g, (_, h, m) => ` ${(Number(h) || 1) * 60 + Number(m)} min `)
-  .replace(/\b(\d+(?:\.\d+)?|an?) ?(?:hours?|hrs?|h)\b/g, (_, h) => ` ${Math.round((Number(h) || 1) * 60)} min `)
-  .replace(/(\d+)\s*[个個]半[小钟鐘]?[时時头頭]?/g, (_, h) => ` ${h * 60 + 30} min `).replace(/半[个個]?[小钟鐘][时時头頭]/g, ' 30 min ')
-  .replace(/(\d+)\s*[个個]?小[时時]\s*(?:(\d+)\s*分[钟鐘]?|(半))?/g, (_, h, m, half) => ` ${h * 60 + (half ? 30 : Number(m ?? 0))} min `)
-  .replace(/(\d+)\s*(?:min(?:ute)?s?\b|分[钟鐘]?)/g, ' $1 min ');
-/** Takes "eat at half past six" out of the text: [the rest, the moment or 0]. */
+const plainNumbers = (text) => text.toLowerCase().replace(/[’]/g, "'").replace(/\b([ap])\.m\b\.?/g, '$1m')
+  .replace(new RegExp(`\\b(${Object.keys(TENS).join('|')})(?:[ -](${ONES.slice(1, 10).join('|')}))?\\b`, 'g'), (_, t, o) => TENS[t] + (o ? ONES.indexOf(o) : 0))
+  .replace(new RegExp(`\\b(${ONES.join('|')})\\b`, 'g'), (o) => ONES.indexOf(o))
+  .replace(/[零一二两兩三四五六七八九十百]+(?=\s*(?:分|个|個|小|点|點|刻|度|人|$|[,，。、]))/g, zhNumber);
+/** Numbers that are not minutes: the heat of the oven and how many people come. */
+const noise = (s) => s.replace(/(?:\bat )?\b\d{2,3} ?(?:degrees|°)(?: (?:celsius|fahrenheit|c|f)\b)?|\d{2,3} ?度/g, ' ').replace(/\b(?:at|on) (?:1[2-9]\d|[2-4]\d\d)\b(?! ?min)/g, ' ').replace(/\b(?:at |on )?gas mark \d\b/g, ' ')
+  .replace(/\b(?:for |serves )?\d+ (?:people|persons|guests|of us|servings|portions)\b/g, ' ').replace(/\d+\s*(?:个人|個人|人份?)/g, ' ');
+/** Lengths of time in one form: "1 hour, 15 minutes", "half an hour", "an hour and a half" become "75 min". */
+const plainMinutes = (s) => {
+  const h = (x) => Number(x) || 1;
+  return s.replace(/\b3 quarters of an hour\b/g, ' 45 min ').replace(/\b(?:a )?quarter of an hour\b/g, ' 15 min ')
+    .replace(/\b(\d+|an?) (?:hours?|hrs?) and (?:(a|1) half|(a|1) quarter|3 quarters)\b/g, (_, n, half, quarter) => ` ${h(n) * 60 + (half ? 30 : quarter ? 15 : 45)} min `)
+    .replace(/\b(\d+) and (?:a|1) half hours?\b/g, (_, n) => ` ${n * 60 + 30} min `).replace(/\b(?:half an|a half|half a) hour\b/g, ' 30 min ')
+    .replace(/\b(\d+|an?) (?:hours?|hrs?)(?:,? and |, | )(\d+) ?min(?:ute)?s?\b/g, (_, n, m) => ` ${h(n) * 60 + Number(m)} min `)
+    .replace(/\b(\d+|an?) (?:hours?|hrs?) (\d+)\b/g, (_, n, m) => ` ${h(n) * 60 + Number(m)} min `)
+    .replace(/\b(\d+(?:\.\d+)?|an?) ?(?:hours?|hrs?|h)\b/g, (_, n) => ` ${Math.round(h(n) * 60)} min `)
+    .replace(/(\d+)\s*[个個]半[小钟鐘]?[时時头頭]?/g, (_, n) => ` ${n * 60 + 30} min `).replace(/半[个個]?[小钟鐘][时時头頭]/g, ' 30 min ').replace(/([123])\s*刻[钟鐘]/g, (_, n) => ` ${n * 15} min `)
+    .replace(/(\d+)\s*[个個]?小[时時]\s*(?:(\d+)\s*分[钟鐘]?|(半))?/g, (_, n, m, half) => ` ${n * 60 + (half ? 30 : Number(m ?? 0))} min `)
+    .replace(/(\d+)\s*(?:min(?:ute)?s?\b|分[钟鐘]?)/g, ' $1 min ')
+    .replace(/(?<!\b(?:at|by) \d?)(\d+)(?: min)?\s*(?:to|or|-|–|到|至)\s*(\d+)(?= min|\s*(?:$|[,，.。、]))/g, (_, a, b) => Math.max(a, b));   // "8 to 10 minutes"
+};
+/** Takes "eat at half past six" or "eat in two hours" out of the text: [the rest, the moment or 0]. */
 function eatTime(text, now) {
-  let ms = 0;
-  const set = (h, m, half) => {
-    const d = new Date(now); d.setSeconds(0, 0); d.setHours(h, m);
-    while (d.getTime() <= now) d.setTime(d.getTime() + (half ? 12 : 24) * 60 * MIN);
-    ms = d.getTime();
+  let at = 0;
+  // the first such moment from now on; either: it may be morning or evening
+  const set = (h, m, either) => {
+    for (const day of [0, 1]) for (const hour of either ? [h % 12, h % 12 + 12] : [h % 24]) { const d = new Date(now); d.setDate(d.getDate() + day); d.setHours(hour, m, 0, 0); if (!at && d.getTime() > now) at = d.getTime(); }
+    return ', ';
   };
+  const LEAD = "(?:\\b(?:and|so|then)\\b )?(?:\\b(?:we'd|i'd|we'll|i'll|we're|i'm|we|i)\\b )?(?:\\b(?:want to|wanna|would like to|like to|have to|plan to|will|are|am|to)\\b )*", EAT = '(?:\\b(?:eat|eating|have dinner|have lunch|dinner|lunch|breakfast|supper|serve|serving|be ready|ready|done|have it)\\b )';
   const rest = text
-    .replace(/(?:\band\b )?(?:\b(?:we|i|we'll|i'll|we're|i'm)\b )?(?:\b(?:want|would like|like|have) to\b )?(?:\b(?:eat|eating|dinner|lunch|breakfast|supper|serve|serving|ready|done|have it|be)\b )?(?:is )?(?:ready )?\b(?:at|by) (?:(half past|quarter past|quarter to) )?(\d{1,2})(?:[:.](\d\d))?(?!\d)(?: ?(o'clock|am|pm|a\.m\.?|p\.m\.?))?(?! ?(?:min|degrees))/,
-      (all, part, h, m, ap) => {
-        h = Number(h); m = Number(m ?? 0);
+    .replace(/(早上|上午|中午|下午|晚上|今晚|傍晚|凌晨)?\s*(\d{1,2})\s*[点點](?:钟|鐘)?(?:(半)|([123])\s*刻|(\d{1,2})\s*分?)?\s*(?:我们|我們)?(?:要|想)?(?:吃[饭飯]?|[开開][饭飯]|上桌)?/, (all, part = '', h, half, quarter, m) => {
+      h = Number(h); m = half ? 30 : quarter ? quarter * 15 : Number(m ?? 0); if (h > 24 || m > 59) return all;
+      if (/下午|傍晚/.test(part) || (/晚/.test(part) && h !== 12) || (/中午/.test(part) && h < 6)) h = h % 12 + 12; else if (/晚|凌晨/.test(part) && h === 12) h = 0;
+      return set(h, m, !part && h >= 1 && h <= 12);
+    })
+    .replace(/(\d+) min\s*(?:后|後|以后|以後|之后|之後)\s*(?:吃[饭飯]?|[开開][饭飯]|上桌)/, (_, n) => { at = now + n * MIN; return '，'; })
+    .replace(new RegExp(`${LEAD}${EAT}(?:is )?(?:in|within) +(\\d+) min`), (_, n) => { at = now + n * MIN; return ', '; })
+    .replace(new RegExp(`${LEAD}${EAT}?(?:is )?(?:ready )?\\b(?:at|by) (?:(noon|midday|12 noon)|(midnight)|(?:(half|quarter|\\d{1,2})(?: min(?:utes)?)? +(past|after|to|before) |(half) )?(\\d{1,2})(?:[:. ](\\d\\d))?(?!\\d)(?: ?(o'clock|am|pm)\\b)?(?! *(?:min|degrees)))`),
+      (all, noon, midnight, part, way, britishHalf, h, m, ap) => {
+        if (noon) return set(12, 0, false);
+        if (midnight) return set(0, 0, false);
+        h = Number(h); m = Number(m ?? 0); const clock = h >= 1 && h <= 12;
         if (h > 23 || m > 59) return all;
-        if (part) { m = part === 'half past' ? 30 : 15; if (part === 'quarter to') { h -= 1; m = 45; } }
-        if (/^p/.test(ap ?? '') && h < 12) h += 12;
-        if (/^a/.test(ap ?? '') && h === 12) h = 0;
-        set(h, m, h >= 1 && h <= 12 && !/^[ap]/.test(ap ?? '')); return ', ';
-      })
-    .replace(/(?:在|想)?(早上|上午|中午|下午|晚上|今晚)?\s*(\d{1,2})\s*[点點](?:(半)|1刻|(\d{1,2})\s*分?)?\s*(?:钟|鐘)?\s*(?:吃[饭飯]?|[开開][饭飯]|上桌)?/, (all, part, h, half, m) => {
-      h = Number(h); if (h > 23) return all;
-      if (/下午|晚/.test(part ?? '') && h < 12) h += 12;
-      set(h, half ? 30 : /1刻/.test(all) ? 15 : Number(m ?? 0), !part && h >= 1 && h <= 12); return '，';
-    });
-  return [rest, ms];
+        if (britishHalf) m = 30;
+        if (part) { m = part === 'half' ? 30 : part === 'quarter' ? 15 : Number(part); if (/to|before/.test(way)) { m = 60 - m; h = (h + 23) % 24; } }
+        if (ap === 'pm') h = h % 12 + 12; else if (ap === 'am') h %= 12;
+        return set(h, m, clock && !/[ap]m/.test(ap ?? ''));
+      });
+  return [rest, at];
 }
+const FILLER = /^(?:it|that|this|to|too|for|at|in|on|by|of|min|past|about|around|or|and|then|no|not|i|we|you|they|want|eat|eating|make|change|said|say|is|be|please|people|dinner|lunch|now|just|only|the|a|an|me|them|s|actually|should|take|takes|need|needs|sorry|wait|分|分钟|后|要|是|不|改成|改|它)$/;
+/** A name without the small words around it; '' when nothing else is left. */
 const tidy = (s) => {
-  let t = s.replace(/["“”.!?]/g, ' ').replace(/\s+/g, ' ').trim(), was;
-  do { was = t; t = t.replace(/^(?:and|then|also|plus|with|the|a|an|some|my|for|of|i'm|i am|we're|we are|we|i|making|make|cooking|cook|having|have|there's|is|it's|um|uh|okay|ok|so|well)\s+/, '').replace(/\s+(?:takes?|needs?|for|is|are|about|around|and|will take|which|that|in|of)$/, '').replace(/^(?:然后|然後|还有|還有|和|再|我要做|我做|做)/, '').replace(/(?:要|需要|大概|大约)$/, '').trim(); } while (t !== was);
+  let t = s.replace(/["“”.!?:]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s-]+|[\s-]+$/g, ''), was;
+  do { was = t; t = t.replace(/^(?:and|then|also|plus|with|the|a|an|some|my|for|of|i'm|i am|we're|we are|we've got|i've got|we|i|making|make|cooking|cook|having|have|got|there's|is|it's|no|um|uh|okay|ok|so|well)\s+/, '').replace(/\s+(?:takes?|needs?|for|is|are|about|around|and|will take|which|that|in|of|at|on)$/, '').replace(/^(?:然后|然後|还有|還有|再|我要做|我做|做)/, '').replace(/(?:要|需要|大概|大约)$/, '').trim(); } while (t !== was);
+  if (t.split(' ').every((x) => FILLER.test(x))) return '';
   return t.slice(0, 24).trim().replace(/^[a-z]/, (c) => c.toUpperCase());
 };
 function dishesIn(text) {
@@ -102,7 +114,7 @@ function dishesIn(text) {
   }
   return out;
 }
-function understand(text, now) { const [rest, eat] = eatTime(noHeat(plainNumbers(text)), now); return { dishes: dishesIn(plainMinutes(rest)), eat }; }
+function understand(text, now) { const [rest, eat] = eatTime(plainMinutes(noise(plainNumbers(text))), now); return { dishes: dishesIn(rest), eat }; }
 
 // ---- the plan: { eat, dishes: [{ name, min, on }], going } ; on is when it was really started
 const longest = () => Math.max(...plan.dishes.map((d) => d.min)) * MIN;
@@ -111,9 +123,10 @@ const waiting = () => plan.dishes.filter((d) => !d.on).sort((a, b) => b.min - a.
 /** The dinner can't be before the last dish that is on is done. */
 const settle = () => { for (const d of plan.dishes) if (d.on) plan.eat = Math.max(plan.eat, d.on + d.min * MIN); };
 const round = (ms) => Math.ceil(ms / (5 * MIN)) * 5 * MIN;
-function keep(g) { g.save('plan', plan); }
+/** An example is written down only once it was started. */
+function keep(g) { if (!plan.example || plan.going) g.save('plan', plan); }
 /** One reminder for each start. Reminders have to be a minute apart: dishes that start together share one. */
-async function remind(g) {
+async function setReminders(g) {
   warn = '';
   const later = plan.going ? waiting().filter((d) => starts(d) > ms(g)) : [], groups = new Map();
   for (const d of later) groups.set(starts(d), [...(groups.get(starts(d)) ?? []), low(d.name)]);
@@ -122,10 +135,13 @@ async function remind(g) {
     for (const [when, names] of groups) await g.remind(when, say(w.remind, { d: names.join(', ').slice(0, 80) }));
   } catch { warn = w.bad; draw(g); }
 }
+let line = Promise.resolve(), asked = 0;
+/** One change after the other; of several that wait, only the newest is made. */
+function remind(g) { const mine = asked += 1; line = line.then(() => (mine === asked ? setReminders(g) : undefined)); return line; }
 const rows = () => [...plan.dishes.map((d) => ({ kind: 'dish', d, text: `${d.name}  ${say(w.min, { n: d.min })}` })), { kind: 'eat', text: say(w.eatAt, { t: time(plan.eat) }) }, { kind: 'go', text: w.go }, { kind: 'add', text: w.add }, { kind: 'fresh', text: w.fresh }];
 
 function draw(g) {
-  const now = ms(g), top = (s) => `${s}   ${time(now)}`;
+  const now = ms(g), top = (s) => `${plan.example ? `${w.example}   ` : ''}${s}   ${time(now)}`;
   if (view === 'hello') return g.show({ top: w.title, body: w.hello, bottom: w.helloKeys });
   if (view === 'none') return g.show({ top: w.title, body: [w.none, `"${heard.slice(0, 120)}"`], bottom: w.again });
   if (view === 'time') { const short = Math.ceil((now + longest() - plan.eat) / MIN); return g.show({ top: w.title, body: ['', say(w.eatAt, { t: time(plan.eat) }), '', short > 0 ? say(w.soon, { n: short }) : ''], bottom: w.keysTime }); }
@@ -136,14 +152,15 @@ function draw(g) {
   const wait = waiting(), next = wait[0], head = top(say(w.eatAt, { t: time(plan.eat) }));
   if (!next && plan.eat <= now) return g.show({ top: head, body: ['', w.ready], bottom: w.keysReady });
   const others = [...wait.slice(1).map((d) => say(w.at, { t: time(starts(d)), d: d.name })), ...plan.dishes.filter((d) => d.on).map((d) => (d.on + d.min * MIN > now ? say(w.on, { d: d.name, n: span(d.on + d.min * MIN - now) }) : say(w.done, { d: d.name })))];
-  const body = (...lines) => [...lines, '', ...others.slice(0, 6 - lines.length - (warn ? 1 : 0)), ...(warn ? [warn] : [])];
+  const body = (...lines) => [...lines, '', ...others.slice(0, 5 - lines.length - (warn ? 1 : 0)), ...(warn ? [warn] : [])];
   if (!next) return g.show({ top: head, body: body(say(w.allOn, { n: span(plan.eat - now) })), bottom: w.keysRun });
   if (view === 'sure') return g.show({ top: head, body: ['', say(w.early, { d: low(next.name) }), say(w.earlyWhy, { t: time(now + next.min * MIN) })], bottom: w.keysSure });
   if (starts(next) > now) return g.show({ top: head, body: body(say(w.next, { d: low(next.name), n: span(starts(next) - now) })), bottom: w.keysRun });
   const late = now - starts(next) >= MIN ? [say(w.late, { t: time(now + next.min * MIN) })] : [];
   return g.show({ top: head, body: body(say(w.now, { d: low(next.name) }).replace(/^NOW/, '*** NOW'), ...late), bottom: w.keysNow });
 }
-function take(g, dishes, eat) {
+function take(g, dishes, eat, example = plan.example && !dishes.length) {
+  if (plan.example && !example) plan = blank();
   plan.dishes = [...plan.dishes, ...dishes].slice(0, 8);
   if (eat) plan.eat = eat;
   if (!plan.eat || (!eat && plan.eat < ms(g) + longest())) plan.eat = round(ms(g) + longest() + 2 * MIN);
@@ -163,16 +180,16 @@ async function speak(g) {
   draw(g);
 }
 async function sayAgain(g, dish) {
-  const text = await listen(g, w.hintOne), n = plan.dishes.indexOf(dish), found = understand(text, ms(g)).dishes[0], only = /^\D*(\d+)\D*$/.exec(plainMinutes(plainNumbers(text)));
-  if (n >= 0 && /\b(remove|delete|take it off|without|no)\b|去掉|删|刪|不要/i.test(text)) plan.dishes.splice(n, 1);
-  else if (n >= 0 && found) plan.dishes[n] = { ...found, on: 0 };
-  else if (n >= 0 && only && Number(only[1])) plan.dishes[n].min = Math.min(1440, Number(only[1]));
+  const text = await listen(g, w.hintOne), n = plan.dishes.indexOf(dish), found = understand(text, ms(g)).dishes[0], numbers = plainMinutes(noise(plainNumbers(text))).match(/\d+/g);
+  if (n >= 0 && found) plan.dishes[n] = found;
+  else if (n >= 0 && numbers) plan.dishes[n].min = Math.max(1, Math.min(1440, Number(numbers.at(-1))));
+  else if (n >= 0 && /\b(remove|delete|take it (?:off|away)|leave it out|without it|no)\b|去掉|删|刪|不要/i.test(text)) plan.dishes.splice(n, 1);
   if (!plan.dishes.length) { plan = blank(); view = 'hello'; keep(g); } else take(g, [], 0);
   draw(g);
 }
 const blank = () => ({ eat: 0, dishes: [], going: false });
-const example = (g) => { plan = blank(); take(g, w.sample.map(([name, min]) => ({ name, min })), 0); };
-function start(g, dish) { dish.on = ms(g); settle(); keep(g); view = 'run'; remind(g); }
+const example = (g) => { plan = { ...blank(), example: true }; take(g, w.sample.map(([name, min]) => ({ name, min })), 0, true); };
+function start(g, dish) { dish.was = plan.eat; dish.on = ms(g); settle(); keep(g); view = 'run'; remind(g); }
 
 app({
   start(g) {
@@ -182,6 +199,7 @@ app({
     draw(g);
   },
   tap(g) {
+    if (busy) return undefined;
     const now = ms(g);
     if (view === 'hello' || view === 'none') return speak(g);
     if (view === 'time') { if (plan.eat >= now + longest()) { view = 'check'; at = rows().findIndex((r) => r.kind === 'go'); } else plan.eat = round(now + longest()); keep(g); return draw(g); }
@@ -196,23 +214,25 @@ app({
     }
     const next = waiting()[0];
     if (!next) { if (plan.eat <= now) { plan = blank(); view = 'hello'; keep(g); } } else if (view === 'sure' || starts(next) - now < 2 * MIN) start(g, next); else view = 'sure';
-    draw(g);
+    return draw(g);
   },
   up(g) {
+    if (busy) return;
     if (view === 'time') plan.eat += 5 * MIN;
     else if (view === 'check') at = Math.max(0, at - 1);
     else if (view === 'run' && (waiting().length || plan.eat > ms(g))) { plan.eat = Math.max(plan.eat, waiting()[0] ? ms(g) + waiting()[0].min * MIN : 0) + 10 * MIN; keep(g); remind(g); }
     draw(g);
   },
   down(g) {
+    if (busy) return;
     if (view === 'hello' || view === 'none') example(g);
     else if (view === 'time') plan.eat -= 5 * MIN;
     else if (view === 'check') at = Math.min(rows().length - 1, at + 1);
     else if (view === 'sure') view = 'run';
-    else {
+    else if (waiting().length || plan.eat > ms(g)) {
       // take back what was started last; with nothing started, back to the list
       const last = plan.dishes.filter((d) => d.on).sort((a, b) => b.on - a.on)[0];
-      if (last) last.on = 0; else { plan.going = false; view = 'check'; at = 0; }
+      if (last) { last.on = 0; plan.eat = last.was ?? plan.eat; } else { plan.going = false; view = 'check'; at = 0; }
       keep(g); remind(g);
     }
     draw(g);

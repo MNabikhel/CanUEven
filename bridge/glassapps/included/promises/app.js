@@ -9,7 +9,7 @@ const WORDS = {
   },
   zh: {
     title: '承诺', hello: ['您答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '点一下：说话', hint: '要做什么？什么时候之前？', make: '记一个承诺',
-    keysNew: '点一下：说话   滑动：看承诺', keysItem: '点一下：打开   滑动：移动', noDay: '没有日期', by: '{d}前', today: '今天', tomorrow: '明天', inDays: '{d}，还有{n}天', late: '{d}，晚了{n}天', yesterday: '昨天',
+    keysNew: '点一下：说话   滑动：看承诺', keysItem: '点一下：打开   滑动：移动', noDay: '没有日期', by: '期限：{d}', today: '今天', tomorrow: '明天', inDays: '{d}，还有{n}天', late: '{d}，晚了{n}天', yesterday: '昨天',
     check: '对吗？', keysCheck: '点一下：记下   滑动：换日期', kept: '记下了。', keysKept: '点一下：也放进待办清单   下滑：列表', keysOne: '点一下：做完了   上滑：待办清单   下滑：返回', done: '做完了，说到做到！', keysDone: '点一下：列表   下滑：还没做完', sending: '请稍等……', sent: '已放进您的待办清单。', inList: '也在待办清单里', keysBack: '点一下：列表',
     noList: '已记在这里。想同时放进待办清单，请在电脑上的“连接”里添加一个。', full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', more: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [],
   },
@@ -23,53 +23,82 @@ const key = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate(
 const dayOf = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const between = (a, b) => Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
-const NUMBERS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, 一: 1, 二: 2, 两: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
-const count = (s) => NUMBERS[s.toLowerCase()] ?? Number(s);
-/** Takes the day out of what was said: [the rest, the day or '']. */
+const count = (s) => {
+  if (/^\d+$/.test(s)) return Number(s);
+  const en = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ').indexOf(s.toLowerCase());
+  if (en > 0) return en;
+  if (/^an?$/i.test(s)) return 1;
+  const [tens, ones] = s.includes('十') ? s.split('十') : ['0', s], digit = (c) => '一二三四五六七八九'.indexOf(c.replace(/[两兩]/, '二')) + 1;
+  return (tens === '0' ? 0 : tens ? digit(tens) * 10 : 10) + (ones ? digit(ones) : 0);
+};
+const NUM = '(\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)', ZN = '(\\d{1,2}|[一二两兩三四五六七八九]?十[一二三四五六七八九]?|[一二两兩三四五六七八九])';
+const D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], M = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const DAY = '((?:sun|mon|tues|wednes|thurs|fri|satur)day)', MONTH = '(january|february|march|april|may|june|july|august|september|october|november|december)', PART = '(?: (morning|afternoon|evening|night))?';
+/** The days people say, the longest phrase first: [what it looks like, the day it means]. */
+const DAYS = [
+  [`(?:the )?end of next (week|month)`, (now, [k]) => (/week/i.test(k) ? inWeek(now, 5, 1) : endOfMonth(now, 1))], [`(?:the )?end of (?:the |this )?(day|week|month|year)`, (now, [k]) => (/day/i.test(k) ? now : /week/i.test(k) ? (now.getDay() === 5 ? now : ahead(now, 5)) : /year/i.test(k) ? new Date(now.getFullYear(), 11, 31) : endOfMonth(now, 0))],
+  ['(?:the )?day after tomorrow()' + PART, (now) => plus(now, 2)], ['tomorrow()' + PART, (now) => plus(now, 1)], ['(?:today()|tonight()|this (?:morning|afternoon|evening)())', (now) => now],
+  [`${DAY} next week`, (now, [d]) => inWeek(now, at3(D, d), 1)], [`next week (?:on )?${DAY}`, (now, [d]) => inWeek(now, at3(D, d), 1)], [`next ${DAY}${PART}`, (now, [d]) => inWeek(now, at3(D, d), 1)],
+  [`this ${DAY}${PART}`, (now, [d]) => (at3(D, d) === now.getDay() ? now : ahead(now, at3(D, d)))], [`${DAY}${PART}`, (now, [d]) => ahead(now, at3(D, d))], ['next weekend', (now) => inWeek(now, 6, 1)], ['(?:this |the )weekend', (now) => (now.getDay() === 6 ? now : ahead(now, 6))],
+  ['next week', (now) => inWeek(now, 5, 1)], [`(?:the )?(\\d{1,2})(?:st|nd|rd|th)? of next month`, (now, [d]) => ofMonth(now, Number(d), now.getMonth() + 1)], ['next month', (now) => endOfMonth(now, 1)],
+  [`(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ${MONTH}`, (now, [d, m]) => ofMonth(now, Number(d), at3(M, m), true)], [`${MONTH}(?: the)? (\\d{1,2})(?:st|nd|rd|th)?`, (now, [m, d]) => ofMonth(now, Number(d), at3(M, m), true)], ['the (\\d{1,2})(?:st|nd|rd|th)', (now, [d]) => ofMonth(now, Number(d))],
+];
+const at3 = (names, s) => names.indexOf(s.slice(0, 3).toLowerCase());
+const ahead = (now, n) => plus(now, (n - now.getDay() + 7) % 7 || 7);
+/** Day n (0 is Sunday, the last of its week) of this week or of a later one. */
+const inWeek = (now, n, weeks) => plus(now, (n + 6) % 7 - (now.getDay() + 6) % 7 + 7 * weeks);
+const endOfMonth = (now, months) => new Date(now.getFullYear(), now.getMonth() + months + 1, 0);
+function ofMonth(now, d, m, yearly) {
+  let x = new Date(now.getFullYear(), m ?? now.getMonth(), d); if (x.getDate() !== d) return null;
+  if (between(now, x) < 0) x = yearly ? new Date(now.getFullYear() + 1, m, d) : new Date(now.getFullYear(), now.getMonth() + 1, d);
+  return x.getDate() === d ? x : null;
+}
+/** Takes the day out of what was said: [the rest, the day or '', the part of the day]. A day with "by" or "on"
+ *  before it is meant as the day; without, only at the beginning or the end ("send the March 15 report" is no day). */
 function dayIn(text, now) {
-  const weekday = (n, next) => { const ahead = (n - now.getDay() + 7) % 7 || 7; return next ? plus(now, ((8 - now.getDay()) % 7 || 7) + (n + 6) % 7) : plus(now, ahead); };
-  const ofMonth = (d, m) => { let x = new Date(now.getFullYear(), m ?? now.getMonth(), d); if (between(now, x) < 0) x = m === undefined ? new Date(now.getFullYear(), now.getMonth() + 1, d) : new Date(now.getFullYear() + 1, m, d); return x.getDate() === d ? x : null; };
-  const nth = (names, s) => names.findIndex((n) => s.toLowerCase().startsWith(n));
-  const D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], M = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  const DAY = '(?:sun|mon|tues|wednes|thurs|fri|satur)day', MONTH = '(?:january|february|march|april|may|june|july|august|september|october|november|december)', PRE = '(?:\\b(by|on|before|until|till|for|due)\\s+)?', PART = '(?:\\s+(morning|afternoon|evening|night))?';
-  const rules = [
-    [new RegExp(`${PRE}\\b(?:the )?end of (?:the |this )?(week|month)\\b`, 'i'), (m) => (/week/i.test(m[2]) ? (now.getDay() === 5 ? plus(now, 0) : weekday(5)) : new Date(now.getFullYear(), now.getMonth() + 1, 0))],
-    [new RegExp(`${PRE}\\b(?:the )?day after tomorrow\\b${PART}`, 'i'), () => plus(now, 2), 2],
-    [new RegExp(`${PRE}\\b(today|tonight|this (?:morning|afternoon|evening)|tomorrow)\\b${PART}`, 'i'), (m) => plus(now, /tomorrow/i.test(m[2]) ? 1 : 0), 3],
-    [new RegExp(`${PRE}\\bnext week\\s+(?:on )?(${DAY})\\b${PART}|${PRE}\\b(${DAY}) next week\\b`, 'i'), (m) => weekday(nth(D, m[2] ?? m[5]), true), 3],
-    [new RegExp(`${PRE}\\b(next|this) (${DAY})\\b${PART}`, 'i'), (m) => weekday(nth(D, m[3]), /next/i.test(m[2])), 4],
-    [new RegExp(`\\b(by|on|before|until|till|for|due)\\s+(${DAY})\\b${PART}`, 'i'), (m) => weekday(nth(D, m[2])), 3],
-    [new RegExp(`()\\b(${DAY})${PART}[.!]?$`, 'i'), (m) => weekday(nth(D, m[2])), 3],
-    [new RegExp(`${PRE}\\bnext week\\b`, 'i'), () => weekday(5, true)],
-    [/\b()(?:in|within) (\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten) (days?|weeks?)(?: time)?\b/i, (m) => plus(now, count(m[2]) * (/week/i.test(m[3]) ? 7 : 1))],
-    [new RegExp(`${PRE}\\b(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${MONTH})\\b`, 'i'), (m) => ofMonth(Number(m[2]), nth(M, m[3]))],
-    [new RegExp(`${PRE}\\b(${MONTH})(?: the)? (\\d{1,2})(?:st|nd|rd|th)?\\b`, 'i'), (m) => ofMonth(Number(m[3]), nth(M, m[2]))],
-    [/\b(by|on|before|until|till|for)\s+the (\d{1,2})(?:st|nd|rd|th)\b/i, (m) => ofMonth(Number(m[2]))],
-    [/()(今天|今晚|明天|明晚|大后天|大後天|后天|後天)(早上|上午|中午|下午|晚上)?(?:之前|以前|前)?/, (m) => plus(now, /今/.test(m[2]) ? 0 : /明/.test(m[2]) ? 1 : /大/.test(m[2]) ? 3 : 2), 3],
-    [/()(下个?|下個|这个?|這個?|本)?(?:周|週|星期|礼拜|禮拜)([一二三四五六日天])(?:之前|以前|前)?/, (m) => weekday('日一二三四五六'.indexOf(m[3].replace('天', '日')), /下/.test(m[2] ?? ''))],
-    [/()(?:这个?|這個?|本)?(月底|周末|週末)(?:之前|以前|前)?/, (m) => (/月/.test(m[2]) ? new Date(now.getFullYear(), now.getMonth() + 1, 0) : weekday(6))],
-    [/()(\d{1,2}|[一二两兩三四五六七八九十])\s*(天|周|週|个星期|個星期)(?:之内|之內|以内|以內|内|內|之后|之後|以后|以後|后|後)/, (m) => plus(now, count(m[2]) * (/天/.test(m[3]) ? 1 : 7))],
-    [/()(?:(\d{1,2})月)?(\d{1,2})[号號日](?:之前|以前|前)?/, (m) => ofMonth(Number(m[3]), m[2] ? Number(m[2]) - 1 : undefined)],
-  ];
-  for (const [find, make, part] of rules) {
-    const m = find.exec(text), day = m && make(m);
-    if (!day) continue;
-    const when = /before/i.test(m[1] ?? m[4] ?? '') && between(now, day) > 0 ? plus(day, -1) : day, keep = part && m[part] ? (zh ? m[part] : ` (${m[part].toLowerCase()})`) : '';
-    const rest = `${text.slice(0, m.index)} ${text.slice(m.index + m[0].length)}`;
-    return [zh ? `${keep}${rest}` : `${rest.replace(/[\s.!]+$/, '')}${keep}`, key(when)];
+  const NOT = "(?!['’]|\\w| (?:report|meeting|notes|figures|numbers|edition|issue|class|lunch|dinner|party|shift|newsletter|menu|paper)s?\\b)", without = (m) => `${text.slice(0, m.index)} ${text.slice(m.index + m[0].length)}`;
+  const tries = [(d) => `\\b(by|before|until|till|due|no later than)(?: on)? ${d}${NOT}`, (d) => `\\b(on|for|in time for) ${d}${NOT}`, (d) => `()\\b${d}${NOT}(?=[\\s.!,]*(?:please)?[\\s.!]*$)`, (d) => `^()${d}${NOT},?`];
+  for (const make of tries) {
+    for (const [say1, day] of DAYS) {
+      const m = new RegExp(make(`(?:${say1})`), 'i').exec(text), x = m && day(now, m.slice(2).filter((g) => g !== undefined));
+      if (!x) continue;
+      const part = / (morning|afternoon|evening|night)$/i.exec(m[0].trim())?.[1] ?? '';
+      return [without(m), key(/^before/i.test(m[1]) && between(now, x) > 0 ? plus(x, -1) : x), part.toLowerCase()];
+    }
+    if (make === tries[0]) { const m = new RegExp(`\\b(?:in|within) ${NUM} (day|week|month)s?\\b(?: time)?`, 'i').exec(text); if (m) { const n = count(m[1]); return [without(m), key(/month/i.test(m[2]) ? new Date(now.getFullYear(), now.getMonth() + n, Math.min(now.getDate(), endOfMonth(now, n).getDate())) : plus(now, /week/i.test(m[2]) ? n * 7 : n)), '']; } }
   }
-  return [text, ''];
+  return [text, '', ''];
+}
+const WEEK = '(?:周|週|星期|礼拜|禮拜)', NEXT = '(下个?|下個|这个?|這個?|本)?', wd = (c) => '日一二三四五六'.indexOf(c.replace('天', '日'));
+const ZH_DAYS = [
+  ['(今天|今晚|明天|明晚|大后天|大後天|后天|後天)(?:早上|上午|中午|下午|晚上)?', (now, [d]) => plus(now, /今/.test(d) ? 0 : /明/.test(d) ? 1 : /大/.test(d) ? 3 : 2)],
+  [`${NEXT}(?:周|週)末`, (now, [n]) => (/下/.test(n ?? '') ? inWeek(now, 6, 1) : now.getDay() === 6 ? now : ahead(now, 6))], [`${NEXT}${WEEK}([一二三四五六日天])(?:早上|上午|中午|下午|晚上)?`, (now, [n, d]) => (/下/.test(n ?? '') ? inWeek(now, wd(d), 1) : ahead(now, wd(d)))],
+  [`下个?${WEEK}|下個${WEEK}`, (now) => inWeek(now, 5, 1)], ['(下个?月|下個月|这个?月|這個月|本月)?月?底', (now, [n]) => endOfMonth(now, /下/.test(n ?? '') ? 1 : 0)], ['年底', (now) => new Date(now.getFullYear(), 11, 31)],
+  [`(?:下个?月|下個月)${ZN}[号號日]`, (now, [d]) => ofMonth(now, count(d), now.getMonth() + 1)], [`${ZN}月${ZN}[号號日]`, (now, [m, d]) => ofMonth(now, count(d), count(m) - 1, true)], [`${ZN}[号號]`, (now, [d]) => ofMonth(now, count(d))],
+  [`${ZN}\\s*(天|周|週|个星期|個星期|个月|個月)(?:之内|之內|以内|以內|内|內|之后|之後|以后|以後|后|後)`, (now, [n, k]) => (/月/.test(k) ? new Date(now.getFullYear(), now.getMonth() + count(n), now.getDate()) : plus(now, count(n) * (/天/.test(k) ? 1 : 7)))],
+];
+function zhDayIn(text, now) {
+  const NOT = '(?![的楼樓线線床桌店院馆館程门門车車房室台臺]|会议|會議)';
+  for (const make of [(d) => `${d}(?:之前|以前|前)`, (d) => `${d}${NOT}`]) for (const [say1, day] of ZH_DAYS) {
+    const m = new RegExp(`(?:最晚|最迟|最遲|在)?(?:${make(`(?:${say1})`)})`).exec(text), x = m && day(now, m.slice(1));
+    if (x) return [`${text.slice(0, m.index)}${text.slice(m.index + m[0].length)}`, key(x), /早上|上午|中午|下午|晚上|晚/.exec(m[0].replace(/最晚/, ''))?.[0] ?? ''];
+  }
+  return [text, '', ''];
 }
 const tidy = (s) => {
   let t = s.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim(), was;
   do {
     was = t;
     t = t.replace(/^(?:um|uh|okay|ok|so|well|and|please|i'll|i’ll|i will|i'd|i said (?:that )?(?:i would|i'd|i will|i'll)|i promised(?: to| that i(?:'ll| will| would))?|i promise(?: to| that i(?:'ll| will))?|i have to|i need to|i must|i should|i'm going to|remind me to|remember to|don't forget to|to|i)[\s,]+/i, '')
-      .replace(/^(?:嗯|请|請|我答应了?|我答應了?|我会|我會|我要|我得|我|要|得|记得|記得|提醒我|在)/, '').replace(/^[\s,，.。]+|[\s,，.。!！]+$/g, '').replace(/ (?=[,.])/g, '').replace(/\s(?:by|on|before)$/i, '');
+      .replace(/^(?:嗯|请(?=你|帮|记|提)|請(?=你|幫|記|提)|我答应了?|我答應了?|我会|我會|我要|我得|我|要(?![求点點紧緊])|记得|記得|提醒我)/, '').replace(/^[\s,，.。]+|[\s,，.。!！]+$/g, '').replace(/ (?=[,.])/g, '');
   } while (t !== was);
-  return t.slice(0, 120).trim().replace(/^[a-z]/, (c) => c.toUpperCase());
+  return t.slice(0, 160).trim().replace(/^[a-z]/, (c) => c.toUpperCase());
 };
-function understand(text, now) { const [rest, due] = dayIn(text.trim(), now); return { text: tidy(rest), due }; }
+function understand(text, now) {
+  const chinese = /[\u4e00-\u9fff]/.test(text), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const [rest, due, part] = (chinese ? zhDayIn : dayIn)(text.trim(), today), name = tidy(rest);
+  return { text: name && part ? (chinese ? `${name}（${part}）` : `${name} (${part})`) : name, due };
+}
 
 // ---- the screens
 const dayText = (d) => (zh ? `${d.getMonth() + 1}月${d.getDate()}日${w.week[d.getDay()]}` : `${w.week[d.getDay()]} ${d.getDate()} ${w.months[d.getMonth()]}`);
@@ -80,9 +109,12 @@ function dueText(due, now) {
   return n < 2 ? `${n ? w.tomorrow : w.today}, ${dayText(d)}` : say(w.inDays, { d: dayText(d), n });
 }
 const order = () => items.sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
-const cut = (s, n = zh ? 19 : 38) => (s.length > n ? `${s.slice(0, n - 3).trim()}...` : s);
+const cut = (s, n = 38) => { let out = '', wide = 0; for (const c of s) { wide += c > '\u2e7f' ? 2 : 1; if (wide > n) return `${out.slice(0, -2).trim()}...`; out += c; } return out; };
+let line = Promise.resolve(), asked = 0;
+/** One change after the other; of several that wait, only the newest is made. */
+function remind(g) { const mine = asked += 1; line = line.then(() => (mine === asked ? setReminders(g) : undefined)); return line; }
 /** One reminder at nine on each day something is due (only as far ahead as reminders go). */
-async function remind(g) {
+async function setReminders(g) {
   const days = new Map(), now = g.now();
   for (const i of items) if (i.due && between(now, dayOf(i.due)) < 29) { const nine = dayOf(i.due); nine.setHours(9); if (nine > now) days.set(nine.getTime(), [...(days.get(nine.getTime()) ?? []), i.text]); }
   try {
@@ -93,10 +125,10 @@ async function remind(g) {
 const keep = (g) => { order(); g.save('items', items); return remind(g); };
 function draw(g) {
   const now = g.now();
-  if (view === 'check') return g.show({ top: w.check, body: [one.text, '', one.due ? say(w.by, { d: dueText(one.due, now) }) : w.noDay], bottom: w.keysCheck });
-  if (view === 'kept') return g.show({ top: w.kept, body: [one.text, '', dueText(one.due, now)], bottom: w.keysKept });
-  if (view === 'one') return g.show({ top: w.title, body: [one.text, '', dueText(one.due, now), ...(one.sent ? [w.inList] : [])], bottom: w.keysOne });
-  if (view === 'done') return g.show({ top: w.done, body: [one.text], bottom: w.keysDone });
+  if (view === 'check') return g.show({ top: w.check, body: [cut(one.text, 160), '', one.due ? say(w.by, { d: dueText(one.due, now) }) : w.noDay], bottom: w.keysCheck });
+  if (view === 'kept') return g.show({ top: w.kept, body: [cut(one.text, 160), '', dueText(one.due, now)], bottom: w.keysKept });
+  if (view === 'one') return g.show({ top: w.title, body: [cut(one.text, 160), '', dueText(one.due, now), ...(one.sent ? [w.inList] : [])], bottom: w.keysOne });
+  if (view === 'done') return g.show({ top: w.done, body: [cut(one.text, 160)], bottom: w.keysDone });
   if (view === 'message') return g.show({ top: w.title, body: message, bottom: w.keysBack });
   if (!items.length) return g.show({ top: w.title, body: w.hello, bottom: w.keysHello });
   const from = Math.max(0, Math.min(at - 2, items.length - 4));
