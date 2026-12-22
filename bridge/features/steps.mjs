@@ -92,8 +92,9 @@ function breathe(pattern, seconds = 120) {
 }
 function enBreathing(s) {
   const time = lengthOfTime(s), m = tidy(time ? `${s.slice(0, time.from)}${s.slice(time.to)}` : s).replace(/\s+(?:for|of)$/i, '').replace(/\s+/g, ' ');
-  const got = m.match(/^(?:(?:start|do|begin|open|try|run|give me|show me|guide me through|walk me through|take me through|lead me through)(?: with)?\s+)?(?:an?\s+|the\s+|some\s+)?(?:short\s+|quick\s+|little\s+|calming\s+|minute\s+)*(box |square |4[-, ]*7[-, ]*8 |four[- ]seven[- ]eight |deep )?breathing(?: exercises?| session)?$/i);
-  if (got && (/box|square|7|seven/i.test(got[1] ?? '') || /(?:exercises?|session)$/i.test(m))) return breathe(/box|square/i.test(got[1]) ? BOX : /4|four/i.test(got[1]) ? LONG : CALM, time?.seconds);
+  // "bugs": what Whisper made of "box"
+  const got = m.match(/^(?:(?:start|do|begin|open|try|run|give me|show me|guide me through|walk me through|take me through|lead me through)(?: with)?\s+)?(?:an?\s+|at\s+|the\s+|some\s+)?(?:short\s+|quick\s+|little\s+|calming\s+|minute\s+)*(box |boxed |bugs |bucks |square |4[-, ]*7[-, ]*8 |four[- ]seven[- ]eight |deep )?breathing(?: exercises?| session)?$/i);
+  if (got && (/box|bugs|bucks|square|7|seven/i.test(got[1] ?? '') || /(?:exercises?|session)$/i.test(m))) return breathe(/box|bugs|bucks|square/i.test(got[1]) ? BOX : /4|four/i.test(got[1]) ? LONG : CALM, time?.seconds);
   return /^breathe with me$/i.test(m) ? breathe(CALM, time?.seconds) : null;
 }
 

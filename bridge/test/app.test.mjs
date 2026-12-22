@@ -75,7 +75,7 @@ const built = () => ({
 globalThis.document = {
   readyState: 'complete', title: '', addEventListener() {}, createElement: built, head: built(), body: built(), activeElement: null,
   getElementById: (id) => (els[id] ??= {
-    textContent: '', className: '', hidden: false, attributes: {},
+    textContent: '', className: '', hidden: false, attributes: {}, style: {},
     setAttribute(name, value) { this.attributes[name] = String(value); },
     removeAttribute(name) { delete this.attributes[name]; },
   }),

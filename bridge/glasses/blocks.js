@@ -24,5 +24,10 @@ export function hill(full, rows = 5, columns = 21) {
   }).join('').replace(/\u3000+$/, ''));
 }
 
-/** For a screen with a typewriter font (the mirror on the phone): there a block is as wide as a plain space. */
-export const forTypewriter = (text) => (/[▁-█]/.test(text) ? text.replaceAll(EMPTY, ' ') : text);
+/** Shows what the glasses show on a page. A picture needs a typewriter font there, in which a
+ *  block is as wide as a plain space; everything else keeps the page's own font. */
+export function mirror(element, text) {
+  const picture = /[▁-█]/.test(text);
+  element.style.fontFamily = picture ? 'ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace' : '';
+  element.textContent = picture ? text.replaceAll(EMPTY, ' ') : text;
+}

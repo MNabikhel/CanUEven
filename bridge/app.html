@@ -158,7 +158,7 @@
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, DeviceConnectType, pickLoose } from './sdk.js';
 import { makeTools, makeFirst, makeSheet } from './glasses/index.js';
-import { forTypewriter } from './glasses/blocks.js';
+import { mirror } from './glasses/blocks.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -344,7 +344,7 @@ const errorNote = (message) => {
   return 'error: ' + (inSimulator || own ? message : `${message.length} chars`);
 };
 async function show(content) {
-  $('lens').textContent = forTypewriter(content);
+  mirror($('lens'), content);
   markChinese($('lens'), content);
   if (!glasses) return;
   const ok = await bridge.textContainerUpgrade({ ...TEXT, content: fit(glassesText(content)) }).catch(() => false);

@@ -15,7 +15,7 @@ import { lengthOfTime } from '../features/said.mjs';
 import { timerRequest } from '../features/timers.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
-import { bigDigits, hill, forTypewriter } from '../glasses/blocks.js';
+import { bigDigits, hill, mirror } from '../glasses/blocks.js';
 import { clock, LINES, LINE_WIDTH } from '../glasses/text.js';
 
 // ---- what is asked for ------------------------------------------------------------------
@@ -30,13 +30,13 @@ test('a request for steps, a focus session or a breathing exercise is recognised
     ['next step', { kind: 'steps', do: 'go', by: 1 }], ['go to step four', { kind: 'steps', do: 'go', to: 4 }], ['back to the steps', { kind: 'steps', do: 'show' }], ['第三步', { kind: 'steps', do: 'go', to: 3 }],
     ['Start a focus session.', focus(25, 5)], ['Start a 50 minute focus session with 10 minute breaks', focus(50, 10)], ['focus for 45 minutes', focus(45, 10)], ['开始一个番茄钟', focus(25, 5)], ['专注五十分钟', focus(50, 10)],
     ['stop the focus session', { kind: 'focus', do: 'stop' }], ['how much time is left in my focus session', { kind: 'focus', do: 'show' }],
-    ['guide me through a breathing exercise', breaths([4, 0, 6, 0], 12)], ['box breathing', breaths([4, 4, 4, 4], 8)], ['带我做一个呼吸练习', breaths([4, 0, 6, 0], 12)],
+    ['guide me through a breathing exercise', breaths([4, 0, 6, 0], 12)], ['box breathing', breaths([4, 4, 4, 4], 8)], ['Bugs breathing.', breaths([4, 4, 4, 4], 8)], ['start at one minute breathing exercise', breaths([4, 0, 6, 0], 6)], ['带我做一个呼吸练习', breaths([4, 0, 6, 0], 12)],
   ]) assert.deepEqual(stepsRequest(said), want, said);
 });
 
 test('an ordinary question that only sounds like it stays a question', () => {
   for (const said of ['walk me through it', 'Walk me through the French Revolution', 'walk me through everything you know', 'walk me through marketing', 'walk me through the results', 'How do I make pancakes?',
-    'How does photosynthesis work step by step?', 'what is a step by step guide', 'what does step by step mean', 'solve 3x plus 5 equals 20 step by step', "what's the next step in my career", 'what is box breathing',
+    'How does photosynthesis work step by step?', 'what is a step by step guide', 'what does step by step mean', 'solve 3x plus 5 equals 20 step by step', "what's the next step in my career", 'what is box breathing', 'how are bugs breathing', 'bugs breathing underwater',
     "I can't breathe", 'help me breathe', 'how do I focus better', 'what is a pomodoro', 'focus on the second question', 'is a breathing exercise good for you', '什么是番茄钟', '怎么换轮胎', '下一步该怎么办',
     '深呼吸', '呼吸困难怎么办', '一步一步是什么意思', '我们一步一步走到海边', '', '  ']) assert.equal(stepsRequest(said), null, said);
 });
@@ -236,7 +236,9 @@ test('pictures of blocks: digits, and a hill of always the same height', () => {
   assert.deepEqual(bigDigits('1:0').map((l) => l.length), [8, 8, 8, 8, 8].map((n, i) => bigDigits('1:0')[i].length));
   assert.equal(new Set(Array.from({ length: 600 }, (_, s) => bigDigits(clock(s)).join('\n'))).size, 600, 'every time looks different');
   assert.deepEqual([0, 0.5, 1].map((f) => hill(f).length), [5, 5, 5]);
-  assert.equal(forTypewriter('█\u3000█'), '█ █'); assert.equal(forTypewriter('你\u3000好'), '你\u3000好');
+  const box = { style: {} };
+  mirror(box, '█\u3000█'); assert.equal(box.textContent, '█ █'); assert.match(box.style.fontFamily, /monospace/);
+  mirror(box, '你\u3000好'); assert.equal(box.textContent, '你\u3000好'); assert.equal(box.style.fontFamily, '', 'words keep the font of the page');
 });
 
 test('every screen of the new tools fits on the display, in each language', () => {

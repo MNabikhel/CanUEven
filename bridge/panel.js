@@ -2,6 +2,7 @@
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
 import { drawSetup } from './panel/setup.js';
+import { mirror } from './glasses/blocks.js';
 
 const openedAt = Date.now();
 const $ = (id) => document.getElementById(id);
@@ -314,7 +315,7 @@ function note(id, text, kind = '', quiet = false) {
   el.hidden = !text; el.textContent = text; el.className = `note ${kind}`.trim();
   if (text && changed && !quiet && !el.hasAttribute('role')) $('say').textContent = text;
 }
-const lens = (text) => { $('lens').textContent = text; };
+const lens = (text) => mirror($('lens'), text);
 
 // The examples of "What to say", and the tools (a timer, a list, a quiz) in the black box:
 // both in panel/look.js. If that file fails, a tool is shown as the plain text it comes with.
