@@ -197,3 +197,11 @@ test('an app whose name is an everyday word gets a sentence only when the senten
     await say('tell Water to add ice'); assert.ok(store.kept(made[0]).last);
   } finally { for (const id of made) { runner.drop(id); store.remove(id); } }
 });
+
+test('after "open" and a name, the rest is for that app, also with a verb of its own', async () => {
+  const id = store.save('', { name: 'Kettle', stays: false, hears: { en: ['pour {text}'] } }, `app({ start(g) { g.show('x'); }, said(g, words, f) { g.save('last', f.text); g.show('ok'); } });`);
+  try {
+    assert.deepEqual(ways('open Kettle and pour milk'), [['open Kettle', 'pour milk']]);
+    const r = await say('open Kettle and pour milk'); assert.equal(r.by, 'assistant'); assert.equal(store.kept(id).last, 'milk');
+  } finally { runner.drop(id); store.remove(id); }
+});
