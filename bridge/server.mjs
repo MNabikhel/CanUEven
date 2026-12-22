@@ -306,11 +306,11 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '' } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '' } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, encrypted, here, cancel, zone, cfg: now, features: FEATURES,
+    text, zh, typed, tools, about, encrypted, here, cancel, zone, cfg: now, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -363,6 +363,13 @@ function featureContext({ text = '', typed = true, encrypted = false, here = fal
       return asIs ? said : inChosenScript(said, chinese);
     }),
   };
+}
+/** What the page with the tools says with a question: { about } as JSON in base64 (headers take no Chinese). */
+function fromTools(header) {
+  if (!header) return {};
+  let about = null;
+  try { about = JSON.parse(Buffer.from(header, 'base64').toString()).about ?? null; } catch { /* not ours: an ordinary question */ }
+  return { tools: true, about };
 }
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
 async function featureAnswer(where, req, res, name, query) {
@@ -1258,7 +1265,7 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn });
+    const ctx = featureContext({ text, typed: route === 'ask-text', ...fromTools(req.headers['x-tools']), encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);

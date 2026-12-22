@@ -312,7 +312,7 @@ export default {
       up() { if (s.stage === 'on' && !s.panel?.failed && (!s.view || s.view === 'heard') && !s.panel?.busy) swiped(TEXT_LINES - 2, s.view ? heardLines() : lines()); },
       down() { if (s.stage === 'on' && s.panel?.failed) return backToLive(); if (s.stage === 'on' && (!s.view || s.view === 'heard') && !s.panel?.busy) swiped(2 - TEXT_LINES, s.view ? heardLines() : lines()); },
       /** For a screen reader on the phone: the signs and keys, not what others said. It would stay in the page. */
-      aloud() { const all = this.screen(); return s?.stage === 'on' ? `${all[0].split('   ')[0]}\n${all.at(-1)}` : s?.stage === 'off' ? w().off : all.join('\n'); },
+      words() { const all = this.screen(); return s?.stage === 'on' ? `${all[0].split('   ')[0]}\n${all.at(-1)}` : s?.stage === 'off' ? w().off : all.join('\n'); },
       close: forget,
       away: forget,
       forget,

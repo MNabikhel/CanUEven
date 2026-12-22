@@ -135,7 +135,8 @@ test('help on the glasses: swipes choose, a tap asks the example or explains it,
     else assert.ok(!['forget', 'new'].includes(touchRequest(i.say)?.do), i.say);
   }
   const { tool } = await touch.run({ do: 'help' }, context()), g = setUp();
-  g.tools.take(tool); g.tools.down(); g.tools.tap(); assert.deepEqual(g.asked, ['Set a timer for five minutes']);
+  const second = tool.items[1].say;
+  g.tools.take(tool); g.tools.down(); g.tools.tap(); assert.deepEqual(g.asked, [second]); assert.ok(tool.items.some((i) => i.say === 'Set a timer for five minutes'));
   g.tools.take(tool); g.tools.close(); assert.equal(g.home, 1, 'a double tap closes it');
 });
 
@@ -183,7 +184,7 @@ test('"what do you hold?" on the glasses adds what the glasses hold, over pages 
 test('"forget everything" lets go of the timer, the list and the typed question; "new conversation" does not', async () => {
   const start = () => { const g = setUp(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping list', items: ['a'], lang: 'en' }); g.tools.take({ kind: 'timer', do: 'start', seconds: 300, label: '', lang: 'en' }); g.tools.away(); return g; };
   const g = start();
-  g.tools.take((await touch.run({ do: 'new' }, context())).tool); assert.match(g.tools.note, /Timer[\s\S]*show my list/); assert.match(g.screen, /^New conversation\n/); assert.equal(g.forgot, 0);
+  g.tools.take((await touch.run({ do: 'new' }, context())).tool); assert.match(g.tools.note, /timer: up at[\s\S]*show my list/); assert.match(g.screen, /^New conversation\n/); assert.equal(g.forgot, 0);
   g.tools.take((await touch.run({ do: 'forget' }, context())).tool);
   assert.match(g.screen, /Also gone: Timer 5:00[\s\S]*Shopping list \(1\)/); fits(g.screen);
   assert.equal(g.tools.note, ''); assert.equal(g.forgot, 1); assert.match(g.screen, /^Forgotten/);

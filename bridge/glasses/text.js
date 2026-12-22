@@ -33,6 +33,8 @@ export function wrap(s, width = LINE_WIDTH, most = 3) {
   if (lines.length > most) kept[most - 1] = cut(lines.slice(most - 1).join(''), width);
   return kept.filter(Boolean);
 }
+/** Lines on the display with the last ones always at the bottom, so that they do not jump about. */
+export const page = (top, foot) => [...top, ...Array(Math.max(0, LINES - top.length - foot.length)).fill(''), ...foot];
 export function clock(seconds) {
   const s = Math.max(0, Math.ceil(seconds)), two = (n) => String(n).padStart(2, '0');
   return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
