@@ -8,3 +8,9 @@
 6. Whatever people say, keep or connect: check it with test/fixtures/watch.mjs (claude/lane-promises, taken unchanged).
 7. FINISHED means: the full npm test is green on your head with the newest development branch merged; somebody who built none of it has reviewed it and tried it as a wearer; docs/lanes/<yours>.md says what a person can do now, what is left, what was not tried, and the words for README.md and docs/security.md. Then send the main chat (session_01QPFq2F6pfirJj1nf1xdSdc) the commit in a few lines and end your turn. No messages about steps on the way, except for a fault that hurts others or a decision you need.
 8. While you wait for something, end your turn: messages wake you.
+
+# The time (the owner, 2026-12-22: everything ends at 04:00 UTC on 2026-12-23)
+
+- 00:30 UTC: last moment to hand a finished piece to lane-joined. From now on nobody begins a new area: finish, review, hand over. What is not finished by then stays on its branch, with a handover, and does not go in.
+- 00:30 to 03:15 UTC: everybody tests the joined version end to end (set-up, first day, whole working days, every button, things going wrong, privacy, what can be taken away) and repairs.
+- 03:15 UTC: only repairs of faults that hurt. 04:00 UTC: the end.
