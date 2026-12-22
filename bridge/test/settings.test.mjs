@@ -635,6 +635,7 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
   // Read only from the environment, by the start files or the checks: not for a person to set in .env.
   const INTERNAL = new Set([
     'ONNXRUNTIME_NODE_INSTALL',       // a setting of one of the parts, read while they are fetched
+    'ORT_DISABLE_TELEMETRY',          // set by the bridge itself: the speech library sends no reports
     'APP_WINDOW', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED',
     'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
     'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',
