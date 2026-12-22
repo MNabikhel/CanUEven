@@ -51,6 +51,8 @@ export const ZH = {
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.': '内容太长，模型一次读不完。请问得短一点，或者在 LM Studio 里调大模型的上下文长度。',
+  'LM Studio is not answering yet. It may be starting or updating. Wait a minute, then try again.': 'LM Studio 还没有回应。它可能正在启动或更新。请等一分钟再试。',
+  'The model server is not answering yet. It may be starting or updating. Wait a minute, then try again.': '模型服务器还没有回应。它可能正在启动或更新。请等一分钟再试。',
   'Claude declined to answer that.': 'Claude 不愿意回答这个。', 'Claude declined to do that. The answer stays as it was.': 'Claude 不愿意这样做。原来的回答没有变。',
   "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.": '电脑上的 LM Studio 服务器没有回应。请在 CanUEven 的“主页”里按“启动 LM Studio 的服务器”，或者打开 LM Studio，在 Developer 页里打开服务器。',
   // the other reasons the computer gives for not being ready

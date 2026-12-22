@@ -37,6 +37,11 @@ const MINUTE = 60000;
 const TOO_LONG = /context[ _-]?(?:length|size|window|limit|overflow)|tokens to keep|n_keep[^\n]*n_ctx|(?:prompt|input) is too long/i;
 // a model that could not be loaded "for a context length of 32768" is not a question that is too long
 const NOT_LOADED = /(?:fail(?:ed)?|unable|could ?n[o']t|cannot|can't|error)[^.\n]{0,40}\bload/i;
+// Said for LM Studio, or another server on this computer or in the own network, in place of its own words.
+const NOT_THERE_YET = 'is not answering yet. It may be starting or updating. Wait a minute, then try again.';
+const PUT_AWAY = 'LM Studio put the model away before the answer was finished. Try again: CanUEven loads it again.';
+const CRASHED = 'The model in LM Studio stopped working. Try again. If it happens again, choose a smaller model in Settings.';
+const inPlainWords = (said) => (/model (?:was |has been )?unloaded/i.test(said) ? PUT_AWAY : /model has crashed/i.test(said) ? CRASHED : '');
 /** Marks an error that says so. said: the server's own words. */
 const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) && !NOT_LOADED.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
 
@@ -180,7 +185,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     passedOn: `The model server at ${url} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`,
   };
   // A reply that broke off. When the server said why (an error sent in the stream), say that too.
-  const brokeOff = (e) => (e instanceof SyntaxError ? notAnAnswer(cloud ? name : 'The model server') : `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`);
+  const brokeOff = (e) => (e instanceof SyntaxError ? notAnAnswer(cloud ? name : 'The model server') : (!cloud && inPlainWords(e?.said ?? '')) || `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`);
+
+  const notThereYet = () => new Error(`${onThisComputer(url) ? 'LM Studio' : 'The model server'} ${NOT_THERE_YET}`);
 
   /** No answer from the server. The screen offers to start LM Studio on this code; none: there is no LM Studio to start, so nothing was chosen yet; its words in each language. */
   function unreachable() {
@@ -229,6 +236,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     // a company's account codes and error pages mean nothing on the glasses
     if (r.status === 429 && cloud) return `${name} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at ${name}.`;
     if (cloud && r.status >= 500 && /^\s*</.test(text)) return `${name} had a problem answering (error ${r.status}). Try again in a minute.`;
+    if (!cloud && r.status === 503) return notThereYet().message;
+    if (!cloud && inPlainWords(detail)) return inPlainWords(detail);
     if (r.status === 429) return `${name} says: too many requests, or the account is out of credit. ${detail}`.slice(0, 300);
     return `${cloud ? name : 'The model server'} answered ${r.status}: ${detail}`.slice(0, 300);
   }
@@ -251,7 +260,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 
   /** LM Studio's own list: it tells chat models from others, and which are loaded. */
   async function nativeList() {
-    const r = await call(`${nativeBase}/api/v1/models`);
+    // nothing back, or "not available": it is starting or updating, which is not the same as having no model
+    const r = await call(`${nativeBase}/api/v1/models`).catch((e) => { throw e.message === says.slow && !cloud ? notThereYet() : e; });
+    if (r.status === 503) { await r.body?.cancel().catch(() => {}); throw notThereYet(); }
     const list = r.ok ? await r.json().catch(() => null) : null;
     return Array.isArray(list?.models) ? list : null;
   }
@@ -361,9 +372,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       let message, spent;
       if (streamed) {
         ({ usage: spent, ...message } = await readChatStream(r.body, onProgress));
-        // a company's answer says when it is finished: one that only stops is not shown as the whole of it
-      }
-      else {
+      } else {
         const said = await r.json(), choice = said.choices?.[0];
         spent = said.usage;
         message = choice?.finish_reason === 'length' && choice.message ? { ...choice.message, stopped: 'length' } : choice?.message;

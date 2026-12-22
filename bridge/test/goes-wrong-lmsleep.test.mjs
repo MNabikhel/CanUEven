@@ -39,3 +39,28 @@ test('a reply that just ends, with no end mark, is not taken for the whole answe
   lm.chat = stream(piece('All of it.'), '[DONE]');
   assert.equal((await ask(lm)).message.content, 'All of it.');
 });
+
+test('LM Studio starting or updating is not called a computer with no model', async (t) => {
+  const lm = await lmStudio(t, { list: 503, chat: (res, out) => out(503, 'Service Unavailable') });
+  const wait = /starting or updating.*Wait a minute/;
+  await assert.rejects(makeProvider(lm.env).model(), wait);
+  await assert.rejects(ask(lm), wait);
+  await assert.rejects(ask(lm, { LLM_MODEL: 'm' }), wait);
+  lm.list = 200;
+  await assert.rejects(makeProvider(lm.env).ask({ system: 's', history: [{ role: 'user', content: 'hi' }] }), wait);
+});
+
+test('an LM Studio that takes the request and says nothing is not called a slow model', { timeout: 30000 }, async (t) => {
+  const lm = await lmStudio(t, { list: 0 });
+  await assert.rejects(makeProvider(lm.env).model(), /not answering.*starting or updating.*Wait a minute/);
+});
+
+test('a model put away or crashed in the middle is said in plain words', async (t) => {
+  const lm = await lmStudio(t);
+  const failsWith = (message) => { lm.chat = stream(piece('Half'), { error: { message } }); return ask(lm); };
+  await assert.rejects(failsWith('Model unloaded.'), /^Error: LM Studio put the model away before the answer was finished\. Try again/);
+  await assert.rejects(failsWith('The model has crashed without additional information. (Exit code: null)'), /^Error: The model in LM Studio stopped working\. Try again/);
+  const refuses = (error) => { lm.chat = (res, out) => out(400, { error }); return ask(lm); };
+  await assert.rejects(refuses('Model was unloaded while the request was still in queue..'), /^Error: LM Studio put the model away/);
+  await assert.rejects(refuses('Something else.'), /answered 400: Something else\./);
+});
