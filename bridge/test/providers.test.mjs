@@ -66,7 +66,7 @@ const server = http.createServer((req, res) => {
       return json(status);
     }
     const letters = asked.messages ? asked.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '')).length, 0) : String(asked.input ?? '').length;
-    if (letters > lm.reads) return lm.tooLong ? lm.tooLong(json, res) : json({ error: 'The number of tokens to keep from the initial prompt is greater than the context length. Try to load the model with a larger context length, or provide a shorter input' }, 400);
+    if (letters > lm.reads && asked.max_output_tokens !== 1) return lm.tooLong ? lm.tooLong(json, res) : json({ error: 'The number of tokens to keep from the initial prompt is greater than the context length. Try to load the model with a larger context length, or provide a shorter input' }, 400);
     if (req.url === '/api/v1/chat') {
       if (lm.old) return json({ error: 'Unexpected endpoint or method. (POST /api/v1/chat)' }, 404);
       const m = find(asked.model);
@@ -78,6 +78,7 @@ const server = http.createServer((req, res) => {
       lm.loadDoneAt = Date.now();
       return json({ model_instance_id: m.key, output: asked.integrations ? [{ type: 'message', content: 'At three.' }] : [], stats: {} });
     }
+    if (req.method === 'GET' && req.url.startsWith('/v1/models/')) return json({ id: 'test/model' });   // a cloud service's check of its model
     // the OpenAI-style address: a model that is not in memory is loaded with LM Studio's own context
     const m = find(asked.model);
     if (m && !m.loaded_instances.length) { await sleep(lm.loadMs); loadNow(m, lm.own); lm.loadDoneAt = Date.now(); }
@@ -164,7 +165,7 @@ test('with Work IQ through its program, a cut-off answer is marked and an error 
 
 // ---- a conversation longer than the model's context ---------------------------------------
 const turns = (...sizes) => sizes.flatMap((n, i) => [{ role: 'user', content: `q${i} `.padEnd(n, 'x') }, { role: 'assistant', content: `a${i}` }]);
-const asks = () => lm.seen.filter((s) => s.asked.messages || s.asked.input);
+const asks = () => lm.seen.filter((s) => s.asked.messages || (s.asked.input && s.asked.max_output_tokens !== 1));   // not the one word that loads a model
 const told = (s) => s.asked.messages.slice(1).map((m) => (typeof m.content === 'string' ? m.content.slice(0, 2) : m.content.map((p) => p.type).join('+')));
 const LAST = { role: 'user', content: 'and now?' };
 const PLAIN = 'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.';
@@ -200,7 +201,7 @@ test('when even the question is too long, that is said in plain words; and what 
   await assert.rejects(provider().ask({ system: 's', history: [...turns(20, 100), LAST], needs: 3 }), { message: PLAIN });
   assert.deepEqual(asks().map((s) => told(s).length), [5, 3]);
   reset({ reads: 50, tooLong: (json) => json({ error: { message: 'maximum context length', code: 'context_length_exceeded' } }, 400) });
-  await assert.rejects(provider({ cloud: true, name: 'OpenAI', wanted: 'test/model', url: `http://127.0.0.1:${port}/v1` }).ask({ system: 's', history: [long], needs: 1 }).catch((e) => { if (/404/.test(e.message)) return; throw e; }), { message: 'That is too much for OpenAI to read at once. Ask something shorter.' });
+  await assert.rejects(provider({ cloud: true, name: 'OpenAI', wanted: 'test/model', url: `http://127.0.0.1:${port}/v1` }).ask({ system: 's', history: [long], needs: 1 }), { message: 'That is too much for OpenAI to read at once. Ask something shorter.' });
 });
 
 test('an answer that fills the room itself is not asked for again; one that only thought gets one more try', async () => {
@@ -228,11 +229,11 @@ test('with Work IQ, too, the oldest turns make room: for the question, and for w
   assert.equal(native.message.content, 'At three.'); assert.equal(native.left, 2);
   // through its program: the conversation fits, and with what was found it does not
   let asked = 0;
-  const lookUp = { offered: async () => [{ name: 'ask', parameters: {} }], call: async () => { asked++; return 'f'.repeat(800); } };
+  const lookUp = { offered: async () => [{ name: 'ask', parameters: {} }], call: async () => { asked++; lm.events = null; return 'f'.repeat(1400); } };
   reset({ reads: 3000 });
   const wants = { choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name: 'ask', arguments: '{}' } }] } }] };
   lm.events = [wants];
-  const onProgress = () => { if (asked) lm.events = null; };
+  const onProgress = () => {};
   const got = await provider().ask({ system: 's', history: [...turns(1500, 100), LAST], workIq: { via: 'program' }, lookUp, needs: 1, onProgress });
   assert.equal(got.message.content, 'Paris.'); assert.equal(got.left, 2); assert.equal(asked, 1, 'nothing is looked up twice');
   assert.deepEqual(asks().map((s) => s.asked.messages.slice(1).map((m) => m.role[0]).join('')), ['uauau', 'uauauat', 'uauat']);
