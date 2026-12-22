@@ -1335,6 +1335,11 @@ const baseHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'no
 const send = (res, code, type, body, extra = {}) => { res.writeHead(code, { 'Content-Type': type, ...baseHeaders, ...extra }); res.end(body); };
 const json = (res, code, obj) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(obj));
 const notFound = (res) => send(res, 404, 'text/plain', 'not found');
+// A phone that opens its page with a missing, old or wrong key is told what to do. Only for that page, opened by a
+// browser; fixed words that name nothing. Every other address without the key stays "not found" (docs/security.md).
+const OLD_CODE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>This code is old</title>'
+  + '<body><p>This code is old. Scan the new one on your computer.</p><p lang="zh">这个二维码已失效。请扫描电脑上的新二维码。</p>';
+const opensPage = (req, pathname) => req.method === 'GET' && /^\/k(\/[^/]*\/?)?$/.test(pathname) && /\btext\/html\b/.test(req.headers.accept || '');
 const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
 // The app's own screen loads nothing from anywhere but this bridge.
 const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
@@ -1697,6 +1702,7 @@ const server = http.createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://bridge');
     const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/);
     if (m && !tokenOk(m[1], TOKEN) && !onThisPc(req)) phoneOldCodeAt = Date.now();
+    if (opensPage(req, pathname) && !tokenOk(pathname.split('/')[2] ?? '', TOKEN)) return send(res, 404, 'text/html; charset=utf-8', OLD_CODE, { 'Content-Security-Policy': "default-src 'none'" });
     if (m) return tokenOk(m[1], TOKEN) ? await api(req, res, m[2], searchParams) : notFound(res);
     const bare = pathname.match(/^\/k\/([^/]+)$/);                        // key without the final slash
     if (bare && tokenOk(bare[1], TOKEN)) return send(res, 302, 'text/plain', '', { Location: `/k/${TOKEN}/` });

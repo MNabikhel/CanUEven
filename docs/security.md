@@ -85,7 +85,11 @@ cloud services, Microsoft's program and connected services.
 
 - **No access without the key.** Every address starts with `/k/<bridge key>/`. The key is 32
   random characters, made at the first start and kept in `bridge/.bridge-token`. Without it,
-  every request gets "not found", also one from the computer itself. A second start of CanUEven
+  every request gets "not found", also one from the computer itself, with one exception: a browser
+  that opens the phone page's own address with a missing, old or wrong key is shown a short fixed
+  page, "This code is old. Scan the new one on your computer.", in English and Chinese. It names
+  nothing about the computer, but somebody on the same network who opens that address can tell that
+  CanUEven runs there. A second start of CanUEven
   does not send the key to whatever program holds its address.
 - **No look-alike addresses.** Requests that name the computer by anything other than its
   network address, `localhost`, or a name you allowed are refused. This stops a web page

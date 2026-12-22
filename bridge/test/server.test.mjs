@@ -126,6 +126,33 @@ test('another device gets nothing without the bridge key', async () => {
   assert.equal(lm.requests.length, 0);
 });
 
+test('a phone that opens the page with a missing, old or wrong key is told to scan the new code, and learns nothing else', async () => {
+  const browser = { ...asPhone(port), Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
+  const open = (p, more = {}) => request(port, more.method ?? 'GET', p, { headers: { ...browser, ...more.headers } });
+  const said = new Set();
+  for (const p of ['/k/', '/k', '/k//', '/k/wrong-key/', '/k/wrong-key', `/k/${KEY.slice(0, -1)}/`, '/k/wrong-key/?a=1']) {
+    const r = await open(p);
+    assert.equal(r.status, 404, p);
+    assert.match(r.text, /This code is old\. Scan the new one on your computer\./, p);
+    assert.match(r.text, /请扫描电脑上的新二维码/, p);
+    said.add(r.text);
+  }
+  assert.equal(said.size, 1, 'the same answer, whether the key is missing, old or wrong');
+  const [text] = said;
+  // fixed words: nothing of this computer, of the key or of the state, nothing that runs or leads anywhere
+  assert.doesNotMatch(text, /CanUEven|localhost|127\.0\.0\.1|192\.168|\/k\/|https?:|\d+\.\d+\.\d+|model|LM Studio|<script|<a\b|<link|<form|<img|href=|src=|\bon\w+=/i);
+  assert.ok(!text.includes(KEY.slice(0, 8)) && !text.includes(os.hostname()), 'no key and no name of the computer');
+  // every other address without the key, and everything that is not a browser opening the page
+  for (const p of ['/', '/health', '/sdk.js', '/panel', '/k/wrong-key/health', '/k/wrong-key/panel', '/k/wrong-key/index.html', '/kk/', '/t/abcdefghijklmnopqrstuvwxyz/']) assert.equal((await open(p)).text, 'not found', p);
+  for (const more of [{ headers: { Accept: '*/*' } }, { headers: { Accept: 'application/json' } }, { method: 'HEAD' }]) assert.doesNotMatch((await open('/k/wrong-key/', more)).text, /code is old/, JSON.stringify(more));
+  assert.equal((await open('/k/wrong-key/', { method: 'POST' })).text, 'not found');
+  // the name of the computer is looked at first
+  const elsewhere = await open('/k/wrong-key/', { headers: { Host: 'look-alike.example' } });
+  assert.equal(elsewhere.status, 421); assert.doesNotMatch(elsewhere.text, /code is old/);
+  // and with the right key nothing changes
+  assert.equal((await open(k(''))).status, 200);
+});
+
 test('with the key, the phone gets the app page, the SDK and the status', async () => {
   const page = await request(port, 'GET', k(''), { headers: asPhone(port) });
   assert.equal(page.status, 200);
