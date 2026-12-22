@@ -391,6 +391,11 @@ test('cards: turn over, know or miss, and what was missed comes back until it is
   g.tools.tap(); assert.match(g.screen, /0\/1 known\n\ngato/);
   g.tools.tap(); g.tools.up(); g.tools.tap(); assert.match(g.screen, /\n\ncat\n/, 'the other way round');
 });
+test('cards: a question takes the display, and the round comes back where it was', () => {
+  const g = setUp(); g.tools.take(DECK); g.tools.tap(); g.tools.up(); g.tools.tap(); assert.match(g.screen, /1\/5 known[^]*perro\n\ndog/);
+  g.tools.away(); assert.equal(g.tools.goBack(), true); assert.match(g.screen, /1\/5 known[^]*perro\n\ndog/);
+  g.tools.close(); g.tools.away(); assert.equal(g.tools.goBack(), false, 'a round that was closed stays closed');
+});
 test('cards: a kept set tells the computer about the first answer to each card, once', async () => {
   let calls = 0; const g = setUp({ 'cards-mark': () => (calls++ ? { ok: true } : new Error('gone')) }); g.tools.take({ ...DECK, cards: DECK.cards.slice(0, 2), id: 'x', keep: undefined });
   g.tools.tap(); g.tools.down(); await settle(); for (let i = 0; i < 2; i++) { g.tools.tap(); g.tools.up(); await settle(); }
