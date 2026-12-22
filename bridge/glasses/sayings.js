@@ -20,7 +20,7 @@ export const GROUPS = [
   { id: 'time', icon: 'clock', words: { en: ['Time and lists', 'Timers, focus, the clock and lists to tick off.'], zh: ['时间和清单', '计时、专注、时钟和打勾的清单。'], 'zh-Hant': ['時間和清單', '計時、專注、時鐘和打勾的清單。'] } },
   { id: 'learn', icon: 'list', words: { en: ['Learn, step by step', 'Steps to follow, a quiz, cards and large pictures.'], zh: ['一步一步学', '跟着步骤做、测验、卡片和大图。'], 'zh-Hant': ['一步一步學', '跟著步驟做、測驗、卡片和大圖。'] } },
   { id: 'people', icon: 'people', words: { en: ['With other people', 'Other languages, captions, talks and practice.'], zh: ['和别人在一起', '翻译、字幕、演讲和练习。'], 'zh-Hant': ['和別人在一起', '翻譯、字幕、演講和練習。'] } },
-  { id: 'about', icon: 'lock', words: { en: ['Help and privacy', 'The touchpad, what is kept, and how to forget it.'], zh: ['帮助和隐私', '触摸板怎么用，保存了什么，怎么忘掉。'], 'zh-Hant': ['說明和隱私', '觸控板怎麼用，保存了什麼，怎麼忘掉。'] } },
+  { id: 'about', icon: 'lock', words: { en: ['Help and privacy', 'The touchpad, what is kept, and how to forget it.'], zh: ['帮助和隐私', '触控板怎么用，保存了什么，怎么忘掉。'], 'zh-Hant': ['說明和隱私', '觸控板怎麼用，保存了什麼，怎麼忘掉。'] } },
 ];
 
 export const SAYINGS = [

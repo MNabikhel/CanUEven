@@ -12,7 +12,7 @@ const WORDS = {
     writing: 'Step {n} is still being written...', broken: 'The rest of the steps did not arrive.\nAsk for them again.',
     offer: 'Start a timer for {t}?', offerKeys: 'Tap: yes   Down: no, next step', runs: 'Timer: {t} left', others: 'Step {n} timer: {t} left', named: '{n}, step {k}', h: 'h', m: 'min', s: 'sec', over: 'Timer: done', full: 'Too many timers are running.',
     done: 'That was the last step.', doneKeys: 'Tap: close   Up: back', back: 'Tap: back to step {n}', backStart: 'Tap: back to the steps', pages: '   Swipe: page {n} of {k}',
-    none: 'There are no steps yet.\nSay "walk me through changing a tyre".', off: 'The steps are closed.', noStep: 'There is no step {n}.', noTime: 'There is no time in this step.\nSay "set a timer for five minutes".', note: 'Down: back to step {k} ({n})',
+    none: 'There are no steps yet.\nSay "walk me through changing a tyre".', off: 'The steps are closed.', noStep: 'There is no step {n}.', noTime: 'There is no time in this step.\nSay "set a timer for five minutes".', note: '{n}: step {k}',
   },
   zh: {
     of: '第 {n} 步，共 {k} 步', step: '第 {n} 步', need: '需要：', caution: '步骤由 AI 编写，可能有错。',
@@ -20,7 +20,7 @@ const WORDS = {
     writing: '第 {n} 步还在写……', broken: '后面的步骤没有收到。\n请再说一次。',
     offer: '开始{t}计时吗？', offerKeys: '轻点：开始   下滑：不用，下一步', runs: '计时：还剩 {t}', others: '第 {n} 步计时：还剩 {t}', named: '{n}，第 {k} 步', h: '小时', m: '分钟', s: '秒', over: '计时：时间到', full: '计时太多了。',
     done: '这是最后一步，完成了。', doneKeys: '轻点：关闭   上滑：返回', back: '轻点：回到第 {n} 步', backStart: '轻点：回到步骤', pages: '   滑动：第 {n}/{k} 页',
-    none: '还没有步骤。\n可以说“一步一步教我换轮胎”。', off: '步骤已关闭。', noStep: '没有第 {n} 步。', noTime: '这一步没有写时间。\n可以说“五分钟计时”。', note: '下滑：回到第 {k} 步（{n}）',
+    none: '还没有步骤。\n可以说“一步一步教我换轮胎”。', off: '步骤已关闭。', noStep: '没有第 {n} 步。', noTime: '这一步没有写时间。\n可以说“五分钟计时”。', note: '{n}：第{k}步',
   },
   'zh-Hant': {
     of: '第 {n} 步，共 {k} 步', step: '第 {n} 步', need: '需要：', caution: '步驟由 AI 編寫，可能有錯。',
@@ -28,7 +28,7 @@ const WORDS = {
     writing: '第 {n} 步還在寫……', broken: '後面的步驟沒有收到。\n請再說一次。',
     offer: '開始{t}計時嗎？', offerKeys: '輕點：開始   下滑：不用，下一步', runs: '計時：還剩 {t}', others: '第 {n} 步計時：還剩 {t}', named: '{n}，第 {k} 步', h: '小時', m: '分鐘', s: '秒', over: '計時：時間到', full: '計時太多了。',
     done: '這是最後一步，完成了。', doneKeys: '輕點：關閉   上滑：返回', back: '輕點：回到第 {n} 步', backStart: '輕點：回到步驟', pages: '   滑動：第 {n}/{k} 頁',
-    none: '還沒有步驟。\n可以說「一步一步教我換輪胎」。', off: '步驟已關閉。', noStep: '沒有第 {n} 步。', noTime: '這一步沒有寫時間。\n可以說「五分鐘計時」。', note: '下滑：回到第 {k} 步（{n}）',
+    none: '還沒有步驟。\n可以說「一步一步教我換輪胎」。', off: '步驟已關閉。', noStep: '沒有第 {n} 步。', noTime: '這一步沒有寫時間。\n可以說「五分鐘計時」。', note: '{n}：第{k}步',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
@@ -161,7 +161,7 @@ export default {
       comesBack: () => Boolean(it),
       // it travels in a header, so it is kept under 8,000 letters
       about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', since: it.since, title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), steps: it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),
-      note: () => (it && now() - it.used < NOTE_FOR ? cut(fill(w().note, { n: cut(it.title, 18), k: Math.max(1, it.at) }), LINE_WIDTH + 4) : ''),
+      note: () => (it && now() - it.used < NOTE_FOR ? cut(fill(w().note, { n: cut(it.title, 26), k: Math.max(1, it.at) }), LINE_WIDTH + 4) : ''),
       swipes: () => Boolean(it),
       keeps: () => (it ? `${it.title} (${it.steps.length})` : ''),
       forget() { it = null; },

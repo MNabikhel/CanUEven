@@ -7,12 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import touch, { touchRequest, helpItems, helpGroups, heldLines, report, furthest } from '../features/touch.mjs';
+import touch, { touchRequest, helpItems, helpGroups, heldLines, heldPages, report, furthest } from '../features/touch.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { sayingsFor } from '../glasses/sayings.js';
 import { appRequest } from '../apps.mjs';
-import { makeTools, makeFirst } from '../glasses/index.js';
+import { makeTools, makeFirst, finished } from '../glasses/index.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
 import { setupSteps } from '../panel/setup.js';
 import { cleanEnv } from './helpers.mjs';
@@ -64,7 +64,12 @@ test('help fits the settings: what it lists can be asked, and it says who answer
     assert.equal(new Set(items.map((i) => i.say)).size, items.length, 'nothing twice');
     // every example is either understood by a feature, asks for an app, or is a plain question for the model
     const plainOnes = [];
-    for (const i of items.filter((x) => !x.lines)) if (!await featureFor(i.say, { ...ctx, text: i.say })) plainOnes.push(i.say);
+    for (const i of items.filter((x) => !x.lines && !x.still && x.start === undefined)) if (!await featureFor(i.say, { ...ctx, text: i.say })) plainOnes.push(i.say);
+    // a sentence with a gap is understood once its example stands in it, said with or without the start of the sentence
+    for (const i of items.filter((x) => x.start)) {
+      assert.ok(i.like, i.say); const whole = finished(i.start, i.like); assert.equal(finished(i.start, whole), whole);
+      assert.ok(appRequest(whole) || await featureFor(whole, { ...ctx, text: whole }), whole);
+    }
     for (const s of plainOnes) assert.match(s, /[?？]$/, `"${s}" is offered as a command but nothing recognises it`);
   }
   assert.ok(appRequest('create a ping pong game') && appRequest('做一个乒乓球游戏'), 'the app example is recognised');
@@ -128,21 +133,41 @@ test('a model server on the internet is named: nothing says that questions stay 
 test('"what do you hold?" says what is true, and nothing that is not', async () => {
   const talk = [{ role: 'user', content: 'secret words' }, { role: 'assistant', content: 'a' }];
   const said = async (more) => (await heldLines(context('what do you hold', more))).join('\n');
-  assert.match(await said({ talk }), /last question and its answer/); assert.match(await said(), /no questions/); assert.doesNotMatch(await said({ talk }), /secret/);
+  assert.match(await said({ talk }), /last question and its answer are remembered/); assert.match(await said(), /No questions are remembered/); assert.doesNotMatch(await said({ talk }), /secret/);
   assert.match(await said(), /only to the model on your computer/); assert.match(await said(CLOUD), /go to OpenAI over the internet/); assert.doesNotMatch(await said(CLOUD), /LM Studio|only to/);
-  assert.match(await said(), /LM Studio writes log files/); assert.match(await said({ workIq: {} }), /Microsoft 365/); assert.match(await said({ logText: true }), /LOG_TEXT/);
-  assert.match(await said({ apps: 2 }), /2 apps[\s\S]*words you asked/); assert.doesNotMatch(await said({ apps: 2 }), /nothing you said/);
+  assert.match(await said(), /LM Studio keeps its own log\. It can hold your questions/); assert.match(await said({ workIq: {} }), /Microsoft 365/); assert.match(await said({ logText: true }), /LOG_TEXT/);
+  assert.match(await said({ apps: 2 }), /2 apps[\s\S]*words you asked/); assert.doesNotMatch(await said({ apps: 2 }), /Nothing you said/);
   assert.match(await said({ sttMode: 'server', sttUrl: 'http://192.168.1.5:9000/v1' }), /speech server you set up/);
-  for (const [ms, words] of [[0, 'less than a minute'], [12000, 'less than a minute'], [60000, '1 minute '], [90000, '1.5 minutes'], [600000, '10 minutes'], [36e5 * 5, '5 hours'], [6e9, '24 days']]) assert.ok((await said({ talk, forgetAfterMs: ms })).includes(`Forgotten after ${words}`), `${ms}: ${await said({ talk, forgetAfterMs: ms })}`);
+  for (const [ms, words] of [[0, 'less than a minute'], [12000, 'less than a minute'], [60000, '1 minute.'], [90000, '1.5 minutes'], [600000, '10 minutes'], [36e5 * 5, '5 hours'], [6e9, '24 days']]) assert.ok((await said({ talk, forgetAfterMs: ms })).includes(`remembered for ${words}`), `${ms}: ${await said({ talk, forgetAfterMs: ms })}`);
   assert.match(await said({ sttMode: 'command' }), /by the command you set up/); assert.doesNotMatch(await said({ sttMode: 'command' }), /becomes text on your computer/);
   const from = async (more) => (await heldLines(Object.assign(context(), more))).join('\n');
   assert.match(await from({ encrypted: false }), /not encrypted/); assert.doesNotMatch(await from({ encrypted: true }), /not encrypted/); assert.doesNotMatch(await from({ encrypted: false, here: true }), /not encrypted/);
   const kept = { name: 'kept', held: async () => ({ en: 'On disk: 3 notes. Delete them on My things.', zh: '磁盘上：3 条笔记。' }) };
   assert.ok((await heldLines(context('你保存了什么'), [kept])).includes('磁盘上：3 条笔记。'));
   const page = await heldLines(context('x', { talk, apps: 1 }), [{ held: () => ({ en: 'On disk: 3 notes.', zh: '3 条笔记', few: { en: '3 notes', zh: '3 条笔记', at: 'My things' } }) }]);
-  assert.equal(page[1], 'On the computer: 3 notes, 1 app.', 'what is kept comes first'); assert.equal((await heldLines(context(), []))[1], 'On disk: nothing you said, from CanUEven.');
+  assert.equal(page[0], 'Saved on your computer: 3 notes, 1 app.', 'what is kept comes first'); assert.equal((await heldLines(context(), []))[0], 'Nothing you said is saved by CanUEven.');
   const lines = await heldLines(context(), [kept]);
-  assert.ok(lines.includes('On disk: 3 notes. Delete them on My things.')); assert.ok(!lines.some((l) => /nothing you said/.test(l)));
+  assert.ok(lines.includes('On disk: 3 notes. Delete them on My things.')); assert.ok(!lines.some((l) => /Nothing you said/.test(l)));
+});
+
+test('"what do you know about me?" keeps every fact in every setting, and what is saved, remembered and sent comes first', async () => {
+  const talk = [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }], SPEECH = { sttMode: 'server', sttUrl: 'https://speech.example.com/v1' };
+  // [setting, words in English, words in Chinese]; each of them alone and all that can be together
+  const FACTS = [
+    [CLOUD, /OpenAI over the internet\. Its terms say what it keeps/, /互联网发给 OpenAI，由它的条款决定保存什么/], [{ llmUrl: 'https://models.example.com/v1' }, /over the internet to the model server you set up, models\.example\.com/, /互联网发给你设置的模型服务器 models\.example\.com/],
+    [{ llmUrl: 'http://192.168.1.9:1234/v1' }, /only to the model on your own network/, /只交给你网络里的模型/], [{ workIq: {} }, /looked up in Microsoft 365, through Work IQ/, /Work IQ 在 Microsoft 365/],
+    [{ logText: true }, /window on the computer \(LOG_TEXT is on\)/, /窗口里（LOG_TEXT 已打开）/], [SPEECH, /speech server you set up/, /你设置的语音服务器/], [{ sttMode: 'command' }, /by the command you set up/, /你设置的命令/],
+  ];
+  for (const zh of [false, true]) for (const [n, [more]] of [...FACTS, [{ ...FACTS[1][0], ...SPEECH, workIq: {}, logText: true }]].entries()) for (const encrypted of [true, false]) {
+    const ctx = Object.assign(context(zh ? '你保存了什么' : 'x', { talk, apps: 2, ...more }), { encrypted }), { lines, more: rest } = await heldPages(ctx, []), all = [...lines, ...rest].join('\n');
+    for (const f of n < FACTS.length ? [FACTS[n]] : [1, 3, 4, 5].map((i) => FACTS[i])) assert.match(all, f[zh ? 2 : 1]);
+    assert.equal((zh ? /没有加密/ : /not encrypted/).test(all), !encrypted); assert.equal(/LM Studio/.test(all), more !== CLOUD);
+    assert.match(lines[0], zh ? /^保存在电脑上：2 个应用。$/ : /^Saved on your computer: 2 apps\.$/); assert.match(lines[1], zh ? /记住/ : /remembered for/);
+    assert.match(rest[0], zh ? /^只有画面上写着时，麦克风才开着。$/ : /^The microphone is on only while the display says so\.$/); assert.match(all, zh ? /不保存声音/ : /does not keep it/); assert.match(all, zh ? /你要求时说的话/ : /with the words you asked for them in/);
+  }
+  // on the glasses the microphone begins a new screen
+  const g = setUp(); g.tools.take((await touch.run({ do: 'hold' }, context('x', { talk }), [])).tool); assert.match(g.screen, /1\/2\nNothing you said[^]*remembered for[^]*Tap: talk {3}Swipe: move {3}Double tap: close$/); assert.doesNotMatch(g.screen, /microphone/);
+  g.tools.down(); assert.match(g.screen, /2\/2\nThe microphone is on only/); fits(g.screen);
 });
 
 test('every kind of file that is kept has its line in "what do you hold?", in both languages', async () => {
@@ -161,7 +186,7 @@ test('every kind of file that is kept has its line in "what do you hold?", in bo
       put(name, text);
       for (const [asks, want] of [['what do you hold', en], ['你保存了什么', zh]]) {
         const said = (await heldLines(Object.assign(context(asks), { folder }))).join('\n');
-        assert.match(said, want, name); assert.doesNotMatch(said, /nothing you said|ZORB/, name);
+        assert.match(said, want, name); assert.doesNotMatch(said, /Nothing you said|ZORB/, name);
       }
       fs.rmSync(path.join(folder, name));
     }
@@ -185,8 +210,8 @@ test('"forget everything" forgets at once, says what went and what stays; a new 
 
 /** The tools with everything they draw; asked holds the questions a tap asked. */
 function setUp(more = {}) {
-  const g = { drawn: [], home: 0, asked: [], forgot: 0 };
-  g.tools = makeTools({ draw: (s) => g.drawn.push(s), home: () => { g.home++; }, now: () => 1e6, ask: (t) => { g.asked.push(t); g.tools.away(); }, forgot: () => { g.forgot++; }, ...more });
+  const g = { drawn: [], home: 0, asked: [], begun: [], forgot: 0 };
+  g.tools = makeTools({ draw: (s) => g.drawn.push(s), home: () => { g.home++; }, now: () => 1e6, ask: (t) => { g.asked.push(t); g.tools.away(); }, finish: (what) => { if (what) g.begun.push(what); }, forgot: () => { g.forgot++; }, ...more });
   Object.defineProperty(g, 'screen', { get: () => g.drawn.at(-1) });
   return g;
 }
@@ -197,7 +222,7 @@ const fits = (text) => {
   assert.ok(new TextEncoder().encode(text).length <= 999);
 };
 
-test('help on the glasses: swipes choose, a tap asks the example or explains it, and every screen fits', async () => {
+test('help on the glasses: swipes choose, a tap asks the example or lets its end be said, and every screen fits', async () => {
   for (const more of SETTINGS) for (const text of ['help', '帮助']) {
     const { tool } = await touch.run({ do: 'help' }, context(text, more));
     const g = setUp();
@@ -214,6 +239,8 @@ test('help on the glasses: swipes choose, a tap asks the example or explains it,
           g.tools.tap(); fits(g.screen); assert.deepEqual(g.asked, []); g.tools.down(); const inside = g.screen; g.tools.tap(); assert.ok(g.screen.includes(`> ${item.say}`), 'back where it was');
           g.tools.tap(); assert.equal(g.screen, inside); g.tools.close(); assert.ok(g.screen.includes(`> ${item.say}`), 'a double tap goes back to its group first'); assert.equal(g.home, 0);
         }
+        if (item.start !== undefined) { assert.match(g.screen, /Tap: say it|轻点：说出来|輕點：說出來/); g.tools.tap(); assert.equal(g.begun.at(-1).say, item.say); assert.deepEqual(g.asked, []); }
+        if (item.still) { const was = g.screen; assert.doesNotMatch(was, /Tap:|轻点：|輕點：/); g.tools.tap(); assert.equal(g.screen, was); }
         g.tools.down(); fits(g.screen);
       }
       g.tools.close(); assert.equal(g.screen, list, 'a double tap goes back to the groups, at the same place'); assert.equal(g.home, 0); g.tools.down();
@@ -225,7 +252,8 @@ test('help on the glasses: swipes choose, a tap asks the example or explains it,
   // every sentence of an explanation is there whole, and nothing in the list wipes anything by a tap
   for (const more of SETTINGS) for (const text of ['help', '帮助']) for (const i of helpItems(context(text, more))) {
     if (i.lines) { const g = setUp(); g.tools.take({ kind: 'touch', do: 'help', groups: [{ id: 'x', title: 'x', items: [i] }], lang: 'en' }); g.tools.tap(); g.tools.tap(); const flat = (t) => t.replace(/\s/g, ''); for (const l of i.lines) assert.ok(flat(g.screen).includes(flat(l)), `${l}\n${g.screen}`); }
-    else assert.ok(!['forget', 'new'].includes(touchRequest(i.say)?.do), i.say);
+    else if (['forget', 'new'].includes(touchRequest(i.say)?.do)) assert.equal(i.start, '', i.say);
+    if (i.lines) assert.match(i.say, /touchpad|触控板/, 'the only page of text');
   }
   const { tool } = await touch.run({ do: 'help' }, context()), g = setUp();
   const time = tool.groups.findIndex((x) => x.id === 'time');
@@ -234,10 +262,10 @@ test('help on the glasses: swipes choose, a tap asks the example or explains it,
   g.tools.take(tool); g.tools.close(); assert.equal(g.home, 1, 'a double tap closes it');
 });
 
-test("another feature's sentences are listed: a whole one is asked by a tap, one with a gap is explained", async () => {
+test("another feature's sentences are listed: a whole one is asked by a tap, one with a gap is ended by the person", async () => {
   const other = { says: [{ en: 'Read my notes', zh: '读我的笔记', command: true, about: { en: 'What you kept.', zh: '你保存的。' } }, { en: 'Remember that ...', zh: '记住……' }] };
   const items = helpItems(context(), [other]), [a, b] = ['Read my notes', 'Remember that ...'].map((s) => items.find((i) => i.say === s));
-  assert.ok(a && !a.lines && a.about === 'What you kept.'); assert.ok(b.lines.length && b.about); assert.ok(helpItems(context('帮助'), [other]).some((i) => i.say === '读我的笔记'));
+  assert.ok(a && !a.lines && a.about === 'What you kept.'); assert.equal(b.start, 'Remember that ...'); assert.ok(b.about && !b.lines); assert.ok(helpItems(context('帮助'), [other]).some((i) => i.say === '读我的笔记'));
 });
 
 test('what other features keep is named by number, and help leaves out what is switched off', async () => {
@@ -246,7 +274,7 @@ test('what other features keep is named by number, and help leaves out what is s
     const ctx = Object.assign(context(), { folder }), offers = () => helpItems(ctx).map((i) => i.say).join();
     assert.doesNotMatch(offers(), /park/); assert.equal(kept.held(ctx), null);
     fs.writeFileSync(file, JSON.stringify({ on: true, items: [{ id: 'a1', text: 'my secret', at: 1 }] }));
-    assert.match(offers(), /Where did I park/); const said = (await heldLines(ctx)).join('\n'); assert.match(said, /1 thing you asked it to keep/); assert.doesNotMatch(said, /secret|nothing you said/);
+    assert.match(offers(), /Where did I park/); const said = (await heldLines(ctx)).join('\n'); assert.match(said, /1 thing you asked it to keep/); assert.doesNotMatch(said, /secret|Nothing you said/);
     assert.equal((await featureFor('What do you remember?', ctx)).feature.name, 'kept'); assert.equal((await featureFor('What do you hold?', ctx)).feature.name, 'touch');
     fs.rmSync(file); assert.equal((await featureFor('What do you remember?', ctx)).feature.name, 'touch', 'with keeping switched off');
     fs.writeFileSync(file, '{'); assert.match((await heldLines(ctx)).join('\n'), /damaged/);
@@ -286,44 +314,48 @@ test('"forget everything" lets go of the timer, the list and the typed question;
   g.tools.tick();
 });
 
-const starter = async (saved, about = {}) => { const kept = []; const f = makeFirst({ load: async () => saved, save: (t) => { kept.push(t); }, about: () => ({ chinese: false, mandarin: true, traditional: false, ...about }) }); await f.start(); return Object.assign(f, { kept }); };
-const A = 'Q: why\n\nBecause.';
+const starter = async (saved) => { const kept = []; const f = makeFirst({ load: async () => saved, save: (t) => { kept.push(t); } }); await f.start(); return Object.assign(f, { kept }); };
+const A = 'Because.', HOLD = 'Tip: hold to speak, let go to send.';
 
 test('the first question is guided, once', async () => {
   const f = await starter('');
   assert.match(f.ready('Local AI ready.'), /Your first question:[\s\S]*Why is the sky blue/); fits(f.ready('Local AI with Work IQ ready.'));
   assert.match(f.listening(false), /Why is the sky blue[\s\S]*tap once to send/); assert.match(f.listening(true), /Let go to send/);
-  assert.equal(f.answered('nothing heard', { heard: '' }), 'nothing heard'); assert.match(f.ready('R'), /first question/, 'not over until something was answered');
-  assert.match(f.answered(A, { heard: 'why' }), /That is all it takes: tap/); assert.match((await starter('')).answered(A, { heard: 'why', byHold: true }), /all it takes: hold, speak, let go/);
+  f.silent(); assert.match(f.ready('R'), /first question/, 'not over until something was answered');
+  assert.equal(f.answered(A), HOLD); assert.equal((await starter('')).answered(A, { byHold: true }), 'Tip: ask "What can you do?"', 'who holds already need not be told');
   assert.equal(f.ready('R'), 'R\nTap to talk.');
   const later = await starter(f.kept.at(-1)); assert.equal(later.ready('R'), 'R\nTap to talk.', 'not at the next start');
   assert.doesNotMatch(f.kept.join(), /why|Because/, 'nothing that was said is kept');
   later.again(); assert.match(later.ready('R'), /first question/, 'asked for again');
-  for (const about of [{ chinese: true }, { chinese: true, traditional: true }]) { const z = await starter(null, about); assert.match(z.ready('Local AI ready.'), /天空/); fits(z.ready('Local AI ready.')); fits(z.listening(false)); }
+  for (const lang of ['zh', 'zh-Hant']) { const z = await starter(null); assert.match(z.ready('Local AI ready.', lang), /天空/); fits(z.ready('Local AI ready.', lang)); fits(z.listening(false, lang)); }
 });
 
 test('without a way to remember, there is no guide and there are no tips', async () => {
-  for (const saved of [true, 'unknown', '[]', '{"x":1}', 'null', 5]) { const f = await starter(saved); assert.equal(f.ready('R'), 'R\nTap to talk.', String(saved)); assert.equal(f.answered(A, { heard: 'why' }), A); f.used('hold'); f.opened({ kind: 'timer' }); assert.equal(f.again(), false); }
-  const broken = makeFirst({ load: async () => { throw new Error('no'); } }); await broken.start(); assert.equal(broken.answered(A, { heard: 'x' }), A);
+  for (const saved of [true, 'unknown', '[]', '{"x":1}', 'null', 5]) { const f = await starter(saved); assert.equal(f.ready('R'), 'R\nTap to talk.', String(saved)); assert.equal(f.answered(A), ''); f.used('hold'); f.opened({ kind: 'timer' }); assert.equal(f.again(), false); }
+  const broken = makeFirst({ load: async () => { throw new Error('no'); } }); await broken.start(); assert.equal(broken.answered(A), '');
 });
 
-test('tips: one at a time, twice at most, gone when used, never where they do not fit', async () => {
-  const f = await starter('{"asked":true,"tips":{}}'), tip = (more = {}) => f.answered(A, { heard: 'why', ...more }).split('Tip: ')[1] ?? '';
-  assert.match(tip(), /hold the touchpad/); assert.match(tip(), /timer/, 'not the same one twice in a row'); assert.match(tip(), /what can you do/);
-  const long = `Q: why\n\n${'word '.repeat(70)}`; assert.equal(f.answered(long, { heard: 'why' }), long);
-  assert.match(tip(), /packing list/, 'the one that did not fit was not counted'); assert.match(tip(), /Mandarin/);
-  assert.match(f.answered(A, { heard: '为什么', zh: true }), /提示：说“忘掉一切”/); f.opened({ kind: 'timer' });
-  const rest = []; for (let i = 0; i < 12; i++) rest.push(tip()); assert.equal(rest.at(-1), '', 'then no more');
-  const seen = rest.join('\n'); assert.match(seen, /double tap on an answer/); assert.equal(seen.match(/hold the touchpad/g).length, 1); assert.doesNotMatch(seen, /timer|Mandarin/, 'used: that tip is gone');
-  const en = await starter('{"asked":true,"tips":{"hold":-1,"timer":-1,"help":-1,"list":-1}}', { mandarin: false }); assert.match(en.answered(A, { heard: 'why' }), /forget everything/, 'no Mandarin tip where it is not listened for');
-});
-
-test('an answer that says where it came from keeps that as its last line: no tip under it', async () => {
-  for (const mark of ['(not from Work IQ)', '(from Work IQ)', '（来自 Work IQ）', '（未使用 Work IQ）']) for (const saved of ['', '{"asked":true,"tips":{}}']) { const f = await starter(saved), text = `${A}\n${mark}`; assert.equal(f.answered(text, { heard: 'why' }), text); }
+test('three tips, once each; none where there is no room, under a question, or for what is known; an old saved state loads', async () => {
+  const f = await starter('{"asked":true,"tips":{}}');
+  assert.equal(f.answered(A, { fits: false }), ''); assert.equal(f.answered('Which one do you mean?'), ''); assert.equal(f.answered('你说的是哪一个？'), '');
+  assert.deepEqual([1, 2, 3, 4].map(() => f.answered(A)), [HOLD, 'Tip: ask "What can you do?"', 'Tip: double tap closes an answer.', '']);
+  assert.equal((await starter(f.kept.at(-1))).answered(A), '', 'nor after the next start');
+  for (const lang of ['en', 'zh', 'zh-Hant']) { const g = await starter('{"asked":true,"tips":{}}'); for (let i = 0; i < 3; i++) { const tip = g.answered(A, { lang }); assert.ok(tip && widthOf(tip) <= LINE_WIDTH, tip); } }
+  const known = await starter('{"asked":true,"tips":{}}'); known.used('hold'); known.opened({ kind: 'touch', do: 'help' }); assert.equal(known.answered(A), 'Tip: double tap closes an answer.');
+  // as CanUEven 1 kept it: seven tips, -1 for used, 1 or 2 for how often it was shown
+  const old = await starter('{"asked":true,"tips":{"hold":2,"timer":-1,"help":1,"list":2,"mandarin":-1,"forget":1},"closed":2}');
+  assert.equal(old.ready('R'), 'R\nTap to talk.'); assert.equal(old.closes(), true); assert.equal(old.answered(A), 'Tip: double tap closes an answer.'); assert.equal(old.answered(A), '');
 });
 
 test('hearing nothing twice in a row says what to do differently', async () => {
-  const f = await starter(''); assert.equal(f.silent('S'), 'S'); assert.match(f.silent('S'), /Wait for "Listening/); f.answered(A, { heard: 'why' }); assert.equal(f.silent('S'), 'S');
+  const f = await starter(''); assert.equal(f.silent(), ''); assert.match(f.silent(), /Wait for "Listening/); f.answered(A); assert.equal(f.silent(), ''); assert.match(f.silent('zh'), /正在听/);
+});
+
+test('a sentence that Help begins is put together with its end, however much of it was said', () => {
+  const en = 'Make me an app that ...', zh = '给我做一个……的应用';
+  for (const said of ['Counts my push-ups', 'counts my push-ups', 'app that counts my push-ups', 'Make me an app that counts my push-ups']) assert.equal(finished(en, said), 'Make me an app that counts my push-ups');
+  for (const said of ['数俯卧撑', '数俯卧撑。', '数俯卧撑的应用', '给我做一个数俯卧撑的应用']) assert.equal(finished(zh, said), '给我做一个数俯卧撑的应用');
+  assert.equal(finished('How do I say in Mandarin: ...', 'Where is the station?'), 'How do I say in Mandarin: Where is the station?'); assert.equal(finished('', 'forget everything'), 'forget everything');
 });
 
 test('Home: the steps tick themselves off, and the one that is stuck says why', () => {
@@ -403,7 +435,7 @@ test('bridge: help needs no model, and "forget everything" empties the conversat
   assert.equal(help.tool.kind, 'touch'); assert.match(help.reply, /Set a timer/); assert.equal(asked, 0, 'the model was not asked');
   const { off } = (await call('GET', 'health', phone())).json; assert.ok(off.includes('kept') && off.includes('papers') && !off.includes('app'), 'the phone page leaves out what is switched off');
   await say('what comes after three'); assert.match((await say('what do you hold')).reply, /last question and its answer/);
-  assert.match((await say('forget everything')).reply, /last question and its answer are gone/); assert.match((await say('what do you hold')).reply, /no questions/);
+  assert.match((await say('forget everything')).reply, /last question and its answer are gone/); assert.match((await say('what do you hold')).reply, /No questions are remembered/);
   assert.equal(asked, 1); assert.ok(!log.includes('what comes after three') && !/what do you hold/.test(log), 'the log has no words'); assert.match(log, /-> touch/);
   assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), [], 'nothing is written down');
 });
@@ -427,7 +459,7 @@ test('bridge: of two pages, Home shows the one that got furthest', async () => {
 test('bridge: a question waiting its turn when "forget everything" is said is not remembered afterwards', async () => {
   const slow = slowly(); const a = say('first secret'), b = say('second secret'); await slow.asked;
   assert.match((await say('forget everything')).reply, /gone/); slow.go(); await a; assert.equal((await b).reply, 'Four.');
-  assert.match((await say('what do you hold')).reply, /no questions/);
+  assert.match((await say('what do you hold')).reply, /No questions are remembered/);
 });
 
 test('bridge: an app being built is named, and stays', async () => {

@@ -13,7 +13,8 @@
 //                     of ctx that answers this list. command: true for a complete sentence that works as it
 //                     stands (a tap on it asks it); without it the person has to fill something in
 //                     ("Remember that ..."). about: { en, zh }, one line on what it does. Leave out what
-//                     these settings can't do. lines: { en: [], zh: [] }, what a tap shows instead of asking. May be left out.
+//                     these settings can't do. lines: { en: [], zh: [] }, what a tap shows instead of
+//                     asking. like: { en, zh }, an example of how a sentence that ends in ... can end. May be left out.
 //   group             under which heading of help they stand: an id of GROUPS in glasses/sayings.js. One sentence
 //                     can have a group of its own. Without one: with the questions
 //   lacks(ctx)        the ids of its examples in glasses/sayings.js that cannot be used yet, such as with nothing connected

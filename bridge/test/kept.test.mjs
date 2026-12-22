@@ -191,8 +191,8 @@ test('nothing found, or only a task: the glasses say what they can and cannot do
 test('show: the words with their day, a swipe to the next, and the computer knows which one is meant', async () => {
   const g = setUp();
   g.tools.take(recall);
-  assert.match(g.screen, /^You said, today (?:14:29|2:29 PM) {3}1\/2\n\nI parked on level 5\n\nTap: talk {3}Swipe: older/);
-  g.tools.down(); assert.match(g.screen, /^You said, 12 December {3}2\/2\n\nI parked on level 3\n\nTap: talk {3}Up: back/); g.tools.down(); await g.later();
+  assert.match(g.screen, /^You said, today (?:14:29|2:29 PM) {3}1\/2\n\nI parked on level 5\n\nTap: talk {3}Swipe: move/);
+  g.tools.down(); assert.match(g.screen, /^You said, 12 December {3}2\/2\n\nI parked on level 3\n\nTap: talk {3}Swipe: move/); g.tools.down(); await g.later();
   assert.deepEqual(g.sent, [['kept-seen', { id: 'o' }]]);
   assert.equal(g.tools.tap(), false, 'a tap talks');
 });
