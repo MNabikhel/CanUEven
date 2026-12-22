@@ -182,7 +182,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     $('app-ideas').replaceChildren(...ideas.map((i) => {
       const b = make('button', { type: 'button', className: 'plain small', textContent: i[key], onclick: () => {
         $('app-want').value = i[key]; $('app-want').focus();
-        const kind = { calendar: 'calendar', 'to-dos': 'todos' }[i.needs], missing = kind && !has.includes(kind) ? `This one needs your ${i.needs}, and none is connected yet. Connect it first: Connectors, in the menu.` : '';
+        const lacks = Object.entries({ calendar: 'calendar', 'to-dos': 'todos' }).filter(([word, kind]) => i.needs.includes(word) && !has.includes(kind)).map(([word]) => word).join(' and '), missing = lacks ? `This one needs your ${lacks}, not connected yet. Connect that first: Connectors, in the menu.` : '';
         note(missing); if (missing) say(missing);
       } });
       return make('li', {}, b, ...(i.needs ? [make('span', { className: 'help', textContent: ` needs your ${i.needs}, under Connectors` })] : []));

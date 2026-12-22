@@ -6,7 +6,7 @@ import { tryApp } from '../glassapps/trial.mjs';
 import { under } from '../glassapps/screen.mjs';
 import { exampleDriver } from '../connectors/example.mjs';
 import { eventsAnswer } from '../connectors/events.mjs';
-import { open, aboutOf, codeOf } from './fixtures/glassapp.mjs';
+import { open, aboutOf, codeOf, aFewAtATime } from './fixtures/glassapp.mjs';
 
 const IDS = ['day-board', 'focus-tree', 'habits', 'meeting-pilot'], MIN = 60000;
 const plain = (x) => JSON.parse(JSON.stringify(x));                        // what comes out of another context, to compare it
@@ -54,11 +54,11 @@ test('any touch in any order: the line below has room for the word Sample, and n
 });
 test('in the real locked box, with lists said without commas, in three languages', async () => {
   const lists = { en: ['call Mum next buy milk next water the plants', 'budget next hiring next next steps'], zh: ['给妈妈打电话 买牛奶', '预算下一个招聘'], 'zh-Hant': ['給媽媽打電話 買牛奶', '預算下一個招聘'] };
-  await Promise.all(IDS.flatMap((id) => ['en', 'zh', 'zh-Hant'].map(async (lang) => {
+  await aFewAtATime(IDS.flatMap((id) => ['en', 'zh', 'zh-Hant'].map((lang) => [id, lang])), async ([id, lang]) => {
     const refuse = no('not-connected'), say = { say: lists[lang][id === 'meeting-pilot' ? 1 : 0] };
     const r = await tryApp({ code: codeOf(id), about: aboutOf(id), lang, steps: ['tap', say, 'tap', 'down', say, 'tap', 'up', 'tap', 'tap', 'tap', { wait: 2000 }, 'up', 'down', 'tap'], answers: { listen: say.say, use: refuse } });
     assert.deepEqual([r.error, r.warnings], ['', []], `${id} ${lang}`); assert.ok(r.screens.length > 5 && r.screens.every((s) => s.shapes), id);
-  })));
+  });
 });
 
 // ---- Day Board
