@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
-  likeliest, lanInterfaces, languageNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
+  likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
   openInBrowser, plainSaveError,
 } from './lib.mjs';
@@ -181,7 +181,7 @@ process.on('exit', () => { workIqProgram?.stop({ now: true }); workIqProgram = n
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
 }
-async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten }) {
+async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '' }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
   const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think, showThinking } = cfg;   // the settings as they are when the question starts
   // Work IQ may have been switched on while this question waited its turn: the rule that
@@ -199,7 +199,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   talk.push({ role: 'user', content: text });
   while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
   try {
-    const note = nameLanguage ? languageNote(text, chinese) : '';          // for the model only: not shown, not kept
+    const note = nowNote(text, Date.now(), zone, chinese) + (nameLanguage ? languageNote(text, chinese) : '');     // for the model only: not shown, not kept
     const asked = note ? [...talk.slice(0, -1), { role: 'user', content: text + note }] : talk;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const progress = onProgress && ((p) => onProgress({ ...p, answer: p.answer ? scriptNow(p.answer, chinese) : p.answer }));
@@ -234,10 +234,10 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, encrypted = false, here = false, cancel = null, progress = null } = {}) {
+function featureContext({ text = '', typed = true, encrypted = false, here = false, zone = '', cancel = null, progress = null } = {}) {
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, encrypted, here, cancel, cfg: now, features: FEATURES,
+    text, zh, typed, encrypted, here, cancel, zone, cfg: now, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -245,19 +245,29 @@ function featureContext({ text = '', typed = true, encrypted = false, here = fal
     forget: forgetAll,
     apps: () => appList().length,
     model: async () => (await now.provider.model()).id,
-    keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); idleFrom(now.forgetAfterMs); },
+    // in turn, so that it does not land between another question and its answer; not after a Reset meanwhile
+    keepInTalk(q, a) {
+      const era = forgotten;
+      inTurn(async () => {
+        if (era !== forgotten) return;
+        history.push({ role: 'user', content: q }, { role: 'assistant', content: a });
+        while (history.length > 10) history.shift();
+        lastUsed = Date.now(); idleFrom(now.forgetAfterMs);
+      });
+    },
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
     later: (more = {}) => featureContext({ text, typed, encrypted, here, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null }) => inTurn(async () => {
+    hear: hearIn,
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false }) => inTurn(async () => {
       const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
       if (off.aborted) throw new Error('The question was cancelled.');
       if (picture && (now.provider.cloud || !isLocalUrl(now.llmUrl))) throw new Error('A picture is not sent to a cloud service.');
-      const messages = [...before, { role: 'user', content: want + (zh ? languageNote(text, chinese) : '') }];
+      const messages = [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }];
       if (picture) messages[0] = { role: 'user', content: [{ type: 'image_url', image_url: { url: picture } }, { type: 'text', text: messages[0].content }] };
       const stop = new AbortController();
-      let sofar = '', content;
+      let sofar = '', content, stopped = '';
       await loadScripts();
       startAnswer();
       try {
@@ -267,12 +277,15 @@ function featureContext({ text = '', typed = true, encrypted = false, here = fal
           cancel: AbortSignal.any([off, stop.signal]),
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else if (show && sofar) progress?.({ thinking: '', answer: scriptNow(sofar, chinese) }); },
         }));
+        stopped = message?.stopped;
         content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
       } catch (e) {
         if (!stop.signal.aborted || off.aborted) throw e;             // stopped here on purpose: everything needed has arrived
         content = sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(now.forgetAfterMs); }
-      return inChosenScript(splitReply(content, '', { tidy: false }).answer, chinese);
+      if (whole && stopped === 'length') return '';
+      const { answer: said } = splitReply(content, '', { tidy: false });
+      return asIs ? said : inChosenScript(said, chinese);
     }),
   };
 }
@@ -282,13 +295,14 @@ async function featureAnswer(where, req, res, name, query) {
   if (!fn) return notFound(res);
   let body = null;
   if (req.method === 'POST') {
-    const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
+    const raw = await readBody(req, fn.most ?? MAX_BODY, 'That is too big to send.');
     try { body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw; }    // an object, or the bytes as they came
     catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }              // its own message would put what was sent in the log
   }
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
-  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal }), { query, body }) ?? {});
+  // what went wrong can repeat what was said: it goes back to the asker, not into the log
+  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal }), { query, body })).catch(fromQuestion) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
@@ -548,16 +562,20 @@ function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
 /** Which of the allowed languages a recording is in. Whisper is asked once for its first
  *  word, which is always a language mark, and the likeliest of the allowed ones is taken.
  *  (Left to itself, the speech library assumes English.) Returns null for an English-only model. */
-async function spokenLanguage({ tf, asr }, audio, allowed) {
+async function spokenLanguage(speech, audio, allowed) { return (await languageGuess(speech, audio, allowed)).language; }
+/** The same, and how sure that is: { language, ahead }. ahead is how far it is in front of the next
+ *  one (2.3 is ten times as likely); Infinity when there was nothing to choose. */
+async function languageGuess({ tf, asr }, audio, allowed) {
   const marks = asr.model.generation_config?.lang_to_id;
-  if (!marks || asr.model.generation_config.is_multilingual === false) return null;
+  if (!marks || asr.model.generation_config.is_multilingual === false) return { language: null, ahead: Infinity };
   const known = (allowed.length ? allowed : Object.keys(marks).map((m) => m.slice(2, -2))).filter((c) => marks[`<|${c}|>`] !== undefined);
-  if (known.length < 2) return known[0] ?? null;
+  if (known.length < 2) return { language: known[0] ?? null, ahead: Infinity };
   const { input_features } = await asr.processor(audio);
   const first = asr.tokenizer.convert_tokens_to_ids(['<|startoftranscript|>'])[0];
   const out = await asr.model({ input_features, decoder_input_ids: new tf.Tensor('int64', [BigInt(first)], [1, 1]) });
   const scores = out.logits.data;
-  return likeliest(known, (c) => scores[marks[`<|${c}|>`]]);
+  const score = (c) => scores[marks[`<|${c}|>`]], language = likeliest(known, score);
+  return { language, ahead: score(language) - Math.max(...known.filter((c) => c !== language).map(score)) };
 }
 
 /** Write Chinese in the characters chosen in the settings. Whisper and the model mix
@@ -585,6 +603,17 @@ async function inChosenScript(text, chinese) {
 const oneRecording = oneAtATime();        // one recording at a time
 function transcribe(pcm) {
   return oneRecording(() => transcribeNow(pcm, cfg));
+}
+/** A recording for a feature, in one of these languages whatever Settings says: { text, language, ahead }.
+ *  Only the built-in speech model can tell which of several it is; language is then null elsewhere. */
+function hearIn(pcm, languages) {
+  return oneRecording(async () => {
+    const now = cfg;
+    let guess = { language: languages.length === 1 ? languages[0] : null, ahead: 0 };
+    if (!guess.language && now.sttMode === 'built-in') guess = await languageGuess(await builtInAsr(now.sttModel, { force: true }), pcmToFloat32(pcm), languages);
+    const { language } = guess;                                            // only Chinese is put in the chosen characters: Japanese uses some of them too
+    return { ...guess, text: await transcribeNow(pcm, { ...now, languages: language ? [language] : languages, chinese: !language || language === 'zh' ? now.chinese : 'as it is' }) };
+  });
 }
 async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
   if (sttMode === 'built-in') {
@@ -900,7 +929,7 @@ function readBody(req, max = MAX_BODY, tooLong = 'That recording is too long.') 
       size += c.length;
       if (size <= max) { parts.push(c); return; }
       parts.length = 0;                                    // over the limit: nothing is kept
-      if (size > MAX_BODY) { refuse(); req.destroy(); }
+      if (size > Math.max(max, MAX_BODY)) { refuse(); req.destroy(); }
     });
     // Up to MAX_BODY the rest is read to the end and dropped, so that the refusal and its
     // reason reach the phone instead of a cut connection.
@@ -1108,14 +1137,14 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, here: local, cancel: gone.signal, progress: live?.progress });
+    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, here: local, cancel: gone.signal, progress: live?.progress, zone: query.get('zone') ?? '' });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).catch(fromQuestion);
       log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, wanted.feature.quiet ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}) });
     }
-    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted, cameIn }).catch((e) => {
+    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)

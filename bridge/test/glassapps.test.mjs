@@ -397,6 +397,11 @@ test('the phone goes away: the model stops', async () => {
   await page.touch('tap'); await until(() => off); assert.equal(off.aborted, false);
   await until(() => off.aborted, 8000);
 });
+test("the glasses' own menu opens while an app listens: the microphone is off, and the app stays", async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard:' + await g.listen('Say it')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  p.tools.tap(); await until(() => p.mic); p.tools.rest(); assert.equal(p.mic, null); await p.shows(/heard:\n/); assert.equal(p.tools.open, 'app');
+});
 test('a recording that got lost on the way is sent again', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); } });`);
   const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });

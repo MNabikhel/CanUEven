@@ -21,13 +21,15 @@
 //   passed()          another feature took the question; forget(): the conversation was forgotten
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
-//   pc                the same, only for CanUEven's own screens on this computer.
+//   pc                the same, only for CanUEven's own screens on this computer. fn.most: how many
+//                     bytes it takes, when that is more than 2 MB (a file the owner adds)
 //   forget()          the conversation is forgotten (Reset, the idle time, another model): forget what
 //                     the feature holds in memory about it. May be left out.
 //   last: true        asked after all the others, wherever its line stands
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
+//   zone              the time zone the phone says it is in ("Europe/Berlin"), or ''. Not checked
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
@@ -36,6 +38,10 @@
 //                     picture: a data: address that goes with the first message, never to a cloud
 //                     service. show: true lets the phone show the answer while it is written.
 //                     unless: an AbortSignal that calls it off, also while it waits for its turn
+//                     asIs: true leaves out the note "answer in Chinese" and keeps the characters as written
+//                     whole: true answers '' when the length limit cut the reply off, not half of it
+//   hear(pcm, languages)  a recording (16 kHz, 16-bit, mono) as text, in one of these languages
+//                     ("es", "en"): { text, language, ahead }; language is null when it cannot be told
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a)  makes a question and its answer part of the conversation
@@ -51,6 +57,12 @@
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import stage from './stage.mjs';
+import practice from './practice.mjs';
+import cards from './cards.mjs';
+import papers from './papers.mjs';
+import sure from './sure.mjs';
+import interpreter from './interpreter.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
 import glassapps from './glassapps.mjs';
@@ -59,6 +71,12 @@ export const FEATURES = [
   touch,
   basics,
   glassapps,
+  stage,
+  practice,
+  cards,
+  sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
+  interpreter,
+  papers,                                  // before kept: "in my papers" names the papers
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   photo,                                   // it says last: true, with a picture held it wants every question
 ];

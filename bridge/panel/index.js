@@ -15,9 +15,16 @@
 // "help" for the small words under it. A box to tick: a label with class "tick" around the input and a span.
 // A list: ul.apps > li > span.title, div.row-buttons, span.detail. Words of warning: class "warn".
 import kept from './kept.js';
+import { talks, send } from './stage.js';
+import cards from './cards.js';
+import papers from './papers.js';
 import glassapps from './glassapps.js';
 
 export const PARTS = [
   kept,
+  talks,
+  send,
+  cards,
+  papers,
   glassapps,
 ];

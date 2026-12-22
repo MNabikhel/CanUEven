@@ -431,7 +431,7 @@ test('a typed question goes to the loaded chat model, not the embedding model', 
 
 test("a reasoning model's thinking is not shown", async () => {
   lm.reply = { content: '<think>\nLet me work this out step by step...\n</think>\n\nIt is four.' };
-  const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'two plus two?' }) });
+  const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'what comes after three?' }) });
   assert.equal(r.json.reply, 'It is four.');
   lm.reply = { content: 'Four.' };
 });
@@ -469,9 +469,9 @@ test('an answer cut off by the length limit ends with "...", so it is not taken 
 
 test('show thinking still works with a model server that cannot stream', async () => {
   lm.ignoreStream = true; lm.reply = { content: 'Four.' };
-  const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '2+2?' }) });
+  const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'after three?' }) });
   lm.ignoreStream = false;
-  assert.deepEqual(lines(r.text), [{ heard: '2+2?' }, { done: true, heard: '2+2?', reply: 'Four.' }]);
+  assert.deepEqual(lines(r.text), [{ heard: 'after three?' }, { done: true, heard: 'after three?', reply: 'Four.' }]);
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
@@ -520,8 +520,8 @@ test('speech: silence is not sent to the model; speech is transcribed and answer
   const tone = Buffer.alloc(64000);                         // half a second of sound, half a second of quiet, twice
   for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
   const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: tone });
-  assert.deepEqual(r.json, { heard: 'what is two plus two', reply: 'Four.' });
-  assert.equal(lm.requests.at(-1).messages.at(-1).content, 'what is two plus two');
+  assert.deepEqual(r.json, { heard: 'what comes after three', reply: 'Four.' });
+  assert.equal(lm.requests.at(-1).messages.at(-1).content, 'what comes after three');
 });
 
 test("speech: the speech command is started without CanUEven's keys or the bridge key", async () => {
@@ -529,7 +529,7 @@ test("speech: the speech command is started without CanUEven's keys or the bridg
   const tone = Buffer.alloc(64000);
   for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
   const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: tone });
-  assert.equal(r.json.heard, 'what is two plus two');
+  assert.equal(r.json.heard, 'what comes after three');
   const names = JSON.parse(fs.readFileSync(sttEnvLog, 'utf8'));
   assert.ok(names.includes('FAKE_STT_ENV_LOG'), 'the rest of the environment is still passed on');
   for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
@@ -624,6 +624,16 @@ test('an over-long recording is refused', async () => {
   assert.equal(r.status, 413);
 });
 
+test('what is sent to the interpreter does not come into the log, also when it cannot be read or the model fails', async () => {
+  const send = (body) => request(port, 'POST', k('do/interpret-say'), { headers: { ...asPhone(port), 'content-type': 'application/json' }, body: Buffer.from(body) });
+  const bad = await send('{"text": "zebrafinch');
+  assert.equal(bad.status, 400); assert.deepEqual(bad.json, { error: 'That was not valid JSON.' });
+  lm.reply = { content: 'zebrafinch' };
+  await send(JSON.stringify({ text: 'zebrafinch is my secret', from: 'en', to: 'es' }));
+  assert.equal((await send(JSON.stringify({ text: 'zebrafinch', from: 'en', to: 'xx' }))).status, 400);
+  assert.doesNotMatch(bridgeLog, /zebrafinch/);
+});
+
 test('a recording longer than 30 seconds is refused by the bridge too; one that stops at 30 seconds is answered', async () => {
   lm.reply = { content: 'Four.' };
   const before = lm.requests.length;
@@ -636,7 +646,7 @@ test('a recording longer than 30 seconds is refused by the bridge too; one that 
   // The page stops at 30 s, but its last chunk of sound can run a little past.
   const thirty = Buffer.concat([...Array(15).fill(testTone()), Buffer.alloc(4096)]);
   const ok = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: thirty });
-  assert.deepEqual(ok.json, { heard: 'what is two plus two', reply: 'Four.' });
+  assert.deepEqual(ok.json, { heard: 'what comes after three', reply: 'Four.' });
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
@@ -698,9 +708,9 @@ test('an empty answer is shown but not kept: the next question starts clean', as
   assert.match(empty.json.reply, /room for thinking/, 'the wearer is still told what happened');
   assert.match((await ask('请解释相对论')).json.reply, /^（模型把篇幅都用在思考上/, 'a question in Chinese gets the note in Chinese');
   lm.reply = { content: 'Four.' };
-  await ask('What is two plus two?');
+  await ask('What comes after three?');
   assert.deepEqual(lm.requests.at(-1).messages.map((m) => [m.role, m.role === 'system' ? '' : m.content]),
-    [['system', ''], ['user', 'What is two plus two?']], 'neither the unanswered question nor the note goes back to the model');
+    [['system', ''], ['user', 'What comes after three?']], 'neither the unanswered question nor the note goes back to the model');
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
@@ -759,11 +769,34 @@ test('"set a timer" and the like come back as a tool for the glasses, with the s
 
   // neither the request nor the tool becomes part of the conversation
   lm.requests.length = 0; lm.reply = { content: 'Four.' };
-  await ask('what is two plus two');
+  await ask('what comes after three');
   assert.doesNotMatch(JSON.stringify(lm.requests), /planets|Towel/);
   const page = await request(port, 'GET', k('glasses/index.js'), { headers: asPhone(port) });
   assert.equal(page.status, 200); assert.match(page.headers['content-type'], /javascript/);
   assert.doesNotMatch(bridgeLog, /boil the eggs|Sunscreen|quiz me/);
+});
+
+test('practice on the glasses: the computer answers in the role, and neither words nor cards reach the log or the disk', async () => {
+  const phone = async (name, body) => request(port, 'POST', k(`do/${name}`), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  lm.stream = null; lm.requests.length = 0; lm.reply = { content: 'Boss: Why now?' };
+  const talk = [{ them: 'You wanted to see me?', me: 'SECRETWORD I want a raise' }];
+  assert.deepEqual((await phone('practice-reply', { about: 'Asking for a raise', role: 'the boss', talk, lang: 'en' })).json, { reply: 'Why now?' });
+  assert.match(JSON.stringify(lm.requests), /SECRETWORD/);
+  lm.refuse = true; assert.equal((await phone('practice-reply', { about: 'SECRETWORD', talk })).status, 500); lm.refuse = false;
+  const broken = await phone('practice-reply', '{"about": SECRETWORD'); assert.equal(broken.status, 400); assert.doesNotMatch(JSON.stringify(broken.json), /SECRETWORD/);
+  // a recording: silence is nothing, one that is too long is refused; the page's own screens on the computer are not for the phone
+  const sound = (n) => request(port, 'POST', k('do/practice-hear'), { headers: { ...asPhone(port), 'Content-Type': 'application/octet-stream' }, body: Buffer.alloc(n) });
+  assert.deepEqual((await sound(32000)).json, { heard: '' }); assert.equal((await sound(32000 * 32)).status, 413);
+  assert.equal((await request(port, 'GET', k('pc/cards'), { headers: asPhone(port) })).status, 404);
+  assert.equal((await phone('cards-save', { title: 'x', text: 'a = b' })).status, 404);
+  // the model is told to stop when the phone goes away
+  lm.stream = Array.from({ length: 200 }, () => [{ content: 'word ' }, 20]); lm.aborted = false;
+  const leaving = http.request({ port, method: 'POST', path: k('do/practice-reply'), headers: { ...asPhone(port), 'Content-Type': 'application/json' } });
+  leaving.on('error', () => {}); leaving.end(JSON.stringify({ about: 'x', talk }));
+  await new Promise((r) => setTimeout(r, 300)); leaving.destroy();
+  for (let i = 0; i < 50 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(lm.aborted, true); lm.stream = null;
+  assert.doesNotMatch(bridgeLog, /SECRETWORD|Why now/);
 });
 
 test('when a question fails, the asker gets the reason and the log does not get the question', async () => {

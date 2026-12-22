@@ -1,9 +1,8 @@
 // An own app on the glasses. The app runs on the computer (glassapps/runner.mjs); this file shows the
 // lines it sends and tells it about touches. Also the list of apps, "Delete it?", "It is ready", and
 // the reminders that apps set.
-import { cut, wrap, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, inLanguage, LINE_WIDTH, LINES, STAY } from './text.js';
 
-const STAY = 'stay';                       // as in index.js, which imports this file and so cannot be imported here
 const WORDS = {
   en: {
     apps: 'Your apps', open: 'Tap: open   Swipe: choose', opening: 'Opening...', gone: 'The computer does not answer.', again: 'Tap: try again   Double tap: close',
@@ -27,6 +26,8 @@ const RETRY_MS = 3000;
 const LOOK_WAIT = 30000, TOUCH_WAIT = 10000;   // the computer answers a look within 20 s, and a touch at once; opening may take longer
 const STUCK_MS = 3000;                     // a touch without an answer for this long: a double tap closes the app here
 
+/** Gives up on a request after so many ms. */
+function soon(ms) { const c = new AbortController(); setTimeout(() => c.abort(), ms).unref?.(); return c.signal; }
 /** Bytes as text, in pieces: a whole recording is too many arguments for one call. */
 function asText(chunks) {
   let s = '';
@@ -106,7 +107,7 @@ export default {
       if ((run.queued ?? 0) >= 6) return;
       if (!run.queued) run.waitsFrom = now();
       run.queued = (run.queued ?? 0) + 1;
-      run.sending = run.sending.then(() => (run.over ? null : post('app-touch', body, TOUCH_WAIT))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v); }, () => { run.queued--; failed(run); });
+      run.sending = run.sending.then(() => (run.over ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v); }, () => { run.queued--; failed(run); });
     }
 
     // the microphone, for one answer: on only while the screen says "Listening"
@@ -206,6 +207,8 @@ export default {
         return undefined;
       },
       comesUp() { const run = session(); if (run) run.drawn = ''; },
+      /** The glasses' own menu, or the phone locked: nothing is recorded there, and the app stays. */
+      rest() { if (session()?.hearing) stopHearing(session(), false, true); },
       away() { drop(session()); under = null; it = null; },
       tick() {
         // the page was opened (again): what is still to come is asked for once
