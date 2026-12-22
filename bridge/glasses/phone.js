@@ -1,7 +1,10 @@
-// The phone page in Chinese, and the choice between the two languages. The page's own script writes English and
-// reads some of it back, so its status line stays as it is, out of sight, and its Chinese stands beside it. What
-// the glasses show is not touched: that is in the language of the question.
+// The page on the phone: what is shown when, its words in Chinese, and the choice between the two languages. The page's
+// own script (app.html) says what is going on by hiding a row or writing a line; here that becomes one of a few
+// pictures of the page. It writes English and reads some of it back, so its status line stays as it is, out of sight,
+// and its Chinese stands beside it. What the glasses show is not touched: that is in the language of the question.
 import { wordsIn, pageLanguage, keepLanguage, inPlace } from './language.js';
+import { paint, WIDTH, HEIGHT } from './paint.js';
+import { sayingsFor, GROUPS } from './sayings.js';
 import { ZH as PRIVACY } from './privacy.js';
 
 const NO_COMPUTER = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
@@ -14,20 +17,17 @@ export const ZH = {
   'This phone reaches your computer. Now the glasses:': '这部手机能连上你的电脑。接下来是眼镜：', 'Sign in once at': '先在 ', 'with your Even account.': ' 用你的 Even 账号登录一次。',
   'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app: Even Hub, Scan QR. Scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。', 'Then close this page.': '然后关闭这个页面。',
   // the buttons
-  More: '更多', Shorter: '短一点', 'Explain simply': '说简单点', 'In Mandarin': '用中文', 'In English': '用英文', "That's not what I said": '我说的不是这个', 'New conversation': '新对话',
+  'Tell me more': '再多说一点', Shorter: '短一点', 'Explain it simply': '说得简单些', 'In Mandarin': '用中文', 'In English': '用英文', "That's not what I said": '我不是这么说的', 'New conversation': '新对话',
   'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
   'Swipe up': '上滑', Tap: '轻点', 'Swipe down': '下滑', 'Double tap': '点两下',
-  'Talk (tap again to send)': '说话（再轻点一下发送）', 'Listening. Tap to send': '正在听。轻点发送', Stop: '停止',
+  Talk: '说话', 'Tap to send': '轻点发送', Stop: '停止', Type: '输入', 'Talk instead': '改用说话', 'Ask something else': '问别的', 'Back to the touches': '回到触控按钮',
   'Type what you would say': '输入你想说的话', 'Say it': '说出去', 'Pictures work only with LM Studio on your computer.': '只有用你电脑上的 LM Studio 时才能看图片。',
   'Type a question': '输入问题', 'Your question': '你的问题', Ask: '提问',
-  'Take or choose a picture': '拍照或选图片', 'Another picture': '换一张图片', 'Forget this picture': '不再用这张图片', 'The picture your questions are about': '你的提问所指的图片',
+  Picture: '图片', 'Another picture': '换一张图片', 'Forget this picture': '不再用这张图片', 'The picture your questions are about': '你的提问所指的图片',
   // the touchpad
-  "On the glasses' touchpad": '眼镜的触控板', 'Talk. Tap again to send.': '说话。再轻点一下发送。', Hold: '按住', 'Talk while you hold. Let go to send.': '按住说话，松开发送。',
-  Swipe: '滑动', 'Turn the page of an answer. On its last page: hear more. Move in a list or a quiz.': '翻页。在最后一页：听更多。在列表或测验里移动。',
-  'Move: the pages of an answer, a list, a quiz. On the last page, down tells you more. On the first screen, down opens what is running, or your apps. "Up" and "Down" on the glasses mean a swipe that way.': '移动：翻看回答、列表和测验。在回答的最后一页，下滑会说得更多。在首页，下滑打开正在运行的内容，或者你的应用。眼镜上写的“上滑”和“下滑”，就是往那个方向滑。',
-  'Tap, then hold': '轻点，再按住', 'The menu: make the answer shorter, simpler or Mandarin.': '菜单：让答案短一点、简单一点，或者用中文。', 'Close what is open, or leave the app.': '关闭打开的内容，或离开应用。',
+  'More to say': '还可以说', 'The touchpad': '触控板', 'Talk, then send': '说话，再点一次发送', Hold: '按住', 'Talk until you let go': '按住说话，松开发送', Swipe: '滑动', Move: '移动', 'Tap, then hold': '轻点，再按住', 'The menu': '菜单', Close: '关闭',
   // what is running
-  'What is running': '运行情况', 'Model: checking...': '模型：正在检查……', 'Hearing: checking...': '语音识别：正在检查……', 'Glasses: checking...': '眼镜：正在检查……',
+  'What is running': '运行情况', 'Everything works': '一切正常', 'What is not ready': '还没有就绪的', 'Model: checking...': '模型：正在检查……', 'Hearing: checking...': '语音识别：正在检查……', 'Glasses: checking...': '眼镜：正在检查……',
   'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：不清楚', 'Glasses: connected': '眼镜：已连接',
   'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.': '眼镜：Even 应用开着，但眼镜没有显示这个页面。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
   'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.': '眼镜：未连接。这是普通浏览器，用来试一试没问题。要用眼镜，请用 Even 应用扫描电脑上显示的二维码。',
@@ -41,8 +41,8 @@ export const ZH = {
   'That was too short. Hold the touchpad, speak, then let go.': '时间太短了。请按住触控板，说完再松开。', 'Voice needs the glasses or the simulator. Type a question instead.': '说话需要眼镜或模拟器。请改为输入问题。',
   "The microphone didn't start. Check the microphone permission in the Even app, then tap to try again.": '麦克风没有打开。请在 Even 应用里检查麦克风权限，再轻点一下重试。',
   'The glasses did not show that the microphone was on, so it was switched off. Nothing was sent. Tap to try again.': '眼镜没有显示麦克风已打开，所以已把它关闭。什么都没有发送。轻点重试。',
-  'Wait a moment, then try again.': '请稍等，然后再试。', 'The microphone is on. Tap "Listening. Tap to send" or the glasses to send what you said first, then ask your typed question.': '麦克风开着。请先点“正在听。轻点发送”或眼镜，把说的话发出去，再提交输入的问题。',
-  'The microphone is starting. Wait until the button says Listening, speak, then tap it to send; ask your typed question after that.': '麦克风正在打开。等按钮显示“正在听”后再说话，轻点发送，然后再提交输入的问题。',
+  'Wait a moment, then try again.': '请稍等，然后再试。', 'The microphone is on. Press "Tap to send", or tap the glasses, to send what you said first. Then ask your typed question.': '麦克风开着。请先按“轻点发送”或轻点眼镜，把说的话发出去，再提交输入的问题。',
+  'The microphone is starting. Wait until the button says "Tap to send", speak, then press it. Ask your typed question after that.': '麦克风正在打开。等按钮显示“轻点发送”后再说话，说完按它，然后再提交输入的问题。',
   'Finish the sentence, then press Ask.': '把这句话写完，再按“提问”。', 'Put your question right, then press Ask.': '请改好问题，再按“提问”。', 'Recording stopped. Tap to talk.': '录音已停止。轻点说话。', 'Recording stopped. Nothing was sent.': '录音已停止，什么也没有发送。',
   'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
   // what can be wrong
@@ -53,27 +53,148 @@ export const ZH = {
   'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.': '内容太长，模型一次读不完。请问得短一点，或者在 LM Studio 里调大模型的上下文长度。',
   'Claude declined to answer that.': 'Claude 不愿意回答这个。', 'Claude declined to do that. The answer stays as it was.': 'Claude 不愿意这样做。原来的回答没有变。',
   "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.": '电脑上的 LM Studio 服务器没有回应。请在 CanUEven 的“主页”里按“启动 LM Studio 的服务器”，或者打开 LM Studio，在 Developer 页里打开服务器。',
+  // the other reasons the computer gives for not being ready
+  'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
+  'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
+  'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
+  'LM Studio did not accept the saved API token. Create a new one in LM Studio (Developer tab, Server Settings, Manage Tokens) and paste it in Settings, or switch Require Authentication off there.': 'LM Studio 不接受保存的 API 令牌。请在 LM Studio 里新建一个（Developer 页，Server Settings，Manage Tokens），粘贴到“设置”里；或者在那里关闭 Require Authentication。',
+  'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.': 'LM Studio 要求 API 令牌，因为里面打开了 Require Authentication。请在 LM Studio 里关闭它（Developer 页，Server Settings），或者在那里创建一个令牌（Manage Tokens），粘贴到“设置”里。',
+  'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.': '这个密钥里有密钥不会有的字符，常常是从聊天或文档里带来的引号。请重新复制。',
+  'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.': '这个令牌里有令牌不会有的字符，常常是从聊天或文档里带来的引号。请重新复制。',
+  'The model took too long to answer.': '模型太久没有回答。',
+  'Getting the speech model ready (a one-time download). Typed questions already work.': '正在准备语音识别模型（只需下载一次）。现在已经可以打字提问。',
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
   ...Object.fromEntries(goes.filter(withNames)),
   'That is too much for {c} to read at once. Ask something shorter.': '内容太长，{c} 一次读不完。请问得短一点。',
+  'Getting the speech model ready (a one-time download of about {n} MB, {p}% done). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB，已完成 {p}%）。现在已经可以打字提问。',
+  'Getting the speech model ready (a one-time download of about {n} MB). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB）。现在已经可以打字提问。',
+  "Can't reach the speech-to-text server at {u}.": '连不上语音转文字服务器：{u}。', "Can't reach the model server at {u}. Check that it is running on that computer.": '连不上模型服务器：{u}。请确认它在那台电脑上开着。',
+  "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} did not accept the API key. Check it in the settings.': '{c} 没有接受这个 API 密钥。请在设置里检查。',
+  '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
   'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Hearing: {m}': '语音识别：{m}', 'Not ready: {why}': '还没有就绪：{why}', 'Something went wrong on the computer ({n}). Try again.': '电脑出错了（{n}）。请再试一次。',
 };
 
+/** Paints the picture of an app, { shapes, bottom }, in the green of the glasses. Answers whether that worked. */
+export function paintOn(canvas, { shapes, bottom = '' }) {
+  const sharp = 2;
+  try {
+    canvas.width = WIDTH * sharp; canvas.height = HEIGHT * sharp;
+    const c = canvas.getContext('2d');
+    paint(c, [...shapes, { text: bottom, at: [16, 270], size: 20, light: 8, room: WIDTH - 32 }]);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = getComputedStyle(canvas).color; c.fillRect(0, 0, canvas.width, canvas.height);
+    return true;
+  } catch { return false; }
+}
+
+const FIRST = [['open', 0], ['sums', 1], ['timer', 1], ['list', 1]];       // the four in view: an app, an answer, a reminder, a list
+/** What stands on the page: { first: the four in view, more: [[group, sentences]] behind "More to say" }. A sentence is
+ *  [the line of sayings.js, the words]. Nothing stands there twice. */
+export function sentences(health, lang) {
+  const all = sayingsFor(health).filter((s) => s.needs !== 'picture');     // a picture has its own button
+  const first = FIRST.flatMap(([id, n]) => all.filter((s) => s.id === id).map((s) => [s, s.words[lang].say[n] ?? s.words[lang].say[0]]));
+  for (const s of all) if (first.length < FIRST.length && s.by !== 'apps' && !first.some(([x]) => x === s)) first.push([s, s.words[lang].say[0]]);
+  const rest = all.map((s) => [s, s.words[lang].say.find((text) => !first.some(([, x]) => x === text))]).filter(([, text]) => text);
+  return { first, more: GROUPS.map((g) => [g.words[lang][0], rest.filter(([s]) => s.group === g.id)]).filter(([, list]) => list.length) };
+}
+
+
+/** Which buttons stand at the thumb. where: 'glasses', 'browser', 'refused' or '' while that is not known; tool: one is
+ *  on the display; asking: something else is to be asked than what a touch does; types: the box was asked for; words:
+ *  the tool waits for words in it, or shows a picture to ask about; picture: a picture can be sent. Without the glasses there is no microphone. */
+export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, busy = false, hears = false, picture = true }) {
+  const mic = where !== 'browser' && where !== 'refused', box = types || !mic;
+  if (tool && !asking && !busy && !hears) return words ? 'touch type' : 'touch';
+  if (busy || hears) return box ? 'type talk' : 'talk more';               // whatever else is there: the way to stop or to send
+  return [box ? 'type' : 'talk', ...(mic || picture ? ['more'] : [])].join(' ');
+}
+/** Does the display say this already? Then it is not said once more above the buttons. still: it shows what it showed
+ *  before the question, so nothing there says yet that an answer is on its way. */
+const DISPLAY_SAYS = /^(?:Starting\.\.\.|Ready\.|Answered\.|Listening\.|Sending your question|Asking the model|Stopped\.$|New conversation\.|Closed\.|Recording stopped\. Tap|I didn't hear anything)/;
+export function saidTwice(status, display, t = (text) => text, still = false) {
+  const plain = (text) => text.replace(/\s+/g, ' ').replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '').trim(), all = plain(display), solid = all.replaceAll(' ', '');
+  if (still && /^(?:Sending your question|Asking the model)/.test(status)) return false;
+  return !plain(status) || DISPLAY_SAYS.test(status) || all.includes(plain(status)) || solid.includes(plain(t(status)).replaceAll(' ', ''));
+}
+
 /** The parts of the page whose words are the page's own. Not the lens, what is typed, or the examples (look.js). */
-const PARTS = ['next', 'title', 'hint', 'cloud', 'answer-row', 'tool-row', 'talk-row', 'q', 's', 'photo-row', 'photo-small', 'touch', 'running', 'langs'];
+const PARTS = ['next', 'title', 'hint', 'cloud', 'photo-off', 'photo-small', 'photo-done', 'answer-row', 'tool-ask', 'more-say', 'touch', 'running', 'tool-row', 'talk-row', 'typed', 'more-row'];
+/** The box in place of the Talk button, for look.js: an example that is to be read once more before it is sent. */
+export let toType = () => {};
 function start() {
-  const $ = (id) => document.getElementById(id), shown = document.createElement('p');
-  let t = (text) => text, lang = 'en';
-  shown.id = 'st-zh'; shown.hidden = true; $('st').after(shown);
-  const status = () => { const zh = lang !== 'en'; $('st').hidden = zh; shown.hidden = !zh; if (zh) shown.textContent = t($('st').textContent); };
+  const $ = (id) => document.getElementById(id), shown = document.createElement('p'), low = $('low'), middle = $('middle'), page = document.body, lens = $('lens');
+  let t = (text) => text, lang = 'en', types = false, asking = false, before = null, last = $('lens').textContent, newest = 0;   // before: what the display showed when the question went out
+  shown.id = 'st-zh'; shown.className = 'small soft'; shown.hidden = true; $('st').after(shown);
+  const status = () => {
+    const zh = lang !== 'en', text = $('st').textContent, twice = saidTwice(text, lens.textContent, t, lens.textContent === before);
+    $('st').hidden = zh || twice; shown.hidden = !zh || twice; if (zh) shown.textContent = t(text);
+  };
+
+  // ---- what is shown when ----
+  function layout() {
+    const busy = lens.getAttribute('aria-busy') === 'true', hears = $('b').getAttribute('aria-pressed') === 'true', where = low.dataset.glasses, open = !$('tool-row').hidden, tool = open && !busy && !hears;
+    if (!open) asking = false;
+    // the display can be marked busy and get the question in one go: what it showed before is what was seen last
+    if (!busy) { before = null; last = lens.textContent; } else before ??= last;
+    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
+    const was = page.dataset.view, view = tool ? 'tool' : !$('answer-row').hidden ? 'answer' : (busy || hears) && was !== 'rest' ? 'wait' : 'rest';
+    const at = document.activeElement;
+    low.dataset.show = show; low.dataset.now = busy ? 'busy' : hears ? 'hears' : 'rest';
+    $('to-type').hidden = types || !mic; $('to-talk').hidden = !types || !mic;
+    const other = asking ? 'Back to the touches' : 'Ask something else';
+    if ($('tool-ask').dataset.says !== other) { $('tool-ask').dataset.says = other; $('tool-ask').textContent = t(other); }
+    page.dataset.view = view;
+    if (view !== was) middle.scrollTop = 0;
+    // what was pressed has gone: the keyboard goes on from the button that matters now, or from the top of the middle
+    if (at && at !== page && page.contains(at) && !at.getClientRects().length) ([$('t-tap'), $('b')].find((b) => b.getClientRects().length) ?? middle).focus({ preventScroll: true });
+  }
+  toType = () => { if (!$('q').getClientRects().length) { types = true; layout(); } $('q').focus(); };
+  $('to-type').onclick = toType;
+  $('to-talk').onclick = () => { types = false; layout(); $('b').focus({ preventScroll: true }); };
+  $('tool-ask').onclick = () => { asking = !asking; layout(); };
+  // the line of the touches is the quiet one, and so is the question over its answer
+  function dress() {
+    const text = lens.textContent;
+    if (!lens.firstElementChild && lens.className !== 'sr-only' && $('tool-row').hidden) {
+      const [, asked = '', gap = '', rest] = /^(?:Q: ([^\n]+)(\n\n))?([^]*)$/.exec(text), [, said, touch = ''] = /^([^]*?)((?:\n(?:Tap to |轻点|輕點)[^\n]*)?)$/.exec(rest);
+      const part = (name, words, hidden = false) => { const el = document.createElement('span'); el.className = name; el.textContent = words; el.hidden = hidden; return el; };
+      if (asked || (touch && said)) lens.replaceChildren(...(asked ? [part('', 'Q: ', true), part('asked', asked), part('', gap, true)] : []), said, ...(touch ? [part('touches', touch)] : []));
+      if (!asked || lens.dataset.asked !== asked) { lens.scrollTop = 0; lens.dataset.asked = asked; }                    // another answer starts at its top
+      const from = asked ? Number(lens.dataset.from) || 0 : 0;                 // "Tell me more": to the part that has come
+      if (from && from !== newest && lens.firstElementChild) {
+        const place = document.createRange(), node = [...lens.childNodes].find((n) => n.nodeType === 3), at = from - 5 - asked.length;
+        if (at <= node.length) { place.setStart(node, at); lens.scrollTop += place.getBoundingClientRect().top - lens.getBoundingClientRect().top - 8; }
+      }
+      newest = from;
+    }
+    if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else lens.removeAttribute('tabindex');   // the keyboard can scroll it
+  }
+  // one line while all is well. It opens by itself when something is not ready, and closes again after that
+  let opened = false, not = false;
+  function checks() {
+    const all = [...$('checks').children], bad = all.some((el) => el.className === 'bad'), name = bad ? 'What is not ready' : all.every((el) => el.className === 'ok') ? 'Everything works' : 'What is running';
+    if ($('running').dataset.says !== name) { $('running').dataset.says = name; $('running-head').textContent = t(name); }
+    if (bad !== not) {                     // what is wrong comes first, above the sentences
+      const line = $('running'), had = line.contains(document.activeElement) && document.activeElement;
+      if (bad) $('rest').prepend(line); else $('lang-en').before(line);
+      if (had) had.focus({ preventScroll: true });
+      not = bad; if (bad) { opened = !$('running').open; $('running').open = true; } else if (opened) $('running').open = false;
+    }
+  }
+  const watch = (el, does, what) => new MutationObserver(does).observe(el, what);
+  watch(lens, () => { dress(); layout(); status(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
+  for (const id of ['tool-row', 'answer-row', 'talk-row', 'photo-take']) watch($(id), () => { layout(); if (id === 'tool-row') dress(); }, { attributes: true, attributeFilter: ['hidden', 'data-tool'] });
+  watch($('b'), layout, { attributes: true, attributeFilter: ['aria-pressed'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
+  watch($('checks'), checks, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+
   function draw() {
     lang = pageLanguage(); t = wordsIn(lang, ZH, FORMS);
     document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
     for (const id of PARTS) inPlace($(id), t);
-    $('lang-en').setAttribute('aria-pressed', String(lang === 'en')); $('lang-zh').setAttribute('aria-pressed', String(lang !== 'en'));
-    status(); dispatchEvent(new Event('page-language'));
+    for (const id of ['running', 'tool-ask']) $(id).dataset.says = '';
+    $('lang-en').hidden = lang === 'en'; $('lang-zh').hidden = lang !== 'en';
+    checks(); layout(); status(); dispatchEvent(new Event('page-language'));
   }
   // what the page's script writes later is put in Chinese as it comes
   const later = new MutationObserver((seen) => {
@@ -84,10 +205,17 @@ function start() {
     inPlace($('q'), t);
   });
   for (const id of PARTS) later.observe($(id), { childList: true, subtree: true, attributes: true, attributeFilter: ['placeholder', 'aria-label'] });
-  new MutationObserver(status).observe($('st'), { childList: true });
-  new MutationObserver(() => { if (lang !== 'en' && Object.hasOwn(ZH, $('say').textContent)) $('say').textContent = t($('say').textContent); }).observe($('say'), { childList: true });
-  $('lang-en').onclick = () => { keepLanguage('en'); draw(); };
-  $('lang-zh').onclick = () => { keepLanguage('zh'); draw(); };
-  draw();
+  watch($('st'), status, { childList: true });
+  watch($('say'), () => { if (lang !== 'en' && Object.hasOwn(ZH, $('say').textContent)) $('say').textContent = t($('say').textContent); }, { childList: true });
+  $('lang-en').onclick = () => { keepLanguage('en'); draw(); $('lang-zh').focus({ preventScroll: true }); };
+  $('lang-zh').onclick = () => { keepLanguage('zh'); draw(); $('lang-en').focus({ preventScroll: true }); };
+  // the keyboard of the phone covers the page on some phones instead of making it smaller: then the page does that itself
+  const seen = globalThis.visualViewport;
+  seen?.addEventListener('resize', () => {
+    const covered = seen.scale < 1.05 && innerHeight - seen.height > 80;
+    page.style.height = covered ? `${seen.height}px` : ''; if (covered) scrollTo(0, 0);
+  });
+  if (globalThis.ResizeObserver) { new ResizeObserver(() => page.style.setProperty('--low', `${low.offsetHeight}px`)).observe(low); new ResizeObserver(dress).observe(lens); }
+  draw(); if (lang !== 'en' && lens.textContent === 'Starting...') lens.textContent = t('Starting...');
 }
 if (globalThis.document?.getElementById('lang-zh')) start();

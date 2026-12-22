@@ -6,7 +6,7 @@ import { PASS, cut, wrap, cutDots, page, atTheEnd, inLanguage, pixelsOf, LINE_WI
 import { LINE } from './draw.js';
 import { linesThatFit } from './paint.js';
 import { canPaint, picture } from './pick.js';
-import { sizeFor } from './scenes.js';
+import { fitted } from './scenes.js';
 
 const WORDS = {
   en: { keys: 'Tap: ask   Swipe: move', ai: 'By the AI, can be wrong', broken: 'The rest did not arrive.', more: 'There was more than fits.', writing: 'More is coming...', closed: 'The picture is closed.' },
@@ -78,7 +78,7 @@ const slotsOf = ({ stations, writing, of }) => (writing ? Math.min(MOST, Math.ma
 /** One station bright, with its words. */
 export function stationScene({ kind, title, stations, at, writing, of, note = '', keys, words }) {
   const s = stations[at], ring = kind === 'circle', room = ring ? 324 : WIDE, x = ring ? 232 : EDGE, count = writing ? '' : `   ${at + 1}/${stations.length}`, end = note && `   ${note}`;
-  const [size, lines] = sizeFor(s.name, room, ring ? [[36, 1], [24, 2]] : [[36, 1], [24, 1]]), date = kind === 'line' ? dateSaid(s) : '', said = [date && `${date}:`, size ? '' : `${s.name}.`, s.text].filter(Boolean).join(' ');   // a name too long for its place stands whole under it
+  const named = fitted(s.name, room, ring ? [[36, 1], [24, 2]] : [[36, 1], [24, 1]]), [size, lines] = named.fits ? [named.size, named.lines] : [0, 0], date = kind === 'line' ? dateSaid(s) : '', said = [date && `${date}:`, size ? '' : `${s.name}.`, s.text].filter(Boolean).join(' ');   // a name too long for its place stands whole under it
   const name = { text: s.name, at: [ring ? 0 : EDGE, ring ? 32 : 24], size: size || 24, bold: true, room, lines: lines || (ring ? 2 : 1) };
   const it = { stations, at, writing, slots: slotsOf({ stations, writing, of }) };
   return {

@@ -100,7 +100,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
   function failed(job, e) {
     if (job.stop.signal.aborted) return;
-    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code);
+    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
     logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
   }
 
@@ -173,7 +173,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         }
         const reply = String(got.message?.content ?? '').slice(0, 3 * MAX_CODE);
         const read = readReply(reply, { wish: job.wish, known: was });
-        if (!best && read.cannot) { job.state = 'failed'; job.cannot = true; job.error = read.cannot; log(`no app: the model said it cannot be done (${now() - t0} ms)`); return; }
+        if (!best && read.cannot) { job.state = 'failed'; job.cannot = true; job.kind = 'cannot'; job.error = read.cannot; log(`no app: the model said it cannot be done (${now() - t0} ms)`); return; }
         if (!best && read.question && !job.asked) { job.state = 'asking'; job.question = read.question; log('the model asks one question first'); return; }
         // It runs, and the model has looked again and stands by it: believed. "best" is then the version it was asked about, or a better one
         if (read.fine && best && !best.broken) { best.problems = []; log('the model finds no fault in what the trial run named; the app is kept'); break; }
@@ -192,7 +192,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         talk.push({ role: 'assistant', content: reply || '(nothing)' }, { role: 'user', content: seen.nothing ? seen.problems[0] : fixMessage(seen.problems, again, !seen.broken) });
         if (talk.length > 5) talk.splice(1, talk.length - 5);                // the wish, and the last two tries: a local model has little room
       }
-      if (!best || best.broken) { const why = provider.cloud || nearly ? NOT_RUNNING : TOO_SMALL; throw new Error(why[job.lang] ?? why.en); }
+      if (!best || best.broken) { const why = provider.cloud || nearly ? NOT_RUNNING : TOO_SMALL; throw Object.assign(new Error(why[job.lang] ?? why.en), { kind: why === TOO_SMALL ? 'small' : 'broken' }); }
       if (job.change) { store.get(job.id); runner.drop(job.id, { keep: true }); }                    // deleted meanwhile: it stays deleted
       const name = freeName(best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
       store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
@@ -219,7 +219,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
 
   // why, not error: the pages take an answer with "error" in it for a request that failed
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
-    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true });
+    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, kind: job.kind ?? '' });      // kind, of a failure: 'small', 'noModel', 'cannot' or 'broken'
 
   return {
     begin, answer, expect, answering, look, drop, forget, current: currentApp,

@@ -26,7 +26,7 @@ export function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js', 'menu.js', 'language.js', 'phone.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
+  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js', 'menu.js', 'lens.js', 'language.js', 'phone.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -247,6 +247,7 @@ console.log = (...args) => { if (args[0] === '[app]' || String(args[0]).startsWi
 const evenApp = (type, jsonData) => window._listenEvenAppMessage({ type: 'listen_even_app_data', method: 'evenHubEvent', data: { type, jsonData } });
 const page = {
   calls: (method) => record.calls.filter((c) => c.method === method),
+  all: record.calls,
   fetched: (route) => record.fetches.some((f) => f.route.startsWith(route)),
   drawn: () => framesOf(record.calls),
   // what can be read now: a drawn screen (a timer, say) sends pictures, and its words stand on the phone

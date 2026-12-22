@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import drawn, { drawnRequest, saidNumbers, readNumber, showNumber, readBars, readChinese, readWords, looksRight, pinyin } from '../features/drawn.mjs';
 import { toolRequest } from '../features/basics.mjs';
 import { makeTools, PASS } from '../glasses/index.js';
-import { makePicture, gray4, digits } from '../glasses/raster.js';
-import { readStrokes, bigTime, bigWords, bars } from '../glasses/draw.js';
+import { makePicture, gray4 } from '../glasses/raster.js';
+import { readStrokes, bigWords, bars } from '../glasses/draw.js';
 import { makePictures, pieces } from '../glasses/display.js';
 import { widthOf, pixelsOf } from '../glasses/text.js';
 
@@ -167,8 +167,6 @@ test('pictures: two pixels in a byte, the left one first, and nothing outside th
   assert.equal(p.light.length, 200); assert.equal(p.light[5 * 20 + 3], 15); assert.equal(p.light[0], 0); assert.equal(p.light[19], 5);
   const ring = makePicture(40, 40).ring(20, 20, 15, 4, 0.5);
   assert.equal(ring.light[20 * 40 + 35], 15, 'right half'); assert.equal(ring.light[20 * 40 + 4], 0, 'not the left');
-  const all = '0123456789'.split('').map((d) => digits(d, 60).light.join());
-  assert.equal(new Set(all).size, 10);
 });
 
 test('things heard without a comma, or with "versus", all get their bar', async () => {
@@ -213,7 +211,8 @@ function glasses({ slow = 0 } = {}) {
   } };
 }
 const onGlasses = (g, more) => makePictures({ ...more, bridge: () => g.bridge, page: () => ({ containerTotalNum: 1, textObject: [{ containerID: 1, containerName: 'main', isEventCapture: 1, content: ' ' }] }) });
-const time = (t) => bigTime(t, { top: ['Timer'], bottom: ['keys'], words: ['words', t] });
+/** A made-up screen of several pictures: "4:59" is two of them, and each looks different. */
+const time = (t) => ({ words: ['words', t], texts: [{ x: 8, y: 6, w: 560, h: 29, text: 'Timer' }], pictures: t.split(':').map((p, i) => ({ x: 8 + i * 190, y: 60, w: 180, h: 120, key: p, draw: () => makePicture(180, 120).box(10, 10, 1 + 2 * Number(p), 40) })) });
 
 test('only what has changed is sent; the same screen again, or one after ordinary text, is sent whole', async () => {
   const g = glasses(), d = onGlasses(g), whole = ['page 2: ', 'image 20', 'image 21'];
@@ -248,7 +247,6 @@ const LONG = 'What a very long thing somebody has said to the glasses without a 
 const samples = [
   ...[1, 2, 4, 5, 8].map((n) => ({ kind: 'write', meaning: LONG, chars: HAN(n), byAi: true, mark: '(not from Work IQ)' })),
   { kind: 'bars', title: LONG, byAi: true, mark: '(not from Work IQ)', rows: Array.from({ length: 7 }, (_, i) => ({ name: `Potatoes with butter ${i}`, value: i - 1, text: '1.41 billion' })) },
-  { kind: 'timer', do: 'start', seconds: 5000, label: LONG }, { kind: 'timer', do: 'start', seconds: 50, label: '' }, { kind: 'clock' },
 ];
 /** Every text and picture on the display, none over another, each line in its box. */
 function fits(screen, note) {

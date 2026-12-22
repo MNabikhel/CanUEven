@@ -94,6 +94,8 @@ import decide from './decide.js';
 import papers from './papers.js';
 import interpreter from './interpreter.js';
 import connect from './connect.js';
+import slots from './slots.js';
+import brief from './brief.js';
 import kept from './kept.js';
 import photo from './photo.js';
 import builder from './builder.js';
@@ -110,7 +112,7 @@ import { PASS, STAY } from './text.js';
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app, write, bars, shape, words, face, builder];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, slots, brief, kept, photo, touch, stage, papers, app, write, bars, shape, words, face, builder];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 

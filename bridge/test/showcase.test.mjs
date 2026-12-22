@@ -6,6 +6,7 @@ import fs, { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Converter } from 'opencc-js';
+import { checkShapes } from '../glassapps/picture.mjs';
 import { tryApp } from '../glassapps/trial.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
@@ -60,6 +61,37 @@ test('any touch in any order draws a screen that fits, in both languages', async
     const again = open(id, { lang, kept: a.kept, at: new Date(a.now) });
     await again.start();                                                   // what it kept can be read again
   }
+});
+
+// ---- one set of numbers (glassapps/api.md): the apps for work look like the screens of CanUEven
+const WORK = ['day-board', 'meeting-pilot', 'my-week', 'next-meeting', 'two-hour-plan', 'work-bars'], [FROM, TO] = ['// ---- The numbers every screen', '\n// ----\n'];
+const kitOf = (id) => { const code = codeOf(id), at = code.indexOf(FROM); return at < 0 ? '' : code.slice(at, code.indexOf(TO, at)); };
+test('the apps for work are drawn with one set of numbers: the same lines in each, three steps of light, few sizes, nothing outside the edges', async () => {
+  for (const id of WORK) { assert.ok(kitOf(id).length > 1000, id); assert.equal(kitOf(id), kitOf(WORK[0]), `${id}: the lines are changed in all six apps, or in none`); }
+  let seed = 5; const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const said = ['write the report, answer mails and call Sam', 'website, tax return', 'budget next hiring', 'ask about the garden', '30 minutes', '', '写报告，回邮件，给小李打电话', '下周五前准备好季度财务报告和幻灯片'];
+  /** What is wrong with a shape, if anything. In a group only the light counts: its place is the group's. */
+  const wrong = (x, inside) => {
+    if (x.group) return x.group.map((y) => wrong(y, true)).find(Boolean) ?? '';
+    for (const k of ['line', 'fill', 'light']) if (x[k] !== undefined && ![0, 1, 4, 15].includes(x[k])) return `${k} ${x[k]}`;
+    if (inside) return '';
+    if (x.text === undefined) return x.circle && x.circle[1] + x.circle[2] > 250 ? 'below 250' : (x.path ?? []).some((v, i) => (i % 2 ? v > 250 : v < 16 || v > 560)) ? 'outside the edges' : '';
+    const [left, y] = x.at, up = (x.size * 1.22 * ((x.lines ?? 1) - 1)) / 2;
+    if (![20, 24, 36, 60, 96, 120].includes(x.size)) return `size ${x.size}`;
+    return y - x.size / 2 < 4 || (up === 0 && y + x.size / 2 > 250) ? `height ${y}` : left < 16 || left > 560 ? `place ${left}` : '';
+  };
+  for (const id of WORK) for (const lang of ['en', 'zh', 'zh-Hant']) for (const connected of aboutOf(id).uses.length ? [true, false] : [false]) {
+    let now = +new Date(2026, 11, 22, 9); const example = exampleDriver({ now: () => now });
+    const a = open(id, { lang, at: new Date(now), says: Array.from({ length: 200 }, () => said[random(said.length)]), use: connected ? async (tool, args, t) => { now = t; return (await example.call(tool, args)).data; } : null });
+    await a.start();
+    for (let i = 0; i < 150; i += 1) { const what = random(9); if (what < 4) await a.tap(); else if (what < 6) await a.down(); else if (what < 8) await a.up(); else await a.wait([0.1, 3, 45, 700][random(4)]); }
+    for (const s of a.drawn) for (const x of s.shapes) assert.equal(wrong(x), '', `${id} ${lang}: ${JSON.stringify(x)}`);
+  }
+});
+
+test('three spaces that keep two things of a line apart arrive on the glasses; any other gap is one space', () => {
+  assert.deepEqual(checkShapes([{ text: 'Plan   1/3\n\n of  all', at: [16, 18] }]).shapes.map((s) => s.text), ['Plan   1/3 of all']);
+  const { en } = JSON.parse(readFileSync(new URL('two-hour-plan/sample.json', INCLUDED), 'utf8')); assert.ok(en.shapes.some((s) => s.text === 'Plan   1/3'));
 });
 
 // ---- in the real locked box, with the example calendar and to-do list

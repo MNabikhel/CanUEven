@@ -685,8 +685,8 @@ test('what the screen may change is a short, checked list', () => {
 /** The part of panel.js that knows what is saved and what is not, with a form that only remembers its values. */
 function savePart() {
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), els = {}, events = {};
-  const el = () => ({ value: '', checked: false, hidden: false, textContent: '', contains: () => false, querySelector: (q) => (this_[q] ??= el()), open: false }), this_ = {};
-  const $ = (id) => (els[id] ??= Object.assign(el(), { querySelector: () => (els[`${id} summary`] ??= el()) })), menu = el();
+  const el = () => ({ value: '', checked: false, hidden: false, textContent: '', attrs: {}, classList: { toggle() {} }, setAttribute(k, v) { this.attrs[k] = v; }, contains: () => false, querySelector: (q) => (this_[q] ??= el()), open: false }), this_ = {};
+  const $ = (id) => (els[id] ??= Object.assign(el(), { querySelector: () => (els[`${id} how`] ??= el()) })), menu = el();
   const page = vm.createContext({ $, SERVICES: { openai: {} }, chosen: () => page.form.elements.provider.value, modelWanted: () => $('cloud-model').value, pauseWanted: false, settings: null, edits: 0, dirty: false,
     form: { elements: { provider: { value: 'lmstudio' }, workiqVia: { value: 'program' }, thinks: { value: 'off' } } }, news: (e, t) => { e.textContent = t; }, note: (id, t) => { $(id).textContent = t; $(id).hidden = !t; },
     document: { activeElement: null, querySelector: () => menu }, addEventListener: (name, f) => { events[name] = f; } });
@@ -700,14 +700,56 @@ test('Settings says what is not saved: from any other screen in the menu, and be
   page.settings = { workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('settings').hidden = false; $('language').value = 'en,zh'; s.run('saved()');
   assert.deepEqual([$('save').hidden, $('undo').hidden, $('unsaved').hidden, s.leave()], [true, true, true, false], 'nothing to save: no bar, and the page closes');
   $('language').value = 'zh'; s.run('changed()');
-  assert.deepEqual([$('save').hidden, $('undo').hidden, $('unsaved').hidden, s.leave(), menu.textContent], [false, false, false, true, 'Settings']);
+  assert.deepEqual([$('save').hidden, $('undo').hidden, $('unsaved').hidden, s.leave(), menu.textContent], [false, false, false, true, 'Settings: not saved'], 'also on Settings itself');
   $('settings').hidden = true; s.run('drawUnsaved()'); assert.equal(menu.textContent, 'Settings: not saved', 'on another screen'); assert.equal(s.leave(), true, 'it waits');
-  $('settings').hidden = false; s.run('drawUnsaved()'); assert.equal(menu.textContent, 'Settings'); assert.equal($('save').hidden, false, 'back again: still there');
-  $('language').value = 'en,zh'; s.run('changed()'); assert.deepEqual([$('save').hidden, s.leave()], [true, false], 'put back by hand');
+  $('settings').hidden = false; s.run('drawUnsaved()'); assert.equal($('save').hidden, false, 'back again: still there');
+  $('language').value = 'en,zh'; s.run('changed()'); assert.deepEqual([$('save').hidden, s.leave(), menu.textContent], [true, false, 'Settings'], 'put back by hand');
   // a key that was typed counts, and stands nowhere but in its field
   page.form.elements.provider.value = 'openai'; s.run('saved()'); $('api-key').value = 'sk-typed-made-up'; s.run('changed()'); $('settings').hidden = true; s.run('drawUnsaved()');
   assert.equal(s.leave(), true); assert.equal(menu.textContent, 'Settings: not saved');
   for (const id of ['saved', 'unsaved', 'save', 'undo']) assert.doesNotMatch($(id).textContent, /sk-typed/);
+});
+
+test('Save says what is still missing, and waits for the key and the yes', () => {
+  const s = savePart(), { page, $ } = s, says = () => [$('unsaved').textContent, $('save').attrs['aria-disabled']];
+  page.settings = { provider: 'lmstudio', keys: {}, workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()');
+  $('language').value = 'zh'; s.run('changed()'); assert.deepEqual(says(), ['Not saved yet', 'false']);
+  page.form.elements.provider.value = 'openai'; s.run('changed()'); assert.deepEqual(says(), ['To save, add your key and tick the box.', 'true']); assert.equal(s.run('lacking()[0]'), 'api-key');
+  $('api-key').value = 'sk-typed-made-up'; s.run('changed()'); assert.deepEqual(says(), ['To save, tick the box.', 'true']);
+  $('api-key').value = ''; $('cloud-ok').checked = true; s.run('changed()'); assert.deepEqual(says(), ['To save, add your key.', 'true']);
+  page.settings.keys.openai = 'saved'; s.run('drawUnsaved()'); assert.deepEqual(says(), ['Not saved yet', 'false'], 'a key from before counts');
+  // Work IQ asks for its yes when it is switched on, and not again while it is on
+  page.form.elements.provider.value = 'lmstudio'; $('workiq').checked = true; s.run('changed()'); assert.deepEqual(says(), ['To save, tick the box.', 'true']);
+  page.settings.workIq.on = true; s.run('drawUnsaved()'); assert.deepEqual(says(), ['Not saved yet', 'false']);
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'); assert.match(js.slice(js.indexOf("form.addEventListener('submit'")), /const \[missing\] = lacking\(\);\s+if \(missing\) \{[^\n]*\$\(missing\)\.focus\(\); return; \}/, 'pressed all the same, it goes to what is missing');
+});
+
+test('while a save is under way, Undo cannot be pressed: it could not call the save back', async () => {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), from = js.indexOf("form.addEventListener('submit'"), code = js.slice(from, js.indexOf('\n// ---- Settings: updates', from));
+  for (const fails of [false, true]) {
+    const s = savePart(), { page, $ } = s; let submit, answer, refuse;
+    Object.assign(page, { sleep: () => null, showOtherSave: async () => {}, windowSaved: '', waysKey: '', drawSettings: () => { page.dirty = false; }, drawWindow() {}, setTimeout() {}, refreshHealth() {}, refreshPc() {}, refreshLm() {},
+      post: () => new Promise((ok, no) => { answer = ok; refuse = no; }) });
+    page.form.addEventListener = (name, f) => { submit = f; };
+    page.settings = { workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()'); $('language').value = 'zh'; s.run('changed()');
+    s.run(code);
+    const done = submit({ preventDefault() {} });
+    assert.deepEqual([$('save').disabled, $('undo').disabled], [true, true]);
+    if (fails) refuse(new Error('CanUEven has stopped.')); else answer({ window: { on: false }, remoteUrl: '', workIq: { on: false } });
+    await done;
+    assert.deepEqual([$('save').disabled, $('undo').disabled], [false, false], fails ? 'after a failure both work again' : 'and after a save');
+  }
+});
+
+test('a window that was open while another one saved does not put the old settings back', async () => {
+  const port = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.two` }), at = (await request(port, 'GET', 'settings')).json;
+  const form = { provider: 'lmstudio', model: '', language: 'en,zh', chinese: 'simplified', think: false, showThinking: false, workIq: false, remoteUrl: '' };
+  assert.match(at.mark, /^[0-9a-f]{16}$/);
+  const other = await save(port, { ...form, think: true, language: 'en', mark: at.mark }); assert.equal(other.status, 200, other.text); assert.notEqual(other.json.mark, at.mark);
+  const late = await save(port, { ...form, remoteUrl: 'https://a.example.ts.net', mark: at.mark }); assert.equal(late.status, 409, late.text);
+  const now = (await request(port, 'GET', 'settings')).json; assert.deepEqual([now.think, now.language, now.remoteUrl, now.mark], [true, 'en', '', other.json.mark]);
+  assert.equal((await save(port, { ...form, remoteUrl: 'https://a.example.ts.net', mark: now.mark })).status, 200, 'looked over, and saved again');
+  assert.equal((await save(port, { language: 'zh', provider: 'lmstudio' })).status, 200, 'without a mark as before');
 });
 
 test('the one choice about thinking writes the same two settings as before, and the lines say what is saved', () => {
@@ -717,8 +759,8 @@ test('the one choice about thinking writes the same two settings as before, and 
   const shows = (env) => new Function('settings', `return ${line}`)(settingsView(env));
   assert.deepEqual([{}, { THINK: '1' }, { SHOW_THINKING: '1' }, { THINK: '1', SHOW_THINKING: '1' }].map(shows), ['off', 'first', 'shown', 'shown'], 'also for settings from before');
   page.settings = { showThinking: true, think: true, workIq: { on: true }, window: { on: false }, remoteUrl: 'https://my-pc.example.ts.net' }; s.run('drawLines()');
-  const said = (id) => $(`line-${id} summary`).textContent;
-  assert.deepEqual(['workiq', 'thinking', 'remote', 'window'].map(said), ['Work IQ: on', 'Thinking: on, and shown', 'Away from this Wi-Fi: set up', 'A window of its own: off']);
+  const said = (id) => $(`line-${id} how`).textContent;
+  assert.deepEqual(['workiq', 'thinking', 'remote', 'window'].map(said), ['On', 'On, and shown', 'Set up', 'Off']);
   assert.deepEqual(['workiq', 'thinking', 'remote', 'window'].map((id) => $(`line-${id}`).open), [true, true, true, false], 'one that is on is open the first time');
   $('line-workiq').open = false; s.run('drawLines()'); assert.equal($('line-workiq').open, false, 'and stays as the person left it');
 });

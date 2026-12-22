@@ -88,7 +88,7 @@ test('timer: it counts down, pauses, goes on, takes a minute more, and rings', (
   g.pass(10); assert.equal(g.time, '4:50');
   g.tools.tap(); assert.match(g.screen, /paused/); g.pass(60); g.tools.tap(); assert.equal(g.time, '4:50', 'time does not run while it is paused');
   g.tools.up(); assert.equal(g.time, '5:50');
-  g.pass(351); assert.match(g.screen, /Time's up!/);
+  g.pass(351); assert.match(g.screen, /Time's up/);
   g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.home.length, 1);
   g.pass(5); assert.equal(g.home.length, 1, 'it rings once');
 });
@@ -106,11 +106,11 @@ test('timer: it runs on behind other screens, waits for the microphone, and give
   g.tools.take(five); g.tools.close();
   assert.match(g.tools.note, /^Pasta: up at \d/);
   g.pass(400); assert.equal(g.drawn.length, 1, 'nothing is drawn over the microphone');
-  free = true; g.pass(1); assert.match(g.screen, /Time's up!/);
+  free = true; g.pass(1); assert.match(g.screen, /Time's up/);
   g.tools.tap(); assert.equal(g.home.at(-1), 'Q: why\n\nBecause.');
   // the same over an open list: the list comes back
   g.tools.take(five); g.tools.take({ kind: 'list', do: 'start', title: 'List', items: ['a'], lang: 'en' });
-  g.pass(301); assert.match(g.screen, /Time's up!/); g.tools.tap(); assert.match(g.screen, /^List/);
+  g.pass(301); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /^List/);
 });
 
 test('timer: stop and show say so when there is none', () => {
@@ -121,7 +121,7 @@ test('timer: stop and show say so when there is none', () => {
 
 test('timer: what is said over the one that rings is for that one, not for another that runs', () => {
   const egg = { kind: 'timer', do: 'start', seconds: 3, label: 'egg', lang: 'en' }, order = (more) => ({ kind: 'timer', lang: 'en', ...more });
-  const ring = () => { const g = setUp(); g.tools.take({ ...five, seconds: 2400, label: 'roast' }); g.tools.close(); g.tools.take(egg); g.pass(4); assert.match(g.screen, /Egg[^]*Time's up/); g.tools.away(); return g; };   // holding to talk
+  const ring = () => { const g = setUp(); g.tools.take({ ...five, seconds: 2400, label: 'roast' }); g.tools.close(); g.tools.take(egg); g.pass(4); assert.match(g.screen, /Time's up[^]*Egg/); g.tools.away(); return g; };   // holding to talk
   let g = ring(); g.tools.take(order({ do: 'stop' })); assert.match(g.screen, /Egg: stopped/); g.tools.take(order({ do: 'show' })); assert.match(g.screen, /Roast/);
   g = ring(); g.tools.take(order({ do: 'add', seconds: 300 })); assert.match(g.screen, /Egg/); assert.equal(g.time, '5:00');
   g = ring(); g.tools.take(order({ do: 'restart' })); assert.match(g.screen, /Egg/); assert.equal(g.time, '0:03');

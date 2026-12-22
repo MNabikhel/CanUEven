@@ -4,7 +4,7 @@
 // What the microphone hears goes to the computer in pieces of a few seconds, comes back as words, is
 // compared with the talk (stage-follow.js) and is then forgotten. The microphone goes on only when
 // the wearer taps "with the microphone", and every screen says "Mic on" for as long as it is.
-import { talkScene } from './scenes.js';
+import { talkScene, questionScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { cut, cutDots, pixelsOf, clock, inLanguage, LINE_WIDTH, LINE_PIXELS, LINES, STAY } from './text.js';
 import { pointLines, readPoint, pointSpotter, scriptFollower, notHeard, countSpoken } from './stage-follow.js';
@@ -16,17 +16,17 @@ const START_MS = 8000;                     // how long the microphone may take t
 const NO_SOUND_MS = 6000;                  // the microphone is on and nothing arrives
 const WAIT_MS = 35000;                     // the computer answers "is there something for me?" within 25 s
 const HEAR_MS = 25000;                     // how long the computer may take for one piece
-const AGAIN_MS = 2000;                     // a second tap within this time takes a tick back
+const AGAIN_MS = 2000, TOO_MANY_MS = 1000;                     // a second tap within this time takes a tick back
 const AHEAD = 14;                          // words the script may run ahead of what was last heard
 
 const WORDS = {
   en: {
     choose: 'Which talk?', chooseKeys: 'Tap: open   Swipe: move', opening: 'Opening...', gone: 'That talk is not there any more.\nSay "open my talk" to see the others.',
     points: '{n} points', words: '{n} words', minutes: '{n} min', withMic: 'Start, with the microphone', without: 'Start, without the microphone', rehearse: 'Rehearse, with a report',
-    startKeys: 'Tap: start   Swipe: move', howToPause: 'Later, double tap: pause', left: '{t} left', over: '{t} over', spent: '{t}',
+    startKeys: 'Tap: start   Swipe: move   Double tap: close', left: '{t} left', over: '{t} over', spent: '{t}',
     starting: 'Mic starting...', on: 'Mic on', off: 'Mic off', noMic: 'Mic did not start', quietOff: 'Mic off: long silence', longOff: 'Mic off: 2 hours', noSound: 'Mic on: no sound comes', lost: 'Mic on: no computer',
-    pointKeys: 'Tap: tick   Swipe: move', scriptKeys: 'Swipe or tap: move', pause: 'Paused', goOn: 'Go on', goOnMic: 'Go on, with the microphone', goOnNoMic: 'Go on, without the microphone', end: 'End and see the report', later: 'Leave it for now',
-    pauseKeys: 'Tap: choose   Swipe: move', rehearsal: 'Rehearsal', done: 'Done',
+    pointKeys: 'Tap: tick   Swipe: move   Double tap: pause', scriptKeys: 'Tap or swipe: move   Double tap: pause', pause: 'Paused', goOnMic: 'Go on (Mic on)', goOnNoMic: 'Go on (Mic off)', end: 'End and see the report', later: 'Leave it for now',
+    pauseKeys: 'Tap: choose   Swipe: move   Double tap: leave', rehearsal: 'Rehearsal', done: 'Done',
     time: 'Time: {t}', planned: 'Time: {t} of {p}', pace: '{n} words a minute', slow: 'slow', good: 'good', fast: 'fast', said: 'Ticked: {n} of {all}', place: 'Reached: {n}%',
     notTicked: 'Not ticked:', notHeard: 'Not heard:', all: 'Nothing was left out.', soFar: 'Up to there, nothing was left out.', reportKeys: 'Swipe: more   Double tap: close', closeKeys: 'Double tap: close', textKeys: 'Swipe: turn the page', theEnd: '(end)   Double tap: close',
     kept: 'a paused talk ({t})', waits: 'Talk paused', none: 'No talk is open.\nSay "open my talk".',
@@ -34,10 +34,10 @@ const WORDS = {
   zh: {
     choose: '哪一个演讲？', chooseKeys: '轻点：打开   滑动：移动', opening: '正在打开……', gone: '找不到这个演讲了。\n可以说“打开我的演讲”。',
     points: '{n} 个要点', words: '{n} 字', minutes: '{n} 分钟', withMic: '开始，用麦克风', without: '开始，不用麦克风', rehearse: '排练，最后看报告',
-    startKeys: '轻点：开始   滑动：移动', howToPause: '开始后，点两下：暂停', left: '还剩 {t}', over: '超时 {t}', spent: '{t}',
+    startKeys: '轻点：开始   滑动：移动   点两下：关闭', left: '还剩 {t}', over: '超时 {t}', spent: '{t}',
     starting: '麦克风正在打开', on: '麦克风开着', off: '麦克风已关', noMic: '麦克风没有打开', quietOff: '久无声音，麦克风已关', longOff: '满两小时，麦克风已关', noSound: '麦克风开着，没有声音', lost: '麦克风开着，连不上电脑',
-    pointKeys: '轻点：打勾   滑动：移动', scriptKeys: '滑动或轻点：移动', pause: '已暂停', goOn: '继续', goOnMic: '继续，用麦克风', goOnNoMic: '继续，不用麦克风', end: '结束，看报告', later: '先离开',
-    pauseKeys: '轻点：选择   滑动：移动', rehearsal: '排练', done: '结束',
+    pointKeys: '轻点：打勾   滑动：移动   点两下：暂停', scriptKeys: '轻点或滑动：移动   点两下：暂停', pause: '已暂停', goOnMic: '继续（麦克风开）', goOnNoMic: '继续（麦克风关）', end: '结束并看总结', later: '先离开',
+    pauseKeys: '轻点：选择   滑动：移动   点两下：离开', rehearsal: '排练', done: '结束',
     time: '用时：{t}', planned: '用时：{t}，计划 {p}', pace: '每分钟 {n} 字', slow: '偏慢', good: '合适', fast: '偏快', said: '已打勾：{n}/{all}', place: '讲到：{n}%',
     notTicked: '没有打勾：', notHeard: '没有听到：', all: '没有遗漏。', soFar: '到这里为止没有遗漏。', reportKeys: '滑动：更多   点两下：关闭', closeKeys: '点两下：关闭', textKeys: '滑动：翻页', theEnd: '（完）   点两下：关闭',
     kept: '暂停的演讲（{t}）', waits: '演讲已暂停', none: '没有打开的演讲。\n可以说“打开我的演讲”。',
@@ -45,10 +45,10 @@ const WORDS = {
   'zh-Hant': {
     choose: '哪一個演講？', chooseKeys: '輕點：打開   滑動：移動', opening: '正在打開……', gone: '找不到這個演講了。\n可以說「打開我的演講」。',
     points: '{n} 個要點', words: '{n} 字', minutes: '{n} 分鐘', withMic: '開始，用麥克風', without: '開始，不用麥克風', rehearse: '排練，最後看報告',
-    startKeys: '輕點：開始   滑動：移動', howToPause: '開始後，點兩下：暫停', left: '還剩 {t}', over: '超時 {t}', spent: '{t}',
+    startKeys: '輕點：開始   滑動：移動   點兩下：關閉', left: '還剩 {t}', over: '超時 {t}', spent: '{t}',
     starting: '麥克風正在打開', on: '麥克風開著', off: '麥克風已關', noMic: '麥克風沒有打開', quietOff: '久無聲音，麥克風已關', longOff: '滿兩小時，麥克風已關', noSound: '麥克風開著，沒有聲音', lost: '麥克風開著，連不上電腦',
-    pointKeys: '輕點：打勾   滑動：移動', scriptKeys: '滑動或輕點：移動', pause: '已暫停', goOn: '繼續', goOnMic: '繼續，用麥克風', goOnNoMic: '繼續，不用麥克風', end: '結束，看報告', later: '先離開',
-    pauseKeys: '輕點：選擇   滑動：移動', rehearsal: '排練', done: '結束',
+    pointKeys: '輕點：打勾   滑動：移動   點兩下：暫停', scriptKeys: '輕點或滑動：移動   點兩下：暫停', pause: '已暫停', goOnMic: '繼續（麥克風開）', goOnNoMic: '繼續（麥克風關）', end: '結束並看總結', later: '先離開',
+    pauseKeys: '輕點：選擇   滑動：移動   點兩下：離開', rehearsal: '排練', done: '結束',
     time: '用時：{t}', planned: '用時：{t}，計劃 {p}', pace: '每分鐘 {n} 字', slow: '偏慢', good: '合適', fast: '偏快', said: '已打勾：{n}/{all}', place: '講到：{n}%',
     notTicked: '沒有打勾：', notHeard: '沒有聽到：', all: '沒有遺漏。', soFar: '到這裡為止沒有遺漏。', reportKeys: '滑動：更多   點兩下：關閉', closeKeys: '點兩下：關閉', textKeys: '滑動：翻頁', theEnd: '（完）   點兩下：關閉',
     kept: '暫停的演講（{t}）', waits: '演講已暫停', none: '沒有打開的演講。\n可以說「打開我的演講」。',
@@ -88,7 +88,7 @@ export default {
     const { now, open, leave, tell, redraw, get, post, takeOver, isOpen, dues = () => [] } = page;
     let lang = 'en', screen = '', at = 0, choices = [];                     // the screen shown: talks, start, run, pause, report, text
     let talks = [], talk = null, run = null, ended = null, report = null, text = null;
-    let gen = 0;                                                           // a talk that was fetched for another screen is not shown
+    let shownAt = 0, gen = 0;                                                           // a talk that was fetched for another screen is not shown
     const t = () => inLanguage(WORDS, lang);
     const row = (s, i) => `${i === at ? '>' : '  '} ${cut(s, LINE_WIDTH - 4)}`;
     const pad = (lines, last) => [...lines, ...Array(Math.max(0, LINES - 1 - lines.length)).fill(''), last];
@@ -195,7 +195,7 @@ export default {
       return fill(t().left, { t: clock(Math.max(0, Math.ceil(left / step) * step)) });
     }
     const micNow = () => (run.mic === 'on' ? (run.lost ? t().lost : now() - run.soundAt > NO_SOUND_MS ? t().noSound : t().on) : { starting: t().starting, noMic: t().noMic, quietOff: t().quietOff, longOff: t().longOff }[run.mic] ?? t().off);
-    function headLine(right) { const l = time(); return `${l}${' '.repeat(Math.max(3, Math.floor((LINE_PIXELS - pixelsOf(l) - pixelsOf(right)) / pixelsOf(' '))))}${right}`; }
+    function headLine(right) { const l = `${time()}   ${micNow()}`; return `${l}${' '.repeat(Math.max(3, Math.floor((LINE_PIXELS - pixelsOf(l) - pixelsOf(right)) / pixelsOf(' '))))}${right}`; }
     // A timer or reminder that is due does not cover the notes: it is one line at their edge until the
     // wearer turns on, and comes as a whole when the talk is paused or over (keepsClear).
     function dueLine() {
@@ -208,7 +208,7 @@ export default {
     const reached = (r) => (r.lines.length < 2 ? 100 : Math.round((100 * r.at) / (r.lines.length - 1)));
     function runScreen() {
       const { lines, done } = run, room = LINES - 2, due = dueLine();
-      const keys = cutDots(`${micNow()}   ${due || (run.script ? t().scriptKeys : t().pointKeys)}`);      // "Mic on" stays
+      const keys = due ? cutDots(due) : run.script ? t().scriptKeys : t().pointKeys;
       if (run.script) {
         // the line to read is always the second one, so that the eye can stay there
         const from = run.at - 1;
@@ -224,15 +224,18 @@ export default {
       return talkScene({ time: time(), late: Boolean(plan) && spent() / 1000 > plan, count: `${done.filter(Boolean).length}/${all}`, now: lines[run.at], done: done[run.at], mic: micNow(), keys: due ? cutDots(due, 548) : t().pointKeys,
         next: lines.map((l, i) => ({ l, i })).filter(({ i }) => i > run.at && !done[i]).map(({ l }) => l), words });
     }
-    function pause(last = false) {
+    /** offs: the glasses came off, or the app went behind another one: the microphone is not offered as if it had stayed on. */
+    function pause(last = false, offs = false) {
       if (screen !== 'run') return;
+      run.withMic = !offs && (run.mic === 'on' || run.mic === 'starting');
       micOff('off', last);
       run.pausedAt = now();
       showPause();
     }
     function showPause() {
-      choices = [...(run.how !== 'silent' ? [['mic', t().goOnMic], ['silent', t().goOnNoMic]] : [['silent', t().goOn]]), ['end', t().end], ['later', t().later]];
-      screen = 'pause'; at = 0;
+      // as it was before the pause. Where the microphone went off by itself, it can be asked for once more
+      choices = [...(run.withMic ? [['mic', t().goOnMic]] : [['silent', t().goOnNoMic], ...(run.how !== 'silent' ? [['mic', t().goOnMic]] : [])]), ['end', t().end], ['later', t().later]];
+      screen = 'pause'; at = 0; shownAt = now();
     }
     function goOn(mic) {
       if (run.how === 'rehearse') run.from += now() - run.pausedAt;
@@ -334,12 +337,15 @@ export default {
         const w = t();
         if (screen === 'talks') { const room = LINES - 2, from = between(at - 3, Math.max(0, talks.length - room)); return pad([w.choose, ...talks.slice(from, from + room).map((k, i) => row(k.title, from + i))], w.chooseKeys); }
         if (screen === 'opening') return w.opening;
+        // choices, drawn like the answers of a quiz
+        const drawn = (title, count, ask, keys, words) => (canPaint() ? questionScene({ title, count, ask, choices: choices.map(([, s]) => s), at, keys, page: screen, words }) : words);
         if (screen === 'start') {
           const size = talk.kind === 'script' ? fill(w.words, { n: countSpoken(talk.text) }) : fill(w.points, { n: pointLines(talk.text).length });
-          return pad([cut(talk.title), `${size}${talk.minutes ? `, ${fill(w.minutes, { n: talk.minutes })}` : ''}`, '', ...choices.map(([, s], i) => row(s, i)), '', w.howToPause], w.startKeys);
+          const about = `${size}${talk.minutes ? `, ${fill(w.minutes, { n: talk.minutes })}` : ''}`;
+          return drawn(talk.title, '', about, w.startKeys, pad([cut(talk.title), about, '', ...choices.map(([, s], i) => row(s, i))], w.startKeys));
         }
         if (screen === 'run') return runScreen();
-        if (screen === 'pause') return pad([`${w.pause}   ${time()}`, cut(talk.title), '', ...choices.map(([, s], i) => row(s, i))], w.pauseKeys);
+        if (screen === 'pause') return drawn(w.pause, time(), talk.title, w.pauseKeys, pad([`${w.pause}   ${time()}`, cut(talk.title), '', ...choices.map(([, s], i) => row(s, i))], w.pauseKeys));
         if (screen === 'report') { const room = LINES - 2; return pad([cut(report.title), ...report.lines.slice(at, at + room)], report.lines.length > room ? w.reportKeys : w.closeKeys); }
         if (screen === 'text') { const count = `  ${at + 1}/${text.pages.length}`; return pad([cut(text.title, LINE_WIDTH - count.length) + count, ...text.pages[at]], at + 1 < text.pages.length ? w.textKeys : w.theEnd); }
         return '';
@@ -375,15 +381,15 @@ export default {
       /** A swipe on the page's own screen: back to the paused talk. */
       back() { if (!run?.pausedAt) return false; showPause(); return open(); },
       /** A double tap in a talk pauses it, and one too many does nothing: nobody should lose their
-       *  notes in front of people. Leaving is a choice on the pause screen. */
+       *  notes in front of people. A later one leaves; the talk waits on the first screen. */
       close() {
         if (screen === 'run') { pause(true); return STAY; }
-        if (screen === 'pause') return STAY;
+        if (screen === 'pause' && now() - shownAt < TOO_MANY_MS) return STAY;
         gen++; ended = report = text = null; screen = '';
         if (!run) { micOff(); talk = null; }
       },
       /** The app went to the background with the microphone on: it is off, and the talk waits. */
-      rest() { pause(); redraw(); },
+      rest() { pause(false, true); redraw(); },
       away() { gen++; if (screen === 'run') pause(); micOff(); if (screen === 'opening') screen = ''; },
       keepsClear: () => screen === 'run',
       note: () => (run?.pausedAt ? t().waits : ''),
