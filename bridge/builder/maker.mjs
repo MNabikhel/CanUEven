@@ -109,6 +109,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     if (!wish || wish.length > MAX_REQUEST) return null;
     const was = id ? store.get(id) : null, recipe = was ? recipeChange(id, wish) : recipeFor(wish, lang, new Date(now()));
     if (!recipe) return null;
+    const marked = stays === true || builder().workIq === true;           // as it was said: the settings can change below
     const speaks = was?.lang ?? lang, { about, code } = appOf(recipe, speaks);
     const seen = await tryApp({ code, about, lang: speaks, steps: [] }), first = seen.screens[0];      // its first picture; and it is not saved unless it opens
     if (!seen.ok || !first?.shapes) { log(`an app that needs no model did not open, so a model builds it (${recipe.kind})`); return null; }
@@ -116,10 +117,10 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     // a name it got because another app had the same one stays, unless the change was about the name
     const same = was && about.recipe.fields.name === was.recipe.fields.name, name = same ? was.name : freeName(about.name, id);
     if (was) runner.drop(id, { keep: true });
-    const marked = stays === true || builder().workIq === true;
-    const mine = store.save(id, { ...about, name, request: was?.request || wish, asked: wish, model: '', cost: '', preview: [{ shapes: first.shapes, bottom: first.bottom, words: first.words }], lang: speaks, stays: marked }, code);
+    const stay = marked || builder().workIq === true;
+    const mine = store.save(id, { ...about, name, request: was?.request || wish, asked: wish, model: '', cost: '', preview: [{ shapes: first.shapes, bottom: first.bottom, words: first.words }], lang: speaks, stays: stay }, code);
     jobs.delete(mine); done.delete(mine); undone.delete(mine); look(mine);
-    logOf({ stays: marked || store.stays(mine) }, `glasses app ${was ? 'changed' : 'made'} at once, without a model (${recipe.kind}): ${Date.now() - t0} ms`, `| "${wish}"`);
+    logOf({ stays: stay || store.stays(mine) }, `glasses app ${was ? 'changed' : 'made'} at once, without a model (${recipe.kind}): ${Date.now() - t0} ms`, `| "${wish}"`);
     return { id: mine, name, change: Boolean(was) };
   }
 

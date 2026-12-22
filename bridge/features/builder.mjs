@@ -118,7 +118,7 @@ export default {
       }
       if (asked.do === 'answer') {
         const wish = maker.job(asked.id)?.open ? wishFor(asked.text) : null;  // "an app that counts laps", as the answer to "what should it do?"
-        const what = wish && !wish.unclear ? wish.wish : asked.text, made = maker.job(asked.id)?.open ? await maker.atOnce(what, { lang: ctx.lang }) : null;
+        const what = wish && !wish.unclear ? wish.wish : asked.text, job = maker.job(asked.id), made = job?.open ? await maker.atOnce(what, { lang: ctx.lang, stays: job.stays }) : null;   // asked with Work IQ on: it stays
         if (made) { maker.drop(asked.id); return await opened(made, ctx, what); }
         maker.answer(asked.id, what);
         return { reply: w.going, tool: watch(asked.id) };

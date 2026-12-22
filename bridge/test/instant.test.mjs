@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import builder from '../features/builder.mjs';
 import { makeMaker } from '../builder/maker.mjs';
 import { firstMessage } from '../builder/prompt.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
@@ -61,6 +62,16 @@ test('a model that changes such an app is told the form of what it kept, never w
 test('made while Work IQ is on, it is marked like any other app and its words stay out of the log; a change never takes the mark away', async () => {
   const w = workshop({ workIq: true }), { id } = await w.maker.atOnce('counts my push-ups'); assert.equal(w.store.stays(id), true);
   assert.doesNotMatch(JSON.stringify(w.lines), /push/); w.workIq = false; await w.maker.atOnce('goal 9', { id }); assert.equal(w.store.stays(id), true); assert.doesNotMatch(JSON.stringify(w.lines), /goal 9/);
+});
+test('Work IQ switched off while the first picture is drawn: the app is still marked', async () => {
+  const w = workshop({ workIq: true }), made = w.maker.atOnce('counts my push-ups');
+  w.workIq = false; assert.equal(w.store.stays((await made).id), true);
+  const w2 = workshop(), later = w2.maker.atOnce('counts my push-ups'); w2.workIq = true; assert.equal(w2.store.stays((await later).id), true, 'switched on meanwhile counts too');
+});
+test('a question asked while Work IQ was on and answered after it: what is made of the answer is marked', async () => {
+  const heard = [], maker = { job: () => ({ open: true, stays: true }), atOnce: async (what, how) => { heard.push(how); return null; }, answer() {} };
+  await builder.run({ do: 'answer', id: 'j1', text: 'counts my sit-ups' }, { maker, lang: 'en' });
+  assert.equal(heard[0].stays, true);
 });
 test('about.json with what an app hears and was made from is read and tidied, not refused; nonsense in it is left out', () => {
   const { store, dir } = workshop(), code = "app({ start(g) { g.show('x'); } });", get = (about) => store.get(store.save(null, { name: 'A', stays: false, ...about }, code));
