@@ -313,3 +313,59 @@ place: home.connect-help
 3. A typed app wish needs a press when a cloud service builds. Proposed: yes, as in 4.4.
 4. "Questions and answers never leave this computer" in Settings is not quite true: they go to the phone over the Wi-Fi. Proposed: "Answered on this computer."
 5. `docs/security.md` needs a paragraph on the chat before it ships.
+
+## 7. Fixed before the builders started (holds over 4 and over actions.md)
+
+### 7.1 State (what `look` returns; `words` and `help.md` read it)
+
+    { system: 'windows'|'mac'|'linux', language: 'en'|'zh'|'zh-Hant', version: '', updateWaiting: false, company: '',
+      answers: 'here'|'far'|'claude'|'chatgpt', ai: 'none'|'here'|'far'|'claude'|'chatgpt',
+      lm: ''|'none'|'unopened'|'off'|'no-model'|'ready',      // '' when a cloud service answers
+      modelReady: false, modelTooBig: false, workIq: false,
+      step: 'choose'|'model'|'connect'|'daily'|'trouble', trouble: '' | a trouble id,
+      hearing: 'ready'|'downloading'|'trouble', hears: 'en,zh', chinese: 'simplified'|'traditional',
+      better: false, afterPause: false, thinking: false, showsThinking: false,
+      phone: 'never'|'now'|'earlier'|'refused'|'old-code', glasses: 'never'|'now'|'trouble',
+      apps: 0, building: 0, calendar: false, todos: false, builder: 'here'|'cloud',
+      window: 'own'|'browser', shortcut: false,
+      names: { apps: [{ id, name, own }], services: [{ id, name }], models: [''] } }   // local only, never to a cloud
+
+`when:` in help.md is `key=value[,key=value]` over these keys; booleans are written `yes` / `no`; `key!=value` is "not".
+
+### 7.2 Help ids that code relies on
+
+Trouble (`trouble()` returns the first that holds): `no-ai`, `lm-unopened`, `lm-server`, `lm-model`, `lm-too-big`, `stt`, `firewall` (phone never), `old-code`, `phone-refused`, `glasses`.
+Also: `not-yet` (not built yet), `company`, `what-is-lm-studio`, `what-leaves`, `what-can-glasses`, `uninstall`, `cost`.
+The fixed sentences of section 3 are held by the engine, not by help.md.
+
+`words(help, id, state, language)` -> `{ en, zh, long, place?, do?: { action, values } } | null`; `language` 'zh-Hant' gets the `zh` text (the page turns it). In help.md: `do: lm.start` or `do: answers.think on=yes`.
+
+### 7.3 Actions and their values
+
+`values` are strings. Where an action goes both ways it has two ids, so that each id has one kind. Directions not listed here are not actions.
+
+**chat** (run by the engine):
+`look.status` `look.model-trouble` `look.hearing-trouble` `look.phone-trouble` `look.glasses-trouble` `look.privacy` `look.kept` `look.sayings`, `look.go {to: home|apps|things|connectors|settings|sayings}`,
+`lm.start` `lm.reload`, `answers.local`, `answers.model-local {model: words 120}`, `answers.think {on: yes|no}`, `answers.show-thinking {on: yes|no}`, `work.off`,
+`hearing.language {language: en,zh|en|zh|de|es|fr|it|ja|ko|pt|auto}` (check against settings.mjs/speech.mjs and keep only what the Settings list offers), `hearing.chinese {chinese: simplified|traditional}`, `hearing.better-off`, `hearing.pause {on: yes|no}`, `hearing.word-add {word: words 40, heard: words 80}`,
+`page.language {language: en|zh|zh-Hant}`, `window.own-off`, `window.shortcut`, `window.shortcut-remove`, `away.off`, `update.check` `update.forget`,
+`phone.code`, `phone.way {kind: wifi|vpn|remote}`, `try.simulator`, `apps.list`, `apps.open {app: words 60}`, `apps.build {wish: words 600}`, `apps.change {app, change: words 600}`, `apps.repair {app}`, `apps.undo {app}`, `apps.redo {app}`, `apps.back`, `apps.builder-local`, `assistant.may {id: words 80, on: yes|no}`,
+`connect.list`, `connect.example`, `connect.encrypted-only`, `connect.cloud-forbid`, `notes.encrypted-only`.
+
+`apps.build`, `apps.change`, `apps.repair` become **press** when `state.builder === 'cloud'`.
+Notes, cards, timers, calendar, to-dos, papers and opening apps by name stay with the glasses' own rules (`hands.rules`), not with `rulesFor`.
+
+**press** (the engine only opens the place): `lm.get` `lm.get-model` `lm.token`, `answers.cloud {company: anthropic|openai}` `answers.key-check` `answers.key-remove` `answers.model-cloud`, `work.on` `work.way` `work.server`, `hearing.better` `hearing.word-remove`, `window.own`, `away.address`, `update.get`, `apps.delete {app}` `apps.put-away {app}` `apps.forget-kept {app}` `apps.builder`, `notes.delete`, `connect.calendar` `connect.service` `connect.again` `connect.remove` `connect.cloud-reads` `connect.tool` `connect.encrypted-off` `notes.encrypted-off`.
+
+**show** (nothing to press from here): `lm.open` `connect.program` `never.hand-settings` `never.licence-signin` `never.lm-files` `never.around-block` `never.outside` `phone.new-key`.
+
+`rulesFor` returns `{ action, values }` with exactly these ids and value names, `{ help: id }`, or null.
+An app or service is named in `values.app` by the words of the sentence; the engine finds it in `state.names`.
+
+### 7.4 Places
+
+An action's `place` is one of 4.6. `rulesFor` never returns a place.
+
+### 7.5 What `rules` hands over (replaces 4.7's first point)
+
+`hands.rules(text, at) -> Promise<null | { name: <feature name>, run(): Promise<{ reply, tool? }> }>`: it only matches; the engine decides whether to run (a builder wish with a cloud builder is not run, it is shown as press).
