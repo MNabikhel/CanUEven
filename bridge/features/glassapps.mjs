@@ -2,7 +2,7 @@
 // by a model or by hand and runs in a locked box on this computer (glassapps/); the phone gets lines
 // of text and sends touches (glasses/app.js). What an app can do: glassapps/api.md.
 import crypto from 'node:crypto';
-import { makeGlassStore } from '../glassapps/store.mjs';
+import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 
 const MOST_SOUND = 32000 * 31;             // 30 seconds of 16 kHz 16-bit sound, and one to spare
@@ -47,14 +47,16 @@ function apart(a, b) {
   }
   return row[b.length];
 }
-const alike = (apps, app) => apps.filter((a) => soundOf(a.name) === soundOf(app.name));
+/** An app answers to its name in both languages. */
+const sounds = (a) => [a.name, a.zh?.name].filter(Boolean).map(soundOf);
+const alike = (apps, app) => apps.filter((a) => sounds(a).some((n) => sounds(app).includes(n)));
 /** The app that was named, or null. typed: letter by letter, heard: a slip or two in a longer name is forgiven. */
 export function named(apps, said, { heard = false } = {}) {
   const want = soundOf(said);
   if (!want) return null;
-  const same = apps.find((a) => soundOf(a.name) === want);
+  const same = apps.find((a) => sounds(a).includes(want));
   if (same || !heard) return same ?? null;
-  const near = apps.map((a) => ({ a, d: apart(soundOf(a.name), want), most: soundOf(a.name).length < 8 ? 0 : soundOf(a.name).length < 12 ? 1 : 2 })).filter((x) => x.d <= x.most).sort((x, y) => x.d - y.d);
+  const near = apps.map((a) => ({ a, ...sounds(a).map((n) => ({ d: apart(n, want), most: n.length < 8 ? 0 : n.length < 12 ? 1 : 2 })).sort((x, y) => (x.d - x.most) - (y.d - y.most))[0] })).filter((x) => x.d <= x.most).sort((x, y) => x.d - y.d);
   return near.length && (near.length === 1 || near[0].d < near[1].d) ? near[0].a : null;
 }
 /** What is asked for: { do: 'list' }, { do: 'open' | 'delete' | 'close', app }, { do: 'none', said }, or null. */
@@ -72,11 +74,13 @@ export function appWish(text, apps, { heard = false } = {}) {
       const whole = named(apps, said, how);
       if (whole) return found(whole);
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
+      // "open store": a short name heard with one letter wrong is offered, not opened
+      if (!inner && heard && what === 'open' && /^(?:open|launch) /i.test(s)) { const close = apps.filter((a) => sounds(a).some((n) => n.length >= 5 && apart(n, soundOf(said)) === 1)); if (close.length) return { do: 'several', what: 'near', apps: close }; }
       if (!inner) continue;
       const app = named(apps, inner, how);
       if (app) return found(app);
       // "open the pizza app": surely an app, but none of these. "start an app business" is a question.
-      if (what === 'open' && (/^(?:open|launch) (?:the|my) /i.test(s) || /^(?:打|启|啟|开|開)/.test(s)) && !/^(?:the |my )?(?:(?:app )?store|.*\b(?:mobile|phone|web|new|other|first|last|same|right|wrong))$|^(?:一个|一個|一下|个|個|手机|手機|新|其他|别的|別的|这个|這個|那个|那個|所有|网页|網頁)/iu.test(inner) && /^(?:(?:the|my) )?[\p{L}\p{N}' -]{2,30}$/iu.test(inner)) return { do: 'none', said: inner.replace(/^(?:the|my) /i, '') };
+      if (what !== 'close' && (/^(?:open|launch|delete|remove|uninstall) (?:the|my) /i.test(s) || /^(?:打|启|啟|开|開|删|刪|卸)/.test(s)) && !/^(?:the |my )?(?:(?:app )?store|.*\b(?:mobile|phone|web|new|other|first|last|same|right|wrong))$|^(?:一个|一個|一下|个|個|手机|手機|新|其他|别的|別的|这个|這個|那个|那個|所有|网页|網頁)/iu.test(inner) && /^(?:(?:the|my) )?[\p{L}\p{N}' -]{2,30}$/iu.test(inner)) return { do: 'none', said: inner.replace(/^(?:the|my) /i, '') };
     }
   }
   return null;
@@ -84,7 +88,8 @@ export function appWish(text, apps, { heard = false } = {}) {
 
 // ---- answers --------------------------------------------------------------------------------------
 const deletions = new Map();               // ticket -> { id, until }: a tap on "Delete ...?" is the yes for that one
-const listed = (apps) => apps.filter((a) => !a.broken).map(({ id, name, about }) => ({ id, name, about }));
+const opened = new Map();                  // id -> when, since CanUEven started: the last used comes first in the list
+const listed = async (apps, ctx) => (await Promise.all(apps.filter((a) => !a.broken).map((a) => inWords(a, ctx.lang, ctx.script)))).sort((a, b) => (opened.get(b.id) ?? 0) - (opened.get(a.id) ?? 0)).map(({ id, name, about }) => ({ id, name, about }));
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 /** What an app works with stays when the request that opened it is over, and has the settings as they are now. */
@@ -95,7 +100,7 @@ export default {
   says: (ctx) => {
     const app = glassApps(ctx).store.list()[0];
     return app ? [
-      { en: `Open ${app.name}`, zh: `打开${app.name}`, command: true, about: { en: app.about || 'One of your apps.', zh: app.about || '你的一个应用。' } },
+      { en: `Open ${app.name}`, zh: `打开${app.zh?.name ?? app.name}`, command: true, about: { en: app.about || 'One of your apps.', zh: app.zh?.about || app.about || '你的一个应用。' } },
       { en: 'Show my apps', zh: '我有哪些应用', command: true, about: { en: 'Your apps for the glasses, to open with a tap.', zh: '眼镜上的应用，点一下就打开。' } },
     ] : [];
   },
@@ -105,13 +110,15 @@ export default {
     if (!/\p{Script=Han}/u.test(text)) return appWish(text, apps.list(), { heard: !ctx.typed });
     // both in the same Chinese script: 喝水记录 is the app 喝水記錄
     const all = apps.list(), script = async (t) => (await ctx.script?.(t)) ?? t;
-    const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name) }))), wish = appWish(await script(text), same, { heard: !ctx.typed });
+    const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = appWish(await script(text), same, { heard: !ctx.typed });
     const own = (a) => all.find((x) => x.id === a.id);
     return wish && { ...wish, ...(wish.app ? { app: own(wish.app) } : {}), ...(wish.apps ? { apps: wish.apps.map(own) } : {}) };
   },
   async run(asked, ctx) {
     const { store: apps, runner: run } = glassApps(ctx), zh = ctx.zh;
+    if (asked.app) asked = { ...asked, app: await inWords(asked.app, ctx.lang, ctx.script) };
     if (asked.do === 'open') {
+      opened.set(asked.app.id, Date.now());
       const { app, view } = await run.open(asked.app.id, { lang: ctx.lang, ctx: lasting(ctx, ctx.lang) });
       return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view } };
     }
@@ -126,10 +133,10 @@ export default {
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {
-      const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的 My things 里删除。' : 'Two have that name. Delete under My things.') : (zh ? '有几个应用同名：' : 'Which one?');
-      return { reply: note, tool: { kind: 'app', do: 'list', note, apps: listed(asked.apps) } };
+      const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的 My things 里删除。' : 'Two have that name. Delete under My things.') : asked.what === 'near' ? (zh ? '是这个吗？' : 'Did you mean this?') : (zh ? '有几个应用同名：' : 'Which one?');
+      return { reply: note, tool: { kind: 'app', do: 'list', note, apps: await listed(asked.apps, ctx) } };
     }
-    const all = listed(apps.list()), none = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
+    const all = await listed(apps.list(), ctx), none = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
     if (!all.length) return { reply: `${none ? `${none}\n` : ''}${zh ? '你还没有应用。' : 'You have no apps yet.'}` };
     return { reply: `${none ? `${none}\n` : ''}${all.map((a) => a.name).join('\n')}`, tool: { kind: 'app', do: 'list', note: none, apps: all } };
   },
@@ -141,6 +148,7 @@ export default {
   phone: {
     'POST app-open': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), { id, lang } = need(body), l = langOf(lang);
+      opened.set(String(id), Date.now());
       return run.open(String(id), { lang: l, ctx: lasting(ctx, l) });
     },
     'GET app-look': async (ctx, { query }) => glassApps(ctx).runner.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel),

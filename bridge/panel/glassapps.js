@@ -10,25 +10,27 @@ export default {
   mount(box, { get, post, say, shown }) {
     let have = null, asking = '', busy = false;            // asking: "delete" or "forget" and the id, while it waits for a yes
     const list = make('ul', { className: 'apps', id: 'glassapps-list' }), none = make('p', { className: 'help', id: 'glassapps-none' });
-    const note = make('p', { className: 'note', id: 'glassapps-note', hidden: true }), back = make('div', { className: 'buttons' });
+    const note = make('p', { className: 'note', id: 'glassapps-note', hidden: true, tabIndex: -1 }), back = make('div', { className: 'buttons' });
     list.style.marginTop = '14px';
     box.append(note, list, none, back);
     const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note good'; if (text) say(text); };
     async function load() { try { have = await get('glassapps'); } catch (e) { have = null; tell(e.message, true); } draw(); }
+    /** After a button: to the same app again, or to the message when it is gone. */
+    const focusOn = (id) => { ([...list.children].find((li) => li.dataset.id === id)?.querySelector('button') ?? note).focus(); };
     async function act(route, body, done) {
       if (busy) return;
       busy = true;
       try { await post(route, body); asking = ''; tell(done); } catch (e) { tell(e.message, true); }
       busy = false;
       await load();
-      list.querySelector('button')?.focus();
+      focusOn(body.id);
     }
     const button = (textContent, className, press, label = '') => { const b = make('button', { type: 'button', className: `${className} small`, textContent }); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', press); return b; };
-    const ask = (what, id) => () => { asking = `${what} ${id}`; draw(); list.querySelector('.act')?.focus(); };
-    const no = () => { asking = ''; draw(); list.querySelector('button')?.focus(); };
+    const ask = (what, id) => () => { asking = `${what} ${id}`; tell(''); draw(); list.querySelector('.act')?.focus(); };
+    const no = () => { const id = asking.split(' ')[1]; asking = ''; draw(); focusOn(id); };
 
     function row(a) {
-      const details = [a.about, a.kept ? `It has kept ${size(a.kept)} here.` : '', a.allowed.length ? `May look at: ${a.allowed.map((x) => x.name || x.connector).join(', ')}.` : '', a.fault ? 'It stopped with a mistake the last time.' : '', a.included ? 'Came with CanUEven.' : ''].filter(Boolean);
+      const details = [a.about && a.about.replace(/([^.!?。！？])$/u, '$1.'), a.kept ? `It has kept ${size(a.kept)} here.` : '', a.allowed.length ? `May look at: ${a.allowed.map((x) => x.name || x.connector).join(', ')}.` : '', a.fault ? 'It stopped with a mistake the last time.' : '', a.included ? 'Came with CanUEven.' : ''].filter(Boolean);
       const detail = make('div', { className: 'detail', textContent: details.join(' ') }), buttons = make('div', { className: 'row-buttons' });
       if (asking === `delete ${a.id}`) {
         detail.textContent = a.included ? 'Put it away, and delete what it kept?' : "Delete it, with everything it kept? It can't be brought back.";
@@ -41,7 +43,11 @@ export default {
         if (a.kept) buttons.append(button('Delete what it kept', 'plain', ask('forget', a.id), `Delete what ${a.name} kept`));
         buttons.append(button(a.included ? 'Put away' : 'Delete', 'plain', ask('delete', a.id), `${a.included ? 'Put away' : 'Delete'} ${a.name}`));
       }
-      return make('li', {}, make('span', { className: 'title', textContent: a.name }), detail, buttons);
+      // several buttons do not fit beside the text: under it
+      if (buttons.children.length > 1) Object.assign(buttons.style, { gridColumn: '1 / -1', gridRow: 'auto', flexWrap: 'wrap', marginTop: '8px' });
+      const li = make('li', {}, make('span', { className: 'title', textContent: a.name }), detail, buttons);
+      li.dataset.id = a.id;
+      return li;
     }
     function draw() {
       const apps = have?.apps ?? [];

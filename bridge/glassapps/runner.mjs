@@ -13,6 +13,7 @@
 import crypto from 'node:crypto';
 import { openBox, LIMITS } from './box.mjs';
 import { layout, under, linesOf, pagesOf, oneLine, exact } from './screen.mjs';
+import { inWords } from './store.mjs';
 import { LINES, LINE_WIDTH } from '../glasses/text.js';
 
 const DRAW_GAP_MS = 1000;                  // between two pictures: they take longer to reach the glasses
@@ -20,7 +21,7 @@ const GAP_MS = 450;                        // between two screens the wearer did
 const LOOK_MS = 20000;                     // a question for the newest screen is answered at the latest after this
 const AWAY_MS = 3000, GONE_MS = 2 * 60000; // no sign of the page: the app stands still; it is closed
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
-const SPEAK_MS = 300;
+const SPEAK_MS = 300, STUCK_MS = 1000;
 const TOUCH_MS = 8000;                     // a touch allows a recording for this long
 const HEAR_MS = 60000, ASK_MS = 2 * 60000;
 const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
@@ -28,14 +29,14 @@ const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
 const WORDS = {
   en: {
     close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.',
-    again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', only: 'your connector', reads: 'It can look there from now on, and keep what it finds on this computer.', changes: 'It asks each time before it changes something.',
+    again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', only: 'your connector', reads: 'It can look there from now on, and keep what it finds on this computer.', changes: 'It asks before each change.', add: '{app} wants to use', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
     speak: 'Tap: speak   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: this one   Swipe: choose',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
   },
   zh: {
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
-    again: '点一下：重新开始   点两下：关闭', on: '点一下：继续   点两下：关闭', look: '“{app}”想查看', only: '你连接的服务', reads: '以后它都可以查看，也可以把看到的内容保存在这台电脑上。', changes: '要改动内容时，每次都会先问你。',
+    again: '点一下：重新开始   点两下：关闭', on: '点一下：继续   点两下：关闭', look: '“{app}”想查看', only: '你连接的服务', reads: '以后它都可以查看，也可以把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', add: '“{app}”想使用', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '点一下：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '点一下：执行   点两下：不要', rest: '点一下：继续看   点两下：不要',
     speak: '点一下：说话   点两下：跳过', hearing: '正在听……   点一下：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '点一下：这个   滑动：选择',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开 Connectors。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 里的 Connectors 允许。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
@@ -87,7 +88,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     }
     if (s.problem) return layout({ top: name, body: s.problem.text, bottom: s.problem.soft ? w.on : w.again }, { more: w.more, close: w.close }).lines;
     // it has just been told something and thinks about it: the old screen would say "Tap: speak" again
-    if (s.heardLast && s.waits.size) return layout({ top: name, body: w.moment, bottom: null }, { more: w.more, close: w.close }).lines;
+    if (s.stuck || (s.heardLast && s.waits.size)) return layout({ top: name, body: w.moment, bottom: null }, { more: w.more, close: w.close }).lines;
     if (s.screen?.shapes) {
       const { shapes, words, bottom } = s.screen;
       Object.assign(s, { page: 0, pages: 1, marked: false });
@@ -123,11 +124,13 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   // ---- questions to the wearer -----------------------------------------------------------------------------
   function put(s, d) {
     return new Promise((resolve) => {
-      s.dialogs.push({ id: newId(), page: 0, ...d, done(value) { s.dialogs = s.dialogs.filter((x) => x !== this); resolve(value); draw(s); } });
+      s.dialogs.push({ id: newId(), page: 0, ...d, done(value) { s.dialogs = s.dialogs.filter((x) => x !== this); if (value === true || value?.words) s.heardLast = true; resolve(value); draw(s); } });
       draw(s);
     });
   }
-  const yesNo = (s, head, body, foot) => { head = linesOf(head).slice(0, 3); return put(s, { kind: 'yes', head, pages: pagesOf(linesOf(body.map(exact)), LINES - 1 - head.length), foot }); };
+  const yesNo = (s, head, body, foot) => { head = linesOf(head).slice(0, 3); return put(s, { kind: 'yes', head, pages: onFew(linesOf(body.map(exact)), LINES - 1 - head.length), foot }); };
+  /** Empty lines go before a second page comes. */
+  const onFew = (lines, room) => { const p = pagesOf(lines, room); return p.length > 1 ? pagesOf(lines.filter(Boolean), room) : p; };
 
   // ---- what an app asks for --------------------------------------------------------------------------------------
   const fail = (message, code) => Object.assign(new Error(message), { code });
@@ -180,9 +183,9 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (s.refused.has(which)) throw fail(w.said, 'said-no');
       // two calls at once ask one question
       s.allowing[which] ??= (async () => {
-        const known = await all.tools(c.id).catch(() => []), changes = use.tools.some((t) => known.find((x) => x.name === t)?.reads !== true);
+        const known = await all.tools(c.id).catch(() => []), reads = (t) => known.find((x) => x.name === t)?.reads === true, changes = use.tools.some((t) => !reads(t)), looks = use.tools.some(reads);
         const others = s.about.uses.filter((u) => u !== use).map((u) => all.list().find((x) => x.id === u.connector)?.name ?? u.connector);
-        const yes = await yesNo(s, fill(w.look, { app }), [oneLine(c.name, 80), ...(use.why ? [use.why] : []), '', w.reads, ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow);
+        const yes = await yesNo(s, fill(looks ? w.look : w.add, { app }), [oneLine(c.name, 80), ...(use.why ? [use.why] : []), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow);
         if (yes) {
           const a = store.allowed(s.app), had = a.yes.find((y) => y.connector === c.id);
           store.allow(s.app, { ...a, yes: [...a.yes.filter((y) => y !== had), { connector: c.id, made: c.made, name: c.name, kind: c.kind, wants: [...new Set([...(had?.made === c.made ? had.wants ?? [] : []), use.connector])], tools: [...new Set([...(had?.made === c.made ? had.tools : []), ...use.tools])], at: now() }] });
@@ -286,7 +289,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   // ---- running -----------------------------------------------------------------------------------------------------------
   async function start(s) {
     const w = s.words, code = store.code(s.app);
-    Object.assign(s, { screen: null, page: 0, pages: 1, problem: null, started: false, lates: 0, misses: 0, refused: new Set(), known: new Map(), allowing: {}, noAt: 0, picking: {}, sample: samples(s.app), waits: new Set(), startDone: false, heardLast: false, mark: '', has: [], paused: false });
+    Object.assign(s, { screen: null, page: 0, pages: 1, problem: null, started: false, lates: 0, misses: 0, refused: new Set(), known: new Map(), allowing: {}, noAt: 0, stuck: false, picking: {}, sample: samples(s.app), waits: new Set(), startDone: false, heardLast: false, mark: '', has: [], paused: false });
     let box = null;
     const mine = (fn) => (...a) => { if (s.box === box && !s.closed) fn(...a); };  // a box that was ended says nothing any more
     box = s.box = openBox({
@@ -370,7 +373,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   return {
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
     async open(app, { lang = 'en', ctx }) {
-      const about = store.get(app);
+      const about = await inWords(store.get(app), lang, ctx.script);
       const own = lang === 'en' ? WORDS.en : WORDS.zh, words = lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)])));
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
@@ -429,17 +432,20 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       s.fresh = true; s.touchAt = now();
       if (what === 'tap') { s.tapAt = now(); s.touchUsed = false; }
       const box = s.box;
-      await Promise.race([box.event(what), sleep(600)]);
+      // an app that does not answer for a second: the wearer sees that the touch was felt
+      const over = box.event(what), slow = setTimeout(() => { if (s.box === box) { s.stuck = true; draw(s); } }, STUCK_MS);
+      over.finally(() => { clearTimeout(slow); if (s.stuck) { s.stuck = false; draw(s); } });
+      await Promise.race([over, sleep(600)]);
       return sent(s);
     },
-    /** What the microphone heard for the question with this id: sound, or why there is none ('no' or 'mic'). */
+    /** What the microphone heard for the question with this id: sound, or why there is none: 'no', 'mic' (it did not start), or 'covered' (something else took the display). */
     async sound(id, { hear, sound = null, why = '' }, ctx) {
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
       const d = s.dialogs.find((x) => x.id === hear && x.kind === 'hear');
       if (!d) return sent(s);
-      if (!sound) { if (why !== 'mic') s.noAt = now(); d.done(why === 'mic' ? { problem: s.words.mic } : {}); await sleep(20); return sent(s); }
+      if (!sound) { if (why !== 'mic') s.noAt = now(); if (why === 'covered') s.problem = { text: s.words.stopped, soft: true }; d.done(why === 'mic' ? { problem: s.words.mic } : {}); await sleep(20); return sent(s); }
       d.kind = 'busy'; draw(s);
       ctx.hears(sound).then((words) => d.done({ words }), (e) => d.done({ problem: e.message }));
       return sent(s);
