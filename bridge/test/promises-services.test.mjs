@@ -9,6 +9,7 @@ import { FEATURES } from '../features/index.mjs';
 import { watched, fakeModel } from './fixtures/watch.mjs';
 import { marksIn } from './fixtures/marks.mjs';
 import { fakeService, fakeCalendar } from './fixtures/connect-servers.mjs';
+import { makeConnectors } from '../connectors/index.mjs';
 
 const AWAY = 'glasses.tail1234.ts.net', away = { headers: { Host: AWAY, 'X-Forwarded-For': '100.101.102.103' } };       // the encrypted address, served on this computer
 const json = (more = {}) => ({ from: 'computer', ...more, headers: { 'Content-Type': 'application/json', ...more.headers } });
@@ -70,14 +71,14 @@ test('Work IQ: what is asked and found is printed nowhere, written nowhere, and 
   await t.test('a device on plain Wi-Fi gets no answer at any address, and nothing of what is in memory', async () => {
     const { turn } = (await w.ask(`look up ${ASKED}`, { ...away, query: 'stream=live' })).trim().split('\n').map((l) => JSON.parse(l)).at(-1);
     assert.ok(turn);
-    const before = [w.model.asked.length, calls().length], id = 'a'.repeat(24), said = [];
+    const before = [w.model.asked.length, calls().length], said = [];
     const names = FEATURES.flatMap((f) => Object.keys(f.phone ?? {})); assert.ok(names.length > 20);
     for (const name of names) { const [method, route] = name.split(' '), r = method === 'GET' ? await w.get(`do/${route}`) : await w.post(`do/${route}`, {}); assert.equal(r.status, 403, name); said.push(r.text); }
     for (const [route, body] of [['ask-text', { text: 'What do you know about me?' }], ['ask-text', { text: 'keep that' }], ['ask-text', { text: 'shorter' }], ['ask-again', { how: 'shorter', turn }]]) {
       for (const q of ['', '?stream=1', '?stream=live']) { const r = await w.post(route + q, body); assert.match(r.text, /only answers over an encrypted connection/, route); said.push(r.text); }
     }
     assert.equal((await w.listen()).refused, true);
-    assert.deepEqual((await w.post(`hear?id=${id}`, Buffer.alloc(3200))).json, { off: true });
+    // that no sound is listened to while it is still being spoken needs the built-in speech model: hearing.test.mjs
     for (const route of ['', 'health', 'panel', 'pc', 'settings', 'apps', 'lmstudio', 'qr.svg', 'update', 'pc/connect']) said.push((await w.get(route)).text);
     none(said, marks);
     assert.deepEqual([w.model.asked.length, calls().length], before, 'nobody was asked');
@@ -139,8 +140,10 @@ test('connected services: what they answer, their addresses and their keys stay 
   await t.test('an answer is on the glasses and nowhere else: no file, no window, no model for a calendar, no later question', async () => {
     assert.match((await w.ask('What is on my calendar tomorrow?')).reply, new RegExp(APPOINTMENT));
     assert.equal(w.model.got(APPOINTMENT), false);
-    assert.match((await w.ask('Search my Notebox for the soup')).reply, new RegExp(NOTE));
+    const found = await w.ask('Search my Notebox for the soup');
+    assert.match(found.reply, new RegExp(NOTE));
     assert.deepEqual(notes.calls, [['search_notes', { query: 'soup' }]], 'the words for it, and no second call because of what a note says');
+    assert.equal(found.tool, undefined, 'and nothing a note says is put up for a tap');
     const from = w.model.asked.length;
     for (const text of ['shorter', 'and why is that?', 'keep that', 'What do you know about me?', 'say that in Chinese']) await w.ask(text);
     assert.ok(w.model.asked.length > from); none(w.model.asked.slice(from), marks);
@@ -155,11 +158,26 @@ test('connected services: what they answer, their addresses and their keys stay 
     for (const m of [SECRET, PRIVATE]) { w.stays(m, { in: [FILE], also, model: false }); assert.deepEqual(w.files(m), [FILE]); }
   });
 
+  await t.test('a service or a calendar that fails, with words that repeat the key or the address, does not show them', async () => {
+    const was = notes.twist.call, gives = calendar.give;
+    notes.twist.call = (m, res, answer) => answer({ content: [{ type: 'text', text: `No: the key ${SECRET} is not liked` }], isError: true });
+    calendar.give = () => [404, {}, `nothing at ${PRIVATE}`];
+    await w.get('pc/connect-tools?id=calendar&fresh=1', { from: 'computer' });          // the copy it holds is let go
+    const said = [await w.ask('Search my Notebox for the soup'), await w.ask('What is on my calendar tomorrow?')];
+    assert.match(said[0].reply, /could not do that/); assert.match(said[1].reply, /does not work any more/);
+    notes.twist.call = was; calendar.give = gives;
+    none(said, [SECRET, PRIVATE]);
+    for (const m of [SECRET, PRIVATE]) w.stays(m, { in: [FILE], also, model: false });
+  });
+
   await t.test('a change waits for a tap, for each time, and shows what will be sent', async () => {
     const r = await w.ask(`Add ${TASK} to my Notebox`);
     assert.deepEqual([r.tool.lines, called().includes('add_note')], [[`text: ${TASK}`], false]);
     assert.equal((await tap(r)).ok, true); await tap(r);
     assert.deepEqual(notes.calls.filter((c) => c[0] === 'add_note'), [['add_note', { text: TASK }]]);
+    // the same once more: the yes of before is not a yes to this one
+    assert.ok((await w.ask(`Add ${TASK} to my Notebox`)).tool);
+    assert.equal(notes.calls.filter((c) => c[0] === 'add_note').length, 1);
     w.stays(TASK, { also });
   });
 
@@ -180,6 +198,9 @@ test('connected services: what they answer, their addresses and their keys stay 
     assert.deepEqual([company.asked.length, notes.calls.length], [from, calls]);
     await pc('connect-set', { cloudOk: true });
     assert.match((await w.ask('Search my Notebox for the soup')).reply, new RegExp(NOTE)); assert.ok(company.asked.length > from);
+    // the tick counts for that one cloud service, not for another one chosen later
+    const kept = makeConnectors(path.join(w.dir, 'kept')), ticked = (await w.get('pc/connect', { from: 'computer' })).json.cloud; assert.ok(ticked);
+    assert.deepEqual([ticked, `not ${ticked}`].map((name) => kept.mayTell({ provider: { cloud: true, name } })), [true, false]);
   });
 
   const first = notes.tools;
