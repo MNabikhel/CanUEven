@@ -326,7 +326,7 @@ $('use-cloud').onclick = async () => {
   go('settings', true);
   await loadSettings();
   if (!SERVICES[chosen()]) { form.elements.provider.value = 'anthropic'; drawProviderPart(); drawLm(); changed(); }
-  form.elements.provider[2].closest('.box').scrollIntoView({ block: 'start' });
+  form.elements.provider[2].scrollIntoView({ block: 'center' });
   document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
 };
 

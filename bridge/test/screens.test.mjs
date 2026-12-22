@@ -728,3 +728,9 @@ test('at a large zoom the phone\'s code fits the window and is brought into sigh
   assert.match(read('panel.js'), /if \(codeOpen\) \$\('connect'\)\.querySelector\('\.code'\)\.scrollIntoView\(\{ block: 'center' \}\);/);
   assert.match(read('panel/builder.js'), /\$\('app-ideas'\)\.hidden = true; document\.activeElement\?\.scrollIntoView\?\.\(\{ block: 'nearest' \}\); \}/, 'what moved up is scrolled back to');
 });
+
+test('"More choices in Settings" goes to the chosen service on the screens as they are now', () => {
+  const [, body] = /\$\('use-cloud'\)\.onclick = async \(\) => \{([^]*?)\n\};/.exec(read('panel.js'));
+  assert.doesNotMatch(body, /closest\('\.box'\)/, 'Settings has no boxes any more: this failed, and the keyboard stayed behind');
+  assert.match(body, /form\.elements\.provider\[2\]\.scrollIntoView\(\{ block: 'center' \}\)/);
+});
