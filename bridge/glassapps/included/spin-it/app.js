@@ -5,7 +5,7 @@ const WORDS = {
   en: {
     title: 'Spin It', wheels: { start: 'Who starts?', ask: 'Get talking', eat: 'What to eat?', dare: 'A small dare', names: 'Your names' },
     lines: { start: 'The wheel decides', ask: 'A friendly question for everyone', eat: 'Eight tasty answers', dare: 'Silly, short and harmless', names: '{n} on the wheel' },
-    empty: 'Put your friends on the wheel', one: '{t} is on. One more, please', edit: 'New names?', editLine: 'Tap, then say them one by one', listen: 'Say the names...', hint: 'Say "next" between names: Anna, next, Ben',
+    empty: 'Put your friends on the wheel', one: '{t} is on. One more, please', edit: 'New names?', editLine: 'Tap and say them, or "without {t}"', hintOff: 'Names, or "without {t}"', off: '{t} is off the wheel', notOn: 'No {t} on the wheel', listen: 'Say the names...', hint: 'Say "next" between names: Anna, next, Ben',
     heard: 'I heard {n}', none: 'I heard no name', noneLine: 'Like: Anna, next Ben, next Mia', kept: 'They are on the wheel', out: '{t} sits this out', spinning: 'Round and round', most: '12 names fit on the wheel',
     spin: 'Tap: spin   Swipe: other wheels', stop: 'Tap: slow it down', soon: 'Here it comes', again: 'Tap: spin again   Swipe: other wheels', leave: 'Tap: spin again   Swipe: leave {t} out', back: 'Tap: spin   Swipe: everyone back in',
     say: 'Tap: say names   Swipe: other wheels', retry: 'Tap: try again   Swipe: back', add: 'Tap: add them   Swipe: only these', good: 'Tap: good   Swipe: take that back',
@@ -13,7 +13,7 @@ const WORDS = {
   zh: {
     title: '转一转', wheels: { start: '谁先来？', ask: '聊一聊', eat: '吃什么？', dare: '小挑战', names: '大家的名字' },
     lines: { start: '让转盘决定', ask: '每个人都来答一答', eat: '八种美味', dare: '好玩、简短、没有危险', names: '转盘上有{n}个人' },
-    empty: '把朋友放上转盘', one: '{t}已经在了，再来一个', edit: '换名字？', editLine: '点一下，再一个一个说', listen: '请说名字……', hint: '名字之间说“下一个”：小明，下一个，小红',
+    empty: '把朋友放上转盘', one: '{t}已经在了，再来一个', edit: '换名字？', editLine: '点一下说名字，或“去掉{t}”', hintOff: '说名字，或“去掉{t}”', off: '去掉了{t}', notOn: '转盘上没有{t}', listen: '请说名字……', hint: '名字之间说“下一个”：小明，下一个，小红',
     heard: '听到{n}个名字', none: '没有听到名字', noneLine: '像这样：小明，下一个，小红', kept: '都在转盘上了', out: '{t}先休息', spinning: '转呀转', most: '转盘最多放12个名字',
     spin: '点一下：转   滑动：别的转盘', stop: '点一下：慢下来', soon: '快停了……', again: '点一下：再转   滑动：别的转盘', leave: '点一下：再转   滑动：{t}休息', back: '点一下：转   滑动：大家都回来',
     say: '点一下：说名字   滑动：别的转盘', retry: '点一下：再试一次   滑动：返回', add: '点一下：加上去   滑动：只要这些', good: '点一下：好   滑动：撤销',
@@ -21,7 +21,7 @@ const WORDS = {
   'zh-Hant': {
     title: '轉一轉', wheels: { start: '誰先來？', ask: '聊一聊', eat: '吃什麼？', dare: '小挑戰', names: '大家的名字' },
     lines: { start: '讓轉盤決定', ask: '每個人都來答一答', eat: '八種美味', dare: '好玩、簡短、沒有危險', names: '轉盤上有{n}個人' },
-    empty: '把朋友放上轉盤', one: '{t}已經在了，再來一個', edit: '換名字？', editLine: '點一下，再一個一個說', listen: '請說名字……', hint: '名字之間說「下一個」：小明，下一個，小紅',
+    empty: '把朋友放上轉盤', one: '{t}已經在了，再來一個', edit: '換名字？', editLine: '點一下說名字，或「去掉{t}」', hintOff: '說名字，或「去掉{t}」', off: '去掉了{t}', notOn: '轉盤上沒有{t}', listen: '請說名字……', hint: '名字之間說「下一個」：小明，下一個，小紅',
     heard: '聽到{n}個名字', none: '沒有聽到名字', noneLine: '像這樣：小明，下一個，小紅', kept: '都在轉盤上了', out: '{t}先休息', spinning: '轉呀轉', most: '轉盤最多放12個名字',
     spin: '點一下：轉   滑動：別的轉盤', stop: '點一下：慢下來', soon: '快停了……', again: '點一下：再轉   滑動：別的轉盤', leave: '點一下：再轉   滑動：{t}休息', back: '點一下：轉   滑動：大家都回來',
     say: '點一下：說名字   滑動：別的轉盤', retry: '點一下：再試一次   滑動：返回', add: '點一下：加上去   滑動：只要這些', good: '點一下：好   滑動：復原',
@@ -98,6 +98,15 @@ function namesIn(said) {
 const clip = (s) => { let n = 0; return [...s].filter((c) => (n += c > '\u2e7f' ? 2 : 1) <= 24).join('').trim(); };
 const tidy = (names) => names.filter((n, i) => names.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i).slice(0, MOST);
 
+const OFF = /^(?:(?:please|no|but|and) )*(?:without|remove|delete|erase|drop|not|leave out|take (?:off|out|away))\s+(.+)$|^(?:please )?(?:take|leave|cross) (.+?) (?:off|out|away)(?: the wheel| the list)?$|^[请請]?(?:去掉|拿掉|删掉|刪掉|删除|刪除|不要|除了|[没沒]有)(?:了)?(.+)$|^[请請]?把(.+?)(?:去掉|拿掉|删掉|刪掉|删除|刪除)了?$/i;
+/** "without Rhubarb", "take Ben off", 去掉小红: the names that go; null when it was not that. */
+function offIn(said, on) {
+  const m = OFF.exec(said.replace(/["“”「」]/g, '').replace(/[\s.。!！?？]+$/, '').replace(/^[\s,，]+/, '').trim()); if (!m) return null;
+  const what = m.slice(1).find(Boolean).trim(), low = (s) => s.toLowerCase(), exact = on.filter((n) => low(n) === low(what));
+  const words = exact.length ? [what] : namesIn(what), found = words.flatMap((t) => { const whole = on.filter((n) => low(n) === low(t)); return whole.length ? whole : on.filter((n) => low(n).split(/[\s-]/).includes(low(t))).slice(0, 1); });
+  return { found: exact.length ? exact : found, said: words[0] ?? clip(what) };
+}
+
 // ---- the wheel
 const X = 138, Y = 128, RIM = 108, POINTER = X + RIM + 24;
 const ray = (deg, r) => [X + r * Math.sin((deg * Math.PI) / 180), Y - r * Math.cos((deg * Math.PI) / 180)];
@@ -172,14 +181,14 @@ app({
 
   // ---- the screens
   side(title, line, more = []) {
-    const wide = wideOf(title) > 7.2;                                // a long title takes two lines
+    const wide = wideOf(title) > (title > '\u2e7f' || /[\u4e00-\u9fff]/.test(title) ? 6.5 : 7.2);                                // a long title takes two lines
     return [text(title, 292, wide ? 80 : 88, 42, { bold: true, room: 276, lines: 2 }), text(line, 292, wide ? 172 : 152, 23, { light: 10, room: 270, lines: 2 }), ...more];
   },
   dots() { const all = this.names.length < 2 ? PAGES.slice(0, 5) : PAGES; return all.map((p, i) => ({ circle: [300 + i * 24, 226, p === this.page ? 7 : 4], fill: p === this.page ? 15 : 5 })); },
   home(g) {
     clearTimeout(this.timer); this.view = 'home';
     const { w, page } = this, edit = page === 'edit', items = this.items(), [first] = this.names;
-    const title = edit ? w.edit : this.out.length ? say(w.out, { t: this.out.at(-1) }) : w.wheels[page], line = edit ? w.editLine : this.few() ? (first ? say(w.one, { t: first }) : w.empty) : say(w.lines[page], { n: items.length });
+    const title = edit ? w.edit : this.out.length ? say(w.out, { t: this.out.at(-1) }) : w.wheels[page], line = edit ? say(w.editLine, { t: short(this.names.at(-1), this.names) }) : this.few() ? (first ? say(w.one, { t: first }) : w.empty) : say(w.lines[page], { n: items.length });
     g.draw({ shapes: [...wheel(items, this.rot), ...this.side(title, line, this.dots())], bottom: edit || this.few() ? w.say : this.out.length ? w.back : w.spin, words: `${title}\n${line}` });
   },
   turning(g, rot, speed) {
@@ -240,22 +249,28 @@ app({
   async hear(g) {
     if (this.busy) return;
     this.busy = true; const { w } = this;
-    this.about(g, 'listen', this.names, w.listen, w.noneLine, w.hint);
-    let said = ''; try { said = await g.listen(w.hint); } catch { /* the same as nothing said */ } finally { this.busy = false; }
+    const hint = this.names.length > 1 ? say(w.hintOff, { t: short(this.names.at(-1), this.names) }) : w.hint;
+    this.about(g, 'listen', this.names, w.listen, w.noneLine, hint);
+    let said = ''; try { said = await g.listen(hint); } catch { /* the same as nothing said */ } finally { this.busy = false; }
+    const off = this.names.length ? offIn(said ?? '', this.names) : null;
+    if (off?.found.length) return this.put(g, this.names.filter((n) => !off.found.includes(n)), say(w.off, { t: this.list(off.found.slice(0, 2)) }));
+    if (off) return this.about(g, 'none', this.names, say(w.notOn, { t: clip(off.said) }), this.list(this.names), w.retry);
     const heard = namesIn(said ?? '');
     if (!heard.length) return this.about(g, 'none', [], w.none, w.noneLine, w.retry);
     this.heard = heard;
     if (this.names.length < 2) return this.put(g, tidy([...this.names, ...heard]));
     this.about(g, 'heard', heard, say(w.heard, { n: heard.length }), this.list(heard), w.add);
   },
-  put(g, names) {
+  put(g, names, title = '') {
     this.before = this.names; this.names = names; this.out = []; this.rot = 0; this.page = 'names'; g.save('names', names); g.save('page', 'names');
-    this.about(g, 'kept', names, names.length === MOST ? this.w.most : names.length > 1 ? this.w.kept : names[0], names.length > 1 ? this.list(names) : say(this.w.one, { t: names[0] }), this.w.good);
+    this.about(g, 'kept', names, title || (names.length === MOST ? this.w.most : names.length > 1 ? this.w.kept : names[0]), names.length > 1 ? this.list(names) : names.length ? say(this.w.one, { t: names[0] }) : this.w.empty, this.w.good);
   },
 
   // ---- touches
+  /** A touch meant to slow the wheel, made just as it stops, does not throw the result away. */
+  tooSoon(g) { return this.view === 'result' && g.now() - this.since < 1000; },
   tap(g) {
-    if (this.busy) return;
+    if (this.busy || this.tooSoon(g)) return;
     if (this.view === 'spin') return this.brake(g);
     if (this.view === 'heard') return this.put(g, tidy([...this.names, ...this.heard]));
     if (this.view === 'kept') return this.home(g);
@@ -265,7 +280,7 @@ app({
   up(g) { this.swipe(g, -1); },
   down(g) { this.swipe(g, 1); },
   swipe(g, by) {
-    if (this.busy) return;
+    if (this.busy || this.tooSoon(g)) return;
     if (this.view === 'spin') return this.brake(g);
     if (this.view === 'heard') return this.put(g, this.heard);
     if (this.view === 'kept') { this.names = this.before; g.save('names', this.names); return this.home(g); }

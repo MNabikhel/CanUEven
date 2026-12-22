@@ -1,23 +1,26 @@
 // Three Cards: 24 drawn cards, three of them face down: yesterday, today, tomorrow. A tap turns one.
 // For yourself each has a kind line, for a friend a question to ask. At the end the model makes one
 // playful reading of the three; a fixed one is always there. A game: it never foretells anything.
+// The first three of a day are today's cards: they stay until midnight, and only they add to the 24.
 const WORDS = {
   en: {
     days: ['Yesterday', 'Today', 'Tomorrow'], me: 'Three cards for you', friend: 'Read for a friend', fun: 'Just for fun', friendSay: 'A question on every card', met: '{n} of 24 met', none: '24 cards to meet', all: 'All 24 cards met', newCard: 'New',
-    keys: 'Tap: turn a card   Swipe: read for a friend', keysFriend: 'Tap: turn a card   Swipe: only for me', keysBack: 'Tap: turn   Down: for whom   Up: last cards', keysTurn: 'Tap: faster',
+    today: 'Your cards today', todayFriend: 'Cards of today', soon: 'Three new ones tomorrow', play: 'More cards, for play', playSay: 'These do not count',
+    keys: 'Tap: turn a card   Swipe: read for a friend', keysFriend: 'Tap: turn a card   Swipe: only for me', keysBack: 'Tap: turn   Down: for whom   Up: last cards', keysToday: 'Tap: more, for play   Swipe: see them again', keysTurn: 'Tap: faster',
     keysNext: 'Tap: next card', keysMore: 'Tap: next card   Swipe: look back', keysLast: 'Tap: all three together   Swipe: look back', keysWait: 'Tap: do not wait', keysDone: 'Tap: new cards   Swipe: see each card',
     ask: 'Ask', together: 'The three together', aloud: 'Read this out', wait: 'They are putting their heads together...', turning: 'Turning...',
     fixed: ['Yesterday gave you {a}. Today holds {b}. Tomorrow leaves room for {c}.', '{a}, {b}, {c}: put side by side, they make a good little story. Which part will you tell first?', 'Take {a} from yesterday, add {b} today, and keep a chair free for {c} tomorrow.'],
   },
   zh: {
     days: ['昨天', '今天', '明天'], me: '给你的三张牌', friend: '为朋友翻牌', fun: '只是好玩', friendSay: '每张牌，问一个问题', met: '见过{n}张，共24张', none: '24张牌等你认识', all: '24张牌都见过了', newCard: '新牌',
-    keys: '点一下：翻牌   滑动：为朋友翻', keysFriend: '点一下：翻牌   滑动：只给自己', keysBack: '点一下：翻牌   下滑：换人   上滑：刚才的牌', keysTurn: '点一下：快一点',
+    today: '你今天的牌', todayFriend: '今天的牌', soon: '明天再来三张', play: '再玩三张', playSay: '不算在24张里',
+    keys: '点一下：翻牌   滑动：为朋友翻', keysToday: '点一下：再玩三张   滑动：再看一遍', keysFriend: '点一下：翻牌   滑动：只给自己', keysBack: '点一下：翻牌   下滑：换人   上滑：刚才的牌', keysTurn: '点一下：快一点',
     keysNext: '点一下：下一张', keysMore: '点一下：下一张   滑动：往回看', keysLast: '点一下：三张一起看   滑动：往回看', keysWait: '点一下：不等了', keysDone: '点一下：换新牌   滑动：逐张看',
     ask: '问一问', together: '三张一起看', aloud: '念给朋友听', wait: '三张牌正在商量……', turning: '正在翻……',
     fixed: ['昨天给了你{a}。今天有{b}。明天留着位置给{c}。', '{a}、{b}、{c}，放在一起就是一个小故事。你想先讲哪一段？', '带上昨天的{a}，加上今天的{b}，再为明天的{c}留一把椅子。'],
   },
 };
-const TRAD = Object.fromEntries([...'给张为问听点动换刚着个讲带阳来温谁让进没时么静选愿说许过桥后钥开经会门对变条缓灯笼够盏头这风树见长里帮儿阵顺锁难鸟调脑现轻们该满级计划铃铛还声响种从处养话题边写几伞撑筝纯间议稳鲸鱼总猫懒简体认识'].map((c, i) => [c, '給張為問聽點動換剛著個講帶陽來溫誰讓進沒時麼靜選願說許過橋後鑰開經會門對變條緩燈籠夠盞頭這風樹見長裡幫兒陣順鎖難鳥調腦現輕們該滿級計劃鈴鐺還聲響種從處養話題邊寫幾傘撐箏純間議穩鯨魚總貓懶簡體認識'[i]]));
+const TRAD = Object.fromEntries([...'给张为问听点动换刚着个讲带阳来温谁让进没时么静选愿说许过桥后钥开经会门对变条缓灯笼够盏头这风树见长里帮儿阵顺锁难鸟调脑现轻们该满级计划铃铛还声响种从处养话题边写几伞撑筝纯间议稳鲸鱼总猫懒简体认识发兴欢晒远两试诀绕爱举别顿饭顶飞轮随烧缝请浇记钱万线觉飘转错雾气潜钟属于占'].map((c, i) => [c, '給張為問聽點動換剛著個講帶陽來溫誰讓進沒時麼靜選願說許過橋後鑰開經會門對變條緩燈籠夠盞頭這風樹見長裡幫兒陣順鎖難鳥調腦現輕們該滿級計劃鈴鐺還聲響種從處養話題邊寫幾傘撐箏純間議穩鯨魚總貓懶簡體認識發興歡曬遠兩試訣繞愛舉別頓飯頂飛輪隨燒縫請澆記錢萬線覺飄轉錯霧氣潛鐘屬於佔'[i]]));
 
 // ---- the pictures: line art on a square from -50 to 50, the middle at 0,0
 const L = (light, width, ...path) => ({ path, line: light, width });                       // straight strokes
@@ -82,8 +85,36 @@ const CARDS = [
   ['Cat', [S(13, 2.6, 18, 34, 38, 32, 38, 12, 28, 6, 32, -4), B(1, -4, -12, 12, 0, 21, 20, 20, 38, -20, 38, -20, 18, -14, 0), { area: [-22, -14, -23, -40, -11, -31, 3, -31, 15, -40, 14, -14, 4, -4, -12, -4], fill: 1, line: 14, width: 2.2 }, S(13, 2, -15, -19, -11, -22, -7, -19), S(13, 2, -1, -19, 3, -22, 7, -19), A(12, -6, -14, -2, -14, -4, -11), L(8, 1.5, -18, -12, -30, -14), L(8, 1.5, -18, -9, -29, -7), L(8, 1.5, 10, -12, 22, -14), L(8, 1.5, 10, -9, 21, -7), S(10, 2, -8, 38, -9, 28, -6, 22), S(10, 2, 6, 38, 7, 28, 4, 22), L(8, 2, -44, 40, 44, 40)],
     'Resting is also doing something well.', 'What is your best way to do nothing?', 'a soft spot in the sun', '猫', '好好休息，也是一种本事。', '你最会怎么偷懒？', '阳光里的一角'],
 ];
+/** Two more kind lines and one more question for each card, in the same order: they take turns, so that a card met again says something new. */
+const MORE = [
+  ['Shine first, plan later.', 'Someone is glad you came in today.', 'Where is your favourite sunny spot?', '先发光，再计划。', '今天有人因为你来了而高兴。', '你最喜欢在哪里晒太阳？'],
+  ['Half of it is still the whole moon.', 'Let one thing wait until morning.', 'What keeps you awake in a good way?', '只见一半，也是整个月亮。', '有一件事，可以等到明早。', '什么事让你开心得睡不着？'],
+  ['Small lights are seen from far away.', 'Look up once before you go in.', 'Who is a star in your eyes?', '小小的光，远处也看得见。', '进门前，抬头看一眼。', '谁是你心里的明星？'],
+  ['Both sides are nearer than they look.', 'Stop in the middle. Enjoy the view.', 'Which two friends of yours should meet?', '两岸比看上去更近。', '在桥中间停一停，看看风景。', '你的哪两位朋友该认识一下？'],
+  ['Try the small key first.', 'Some doors open with a kind word.', 'What is your secret for a good day?', '先试试那把小钥匙。', '有些门，一句好话就能打开。', '你过好一天的秘诀是什么？'],
+  ['Go around the stone, not through it.', 'Even a river takes the scenic route.', 'Where do you like to walk by the water?', '遇到石头，绕过去就好。', '河流也爱走风景好的路。', '你喜欢在哪里的水边散步？'],
+  ['Hold it a little higher. Others see too.', 'Warm light makes any table a feast.', 'What do you like most about evenings?', '举高一点，别人也看得见。', '暖暖的灯下，每顿饭都是大餐。', '夜晚你最喜欢什么？'],
+  ['Rest is part of the way up.', 'Nobody climbs in a straight line.', 'What would you shout from the top?', '歇一歇，也是在往上走。', '没有人是直直地爬上去的。', '到了山顶，你会喊什么？'],
+  ['Stand still. The birds come to you.', 'Last year is a ring inside you now.', 'What did you like to climb as a child?', '站着不动，小鸟会飞过来。', '去年，已经是你的一圈年轮。', '小时候你爱爬什么？'],
+  ['A slow boat sees more fish.', 'You may turn around at any time.', 'Who would be in your boat?', '船慢一点，看见的鱼更多。', '随时都可以掉头。', '你的船上会有谁？'],
+  ['Knock. Somebody is putting the kettle on.', 'Leave it open a little for a friend.', 'Whose door is always open for you?', '敲敲门，有人正在烧水泡茶。', '留一条缝，给朋友。', '谁的门总是为你开着？'],
+  ['Your own voice is the right one.', 'Look at it once from above.', 'Where would you fly for lunch?', '你自己的声音，就是最好的。', '从高处再看一眼。', '你想飞到哪里吃午饭？'],
+  ['Nothing is urgent until it is empty.', 'The best talks start with a cup.', 'What always warms you up?', '喝完之前，什么都不急。', '最好的聊天，从一杯茶开始。', '什么总能让你暖起来？'],
+  ['The view gets better at step two.', 'Ask someone to hold it for you.', 'Who has held the ladder for you?', '到第二级，风景就更好了。', '请人帮你扶一下。', '谁帮你扶过梯子？'],
+  ['Say it once, and say it clearly.', 'Time for a break. That was the bell.', 'What sound do you love?', '说一次，说清楚。', '该休息了，铃声响了。', '你最爱听什么声音？'],
+  ['Water it, then leave it alone.', 'You planted more than you remember.', 'What would you plant for a friend?', '浇点水，然后让它自己长。', '你种下的，比你记得的多。', '你会为朋友种点什么？'],
+  ['Add one log and tell one more story.', 'A small spark did all this.', 'What story do you always tell?', '添一根柴，再讲一个故事。', '这一切，都来自一点小火花。', '你总爱讲哪个故事？'],
+  ['A short note is still a letter.', 'Say the nice thing you only thought.', 'What was the best message you ever got?', '短短几句，也是一封信。', '心里想的好话，说出来吧。', '你收到过的最好的消息是什么？'],
+  ['Puddles are free. Pick a good one.', 'Take it along, just in case.', 'What do you like to do when it rains?', '水坑不要钱，挑一个踩踩。', '带上它，以防万一。', '下雨天你爱做什么？'],
+  ['Give it more string than you think.', 'A little headwind is what lifts it.', 'What makes you feel light?', '线，可以再放长一点。', '有点逆风，才飞得起来。', '什么让你觉得轻飘飘的？'],
+  ['Stay where you are. You are easy to find.', 'Turn slowly and miss nothing.', 'Who do you call when it gets foggy?', '待在原地，大家都找得到你。', '慢慢转，什么都不会错过。', '起雾的时候，你会找谁？'],
+  ['Come up for air. Then dive again.', 'Sing low. Friends hear it far away.', 'What could you do for hours?', '上来换口气，再潜下去。', '轻轻地唱，朋友很远也听得见。', '什么事你能做上几个小时？'],
+  ['Turn it over and start again.', 'One slow minute is worth ten fast ones.', 'Which hour of the day is yours?', '翻过来，重新开始。', '慢慢的一分钟，抵得上匆忙的十分钟。', '一天里哪个小时最属于你？'],
+  ['Find the warm spot and defend it.', 'Curious first, careful second.', 'What would your cat say about you?', '找到暖和的地方，占住它。', '先好奇，再小心。', '你的猫会怎么说你？'],
+];
 const ROMAN = (n) => [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
-const wordsOf = (i) => { const c = CARDS[i], k = zh ? 5 : 0; return k ? { name: turned(c[5]), line: turned(c[6]).replace(/。$/, ''), ask: turned(c[7]), gift: turned(c[8]) } : { name: c[0], line: c[2], ask: c[3], gift: c[4] }; };
+/** The words of a card; `turn` says which of its lines and questions is up. */
+const wordsOf = (i, turn = 0) => { const c = CARDS[i], m = MORE[i], k = zh ? 1 : 0, t = (x) => (k ? turned(x).replace(/。$/, '') : x); return { name: t(c[k ? 5 : 0]), line: t([c[k ? 6 : 2], m[k * 3], m[k * 3 + 1]][turn % 3]), ask: t([c[k ? 7 : 3], m[k * 3 + 2]][turn % 2]), gift: t(c[k ? 8 : 4]) }; };
 
 // ---- the cards themselves, 140 x 228, the middle at 0,0
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -101,16 +132,34 @@ function back(light) {
 
 // ---- the game
 let w, zh, turned = (s) => s, friend = false, cards = [], open = 0, seen = [], news = [], look = 0, view = 'deal', reading = '', before = null, timer = null, step = 0, turnNo = 0;
+// which line each card shows; the deal that counts today, and whether this is another one, for play
+let lines = [], turns = {}, today = null, play = false, day = '';
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const dayOf = (g) => g.now().toDateString();
 const stop = () => { clearTimeout(timer); timer = null; };
+/** New cards face down. The first of a day are today's, with a new face among them while there are any. */
 function deal() {
-  const all = CARDS.map((_, i) => i).filter((i) => !cards.includes(i)), unmet = all.filter((i) => !seen.includes(i));
+  play = Boolean(today);
+  const all = CARDS.map((_, i) => i).filter((i) => !cards.includes(i)), unmet = play ? [] : all.filter((i) => !seen.includes(i));
   cards = [];
   while (cards.length < 3) { const c = any(all.filter((i) => !cards.includes(i))); cards.push(c); }
-  if (unmet.length && !cards.some((c) => unmet.includes(c))) cards[any([0, 1, 2])] = any(unmet);      // one new face each time, while there are any
-  open = 0; news = []; look = 0; view = 'deal'; reading = '';
+  if (unmet.length && !cards.some((c) => unmet.includes(c))) cards[any([0, 1, 2])] = any(unmet);
+  lines = []; open = 0; news = []; look = 0; view = 'deal'; reading = '';
+}
+/** Kept after each card, so that closing loses nothing: today's cards, and a round for play that is not over. */
+function keep(g) {
+  const now = { day, cards, open, lines, friend };
+  if (!play) { today = now; g.save('today', now); } else g.save('table', now);
+}
+const put = (d) => { ({ cards, open, lines, friend } = d); reading = d.reading ?? ''; };
+function newDay(g) {
+  day = dayOf(g); before = null; cards = []; news = []; today = null; play = false; friend = g.load('friend', false);
+  const kept = g.load('today'), other = g.load('table');
+  if (kept?.day === day) today = kept;
+  if (!today) return deal();
+  play = other?.day === day && other.open < 3; put(play ? other : today);
+  look = open - 1; view = open < 3 ? 'card' : 'home'; if (!reading) reading = fixedReading();
 }
 const SPOTS = [[118, 116, -5], [288, 112, 0], [458, 116, 5]];
 
@@ -126,18 +175,20 @@ function drawTurn(g) {
   });
   g.draw({ shapes, bottom: w.keysTurn, words: `${w.days[open]}\n${w.turning}` });
 }
-/** The first look: the cards fanned out, and whom they are for. */
+/** The first look: the cards fanned out, and whom they are for. Once today's are turned, they lie here until midnight. */
 function drawDeal(g) {
-  const met = !seen.length ? w.none : seen.length < CARDS.length ? say(w.met, { n: seen.length }) : w.all;
-  const shapes = [at(92, 138, back(8), 0.78, -14), at(214, 138, back(8), 0.78, 14), at(153, 128, back(14), 0.9)];
-  shapes.push({ icon: friend ? 'people' : 'person', at: [318, 32], size: 26, light: 9 }, { text: friend ? w.friend : w.me, at: [304, zh ? 82 : 94], size: 34, bold: true, room: 250, lines: 2 },
-    { text: friend ? w.friendSay : w.days.join(' · '), at: [305, zh ? 124 : 155], size: 18, light: 10, room: 264 },
+  const home = view === 'home', met = !seen.length ? w.none : seen.length < CARDS.length ? say(w.met, { n: seen.length }) : w.all, names = cards.map((c) => wordsOf(c).name);
+  const title = home ? (friend ? w.todayFriend : w.today) : friend ? w.friend : play ? w.play : w.me, line = home ? w.soon : play ? w.playSay : friend ? w.friendSay : w.days.join(' · ');
+  const card = (i, light) => (home ? face(cards[i], light) : back(light === 14 ? 14 : 8));
+  const shapes = [at(92, 138, card(0, 9), 0.78, -14), at(214, 138, card(2, 9), 0.78, 14), at(153, 128, card(1, 14), 0.9)];
+  shapes.push({ icon: home ? 'star' : friend ? 'people' : 'person', at: [318, 32], size: 26, light: 9 }, { text: title, at: [304, zh ? 82 : 94], size: 34, bold: true, room: 250, lines: 2 },
+    { text: line, at: [305, zh ? 124 : 155], size: 18, light: 10, room: 264 },
     ...CARDS.map((_, i) => ({ box: [306 + (i % 12) * 21, i < 12 ? 176 : 198, 12, 17], round: 2.5, line: seen.includes(i) ? 13 : 5, width: 1.5, ...(seen.includes(i) ? { fill: 6 } : {}) })),   // every card met so far
     { text: `${w.fun} · ${met}`, at: [305, 238], size: 18, light: 8, room: 264 });
-  g.draw({ shapes, bottom: before ? w.keysBack : friend ? w.keysFriend : w.keys, words: `${friend ? w.friend : w.me}\n${friend ? w.friendSay : w.days.join(', ')}\n${w.fun}. ${met}` });
+  g.draw({ shapes, bottom: home ? w.keysToday : before ? w.keysBack : friend ? w.keysFriend : w.keys, words: `${title}\n${home ? `${names.join(', ')}. ${line}` : friend || play ? line : w.days.join(', ')}\n${w.fun}. ${met}` });
 }
 function drawCard(g) {
-  const c = wordsOf(cards[look]), shapes = [at(110, 127, face(cards[look], 15), 1.06)];
+  const c = wordsOf(cards[look], lines[look]), shapes = [at(110, 127, face(cards[look], 15), 1.06)];
   shapes.push({ text: w.days[look], at: [218, 42], size: 20, light: 9 }, ...[0, 1, 2].map((i) => (i < open ? { circle: [512 + i * 18, 42, 4.5], fill: i === look ? 15 : 6 } : { circle: [512 + i * 18, 42, 4.5], line: 6, width: 1.5 })));
   if (news.includes(cards[look])) shapes.push(spark(zh ? 432 : 436, 42, 9, 15), { text: w.newCard, at: [492, 42], size: 18, align: 'right', light: 12 });
   shapes.push({ text: c.name, at: [217, 88], size: 46, bold: true, room: 340 }, L(4, 2, 219, 122, 556, 122));
@@ -156,7 +207,7 @@ function drawReading(g) {
   else shapes.push(...[0, 1, 2].map((i) => spark(330 + i * 44, 116, i === step ? 18 : 9, i === step ? 15 : 7)), { text: w.wait, at: [290, 178], size: 22, light: 10, room: 270, lines: 2 });
   g.draw({ shapes, bottom: reading ? w.keysDone : w.keysWait, words: `${friend ? w.aloud : w.together}\n${cards.map((c) => wordsOf(c).name).join(', ')}\n${reading || w.wait}` });
 }
-const draw = (g) => ({ deal: drawDeal, turning: drawTurn, card: drawCard, again: drawCard, reading: drawReading })[view](g);
+const draw = (g) => ({ home: drawDeal, deal: drawDeal, turning: drawTurn, card: drawCard, again: drawCard, reading: drawReading })[view](g);
 
 /** A card turns in three pictures; a tap goes straight to its face. */
 function turnCard(g) {
@@ -165,8 +216,10 @@ function turnCard(g) {
   timer = setTimeout(more, 300);
 }
 function show(g) {
-  if (!seen.includes(cards[open])) { news.push(cards[open]); seen.push(cards[open]); g.save('seen', seen); }
-  stop(); look = open; open++; view = 'card'; before = null; draw(g);
+  const c = cards[open], key = `${friend ? 'ask' : 'line'}${c}`;
+  if (!play && !seen.includes(c)) { news.push(c); seen.push(c); g.save('seen', seen); }
+  lines[open] = turns[key] ?? 0; turns[key] = lines[open] + 1; g.save('turns', turns);
+  stop(); look = open; open++; view = 'card'; before = null; keep(g); draw(g);
 }
 
 function fixedReading() {
@@ -185,20 +238,24 @@ async function readAll(g) {
   const mine = ++turnNo, late = () => mine !== turnNo;
   stop(); view = 'reading'; reading = ''; step = 0; draw(g);
   timer = setTimeout(() => { if (!late()) finish(g, ''); }, 25000);
-  const list = cards.map((c, i) => { const o = wordsOf(c); return `${w.days[i]}: ${o.name} (${o.line})`; }).join('\n');
+  const list = cards.map((c, i) => { const o = wordsOf(c, friend ? 0 : lines[i]); return `${w.days[i]}: ${o.name} (${o.line})`; }).join('\n');
   const inWords = { zh: '用简体中文，最多50个字', 'zh-Hant': '用繁體中文，最多50個字' }[g.lang] ?? 'In English, at most 28 words';
   try {
     const answer = await g.ask(`A light party game with three picture cards, not real fortune telling. Write ONE playful, warm little reading that links the three pictures into one tiny story${friend ? ', to be read aloud to a friend' : ''}, speaking to "you". ${inWords}. Two or three short sentences, plain text only, no title, no list. Do not predict anything. Never mention health, illness, death, money, luck in love, or bad things.\n\n${list}`);
     if (!late()) finish(g, tidy(answer));
   } catch { if (!late()) finish(g, ''); }
 }
-function finish(g, text) { stop(); turnNo++; reading = text || fixedReading(); g.save('table', { day: dayOf(g), cards, friend }); draw(g); }   // the cards are kept, the model's words are not
-function newCards(g) { before = { cards, reading, friend }; deal(); draw(g); }
+function finish(g, text) { stop(); turnNo++; reading = text || fixedReading(); if (!play) today = { ...today, reading }; draw(g); }   // the cards are kept, the model's words only until it is closed
+function newCards(g) {
+  if (day !== dayOf(g)) newDay(g); else { before = { cards, open, lines, reading, friend, play }; friend = g.load('friend', false); deal(); }
+  draw(g);
+}
 function swipe(g, by) {
   if (view === 'deal') {
-    if (by < 0 && before) { ({ cards, reading, friend } = before); before = null; open = 3; news = []; view = 'reading'; return draw(g); }
+    if (by < 0 && before) { put(before); play = before.play; before = null; news = []; view = play ? 'reading' : 'home'; return draw(g); }
     friend = !friend; g.save('friend', friend); return draw(g);
   }
+  if (view === 'home') { if (by < 0) view = 'reading'; else { view = 'again'; look = 0; } return draw(g); }
   if (view === 'turning') return show(g);
   if (view === 'reading') { if (!reading) return finish(g, ''); view = 'again'; look = by > 0 ? 0 : 2; return draw(g); }
   if (open < 2) return turnCard(g);                                        // only one is turned: a swipe goes on, like a tap
@@ -211,10 +268,8 @@ app({
   start(g) {
     zh = g.lang.startsWith('zh'); w = zh ? WORDS.zh : WORDS.en;
     turned = g.lang === 'zh-Hant' ? (s) => [...s].map((c) => TRAD[c] ?? c).join('') : (s) => s;
-    w = JSON.parse(turned(JSON.stringify(w))); friend = g.load('friend', false); seen = g.load('seen', []); before = null; cards = [];
-    const table = g.load('table');                                         // today's cards can be looked at again after closing
-    if (table?.day === dayOf(g)) { cards = table.cards; before = { cards, reading: fixedReading(), friend: table.friend }; }
-    deal(); draw(g);
+    w = JSON.parse(turned(JSON.stringify(w))); seen = g.load('seen', []); turns = g.load('turns', {});
+    newDay(g); draw(g);
   },
   tap(g) {
     if (view === 'deal') return turnCard(g);
@@ -225,5 +280,8 @@ app({
   },
   up(g) { swipe(g, -1); },
   down(g) { swipe(g, 1); },
-  tick(g) { if (view === 'reading' && !reading) { step = (step + 1) % 3; draw(g); } },          // the three sparks while the model thinks
+  tick(g) {
+    if (view === 'reading' && !reading) { step = (step + 1) % 3; draw(g); }                     // the three sparks while the model thinks
+    else if (day !== dayOf(g) && (view === 'home' || view === 'deal')) { newDay(g); draw(g); }   // midnight: new cards
+  },
 });
