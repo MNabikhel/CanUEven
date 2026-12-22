@@ -162,7 +162,7 @@ const SAY = {
   },
 };
 // "Send it" on a draft: CanUEven does not send, and the model is not asked to pretend
-const SEND = /^(?:(?:ok(?:ay)?|yes|yeah|now|please|just|and|can you|could you)[,]? )*(?:send|e-?mail|text) (?:it|this|that|(?:(?:her|him|them) )?(?:the|that|this) (?:message|reply|draft|e-?mail|text|note)|(?:her|him|them) it)(?: (?:to|off)(?: [^?]{1,40}?)?)??(?: (?:now|please|for me|tonight|today|tomorrow))*[.!?]*$|^(?:请|請|帮我|幫我|现在|現在)?(?:把(?:它|这个|這個|信息|訊息|回复|回覆))?(?:发|發)(?:送|出去|了|给.{1,8}|給.{1,8})吧?[。！!]*$/iu;
+const SEND = /^(?:(?:ok(?:ay)?|yes|yeah|now|please|just|and|can you|could you|go ahead and)[,]? )*(?:send(?: (?:that|this) one)?(?: (?:now|please))?[.!?]*$|(?:send|e-?mail|text) (?:it|this|that|(?:(?:her|him|them) )?(?:the|that|this) (?:message|reply|draft|e-?mail|text|note)|(?:her|him|them) it)(?: (?:to|off)(?: [^?]{1,40}?)?)??(?: (?:now|please|for me|tonight|today|tomorrow))*[.!?]*$)|^(?:请|請|帮我|幫我|现在|現在)?(?:把(?:它|这个|這個|信息|訊息|回复|回覆))?(?:发|發)(?:送|出去|了|一下|给.{1,8}|給.{1,8})?吧?[。！!]*$/iu;
 const sends = (text) => SEND.test(String(text).trim()) && deskRequest(text)?.do !== 'that';
 const wordsFor = (zh) => SAY[zh ? 'zh' : 'en'];
 const no = (ctx, why) => ({ ok: false, why, en: SAY.en[why], zh: ctx.script(SAY.zh[why]) });

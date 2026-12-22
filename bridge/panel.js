@@ -143,6 +143,9 @@ function drawStatus() {
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; shownState = state; $('home').dataset.state = state; }
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && opens && codeOpen) || (id !== 'where-from' && !$(id).hidden && using($(id))));
+  // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code
+  const waiting = state === 'first' || state === 'away', card = $('desk');
+  if (waiting ? card.previousElementSibling !== $('connect') : card.nextElementSibling !== $('home-glass')) { if (waiting) $('connect').after(card); else $('home-glass').before(card); }
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
   $('works-code').hidden = state !== 'daily';

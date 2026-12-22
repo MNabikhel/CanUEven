@@ -350,7 +350,7 @@ const ZH_SENT = '(短信|简讯|消息|信息|讯息|微信|电子邮件|邮件|
 const ZH_SEND_HIM = new RegExp(`^(?:给|向)(.{1,12}?)(?:发送|发|传)${ZH_ONE}${ZH_LIKE}${ZH_LANGUAGE}?的?${ZH_SENT}`, 'iu');
 const ZH_SEND = new RegExp(`^(?:发送|发|传)${ZH_ONE}${ZH_LIKE}${ZH_LANGUAGE}?的?${ZH_SENT}给`, 'iu');
 // "告诉小李会议改到三点": nothing stands between the name and the words, so only names whose end is sure
-const ZH_TOLD = /^告诉((?:我的)?(?:妈妈|爸爸|老板|房东|房客|老婆|老公|妻子|丈夫|邻居|同事|大家)|[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾]?(?:老师|经理|医生|律师|先生|女士|小姐|太太|阿姨|叔叔|主任|教授|师傅|教练)|(?!小[爱度冰艺朋孩说]|老实)(?:小|老|阿)(\p{Script=Han})(?:\2(?![天年白]))?|[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)?)/u;
+const ZH_TOLD = /^告诉((?:我的)?(?:妈妈|爸爸|老板|房东|房客|老婆|老公|妻子|丈夫|邻居|同事|大家)|[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾]?(?:老师|经理|医生|律师|先生|女士|小姐|太太|阿姨|叔叔|主任|教授|师傅|教练)|(?!小[爱度冰艺朋孩说]|老实)(?:小|老|阿)(\p{Script=Han})(?:\2(?![天年白]))?(?=$|[\s，,：:。.！!]|我|今|明|后天|昨|下午|上午|晚|中午|早上|周|星期|会|开会|他|她|你|别|记得|等|要|不|改|快|请|这|那)|[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)?)/u;
 const ZH_NOT_TOLD = /^(?:的|个|一[个下]|故事|笑话|什么|怎|如何|吗|呢)/u;
 const ZH_VIA = /(?:在|用|通过) ?(?:slack|teams|whatsapp|outlook|gmail|telegram) ?(?:上面?|里)?/iu;
 function zhSend(read, spoken) {
@@ -425,9 +425,11 @@ const ASKS_THEM = /(?:^|[.,:;!?]\s+|\b(?:and|but|or|so) )(?:who|what|where|when|
  *      ... with send: true                the order sounded like sending: a draft all the same
  *    { do: 'that' }                       the answer that is there
  *    { do: 'own', text }                  the person's own words, as they were said, or '' */
+const ASKS_ON = /\b(?:how (?:does|would) (?:he|she|it|they) (?:answer|reply|respond|react)|what should (?:it|i) say|what (?:does|would) (?:he|she|it|they) say)\b[^.!?]{0,20}\?*$/i;
 export function deskRequest(text) {
   const asked = requestIn(text);
   if (asked?.do === 'write' && elsewhere(String(text), asked.send)) return null;
+  if (asked?.send && ASKS_ON.test(asked.say ?? '')) return null;           // "Tell Einstein ... How does he answer?"
   return asked?.do === 'write' && asked.form === 'note' && !asked.say ? null : asked;              // "write a note to my boss" and no more: a note can be anything, the AI asks or writes one
 }
 // A letter for a service that is connected is not for Home, and two orders are another part's work.

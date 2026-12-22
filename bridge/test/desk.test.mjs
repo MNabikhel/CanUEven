@@ -274,6 +274,15 @@ test('an order that sounds like sending is written like any draft, and says firs
   assert.equal(desk.match(theirs.text, theirs), null, 'a service that can really send takes it');
 });
 
+test('every short way to say "send it" is answered here, and stories are not messages', async () => {
+  replies = ['Yes.'];
+  const { tool } = await ask('Write a reply to Priya: yes'), about = { kind: 'desk', step: 'draft', id: tool.id };
+  for (const said of ['send', 'send that one', 'go ahead and send it', '发吧', '帮我发一下']) assert.match((await ask(said, { about })).reply, /sends nothing|不会发送/, said);
+  assert.equal(wrote.length, 1);
+  for (const said of ['告诉小白兔的故事', '告诉老虎和狮子的区别', '告诉小王子的结局', '告诉阿根廷的首都', '告诉小学数学里的分数', 'Tell Einstein that time is absolute. How does he answer?', 'Send aliens a message: what should it say?']) assert.equal(desk.match(said, context(said)), null, said);
+  for (const said of ['告诉小李我晚点到', '告诉小王：会议改了']) assert.ok(desk.match(said, context(said))?.send, said);
+});
+
 // ---- the whole program ----------------------------------------------------------------------
 let port, bridge, log = '', model = 'Bananas are rich in potassium.';
 const bodies = [], dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-desk-'));
