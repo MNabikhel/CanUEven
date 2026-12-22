@@ -110,6 +110,13 @@
       const body = Array.isArray(it.body) ? it.body.slice(0, 200).map((v) => shown(v).slice(0, 2000)) : shown(it.body).slice(0, 8000).split('\n');
       sure('show', { top: it.top === undefined || it.top === null ? null : shown(it.top).slice(0, 300), body, bottom: it.bottom === undefined || it.bottom === null ? null : shown(it.bottom).slice(0, 300) });
     },
+    draw(s, more) {
+      early(s);
+      const it = Array.isArray(s) ? { ...more, shapes: s } : s;
+      if (typeof it !== 'object' || it === null) throw failure({ message: 'g.draw takes { shapes: [ ... ], bottom, words }.', code: 'failed' });
+      const said = (v, most) => (v === undefined || v === null ? null : shown(Array.isArray(v) ? v.map(shown).join('\n') : v).slice(0, most));
+      sure('draw', { shapes: it.shapes === undefined ? null : it.shapes, bottom: said(firstOf(it, ['bottom', 'footer', 'hint']), 300), words: said(it.words, 1000) });
+    },
     ask: (q) => call('ask', { text: text(q) }),
     listen: (hint) => call('listen', { hint: text(hint).slice(0, 300) }),
     use: (connector, tool, args) => call('use', { connector: text(connector), tool: text(tool), args: args === undefined ? {} : args }),

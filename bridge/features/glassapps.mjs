@@ -16,6 +16,7 @@ export function glassApps(ctx) {
     const bring = () => import('../connectors/index.mjs').then((m) => m.connectorsFor(ctx.folder), (e) => { if (e.code !== 'ERR_MODULE_NOT_FOUND') console.log(`Connectors could not be used: ${e.message}`); return null; });
     runner = makeRunner({ store, connectors: () => (connectors ??= bring()), log: (line) => console.log(line) });
     process.on('exit', () => runner.flush());
+    runner.watchSources().catch((e) => console.log(`Connectors could not be used: ${e.message}`));
   }
   return { store, runner };
 }
@@ -58,6 +59,7 @@ export function named(apps, said, { heard = false } = {}) {
 }
 /** What is asked for: { do: 'list' }, { do: 'open' | 'delete' | 'close', app }, { do: 'none', said }, or null. */
 export function appWish(text, apps, { heard = false } = {}) {
+  if (String(text).length > 200) return null;
   const s = tidy(text);
   if (!s || s.length > 90) return null;
   if (LIST.test(s) || LIST_ZH.test(s)) return { do: 'list' };

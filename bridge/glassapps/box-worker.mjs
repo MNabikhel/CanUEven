@@ -10,6 +10,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
+import { checkShapes, wordsIn } from './picture.mjs';
 import engine from '@jitl/quickjs-wasmfile-release-sync';
 
 const { code, lang, kept, trial, limits: L } = workerData;
@@ -42,6 +43,13 @@ const OPS = {
   lang: () => ({ value: lang }),
   has: (names) => { has = Array.isArray(names) ? names.map(String).slice(0, 5) : []; },
   show(s) { screen = { top: s.top === null ? null : String(s.top), body: (Array.isArray(s.body) ? s.body : []).slice(0, 200).map(String), bottom: s.bottom === null ? null : String(s.bottom) }; },
+  draw(s) {
+    let p;
+    try { p = checkShapes(s.shapes); } catch (e) { return no(e.message, 'limit'); }
+    const said = s.words === null ? '' : String(s.words).trim();
+    screen = { shapes: p.shapes, odd: p.odd, words: said || wordsIn(p.shapes).join('\n').slice(0, 1000), mute: !said, bottom: s.bottom === null ? null : String(s.bottom) };
+    return null;
+  },
   close() { closing = true; },
   log(line) { if (logged++ < 200) asked.push({ t: 'log', line: String(line).slice(0, 500) }); },
   settled(what) { asked.push({ t: 'settled', what: String(what).slice(0, 10) }); },
