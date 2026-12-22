@@ -251,6 +251,7 @@ app({
   },
   tap(g) {
     if (busy) return undefined;
+    if (full) { full = ''; return draw(g); }
     const now = ms(g);
     if (view === 'none') return (again ?? speak)(g);
     if (view === 'hello') return speak(g);

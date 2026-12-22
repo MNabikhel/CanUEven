@@ -982,9 +982,21 @@ test('Disconnect also takes what an app kept whose yes was taken back before', a
   list.length = 0; removed({ id: 'mine', made: 1 }); assert.deepEqual(store.kept(id), {});
 });
 test('the glasses say when what an app keeps cannot be saved', async (t) => {
-  const { page } = await opened("app({ start(g) { g.show('n 0'); }, tap(g) { g.save('n', 1); g.show('n 1'); } });");
+  const { page, runner } = await opened("app({ start(g) { this.n = 0; g.show('n 0'); }, tap(g) { this.n++; g.save('n', this.n); g.show('n ' + this.n); } });");
   const restore = fullDisk(t); t.after(restore);
   await page.touch('tap'); await page.shows(/n 1/); await page.shows(/Not saved/);
+  restore(); await page.touch('tap'); runner.flush(); const again = fullDisk(t); t.after(again);      // saved once, then full again: said again
+  await page.touch('tap'); await page.touch('tap'); await page.shows(/Not saved/);
+});
+test('the same app on two pages: what one kept is not undone by the other', async () => {
+  const code = `app({ start(g) { this.n = g.load('n', 0); this.draw(g); }, draw(g) { g.show({ body: 'n is ' + this.n }); }, tap(g) { this.n++; g.save('n', this.n); this.draw(g); } });`;
+  const { page, runner, ctx, id, store } = await opened(code), other = (await runner.open(id, { lang: 'en', ctx })).view.id;
+  await page.touch('tap'); await page.shows(/n is 1/);
+  // the other page reads anew by itself, and counts on from there
+  const see = () => runner.look(other, -1, ctx), text = async () => (await see()).lines.join('\n');
+  await until(async () => /n is 1/.test(await text()));
+  await runner.touch(other, { what: 'tap', n: (await see()).n, seen: 5000 }, ctx); await until(async () => /n is 2/.test(await text()));
+  await page.shows(/n is 2/); runner.end(); assert.deepEqual(store.kept(id), { n: 2 });
 });
 test('what an app kept in a file that is damaged counts as kept', () => {
   const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");

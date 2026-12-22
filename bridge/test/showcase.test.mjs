@@ -121,7 +121,7 @@ test('Ready Together: one dish can be put right or taken away', async () => {
 test('Ready Together: with more than eight dishes the longest stay, and it says which were left out', async () => {
   const a = open('ready-together', { says: ['beans 8, peas 5, rice 20, carrots 25, gravy 10, soup 30, corn 12, sprouts 15, turkey 180'] });
   await a.start(); await a.tap(); assert.match(a.text, /Eight dishes are the most\. Left out:\s+Peas/);
-  await a.tap(); assert.match(a.text, /Eat at 20:05[\s\S]*Next: turkey/);
+  await a.tap(); assert.match(a.text, /Turkey {2}180/); assert.equal(a.kept.plan.going ?? false, false, 'reading that screen starts nothing');
 });
 test('Ready Together: correcting a dish keeps the dish', async () => {
   for (const [said, is] of [['No, 50 minutes', 'Beans  50'], ['it takes 50 minutes', 'Beans  50'], ['make it 50', 'Beans  50'], ['beans without skin 40', 'Beans without skin  40'], ['8 to 10', 'Beans  10']]) {

@@ -21,6 +21,7 @@ const DRAW_GAP_MS = 1000;                  // between two pictures: they take lo
 const GAP_MS = 450;                        // between two screens the wearer did not ask for by a touch
 const LOOK_MS = 20000;                     // a question for the newest screen is answered at the latest after this
 const AWAY_MS = 3000, GONE_MS = 2 * 60000; // no sign of the page: the app stands still; it is closed
+const NEWS_MS = 60000;                     // a save this long after a touch is news to the app's other pages
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
 const SPEAK_MS = 300, STUCK_MS = 1000;
 const TOUCH_MS = 8000;                     // a touch allows a recording for this long
@@ -72,7 +73,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     const d = datas.get(id);
     if (!d?.fresh) return;
     clearTimeout(d.timer); d.timer = null;
-    try { store.keep(id, Object.fromEntries(d.map)); d.fresh = false; }
+    try { store.keep(id, Object.fromEntries(d.map)); d.fresh = false; d.told = false; }
     catch (e) {
       if (e.status === 404) { d.fresh = false; return; }
       if (!d.told) log(`what an app wanted to keep could not be saved: ${e.message}`);
@@ -362,14 +363,19 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   // ---- running -----------------------------------------------------------------------------------------------------------
   async function start(s) {
     const w = s.words, code = store.code(s.app);
-    Object.assign(s, { screen: null, page: 0, pages: 1, problem: null, started: false, lates: 0, misses: 0, refused: new Set(), known: new Map(), allowing: {}, noAt: 0, stuck: false, picking: {}, sample: samples(s.app), waits: new Set(), startDone: false, heardLast: false, mark: '', has: [], paused: false });
+    Object.assign(s, { stale: false, screen: null, page: 0, pages: 1, problem: null, started: false, lates: 0, misses: 0, refused: new Set(), known: new Map(), allowing: {}, noAt: 0, stuck: false, picking: {}, sample: samples(s.app), waits: new Set(), startDone: false, heardLast: false, mark: '', has: [], paused: false });
     let box = null;
     const mine = (fn) => (...a) => { if (s.box === box && !s.closed) fn(...a); };  // a box that was ended says nothing any more
     box = s.box = openBox({
       code, lang: s.lang, hour12: s.hour12, kept: Object.fromEntries(dataOf(s.app).map), limits,
       on: {
         show: mine((screen) => inScript(s, screen, mine((x) => { s.screen = x; s.heardLast = false; if (s.fresh) { s.page = 0; s.fresh = false; } draw(s); }))),
-        save: mine((changed) => { const d = dataOf(s.app); for (const [k, v] of changed) d.map.set(k, JSON.parse(v)); d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
+        save: mine((changed) => {
+          const d = dataOf(s.app); let news = false;
+          for (const [k, v] of changed) { if (JSON.stringify(d.map.get(k)) !== v) news = true; d.map.set(k, JSON.parse(v)); }
+          // the same app on another page has its own copy, and its next save would undo this one. Only what follows a touch counts: a clock that saves would set two pages against each other
+          if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app) o.stale = true;
+          d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
         remind: mine((r) => inScript(s, r, mine((x) => remind(s, x)))),
         home: mine((h) => inScript(s, h, mine((x) => {                               // a made-up meeting says so there too
@@ -398,6 +404,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     draw(s);
     beat(s, box, 1000);
   }
+  /** Starts the box again with what is kept now, unless it is in the middle of something or has stopped. */
+  const behind = (s) => s.stale && s.box && s.started && !s.problem && !s.dialogs.length && !s.waits.size;
+  async function renew(s) {
+    const { mark } = s;
+    stopBox(s);
+    await Promise.race([begin(s), sleep(2500)]);
+    s.mark ||= mark; draw(s);
+  }
   /** Once a second, while the page is there. An app that takes long for it gets its turn less often. */
   function beat(s, box, wait) {
     s.beat = setTimeout(async () => {
@@ -405,6 +419,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const quiet = now() - s.seenAt, here = s.lookers.size > 0 || quiet < AWAY_MS;
       if (!here && quiet > GONE_MS) { close(s.id); return; }
       if (here === s.paused) { s.paused = !here; box.pause(s.paused); if (!here) { s.asks.abort(); s.asks = new AbortController(); } }   // nobody waits for the answer: the model stops
+      if (here && behind(s)) { await renew(s); return; }
       const at = Date.now();
       let ms = 0;
       if (here && s.has.includes('tick')) ({ ms } = await box.event('tick'));
@@ -507,6 +522,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         else if (what === 'tap') { s.problem = null; await Promise.race([begin(s), sleep(2500)]); draw(s); }
         return answer(s);
       }
+      if (behind(s)) { await renew(s); return answer(s); }                        // the touch was meant for what is no longer so
       if (what !== 'tap' && s.pages > 1 && !s.marked && !(what === 'up' ? s.page === 0 : s.page === s.pages - 1)) { s.page += what === 'up' ? -1 : 1; draw(s); return answer(s); }
       if (s.waits.size && !s.startDone) return answer(s);                       // still waiting for what start(g) asked for: the app is not ready for a touch
       if (!s.box || !s.started || !s.has.includes(what) || s.box.waiting >= 5) return answer(s);
