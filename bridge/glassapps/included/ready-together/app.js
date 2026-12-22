@@ -4,7 +4,7 @@ const WORDS = {
   en: {
     title: 'Ready Together', hello: ['Say each dish and how long it takes:', '"chicken 75, potatoes 40, beans 8,', 'eat at half past six"'],
     helloKeys: 'Tap: talk   Down: show me an example', hint: 'The dishes and their minutes, like:\n"chicken 75, potatoes 40, beans 8, eat at half past six"', hintOne: 'This dish again, like "potatoes 45", or "remove it"',
-    example: 'EXAMPLE', none: 'No dish with minutes in that. I heard:', again: 'Tap: say it again   Down: an example', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', nowIs: 'now {t}', eatIs: 'eat {t}', home: 'eat at {t}',
+    example: 'EXAMPLE', full: 'Eight dishes are the most. Left out: {d}', onward: 'Tap: go on', none: 'No dish with minutes in that. I heard:', again: 'Tap: say it again   Down: an example', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', nowIs: 'now {t}', eatIs: 'eat {t}', home: 'eat at {t}',
     eatAt: 'Eat at {t}', add: 'Add a dish', fresh: 'Start again with a new dinner', pillGo: 'Go', pillFresh: 'New dinner', go: 'Go: the plan is right', min: '{n} min',
     keysGo: 'Tap: go   Up: check the dishes', keysDish: 'Tap: say this dish again   Swipe: move', keysEat: 'Tap: change the time   Swipe: move', keysRow: 'Tap: choose   Swipe: move',
     keysTime: 'Tap: good   Up: later   Down: earlier', soon: 'Too soon: {n} more min are needed.',
@@ -16,7 +16,7 @@ const WORDS = {
   zh: {
     title: '一起上桌', hello: ['说出每道菜和需要的时间：', '“鸡75分钟，土豆40分钟，青菜8分钟，', '六点半吃饭”'],
     helloKeys: '轻点：说话   下滑：看例子', hint: '每道菜和分钟数，比如：\n“鸡75分钟，土豆40分钟，青菜8分钟，六点半吃饭”', hintOne: '再说一次这道菜，比如“土豆45分钟”，或说“去掉”',
-    example: '示例', none: '没有听到带分钟数的菜。我听到的是：', again: '轻点：再说一次   下滑：看例子', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', nowIs: '现在 {t}', eatIs: '开饭 {t}', home: '{t} 开饭',
+    example: '示例', full: '最多八道菜。没放进来的：{d}', onward: '轻点：继续', none: '没有听到带分钟数的菜。我听到的是：', again: '轻点：再说一次   下滑：看例子', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', nowIs: '现在 {t}', eatIs: '开饭 {t}', home: '{t} 开饭',
     eatAt: '{t} 开饭', add: '加一道菜', fresh: '重新开始', pillGo: '开始', pillFresh: '重新开始', go: '开始：计划没问题', min: '{n}分钟',
     keysGo: '轻点：开始   上滑：检查', keysDish: '轻点：重说这道菜   滑动：移动', keysEat: '轻点：改时间   滑动：移动', keysRow: '轻点：选择   滑动：移动',
     keysTime: '轻点：好   上滑：晚一点   下滑：早一点', soon: '太早了：还需要多{n}分钟。',
@@ -28,7 +28,7 @@ const WORDS = {
 };
 const ms = (g) => g.now().getTime();
 const MIN = 60000;
-let w, plan, view = 'hello', at = 0, heard = '', warn = '', busy = false, again = null, left;
+let w, plan, view = 'hello', at = 0, heard = '', warn = '', busy = false, again = null, left, full = '';
 const say = (s, o = {}) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const two = (n) => String(n).padStart(2, '0');
 let time = (ms) => { const d = new Date(ms); return `${d.getHours()}:${two(d.getMinutes())}`; };
@@ -109,7 +109,7 @@ function dishesIn(text) {
   const put = (name, min) => {
     // "then it has to rest for ten" belongs to the dish before it
     if (out.length && /\bit(?:'s)? (?:has|needs|must|should|rests?|will)\b|\brest(?:s|ing)?\b|^\s*(?:然后|然後)?(?:静置|靜置|醒)/.test(name)) { out.at(-1).min = Math.min(1440, out.at(-1).min + min); return; }
-    name = tidy(name); if (name && min >= 1 && min <= 1440 && out.length < 8) out.push({ name, min }); };
+    name = tidy(name); if (name && min >= 1 && min <= 1440) out.push({ name, min }); };
   for (const [, piece, after] of `${text},`.matchAll(/([^,，、;；。\n]*?)(\band\b|\bthen\b|然后|然後|还有|還有|[,，、;；。\n]|\.(?=\s|,|$))/g)) {
     let rest = piece.trim(), found = false;
     const first = /^(\d+)(?: min)?\s+(?:for |of )?(\D+)$/.exec(rest);
@@ -182,6 +182,7 @@ function draw(g) {
   if (view === 'hello') return put(g, { top: w.title, body: w.hello, bottom: w.helloKeys }, [...[[60, 300], [150, 210], [290, 70]].flatMap(([a, len], n) => [{ box: [130 + a, 22 + n * 28, len, 16], round: 8, line: 9 - n, width: 2, fill: 2 }]), { path: [490, 12, 490, 104], line: 15, width: 4 }, { icon: 'cup', at: [526, 58], size: 46 }, { icon: 'flame', at: [66, 58], size: 60, light: 12 }, T(w.hello[0], 288, 140, 26, { align: 'center', bold: true, room: 556 }), T(w.hello.slice(1).join(zhText(w.hello[1]) ? '' : ' '), 288, 204, 23, { align: 'center', light: 10, room: 500, lines: 2 })]);
   if (view === 'none') return put(g, { top: w.title, body: [w.none, `"${heard.slice(0, 120)}"`], bottom: w.again }, [{ icon: 'speech', at: [288, 52], size: 70, light: 9 }, T(w.none, 288, 124, 26, { align: 'center', bold: true, room: 540, lines: 2 }), T(`"${heard.slice(0, 120)}"`, 288, 204, 22, { align: 'center', light: 9, room: 520, lines: 3 })]);
   if (view === 'time') { const short = Math.ceil((now + longest() - plan.eat) / MIN); return put(g, { top: w.title, body: ['', say(w.eatAt, { t: time(plan.eat) }), '', short > 0 ? say(w.soon, { n: short }) : ''], bottom: w.keysTime }, [{ icon: 'up', at: [288, 26], size: 44, light: 10 }, T(time(plan.eat), 288, 118, 128, { align: 'center', bold: true }), { icon: 'down', at: [288, 206], size: 44, light: 10 }, { icon: 'cup', at: [66, 116], size: 70, light: 9 }, ...(short > 0 ? [T(say(w.soon, { n: short }), 288, 240, 20, { align: 'center', light: 12, room: 560 })] : [])]); }
+  if (view === 'check' && full) return put(g, { top: top(w.title), body: say(w.full, { d: full }), bottom: w.onward }, [T(say(w.full, { d: full }), 288, 120, 26, { align: 'center', bold: true, room: 540, lines: 5 })]);
   if (view === 'check') {
     const all = rows(), from = Math.max(0, Math.min(at - 3, all.length - 6));
     const kind = all[at].kind, n = plan.dishes.length, pills = [['go', w.pillGo], ['add', w.add], ['fresh', w.pillFresh]];
@@ -202,7 +203,8 @@ function draw(g) {
 }
 function take(g, dishes, eat, example = plan.example && !dishes.length) {
   if (plan.example && !example) plan = blank();
-  plan.dishes = [...plan.dishes, ...dishes].slice(0, 8);
+  const all = [...plan.dishes, ...dishes], most = new Set([...all].sort((a, b) => b.min - a.min).slice(0, 8));      // eight at most: the longest stay, they set the time
+  plan.dishes = all.filter((d) => most.has(d)); full = all.filter((d) => !most.has(d)).map((d) => d.name).join(', ');
   if (eat) plan.eat = eat;
   if (!plan.eat || (!eat && plan.eat < ms(g) + longest())) plan.eat = round(ms(g) + longest() + 2 * MIN);
   view = 'check'; at = rows().findIndex((r) => r.kind === (plan.eat < ms(g) + longest() ? 'eat' : 'go'));
@@ -268,6 +270,7 @@ app({
   },
   up(g) {
     if (busy) return;
+    if (full) { full = ''; return draw(g); }
     if (view === 'none' && plan.dishes.length) view = 'check';
     else if (view === 'time') plan.eat += 5 * MIN;
     else if (view === 'check') at = Math.max(0, at - 1);
@@ -276,6 +279,7 @@ app({
   },
   down(g) {
     if (busy) return;
+    if (full) { full = ''; return draw(g); }
     if (view === 'none' && plan.dishes.length) view = 'check';
     else if (view === 'hello' || view === 'none') example(g);
     else if (view === 'time') plan.eat -= 5 * MIN;

@@ -20,6 +20,7 @@ import { makeTiles } from '../glasses/tiles.js';
 import { linesThatFit } from '../glasses/paint.js';
 import { LINES, LINE_WIDTH, widthOf, nextLine, pixelsOf } from '../glasses/text.js';
 import { questionShapes } from '../glassapps/question.mjs';
+import { fullDisk } from './helpers.mjs';
 import { standInConnectors } from './glassapps/connectors.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -979,6 +980,11 @@ test('Disconnect also takes what an app kept whose yes was taken back before', a
   await till(/wants to look/); view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx); await till(/read/); runner.close(view.id); assert.deepEqual(store.kept(id), { k: 'Kranichfeld' });
   store.allow(id, { ...store.allowed(id), yes: [] });                              // what "Stop it using Mine" does
   list.length = 0; removed({ id: 'mine', made: 1 }); assert.deepEqual(store.kept(id), {});
+});
+test('the glasses say when what an app keeps cannot be saved', async (t) => {
+  const { page } = await opened("app({ start(g) { g.show('n 0'); }, tap(g) { g.save('n', 1); g.show('n 1'); } });");
+  const restore = fullDisk(t); t.after(restore);
+  await page.touch('tap'); await page.shows(/n 1/); await page.shows(/Not saved/);
 });
 test('what an app kept in a file that is damaged counts as kept', () => {
   const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");

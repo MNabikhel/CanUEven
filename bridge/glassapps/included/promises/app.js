@@ -60,7 +60,11 @@ function ofMonth(now, d, m, yearly, year) {
     for (let y = year ? Number(year) : now.getFullYear(), last = year ? y : y + 8; y <= last; y += 1) { const x = new Date(y, m, d); if (x.getDate() === d && (year || between(now, x) >= 0)) return x; }
     return null;
   }
-  let x = new Date(now.getFullYear(), m ?? now.getMonth(), d); if (x.getDate() !== d) return null;
+  if (m === undefined) {                                                         // "the 31st": the next month that has one
+    for (let k = 0; k < 3; k += 1) { const x = new Date(now.getFullYear(), now.getMonth() + k, d); if (x.getDate() === d && between(now, x) >= 0) return x; }
+    return null;
+  }
+  let x = new Date(now.getFullYear(), m, d); if (x.getDate() !== d) return null;
   if (between(now, x) < 0) x = new Date(now.getFullYear(), now.getMonth() + 1, d);
   return x.getDate() === d ? x : null;
 }

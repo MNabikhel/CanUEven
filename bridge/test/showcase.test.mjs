@@ -118,6 +118,11 @@ test('Ready Together: one dish can be put right or taken away', async () => {
   await a.start(); await a.tap(); await a.many('up', 2); assert.match(a.text, /> Beans {2}80/); await a.tap(); assert.match(a.text, /Beans {2}8 min/);
   await a.many('up', 9); await a.tap(); assert.doesNotMatch(a.text, /Chicken/); assert.match(a.text, /Beans/);
 });
+test('Ready Together: with more than eight dishes the longest stay, and it says which were left out', async () => {
+  const a = open('ready-together', { says: ['beans 8, peas 5, rice 20, carrots 25, gravy 10, soup 30, corn 12, sprouts 15, turkey 180'] });
+  await a.start(); await a.tap(); assert.match(a.text, /Eight dishes are the most\. Left out:\s+Peas/);
+  await a.tap(); assert.match(a.text, /Eat at 20:05[\s\S]*Next: turkey/);
+});
 test('Ready Together: correcting a dish keeps the dish', async () => {
   for (const [said, is] of [['No, 50 minutes', 'Beans  50'], ['it takes 50 minutes', 'Beans  50'], ['make it 50', 'Beans  50'], ['beans without skin 40', 'Beans without skin  40'], ['8 to 10', 'Beans  10']]) {
     const a = open('ready-together', { says: ['chicken 75, beans 8', said] }); await a.start(); await a.tap(); await a.many('up', 2); await a.tap(); assert.ok(a.text.includes(is), `${said}: ${a.text}`);
@@ -426,6 +431,10 @@ test('Promises: the days people say, on any day of the week and at the end of a 
     ['2026-12-22 10:00', '买5号电池', { '买5号电池': '' }], ['2026-12-22 10:00', '两三天内交报告', { '两三天内交报告': '' }], ['2026-12-22 10:00', '买二十斤苹果', { '买二十斤苹果': '' }], ['2026-12-22 10:00', '十几天后交报告', { '十几天后交报告': '' }],
   ]) for (const [words, due] of Object.entries(said)) { const got = all[/[a-z]/i.test(words) ? 'en' : 'zh'].understand(words, moment(clockIs)); if (got.text !== text || got.due !== due) wrong.push(`${clockIs} ${words} -> ${got.text} ${got.due}, not ${text} ${due}`); }
   assert.deepEqual(wrong, []);
+});
+test('Promises: a day of the month that this month does not have is kept for the next one that does', () => {
+  const { inside } = open('promises', { inside: ['understand'] });
+  for (const [clockIs, said, due] of [['2027-04-10 10:00', 'send it by the 31st', '2027-05-31'], ['2027-01-31 10:00', 'send it on the 30th', '2027-03-30'], ['2027-02-10 10:00', 'send it by the 29th', '2027-03-29']]) assert.equal(inside.understand(said, moment(clockIs)).due, due, said);
 });
 const theirs = (...list) => ({ items: list.map(([text, due = '']) => ({ text, due })) });
 test('Promises: one tap keeps it and shows it in the list, and from its menu it goes into the to-do list with its day', async () => {
