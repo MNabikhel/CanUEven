@@ -10,7 +10,7 @@ export const BYTES_A_SECOND = RATE * 2;
 
 const FLOOR_FRAMES = 500;                  // 10 s: the room's own noise is the quietest part of it
 const QUIETEST = 0.0025;                   // a frame quieter than this is never speech (a full voice is about 0.1)
-const ABOVE_FLOOR = 2;                     // speech is at least this much louder than the room
+const ABOVE_FLOOR = 1.5;                   // speech is at least this much louder than the room. At 2, a third of a meeting was missed 6 dB above noise
 const BEFORE = 300;                        // ms kept from before the first loud frame: a word starts softly
 const PAUSE = 900;                         // ms of quiet that end a phrase. Shorter ones cost words: 30% wrong at 500, 20% at 900 (one meeting)
 const BREATH = 200;                        // ms of quiet at which what was said so far is worth sending early

@@ -38,6 +38,8 @@ function pageScript() {
   src = replaceOnce(src, 'const RECHECK_MS = 9000', 'const RECHECK_MS = globalThis.testRecheckMs');
   // how long a tool waits for the microphone to start, shortened in the same way
   src = replaceOnce(src, 'const HEAR_START_MS = 10000', 'const HEAR_START_MS = globalThis.testHearMs');
+  // and how long it waits for the display to take a screen
+  src = replaceOnce(src, 'const DRAW_MS = 3000', 'const DRAW_MS = globalThis.testDrawMs');
   // how long the page waits for an answer, shortened by the scenarios that wait for it
   const limits = /^(function (?:call|callAsk)\([^)]*timeoutMs = )(\d+)\)/gm;
   askLimits = [...src.matchAll(limits)].map((m) => Number(m[2]));
@@ -67,10 +69,16 @@ globalThis.testListenMs = opts.listenMs ?? 30000;
 globalThis.testAskMs = opts.askMs ?? 330000;
 globalThis.testRecheckMs = opts.recheckMs ?? 9000;
 globalThis.testHearMs = opts.hearMs ?? 10000;
+globalThis.testDrawMs = opts.drawMs ?? 3000;
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
 const els = record.elements;
+// what the page builds itself: the large letters of the interpreter. How they look is tried in a browser.
+const built = () => ({
+  textContent: '', hidden: false, value: '', style: {}, append() {}, setAttribute() {}, addEventListener() {}, focus() {},
+  classList: { toggle() {}, remove() {}, contains: () => false }, scrollHeight: 0, scrollWidth: 0, clientHeight: 0, clientWidth: 0,
+});
 globalThis.document = {
-  readyState: 'complete', title: '', addEventListener() {},
+  readyState: 'complete', title: '', addEventListener() {}, createElement: built, head: built(), body: built(), activeElement: null,
   getElementById: (id) => (els[id] ??= {
     textContent: '', className: '', hidden: false, attributes: {},
     setAttribute(name, value) { this.attributes[name] = String(value); },
@@ -90,6 +98,13 @@ const evenAppSide = {
     // reload they still hold the old one and take a rebuild ('create'), or they take neither ('page')
     if (opts.refuse && msg.method === 'createStartUpPageContainer') return 1;
     if (opts.refuse === 'page' && msg.method === 'rebuildPageContainer') return false;
+    // a display update that is lost, slow or never answered, and a microphone-off that is refused (set by a step)
+    if (msg.method === 'textContainerUpgrade' && page.draw) { const ok = await page.draw(msg.data.content); if (ok) (page.arrived ??= []).push(msg.data.content); return Boolean(ok); }
+    if (msg.method === 'audioControl' && !msg.data?.isOpen && page.refuseOff) { page.refuseOff = false; return false; }
+    // what the Even app keeps for the page (opts.store: what it holds at the start). Without it the
+    // answer is not one the page can read, and then it shows no first steps and no tips.
+    if (msg.method === 'getLocalStorage' && opts.store !== undefined) return opts.store;
+    if (msg.method === 'getGlassesInfo') return { model: 'g2', sn: 'x' };
     if (msg.method === 'createStartUpPageContainer') return 0;      // StartUpPageCreateResult.success
     // the microphone takes a moment to start on the glasses
     // (micStarts: what each start does, in order: it can wait until a step lets it go, and can then say no)
@@ -100,6 +115,7 @@ const evenAppSide = {
       return plan.answer ?? true;
     }
     // (holdMic 'first': only the first start waits, a later one answers at once)
+    if (msg.method === 'audioControl' && !msg.data?.isOpen && opts.offDelayMs) await wait(opts.offDelayMs);   // so does stopping it
     const firstStart = starts === 1;
     if (msg.method === 'audioControl' && msg.data?.isOpen && opts.holdMic && (opts.holdMic !== 'first' || firstStart)) await micGate.shut;
     else if (msg.method === 'audioControl' && msg.data?.isOpen && opts.micDelayMs) await wait(opts.micDelayMs);
@@ -130,6 +146,7 @@ globalThis.fetch = async (route, init = {}) => {
     return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
   }
   if (route.startsWith('do/captions')) return json({ ok: true, text: 'They said this.', lang: 'en', held: [] });   // captions (glasses/captions.js)
+  if (opts.sent && route === 'do/stage-wait') return json(opts.sent);      // something sent from the computer waits
   if (opts.askDelayMs) await wait(opts.askDelayMs);
   if (opts.ask) {
     const aborted = () => new DOMException('This operation was aborted', 'AbortError');
@@ -151,8 +168,9 @@ globalThis.fetch = async (route, init = {}) => {
   }
   // the computer could not answer, and its reason repeats the question
   if (opts.askError !== undefined) return new Response(JSON.stringify({ error: opts.askError }), { status: 500, headers: { 'content-type': 'application/json' } });
-  if (route.startsWith('ask-audio')) return json({ heard: 'what is two plus two', reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
+  if (route.startsWith('ask-audio')) return json(opts.answer ?? { heard: 'what is two plus two', reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
   if (route.startsWith('ask-text')) return json({ reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
+  if (route.startsWith('do/') && opts.do?.[route.slice(3)]) return json(opts.do[route.slice(3)]);
   return new Response('{}', { status: 404 });
 };
 const log = console.log;
@@ -172,6 +190,9 @@ const page = {
   systemExit: () => evenApp('sysEvent', { eventType: 7 }),
   foregroundEnter: () => evenApp('sysEvent', { eventType: 4 }),
   foregroundExit: () => evenApp('sysEvent', { eventType: 5 }),
+  hold: () => evenApp('sysEvent', { eventType: 9, eventSource: 1 }),
+  letGo: () => evenApp('sysEvent', { eventType: 10, eventSource: 1 }),
+  glassesAre: (status) => window._listenEvenAppMessage({ type: 'listen_even_app_data', method: 'deviceStatusChanged', data: { sn: 'x', connectType: 'connected', ...status } }),
   audio: (bytes) => evenApp('audioEvent', { audioPcm: bytes }),
   event: evenApp,                                         // any other message from the Even app
   releaseHealth: healthGate.open,                         // the computer answers now (with holdHealth)
@@ -1386,6 +1407,138 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
   } });
 });
 
+// a tool that listens: a talk (glasses/stage.js), with the stand-in's answer to a piece of its sound
+const MY_TALK = { kind: 'stage', do: 'open', lang: 'en', talk: { id: 'aaaaaaaaaaaa', title: 'Update', kind: 'points', minutes: 0, text: 'Welcome everyone\nNext steps' } };
+const openTalk = `await page.until('ready', () => page.drawn().length > 0);
+  window.askText('open my talk'); await page.until('the talk', () => page.drawn().at(-1).startsWith('Update'));`;
+const withTalk = (body) => `async (page) => { ${openTalk} ${body} }`;
+
+test('glasses: a talk listens only after a tap, its sound goes to the computer as it is, and the background ends the listening', async () => {
+  const r = await runPage({ tool: MY_TALK, steps: withTalk(`
+    if (page.calls('audioControl').length) throw new Error('the microphone was on before the tap');
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Mic on'));
+    const loud = Array.from({ length: 48000 }, (_, i) => (i % 4 === 1 ? 20 : i % 4 === 3 ? 236 : 0));
+    page.audio(new Array(9600).fill(0)); page.audio(loud); page.audio(new Array(16000).fill(0));
+    await page.until('the sound at the computer', () => page.drawn().at(-1).includes('no computer'));
+    page.foregroundExit(); await page.until('paused', () => page.drawn().at(-1).startsWith('Paused'));
+    const n = page.drawn().length; page.foregroundEnter(); await page.until('drawn again', () => page.drawn().length > n);
+    if (!page.drawn().at(-1).startsWith('Paused')) throw new Error('the talk is gone');`) });
+  assert.deepEqual(mic(r), [true, false]);
+  const sent = r.fetches.find((f) => f.route.startsWith('do/stage-hear')); assert.equal(sent.method, 'POST'); assert.ok(sent.body.length > 48000 && sent.body.length < 96000, String(sent.body.length));
+  assert.equal(r.fetches.some((f) => f.route.startsWith('ask-audio')), false, 'a talk is never sent as a question');
+});
+
+test('glasses: a text sent before the page is ready opens after the start-up text, and is not drawn over', async () => {
+  const r = await runPage({ holdHealth: true, whileStarting: true, sent: { id: 'x1', tool: { kind: 'stage', do: 'text', title: 'Note', text: 'Read this', lang: 'en' } }, steps: async (page) => {
+    await page.wait(2500);
+    if (page.drawn().some((t) => t.startsWith('Note'))) throw new Error('drawn before the page had started');
+    page.releaseHealth(); await page.until('the start-up text', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await page.wait(7000);
+  } });
+  assert.match(drawn(r).at(-1), /^Note/);
+});
+
+test('glasses: Even\'s menu over a talk switches the microphone off, and the talk is still there', async () => {
+  const r = await runPage({ tool: MY_TALK, steps: withTalk(`
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Mic on'));
+    await page.wait(1600); page.hold(); await page.wait(50); if (!page.drawn().at(-1).includes('Mic on')) throw new Error('a resting finger ended the talk');
+    page.foregroundEnter(); await page.until('paused', () => page.drawn().at(-1).startsWith('Paused'));
+    page.foregroundExit(); await page.wait(50); page.foregroundEnter(); await page.wait(50);
+    if (!page.drawn().at(-1).startsWith('Paused')) throw new Error('the talk is gone');`) });
+  assert.deepEqual(mic(r), [true, false]);
+});
+
+test('glasses: a talk paused while its microphone is starting leaves the microphone off, however late the yes comes', async () => {
+  const r = await runPage({ tool: MY_TALK, holdMic: true, steps: withTalk(`
+    page.tap(); await page.until('starting', () => page.drawn().at(-1).includes('Mic starting'));
+    page.doubleTap(); await page.until('paused', () => page.drawn().at(-1).startsWith('Paused'));
+    const off = page.calls('audioControl').filter((c) => !c.data.isOpen).length;
+    page.releaseMic(); await page.until('off once more', () => page.calls('audioControl').filter((c) => !c.data.isOpen).length > off);
+    await page.wait(50); if (page.drawn().at(-1).includes('Mic on')) throw new Error('it says it listens');`) });
+  assert.equal(mic(r).at(-1), false); assert.equal(r.calls.some((c) => c.method === 'shutDownPageContainer'), false, 'and the app stays open');
+});
+
+const PRACTICE = { kind: 'practice', about: 'Asking for a raise', who: 'Your boss', role: 'the boss', opener: 'You wanted to see me?', turns: 5, cloud: '', mark: '', lang: 'en' };
+const ROLE = { tool: PRACTICE, do: { 'practice-hear': { heard: 'I want a raise' }, 'practice-reply': { reply: 'Why now?' } } };
+test('glasses: a practice has the microphone from tap to tap, and sends the recording as it is', async () => {
+  const r = await runPage({ ...ROLE, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('let me practise asking for a raise');
+    await page.until('the boss', () => page.drawn().at(-1).includes('You wanted to see me?'));
+    if (page.calls('audioControl').length) throw new Error('the microphone came on by itself');
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Listening'));
+    page.audio([1, 2, 3, 4]); page.tap(); await page.until('the answer', () => page.drawn().at(-1).includes('Why now?'));
+    await askText('Because I earned it'); await page.wait(50);
+  } });
+  assert.deepEqual(mic(r).slice(0, 2), [true, false]);
+  assert.deepEqual(r.fetches.find((f) => f.route === 'do/practice-hear').body, [1, 2, 3, 4]);
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-')).length, 1, 'a typed line goes to the practice, not to the model as a question');
+  assert.deepEqual(JSON.parse(r.fetches.filter((f) => f.route === 'do/practice-reply').at(-1).body).talk.map((t) => t.me), ['I want a raise', 'Because I earned it']);
+  assert.ok(r.logs.every((l) => !/raise|Why now/.test(l.join(' '))), 'nothing of it is written to the console on the phone');
+});
+test('glasses: in the background a practice loses the microphone and stays open; a timer does not ring over it while it listens', async () => {
+  const r = await runPage({ ...ROLE, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    page.opts.tool = { kind: 'timer', do: 'start', seconds: 1, label: 'tea', lang: 'en' };
+    const scene = { kind: 'practice', about: 'x', who: 'Your boss', role: 'the boss', opener: 'You wanted to see me?', turns: 5, cloud: '', mark: '', lang: 'en' };
+    await askText('set a timer for one second'); page.opts.tool = scene; await askText('let me practise asking for a raise');
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Listening'));
+    await page.wait(2200); if (!page.drawn().at(-1).includes('Listening')) throw new Error('the timer drew over the microphone');
+    page.foregroundExit(); await page.until('stopped', () => page.drawn().some((t) => t.includes('Recording stopped')));
+    await page.until('the timer', () => page.drawn().at(-1).includes("Time's up!"));
+    page.tap(); await page.until('the practice again', () => page.drawn().at(-1).includes('You wanted to see me?') || page.drawn().at(-1).includes('Recording stopped'));
+  } });
+  assert.deepEqual(mic(r)[0], true); assert.equal(mic(r).at(-1), false);
+  assert.equal(r.fetches.filter((f) => f.route === 'do/practice-hear').length, 0, 'what it heard was thrown away');
+});
+
+test('glasses: a tool whose microphone answers late or not at all never leaves it on', async () => {
+  const open = async (page) => { await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk'))); await askText('let me practise asking for a raise'); };
+  // the first start says yes after the second was asked for, and the second says no
+  const two = await runPage({ ...ROLE, micStarts: [{ hold: true }, { hold: true, answer: false }], open: open.toString(), steps: async (page) => {
+    await (0, eval)(`(${page.opts.open})`)(page);
+    page.tap(); await page.until('one start', () => page.calls('audioControl').length === 1);
+    page.foregroundExit(); page.foregroundEnter(); page.tap(); await page.until('two starts', () => page.calls('audioControl').filter((c) => c.data.isOpen).length === 2);
+    page.releaseStart(0); await page.wait(50); page.releaseStart(1); await page.until('said', () => page.drawn().at(-1).includes('did not start')); await page.wait(50);
+  } });
+  assert.equal(mic(two).at(-1), false);
+  // the system closes the app: the recording is thrown away, and not sent when its time is up
+  const shut = await runPage({ ...ROLE, open: open.toString(), steps: async (page) => {
+    await (0, eval)(`(${page.opts.open})`)(page);
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Listening')); page.audio([1, 2]);
+    page.systemExit(); await page.until('the microphone is off', () => page.calls('audioControl').at(-1).data.isOpen === false); await page.wait(50);
+  } });
+  assert.equal(mic(shut).at(-1), false); assert.equal(shut.fetches.filter((f) => f.route.startsWith('do/practice')).length, 0);
+});
+
+const TALK = { kind: 'interpreter', do: 'start', mine: 'en', them: { code: 'es', name: 'Spanish', own: 'Español', listening: 'Escuchando', intro: 'Hola', online: '', dark: false, note: '' }, online: '', mark: '', lang: 'en' };
+test('glasses: the interpreter opens the microphone with a tap, and it goes off when the app is closed', async () => {
+  const r = await runPage({ tool: TALK, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('interpret Spanish');
+    await page.until('the interpreter', () => /Spanish/.test(page.drawn().at(-1)));
+    if (page.calls('audioControl').length) throw new Error('it listens before a tap');
+    page.tap(); await page.until('the microphone', () => page.calls('audioControl').length === 1 && /Listening/.test(page.drawn().at(-1)));
+    page.systemExit(); await page.until('the microphone is off', () => page.calls('audioControl').at(-1).data.isOpen === false);
+    await page.wait(1300);
+    if (!document.getElementById('tool-row').hidden) throw new Error('the interpreter is still open');
+  } });
+  assert.equal(mic(r)[0], true); assert.ok(mic(r).slice(1).every((on) => !on), 'it is not switched on again');
+  assert.ok(r.fetches.every((f) => !f.route.includes('interpret-hear')), 'nothing that was being said is sent');
+});
+
+test('glasses: a start of the interpreter that was called off and says yes late does not leave the microphone on', async () => {
+  const r = await runPage({ tool: TALK, micStarts: [{ hold: true, answer: true }, { hold: true, answer: false }], steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    const open = async () => { await askText('interpret Spanish'); await page.until('the interpreter', () => /Spanish/.test(page.drawn().at(-1))); page.tap(); };
+    await open(); await page.until('the first start', () => page.calls('audioControl').filter((c) => c.data.isOpen).length === 1);
+    page.doubleTap(); await open(); await page.until('the second start', () => page.calls('audioControl').filter((c) => c.data.isOpen).length === 2);
+    page.releaseStart(0); await page.wait(50); page.releaseStart(1); await page.wait(200);
+  } });
+  assert.equal(mic(r).at(-1), false, 'the last word to the microphone is off');
+  assert.ok(mic(r).lastIndexOf(false) > mic(r).lastIndexOf(true));
+});
+
 test('phone without the glasses: a tool is shown with buttons, and they are gone when it is closed', async () => {
   const r = await runPage({ evenApp: false, tool: LIST, steps: async (page) => {
     const $ = (id) => document.getElementById(id);
@@ -1393,7 +1546,7 @@ test('phone without the glasses: a tool is shown with buttons, and they are gone
     await askText('Shopping list: milk, eggs, bread');
     if ($('tool-row').hidden) throw new Error('no buttons');
     $('t-tap').onclick(); await page.until('a tick', () => $('lens').textContent.includes('1/3'));
-    $('t-close').onclick(); await page.until('closed', () => $('lens').textContent === 'Local AI ready.');
+    $('t-close').onclick(); await page.until('closed', () => $('lens').textContent .endsWith('Local AI ready.'));
     if (!$('tool-row').hidden) throw new Error('the buttons stayed');
   } });
   assert.equal(r.elements['tool-row'].hidden, true);
@@ -1431,17 +1584,17 @@ test('tools: captions switch the microphone on with a tap, send the sound as it 
   assert.equal(r.calls.filter((c) => c.method === 'shutDownPageContainer').length, 0, 'a double tap closes the captions, not the app');
   assert.ok(!heardBy(r, 'ask-audio').length);
 });
-test('tools: when the app goes to the background or is closed, the microphone goes off and the display says so, also after coming back', async () => {
-  for (const how of ['foregroundExit', 'systemExit']) {
-    const r = await withCaptions(async (page) => {
-      page.tap(); await page.shows('MIC ON');
-      page[page.opts.how](); await page.shows('Microphone off');
-      const n = page.drawn().length; page.foregroundEnter(); await page.until('drawn again', () => page.drawn().length > n);
-      page.tap(); await page.shows('MIC ON');
-    }, { how });
-    assert.deepEqual(mic(r).filter((on, i, all) => on !== all[i - 1]), [true, false, true], how);        // off may be said twice
-    assert.deepEqual(drawn(r).slice(-4).map((t) => t.split('\n')[0]), ['Microphone off', 'Microphone off', 'Captions', '● MIC ON   Captions'], how);
-  }
+test('tools: when the app goes to the background, the microphone goes off and the display says so, also after coming back', async () => {
+  const r = await withCaptions(async (page) => {
+    page.tap(); await page.shows('MIC ON');
+    page.foregroundExit(); await page.shows('Microphone off');
+    const n = page.drawn().length; page.foregroundEnter(); await page.until('drawn again', () => page.drawn().length > n);
+    page.tap(); await page.shows('MIC ON');
+  });
+  assert.deepEqual(mic(r), [true, false, true]);
+  assert.deepEqual(drawn(r).slice(-4).map((t) => t.split('\n')[0]), ['Microphone off', 'Microphone off', 'Captions', '● MIC ON   Captions']);
+  const out = await withCaptions(async (page) => { page.tap(); await page.shows('MIC ON'); page.systemExit(); await page.shows('Tap to talk'); });
+  assert.equal(mic(out).at(-1), false); assert.doesNotMatch(out.elements.lens.textContent, /MIC ON/);
 });
 test('tools: a start that is slow, refused, late or never answered leaves the microphone off', async () => {
   const closed = withCaptions(async (page) => {
@@ -1471,4 +1624,230 @@ test('tools: Talk while the captions are still starting: a late yes never leaves
     page.releaseStart(0); await page.wait(50); page.releaseStart(1); await page.until("told that it didn't start", () => page.drawn().at(-1).startsWith("The microphone didn't start")); await page.wait(50);
   }, { micStarts: [{ hold: true }, { hold: true, answer: false }] });
   assert.equal(mic(r).at(-1), false, JSON.stringify(mic(r)));
+});
+test('tools: a screen the glasses did not take is drawn again; when "MIC ON" cannot be shown, the microphone goes off', async () => {
+  const once = await withCaptions(async (page) => {
+    let lose = 1; page.draw = async (c) => !(c.includes('MIC ON') && lose-- > 0);
+    page.tap(); await page.until('shown', () => page.arrived?.at(-1).includes('MIC ON')); if (page.mics(false)) throw new Error('one lost update ended it');
+  });
+  assert.deepEqual(mic(once), [true]);
+  for (const how of ['refused', 'never answered']) {
+    const r = await withCaptions(async (page) => {
+      page.draw = async (c) => (c.includes('MIC ON') ? (page.opts.how === 'refused' ? false : new Promise(() => {})) : true);
+      page.tap(); await page.until('off', () => page.mics(false) === 1); await page.until('said', () => page.arrived.at(-1).startsWith('Microphone off'));
+    }, { how, drawMs: 100 });
+    assert.deepEqual(mic(r), [true, false], how);
+  }
+  const off = await withCaptions(async (page) => { page.tap(); await page.shows('MIC ON'); let lose = 2; page.draw = async (c) => !(c.startsWith('Local AI') && lose-- > 0); page.doubleTap(); await page.until('home', () => page.arrived?.at(-1).startsWith('Local AI')); });
+  assert.deepEqual(mic(off), [true, false]);
+});
+test('tools: a caption still waiting to be drawn never covers what the page shows after it', async () => {
+  for (const how of ['typed', 'talk']) {
+    const r = await withCaptions(async (page) => {
+      page.draw = async () => { await page.wait(120); return true; };
+      page.tap(); await page.shows('MIC ON'); for (let i = 0; i < 20; i++) page.audio(page.voice()); await page.shows('They said this');
+      page.swipeUp(); page.tap(); page.opts.tool = undefined; page.opts.askDelayMs = 1200;
+      if (page.opts.how === 'typed') window.askText('two plus two'); else window.toggleMic();
+      await page.wait(900);
+      const shown = page.arrived.at(-1); if (shown.includes('MIC ON') || document.getElementById('lens').textContent.includes('MIC ON')) throw new Error('still says: ' + shown);
+    }, { how });
+    assert.match(drawn(r).at(-1), how === 'typed' ? /^Thinking/ : /^Listening/);
+  }
+});
+test('tools: sound that comes when nobody wants it switches the microphone off again', async () => {
+  const r = await withCaptions(async (page) => {
+    page.tap(); await page.shows('MIC ON'); page.refuseOff = true; page.doubleTap();
+    for (let i = 0; i < 26; i++) { page.audio(page.voice()); await page.wait(50); }
+  });
+  assert.equal(mic(r).filter((on) => !on).length, 2, 'once more, not for every piece of sound');
+});
+test('tools: the late yes of an old question does not switch the microphone of the captions off', async () => {
+  const r = await withCaptions(async (page) => {
+    page.doubleTap(); page.tap(); await page.shows("The microphone didn't start"); window.askText('start captions'); await page.shows('Tap: start'); page.tap(); await page.shows('MIC ON');
+    page.releaseStart(0); await page.wait(100);
+  }, { micStarts: [{ hold: true }, {}], listenMs: 200 });
+  assert.equal(mic(r).at(-1), true);
+});
+test('tools: taking the glasses off while captions listen switches the microphone off, and the display says so', async () => {
+  const r = await withCaptions(async (page) => {
+    page.glassesAre({ isWearing: true }); page.tap(); await page.shows('MIC ON'); page.glassesAre({ isWearing: false }); await page.shows('The glasses were taken off.');
+  });
+  assert.deepEqual(mic(r), [true, false]); assert.match(drawn(r).at(-1), /^Microphone off/);
+});
+
+// ---- holding the touchpad, taking the glasses off, and the first steps ---------------------
+const HELD = 'Listening...\nLet go to send.';
+test('glasses: holding the touchpad talks and letting go sends, once, also when a tap comes with letting go', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.hold(); await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.'));
+      page.audio([1, 2, 3]); await page.wait(450); page.letGo(); page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.'))); await page.wait(50); page.tap(); await page.wait(50);
+    },
+  });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.body), [[1, 2, 3]]);
+  assert.deepEqual(mic(r), [true, false]);
+  assert.deepEqual(drawn(r).slice(1), [HELD, 'Thinking...', 'Q: what is two plus two\n\nFour.']);
+});
+
+test('glasses: letting go before the microphone is on sends nothing, leaves it off, and says how to do it', async () => {
+  const r = await runPage({
+    holdMic: true,
+    steps: async (page) => {
+      page.hold(); await page.until('the start', () => page.calls('audioControl').length > 0);
+      page.letGo(); await page.wait(30); page.releaseMic(); await page.wait(80);
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0);
+  assert.equal(mic(r).at(-1), false); assert.equal(drawn(r).at(-1), 'That was too short.\nHold the touchpad, speak, then let go.\nOr tap, speak, and tap again.');
+});
+
+test('glasses: a hold during a recording that a tap began does not end it, and leaving during a hold sends nothing', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.')); await page.wait(1600);
+      page.hold(); page.letGo(); await page.wait(60);
+      if (page.calls('audioControl').length !== 1) throw new Error('the hold touched the microphone');
+      page.foregroundExit(); await page.wait(30); page.foregroundEnter();
+      page.hold(); await page.until('listening again', () => page.drawn().includes('Listening...\nLet go to send.'));
+      page.foregroundExit(); await page.wait(30); page.letGo(); await page.wait(60);
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0); assert.deepEqual(mic(r), [true, false, true, false]);
+});
+
+test('glasses: a hold longer than the time for speaking is sent at the limit, and letting go afterwards does nothing', async () => {
+  const r = await runPage({
+    listenMs: 200,
+    steps: async (page) => {
+      page.hold(); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+      page.letGo(); await page.wait(80);
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1); assert.deepEqual(mic(r), [true, false]);
+});
+
+for (const [how, status] of [['taken off', { isWearing: false }], ['put in the case', { isWearing: true, isInCase: true }], ['out of reach', { isWearing: true, connectType: 'disconnected' }]]) {
+  test(`glasses: ${how}, a recording is stopped and thrown away`, async () => {
+    const steps = `async (page) => {
+      page.glassesAre({ isWearing: true }); page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\\nTap to send.'));
+      page.audio([1, 2, 3]); page.glassesAre(${JSON.stringify(status)}); await page.until('stopped', () => page.drawn().at(-1) === 'Recording stopped.\\nTap to talk.'); await page.wait(50);
+    }`;
+    const r = await runPage({ steps });
+    assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0); assert.deepEqual(mic(r), [true, false]);
+  });
+}
+
+test('glasses that do not tell whether they are worn never stop a recording by that', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.glassesAre({ batteryLevel: 50 }); page.glassesAre({ isWearing: false, batteryLevel: 49 }); page.glassesAre({ sn: 'ring', connectType: 'disconnected' }); page.audio([1]); await page.wait(50); page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
+});
+
+test('glasses: the first start guides a first question, remembers only that, and tells the computer how far it got', async () => {
+  const steps = async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1]); page.tap();
+    await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.'))); await page.wait(50);
+  };
+  const r = await runPage({ store: '', steps });
+  assert.match(drawn(r)[0], /^Local AI ready\.\nYour first question:/); assert.match(drawn(r).at(-1), /Four\.\n\nThat is all it takes/);
+  const saved = r.calls.filter((c) => c.method === 'setLocalStorage').map((c) => JSON.stringify(c.data)).join();
+  assert.match(saved, /asked/); assert.doesNotMatch(saved, /two plus two|Four/);
+  assert.equal(r.elements.say.textContent, 'Q: what is two plus two\n\nFour.', 'the tip is not read out');
+  assert.deepEqual(r.fetches.filter((f) => f.route === 'do/seen').map((f) => { const { page, ...rest } = JSON.parse(f.body); assert.match(page, /^[a-z0-9]{4,16}$/); return rest; }), [{ glasses: 'glasses', asked: '' }, { glasses: 'glasses', asked: 'answered' }]);
+  const again = await runPage({ store: '{"asked":true,"tips":{}}', steps });
+  assert.equal(drawn(again)[0], 'Local AI ready.\nTap to talk.'); assert.match(drawn(again).at(-1), /Tip: hold the touchpad/);
+});
+
+test('glasses: a second hold straight after one let go too soon still ends when it is let go', async () => {
+  const r = await runPage({
+    micStarts: [{ hold: true }, { hold: true }], offDelayMs: 60,
+    steps: async (page) => {
+      page.hold(); await page.until('the start', () => page.calls('audioControl').length > 0);
+      page.letGo(); await page.wait(120); page.releaseStart(0); await page.wait(10); page.hold(); await page.wait(150); page.releaseStart(1); await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.'));
+      page.audio([1, 2]); await page.wait(450); page.letGo(); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.equal(mic(r).at(-1), false); assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
+});
+
+test("glasses: tap, then hold is Even's menu: that hold never starts the microphone, and the menu stops a recording", async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+      page.hold(); await page.until('stopped', () => page.drawn().at(-1) === 'Recording stopped.\nTap to talk.');
+      page.letGo(); await page.wait(1600);
+      page.hold(); await page.until('listening', () => page.drawn().at(-1) === 'Listening...\nLet go to send.');
+      page.foregroundEnter(); await page.until('stopped', () => page.drawn().at(-1) === 'Recording stopped.\nTap to talk.'); page.letGo(); await page.wait(450);
+      page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.tap(); await page.until('the answer', () => page.drawn().at(-1).includes('Four.'));
+      page.hold(); await page.wait(80); page.letGo(); await page.wait(50);
+    },
+  });
+  assert.deepEqual(mic(r), [true, false, true, false, true, false]); assert.match(drawn(r).at(-1), /Four\./);
+});
+
+test('glasses: a status that does not say whether they are worn, or that is about the ring, stops nothing', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.glassesAre({ isWearing: true }); page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.')); page.audio([1]);
+      page.glassesAre({ batteryLevel: 49 }); page.glassesAre({ connectType: undefined, batteryLevel: 48 }); page.glassesAre({ sn: 'ring', isWearing: false, connectType: 'disconnected' }); await page.wait(80); page.tap();
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1);
+});
+
+test('glasses that are off do not listen at the first touch, only when it is repeated', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.glassesAre({ isWearing: true }); page.glassesAre({ isWearing: false }); page.hold(); await page.wait(60); page.letGo(); await page.wait(450);
+      if (page.calls('audioControl').length) throw new Error('it listened');
+      if (!/not being worn/.test(page.drawn().at(-1))) throw new Error('nothing was said: ' + page.drawn().at(-1));
+      page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.')); page.foregroundExit(); await page.wait(50);
+    },
+  });
+  assert.deepEqual(mic(r), [true, false]);
+});
+
+test('glasses: a question the computer refused is not "nothing heard", and one that never arrived is not reported as arrived', async () => {
+  const steps = async (page) => {
+    for (let i = 0; i < 2; i++) { const n = page.drawn().length; page.tap(); await page.until('listening', () => page.drawn().slice(n).some((t) => t.startsWith('Listening'))); page.audio([1]); page.tap(); await page.until('the end', () => /Tap to try again/.test(page.drawn().at(-1))); await page.wait(20); }
+  };
+  const asked = (r) => r.fetches.filter((f) => f.route === 'do/seen').map((f) => JSON.parse(f.body).asked);
+  const refused = await runPage({ store: '', answer: { heard: '', reply: 'It needs an encrypted connection.', refused: true }, steps });
+  assert.deepEqual(asked(refused), ['']); assert.equal(drawn(refused).at(-1), 'It needs an encrypted connection.\nTap to try again.');
+  assert.deepEqual(asked(await runPage({ ask: 'refuse', steps })), ['']);
+});
+
+test('glasses: a hold let go straight after "Listening..." is not sent as silence: it says that it was too short', async () => {
+  const r = await runPage({
+    steps: async (page) => {
+      page.hold(); await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.')); page.audio([1]); page.letGo(); await page.wait(100);
+    },
+  });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask')).length, 0); assert.deepEqual(mic(r), [true, false]); assert.match(drawn(r).at(-1), /^That was too short/);
+});
+
+test('glasses: a hold in which nothing was heard says how to hold, not to tap', async () => {
+  const r = await runPage({
+    answer: { heard: '', reply: "I didn't hear anything." },
+    steps: async (page) => {
+      page.hold(); await page.until('listening', () => page.drawn().includes('Listening...\nLet go to send.')); page.audio([1]); await page.wait(450); page.letGo();
+      await page.until('the answer', () => page.drawn().at(-1).startsWith("I didn't hear"));
+    },
+  });
+  assert.equal(drawn(r).at(-1), "I didn't hear anything.\nHold the touchpad, speak, then let go.");
+});
+test('tools: a timer that rings takes the display from captions, which are off and say why afterwards', async () => {
+  const r = await withCaptions(async (page) => {
+    const captions = page.opts.tool; page.opts.tool = { kind: 'timer', do: 'start', seconds: 2, label: '', lang: 'en' }; window.askText('timer'); await page.shows('Tap: pause');
+    page.opts.tool = captions; window.askText('start captions'); await page.shows('Tap: start'); page.tap(); await page.shows('MIC ON');
+    await page.shows("Time's up"); page.tap(); await page.shows('A timer rang');
+  });
+  assert.deepEqual(mic(r), [true, false]);
 });

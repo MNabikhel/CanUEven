@@ -16,9 +16,9 @@ const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, sev
   twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const WORD = `(?:${[...Object.keys(TENS)].join('|')})(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|${Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|')}`;
-const NUMBER = `(?:\\d+(?:[.,]\\d+)?|${WORD}|an?|a couple of|a few)`;
+export const NUMBER = `(?:\\d+(?:[.,]\\d+)?|${WORD}|an?|a couple of|a few)`;
 
-function number(text) {
+export function number(text) {
   const s = String(text).toLowerCase().trim();
   if (/^\d/.test(s)) return Number(s.replace(',', '.'));
   if (s === 'a' || s === 'an') return 1;
@@ -28,7 +28,7 @@ function number(text) {
   return tens in TENS ? TENS[tens] + (UNITS[ones] ?? 0) : UNITS[s] ?? NaN;
 }
 const DIGITS = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-function zhNumber(text) {
+export function zhNumber(text) {
   if (/^\d/.test(text)) return Number(text);
   let total = 0, digit = 0;
   for (const ch of text) {
@@ -133,9 +133,10 @@ function enRequest(whole) {
   if (named && saidItems(named[2]).length) return { kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: saidItems(named[2]) };
   const list = s.match(/^(?:make|create|write|build|give|start|prepare)(?: me| us)?\s+(?:an?\s+|my\s+|the\s+|new\s+)*((?:[\w'-]+\s+){0,4}?)(check\s?-?list|packing list|shopping list|grocery list|to-?\s?do list)(?:\s+(?:for|to|about|of|on)\s+(.+))?$/i);
   if (list && (tidy(list[1]) || list[3] || !/^check|^to/i.test(list[2]))) return { kind: 'list', do: 'make', topic: short(`${tidy(list[1])} ${list[2]}${list[3] ? ` for ${list[3]}` : ''}`, 200) };
-  const quiz = s.match(/^(?:quiz|test) me(?:\s+(?:on|about|in|with)\s+(.+))?$/i)
-    ?? s.match(/^(?:make|create|give|start|do)(?: me| us)?\s+(?:an?\s+|the\s+)?(?:short\s+|quick\s+|little\s+)?quiz(?:\s+(?:on|about|for|in)\s+(.+))?$/i);
-  if (quiz) return { kind: 'quiz', do: 'make', topic: short(quiz[1] || '', 200) };
+  const quiz = s.match(/^(?:quiz|test) me()(?:\s+(?:on|about|in|with)\s+(.+))?$/i)
+    ?? s.match(/^(?:make|create|give|start|do)(?: me| us)?\s+(?:an?\s+|the\s+)?((?:(?:short|quick|little|hard|harder|difficult|tough|easy|easier|simple)\s+)*)quiz(?:\s+(?:on|about|for|in)\s+(.+))?$/i);
+  // "quiz me on my Spanish cards" means the cards (features/cards.mjs)
+  if (quiz && !/\b(?:flash ?-?cards|my (?:.+ )?cards)$|^(?:class|school)$|^(?:class|school) (?:today|tomorrow)$|\b(?:tomorrow|tonight|next week)$/i.test(` ${quiz[2] ?? ''}`.trim())) return { kind: 'quiz', do: 'make', topic: short(quiz[2] || '', 200), ...(/hard|difficult|tough/i.test(quiz[1]) ? { level: 'hard' } : /eas|simple/i.test(quiz[1]) ? { level: 'easy' } : {}) };
   return null;
 }
 
@@ -158,7 +159,7 @@ function zhRequest(whole) {
   if (named) return { kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) };
   const list = s.match(/^(?:做|列出?|写|寫|建|准备|準備|生成)(?:一)?(?:个|個|份|张|張)?(.{0,40}?(?:清单|清單))$/u);
   if (list && !/^(?:检查|檢查)?(?:清单|清單)$/u.test(list[1])) return { kind: 'list', do: 'make', topic: list[1] };
-  const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
+  const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(?!的(?!.*(?:知识|知識|水平)))的?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
   if (quiz) return { kind: 'quiz', do: 'make', topic: tidy(quiz[1].replace(/^(?:关于|關於)/u, '').replace(/的?(?:知识|知識)$|的$/u, '')) };
   return null;
 }
@@ -168,9 +169,13 @@ function zhRequest(whole) {
 export const LIST_RULES = 'You write checklists for a very small display. Reply with the list only: 4 to 12 short lines, one thing to do or bring on each line, '
   + 'the most important first, at most 6 words a line. No title, no numbers, no explanation before or after. Use the language of the request.';
 export const QUIZ_QUESTIONS = 5;
-export const QUIZ_RULES = `You write quizzes for a very small display. Write ${QUIZ_QUESTIONS} questions with 3 choices each, one of them right, about well-known facts you are sure of. `
-  + 'Vary which choice is right. Keep every question under 15 words and every choice under 6 words. Reply in exactly this form and with nothing else:\n'
-  + 'Q: What is the capital of France?\nA: Rome\nB: Paris\nC: Madrid\nRIGHT: B\n\nKeep the marks Q, A, B, C and RIGHT as they are; write the rest in the language of the request.';
+const SPARE = 1;                           // one more is written, because some do not pass the second look (sure, below)
+// The right answer comes first and code puts the answers in a new order: a small model that has to
+// name the letter of the right one names the wrong letter, or always the same one.
+export const QUIZ_RULES = `You write quizzes for a very small display. Write exactly ${QUIZ_QUESTIONS + SPARE} different questions about well-known facts you are sure of. `
+  + 'For each question give the right answer and then two wrong ones. Keep every question under 15 words and every answer under 6 words. Reply in exactly this form and with nothing else:\n\n'
+  + 'Q1: What is the capital of France?\nRIGHT: Paris\nWRONG: Rome\nWRONG: Madrid\n\nQ2: How many legs does a spider have?\nRIGHT: Eight\nWRONG: Six\nWRONG: Ten\n\n'
+  + `and so on to Q${QUIZ_QUESTIONS + SPARE}. Keep the marks Q1, RIGHT and WRONG as they are; write the rest in the language of the request.`;
 
 const BULLET = /^\s*(?:[-*•·–—]|\[[ xX]?\]|☐|□|\(?\d{1,2}[.):、]|[a-z][.)])\s*/u;
 /** The lines of a list out of the model's reply; [] if there are none to use. */
@@ -183,31 +188,62 @@ export function readList(reply) {
   return [...new Set(items.filter(Boolean))].slice(0, MOST_ITEMS);
 }
 
-/** The questions out of the model's reply: [{ ask, choices: [three], right: 0..2 }].
- *  A question without its choices or its right answer is left out. */
-export function readQuiz(reply) {
-  const out = [];
+const SMALL = /\b(?:what|which|who|is|are|was|were|the|an?|of|known|for|having|has|have|does|do|called|named)\b/g;      // "Which planet has the most moons" is "What planet is known for having the most moons"
+/** The questions out of the model's reply: [{ ask, choices: [two to four], right: 0..3 }], the
+ *  answers in a new order. Choices marked A, B, C with the letter of the right one are read too, and
+ *  stay in their order. A question without its choices or its right answer is left out, and so is
+ *  one that was there already (also in `not`, what was asked before). */
+/** Two asterisks around words are the model's bold type; in "2**3" they are not. */
+export const unbold = (s) => String(s ?? '').replace(/(?<![\p{L}\p{N}])\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*(?![\p{L}\p{N}])/gu, '$1');
+// An answer keeps what makes it another one: "-5", ".5", "C++". Only what closes a sentence goes.
+const answer = (s) => { const t = [...String(s).replace(/\s+/g, ' ').trim().replace(/[\s,;.!?。，；！？]+$/u, '')]; return t.length > 40 ? `${t.slice(0, 37).join('').trimEnd()}...` : t.join(''); };
+const alike = (s) => answer(s).toLowerCase().replace(/[\s"'“”‘’]/gu, '');
+
+export function readQuiz(reply, { random = Math.random, not = [] } = {}) {
+  const out = [], same = (q) => q.toLowerCase().replace(SMALL, ' ').replace(/[^\p{L}\p{N}]/gu, ''), seen = new Set(not.map(same));
   let now = null;
-  const keep = () => { if (now?.ask && now.choices.length >= 2 && now.right >= 0 && now.right < now.choices.length && new Set(now.choices).size === now.choices.length) out.push(now); now = null; };
-  for (const raw of String(reply ?? '').replace(/\*\*/g, '').split('\n')) {
+  const keep = () => {
+    const q = now;
+    now = null;
+    if (!q?.ask || seen.has(same(q.ask))) return;
+    let { choices, right } = q;
+    if (!choices.length && q.answer && q.wrong.length) {
+      const wrong = [...new Map(q.wrong.map((w) => [alike(w), w])).values()].filter((w) => alike(w) !== alike(q.answer)).slice(0, 2);
+      right = Math.floor(random() * (wrong.length + 1));
+      choices = wrong.length ? wrong.toSpliced(right, 0, q.answer) : [];
+    } else if (right < 0 && q.answer) right = choices.findIndex((c) => alike(c) === alike(q.answer));
+    if (choices.length < 2 || right < 0 || right >= choices.length || new Set(choices).size !== choices.length) return;
+    seen.add(same(q.ask)); out.push({ ask: q.ask, choices, right });
+  };
+  for (const raw of unbold(reply).split('\n')) {
     const line = raw.trim();
     const ask = line.match(/^(?:Q(?:uestion)?|问题?|問題?)\s*\d*\s*[:：.)]\s*(.+)$/iu);
-    if (ask) { keep(); now = { ask: short(ask[1], 140), choices: [], right: -1 }; continue; }
+    if (ask) { keep(); now = { ask: short(ask[1], 140) + (/[?？]\s*$/.exec(ask[1])?.[0].trim() ?? ''), choices: [], right: -1, answer: '', wrong: [] }; continue; }
     if (!now) continue;
-    const right = line.match(/^(?:RIGHT|(?:correct )?answer|correct|正确(?:答案)?|正確(?:答案)?|答案)\s*[:：]\s*\(?([A-D])\b/iu);
-    if (right) { now.right = right[1].toUpperCase().charCodeAt(0) - 65; continue; }
+    const wrong = line.match(/^(?:WRONG|incorrect|错误(?:答案)?|錯誤(?:答案)?)\s*\d*\s*[:：]\s*(.+)$/iu);
+    if (wrong) { now.wrong.push(answer(wrong[1])); continue; }
+    const right = line.match(/^(?:RIGHT|(?:correct )?answer|correct|正确(?:答案)?|正確(?:答案)?|答案)\s*[:：]\s*(.+)$/iu);
+    if (right) {
+      const letter = now.choices.length ? right[1].match(/^\(?([A-D])(?:[).:：\s]|$)/i) : null;
+      if (letter) now.right = letter[1].toUpperCase().charCodeAt(0) - 65; else now.answer = answer(right[1]);
+      continue;
+    }
     const choice = line.match(/^\(?([A-D])\s*[:：.)]\s*(.+)$/iu);
-    if (choice && choice[1].toUpperCase().charCodeAt(0) - 65 === now.choices.length) now.choices.push(short(choice[2], 40));
+    if (choice && choice[1].toUpperCase().charCodeAt(0) - 65 === now.choices.length) now.choices.push(answer(choice[2]));
   }
   keep();
-  return out.slice(0, QUIZ_QUESTIONS);
+  return out.slice(0, QUIZ_QUESTIONS + SPARE);
 }
 
 /** Is what has arrived so far all that is needed? A small model often does not stop by itself
  *  and repeats lines until its limit; the wearer should not wait for that. Only whole lines count. */
-export function enough(kind, sofar) {
+export function enough(kind, sofar, not = []) {
   const whole = String(sofar ?? '').split('\n').slice(0, -1);
-  if (kind === 'quiz') return readQuiz(whole.join('\n')).length >= QUIZ_QUESTIONS || whole.length > 60;
+  if (kind === 'quiz') {
+    // the last question is whole only when its second wrong answer, or the letter of the right one, has arrived
+    const last = whole.join('\n').split(/^\W*Q/im).at(-1), done = (last.match(/^\W*WRONG/gim)?.length ?? 0) >= 2 || (!/^\W*WRONG/im.test(last) && /[:：]\s*\(?[A-D]\)?\s*$/i.test(last));
+    return (done && readQuiz(whole.join('\n'), { not }).length >= QUIZ_QUESTIONS + SPARE) || whole.length > 60;
+  }
   return readList(whole.join('\n')).length >= 12 || whole.filter((l) => l.trim()).length > 25;
 }
 
@@ -228,9 +264,43 @@ export function toolText(tool, zh = false) {
 
 // ---- the feature, as features/index.mjs wants it ----------------------------------------
 const title = (topic) => topic.charAt(0).toUpperCase() + topic.slice(1);
+const LEVELS = { hard: [' Make the questions difficult, for somebody who knows the subject well.', '。题目要难一些'], easy: [' Make the questions easy, for a beginner.', '。题目要简单'] };
+async function writeQuiz(ctx, { about, level = '', not = [], zh }) {
+  const [en, cn] = LEVELS[level] ?? ['', ''], used = not.slice(-15);
+  const want = zh ? `主题：${about}${cn}${used.length ? `\n不要再问这些问题：\n${used.join('\n')}` : ''}` : `The subject: ${about}.${en}${used.length ? `\nAsk other questions than these:\n${used.join('\n')}` : ''}`;
+  const questions = readQuiz(await ctx.write({ system: QUIZ_RULES, want, enough: (t) => enough('quiz', t, used) }), { not: used });
+  if (ctx.cfg?.provider?.cloud) return questions.slice(0, QUIZ_QUESTIONS);
+  const good = [];
+  for (const q of questions) if (good.length < QUIZ_QUESTIONS && await sure(ctx, q)) good.push(q);
+  return good.length ? good : questions.slice(0, QUIZ_QUESTIONS);
+}
+/** Asked its own question, does the model still give the answer it called right? Measured with a
+ *  1.5B model: of 30 questions 5 did not pass, 4 of them wrong or unclear, in a quarter of a second each. */
+async function sure(ctx, { ask, choices, right }) {
+  const said = alike((await ctx.write({ system: 'Answer the question with one of the given answers. Reply with that answer only.', want: `${ask}\n${choices.map((c) => `- ${c}`).join('\n')}`, most: 30 })
+    .catch((e) => { if (ctx.cancel?.aborted) throw e; return ''; })).trim().replace(/^[-*•]\s+/u, ''));
+  // only a clear other answer counts against a question
+  const named = choices.findIndex((c) => alike(c) === said), inside = choices.flatMap((c, i) => (alike(c) && said.includes(alike(c)) ? [i] : []));
+  return named !== -1 ? named === right : inside.length !== 1 || inside[0] === right;
+}
+const text = (s, most) => [...(typeof s === 'string' ? s : '')].slice(0, most).join('').trim();
 export default {
   name: 'basics',
+  phone: {
+    /** "Five new questions" at the end of a quiz. not: what was asked already. */
+    'POST quiz-more': async (ctx, { body }) => {
+      const zh = /^zh/.test(body?.lang), not = (Array.isArray(body?.not) ? body.not : []).slice(-15).map((q) => text(q, 200)).filter(Boolean);
+      const questions = await writeQuiz(ctx, { about: text(body?.about, 200) || (zh ? '常识' : 'general knowledge'), level: text(body?.level, 10), not, zh });
+      if (!questions.length) throw new Error(zh ? '模型没有写出新题目。' : 'The model did not come up with new questions.');
+      return { questions };
+    },
+  },
   match: (text) => toolRequest(text),
+  says: [
+    { en: 'Set a timer for five minutes', zh: '五分钟计时', command: true, about: { en: 'It runs on behind other screens, and shows when time is up.', zh: '在后台继续走，时间到了会显示出来。' } },
+    { en: 'Make a packing list for a weekend', zh: '做一个周末行李清单', command: true, about: { en: 'A list to tick off, line by line.', zh: '一份可以逐项打勾的清单。' } },
+    { en: 'Quiz me on the planets', zh: '考考我太阳系', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，点一下回答。' } },
+  ],
   async run(asked, ctx) {
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
     if (asked.do !== 'make') return done(asked);
@@ -239,9 +309,9 @@ export default {
       if (items.length) return done({ kind: 'list', do: 'start', title: title(asked.topic), items, mark: ctx.mark });
       return { reply: ctx.zh ? '模型没有写出清单，请换个说法再试一次。' : 'The model did not come up with a list. Say it another way and try again.' };
     }
-    const about = asked.topic || (ctx.zh ? '常识' : 'general knowledge');
-    const questions = readQuiz(await ctx.write({ system: QUIZ_RULES, want: ctx.zh ? `主题：${about}` : `The subject: ${about}`, enough: (t) => enough('quiz', t) }));
-    if (questions.length) return done({ kind: 'quiz', do: 'start', title: title(asked.topic) || (ctx.zh ? '小测验' : 'Quiz'), questions, mark: ctx.mark });
+    const about = asked.topic || (ctx.zh ? '常识' : 'general knowledge'), level = asked.level ?? '';
+    const questions = await writeQuiz(ctx, { about, level, zh: ctx.zh });
+    if (questions.length) return done({ kind: 'quiz', do: 'start', title: title(asked.topic) || (ctx.zh ? '小测验' : 'Quiz'), about, level, questions, mark: ctx.mark });
     return { reply: ctx.zh ? '模型没有写出测验，请换个主题，或在电脑上换一个大一点的模型。' : 'The model could not write that quiz. Try another subject, or a bigger model on the computer.' };
   },
 };

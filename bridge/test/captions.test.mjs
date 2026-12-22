@@ -29,7 +29,7 @@ test('captions and listening along are recognised, also as speech-to-text writes
 });
 test('a question that only mentions captions or listening stays a question', () => {
   for (const s of ['How do I turn on captions on YouTube?', 'Turn on captions on Netflix', 'What are captions?', 'Write a caption for my photo', 'Write captions for my holiday photos', 'What is the best caption for a sunset', 'Start captions in Zoom',
-    'Who invented subtitles?', 'Show me what they are selling', 'What are they saying?', 'Say it again', 'Say that again', 'Listen to me', 'Listen', 'Can you listen to this song', 'How do I listen along on Spotify?', 'Did I miss anything?', 'What did I miss?',
+    'Who invented subtitles?', 'Show me what they are selling', 'What are they saying?', 'Say it again', 'Say that again', 'Listen', 'Can you listen to this song', 'How do I listen along on Spotify?', 'Did I miss anything?', 'What did I miss?',
     'Stop', 'Stop listening', 'Start the car', 'Are captions accurate?', 'Turn on the lights', 'Open captions or closed captions?', 'Caption', 'the captain is starting', '字幕是什么', '怎么打开电视字幕', '如何给视频加字幕', '一起听歌吧', '听什么歌好', '', '  ']) assert.equal(captionsRequest(s), null, s);
 });
 
@@ -59,16 +59,57 @@ test("the model's lines are tidied, and a line with a number nobody said is left
   assert.equal(readMissed('a\nb\nc\nd\ne', said).length, 3);
 });
 
+test('requests are also recognised as people really put them, and near ones are left alone', () => {
+  for (const [want, ...said] of [
+    ['captions', 'Switch captions on.', 'Put the captions on please.', 'Okay. Start captions.', 'So start captions', 'Yes, start captions', 'Could you turn on captions for me please?', 'Lets start captions', 'Enable captions', 'Start captions for this meeting',
+      '开始，字幕', '开始 字幕', '可以打开字幕吗？', '能不能打开字幕', '打开字幕好吗', '打开字幕，谢谢。', '现在开始字幕', '把字幕打开'],
+    ['listen', 'Listen to me.', 'Listen alone.', 'Listen a long.', 'Listen-along', 'Turn on listen along', '打开旁听', '旁听模式', '旁听一下', '帮我听着', '帮我旁听'],
+    ['stop', 'Turn off captions now', 'Turn the live captions off', '关字幕', '把字幕关掉'],
+  ]) for (const s of said) assert.equal(captionsRequest(s), want, s);
+  for (const s of ['Give me some captions', 'Show me my captions', 'Caption this', '我想旁听', '可以旁听吗', '能不能旁听']) assert.equal(captionsRequest(s), null, s);
+  const from = Date.now(); captionsRequest(`${' \n.'.repeat(3000)}x`); worthHolding('一百'.repeat(3000)); assert.ok(Date.now() - from < 100, 'long text does not hold up the bridge');
+});
+test('an amount is held whole or not at all: never a part that reads like another amount', () => {
+  for (const [said, ...want] of [
+    ['It is two hundred and fifty dollars.', 'two hundred and fifty dollars'], ['one thousand two hundred dollars', 'one thousand two hundred dollars'], ['a hundred and twenty euros', 'a hundred and twenty euros'], ['three hundred fifty people', 'three hundred fifty people'],
+    ['one point five million dollars', 'one point five million dollars'], ['一共1,250元', '1,250元'], ['百分之五点五', '百分之五点五'], ['三块五', '三块五'], ['三点一刻见', '三点一刻'], ['差五分三点', '差五分三点'],
+    ['我们两点见', '两点'], ['我有一点累，差一点忘了'], ['明天下午三点', '明天下午三点'], ['两个小时后', '两个小时'], ['半小时后', '半小时'], ['有一天，一层意思'],
+    ['Come at five thirty.', 'at five thirty'], ['tomorrow at 9.', 'at 9'], ['We looked at three options.'], ['at one point'], ['See you at noon.', 'noon'], ['It is ten past four', 'ten past four'], ['March fifth or Dec 21st', 'March fifth', 'Dec 21st'],
+    ['room twelve, gate B 12, flight BA 284', 'room twelve', 'gate B 12', 'flight BA 284'], ['The room is 12 by 30.', '12', '30'], ['half an hour', 'half an hour'], ['number one'],
+    ['We have 25 left.', '25'], ['give me 15 please', '15'], ['there are 40 here already', '40'], ['He turned 40 yesterday', '40'], ['at 45 High Street', '45 High Street'],
+  ]) assert.deepEqual(worthHolding(said), want, said);
+});
+test('the question shown is whole, the newest request wins over older small talk, and a tag is no question', () => {
+  for (const [said, want] of [
+    ['Can you come at 3 p.m. on Friday? We will be in room 214.', 'Can you come at 3 pm on Friday?'], ['I need the report by 5 p.m. Can you do that?', 'I need the report by 5 pm. Can you do that?'], ['What do you say, 10 a.m. or 11 a.m.?', 'What do you say, 10 am or 11 am?'],
+    ['Could you write to anna@example.com today?', 'Could you write to anna@example.com today?'],
+    ['How was your weekend? Good. Anna, I need you to cover the late shift on Friday. It is only this week.', 'Anna, I need you to cover the late shift on Friday.'], ['How was lunch? Fine. Anna, please call the bank tomorrow. They close at four.', 'Anna, please call the bank tomorrow.'],
+    ['午饭怎么样？不错。小李，帮我把合同打印出来。', '小李，帮我把合同打印出来。'], ['Can you book the room? For ten people? On Monday?', 'Can you book the room? For ten people? On Monday?'], ['Are you coming on Friday? Maria? Hello?', 'Are you coming on Friday? Maria? Hello?'],
+    ['Which one do you want? The red one or the blue one?', 'Which one do you want? The red one or the blue one?'], ['你能帮我订个会议室吗？十个人。可以吗？', '你能帮我订个会议室吗？十个人。可以吗？'], ['Could you get those for me? You know how they are, right?', 'Could you get those for me?'],
+    ['You are coming on Friday, right?', 'You are coming on Friday, right?'],
+  ]) assert.equal(lastAsked(said), want, said);
+});
+test('numbers in the model\'s lines are checked in words and in Mandarin too, and another way to write the same number is no mistake', () => {
+  for (const [said, line] of [['会议改到3点', '会议改到5点'], ['带二十五份', '带30份'], ['我们谈了钱', '花费5000元'], ['会议三点开始', '会议五点开始'], ['at three pm', 'Meet at five pm'], ['twenty five copies', 'Bring 5 copies'], ['twenty five copies', 'Bring 20 copies'], ['two hundred and fifty dollars', 'It costs 50 dollars']]) assert.ok(madeUpNumber(line, said), `${said} -> ${line}`);
+  for (const [said, line] of [['half past three', '3:30'], ['a quarter past three', '3:15'], ['quarter to six', '5:45'], ['two hundred dollars', '200 dollars'], ['a hundred dollars', '100 dollars'], ['the fifth of March', 'March 5th'], ['twenty-first', '21st'], ['second floor', '2nd floor'], ['3 pm', '15:00'],
+    ['555 1234', '5551234'], ['three million', '3 million'], ['one point five million', '1.5 million'], ['带二十五份', '带25份'], ['带25份', '带二十五份'], ['下午三点半', '15:30'], ['两百块', '200元'], ['二零二六年', '2026年'], ['我们见面', '十分重要，一起去'], ['Tom and Maria come', 'one of the two brings lunch']]) assert.ok(!madeUpNumber(line, said), `${said} -> ${line}`);
+});
+test('chatter around the summary is dropped and what stands behind it is kept', () => {
+  for (const reply of ['Here is what you missed: the review moved to Thursday.', 'Okay, so the review moved to Thursday.']) assert.match(readMissed(reply, 'review thursday')[0], /^the review moved/i, reply);
+  assert.deepEqual(readMissed('# Summary\n```\nNOTHING\n没有。\n好的，以下是总结。\nCertainly! The following was said.\nNote: some words may be wrong.\nLet me know if you need anything else!\nAsked: nothing\n问了什么：无', 'x'), []);
+  assert.deepEqual(readMissed('Lunch is late.\nlunch is late\nLunch is late!', 'x'), ['Lunch is late.']);
+});
+
 // ---- the computer's side ----------------------------------------------------------------
-const LOCAL = { provider: { cloud: false }, llmUrl: 'http://127.0.0.1:1234/v1', sttUrl: '' };
+const LOCAL = { provider: { cloud: false }, llmUrl: 'http://127.0.0.1:1234/v1', sttUrl: '', languages: ['en', 'zh'] };
 const ctxWith = (more = {}) => ({ zh: false, lang: 'en', mark: '', cfg: LOCAL, asked: [], async write(o) { this.asked.push(o); return 'The meeting moved\n'; }, async hear(b, language) { this.heard = [b.length, language]; return { text: 'See you at 3:30 pm.', language: 'en' }; }, ...more });
 const post = (name, ctx, body, query = '') => captions.phone[`POST ${name}`](ctx, { body, query: new URLSearchParams(query) });
 
 test('sound becomes text with what to hold; silence phrases, loops and wrong bodies do not', async () => {
   const ctx = ctxWith();
   assert.deepEqual(await post('captions-hear', ctx, Buffer.alloc(3200), 'lang=en'), { text: 'See you at 3:30 pm.', lang: 'en', held: ['3:30 pm'] });
-  assert.deepEqual(ctx.heard, [3200, 'en']);
-  await post('captions-hear', ctx, Buffer.alloc(3200), 'lang=../x'); assert.equal(ctx.heard[1], '');
+  assert.deepEqual(ctx.heard, [3200, ['en']]);
+  await post('captions-hear', ctx, Buffer.alloc(3200), 'lang=../x'); assert.deepEqual(ctx.heard[1], ['en', 'zh'], 'the ones in Settings');
   for (const text of ['Thank you.', '[BLANK_AUDIO]', 'you you you you you you you you you you']) assert.equal((await post('captions-hear', ctxWith({ hear: async () => ({ text, language: 'en' }) }), Buffer.alloc(32))).text, '', text);
   for (const body of [{ text: 'x' }, null, Buffer.alloc(0), Buffer.alloc(BYTES_A_SECOND * 31)]) await assert.rejects(post('captions-hear', ctx, body), { status: 400 });
   await assert.rejects(post('captions-hear', ctxWith({ hear: async () => { throw new Error('no'); } }), Buffer.alloc(32)), { question: true });   // the log does not print it
@@ -78,22 +119,22 @@ test('what others say never goes to a service on the internet: not the sound, no
   for (const cfg of [cloud, far]) for (const name of ['captions-missed', 'captions-asked']) {
     const ctx = ctxWith({ cfg }), r = await post(name, ctx, { text: 'Can you come at five?' });
     assert.equal(ctx.asked.length, 0, 'the model is not asked');
-    if (name === 'captions-asked') assert.deepEqual([r.words, r.line], ['Can you come at five?', '']); else assert.deepEqual([r.lines, r.here], [[], false]);
+    if (name === 'captions-asked') assert.equal(r.words, 'Can you come at five?'); else assert.deepEqual([r.lines, r.words, r.here], [[], 'Can you come at five?', false]);
   }
   const ctx = ctxWith({ cfg: farSpeech });
   await assert.rejects(post('captions-hear', ctx, Buffer.alloc(32)), { status: 403 }); assert.equal(ctx.heard, undefined);
   const r = await captions.run({ want: 'captions' }, ctx); assert.equal(r.tool, undefined); assert.match(r.reply, /service on the internet/);
   assert.deepEqual((await captions.run({ want: 'listen' }, ctxWith({ cfg: cloud }))).tool, { kind: 'captions', do: 'start', listen: true }, 'captions themselves work with a cloud model: they do not use it');
 });
-test('a question that was said plainly is shown in its own words, without the model; one that was not is asked of the model', async () => {
-  const plain = ctxWith(); assert.deepEqual(await post('captions-asked', plain, { text: 'Lunch was nice. Maria, could you bring the copies to room 214?' }), { words: 'Maria, could you bring the copies to room 214?', line: '' }); assert.equal(plain.asked.length, 0);
-  const vague = ctxWith({ write: async () => 'They ask you to bring the report\n' }); assert.equal((await post('captions-asked', vague, { text: 'I still need the report from you.' })).line, 'They ask you to bring the report');
+test('a question that was said plainly is shown in its own words, without the model', async () => {
+  const plain = ctxWith(); assert.deepEqual(await post('captions-asked', plain, { text: 'Lunch was nice. Maria, could you bring the copies to room 214?' }), { words: 'Maria, could you bring the copies to room 214?', after: '' }); assert.equal(plain.asked.length, 0);
+  const vague = ctxWith(); assert.equal((await post('captions-asked', vague, { text: 'I still need the report from you.' })).words, ''); assert.equal(vague.asked.length, 0, 'the model is not asked: a small one makes a question up');
+  assert.deepEqual(await post('captions-asked', ctxWith(), { text: 'Maria, can you send me the budget? By Friday at 3. Then we are done. Bye.' }), { words: 'Maria, can you send me the budget?', after: 'By Friday at 3. Then we are done.' });
 });
 test('with no model, a failing one or one that finds nothing, the words themselves are left', async () => {
   const broken = ctxWith({ write: async () => { throw new Error('LM Studio is not running'); } });
-  assert.deepEqual(await post('captions-missed', broken, { text: 'Hello there everyone' }), { lines: [], here: true, mark: '' });
-  assert.deepEqual(await post('captions-asked', broken, { text: 'Are you coming?' }), { words: 'Are you coming?', line: '' });
-  for (const says of ['NOTHING', 'They ask for nothing.', 'They are not asking anything', '没有。', '他们没有问什么']) assert.equal((await post('captions-asked', ctxWith({ write: async () => says }), { text: 'We had lunch.' })).line, '', says);
+  assert.deepEqual(await post('captions-missed', broken, { text: 'Hello there everyone' }), { lines: [], words: '', here: true, mark: '' });
+  assert.deepEqual(await post('captions-asked', broken, { text: 'Are you coming?' }), { words: 'Are you coming?', after: '' });
   const ctx = ctxWith(); await post('captions-missed', ctx, { text: 'x'.repeat(20000) }); assert.ok(ctx.asked[0].want.length < 6100, 'only the newest part goes to the model');
 });
 
@@ -154,20 +195,21 @@ test('a voice is told from a steady noise that is always there', () => {
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 /** The tools with a clock, a microphone and a computer of their own. */
 function setUp({ mic = true, answer = {}, free = () => true } = {}) {
-  const g = { t: 1_000_000, drawn: [], posts: [], gets: 0, micOn: false, starts: 0, home: 0, words: 'Hello everybody.', down: false, slow: 0, gate: null };
+  const g = { t: 1_000_000, drawn: [], aloud: [], signals: [], posts: [], gets: 0, micOn: false, starts: 0, home: 0, words: 'Hello everybody.', down: false, slow: 0, gate: null };
   let onSound = null;
   g.tools = makeTools({
-    draw: (s) => g.drawn.push(s), home: () => { g.home++; g.drawn.push('HOME'); }, current: () => g.drawn.at(-1) ?? '', now: () => g.t, free,
+    draw: (s) => g.drawn.push(s), say: (s) => g.aloud.push(s), home: () => { g.home++; g.drawn.push('HOME'); }, current: () => g.drawn.at(-1) ?? '', now: () => g.t, free,
     hear: async (fn) => { g.starts++; onSound = fn; if (g.gate) await g.gate; const on = typeof mic === 'function' ? mic() : mic; if (!on || onSound !== fn) return false; g.micOn = true; return true; },
     deaf: () => { onSound = null; g.micOn = false; },
     get: async () => { g.gets++; if (g.down) throw new Error("Can't reach the computer."); return { ok: true }; },
-    post: async (name, body) => {
+    post: async (name, body, signal) => {
+      if (signal) g.signals.push(signal);
       g.posts.push({ name, body });
       if (g.hold) await g.hold;
       g.t += g.slow;
-      if (g.down) throw new Error("Can't reach the computer.");
-      if (name.startsWith('captions-hear')) return { text: g.words, lang: 'en', held: worthHolding(g.words) };
-      return answer[name] ?? { lines: [], here: true, words: '', line: '' };
+      if (g.down || g.fail > 0 || g.posts.length > (g.failFrom ?? Infinity)) { g.fail--; throw new Error("Can't reach the computer."); }
+      if (name.startsWith('captions-hear')) { const text = g.answerHear ? await g.answerHear() : g.words; return { text, lang: 'en', held: worthHolding(text) }; }
+      return answer[name] ?? { lines: [], here: true, words: '', after: '' };
     },
   });
   Object.defineProperty(g, 'screen', { get: () => g.drawn.at(-1) });
@@ -193,14 +235,14 @@ test('captions start with a word about asking the others, and the microphone onl
 test('what is said appears phrase by phrase with the numbers on the top line, and quiet sends nothing', async () => {
   const g = setUp(); await g.begin();
   await g.hear(20000, ROOM); assert.equal(g.hears, 0);
-  await g.say('The review is on Thursday at 3:30 pm.'); assert.match(g.screen, /^● MIC ON {3}3:30 pm \| Thursday|^● MIC ON {3}Thursday \| 3:30 pm/); assert.match(g.screen, /The review is on Thursday at 3:30 pm\./);
+  await g.say('The review is on Thursday at 3:30 pm.'); assert.match(g.screen, /^● MIC ON {3}heard: (?:3:30 pm \| Thursday|Thursday \| 3:30 pm)/); assert.match(g.screen, /The review is on Thursday at 3:30 pm\./);
   await g.say('In room 214.'); assert.match(g.screen.split('\n')[0], /room 214/); assert.match(g.text, /3:30 pm\. In room 214\./, 'the same line runs on');
   await g.hear(4000, ROOM); await g.say('Any questions?'); assert.match(g.screen, /\nAny questions\?/, 'a long pause starts a new line');
   assert.ok(g.posts.every((p) => !p.name.includes('missed')), 'the model is not asked by itself');
 });
 test('text that comes early is marked as unfinished and replaced, never shown twice', async () => {
   const g = setUp(); await g.begin();
-  g.words = 'We should'; await g.hear(1900, VOICE); assert.match(g.screen, /We should\.\.\./);
+  g.words = 'We should go'; await g.hear(1900, VOICE); assert.match(g.screen, /We should go\.\.\./);
   g.words = 'We should go home now.'; await g.hear(1000, VOICE); await g.hear(1200, ROOM);
   assert.match(g.screen, /We should go home now\./); assert.equal(g.screen.match(/We should/g).length, 1);
 });
@@ -223,23 +265,23 @@ test('without a model the last words are shown instead of a summary, with the re
   g.tools.tap(); await settle(); assert.match(g.screen, /The last things said:\nThe bus is late\.\n\(Summing up needs a model on this computer\.\)/);
 });
 test('listening along sends nothing until a tap; then the last half minute, then what was asked', async () => {
-  const g = setUp({ answer: { 'captions-asked': { words: 'Can you come at five?', line: '' } } }); await g.begin(true);
+  const g = setUp({ answer: { 'captions-asked': { words: 'Can you come at five?', after: '' } } }); await g.begin(true);
   await g.say('An hour ago.', 5000); await g.hear(70000, ROOM); await g.say('Can you come at five?'); await g.say('Can you come at five?');
   assert.equal(g.posts.length, 0, 'nothing has left the phone'); assert.equal(g.screen.split('\n').filter(Boolean).length, 2, 'an almost empty display'); assert.match(g.screen, ON);
   g.tools.tap(); await settle(); assert.match(g.screen, /Can you come at five\?/); assert.match(g.screen, ON); assert.ok(g.micOn);
   const sent = g.posts.reduce((n, p) => n + p.body.length, 0) / BYTES_A_SECOND; assert.ok(sent < 10, `${sent} s: only speech, only the last minute`);
   g.tools.tap(); await settle(); assert.match(g.screen, /What you were asked\n\nTheir words:\nCan you come at five\?/);
   g.tools.tap(); assert.match(g.screen, /Tap: last 30 seconds/); assert.ok(g.micOn);
-  await g.hear(70000, ROOM); g.posts.length = 0; g.tools.tap(); await settle(); assert.equal(g.posts.length, 0); assert.match(g.screen, /Nobody spoke/);
+  await g.hear(70000, ROOM); g.posts.length = 0; g.tools.tap(); await settle(); assert.equal(g.posts.length, 0); assert.match(g.screen, /No speech was heard/);
 });
 test('the microphone goes off by itself, and the display says so and why', async () => {
   for (const [why, run, says] of [
     ['time', async (g) => { for (let i = 0; i < 40 && g.micOn; i++) { await g.say('Still here.', 1000); g.t += 58000; for (let k = 0; k < 1; k++) await g.hear(1000, ROOM); } assert.ok(g.t - 1_000_000 <= LONGEST_ON + 62000); }, /30 minutes/],
-    ['quiet', async (g) => { await g.hear(QUIET_OFF + 2000, ROOM); }, /Nobody spoke/],
+    ['quiet', async (g) => { await g.hear(QUIET_OFF + 2000, ROOM); }, /No speech was heard/],
     ['no sound', async (g) => { await g.pass(8000); }, /stopped sending sound/],
     ['computer gone while they talk', async (g) => { await g.say('Hi.'); g.down = true; await g.hear(15000, VOICE); }, /Can't reach the computer/],
     ['computer gone while it is quiet', async (g) => { g.down = true; await g.hear(40000, ROOM); }, /Can't reach the computer/],
-    ['left', async (g) => { g.tools.hush(); }, /You left/],
+    ['left', async (g) => { g.tools.rest(); }, /You left/],
   ]) {
     const g = setUp(); await g.begin(); assert.ok(g.micOn, why); await run(g);
     assert.ok(!g.micOn, `${why}: the microphone is off`); assert.match(g.screen, /^Microphone off/, why); assert.match(g.screen, says, why); assert.match(g.screen, /Tap: start again/);
@@ -264,20 +306,95 @@ test('an answer that comes after closing changes nothing, and closing forgets ev
 test('a timer that rings takes the display: the microphone goes off, and captions say so when they come back', async () => {
   const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: '', lang: 'en' }); await g.begin();
   await g.hear(11000, ROOM); assert.match(g.screen, /Time's up!/); assert.ok(!g.micOn);
-  g.tools.tap(); assert.match(g.screen, /^Microphone off\nSomething else needed the display/); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON);
+  g.tools.tap(); assert.match(g.screen, /^Microphone off\nA timer rang/); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON);
 });
 test('a slow computer gets fewer early looks and still every phrase', async () => {
   const g = setUp(); g.slow = 6000; await g.begin(); await g.say('One.'); const n = g.hears; await g.hear(5000, VOICE); assert.equal(g.hears, n, 'no early looks'); await g.hear(1500, ROOM); assert.equal(g.hears, n + 1);
 });
 test('text that is over is forgotten a while after the microphone went off', async () => {
-  const g = setUp(); await g.begin(); await g.say('Secret one.'); g.tools.hush(); assert.match(g.screen, /Secret one/); await g.pass(6 * 60000); assert.doesNotMatch(g.screen, /Secret/);
+  const g = setUp(); await g.begin(); await g.say('Secret one.'); g.tools.rest(); assert.match(g.screen, /Secret one/); await g.pass(6 * 60000); assert.doesNotMatch(g.screen, /Secret/);
+});
+test('what was said more than ten minutes ago is forgotten also when nobody speaks on, or only noise comes, and so are the numbers', async () => {
+  for (const [how, level, words] of [['quiet', ROOM, ''], ['noise that gives no words', VOICE, '']]) {
+    const g = setUp(); await g.begin(); await g.say('Secret at 3:30 pm.'); assert.match(g.screen, /3:30 pm \n|3:30 pm\n/);
+    g.words = 'Later.'; await g.hear(290000, ROOM); await g.say('Later.'); g.words = words;
+    if (level === ROOM) await g.hear(200000, ROOM); else for (let i = 0; i < 35; i++) await g.say('', 5000);
+    await g.say(words); await g.hear(140000, ROOM);
+    assert.ok(g.micOn, how); assert.doesNotMatch(g.screen, /Secret|3:30/, how); g.tools.tap(); await settle(); assert.doesNotMatch(JSON.stringify(g.posts.filter((p) => p.name === 'captions-missed')), /Secret/, how);
+  }
+});
+test('listening along: a request that fails is tried again, the sound the wearer asked for is not thrown away, and the microphone stays on', async () => {
+  const g = setUp(); await g.begin(true); await g.say('Can you come at five?'); g.fail = 1; g.tools.tap(); await settle(); await g.pass(3000); assert.match(g.screen, /Can you come at five/); assert.ok(g.micOn);
+  const gone = setUp(); await gone.begin(true); await gone.say('Can you come at five?'); gone.fail = 3; gone.tools.tap(); await settle(); await gone.pass(4000);
+  assert.ok(gone.micOn); assert.match(gone.screen, /did not answer[\s\S]*Tap: try again/); await gone.hear(50000, ROOM);
+  gone.tools.tap(); await settle(); assert.match(gone.screen, /Can you come at five/, 'the same half minute, not a newer one');
+  const half = setUp(); await half.begin(true); await half.say('One.'); await half.hear(35000, ROOM); await half.say('Two.');
+  half.failFrom = half.posts.length + 1; half.tools.tap(); await settle(); assert.match(half.screen, /Two\./); await half.pass(4000); half.tools.up(); assert.match(half.screen, /said before this is missing/);
+});
+test('text a tap has brought up leaves the display and the memory by itself', async () => {
+  const g = setUp(); await g.begin(true); await g.say('Secret one.'); g.tools.tap(); await settle(); assert.match(g.screen, /Secret/); await g.hear(130000, ROOM); assert.doesNotMatch(g.screen, /Secret/); assert.ok(g.micOn); assert.match(g.screen, /Tap: last 30 seconds/);
+  const c = setUp({ answer: { 'captions-missed': { lines: ['Secret line'], here: true } } }); await c.begin(); await c.say('Hello.'); c.tools.tap(); await settle(); assert.match(c.screen, /Secret/); await c.hear(130000, ROOM); assert.doesNotMatch(c.screen, /Secret/);
+});
+test('what others say is not handed to the screen reader of the phone, where it would stay', async () => {
+  const g = setUp(); await g.begin(); await g.say('Secret one.'); g.tools.tap(); await settle(); g.tools.tap(); g.tools.rest(); g.tools.tap(); await settle();
+  assert.doesNotMatch(g.aloud.join('\n'), /Secret/); assert.match(g.aloud.join('\n'), /Ask the people around you/); assert.match(g.aloud.join('\n'), /MIC ON/);
+});
+test('no answer from the computer is said as such, never as "there was no question"', async () => {
+  const g = setUp(); await g.begin(true); await g.say('Can you come at five?'); g.tools.tap(); await settle(); g.down = true; g.tools.tap(); await settle();
+  assert.doesNotMatch(g.screen, /no question/); assert.match(g.screen, /did not answer[\s\S]*Can you come at five/);
+  const c = setUp(); await c.begin(true); await c.say('I still need the report.'); c.tools.tap(); await settle(); c.tools.tap(); await settle();
+  assert.match(c.screen, /no clear question[\s\S]*The last things said:\nI still need the report\./);
+  const m = setUp(); await m.begin(); await m.say('The bus is late.'); m.down = true; m.tools.tap(); await settle(); assert.match(m.screen, /The bus is late\.\nThe computer did not answer/);
+});
+test('a phone clock that is set back changes no time limit', async () => {
+  const quiet = setUp(); await quiet.begin(); quiet.t -= 3600000; await quiet.pass(8000); assert.match(quiet.screen, /stopped sending sound/);
+  const long = setUp(); await long.begin(); await long.pass(1000); long.t -= 3600000; for (let i = 0; i < 40 && long.micOn; i++) { await long.say('Here.', 1000); long.t += 57000; await long.hear(1000, ROOM); } assert.ok(!long.micOn);
+  const again = setUp(); await again.begin(); again.fail = 1; await again.say('Not lost.'); again.t -= 3600000; await again.hear(4000, ROOM); assert.match(again.screen, /Not lost/);
+});
+test('starting again a while later asks about the others again', async () => {
+  const g = setUp(); await g.begin(); g.tools.rest(); await g.pass(70000); g.tools.tap(); await settle(); assert.ok(!g.micOn); assert.match(g.screen, /Ask the people around you first/); g.tools.tap(); await settle(); assert.ok(g.micOn);
+});
+test('the first screen always says how to start, in each language', () => {
+  for (const [lang, key] of [['en', /^Tap: start/], ['zh', /^点一下：开始/], ['zh-Hant', /^點一下：開始/]]) for (const listen of [false, true]) { const g = setUp(); g.tools.take({ kind: 'captions', do: 'start', listen, lang }); assert.match(g.screen.split('\n').at(-1), key, g.screen); }
+});
+test('what was missed always holds the last request in its own words, also when the model leaves it out or fails', async () => {
+  const g = setUp({ answer: { 'captions-missed': { lines: ['The soup was nice'], words: 'Maria, can you bring the copies to room 214?', here: true } } }); await g.begin(); await g.say('Hello.'); g.tools.tap(); await settle();
+  assert.match(g.screen, /Asked: Maria, can you bring the copies to\s+room 214\?[\s\S]*- The soup was nice\n\(AI/);
+  const none = setUp(); await none.begin(); await none.say('Hello.'); none.tools.tap(); await settle(); assert.match(none.screen, /No summary this time/);
+  assert.deepEqual(readMissed('Okay, hello everybody, we go to the training.', 'hello everybody we go to the training'), ['hello everybody, we go to the training.']);
+  const long = 'we need more chairs in the garden for the party on the lawn because the others are broken now'; assert.deepEqual(readMissed(long, `So ${long}. And then more.`), [], 'the talk copied out is no summary');
+});
+test('while somebody reads further up, unfinished text that grows and shrinks does not move it', async () => {
+  const g = setUp(); await g.begin(); for (let i = 0; i < 12; i++) { await g.say(`Sentence number ${i} is long enough for a line.`); await g.hear(3000, ROOM); }
+  g.tools.up(); const read = () => g.screen.split('\n').slice(1, -1).join('\n'), was = read();
+  g.words = 'This is an early text that is long enough to take several lines on the display of the glasses, really.'; await g.hear(1900, VOICE); assert.equal(read(), was);
+  g.words = 'This is shorter.'; await g.hear(1700, VOICE); assert.equal(read(), was); await g.hear(1200, ROOM); assert.equal(read(), was);
+});
+test('one or two early words are not shown, and words that were shown do not vanish when the finished phrase comes back empty', async () => {
+  const g = setUp(); await g.begin(); g.words = "I'm sorry"; await g.hear(1900, VOICE); assert.doesNotMatch(g.screen, /sorry/);
+  g.words = 'And this is my first meeting'; await g.hear(1700, VOICE); assert.match(g.screen, /first meeting/); g.words = ''; await g.hear(1200, ROOM); assert.match(g.screen, /And this is my first meeting/);
+});
+test('listening along writes the newest words first and does not move them when older ones come', async () => {
+  const g = setUp(); await g.begin(true); for (let i = 0; i < 6; i++) await g.say('x', 5000);
+  let n = 0; const waiting = []; g.answerHear = () => new Promise((ok) => { waiting.push(ok); n++; });
+  g.tools.tap(); await settle(); assert.equal(n, 1); waiting[0]('The newest words.'); await settle(); const at = g.screen.split('\n').indexOf('The newest words.'); assert.ok(at > 0, g.screen); assert.match(g.screen, /Tap: what was I asked/);
+  waiting[1]('Older words.'); await settle(); assert.equal(g.screen.split('\n').indexOf('The newest words.'), at); assert.equal(g.screen.split('\n').indexOf('Older words.'), at - 1);
+});
+test('"nothing has been said yet" makes way when somebody speaks, and rooms and times come before plain counts on the top line', async () => {
+  const g = setUp(); await g.begin(); g.tools.tap(); assert.match(g.screen, /Nothing has been said yet/); await g.say('Bring 25 copies to room 214.'); assert.match(g.screen, /Bring 25 copies/);
+  await g.say('There are 90 pages.'); assert.match(g.screen.split('\n')[0], /heard: room 214/);
+});
+test('a summary that is not waited for is called off on the computer, by going back, stopping and closing', async () => {
+  for (const how of [(g) => g.tools.tap(), (g) => g.tools.rest(), (g) => g.tools.close()]) {
+    const g = setUp(); await g.begin(); await g.say('Hello there.'); g.hold = new Promise(() => {}); g.tools.tap(); await settle(); assert.equal(g.signals.at(-1).aborted, false); how(g); assert.equal(g.signals.at(-1).aborted, true);
+  }
 });
 test('every screen fits on the display, in each language', async () => {
   const long = 'Anna said that the review of the new building moves to Thursday at 3:30 pm in room 214 because of the visitors, is that all right?', zh = '安娜说新大楼的检查改到星期四下午三点半，在二楼的大会议室，因为有客人要来，这样可以吗？';
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const words of [long, zh, 'x'.repeat(90)]) for (const listen of [false, true]) {
-    const g = setUp({ answer: { 'captions-missed': { lines: [words, words, words], here: true, mark: '(not from Work IQ)' }, 'captions-asked': { words: words.repeat(3), line: words, mark: '(not from Work IQ)' } } });
+    const g = setUp({ answer: { 'captions-missed': { lines: [words, words, words], here: true, words, mark: '(not from Work IQ)' }, 'captions-asked': { words: words.repeat(2), after: words } } });
     await g.begin(listen, lang); for (let i = 0; i < 4; i++) await g.say(words);
-    g.tools.up(); g.tools.down(); for (let i = 0; i < 4; i++) { g.tools.tap(); await settle(); } g.down = true; g.tools.hush();
+    g.tools.up(); g.tools.down(); for (let i = 0; i < 4; i++) { g.tools.tap(); await settle(); } g.down = true; g.tools.rest();
     assert.ok(g.drawn.length > 6);
     for (const s of g.drawn) {
       const lines = s.split('\n'); assert.ok(lines.length <= LINES, `${lines.length} lines:\n${s}`); assert.ok(Buffer.byteLength(s) <= 999, s);
