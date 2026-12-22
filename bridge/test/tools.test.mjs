@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import basics, { toolRequest, lengthOfTime, readList, readQuiz, toolText } from '../features/basics.mjs';
 import { makeTools } from '../glasses/index.js';
+import { meaning } from '../features/talk.mjs';
 import { bigDigits } from '../glasses/blocks.js';
 import { wrap, cut, clock, LINES, pixelsOf } from '../glasses/text.js';
 
@@ -211,4 +212,21 @@ test('timer: more time for one that rings, or the same again, though the questio
   g = rings(); g.say('add 2 minutes to the egg timer'); assert.match(g.screen, /No timer is running/);
   g = rings(); g.tools.away(); g.pass(121); g.say('add 2 minutes'); assert.match(g.screen, /No timer is running/, 'too long ago');
   g = rings(); g.say('show the timer'); g.say('add 2 minutes'); assert.match(g.screen, /No timer is running/, 'only the first thing asked after it');
+});
+
+test('"make it ten" changes what was just started, and "undo" puts it back, a timer and a line on a list', () => {
+  const g = setUp();
+  const say = (said) => {
+    g.pass(1);                                                          // which tool did something last goes by the clock
+    g.tools.away();
+    const got = meaning(said, { about: g.tools.about, has: g.tools.has, last: null, apps: [], calendar: false });
+    g.tools.take({ ...(got.tool ?? toolRequest(got.say)), lang: 'en' });
+  };
+  g.tools.take(five);
+  say('make it ten minutes'); assert.match(g.time, /^(10:00|9:5)/);
+  say('undo'); assert.match(g.time, /^(5:00|4:5)/);
+  say('undo'); assert.match(g.time, /^(10:00|9:5)/, 'once more puts it forward again');
+  g.tools.take({ kind: 'list', do: 'start', title: 'Shopping list', items: ['milk', 'eggs'], lang: 'en' });
+  say('chuck some bread on there'); assert.match(g.screen, /bread/);
+  say('undo'); assert.doesNotMatch(g.screen, /\] bread/); assert.match(g.screen, /\] eggs/);
 });
