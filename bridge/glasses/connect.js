@@ -1,7 +1,7 @@
 // "Do this?": something a connected service is asked to change (features/connect.mjs). The display
 // shows every word that will be sent, over as many pages as it takes. Only on the last page does a
 // tap send it, so nothing is agreed to unseen; a double tap is a no.
-import { wrap, inLanguage, LINE_WIDTH, cut, PASS } from './text.js';
+import { wrap, inLanguage, LINE_WIDTH, PASS } from './text.js';
 import { pagesOf } from './kept.js';
 
 const STAY = 'stay', EARLY_MS = 600, SLOW_MS = 25000;
@@ -29,14 +29,14 @@ export default {
     const no = () => { send('connect-no', { id: it.id }).catch(() => {}); };
     return {
       take(tool) {
-        const text = (Array.isArray(tool.lines) ? tool.lines : []).join('\n');
-        it = { id: tool.id, lang: tool.lang ?? 'en', step: 'ask', page: 0, at: now(), why: '', head: `${tool.connector}: ${tool.title}`, removes: Boolean(tool.removes), pages: pagesOf(text, tool.removes ? 4 : 5) };
+        const text = [`${tool.connector}: ${tool.title}`, ...(Array.isArray(tool.lines) ? tool.lines : [])].join('\n');       // what it is stands in the pages too, whole
+        it = { id: tool.id, lang: tool.lang ?? 'en', step: 'ask', page: 0, at: now(), why: '', removes: Boolean(tool.removes), pages: pagesOf(text, tool.removes ? 6 : 7) };
         return open();
       },
       screen() {
-        const t = w(), many = it.pages.length > 1, title = [`${it.step === 'done' ? t.done : it.step === 'not' ? t.no : t.ask}${many && it.step === 'ask' ? `   ${it.page + 1}/${it.pages.length}` : ''}`, cut(it.head)];
+        const t = w(), many = it.pages.length > 1, title = [`${it.step === 'done' ? t.done : it.step === 'not' ? t.no : t.ask}${many && it.step === 'ask' ? `   ${it.page + 1}/${it.pages.length}` : ''}`];
         if (it.step === 'over') return [...wrap(it.why, LINE_WIDTH, 7), '', t.talk];
-        if (it.step !== 'ask' && it.step !== 'busy') return [...title, '', ...it.pages[0].slice(0, 4), '', t.talk];
+        if (it.step !== 'ask' && it.step !== 'busy') return [...title, '', ...it.pages[0].slice(0, 5), '', t.talk];
         return [...title, ...it.pages[it.page], ...(it.removes ? [t.removes] : []), it.step === 'busy' ? t.busy : last() ? t.yes : t.read];
       },
       tap() {
