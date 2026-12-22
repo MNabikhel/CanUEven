@@ -60,7 +60,7 @@ export function makeLive({ post, onHeard, gapMs = 250 }) {
     /** No more sound. Answers how to send the question: what the computer does not have yet, and the whole of it. */
     stop() {
       on = false; round++;
-      const out = { query: id && sent ? `?id=${id}&from=${sent}` : '', rest: since(id && sent ? sent : 0), whole: since(0) };
+      const out = { query: id && sent ? `id=${id}&from=${sent}` : '', rest: since(id && sent ? sent : 0), whole: since(0) };
       const was = id;
       chunks = []; bytes = 0; sent = 0; id = '';
       return { ...out, id: was };

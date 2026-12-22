@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toolRequest, lengthOfTime, readList, readQuiz, toolText } from '../features/basics.mjs';
 import { makeTools } from '../glasses/index.js';
+import { bigDigits } from '../glasses/blocks.js';
 import { wrap, cut, clock, LINES, LINE_WIDTH } from '../glasses/text.js';
 
 const seconds = (s) => lengthOfTime(s)?.seconds ?? null;
@@ -54,12 +55,19 @@ test("a quiz comes out of a model's reply, and a question without a sure answer 
   assert.deepEqual(readQuiz('Sorry, I cannot do that.'), []);
 });
 
+/** The time out of the large digits on a screen ("4:50"), or ''. */
+function readDigits(screen) {
+  const rows = screen.split('\n').filter((l) => l.includes('█')).join('\n');
+  for (let s = 0; s < 6 * 3600; s++) if (bigDigits(clock(s)).join('\n') === rows) return clock(s);
+  return '';
+}
 /** The tools with a clock of their own; drawn holds every screen. */
 function setUp(more = {}) {
   const got = { drawn: [], home: [], t: 1_000_000 };
   got.tools = makeTools({ draw: (s) => got.drawn.push(s), home: (under) => got.home.push(under), now: () => got.t, ...more });
   got.pass = (s) => { for (let i = 0; i < s; i++) { got.t += 1000; got.tools.tick(); } };
   Object.defineProperty(got, 'screen', { get: () => got.drawn.at(-1) });
+  Object.defineProperty(got, 'time', { get: () => readDigits(got.screen) });
   return got;
 }
 const five = { kind: 'timer', do: 'start', seconds: 300, label: 'pasta', lang: 'en' };
@@ -67,10 +75,10 @@ const five = { kind: 'timer', do: 'start', seconds: 300, label: 'pasta', lang: '
 test('timer: it counts down, pauses, goes on, takes a minute more, and rings', () => {
   const g = setUp();
   g.tools.take(five);
-  assert.match(g.screen, /pasta[\s\S]*5:00/);
-  g.pass(10); assert.match(g.screen, /4:50/);
-  g.tools.tap(); assert.match(g.screen, /Paused/); g.pass(60); g.tools.tap(); assert.match(g.screen, /4:50/, 'time does not run while it is paused');
-  g.tools.up(); assert.match(g.screen, /5:50/);
+  assert.match(g.screen, /^Pasta/); assert.equal(g.time, '5:00');
+  g.pass(10); assert.equal(g.time, '4:50');
+  g.tools.tap(); assert.match(g.screen, /paused/); g.pass(60); g.tools.tap(); assert.equal(g.time, '4:50', 'time does not run while it is paused');
+  g.tools.up(); assert.equal(g.time, '5:50');
   g.pass(351); assert.match(g.screen, /Time's up!/);
   g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.home.length, 1);
   g.pass(5); assert.equal(g.home.length, 1, 'it rings once');
@@ -87,7 +95,7 @@ test('timer: it runs on behind other screens, waits for the microphone, and give
   let free = false;
   const g = setUp({ free: () => free, current: () => 'Q: why\n\nBecause.' });
   g.tools.take(five); g.tools.close();
-  assert.match(g.tools.note, /Timer: 5:00 left/);
+  assert.match(g.tools.note, /^Pasta: up at \d/);
   g.pass(400); assert.equal(g.drawn.length, 1, 'nothing is drawn over the microphone');
   free = true; g.pass(1); assert.match(g.screen, /Time's up!/);
   g.tools.tap(); assert.equal(g.home.at(-1), 'Q: why\n\nBecause.');
@@ -99,7 +107,7 @@ test('timer: it runs on behind other screens, waits for the microphone, and give
 test('timer: stop and show say so when there is none', () => {
   const g = setUp();
   g.tools.take({ kind: 'timer', do: 'show', lang: 'en' }); assert.match(g.screen, /No timer is running/); assert.equal(g.tools.open, '');
-  g.tools.take(five); g.tools.close(); g.tools.take({ kind: 'timer', do: 'stop', lang: 'en' }); assert.match(g.screen, /Timer stopped/); assert.equal(g.tools.note, '');
+  g.tools.take(five); g.tools.close(); g.tools.take({ kind: 'timer', do: 'stop', lang: 'en' }); assert.match(g.screen, /Pasta: stopped/); assert.equal(g.tools.note, '');
 });
 
 test('list: swipes move, a tap ticks and goes on, more can be added, and it is still there later', () => {

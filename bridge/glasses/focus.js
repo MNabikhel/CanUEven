@@ -1,0 +1,81 @@
+// A focus session: work, rest, and again. While the wearer works the display hardly changes (once
+// a minute), or shows something else. The rest starts by itself; the next round waits for a tap,
+// so that it does not run on without anybody there.
+import { clock, page, inLanguage } from './text.js';
+
+const WORDS = {
+  en: {
+    work: 'Focus, round {n}', left: '{n} min left', soon: 'Less than a minute left', paused: 'Focus, paused', keys: 'Tap: pause', pausedKeys: 'Tap: go on', hide: 'Double tap: hide, it runs on', end: 'Double tap: end the session',
+    rested: 'Round {n} is done. Time to rest.', restKeys: 'Tap: put this away', ready: 'The rest is over.', next: 'Tap: start round {n}',
+    none: 'No focus session is running.\nSay "start a focus session".', off: 'The focus session has ended. Rounds done: {n}', noteWork: 'Focus until {t}', noteRest: 'Rest until {t}', noteReady: 'The rest is over. Say "show my focus session".',
+  },
+  zh: {
+    work: '专注，第 {n} 轮', left: '还剩 {n} 分钟', soon: '还剩不到一分钟', paused: '专注，已暂停', keys: '点一下：暂停', pausedKeys: '点一下：继续', hide: '点两下：隐藏，继续计时', end: '点两下：结束',
+    rested: '第 {n} 轮完成，休息一下。', restKeys: '点一下：收起', ready: '休息结束。', next: '点一下：开始第 {n} 轮',
+    none: '现在没有专注时段。\n可以说“开始专注”。', off: '专注结束，完成了 {n} 轮。', noteWork: '专注到 {t}', noteRest: '休息到 {t}', noteReady: '休息结束。说“查看专注”继续。',
+  },
+  'zh-Hant': {
+    work: '專注，第 {n} 輪', left: '還剩 {n} 分鐘', soon: '還剩不到一分鐘', paused: '專注，已暫停', keys: '點一下：暫停', pausedKeys: '點一下：繼續', hide: '點兩下：隱藏，繼續計時', end: '點兩下：結束',
+    rested: '第 {n} 輪完成，休息一下。', restKeys: '點一下：收起', ready: '休息結束。', next: '點一下：開始第 {n} 輪',
+    none: '現在沒有專注時段。\n可以說「開始專注」。', off: '專注結束，完成了 {n} 輪。', noteWork: '專注到 {t}', noteRest: '休息到 {t}', noteReady: '休息結束。說「查看專注」繼續。',
+  },
+};
+const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
+const BLINKS = 20;                         // seconds a change blinks: there is no sound
+
+export default {
+  kind: 'focus',
+  create({ now, open, leave, tell, takeOver, other }) {
+    let it = null;                         // phase: 'work', 'rest' or 'ready' (rested, waiting for a tap)
+    const w = () => inLanguage(WORDS, it?.lang);
+    const left = () => (it.end - (it.pausedAt || now())) / 1000;
+    const begin = (phase, minutes) => { it.phase = phase; it.end = now() + minutes * 60000; it.since = now(); it.pausedAt = 0; };
+    const pause = () => { if (it.phase === 'work') it.pausedAt ||= now(); };
+    const goOn = () => { if (it.pausedAt) it.end += now() - it.pausedAt; it.pausedAt = 0; };
+    const blink = () => { const s = Math.floor((now() - it.since) / 1000); return s < BLINKS && s % 2 ? '\u3000'.repeat(3) : '█'.repeat(3); };
+    return {
+      empty: () => !it,
+      keeps() { return this.note(); },
+      forget() { it = null; },
+      take(tool) {
+        if (tool.do === 'start') { it = { lang: tool.lang, work: tool.work, rest: tool.rest, round: 1 }; begin('work', it.work); return open(); }
+        if (!it) return tell(inLanguage(WORDS, tool.lang).none);
+        it.lang = tool.lang ?? it.lang;
+        if (tool.do === 'stop') { const text = fill(w().off, { n: it.phase === 'work' ? it.round - 1 : it.round }); it = null; return tell(text); }
+        if (tool.do === 'pause') pause(); else if (tool.do === 'resume') goOn();
+        return open();
+      },
+      screen() {
+        const t = w(), n = it.round;
+        if (it.phase === 'ready') return page([fill(t.work, { n }), '', `${blink()}  ${t.ready}`], [fill(t.next, { n: n + 1 }), t.end]);
+        if (it.phase === 'rest') return page([fill(t.work, { n }), '', `${blink()}  ${fill(t.rested, { n })}`, '', clock(Math.ceil(Math.max(0, left()) / 5) * 5)], [t.restKeys]);
+        const minutes = Math.ceil(left() / 60);
+        return page([it.pausedAt ? t.paused : fill(t.work, { n }), '', '', minutes > 1 || it.pausedAt ? fill(t.left, { n: minutes }) : t.soon], [it.pausedAt ? t.pausedKeys : t.keys, it.pausedAt ? t.end : t.hide]);
+      },
+      words() {
+        const t = w(), n = it.round;
+        if (it.phase === 'ready') return `${t.ready} ${fill(t.next, { n: n + 1 })}`;
+        return it.phase === 'rest' ? fill(t.rested, { n }) : `${it.pausedAt ? t.paused : fill(t.work, { n })}. ${fill(t.left, { n: Math.ceil(left() / 60) })}`;
+      },
+      tap() {
+        if (it.phase === 'rest') return leave();
+        if (it.phase === 'ready') { it.round++; begin('work', it.work); } else if (it.pausedAt) goOn(); else pause();
+        return undefined;
+      },
+      close() { if (it.phase === 'ready' || it.pausedAt) it = null; },
+      note() {
+        if (!it) return '';
+        const t = w();
+        if (it.phase === 'ready') return t.noteReady;
+        if (it.pausedAt) return t.paused;
+        return fill(it.phase === 'work' ? t.noteWork : t.noteRest, { t: new Date(it.end).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) });
+      },
+      tick() {
+        if (!it || it.pausedAt || it.phase === 'ready' || left() > 0) return;
+        if (other('timer').ringing()) return;                              // it waits for a timer that is up
+        // work ends in rest, rest in waiting for a tap; both show themselves as soon as the display is free
+        takeOver(() => begin(it.phase === 'work' ? 'rest' : 'ready', it.rest));
+      },
+    };
+  },
+};

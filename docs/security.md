@@ -124,6 +124,15 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
   goes to your speech-to-text in pieces of a few seconds and is written nowhere. The words are
   compared with your talk on the phone and forgotten; no model gets them. It hears the people
   near you too: tell them.
+- **Captions and listening along hear the people around you, and only after your tap.** Each
+  starts with a tap on a screen that says to ask the others first. The top line says "MIC ON"
+  while the microphone is on: 30 minutes at most, and five without speech. A double tap, leaving
+  the app or taking the glasses off switches it off. Captions send the parts with speech to your
+  speech-to-text; the phone holds the text of the last ten minutes. Listening along sends nothing
+  until you tap; until then the phone holds only the last 60 seconds of sound, in memory.
+  CanUEven writes none of it to disk or to its log, and what others say never goes to a cloud
+  model or a speech service on the internet. After a tap on "what did I miss?" your own model
+  gets the text, and LM Studio keeps requests in its own log files.
 - **Limits.** The recording of a question stops after 30 seconds (the bridge refuses longer
   ones), uploads
   over 2 MB are refused, and a question whose phone has gone away is cancelled at the

@@ -282,7 +282,7 @@ test('page: the sound is sent as it comes, and at the end only what is missing',
   live.sound(new Uint8Array([1, 2, 3, 4]));
   const { query, rest, whole } = live.stop();
   assert.ok(posts.length >= 2 && said.length === posts.length);
-  assert.match(query, new RegExp(`^\\?id=[0-9a-f]{24}&from=${have}$`));
+  assert.match(query, new RegExp(`^id=[0-9a-f]{24}&from=${have}$`));
   assert.deepEqual([...rest], [...all.subarray(have), 1, 2, 3, 4]);
   assert.equal(whole.length, all.length + 4);
   const n = posts.length; await sleep(30); assert.equal(posts.length, n, 'nothing is sent after the end');
@@ -379,7 +379,7 @@ test('bridge: the words come back while the person speaks, the text is ready at 
   const r = (await b.call('POST', `ask-audio?id=${ID}&from=${sent}`, all.subarray(sent))).json;
   assert.deepEqual(r, { heard: 'what is the secret', reply: 'Hi.' });
   assert.equal(b.looks().length, looks, 'nothing had to be read again');
-  assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=${sent}`, all.subarray(sent))).json, { again: true }, 'it is gone from memory');
+  assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=${sent}`, all.subarray(sent))).json, { resend: true }, 'it is gone from memory');
   assert.equal((await b.call('POST', 'ask-audio', all)).json.heard, 'what is the secret', 'sent whole, as before');
   assert.doesNotMatch(b.log, /secret/);
   for (const bad of ['hear?id=x&from=0', `hear?id=${OTHER}&from=-1`, `hear?id=${OTHER}&from=x`, 'hear', `ask-audio?id=${OTHER}&from=NaN`, `ask-audio?id=${OTHER}&from=-5`]) assert.equal((await b.call('POST', bad, all)).status, 400, bad);
@@ -396,7 +396,7 @@ test('bridge: with "send when I stop speaking" the pause is told, and My words a
   await sleep(60);
   assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=48000`, all.subarray(48000))).json, { got: 128000, text: 'call Siobhan', auto: true, done: true });
   assert.deepEqual((await b.call('POST', `hear/forget?id=${ID}`, Buffer.alloc(0))).json, {});
-  assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=128000`, Buffer.alloc(0))).json, { again: true });
+  assert.deepEqual((await b.call('POST', `ask-audio?id=${ID}&from=128000`, Buffer.alloc(0))).json, { resend: true });
   // another web page, and another device, cannot see or change the words
   assert.equal((await b.call('POST', 'pc/words', { removeAll: true }, { Origin: 'http://evil.example' })).status, 403);
   // the setting is on the Settings screen
