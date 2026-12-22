@@ -1,4 +1,4 @@
-# Three complete answers
+# Four complete answers
 
 The wish: "a tea timer, I choose the minutes"
 
@@ -162,5 +162,62 @@ app({
   up(g) { this.add(g, -1); },
   down(g) { this.add(g, -1); },
   tick(g) { if (this.fall) { this.fall = 0; this.draw(g); } },
+});
+```
+
+The wish: "the wines I taste, I say the name and my points"
+
+NAME: Wine Points
+ABOUT: Say a wine and your points out of twenty, and see your best ones as bars
+```js
+const ROWS = 4;
+app({
+  start(g) { this.wines = g.load('wines', []); this.at = -1; this.say = ''; this.draw(g); },      // at: the chosen wine, -1 for none
+  draw(g) {
+    const list = this.wines, first = Math.max(0, this.at - ROWS + 1), newest = Math.max(0, ...list.map((w) => w.when));
+    g.draw({
+      shapes: [
+        !list.length && [                       // the picture as it will be, still empty
+          [78, 126, 174, 222].map((y) => ({ box: [330, y - 9, 140, 18], round: 4, line: 3, width: 2 })),
+          { icon: 'cup', at: [160, 90], size: 80, light: 8 }, { text: this.say || 'Say a wine and your points', at: [30, 186], size: 26, room: 280, lines: 3 }],
+        list.length > 0 && { text: this.say || (this.at >= 0 ? list[this.at].name : 'The best first'), at: [30, 32], size: 24, light: this.say || this.at >= 0 ? 15 : 8, room: 516 },
+        list.slice(first, first + ROWS).map((w, i) => {
+          const y = 78 + i * 48, on = first + i === this.at;
+          return [
+            on && { box: [18, y - 23, 540, 46], round: 8, line: 15, width: 2 },
+            { text: w.name, at: [30, y], size: 24, light: on || w.when === newest ? 15 : 9, room: 280 },
+            { box: [330, y - 9, 140, 18], round: 4, fill: 2 }, w.points > 0 && { box: [330, y - 9, 7 * w.points, 18], round: 4, fill: on ? 15 : 8 },
+            { text: String(w.points), at: [546, y], size: 26, bold: true, align: 'right' },
+          ];
+        }),
+      ],
+      bottom: this.at >= 0 ? 'Tap: take it off   Swipe: choose' : `Tap: say a wine${this.before ? '   Swipe up: undo' : list.length ? '   Swipe down: choose' : ''}`,
+      words: this.say || (list.length ? `Best: ${list[0].name}, ${list[0].points}` : 'No wines yet'),
+    });
+  },
+  change(g, wines, say) {                       // every change goes through here, so every one can be taken back
+    this.before = this.wines; this.at = -1; this.say = say;
+    this.wines = wines.sort((a, b) => b.points - a.points); g.save('wines', this.wines);
+    this.draw(g);
+  },
+  async add(g) {
+    let said = '';
+    try { said = await g.listen('The wine and your points\nLike: Rioja, sixteen'); } catch (error) { this.say = error.message; return this.draw(g); }
+    const { words, numbers, instead } = g.parts(said), points = numbers.at(-1), last = [...this.wines].sort((a, b) => b.when - a.when)[0];
+    const name = words || (instead && last ? last.name : '');        // "no, seventeen": the last wine gets other points
+    if (!name || !(points >= 0 && points <= 20)) { this.say = said ? `Heard "${said}". Say a wine and 0 to 20.` : 'I did not hear anything.'; return this.draw(g); }
+    const others = this.wines.filter((w) => !(instead && w === last) && w.name.toLowerCase() !== name.toLowerCase());
+    this.change(g, [...others, { name, points, when: g.now().getTime() }], `${name}: ${points} points`);
+  },
+  async tap(g) {
+    if (this.at < 0) return this.add(g);
+    const gone = this.wines[this.at];
+    this.change(g, this.wines.filter((w) => w !== gone), `${gone.name} is off the list`);
+  },
+  up(g) {
+    if (this.at < 0 && this.before) { this.wines = this.before; this.before = null; g.save('wines', this.wines); this.say = 'Taken back'; } else if (this.at >= 0) { this.at--; this.say = ''; }
+    this.draw(g);
+  },
+  down(g) { if (this.wines.length) { this.at = Math.min(this.at + 1, this.wines.length - 1); this.say = ''; } this.draw(g); },
 });
 ```

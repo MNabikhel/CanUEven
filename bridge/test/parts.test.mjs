@@ -344,14 +344,17 @@ test('another program holds the port: CanUEven takes the next free one, says so,
 
 test('the port is not changed when it was chosen, with an address of the own, or where the choice cannot be kept', async () => {
   const typed = await launcher(), inFile = await launcher({ settings: 'PORT=USUAL\n' }), address = await launcher({ settings: 'REMOTE_URL=https://pc.example.net\n' });
-  const none = await launcher({ tries: 1 }), locked = await launcher();
+  const none = await launcher({ tries: 1 }), locked = await launcher(), unicode = await launcher();
+  fs.writeFileSync(path.join(unicode.base, '.env'), Buffer.from(`\ufeffPORT=${unicode.usual}\r\n`, 'utf16le'));   // as Windows' own editors save "Unicode"
   fs.mkdirSync(path.join(locked.base, '.env'));                           // a folder in place of the settings file: it can be neither read nor written
-  const programs = await Promise.all([typed, inFile, address, none, locked].map((l) => holds(l.usual)).concat(holds(none.usual + 1)));
+  const programs = await Promise.all([typed, inFile, address, none, locked, unicode].map((l) => holds(l.usual)).concat(holds(none.usual + 1)));
   try {
-    const before = [typed, inFile, address, none].map((l) => l.saved());
-    const said = await Promise.all([typed.start({ PORT: String(typed.usual) }), ...[inFile, address, none, locked].map((l) => l.start())].map((r) => r.done));
+    const before = [typed, inFile, address, none, unicode].map((l) => l.saved());
+    const said = await Promise.all([typed.start({ PORT: String(typed.usual) }), ...[inFile, address, none, locked, unicode].map((l) => l.start())].map((r) => r.done));
+    const [{ out: cannot }] = said.splice(4, 1); assert.match(cannot, /^The settings file cannot be opened, so CanUEven uses its usual settings now: .*\nTHE APP STARTED, PORT=undefined\n$/);
     for (const { out } of said) assert.match(out, /^THE APP STARTED, PORT=(\d+|undefined)\n$/);
-    assert.deepEqual([typed, inFile, address, none].map((l) => l.saved()), before);
+    assert.equal(said.at(-1).out, `THE APP STARTED, PORT=${unicode.usual}\n`);
+    assert.deepEqual([typed, inFile, address, none, unicode].map((l) => l.saved()), before);
   } finally { await Promise.all(programs.map((p) => p.close())); }
 });
 

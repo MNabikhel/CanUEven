@@ -133,6 +133,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
         button(t('Keep it'), 'act', id, 'keep', () => { asking = ''; draw(); find(id, 'delete')?.focus(); }));
     } else if (a) {
       if (a.fault && !working) buttons.append(button(t('Have it repaired'), 'act', id, 'repair', async () => { const r = await act('own-apps-repair', { id }); if (r) { watching = r.id; changed = true; } }, t('Have "{n}" repaired', { n: name })));
+      if (a.broken && a.canUndo) buttons.append(button(t('Bring back the version before'), 'act', id, 'back', () => act('own-apps-undo', { id }, t('The version before is back.'))));      // damaged: it has no Change
       if (!a.broken) buttons.append(button(t('Try it'), a.fault ? 'plain' : 'act', id, 'open', () => tryIt(orderFor(a)), t('Try "{n}" on this computer', { n: name })));
       if (!working) {
         const press = () => { changing = changing === id ? '' : id; draft = ''; forgetting = ''; draw(); find(id, 'change-text')?.focus(); }, says = t(away ? 'Make it my own' : now ? 'Change it' : 'Change'), label = t(away ? 'Make "{n}" my own' : 'Change "{n}"', { n: name });
@@ -178,7 +179,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     $('own-box').hidden = !own.length;
     $('own-back').hidden = !putAway;
     // Rebuilt only when more than a counter has moved on, so that the keyboard and a screen reader keep their place
-    const key = JSON.stringify([lang, now.map(([a, j]) => [(a ?? j).id, j?.state, j?.question]), rest.map((a) => a.id), asking, changing, forgetting, has, Boolean(samples), apps.map((a) => [a.updated, a.name, a.fault, Boolean(a.kept), a.allowed, a.canUndo, a.canRedo])]);
+    const key = JSON.stringify([lang, now.map(([a, j]) => [(a ?? j).id, j?.state, j?.question]), rest.map((a) => a.id), asking, changing, forgetting, has, Boolean(samples), apps.map((a) => [a.updated, a.name, a.fault, Boolean(a.kept), a.allowed, a.canUndo, a.canRedo, a.broken])]);
     if (key !== drawn) {
       drawn = key;
       const on = document.activeElement, had = LISTS.some((l) => $(l).contains(on)) ? on : null, at = had && [had.dataset.app, had.dataset.act], spot = had?.selectionStart;
