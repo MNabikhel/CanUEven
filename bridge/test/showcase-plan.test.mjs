@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tryApp } from '../glassapps/trial.mjs';
-import { open, aboutOf, codeOf, open as openApp } from './fixtures/glassapp.mjs';
+import { open, aboutOf, codeOf, clocksOf, open as openApp } from './fixtures/glassapp.mjs';
 import { under } from '../glassapps/screen.mjs';
 import { exampleDriver } from '../connectors/example.mjs';
 import { eventsAnswer } from '../connectors/events.mjs';
@@ -107,9 +107,9 @@ test('opened again: a running plan goes on, an old one is put aside and offered'
 test('over midnight, and when the clock changes', async () => {
   const a = await running('report, mails, call Sam', { at: at(23, 10) }); assert.match(painted(a), /23:10 1:10/); await a.wait(60); assert.equal(hero(a), '20 min left'); assert.match(painted(a), /until 0:30/);
   // the hour that is left out in Berlin, 28 March 2027: two hours stay two hours
-  const zone = process.env.TZ; process.env.TZ = 'Europe/Berlin';
+  const back = clocksOf('Europe/Berlin');
   try { const b = await running('report, mails', { at: new Date(2027, 2, 28, 1, 30) }); assert.match(painted(b), /until 3:30.*1:30 4:30/); await b.wait(59); assert.equal(hero(b), '1 min left'); await b.wait(3); assert.equal(hero(b), '58 min left'); }
-  finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+  finally { back(); }
 });
 test('any touch in any order: every touch that is offered changes the picture, and nothing runs over', async () => {
   let seed = 5; const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
@@ -332,11 +332,11 @@ test('over midnight counts on both days', async () => {
   assert.equal(head((await start([event('Night shift', day(21, 22), 600)], { at: day(22, 5) })).screen), 'Today is the fullest: 3 h');
 });
 test('the night the clocks go forward is an hour shorter', async () => {
-  const zone = process.env.TZ; process.env.TZ = 'Europe/Berlin';
+  const back = clocksOf('Europe/Berlin');
   try {
   const a = await start([event('Night shift', new Date(2027, 2, 27, 22), 480), event('Lunch', new Date(2027, 2, 29, 12), 60)], { at: new Date(2027, 2, 26, 9) });
   assert.equal(head(a.screen), 'Sunday is the fullest: 6 h'); await a.tap(); sees(a, 'until 7:00'); await a.down(); sees(a, 'Lunch');
-  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+  } finally { back(); }
 });
 test('more events than one answer holds: every day is asked for, and a day that is still cut says so', async () => {
   const many = Array.from({ length: 140 }, (_, i) => event(`Visit ${i}`, day(22 + (i % 7), 8, Math.floor(i / 7) * 30), i % 7 === 6 ? 30 : 20));
@@ -805,11 +805,11 @@ test('a name is put right, and a project taken off keeps its time and comes back
   for (let i = 0; i < 3; i += 1) { await a.up(); await a.many('down', 3); await a.tap(); await a.tap(); } assert.match(a.text, /What are you working on/);
 });
 test('the night the clocks change counts real minutes', async () => {
-  const zone = process.env.TZ; process.env.TZ = 'Europe/Berlin';
+  const back = clocksOf('Europe/Berlin');
   try {                                                                    // from 23:30 to 3:25, and the hour from 2 to 3 does not exist
     const a = open(ID, { at: new Date(Date.UTC(2027, 2, 27, 22, 30)), kept: three() }); await a.start(); await a.tap(); await a.wait(175); await a.tap();
     assert.match(a.text, /STOPPED at 3:25/); assert.deepEqual([minutes(a, '2027-03-27'), minutes(a, '2027-03-28')], [{ Website: 30 }, { Website: 145 }]);
-  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+  } finally { back(); }
 });
 test('any touch in any order, in three languages: the line fits, no picture is too bright, and no time is made up', async () => {
   let seed = 5; const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };

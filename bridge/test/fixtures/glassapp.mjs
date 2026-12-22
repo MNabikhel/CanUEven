@@ -16,6 +16,12 @@ export async function aFewAtATime(list, does, most = 4) {
   await Promise.all(Array.from({ length: most }, async () => { while (left.length) { const [i, x] = left.shift(); await does(x, i); } }));
 }
 
+/** The clocks of another place, until the function it gives is called. The zone is put back by its name: with TZ only taken away, Windows stays in the other place, and the checks after it are an hour off. */
+export function clocksOf(place) {
+  const own = process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  process.env.TZ = place; return () => { process.env.TZ = own; };
+}
+
 /** inside: names from the app's own code to look at ("understand"). */
 export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept = {}, says = [], use = null, ask = null, inside = [] } = {}) {
   let now = +at, app = null, screen = null;
