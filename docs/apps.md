@@ -95,7 +95,8 @@ without a model, cost nothing, and nothing of your wish leaves the computer:
 | A choice by chance | "Make me an app that picks one: pizza, sushi or tacos" | A tap picks one. |
 
 Change what is in them the same way, at once: "goal 50", "add water", "call it Morning". Any other wish or change goes to
-the AI. That holds for a wish with something extra too, such as a graph by month: better a slower app than the wrong one.
+the AI. That holds too for a wish with something extra, such as a graph by month, or with a word it does not know, such as an
+unusual thing to count: better a slower app than the wrong one.
 
 On the computer, the screen **Apps** does the same with the keyboard: type what you want and press
 **Build it**. It has a dozen ideas to start from and shows the first screens of
