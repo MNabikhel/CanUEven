@@ -162,6 +162,17 @@ test('with a cloud service nothing is sent before the wearer has said yes to tha
   assert.deepEqual(await say(c, body), { online: 'OpenAI' }); assert.deepEqual(await say(c, { ...body, yes: 'Anthropic' }), { online: 'OpenAI' });
   assert.equal(c.asked.length, 0); assert.equal((await say(c, { ...body, yes: 'OpenAI' })).text, answers.en); assert.equal(c.asked.length, 1);
 });
+test('a speech server or a model on the internet counts as a service too: the sound goes nowhere before the yes', async () => {
+  const c = ctxFor({ heard: [{ text: 'Hola', language: 'es', ahead: 9 }] }); Object.assign(c.cfg, { sttMode: 'server', sttUrl: 'https://speech.example.com/v1', llmUrl: 'http://127.0.0.1:1234/v1' });
+  assert.deepEqual(await hear(c), { online: 'speech.example.com' }); assert.equal(c.heardAs.length, 0);
+  assert.equal((await feature.run(interpreterRequest('interpret Spanish'), c)).tool.online, 'speech.example.com');
+  assert.equal((await hear(c, { yes: 'speech.example.com' })).heard, 'Hola');
+  c.cfg.llmUrl = 'https://model.example.com/v1'; assert.deepEqual(await say(c, { text: 'Hola', from: 'es', to: 'en', yes: 'speech.example.com' }), { online: 'model.example.com + speech.example.com' });
+  c.cfg.sttUrl = c.cfg.llmUrl = 'http://192.168.1.5:9000/v1'; assert.equal((await say(c, { text: 'Hola', from: 'es', to: 'en' })).text, answers.en);
+  // chosen while the interpreter is open: the glasses ask, and the same sound goes on after the yes
+  const g = setUp({ ...conversation, 'interpret-hear': (n, b) => (/yes=/.test(n) ? conversation['interpret-hear'](n) : { online: 'A + B' }) }); g.tools.take(start); g.tools.tap(); await g.speak(); await settle();
+  assert.match(g.screen, /sent to\nA \+ B over/); assert.equal(g.posts.length, 1); g.tools.tap(); await settle(); await settle(); assert.match(g.posts[1][0], /yes=A%20%2B%20B/); assert.equal(g.posts[1][1], g.posts[0][1]);
+});
 test('it says plainly which languages it does badly or not at all', async () => {
   const start = async (said, more) => { const c = ctxFor(more); return feature.run(interpreterRequest(said), c); };
   assert.equal((await start('interpret Spanish')).tool.them.note, '');

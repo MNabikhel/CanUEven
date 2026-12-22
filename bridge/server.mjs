@@ -44,7 +44,7 @@ import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, 
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
-import { featureFor, featureRoute } from './features/index.mjs';
+import { featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -149,7 +149,20 @@ const forgetting = makeForgetting(forgetAll);
 // running does not write Work IQ's error back afterwards (the conversation it writes to is
 // the old list already, and the idle timer it starts again only forgets once more).
 let forgotten = 0;
-function forgetAll() { history = []; workIqError = ''; forgotten++; forgetting.stop(); }
+// Timers stand still while the computer sleeps, so the clock is looked at too, when a request comes
+// in (forgetAt; 0 while something is being answered). heldUntil: a picture waits at least so long for
+// its question. answering: how many answers are being written; the idle time starts after the last.
+let forgetAt = 0, heldUntil = 0, answering = 0;
+function startAnswer() { answering++; forgetAt = 0; forgetting.busy(); }
+function endAnswer(ms) { answering--; idleFrom(ms); }
+function idleFrom(ms) {
+  if (answering) return;
+  const wait = Math.max(ms, heldUntil - Date.now());
+  forgetAt = Date.now() + wait;
+  forgetting.idle(wait);
+}
+const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll(); };
+function forgetAll() { forgetAt = 0; heldUntil = 0; history = []; workIqError = ''; forgotten++; forgetting.stop(); forgetFeatures(); }
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -176,7 +189,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   // A caller that does not say how the question came in counts as not encrypted.
   // Refused before the timer is touched, so the one set by the last answer still runs.
   if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', usedWorkIq: false, refused: true };
-  forgetting.busy();                                                      // no timer forgets the conversation while it is in use
+  startAnswer();                                                          // no timer forgets the conversation while it is in use
   const era = forgotten;
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
   lastUsed = Date.now();
@@ -213,13 +226,13 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     throw e;
   } finally {
     lastUsed = Date.now();                                                // the idle time counts from the end of the answer
-    forgetting.idle(forgetAfterMs);
+    endAnswer(forgetAfterMs);
   }
 }
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, encrypted = false, cancel = null } = {}) {
+function featureContext({ text = '', typed = true, encrypted = false, cancel = null, progress = null } = {}) {
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
     text, zh, typed, encrypted, cancel, cfg: now,
@@ -227,23 +240,33 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
     talk: () => history.map((m) => ({ ...m })),
-    keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
+    keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); idleFrom(now.forgetAfterMs); },
+    stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept,
     hear: hearIn,
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [], asIs = false, whole = false }) => inTurn(async () => {
-      if (cancel?.aborted) throw new Error('The question was cancelled.');
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false }) => inTurn(async () => {
+      const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
+      if (off.aborted) throw new Error('The question was cancelled.');
+      if (picture && (now.provider.cloud || !isLocalUrl(now.llmUrl))) throw new Error('A picture is not sent to a cloud service.');
+      const messages = [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }];
+      if (picture) messages[0] = { role: 'user', content: [{ type: 'image_url', image_url: { url: picture } }, { type: 'text', text: messages[0].content }] };
       const stop = new AbortController();
       let sofar = '', content, stopped = '';
+      await loadScripts();
+      startAnswer();
       try {
-        ({ message: { content, stopped } } = await now.provider.ask({
-          system, history: [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }], think: false, most,
-          cancel: cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal,
-          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); },
+        let message;
+        ({ message } = await now.provider.ask({
+          system, history: messages, think: false, most,
+          cancel: AbortSignal.any([off, stop.signal]),
+          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else if (show && sofar) progress?.({ thinking: '', answer: scriptNow(sofar, chinese) }); },
         }));
+        stopped = message?.stopped;
+        content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
       } catch (e) {
-        if (!stop.signal.aborted || cancel?.aborted) throw e;             // stopped here on purpose: everything needed has arrived
+        if (!stop.signal.aborted || off.aborted) throw e;             // stopped here on purpose: everything needed has arrived
         content = sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
-      }
+      } finally { endAnswer(now.forgetAfterMs); }
       if (whole && stopped === 'length') return '';
       const { answer: said } = splitReply(content, '', { tidy: false });
       return asIs ? said : inChosenScript(said, chinese);
@@ -257,8 +280,8 @@ async function featureAnswer(where, req, res, name, query) {
   let body = null;
   if (req.method === 'POST') {
     const raw = await readBody(req, MAX_BODY, 'That is too big to send.');
-    // an object, or the bytes as they came
-    try { body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw; } catch { return json(res, 400, { error: 'That was not valid JSON.' }); }
+    try { body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw; }    // an object, or the bytes as they came
+    catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }              // its own message would put what was sent in the log
   }
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
@@ -658,12 +681,12 @@ function removeLeftRecordings() {
 
 // ---- status -------------------------------------------------------------------------
 async function health() {
-  const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, showThinking, workIq } = cfg;
+  const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, chinese, showThinking, workIq } = cfg;
   const out = {
     ok: false, showThinking,
     workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl }), ok: false },
-    stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, ok: false },
+    stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, chinese, ok: false },
   };
   try {
     const m = await provider.model();
@@ -1021,6 +1044,7 @@ async function api(req, res, route, query) {
   const encrypted = local || arrivedEncrypted(req);
   // Work IQ is on and this device came in over a connection that is not encrypted: it gets no answers
   const refused = Boolean(cfg.workIq) && !encrypted;
+  if (/^(?:do\/|ask-)/.test(route)) forgetIfOld();
   // a device that is turned away is not "connected": Home says why instead
   if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; }
   else if (await pcOnly(req, res, route, query) !== false) return;
@@ -1094,11 +1118,11 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, cancel: gone.signal });
+    const ctx = featureContext({ text, typed: route === 'ask-text', encrypted, cancel: gone.signal, progress: live?.progress });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).catch(fromQuestion);
-      log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, `| "${text}"`);
+      log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, wanted.feature.quiet ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}) });
     }
     const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: live?.progress, cancel: gone.signal, encrypted }).catch((e) => {

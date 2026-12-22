@@ -136,19 +136,22 @@ export default {
       asking?.abort();                                                   // turning the last one back is no longer needed
       const { signal } = asking = new AbortController();
       const was = turn;
+      // a service on the internet was chosen meanwhile: nothing went there, and the yes goes on with this turn
+      const askFirst = (name, who) => { talk.online = name; talk.yes = ''; waiting = () => take({ sound: pcm, role, typed, side: who }); turn = null; phase = 'consent'; show(); };
       turn = { sound: pcm, typed, role, side, heard: typed, text: '' }; page = 0; says = '';
       phase = pcm ? 'hearing' : 'translating'; show();
       try {
         if (pcm) {
-          const r = await post(`interpret-hear?mine=${talk.mine}&them=${talk.them.code}&turn=${next}&role=${role}${side ? `&side=${side}` : ''}`, pcm, signal);
+          const r = await post(`interpret-hear?mine=${talk.mine}&them=${talk.them.code}&turn=${next}&role=${role}${side ? `&side=${side}` : ''}${talk.yes ? `&yes=${encodeURIComponent(talk.yes)}` : ''}`, pcm, signal);
           if (off()) return;
+          if (r.online) return askFirst(r.online, side);
           if (!r.heard) { turn = was; phase = 'ready'; says = w().nothing; return show(); }
           turn.heard = r.heard; turn.side = r.side; phase = 'translating'; show();
         }
         const [from, to] = turn.side === 'me' ? [talk.mine, talk.them.code] : [talk.them.code, talk.mine];
         const r = await post('interpret-say', { text: turn.heard, from, to, yes: talk.yes, parts: turn.side === 'me' }, signal);
         if (off()) return;
-        if (r.online) { talk.online = r.online; talk.yes = ''; const again = { sound: pcm, role, typed, side: turn.side }; waiting = () => take(again); turn = null; phase = 'consent'; return show(); }
+        if (r.online) return askFirst(r.online, turn.side);
         phase = 'ready';
         if (!r.text) { turn.failed = true; says = `${w().failed}\n${w().heard} ${turn.heard}`; return show(); }
         if (r.mark) talk.mark = r.mark;                                   // Work IQ was switched on meanwhile

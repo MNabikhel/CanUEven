@@ -5,158 +5,263 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CanUEven</title>
 <style>
+  /* One calm design for every screen. Pure black is used for one thing only: the glasses' display.
+     Every colour is a name from here, once for a light and once for a dark computer; look.test.mjs
+     measures the pairs that carry text. Parts of My things use the same names (see panel/index.js). */
   :root {
-    --paper: #eef2f0; --surface: #ffffff; --ink: #1b2b26; --soft: #55655f; --line: #d3dbd7;
-    --go: #0f6a50; --go-tint: #e1f1ea; --stop: #a8281f; --stop-tint: #fbe9e6; --care: #7a4e00; --care-tint: #fff1cf;
-    --lens: #3ee27a;
+    color-scheme: light dark;
+    --paper: #e9ecee; --surface: #ffffff; --ink: #14181b; --soft: #4b565d; --line: #d0d6da; --edge: #6d7a82;
+    --press: #14181b; --press-over: #333c42; --on-press: #ffffff; --calm: #ccd4d9; --calm-over: #bcc6cc;
+    --go: #0b6540; --go-tint: #dcf0e5; --stop: #a3261c; --stop-tint: #fbe6e3; --care-ink: #452d00; --care-tint: #fff0cc; --care-line: #a87400;
+    --work-ink: #16304f; --work-tint: #dce8f7; --on-mark: #ffffff; --ring: #1766c2; --lens: #4df08c;
     --ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --display: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
     --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #15191c; --surface: #20262a; --ink: #eceff1; --soft: #aab4ba; --line: #353e44; --edge: #7f8c94;
+      --press: #eceff1; --press-over: #ffffff; --on-press: #14181b; --calm: #2f383e; --calm-over: #3b464d;
+      --go: #6fd6a1; --go-tint: #17392a; --stop: #ff9e92; --stop-tint: #44201c; --care-ink: #ffe2a6; --care-tint: #3d2f10; --care-line: #c99a3a;
+      --work-ink: #cfe1f8; --work-tint: #1d3048; --on-mark: #14181b; --ring: #7db8ff;
+    }
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
-  body { margin: 0; font: 15px/1.45 var(--ui); color: var(--ink); background: var(--paper); display: grid; grid-template-columns: 216px 1fr; }
+  html { background: var(--paper); }
+  body { margin: 0; font: 15px/1.5 var(--ui); color: var(--ink); background: var(--paper); display: grid; grid-template-columns: 232px 1fr; }
   [hidden] { display: none !important; }
   a { color: var(--go); }
-  :focus-visible { outline: 3px solid #1f7d62; outline-offset: 2px; border-radius: 4px; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  :is(a, button.link, summary):focus-visible { border-radius: 4px; }
+  /* a heading gets the keyboard when a button on the page opens its screen: nothing to press, so no ring */
+  h1:focus-visible { outline: none; }
 
   /* ---- the menu on the left ---- */
-  .rail { background: var(--ink); color: #fff; padding: 22px 14px 16px; display: flex; flex-direction: column; gap: 4px; min-height: 100%; }
-  .rail .name { font-size: 17px; font-weight: 650; padding: 0 10px 2px; }
-  .rail .what { font-size: 12.5px; color: #b9c9c2; padding: 0 10px 18px; }
-  .rail button.go { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; font-size: 15px; color: #dfe8e4; }
-  .rail button.go:hover { background: #2a3d37; }
-  .rail button.go[aria-current="page"] { background: #f3f7f5; color: var(--ink); font-weight: 600; }
-  .rail button.go:focus-visible { outline: 3px solid #7fd6b9; outline-offset: 1px; }
-  .rail .dot { width: 9px; height: 9px; border-radius: 50%; background: #7d8f88; flex: none; margin-left: auto; }
-  .rail .dot.ok { background: #48d08f; }
+  .rail { padding: 26px 14px 18px 18px; display: flex; flex-direction: column; gap: 2px; min-height: 100%; border-right: 1px solid var(--line); overflow: auto; }
+  .rail .name { font: 650 20px/1.2 var(--display); letter-spacing: -.01em; padding: 0 12px 3px; }
+  .rail .what { font-size: 13px; color: var(--soft); padding: 0 12px 20px; }
+  .rail button.go { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; border-radius: 10px; font-size: 15px; }
+  .rail button.go:hover { background: var(--calm); }
+  .rail button.go[aria-current="page"] { background: var(--press); color: var(--on-press); font-weight: 600; }
+  .rail button.go:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .rail .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--edge); flex: none; margin-left: auto; }
+  .rail .dot.ok { background: var(--go); }
   /* "not ready" is an empty ring, so it differs by shape and not only by colour */
-  .rail .dot.bad { background: none; border: 2px solid #ff8a7d; }
-  /* the chosen item is light, where the bright dots fade: darker ones there */
-  .rail button.go[aria-current="page"] .dot.ok { background: #0f6a50; }
-  .rail button.go[aria-current="page"] .dot.bad { border-color: #a8281f; }
-  .rail .privacy { margin-top: auto; font-size: 12.5px; line-height: 1.4; padding: 11px 12px; border-radius: 8px; background: #263832; color: #d4e2dc; }
-  .rail .privacy b { display: block; color: #fff; font-size: 13px; margin-bottom: 2px; }
-  .rail .privacy.cloud { background: var(--care-tint); color: #4a3000; }
-  .rail .privacy.cloud b { color: #4a3000; }
-  .rail .privacy.work { background: #dfe9f7; color: #16304f; }
-  .rail .privacy.work b { color: #16304f; }
-  .rail .version { font-size: 11.5px; color: #8fa39b; padding: 8px 12px 0; }
+  .rail .dot.bad { background: none; border: 2.5px solid var(--stop); }
+  /* on the chosen item, which is dark on a light screen and light on a dark one, the dot takes the colour of its words */
+  .rail button.go[aria-current="page"] .dot { background: currentColor; }
+  .rail button.go[aria-current="page"] .dot.bad { background: none; border-color: currentColor; }
+  /* a timer rang while another screen was open */
+  .rail .news { margin-left: auto; padding: 1px 9px; border-radius: 10px; background: var(--go); color: var(--on-mark); font-size: 13px; font-weight: 650; }
+  .rail .privacy { margin-top: auto; font-size: 13px; line-height: 1.45; padding: 12px; border-radius: 10px; color: var(--soft); }
+  .rail .privacy b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 1px; }
+  .rail .privacy.cloud { background: var(--care-tint); color: var(--care-ink); }
+  .rail .privacy.cloud b { color: inherit; }
+  .rail .privacy.work { background: var(--work-tint); color: var(--work-ink); }
+  .rail .privacy.work b { color: inherit; }
+  .rail .version { font-size: 12px; color: var(--soft); padding: 0 12px; }
 
   /* ---- the screens ---- */
   /* position: the line a screen reader hears from (#say) is taken out of the flow, and without this it is
      placed against the whole window: far below its edge on a long screen such as Settings, so the window
      itself could be scrolled down, past the whole app, to an empty page. */
-  main { padding: 26px 30px 34px; overflow: auto; min-width: 0; position: relative; }
+  main { padding: 40px 44px 48px; overflow: auto; min-width: 0; position: relative; }
   /* Keep a field reached with Tab clear of the sticky Save bar at the bottom of Settings. Only
      there: on Try it the same room would scroll the heading out of a short window as it opens. */
-  main:has(#settings:not([hidden])), html:has(#settings:not([hidden])) { scroll-padding-bottom: 112px; }
+  main:has(#settings:not([hidden])), html:has(#settings:not([hidden])) { scroll-padding-bottom: 120px; }
+  @media (min-width: 761px) { main:has(#settings:not([hidden])) { padding-bottom: 0; } }
   /* scroll-margin: the address ends in the screen's name (#home), and a browser scrolls to what is named
      there when the page is opened or loaded again. That is the screen itself: just below the top of the
      part that scrolls, and in a narrow window below the whole menu, which was then out of sight. With
      this much room asked for above it, the scroll ends at the very top. */
-  .screen { max-width: 880px; scroll-margin-top: 100vh; }
-  h1 { font-size: 25px; line-height: 1.2; font-weight: 650; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .screen { max-width: 940px; scroll-margin-top: 100vh; }
+  #settings, #things, #apps { max-width: 720px; }
+  h1 { font: 650 34px/1.12 var(--display); margin: 0 0 8px; letter-spacing: -.022em; text-wrap: balance; }
   h1.bad { color: var(--stop); }
-  .lead { color: var(--soft); margin: 0 0 20px; max-width: 62ch; }
-  h2 { font-size: 15px; font-weight: 650; margin: 0 0 12px; }
-  .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 18px; align-items: start; }
-  .box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
-  .box + .box { margin-top: 18px; }
+  .lead { color: var(--soft); font-size: 17px; margin: 0 0 28px; max-width: 58ch; overflow-wrap: anywhere; }
+  h2 { font-size: 17px; line-height: 1.3; font-weight: 650; margin: 0 0 12px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 36px; align-items: start; }
+  .box { background: var(--surface); border-radius: 16px; padding: 22px 24px; }
+  .box + .box { margin-top: 16px; }
+  #things-parts .box > .help + div { margin-top: 16px; }
+  /* Home: what is running lies on the page itself, so that the code for the phone is the one box */
+  #home .cols > div:first-child > .box { background: none; padding: 0; }
 
   .checks { list-style: none; margin: 0; padding: 0; }
-  .checks li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .checks li { display: grid; grid-template-columns: 24px 1fr; gap: 2px 10px; padding: 14px 0; border-top: 1px solid var(--line); }
   .checks li:first-child { border-top: 0; padding-top: 0; }
-  .checks .mark { grid-row: span 2; width: 18px; height: 18px; border-radius: 50%; margin-top: 2px; background: #c9d2ce; position: relative; }
-  .checks .ok .mark { background: var(--go); }
-  .checks .ok .mark::after { content: ""; position: absolute; left: 6px; top: 3px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .checks .bad .mark { background: var(--stop); }
-  .checks .bad .mark::after { content: "!"; position: absolute; inset: 0; color: #fff; font-weight: 700; font-size: 12px; line-height: 18px; text-align: center; }
+  .checks .mark { grid-row: span 2; width: 20px; height: 20px; border-radius: 50%; margin-top: 1px; border: 2px solid var(--edge); position: relative; }
+  .checks .ok .mark { background: var(--go); border: 0; }
+  .checks .ok .mark::after { content: ""; position: absolute; left: 7px; top: 4px; width: 5px; height: 9px; border: solid var(--on-mark); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .checks .bad .mark { background: var(--stop); border: 0; }
+  .checks .bad .mark::after { content: "!"; position: absolute; inset: 0; color: var(--on-mark); font-weight: 700; font-size: 14px; line-height: 20px; text-align: center; }
   .checks .title { font-weight: 600; }
-  .checks .detail { grid-column: 2; color: var(--soft); font-size: 13.5px; overflow-wrap: anywhere; }
+  .checks .detail { grid-column: 2; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
   .checks .bad .detail { color: var(--stop); }
-  .checks .fix { grid-column: 2; margin-top: 6px; }
-  .checks .busy .mark { background: none; border: 2px solid var(--go); border-right-color: transparent; animation: turn .9s linear infinite; }
+  .checks .fix { grid-column: 2; margin-top: 8px; }
+  .checks .busy .mark { background: none; border: 2.5px solid var(--go); border-right-color: transparent; animation: turn .9s linear infinite; }
 
-  button.act, button.plain { font: inherit; cursor: pointer; border-radius: 8px; padding: 8px 14px; border: 1px solid var(--ink); }
-  button.act { background: var(--ink); color: #fff; font-weight: 600; }
-  button.act:hover { background: #2a3d37; }
-  button.plain { background: var(--surface); color: var(--ink); }
-  button.plain:hover { background: #f0f4f2; }
-  button:disabled { opacity: .55; cursor: default; }
-  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  button.act, button.plain { font: inherit; cursor: pointer; min-height: 42px; border-radius: 21px; padding: 8px 18px; border: 0; font-weight: 600; }
+  button.act { background: var(--press); color: var(--on-press); }
+  button.act:hover { background: var(--press-over); }
+  button.plain { background: var(--calm); color: var(--ink); }
+  button.plain:hover { background: var(--calm-over); }
+  /* while something on Home needs putting right, the button that does it is the only dark one */
+  #home:has(.checks .bad) .buttons .act { background: var(--calm); color: var(--ink); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .5; cursor: default; transform: none; }
+  button.link { font: inherit; cursor: pointer; padding: 0; border: 0; background: none; color: var(--go); text-decoration: underline; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
   .now { margin: 0; }
   .now + .note { margin-top: 6px; font-size: 14px; }
 
-  ol.steps { margin: 0 0 14px; padding: 0; list-style: none; counter-reset: step; }
-  ol.steps li { counter-increment: step; display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 5px 0; }
-  ol.steps li::before { content: counter(step); width: 24px; height: 24px; border-radius: 50%; background: var(--go-tint); color: var(--go); font-weight: 700; font-size: 13px; display: grid; place-items: center; }
-  #qr { display: block; width: 100%; max-width: 268px; aspect-ratio: 1; margin: 4px auto 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-  .note { font-size: 13px; color: var(--soft); margin: 10px 0 0; }
+  ol.steps { margin: 0 0 18px; padding: 0; list-style: none; counter-reset: step; }
+  ol.steps li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 6px 0; }
+  ol.steps li::before { content: counter(step); width: 24px; height: 24px; border-radius: 50%; background: var(--calm); font-weight: 650; font-size: 13px; display: grid; place-items: center; }
+  /* what the glasses say, as they say it */
+  #ready-text { display: block; width: fit-content; max-width: 100%; margin-top: 6px; padding: 7px 14px; border-radius: 10px; background: #000; color: var(--lens); font-weight: 400; }
+  /* white on a dark screen too: a phone's camera needs the light edge */
+  #qr { display: block; width: 100%; max-width: 268px; aspect-ratio: 1; margin: 4px auto 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+  .note { font-size: 14px; color: var(--soft); margin: 12px 0 0; }
   .note.bad { color: var(--stop); }
   .note.good { color: var(--go); }
+  details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px; }
+  summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+  details .note { margin-top: 4px; }
+  details .note + .note { margin-top: 10px; }
   /* read out by a screen reader, not shown */
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-  h3 { font-size: 15px; font-weight: 600; margin: 22px 0 10px; }
-  label.field { display: block; font-weight: 600; margin: 18px 0 5px; }
+  h3 { font-size: 15px; font-weight: 650; margin: 24px 0 12px; }
+  label.field { display: block; font-weight: 600; margin: 20px 0 6px; }
   h2 + label.field { margin-top: 0; }
-  .help { font-size: 13px; color: var(--soft); margin: 4px 0 0; max-width: 64ch; }
-  select, input[type=text], input[type=password] { font: inherit; color: var(--ink); width: 100%; max-width: 460px; padding: 8px 10px; border: 1px solid #738079; border-radius: 8px; background: #fff; }
+  .help { font-size: 14px; color: var(--soft); margin: 6px 0 0; max-width: 64ch; }
+  select, textarea, input:where(:not([type=checkbox], [type=radio], [type=file], [type=range])) { font: inherit; color: var(--ink); width: 100%; max-width: 480px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); }
+  textarea { max-width: none; resize: vertical; }
+  ::placeholder { color: var(--soft); opacity: 1; }
+  input[type=checkbox], input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: var(--go); flex: none; }
+  input[type=file] { font: inherit; color: var(--soft); max-width: 100%; }
+  ::file-selector-button { font: inherit; font-weight: 600; cursor: pointer; min-height: 42px; margin-right: 12px; padding: 8px 18px; border: 0; border-radius: 21px; background: var(--calm); color: var(--ink); }
   .ask input[type=text] { max-width: none; }
   .key-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .key-row input { flex: 1 1 260px; }
+  .key-row input[type=password] { flex: 1 1 260px; width: auto; }
   .key-row button { flex: none; white-space: nowrap; }
   #model-name { margin-top: 8px; }
   .choices { display: grid; gap: 8px; }
-  .choice { display: grid; grid-template-columns: 20px 1fr; gap: 2px 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .choice { display: grid; grid-template-columns: 22px 1fr; gap: 2px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+  .choice:hover { border-color: var(--edge); }
   .choice:has(input:checked) { border-color: var(--go); background: var(--go-tint); }
-  .choice.cloud:has(input:checked) { border-color: #b98500; background: var(--care-tint); }
-  .choice input { margin: 3px 0 0; accent-color: var(--go); }
+  .choice.cloud:has(input:checked) { border-color: var(--care-line); background: var(--care-tint); }
+  .choice input { margin: 2px 0 0; }
   .choice b { font-weight: 600; }
-  .choice span { grid-column: 2; font-size: 13px; color: var(--soft); }
-  .warn { background: var(--care-tint); color: #4a3000; border: 1px solid #e2c36a; border-radius: 10px; padding: 12px 14px; margin: 12px 0 0; font-size: 14px; }
-  .warn label { display: flex; gap: 8px; margin-top: 8px; font-weight: 600; cursor: pointer; }
+  .choice span { grid-column: 2; font-size: 14px; color: var(--soft); }
+  .choice:has(input:checked) span { color: var(--ink); }
+  .warn { background: var(--care-tint); color: var(--care-ink); border-radius: 12px; padding: 14px 16px; margin: 14px 0 0; font-size: 14px; }
+  .warn label { display: flex; gap: 10px; margin-top: 10px; font-weight: 600; cursor: pointer; }
   .warn ul { margin: 6px 0 2px; padding-left: 20px; }
-  pre.lines { margin: 6px 0; padding: 10px 12px; background: var(--paper, #f4f6f5); border: 1px solid var(--line); border-radius: 8px;
-    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-x: auto; max-width: 64ch; }
-  .tick { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
-  .tick input { margin-top: 4px; accent-color: var(--go); }
-  .save { position: sticky; bottom: -34px; background: var(--paper); border-top: 1px solid var(--line); margin-top: 18px; padding: 14px 0 44px; display: flex; gap: 14px; align-items: center; }
+  pre.lines { margin: 8px 0; padding: 12px 14px; background: var(--paper); border-radius: 10px; font: 13px/1.5 var(--mono); overflow-x: auto; max-width: 64ch; }
+  .tick { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .tick input { margin-top: 2px; }
+  .save { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); margin-top: 18px; padding: 14px 0; display: flex; gap: 14px; align-items: center; }
 
-  /* ---- what the glasses show: green on black, twice as wide as high ---- */
-  #lens { background: #000; color: var(--lens); font: 15px/1.4 var(--mono); border-radius: 12px; padding: 16px 18px; margin: 0; aspect-ratio: 2 / 1; width: 100%; max-width: 576px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .ask { display: flex; gap: 10px; margin: 14px 0 0; max-width: 576px; }
+  /* ---- what the glasses show: 576 by 288 points, the size and the lines they have there ---- */
+  .display { max-width: 624px; background: #000; border: 1px solid var(--line); border-radius: 32px; padding: 20px 23px; }
+  .display:focus-within { border-color: var(--edge); }
+  #lens { color: var(--lens); font: 19.5px/27.2px var(--ui); margin: 0; min-height: 272px; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ask { display: flex; gap: 10px; margin: 16px 0 0; max-width: 624px; }
+  #tool-row { max-width: 624px; margin: 16px 0 0; }
+  .toolbuttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .toolbuttons button { flex: 1; min-width: 92px; }
+  /* while a tool is open, Tap is the main button and Ask is not */
+  #tool-row:not([hidden]) ~ .ask .act { background: var(--calm); color: var(--ink); }
+
+  /* ---- what can be said ---- */
+  .langs { display: flex; gap: 8px; margin: -10px 0 26px; }
+  .langs button[aria-pressed="true"] { background: var(--press); color: var(--on-press); }
+  .kind { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 6px 36px; padding: 24px 0; border-top: 1px solid var(--line); }
+  .kind h2 { margin: 7px 0 4px; }
+  .kind .help { margin: 0; }
+  .kind ul { list-style: none; margin: 0; padding: 0; }
+  .kind li { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 6px 0; }
+  .kind li span { font: 600 22px/1.3 var(--display); letter-spacing: -.012em; min-width: 0; text-wrap: balance; }
+  .kind li button { flex: none; }
+  .touch { display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; margin: 7px 0 0; }
+  .touch dt { font-weight: 600; }
+  .touch dd { margin: 0; color: var(--soft); }
 
   /* ---- apps the AI built ---- */
   .apps { list-style: none; margin: 0; padding: 0; }
-  .apps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+  .apps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
   .apps li:first-child { border-top: 0; padding-top: 0; }
+  .apps li:last-child { padding-bottom: 0; }
   .apps .title { font-weight: 600; overflow-wrap: anywhere; }
-  .apps .detail { grid-column: 1; color: var(--soft); font-size: 13.5px; overflow-wrap: anywhere; }
+  .apps .detail { grid-column: 1; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
   .apps .failed .detail, .apps .detail.bad { color: var(--stop); }
   .apps .row-buttons { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
-  button.small { padding: 5px 11px; font-size: 14px; }
+  button.small { min-height: 36px; padding: 5px 14px; font-size: 14px; }
   .player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .player-head h2 { margin: 0; overflow-wrap: anywhere; }
-  #frame-holder iframe { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 68vh; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  #apps:has(#player:not([hidden])) { max-width: 940px; }
+  #frame-holder iframe { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 68vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
   .ask.wide { max-width: none; }
   .ask button { flex: none; white-space: nowrap; }
   .busy::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 2px solid var(--go); border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: turn .9s linear infinite; }
   @keyframes turn { to { transform: rotate(360deg); } }
   .checks .busy::before { content: none; }
   @media (prefers-reduced-motion: reduce) { .busy::before, .checks .busy .mark { animation: none; } }
+  /* Windows' high contrast takes the backgrounds away: edges and words say it then */
+  @media (forced-colors: active) {
+    button.act, button.plain, .box, .warn, .rail .privacy, .display, #ready-text { border: 1px solid; }
+    .rail button.go[aria-current="page"], .langs button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+    .checks .ok .mark { border: 2px solid; } .checks .ok .mark::after { left: 5px; top: 2px; }
+    .checks .bad .mark { border: 2px solid; } .checks .bad .mark::after { line-height: 16px; }
+    .rail .dot.ok { background: CanvasText; forced-color-adjust: none; }
+    #home .cols > div:first-child > .box { border: 0; }
+    .rail button.go[aria-current="page"]:focus-visible, .langs button[aria-pressed="true"]:focus-visible { outline: 4px solid CanvasText; outline-offset: 2px; }
+  }
 
-  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
-  @media (max-width: 620px) {
+  @media (max-width: 980px) { .cols { grid-template-columns: 1fr; gap: 28px; } }
+  @media (max-width: 760px) {
     body { grid-template-columns: 1fr; }
-    .rail { min-height: 0; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px; }
+    .rail { min-height: 0; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 14px 16px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+    .rail .name { width: 100%; padding: 0 4px 6px; }
+    .rail button.go { padding: 8px 14px; }
     .rail .what, .rail .version { display: none; }
-    .rail .privacy { margin: 6px 0 0; width: 100%; }
-    main { padding: 18px 16px 28px; }
+    .rail .privacy { margin: 6px 0 0; width: 100%; padding: 6px 4px; }
+    .rail .privacy:is(.cloud, .work) { padding: 10px 14px; }
+    main { padding: 26px 20px 32px; }
     /* The menu sits above the screen here: let the whole page scroll, so a short or zoomed-in
        window does not squeeze the menu over the screen's heading. */
     html, body { height: auto; }
     main { overflow: visible; }
+    h1 { font-size: 29px; }
+    .box { padding: 20px 18px; }
+    .save { margin-bottom: -32px; flex-wrap: wrap; }
+    main:has(#settings:not([hidden])), html:has(#settings:not([hidden])) { scroll-padding-bottom: 200px; }
+    .kind { grid-template-columns: 1fr; padding: 20px 0; }
+    .kind li span { font-size: 19px; }
+    .display { padding: 16px 18px; border-radius: 26px; }
+    #lens { font-size: 17px; line-height: 1.42; min-height: 180px; }
+  }
+  /* a small or zoomed-in window: a bar that stays would cover too much of it */
+  @media (max-width: 760px) and (max-height: 560px) {
+    .save { position: static; }
+    html:has(#settings:not([hidden])) { scroll-padding-bottom: 0; }
+  }
+  /* a low window: the whole code for the phone is in sight without scrolling */
+  @media (min-width: 981px) and (max-height: 760px) {
+    main { padding-top: 24px; }
+    .lead { margin-bottom: 18px; }
+    #connect { padding-top: 18px; }
+    #qr { max-width: 200px; }
+  }
+  @media (max-width: 480px) {
+    .ask.wide { flex-wrap: wrap; }
+    .ask.wide input { flex: 1 1 100%; }
+    .apps li { grid-template-columns: minmax(0, 1fr); }
+    .apps .row-buttons { grid-column: 1; grid-row: auto; order: 1; margin-top: 8px; }
+    .toolbuttons { display: grid; grid-template-columns: 1fr 1fr; }
   }
 </style>
 </head>
@@ -165,7 +270,8 @@
   <div class="name">CanUEven</div>
   <div class="what">Answers for Even G2 glasses</div>
   <button class="go" data-go="home" aria-current="page">Home<span class="dot" id="dot-home" role="img" aria-label="checking"></span></button>
-  <button class="go" data-go="try">Try it</button>
+  <button class="go" data-go="sayings">What to say</button>
+  <button class="go" data-go="try">Try it<span class="news" id="try-news" hidden>new</span></button>
   <button class="go" data-go="apps">Apps</button>
   <button class="go" data-go="things" id="go-things" hidden>My things</button>
   <button class="go" data-go="settings">Settings</button>
@@ -193,7 +299,7 @@
           </ul>
           <div class="buttons">
             <button class="act" data-go="try">Try a question</button>
-            <button class="plain" data-go="settings">Change settings</button>
+            <button class="plain" data-go="sayings">What can I say?</button>
           </div>
         </div>
       </div>
@@ -209,32 +315,60 @@
           Try it and the simulator still work. To use the glasses, use another computer, or ask IT whether a firewall rule for CanUEven can be added.</p>
         <p class="note bad" id="no-net" hidden><b>This computer has no network connection.</b> Connect it to Wi-Fi; the code appears by itself.</p>
         <p class="note bad" id="no-safe-way" hidden><b>Work IQ is on, so the phone needs an encrypted connection, and none is set up.</b>
-          Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">README.md</a> explains both under
-          <q>From anywhere</q>. The code appears by itself.</p>
+          Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">The guide</a> explains both. The code appears by itself.</p>
         <div id="way-row" hidden>
           <label class="field" for="way">How the phone reaches this computer</label>
           <select id="way"></select>
         </div>
+        <p class="note">Keep this code to yourself: anyone who scans it can ask questions through this computer.</p>
+        <details>
+        <summary>If it does not work</summary>
         <p class="note">No <b>Scan QR</b> button in the Even app? Sign in once at
           <a href="https://hub.evenrealities.com" target="_blank" rel="noopener">hub.evenrealities.com</a> with the Even app's account,
           then close the Even app fully and open it again.</p>
         <p class="note" id="fw-note" hidden></p>
-        <p class="note">Keep this code to yourself: anyone who scans it can ask questions through this computer.</p>
+        </details>
       </div>
+    </div>
+  </section>
+
+  <!-- ================= What to say: drawn by panel/look.js from glasses/sayings.js ================= -->
+  <section class="screen" id="sayings" hidden>
+    <h1 tabindex="-1">What to say</h1>
+    <p class="lead">Ask questions in your own words. For a timer, a list, a quiz or an app, keep close to these sentences.
+      Press <b>Try</b> to see on this computer what happens.</p>
+    <div class="langs" id="sayings-langs" role="group" aria-label="Language of the examples" hidden>
+      <button class="plain small" id="sayings-en" aria-pressed="true">English</button><button class="plain small" id="sayings-zh" aria-pressed="false" lang="zh">中文</button>
+    </div>
+    <div id="sayings-list"></div>
+    <div class="kind">
+      <h2>With the touchpad</h2>
+      <dl class="touch">
+        <dt>Tap</dt><dd>Talk. Tap again to send.</dd>
+        <dt>Swipe</dt><dd>Move in a list or a quiz.</dd>
+        <dt>Double tap</dt><dd>Close what is open, or leave the app.</dd>
+      </dl>
     </div>
   </section>
 
   <!-- ================= Try it: without the glasses ================= -->
   <section class="screen" id="try" hidden>
     <h1>Try it without the glasses</h1>
-    <p class="lead">Type a question. The black box shows what the glasses would show.</p>
-    <pre id="lens" aria-live="polite"></pre>
+    <p class="lead">Type a question. The black box shows what the glasses would show.
+      <button class="link" data-go="sayings">What can I say?</button></p>
+    <div class="display"><pre id="lens" role="region" aria-label="What the glasses show" aria-live="polite" tabindex="0"></pre></div>
+    <div id="tool-row" hidden>
+      <span class="help">On the glasses you swipe and tap for this:</span>
+      <div class="toolbuttons" role="group" aria-label="The tool on the glasses">
+        <button class="plain" id="t-up">Swipe up</button><button class="act" id="t-tap">Tap</button><button class="plain" id="t-down">Swipe down</button><button class="plain" id="t-close">Double tap</button>
+      </div>
+    </div>
     <div class="ask">
       <input type="text" id="q" placeholder="Type a question" autocomplete="off" aria-label="Question">
       <button class="act" id="ask">Ask</button>
     </div>
     <p class="note" id="try-note"></p>
-    <div class="box" style="margin-top:22px; max-width:576px">
+    <div class="box" style="margin-top:36px; max-width:624px">
       <h2>Try talking, with virtual glasses</h2>
       <p class="help" style="margin:0">Even's simulator opens in its own window and shows the glasses display. Press <b>Click</b>,
         ask out loud into this computer's microphone, and press <b>Click</b> again.</p>
@@ -260,8 +394,9 @@
       <p class="note">Press Esc to leave the app with the keyboard.</p>
       <p class="note" id="player-note" hidden></p>
       <div class="buttons" id="player-fix-row" hidden><button class="plain small" id="player-fix">Ask the AI to fix it</button></div>
-      <div class="ask wide">
-        <input type="text" id="app-change" maxlength="600" placeholder="Change something, for example: make the ball faster" autocomplete="off" aria-label="What to change">
+      <label class="field" for="app-change">Change something</label>
+      <div class="ask wide" style="margin-top:0">
+        <input type="text" id="app-change" maxlength="600" placeholder="Make the ball faster" autocomplete="off">
         <button class="plain" id="app-change-go">Change it</button>
       </div>
       <div class="buttons" id="player-undo-row" hidden><button class="plain small" id="player-undo">Undo the last change</button></div>
@@ -354,7 +489,7 @@
           <span>Let questions use Work IQ
             <span class="help" style="display:block">Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
               The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.
-              <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">docs/work-iq.md</a> has the steps.</span></span></label>
+              <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">The Work IQ guide</a> has the steps.</span></span></label>
         <p class="note" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic.
           Choose LM Studio above to use Work IQ.</p>
         <div id="workiq-part" hidden>
@@ -424,7 +559,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <label class="field" for="remote">An encrypted address for this computer</label>
         <input type="text" id="remote" placeholder="https://" spellcheck="false">
         <p class="help">Leave empty when the phone is on the same Wi-Fi. With an address here (for example from Tailscale), Home offers a
-          second code that works from anywhere. The guide in <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">README.md</a> explains how to get one.</p>
+          second code that works from anywhere. <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">The guide</a> explains how to get one.</p>
       </div>
 
       <div class="box" id="window-box">

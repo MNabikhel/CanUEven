@@ -5,38 +5,155 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CanUEven</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 560px; line-height: 1.4; color: #111; }
-  h1 { font-size: 20px; margin: 0 0 12px; }
-  .row { display: flex; gap: 8px; margin: 12px 0; }
-  input[type=text] { flex: 1; min-width: 0; padding: 10px; font-size: 16px; }
-  button { padding: 10px 16px; font-size: 16px; }
-  #checks { list-style: none; padding: 0; margin: 0 0 12px; }
-  #checks li { padding: 2px 0; }
-  .ok::before { content: "OK  "; font-weight: 600; color: #0a7d2c; }
-  .bad::before { content: "Not ready  "; font-weight: 600; color: #b3261e; }
-  #lens { background: #000; color: #3f3; padding: 12px; min-height: 96px; white-space: pre-wrap; font: 15px/1.4 ui-monospace, monospace; border-radius: 6px; }
-  #cloud { border: 1px solid #b26a00; background: #fff6e5; border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
-  small { color: #555; }
+  /* Pure black is used for one thing only: the glasses' display. Everything around it is quiet. */
+  :root {
+    color-scheme: light dark;
+    --page: #e9ecee; --surface: #ffffff; --ink: #14181b; --soft: #4b565d; --line: #c9d0d4; --edge: #6d7a82;
+    --press: #14181b; --on-press: #ffffff; --calm: #ccd4d9;
+    --good: #0b6540; --bad: #a3261c; --care: #fff0cc; --on-care: #452d00; --ring: #1766c2;
+    --lens: #4df08c; --lens-soft: #a4aeb4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #15191c; --surface: #20262a; --ink: #eceff1; --soft: #aab4ba; --line: #353e44; --edge: #7f8c94;
+      --press: #eceff1; --on-press: #14181b; --calm: #2c343a;
+      --good: #6fd6a1; --bad: #ff9e92; --care: #3d2f10; --on-care: #ffe2a6; --ring: #7db8ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--page); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0 auto; max-width: 600px; padding: 0 0 32px; color: var(--ink); background: var(--page);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif; }
   [hidden] { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  button, input { font: inherit; }
+  button { cursor: pointer; border: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+  h2 { font-size: 17px; font-weight: 650; margin: 0 0 4px; }
+
+  /* ---- the display, as it is on the glasses: twice as wide as high, green on black ---- */
+  .display { container-type: inline-size; background: #000; border-radius: 0 0 36px 36px; padding: 18px 24px 22px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 17px; font-weight: 650; margin: 0; color: #fff; }
+  #hint { display: block; font-size: 14px; color: var(--lens-soft); }
+  /* About 44 letters fit on a line, as on the glasses. On a phone the letters are kept large enough to
+     read, so a long answer makes the box higher instead of the letters smaller. */
+  #lens { margin: 18px 0 0; min-height: 171px; color: var(--lens); font: 17px/1.42 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  @supports (width: 1cqw) { #lens { min-height: 48cqw; font-size: clamp(16px, 5cqw, 22px); } }
+
+  /* ---- what to press ---- */
+  .controls { padding: 0 20px; }
+  #cloud { margin: 16px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--care); color: var(--on-care); font-size: 15px; }
+  #st { margin: 18px 4px 14px; min-height: 1.45em; }
+  body:has(#checks .bad) #st { font-weight: 600; }
+  .row { display: flex; gap: 10px; margin: 0 0 12px; }
+  #b { flex: 1; min-height: 76px; padding: 12px 24px; border-radius: 38px; background: var(--press); color: var(--on-press); font-size: 19px; font-weight: 650; }
+  /* a microphone, drawn here so that nothing is loaded */
+  #b::before { content: ""; display: inline-block; width: 24px; height: 24px; margin-right: 10px; vertical-align: -5px; background: currentColor;
+    -webkit-mask: var(--mic) center / contain no-repeat; mask: var(--mic) center / contain no-repeat;
+    --mic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3' fill='%23000'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/svg%3E"); }
+  #b[aria-pressed="true"] { background: var(--lens); color: #00210f; animation: listening 1.6s ease-out infinite; }
+  @keyframes listening { from { box-shadow: 0 0 0 0 rgb(11 101 64 / .55); } to { box-shadow: 0 0 0 14px rgb(11 101 64 / 0); } }
+  @media (prefers-reduced-motion: reduce) { #b[aria-pressed="true"] { animation: none; box-shadow: 0 0 0 4px var(--good); } }
+  /* while a tool is on the display, its own buttons come first */
+  #tool-row:not([hidden]) ~ #talk-row #b[aria-pressed="false"] { background: var(--calm); color: var(--ink); }
+  #q { flex: 1; min-width: 0; min-height: 54px; padding: 0 18px; border: 1px solid var(--edge); border-radius: 27px; background: var(--surface); color: var(--ink); -webkit-appearance: none; appearance: none; }
+  #q::placeholder { color: var(--soft); opacity: 1; }
+  #s, #tool-row button { min-height: 54px; padding: 0 22px; border-radius: 27px; background: var(--calm); color: var(--ink); font-weight: 600; }
+  /* in a browser without the glasses there is no Talk button: Ask is the main one */
+  #tool-row[hidden] ~ #talk-row[hidden] ~ .typed #s { background: var(--press); color: var(--on-press); }
+  #tool-row:not([hidden]) ~ .typed #s { background: var(--calm); color: var(--ink); }
+  #tool-row { display: grid; grid-template-columns: 1fr 1fr; }
+  #tool-row button { padding: 0 8px; }
+  #tool-row #t-tap { background: var(--press); color: var(--on-press); }
+  button:active { transform: translateY(1px); }
+  #s:disabled { opacity: .5; cursor: default; }
+
+  /* a picture to ask about */
+  #photo-row button { flex: 1; min-height: 54px; padding: 0 18px; border-radius: 27px; background: var(--calm); color: var(--ink); font-weight: 600; }
+  #photo-row button:disabled { opacity: .5; cursor: default; }
+  #photo-small { display: block; max-width: 100%; max-height: 160px; margin: 0 0 12px; border-radius: 12px; }
+  #photo-note { margin: 0 4px 12px; font-size: 15px; color: var(--soft); }
+
+  /* ---- what can be said, what a touch does, what is running ---- */
+  section { padding: 0 24px; margin-top: 30px; }
+  #sayings ul { list-style: none; margin: 0; padding: 0; }
+  #sayings li + li { border-top: 1px solid var(--line); }
+  .saying { display: block; position: relative; width: 100%; padding: 13px 34px 13px 0; background: none; color: var(--ink); text-align: left; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -.01em; }
+  .saying span { display: block; margin-top: 3px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--soft); }
+  .saying::after { content: ""; position: absolute; right: 6px; top: 50%; width: 9px; height: 9px; border: solid var(--edge); border-width: 2px 2px 0 0; transform: translateY(-50%) rotate(45deg); }
+  /* not faded: it stays readable while the model works */
+  .saying[aria-disabled="true"] { color: var(--soft); cursor: default; }
+  .saying[aria-disabled="true"]::after { display: none; }
+  /* nothing can be asked while the model is not ready: what is wrong comes first then */
+  body:has(#c-llm.bad) #sayings { display: none; }
+  .touch { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 6px 0 0; }
+  .touch dt { font-weight: 600; } .touch dd { margin: 0; color: var(--soft); }
+  /* the touchpad is on the glasses: without them there is nothing to touch */
+  body:has(#talk-row[hidden]) #touch { display: none; }
+  #checks { list-style: none; padding: 0; margin: 0; font-size: 15px; color: var(--soft); overflow-wrap: anywhere; }
+  #checks li { padding: 3px 0; }
+  .ok::before { content: "OK  "; font-weight: 650; color: var(--good); }
+  .bad::before { content: "Not ready  "; font-weight: 650; color: var(--bad); }
+  #checks .bad { color: var(--ink); }
+
+  @media (min-width: 640px) { body { padding-top: 24px; } .display { border: 1px solid var(--line); border-radius: 36px; } }
+  /* the phone on its side: the display and what to press fit together */
+  @media (orientation: landscape) and (max-height: 500px) {
+    body { padding-top: 0; }
+    .display { border-radius: 0 0 28px 28px; padding-top: 12px; padding-bottom: 14px; }
+    #lens { min-height: 0; margin-top: 10px; font-size: 17px; }
+    #st { margin: 10px 4px 8px; }
+  }
+  /* Windows' high contrast takes the backgrounds away: edges say where things are */
+  @media (forced-colors: active) { button, .display, #cloud { border: 1px solid; } #b::before { background: ButtonText; } #b[aria-pressed="true"] { border: 4px solid Highlight; } }
 </style>
 </head>
 <body>
-<h1 id="title">CanUEven</h1>
-<ul id="checks">
-  <li id="c-llm">Model: checking...</li>
-  <li id="c-stt">Speech-to-text: checking...</li>
-  <li id="c-glasses">Glasses: checking...</li>
-</ul>
-<p id="cloud" hidden></p>
+<main>
+<div class="display">
+  <h1 id="title">CanUEven</h1>
+  <small id="hint">What the glasses show:</small>
+  <pre id="lens"></pre>
+</div>
 
-<p id="st">Starting...</p>
-<div class="row"><input type="text" id="q" placeholder="Type a question" aria-label="Your question" enterkeyhint="send" autocomplete="off"><button id="s">Ask</button></div>
-<div class="row" id="talk-row"><button id="b" aria-pressed="false">Talk (tap again to send)</button></div>
-<div class="row" id="tool-row" role="group" aria-label="The tool on the glasses" hidden><button id="t-up">Up</button><button id="t-tap">Tap</button><button id="t-down">Down</button><button id="t-close">Close</button></div>
-<small id="hint">On the glasses: tap the touchpad to talk, tap again to send, double tap to exit. This box mirrors the glasses display:</small>
-<pre id="lens"></pre>
+<div class="controls">
+  <p id="cloud" hidden></p>
+  <p id="st">Starting...</p>
+  <div class="row" id="tool-row" role="group" aria-label="The tool on the glasses" hidden><button id="t-up">Swipe up</button><button id="t-tap">Tap</button><button id="t-down">Swipe down</button><button id="t-close">Double tap</button></div>
+  <div class="row" id="talk-row"><button id="b" aria-pressed="false">Talk (tap again to send)</button></div>
+  <div class="row typed"><input type="text" id="q" placeholder="Type a question" aria-label="Your question" enterkeyhint="send" autocomplete="off"><button id="s">Ask</button></div>
+  <div class="row" id="photo-row"><button id="photo-take">Take or choose a picture</button><button id="photo-done" hidden>Forget this picture</button><input type="file" id="photo" accept="image/*" hidden></div>
+  <img id="photo-small" alt="The picture your questions are about" hidden>
+  <p id="photo-note" hidden></p>
+</div>
+
+<!-- filled by glasses/look.js from glasses/sayings.js -->
+<section id="sayings" hidden>
+  <h2 id="sayings-head">Tap one, or say it</h2>
+  <ul id="sayings-list" aria-labelledby="sayings-head"></ul>
+</section>
+
+<section id="touch">
+  <h2>On the glasses' touchpad</h2>
+  <dl class="touch">
+    <dt>Tap</dt><dd>Talk. Tap again to send.</dd>
+    <dt>Swipe</dt><dd>Move in a list or a quiz.</dd>
+    <dt>Double tap</dt><dd>Close what is open, or leave the app.</dd>
+  </dl>
+</section>
+
+<section id="running">
+  <h2>What is running</h2>
+  <ul id="checks">
+    <li id="c-llm">Model: checking...</li>
+    <li id="c-stt">Speech-to-text: checking...</li>
+    <li id="c-glasses">Glasses: checking...</li>
+  </ul>
+</section>
+</main>
 <p id="say" role="status" aria-live="polite" class="sr-only"></p>
+<script type="module" async src="glasses/look.js"></script>
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, pickLoose } from './sdk.js';
 import { makeTools, makeSheet } from './glasses/index.js';
@@ -276,9 +393,21 @@ const tools = makeTools({
   get: (name) => call(`do/${name}`), post: (name, body, signal) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }),
   ask: (text) => askText(text), hear, deaf, voice: () => glasses, sheet: (what) => sheet(what),
+  photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
+    $('photo-note').textContent = note; markChinese($('photo-note'), note); $('photo-note').hidden = !note;
+    $('photo-small').src = url || 'data:,'; $('photo-small').hidden = !url; $('photo-done').hidden = !held;
+    $('photo-take').disabled = sending; $('photo-take').textContent = held ? 'Another picture' : 'Take or choose a picture';
+  },
 });
 // Large letters to hold out to somebody (the interpreter).
 const sheet = makeSheet({ tap: () => toolDoes('tap'), typed: (text, side) => tools.typed(text, side) });
+$('photo-take').onclick = () => $('photo').click();
+$('photo').onchange = () => {
+  const file = $('photo').files?.[0];
+  $('photo').value = '';                   // so that the same picture can be chosen again
+  if (file) { touched = true; tools.take({ kind: 'photo', do: 'send', file }); toolButtons(); }
+};
+$('photo-done').onclick = () => { touched = true; tools.take({ kind: 'photo', do: 'forget' }); toolButtons(); };
 // The microphone for a tool that listens while it is open. Not the one for questions: a tap
 // that asks a question closes the tool first, and this goes off with it.
 let onSound = null, hearGen = 0;
@@ -581,6 +710,7 @@ const h = await healthCheck;
 // A tap while the first answer from the computer was on its way already changed the display
 // (for example to "Listening..."): the start-up text is not drawn over it.
 const quiet = touched || listening || busy;
+if (h?.ok && !h.workIq?.needsEncryption) tools.take({ kind: 'photo', do: 'check' });
 if (h?.ok && h.workIq?.needsEncryption) {
   // Work IQ is on and this connection is not encrypted: the computer will not answer over it
   const why = 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.';

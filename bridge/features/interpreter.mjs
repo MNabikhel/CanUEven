@@ -3,11 +3,12 @@
 // language of the other one: on the glasses for the wearer, on the phone for the other person.
 // "How do I say in Mandarin: where is the station?" shows one sentence, with how it sounds.
 //
-// Speech is always turned into text on this computer. The model turns it into the other language,
-// and back again so that the wearer notices a mistake. With a cloud service the other person's
+// Speech is turned into text on this computer, unless the owner set a speech server elsewhere
+// (ALLOW_REMOTE). The model turns it into the other language,
+// and back again so that the wearer notices a mistake. With a cloud service, or such a server, the other person's
 // words would leave the computer, so nothing is sent until the wearer has said yes to that on the
 // glasses, each time (agreed() below). Nothing that was said is kept, not even in the conversation.
-import { isChinese, hasSpeech, cleanTranscript } from '../lib.mjs';
+import { isChinese, hasSpeech, cleanTranscript, isLocalUrl } from '../lib.mjs';
 import { LANGUAGES, TYPE, languageOf, codeOf, simplify, EN_NAMES, ZH_NAMES } from './languages.mjs';
 import { pieces, hasReading } from './readings.mjs';
 
@@ -242,9 +243,14 @@ export async function isSmall({ provider }) {
   return !size || Number(size[1]) <= 5;
 }
 const mineOf = (ctx) => (ctx.zh ? 'zh' : 'en');
-/** With a cloud service, what the two say goes there only after the wearer's yes to that service. */
-const agreed = (ctx, yes) => !ctx.cfg.provider.cloud || yes === ctx.cfg.provider.name;
-const online = (ctx) => (ctx.cfg.provider.cloud ? ctx.cfg.provider.name : '');
+/** Where on the internet what the two say would go: the cloud service, or the address of a model or
+ *  speech server that is not on this network (ALLOW_REMOTE). '' when it stays here. */
+function online({ cfg: { provider, llmUrl, sttMode, sttUrl } }) {
+  const host = (url) => (url && !isLocalUrl(url) ? new URL(url).hostname : '');
+  return [...new Set([provider.cloud ? provider.name : host(llmUrl), sttMode === 'server' ? host(sttUrl) : ''])].filter(Boolean).join(' + ');
+}
+/** It goes there only after the wearer's yes to exactly that. */
+const agreed = (ctx, yes) => !online(ctx) || yes === online(ctx);
 const badRequest = (what) => { throw Object.assign(new Error(what), { status: 400 }); };
 const both = (...codes) => (codes.every((c) => languageOf(c)) && new Set(codes).size === codes.length ? codes : badRequest('Those are not two languages.'));
 
@@ -300,6 +306,7 @@ export default {
       const side = onlyEnglish(ctx.cfg) && (mine === 'en' || them === 'en') ? (mine === 'en' ? 'me' : 'them') : query.get('side');
       if (!Buffer.isBuffer(body)) badRequest('Send the sound.');
       if (body.length > MAX_SOUND) throw Object.assign(new Error('That was longer than 30 seconds.'), { status: 413 });
+      if (!agreed(ctx, query.get('yes'))) return { online: online(ctx) };
       if (!hasSpeech(body).speech) return { heard: '' };
       const known = side === 'me' ? [mine] : side === 'them' ? [them] : [mine, them];
       let out = await ctx.hear(body, known);
