@@ -206,7 +206,7 @@ try {
   app = await start(12);
   assert.match(app.output, /one file is damaged or gone\.[\s\S]*App parts: +repaired\./, 'the start window says so');
   assert.equal(fs.statSync(part).size, whole, 'the part is whole again');
-  assert.ok(!fs.existsSync(inCopy('bridge/.local/parts-before')), 'and the damaged ones are gone');
+  assert.deepEqual(fs.readdirSync(inCopy('bridge/.local')).filter((name) => name.startsWith('parts')), ['parts.json'], 'and the damaged ones are gone');
   assert.ok(!fs.existsSync(inCopy('bridge/node_modules/electron')), "the window's program was not fetched");
   await screenIsUp(app, version);
   say(`2b. a damaged part: repaired by the next start, up in ${app.seconds} s (looking at all ${Object.keys(list.files).length} files takes ${looked} ms here)`);

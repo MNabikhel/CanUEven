@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lookAfterParts, listParts, compareParts } from '../app/parts.mjs';
 import { cleanEnv } from './helpers.mjs';
@@ -39,6 +39,7 @@ function write(modules, files) {
 function copy(files = PARTS) {
   const base = fs.mkdtempSync(path.join(tmp, 'copy-')), modules = path.join(base, 'node_modules'), at = (name) => path.join(modules, name);
   write(modules, files);
+  for (const name of ['package.json', 'package-lock.json', '.npmrc']) fs.writeFileSync(path.join(base, name), '');
   const c = {
     base, modules, before: path.join(base, '.local', 'parts-before'), list: path.join(base, '.local', 'parts.json'), asked: [], npm: 'works',
     read: (name) => { try { return fs.readFileSync(at(name), 'utf8'); } catch { return null; } },
@@ -48,10 +49,12 @@ function copy(files = PARTS) {
       const answer = await lookAfterParts({
         base, mostMs: Infinity, free: () => 5e9, say: (line) => { said += `${line}\n`; }, ...more,
         install(dir, { withWindow }) {
-          c.asked.push({ dir, withWindow, emptied: !fs.existsSync(modules) });
+          const fresh = path.join(dir, 'node_modules');
+          c.asked.push({ withWindow, empty: !fs.existsSync(fresh), told: fs.readdirSync(dir).sort(), stillHere: c.read('one/lib/more.js') });
+          c.during?.();
           if (c.npm === 'throws') throw new Error('no npm');
-          if (c.npm !== 'works') { fs.mkdirSync(modules); fs.writeFileSync(at('half'), ''); return c.npm === 'half'; }
-          write(modules, { ...PARTS, ...(withWindow ? WINDOW : {}) });
+          if (c.npm !== 'works') { fs.mkdirSync(fresh); fs.writeFileSync(path.join(fresh, 'half'), ''); return c.npm === 'half'; }
+          write(fresh, { ...PARTS, ...(withWindow ? WINDOW : {}) });
           return true;
         },
       });
@@ -84,11 +87,36 @@ test('a file cut short, or files that are gone: all parts are fetched again, onc
     const { answer, said } = await c.look();
     assert.equal(answer, 'repaired');
     assert.match(said, new RegExp(`^  App parts:   ${how} damaged or gone\\.\\n +Fetching the parts again \\(one time, can take a few minutes\\)\\.\\.\\.\\n  App parts:   repaired\\.\\n$`));
-    assert.deepEqual(c.asked, [{ dir: c.base, withWindow: false, emptied: true }], 'npm starts from an empty place: it does not see a file that was cut short');
+    assert.deepEqual(c.asked.map(({ stillHere, ...a }) => a), [{ withWindow: false, empty: true, told: ['.npmrc', 'package-lock.json', 'package.json'] }], 'npm starts from an empty place: it does not see a file that was cut short');
     for (const [name, text] of Object.entries(PARTS)) assert.equal(c.read(name), text);
-    assert.equal(fs.existsSync(c.before), false);
+    assert.deepEqual(fs.readdirSync(path.join(c.base, '.local')), ['parts.json'], 'nothing else stays');
     assert.equal((await c.look()).answer, 'whole');
   }
+});
+
+test('files that are damaged again right after a repair are not fetched at every start', async () => {
+  const c = await started();
+  c.lose('one/lib/more.js');
+  assert.equal((await c.look()).answer, 'repaired');
+  c.lose('one/lib/more.js');
+  for (let i = 0; i < 2; i++) {
+    const { answer, said } = await c.look();
+    assert.equal(answer, 'again');
+    assert.match(said, /repaired are damaged or gone again\. A security tool/);
+  }
+  assert.equal(c.asked.length, 1);
+  c.cut('one/lib/main.js');
+  assert.equal((await c.look()).answer, 'repaired', 'another file is another matter');
+  assert.equal((await c.look()).answer, 'whole');
+  c.cut('one/lib/main.js');
+  assert.equal((await c.look()).answer, 'repaired', 'and a start that found all whole ends it');
+});
+
+test('a file that another program holds is not taken for a damaged one', { skip: process.platform === 'win32' ? 'a link needs special rights there' : false }, async () => {
+  const c = await started();
+  const file = path.join(c.modules, 'one', 'lib', 'main.js');
+  fs.rmSync(file); fs.symlinkSync(file, file);                            // a link to itself: the system answers with an error, but not with "not there"
+  assert.equal((await c.look()).answer, 'whole');
 });
 
 test('a program file that is gone is left alone, also when other files are damaged', async () => {
@@ -118,24 +146,41 @@ test('a repair that does not work puts everything back, and is tried again at th
     assert.doesNotMatch(said, /repaired/);
     assert.equal(c.asked.length, 1, 'one try');
     assert.deepEqual([c.read('one/lib/main.js'), c.read('one/lib/more.js'), c.read('half')], ['cut', PARTS['one/lib/more.js'], null]);
-    assert.equal(fs.existsSync(c.before), false);
+    assert.deepEqual(fs.readdirSync(path.join(c.base, '.local')), ['parts.json']);
     c.npm = 'works';
     assert.equal((await c.look()).answer, 'repaired');
   }
 });
 
-test('the window was closed during a repair: the old parts are put back first, or cleared away when the new ones are whole', async () => {
-  let c = await started();
+test('the window is closed during a repair: what was here stays here, and the next start clears up', async () => {
+  const c = await started();
   c.cut('one/lib/main.js');
-  fs.renameSync(c.modules, c.before); fs.mkdirSync(path.join(c.modules, 'one'), { recursive: true });
-  c.npm = 'fails';
-  assert.equal((await c.look()).answer, 'failed');
-  assert.equal(c.read('one/lib/more.js'), PARTS['one/lib/more.js'], 'with no internet, what was here is here');
-  assert.equal(fs.existsSync(c.before), false);
+  assert.equal((await c.look()).answer, 'repaired');
+  assert.equal(c.asked[0].stillHere, PARTS['one/lib/more.js'], 'nothing is taken away while the new parts are on their way');
+  const gone = spawnSync(process.execPath, ['-e', '']).pid, local = path.join(c.base, '.local');
+  for (const by of [gone, process.ppid]) fs.mkdirSync(path.join(local, `parts-${by}`, 'node_modules'), { recursive: true });
+  assert.equal((await c.look()).answer, 'whole');
+  assert.deepEqual(fs.readdirSync(local).sort(), [`parts-${process.ppid}`, 'parts.json'], 'a repair in another window goes on');
+});
+
+test('closed at the very end of a repair: the old parts are put back, or cleared away when the new ones are in place', async () => {
+  let c = await started();
+  fs.renameSync(c.modules, c.before);
+  assert.deepEqual(await c.look(), { answer: 'whole', said: '' });
+  assert.equal(c.read('one/lib/more.js'), PARTS['one/lib/more.js']);
   c = await started();
   fs.cpSync(c.modules, c.before, { recursive: true });
   assert.deepEqual(await c.look(), { answer: 'whole', said: '' });
   assert.equal(fs.existsSync(c.before), false);
+});
+
+test('CanUEven was started in another window during a repair: its parts are not changed under it', async () => {
+  const c = await started();
+  let open = false;
+  c.cut('one/lib/main.js'); c.during = () => { open = true; };
+  assert.equal((await c.look({ running: async () => open })).answer, 'running');
+  assert.equal(c.read('one/lib/main.js'), 'cut');
+  assert.deepEqual(fs.readdirSync(path.join(c.base, '.local')), ['parts.json']);
 });
 
 test('without a list that fits, a new one is written, unless a part is missing', async () => {
@@ -190,7 +235,7 @@ test('a slow disk: only the files that matter most are looked at', async () => {
 // ---- the real launcher -------------------------------------------------------------------------
 /** A copy with the real launcher, whose usual port is one that is free here. whole: with the
  *  real app too, else a stand-in that says which port it would use. */
-async function launcher({ whole = false, tries = 20, settings = '' } = {}) {
+async function launcher({ whole = false, tries = 20, settings = '', asks = 1 } = {}) {
   const usual = await freePort();
   for (let i = 0; i < 3; i++) await freePort();                            // the next ones are for this copy to move to
   const base = path.join(fs.mkdtempSync(path.join(tmp, 'launch-')), 'bridge'), file = path.join(base, '.env');
@@ -198,7 +243,7 @@ async function launcher({ whole = false, tries = 20, settings = '' } = {}) {
   const names = whole ? fs.readdirSync(bridgeDir).filter((n) => !['node_modules', 'test', '.local', '.env', '.bridge-token', 'models', 'apps', 'kept', 'window-not-available.txt'].includes(n))
     : ['app', 'update.mjs', 'settings.mjs', 'lib.mjs', 'package.json'];
   for (const name of names) fs.cpSync(path.join(bridgeDir, name), path.join(base, name), { recursive: true });
-  for (const [name, from, to] of [['app/launch.mjs', /USUAL_PORT = 8787, LAST_PORT = 8807/, `USUAL_PORT = ${usual}, LAST_PORT = ${usual + tries}`], ...(whole ? [['server.mjs', /env\.PORT \|\| 8787/, `env.PORT || ${usual}`]] : [])]) {
+  for (const [name, from, to] of [['app/launch.mjs', /USUAL_PORT = 8787, LAST_PORT = 8807/, `USUAL_PORT = ${usual}, LAST_PORT = ${usual + tries}`], ['app/launch.mjs', /ASK_TIMES = 5/, `ASK_TIMES = ${asks}`], ...(whole ? [['server.mjs', /env\.PORT \|\| 8787/, `env.PORT || ${usual}`]] : [])]) {
     const text = fs.readFileSync(path.join(base, name), 'utf8');
     assert.match(text, from);
     fs.writeFileSync(path.join(base, name), text.replace(from, to));
@@ -275,6 +320,22 @@ test('the port is not changed when it was chosen, with an address of the own, or
     for (const { out } of said) assert.match(out, /^THE APP STARTED, PORT=(\d+|undefined)\n$/);
     assert.deepEqual([typed, inFile, address, none].map((l) => l.saved()), before);
   } finally { await Promise.all(programs.map((p) => p.close())); }
+});
+
+test('a CanUEven that answers late, or is just closing, does not cost the port', async () => {
+  const late = await launcher({ asks: 5 }), closing = await launcher({ asks: 5 });
+  const [a, b] = [await holds(late.usual), await holds(closing.usual)];
+  const note = (l) => path.join(l.base, '.local', `started-again-${l.usual}`);
+  const starts = [late.start(), closing.start()];
+  // busy for longer than one question is given; then it looks and answers
+  await new Promise((r) => setTimeout(r, 6000));
+  const answers = setInterval(() => fs.rmSync(note(late), { force: true }), 100);
+  await b.close();
+  const said = await Promise.all(starts.map((s) => s.done));
+  clearInterval(answers);
+  await a.close();
+  for (const { out } of said) { assert.match(out, /THE APP STARTED, PORT=undefined\n$/); assert.doesNotMatch(out, /from now on/); }
+  assert.deepEqual([late.saved(), closing.saved(), ...a.heard, ...b.heard], ['', '']);
 });
 
 test('CanUEven itself holds the port: its screen comes back, and the port stays', async () => {

@@ -31,6 +31,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const base = path.join(here, '..');
 
 const USUAL_PORT = 8787, LAST_PORT = 8807;
+const ASK_TIMES = 5;                                                      // of 4 seconds each: a CanUEven that is just loading its speech model answers late
 const dataDir = process.env.DATA_DIR || base, localDir = path.join(dataDir, '.local');
 /** A setting the way the bridge reads it: typed before starting, else from the settings file.
  *  Not through settings.mjs: that needs a part (node_modules), which may be damaged here. */
@@ -84,12 +85,17 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
   }
 }
 
-/** Is it CanUEven itself that holds its port? Asked through its data folder (again.mjs), once. */
-let itself;
-const running = () => (itself ??= (async () => {
-  const port = Number(setting('PORT') || USUAL_PORT);
-  return await portTaken(port) && (await import('./again.mjs')).runningCopyAnswers(localDir, port, 'here');
-})());
+/** Is it CanUEven itself that holds its port? Asked through its data folder (again.mjs), and with
+ *  patience: what follows a "no" (another port for good, other parts) must not hit a running copy. */
+let itself = false;
+async function running() {
+  const { runningCopyAnswers } = await import('./again.mjs');
+  for (let i = 0; i < ASK_TIMES && !itself && await portTaken(); i++) {   // free meanwhile: it was just closing
+    if (i === 1) console.log("  Address:     CanUEven's port is in use. Looking whether that is CanUEven itself (some seconds)...");
+    itself = await runningCopyAnswers(localDir, Number(setting('PORT') || USUAL_PORT), 'here');
+  }
+  return itself;
+}
 
 // Parts that are damaged stop everything below, so they are looked at first. A fault in the
 // look itself stops nothing.
@@ -104,7 +110,7 @@ const { dataPaths, readSettings, saveSettings } = await import('../settings.mjs'
 // code changes once and not at every start. Not when a port was chosen (from then on this one
 // is), nor with an address of the person's own that leads to the usual one. Where it does not
 // work out, the bridge says what is wrong.
-if (process.env.PORT === undefined && !setting('PORT') && !setting('REMOTE_URL') && await portTaken() && !(await running())) {
+if (process.env.PORT === undefined && !setting('PORT') && !setting('REMOTE_URL') && await portTaken() && !(await running()) && await portTaken()) {   // asked once more: one that was just closing is gone by now
   let port = USUAL_PORT + 1;
   while (port <= LAST_PORT && await portTaken(port)) port++;
   try {

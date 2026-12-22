@@ -241,7 +241,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   between two starts, and the next start fetched the parts again and opened the screen, in 37
   seconds. Looking at all 8,419 files took about 0.1 seconds. The standard speech model was cut
   short too: it was fetched again from huggingface.co and was ready. A program file that is gone,
-  too little room, a failed download and another program on the port were tried with stand-ins
+  too little room, a failed download, a window closed halfway and another program on the port were tried with stand-ins
   only. The time the look takes on Windows and a Mac is printed by `bridge/test/real-start.mjs`.
   Nobody has seen a real security tool take a file away.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
