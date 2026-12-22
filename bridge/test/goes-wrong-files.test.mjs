@@ -45,3 +45,12 @@ test('what a newer CanUEven wrote into a kept file is still there after the next
   makeStore(dir).change((d) => { d.cloudOk = 'x'; });
   assert.deepEqual([read('connectors.json').version, read('connectors.json').groups, read('connectors.json').cloudOk], [9, ['home'], 'x']);
 });
+
+test('CanUEven stopped while the version before was being set aside: the one before that still comes back', (t) => {
+  const dir = folder(t), store = makeGlassStore(dir, { included: folder(t) }), id = store.save('', { name: 'A' }, 'one');
+  store.save(id, { name: 'B' }, 'two');
+  fs.mkdirSync(path.join(dir, id, 'before', '000002'));                                            // as far as it got: the code, not about.json
+  fs.writeFileSync(path.join(dir, id, 'before', '000002', 'app.js'), 'two');
+  store.undo(id);
+  assert.deepEqual([store.get(id).name, store.code(id)], ['A', 'one']);
+});

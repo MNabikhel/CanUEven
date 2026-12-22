@@ -69,7 +69,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
   /** An own app that is there and whose about.json is damaged: it can still be deleted. One that is gone or held by another program is an error. */
   const broken = (id) => { try { get(id); return false; } catch (e) { if (e.status === 404 || e.code === 'held') throw e; return true; } };
   // what is about to be written needs them for sure; a screen does without for a moment
-  const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n)).sort();
+  const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n) && fs.existsSync(path.join(folder(id), 'before', n, 'about.json'))).sort();   // about.json comes last: without it, a save was cut off
   const versions = (id) => { try { return versionsForSure(id); } catch { return []; } };
   let lastHidden = [];
   const setAside = new Set();                // whose kept file was damaged and put aside, and nobody was told yet
