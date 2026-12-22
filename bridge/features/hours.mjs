@@ -29,17 +29,19 @@ export function zhClockOf({ part = '', h: hour, min, rest = '' }, day = '') {
 
 const FAR = 12 * 60;                       // minutes: after that it is most likely forgotten together with the page
 /** The next time a clock in this time zone shows it: { at }, { passed: true } (today, but earlier), or {} when that is too far away.
- *  "At three", said from noon on, is not three at night, which nobody means without saying so: { night: at } is that one, for the answer.
+ *  "At three", said from noon on, is not three at night, which nobody means without saying so: it is the next three that is not at night,
+ *  also when that is tomorrow afternoon, and night: at is the other one, for the answer to name.
  *  Asked of the clock minute by minute, so that the change to and from summer time comes out right by itself. */
 export function nextTime({ h, m, half = '', day = '' }, { zone = '', now = Date.now() } = {}) {
   const wall = new Intl.DateTimeFormat('en-GB', { timeZone: zoneName(zone) || undefined, day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
   const read = (t) => Object.fromEntries(wall.formatToParts(t).map((p) => [p.type, Number(p.value)]));
   const hour = half === 'am' ? h % 12 : half === 'pm' ? (h % 12) + 12 : h, { day: today, hour: from } = read(now);
+  let night = 0;
   for (let i = 1, t = Math.floor(now / 60000) * 60000 + 60000; i <= 25 * 60; i++, t += 60000) {
     const c = read(t);
     if (day && c.day !== today) return { passed: true };
-    if (!half && !day && from >= 12 && c.minute === m && c.hour === h % 12 && c.hour >= 1 && c.hour < 6) return { night: t };
-    if (c.minute === m && (half ? c.hour === hour : c.hour % 12 === h % 12)) return t - now <= FAR * 60000 ? { at: t } : {};
+    if (!half && !day && from >= 12 && c.minute === m && c.hour === h % 12 && c.hour >= 1 && c.hour < 6) { night ||= t; continue; }
+    if (c.minute === m && (half ? c.hour === hour : c.hour % 12 === h % 12)) return night ? { at: t, night } : t - now <= FAR * 60000 ? { at: t } : {};
   }
   return {};
 }

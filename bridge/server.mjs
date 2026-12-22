@@ -1624,16 +1624,27 @@ async function api(req, res, route, query) {
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
-      const { reply, tool, still, leave, also, under } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
+      let { reply, tool, still, leave, also, under, ask } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
       if (still) aside = ctx.aside;
       const timer = [tool, ...(also ?? []).map((a) => a.tool)].find((t) => t?.kind === 'timer' && t.do === 'start');
       if (timer) {
         if (instead) timer.instead = instead;                             // the page takes those away (glasses/timer.js)
         if (lastAsked?.turn === turn) lastAsked.timers = (timer.timers ?? [timer]).map(({ seconds, label }) => ({ seconds, label }));
       }
-      const did = (wanted.asked.both ?? [wanted.asked]).filter((d) => d?.feature), which = did.map((d) => d.feature.name).join(' and ') || wanted.feature.name, more = also ? { also: also.map((a) => ({ ...a, tool: { ...a.tool, ...(COMES_BACK.includes(a.tool.kind) ? { since: ctx.since } : {}) } })) } : {};
+      // an order and a question in one sentence (features/talk.mjs): the order is done, now the question
+      let looked = false;
+      if (ask) {
+        const answered = await chat(ask, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn }).catch((e) => {
+          if (gone.signal.aborted) return fromQuestion(e);
+          return { reply: e.message };                                    // what was ordered is done all the same
+        });
+        const text = answered.refused ? NEEDS_ENCRYPTION : answered.reply;
+        looked = Boolean(answered.usedWorkIq);
+        if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
+      }
+      const did = [wanted.asked.two?.order ?? wanted.asked].filter((d) => d?.feature), which = did.map((d) => d.feature.name).join(' and ') || wanted.feature.name, more = also ? { also: also.map((a) => ({ ...a, tool: { ...a.tool, ...(COMES_BACK.includes(a.tool.kind) ? { since: ctx.since } : {}) } })) } : {};
       log(`${route === 'ask-text' ? 'typed' : how} -> ${which}`, secret || did.some((d) => d.feature.quiet || d.feature.secret?.(d.asked, ctx)) ? '' : `| "${text}"`);
-      return finish({ heard: text, reply: await ctx.script(reply), ...more, ...(under ? { under: await ctx.script(under) } : {}), ...(leave && page ? { forget: true, lang: about(text).lang } : {}), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}), ...(ctx.kept() ? about(text) : {}) });
+      return finish({ heard: text, reply: await ctx.script(reply), ...more, ...(under ? { under: await ctx.script(under) } : {}), ...(looked ? { workIq: true } : {}), ...(leave && page ? { forget: true, lang: about(text).lang } : {}), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}), ...(ctx.kept() || (ask && answerOf(turn)) ? about(text) : {}) });
     }
     if (spokenAgain(text) === 'new') {                                    // the ways to say it that touch.mjs does not know
       forgetAll('new');

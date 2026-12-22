@@ -7,18 +7,19 @@ import { featureFor } from '../features/index.mjs';
 import { loosen } from '../talk/words.mjs';
 import { wishFor, needsInternet, answerKind } from '../builder/wish.mjs';
 
-test('"at three", said in the evening, is never taken for the middle of the night without a word', () => {
+test('"at three", said in the evening, is the next three that is not at night, and the answer says which', () => {
   const now = (iso) => Date.parse(iso), next = (h, iso, half = '') => nextTime({ h, m: 0, half }, { zone: 'UTC', now: now(iso) });
-  assert.equal(next(3, '2026-12-22T20:00:00Z').at, undefined);
-  assert.equal(next(5, '2026-12-22T18:30:00Z').at, undefined);
+  const iso = (got) => new Date(got.at).toISOString().slice(0, 16);
+  assert.equal(iso(next(3, '2026-12-22T20:00:00Z')), '2026-12-23T15:00');
+  assert.equal(iso(next(5, '2026-12-22T18:30:00Z')), '2026-12-23T17:00');
   assert.equal(new Date(next(3, '2026-12-22T20:00:00Z', 'am').at).toISOString().slice(11, 16), '03:00', 'said, it is the night');
   assert.equal(new Date(next(3, '2026-12-22T01:00:00Z').at).toISOString().slice(11, 16), '03:00', 'at one at night it is the night');
   assert.equal(new Date(next(3, '2026-12-22T11:00:00Z').at).toISOString().slice(11, 16), '15:00');
   assert.equal(new Date(next(7, '2026-12-22T22:00:00Z').at).toISOString().slice(11, 16), '07:00', 'seven, said at ten, is the morning');
   const say = (text, zh, hour12 = !zh) => clockAnswer(timerRequest(text), { zone: 'UTC', zh, hour12, cfg: { workIq: true } }, now('2026-12-22T20:00:00Z'));
-  assert.equal(say('remind me at three to call home').tool, undefined);
-  assert.match(say('remind me at three to call home').reply, /3:00 PM.*too far.*\n.*3:00 AM/s);
-  assert.match(say('三点提醒我打电话回家', true).reply, /15:00.*\n.*凌晨3点/s);
+  assert.equal(say('remind me at three to call home').tool.seconds, 19 * 3600);
+  assert.match(say('remind me at three to call home').reply, /^3:00 PM tomorrow\nCall home\n.*CanUEven closes.*3:00 AM/);
+  assert.match(say('三点提醒我打电话回家', true).reply, /^明天15:00\n.*\n.*凌晨3点/);
   assert.match(say('remind me at 3 am to call home').reply, /3:00 AM/);
   assert.equal(say('remind me at 3 am to call home').tool.do, 'start');
 });

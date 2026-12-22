@@ -26,7 +26,7 @@ import * as apps from '../talk/apps.mjs';
 import * as calendar from '../talk/calendar.mjs';
 import * as answers from '../talk/answers.mjs';
 import * as more from '../talk/more.mjs';
-import { twoWishes } from '../talk/two.mjs';
+import { orderAndQuestion, twoOrders } from '../talk/two.mjs';
 import { calendarOpen } from './connect.mjs';
 import { glassApps } from './glassapps.mjs';
 
@@ -62,68 +62,36 @@ async function wanted(text, ctx, sure) {
   if (ctx.maker?.answering?.()) return null;                              // an app that is being made has asked something: this is the answer
   const there = now(ctx), order = async (part) => {
     const its = { ...ctx, text: part };
-    for (const feature of others(ctx).filter((f) => !f.last && f.name !== 'kept')) { const asked = await feature.match?.(part, its); if (asked) return { feature, asked, ctx: its }; }
+    for (const feature of others(ctx).filter((f) => !f.last && f.name !== 'kept' && f.name !== 'hears')) { const asked = await feature.match?.(part, its); if (asked) return { feature, asked, ctx: its }; }
     const got = meaning(part, there);
     return got && !got.leave ? doer(got, ctx) : null;
   };
-  if (sure && !BUSY.includes(there.about?.kind)) { const both = await twoWishes(text, order); if (both) return { both }; }
+  if (sure && !BUSY.includes(there.about?.kind)) { const two = await orderAndQuestion(text, order); if (two) return { two }; }
   const got = meaning(text, there, sure);
-  return got && doer(got, ctx);
+  // a rule that does one half of "set a timer and add milk" loses the other: the assistant's, or the model's, whole
+  if (!got || (!BUSY.includes(there.about?.kind) && await twoOrders(text, order))) return null;
+  return doer(got, ctx);
 }
 const run = async (it) => (it.feature ? it.feature.run(it.asked, it.ctx) : { reply: it.reply ?? '', ...(it.tool ? { tool: it.tool } : {}), ...(it.leave ? { leave: true } : {}) });
 
-// Where the answers to several wishes go. One is on the display; a timer, a list and a time to work run on behind it.
-const ALONE = 0, TOP = 1, READ = 2, BEHIND = { list: 3, focus: 4, timer: 5 };
-const LAST = ['app', 'captions', 'interpreter', 'practice', 'stage', 'cards', 'steps'];      // these open something that waits for the wearer: only when the others are done
-const place = ({ tool }) => (!tool ? READ : tool.kind === 'connect' ? ALONE : BEHIND[tool.kind] ?? TOP);        // connect: "Do this?", nothing may cover it
-/** All the wishes of one sentence. One that fails does not stop the others: the reply says which it was. */
-async function several(wishes, ctx) {
-  const got = [], not = (it, why = '') => { it.failed = true; got.push({ it, reply: ctx.zh ? `没有做：${it.said}。${why || '请单独再说一次。'}` : `Not done: ${it.said}. ${why || 'Say it again on its own.'}` }); };
-  const late = (it) => LAST.includes(it.feature?.name);
-  for (const it of [...wishes.filter((w) => !late(w)), ...wishes.filter(late)]) {
-    const has = (test) => got.some((g) => g.tool && test(g));
-    if (late(it) && has((g) => place(g) === ALONE)) { not(it); continue; }
-    try {
-      const r = await run(it), { tool } = r;
-      // two that need the display, or a second new list, which would take the place of the first
-      if (tool && ((place(r) < READ && has((g) => place(g) < READ)) || (tool.kind === 'list' && tool.do === 'start' && has((g) => g.tool.kind === 'list')))) not(it);
-      else if (tool?.kind === 'timer' && tool.do === 'tooLong') got.push({ it, reply: String(r.reply).split('\n')[0] });
-      else got.push({ it, ...r });
-    } catch (e) {
-      if (ctx.cancel?.aborted) throw e;
-      it.why = e; not(it, e.message);
-    }
-  }
-  if (wishes.every((w) => w.failed && w.why)) throw wishes[0].why;
-  got.sort((a, b) => wishes.indexOf(a.it) - wishes.indexOf(b.it));
-  return got;
-}
-/** Timers that start together are one tool: "that's wrong" then takes back all of them (server.mjs). */
-function together(got) {
-  const starts = got.filter((g) => g.tool?.kind === 'timer' && g.tool.do === 'start');
-  if (starts.length < 2) return got;
-  const timers = starts.flatMap(({ tool }) => tool.timers ?? [{ seconds: tool.seconds, label: tool.label }]), one = { ...starts[0], reply: starts.map(brief).join(''), tool: { kind: 'timer', do: 'start', timers } };
-  return got.filter((g) => !starts.includes(g) || g === starts[0]).map((g) => (g === starts[0] ? one : g));
-}
-/** A timer or a list that runs on behind what is read, in a few words over it: "Timer 10:00", "+ milk, eggs", "Packing list". */
+// A timer or a list runs on behind what is read, with a few words over the answer: "Timer 10:00", "+ milk, eggs".
+const quiet = ({ tool }) => (tool?.kind === 'timer' && tool.do === 'start') || (tool?.kind === 'list' && ['start', 'add'].includes(tool.do));
 function brief({ reply, tool }) {
-  if (!['start', 'add'].includes(tool.do)) return '';
-  if (tool.kind === 'list') return `${tool.do === 'start' && tool.title ? tool.title : `+ ${(tool.items ?? []).join(', ')}`}\n`;
-  const lines = String(reply).split('\n').filter((l) => l && !/^[（(].*[）)]$/u.test(l));       // without "(Opens on the glasses.)"
-  return tool.kind === 'timer' && lines.length ? `${lines.join('\n')}\n` : '';
+  if (tool.kind === 'list') return tool.do === 'start' && tool.title ? tool.title : `+ ${(tool.items ?? []).join(', ')}`;
+  return String(reply).split('\n').filter((l) => l && !/^[（(].*[）)]$/u.test(l)).join('\n');       // without "(Opens on the glasses.)"
 }
 
 const talk = {
   name: 'talk', talks: true,
   match: (text, ctx) => wanted(text, ctx, false),
+  /** For an order with a question: ask is the question, which the computer answers afterwards. under: the order
+   *  takes the display, and the answer is what is there when it leaves. */
   async run(asked, ctx) {
-    if (!asked.both) return run(asked);
-    const got = together(await several(asked.both, ctx)), top = Math.min(...got.map(place));
-    // of two for the same tool the last one said is on top: "stop the timer and set one for ten minutes" is done in that order
-    const main = top === READ ? null : got.filter((g) => place(g) === top).at(-1), read = got.filter((g) => !g.tool).map((g) => String(g.reply).trim()).filter(Boolean).join('\n\n');
-    const lang = (tool) => ({ lang: ctx.lang, ...tool }), also = got.filter((g) => g.tool && g !== main).map((g) => ({ reply: g.reply, tool: lang(g.tool) })), over = also.map(brief).join('');
-    const reply = [over.trim(), main && String(main.reply).trim(), read].filter(Boolean).join('\n\n');
-    return { reply, ...(main ? { tool: main.tool } : {}), ...(also.length ? { also } : {}), ...(main && read ? { under: read } : {}) };
+    if (!asked.two) return run(asked);
+    const got = await run(asked.two.order), ask = asked.two.question;
+    if (!got.tool) return { ...got, ask };
+    const tool = { lang: ctx.lang, ...got.tool };
+    return quiet(got) ? { reply: brief(got), also: [{ reply: got.reply, tool }], ask } : { ...got, tool, ask, under: true };
   },
 };
 export default talk;

@@ -2,7 +2,7 @@
 // at once; the small pictures (a tick, a number, a large line) follow and lie over them. Each scene
 // answers a drawn screen (draw.js) and says in words what the picture says. Where nothing can be
 // painted (canPaint in pick.js) a tool shows those words instead.
-import { cutDots, wrapDots, pixelsOf } from './text.js';
+import { cutDots, wrapDots } from './text.js';
 import { LINE } from './draw.js';
 import { picture, dotShapes, linesOfBold } from './pick.js';
 
@@ -117,17 +117,20 @@ export function saidScene({ icon, light = 15, top, said, note = '', keys, page, 
 }
 
 const ROW = 48, ROWS_FROM = 20, LIGHT = { done: 15, back: 6, not: 11 };
-/** What became of several orders: a row for each, { icon, words, state: 'done' | 'back' | 'not' | 'asks' | 'asking' | 'opens' }. */
-export function severalScene({ rows, at, keys, words }) {
+/** The picture of what became of several orders (the `did` card of the assistant): a row for each, at most four,
+ *  { icon, words, state: 'done' | 'back' | 'not' | 'asks' | 'asking' | 'opens' }. at: the row that is chosen, -1 for none.
+ *  The glasses take four pictures on a page: the signs stand in one narrow column at each side, the words between
+ *  them are text. */
+export function severalScene({ rows, at = -1, keys, words }) {
+  const high = rows.length * ROW, mid = (i) => i * ROW + ROW / 2;
   return {
     words,
-    texts: [...rows.map((r, i) => text(64, ROWS_FROM + i * ROW + 9, 430, [cutDots(r.words, 420)], i !== at)), text(8, EDGE, 560, [keys], true)],
-    pictures: rows.map((r, i) => {
-      const light = LIGHT[r.state] ?? 11, mid = ROW / 2, [size, lines] = sizeFor(r.words, 430, [[26, 1], [21, 1], [17, 2]]);
-      return picture(0, ROWS_FROM + i * ROW, 576, ROW, [...(i === at ? [{ box: [2, 2, 572, ROW - 4], round: 12, line: 6, width: 2 }] : []),
-        ...(r.icon ? [{ icon: r.icon, at: [34, mid], size: 26, light }] : []), large(r.words, 64, mid + 1, size || 17, 430, lines || 2, { light }),
-        ...(r.state === 'back' ? [{ path: [62, mid, 66 + Math.min(430, (pixelsOf(r.words) * (size || 17)) / 17), mid], line: 6, width: 3 }] : []),
-        ...(r.state === 'done' ? [tick(536, mid, 1.5, 15)] : r.state === 'not' ? [{ icon: 'cross', at: [536, mid], size: 24, light: 11 }] : [{ box: [525, mid - 11, 22, 22], round: 5, line: 6, width: 2 }])]);
-    }),
+    texts: [...rows.map((r, i) => text(64, ROWS_FROM + mid(i) - 14, 448, [cutDots(r.words, 440)], at >= 0 && i !== at)), text(8, EDGE, 560, [keys], true)],
+    pictures: [
+      picture(4, ROWS_FROM, 56, high, rows.flatMap((r, i) => [...(i === at ? [{ box: [2, i * ROW + 3, 52, ROW - 6], round: 12, line: 6, width: 2 }] : []),
+        ...(r.icon ? [{ icon: r.icon, at: [28, mid(i)], size: 26, light: LIGHT[r.state] ?? 11 }] : [{ circle: [28, mid(i), 5], fill: 13 }])])),
+      picture(520, ROWS_FROM, 48, high, rows.map((r, i) => (r.state === 'done' ? tick(24, mid(i), 1.5, 15) : r.state === 'not' ? { icon: 'cross', at: [24, mid(i)], size: 24, light: 11 }
+        : { box: [13, mid(i) - 11, 22, 22], round: 5, line: 6, width: 2 }))),
+    ],
   };
 }

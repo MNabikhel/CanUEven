@@ -126,7 +126,7 @@ const at = (iso) => Date.parse(iso);
 test('three o\'clock is the next time the clock shows it, on the clock of the phone', () => {
   const next = (h, m, half, iso, zone = 'UTC', day = '') => { const got = nextTime({ h, m, half, day }, { zone, now: at(iso) }); return got.at ? new Date(got.at).toISOString().slice(0, 16) : got.passed ? 'passed' : 'far'; };
   assert.equal(next(3, 0, 'pm', '2026-12-22T12:50:00Z'), '2026-12-22T15:00');
-  assert.equal(next(3, 0, '', '2026-12-22T12:50:00Z'), '2026-12-22T15:00'); assert.equal(next(3, 0, '', '2026-12-22T15:00:20Z'), 'far', 'nobody said which three, but the next one is at night (test/talk.test.mjs)');
+  assert.equal(next(3, 0, '', '2026-12-22T12:50:00Z'), '2026-12-22T15:00'); assert.equal(next(3, 0, '', '2026-12-22T15:00:20Z'), '2026-12-23T15:00', 'nobody said which three, and the next one is at night (test/talk.test.mjs)');
   assert.equal(next(12, 0, 'exact', '2026-12-22T23:59:00Z'), 'far', '11:59 at night to noon: 12 hours and a minute'); assert.equal(next(12, 0, 'exact', '2026-12-23T00:00:30Z'), '2026-12-23T12:00', 'and a little later it is near enough');
   assert.equal(next(15, 1, 'exact', '2026-12-22T03:00:00Z'), 'far', '12 hours and one minute'); assert.equal(next(15, 0, 'exact', '2026-12-22T03:00:00Z'), '2026-12-22T15:00', 'just 12 hours');
   // Berlin goes from 2:00 to 3:00 on 28 March 2027 (01:00 UTC), and from 3:00 back to 2:00 on 31 October

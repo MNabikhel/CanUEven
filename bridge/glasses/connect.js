@@ -57,8 +57,6 @@ export default {
       close() { if (it.step === 'ask' || it.waits) { it.waits = null; no(); it.step = 'not'; return STAY; } it = null; return undefined; },
       away() { if (it?.step === 'ask' || it?.waits) no(); it = null; },
       tick() {},
-      /** For several.js, which asks for more than one: how this one stands, '' when it has gone. */
-      step: () => it?.step ?? '',
     };
   },
 };

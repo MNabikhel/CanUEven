@@ -29,8 +29,13 @@ export const MOST_TIMERS = 8;              // at once (glasses/timer.js holds to
 export function timerRequest(text) {
   const s = String(text ?? '');
   if (!s.trim() || s.length > 300) return null;
-  return isChinese(s) ? zhTimer(s) : enTimer(s);
+  const asked = isChinese(s) ? zhTimer(s) : enTimer(s);
+  // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
+  const two = asked && !/remind|提醒/i.test(s) && [asked, ...(asked.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? ''));
+  return two ? null : asked;
 }
+// what no name of a timer holds, though "fish and chips" and "wash and dry" do
+const TWO_ORDERS = /(?:^|\s)(?:and|then|plus)(?:\s+(?:also|then))?\s+(?:(?:set|start|run|give|make|create|add|put|open)\b|(?:a|an)$)|然后|接着|[并並](?:且)?[定设設开開]|再[定设設开開来來]/i;
 
 /** The sentence with every length of time as "~", and the lengths. */
 function masked(s) {
@@ -305,10 +310,10 @@ const minutesIn = (at, { zone }) => { const [h, m] = timeIn(at, { zone }).split(
 const SAY = {
   en: { wake: "The glasses make no sound, so they can't wake you. Use an alarm on your phone.", alarm: 'The glasses make no sound. For an alarm, use your phone. They can show you something, though: "remind me at three to call home".',
     when: 'When? Say, for example: remind me at three to call home.', far: 'That is too far ahead for a reminder here: it is lost when CanUEven closes.', todo: (l) => `Say: add ${l} to my to-do list.`,
-    passed: (t) => `${t} has already passed today.`, night: (day, night) => `${day} is too far ahead for a reminder here: it is lost when CanUEven closes.\nFor tonight, say: remind me at ${night}.` },
+    passed: (t) => `${t} has already passed today.`, tomorrow: (t) => `${t} tomorrow`, night: (at) => `Lost if CanUEven closes. For tonight, say: remind me at ${at}.` },
   zh: { wake: '眼镜没有声音，叫不醒你。请用手机闹钟。', alarm: '眼镜没有声音，闹钟请用手机。眼镜可以显示提醒，例如：三点提醒我打电话回家。',
     when: '什么时候？例如：三点提醒我打电话回家。', far: '时间太远了：CanUEven 关闭后提醒就没了。', todo: (l) => `可以说：把${l}加到待办清单。`,
-    passed: (t) => `今天的${t}已经过了。`, night: (day, night) => `离${day}太远了：CanUEven 关闭后提醒就没了。\n如果是今晚，可以说：凌晨${night}提醒我。` },
+    passed: (t) => `今天的${t}已经过了。`, tomorrow: (t) => `明天${t}`, night: (at) => `CanUEven 关闭后提醒就没了。如果是今晚，可以说：凌晨${at}提醒我。` },
 };
 /** The answer to what names a time of day (do: 'clock', 'far', 'wake', 'alarm' or 'when'), or null for the other requests. */
 export function clockAnswer(asked, ctx, now = Date.now()) {
@@ -319,11 +324,12 @@ export function clockAnswer(asked, ctx, now = Date.now()) {
   const { at, passed, night } = nextTime(asked, { zone: ctx.zone, now });
   const two = (n) => String(n).padStart(2, '0'), pm = asked.half === 'pm' ? (asked.h % 12) + 12 : asked.half === 'am' ? asked.h % 12 : asked.h;
   if (passed) return { reply: say.passed(ctx.hour12 ? `${pm % 12 || 12}:${two(asked.m)}${asked.half ? (pm < 12 ? ' AM' : ' PM') : ''}` : `${pm}:${two(asked.m)}`) };
-  if (night) return { reply: [say.night(timeIn(night + 12 * 3600000, ctx), ctx.zh ? `${asked.h % 12}点${asked.m ? `${asked.m}分` : ''}` : timeIn(night, { ...ctx, hour12: true })), ...(asked.label && hasList() ? [say.todo(asked.label)] : [])].join('\n') };
   if (!at) return far();
   const label = asked.label && /^[a-z]/.test(asked.label) ? asked.label[0].toUpperCase() + asked.label.slice(1) : asked.label;
   // seconds as well: a page from before this knows only those
-  return { reply: [timeIn(at, ctx), label, ctx.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)'].filter(Boolean).join('\n'), tool: { kind: 'timer', do: 'start', seconds: Math.max(1, Math.round((at - now) / 1000)), at, clock: minutesIn(at, ctx), label: asked.label } };
+  // said from noon on, "at three" is tomorrow afternoon's: the answer says so, and how to have the one tonight
+  const when = night ? say.tomorrow(timeIn(at, ctx)) : timeIn(at, ctx), other = night ? say.night(ctx.zh ? `${asked.h % 12}点${asked.m ? `${asked.m}分` : ''}` : timeIn(night, { ...ctx, hour12: true })) : '';
+  return { reply: [when, label, other, ctx.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)'].filter(Boolean).join('\n'), tool: { kind: 'timer', do: 'start', seconds: Math.max(1, Math.round((at - now) / 1000)), at, clock: minutesIn(at, ctx), label: asked.label } };
 }
 /** Asked after all that could know better: whoever says "remind me" waits for it, so the AI must not answer as if it was done. */
 export const lostReminder = {
