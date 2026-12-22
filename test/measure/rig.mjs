@@ -58,12 +58,12 @@ export async function standInModel({ firstMs = 350, wordMs = 33, reply = 'Paris 
   return { url: `http://127.0.0.1:${server.address().port}/v1`, seen, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
-/** The real bridge, with its data in a folder of its own. models: a folder that holds the speech models already. */
-export async function startBridge({ llm, models = process.env.MEASURE_MODELS, env = {}, script = 'server.mjs' } = {}) {
+/** The real bridge, with its data in a folder of its own. models: a folder that holds the speech models already. node: options for Node.js itself. */
+export async function startBridge({ llm, models = process.env.MEASURE_MODELS, env = {}, script = 'server.mjs', node = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-measure-')), port = await freePort();
   if (models) fs.symlinkSync(models, path.join(dir, 'models'), 'junction');
   const began = performance.now();
-  const child = spawn(process.execPath, [script], { cwd: BRIDGE, env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', LLM_URL: llm, ...env }) });
+  const child = spawn(process.execPath, [...node, script], { cwd: BRIDGE, env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', LLM_URL: llm, ...env }) });
   let out = '';
   child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
   const base = `http://127.0.0.1:${port}/k/${KEY}/`;
