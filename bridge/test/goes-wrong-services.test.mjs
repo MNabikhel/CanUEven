@@ -191,3 +191,14 @@ test('a calendar answered with 403, as a company filter does: not said that the 
   assert.match((await say('我明天有什么安排？', ctxOf(dir, [], { zh: true }))).reply, /公司网络/);
   await assert.rejects(c.addCalendar({ address: `${cal.origin}/other.ics` }), /company network may block it/);
 });
+
+test('a renamed tool that looks: it is said that there is something new to switch on, not that it was switched off', async () => {
+  const x = await tasks();
+  assert.match(await x.ask(), /Found/);
+  x.s.tools = [{ ...TOOLS[0], name: 'search-tasks' }, TOOLS[1]];
+  x.s.twist.call = (m, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'Unknown tool' } })); };
+  await x.ask();
+  const said = 'Tasks has new functions. On the computer, under Connectors, switch on what is new.';
+  assert.equal((await say('In Tasks, find milk', ctxOf(x.dir))).reply, said);
+  assert.match((await say('In Tasks, find milk', ctxOf(x.dir, [], { zh: true }))).reply, /新功能/);
+});
