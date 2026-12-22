@@ -1529,7 +1529,12 @@ function fromAnotherSite(req) {
   let url;
   try { url = new URL(origin); } catch { return true; }
   const own = [req.headers.host, req.headers['x-forwarded-host']].map((h) => String(h ?? '').toLowerCase().replace(/:(80|443)$/, ''));
-  return !own.includes(url.host) && !cfg.allowedHosts.some((h) => h.toLowerCase() === url.hostname);
+  if (own.includes(url.host)) return false;
+  // a page at the same name on another port is another website: the port has to be the one of REMOTE_URL, or for
+  // a name under ALLOWED_HOSTS the usual one of http or https
+  const remote = cfg.remoteUrl && new URL(cfg.remoteUrl);
+  if (remote && url.hostname === remote.hostname) return url.host !== remote.host;
+  return Boolean(url.port) || !cfg.allowedHosts.some((h) => h.toLowerCase() === url.hostname);
 }
 
 async function api(req, res, route, query) {

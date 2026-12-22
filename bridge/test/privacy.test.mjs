@@ -78,7 +78,7 @@ test('with LOG_TEXT=1, an error that repeats what a tool was given is not printe
 test('a page of another website is not listened to, even with the key; the pages of CanUEven are', async (t) => {
   const w = await watched(t, { env: { REMOTE_URL: 'https://my-mac.example.net' } });
   const send = (route, headers) => w.post(route, { text: 'What is one and one?' }, { headers: { 'Content-Type': 'text/plain', ...headers } });
-  for (const Origin of ['https://evil.example', `http://localhost:${w.port + 1}`, 'null']) {
+  for (const Origin of ['https://evil.example', `http://localhost:${w.port + 1}`, 'https://my-mac.example.net:8443', `http://my-mac.example.net:${w.port + 1}`, 'null']) {
     assert.equal((await send('ask-text', { Origin })).status, 403, Origin);
     assert.equal((await send('do/kept-yes', { Origin })).status, 403, Origin);
   }
