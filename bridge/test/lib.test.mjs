@@ -174,15 +174,15 @@ test('cleanReply: the note in place of an answer says what to do, in the questio
   assert.match(note, /in Settings, set "Thinking" to "Off", or choose another model/);
   assert.equal(cleanReply(thinkingOnly, { question: 'What is the capital of France?', lessHelps: true }), note);
   assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？', lessHelps: true }),
-    '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里把“思考”设为“关”，或换一个模型。）');
+    '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的“设置”里把“思考”设为“关”，或换一个模型。）');
   assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional', lessHelps: true }),
-    '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡把「思考」設為「關」，或換一個模型。）');
+    '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的「設定」裡把「思考」設為「關」，或換一個模型。）');
   // named only where switching it off would help; otherwise (a cloud service, Work IQ, a model that always
   // thinks, off already) only another model is suggested
   assert.equal(cleanReply(thinkingOnly),
     '(The model used all its room for thinking and gave no answer. On the computer, in Settings, choose another model.)');
-  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？' }), '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里换一个模型。）');
-  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡換一個模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？' }), '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的“设置”里换一个模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的「設定」裡換一個模型。）');
   assert.equal(cleanReply({ content: 'Paris.' }, { lessHelps: true }), 'Paris.', 'an answer is shown as it is');
   assert.equal(cleanReply(undefined, { lessHelps: true }), '(The model gave no answer. Ask again.)', 'no thinking: nothing to switch off');
   assert.equal(cleanReply({ content: '' }, { question: '法国的首都是哪里？' }), '（模型没有回答，请再问一次。）');

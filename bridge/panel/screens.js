@@ -127,7 +127,7 @@ Object.assign(FORMS, {
 
 // Home: a shortcut to CanUEven (panel/shortcut.js)
 Object.assign(ZH, {
-  'Start it more easily next time': '下次更方便地启动', 'No, thanks': '不用了', 'Remove it': '移除', 'Point it to this folder': '改为指向这个文件夹',
+  'Start it more easily next time': '下次更方便地启动', 'Start it more easily': '更方便地启动', 'No, thanks': '不用了', 'Remove it': '移除', 'Point it to this folder': '改为指向这个文件夹',
   'Put CanUEven on this desktop': '把 CanUEven 放到桌面上', 'Put CanUEven in Applications': '把 CanUEven 放进“应用程序”', 'Put CanUEven in the app menu': '把 CanUEven 放进应用菜单',
   'This saves one small file outside the CanUEven folder: the shortcut CanUEven on your desktop. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：桌面上的快捷方式 CanUEven。你随时可以在这里移除它。',
   'This saves one small file outside the CanUEven folder: CanUEven in Applications in your home folder. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：个人文件夹里“应用程序”中的 CanUEven。你随时可以在这里移除它。',

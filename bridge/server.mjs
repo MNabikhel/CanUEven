@@ -1610,7 +1610,7 @@ async function api(req, res, route, query) {
       try {
         startBuild(want);
         reply = isChinese(text)
-          ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开应用页就能用。', cfg.chinese)
+          ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
           : `Building it now. In a few minutes it will be under Apps in CanUEven on the computer.`;
       } catch (e) { reply = e.message; }
       idleFromNow();

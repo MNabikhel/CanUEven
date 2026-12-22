@@ -169,7 +169,7 @@ test('a sentence of Help and its spoken end become one, whatever part of the sta
 test('Help says all of how to connect a calendar: a tap shows it', () => {
   for (const lang of ['en', 'zh']) {
     const ctx = { cfg: { languages: [], provider: {}, llmUrl: 'http://127.0.0.1:1' }, zh: lang === 'zh', lang, talk: () => [], folder: path.join(at, 'no-such-folder') };
-    const item = helpGroups(ctx, FEATURES).flatMap((g) => g.items).find((i) => /Connectors/.test(JSON.stringify(i.lines ?? i.about))); assert.equal(item.lines.length, 2);
+    const item = helpGroups(ctx, FEATURES).flatMap((g) => g.items).find((i) => (lang === 'zh' ? /“连接”/ : /Connectors/).test(JSON.stringify(i.lines ?? i.about))); assert.equal(item.lines.length, 2);
   }
 });
 
@@ -204,7 +204,7 @@ test('glasses: nothing heard for that end: the start is still there at the next 
 const OWN = {
   app: "Tap: delete | Double tap: don't | Tap: put away | Tap: OK | 轻点：删除 | 点两下：不删 | 轻点：收起 | 点两下：不收 | 轻点：知道了 | 輕點：刪除 | 點兩下：不刪 | 輕點：收起 | 點兩下：不收 | 輕點：知道了",
   breathe: 'Tap: pause | Tap: go on | Tap: close | Down: once more | 轻点：暂停 | 轻点：继续 | 轻点：关闭 | 下滑：再来一次 | 輕點：暫停 | 輕點：繼續 | 輕點：關閉 | 下滑：再來一次',
-  builder: 'Double tap: close, it goes on | Double tap: later | Tap: answer | Double tap: you decide | Double tap: never mind | Tap: say it again | 点两下：关闭，继续制作 | 点两下：以后 | 轻点：回答 | 点两下：你来决定 | 点两下：算了 | 轻点：再说一次 | 點兩下：關閉，繼續製作 | 點兩下：以後 | 輕點：回答 | 點兩下：你來決定 | 點兩下：算了 | 輕點：再說一次',
+  builder: 'Tap: build it | Double tap: just answer | 轻点：开始制作 | 点两下：直接回答 | 輕點：開始製作 | 點兩下：直接回答 | Double tap: hide | Double tap: later | Tap: answer | Double tap: you decide | Double tap: never mind | Tap: say it again | 点两下：隐藏 | 点两下：以后 | 轻点：回答 | 点两下：你来决定 | 点两下：算了 | 轻点：再说一次 | 點兩下：隱藏 | 點兩下：以後 | 輕點：回答 | 點兩下：你來決定 | 點兩下：算了 | 輕點：再說一次',
   captions: 'Tap: start | Tap: what did I miss? | Down: back to now | Tap: last 30 seconds | Tap: what was I asked? | Down: back | Tap: start again | 轻点：开始 | 轻点：我错过了什么？ | 下滑：回到现在 | 轻点：看最近 30 秒 | 轻点：问了我什么？ | 下滑：返回 | 轻点：重新开始 | 輕點：開始 | 輕點：我錯過了什麼？ | 下滑：回到現在 | 輕點：看最近 30 秒 | 輕點：問了我什麼？ | 輕點：重新開始',
   card: 'Up: back to the answer | 上滑：回到回答',
   cards: 'Tap: turn over | Up: I knew it | Down: not yet | 轻点：翻面 | 上滑：我会 | 下滑：还不会 | 輕點：翻面 | 上滑：我會 | 下滑：還不會',

@@ -76,7 +76,10 @@ test('the screens of the computer are called what everything else calls them', (
   // a Chinese sentence names them as the Chinese menu does, not in English
   // (Home Assistant and LM Studio have "Settings" of their own)
   const inChinese = (text) => [...text.matchAll(/[^'`\n]{0,30}[\u3400-\u9fff][ “「：，]{1,2}(?:Connectors|My things|Apps|Settings|Home|Try it|What to say)(?=[ ”」，。]{0,2}[\u3400-\u9fff，。”」])/gu)].map((m) => m[0]).filter((x) => !/Home Assistant|LM Studio/.test(x));
-  for (const file of FILES) assert.deepEqual(inChinese(read(file)), [], file);
+  for (const file of [...FILES, 'lib.mjs', 'providers.mjs']) {
+    assert.deepEqual(inChinese(read(file)), [], file);
+    assert.doesNotMatch(read(file), /(?:电脑上的|電腦上的|打开|打開|进入|進入)(?:设置|設定|应用|應用|连接|連接|主页|主頁)(?:里|裡|页|頁)/u, `${file}: the name of a screen stands in quotes`);
+  }
   const menu = wordsIn('zh', { ...ZH, ...MENU }, FORMS); assert.deepEqual(['Home', 'What to say', 'Try it', 'Apps', 'My things', 'Connectors', 'Settings'].map((x) => menu(x)), ['主页', '可以说什么', '试一试', '应用', '我的内容', '连接', '设置']);
   assert.match(read('features/glassapps.mjs'), /Delete under Apps\./); assert.doesNotMatch(read('features/glassapps.mjs'), /My things/);
 });
