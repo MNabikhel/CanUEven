@@ -290,8 +290,9 @@ export default {
     const tool = { kind: 'steps', do: 'start', title: asked.topic, urgent: asked.urgent, need: job.need, steps: job.steps, mark: ctx.mark, ...(job.done ? { broken: job.broken } : { id: job.id }) };
     return { reply: `${stepsText(asked.topic, job.need, job.steps, ctx.zh)}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool };
   },
-  /** The conversation is forgotten: so are the steps that are still being written (asked: 0 stops the model). */
-  forget() { for (const job of jobs.values()) job.asked = 0; jobs.clear(); },
+  /** Steps that are still being written go with "forget everything" and with other settings (asked: 0 stops the model).
+   *  A new conversation and the idle time leave them, as they leave the steps on the glasses: KEEP_MS ends them. */
+  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) job.asked = 0; jobs.clear(); },
   phone: {
     'GET steps-more': (ctx, { query }) => {
       const job = jobs.get(query.get('id'));

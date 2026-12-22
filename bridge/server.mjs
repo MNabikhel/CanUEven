@@ -167,7 +167,7 @@ const dropTurn = (turn) => inTurn(() => { for (let i = history.length - 1; i >= 
 const inTurn = oneAtATime();
 let workIqError = '';                      // why the last question could not use Work IQ, for the status
 // the conversation leaves memory when the idle time after the last answer runs out
-const forgetting = makeForgetting(forgetAll);
+const forgetting = makeForgetting(() => forgetAll('idle'));
 // Reset, the idle time, switching Work IQ and choosing another model all forget the same
 // things: the conversation, and Work IQ's last error, which can quote the question and what
 // Work IQ found. forgotten counts how often that happened, so that a question that was already
@@ -188,8 +188,9 @@ function goOnTo(when) {
   forgetAt = when;
   if (when) forgetting.idle(when - Date.now());
 }
-const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll(); };
-function forgetAll() { forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); forgetFeatures(); }
+const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll('idle'); };
+/** why: 'idle' (the time ran out), 'new' (a new conversation), 'everything' (asked for) or 'settings' (another model, Work IQ). */
+function forgetAll(why) { forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); forgetFeatures(why); }
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -362,9 +363,14 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     hear: (pcm, languages) => hearIn(pcm, languages, cancel),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false }) => inTurn(async () => {
+      // the settings can have changed while it waited: nothing goes to a service on the internet that is no longer chosen.
+      // The model of now takes over when it is nearer; what was asked of a near one never moves to the internet.
+      const far = (c) => c.provider.cloud || !isLocalUrl(c.llmUrl), sameService = cfg.provider.name === now.provider.name && (now.provider.cloud || cfg.llmUrl === now.llmUrl);
+      if (far(now) && !sameService && far(cfg)) throw new Error(zh ? '设置刚刚改了，请再问一次。' : 'The settings were just changed. Ask again.');
+      const use = far(now) && !sameService ? cfg : now;
       const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
       if (off.aborted) throw new Error('The question was cancelled.');
-      if (picture && (now.provider.cloud || !isLocalUrl(now.llmUrl))) throw new Error('A picture is not sent to a cloud service.');
+      if (picture && far(use)) throw new Error('A picture is not sent to a cloud service.');
       const messages = [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }];
       if (picture) messages[0] = { role: 'user', content: [{ type: 'image_url', image_url: { url: picture } }, { type: 'text', text: messages[0].content }] };
       const stop = new AbortController();
@@ -373,7 +379,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       startAnswer();
       try {
         let message;
-        ({ message } = await now.provider.ask({
+        ({ message } = await use.provider.ask({
           system, history: messages, think: false, most,
           cancel: AbortSignal.any([off, stop.signal]),
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else if (show && sofar) progress?.({ thinking: '', answer: scriptNow(sofar, chinese) }); },
@@ -1072,9 +1078,9 @@ async function applySettingsNow(input, overtaken) {
   }
   else if (cfg.sttMode === 'built-in') builtInAsr(MODEL.name).catch(() => {});   // chosen: the download starts now, not at the first question
   listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
-  if (otherWorkIq) forgetAll();                                           // answers from Work IQ are not carried over, either way
+  if (otherWorkIq) forgetAll('settings');                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
-    forgetAll();                                                          // a new model starts a new conversation
+    forgetAll('settings');                                                // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
   }
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
@@ -1324,7 +1330,7 @@ async function api(req, res, route, query) {
     return json(res, 200, h);
   }
   if (route.startsWith('do/')) return refused ? json(res, 403, { error: NEEDS_ENCRYPTION }) : featureAnswer('phone', req, res, route.slice(3), query);
-  if (req.method === 'POST' && route === 'reset') { forgetAll(); listening.clear(); return json(res, 200, { ok: true }); }
+  if (req.method === 'POST' && route === 'reset') { forgetAll('new'); listening.clear(); return json(res, 200, { ok: true }); }
   if (req.method === 'POST' && (route === 'hear' || route === 'hear/forget')) return json(res, 200, await hearPiece(req, route, query, refused));
   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text' || route === 'ask-again')) {
     // The page stops recording at 30 seconds; the bridge holds to that too, whatever page sent it.
@@ -1442,7 +1448,7 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}), ...(ctx.kept() ? about(text) : {}) });
     }
     if (spokenAgain(text) === 'new') {                                    // the ways to say it that touch.mjs does not know
-      forgetAll();
+      forgetAll('new');
       const reply = await inChosenScript(isChinese(text) ? '新的对话。' : 'New conversation.', cfg.chinese);
       log(`${route === 'ask-text' ? 'typed' : how} -> new conversation`);
       return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });

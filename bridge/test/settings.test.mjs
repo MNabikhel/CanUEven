@@ -50,7 +50,7 @@ const fakeLm = http.createServer((req, res) => {
 });
 
 // ---- stand-in for OpenAI: accepts one key ---------------------------------------------
-const cloud = { requests: [], listed: 0, down: false };
+const cloud = { requests: [], listed: 0, down: false, slow: 0 };
 const fakeOpenAi = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
@@ -66,7 +66,7 @@ const fakeOpenAi = http.createServer((req, res) => {
         { id: 'gpt-newest', created: 300 }, { id: 'gpt-newest-realtime', created: 310 }, { id: 'o9-thinker', created: 200 }, { id: 'dall-e-9', created: 600 },
       ] });
     }
-    if (req.url === '/v1/chat/completions') { cloud.requests.push(JSON.parse(Buffer.concat(body).toString())); return out(200, { choices: [{ message: { role: 'assistant', content: 'Answer from the cloud.' } }] }); }
+    if (req.url === '/v1/chat/completions') { cloud.requests.push(JSON.parse(Buffer.concat(body).toString())); return setTimeout(out, cloud.slow, 200, { choices: [{ message: { role: 'assistant', content: 'Answer from the cloud.' } }] }); }
     out(404, { error: { message: 'not found' } });
   });
 });
@@ -319,6 +319,18 @@ test('a cloud service is only switched on with a clear yes and a key that works;
   assert.equal((await ask(port, 'local again')).json.reply, 'Answer from google/gemma-3-1b.');
   assert.equal(onDisk().PROVIDER, undefined);
   assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY, 'the key stays saved for next time');
+});
+
+test('what waited while the service was changed goes to the model of now, not to the cloud', async () => {
+  const chosen = await save(port, { provider: 'openai', model: '', apiKey: OPENAI_KEY, cloudOk: true }); assert.equal(chosen.json.provider, 'openai', chosen.text);
+  cloud.requests.length = 0; cloud.slow = 1500;
+  try {
+    const first = ask(port, 'the first question'); await sleep(300);
+    const steps = ask(port, 'Walk me through changing a tyre'); await sleep(200);   // waits for its turn
+    assert.equal((await save(port, { provider: 'lmstudio', model: '' })).status, 200);
+    const got = await Promise.all([first, steps]); assert.equal(got[0].json.reply, 'Answer from the cloud.');
+    assert.doesNotMatch(JSON.stringify(cloud.requests), /tyre/); assert.match(JSON.stringify(lm.requests.slice(-3)), /tyre/);
+  } finally { cloud.slow = 0; await save(port, { provider: 'lmstudio', model: '' }); }
 });
 
 test('a cloud key is tried first, and the model is then chosen from the ones that key can use', async () => {

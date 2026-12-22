@@ -439,7 +439,7 @@ const connect = {
     return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在 Connectors 里）。它们的回答不会保存。` } : null;
   },
   passed() { followable = 0; },
-  forget() { followable = 0; offers.clear(); },
+  forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
 
   async match(text, ctx) {
     const got = await wanted(text, ctx);

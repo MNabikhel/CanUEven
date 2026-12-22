@@ -28,8 +28,10 @@
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
 //   pc                the same, only for CanUEven's own screens on this computer. fn.most: how many
 //                     bytes it takes, when that is more than 2 MB (a file the owner adds)
-//   forget()          the conversation is forgotten (Reset, the idle time, another model): forget what
-//                     the feature holds in memory about it. May be left out.
+//   forget(why)       the conversation is forgotten: forget what the feature holds in memory about it. why: 'idle' (its
+//                     time ran out, at once with FORGET_AFTER_MIN=0), 'new' (a new conversation), 'everything' or
+//                     'settings' (another model, Work IQ). What the page is about to fetch, or a tap is to confirm,
+//                     has a short time of its own and outlives 'idle'. May be left out.
 //   last: true        asked after all the others, wherever its line stands
 //
 // ctx, made by server.mjs for each request:
@@ -57,7 +59,7 @@
 //                     seen: { id, turn, note } of an answer from a picture (photo.mjs), so that "tell me more" looks again
 //   aside             true when the last thing answered is not in the conversation (a list, a timer)
 //   features          FEATURES, for the one that lists what can be said
-//   forget(), apps()  forget the conversation; how many apps are under Apps, those being built too
+//   forget(why), apps()  forget the conversation ('new' or 'everything'); how many apps are under Apps, those being built too
 //   model()           the name of the model that answers now; fails when there is none
 //   here              did the request come from this computer itself (the simulator, Try it)
 //   stay(atLeast)     starts the idle time before the conversation is forgotten again (at least so many ms)
@@ -113,7 +115,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
 }
 
 /** The conversation is forgotten: features drop what they hold in memory of it. */
-export const forgetFeatures = () => { for (const feature of FEATURES) feature.forget?.(); };
+export const forgetFeatures = (why) => { for (const feature of FEATURES) feature.forget?.(why); };
 
 /** The feature address asked for ("POST do/name"): fn, or null. where: 'phone' or 'pc'. */
 export function featureRoute(where, method, name, features = FEATURES) {

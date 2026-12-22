@@ -350,8 +350,9 @@ export default {
   },
   /** Another feature took the question: "forget that" no longer means the thing shown before it. */
   passed() { last = null; passOn = ''; },
-  /** The conversation is forgotten: so is what was offered and not kept. */
-  forget() { offers.clear(); undo.clear(); last = null; passOn = ''; sweep(); },
+  /** The conversation is forgotten: so is what was offered and not kept. Not when only its time ran out: the offer is still
+   *  on the glasses, and WAITS_MS ends it. */
+  forget(why) { passOn = ''; if (why === 'idle') return; offers.clear(); undo.clear(); last = null; sweep(); },
 
   /** Only what is meant for this feature. A question becomes one for the things kept only when
    *  something kept answers to all of it, or when it says so in as many words. */

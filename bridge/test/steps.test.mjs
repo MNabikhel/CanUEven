@@ -516,3 +516,35 @@ test('what is over is said to be over, not sent to the model', async () => {
   assert.equal(lm.requests.length, asked);
   for (const text of ['Why does breathing stop during sleep', 'how do I stop breathing so fast', '我忘了步骤']) assert.equal(stepsRequest(text), null, text);
 });
+
+test('a new conversation leaves the steps that are being written; "forget everything" ends them', async () => {
+  const written = async (id) => { let got; for (let i = 0; i < 40 && !got?.done; i++) { got = await fetchMore(id); await new Promise((r) => setTimeout(r, 50)); } return [got.steps.length, got.broken]; };
+  const slow = { lines: ['1. Park.\n', '2. Lift.\n', '3. Turn.\n', '4. Lower.\n'], pause: 200 };
+  for (const how of [reset, () => ask('New conversation', null), () => ask('change the subject', null)]) {
+    Object.assign(lm, slow); const { tool } = await ask('Walk me through changing a tyre', null); assert.ok(tool.id);
+    await how(); assert.deepEqual(await written(tool.id), [4, false]);
+  }
+  Object.assign(lm, slow); const { tool } = await ask('Walk me through changing a tyre', null);
+  assert.equal((await ask('Forget everything', null)).tool.do, 'forget');
+  assert.deepEqual(await fetchMore(tool.id), { need: [], steps: [], done: true, broken: true }); lm.pause = 0;
+});
+
+test('forgetting at once (FORGET_AFTER_MIN=0) does not take away steps on their way or an offer on the display', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), free = http.createServer(), its = await listen(free); await new Promise((r) => free.close(r));
+  const own = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
+    DATA_DIR: folder, SETTINGS_FILE: path.join(folder, 'settings.env'), PORT: String(its), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x', FORGET_AFTER_MIN: '0' }) });
+  const at = (route) => `http://127.0.0.1:${its}/k/${KEY}/${route}`, headers = { 'Content-Type': 'application/json', 'X-Tools': Buffer.from('{"about":null}').toString('base64') };
+  const post = async (route, body) => (await fetch(at(route), { method: 'POST', headers, body: JSON.stringify(body) })).json();
+  try {
+    for (let i = 0; i < 100; i++) { try { if ((await fetch(at('health'))).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
+    Object.assign(lm, { lines: ['1. Park.\n', '2. Lift.\n', '3. Lower.\n'], pause: 200 });
+    const { tool } = await post('ask-text', { text: 'Walk me through changing a tyre' }); assert.ok(tool.id);
+    await post('ask-text', { text: 'Set a timer for five minutes' });
+    let got; for (let i = 0; i < 40 && !got?.done; i++) { got = await (await fetch(at(`do/steps-more?id=${tool.id}`))).json(); await new Promise((r) => setTimeout(r, 50)); }
+    assert.deepEqual([got.steps.length, got.broken], [3, false]);
+    await post('pc/kept-switch', { on: true }); lm.pause = 0;
+    const offer = await post('ask-text', { text: 'Remember that the door is red' }); await new Promise((r) => setTimeout(r, 200));
+    await post('ask-text', { text: 'Why is the sky blue?' });
+    assert.deepEqual(await post('do/kept-yes', { id: offer.tool.id }), { ok: true });
+  } finally { const gone = new Promise((r) => own.on('exit', r)); own.kill(); await gone; fs.rmSync(folder, { recursive: true, force: true }); }
+});

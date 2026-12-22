@@ -208,7 +208,7 @@ export default {
       return done(text, { do: 'tell', text });
     }
     const { gone, questions: more } = await heldBy(ctx, features), n = questions(ctx) + more, all = asked.do === 'forget';   // asked before it is gone
-    ctx.forget();
+    ctx.forget(all ? 'everything' : 'new');
     if (!all) {
       const lines = zh ? ['之前的问题都忘掉了。', ...gone, '如果有计时或清单，它们还在。'] : ['Earlier questions are forgotten.', ...gone, 'A timer or a list stays, if you had one.'];
       return done(lines.join('\n'), { do: 'new', lines });
