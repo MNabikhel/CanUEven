@@ -80,7 +80,7 @@ All papers were made up. There were no real glasses, no Windows PC or Mac and no
 
 **Real files.** 117 PDF and Word files written by Chromium, LibreOffice, WeasyPrint, ReportLab, Cairo
 and Pandoc: contracts, tables, columns, footnotes, forms, several languages. After the fixes about 93 of
-100 expected sentences came out word for word, and 689 of 707 long sentences stayed in one piece. Most
+100 expected sentences came out word for word, and 694 of 707 long sentences stayed in one piece. Most
 of the rest are narrow tables, small capitals and letters set wide apart.
 
 **Hostile files.** 54 files made to use up time or memory. None stopped the app or held it up for more
