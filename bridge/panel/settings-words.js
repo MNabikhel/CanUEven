@@ -119,7 +119,21 @@ export const FORMS = {
   'The new version holds a file name that is not safe to use ({p}), so it was not used.': '新版本里有不安全的文件名（{p}），所以没有使用。', 'The new version wants to replace "{p}", which belongs to this computer, so it was not used.': '新版本要替换“{p}”，而它属于这台电脑，所以没有使用。',
   'The new version holds two files whose names differ only in capital letters ("{p}"). Windows and Mac computers cannot keep both, so it was not used.': '新版本里有两个文件只有大小写不同（“{p}”）。Windows 和 Mac 不能同时保存，所以没有使用。', 'The download holds "{p}", which GitHub does not have in this version, so it was not used.': '下载里有“{p}”，而 GitHub 的这个版本里没有，所以没有使用。',
   '"{p}" in the download is not the file GitHub holds for this version, so it was not used.': '下载里的“{p}”和 GitHub 上这个版本的文件不同，所以没有使用。',
+  // the speech model, on its way or not to be had (server.mjs, speechModelProblem() and speechPartMessage() in lib.mjs)
+  'Getting the speech model ready (a one-time download of about {n} MB, {p}% done). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB，已完成 {p}%）。现在已经可以打字提问。', 'Getting the speech model ready (a one-time download of about {n} MB). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB）。现在已经可以打字提问。', 'Getting the speech model ready (a one-time download). Typed questions already work.': '正在准备语音识别模型（只需下载一次）。现在已经可以打字提问。',
+  'The speech model that hears better is being downloaded (once, about {n} MB, {p}% done). Until it is here, the standard one is used.': '正在下载听得更准的模型（只需一次，约 {n} MB，已完成 {p}%）。下载完之前使用标准的模型。', 'The speech model that hears better is being downloaded (once, about {n} MB). Until it is here, the standard one is used.': '正在下载听得更准的模型（只需一次，约 {n} MB）。下载完之前使用标准的模型。',
+  'The standard speech model is used. {w}': '现在使用标准的语音识别模型。{w}',
+  'The speech model (about {n} MB) is downloaded once from huggingface.co, and that did not work: {w}. {r}': '语音识别模型（约 {n} MB）要从 huggingface.co 下载一次，但没有成功：{w}。{r}', 'The speech model is downloaded once from huggingface.co, and that did not work: {w}. {r}': '语音识别模型要从 huggingface.co 下载一次，但没有成功：{w}。{r}', 'the speech model named in STT_MODEL ({m}) was not found there': '在那里找不到 STT_MODEL 里写的语音识别模型（{m}）',
 };
+Object.assign(ZH, {
+  'the download was refused (a company network may block it)': '下载被拒绝（可能是公司网络不允许）', 'the speech model was not found there': '在那里找不到语音识别模型', 'huggingface.co could not be reached from this computer': '这台电脑连不上 huggingface.co',
+  'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on Try it still work.': '请腾出一些磁盘空间，CanUEven 会在几分钟后或你说话提问时再试。在“试一试”里仍然可以打字提问。',
+  'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. Typed questions on Try it still work.': '请检查 bridge/.env 里 STT_MODEL 的名称，或者删除那一行来使用标准的模型，然后重新启动 CanUEven。在“试一试”里仍然可以打字提问。',
+  'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. Typed questions on Try it still work.': '请连接网络，CanUEven 会在几分钟后或你说话提问时再试。如果是公司电脑，请问 IT 部门是否允许访问 huggingface.co。在“试一试”里仍然可以打字提问。',
+  "Spoken questions can't be turned into text on a Mac with an Intel chip: the speech part CanUEven uses works only on Macs with Apple silicon. Typed questions on Try it still work.": '在 Intel 芯片的 Mac 上不能把说话转成文字：CanUEven 使用的语音部分只能在 Apple 芯片的 Mac 上运行。在“试一试”里仍然可以打字提问。',
+  'The speech-to-text part of CanUEven is damaged. Typed questions on Try it still work. To repair it: close CanUEven and start it again while connected to the internet (this can take a few minutes).': 'CanUEven 的语音识别部分已损坏。在“试一试”里仍然可以打字提问。要修复它：请关闭 CanUEven，在连着网络时重新启动（可能需要几分钟）。',
+  'The speech-to-text part of CanUEven is missing; its download may have been blocked when CanUEven was set up. Typed questions on Try it still work. To fetch it again: close CanUEven, delete the folder node_modules inside the bridge folder, and start CanUEven again while connected to the internet (this takes a few minutes). On a company computer, ask IT if it is blocked again.': 'CanUEven 缺少语音识别部分，可能是安装时下载被阻止了。在“试一试”里仍然可以打字提问。要重新下载：请关闭 CanUEven，删除 bridge 文件夹里的 node_modules 文件夹，再在连着网络时重新启动（需要几分钟）。如果公司电脑又阻止了它，请问 IT 部门。',
+});
 
 // ---- Connectors ---------------------------------------------------------------------------------------------------
 Object.assign(ZH, {

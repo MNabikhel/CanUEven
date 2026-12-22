@@ -690,3 +690,22 @@ test('the one choice about thinking writes the same two settings as before, and 
   assert.deepEqual(['workiq', 'thinking', 'remote', 'window'].map((id) => $(`line-${id}`).open), [true, true, true, false], 'one that is on is open the first time');
   $('line-workiq').open = false; s.run('drawLines()'); assert.equal($('line-workiq').open, false, 'and stays as the person left it');
 });
+
+test('Settings can be changed only once the saved settings are there, and a service chosen on Home does not end an open change', () => {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
+  assert.match(html, /<form id="form"[^>]* inert>/); assert.match(js, /function drawSettings\(\) \{\s+form\.inert = false;/);
+  // the line Home runs when something is open in Settings
+  const line = /if \(dirty\) \{ (form\.elements\.provider\.value = settings\.provider;[^}]*) \} else drawSettings/.exec(js)[1], s = savePart(), { page, $ } = s;
+  page.drawProviderPart = () => {}; page.settings = { workIq: {}, window: {}, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()');
+  $('language').value = 'zh'; s.run('changed()'); page.settings.provider = 'openai'; s.run(line);
+  page.form.elements.provider.value = 'lmstudio'; $('language').value = 'en'; s.run('changed()');
+  assert.equal(page.dirty, true, 'LM Studio is no longer what is saved: choosing it is a change'); assert.equal($('save').hidden, false);
+});
+
+test('"LM Studio is ready." is not said while a cloud service is chosen', () => {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), els = {}, $ = (id) => (els[id] ??= { hidden: false, checked: false, textContent: '' });
+  const lm = { inUse: true, server: true, token: 'none', model: { name: 'A', loaded: true, context: 32768 }, wantedContext: 32768 }, chosen = { now: 'lmstudio' };
+  const page = vm.createContext({ $, lm, settings: {}, SERVICES: { openai: {} }, chosen: () => chosen.now, form: { elements: { workiqVia: { value: 'program' } } }, lmDoing: '', lmError: '', lmErrorFor: '', check() {}, fetching: () => false, news() {} });
+  const from = js.indexOf('function drawLm() {'); vm.runInContext(`${js.slice(from, js.indexOf("let lmErrorFor = ''", from))}\ndrawLm();`, page);
+  assert.equal($('lm-fine').hidden, false); chosen.now = 'openai'; vm.runInContext('drawLm()', page); assert.equal($('lm-fine').hidden, true);
+});

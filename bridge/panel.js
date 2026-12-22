@@ -290,7 +290,7 @@ $('home-key-use').onclick = async () => {
     settings = await post('settings', { provider: p, model: '', apiKey: key, cloudOk });
     forgetHomeKey(); note('home-key-note', '');
     // something typed in Settings and not saved yet stays there; only the choice of the service is the new one
-    if (dirty) { form.elements.provider.value = settings.provider; drawProviderPart(); changed(); } else drawSettings();
+    if (dirty) { form.elements.provider.value = settings.provider; drawProviderPart(); asSaved = ''; changed(); } else drawSettings();   // what is saved is another now: only Save or Undo ends the open change
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
     if (!$('home').hidden) { $('headline').tabIndex = -1; $('headline').focus({ preventScroll: true }); }   // the button that had the keyboard is gone
   } catch (e) { note('home-key-note', e.message, 'bad'); }
@@ -367,7 +367,7 @@ function drawLm() {
   news($('lm-do'), button);
   $('lm-do').disabled = busy;
   const rows = ['lm-server', 'lm-key', 'lm-model'].some((id) => !$(id).hidden);
-  $('lm-checks').hidden = !rows; $('lm-fine').hidden = rows;
+  $('lm-checks').hidden = !rows; $('lm-fine').hidden = rows || Boolean(SERVICES[chosen()]);
 }
 
 let lmErrorFor = '';
@@ -917,6 +917,7 @@ function drawModels() {
 }
 
 function drawSettings() {
+  form.inert = false;                                          // until the saved settings are here, there is nothing to change (panel.html)
   form.elements.provider.value = settings.provider;
   drawModels();
   const token = settings.keys?.lmstudio;

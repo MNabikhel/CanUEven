@@ -24,6 +24,7 @@ import { named } from '../features/glassapps.mjs';
 import { waitPicture } from '../glasses/builder.js';
 import { lmStudioHere, NOT_OPENED } from '../lmstudio.mjs';
 import { NO_LOCAL } from '../builder/stays.mjs';
+import { speechModelProblem, speechPartMessage } from '../lib.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const panel = read('panel.html'), screen = (id) => panel.slice(panel.indexOf(`<section class="screen" id="${id}"`), panel.indexOf('</section>', panel.indexOf(`<section class="screen" id="${id}"`)));
@@ -95,6 +96,20 @@ test('everything on Settings has its Chinese words, also what the computer answe
 
 /** What each of these files answers when something cannot be done, as sentences with a made-up value in them. */
 const refusedIn = (...files) => files.flatMap((file) => { const code = read(file); return [...code.matchAll(/(?:new Error|\b(?:fail|plain|refuse|problem|stop))\(/g)].flatMap((m) => sentencesIn(code.slice(m.index + m[0].length, code.indexOf('\n', m.index)))); });
+
+test('a line that has nothing in it finds its Chinese words also among those that have', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS);
+  for (const x of Object.keys(screens.FORMS).filter((k) => !k.includes('{'))) assert.ok(chinese(t(x)), x);
+  assert.equal(t('A key is saved. Leave empty to keep it.'), '已保存一个密钥。留空就继续用它。');
+});
+
+test('what is wrong with the speech model is said in Chinese under "Hears better" and on Home', () => {
+  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
+  const said = ['', ', 40% done'].flatMap((done) => [`Getting the speech model ready (a one-time download of about 243 MB${done}). Typed questions already work.`, `The speech model that hears better is being downloaded (once, about 243 MB${done}). Until it is here, the standard one is used.`]);
+  for (const why of ['ENOSPC', 'Forbidden access', 'Could not locate file', 'fetch failed']) for (const isDefault of [true, false]) said.push(speechModelProblem(why, 'onnx/some-model', { isDefault, mb: 243 }));
+  said.push('Getting the speech model ready (a one-time download). Typed questions already work.', `The standard speech model is used. ${said.at(-2)}`, speechPartMessage(new Error('x'), 'darwin', 'x64'), speechPartMessage(new SyntaxError('x'), 'win32', 'x64'), speechPartMessage(new Error('x'), 'win32', 'x64'));
+  for (const x of said) assert.doesNotMatch(plain(x), /[A-Za-z]{2}/, `${x} -> ${t(x)}`);
+});
 
 test('everything on Connectors has its Chinese words, also what a calendar or a service answers there', () => {
   const NAMES = ['Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape'];

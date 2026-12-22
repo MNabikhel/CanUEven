@@ -168,7 +168,7 @@
   /* a name and one line on the left, one button on the right, and under them what it opens (panel/rows.js) */
   .rows { list-style: none; margin: 14px 0 0; padding: 0; }
   .rows > li { display: grid; grid-template-columns: minmax(0, 205px) minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
-  .rows:first-child { margin-top: -7px; }
+  .rows:first-child, [hidden] + .rows { margin-top: -7px; }
   .rows > li:first-child { border-top: 0; }
   .rows ul.apps { margin-top: 10px; }
   .rows li .detail, .rows summary .detail { font-weight: 400; color: var(--soft); }
@@ -619,7 +619,7 @@
 
   <section class="screen" id="settings" hidden>
     <h1 tabindex="-1">Settings</h1>
-    <form id="form" autocomplete="off">
+    <form id="form" autocomplete="off" inert>
       <div class="box">
         <h2>Where the answers come from</h2>
         <div class="choices" role="radiogroup" aria-label="Where the answers come from">
