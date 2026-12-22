@@ -1168,7 +1168,7 @@ test('an ordinary browser (no Even app): no Talk button, and the answer box says
   assert.equal(r.elements['talk-row'].hidden, true);
   assert.equal(r.elements.hint.textContent, 'The answer appears here, as it would on the glasses:');
   assert.equal(r.elements.lens.textContent, 'Local AI ready.');
-  assert.ok(r.elements['c-glasses'].textContent.includes('This is an ordinary browser'));
+  assert.ok(r.elements['c-glasses'].textContent.includes('Glasses: not connected.'));
   assert.equal(r.calls.length, 0);
 });
 
@@ -1188,7 +1188,7 @@ test("the way on to the Even app is shown in a phone's own browser, and nowhere 
 test('glasses that refuse the page: the phone says so, and does not call the Even app an ordinary browser', async () => {
   const r = await runPage({ refuse: 'page' });
   const line = r.elements['c-glasses'];
-  assert.equal(line.textContent, 'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.');
+  assert.equal(line.textContent, 'Glasses: not showing CanUEven. Check in the Even app that they are connected, then scan the code again.');
   assert.equal(line.className, 'bad');
   assert.equal(r.elements['talk-row'].hidden, true);
   assert.equal(r.elements.lens.textContent, 'Local AI ready.');

@@ -44,13 +44,13 @@ export const talks = {
     const title = el('input', { type: 'text', maxLength: 60, autocomplete: 'off' }), minutes = el('input', { type: 'text', inputMode: 'numeric', maxLength: 3, autocomplete: 'off' });
     const text = el('textarea', { rows: 9, spellcheck: true }), count = el('p', { className: 'small soft' });
     const pick = (value, name, about) => el('label', { className: 'option' }, el('input', { type: 'radio', name: 'stage-kind', value, checked: value === 'points', onchange: draw }), el('span', { textContent: name }, el('small', { textContent: about })));
-    const kinds = el('div', {}, pick('points', 'Points', 'One on each line. You can say them in any order and in your own words.'), pick('script', 'Script', 'The whole text, word for word. It moves along as you read.'));
+    const kinds = el('div', {}, pick('points', 'Points', 'One on each line. Any order, in your own words.'), pick('script', 'Script', 'The whole text, word for word.'));
     kinds.setAttribute('role', 'radiogroup'); kinds.setAttribute('aria-label', 'What kind of talk');
     const kind = () => kinds.querySelector('input:checked').value;
     const help = el('p', { className: 'small soft' });
     const heading = el('h3', { textContent: 'Write a new talk', tabIndex: -1 });
     const cancel = button('Cancel', () => { fill(); formNote.say(''); open(false); });
-    const form = el('div', { hidden: true }, heading, ...field('Name', title), kinds, ...field('Your points', text), help, count, ...field('Minutes you have', minutes, 'The glasses show the time that is left. Leave it empty to count up.'),
+    const form = el('div', { hidden: true }, heading, ...field('Name', title), kinds, ...field('Your points', text), help, count, ...field('Minutes you have', minutes, 'The glasses show the time left, or the time passed if this is empty.'),
       el('div', { className: 'buttons' }, button('Save', () => save()), cancel), formNote.p);
     const write = button('Write a talk', () => { open(true); title.focus(); }), done = noteLine(page);
     /** The form, or the button that opens it. */
@@ -133,7 +133,7 @@ export const talks = {
 export const send = {
   id: 'send',
   mount(box, page) {
-    const text = el('textarea', { rows: 1, id: 'things-send-text', placeholder: 'A text to read on the glasses' }), note = noteLine(page), about = el('p', { className: 'small soft', id: 'things-send-about', textContent: 'Paste any text. It opens on the glasses at once, as pages you turn with a swipe. It is not saved.' });
+    const text = el('textarea', { rows: 1, id: 'things-send-text', placeholder: 'A text to read on the glasses' }), note = noteLine(page), about = el('p', { className: 'small soft', id: 'things-send-about', textContent: 'Opens on the glasses at once. It is not saved.' });
     text.setAttribute('aria-describedby', about.id);
     // one line until more is pasted or written; then as tall as the words, up to a few
     text.addEventListener('input', () => { if (!text.style) return; text.style.height = 'auto'; text.style.height = `${Math.min(text.scrollHeight, 200)}px`; });

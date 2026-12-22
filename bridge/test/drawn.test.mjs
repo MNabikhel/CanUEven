@@ -135,7 +135,7 @@ test('other words come from the model and say so; Traditional characters keep th
   assert.deepEqual(tool.chars.map((c) => `${c.ch}${c.say}`), ['好hǎo', '久jiǔ', '不bù', '見jiàn']);
   assert.ok(tool.chars.every((c) => c.strokes));
   const none = await drawn.run(write('quixotic'), ctx({ write: async () => 'I do not know.' }));
-  assert.ok(!none.tool && /try again/.test(none.reply));
+  assert.ok(!none.tool && /Say it another way/.test(none.reply));
 });
 
 test('a comparison shows only what was asked about, and says plainly when there are no numbers', async () => {

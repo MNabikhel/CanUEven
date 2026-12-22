@@ -136,13 +136,13 @@ test('everything on My things has its Chinese words, also what the computer answ
   assert.deepEqual(stillEnglish(answers), []);
   // what is put together from several, as papers/read.mjs and the lists do it
   const t = wordsIn('zh', screens.ZH, screens.FORMS);
-  for (const x of ['Pages 2, 3 of 9 could not be read (unusual letters or pictures of text).', 'Some letters on page 4 could not be read.', 'Page 5 is damaged, and part of the text may be missing.', 'Damaged: cannot be searched, about 3 pages, added 2026/12/22', '12 cards, none due today', '1 card, 1 due today', '12, 3 due today', '4, switched off', 'Open: Papers', 'Switch on: Notes', 'Close: Flash cards']) assert.doesNotMatch(t(x), /[a-z]{3}/, x);
+  for (const x of ['Pages 2, 3 of 9 could not be read (unusual letters or pictures of text).', 'Some letters on page 4 could not be read.', 'Page 5 is damaged, and part of the text may be missing.', 'Damaged: cannot be searched, about 3 pages, added 2026/12/22', '12 cards', '1 card, 1 to practise today', '3 to practise today', '4, switched off', 'Open: Papers', 'Switch on: Notes', 'Close: Flash cards']) assert.doesNotMatch(t(x), /[a-z]{3}/, x);
 });
 
 test('the notices on My things say everything they said, in both languages', () => {
   const t = wordsIn('zh', screens.ZH, screens.FORMS), said = [...seenIn(screen('things')), ...['kept', 'papers', 'stage', 'index'].flatMap((f) => sentencesIn(read(`panel/${f}.js`)))];
   for (const [en, zh] of [[/do not keep passwords or card numbers/, /不要记密码或银行卡号/], [/Anyone who can use your account on this computer can read what is kept/, /能使用你这台电脑账户的人都能看到/], [/The glasses show the words first, and a tap keeps them/, /先显示文字，轻点才会记下/], [/No AI model is shown what is kept/, /不会给任何 AI 模型看/],
-    [/travels to the phone unencrypted/, /不加密地传到手机/], [/Your papers are never sent to a cloud service/, /你的文件绝不会发送给云服务/], [/travels to your phone like any other answer/, /和其他回答一样，会传到你的手机/], [/^Paste any text\..*It is not saved\.$/, /不会保存/], [/It stays on this computer\.$/, /只留在这台电脑上/]]) {
+    [/travels to the phone unencrypted/, /不加密地传到手机/], [/Your papers are never sent to a cloud service/, /你的文件绝不会发送给云服务/], [/travels to your phone like any other answer/, /和其他回答一样，会传到你的手机/], [/It is not saved\.$/, /不会保存/], [/It stays on this computer\.$/, /只留在这台电脑上/]]) {
     const one = said.find((x) => en.test(x)); assert.ok(one, String(en)); assert.match(t(one), zh);
   }
   // the warning stands by the tick, before anything is switched on
@@ -178,7 +178,7 @@ test('everything the phone page says itself has its Chinese words', () => {
   assert.ok(said.length > 15, String(said.length));
   // what glasses/phone.js writes by itself
   const own = [...read('glasses/phone.js').matchAll(/'((?:What is|Everything|Back to|Ask something)[^']*)'(?!:)/g)].map((m) => m[1]);
-  assert.ok(own.length >= 5, String(own.length));
+  assert.ok(own.length >= 4, String(own.length));
   assert.deepEqual([...seenIn(body), ...said, ...own].filter((x) => !['CanUEven', 'English', 'hub.evenrealities.com'].includes(x) && !chinese(t(x))), []);
   assert.ok(chinese(t(/const CANT_REACH = "([^"]+)"/.exec(app)[1])));
   assert.equal(t('Not ready: The connection to the computer was lost. Try again.'), '还没有就绪：和电脑的连接断开了。请再试一次。');

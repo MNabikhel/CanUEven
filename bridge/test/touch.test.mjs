@@ -319,7 +319,7 @@ const A = 'Because.', HOLD = 'Tip: hold to speak, let go to send.';
 test('the first question is guided, once', async () => {
   const f = await starter('');
   assert.match(f.ready('Local AI ready.'), /Your first question:[\s\S]*Why is the sky blue/); fits(f.ready('Local AI with Work IQ ready.'));
-  assert.match(f.listening(false), /Why is the sky blue[\s\S]*tap once to send/); assert.match(f.listening(true), /Let go to send/);
+  assert.match(f.listening(false), /Why is the sky blue[\s\S]*tap to send/); assert.match(f.listening(true), /Let go to send/);
   f.silent(); assert.match(f.ready('R'), /first question/, 'not over until something was answered');
   assert.equal(f.answered(A), HOLD); assert.equal((await starter('')).answered(A, { byHold: true }), 'Tip: ask "What can you do?"', 'who holds already need not be told');
   assert.equal(f.ready('R'), 'R\nTap to talk.');

@@ -14,8 +14,8 @@ export const ZH = {
   'What the glasses show:': '眼镜上显示的内容：', 'The answer appears here, as it would on the glasses:': '答案会显示在这里，和眼镜上一样：',
   'CanUEven (cloud AI)': 'CanUEven（云端 AI）', 'CanUEven (local AI)': 'CanUEven（本地 AI）', 'CanUEven (local AI with Work IQ)': 'CanUEven（本地 AI 加 Work IQ）',
   // the way on from the phone's camera to the Even app
-  'This phone reaches your computer. Now the glasses:': '这部手机能连上你的电脑。接下来是眼镜：', 'Sign in once at': '先在 ', 'with your Even account.': ' 用你的 Even 账号登录一次。',
-  'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app: Even Hub, Scan QR. Scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。', 'Then close this page.': '然后关闭这个页面。',
+  'Connected. Now the glasses:': '已连上电脑。接下来是眼镜：', 'Sign in once at': '先在 ', 'with your Even account.': ' 用你的 Even 账号登录一次。',
+  'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app, open Even Hub, tap Scan QR and scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。',
   // the buttons
   'Tell me more': '再多说一点', Shorter: '短一点', 'Explain it simply': '说得简单些', 'In Mandarin': '用中文', 'In English': '用英文', "That's not what I said": '我不是这么说的', 'New conversation': '新对话',
   'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
@@ -27,11 +27,11 @@ export const ZH = {
   // the touchpad
   'More to say': '还可以说', 'The touchpad': '触控板', 'Talk, then send': '说话，再点一次发送', Hold: '按住', 'Talk until you let go': '按住说话，松开发送', Swipe: '滑动', Move: '移动', 'Tap, then hold': '轻点，再按住', 'The menu': '菜单', Close: '关闭',
   // what is running
-  'What is running': '运行情况', 'Everything works': '一切正常', 'What is not ready': '还没有就绪的', 'Model: checking...': '模型：正在检查……', 'Hearing: checking...': '语音识别：正在检查……', 'Glasses: checking...': '眼镜：正在检查……',
-  'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：不清楚', 'Glasses: connected': '眼镜：已连接',
-  'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.': '眼镜：Even 应用开着，但眼镜没有显示这个页面。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
-  'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.': '眼镜：未连接。这是普通浏览器，用来试一试没问题。要用眼镜，请用 Even 应用扫描电脑上显示的二维码。',
-  'Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".': 'Work IQ 已打开。答案里可能有来自 Microsoft 365 的公司内容。每个答案的结尾都会注明是否来自 Work IQ。',
+  'What is running': '运行情况', 'What is not ready': '还没有就绪的', 'Model: checking...': '模型：正在检查……', 'Hearing: checking...': '语音识别：正在检查……', 'Glasses: checking...': '眼镜：正在检查……',
+  'Hearing: ready': '语音识别：已就绪', 'Glasses: connected': '眼镜：已连接',
+  'Glasses: not showing CanUEven. Check in the Even app that they are connected, then scan the code again.': '眼镜：没有显示 CanUEven。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
+  'Glasses: not connected. To use them, scan the QR code on your computer with the Even app.': '眼镜：未连接。要用眼镜，请用 Even 应用扫描电脑上的二维码。',
+  'Work IQ is on. Answers can hold company information from Microsoft 365.': 'Work IQ 已打开。答案里可能有来自 Microsoft 365 的公司内容。',
   // the line that says how it goes
   'Starting...': '正在启动……', 'Ready.': '已就绪。', 'Listening.': '正在听。', 'Listening. Tap again to send.': '正在听。再轻点一下发送。', 'Listening. Let go to send.': '正在听。松开发送。',
   'Sending your question...': '正在发送你的问题……', 'Asking the model...': '正在问模型……', 'Answered.': '已回答。', 'Closed.': '已关闭。', 'New conversation.': '新对话。', 'Stopped.': '已停止。',
@@ -167,10 +167,14 @@ function start() {
     }
     if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else lens.removeAttribute('tabindex');   // the keyboard can scroll it
   }
-  // one line while all is well. It opens by itself when something is not ready, and closes again after that
+  // nothing while all is well. It opens by itself when something is not ready, and closes again after that. What the
+  // display already says, all of it in view, is not said a second time
   let opened = false, not = false;
   function checks() {
-    const all = [...$('checks').children], bad = all.some((el) => el.className === 'bad'), name = bad ? 'What is not ready' : all.every((el) => el.className === 'ok') ? 'Everything works' : 'What is running';
+    const all = [...$('checks').children], above = lens.className !== 'sr-only' && !(lens.scrollHeight > lens.clientHeight + 1) ? lens.textContent.replace(/\s+/g, ' ') : '';
+    for (const el of all) el.hidden = el.className === 'bad' && above.includes(el.textContent.replace(/^(?:Model|Hearing|模型|语音识别)[:：]\s*/, ''));
+    const bad = all.some((el) => el.className === 'bad' && !el.hidden), name = bad ? 'What is not ready' : 'What is running';
+    $('running').hidden = all.every((el) => el.className === 'ok' || el.hidden);
     if ($('running').dataset.says !== name) { $('running').dataset.says = name; $('running-head').textContent = t(name); }
     if (bad !== not) {                     // what is wrong comes first, above the sentences
       const line = $('running'), had = line.contains(document.activeElement) && document.activeElement;
@@ -180,10 +184,10 @@ function start() {
     }
   }
   const watch = (el, does, what) => new MutationObserver(does).observe(el, what);
-  watch(lens, () => { dress(); layout(); status(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
+  watch(lens, () => { dress(); layout(); status(); checks(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
   for (const id of ['tool-row', 'answer-row', 'talk-row', 'photo-take']) watch($(id), () => { layout(); if (id === 'tool-row') dress(); }, { attributes: true, attributeFilter: ['hidden', 'data-tool'] });
   watch($('b'), layout, { attributes: true, attributeFilter: ['aria-pressed'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
-  watch($('checks'), checks, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  watch($('checks'), checks, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
   function draw() {
     lang = pageLanguage(); t = wordsIn(lang, ZH, FORMS);
@@ -212,7 +216,7 @@ function start() {
     const covered = seen.scale < 1.05 && innerHeight - seen.height > 80;
     page.style.height = covered ? `${seen.height}px` : ''; if (covered) scrollTo(0, 0);
   });
-  if (globalThis.ResizeObserver) { new ResizeObserver(() => page.style.setProperty('--low', `${low.offsetHeight}px`)).observe(low); new ResizeObserver(dress).observe(lens); }
+  if (globalThis.ResizeObserver) { new ResizeObserver(() => page.style.setProperty('--low', `${low.offsetHeight}px`)).observe(low); new ResizeObserver(() => { dress(); checks(); }).observe(lens); }
   draw(); if (lang !== 'en' && lens.textContent === 'Starting...') lens.textContent = t('Starting...');
 }
 if (globalThis.document?.getElementById('lang-zh')) start();
