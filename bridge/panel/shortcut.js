@@ -11,7 +11,7 @@ const WORDS = {
 const MOVED = 'The CanUEven shortcut points to another folder. Point it to this one?';
 const SAID = {
   refused: 'This computer did not allow the shortcut. Nothing was changed. Start CanUEven from its folder, as before.',
-  foreign: 'There is already something called CanUEven there. Nothing was changed.',
+  foreign: 'There is already something called CanUEven there. Nothing was changed. Start CanUEven from its folder, as before.',
   removed: 'Removed. The CanUEven folder is as it was.',
 };
 

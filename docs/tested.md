@@ -79,8 +79,7 @@ model, and the simulator picture is Even's simulator on Linux. None shows real g
 
 **The shortcut (desktop, Applications, app menu).** On Linux the entry of the app menu was made and opened
 with `gio` in a terminal on a virtual screen, and the app came up; again after its folder got another name with
-odd letters in it (`bridge/test/real-shortcut.mjs`). `linux-start.sh` was not there yet, so a stand-in that runs
-`mac-start.command` took its place. The box was used in Chromium in English and in Simplified and Traditional Chinese, with
+odd letters in it (`bridge/test/real-shortcut.mjs`, with `linux-start.sh`). The box was used in Chromium in English and in Simplified and Traditional Chinese, with
 made-up answers for Windows and the Mac. **Nobody has tried it on Windows or on a Mac:** there the checks use a
 stand-in for PowerShell and look at the files. When `npm test` runs on Windows, Windows itself writes the shortcut into a made-up
 desktop; on a Mac, `plutil` looks at the app. Opening it there is what `real-shortcut.mjs` is for. No real

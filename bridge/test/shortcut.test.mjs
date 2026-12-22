@@ -132,6 +132,20 @@ for (const platform of SYSTEMS) {
   });
 }
 
+test('two computers with one OneDrive: the shortcut of the other one is not asked about again after this one was removed', async () => {
+  const o = computer('win32', { name: 'here' }), other = path.join(o.home, 'OneDrive', 'Desktop', NAME.win32), theirs = linkBytes({ about: MARK, folder: 'C:\\Users\\else\\CanUEven' });
+  fs.mkdirSync(path.dirname(other), { recursive: true }); fs.writeFileSync(other, theirs); o.system.OneDrive = path.join(o.home, 'OneDrive');
+  assert.deepEqual(await makeShortcut(o, { point: true }), { said: 'made' }); assert.equal(shortcutState(o).state, 'here'); assert.ok(fs.existsSync(o.place));
+  assert.deepEqual(removeShortcut(o), { said: 'removed' }); assert.equal(fs.existsSync(o.place), false); assert.deepEqual(fs.readFileSync(other), theirs);
+  assert.equal(shortcutState(o).ask, '');
+});
+
+test('darwin: an app that cannot be deleted is still there, as the box says', async (t) => {
+  const o = computer('darwin'); await makeShortcut(o); const was = all(o.home);
+  t.mock.method(fs, 'rmSync', () => { throw Object.assign(new Error('no'), { code: 'EPERM' }); });
+  assert.deepEqual(removeShortcut(o), { said: 'kept' }); assert.deepEqual(all(o.home), was);
+});
+
 test('Windows: a shortcut that lost letters of the folder name, or a PowerShell that is not allowed, leaves nothing', async () => {
   for (const run of [async (s, env) => { fs.writeFileSync(env.CUE_LINK, linkBytes({ about: env.CUE_MARK, folder: env.CUE_PROJECT.replace(/[^\x20-\x7e]/g, '?') })); return encodeURIComponent('x'); }, async () => { throw new Error('blocked'); }, async () => '']) {
     const o = computer('win32'), before = all(o.home); Object.assign(o, { run, desktop: path.dirname(o.place) });
@@ -144,9 +158,10 @@ test('Windows: a shortcut that lost letters of the folder name, or a PowerShell 
 
 test('Windows itself writes the shortcut, for a plain folder name and for any other', { skip: !windows && 'only on Windows' }, async () => {
   for (const name of ['CanUEven main (1)', ODD]) {
-    const o = computer('win32', { name }); Object.assign(o, { run: undefined, system: process.env, desktop: path.dirname(o.place) });
+    const o = computer('win32', { name }); Object.assign(o, { run: undefined, system: process.env, desktop: path.dirname(o.place), wait: 120000 });   // a busy machine may take its time
     assert.deepEqual(await makeShortcut(o), { said: 'made' }, name);
-    assert.deepEqual(readLink(fs.readFileSync(o.place)), { about: MARK, folder: o.project }, name);
+    const link = fs.readFileSync(o.place); assert.deepEqual(readLink(link), { about: MARK, folder: o.project }, name);
+    assert.ok(['utf16le', 'latin1'].some((letters) => link.includes(Buffer.from('windows-start.bat', letters))), `${name}: it starts something`);
   }
 });
 
@@ -176,6 +191,7 @@ test('the box says what to do in both languages, and offers no second way after 
   assert.match(stopped.lines.at(-1)[0], /^CanUEven has stopped/); assert.deepEqual(does(stopped), ['make', 'no'], 'and it can be pressed again');
   assert.equal(box({ now: { offered: false } }).hidden, true); assert.equal(box({ now: null }).hidden, true);
   for (const x of ['Put CanUEven on this desktop', 'Put CanUEven in Applications', 'Put CanUEven in the app menu', 'Removed. The CanUEven folder is as it was.']) assert.ok(seen.has(x), x);
+  for (const said of ['refused', 'foreign']) assert.match(box({ now: { offered: true, platform: 'linux', state: 'none', ask: '' }, said }).lines[0][0], /Start CanUEven from its folder, as before\.$/, 'and what to do now');
 });
 
 // ---- the real program, in a copy of its folder and with a made-up home ---------------------
@@ -193,8 +209,8 @@ async function program(project, extra = {}) {
     const req = http.request({ agent: false, host: '127.0.0.1', port, method, path: `/k/${key}/pc/shortcut`, headers: { 'Content-Type': 'application/json', ...headers } }, (res) => { let t = ''; res.on('data', (d) => { t += d; }).on('end', () => { let j = null; try { j = JSON.parse(t); } catch { /* words */ } resolve({ status: res.statusCode, ...j }); }); });
     req.on('error', reject).end(body && JSON.stringify(body));
   });
-  for (const until = Date.now() + 60000; ;) { try { await ask('GET'); break; } catch (e) { if (child.exitCode !== null || Date.now() > until) throw new Error(`${e.message}\n${said}`); await new Promise((r) => setTimeout(r, 50)); } }
-  return { ask, home, own: { Origin: `http://127.0.0.1:${port}` }, stop: () => new Promise((r) => { if (child.exitCode !== null) return r(); child.once('exit', r); child.kill(); }) };
+  for (const until = Date.now() + 60000; ;) { try { await ask('GET'); break; } catch (e) { if (child.exitCode !== null || Date.now() > until) { child.kill(); throw new Error(`${e.message}\n${said}`); } await new Promise((r) => setTimeout(r, 50)); } }
+  return { ask, home, own: { Origin: `http://127.0.0.1:${port}` }, stop: () => new Promise((r) => { if (child.exitCode !== null || child.signalCode !== null) return r(); child.once('exit', r); child.kill(); }) };
 }
 
 test('only the page on this computer can press the button, and it can name no place', async () => {

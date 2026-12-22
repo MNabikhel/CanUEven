@@ -4,7 +4,7 @@
 //
 // What it makes carries a mark. A file of that name without the mark is somebody else's: it is never replaced or removed.
 // `o` everywhere: { platform, project: CanUEven's folder, system: the environment, local: bridge/.local }, and for the checks
-// run (instead of PowerShell) and desktop (instead of the real one).
+// run (instead of PowerShell), desktop (instead of the real one) and wait (how long PowerShell may take).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -57,13 +57,13 @@ export const MAC_ABOUT = `<?xml version="1.0" encoding="UTF-8"?>
 export const POWERSHELL = [
   "$ErrorActionPreference='Stop'",
   "if ($env:CUE_PLAIN) { $s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:CUE_LINK); $s.TargetPath=$env:CUE_START }",
-  "else { $s=(New-Object -ComObject Shell.Application).NameSpace($env:CUE_TEMP).ParseName('CanUEven.lnk').GetLink; $s.Path=$env:CUE_START }",
+  "else { $s=(New-Object -ComObject Shell.Application).NameSpace([string]$env:CUE_TEMP).ParseName('CanUEven.lnk').GetLink; $s.Path=$env:CUE_START }",
   '$s.WorkingDirectory=$env:CUE_PROJECT', '$s.Description=$env:CUE_MARK', '$s.Save()',
   "[Uri]::EscapeDataString([Environment]::GetFolderPath('Desktop'))",
 ].join('\n');
-const powershell = (script, system) => new Promise((resolve, reject) => {
+const powershell = (script, system, wait = POWERSHELL_MS) => new Promise((resolve, reject) => {
   const program = path.join(system.SystemRoot || system.SYSTEMROOT || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  execFile(program, ['-NoProfile', '-NonInteractive', '-Command', script], { env: system, windowsHide: true, timeout: POWERSHELL_MS }, (e, out) => (e ? reject(e) : resolve(out)));
+  execFile(program, ['-NoProfile', '-NonInteractive', '-Command', script], { env: system, windowsHide: true, timeout: wait }, (e, out) => (e ? reject(e) : resolve(out)));
 });
 
 /** The texts in a .lnk file ({ about, folder }), or null when it is not one. Read here, so that looking whether
@@ -91,7 +91,7 @@ async function windowsLink(o, temp) {
   if (!plain) fs.writeFileSync(link, '');
   const env = { ...withoutSecrets(o.system), CUE_PLAIN: plain ? '1' : '', CUE_LINK: link, CUE_TEMP: temp, CUE_START: startOf(o), CUE_PROJECT: o.project, CUE_MARK: MARK };
   for (const name of Object.keys(env)) if (/^psmodulepath$/i.test(name)) delete env[name];       // a newer PowerShell's parts do not fit this one
-  const desktop = decodeURIComponent(String(await (o.run ?? powershell)(POWERSHELL, env)).trim());
+  const desktop = decodeURIComponent(String(await (o.run ?? powershell)(POWERSHELL, env, o.wait)).trim());
   if (!desktop) throw new Error('no desktop');
   return { link, desktop: o.desktop ?? desktop };
 }
@@ -196,9 +196,14 @@ export async function makeShortcut(o, { point = false } = {}) {
 export function removeShortcut(o) {
   const at = found(o);
   try {
-    if (at && o.platform === 'darwin') { const old = beside(at.file); fs.renameSync(at.file, old); remove(old); } else if (at) fs.unlinkSync(at.file);
+    if (at && o.platform === 'darwin') {
+      const old = beside(at.file); fs.renameSync(at.file, old);
+      try { remove(old); } catch (e) { fs.renameSync(old, at.file); throw e; }
+    } else if (at) fs.unlinkSync(at.file);
   } catch { return { said: 'kept' }; }
   writeNote(o, { said: 'removed', file: '' });
+  const other = found(o);                                                   // a second computer's, which OneDrive brought here: no question about it
+  if (other) writeNote(o, { leave: other.to });
   return { said: 'removed' };
 }
 

@@ -136,7 +136,7 @@ Object.assign(ZH, {
   'Done. Next time, look for CanUEven in the app menu.': '好了。下次请在应用菜单里找 CanUEven。',
   'The CanUEven shortcut points to another folder. Point it to this one?': 'CanUEven 的快捷方式指向另一个文件夹。要改为指向这个文件夹吗？',
   'This computer did not allow the shortcut. Nothing was changed. Start CanUEven from its folder, as before.': '这台电脑不允许创建快捷方式。什么都没有改变。请像以前一样从 CanUEven 的文件夹启动。',
-  'There is already something called CanUEven there. Nothing was changed.': '那里已经有一个叫 CanUEven 的东西。什么都没有改变。',
+  'There is already something called CanUEven there. Nothing was changed. Start CanUEven from its folder, as before.': '那里已经有一个叫 CanUEven 的东西。什么都没有改变。请像以前一样从 CanUEven 的文件夹启动。',
   'Removed. The CanUEven folder is as it was.': '已移除。CanUEven 文件夹和原来一样。', 'You can still do this in Settings.': '以后还可以在 Settings 里这样做。',
   'This computer did not allow that, so the shortcut is still there. You can delete CanUEven from the desktop yourself.': '这台电脑不允许这样做，所以快捷方式还在。你可以自己从桌面上删除 CanUEven。',
   'This computer did not allow that, so the shortcut is still there. You can move CanUEven from Applications in your home folder to the Trash yourself.': '这台电脑不允许这样做，所以快捷方式还在。你可以自己把个人文件夹里“应用程序”中的 CanUEven 移到废纸篓。',
