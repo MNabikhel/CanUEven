@@ -108,6 +108,25 @@ test('a file of the right size that holds nothing (after a power cut) is not use
   assert.equal(c.read('@scope/two/index.js'), PARTS['@scope/two/index.js']);
 });
 
+test('a file that changed and kept its size is not used again: the repair fetches its part too', async () => {
+  const c = await started();
+  fs.writeFileSync(path.join(c.modules, '@scope', 'two', 'index.js'), 'X'.repeat(PARTS['@scope/two/index.js'].length));
+  c.cut('one/lib/more.js');
+  assert.equal((await c.look()).answer, 'repaired');
+  assert.deepEqual(c.asked[0].had.filter((f) => !f.includes(`/${other}/`)), without('one', '@scope/two'));
+  assert.equal(c.read('@scope/two/index.js'), PARTS['@scope/two/index.js']);
+});
+
+test('with a list that holds no notes of the contents (an earlier version wrote it), a repair fetches everything', async () => {
+  const c = await started();
+  const { sums, ...old } = JSON.parse(fs.readFileSync(c.list, 'utf8'));
+  assert.ok(Object.values(sums).every(Boolean));
+  fs.writeFileSync(c.list, JSON.stringify(old));
+  c.cut('one/lib/more.js');
+  assert.equal((await c.look()).answer, 'repaired');
+  assert.deepEqual(c.asked[0].had, []);
+});
+
 test('files that are damaged again right after a repair are not fetched at every start', async () => {
   const c = await started();
   c.lose('one/lib/more.js');
