@@ -36,7 +36,8 @@ export default {
     /** Asks once more in the same place: deleting cannot be undone. */
     const deleting = (words, sure, work) => {
       let asked = false;                                                   // not read from the button: its words can be Chinese
-      const b = button(words, async () => {
+      const b = button(words, async (e) => {
+        if (e?.detail > 1) return;                                        // the second click of a double click is no yes
         if (!asked) { asked = true; b.textContent = sure; say(sure); setTimeout(() => { asked = false; b.textContent = words; }, 5000); return; }
         await work();
       });

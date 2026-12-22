@@ -85,16 +85,19 @@ export const talks = {
       before = written();
       draw();
     }
+    let saving = false;                                                     // a double click would keep the talk twice
     async function save() {
+      if (saving) return false;
       formNote.say('');
       const m = minutes.value.trim();
       if (m && !/^\d+$/.test(m)) { formNote.say('Write whole minutes, such as 10.', 'bad'); minutes.focus(); return false; }
+      saving = true;
       try {
         const saved = await page.post('stage-save', { id: editing || undefined, title: title.value, kind: kind(), minutes: Number(m || 0), text: text.value });
         fill(); await load();
         formNote.say(`"${saved.title}" is saved.`, 'good');
         return true;
-      } catch (e) { formNote.say(e.message, 'bad'); return false; }
+      } catch (e) { formNote.say(e.message, 'bad'); return false; } finally { saving = false; }
     }
     async function remove(t) {
       try {

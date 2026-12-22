@@ -496,13 +496,14 @@ lookFile().catch(() => lens(inScreen('The answer appears here.')));             
 const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => false);
 
 // A question is answered piece by piece as the model writes it.
+const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
 async function ask(text, onEvent) {
   let r;
   try {
     // as the phone does: what is on the display, and whether the time is written with twelve hours here
     const asking = look ? { 'X-Tools': btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(look.asking)))) } : {};
     r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json', ...asking }, body: JSON.stringify({ text }) });
-  } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
+  } catch { throw new Error(STOPPED); }
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
     const body = await r.json().catch(() => ({}));
     if (!r.ok || body.error) throw new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`);
@@ -511,7 +512,7 @@ async function ask(text, onEvent) {
   const reader = r.body.getReader(), decoder = new TextDecoder();
   let rest = '', done = null;
   for (;;) {
-    const part = await reader.read();
+    const part = await reader.read().catch(() => { throw new Error(STOPPED); });                   // closed in the middle of an answer
     const lines = (rest + (part.done ? '\n' : decoder.decode(part.value, { stream: true }))).split('\n');
     rest = lines.pop();
     for (const line of lines) {

@@ -8,7 +8,7 @@ export default {
   id: 'papers',
   name: 'Papers', about: 'Ask about a lease or a manual',
   mount(box, { get, post, say, shown, count }) {
-    let list = [], naming = '', asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
+    let list = [], naming = '', typed = '', asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
     const status = el('p', { className: 'note', role: 'status' }), // several sentences are several pieces, so that each finds its Chinese words
       line = (text, kind) => el('div', { className: `note ${kind}` }, ...[text].flat().flatMap((t) => [t, ' ']));
     status.className = '';
@@ -124,6 +124,7 @@ export default {
     const button = (text, does, label = '') => { const b = el('button', { type: 'button', className: 'plain small', textContent: text, onclick: does }); if (label) b.setAttribute('aria-label', label); return b; };
     const size = (p) => { const n = p.pages || Math.max(1, Math.round(p.chars / 2500)); return !p.pages && p.chars < 1500 ? 'short' : p.pages ? (n === 1 ? '1 page' : `${n} pages`) : n === 1 ? 'about 1 page' : `about ${n} pages`; };
     function draw(focus = '') {
+      const at = document.activeElement, had = at?.dataset?.renaming ? [at.selectionStart, at.selectionEnd] : null;
       here.hidden = tryBox.hidden = !list.length;
       items.replaceChildren(...list.map((p) => {
         const row = el('li', {}), about = `${KIND[p.kind] ?? 'Text'}, ${size(p)}, added ${dateOf(p.added)}`;
@@ -131,12 +132,15 @@ export default {
         const title = el('b', { textContent: p.name, translate: false }); title.style.overflowWrap = 'anywhere';
         const does = el('div', { className: 'buttons' }); does.style.marginTop = '8px';
         if (naming === p.id) {
-          const field = el('input', { type: 'text', value: p.name, maxLength: 90, autocomplete: 'off' }), back = () => { naming = ''; draw(`renamed ${p.id}`); };
-          field.setAttribute('aria-label', `New name: ${p.name}`);
+          const field = el('input', { type: 'text', value: typed, maxLength: 90, autocomplete: 'off' }), back = () => { naming = ''; draw(`renamed ${p.id}`); };
+          field.setAttribute('aria-label', `New name: ${p.name}`); field.dataset.renaming = '1';
           const save = async () => { try { const { name } = await post('papers-rename', { id: p.id, name: field.value }); note(`It is called “${name}” now.`, 'good'); naming = ''; await load(); draw(`renamed ${p.id}`); } catch (e) { note(e.message, 'bad'); } };
+          field.oninput = () => { typed = field.value; };
           field.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) save(); else if (e.key === 'Escape') back(); };
           does.append(field, button('Save the name', save), button('Cancel', back));
           if (focus === `name ${p.id}`) setTimeout(() => { field.focus(); field.select(); });
+          // drawn again while the name was being typed (a file was finished): the keyboard goes back where it was
+          else if (had) setTimeout(() => { field.focus(); field.setSelectionRange(had[0], had[1]); });
         } else if (asking === p.id) {
           const yes = button('Delete it', () => drop1(p)), no = button('Keep it', () => { asking = ''; draw(p.id); });
           does.append(el('span', { textContent: 'Delete this paper from CanUEven? Your own file stays where it is.' }), yes, no);
@@ -144,7 +148,7 @@ export default {
         } else {
           const read = button(openId === p.id ? 'Hide the text' : 'Show the text', () => toggle(p), openId === p.id ? `Hide the text: ${p.name}` : `Show the text: ${p.name}`), del = button('Delete', () => { asking = p.id; draw(p.id); }, `Delete: ${p.name}`);
           read.setAttribute('aria-expanded', String(openId === p.id));
-          const ren = button('Rename', () => { naming = p.id; draw(`name ${p.id}`); }, `Rename: ${p.name}`);
+          const ren = button('Rename', () => { naming = p.id; typed = p.name; draw(`name ${p.id}`); }, `Rename: ${p.name}`);
           does.append(read, ren, del);
           if (focus === `renamed ${p.id}`) setTimeout(() => ren.focus());
           if (focus === p.id) setTimeout(() => del.focus());

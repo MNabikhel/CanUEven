@@ -40,7 +40,8 @@ export default {
       try { draw(await page.post('words', what)); tell(done); return true; } catch (e) { tell(e.message, true); return false; }
     }
     let sure = false;
-    all.onclick = () => {
+    all.onclick = (e) => {
+      if (e?.detail > 1) return;                                              // the second click of a double click is no yes
       if (!sure) { sure = true; all.textContent = 'Press again to remove all of them'; return; }
       change({ removeAll: true }, 'All words were removed.');
     };

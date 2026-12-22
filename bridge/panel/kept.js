@@ -66,6 +66,10 @@ export default {
           if (busy) return;
           editing = '';
           if (await act('kept-save', { id: item.id, text: draft }, 'Changed.')) return focusOn(item.id, 'change');
+          if (kept && !kept.items.some((i) => i.id === item.id)) {          // deleted in another window: the words go to the box for new things
+            if (!fresh.value.trim()) fresh.value = draft;
+            draw(); fresh.focus(); return undefined;
+          }
           editing = item.id; draw(); focusOn(item.id, 'field');            // the words stay in the box, to try again
         };
         field.addEventListener('input', () => { draft = field.value; });
