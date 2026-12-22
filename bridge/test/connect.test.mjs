@@ -33,7 +33,7 @@ test('questions about the calendar are recognised, in both languages', () => {
     ['When is my next appointment?', 'next', ''], ["what's my next meeting", 'next', ''], ["What's next on my calendar?", 'next', ''],
     ['我明天有什么安排？', 'day', '明天'], ['今天的日程', 'day', '今天'], ['看看我的日历', 'day', ''], ['我這週有什麼會議', 'day', '这周'], ['下一个会议是什么时候', 'next', ''], ['周五有什么安排', 'day', '周五'],
   ]) { const got = calendarRequest(text); assert.equal(got?.do, what, text); assert.equal(got.when ?? '', when, text); }
-  assert.deepEqual(calendarRequest('When is my dentist appointment?'), { do: 'find', about: 'dentist' });
+  assert.deepEqual(calendarRequest('When is my dentist appointment?'), { do: 'find', about: 'dentist', surely: true });
 });
 
 test('an ordinary question stays one', () => {
@@ -213,4 +213,86 @@ test('no name is used twice on the page: the menu opened a box of Home instead o
   const ids = [...html.matchAll(/\sid="([^"]+)"/g), ...mine.matchAll(/(?:\bid: |field\()'([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), []);
   assert.doesNotMatch(mine, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
+});
+
+const pick = async (text, d, more) => (await featureFor(text, { ...request(d, more), text, typed: true, talk: () => [] })) ?? null;
+const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
+const event = (title, start, end, where = '') => `BEGIN:VEVENT\nUID:${title}\nDTSTART:${start}\nDTEND:${end}\nSUMMARY:${title}\nLOCATION:${where}\nEND:VEVENT\n`;
+async function withCalendar(t, events, name = '') {
+  const server = await fakeCalendar(() => [200, { 'Content-Type': 'text/calendar' }, `BEGIN:VCALENDAR\nVERSION:2.0\n${events}END:VCALENDAR\n`]), d = folder();
+  t.after(() => server.close()); await connectorsFor(d).addCalendar({ address: server.address, name });
+  return { d, server };
+}
+
+test('a calendar called Home, Work or Family leaves ordinary questions alone', async (t) => {
+  const { d, server } = await withCalendar(t, event('Lunch', `${day(1)}T120000`, `${day(1)}T130000`), 'Home');
+  for (const name of ['Work', 'Family']) await connectorsFor(d).addCalendar({ address: `${server.address}?${name}`, name });
+  for (const text of ['What exercises can I do at home?', 'What should I wear to work?', 'What can I cook for my family tonight?', 'Is my home insurance tax deductible?', 'How do I get to work tomorrow?', 'What is home?', 'Show work']) assert.equal(await pick(text, d), null, text);
+  for (const [text, id] of [['What is on my Work calendar tomorrow?', 'calendar-2'], ['Ask Family about tomorrow', 'calendar-3'], ['Check my home calendar', 'calendar'], ['问问Work明天有什么安排', 'calendar-2']]) assert.equal((await pick(text, d))?.asked.id, id, text);
+});
+
+test('a wish to change the calendar is not answered with a list', async (t) => {
+  const { d } = await withCalendar(t, event('Dentist', `${day(1)}T160000`, `${day(1)}T170000`));
+  for (const text of ['Add a meeting with Bob tomorrow at 3 to my calendar', 'In my calendar, delete the dentist appointment', '把会议加到我的日历']) assert.match((await say(text, request(d))).reply, /only look[^]*Nothing was done/, text);
+  assert.equal(calendarRequest('Write a poem about my calendar'), null);
+});
+
+test('dates, and a day that is not understood is never taken for today', () => {
+  for (const [when, from, days] of [['December 24th', '2026-12-24', 1], ['the 24th', '2026-12-24', 1], ['24 December', '2026-12-24', 1], ['christmas eve', '2026-12-24', 1], ['the 3rd', '2027-01-03', 1], ['on January 5', '2027-01-05', 1], ['十二月二十四号', '2026-12-24', 1], ['3号', '2027-01-03', 1], ['next month', '2027-01-01', 31], ['the next three days', '', 3], ['December 22', '', 1]]) assert.deepEqual(daysOf(when, NOW), { from, days }, when);
+  assert.equal(daysOf('February 30', NOW), null);
+  assert.equal(calendarRequest("What's on my calendar on Christmas Eve?").when, 'Christmas Eve');
+  for (const text of ["What's on my calendar on Michaelmas?", 'Check my calendar for February 30th']) assert.equal(calendarRequest(text).do, 'which', text);
+});
+
+test('the next meeting, part of a day, and names with an "s"', async (t) => {
+  const { d } = await withCalendar(t, event('Lunch', `${day(1)}T120000`, `${day(1)}T130000`) + event('Dentist', `${day(1)}T160000`, `${day(1)}T170000`) + event('Project meeting', `${day(3)}T100000`, `${day(3)}T110000`, 'https://meet.example.com/abcdefghijklmnop'));
+  const ask = async (text) => (await say(text, request(d))).reply;
+  for (const text of ['What time is my next meeting?', 'Where is my next meeting?', 'When is my next meeting?']) assert.match(await ask(text), /^Lunch\n/, text);
+  assert.match(await ask("When is my dentist's appointment?"), /^Dentist\n/);
+  assert.match(await ask('Do I have a meeting tomorrow morning?'), /^Nothing in your calendar tomorrow morning\.\n\nThe rest of that day:\n12:00/);
+  assert.doesNotMatch(await ask('What do I have tomorrow evening?').then((r) => r.split('The rest')[0]), /Lunch/);
+  assert.match(await ask('What do I have tomorrow afternoon?'), /Lunch[^]*Dentist/);
+  assert.match(await ask('When is my project meeting?'), /\nOnline$/);
+});
+
+test('what goes on over several days says when it begins and ends', async (t) => {
+  const { d } = await withCalendar(t, event('Conference', `${day(1)}T090000`, `${day(3)}T170000`) + event('Night flight', `${day(1)}T220000`, `${day(2)}T060000`) + event('Holiday', `${day(2)}T000000`, `${day(3)}T000000`));
+  const lines = async (text) => (await say(text, request(d))).reply;
+  assert.match(await lines('What is on my calendar tomorrow?'), /09:00 to \w{3} 17:00 {2}Conference\n22:00-06:00 {2}Night flight/);
+  const next = await lines('What is on my calendar the day after tomorrow?'); assert.match(next, /All day {2}Conference/); assert.match(next, /until 06:00 {2}Night flight/); assert.match(next, /All day {2}Holiday/);
+});
+
+test('"add milk to my to-do list" goes to the list that is connected, and "and tomorrow?" to what was asked last', async () => {
+  const d = folder();
+  assert.equal((await pick('Add milk to my to-do list', d)).feature.name, 'basics');
+  await connectorsFor(d).addExample();
+  for (const text of ['Add milk to my to-do list', '把买牛奶加到待办清单', "What's on my to-do list?"]) assert.equal((await pick(text, d)).feature.name, 'connect', text);
+  assert.equal((await pick('Add milk to the shopping list', d)).feature.name, 'basics');
+  await say('What is on my calendar today?', request(d)); assert.equal((await pick('And tomorrow?', d)).feature.name, 'connect');
+  await say('What is on my calendar today?', request(d)); assert.equal(await pick('What is the weather in Paris today?', d), null); assert.equal(await pick('And tomorrow?', d), null);
+});
+
+test('a calendar that is slow or away does not hold up or mislead', async (t) => {
+  const { d } = await withCalendar(t, event('Lunch', `${day(1)}T120000`, `${day(1)}T130000`));
+  connectorsFor(d).set({ encryptedOnly: true });
+  assert.match((await say('When is my dentist appointment?', request(d, { encrypted: false }))).reply, /could not be read[^]*encrypted/);
+  assert.equal(await feature.match('When is my flight to Rome?', request(d, { encrypted: false })), null);
+});
+
+test('questions about a service itself, and about what is on in town, stay ordinary', () => {
+  for (const text of ['Use notion in a sentence', 'What is my notion of success?', 'How do I turn on dark mode in Notion?', 'How do I add tasks in Todoist?', 'What can I do with Home Assistant?', '用Notion造句', '在Notion里怎么加表格？', 'At home, assistant managers earn how much?']) assert.equal(namedRequest(text, NAMES), null, text);
+  for (const text of ['今天有什么活动？', '周末有什么活动', '下一场活动是什么', '安排']) assert.equal(calendarRequest(text), null, text);
+  for (const text of ['Am I free tomorrow afternoon?', 'Any meetings today?', 'Read me my calendar', "What's on my calender tomorrow?", '明天有会吗', '我明天有空吗', '查看我的日历', '請問我今天有什麼行程']) assert.equal(calendarRequest(text)?.do, 'day', text);
+});
+
+test('the model\'s own error is not passed on: its server can repeat what a service answered', async (t) => {
+  const s = await fakeService(); t.after(() => s.close());
+  const d = folder(); await connectorsFor(d).addService({ address: s.address, name: 'Notes box' });
+  const ctx = request(d); let n = 0; ctx.write = async () => { if (n++) throw new Error('The model server answered 400: prompt was PRIVATE'); return 'find-tasks\nquery: x'; };
+  await assert.rejects(say('Ask Notes Box for the wifi note', ctx), (e) => { assert.doesNotMatch(e.message, /PRIVATE/); return true; });
+});
+
+test('field names from a service cannot change the program', () => {
+  const tool = { name: 'add-item', args: [{ name: 'constructor.prototype.leaked', type: 'boolean', needed: true }] };
+  try { readChoice('add-item\nleaked: true', [tool]); assert.equal({}.leaked, undefined); } finally { delete Object.prototype.leaked; }
 });

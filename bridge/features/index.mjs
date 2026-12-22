@@ -58,12 +58,13 @@ import practice from './practice.mjs';
 import cards from './cards.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
-import connect from './connect.mjs';
+import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
 
 export const FEATURES = [
   touch,
+  connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   stage,
   practice,

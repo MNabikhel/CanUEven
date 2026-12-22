@@ -9,13 +9,16 @@ import { oneLine } from './rules.mjs';
 const NEW = ['2026-07-28'], OLD = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const ME = { name: 'CanUEven', version: '1' };
 const MOST = 8 * 1024 * 1024, MOST_PAGES = 20;
+const MOST_LINE = 8 * 1024 * 1024, MOST_REPLIES = 20;
 const MODERN_ERRORS = [-32020, -32021, -32022];
 
 /** The pieces of an event stream put together again: calls take(data) for each event's data. */
 export function eventReader(take) {
-  let rest = '', data = [];
+  let rest = '', data = [], held = [], size = 0;
   return (piece) => {
-    rest += piece;
+    // a long line that comes in many pieces is put together once, when it ends
+    if (!/[\r\n]/.test(piece) && !rest.endsWith('\r')) { held.push(piece); size += piece.length; if (size > MOST_LINE) throw plain('The service sent too much at once.', 'too-big', 502); return false; }
+    rest += held.join('') + piece; held = []; size = 0;
     let end;
     while ((end = rest.search(/\r\n|\n|\r(?!$)/)) >= 0) {
       const line = rest.slice(0, end);
@@ -46,14 +49,15 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
   const home = new URL(address), allowed = guard(home);
   let way = null, opening = null, nextId = 1, session = '', listed = null;       // way: { modern, version }
 
-  async function post(message, { headers = {}, signal, timeoutMs = 60000, expect = true } = {}) {
+  async function post(message, { headers = {}, signal, timeoutMs = 60000, expect = true, replying = false } = {}) {
+    let replies = 0;
     for (let again = false; ; again = true) {
       const token = await key({ again, signal });
       let kind = '', answer = null, whole = '';
       const take = (m) => {
         if (Array.isArray(m)) return m.some(take);
         if (!m || typeof m !== 'object') return false;
-        if (m.id !== undefined && m.method) { if (way && !way.modern) reply(m, signal); return false; }        // the service asks us for something: we offer nothing
+        if (m.id !== undefined && m.method) { if (way && !way.modern && !replying && ++replies <= MOST_REPLIES) reply(m, signal); return false; }        // the service asks us for something: we offer nothing
         if (m.id === message.id && ('result' in m || 'error' in m)) { answer = m; return true; }
         return false;
       };
@@ -84,7 +88,7 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
   /** Older servers may ask the program things in between. */
   function reply(m, signal) {
     const body = m.method === 'ping' ? { result: {} } : { error: { code: -32601, message: 'not supported' } };
-    post({ jsonrpc: '2.0', id: m.id, ...body }, { headers: oldHeaders(), signal, timeoutMs: 10000, expect: false }).catch(() => {});
+    post({ jsonrpc: '2.0', id: m.id, ...body }, { headers: oldHeaders(), signal, timeoutMs: 10000, expect: false, replying: true }).catch(() => {});
   }
   const oldHeaders = () => ({ 'MCP-Protocol-Version': way.version, ...(session ? { 'Mcp-Session-Id': session } : {}) });
   const newRequest = (method, params, version) => ({ message: { jsonrpc: '2.0', id: nextId++, method, params: { ...params, _meta: { 'io.modelcontextprotocol/protocolVersion': version, 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': ME } } }, headers: { 'MCP-Protocol-Version': version, 'Mcp-Method': method, ...(method === 'tools/call' ? { 'Mcp-Name': asHeader(params.name) } : {}) } });

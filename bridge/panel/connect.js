@@ -16,7 +16,8 @@ export function mountConnect(box, { get, post, say, tryIt }) {
   const button = (textContent, className, press, label) => { const b = make('button', { type: 'button', className, textContent }); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', press); return b; };
   /** One thing at a time. Answers what the computer answered, or null after saying what went wrong. */
   async function act(route, body, { done = '', doing = '' } = {}) {
-    if (busy) return null;
+    if (busy) { tell('One moment: the last thing is not finished yet. Then press it again.', true); return null; }
+    tell2('');
     busy = true; if (doing) tell(doing);
     let r = null;
     try { r = await post(route, body); tell(done); } catch (e) { tell(e.message, true); }
@@ -63,10 +64,11 @@ export function mountConnect(box, { get, post, say, tryIt }) {
   }
   const focusOn = (id, what) => list.querySelector(`[data-id="${id}"] [data-name="${what}"]`)?.focus();
 
-  async function openTools(id) {
-    tell('Asking what it can do...');
-    try { opened.set(id, (await get(`connect-tools?id=${encodeURIComponent(id)}&fresh=1`)).tools); tell(''); } catch (e) { tell(e.message, true); await load(); return; }
-    draw(); focusOn(id, 'tools');
+  /** said: what was just done; it stays to be read. */
+  async function openTools(id, said = '') {
+    if (!said) tell('Asking what it can do...');
+    try { opened.set(id, (await get(`connect-tools?id=${encodeURIComponent(id)}&fresh=1`)).tools); if (!said) tell(''); } catch (e) { tell(e.message, true); await load(); return; }
+    draw(); if (said) mine.scrollIntoView({ block: 'nearest' }); focusOn(id, 'tools');
   }
   /** What it can do, in two parts: what only looks, and what changes something. */
   function toolsOf(c) {
@@ -82,7 +84,7 @@ export function mountConnect(box, { get, post, say, tryIt }) {
         });
         const words = make('span', {}, make('b', { textContent: t.title }));
         if (t.isNew) words.append(' (new, off until you switch it on)');
-        if (t.about) words.append(make('span', { className: 'help', style: 'display:block', textContent: t.about.length > 200 ? `${t.about.slice(0, 200).trimEnd()}...` : t.about }));
+        if (t.about && c.kind !== 'example' && c.kind !== 'calendar') words.append(make('span', { className: 'help', style: 'display:block', textContent: t.about.length > 200 ? `${t.about.slice(0, 200).trimEnd()}...` : t.about }));
         part.append(make('label', { className: 'tick', style: 'margin-top:12px' }, tick, words));
       }
     };
@@ -99,8 +101,8 @@ export function mountConnect(box, { get, post, say, tryIt }) {
   const addCalendar = async () => {
     const typed = address.value.trim();
     if (!typed) { tell2('Paste the address first.', true); return address.focus(); }
-    if (busy) return undefined;
-    tell2('Reading your calendar...');
+    if (busy) { tell2('One moment: something else is not finished yet. Then try again.', true); return undefined; }
+    tell(''); tell2('Reading your calendar...');
     busy = true;
     try {
       const r = await post('connect-calendar', { address: typed });
@@ -109,6 +111,8 @@ export function mountConnect(box, { get, post, say, tryIt }) {
       busy = false; await load(); mine.scrollIntoView({ block: 'nearest' }); mine.querySelector('h2').focus({ preventScroll: true });
     } catch (e) { tell2(e.message, true); }
     busy = false;
+    // another one was pasted while this one was being read
+    if (address.value.trim() !== typed && looksWhole(address.value)) return addCalendar();
     return undefined;
   };
   const calendarNote = make('p', { className: 'note', hidden: true }); calendarNote.setAttribute('role', 'status');
@@ -137,13 +141,16 @@ export function mountConnect(box, { get, post, say, tryIt }) {
     const page = window.open('', '_blank');
     if (page) { try { page.opener = null; page.document.title = 'CanUEven'; page.document.body.textContent = `One moment: asking ${name} where to sign in...`; } catch { /* only words */ } }
     const r = await act(route, body, { doing: `Asking ${name}...` });
-    if (r?.state !== 'sign-in') { page?.close(); if (r) { tell(`${r.name ?? name} is connected. Look at what it can do.`); await load(); if (r.id) openTools(r.id); } return Boolean(r); }
+    if (r?.state !== 'sign-in') { page?.close(); if (r) { const said = `${r.name ?? name} is connected. Look at what it can do.`; tell(said); await load(); if (r.id) openTools(r.id, said); } else note.scrollIntoView({ block: 'center' }); return Boolean(r); }
     tell('');
     const mark = waiting = { flow: r.flow };
     if (page) page.location.href = r.url;
     else await post('connect-open', { flow: r.flow }).catch(() => {});
+    // an unknown service may name anybody's sign-in: say whose account it would get
+    const ending = (h) => String(h).split(':')[0].split('.').slice(-2).join('.'), foreign = route === 'connect-service' && !body.service && r.at && ending(r.at) !== ending(r.host);
     signing.hidden = false;
-    signing.replaceChildren(make('b', { textContent: `Sign in to ${name} in your browser` }), make('p', { className: 'now', textContent: `You sign in at ${r.host}. Check that name at the top of the page before you type anything, and come back here when it says so.` }),
+    signing.replaceChildren(make('b', { textContent: `Sign in to ${name} in your browser` }), make('p', { className: 'now', textContent: `You sign in at ${r.host}. Check that name at the top of the page before you type anything, and come back here when it says so. Closed that page? Open it again, or press Stop.` }),
+      ...(foreign ? [make('p', { className: 'now', textContent: `This sign-in lets ${r.at} use your account at ${r.host}. Go on only if you trust both.` })] : []),
       make('div', { className: 'buttons' }, (() => { const a = link(r.url, 'Open the sign-in page again'); a.addEventListener('click', () => post('connect-open', { flow: r.flow }).catch(() => {})); return a; })(), button('Stop', 'plain small', stopWaiting)));
     signing.scrollIntoView({ block: 'nearest' }); say(`Sign in to ${name} in your browser.`);
     while (waiting === mark) {
@@ -152,7 +159,7 @@ export function mountConnect(box, { get, post, say, tryIt }) {
       let f; try { f = await get(`connect-flow?flow=${r.flow}`); } catch (e) { f = { state: 'failed', error: e.message }; }
       if (f.state === 'waiting' || f.state === 'connecting') continue;
       waiting = null; signing.hidden = true;
-      if (f.state === 'done') { tell(`${name} is connected. Look at what it can do.`); await load(); mine.scrollIntoView({ block: 'nearest' }); if (f.id) openTools(f.id); } else tell(f.error, true);
+      if (f.state === 'done') { const said = `${name} is connected. Look at what it can do.`; tell(said); await load(); if (f.id) openTools(f.id, said); } else { tell(f.error, true); note.scrollIntoView({ block: 'center' }); }
     }
     return true;
   }
@@ -176,7 +183,7 @@ export function mountConnect(box, { get, post, say, tryIt }) {
   const url = field('connect-address', 'Its connector address', { placeholder: 'https://mcp.example.com/mcp' }), title = field('connect-name', 'A name to say to the glasses, such as "Linear"', { maxLength: 40 }), key = field('connect-key', 'Its key, only if the service gave you one', { type: 'password', autocomplete: 'new-password' });
   const byAddress = make('details', {}, make('summary', { textContent: 'Another service, by its address' }), help('Many services have a connector (they call it an "MCP server"). Their help pages show its address. Connect only services you trust. An account from work is your company\'s to allow: ask before you connect one.'), ...url.row, ...title.row, ...key.row,
     make('div', { className: 'buttons' }, button('Connect', 'act', async () => {
-      if (!url.el.value.trim()) { tell('Write the address first.', true); return url.el.focus(); }
+      if (!url.el.value.trim()) { tell('Write the address first.', true); url.el.focus(); return undefined; }
       if (await signIn('connect-service', { address: url.el.value, name: title.el.value, key: key.el.value }, title.el.value.trim() || 'the service')) url.el.value = title.el.value = key.el.value = '';
       return undefined;
     })));
@@ -185,7 +192,7 @@ export function mountConnect(box, { get, post, say, tryIt }) {
     make('div', { className: 'warn' }, make('label', { style: 'margin-top:0' }, agreed, make('span', { textContent: 'I know this program and trust it with everything on this computer.' }))),
     make('div', { className: 'buttons' }, button('Start and connect it', 'act', async () => {
       const r = await act('connect-program', { command: command.el.value, agreed: agreed.checked }, { doing: 'Starting it...' });
-      if (r) { command.el.value = ''; agreed.checked = false; tell(`${r.name} is connected.`); await load(); openTools(r.id); } else note.scrollIntoView({ block: 'nearest' });
+      if (r) { command.el.value = ''; agreed.checked = false; const said = `${r.name} is connected.`; tell(said); await load(); openTools(r.id, said); } else note.scrollIntoView({ block: 'nearest' });
     })));
   const sample = button('Try it with a made-up calendar', 'plain small', async () => { if (await act('connect-example', {}, { done: 'A made-up calendar and to-do list are connected. Ask "What is on my calendar today?"' })) { await load(); mine.scrollIntoView({ block: 'nearest' }); } });
   const sampleRow = make('div', { className: 'buttons' }, sample, button('Ask a question', 'plain small', tryIt));
@@ -195,7 +202,7 @@ export function mountConnect(box, { get, post, say, tryIt }) {
   // ---- who sees it ----
   const safe = make('input', { type: 'checkbox', id: 'connect-encrypted' }), cloud = make('input', { type: 'checkbox', id: 'connect-cloud' }), cloudText = make('span'), cloudRow = make('div', {}, make('label', { className: 'tick', style: 'margin-top:16px' }, cloud, cloudText), help('Without this, only your calendar and simple to-do questions are answered: those need no AI. Questions that need one are not, and nothing is sent.'));
   const work = help('Work IQ is on, so questions about "my calendar" and "my next meeting" go to Work IQ. To ask something connected here, say its name: "Ask My calendar about tomorrow".');
-  const seen = make('div', { className: 'box' }, make('h2', { textContent: 'Who sees it' }), help('To look something up, CanUEven sends the service the words that takes, such as "wifi note". What it answers goes from this computer to your glasses, through the phone. It is not saved and not logged. The AI on this computer reads it only when your question needs that.'), work,
+  const seen = make('div', { className: 'box' }, make('h2', { textContent: 'Who sees it' }), help('To look something up, CanUEven sends the service the words that takes, such as "wifi note". What it answers goes from this computer to your glasses, through the phone. CanUEven does not save it or log it. The AI you chose in Settings on this computer, or on another one at home, reads it only when your question needs that; LM Studio may write that question into its own log.'), work,
     make('label', { className: 'tick', style: 'margin-top:16px' }, safe, make('span', { textContent: 'Show it only over an encrypted connection' })), help('On ordinary Wi-Fi, answers travel to the phone unencrypted. With this ticked, what is connected is shown only when the phone is connected "From anywhere".'), cloudRow);
   safe.addEventListener('change', async () => { if (!await act('connect-set', { encryptedOnly: safe.checked }, { done: safe.checked ? 'Shown only over an encrypted connection.' : 'Shown over any connection.' })) safe.checked = !safe.checked; });
   cloud.addEventListener('change', async () => { if (!await act('connect-set', { cloudOk: cloud.checked }, { done: cloud.checked ? `${all.cloud} may read what your services answer.` : `${all.cloud} is not shown anything from your services.` })) cloud.checked = !cloud.checked; });

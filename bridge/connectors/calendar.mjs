@@ -53,7 +53,10 @@ export function calendarDriver({ connection, now = Date.now }) {
       return { data, text: JSON.stringify(data), failed: false };
     },
     /** Reads it once, when it is connected: { name, count }. */
-    async check() { held = null; const c = await calendar(null); return { name: c.name, count: c.count }; },
+    async check() {
+      held = null;
+      const c = await calendar(null).catch((e) => { throw e.code === 'sign-in' ? plain(`${new URL(address).host} has no calendar at this address. Copy the whole address once more and paste it.`, 'failed') : e; });
+      return { name: c.name, count: c.count }; },
     stop() { held = null; },
   };
 }

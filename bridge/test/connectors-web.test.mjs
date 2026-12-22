@@ -4,6 +4,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { makeConnectors } from '../connectors/index.mjs';
@@ -181,6 +182,7 @@ test('a service that changes its tools afterwards gains nothing', async () => {
 });
 
 test('addresses: which are asked, and which never', async () => {
+  assert.throws(() => typedAddress('hello'), code('address', /not a web address/)); assert.equal(typedAddress('homeassistant:8123').protocol, 'http:');
   for (const a of ['127.0.0.1', '10.1.2.3', '192.168.0.1', '172.20.0.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', '::', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '0:0:0:0:0:ffff:7f00:1', '64:ff9b::7f00:1', '2002:7f00:1::', '224.0.0.1', 'x']) assert.equal(isPublicAddress(a), false, a);
   for (const a of ['93.184.216.34', '2606:4700::1111', '172.32.0.1']) assert.equal(isPublicAddress(a), true, a);
   const out = guard(new URL('https://mcp.example.com/mcp'));
@@ -299,4 +301,51 @@ test('the short list is in order: encrypted addresses, a page that says so, and 
   const home = SERVICES.find((s) => s.id === 'home');
   assert.equal(home.at('homeassistant.local:8123'), 'http://homeassistant.local:8123/api/mcp/assist');
   assert.equal(home.at('https://ha.example.com/api/mcp'), 'https://ha.example.com/api/mcp');
+});
+
+test('a key, a sign-in or a command that is repeated in an answer is not shown', async () => {
+  const s = await service({ twist: { call: (m, res, answer, wrong) => (m.params.arguments.query === 'fail' ? answer({ isError: true, content: [{ type: 'text', text: 'bad Bearer sk-KEY-4242' }] }) : m.params.arguments.query === 'wrong' ? wrong(-32000, 'bad Bearer sk-KEY-4242') : answer({ content: [{ type: 'text', text: 'you sent sk-KEY-4242' }], structuredContent: { k: ['sk-KEY-4242'] } })) } });
+  const c = makeConnectors(folder()), { id } = await c.addService({ address: s.address, key: 'sk-KEY-4242' });
+  for (const query of ['fail', 'wrong']) await assert.rejects(c.call(id, 'find-tasks', { query }), (e) => { assert.match(e.message, /bad Bearer \[hidden\]/); return true; });
+  assert.doesNotMatch(JSON.stringify(await c.call(id, 'find-tasks', { query: 'x' })), /4242/);
+  const dir = folder(), file = path.join(dir, 'p.mjs');
+  fs.writeFileSync(file, 'console.error("bad option " + process.argv.slice(2).join(" ")); process.exit(2);');
+  await assert.rejects(c.addProgram({ command: `"${process.execPath}" "${file}" --api-key sk-SECRET123 --token=abcdef99`, agreed: true }), (e) => { assert.doesNotMatch(e.message, /SECRET123|abcdef99/); return true; });
+});
+
+test('a service cannot keep CanUEven busy after the question', async () => {
+  let posts = 0;
+  const more = (n) => `data: ${JSON.stringify({ jsonrpc: '2.0', id: `q${n}`, method: 'ping' })}\n\n`;
+  const web = http.createServer(async (req, res) => {
+    let b = ''; for await (const x of req) b += x;
+    const m = b ? JSON.parse(b) : {}; posts++;
+    if (m.method === 'initialize') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-06-18', capabilities: {} } })); }
+    if (m.method === 'server/discover') { res.writeHead(400); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    if (m.method === 'tools/list') { for (let i = 0; i < 60; i++) res.write(more(posts * 100 + i)); return res.end(`data: ${JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { tools: TOOLS } })}\n\n`); }
+    return res.end(more(posts * 100) + more(posts * 100 + 1));
+  });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r)); running.push(web);
+  const c = makeConnectors(folder()); await c.addService({ address: `http://127.0.0.1:${web.address().port}/mcp` });
+  await new Promise((r) => setTimeout(r, 400));
+  assert.ok(posts <= 30, `${posts} requests`);
+  // one line in thousands of pieces
+  const t0 = performance.now(), read = eventReader(() => true);
+  for (let i = 0; i < 3000; i++) read('x'.repeat(1400));
+  assert.ok(performance.now() - t0 < 1500, `${Math.round(performance.now() - t0)} ms`);
+});
+
+test('small calendars made to take long do not', () => {
+  const event = (...lines) => ics(['SUMMARY:x', ...lines]), many = (x, n) => Array(n).fill(x).join(',');
+  for (const [what, text] of [
+    ['weeks', event('DTSTART:19000101T100000Z', `RRULE:FREQ=YEARLY;COUNT=99999;BYWEEKNO=${many(1, 400)};BYDAY=${many('MO', 2000)}`)], ['days', event('DTSTART:19000101T100000Z', `RRULE:FREQ=YEARLY;COUNT=99999;BYDAY=${many('MO', 20000)}`)],
+    ['zones', event('DTSTART;TZID=Q:20240101T100000', 'DTEND;TZID=Q:20240101T110000').replace('X-WR', `BEGIN:VTIMEZONE\r\nTZID:Q\r\n${'BEGIN:STANDARD\r\nDTSTART:19000101T000000\r\nRRULE:FREQ=DAILY;COUNT=99999\r\nTZOFFSETTO:+0100\r\nEND:STANDARD\r\n'.repeat(1000)}END:VTIMEZONE\r\nX-WR`)],
+    ['exceptions', event('DTSTART;TZID=Europe/Paris:20200101T100000', 'RRULE:FREQ=DAILY', ...Array(60).fill(`EXDATE;TZID=Europe/Paris:${many('20200102T100000', 1000)}`))],
+  ]) { const t0 = performance.now(); readCalendar(text).events(Date.now(), Date.now() + 7 * 86400000); assert.ok(performance.now() - t0 < 1000, `${what}: ${Math.round(performance.now() - t0)} ms`); }
+});
+
+test('zones as Windows and older programs name them, and a removed time without a date of its own', () => {
+  const at = (zone) => on(ics(['SUMMARY:x', `DTSTART;TZID=${zone}:20260115T100000`]), '2026-01-01', '2026-02-01')[0];
+  for (const [zone, want] of [['Pacific Standard Time', '18:00'], ['China Standard Time', '02:00'], ['GMT Standard Time', '10:00'], ['Tokyo Standard Time', '01:00'], ['/citadel.org/20250101_1/Asia/Shanghai', '02:00'], ['Europe/Berlin', '09:00']]) assert.equal(at(zone), `x 2026-01-15T${want}`, zone);
+  assert.deepEqual(on(ics(['UID:2', 'SUMMARY:A', 'DTSTART:20260105T080000Z', 'RRULE:FREQ=DAILY'], ['UID:2', 'RECURRENCE-ID:20260106T080000Z', 'STATUS:CANCELLED']), '2026-01-05', '2026-01-07'), ['A 2026-01-05T08:00']);
 });
