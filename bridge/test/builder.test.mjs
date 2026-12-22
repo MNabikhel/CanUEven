@@ -566,8 +566,8 @@ test('while an app is made and when it is ready, the glasses show pictures that 
     assert.deepEqual(checkShapes(p.shapes).odd, []); assert.deepEqual(drawingProblems(p.shapes), {}, step);
   }
   const { preview } = await checkApp({ code: COUNTER, about: { kind: 'glasses', name: 'X', about: 'x', uses: [] } });
-  const ready = readyPicture({ text: '"A Rather Long Name For An App" is ready.', first: preview[0], bottom: 'Tap: open' }); assert.deepEqual(checkShapes(ready.shapes).odd, []);
-  assert.deepEqual(Object.keys(drawingProblems(ready.shapes)).filter((k) => k !== 'small'), []);          // the small display is a picture of the app, not to be read
+  const ready = readyPicture({ first: preview[0], bottom: 'Tap: start   Double tap: later' }); assert.deepEqual(checkShapes(ready.shapes).odd, []);
+  assert.deepEqual(ready.shapes, preview[0].shapes, 'the app itself, at its full size'); assert.deepEqual(drawingProblems(ready.shapes), {});
 });
 
 test('a drawn app is changed by saying what to draw where, while it is open', () => {

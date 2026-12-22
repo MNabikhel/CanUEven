@@ -9,6 +9,7 @@ import { checkApp } from './check.mjs';
 import { costOf, nameOf } from './model.mjs';
 import { whoBuilds } from './stays.mjs';
 import { needsInternet } from './wish.mjs';
+import { sketchReader } from './sketch.mjs';
 import { MAX_REQUEST } from '../apps.mjs';
 import { SERVICES } from '../settings.mjs';
 
@@ -54,6 +55,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   const done = new Map();                  // id -> { name, change, note, at }: finished a moment ago, for the glasses
   const stopped = new Set(), undone = new Map();                             // ids; id -> { about, code }: what an undo took away
   let current = { id: '', at: 0 }, waiting = { id: '', until: 0 };
+  let seen = { id: '', at: 0 };            // the app being made that the glasses show, and when they last said so
 
   // "Make the text shorter" is about the app that was open last
   for (const [what, appOf] of [['open', (id) => id], ['close', (s) => runner.openNow().find((o) => o.session === s)?.app]]) {
@@ -93,7 +95,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** The company the wish is sent to, or '' while it stays here: said wherever it shows how far it is. */
   function goesTo(job, who) { job.to = who.provider.cloud ? SERVICES[who.service]?.company ?? 'a cloud service' : ''; return who; }
   function queue(job) {
-    job.state = 'building'; job.step = 'waiting';
+    job.state = 'building'; job.step = 'waiting'; job.sketch = job.base ? null : sketchReader(job.sketch?.n);      // only for a new app
     inTurn(() => make(job)).catch((e) => { failed(job, e); });
   }
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
@@ -105,7 +107,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
 
   /** The glasses show this app's question: the next thing said is its answer. */
   function expect(id, there = true) {
-    if (!there) { if (waiting.id === id) waiting = { id: '', until: 0 }; } else if (jobs.get(id)?.state === 'asking') waiting = { id, until: now() + ANSWER_WITHIN };
+    if (!there) { if (waiting.id === id) waiting = { id: '', until: 0 }; if (seen.id === id) seen = { id: '', at: 0 }; } else if (jobs.get(id)?.state === 'asking') waiting = { id, until: now() + ANSWER_WITHIN };
   }
   const answering = () => (waiting.id && now() < waiting.until && jobs.get(waiting.id)?.state === 'asking' ? waiting.id : '');
 
@@ -160,7 +162,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         try {
           ({ provider, service } = modelFor(job));                              // Work IQ switched on meanwhile: nothing more goes to a cloud service
           got = await provider.ask({ system: instructions({ short: !provider.cloud }), history: talk, cancel: job.stop.signal,
-            onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; },
+            onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; if (!job.round) job.sketch?.feed(a); },
             most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
           model = got.model;
           used.in += got.usage?.in ?? 0; used.out += got.usage?.out ?? 0;
@@ -197,7 +199,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
       jobs.delete(job.id); undone.delete(job.id);
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
-      done.set(job.id, { name, change: job.change, note, first: best.preview?.[0]?.shapes ? best.preview[0] : null, at: now() });
+      done.set(job.id, { name, change: job.change, note, first: best.preview?.[0]?.shapes ? best.preview[0] : null, then: job.then, at: now() });
       look(job.id);
       logOf(job, `glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
     } catch (e) {
@@ -216,14 +218,34 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     return free;
   }
 
+  // ---- the sketch, and a change said while it is made (sketch.mjs) ----
+  const sketchOf = (job) => (job?.state === 'building' ? job.sketch?.now ?? null : null);
+  /** The app being made that is on the glasses, or was a moment ago: speaking takes it off the display. */
+  const showing = () => (now() - seen.at < JUST_NOW && jobs.get(seen.id)?.state === 'building' ? seen.id : '');
+  /** A change said meanwhile is kept, one of them, and offered when the app is ready. It never starts by itself. */
+  function later(id, text, lang) {
+    const job = jobs.get(id);
+    if (job?.state !== 'building') throw fail('It is not being built any more.', 409);
+    whoBuilds(job, builder());                                             // said while Work IQ is on: marked now
+    job.then = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST), lang };
+  }
+  /** yes: that change is started now. Otherwise it is forgotten. */
+  function goOn(id, yes = true) {
+    const d = done.get(id), then = d?.then;
+    if (!yes) { if (d) d.then = null; return null; }
+    if (!then) throw fail('There is no change waiting for this app.', 409);
+    return begin(then.text, { id, lang: then.lang, from: 'glasses' });
+  }
+
   // why, not error: the pages take an answer with "error" in it for a request that failed
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
-    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true });
+    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true,
+    sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
 
   return {
     begin, answer, expect, answering, look, drop, forget, current: currentApp,
     /** Something else was said: "make the text shorter" is not about the app from before any more. */
-    passed() { current = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
+    passed() { current = { id: '', at: 0 }; seen = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
     jobs: () => [...jobs.values()].map(view),
     /** Its words stay out of the log and away from cloud services. */
@@ -259,11 +281,16 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       store.remove(id); runner.drop(id); jobs.delete(id); done.delete(id); undone.delete(id);
     },
     /** For the glasses: how is it going? { state: 'building' | 'asking' | 'failed' | 'ready' | 'stopped' | 'gone', ... } */
-    news(id) {
-      const job = jobs.get(id);
-      if (job) return view(job);
+    news(id, { sketch = 0, shown = false } = {}) {
+      const job = jobs.get(id), drawn = sketchOf(job);
+      if (job && shown) seen = { id, at: now() };
+      if (job) return { ...view(job), ...(drawn && drawn.n !== sketch ? { drawn } : {}) };      // its shapes only when they are other ones
       const d = done.get(id);
-      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
+      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first, then: d.then?.text ?? '' } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
     },
+    sketch: (id) => sketchOf(jobs.get(id)),
+    showing, later, goOn,
+    /** Changes that wait for a yes, of apps that are ready. */
+    waits: () => [...done.values()].filter((d) => d.then).length,
   };
 }

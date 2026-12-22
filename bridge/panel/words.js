@@ -45,7 +45,7 @@ export const ZH = {
   'the trial found a fault, and the model is correcting it': '试运行发现了问题，模型正在改正', 'the model is writing it': '模型正在写', 'the model is planning it': '模型正在构思', 'the model is working on it': '模型正在处理',
   'The model made a slip in the code and is correcting it{how}.': '模型写错了一处，正在改正{how}。',
   'The wish was sent to {c}.': '你的要求已发送给 {c}。',
-  Stop: '停止', 'Stopped.': '已停止。', 'Stop building "{n}"': '停止制作“{n}”',
+  Sketch: '草图', Stop: '停止', 'Stopped.': '已停止。', 'Stop building "{n}"': '停止制作“{n}”',
   'Try again': '再试一次', 'Say it differently': '换个说法', Remove: '移除', 'All right': '知道了',
   Answer: '回答', 'Never mind': '算了', 'You decide': '你来决定', 'All right. No app is built.': '好的，不做了。',
   // the apps
@@ -90,6 +90,7 @@ export const ZH = {
   '{m} (recommended)': '{m}（推荐）', 'Another model: type its name': '别的模型：输入名称', 'Asking {c} which models this key can use...': '正在问 {c} 这个密钥可以用哪些模型……',
   'The key works. Press Save to use it.': '密钥可用。按“保存”就开始使用。', 'The key works. Tick the box and press Save to use it.': '密钥可用。勾选方框，再按“保存”就开始使用。', 'Trying the model at {c}...': '正在 {c} 试用这个模型……',
   // what the computer answers when something is wrong
+  'It is not being built any more.': '它已经不在制作了。', 'There is no change waiting for this app.': '这个应用没有等着做的修改。',
   'Describe what to build first.': '请先写下要做什么。', 'Keep the description under 600 characters.': '描述请不要超过 600 个字符。', 'Three apps are being built already. Wait for one to finish.': '已经有三个应用在制作了。请等一个做完。',
   'It is being changed right now. Wait for that to finish, then ask for the next change.': '现在正在修改。请等改完再提下一个修改。', 'It is being changed right now. Undo when that is done.': '现在正在修改。改完后再撤销。', 'It is being changed right now. Delete it when that is done.': '现在正在修改。改完后再删除。', 'It is being changed right now. Wait for that to finish.': '现在正在修改。请等它改完。',
   'The model ran out of room before the app was finished. Ask for something simpler, or choose another model to build apps.': '应用还没写完，模型就没有空间了。请要求简单一点，或者选择别的模型来制作。', 'The model declined to build this. Say it in other words, or choose another model to build apps.': '模型不愿意做这个。请换个说法，或者选择别的模型来制作。', 'The model could not get this app to work. Say it in other words, or ask for something simpler.': '模型没能让这个应用运行起来。请换个说法，或者要求简单一点。',

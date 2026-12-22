@@ -2,6 +2,7 @@
 // change it, undo, delete; ideas to start from; and which model builds. Everything from a model, a
 // file or the network is put on the page as text, never as HTML.
 import { paintOn } from './picture.js';
+import { dimmed } from '../glasses/builder.js';
 import { inWords } from './words.js';
 import { KEYS_AT } from './keys.js';
 import { pageLanguage, inPlace } from '../glasses/language.js';
@@ -105,6 +106,23 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
       make('div', { className: 'ask wide', style: 'margin-top:0' }, input, button(go, 'act', id, `${name}-go`, press)), ...more);
   }
   const sampleOf = (id) => { const s = samples?.[id]?.[zh() ? 'zh' : 'en']; return s && lang === 'zh-Hant' ? JSON.parse(traditional(JSON.stringify(s))) : s; };
+  // ---- the sketch: the first screen of an app that is still being written, as the glasses show it (builder/sketch.mjs) ----
+  const sketches = new Map();                                              // id -> { n, shapes, box, canvas }: the shapes are asked for only when their number has changed
+  function sketchOf(j) {
+    const s = sketches.get(j.id) ?? { n: 0, shapes: null }; sketches.set(j.id, s);
+    s.canvas = make('canvas', { className: 'own-picture' }); s.canvas.setAttribute('role', 'img'); s.canvas.setAttribute('aria-label', t('Sketch'));
+    return (s.box = make('div', { className: 'own-shots', hidden: true }, s.canvas, make('span', { className: 'need', style: 'width:100%', textContent: t('Sketch') })));
+  }
+  function drawSketches() {
+    for (const [id, s] of sketches) {
+      const j = jobs.find((x) => x.id === id && x.state === 'building');
+      if (!j) { sketches.delete(id); continue; }
+      const show = () => { s.box.hidden = !s.shapes; if (s.shapes) paintOn(s.canvas, { shapes: s.shapes.map((x) => dimmed(x, 7)) }); };
+      if (!j.sketch) { s.n = 0; s.shapes = null; }
+      show();
+      if (j.sketch && j.sketch !== s.n) get(`own-apps-sketch?id=${encodeURIComponent(id)}`).then(({ sketch }) => { if (sketch && sketches.get(id) === s) { s.n = sketch.n; s.shapes = sketch.shapes; show(); } }, () => {});
+    }
+  }
   /** Its first screen, painted with made-up data; for the app that was just finished, also what comes after a touch. */
   function picturesOf(a, both) {
     const shots = make('div', { className: 'own-shots' }), chinese = a.included ? zh() : a.lang?.startsWith('zh'), sample = a.included && sampleOf(a.id), all = sample ? [sample] : a.preview ?? [];
@@ -144,6 +162,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     } else buttons.append(button(t('Stop'), 'plain', id, 'drop', () => act('own-apps-drop', { id }, t('Stopped.')), t('Stop building "{n}"', { n: name })));
     const done = now && a && !j && asking !== id;
     if (a && changing !== id && asking !== id && (!j || !now)) li.append(...picturesOf(a, now));
+    if (working && !a) li.append(sketchOf(j));
     li.append(make('span', { className: 'title', textContent: done ? t(changed ? '"{n}" is changed' : '"{n}" is ready', { n: name }) : name }), detail, ...(done ? [make('span', { className: 'need', textContent: t('On the glasses, say "open {n}".', { n: name }) })] : []), ...(a ? needs(a) : []));
     if (a?.preview && done) li.append(make('span', { className: 'need', textContent: t('The pictures show it with made-up data.') }));
     if (j?.state === 'asking') {
@@ -190,6 +209,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
       if (at) { const back = find(...at) ?? find(at[0], 'open') ?? $('app-want'); back.focus({ preventScroll: true }); if (back.setSelectionRange && spot != null) back.setSelectionRange(spot, spot); }
     }
     for (const [a, j] of [...now, ...rest.map((x) => [x, null])]) { const d = details.get((a ?? j).id), text = textOf(a, j); if (d && d.textContent !== text) d.textContent = text; }
+    drawSketches();
   }
 
   async function refresh() {
