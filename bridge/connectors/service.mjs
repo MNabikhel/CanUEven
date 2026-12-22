@@ -46,7 +46,7 @@ export function headerFields(schema, path = [], found = [], depth = 0) {
 
 /** address: where the service is. key({ again }): the key to send, or ''; again: the last one was refused. */
 export function serviceClient(address, { key = async () => '', name = 'The service' } = {}) {
-  const home = new URL(address), allowed = guard(home);
+  const home = new URL(address), allowed = guard(home), broken = () => plain(`${name} is not working at the moment. Try again in a few minutes.`, 'unreachable', 502);
   let way = null, opening = null, nextId = 1, session = '', listed = null;       // way: { modern, version }
 
   async function post(message, { headers = {}, signal, timeoutMs = 60000, expect = true, replying = false } = {}) {
@@ -78,10 +78,12 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
       if (r.status === 403) {
         const c = challengeOf(r.headers['www-authenticate']);
         if (c.error === 'insufficient_scope') throw Object.assign(plain(`${name} needs a further permission for that. Sign in again under Connectors on the computer.`, 'sign-in', 403), { challenge: c });
+        // a tool may say in its own words why not; to everything else the answer is the account, the plan or the company
+        if (expect && (!answer?.error || message.method !== 'tools/call')) throw plain(`${name} does not let you in here. Your plan may not include it, or your company has not allowed it: look in your account there, or ask your company's administrator.`, 'failed', 403);
       }
-      if ([301, 302, 303, 307, 308].includes(r.status)) throw plain(`${name} sent CanUEven on to another address. That is not followed, so that your sign-in goes nowhere else.`, 'refused', 502);
-      if (r.status === 429) throw plain(`${name} is asked too often. Wait a while.`, 'too-many', 429);
-      if (expect && !answer && r.status >= 200 && r.status < 300) throw Object.assign(plain(/^text\/html/.test(kind) ? `There is a web page at ${home.host}, not a connector.` : `${name} gave no proper answer.`, 'failed', 502), { sent: true, odd: true });
+      if ([301, 302, 303, 307, 308].includes(r.status)) throw plain(`${name} sent CanUEven on to another address. It was not followed, so that your sign-in goes nowhere else. Check the address in the help pages of the service.`, 'refused', 502);
+      if (r.status === 429) throw plain(`${name} is asked too often. Wait a few minutes, then try again.`, 'too-many', 429);
+      if (expect && !answer && r.status >= 200 && r.status < 300) throw Object.assign(plain(/^text\/html/.test(kind) ? `There is a web page at ${home.host}, not a connector. Look in the help pages of the service for the word "MCP" and paste the address you find there.` : `${name} gave no proper answer. Try again later.`, 'failed', 502), { sent: true, odd: true });
       return { status: r.status, headers: r.headers, answer };
     }
   }
@@ -102,20 +104,21 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
     if (r.status === 200 && Array.isArray(offers)) {
       const version = NEW.find((v) => offers.includes(v));
       if (version) { way = { modern: true, version }; return; }
-    } else if (MODERN_ERRORS.includes(r.answer?.error?.code) && !(Array.isArray(wants) && wants.some((v) => OLD.includes(v)))) throw plain(`${name} speaks a newer version of the standard than CanUEven does.`, 'failed', 502);
+    } else if (MODERN_ERRORS.includes(r.answer?.error?.code) && !(Array.isArray(wants) && wants.some((v) => OLD.includes(v)))) throw plain(`${name} speaks a newer version of the standard than CanUEven does. Look for an update of CanUEven.`, 'failed', 502);
     // the older one
     const id = nextId++;
     const first = await post({ jsonrpc: '2.0', id, method: 'initialize', params: { protocolVersion: OLD[0], capabilities: {}, clientInfo: ME } }, { signal, timeoutMs: 30000 });
-    if (first.status === 404 || first.status === 405) throw plain(`There is no connector at that address (${home.host} answers ${first.status}).`, 'not-found', 502);
+    if (first.status === 404 || first.status === 405) throw plain(`There is no connector at that address of ${home.host}. Look in the help pages of the service for the word "MCP" and paste the address you find there.`, 'not-found', 502);
+    if (first.status >= 500 && !first.answer?.result) throw broken();
     const version = first.answer?.result?.protocolVersion;
-    if (!first.answer?.result) throw plain(`${name} could not begin. It ${first.answer?.error ? `said: ${oneLine(first.answer.error.message, 200)}` : `answered ${first.status}`}.`, 'failed', 502);
-    if (!OLD.includes(version)) throw plain(`${name} speaks a version of the standard that CanUEven does not know.`, 'failed', 502);
+    if (!first.answer?.result) throw plain(`${name} could not begin. Check the address, and try again later. If it stays so, ask the support of the service.`, 'failed', 502);
+    if (!OLD.includes(version)) throw plain(`${name} speaks a version of the standard that CanUEven does not know. Look for an update of CanUEven.`, 'failed', 502);
     const s = first.headers['mcp-session-id'];
     session = typeof s === 'string' && /^[\x21-\x7e]{1,1000}$/.test(s) ? s : '';
     way = { modern: false, version };
     await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, { headers: oldHeaders(), signal, timeoutMs: 20000, expect: false });
   }
-  const begin = async (signal) => { if (way) return; opening ??= start(signal).catch((e) => { way = null; throw e; }).finally(() => { opening = null; }); await opening; };
+  const begin = async (signal) => { if (way) return; opening ??= start(signal).catch((e) => { way = null; e.sent = false; throw e; }).finally(() => { opening = null; }); await opening; };
 
   async function request(method, params, { signal, timeoutMs, headers = {} } = {}) {
     for (let again = false; ; again = true) {
@@ -127,9 +130,11 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
       // The session is over: nothing was done, so begin again, once.
       if (!modern && r.status === 404 && session && !again) { way = null; continue; }
       const error = r.answer?.error;
+      if (error && r.status >= 500 && method !== 'tools/call') throw broken();
+      if (error && method !== 'tools/call') throw Object.assign(plain(`${name} could not say what it offers. Try again later. If it stays so, ask the support of the service.`, 'failed', 502), { rpc: error.code });
       if (error) throw Object.assign(plain(`${name} said no: ${oneLine(error.message, 200) || 'an error without words'}`, 'failed', 502), { rpc: error.code });
       const result = r.answer?.result;
-      if (!result || typeof result !== 'object') throw plain(`${name} answered ${r.status}.`, r.status >= 500 ? 'unreachable' : 'failed', 502);
+      if (!result || typeof result !== 'object') throw r.status >= 500 ? broken() : plain(`${name} gave no proper answer. Try again later.`, 'failed', 502);
       if (result.resultType !== undefined && result.resultType !== 'complete') throw plain(`${name} asked something back that CanUEven cannot answer.`, 'failed', 502);
       return result;
     }

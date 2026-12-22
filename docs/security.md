@@ -233,7 +233,9 @@ Nothing is connected until you do it, one at a time.
   that under Connectors; the tick counts for that one cloud service, and for everything you
   connected. If it is an LM Studio on another computer of yours, it goes there.
 - **To the disk:** nothing of what the service answers, from CanUEven. A calendar is held in
-  memory for up to a day. It does not become part of the conversation or the log. LM Studio may
+  memory for up to a day. The titles and numbers of what was found last are held in memory for five
+  minutes, or until your next question about something else, so that "the second one" and "move it to
+  Friday" mean something. It does not become part of the conversation or the log. LM Studio may
   write what its model read into its own log files. An app that you allowed can keep what it saw.
 
 **After whose yes**
@@ -258,6 +260,9 @@ Nothing is connected until you do it, one at a time.
 
 - A service's answer can hold text written by strangers. It is treated as material, not as an
   order: one question is one look-up, and nothing is called after it.
+- An order that names a thing, such as "in Linear, move the offer to Friday", also uses one look-up: it
+  finds the number of that thing (or of the list or project it goes into) by its title. CanUEven's own code compares the titles, no model does.
+  Then you see the title and the change, and only your tap sends it.
 - CanUEven believes a service that says "this only looks", unless the name of the tool says
   otherwise. If a service later does something else under the same name, CanUEven cannot notice.
   Connect only services you trust.

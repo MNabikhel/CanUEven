@@ -48,6 +48,7 @@ its own tools (`shared.mjs`); such a tool has `via`, the name of the one behind 
   that showed the whole plan. It is asked at every single use, never remembered. `plan` is
   `{ mark, connector, title, tool, by, removes, lines, text }`: `lines` hold every field that will be sent, in
   full. Too long for the display: turn pages, never cut. Without `confirm` such a call is refused.
+  The last line can be a warning that is no field ("for a lock, "off" means UNLOCK the door", `known.mjs`): show it too.
 - To show the plan first and send it later: `connectors.plan(id, tool, args)` answers the same `plan` without
   doing anything. On the tap, `call` with `confirm: async (p) => p.mark === plan.mark`.
   Compare `mark`, not `text`: two different things can read the same, and `mark` also changes when the
@@ -55,6 +56,8 @@ its own tools (`shared.mjs`); such a tool has `via`, the name of the one behind 
 - `signal`: an AbortSignal. `encrypted`: did the request that shows the answer come over an encrypted
   connection (`ctx.encrypted`); the owner can ask for that.
 - `data`: the answer as an object when the service gave one, otherwise null. `text`: the same as text.
+  After a change, an answer that says it was not done is an error here (`failed`). One that says it is still
+  being worked on is an answer: `notDone(data)` in `known.mjs` tells `{ later: true }`.
 
 It throws an Error with a plain sentence that may be shown, and a `code`:
 `not-connected`, `sign-in` (sign in again, on the computer), `no-tool`, `off`, `bad-args`, `needs-yes`,

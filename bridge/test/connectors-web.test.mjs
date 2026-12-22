@@ -118,8 +118,8 @@ test('a service that lies about its sign-in is refused', async () => {
     ['a sign-in server inside the home network', { resource: { authorization_servers: ['https://192.168.1.1'] } }, /own network/],
     ['a sign-in server without encryption', { resource: { authorization_servers: ['http://auth.example.com'] } }, /not encrypted/],
     ['a server that says it is another', { auth: { issuer: 'https://accounts.example.com' } }, /another one/],
-    ['no PKCE', { auth: { code_challenge_methods_supported: undefined } }, /PKCE/],
-    ['only plain PKCE', { auth: { code_challenge_methods_supported: ['plain'] } }, /PKCE/],
+    ['no PKCE', { auth: { code_challenge_methods_supported: undefined } }, /lacks a protection/],
+    ['only plain PKCE', { auth: { code_challenge_methods_supported: ['plain'] } }, /lacks a protection/],
     ['a page to open that is a program', { auth: { authorization_endpoint: 'javascript:alert(1)' } }, /not encrypted|not one/],
     ['a page to open that is a file', { auth: { authorization_endpoint: 'file:///etc/passwd' } }, /not encrypted|not one/],
     ['keys fetched from the router', { auth: { token_endpoint: 'https://10.0.0.1/token' } }, /own network/],
@@ -301,6 +301,24 @@ test('the short list is in order: encrypted addresses, a page that says so, and 
   const home = SERVICES.find((s) => s.id === 'home');
   assert.equal(home.at('homeassistant.local:8123'), 'http://homeassistant.local:8123/api/mcp/assist');
   assert.equal(home.at('https://ha.example.com/api/mcp'), 'https://ha.example.com/api/mcp');
+});
+
+test('a Home Assistant that is not updated yet is found at its older address', async () => {
+  const asked = []; let old = true;
+  const web = http.createServer(async (req, res) => {
+    let b = ''; for await (const x of req) b += x;
+    asked.push(req.url);
+    if (!old || req.url !== '/api/mcp') { res.writeHead(404); return res.end('404: Not Found'); }
+    const m = b ? JSON.parse(b) : {}, answer = (result) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result })); };
+    if (m.method === 'initialize') return answer({ protocolVersion: '2025-06-18', capabilities: {} });
+    if (m.method === 'tools/list') return answer({ tools: TOOLS });
+    res.writeHead(400); return res.end();
+  });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r)); running.push(web);
+  const c = makeConnectors(folder()), address = `http://127.0.0.1:${web.address().port}`;
+  const r = await c.addService({ service: 'home', address, key: 'k'.repeat(20) });
+  assert.equal(r.state, 'connected'); assert.equal(asked[0], '/api/mcp/assist'); assert.equal(asked.at(-1), '/api/mcp'); assert.equal(c.list().length, 1);
+  old = false; await assert.rejects(makeConnectors(folder()).addService({ service: 'home', address }), /There is no connector at that address/, 'neither: said once, in plain words');
 });
 
 test('a key, a sign-in or a command that is repeated in an answer is not shown', async () => {
