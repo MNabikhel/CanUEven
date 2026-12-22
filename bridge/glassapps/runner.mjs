@@ -358,8 +358,9 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     wake(s);
   }
 
-  function dropApp(app) {
+  function dropApp(app, { keep = false } = {}) {                             // keep: a new version takes its place, and what it kept and will remind of stays
     for (const s of [...sessions.values()]) if (s.app === app) close(s.id);
+    if (keep) { faults.delete(app); return; }
     const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }
     reminders = reminders.filter((r) => r.app !== app); faults.delete(app);
   }

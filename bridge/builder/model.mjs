@@ -1,0 +1,101 @@
+// The model that builds apps: a choice of its own, apart from the one that answers questions. Off
+// until the owner chooses: then apps are built by the model that answers questions, as always.
+//
+// The words that recommend a frontier model stand here once and are shown wherever it is offered.
+import { makeProvider } from '../providers.mjs';
+import { isLocalUrl } from '../lib.mjs';
+import { SERVICES, serviceOf } from '../settings.mjs';
+
+/** What the services ask for each million tokens in and out, in US dollars, from their published pages. */
+export const PRICED_ON = '2026-12-22';
+export const PRICE_PAGES = {
+  anthropic: 'https://platform.claude.com/docs/en/about-claude/pricing',
+  openai: 'https://developers.openai.com/api/docs/pricing',
+};
+const PRICES = {
+  anthropic: { 'claude-fable-5-2': [8, 40], 'claude-opus-5-6': [4, 20], 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-6': [2, 10], 'claude-sonnet-5-5': [2, 10] },
+  openai: { 'gpt-6.3-astra': [8, 40], 'gpt-6.2-sol': [2, 10], 'gpt-6.1-terra': [1, 5] },
+};
+/** The one to start with, by each service's own published advice; the others are its next best for code.
+ *  Only a name that is on the service's list for this key is offered. */
+const BEST = { anthropic: ['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6'], openai: ['gpt-6.3-astra', 'gpt-6.2-sol'] };
+export const usualBuilder = (service) => BEST[service]?.[0] ?? '';
+export const bestOf = (service, ids) => BEST[service]?.find((id) => ids.includes(id)) ?? '';
+
+/** One app in tokens: the instructions and what the model writes and thinks, from one try to a few corrections. */
+const ONE_APP = { low: [6000, 4000], high: [25000, 16000] };
+const money = (usd) => (usd < 0.01 ? 'less than 1 cent' : usd < 1 ? `${Math.round(usd * 100)} cents` : `$${usd.toFixed(2)}`);
+const priceOf = (service, model, [tokensIn, tokensOut]) => {
+  const p = PRICES[service]?.[model];
+  return p ? (tokensIn * p[0] + tokensOut * p[1]) / 1e6 : null;
+};
+/** What one build cost, "about 12 cents", or '' when the price is not known. used: { in, out } tokens. */
+export function costOf(service, model, used) {
+  const usd = used ? priceOf(service, model, [used.in, used.out]) : null;
+  return usd === null ? '' : usd < 0.01 ? money(usd) : `about ${money(usd)}`;
+}
+/** Roughly what an app costs with this model, for the screen: "10 to 42 cents", or ''. */
+export function roughCost(service, model) {
+  const low = priceOf(service, model, ONE_APP.low), high = priceOf(service, model, ONE_APP.high);
+  return low === null ? '' : high < 1 ? `${Math.max(1, Math.round(low * 100))} to ${Math.round(high * 100)} cents` : `${money(low)} to ${money(high)}`;
+}
+
+/** The recommendation: the same words wherever it is offered. */
+export const ADVICE = {
+  title: 'For the best apps, use a frontier model',
+  why: 'Claude from Anthropic and the GPT models from OpenAI write better code than a model that fits on most computers, so more apps work the first time.',
+  points: [
+    ['What leaves this computer', 'Your description of the app, the app\'s code, what went wrong in a trial run with made-up data, and the names and descriptions of what your connectors can do. Never what is in your calendar, mail or notes: the finished app runs here.'],
+    ['What it costs', `The company charges your own API account for each app and each change: roughly ${roughCost('anthropic', usualBuilder('anthropic'))} with ${usualBuilder('anthropic')}, or ${roughCost('openai', usualBuilder('openai'))} with ${usualBuilder('openai')}, by the prices of ${new Date(`${PRICED_ON}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. A ChatGPT or Claude subscription does not cover it.`],
+    ['What stays the same', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.'],
+    ['What the company keeps', 'Anthropic and OpenAI both say they delete what an API account sends within about 30 days, with some exceptions, such as when the law requires them to keep it.'],
+  ],
+  local: 'You can also keep it all here: the model in LM Studio builds apps too, at no charge. It is slower on most computers, and simple apps work best.',
+};
+
+const fail = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
+const word = (v, max, what) => {
+  const s = String(v ?? '').trim();
+  if (s.length > max || /[\s\u0000-\u001f\u007f]/.test(s)) fail(`${what} has characters that can't be used, or is too long. Check it and paste it again.`);
+  return s;
+};
+const chosen = (env) => { const w = (env.BUILD_PROVIDER || '').toLowerCase(); return Object.hasOwn(SERVICES, w) ? w : ''; };
+
+/** What the screen Apps sent about the model that builds, as changes for the settings file.
+ *  input: { provider: '' | 'lmstudio' | 'openai' | 'anthropic', model, apiKey, cloudOk } */
+export function buildChanges(input, env) {
+  const provider = String(input?.provider ?? '');
+  if (provider && !Object.hasOwn(SERVICES, provider)) fail('Choose LM Studio, OpenAI or Anthropic.');
+  const service = SERVICES[provider], changes = { BUILD_PROVIDER: provider, BUILD_MODEL: provider ? word(input.model, 200, 'The model name') : '' };
+  if (!service?.cloud) return changes;
+  const key = word(input.apiKey, 400, 'The API key');
+  if (key) changes[service.keyName] = key;
+  else if (!env[service.keyName]) fail(`Paste your ${service.company} API key first.`);
+  // descriptions leave this computer from now on: asked for in so many words
+  if (provider !== chosen(env) && input.cloudOk !== true) fail(`Tick the box to confirm that descriptions of apps and their code may be sent to ${service.company}.`);
+  return changes;
+}
+
+/** The provider that builds: { provider, own, service, problem }. own: chosen apart from the one for
+ *  questions. A missing key is no error: it must not keep CanUEven from starting. */
+export function makeBuilder(env, questions, { workIq = false } = {}) {
+  const which = chosen(env), same = { provider: questions, own: false, service: serviceOf(env), problem: '', workIq };
+  if (!which) return same;
+  // Saved for LM Studio, and LM Studio's address is somewhere else: the same refusal as for questions (server.mjs, readConfig)
+  const at = env.LLM_URL || '';
+  if (which === 'lmstudio' && at && !isLocalUrl(at) && env.ALLOW_REMOTE !== '1') throw new Error(`LLM_URL (${at}) is not on this PC or the private network.\nDescriptions of apps would leave your network. If that is really intended, set ALLOW_REMOTE=1.`);
+  // Work IQ on: company information can be in anything the owner says, so nothing goes to a cloud service.
+  if (workIq && SERVICES[which].cloud) return { ...same, problem: `Work IQ is on, so nothing is sent to ${SERVICES[which].company}. Apps are built by LM Studio on this computer until Work IQ is switched off.` };
+  try { return { provider: makeProvider({ ...env, PROVIDER: which, LLM_MODEL: env.BUILD_MODEL || usualBuilder(which) }), own: true, service: which, problem: '' }; }
+  catch (e) { return { ...same, problem: `${e.message} Until then, apps are built by the model that answers questions.` }; }
+}
+
+/** What the screen Apps shows about it. No key, only whether one is saved. */
+export function builderView(env, builder) {
+  const services = Object.fromEntries(['anthropic', 'openai'].map((id) => [id, {
+    company: SERVICES[id].company, usual: usualBuilder(id), key: Boolean(env[SERVICES[id].keyName]), cost: roughCost(id, usualBuilder(id)), costs: Object.fromEntries(Object.keys(PRICES[id]).map((m) => [m, roughCost(id, m)])), prices: PRICE_PAGES[id],
+  }]));
+  const model = builder.own ? env.BUILD_MODEL || usualBuilder(builder.service) : env.LLM_MODEL || '';
+  return { chosen: chosen(env), own: builder.own, model, service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud: builder.provider.cloud,
+    cost: roughCost(builder.service, model), problem: builder.problem, services, pricedOn: PRICED_ON, advice: ADVICE };
+}

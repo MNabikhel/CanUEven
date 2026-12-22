@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const STEPS = ['tap', 'down', 'up', { wait: 3000 }, 'tap', 'tap'];
 const LONGEST = 30000;                     // of the whole trial, in real time
 
-/** See docs/lanes/runtime.md. -> { ok, error, line, screens: [{ after, lines, page, pages, shapes?, words?, bottom? }], calls, log, warnings, kept } */
+/** See docs/lanes/runtime.md. -> { ok, error, line, screens: [{ after, lines, page, pages, shapes?, words?, bottom? }], touches: [{ touch, on, did }], calls, log, warnings, kept } */
 export async function tryApp(trial) {
   const first = await once(trial);
   if (!first.ok || !Object.keys(first.kept).length || trial.steps?.length === 0) return first;
@@ -22,7 +22,7 @@ const EMPTY = /\[object |\bundefined\b|\bNaN\b|\[Function|Invalid Date/;
 const lowest = (shapes) => { const s = shapes.find((x) => (x.text || x.icon) && x.at?.[1] > 256); return s ? `"${s.text ?? s.icon}"` : ''; };
 const nameOf = (text) => text.match(/\[object[^\]]*\]?|\bundefined\b|\bNaN\b|\[Function|Invalid Date/)[0];
 async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS, answers = {}, kept = {}, tools = null }) {
-  const out = { ok: false, error: '', line: 0, screens: [], calls: [], log: [], warnings: [], kept: { ...kept } };
+  const out = { ok: false, error: '', line: 0, screens: [], touches: [], calls: [], log: [], warnings: [], kept: { ...kept } };
   let tidy;
   try { tidy = checkAbout(about); } catch (e) { out.error = e.message; return out; }
   // tools: { connector: [names] }, what is really connected, when the builder knows it
@@ -33,10 +33,11 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     if (out.error) return out;
   }
   const said = [], open = new Set();
-  let after = 'start', last = '', over = false, lates = 0, newest = null, page = 0, pages = 1, marked = false, has = [];
+  let after = 'start', last = '', over = false, lates = 0, newest = null, page = 0, pages = 1, marked = false, has = [], did = 0;     // did: screens drawn and calls made so far
   const wrong = (error, line = 0) => { if (!out.error) { out.error = error; out.line = line; } };
   const warn = (text) => { if (!out.warnings.includes(text)) out.warnings.push(text); };
   const answer = async ({ id, op, args }) => {
+    did++;
     out.calls.push({ after, op, ...args });
     if (op === 'ask' && EMPTY.test(args.text)) wrong(`g.ask is sent "${nameOf(args.text)}": a value is missing, or an object is not text. Use JSON.stringify(...) for an object.`);
     const use = tidy.uses.find((u) => u.connector === args.connector);
@@ -63,6 +64,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
         if (/<\/?(?:b|i|br|p|div|span|h\d)\b[^>]*>|\*\*\w/.test(all)) warn('A screen has HTML or Markdown in it. The glasses show it as it is written.');
         if (screen.bottom && seen(screen.bottom).trim() && !l.lines.at(-1).replace(/\s+/g, ' ').includes(seen(screen.bottom).replace(/\s+/g, ' ').trim())) warn(`The bottom line is too long and is cut: "${l.lines.at(-1)}".`);
         if (screen.top && l.lines[0].endsWith('...') && !seen(screen.top).trim().endsWith('...')) warn(`The top line is too long and is cut: "${l.lines[0]}".`);
+        did += key !== last;
         if (key !== last) out.screens.push({ after, lines: l.lines, page: l.page + 1, pages: l.pages });
         last = key;
         if (out.screens.length > 200) out.screens.shift();
@@ -95,7 +97,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
   /** A swipe turns a page first, as on the glasses. */
   function turns(what) {
     if (!newest || newest.shapes || pages < 2 || marked || (what === 'up' ? page === 0 : page === pages - 1)) return false;
-    page += what === 'up' ? -1 : 1;
+    page += what === 'up' ? -1 : 1; did++;
     const l = lay();
     out.screens.push({ after, lines: l.lines, page: l.page + 1, pages: l.pages }); last = l.lines.join('\n');
     return true;
@@ -112,6 +114,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     for (const step of steps) {
       if (over || lates || (out.error && !out.screens.length)) break;
       after = typeof step === 'string' ? step : step.say !== undefined ? 'say' : 'wait';
+      if (['tap', 'up', 'down'].includes(step)) out.touches.push({ touch: step, on: last, did });            // for the builder: a touch that does nothing
       if (typeof step === 'string') { if (['tap', 'up', 'down', 'tick'].includes(step)) { if (step === 'tick') await box.wait(1000); else if (!(step !== 'tap' && turns(step))) await box.event(step); } }
       else if (step.say !== undefined) { said.push(String(step.say)); continue; }                     // for the next g.listen
       else if (step.wait) await box.wait(Number(step.wait) || 1000);

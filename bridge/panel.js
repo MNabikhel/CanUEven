@@ -34,7 +34,7 @@ function go(name, fromPage = false) {
   if (name === 'try') $('q').focus();
   else if (fromPage) $(name).querySelector('h1')?.focus({ preventScroll: true });
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
-  if (name === 'apps') { drawAppHelp(); refreshApps(); }
+  if (name === 'apps') { refreshApps(); ownApps?.refresh(); }
   if (name === 'sayings') showSayings();
   if (name === 'connectors') whenConnect();
   if (name === 'things') for (const fn of whenThings) fn();
@@ -323,13 +323,14 @@ const lens = (text) => mirror($('lens'), text);
 // The examples of "What to say", and the tools (a timer, a list, a quiz) in the black box:
 // both in panel/look.js. If that file fails, a tool is shown as the plain text it comes with.
 let look = null, looking = null;
+function tryThis(text) {
+  go('try');
+  $('q').value = text;
+  if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
+}
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
-  tryIt(text) {
-    go('try');
-    $('q').value = text;
-    if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
-  },
+  tryIt: tryThis,
   build(text, examples) {                                       // what the person was writing there is not overwritten
     const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);
     go('apps');
@@ -422,12 +423,6 @@ let watchTurn = 0;
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? '' });
 const count = (n) => Number(n || 0).toLocaleString('en-US');
 
-function drawAppHelp() {
-  const cloud = health?.llm.cloud ? health.llm.provider : '';
-  $('app-help').textContent = cloud
-    ? `Building takes a minute or two. The description is sent to ${cloud}, like every question.`
-    : 'Building takes the model a minute or two on a recent Mac or a PC with a graphics chip, and can take ten minutes or more without one. A model that is good at writing code works best; very small models often get it wrong.';
-}
 
 // How long the model has been at it, once that is a minute or more: a build can take ten.
 function minutesSoFar(a) {
@@ -553,9 +548,6 @@ async function build(request, failedId = '') {
   $('app-build').disabled = false;
   await refreshApps();
 }
-$('app-build').onclick = () => build($('app-want').value);
-$('app-want').onkeydown = (e) => { if (typedEnter(e)) build($('app-want').value); };
-
 function closeApp() {
   const id = openApp?.id;
   frame?.remove();
@@ -566,6 +558,14 @@ function closeApp() {
   (appButton(id, 'open') ?? $('app-want')).focus();
 }
 $('player-close').onclick = closeApp;
+
+// Apps for the glasses, and the model that builds: panel/builder.js, which also has the field and its buttons.
+let ownApps = null;
+import('./panel/builder.js').then((m) => {
+  ownApps = m.makeOwnApps({ $, call: post, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: build,
+    say(text) { $('say').textContent = text; }, tryIt: tryThis });
+  if (!$('apps').hidden) ownApps.refresh();
+});
 
 async function showApp(id) {
   const a = apps.find((x) => x.id === id);
@@ -1010,4 +1010,4 @@ await Promise.all([refreshPc(), refreshHealth()]);
 const every = (ms, fn) => { const run = async () => { try { await fn(); } catch {} finally { setTimeout(run, ms); } }; setTimeout(run, ms); };
 every(3000, refreshPc);                                        // has the phone connected? did the network change?
 every(6000, refreshHealth);                                    // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
-every(2500, async () => { if (!$('apps').hidden || watching) await refreshApps(); });   // builds finish in the background
+every(2500, async () => { if (!$('apps').hidden || watching) await refreshApps(); if (!$('apps').hidden || ownApps?.busy()) await ownApps?.refresh(); });   // builds finish in the background

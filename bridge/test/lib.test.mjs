@@ -749,6 +749,10 @@ test('hasSpeech tells speech from silence and steady noise', () => {
   const r = hasSpeech(wordy);
   assert.equal(r.speech, true, 'speech-like');
   assert.equal(r.seconds, 4);
+  // one word, and then nobody taps: the microphone stays on for its 30 seconds
+  assert.equal(hasSpeech(make(30, (i) => noise() * 0.004 + (i > 16000 && i < 28000 ? Math.sin(i / 6) * 0.2 : 0))).speech, true, 'one word in half a minute');
+  assert.equal(hasSpeech(make(30, (i) => noise() * 0.004 + (i > 16000 && i < 17000 ? Math.sin(i / 6) * 0.2 : 0))).speech, false, 'a click in half a minute');
+  assert.equal(hasSpeech(make(30, () => noise() * 0.03)).speech, false, 'half a minute of hiss');
 });
 
 test('pcmStats and wavFromPcm', () => {
