@@ -133,6 +133,11 @@ function draw(g) {
   return put(g, { top, body: ['', line, isTennis ? `${s.past.length ? `${s.past.join(' ')}   ` : ''}${w.games} ${s.g.join('-')}` : s.past.join('   '), '', [serve, more].filter(Boolean).join('   '), [w[s.said], s.ends ? w.ends : ''].filter(Boolean).join('   ')], bottom: match.points ? w.keys : w.keysStart },
     [...court(s, a, b), ...(news ? band(news, 227, 22) : s.past.length ? band(s.past.join('  ·  '), 230, 18, 6) : [])]);
 }
+/** The kept match. Without a game and its points there is none; a wrong server or time is set right. */
+function read(k) {
+  if (!SPORTS.includes(k?.sport) || typeof k.points !== 'string') return null;
+  return { sport: k.sport, first: k.first === 1 ? 1 : 0, points: k.points.replace(/[^01]/g, ''), at: Number.isFinite(k.at) ? k.at : 0 };       // no time: it asks whether to go on
+}
 const fresh = (g) => { match = null; view = 'pick'; at = Math.max(0, SPORTS.indexOf(g.load('sport'))); g.save('match', null); };
 function point(g, who) {
   if (ms(g) - last < 700) return;                                        // one swipe that arrives twice
@@ -149,7 +154,7 @@ const swipe = (g, who) => {
 app({
   start(g) {
     w = g.lang === 'en' ? WORDS.en : WORDS.zh;
-    match = g.load('match') ?? null;
+    match = read(g.load('match'));
     if (match) view = ms(g) - match.at > 2 * 3600000 ? 'old' : 'play'; else fresh(g);
     draw(g);
   },
