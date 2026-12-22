@@ -2,7 +2,7 @@
 // for and against. The questions are ours and the sorting follows from the question, so no model
 // takes part: what is said is turned into words on the computer and goes nowhere else. All of it
 // is held here and gone when it closes.
-import { cut, wrap, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, inLanguage, LINE_WIDTH, LINES, STAY } from './text.js';
 import { spaced } from './menu.js';
 import { makeSpeaker, SPEAK } from './speak.js';
 
@@ -87,12 +87,12 @@ export default {
         speaker.drop(); d.said[d.n] = []; next();
       },
       typed(text) {
-        if (over() || speaker.state === 'hearing') return false;
+        if (over()) return false;
         speaker.stop(); speaker.drop(); said(text);
         return true;
       },
       tick: () => speaker.tick(),
-      rest: () => speaker.stop(),
+      hushed() { speaker.stop(); return STAY; },
       close: drop, away: drop,
     };
     function result(t) {

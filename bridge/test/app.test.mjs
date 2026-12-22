@@ -1416,6 +1416,25 @@ test('glasses: in the background a practice loses the microphone and stays open;
   assert.equal(r.fetches.filter((f) => f.route === 'do/practice-hear').length, 0, 'what it heard was thrown away');
 });
 
+test('glasses: a tool whose microphone answers late or not at all never leaves it on', async () => {
+  const open = async (page) => { await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk'))); await askText('let me practise asking for a raise'); };
+  // the first start says yes after the second was asked for, and the second says no
+  const two = await runPage({ ...TALK, micStarts: [{ hold: true }, { hold: true, answer: false }], open: open.toString(), steps: async (page) => {
+    await (0, eval)(`(${page.opts.open})`)(page);
+    page.tap(); await page.until('one start', () => page.calls('audioControl').length === 1);
+    page.foregroundExit(); page.foregroundEnter(); page.tap(); await page.until('two starts', () => page.calls('audioControl').filter((c) => c.data.isOpen).length === 2);
+    page.releaseStart(0); await page.wait(50); page.releaseStart(1); await page.until('said', () => page.drawn().at(-1).includes('did not start')); await page.wait(50);
+  } });
+  assert.equal(mic(two).at(-1), false);
+  // the system closes the app: the recording is thrown away, and not sent when its time is up
+  const shut = await runPage({ ...TALK, open: open.toString(), steps: async (page) => {
+    await (0, eval)(`(${page.opts.open})`)(page);
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Listening')); page.audio([1, 2]);
+    page.systemExit(); await page.until('stopped', () => page.drawn().at(-1).includes('Recording stopped'));
+  } });
+  assert.equal(mic(shut).at(-1), false); assert.equal(shut.fetches.filter((f) => f.route.startsWith('do/')).length, 0);
+});
+
 test('phone without the glasses: a tool is shown with buttons, and they are gone when it is closed', async () => {
   const r = await runPage({ evenApp: false, tool: LIST, steps: async (page) => {
     const $ = (id) => document.getElementById(id);

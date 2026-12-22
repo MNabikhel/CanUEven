@@ -19,7 +19,7 @@
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
 //   write({ system, want, enough, most, history })  asks the model, in turn with other questions;
 //                     answers its text. enough(sofar): true stops it early, a small model rambles on
-//   heard(pcm)        the words in a tool's own recording (16 kHz 16-bit mono, 30 seconds at most); '' for silence
+//   hear(pcm, languages)  sound to words on this computer: at most 30 s of 16 kHz 16-bit mono; '' for silence
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a)  makes a question and its answer part of the conversation

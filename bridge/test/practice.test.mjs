@@ -27,6 +27,34 @@ test('practice and decisions: an ordinary question stays one', () => {
     'help me decide what to cook tonight', 'Help me decide which laptop to buy', 'how do people decide', 'How do I decide between two jobs?', 'who decides about the budget', 'what did the court decide', 'help me', 'let me think',
     '怎么练习口语', '面试要注意什么', '帮我决定吃什么', '练习跑步', '', ' ']) assert.equal(practiceRequest(said), null, said);
 });
+test('practice, cards and quizzes: sentences that only look like a request stay questions', async () => {
+  const folder = temp();
+  cardStore(folder).save({ title: 'Biology exam', cards: [['cell', 'small']] });
+  for (const said of ['Show me the best credit cards', 'Review the best graphics cards', 'Open the business cards', 'Show me the rules of cards', '看看我的银行卡片', 'quiz me on my credit cards',
+    'Help me make a decision tree', 'Help me make a decision matrix in Excel', 'Help me think through this math problem', 'Help me decide if a number is prime', 'Help me decide on a name for my dog', 'I need to decide by Friday', "Let's decide later", 'Help me decide who should pay',
+    'Let me practice speaking Spanish', 'Let me practice ordering food in French', 'Practice telling time', 'Let me practice telling jokes', 'practice calling functions in Python', 'Let me practice returning serves', 'Let me practice pitching a baseball', 'practice ordering fractions', 'practice saying the letter r', 'Practice interview questions for nurses',
+    'Practice conversation starters for a party', '练习对数运算和借位减法', '模拟约会游戏推荐', '测试我的网速', 'Do a quiz in class tomorrow']) assert.equal(await featureFor(said, { folder }), null, said);
+  for (const [said, name] of [['Quiz me on credit cards', 'basics'], ['Quiz me on the Pokemon cards', 'basics'], ['Test me on my class notes', 'basics'], ['测试我的历史知识', 'basics'], ['show me my biology cards', 'cards'], ['quiz me on my biology cards', 'cards'], ['review the biology cards', 'cards'], ['Can you do a mock interview with me?', 'practice'], ['Can you give me a mock interview', 'practice'], ["Let's do a mock job interview", 'practice'],
+    ['Let me practice interview questions', 'practice'], ['Pretend to be my landlord', 'practice'], ['Can you play my boss while I ask for a raise?', 'practice'], ['Help me with a decision', 'practice'], ['Teach me some Spanish', 'cards'], ['Flash cards for biology please', 'cards']]) assert.equal((await featureFor(said, { folder }))?.feature.name, name, said);
+  assert.equal(cardsRequest('Flash cards for biology please').topic, 'biology');
+  assert.equal(otherPerson(practiceRequest('Can you play my boss while I ask for a raise?').about).who, 'Your boss');
+  fs.rmSync(folder, { recursive: true });
+});
+test('numbers come through as they were written: in cards, in a quiz, and in the sentence to try', async () => {
+  const given = '3.14 = pi\n12:30 = half past twelve\n7:15 = quarter past seven\n2**3 = 8\n1. gato = cat\n2.perro = dog\n3) pez = fish\n4、鱼 = fish';
+  assert.deepEqual(readCards(given).map(([f]) => f), ['3.14', '12:30', '7:15', '2**3', 'gato', 'perro', 'pez', '鱼']);
+  const [cold, sum, code] = readQuiz('Q1: Where do C and F meet?\nRIGHT: -40.\nWRONG: 40\nWRONG: 0\nQ2: What is 3 minus 8?\nRIGHT: -5\nWRONG: 5\nWRONG: .5\nQ3: Which is older?\nRIGHT: C\nWRONG: C++\nWRONG: C#', { random: () => 0 });
+  assert.deepEqual([cold.choices, sum.choices, code.choices], [['-40', '40', '0'], ['-5', '5', '.5'], ['C', 'C++', 'C#']]);
+  assert.equal(isBetter('I would like a 10% raise.', 'Sorry, I think maybe a 5% raise is fair'), false); assert.equal(isBetter('I want ten thousand more.', 'I think maybe a bit more'), false);
+  assert.equal(isBetter('A 5% raise is fair.', 'Sorry, I think maybe a 5% raise is fair'), true); assert.equal(isBetter('我想加薪百分之十。', '我可能想加薪。'), false);
+  const folder = temp(), saved = await cards.pc['POST cards-save'](context([], { folder }), { body: { title: 'x', text: 'Front: gato\nBack: cat\n\nFront: perro\nBack: dog\nnonsense' } });
+  assert.deepEqual([saved.sets[0].cards.length, saved.left], [2, 1]); fs.rmSync(folder, { recursive: true });
+});
+test('ordinary words are not called hesitation', () => {
+  assert.deepEqual(hedges(['What kind of contract is this?', 'I think about this job every day.', 'That sort of thing']), []);
+  assert.deepEqual(hedges(['那个房间我想要。', '我们应该谈谈。']), []); assert.deepEqual(hedges(['那个，我想加薪。']), [['那个', 1]]);
+  assert.deepEqual(hedges(['It is kind of loud, I think.']).map(([w]) => w).sort(), ['i think', 'kind of']);
+});
 test('decisions: about one thing, or between two', () => {
   const one = (topic) => ({ kind: 'decide', topic, options: [] }), two = (...options) => ({ kind: 'decide', topic: '', options });
   for (const [said, want] of [['Help me decide about the job offer.', one('The job offer')], ['help me decide whether to take the job', one('Take the job')], ['Can you help me decide if I should move to Berlin or not?', one('Move to Berlin')], ['Help me decide', one('')],
@@ -134,7 +162,7 @@ test('"my Spanish cards" finds that set; without a name, the one with the most d
 /** ctx as server.mjs makes it, with a model that gives these replies one after the other. */
 function context(replies = [], more = {}) {
   const asked = [];
-  return { asked, zh: false, lang: 'en', mark: '', cfg: { provider: { cloud: false }, workIq: null }, folder: '', script: async (s) => s, heard: async () => 'hello',
+  return { asked, zh: false, lang: 'en', mark: '', cfg: { provider: { cloud: false }, workIq: null }, folder: '', script: async (s) => s, hear: async () => 'hello',
     write: async (q) => { asked.push(q); const r = replies.shift() ?? ''; if (r instanceof Error) throw r; return r; }, ...more };
 }
 test('the computer: the other person answers in their role, with an answer ready when the model gives none', async () => {
@@ -254,7 +282,7 @@ test('speaking: silence, a computer that is gone, and a microphone that does not
   const never = setUp({}, { hear: () => new Promise(() => {}) }); never.tools.take(SCENE); never.tools.tap(); never.t += 9000; never.tools.tick(); assert.match(never.screen, /did not start/);
 });
 test('speaking: the microphone goes off after 30 seconds, on a double tap, in the background and for a question, and the display says so', async () => {
-  for (const [how, what] of [['time', (g) => { g.t += 30001; g.tools.tick(); }], ['double tap', (g) => g.tools.close()], ['background', (g) => g.tools.rest()], ['question', (g) => g.tools.away()]]) for (const tool of [SCENE, { kind: 'decide', topic: 'The job', options: [], lang: 'en' }]) {
+  for (const [how, what] of [['time', (g) => { g.t += 30001; g.tools.tick(); }], ['double tap', (g) => g.tools.close()], ['background', (g) => g.tools.hush()], ['question', (g) => g.tools.away()]]) for (const tool of [SCENE, { kind: 'decide', topic: 'The job', options: [], lang: 'en' }]) {
     const g = setUp({ 'practice-hear': new Promise(() => {}) });
     g.tools.take(tool); g.tools.tap(); await settle(); g.sound(new Uint8Array(320)); assert.equal(g.mic, true);
     what(g); await settle();
@@ -274,6 +302,19 @@ test('what is typed on the phone goes to the open practice, and to nothing else'
   assert.equal(g.tools.typed('hello'), false);
   g.tools.take(SCENE); assert.equal(g.tools.typed('I want a raise'), true); await settle(); assert.match(g.screen, /Why\?/);
   g.tools.take({ kind: 'list', do: 'start', title: 'L', items: ['a'], lang: 'en' }); assert.equal(g.tools.typed('hello'), false);
+});
+test('what is typed during a decision never becomes a question to the model', async () => {
+  const g = setUp({ 'practice-hear': new Promise(() => {}) }), job = { kind: 'decide', topic: 'The job', options: [], lang: 'en' };
+  g.tools.take(job); await g.say(); assert.match(g.screen, /One moment/);
+  assert.equal(g.tools.typed('My secret'), true); assert.match(g.screen, /2\/7[\s\S]*You: My secret/);
+  g.tools.take({ kind: 'timer', do: 'start', seconds: 1, label: '', lang: 'en' }); g.tools.take(job); g.t += 5000; g.tools.tick(); assert.match(g.screen, /Time's up/);
+  assert.equal(g.tools.typed('Another secret'), true, 'also while a timer rings over it'); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /You: Another secret/);
+});
+test('a typed line in a practice: it replaces an answer that did not arrive, and waits its turn otherwise', async () => {
+  const replies = [new Error('gone'), new Promise(() => {})], g = setUp({ 'practice-reply': () => replies.shift() });
+  g.tools.take(SCENE); g.tools.typed('one'); await settle(); assert.match(g.screen, /gone/);
+  assert.equal(g.tools.typed('two'), true); await settle(); assert.deepEqual(g.posts.at(-1)[1].talk.map((t) => t.me), ['two']);
+  assert.equal(g.tools.typed('three'), 'wait'); assert.equal(g.posts.length, 2);
 });
 
 test('decide: the wearer’s own words come back for and against, and what matters can be marked', async () => {
@@ -304,9 +345,9 @@ test('cards: turn over, know or miss, and what was missed comes back until it is
   g.tools.tap(); g.tools.up(); g.tools.tap(); assert.match(g.screen, /\n\ncat\n/, 'the other way round');
 });
 test('cards: a kept set tells the computer about the first answer to each card, once', async () => {
-  const g = setUp({ 'cards-mark': new Error('gone') }); g.tools.take({ ...DECK, cards: DECK.cards.slice(0, 2), id: 'x', keep: undefined });
-  g.tools.tap(); g.tools.down(); for (let i = 0; i < 2; i++) { g.tools.tap(); g.tools.up(); } await settle();
-  assert.deepEqual(g.posts.map(([, b]) => [b.front, b.knew]), [['gato', false], ['perro', true]]);
+  let calls = 0; const g = setUp({ 'cards-mark': () => (calls++ ? { ok: true } : new Error('gone')) }); g.tools.take({ ...DECK, cards: DECK.cards.slice(0, 2), id: 'x', keep: undefined });
+  g.tools.tap(); g.tools.down(); await settle(); for (let i = 0; i < 2; i++) { g.tools.tap(); g.tools.up(); await settle(); }
+  assert.deepEqual(g.posts.map(([, b]) => [b.front, b.knew]), [['gato', false], ['gato', false], ['perro', true]], 'what did not arrive is sent again with the next');
 });
 test('quiz: at the end the missed ones again, or five new ones', async () => {
   const q = (ask) => ({ ask, choices: ['a', 'b'], right: 0 }), g = setUp({ 'quiz-more': { questions: [q('New?')] } });

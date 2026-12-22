@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { isChinese, plainSaveError } from '../lib.mjs';
-import { number, zhNumber, NUMBER } from './basics.mjs';
+import { number, zhNumber, NUMBER, unbold } from './basics.mjs';
 
 const MOST = 20, USUAL = 10, FEWEST = 3;    // cards the model is asked for
 const FRONT = 80, BACK = 120, TITLE = 60;   // characters
@@ -18,7 +18,7 @@ const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const problem = (message, status = 400) => Object.assign(new Error(message), { status });
 
 // ---- what is asked for ----------------------------------------------------------------
-const LANGUAGES = 'Afrikaans|Albanian|Arabic|Basque|Bengali|Bosnian|Bulgarian|Cantonese|Catalan|Chinese|Croatian|Czech|Danish|Dutch|English|Esperanto|Estonian|Filipino|Finnish|French|Gaelic|German|Greek|Hebrew|Hindi|Hungarian|Icelandic|Indonesian|Irish|Italian|Japanese|Korean|Latin|Latvian|Lithuanian|Malay|Mandarin|Norwegian|Persian|Polish|Portuguese|Romanian|Russian|Serbian|Slovak|Slovenian|Spanish|Swahili|Swedish|Tagalog|Tamil|Thai|Turkish|Ukrainian|Urdu|Vietnamese|Welsh';
+export const LANGUAGES = 'Afrikaans|Albanian|Arabic|Basque|Bengali|Bosnian|Bulgarian|Cantonese|Catalan|Chinese|Croatian|Czech|Danish|Dutch|English|Esperanto|Estonian|Filipino|Finnish|French|Gaelic|German|Greek|Hebrew|Hindi|Hungarian|Icelandic|Indonesian|Irish|Italian|Japanese|Korean|Latin|Latvian|Lithuanian|Malay|Mandarin|Norwegian|Persian|Polish|Portuguese|Romanian|Russian|Serbian|Slovak|Slovenian|Spanish|Swahili|Swedish|Tagalog|Tamil|Thai|Turkish|Ukrainian|Urdu|Vietnamese|Welsh';
 const WORDS = 'words|phrases|verbs|nouns|adjectives|greetings|expressions|idioms|numbers|letters|colou?rs|sentences|vocabulary|slang';
 const COUNT = `(${NUMBER})`;
 const LEAD = "^(?:(?:hey|ok|okay|please|so|can you|could you|would you|will you|i want you to|i'd like you to|let's|let us|let me|i want to|i'd like to)[\\s,]+)*";
@@ -26,13 +26,17 @@ const howMany = (said, read = number) => { const n = /^an?$/i.test(said) ? 0 : M
 const CARDS = '(?:flash ?-?cards?|(?:study|learning|vocabulary|vocab|memory) cards)';
 
 /** What a sentence asks this feature for, or null:
- *  { do: 'make', words: is it words of a language, topic, count } | { do: 'open', name: '' or which set } */
-export function cardsRequest(text) {
-  const s = String(text ?? '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?。！？\s]+$/u, '');
+ *  { do: 'make', words: is it words of a language, topic, count } | { do: 'open', name: '' or which set }
+ *  known(name): is a set of that name kept? "The best credit cards" are none of ours. */
+export function cardsRequest(text, known = () => false) {
+  const s = String(text ?? '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?。！？\s]+$/u, '').replace(/,? please$/i, '');
   if (!s || s.length > 300) return null;
-  if (isChinese(s)) return zhAsked(s);
-  const mine = s.match(new RegExp(`${LEAD}(?:practi[cs]e|review|study|show(?: me)?|open|revise|go (?:through|over)|(?:test|quiz) me on|repeat) (?:my|the) ((?:[\\w'-]+ ){0,4}?)(?:flash ?-?cards|cards)$`, 'i'));
-  if (mine) return { do: 'open', name: tidy(mine[1]) };
+  if (isChinese(s)) return zhAsked(s, known);
+  const mine = s.match(new RegExp(`${LEAD}(?:practi[cs]e|review|study|show(?: me)?|open|revise|go (?:through|over)|(?:test|quiz) me on|repeat) (my|the) ((?:[\\w'-]+ ){0,4}?)(${CARDS}|cards)$`, 'i'));
+  if (mine) {
+    const name = tidy(mine[2]);
+    return !/^cards$/i.test(mine[3]) || (name ? new RegExp(`^(?:${LANGUAGES})$`, 'i').test(name) || known(name) : /my/i.test(mine[1])) ? { do: 'open', name } : null;
+  }
   const make = s.match(new RegExp(`${LEAD}(?:make|create|write|give|prepare|build|do|i need|i want)(?: me| us)? (?:(?:a|the) (?:set|deck|stack|pack) of |some |an? )?(?:${COUNT} )?(?:new )?((?:[\\w'-]+ ){0,3}?)${CARDS}(?: (?:about|on|for|of|with|to learn|from) (.+))?$`, 'i'))
     ?? s.match(new RegExp(`^()((?:[\\w'-]+ ){0,3}?)${CARDS} (?:about|on|for|of|with) (.+)$`, 'i'));
   if (make) {
@@ -43,6 +47,8 @@ export function cardsRequest(text) {
     const language = new RegExp(`\\b(?:${LANGUAGES})\\b`, 'i').test(topic) && (new RegExp(`\\b(?:${WORDS})\\b`, 'i').test(topic) || new RegExp(`^(?:learning )?(?:${LANGUAGES})$`, 'i').test(topic));
     return { do: 'make', words: language, topic: cut(language && !new RegExp(`\\b(?:${WORDS})\\b`, 'i').test(topic) ? `${topic} words` : topic, 120), count: howMany(n) };
   }
+  const some = s.match(new RegExp(`${LEAD}(?:teach me|help me (?:to )?learn) (?:some|a little|a bit of|basic|some basic) (${LANGUAGES})$`, 'i'));
+  if (some) return { do: 'make', words: true, topic: `${big(some[1])} words`, count: USUAL };
   const teach = s.match(new RegExp(`${LEAD}(?:teach me|help me (?:to )?learn|learn) (?:${COUNT} )?((?:(?:some|new|basic|useful|common|easy|simple|important|everyday|difficult|hard|first|the|more) )*)((?:${LANGUAGES}) )?((?:[\\w'-]+ )?)(${WORDS})( (?:in|of) (?:${LANGUAGES}))?((?: (?:about|for|to do with|on) .+)?)$`, 'i'));
   if (teach) {
     const [, n = '', how, language = '', kind, noun, inLanguage = '', about] = teach;
@@ -55,13 +61,16 @@ export function cardsRequest(text) {
 }
 const ZH_CARDS = '(?:单词卡片?|單詞卡片?|抽认卡|抽認卡|学习卡片?|學習卡片?|记忆卡片?|記憶卡片?|闪卡|閃卡|生词卡|生詞卡|卡片)';
 const ZH_LANGUAGES = '(?:英|法|德|日|韩|韓|俄|泰|西班牙|意大利|葡萄牙|阿拉伯|越南|荷兰|荷蘭|希腊|希臘|土耳其|印尼|拉丁|粤|粵|瑞典|波兰|波蘭)(?:语|語|文)';
-function zhAsked(s) {
+function zhAsked(s, known) {
   s = s.replace(/^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|能不能|可以|我想|我要|[，,\s])+/u, '');
-  const mine = s.match(new RegExp(`^(?:复习|複習|练习|練習|打开|打開|看看?)(?:一下)?(?:我的)?(.{0,12}?)的?${ZH_CARDS}$`, 'u'));
-  if (mine) return { do: 'open', name: tidy(mine[1]) };
+  const mine = s.match(new RegExp(`^(?:复习|複習|练习|練習|打开|打開|看看?)(?:一下)?(?:我的)?(.{0,12}?)的?(${ZH_CARDS})$`, 'u'));
+  if (mine) {
+    const name = tidy(mine[1]);
+    return mine[2] !== '卡片' || !name || new RegExp(`^${ZH_LANGUAGES}$`, 'u').test(name) || known(name) ? { do: 'open', name } : null;
+  }
   const n = '(?:一些|几张|幾張|几个|幾個|(\\d{1,3}|[一二两兩三四五六七八九十]+)(?:张|張|个|個|组|組|套)?)?';
   const make = s.match(new RegExp(`^(?:做|写|寫|制作|製作|生成|来|來|准备|準備)${n}(?:关于|關於)?(.{1,40}?)的?${ZH_CARDS}$`, 'u'));
-  if (make) return { do: 'make', words: new RegExp(ZH_LANGUAGES, 'u').test(make[2]), topic: tidy(make[2]), count: /^一$/.test(make[1] ?? '') ? USUAL : howMany(make[1] ?? '', zhNumber) };
+  if (make && !/生日|贺|賀|圣诞|聖誕|邀请|邀請|感谢|感謝/u.test(make[2])) return { do: 'make', words: new RegExp(ZH_LANGUAGES, 'u').test(make[2]), topic: tidy(make[2]), count: /^一$/.test(make[1] ?? '') ? USUAL : howMany(make[1] ?? '', zhNumber) };
   const teach = s.match(new RegExp(`^教我${n}(.{0,8}?${ZH_LANGUAGES}.{0,12}?(?:单词|單詞|词|詞|短语|短語|句子|数字|數字|问候语|問候語|动词|動詞|字母))$`, 'u'));
   if (teach) return { do: 'make', words: true, topic: tidy(teach[2].replace(/^(?:常用的?|的)/u, (m) => (m === '的' ? '' : m))), count: howMany(teach[1] ?? '', zhNumber) };
   return null;
@@ -75,11 +84,12 @@ export const wordRules = (count) => `You write flash cards that teach words, for
   + 'First the word in the language to be learned, then what it means in the language of the request. No title, no numbers, nothing else. If the word is not written in Latin letters, '
   + 'put how it is said in brackets after it. For example, for "Italian words":\ngrazie = thank you\nacqua = water';
 
-const BULLET = /^\s*(?:[-*•·–—]\s+|\(?\d{1,3}[.):、]\s*)/u;
+// a number that counts the cards, not one that is on the card: "1. gato", but "3.14" and "12:30" stay
+const BULLET = /^\s*(?:[-*•·–—]\s+|\(?\d{1,3}(?:[.)](?!\d)|:(?=\s)|、)\s*)/u;
 /** The lines of a reply; "Front: x" and "Back: y" under each other are made one line. */
 function cardLines(reply) {
   const out = [];
-  for (const raw of String(reply ?? '').replace(/\*\*/g, '').split('\n')) {
+  for (const raw of unbold(reply).split('\n')) {
     const line = raw.trim().replace(BULLET, '');
     const back = line.match(/^(?:back|answer|a|meaning|背面|反面|答案)\s*\d*\s*[:：]\s*(.+)$/iu), front = line.match(/^(?:front|question|q|word|正面|问题|問題)\s*\d*\s*[:：]\s*(.+)$/iu);
     if (back && out.at(-1)?.open) out[out.length - 1] = { text: `${out.at(-1).text} = ${back[1]}` };
@@ -164,6 +174,8 @@ export function cardStore(folder, now = Date.now) {
     removeAll() { for (const id of ids()) fs.rmSync(file(id), { force: true }); },
   };
 }
+/** Does the title of a set have every word of this name? */
+const isNamed = (set, name) => name.toLowerCase().split(/\s+/).every((word) => set.title.toLowerCase().includes(word));
 /** Which kept set "my Spanish cards" means: the one whose title has most of the words; without a
  *  name, the one with the most cards due. */
 export function whichSet(sets, name, due) {
@@ -178,7 +190,7 @@ const NOT_KEPT = { en: 'While Work IQ is on, nothing from an answer is kept.', z
 const summary = (store) => ({ today: dayOf(), sets: store.all().map((s) => ({ id: s.id, title: s.title, due: store.due(s).length, cards: s.cards.map(({ front, back, due }) => ({ front, back, due })) })) });
 export default {
   name: 'cards',
-  match: (text) => cardsRequest(text),
+  match: (text, ctx) => cardsRequest(text, (name) => Boolean(ctx?.folder) && cardStore(ctx.folder).all().some((set) => isNamed(set, name))),
   async run(asked, ctx) {
     const zh = ctx.zh, open = zh ? '（在眼镜上打开）' : '(Opens on the glasses.)';
     if (asked.do === 'open') {
@@ -212,7 +224,7 @@ export default {
       const store = cardStore(ctx.folder);
       const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET);
       store.save({ id: body?.id || '', title: String(body?.title ?? ''), cards: list });
-      return { ...summary(store), left: Math.max(0, text.split('\n').filter((l) => l.trim()).length - list.length) };
+      return { ...summary(store), left: Math.max(0, cardLines(text).length - list.length) };
     },
     'POST cards-delete': async (ctx, { body }) => { const store = cardStore(ctx.folder); if (body?.all === true) store.removeAll(); else store.remove(body?.id); return summary(store); },
   },

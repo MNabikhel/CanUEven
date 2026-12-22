@@ -17,7 +17,7 @@ export const SPEAK = {
     noMic: '麥克風沒有開啟。可以在手機上打字。', stopped: '錄音已停止。', retry: '點一下：再傳一次   上滑：重說',
   },
 };
-const MOST_MS = 30000, MOST_BYTES = 32000 * 30, START_MS = 8000;
+const MOST_MS = 30000, MOST_BYTES = 32000 * 30, START_MS = 8000, HEAR_MS = 90000;
 
 /** got(text) is called with the words. state: 'ready' | 'starting' | 'listening' | 'hearing';
  *  note: what to say about the last try, or ''; canRetry: a recording is waiting to be sent again. */
@@ -37,7 +37,7 @@ export function makeSpeaker({ hear, deaf, post, now, redraw }, got) {
     const mine = ++turn, pcm = waiting;
     state = 'hearing'; note = '';
     let heard = '', problem = '';
-    try { ({ heard = '' } = await post('practice-hear', pcm)); } catch (e) { problem = String(e?.message ?? e); }
+    try { ({ heard = '' } = await post('practice-hear', pcm, HEAR_MS)); } catch (e) { problem = String(e?.message ?? e); }
     if (mine !== turn) return;                                             // the tool was closed meanwhile
     state = 'ready';
     if (problem) note = problem;                                           // the recording waits, to be sent again

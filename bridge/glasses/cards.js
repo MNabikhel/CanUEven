@@ -52,11 +52,18 @@ export default {
       if (c.menu) over();
       redraw();
     }
+    /** What did not arrive is sent again with the next card. */
+    async function sendMarks(set) {
+      if (set.sending) return;
+      set.sending = true;
+      try { while (set.unsent.length) { await post('cards-mark', set.unsent[0]); set.unsent.shift(); } } catch { /* it stays in the list */ }
+      set.sending = false;
+    }
     function answered(knew) {
       if (!c.turned || c.menu) return;
       const i = c.queue.shift(), again = c.missed.includes(i);
       // only the first answer of the day counts for when a kept card comes back
-      if (c.id && !c.marked.has(i)) { c.marked.add(i); Promise.resolve(post('cards-mark', { id: c.id, front: c.cards[i][0], knew })).catch(() => {}); }
+      if (c.id && !c.marked.has(i)) { c.marked.add(i); c.unsent.push({ id: c.id, front: c.cards[i][0], knew }); sendMarks(c); }
       if (knew) c.known++;
       else { c.queue.splice(Math.min(BACK_IN, c.queue.length), 0, i); if (!again) c.missed.push(i); }
       c.turned = false;
@@ -73,7 +80,7 @@ export default {
     }
     return {
       take(tool) {
-        c = { lang: tool.lang, id: tool.id ?? '', title: tool.title, cards: tool.cards, mark: tool.mark || '', keep: Boolean(tool.keep), early: Boolean(tool.early), swapped: false, marked: new Set() };
+        c = { lang: tool.lang, id: tool.id ?? '', title: tool.title, cards: tool.cards, mark: tool.mark || '', keep: Boolean(tool.keep), early: Boolean(tool.early), swapped: false, marked: new Set(), unsent: [], sending: false };
         round(c.cards.map((_, i) => i));
         return open();
       },

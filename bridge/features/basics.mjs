@@ -136,7 +136,7 @@ function enRequest(whole) {
   const quiz = s.match(/^(?:quiz|test) me()(?:\s+(?:on|about|in|with)\s+(.+))?$/i)
     ?? s.match(/^(?:make|create|give|start|do)(?: me| us)?\s+(?:an?\s+|the\s+)?((?:(?:short|quick|little|hard|harder|difficult|tough|easy|easier|simple)\s+)*)quiz(?:\s+(?:on|about|for|in)\s+(.+))?$/i);
   // "quiz me on my Spanish cards" means the cards (features/cards.mjs)
-  if (quiz && !/\bcards$/i.test(quiz[2] ?? '')) return { kind: 'quiz', do: 'make', topic: short(quiz[2] || '', 200), ...(/hard|difficult|tough/i.test(quiz[1]) ? { level: 'hard' } : /eas|simple/i.test(quiz[1]) ? { level: 'easy' } : {}) };
+  if (quiz && !/\b(?:flash ?-?cards|my (?:.+ )?cards)$|^(?:class|school)$|^(?:class|school) (?:today|tomorrow)$|\b(?:tomorrow|tonight|next week)$/i.test(` ${quiz[2] ?? ''}`.trim())) return { kind: 'quiz', do: 'make', topic: short(quiz[2] || '', 200), ...(/hard|difficult|tough/i.test(quiz[1]) ? { level: 'hard' } : /eas|simple/i.test(quiz[1]) ? { level: 'easy' } : {}) };
   return null;
 }
 
@@ -159,7 +159,7 @@ function zhRequest(whole) {
   if (named) return { kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) };
   const list = s.match(/^(?:做|列出?|写|寫|建|准备|準備|生成)(?:一)?(?:个|個|份|张|張)?(.{0,40}?(?:清单|清單))$/u);
   if (list && !/^(?:检查|檢查)?(?:清单|清單)$/u.test(list[1])) return { kind: 'list', do: 'make', topic: list[1] };
-  const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
+  const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(?!的(?!.*(?:知识|知識|水平)))的?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
   if (quiz) return { kind: 'quiz', do: 'make', topic: tidy(quiz[1].replace(/^(?:关于|關於)/u, '').replace(/的?(?:知识|知識)$|的$/u, '')) };
   return null;
 }
@@ -192,6 +192,12 @@ export function readList(reply) {
  *  answers in a new order. Choices marked A, B, C with the letter of the right one are read too, and
  *  stay in their order. A question without its choices or its right answer is left out, and so is
  *  one that was there already (also in `not`, what was asked before). */
+/** Two asterisks around words are the model's bold type; in "2**3" they are not. */
+export const unbold = (s) => String(s ?? '').replace(/(?<![\p{L}\p{N}])\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*(?![\p{L}\p{N}])/gu, '$1');
+// An answer keeps what makes it another one: "-5", ".5", "C++". Only what closes a sentence goes.
+const answer = (s) => { const t = [...String(s).replace(/\s+/g, ' ').trim().replace(/[\s,;.!?。，；！？]+$/u, '')]; return t.length > 40 ? `${t.slice(0, 37).join('').trimEnd()}...` : t.join(''); };
+const alike = (s) => answer(s).toLowerCase().replace(/[\s"'“”‘’]/gu, '');
+
 export function readQuiz(reply, { random = Math.random, not = [] } = {}) {
   const out = [], same = (q) => q.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), seen = new Set(not.map(same));
   let now = null;
@@ -201,28 +207,28 @@ export function readQuiz(reply, { random = Math.random, not = [] } = {}) {
     if (!q?.ask || seen.has(same(q.ask))) return;
     let { choices, right } = q;
     if (!choices.length && q.answer && q.wrong.length) {
-      const wrong = [...new Set(q.wrong)].filter((w) => same(w) !== same(q.answer)).slice(0, 2);
+      const wrong = [...new Map(q.wrong.map((w) => [alike(w), w])).values()].filter((w) => alike(w) !== alike(q.answer)).slice(0, 2);
       right = Math.floor(random() * (wrong.length + 1));
       choices = wrong.length ? wrong.toSpliced(right, 0, q.answer) : [];
-    } else if (right < 0 && q.answer) right = choices.findIndex((c) => same(c) === same(q.answer));
+    } else if (right < 0 && q.answer) right = choices.findIndex((c) => alike(c) === alike(q.answer));
     if (choices.length < 2 || right < 0 || right >= choices.length || new Set(choices).size !== choices.length) return;
     seen.add(same(q.ask)); out.push({ ask: q.ask, choices, right });
   };
-  for (const raw of String(reply ?? '').replace(/\*\*/g, '').split('\n')) {
+  for (const raw of unbold(reply).split('\n')) {
     const line = raw.trim();
     const ask = line.match(/^(?:Q(?:uestion)?|问题?|問題?)\s*\d*\s*[:：.)]\s*(.+)$/iu);
     if (ask) { keep(); now = { ask: short(ask[1], 140) + (/[?？]\s*$/.exec(ask[1])?.[0].trim() ?? ''), choices: [], right: -1, answer: '', wrong: [] }; continue; }
     if (!now) continue;
     const wrong = line.match(/^(?:WRONG|incorrect|错误(?:答案)?|錯誤(?:答案)?)\s*\d*\s*[:：]\s*(.+)$/iu);
-    if (wrong) { now.wrong.push(short(wrong[1], 40)); continue; }
+    if (wrong) { now.wrong.push(answer(wrong[1])); continue; }
     const right = line.match(/^(?:RIGHT|(?:correct )?answer|correct|正确(?:答案)?|正確(?:答案)?|答案)\s*[:：]\s*(.+)$/iu);
     if (right) {
       const letter = now.choices.length ? right[1].match(/^\(?([A-D])(?:[).:：\s]|$)/i) : null;
-      if (letter) now.right = letter[1].toUpperCase().charCodeAt(0) - 65; else now.answer = short(right[1], 40);
+      if (letter) now.right = letter[1].toUpperCase().charCodeAt(0) - 65; else now.answer = answer(right[1]);
       continue;
     }
     const choice = line.match(/^\(?([A-D])\s*[:：.)]\s*(.+)$/iu);
-    if (choice && choice[1].toUpperCase().charCodeAt(0) - 65 === now.choices.length) now.choices.push(short(choice[2], 40));
+    if (choice && choice[1].toUpperCase().charCodeAt(0) - 65 === now.choices.length) now.choices.push(answer(choice[2]));
   }
   keep();
   return out.slice(0, QUIZ_QUESTIONS + SPARE);
@@ -270,11 +276,10 @@ async function writeQuiz(ctx, { about, level = '', not = [], zh }) {
 /** Asked its own question, does the model still give the answer it called right? Measured with a
  *  1.5B model: of 30 questions 5 did not pass, 4 of them wrong or unclear, in a quarter of a second each. */
 async function sure(ctx, { ask, choices, right }) {
-  const same = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  const said = same(await ctx.write({ system: 'Answer the question with one of the given answers. Reply with that answer only.', want: `${ask}\n${choices.map((c) => `- ${c}`).join('\n')}`, most: 30 })
-    .catch((e) => { if (ctx.cancel?.aborted) throw e; return ''; }));
+  const said = alike((await ctx.write({ system: 'Answer the question with one of the given answers. Reply with that answer only.', want: `${ask}\n${choices.map((c) => `- ${c}`).join('\n')}`, most: 30 })
+    .catch((e) => { if (ctx.cancel?.aborted) throw e; return ''; })).trim().replace(/^[-*•]\s+/u, ''));
   // only a clear other answer counts against a question
-  const named = choices.findIndex((c) => same(c) === said), inside = choices.flatMap((c, i) => (same(c) && said.includes(same(c)) ? [i] : []));
+  const named = choices.findIndex((c) => alike(c) === said), inside = choices.flatMap((c, i) => (alike(c) && said.includes(alike(c)) ? [i] : []));
   return named !== -1 ? named === right : inside.length !== 1 || inside[0] === right;
 }
 const text = (s, most) => [...(typeof s === 'string' ? s : '')].slice(0, most).join('').trim();

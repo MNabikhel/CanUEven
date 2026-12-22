@@ -9,13 +9,15 @@
 //   screen()          the lines to show now, at most LINES lines of LINE_WIDTH (text.js), or a string
 //   tap() up() down() what a tap and the swipes do; the screen is drawn again after each. A tap that
 //                     answers PASS belongs to the page: it asks a question. All may be left out.
-//   close()           a double tap: the tool leaves the display (forget what should not stay)
+//   close()           a double tap: the tool leaves the display (forget what should not stay), unless it
+//                     answers STAY: then it is drawn again (a talk under way asks first)
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
-//   rest()            the app went to the background while the tool is open and has the microphone, which
-//                     is off now: show that, and stay open. Without rest() the tool gets away() instead.
-//   typed(text)       a line typed on the phone while the tool is open: true when the tool took it. If not,
-//                     it is asked as a question.
+//   hushed()          the app went to the background and the microphone was switched off. A tool that
+//                     answers STAY is still there when the app comes back; without this it is away()
+//   typed(text)       a line typed on the phone while the tool is open, or covered by one that took over:
+//                     true when the tool took it, 'wait' when it cannot yet (the line stays in the box).
+//                     Anything else: it is asked as a question.
 //   note()            one line for the first screen about what runs on behind it, or ''
 //   tick()            called every second, open or not
 // and may use, from page:
@@ -23,8 +25,9 @@
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did; before() runs just before drawing.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
-//   get(name) post(name, body)           the feature's own address on the computer ("do/name"); a body of
-//                     bytes (Uint8Array) is sent as it is, anything else as JSON
+//   get(name) post(name, body, limit)    the feature's own address on the computer ("do/name"); a body of
+//                     bytes (Uint8Array) is sent as it is, anything else as JSON;
+//                     limit: milliseconds to wait for the answer
 //   ask(text)         asks a question as if it had been typed
 //   hear(onSound) deaf()                 the microphone for as long as the tool is open: onSound gets
 //                     pieces of 16 kHz 16-bit mono sound; hear answers whether it is on. Closing the
@@ -35,6 +38,7 @@ import quiz from './quiz.js';
 import practice from './practice.js';
 import cards from './cards.js';
 import decide from './decide.js';
+import { STAY } from './text.js';
 
 const TOOLS = [timer, list, quiz, practice, cards, decide];
 export const PASS = 'pass';
@@ -90,13 +94,19 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
     tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
     /** A double tap: back to the page's own screen. */
-    close() { if (!open) return false; tools[open].close?.(); return leave(); },
+    close() { if (!open) return false; if (tools[open].close?.() === STAY) { show(); say(last); return true; } return leave(); },
+    /** The app went to the background: no tool keeps the microphone. */
+    hush() { deaf(); if (open && tools[open].hushed?.() === STAY) show(); else this.away(); },
+    /** The app is in front again: what is open is drawn once more. */
+    again() { if (open) { last = ''; show(); } },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() { if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.(); },
-    /** The app went to the background while a tool had the microphone. */
-    rest() { deaf(); if (open && tools[open].rest) { tools[open].rest(); show(); } else this.away(); },
-    /** A line typed on the phone: did the open tool take it? */
-    typed(text) { const took = Boolean(open && tools[open].typed?.(text)); if (took) show(); return took; },
+    /** A line typed on the phone: true when a tool took it, 'wait' when it cannot yet, or false. */
+    typed(text) {
+      const took = (open && tools[open].typed?.(text)) || (covered?.which && tools[covered.which].typed?.(text)) || false;
+      show();
+      return took;
+    },
     /** Called every second. */
     tick() { for (const t of Object.values(tools)) t.tick?.(); show(); },
   };

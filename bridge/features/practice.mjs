@@ -7,6 +7,8 @@
 // sends along what the model needs for its next line: nothing is remembered or written down here.
 // Deciding needs no model at all, so what is said there never leaves this computer.
 import { isChinese } from '../lib.mjs';
+import { LANGUAGES } from './cards.mjs';
+import { number } from './basics.mjs';
 
 export const TURNS = 5;
 const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s,.:：，。;-]+|[\s,.:：，。!！?？;-]+$/gu, '').trim();
@@ -20,37 +22,51 @@ const LEAD = String.raw`^(?:(?:hey|ok|okay|please|so|well)[\s,]+)*`;
 const WISH = String.raw`(?:let me|let's|let us|help me(?: to)?|i(?:'d| would) like to|i want to|i need to|i have to|i(?:'ve| have) got to|can (?:i|we|you help me)|could (?:i|we|you help me)|may i)`;
 const TALKS = String.raw`(?:ask|tell|say|talk|speak|negotiat|order|introduc|invit|apologi[sz]|refus|declin|turn(?=ing down)|break(?=ing up)|quitt|resign|complain|explain|pitch|sell|interview|confront|congratulat|fir(?=ing (?:my|an?|the|some))|admit|call|flirt|return|cancel+|request|convinc|persuad|disagree|thank|propos|mak(?=ing (?:an? )?(?:complaint|small talk|conversation|apology|phone|call|request|offer))|giv(?=ing (?:notice|feedback|bad news|criticism|(?:my|the|a) \w+ (?:feedback|bad news)))|hav(?=ing (?:an? |the |that )?(?:\w+ ){0,2}(?:conversation|talk|chat))|set(?=ting boundaries)|stand(?=ing up)|com(?=ing out)|check(?=ing in(?:to| at)))\w*ing\b`;
 const MEETS = String.raw`(?:interview|conversation|small talk|negotiation|phone call|difficult call|talk with|talk to|chat with|chat to|meeting with|apology|complaint|first date|sales pitch|sales call|performance review|salary review|argument with|discussion with)`;
-const NOT_THIS = /\b(?:speech|presentation|slides|script|toast|my lines|audition|asking (?:good |better )?questions)\b/i;       // speaking to a room is another feature; the last is a skill
+// Speaking to a room is another feature; the rest is a skill, or no talk at all.
+const NOT_THIS = new RegExp([String.raw`\b(?:speech|presentation|slides|script|toast|my lines|audition|asking (?:good |better )?questions|tongue twisters|(?:conversation )?(?:starters|tips|topics|ideas|techniques))\b`,
+  String.raw`^telling (?:the )?time\b`, String.raw`\b(?:jokes?|stories|functions?|methods|serves?|volleys|baseball|softball|curve ?balls?|fractions|decimals|numbers|vowels)\b`, String.raw`\bsaying (?:the )?(?:letters?|words?|sounds?|alphabet)\b`,
+  `\\b(?:in|speaking|talking) (?:${LANGUAGES})\\b`, `^(?:an? |my )?(?:${LANGUAGES}) `].join('|'), 'i');
 
 function rolePlay(s) {
-  const mock = s.match(new RegExp(`${LEAD}(?:${WISH} (?:do|have|try) |give me |do )an? (?:mock|practi[cs]e) (interview)(.*)$`, 'i'))
+  const mock = s.match(new RegExp(`${LEAD}(?:${WISH} (?:do|have|try) |(?:(?:can|could|will|would) you )?(?:please )?(?:give me|do|run|hold) )an? (?:mock|practi[cs]e) (?:job )?(interview)(.*)$`, 'i'))
     ?? s.match(new RegExp(`${LEAD}(?:can you |could you |will you )?(interview) me( (?:for|as) .+)$`, 'i'));
   if (mock) return big(tidy(`a job interview${mock[2].replace(/^\s*with me/i, '')}`));
-  const m = s.match(new RegExp(`${LEAD}(?:${WISH} )?(?:practi[cs]e|rehearse|role[- ]?play)(?: with (?:me|you))?(?: (?:for|by))? (.+)$`, 'i'));
+  const play = s.match(new RegExp(`${LEAD}(?:(?:can|could|will|would) you )?(?:please )?(pretend (?:to be|you(?:'re| are))|play|act (?:as|like)) ((my|an?|the) ${KNOWN})(?:,? (?:and|while|so that|so|when) (?:i |let me )(?:can )?(.+))?$`, 'i'));
+  // "play the police" is a song: without "while I ..." it takes "my boss", or "pretend"
+  if (play && (play[4] || /my/i.test(play[3]) || /^pretend/i.test(play[1]))) return `Talking to ${play[2]}${play[4] ? `: I ${tidy(play[4])}` : ''}`;
+  const m = s.match(new RegExp(`${LEAD}(?:(${WISH}) )?(?:practi[cs]e|rehearse|role[- ]?play)(?: with (?:me|you))?(?: (?:for|by))? (.+)$`, 'i'));
   if (!m) return null;
-  const about = tidy(m[1].replace(/,? (?:with (?:me|you)|please)[.!?]*$/i, ''));
-  if (NOT_THIS.test(about)) return null;
+  const about = tidy(m[2].replace(/,? with (?:me|you)$/i, ''));
+  if (NOT_THIS.test(about) || (!m[1] && /\bquestions\b/i.test(about))) return null;
   if (new RegExp(`^(?:how to |what to )?${TALKS}`, 'i').test(about)) return big(about);
   if (/^(?:how to|what to) (?:ask|tell|say|talk|speak|negotiate|apologi[sz]e|refuse|complain|introduce|invite|resign|quit)\b/i.test(about)) return big(about);
   if (new RegExp(`^(?:(?:an?|my|the|this|that|some|our) )?(?:[\\w'-]+ ){0,3}?${MEETS}\\b`, 'i').test(about)) return big(about);
   return null;
 }
 
-const OPEN_QUESTION = /^(?:what|which|who|when|where|how|why)\b/i;      // "help me decide what to cook" wants ideas, not a list of reasons
+// "help me decide what to cook" wants ideas, not a list of reasons; "decide by Friday" and "decide
+// on a name" ask for something else again
+const OTHER = /^(?:(?:what|which|who|whom|whose|when|where|how|why|by|for|later|now|soon|today|tonight|tomorrow|together|quickly|first|as|before|after)\b|on an? )/i;
+const WHETHER = /^(?:whether|if)(?: or not)? (?=(?:to|i|we|my|our|it|this|that|the|he|she|they)\b)/i;
 /** What is to be decided: { topic, options: [] or [one, other] }, or null. */
 function decision(s) {
-  const m = s.match(new RegExp(`${LEAD}(?:(?:can|could|will|would) you )?(?:please )?(?:help me(?: to)?|i need (?:some )?help (?:to )?|i need to|let me|let's) (?:decide|deciding|make (?:a|my|this|the) decision|make up my mind|think through)(?: (.+))?$`, 'i'))
-    ?? s.match(new RegExp(`${LEAD}i (?:can't|cannot|can not) decide (.+)$`, 'i'));
+  const m = s.match(new RegExp(`${LEAD}(?:(?:(?:can|could|will|would) you )?(?:please )?(help me)(?: to| with)?|i need (?:some )?help(?: to| with)?|i need to|let me|let's) (?:(decide|deciding|make up my mind)|(?:(?:make|making|think through) )?(?:a|my|this|the)(?: (?:big|hard|difficult|tough|important))? decision)(?: (.+))?$`, 'i'))
+    ?? s.match(new RegExp(`${LEAD}()(i (?:can't|cannot|can not) decide) (.+)$`, 'i'));
   if (!m) return null;
-  let about = tidy((m[1] ?? '').replace(/,? please$/i, '').replace(/^(?:about|on|over|regarding)\s+/i, ''));
-  if (OPEN_QUESTION.test(about)) return null;
+  const [, help, decide, rest = ''] = m;
+  if (!rest && !help) return null;                                         // "let me decide"
+  if (rest && !decide && !/^(?:about|on|over|regarding|between|whether|if|to)\b/i.test(rest)) return null;     // "a decision tree"
+  if (OTHER.test(rest) || (/^(?:whether|if)\b/i.test(rest) && !WHETHER.test(rest))) return null;
+  let about = tidy(rest.replace(/^(?:about|on|over|regarding)\s+/i, ''));
+  if (OTHER.test(about)) return null;
   const between = about.match(/^between (.+?) (?:and|or) (.+)$/i);
-  about = about.replace(/^(?:whether|if)(?: or not)?\s+/i, '').replace(/^(?:to|i should|should i)\s+/i, '').replace(/\s+or not$/i, '');
+  about = about.replace(WHETHER, '').replace(/^(?:to|i should|should i)\s+/i, '').replace(/\s+or not$/i, '');
   const either = between ?? about.match(/^(.+?)[,]? or (?:to |should i |i should )?(.+)$/i);
   if (either && !/ or /i.test(either[2])) return { topic: '', options: [big(some(tidy(either[1]), 60)), big(some(tidy(either[2]), 60))] };
   return { topic: big(some(about.replace(/^between\s+/i, ''), 120)), options: [] };
 }
 
+const ZH_WHO = '(?:我的?)?(?:一个|一個|新|女|男)?(?:老板|老闆|上司|经理|經理|主管|领导|領導|房东|房東|邻居|鄰居|妈妈?|媽媽?|母亲|母親|爸爸?|父亲|父親|父母|爸妈|爸媽|老师|老師|医生|醫生|同事|朋友|客户|客戶|顾客|顧客|老婆|老公|妻子|丈夫|儿子|兒子|女儿|女兒|孩子|哥哥?|姐姐?|弟弟?|妹妹?|室友|同学|同學|教授|律师|律師|店员|店員|服务员|服務員|警察|银行|銀行|公司|家人|亲戚|親戚|别人|別人|陌生人|对方|對方|喜欢的人|喜歡的人|面试官|面試官|他|她|人)';
 function zhAsked(s) {
   s = s.replace(/^(?:请|請|麻烦|麻煩|你好|好|能不能|可以|可不可以|你能|你可以)*[，, ]*/u, '');
   const decide = s.match(/^(?:你)?(?:帮|幫|陪)我(?:做个|做個|做一个|做一個)?(?:决定|決定|想清楚)(?:一下)?[，,：: ]*(.*)$/u);
@@ -64,15 +80,15 @@ function zhAsked(s) {
   const m = s.match(/^(?:(?:帮|幫|陪|让|讓)我|我想|我要|我们来|我們來|来|來)?(?:练习|練習|练一下|練一下|练练|練練|排练|排練|模拟|模擬|演练|演練)(?:一下|一次)?(?:怎么|怎麼|如何)?(.+)$/u);
   if (!m) return null;
   const about = tidy(m[1]);
-  if (/演讲|演講|报告|報告|发音|發音|口语|口語/u.test(about)) return null;
-  if (!/^(?:和|跟|向|对|對|同|给|給).{1,12}(?:说|說|谈|談|聊|讲|講|提|道歉|要|请|請|解释|解釋|开口|開口|借|问|問|表白|求婚|打电话|打電話)|面试|面試|谈判|談判|道歉|辞职|辭職|加薪|涨工资|漲工資|请假|請假|退货|退貨|退款|投诉|投訴|点餐|點餐|点菜|點菜|相亲|相親|约会|約會|拒绝|拒絕|自我介绍|自我介紹/u.test(about)) return null;
+  if (/游戏|遊戲|推荐|推薦|演讲|演講|报告|報告|发音|發音|口语|口語/u.test(about)) return null;
+  if (!new RegExp(`^(?:和|跟|向|对|對|同|给|給)${ZH_WHO}.{0,10}(?:说|說|谈|談|聊|讲|講|提|道歉|要|请|請|解释|解釋|开口|開口|借|问|問|表白|求婚|打电话|打電話)|面试|面試|谈判|談判|道歉|辞职|辭職|加薪|涨工资|漲工資|请假|請假|退货|退貨|退款|投诉|投訴|点餐|點餐|点菜|點菜|相亲|相親|约会|約會|拒绝|拒絕|自我介绍|自我介紹`, 'u').test(about)) return null;
   return { kind: 'practice', about: some(about, 60) };
 }
 
 /** What a sentence asks this feature for, or null:
  *  { kind: 'practice', about } | { kind: 'decide', topic, options } */
 export function practiceRequest(text) {
-  const s = String(text ?? '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?。！？\s]+$/u, '');
+  const s = String(text ?? '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?。！？\s]+$/u, '').replace(/,? please$/i, '');
   if (!s || s.length > 300) return null;
   if (isChinese(s)) return zhAsked(s);
   const about = rolePlay(s);
@@ -150,8 +166,11 @@ const BYE = { en: 'All right. Let me think about it, and we will talk again.', z
 // Worked out by code from what the wearer said, not left to the model: asked for advice, a small
 // one gives the same empty praise every time, and praises things nobody said.
 const HEDGES = ["i was wondering", "if that's okay", 'if that is okay', "i don't know", 'kind of', 'sort of', 'a little bit', 'i guess', 'i think', 'maybe', 'perhaps', 'possibly', 'probably', 'just', 'sorry'];
-const ZH_HEDGES = ['不好意思', '对不起', '對不起', '可能', '也许', '也許', '好像', '大概', '应该', '應該', '那个', '那個', '我觉得', '我覺得'];
-const count = (line, word, zh) => (zh ? line.split(word).length - 1 : (line.match(new RegExp(`\\b${word.replace(/'/g, "['’]")}\\b`, 'gi')) ?? []).length);
+const ZH_HEDGES = ['不好意思', '对不起', '對不起', '可能', '也许', '也許', '好像', '大概', '那个', '那個', '我觉得', '我覺得'];
+// "What kind of job", "I think about it" and "that room" (那个房间) are no hesitation.
+const pattern = (word, zh) => (zh ? word + (/^那[个個]$/.test(word) ? '(?=[，,、…])' : '')
+  : `${/^(?:kind|sort) of$/.test(word) ? "(?<!\\b(?:what|which|this|that|a|an|some|the|any|every|same|one|other|different|new|right|wrong|best|only|no|my|your|his|her|their)\\s)" : ''}(?<![\\w'])${word.replace(/'/g, "['’]")}(?![\\w'])${word === 'i think' ? '(?! (?:about|of)\\b)' : ''}`);
+const count = (line, word, zh) => (line.match(new RegExp(pattern(word, zh), 'giu')) ?? []).length;
 /** The hesitating words in what was said: [[word, how often], ...], most often first. "Sorry" is
  *  what one practises when one practises an apology. */
 export function hedges(lines, about = '') {
@@ -200,15 +219,18 @@ const SHOWN = {
 export function without(line, about = '') {
   let out = ` ${line} `.replace(/(?<![\w'])i was (?:just )?wondering (?:if|whether)/gi, ' ');
   const zh = isChinese(line);
-  for (const [w] of hedges([line], about)) out = out.replace(new RegExp(zh ? `${w}[，,]?` : `(?<![\\w'])${w.replace(/'/g, "['’]")}(?![\\w']),?`, 'giu'), ' ');
+  for (const [w] of hedges([line], about)) out = out.replace(new RegExp(`${pattern(w, zh)}[，,]?`, 'giu'), ' ');
   out = out.replace(/\s+/g, zh ? '' : ' ').replace(/(?:\s*[,，]\s*)+(?=[.!?。！？,，]|$)/gu, '').replace(/^\s*(?:(?:um+|uh+|er+|well|嗯|呃)[,，\s]*|[,，.。\s]+)+/iu, '').trim();
   return zh ? out : big(out);
 }
 const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-/** Is the model's sentence better than what was said: other words, less hesitation, no new numbers? */
+/** The numbers in a line, a word like its digits: "ten" is "10". */
+const numbersIn = (line) => (line.toLowerCase().match(/\d+(?:[.,:]\d+)*|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|half|twice|double|triple)\b|[零二两兩三四五六七八九十百千万萬亿億半倍]/gu) ?? [])
+  .map((n) => (/^[a-z]/.test(n) && number(n) ? String(number(n)) : n));
+/** Is the model's sentence better than what was said: other words, less hesitation, no other numbers? */
 export function isBetter(now, was, about = '') {
-  const n = (l) => hedges([l], about).reduce((sum, [, c]) => sum + c, 0);
-  return Boolean(now) && plain(now) !== plain(was) && n(now) === 0 && n(was) > 0 && isChinese(now) === isChinese(was) && words(now) <= 30 && !(/\d/.test(now) && !/\d/.test(was));
+  const n = (l) => hedges([l], about).reduce((sum, [, c]) => sum + c, 0), had = numbersIn(was);
+  return Boolean(now) && plain(now) !== plain(was) && n(now) === 0 && n(was) > 0 && isChinese(now) === isChinese(was) && words(now) <= 30 && numbersIn(now).every((x) => had.includes(x));
 }
 
 // ---- the feature, as features/index.mjs wants it ------------------------------------------
@@ -232,7 +254,10 @@ export default {
   },
   phone: {
     /** A recording, as words. */
-    'POST practice-hear': async (ctx, { body }) => ({ heard: await ctx.heard(body) }),
+    'POST practice-hear': async (ctx, { body }) => {
+      if (!Buffer.isBuffer(body)) throw Object.assign(new Error('That was no recording.'), { status: 400 });
+      return { heard: await ctx.hear(body) };
+    },
     /** What the other person says next. talk: [{ them, me }], the last with what was just said. */
     'POST practice-reply': async (ctx, { body }) => {
       const zh = lang(ctx, body), talk = (Array.isArray(body?.talk) ? body.talk : []).slice(-12).map((t) => ({ them: some(t?.them, 400), me: some(t?.me, 1000) })).filter((t) => t.me);

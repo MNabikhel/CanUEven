@@ -32,3 +32,6 @@ export function clock(seconds) {
 
 /** The words of a tool in the language of the question; English when it has none in that one. */
 export const inLanguage = (words, lang) => words[lang] ?? words.en;
+
+/** What close() and hushed() of a tool answer when it is to stay on the display (index.js). */
+export const STAY = 'stay';
