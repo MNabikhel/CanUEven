@@ -11,6 +11,7 @@ import { makeRunner } from '../glassapps/runner.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
 import { checkForUpdate } from '../update.mjs';
 import { makeTools } from '../glasses/index.js';
+import { bigDigits } from '../glasses/blocks.js';
 
 const folders = [], runners = [], servers = [];
 const folder = () => { const f = fs.mkdtempSync(path.join(os.tmpdir(), 'clock-')); folders.push(f); return f; };
@@ -120,7 +121,7 @@ test('the phone clock set back an hour does not stop a timer or a focus session'
   p.pass(60);
   p.t -= HOUR;
   p.pass(2);
-  assert.match(p.screen(), /3:5\d|4:00/, 'still counting down from where it was');
+  assert.ok(p.screen().includes(bigDigits('4:00')[0]) && p.screen().includes(bigDigits('4:00')[2]), `still counting down from where it was: ${p.screen()}`);
   p.pass(4 * 60);
   assert.match(p.screen(), /Time's up/);
   const f = phone();
