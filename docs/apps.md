@@ -79,8 +79,23 @@ questions, they go there.
 ## Have your own app built
 
 Say to the glasses: **"Make me an app that counts my push-ups"** (给我做一个记俯卧撑的应用).
-You can go on asking other things. After a minute or a few, or much longer with a model on
-a slow computer, the display says that it is ready. Tap to open it.
+An app like that opens right away, see below. Any other one the AI writes. You can go on asking other
+things meanwhile. After a minute or a few, or much longer with a model on a slow computer, the display
+says that it is ready. Tap to open it.
+
+**Five kinds of app are there at once,** about a second after you said the wish. No AI writes them, so they work
+without a model, cost nothing, and nothing of your wish leaves the computer:
+
+| Kind | Say for example | What a touch does |
+| --- | --- | --- |
+| A count | "Make me an app that counts my push-ups, goal 50" (做一个应用，记俯卧撑，目标50个) | A tap counts one more. A new day starts at zero, and the last days stay to see. |
+| A daily list | "Make me an app to tick off stretching, reading and vitamins every day" | A tap ticks one off. Everything is open again the next day. |
+| Rounds | "Make me an app with eight rounds of 40 seconds work and 20 seconds rest" | A tap starts and pauses. |
+| Days until | "Make me an app that counts down to June 14, our wedding" | It shows the days that are left. |
+| A choice by chance | "Make me an app that picks one: pizza, sushi or tacos" | A tap picks one. |
+
+Change what is in them the same way, at once: "goal 50", "add water", "call it Morning". Any other wish or change goes to
+the AI. That holds for a wish with something extra too, such as a graph by month: better a slower app than the wrong one.
 
 On the computer, the screen **Apps** does the same with the keyboard: type what you want and press
 **Build it**. It has a dozen ideas to start from and shows the first screens of
