@@ -173,21 +173,23 @@ export function removeWhere(folder, goes) {
   if (!gone.length) return 0;
   const ids = new Set(gone.map((l) => l.id)), marks = traces(gone), dir = memoryFolder(folder);
   try {
-    for (const name of filesIn(folder).filter(isMonth)) {
-      const file = path.join(dir, name), raws = fs.readFileSync(file, 'utf8').split('\n').filter((r) => r.trim());
-      const stay = raws.filter((raw) => { const line = parse(raw); return line ? !ids.has(line.id) : !marks.some((m) => raw.includes(m)); });
-      // an answer that was given with a forgotten line beside the question may quote it: that answer goes too
-      let changed = stay.length !== raws.length;
-      for (let i = 0; i < stay.length; i += 1) {
-        const line = parse(stay[i]);
-        if (!line?.used?.some((id) => ids.has(id))) continue;
-        const { answer, used, ...rest } = line;
-        stay[i] = JSON.stringify(rest);
-        changed = true;
+    // first the answers that may quote a forgotten line, in every file, then the lines: a full disk half way
+    // then leaves the line to be deleted again, not a quote of it that nothing points to any more
+    const rewrite = (change) => {
+      for (const name of filesIn(folder).filter(isMonth)) {
+        const file = path.join(dir, name), raws = fs.readFileSync(file, 'utf8').split('\n').filter((r) => r.trim());
+        const stay = change(raws);
+        if (stay.length === raws.length && stay.every((r, i) => r === raws[i])) continue;
+        if (stay.length) writeWhole(file, `${stay.join('\n')}\n`); else fs.rmSync(file);
       }
-      if (!changed) continue;
-      if (stay.length) writeWhole(file, `${stay.join('\n')}\n`); else fs.rmSync(file);
-    }
+    };
+    rewrite((raws) => raws.map((raw) => {
+      const line = parse(raw);
+      if (!line?.used?.some((id) => ids.has(id))) return raw;
+      const { answer, used, ...rest } = line;
+      return JSON.stringify(rest);
+    }));
+    rewrite((raws) => raws.filter((raw) => { const line = parse(raw); return line ? !ids.has(line.id) : !marks.some((m) => raw.includes(m)); }));
   } catch (e) { cache.delete(folder); throw fail(e, folder); }
   cache.delete(folder);
   for (const id of ids) deleted.add(id);
