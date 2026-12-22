@@ -376,11 +376,13 @@ let drawing = Promise.resolve(), newestDraw = 0;           // one change to the 
  *  limit: how many ms the glasses may take to say that they took it. One that never answers
  *  must not hold up what comes after it. drawn: the same screen with pictures (glasses/draw.js);
  *  where the glasses do not take those, its words are shown instead. */
-function draw(screen, { full = false, same = true, limit = 10000, picture = null, drawn = null, voice = null } = {}) {
+function draw(screen, { full = false, same = true, limit = 10000, picture = null, drawn = null, voice = null, keep = false } = {}) {
   const mine = ++newestDraw, stale = () => mine !== newestDraw;
   const taken = (p) => Promise.race([p.catch(() => false), sleep(limit).then(() => false)]);
   if (Date.now() < noPicturesUntil) picture = voice = null;
   if (!picture) waitsForText++;
+  // a question on its way (keep) leaves the menu that is there: a new one takes a new page, and another just before the answer
+  const sameMenu = (kept) => onLens.menu === menuNow().key || (kept && !onLens.tool);
   const run = async () => {
     if (voice) {                           // the texts first: they say that the microphone is on; the sign follows
       waitsForText--;
@@ -388,8 +390,7 @@ function draw(screen, { full = false, same = true, limit = 10000, picture = null
       const change = async (name, text) => { const done = await taken(bridge.textContainerUpgrade({ ...LINES[name], content: fit(text) || ' ' })); if (done) onLens[name] = text; return done; };
       // hear: the word that the microphone is on. It stands below until the glasses have the sign that says so
       const below = hear && signOn !== key ? `${hear}   ${bottom}` : bottom;
-      // a question on its way keeps the menu that is there: a new one takes a new page and the sign once more, just before the answer
-      let ok = onLens?.full === 'voice' && (onLens.menu === menuNow().key || (busy && !onLens.tool));
+      let ok = onLens?.full === 'voice' && sameMenu(busy);
       if (!ok) { ok = await taken(bridge.rebuildPageContainer(pageWithSign(main, tip, below))); if (ok) nowOnLens({ main, tip, bottom: below }, 'voice'); }
       else for (const [name, text] of [['main', main], ['tip', tip], ['bottom', below]]) if (ok && onLens[name] !== text) ok = await change(name, text);
       if (!ok) return false;
@@ -418,7 +419,7 @@ function draw(screen, { full = false, same = true, limit = 10000, picture = null
     if (!full && linesOf(main).length > ROOM_LINES) full = true;
     const two = full ? parted(main) : null;                                 // a tool: its line with the touches is the dim one below
     if (two && linesOf(two.body).length < FULL_LINES) { full = 'tool'; top = ''; main = two.body; bottom = two.foot; }
-    if (!onLens || onLens.full !== full || onLens.menu !== menuNow().key || onLens.scrolls !== (full === true && linesOf(main).length > FULL_LINES)) {
+    if (!onLens || onLens.full !== full || !sameMenu(keep) || onLens.scrolls !== (full === true && linesOf(main).length > FULL_LINES)) {
       pictures.gone();
       const ok = await taken(bridge.rebuildPageContainer(pageOf({ top, main, tip, bottom }, full)));
       if (ok) { nowOnLens({ top, main, tip, bottom }, full); return ok; }
@@ -540,7 +541,7 @@ function showCard(options) {
   const screen = cardScreen(card, { back: !tools.open && tools.waiting, wait: waited() }), word = voiceWords(card.lang).thinking;
   // before the first word there is the question to read, or the model's own thinking
   const voice = card.writing && !cardPages(card).length && paints() ? { shapes: thinkShapes(word, beat()), main: card.thinking ? fewLines(card.thinking, { end: true }) : fewLines(card.q), bottom: screen.bottom } : null;
-  return put(cardText(card), screen, { limit: DRAW_MS, stays: !card.writing, voice, ...options });
+  return put(cardText(card), screen, { limit: DRAW_MS, stays: !card.writing, keep: card.writing && !cardPages(card).length, voice, ...options });
 }
 
 // An answer that changes while the model works. Only its newest state is drawn, never two
