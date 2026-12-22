@@ -572,14 +572,14 @@ const table = [
   ['... and there is a shortcut', { health: null, pc: pc(), shortcut: true }, 'stopped', /double-click CanUEven on the desktop/],
   ['no LM Studio on this computer', { health: down('unreachable'), pc: pc(), lm: { missing: true } }, 'choose', /later in Settings/],
   ['LM Studio was never opened', { health: down('unreachable'), pc: pc(), lm: { unopened: true } }, 'choose', /./],
-  ['a company answers: LM Studio does not matter', { health: { ...good, llm: { ok: true, cloud: true, provider: 'OpenAI' } }, pc: pc(), lm: { missing: true } }, 'first', /Three steps/],
+  ['a company answers: LM Studio does not matter', { health: { ...good, llm: { ok: true, cloud: true, provider: 'OpenAI' } }, pc: pc(), lm: { missing: true } }, 'first', /This computer is ready/],
   ['its server is off', { health: down('unreachable'), pc: here, lm: { inUse: true } }, 'fault', /^Its server is off/],
   ['it could not be started', { health: down('unreachable'), pc: here, lm: { inUse: true, startWhy: 'LM Studio did not start.' } }, 'fault', /^LM Studio did not start\.$/],
   ['LM Studio on another computer', { health: down('unreachable', { at: 'network' }), pc: here, lm: { inUse: true } }, 'fault', /^Why it does not answer/],
   ['it is starting', { health: down('unreachable'), pc: pc(), lm: { inUse: true, starting: true } }, 'loading', /LM Studio is starting/],
   ['a token is asked for', { health: down('token'), pc: pc(), lm: { inUse: true } }, 'fault', /^Why/],
   ['the key is refused', { health: down('key', { cloud: true, provider: 'OpenAI' }), pc: pc() }, 'fault', /^Why/],
-  ['no model', { health: down('no model'), pc: pc(), lm: { inUse: true, suggestion: E2B } }, 'no model', /needs a model/],
+  ['no model', { health: down('no model'), pc: pc(), lm: { inUse: true, suggestion: E2B } }, 'no model', /LM Studio is running/],
   ['the download broke off', { health: down('no model'), pc: pc(), lm: { inUse: true, suggestion: E2B, download: { error: 'The disk is full.' } } }, 'no model', /^The disk is full\.$/],
   ['a model is on its way', { health: down('no model'), pc: pc(), lm: { inUse: true }, getting: 'half' }, 'loading', /Nothing else needs doing/],
   ['the model is too large', { health: { ...good, llm: { ok: true, at: 'here', loaded: false } }, pc: pc(), lm: { inUse: true, model: { tooBig: true }, suggestion: E2B } }, 'no model', /Gemma 4 E2B \(4\.4 GB\) fits/],
@@ -587,15 +587,15 @@ const table = [
   ['the hearing is on its way', { health: { ...good, ok: false, stt: { ok: false, loading: true, error: 'On its way.' } }, pc: pc() }, 'loading', /^On its way/],
   ['the hearing is missing', { health: { ...good, ok: false, stt: { ok: false, error: 'It is missing.' } }, pc: pc() }, 'fault', /^It is missing/],
   ['the phone is not asked yet', { health: good, pc: null }, 'starting', /./],
-  ['the first day', { health: good, pc: pc() }, 'first', /Three steps/],
+  ['the first day', { health: good, pc: pc() }, 'first', /This computer is ready/],
   ['... and nothing comes', { health: good, pc: pc(), openFor: 100000 }, 'first', /firewall is the usual reason: open "It does not connect"/, true],
   ['the phone was here', { health: good, pc: pc({ phoneSeenAt: now - 9e5 }) }, 'away', /Scan the code again/],
   ['a new day', { health: good, pc: pc(), before: true, openFor: 100000 }, 'away', /Scan the code again/],
   ['an old code', { health: good, pc: pc({ phoneSeenAt: now - 9e5, phoneOldCodeAt: now - 1000 }) }, 'away', /old code/, true],
   ['only this computer', { health: good, pc: pc({ targets: [], localOnly: true }) }, 'blocked', /no connections from other devices/],
   ['no network', { health: good, pc: pc({ targets: [] }) }, 'no network', /Connect this computer to Wi-Fi/],
-  ['Work IQ without an encrypted way', { health: good, pc: pc({ targets: [], encryptedOnly: true }) }, 'no safe way', /encrypted connection, and none is set up/],
-  ['the phone is there', { health: good, pc: here }, 'glasses', /display lights up/],
+  ['Work IQ without an encrypted way', { health: good, pc: pc({ targets: [], encryptedOnly: true }) }, 'no safe way', /no encrypted connection is set up/],
+  ['the phone is there', { health: good, pc: here }, 'glasses', /glasses light up/],
   ['the glasses did not take it', { health: good, pc: here, setup: { glasses: 'refused' } }, 'glasses', /did not take it/, true],
   ['an ordinary browser', { health: good, pc: here, setup: { glasses: 'browser' } }, 'first', /tap Scan QR there/, true],
   ['no question yet', { health: good, pc: here, setup: { glasses: 'glasses' } }, 'question', /Why is the sky blue/],
@@ -629,7 +629,7 @@ test('each part of Home belongs to a state, stays hidden until then, and every p
 
 test('what is running is one fact a line, with its Chinese words, and says where questions go', () => {
   const facts = (health, more = {}) => setup.homeFacts({ health, pc: here, setup: { glasses: 'glasses' }, now, ...more });
-  assert.deepEqual(facts(good), [['Model', 'Ready, on this computer', true], ['Hearing', 'Ready, on this computer', true], ['Phone', 'Connected', true], ['Glasses', 'Show CanUEven', true]]);
+  assert.deepEqual(facts(good), [['Model', 'Ready, on this computer', true], ['Hearing', 'Ready, on this computer', true], ['Phone', 'Connected', true], ['Glasses', 'Showing CanUEven', true]]);
   assert.deepEqual(facts({ ...good, llm: { ok: true, cloud: true, provider: 'OpenAI' } }, { pc: pc() })[0], ['Model', 'Ready, at OpenAI, over the internet', true]);
   const all = [good, down('unreachable'), { ...good, llm: { ok: true, at: 'network' } }, { ...good, llm: { ok: true, at: 'here', loaded: false } }, ...['program', 'lmstudio'].map((via) => ({ ...good, workIq: { on: true, via } }))].flatMap((h) => facts(h));
   for (const [name, text] of all) { assert.ok(chinese(inZh(name)) || name === 'Work IQ', name); assert.ok(chinese(inZh(text)), text); }

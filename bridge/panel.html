@@ -457,14 +457,14 @@
         <h2>This computer</h2>
         <div>
           <p id="lm-cannot" hidden></p>
-          <p id="lm-about">Free and private. The AI runs in a free program called LM Studio, and nothing you ask leaves this computer.</p>
+          <p id="lm-about">Free and private: nothing you ask leaves this computer. It needs LM Studio, a free program.</p>
           <p id="lm-unopened" hidden>LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.</p>
-          <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Already opened it, and this stays here? In LM Studio, go to the Developer tab and switch the server on.</p>
+          <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Opened it already? In LM Studio, go to the Developer tab and switch the server on.</p>
           <div id="lm-direct" hidden>
             <p style="margin-top:16px"><a class="btn next" id="lm-get" target="_blank" rel="noopener">Download LM Studio</a></p>
             <p class="small soft" style="margin-top:12px">About 700 MB, from lmstudio.ai. Install it, open it once, and come back here.</p>
           </div>
-          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li><li><span>Come back here. This screen notices it, and says what is next.</span></li></ol>
+          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li><li><span>Come back here.</span></li></ol>
         </div>
       </div>
       <div class="gap pair" id="way-key">
@@ -497,8 +497,7 @@
     </div>
     <!-- no way in for the phone: why, and what can be done -->
     <div class="gap" id="cannot" style="max-width:34em" hidden>
-      <p id="local-only" hidden>Try it and the simulator work. For the glasses, use another computer, or ask IT to allow CanUEven through the firewall.</p>
-      <p id="no-net" hidden>Try it works without a network, as long as the AI runs on this computer.</p>
+      <p id="local-only" hidden>For the glasses, take the HOST line out of the settings file (.env), then start CanUEven again.</p>
       <p id="no-safe-way" hidden>Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. <a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">The guide</a> explains both. The code appears by itself.</p>
       <p class="buttons" style="margin-top:24px"><button type="button" class="btn" data-go="try">Try it</button><button type="button" class="btn" id="cannot-settings" data-go="settings" hidden>Open Settings</button></p>
     </div>
@@ -523,8 +522,7 @@
         <div>
           <ol class="numbers big">
             <li><span id="step1">Put the phone on the same Wi-Fi as this computer.</span></li>
-            <li><span>In the Even app, open <b>Even Hub</b> and tap <b>Scan QR</b>.</span></li>
-            <li><span>Scan this code.</span></li>
+            <li><span>In the Even app, open <b>Even Hub</b>, tap <b>Scan QR</b> and scan this code.</span></li>
           </ol>
           <div class="near" id="way-row" hidden>
             <label class="small soft" for="way" style="display:block; margin-bottom:6px">How the phone reaches this computer</label>
@@ -567,7 +565,7 @@
         <div class="in"><div id="sayings-list"></div>
           <h3 style="margin-top:16px">The touchpad</h3>
           <dl class="facts" style="margin-top:10px"><dt>Tap</dt><dd>Talk, then send</dd><dt>Swipe</dt><dd>Move in a list or a quiz</dd><dt>Double tap</dt><dd>Close what is open, or leave CanUEven</dd></dl></div></details>
-      <details name="line"><summary><span>Try it by voice</span><span><span>With Even's simulator, in its own window</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
+      <details name="line"><summary><span>Try it by voice</span><span><span>With Even's simulator</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
         <div class="in"><button type="button" class="btn" id="sim">Open the simulator</button>
           <p class="small soft" id="sim-note" style="margin-top:12px" hidden></p>
           <div id="sim-help" style="margin-top:12px; max-width:34em" hidden><p>Press <b>Click</b>, ask out loud into this computer's microphone, and press <b>Click</b> again.</p>
