@@ -115,3 +115,50 @@ export function saidScene({ icon, light = 15, top, said, note = '', keys, page, 
     pictures: [picture(16, 76, 80, 80, [{ circle: [40, 40, 36], line: light > 10 ? 9 : 5, width: 3 }, { icon, at: [40, 40], size: 46, width: 4, light }]), picture(112, 56, 456, 130, [large(said, 2, 65, size, 452, lines)])],
   };
 }
+
+// ---- lane-overheard: askedScene and what only it uses, from here to the end of the file ----------------------
+import { pixelsOf } from './text.js';
+import { linesThatFit } from './paint.js';
+/** What somebody asked the wearer, in the words that were heard, and under it the sentence out of the wearer's own
+ *  papers, word for word (captions.js). Two arrangements:
+ *    with place   the question small in a place of its own, the sentence under it in another. The question comes first,
+ *                 bright, with nothing under it; the sentence then fills the second place, and the question does not move
+ *    without      nothing in the papers: the question large, with what followed it
+ *  A question that is too long shows its last lines, a sentence that is too long comes in parts (askedParts): "..." says
+ *  so each time. Every line is broken here, once, for the text and for the picture that lies over it. */
+const SUPPORT = 4;                         // the light of supporting words; 5 if that is too dark on real glasses (docs/lanes/design/spec.md)
+const ASKED_WIDE = 544, DOTS = 28, high = (size) => size * 1.22;   // from edge to edge; the room of "..."; from one line to the next
+const linesAt = (words, size, room = ASKED_WIDE) => linesThatFit(words, (t) => linesOfBold(t, size, room) === 1).flatMap((line) => {
+  const out = [''];                        // one word wider than the display (an address on the web) is broken where the line ends
+  if (/[\s\u2e80-\uffef]/.test(line) || (pixelsOf(line) * size) / 17 <= room) return [line];
+  for (const ch of line) { if ((pixelsOf(out.at(-1) + ch) * size) / 17 > room) out.push(''); out[out.length - 1] += ch; }
+  return out;
+});
+const lastOf = (words, size, most) => { const all = linesAt(words, size); if (all.length <= most) return all; const some = linesAt(words, size, ASKED_WIDE - DOTS).slice(-most); return [`...${some[0]}`, ...some.slice(1)]; };
+const firstOf = (words, size, most) => { const all = linesAt(words, size); if (all.length <= most) return all; const some = linesAt(words, size, ASKED_WIDE - DOTS).slice(0, most); return [...some.slice(0, -1), `${some.at(-1)}...`]; };
+/** A sentence as what fits under the question at once: [{ size, lines, whole }]. Nothing of it is left out. */
+export function askedParts(sentence) {
+  for (const [size, most] of [[36, 2], [24, 3]]) { const lines = linesAt(sentence, size); if (lines.length <= most) return [{ size, lines, whole: true }]; }
+  const all = linesAt(sentence, 24, ASKED_WIDE - DOTS), parts = [];
+  while (all.length) parts.push(all.splice(0, 3));
+  return parts.map((lines, n) => ({ size: 24, lines: lines.map((l, i) => `${n && !i ? '...' : ''}${l}${n < parts.length - 1 && i === lines.length - 1 ? '...' : ''}`), whole: false }));
+}
+/** The last two lines of a question, as they stand over a sentence. */
+export const askedLines = (words) => lastOf(words, 24, 2);
+/** place: the arrangement with room for a sentence. part: one of askedParts, or null. source, also: a line each, or ''. */
+export function askedScene({ top, asked, after = '', place, part = null, source = '', also = '', keys, words }) {
+  const block = (lines, size, y, light, bold) => lines.map((l, i) => ({ text: l, at: [0, y + high(size) * (i + 0.5)], size, light, ...(bold ? { bold } : {}) }));
+  const box = (y, lines, most, dim) => text(16, y, 552, [...lines, ...Array(most - lines.length).fill(' ')], dim), head = text(16, 4, 552, [cutDots(top)]), foot = text(16, EDGE, 552, [keys], true);
+  if (!place) {
+    const large = linesAt(asked, 36), size = large.length <= 3 ? 36 : 24, lines = size === 36 ? large : lastOf(asked, 24, 5), more = after ? firstOf(after, 24, 2) : [];
+    return { words, page: 'asked alone', texts: [head, box(36, lines, 5), box(180, more, 2, true), foot],
+      pictures: [picture(16, 36, ASKED_WIDE, 214, [...block(lines, size, 0, 15, true), ...block(more, 24, high(size) * lines.length + 8, SUPPORT)])] };
+  }
+  const said = part?.lines ?? (after ? firstOf(after, 24, 3) : []), under = (part && !part.whole ? 3 : said.length) * high(part?.size ?? 24) + 6;   // the parts of one sentence have the name at the same height
+  const sheet = { path: [9, 1, 2, 1, 2, 19, 15, 19, 15, 7, 9, 1, 9, 7, 15, 7], line: SUPPORT, width: 2 };
+  return { words, page: 'asked', texts: [head, box(36, askedLines(asked), 2, true), box(106, said, 3), box(194, [source, also].filter(Boolean), 2, true), foot],
+    pictures: [picture(16, 38, ASKED_WIDE, 62, block(askedLines(asked), 24, 0, part ? SUPPORT : 15)),
+      picture(16, 106, ASKED_WIDE, 144, [...block(said, part?.size ?? 24, 0, part ? 15 : SUPPORT, Boolean(part)),
+        ...(source ? [{ group: [sheet], at: [0, under + 2] }, { text: source, at: [26, under + 12], size: 20, light: SUPPORT, room: 518 }] : []),
+        ...(also ? [{ text: also, at: [26, under + 37], size: 20, light: SUPPORT, room: 518 }] : [])])] };
+}

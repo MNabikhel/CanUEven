@@ -99,9 +99,22 @@ on the phone works too. How good a translation is depends on your model.
 
 **Captions and listening along.** The glasses ask you to check with the people around you
 first. **Captions** show what is said two to four seconds later. A tap asks "what did I miss?".
-**Listen along** shows nothing until you tap; then you see the last 30 seconds. The top line says
-"MIC ON" while the microphone is on, for 30 minutes at most. It does not know who is speaking, and
-several voices at once come out badly. What others say is never sent to a cloud service.
+**Listen along** shows nothing until you tap. Then the last things said are written out, and the
+question somebody asked you follows by itself. If one of your own papers answers it, you see that
+sentence under the question, word for word, with the paper's name and page. Always read the
+question and the name too: they show you whether it is the right one. If no paper surely answers it,
+you see only the question, and if there was no clear question, the words themselves. The bottom
+line says what a touch does:
+
+- **Swipe up** for all the words, and down at their end for the question again.
+- **Swipe down** for the rest of a sentence that ends in "...", then for a second paper that says
+  something else ("Also in: ...").
+- **Tap** to go back. After two minutes it goes away by itself.
+
+In captions, "what did I miss?" shows the start of that sentence too; a swipe down shows all of it.
+The top line says "MIC ON" while the microphone is on, for 30 minutes at most. It does not know who
+is speaking, and several voices at once come out badly. What others say is never sent to a cloud
+service.
 
 **Speak without notes.** Write points or a whole script on **My things**, under **Talks**.
 Points tick themselves off as you say them; a script moves along with your voice. A double
