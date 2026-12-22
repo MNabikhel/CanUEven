@@ -25,6 +25,10 @@ of them asks the model or the internet.
 - Ten helpers proposed five ideas each, from ten different lives. A judge who had proposed
   nothing picked these eight. Reserves, not built: Safe Landing, Missing Link.
 - One helper built each app; two others reviewed them; faults were repaired.
+- A second tester wore them again on top of the joining lane, so that the sentences work
+  with no app open; the faults found (money signs, thousands in Chinese, a raw "{who}",
+  a climb replaced without asking, among others) were repaired and have checks. Those last
+  repairs were not tried in the simulator.
 - A helper who built none of it wore them in Even's simulator (real speech recognition on
   a made voice, a stand-in for the model) and listed faults, which were repaired.
 - Each app has its own checks (`bridge/test/newapp-<id>.test.mjs`), and
@@ -45,7 +49,13 @@ of them asks the model or the internet.
   undone. With five or more kites names are cut to six letters. Very long names end in "..".
 - Far Windows holds one far city, and its sun and moon follow the clock, not the real
   sunrise.
-- A world clock being built in another lane answers "what time is it in Tokyo" too.
+- The built-in clock answers "what time is it in Tokyo"; Far Windows hears "can I call Sam in
+  Tokyo" and "is it too late to call Tokyo" instead.
+- "I spent $12.50 on lunch" fits Money Tank and Fair Split (once it has people), so the
+  glasses ask which.
+- Money Tank reads "1250 on lunch" as 12.50 when 1250 would be over a quarter of the budget:
+  speech recognition writes "twelve fifty" that way. It shows 12.50, and it can be taken back.
+  It drops spends older than 62 days and does not count spends in another currency.
 
 ## What was not tried
 
