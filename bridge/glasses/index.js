@@ -6,7 +6,8 @@
 // A tool is { kind, create(page) }; create answers an object with
 //   take(tool)        what the computer sent. Ends with open() (draw me) or tell(text) (only say
 //                     something), and answers what that answers.
-//   screen()          the lines to show now, at most LINES lines of LINE_WIDTH (text.js), or a string
+//   screen()          the lines to show now, at most LINES lines of LINE_WIDTH (text.js), or a string,
+//                     or a drawn screen, with pictures in it (draw.js)
 //   tap() up() down() what a tap and the swipes do; the screen is drawn again after each. A tap that
 //                     answers PASS belongs to the page: it asks a question. All may be left out.
 //   close()           a double tap: the tool leaves the display (forget what should not stay). One that
@@ -43,6 +44,7 @@
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
 //                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
+//   others()          one line about what runs on behind this tool, or ''
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
 //   waiting()         is there a tool that gets the display back when this one leaves (comesBack)
@@ -70,18 +72,23 @@ import interpreter from './interpreter.js';
 import connect from './connect.js';
 import kept from './kept.js';
 import photo from './photo.js';
+import builder from './builder.js';
 import touch from './touch.js';
 import stage from './stage.js';
 import app from './app.js';
+import write from './write.js';
+import bars from './bars.js';
+import words from './words.js';
+import face from './clock.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app, write, bars, words, face, builder];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
 /** The tools of one page.
- *  draw(text): put this on the display. say(text): read it out (a screen reader on the phone).
+ *  draw(text, full, picture, drawn): put this on the display; picture and drawn are the same as shapes or as pictures, or null. say(text): read it out (a screen reader on the phone).
  *  home(under): nothing is open any more: show the page's own screen, or the text a tool that
  *  took over had covered (under). current(): the text on the display now.
  *  free(): may a tool take the display by itself now? now(): the time in milliseconds.
@@ -98,8 +105,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const keyOf = (text, picture) => (picture ? `${text}\n${JSON.stringify(picture)}` : text);
   const show = () => {
     if (!open) return;
-    const screen = tools[open].screen(), text = Array.isArray(screen) ? screen.join('\n') : screen, picture = tools[open].picture?.() ?? null, key = keyOf(text, picture);
-    if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else draw(text); }
+    const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
+    const text = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, key = keyOf(text, picture);
+    if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else draw(text); }
     else if (there === key) tools[open].shown?.();
   };
   const aloud = () => say(tools[open]?.words?.() ?? tools[open]?.picture?.()?.words ?? last);
@@ -116,8 +124,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     if (back?.which) openUp(back.which); else if (!all && !back && waits()) openUp(under); else home(back?.text ?? '');
     return true;
   };
+  const notes = (but) => Object.entries(tools).filter(([kind]) => kind !== but).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n');
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
-    ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return Boolean(which) && which !== kind; }, isOpen: () => open === kind,
+    ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return Boolean(which) && which !== kind; }, isOpen: () => open === kind, others: () => notes(kind).split('\n')[0],
     redraw: () => { if (open === kind) show(); },
     keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
@@ -152,7 +161,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     take(tool) { return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
     get open() { return open; },
     /** One line for each tool that runs on while something else is on the display, or ''. */
-    get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
+    get note() { return notes(open); },
     tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
     /** A double tap: back to the page's own screen. */
     close() {

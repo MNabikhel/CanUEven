@@ -724,7 +724,7 @@ export function cleanReply(message, { question = '', script = 'simplified', unti
  *  called as text arrives. Resolves to a message object like a non-streamed reply. */
 export async function readChatStream(body, onProgress) {
   const decoder = new TextDecoder();
-  let buffer = '', content = '', reasoning = '', finish = '', errorNext = false;
+  let buffer = '', content = '', reasoning = '', finish = '', errorNext = false, usage = null;
   const calls = [];                          // tool requests, which arrive in pieces: [{ id, name, arguments }]
   // An error the server sends in place of the rest of the reply: thrown, so that half an
   // answer is not shown as if it were the whole of it. said is the server's own words.
@@ -748,6 +748,7 @@ export async function readChatStream(body, onProgress) {
     }
     // "length": the reply was cut off by the length limit. It can come on a chunk with no text.
     finish = parsed?.choices?.[0]?.finish_reason || finish;
+    usage = parsed?.usage ?? usage;                                       // comes last, on a chunk of its own
     const delta = parsed?.choices?.[0]?.delta;
     if (!delta) return;
     for (const piece of Array.isArray(delta.tool_calls) ? delta.tool_calls : []) {
@@ -769,7 +770,7 @@ export async function readChatStream(body, onProgress) {
   }
   line(buffer.trimEnd());
   const asked = calls.filter((c) => c?.name);
-  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}) };
+  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(usage ? { usage } : {}) };
 }
 
 /** This PC's addresses on its networks, with the name of each connection. */

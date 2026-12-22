@@ -58,8 +58,10 @@
 //   later(more)       a ctx like this one that outlives the request (no cancel), with the settings as they are when it is called
 //   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
+import builder from './builder.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import drawn from './drawn.mjs';
 import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
 import stage from './stage.mjs';
@@ -75,10 +77,12 @@ import speech from './speech.mjs';
 import glassapps from './glassapps.mjs';
 
 export const FEATURES = [
+  builder,                                 // first: it may be waiting for the answer to its question
   touch,
   steps,
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
+  drawn,
   glassapps,
   captions,
   stage,

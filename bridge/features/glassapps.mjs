@@ -137,7 +137,7 @@ export default {
   },
   held: (ctx) => {
     const { store: apps, runner: run } = glassApps(ctx), n = apps.list().filter((a) => apps.keptSize(a.id)).length, r = run.reminders().length;
-    return n || r ? { en: [n ? `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: My things.` : '', r ? `${r} ${r === 1 ? 'reminder' : 'reminders'} from your apps.` : ''].filter(Boolean).join(' '), zh: [n ? `你的 ${n} 个应用保存的内容。在电脑上的 My things 里查看。` : '', r ? `应用设的 ${r} 个提醒。` : ''].join('') } : null;
+    return n || r ? { en: [n ? `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: Apps.` : '', r ? `${r} ${r === 1 ? 'reminder' : 'reminders'} from your apps.` : ''].filter(Boolean).join(' '), zh: [n ? `你的 ${n} 个应用保存的内容。在电脑上的 Apps 里查看。` : '', r ? `应用设的 ${r} 个提醒。` : ''].join('') } : null;
   },
 
   phone: {

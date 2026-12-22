@@ -58,6 +58,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'drawn', by: 'drawn',
+    words: {
+      en: { title: 'See it large, or as bars', about: 'Chinese characters stroke by stroke, numbers side by side, a big clock.', say: ['How do you write thank you in Chinese?', 'Compare calories of rice and bread', 'Show the clock'] },
+      zh: { title: '大字和条形图', about: '汉字一笔一笔写给你看，数字并排比较，还有大时钟。', say: ['谢谢怎么写？', '比较米饭和面包的热量', '显示时钟'] },
+      'zh-Hant': { title: '大字和長條圖', about: '漢字一筆一筆寫給你看，數字並排比較，還有大時鐘。', say: ['謝謝怎麼寫？', '比較米飯和麵包的熱量', '顯示時鐘'] },
+    },
+  },
+  {
     id: 'interpreter', by: 'interpreter',
     words: {
       en: { title: 'Talk across two languages', about: 'You take turns. Their words come on the glasses, yours on the phone.', say: ['Interpret Spanish', 'How do I say in Mandarin: where is the station?'] },
@@ -76,9 +84,9 @@ export const SAYINGS = [
   {
     id: 'apps', by: 'apps',
     words: {
-      en: { title: 'Have an app built', about: 'It takes a few minutes and is then on the screen Apps on your computer.', say: ['Create a ping pong game'] },
-      zh: { title: '做一个小程序', about: '需要几分钟，做好后在电脑上的 Apps 页面里。', say: ['做一个乒乓球游戏'] },
-      'zh-Hant': { title: '做一個小程式', about: '需要幾分鐘，做好後在電腦上的 Apps 頁面裡。', say: ['做一個乒乓球遊戲'] },
+      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses.', say: ['Make me an app that counts my push-ups', 'Make me an app for the score at badminton', 'Create a ping pong game'] },
+      zh: { title: '做一个小程序', about: '说出你想要的，过几分钟它就在眼镜上了。', say: ['给我做一个记俯卧撑的应用', '给我做一个记羽毛球比分的应用', '做一个乒乓球游戏'] },
+      'zh-Hant': { title: '做一個小程式', about: '說出你想要的，過幾分鐘它就在眼鏡上了。', say: ['給我做一個記俯臥撐的應用', '給我做一個記羽毛球比分的應用', '做一個乒乓球遊戲'] },
     },
   },
   {
