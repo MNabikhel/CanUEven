@@ -11,6 +11,7 @@
 //                     answers PASS belongs to the page: it asks a question. All may be left out.
 //   close()           a double tap: the tool leaves the display (forget what should not stay). One that
 //                     answers STAY has something to say first: it is drawn again, and stays.
+//   comesUp()         it is about to be on the display, for the first time or after something covered it
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
 //   back()            a swipe while nothing is open: a tool that waits behind (a paused talk) opens and
@@ -65,7 +66,7 @@ import app from './app.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, captions, practice, cards, decide, interpreter, kept, photo, touch, stage, papers, connect, app, builder];
+const TOOLS = [timer, list, quiz, practice, cards, decide, interpreter, kept, photo, touch, stage, papers, app, captions, connect, builder];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
@@ -88,6 +89,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const aloud = () => say(tools[open]?.aloud?.() ?? last);
   const openUp = (which) => {
     if (open && open !== which) { const was = tools[open]; open = ''; deaf(); was.covered?.(which); }
+    if (open !== which) tools[which].comesUp?.();
     open = which; last = ''; show(); aloud(); return true;
   };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */

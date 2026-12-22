@@ -2,6 +2,7 @@
 // it wants to show and ask. Each box is a thread of its own (box-worker.mjs). When it does not
 // answer in time it is ended from here, whatever it is doing.
 import { Worker } from 'node:worker_threads';
+import { hintFor, tidyCode } from './hints.mjs';
 
 export const LIMITS = {
   code: 100 * 1024,                        // bytes
@@ -9,20 +10,21 @@ export const LIMITS = {
   answerMs: 4000, startMs: 15000,          // no sign of the thread for this long: it is ended (starting the engine can be slow)
   memory: 16 * 1024 * 1024, stack: 256 * 1024,
   windowMs: 10 * 60000,
-  often: { ask: 30, use: 120, listen: 60, remind: 60 }, atOnce: { ask: 1, use: 4, listen: 1, remind: Infinity },
+  often: { ask: 30, use: 120, listen: 60, remind: 60 }, atOnce: { ask: 3, use: 4, listen: 1, remind: Infinity },
   question: 4000, args: 20000,
   storage: 64 * 1024, keys: 100,
   timers: 20, timerMs: 100,
   remindMs: 30 * 24 * 3600000,
 };
 
-/** on: show(screen) save(changed) call({ id, op, args }) failed({ what, message, line, ours, code })
+/** on: show(screen) save(changed) call({ id, op, args }) failed({ what, message, hint, line, ours, code })
  *  settled(what) remind({ at, text } | { none }) log(line) close() late() ended(why)
  *  ended is called once, when the box is over other than by end(): 'slow', 'broken' or 'memory'. */
 export function openBox({ code, lang = 'en', kept = {}, trial = false, limits = {}, on = {} }) {
   const L = { ...LIMITS, ...limits };
+  code = tidyCode(code);
   const worker = new Worker(new URL('./box-worker.mjs', import.meta.url), {
-    workerData: { code: String(code), lang, kept, trial, limits: { ...L, atOnce: { ...L.atOnce } } },
+    workerData: { code, lang, kept, trial, limits: { ...L, atOnce: { ...L.atOnce } } },
     env: {}, argv: [], execArgv: [], stdin: false, stdout: true, stderr: true,
     resourceLimits: { maxOldGenerationSizeMb: 96, maxYoungGenerationSizeMb: 16, stackSizeMb: 8 },
   });
@@ -52,6 +54,7 @@ export function openBox({ code, lang = 'en', kept = {}, trial = false, limits = 
     else if (m.t === 'broken') finish('broken');
     else if (m.t === 'show') on.show?.(m.screen);
     else if (m.t === 'save') on.save?.(m.changed);
+    else if (m.t === 'failed') on.failed?.({ ...m, hint: m.ours ? '' : hintFor(m.message, code, m.line) });
     else on[m.t]?.(m.t === 'settled' ? m.what : m.t === 'log' ? m.line : m);
   });
   worker.on('error', (e) => finish(e?.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'memory' : 'broken'));

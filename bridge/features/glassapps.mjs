@@ -23,8 +23,8 @@ export function glassApps(ctx) {
 // ---- what a sentence asks for ------------------------------------------------------------------
 const POLITE = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|i want (?:you )?to|i'd like (?:you )?to|let's|now)[\s,]+)*/i;
 const tidy = (text) => String(text ?? '').normalize('NFKC').trim().replace(/[’]/g, "'").replace(/[.!?。！？…\s]+$/u, '').replace(POLITE, '').replace(/[\s,]+(?:please|now|for me|on my glasses|on the glasses)$/i, '');
-const LIST = /^(?:(?:show|list|open|see|give)(?: me)? (?:all )?(?:my|the) (?:own )?(?:glasses )?apps?(?: list)?|(?:what|which) (?:glasses )?apps (?:do i have|have i got|are there|can i open)|my (?:glasses )?apps)$/i;
-const LIST_ZH = /^(?:请|請)?(?:(?:打开|打開|显示|顯示|看看|列出)(?:一下)?我的(?:所有)?(?:应用|應用|小程序|小程式)(?:列表)?|我(?:都)?有(?:哪些|什么|什麼)(?:应用|應用|小程序|小程式)|我的(?:应用|應用|小程序|小程式))$/u;
+const LIST = /^(?:(?:show|list|open|see|give)(?: me)? (?:all )?(?:my|the) (?:own )?(?:glasses )?app(?:s|lications?)?(?: list)?|(?:what|which) (?:glasses )?app(?:s|lications) (?:do i have|have i got|are there|can i open)|my (?:glasses )?app(?:s|lications))$/i;
+const LIST_ZH = /^(?:请|請)?(?:(?:打开|打開|显示|顯示|看看|列出)(?:一下)?我的(?:所有)?(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)(?:列表)?|我(?:都)?有(?:哪些|什么|什麼)(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)|我的(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式))$/u;
 const OPEN = /^(?:open|launch|start|run|show|play|go to|bring up)(?: me| up)? (.{1,60})$/i;
 const OPEN_ZH = /^(?:请|請|帮我|幫我|麻烦|麻煩)*(?:打开|打開|启动|啟動|开启|開啟|运行|運行)(?:一下)?(.{1,30})$/u;
 const DELETE = /^(?:delete|remove|uninstall|get rid of) (.{1,60})$/i;
@@ -32,7 +32,7 @@ const DELETE_ZH = /^(?:请|請|帮我|幫我|麻烦|麻煩)*(?:(?:删除|刪除|
 const CLOSE = /^(?:close|quit|exit|stop) (.{1,60})$/i;
 const CLOSE_ZH = /^(?:请|請|帮我|幫我)*(?:关闭|關閉|关掉|關掉|退出)(.{1,30})$/u;
 // "the Next Up app", "the app Next Up", "Next Up应用": the word "app" says that an app is meant
-const APP_WORD = /^(?:(?:the|my) )?app(?: called| named)? (.+)$|^(.+?) app$|^(?:应用|應用|小程序|小程式)(.+)$|^(.+?)(?:这个|這個)?(?:应用|應用|小程序|小程式)$/iu;
+const APP_WORD = /^(?:(?:the|my) )?app(?: called| named)? (.+)$|^(.+?) app$|^(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)(.+)$|^(.+?)(?:这个|這個)?(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)$/iu;
 
 const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 /** A name as it sounds, more or less: no case, spaces, marks or "the", numbers as digits. */
@@ -46,13 +46,14 @@ function apart(a, b) {
   }
   return row[b.length];
 }
+const alike = (apps, app) => apps.filter((a) => soundOf(a.name) === soundOf(app.name));
 /** The app that was named, or null. typed: letter by letter, heard: a slip or two in a longer name is forgiven. */
 export function named(apps, said, { heard = false } = {}) {
   const want = soundOf(said);
   if (!want) return null;
   const same = apps.find((a) => soundOf(a.name) === want);
   if (same || !heard) return same ?? null;
-  const near = apps.map((a) => ({ a, d: apart(soundOf(a.name), want), most: Math.min(2, Math.floor(soundOf(a.name).length / 5)) })).filter((x) => x.d <= x.most).sort((x, y) => x.d - y.d);
+  const near = apps.map((a) => ({ a, d: apart(soundOf(a.name), want), most: soundOf(a.name).length < 8 ? 0 : soundOf(a.name).length < 12 ? 1 : 2 })).filter((x) => x.d <= x.most).sort((x, y) => x.d - y.d);
   return near.length && (near.length === 1 || near[0].d < near[1].d) ? near[0].a : null;
 }
 /** What is asked for: { do: 'list' }, { do: 'open' | 'delete' | 'close', app }, { do: 'none', said }, or null. */
@@ -64,14 +65,16 @@ export function appWish(text, apps, { heard = false } = {}) {
     for (const way of ways) {
       const m = s.match(way), said = m && (m[1] ?? m[2])?.trim();
       if (!said) continue;
-      const whole = named(apps, said, { heard });
-      if (whole) return { do: what, app: whole };
+      // Deleting takes the name as it is; and two apps of one name are for the wearer to tell apart.
+      const how = { heard: heard && what !== 'delete' }, found = (app) => (alike(apps, app).length > 1 && what !== 'close' ? { do: 'several', what, apps: alike(apps, app) } : { do: what, app });
+      const whole = named(apps, said, how);
+      if (whole) return found(whole);
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
       if (!inner) continue;
-      const app = named(apps, inner, { heard });
-      if (app) return { do: what, app };
+      const app = named(apps, inner, how);
+      if (app) return found(app);
       // "open the pizza app": surely an app, but none of these. "start an app business" is a question.
-      if (what === 'open' && /^(?:open|launch|打|启|啟|开|開)/i.test(s) && /^(?:(?:the|my) )?[\p{L}\p{N}' -]{2,30}$/iu.test(inner)) return { do: 'none', said: inner.replace(/^(?:the|my) /i, '') };
+      if (what === 'open' && (/^(?:open|launch) (?:the|my) /i.test(s) || /^(?:打|启|啟|开|開)/.test(s)) && !/^(?:the |my )?(?:(?:app )?store|.*\b(?:mobile|phone|web|new|other|first|last|same|right|wrong))$|^(?:一个|一個|一下|个|個|手机|手機|新|其他|别的|別的|这个|這個|那个|那個|所有|网页|網頁)/iu.test(inner) && /^(?:(?:the|my) )?[\p{L}\p{N}' -]{2,30}$/iu.test(inner)) return { do: 'none', said: inner.replace(/^(?:the|my) /i, '') };
     }
   }
   return null;
@@ -79,7 +82,7 @@ export function appWish(text, apps, { heard = false } = {}) {
 
 // ---- answers --------------------------------------------------------------------------------------
 const deletions = new Map();               // ticket -> { id, until }: a tap on "Delete ...?" is the yes for that one
-const listed = (apps) => apps.map(({ id, name, about }) => ({ id, name, about }));
+const listed = (apps) => apps.filter((a) => !a.broken).map(({ id, name, about }) => ({ id, name, about }));
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 /** What an app works with stays when the request that opened it is over, and has the settings as they are now. */
@@ -97,7 +100,12 @@ export default {
   async match(text, ctx) {
     if (!/\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|关|關|退出/i.test(text)) return null;
     const { store: apps } = glassApps(ctx);
-    return appWish(text, apps.list(), { heard: !ctx.typed });
+    if (!/\p{Script=Han}/u.test(text)) return appWish(text, apps.list(), { heard: !ctx.typed });
+    // both in the same Chinese script: 喝水记录 is the app 喝水記錄
+    const all = apps.list(), script = async (t) => (await ctx.script?.(t)) ?? t;
+    const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name) }))), wish = appWish(await script(text), same, { heard: !ctx.typed });
+    const own = (a) => all.find((x) => x.id === a.id);
+    return wish && { ...wish, ...(wish.app ? { app: own(wish.app) } : {}), ...(wish.apps ? { apps: wish.apps.map(own) } : {}) };
   },
   async run(asked, ctx) {
     const { store: apps, runner: run } = glassApps(ctx), zh = ctx.zh;
@@ -109,19 +117,23 @@ export default {
       const ticket = crypto.randomBytes(9).toString('base64url');
       for (const [t, v] of deletions) if (v.until < Date.now()) deletions.delete(t);
       deletions.set(ticket, { id: asked.app.id, until: Date.now() + 5 * 60000 });
-      return { reply: zh ? `要删除“${asked.app.name}”吗？请在眼镜上点一下。` : `Delete "${asked.app.name}"? Tap on the glasses to do it.`, tool: { kind: 'app', do: 'delete', ticket, name: asked.app.name } };
+      return { reply: zh ? `要删除“${asked.app.name}”吗？请在眼镜上点一下。` : `Delete "${asked.app.name}"? Tap on the glasses to do it.`, tool: { kind: 'app', do: 'delete', ticket, name: asked.app.name, included: asked.app.included } };
     }
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
+    }
+    if (asked.do === 'several') {
+      const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的 My things 里删除。' : 'Two have that name. Delete under My things.') : (zh ? '有几个应用同名：' : 'Which one?');
+      return { reply: note, tool: { kind: 'app', do: 'list', note, apps: listed(asked.apps) } };
     }
     const all = listed(apps.list()), none = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
     if (!all.length) return { reply: `${none ? `${none}\n` : ''}${zh ? '你还没有应用。' : 'You have no apps yet.'}` };
     return { reply: `${none ? `${none}\n` : ''}${all.map((a) => a.name).join('\n')}`, tool: { kind: 'app', do: 'list', note: none, apps: all } };
   },
   held: (ctx) => {
-    const { store: apps } = glassApps(ctx), n = apps.list().filter((a) => apps.keptSize(a.id)).length;
-    return n ? { en: `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: Apps.`, zh: `你的 ${n} 个应用保存的内容。在电脑上的 Apps 里查看。` } : null;
+    const { store: apps, runner: run } = glassApps(ctx), n = apps.list().filter((a) => apps.keptSize(a.id)).length, r = run.reminders().length;
+    return n || r ? { en: [n ? `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: Apps.` : '', r ? `${r} ${r === 1 ? 'reminder' : 'reminders'} from your apps.` : ''].filter(Boolean).join(' '), zh: [n ? `你的 ${n} 个应用保存的内容。在电脑上的 Apps 里查看。` : '', r ? `应用设的 ${r} 个提醒。` : ''].join('') } : null;
   },
 
   phone: {
@@ -139,6 +151,7 @@ export default {
     'POST app-close': async (ctx, { body }) => { glassApps(ctx).runner.close(need(body).s); return {}; },
     'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders() }),
     'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id),
+    'POST app-forget': async (ctx) => { glassApps(ctx).runner.forgetReminders(); return {}; },         // "forget everything"; what apps keep has its own button
     'POST app-delete': async (ctx, { body }) => {
       const { ticket } = need(body), d = deletions.get(ticket), { store: apps, runner: run } = glassApps(ctx);
       deletions.delete(ticket);
@@ -152,10 +165,10 @@ export default {
       const { store: apps, runner: run } = glassApps(ctx);
       return {
         putAway: apps.putAway().length,
-        apps: apps.list().map((a) => ({ id: a.id, name: a.name, about: a.about, included: a.included, canUndo: a.canUndo, updated: a.updated, kept: apps.keptSize(a.id), fault: run.fault(a.id), allowed: apps.allowed(a.id).yes.map((y) => ({ connector: y.connector, name: y.name })) })),
+        apps: apps.list().map((a) => ({ id: a.id, name: a.name, about: a.about, included: a.included, canUndo: a.canUndo, broken: Boolean(a.broken), updated: a.updated, kept: apps.keptSize(a.id), fault: run.fault(a.id), allowed: apps.allowed(a.id).yes.map((y) => ({ connector: y.connector, name: y.name })) })),
       };
     },
-    'POST glassapp-delete': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id); apps.remove(id); return {}; },
+    'POST glassapp-delete': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.allowed(id); run.drop(id); apps.remove(id); return {}; },
     'POST glassapp-forget': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id); apps.forgetKept(id); return {}; },
     'POST glassapp-deny': async (ctx, { body }) => {
       const { store: apps, runner: run } = glassApps(ctx), { id, connector } = need(body), a = apps.allowed(id);
