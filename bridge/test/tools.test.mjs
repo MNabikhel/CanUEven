@@ -126,8 +126,8 @@ test('quiz: choose, answer, see the right one, and get a score', () => {
   g.tools.take({ kind: 'quiz', do: 'start', title: 'Planets', questions: readQuiz(QUIZ), lang: 'en' });
   g.tools.down(); g.tools.tap(); assert.match(g.screen, /Right!\nB\. Jupiter/);
   g.tools.down(); g.tools.tap(); g.tools.down(); g.tools.tap(); assert.match(g.screen, /Not quite\. It is:\nA\. Mars/);
-  g.tools.tap(); assert.match(g.screen, /Your score: 1\/2[\s\S]*can be wrong/);
-  g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.home.length, 1);
+  g.tools.tap(); assert.match(g.screen, /Your score: 1\/2[\s\S]*can be wrong[\s\S]*> The missed ones again/);
+  g.tools.down(); g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.home.length, 1);
 });
 
 test('nothing is open: taps and swipes belong to the page', () => {

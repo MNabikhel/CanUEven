@@ -8,9 +8,9 @@ const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, sev
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const WORD = `(?:${[...Object.keys(TENS)].join('|')})(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|${Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|')}`;
 const HUNDRED = `(?:(?:an?|${WORD})\\s+)?hundred(?:(?:\\s+and)?\\s+(?:${WORD}))?`;
-const NUMBER = `(?:\\d+\\s+\\d/\\d|\\d/\\d|\\d*[½¼¾]|\\d+(?:[.,]\\d+)?|${HUNDRED}|${WORD}|an?|a couple of|a few)`;
+export const NUMBER = `(?:\\d+\\s+\\d/\\d|\\d/\\d|\\d*[½¼¾]|\\d+(?:[.,]\\d+)?|${HUNDRED}|${WORD}|an?|a couple of|a few)`;
 
-function number(text) {
+export function number(text) {
   const s = String(text).toLowerCase().trim();
   const part = s.match(/^(\d+)?\s*(?:(\d)\/(\d)|([½¼¾]))$/);                // "1 1/2", "½"
   if (part) return Number(part[1] ?? 0) + (part[4] ? { '½': 0.5, '¼': 0.25, '¾': 0.75 }[part[4]] : part[2] / part[3]);
@@ -24,7 +24,7 @@ function number(text) {
   return tens in TENS ? TENS[tens] + (UNITS[ones] ?? 0) : UNITS[s] ?? NaN;
 }
 const DIGITS = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-function zhNumber(text) {
+export function zhNumber(text) {
   if (/^\d/.test(text)) return Number(text);
   let total = 0, digit = 0;
   for (const ch of text) {

@@ -165,7 +165,7 @@ test('steps: left halfway they are mentioned, asked for again, and gone to by nu
 
 test('steps: those still being written arrive by themselves, and a lost connection is said', async () => {
   const replies = [{ steps: PANCAKES.steps.slice(0, 2), done: false }, { steps: PANCAKES.steps, done: true }], asked = [];
-  const g = setUp({ get: async (name) => { asked.push(name); return replies.shift(); } });
+  const g = setUp({ get: async (name) => { if (!name.startsWith('steps-')) return {}; asked.push(name); return replies.shift(); } });    // others ask for things of their own
   g.tools.take({ ...PANCAKES, steps: PANCAKES.steps.slice(0, 1), id: 'x1' });
   g.tools.down(); assert.match(g.screen, /^Step 1 {3}/, 'no total before it is known');
   g.tools.down(); assert.match(g.screen, /Step 2 is still being written/);

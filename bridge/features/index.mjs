@@ -21,7 +21,8 @@
 //   passed()          another feature took the question; forget(): the conversation was forgotten
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
-//   pc                the same, only for CanUEven's own screens on this computer.
+//   pc                the same, only for CanUEven's own screens on this computer. fn.most: how many
+//                     bytes it takes, when that is more than 2 MB (a file the owner adds)
 //   forget()          the conversation is forgotten (Reset, the idle time, another model): forget what
 //                     the feature holds in memory about it. May be left out.
 //   last: true        asked after all the others, wherever its line stands
@@ -57,6 +58,10 @@
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import steps, { aboutStep } from './steps.mjs';
+import stage from './stage.mjs';
+import practice from './practice.mjs';
+import cards from './cards.mjs';
+import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import kept from './kept.mjs';
@@ -66,8 +71,12 @@ export const FEATURES = [
   touch,
   steps,
   basics,
+  stage,
+  practice,
+  cards,
   sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
   interpreter,
+  papers,                                  // before kept: "in my papers" names the papers
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   photo,                                   // it says last: true, with a picture held it wants every question
