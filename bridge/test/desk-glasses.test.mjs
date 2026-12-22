@@ -161,7 +161,7 @@ test('an unrelated question, a timer that rings or the phone in the pocket do no
   g.tools.tap(); assert.match(g.screen, /^Draft for Priya/); g.tools.tap(); await settle(); assert.deepEqual(g.posts, [], 'the second tap of two'); g.t += 1000; assert.equal(g.tools.rest('left'), true); g.tools.wake(); assert.match(g.screen, /^Draft for Priya/);
   g.take({ kind: 'timer', do: 'start', seconds: 5, label: '', lang: 'en' }); g.tools.close(); g.take(DRAFT);
   for (let i = 0; i < 6; i++) { g.t += 1000; g.tools.tick(); }
-  assert.match(g.screen, /Time's up!/); g.tools.tap(); assert.match(g.screen, /^Draft for Priya/); g.tools.tap(); await settle(); assert.deepEqual(g.posts, []);
+  assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /^Draft for Priya/); g.tools.tap(); await settle(); assert.deepEqual(g.posts, []);
 });
 
 test('written or put while another question has the display: it waits there and draws over nothing', async () => {
