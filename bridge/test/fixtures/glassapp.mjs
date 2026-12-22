@@ -11,11 +11,15 @@ export const aboutOf = (id) => JSON.parse(fs.readFileSync(new URL(`${id}/about.j
 export const codeOf = (id) => fs.readFileSync(new URL(`${id}/app.js`, INCLUDED), 'utf8');
 
 /** inside: names from the app's own code to look at ("understand"). */
-export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept = {}, says = [], use = null, inside = [] } = {}) {
+export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept = {}, says = [], use = null, ask = null, inside = [] } = {}) {
   let now = +at, app = null, screen = null;
   const drawn = [];
   const reminders = [], used = [], heard = [...says];
-  const context = vm.createContext({ app: (a) => { app = a; }, setTimeout, console, Date });
+  // setTimeout goes by the check's clock: what is due runs when the check lets time pass
+  let timers = [], timer = 0;
+  const later = (f, ms = 0) => { timers.push({ id: timer += 1, at: now + Math.max(100, ms), f }); return timer; }, never = (id) => { timers = timers.filter((t) => t.id !== id); };
+  const pass = (ms) => { const end = now + ms; for (;;) { const t = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0]; if (!t) break; never(t.id); now = t.at; t.f(); } now = end; };
+  const context = vm.createContext({ app: (a) => { app = a; }, setTimeout: later, clearTimeout: never, console, Date });
   vm.runInContext(`${codeOf(id)}\n;globalThis.inside = { ${inside.join(', ')} };`, context, { filename: `${id}/app.js` });
   const g = {
     lang, now: () => new Date(now),
@@ -35,7 +39,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
       g.show({ top: words.split('\n')[0], body: words.split('\n').slice(1), bottom }); screen.shapes = JSON.parse(JSON.stringify(shapes)); drawn.push(screen);
     },
     listen: async () => heard.shift() ?? '',
-    ask: async () => { throw new Error('no model here'); },
+    ask: async (t) => { if (!ask) throw new Error('no model here'); return ask(t); },
     async use(connector, tool, args) {
       assert.ok(aboutOf(id).uses.some((u) => u.connector === connector && u.tools.includes(tool)), `${id} did not name ${connector}.${tool}`);
       used.push({ connector, tool, args });
@@ -55,7 +59,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
     kept, drawn, reminders, used, inside: context.inside, get text() { return screen.text; }, get screen() { return screen; }, get now() { return now; },
     start: () => does('start'), tap: () => does('tap'), up: () => does('up'), down: () => does('down'), say: (t) => { heard.push(t); return does('tap'); },
     /** Lets time pass; the app is asked to draw once a second at the end of it. */
-    async wait(minutes) { now += minutes * 60000; await does('tick'); return screen; },
-    async many(what, n) { for (let i = 0; i < n; i += 1) { now += 1000; await does(what); } return screen; },
+    async wait(minutes) { pass(minutes * 60000); await does('tick'); return screen; },
+    async many(what, n) { for (let i = 0; i < n; i += 1) { pass(1000); await does(what); } return screen; },
   };
 }
