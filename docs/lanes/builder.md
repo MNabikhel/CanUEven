@@ -161,6 +161,18 @@ bars and blocks that are the answer are not dim, and more than three things to d
 calendar's description now says that 1 day is only today and when a whole day ends. The calendar was a made-up full
 working week. No repair round was played.
 
+**Four of the wishes for work became included apps**: Time Plan (`two-hour-plan`), My Week, Speaking Time (`fair-talk`)
+and Work Time (`work-bars`). A helper each wrote them anew, with English, Simplified and Traditional Chinese; another
+helper, who wrote none of it, read every line and played working days with them, twice. The first look found 25 faults,
+the second nine more, some of them made by the first corrections. All are corrected, most with a check in
+`bridge/test/showcase-plan.test.mjs`. The last corrections were not looked at by that helper again.
+- **The names are the ones that are heard.** Said by a computer voice to the real speech recognition, in four voices, "Fair
+  Talk" came through once at most and "Work Bars" once; "Time Blocks" became "Time Blossom" on the simulated glasses.
+  Speaking Time, Work Time and Time Plan came through all four times, My Week three times.
+- **What they keep on the computer:** the plan; the projects and four weeks of times; the first names of the last meeting
+  for up to 15 days (deleted when the app is next opened after that), their times only until Finish. Nothing of the calendar.
+- Speaking Time cannot tell voices apart and says so. Time Plan reads "buy milk, report" as one block.
+
 **A real small model.** Qwen2.5-Coder 7B, on this computer's processor: 3 of 8 simple wishes gave a usable app the
 first time. That was before the drawn screens; it was not tried with them.
 
