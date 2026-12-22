@@ -18,7 +18,8 @@
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
 //   write({ system, want, enough, most, history })  asks the model, in turn with other questions;
-//                     answers its text. enough(sofar): true stops it early, a small model rambles on
+//                     answers its text. enough(sofar): true stops it early, a small model rambles on.
+//                     note: false leaves out "answer in Chinese" after a Chinese question (a translation)
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a)  makes a question and its answer part of the conversation

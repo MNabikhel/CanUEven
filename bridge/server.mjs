@@ -229,13 +229,13 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
     talk: () => history.map((m) => ({ ...m })),
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
     folder: paths.kept,
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [] }) => inTurn(async () => {
+    write: ({ system, want, note = true, enough = () => false, most = 2000, history: before = [] }) => inTurn(async () => {
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       const stop = new AbortController();
       let sofar = '', content;
       try {
         ({ message: { content } } = await now.provider.ask({
-          system, history: [...before, { role: 'user', content: want + (zh ? languageNote(text, chinese) : '') }], think: false, most,
+          system, history: [...before, { role: 'user', content: want + (zh && note ? languageNote(text, chinese) : '') }], think: false, most,
           cancel: cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal,
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); },
         }));

@@ -5,15 +5,19 @@
 **Pictures where words are poor.** Say it, and it is drawn on the glasses:
 
 - "How do you write *thank you* in Chinese?" shows the characters large, with how they are said.
-  Tap to see one written stroke by stroke, a tap for each stroke, and swipe to the next character.
+  Tap to see one written stroke by stroke, a tap for each stroke. Swipe up to go back a stroke, and
+  down for the next character.
   "谢谢怎么写" and "stroke order of dragon" work too. About 9,500 characters are known.
 - "How do you write *thank you* in Japanese?" (or Korean, Arabic, Russian, French and others) shows
   it as large as it fits, with how it is said. The AI translates, and the display says so.
 - "How do you spell *necessary*?" shows the word large, as the computer heard it.
 - "Compare the calories of rice, bread and potatoes" draws a bar for each. The numbers come from the
   AI and can be wrong; the display says so. "Bar chart of rent 900, food 400 and travel 150" draws
-  your own numbers, without the AI.
+  your own numbers, without the AI; they can also be said as words ("rent nine hundred").
 - "Show me a big clock" is the time in large digits, and a timer now has large digits too.
+
+How good a translation or a comparison is depends on the model. Gemma 4 E2B did well in our tries.
+The smallest models (0.5B, 1.5B) get many of them wrong, above all in languages other than Chinese.
 
 A double tap closes any of them. On the phone the page shows the same picture as the glasses.
 
@@ -65,4 +69,28 @@ breathing or progress). `glasses/display.js` sends only the pieces that changed.
 
 ## What was tried, and what was not
 
-(see the end of this file, filled in after the reviews)
+- **Checks:** `bridge/test/drawn.test.mjs` and new ones in `app.test.mjs`: sentences that must and must
+  not match, untidy replies, every screen in three languages inside the display, one image at a time,
+  only changed pieces sent, glasses that refuse pictures or do not answer.
+- **Simulated glasses** (0.9.5), with a computer voice through the built-in Whisper: Chinese words and
+  strokes, Japanese, Arabic, charts, the clock, a timer to its end. The model was a stand-in there.
+- **Two reviews** by helpers who did not write it: one for faults, one as the wearer. Their main
+  finds, fixed: a slow picture could cover "Listening..." while the microphone was on; half of an
+  Arabic phrase was outside its picture; "1.5M" was drawn as 1.5; questions about the wearer's own
+  work were answered with made-up numbers; 你好怎么写 was not recognised.
+- **Real small models**, through node-llama-cpp and not LM Studio, about 37 requests each, right before and
+  after the examples were added to the prompts (graded by a script; some of the bars it passed were wrong):
+
+  | Model | Comparisons | Into Chinese | Other languages |
+  | --- | --- | --- | --- |
+  | Qwen2.5 0.5B | 0 of 39, then 13 | 32 of 36, then 36 | 4 of 45, then 20 |
+  | Qwen2.5 1.5B | 21 of 39, then 36 | 32 of 36, then 35 | 18 of 45, then 37 |
+  | Qwen2.5 3B | 15 of 26, then 21 | 23 of 24, then 24 | 4 of 30, then 26 |
+  | Gemma 4 E2B | 20 of 26, then 22 | 24 of 24, then 24 | 30 of 30, then 30 |
+
+- **Not tried:** real glasses, so the speed over Bluetooth, the flicker when a page changes, and how the
+  faint levels look are from Even's documentation or unknown. The Even app on a phone. LM Studio. Mandarin
+  spoken by a person: the computer voice was not understood, so Mandarin sentences went in as text.
+- **Known limits:** a wrong translation in the right alphabet cannot be noticed. A character with several
+  sounds can get the wrong one outside the common words. More than 7 bars, or 8 characters, are not drawn.
+  In an ordinary browser "Tap: ask more" does nothing, because there is no microphone.

@@ -2,7 +2,7 @@
 // how they are put on the glasses (glasses/display.js), and that every screen fits.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import drawn, { drawnRequest, saidNumbers, readNumber, showNumber, readBars, readChinese, readWords, pinyin } from '../features/drawn.mjs';
+import drawn, { drawnRequest, saidNumbers, readNumber, showNumber, readBars, readChinese, readWords, looksRight, pinyin } from '../features/drawn.mjs';
 import { toolRequest } from '../features/basics.mjs';
 import { makeTools, PASS } from '../glasses/index.js';
 import { makePicture, gray4, digits } from '../glasses/raster.js';
@@ -23,6 +23,7 @@ test('a clear request is drawn', () => {
     ['Compare the calories of rice, bread and potatoes.', model('calories of rice, bread and potatoes')], ['compare the height of Everest and K2', model('height of Everest and K2')],
     ['compare France and Spain by population', model('population of France and Spain')], ['show me a bar chart of the population of Germany, France and Spain', model('the population of Germany, France and Spain')],
     ['How do you write thank you in Mandarin Chinese?', write('thank you')], ['How do you write, thank you, in Chinese?', write('thank you')], ['How do you write the Chinese character for love?', write('love')],
+    ['How do you write how much is it in Chinese?', write('how much is it')],
     ['Big clock please', { kind: 'clock' }], ['Spell Wednesday for me', { kind: 'spell', text: 'Wednesday' }], ['How do you spell necessary in English?', { kind: 'spell', text: 'necessary' }],
     ['How do you write congratulations in Japanese?', write('congratulations', 'japanese')], ['名字怎么写', write('名字')], ['谢谢的谢字怎么写', write('谢')], ['谢谢的谢怎么写', write('谢')], ['帮我看看龟怎么写', write('龟')], ['谢谢用葡萄牙语怎么写', write('谢谢', 'portuguese')],
     ['你好怎么写', write('你好')], ['我爱你怎么写？', write('我爱你')], ['谢谢你怎么写', write('谢谢你')], ['你好用日语怎么写', write('你好', 'japanese')], ['怎么写谢谢', write('谢谢')],
@@ -92,6 +93,18 @@ test("bars come out of a model's untidy reply, and not when the lines count diff
   assert.equal(readBars('Light: 300000 km/s\nSound: 0.34 km/s').unit, 'km/s');
   assert.equal(readBars('Everest: 8,849 meters\nK2: 8,611 m').rows.length, 2);
   assert.deepEqual(readBars('Rice: 130\nBread: 265\nNote: values from 2020\nCake: 400', false, 'calories of rice and bread').rows.map((r) => r.name), ['Rice', 'Bread']);
+});
+
+test('every thing asked about keeps its bar, by its own name and in the order asked', () => {
+  assert.deepEqual(readBars('TITLE: Population\nThe United States: 340 million\nUnit: people 1\nPopulation of China: 1.41 billion\n', false, 'population of China and the United States').rows.map((r) => r.name), ['China', 'United States']);
+  assert.deepEqual(readBars('一、米饭：130千卡\n二、面包：265千卡', true, '米饭和面包的热量').rows.map((r) => [r.name, r.value]), [['米饭', 130], ['面包', 265]]);
+});
+
+test('what is surely not a translation is not shown as one', async () => {
+  for (const [text, to, ok] of [['ありがとう', 'japanese', true], ['お礼 hello', 'japanese', false], ['Merci', 'french', true], ['不用谢', 'french', false], ['धन्यवाद', 'hindi', true], ['Merci '.repeat(20), 'french', false], ['', 'french', false]]) assert.equal(looksRight(text, to, 'thank you'), ok, text);
+  let sent; const c = ctx({ zh: true, write: async (w) => { sent = w; return 'ありがとう\narigatou'; } });
+  const { tool } = await drawn.run(write('谢谢', 'japanese'), c);
+  assert.equal(tool.text, 'ありがとう'); assert.equal(sent.note, false, 'the model is not told to answer in Chinese');
 });
 
 test('a translation is read out of an untidy reply', () => {

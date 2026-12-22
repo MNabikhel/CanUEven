@@ -96,7 +96,7 @@ function characters() {
 const SOUNDS = new Map([...PHRASES.filter((p) => [...p.zh].length > 1).map((p) => [p.zh, p.say]), ...Object.entries({
   觉得: 'jué de', 睡觉: 'shuì jiào', 快乐: 'kuài lè', 银行: 'yín háng', 行业: 'háng yè', 旅行: 'lǚ xíng', 自行车: 'zì xíng chē', 重复: 'chóng fù', 重新: 'chóng xīn', 重要: 'zhòng yào',
   还有: 'hái yǒu', 还是: 'hái shi', 都市: 'dū shì', 首都: 'shǒu dū', 成都: 'chéng dū', 重庆: 'chóng qìng', 长城: 'cháng chéng', 长江: 'cháng jiāng', 很长: 'hěn cháng', 校长: 'xiào zhǎng', 成长: 'chéng zhǎng', 家长: 'jiā zhǎng',
-  音乐: 'yīn yuè', 乐器: 'yuè qì', 便宜: 'pián yi', 方便: 'fāng biàn', 地方: 'dì fang', 慢慢地: 'màn màn de', 得到: 'dé dào', 目的: 'mù dì', 了解: 'liǎo jiě', 好了: 'hǎo le', 为什么: 'wèi shén me', 什么: 'shén me', 怎么: 'zěn me', 认识: 'rèn shi', 哪里: 'nǎ li', 那里: 'nà li', 这里: 'zhè li', 因为: 'yīn wèi',
+  音乐: 'yīn yuè', 乐器: 'yuè qì', 便宜: 'pián yi', 方便: 'fāng biàn', 地方: 'dì fang', 慢慢地: 'màn màn de', 得到: 'dé dào', 目的: 'mù dì', 了解: 'liǎo jiě', 好了: 'hǎo le', 为什么: 'wèi shén me', 什么: 'shén me', 怎么: 'zěn me', 月亮: 'yuè liang', 认识: 'rèn shi', 哪里: 'nǎ li', 那里: 'nà li', 这里: 'zhè li', 因为: 'yīn wèi',
   头发: 'tóu fa', 理发: 'lǐ fà', 发现: 'fā xiàn', 我们: 'wǒ men', 他们: 'tā men', 你们: 'nǐ men', 儿子: 'ér zi', 孩子: 'hái zi', 房子: 'fáng zi', 桌子: 'zhuō zi', 椅子: 'yǐ zi', 杯子: 'bēi zi', 筷子: 'kuài zi', 饺子: 'jiǎo zi',
   哥哥: 'gē ge', 姐姐: 'jiě jie', 弟弟: 'dì di', 妹妹: 'mèi mei', 爷爷: 'yé ye', 奶奶: 'nǎi nai', 先生: 'xiān sheng', 学生: 'xué sheng', 漂亮: 'piào liang', 喜欢: 'xǐ huan', 时候: 'shí hou', 知道: 'zhī dao', 东西: 'dōng xi',
   大夫: 'dài fu', 会计: 'kuài jì', 参加: 'cān jiā', 人参: 'rén shēn', 教室: 'jiào shì', 教书: 'jiāo shū', 中奖: 'zhòng jiǎng', 空调: 'kōng tiáo', 调查: 'diào chá', 数学: 'shù xué', 少年: 'shào nián', 爱好: 'ài hào', 好奇: 'hào qí', 不对: 'bú duì', 不要: 'bú yào', 不用: 'bú yòng', 不会: 'bú huì',
@@ -122,7 +122,7 @@ const ZH_LANGUAGE = { 中文: 'chinese', 汉语: 'chinese', 漢語: 'chinese', �
   法语: 'french', 法語: 'french', 法文: 'french', 德语: 'german', 德語: 'german', 德文: 'german', 西班牙语: 'spanish', 西班牙語: 'spanish', 俄语: 'russian', 俄語: 'russian', 俄文: 'russian', 意大利语: 'italian', 意大利語: 'italian', 泰语: 'thai', 泰語: 'thai', 越南语: 'vietnamese', 越南語: 'vietnamese', 葡萄牙语: 'portuguese', 葡萄牙語: 'portuguese', 阿拉伯语: 'arabic', 阿拉伯語: 'arabic' };
 // something to compose, not something to write out: "how do you write a letter in Spanish"
 const COMPOSE = new RegExp('^(?:an?|the|my|your|his|her|our|their|in|to|about|with|from|good|great|clean|formal|informal|creative|long|short)\\b(?! (?:luck|morning|evening|night|afternoon|bye|job|work|time)\\b)'
-  + '|\\b(?:e-?mail|dialogue|haiku|poetry|code|text|calligraphy|vertically|backwards|better|well|properly|correctly|this|that|it|these|those|something|stuff|verbs|and (?:what|how|why)\\b.*|(?!\\w*(?:ss|us|is)$)[a-z]+s)$', 'i');
+  + '|\\b(?:e-?mail|dialogue|haiku|poetry|code|text|calligraphy|vertically|backwards|better|well|properly|correctly|^(?:this|that|it|these|those)|something|stuff|verbs|and (?:what|how|why)\\b.*|(?!\\w*(?:ss|us|is)$)[a-z]+s)$', 'i');
 const COMPOSE_ZH = new RegExp('作文|简历|簡歷|信$|报|報|论文|論文|论$|論$|邮件|郵件|情书|情書|代码|代碼|程序|函数|函數|合同|小说|小說|诗|詩|日记|日記|文章|总结|總結|计划|計劃|申请|申請|剧本|劇本|歌词|歌詞|通知|检讨|檢討|作业|作業|评语|評語|致辞|致辭|演讲|演講'
   + '|纪要|紀要|开头|開頭|结尾|結尾|摘要|标题|標題|支票|欠条|欠條|借条|借條|假条|假條|收据|收據|春联|春聯|对联|對聯|地址|日期|公式|句子|故事|感想|体会|體會|教案|方案|策划|策劃|书$|書$|稿$|^[我你您他她它]们?$|^[我你他她]們$|这|這|那|什么|什麼|才能', 'u');
 // what belongs to somebody is not a well-known number, and may be a question for Work IQ
@@ -247,7 +247,7 @@ const evenOut = (text) => String(text ?? '').replace(/\([^)]*\)|（[^）]*）/gu
   .replace(/(\d+)\s*[亿億]\s*(\d+)\s*[万萬]/gu, (all, a, b) => String(a * 1e8 + b * 1e4));
 /** The number a line is about: { value, unit, money, times }, or null. "1.4 billion people", "about 1,300 kcal", "$400", "120-130". */
 export function readNumber(text) {
-  const m = evenOut(text).match(/(?:^|[^\w.])(-?)([$€£¥]?)\s?(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*[$€£¥]?(\d+(?:\.\d+)?))?(?:\s*(thousand|million|billion|trillion|bn|mn|mil(?![a-z])|[万萬亿億千])|([KkMB])(?![\w/²³]))?(.*)$/u);
+  const m = evenOut(text).match(/(?:^|[^\w.])(-?)([$€£¥]?)\s?(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*[$€£¥]?(\d+(?:\.\d+)?))?(?:\s*(thousand|million|billion|trillion|bn|mn|mil(?![a-z])|[万萬亿億]|千(?![卡米克瓦焦]))|([KkMB])(?![\w/²³]))?(.*)$/u);
   if (!m) return null;
   const one = Number(m[3]), two = m[4] ? Number(m[4]) : one, times = TIMES[(m[5] ?? m[6])?.toLowerCase()] ?? 1;
   const value = (m[1] ? -1 : 1) * ((one + (two > one ? two : one)) / 2) * times;
@@ -312,9 +312,12 @@ export function saidNumbers(text) {
   });
 }
 
-export const BARS_RULES = 'You give the numbers for a bar chart. Use well-known typical values, and the same unit and the same amount for everything (for food: per 100 g). '
-  + 'Reply in exactly this form and with nothing else:\nTITLE: Calories per 100 g (kcal)\nRice: 130\nBread: 265\n\nOne line for each thing asked about, in the order asked, with its number written in digits only. '
-  + 'Keep the mark TITLE as it is; write the rest in the language of the request.';
+export const BARS_RULES = 'You give the numbers for a bar chart. Use well-known typical values. Use the same unit for everything, and name it once, in the title (food: per 100 g; drinks: per cup; speed: top speed in km/h). '
+  + 'Reply with a line that starts with TITLE: and then one line for each thing: its name, a colon and one number. Keep the order of the request. No sentences.';
+// a small model copies what it did before more surely than it follows a description
+const BARS_BEFORE = [['Compare: length of a car, a bus and a tennis court', 'TITLE: Length (m)\nCar: 4.5\nBus: 12\nTennis court: 23.8'], ['Compare: calories of rice, bread and potatoes', 'TITLE: Calories per 100 g (kcal)\nRice: 130\nBread: 265\nPotatoes: 87'], ['Compare: population of Italy and Canada', 'TITLE: Population\nItaly: 59 million\nCanada: 40 million']];
+const BARS_BEFORE_ZH = [['比较：汽车、公共汽车和网球场的长度', 'TITLE: 长度（米）\n汽车: 4.5\n公共汽车: 12\n网球场: 23.8'], ['比较：米饭、面包和土豆的热量', 'TITLE: 每100克的热量（千卡）\n米饭: 130\n面包: 265\n土豆: 87'], ['比较：意大利和加拿大的人口', 'TITLE: 人口\n意大利: 5900万\n加拿大: 4000万']];
+const turns = (pairs) => pairs.flatMap(([q, a]) => [{ role: 'user', content: q }, { role: 'assistant', content: a }]);
 // the same unit in the ways a model writes it within one reply
 const SAME_UNIT = { meters: 'm', metres: 'm', meter: 'm', metre: 'm', kilometers: 'km', kilometres: 'km', calories: 'kcal', calorie: 'kcal', cal: 'kcal', kilocalories: 'kcal', years: 'y', year: 'y', yrs: 'y', grams: 'g', gram: 'g', milligrams: 'mg', kilograms: 'kg', kph: 'km/h', kmh: 'km/h',
   celsius: '°c', 'degrees celsius': '°c', c: '°c', people: '', inhabitants: '', '千卡': 'kcal', '大卡': 'kcal', '卡路里': 'kcal', '米': 'm', '公里': 'km', '人': '' };
@@ -327,15 +330,19 @@ const alike = (a, b) => (/[\u3400-\u9fff]/u.test(a + b) ? [...a].some((c) => b.i
 export function readBars(reply, zh = false, about = '') {
   let title = '', rows = [];
   for (const raw of String(reply ?? '').replace(/\*\*|`/g, '').split('\n')) {
-    const line = raw.trim().replace(/^(?:[-*•·]|\d{1,2}[.)])\s+/u, '');
+    const line = raw.trim().replace(/^(?:(?:[-*•·]|\d{1,2}[.)])\s+|[一二三四五六七]、\s*)/u, '');
     const head = line.match(/^(?:TITLE|标题|標題)\s*[:：]\s*(.+)$/iu);
     if (head) { title ||= short(head[1], 44); continue; }
     const m = line.match(/^([^:：|=]{1,40}?)\s*(?:[:：|=]|\s-\s)\s*(.+)$/u), n = m && readNumber(m[2]);
-    if (!n || /^(?:note|source|unit|注|单位|單位|来源|來源)/iu.test(tidy(m[1])) || rows.some((r) => r.name.toLowerCase() === tidy(m[1]).toLowerCase())) continue;
+    if (!n || /^(?:(?:notes?|sources?|units?)\b|注|单位|單位|来源|來源)/iu.test(tidy(m[1])) || rows.some((r) => r.name.toLowerCase() === tidy(m[1]).toLowerCase())) continue;
     rows.push({ ...row(tidy(m[1]), n, zh), n });
   }
   const asked = rows.filter((r) => alike(r.name, about));
   if (asked.length >= 2) rows = asked;
+  // "Calories of rice" is the row of "rice", and the rows come in the order they were asked for
+  const plain = (t) => tidy(t).toLowerCase().replace(/^(?:an?|the) /, ''), parts = about ? things(about).map(plain) : [];
+  const named = parts.map((t) => rows.find((r) => plain(r.name).includes(t)));
+  if (parts.length >= 2 && named.every(Boolean) && new Set(named).size === parts.length) rows = named.map((r, i) => ({ ...r, name: plain(r.name) === parts[i] ? r.name : capital(parts[i]) }));
   rows = rows.slice(0, MOST_BARS);
   const units = new Set(rows.map(({ n }) => `${n.money}${sameUnit(n.unit)}`));
   units.delete('');
@@ -345,8 +352,21 @@ export function readBars(reply, zh = false, about = '') {
 }
 
 // ---- writing -------------------------------------------------------------------------------
-export const CHINESE_RULES = 'You translate into Chinese. Reply with the Chinese characters only, on one line: the shortest usual way to say it. No pinyin, no explanation, no other language.';
-const wordsRules = (language) => `You translate into ${language}. Reply with exactly two lines and nothing else.\nLine 1: the translation in the usual writing of ${language}, the shortest usual way to say it.\nLine 2: how it is said, in Latin letters.`;
+export const CHINESE_RULES = 'You are a dictionary from English into Chinese. For each word or phrase, reply with the usual Chinese for it, in Chinese characters only.';
+const CHINESE_BEFORE = [['good afternoon', '下午好'], ['bicycle', '自行车'], ['where is the station', '车站在哪里']];
+// one phrase and one word for each language, to show the model what a reply looks like. Languages in Latin letters need no second line.
+const BEFORE = { japanese: ['こんばんは|konbanwa', '友達|tomodachi'], korean: ['안녕하세요|annyeonghaseyo', '친구|chingu'], russian: ['Добрый вечер|dobryy vecher', 'друг|drug'], ukrainian: ['Добрий вечір|dobryi vechir', 'друг|druh'],
+  greek: ['Καλησπέρα|kalispera', 'φίλος|filos'], arabic: ['مساء الخير|masa al-khayr', 'صديق|sadiq'], hebrew: ['ערב טוב|erev tov', 'חבר|chaver'], hindi: ['शुभ संध्या|shubh sandhya', 'दोस्त|dost'], thai: ['สวัสดีตอนเย็น|sawatdi ton yen', 'เพื่อน|phuean'],
+  spanish: ['Buenas tardes', 'amigo'], french: ['Bonsoir', 'ami'], german: ['Guten Abend', 'Freund'], italian: ['Buonasera', 'amico'], portuguese: ['Boa noite', 'amigo'], vietnamese: ['Chào buổi tối', 'bạn'], turkish: ['İyi akşamlar', 'arkadaş'], polish: ['Dobry wieczór', 'przyjaciel'], dutch: ['Goedenavond', 'vriend'], swedish: ['God kväll', 'vän'], english: ['Good evening', 'friend'] };
+const LETTERS = { japanese: /[\u3040-\u30ff\u3400-\u9fff]/u, korean: /[\uac00-\ud7af]/u, russian: /\p{Script=Cyrillic}/u, ukrainian: /\p{Script=Cyrillic}/u, greek: /\p{Script=Greek}/u, arabic: /\p{Script=Arabic}/u, hebrew: /\p{Script=Hebrew}/u, hindi: /\p{Script=Devanagari}/u, thai: /\p{Script=Thai}/u };
+const wordsRules = (language, two) => `You are a dictionary into ${language}. For each word or phrase, reply with the usual ${language} for it${two ? ', and on a second line how it is said, in Latin letters' : ''}. Nothing else.`;
+/** False when a reply is surely not a translation: in other letters than the language has, or far longer than what was asked. */
+export function looksRight(text, to, asked) {
+  const letters = (text.match(/\p{L}/gu) ?? []).filter((c) => !/\p{M}/u.test(c));
+  if (!letters.length || [...text].length > 20 + 4 * [...asked].length * (/[\u3400-\u9fff]/u.test(asked) ? 3 : 1)) return false;
+  const own = LETTERS[to] ?? /\p{Script=Latin}/u;
+  return letters.every((c) => own.test(c));
+}
 /** The Chinese in a reply: what is in quotation marks, else its first characters after "好的，翻译：". '' when there is none. */
 export function readChinese(reply) {
   for (const line of String(reply ?? '').split('\n')) {
@@ -369,7 +389,7 @@ async function chineseWord(asked, ctx) {
   else {
     const known = BY_ENGLISH.get(asked.text.toLowerCase().replace(/’/g, "'"));
     if (known) ({ zh: simple, say } = known);
-    else { simple = readChinese(await ctx.write({ system: CHINESE_RULES, want: asked.text, most: 200, enough: (t) => /[\u3400-\u9fff].*\n/u.test(t) })); byAi = true; }
+    else { simple = readChinese(await ctx.write({ system: CHINESE_RULES, want: asked.text, history: turns(CHINESE_BEFORE), most: 200, enough: (t) => /[\u3400-\u9fff].*\n/u.test(t) })); byAi = true; }
   }
   if (!simple) return { reply: ctx.zh ? '模型没有写出来，请换个说法再试一次。' : 'The model did not write it. Say it another way and try again.' };
   // the sounds are looked up in Simplified, the strokes are those of the characters that are shown
@@ -388,9 +408,10 @@ async function simplified(text) {
 
 async function otherWord(asked, ctx) {
   const language = capital(asked.to);
-  const { text, say } = readWords(await ctx.write({ system: wordsRules(language), want: asked.text, most: 300, enough: (t) => t.split('\n').filter((l) => l.trim()).length > 2 }));
+  let { text, say } = readWords(await ctx.write({ system: wordsRules(language, Boolean(LETTERS[asked.to])), want: asked.text, note: false, history: turns((/[\u3400-\u9fff]/u.test(asked.text) ? ['晚上好', '朋友'] : ['good evening', 'friend']).map((q, i) => [q, BEFORE[asked.to][i].replace('|', '\n')])), most: 300, enough: (t) => t.split('\n').filter((l) => l.trim()).length > 2 }));
   const title = ctx.zh ? `${asked.text}（${LANGUAGES[asked.to]}）` : `${capital(asked.text)} in ${language}`;
-  if (!text) return { reply: ctx.zh ? '模型没有写出来，请换个说法再试一次。' : 'The model did not write it. Say it another way and try again.' };
+  if (!LETTERS[asked.to]) say = '';                                       // Latin letters need no help
+  if (!looksRight(text, asked.to, asked.text)) return { reply: ctx.zh ? '模型没有写出来，请换个说法再试一次。' : 'The model did not write it. Say it another way and try again.' };
   const reply = `${title}: ${text}${say && say !== text ? `\n${say}` : ''}${ctx.mark ? `\n${ctx.mark}` : ''}`;
   if ([...text].length > LONGEST_WORDS) return { reply };
   return { reply, tool: { kind: 'words', title, text, say: say === text ? '' : say, byAi: true, mark: ctx.mark } };
@@ -404,7 +425,7 @@ async function chart(asked, ctx) {
     // each thing asked about has its line: a small model would go on with things nobody asked for. Not
     // when two could be one ("rice bread and potatoes", heard without its comma): then it writes to the end
     const sure = parts.every((p) => !/\s/.test(p));
-    const reply = await ctx.write({ system: BARS_RULES, want, most: 800, enough: (t) => (sure && readBars(t.slice(0, t.lastIndexOf('\n') + 1), ctx.zh, asked.about).rows.length >= parts.length) || t.split('\n').length > 15 });
+    const reply = await ctx.write({ system: BARS_RULES, want, history: turns(ctx.zh ? BARS_BEFORE_ZH : BARS_BEFORE), most: 800, enough: (t) => (sure && readBars(t.slice(0, t.lastIndexOf('\n') + 1), ctx.zh, asked.about).rows.length >= parts.length) || t.split('\n').length > 15 });
     const read = readBars(reply, ctx.zh, asked.about);
     rows = read.rows; title = read.title || capital(asked.about);
     if (read.unit && !title.toLowerCase().includes(read.unit.toLowerCase())) title = `${short(title, 30)} (${read.unit})`;
