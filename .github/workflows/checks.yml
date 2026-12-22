@@ -90,9 +90,9 @@ jobs:
         working-directory: bridge
         run: node test/real-start.mjs
       # A whole day with the app, with stand-ins for everything outside it (what it does is at
-      # the top of bridge/test/real-day.mjs). It also runs when the step above has failed.
+      # the top of bridge/test/real-day.mjs).
       - name: Live a day with the app
-        if: ${{ matrix.start && !cancelled() }}
+        if: ${{ matrix.start }}
         working-directory: bridge
         run: node test/real-day.mjs
 
