@@ -3,12 +3,21 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { makeProvider } from '../providers.mjs';
+import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
+const serverFile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs');
+const KEY = 'test-key-0123456789abcdefghijklmn';
 const TECHNICAL = /JSON|undefined|null|chunks|<|body\{|org-|https?:/;
 
-// What the stand-ins do now.
-let service = 'ok';
+// What the stand-ins do now. service: the two companies. speech: the speech server.
+let service = 'ok', speech = 'ok';
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); };
 const page = (res, code) => { res.writeHead(code, { 'Content-Type': 'text/html' }); res.end(`<html><head><style>body{font:x}</style></head><body><h1>${code} Sign in to this Wi-Fi</h1></body></html>`); };
 function broken(how, res) {
@@ -42,14 +51,24 @@ const claude = await listen((req, res) => {
   if (req.method === 'GET') return json(res, 200, req.url.split('?')[0].endsWith('/models') ? { data: [model], has_more: false } : model);
   json(res, 200, { id: 'm', type: 'message', role: 'assistant', model: model.id, content: [{ type: 'text', text: 'Paris.' }], stop_reason: 'end_turn', usage: {} });
 });
+const stt = await listen((req, res) => {
+  if (req.method === 'GET') return res.end('here');
+  if (speech === 'revoked') return json(res, 401, {});
+  if (speech === 'shape') return json(res, 200, { hello: 'world' });
+  json(res, 200, { text: 'what is the capital of France' });
+});
 const at = (server) => `http://127.0.0.1:${server.address().port}`;
 const env = (which) => (which === 'openai' ? { PROVIDER: 'openai', OPENAI_API_KEY: 'sk-test-made-up-1234', OPENAI_BASE_URL: `${at(openai)}/v1` }
   : { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up-1234', ANTHROPIC_BASE_URL: at(claude) });
 const question = { system: 's', history: [{ role: 'user', content: 'capital of France?' }] };
 const said = async (promise) => { try { await promise; } catch (e) { return e.message; } return 'nothing went wrong'; };
 
-after(() => {
-  for (const s of [openai, claude]) { s.close(); s.closeAllConnections(); }
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-goes-wrong-keys-'));
+const started = [];
+after(async () => {
+  for (const child of started) await stopped(child);
+  for (const s of [openai, claude, stt]) { s.close(); s.closeAllConnections(); }
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('a web page or nonsense where a company should answer: the key is not taken for good, and no code words are shown', async () => {
@@ -99,4 +118,34 @@ test('a key that is revoked: the status says so at once, not a minute later', as
     assert.match(await said(provider.ask(question)), /did not accept the API key/);
     assert.match(await said(provider.model()), /did not accept the API key/, which);
   }
+});
+
+async function bridge(more) {
+  const port = await freePort(), own = fs.mkdtempSync(path.join(dir, 'b-'));
+  const child = spawn(process.execPath, [serverFile], { env: cleanEnv({ PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, DATA_DIR: own, SETTINGS_FILE: path.join(own, 's.env'),
+    HOME: own, USERPROFILE: own, STT_CMD: 'x', START_LM_STUDIO: '0', OPEN_BROWSER: '0', OWN_WINDOW: '0', ...env('openai'), ...more }) });
+  started.push(child);
+  let log = '';
+  child.stdout.on('data', (d) => { log += d; }); child.stderr.on('data', (d) => { log += d; });
+  const call = async (route, init) => { const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, init); return r.json(); };
+  for (let i = 0; i < 150; i++) {
+    try { await call('health'); return call; } catch { await new Promise((r) => setTimeout(r, 100)); }
+  }
+  throw new Error(`bridge did not start:\n${log}`);
+}
+
+test('a speech server that refuses the key or answers something else: the person is told, Home too, until it works again', async () => {
+  service = 'ok';
+  const call = await bridge({ STT_URL: `${at(stt)}/v1`, STT_CMD: '' });
+  const sound = Buffer.alloc(32000);
+  for (let i = 0; i < 16000; i++) sound.writeInt16LE(Math.round(Math.sin(i / 6) * 12000 * (Math.floor(i / 1600) % 2 ? 1 : 0.05)), i * 2);
+  const talk = () => call('ask-audio', { method: 'POST', body: sound });
+  for (const [how, words] of [['shape', /not a transcript/], ['revoked', /asks for a key/]]) {
+    speech = how;
+    assert.match((await talk()).error ?? '', words, how);
+    assert.match((await call('health')).stt.note ?? '', words, `Home: ${how}`);
+  }
+  speech = 'ok';
+  assert.equal((await talk()).reply, 'Paris.');
+  assert.equal((await call('health')).stt.note, undefined);
 });

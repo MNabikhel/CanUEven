@@ -1102,7 +1102,17 @@ function hearIn(pcm, languages, cancel = null) {
     return { language, ahead: only ? 0 : out.ahead ?? 0, text: await inChosenScript(putRight(out.text, words), chinese(language)) };
   }).finally(() => { recordingsWaiting--; });
 }
-async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
+// Why a speech server of your own could not turn the last recording into text: its front page can
+// answer while its key is wrong. Home says it until a recording works again.
+let sttTrouble = '';
+async function transcribeNow(pcm, settings) {
+  try {
+    const text = await transcribeWith(pcm, settings);
+    sttTrouble = '';
+    return text;
+  } catch (e) { if (settings.sttMode === 'server') sttTrouble = `The last recording was not turned into text. ${e.message}`; throw e; }
+}
+async function transcribeWith(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey, languages, chinese }) {
   const words = readWords(paths.kept);                                    // "My words", from the screen My things
   if (sttMode === 'built-in') {
     const { text } = await (await speechNow(sttModel)).hear(pcmToFloat32(pcm), { languages, words });
@@ -1136,8 +1146,8 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
       if (e?.name === 'TimeoutError') throw new Error(sttServerError(e, sttUrl));   // the minute ran out while it answered
       heard = null;
     }
-    if (!heard || typeof heard !== 'object') throw new Error('The speech-to-text server sent something that is not a transcript. Check STT_URL.');
-    return inChosenScript(putRight(heard.text ?? '', words), chinese);
+    if (typeof heard?.text !== 'string') throw new Error('The speech-to-text server sent something that is not a transcript. Check STT_URL.');
+    return inChosenScript(putRight(heard.text, words), chinese);
   }
   const [cmd, ...args] = parseCommand(sttCmd);
   if (isBatchFile(cmd)) {                                                  // refused before the recording is written
@@ -1239,6 +1249,7 @@ async function health() {
       // wanted, and left unread it would hold the connection open until it is cleaned away
       const r = await fetch(sttUrl, { redirect: 'manual', signal: AbortSignal.timeout(3000) });
       await r.body?.cancel().catch(() => {});
+      if (sttTrouble) out.stt.note = sttTrouble;
     }
     out.stt.ok = true;
     out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
