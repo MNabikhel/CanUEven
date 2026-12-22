@@ -66,8 +66,7 @@ function add(id, from, to) {                                // midnight splits i
 }
 function stop(now) {
   if (!k.since) return;
-  add(k.sel, k.since, now); k.since = 0; k.stopped = now;
-  tidyUp(now);
+  add(k.sel, k.since, now); k.since = 0; k.stopped = now;            // old days go when it is opened, not here: stopping takes nothing away
 }
 /** Four weeks are kept, and the projects that have time in them. */
 function tidyUp(now) {

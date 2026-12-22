@@ -756,6 +756,11 @@ test('the first screens: it asks, starts the first project, and counts while it 
   const b = open(ID, { kept: a.kept, at: day(22, 18, 24) }); await b.start(); assert.match(b.text, /^Website: 1 h 24\nsince 17:00/);
   await b.tap(); assert.match(b.text, /STOPPED at 18:24/); const c = open(ID, { kept: b.kept, at: day(22, 20) }); await c.start(); assert.match(c.text, /^Website: 1 h 24\nSTOPPED at 18:24/, 'standing still is standing still');
 });
+test('stopping takes nothing away: a day grown too old goes when the app is next opened', async () => {
+  const a = open(ID, { kept: three({ since: +day(22, 23), seen: +day(22, 23), days: { '2026-11-24': { p1: H } } }), at: day(22, 23, 59) });
+  await a.start(); await a.wait(2); await a.tap(); assert.match(a.text, /STOPPED/); assert.ok(a.kept.work.days['2026-11-24'], 'still there');
+  const b = open(ID, { kept: a.kept, at: day(23, 0, 2) }); await b.start(); assert.equal(b.kept.work.days['2026-11-24'], undefined);
+});
 test('closed while it counts: the first screen says for what and since when, and nothing once it stands still', async () => {
   for (const [lang, want] of [['en', /^Website since 2:05 PM$/], ['zh', /^Website，.*2:05.* 开始$/], ['zh-Hant', /^Website，.*2:05.* 開始$/]]) {
     const a = open(ID, { kept: three(), at: day(22, 14, 5), lang, hour12: true }); await a.start(); assert.equal(a.home, null); await a.tap(); a.wait(1); assert.match(a.home.text, want);
