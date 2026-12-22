@@ -220,14 +220,16 @@ const COMES_BACK = ['practice', 'steps', 'quiz', 'shape'];              // the t
 // its question. answering: how many answers are being written; the idle time starts after the last.
 // dueThen: when it is to be forgotten once nothing is being answered any more (0: nothing is held).
 let forgetAt = 0, heldUntil = 0, answering = 0, dueThen = 0;
+let longestHold = 0;                       // the longest a picture was ever given to wait
 function startAnswer() { if (!answering++) dueThen = forgetAt; forgetAt = 0; forgetting.busy(); }
 /** ms: the idle time starts again. Without it, for what is not part of the conversation, the time that was left goes on. */
 function endAnswer(ms) { answering--; if (ms === undefined) goOnTo(dueThen); else idleFrom(ms); }
 function idleFrom(ms) { goOnTo(Date.now() + Math.max(ms, heldUntil - Date.now())); }
 function goOnTo(when) {
   if (answering) { dueThen = when; return; }
-  forgetAt = when;
-  if (when) forgetting.idle(when - Date.now());
+  // never further off than a whole wait: the computer's clock set back would keep the conversation for as long as it was set back
+  forgetAt = when && Math.min(when, Date.now() + Math.max(cfg.forgetAfterMs, longestHold));
+  if (forgetAt) forgetting.idle(forgetAt - Date.now());
 }
 const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll('idle'); };
 /** why: 'idle' (the time ran out), 'new' (a new conversation), 'everything' (asked for) or 'settings' (another model, Work IQ). */
@@ -426,7 +428,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       });
       return (a2) => { answered.content = a2; };                            // the rest of an answer that is still being written
     },
-    stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
+    stay(atLeast = 0) { longestHold = Math.max(longestHold, atLeast); lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages) => hearIn(pcm, languages, cancel),
@@ -1525,10 +1527,10 @@ function liveResponse(res) {
   return {
     write,
     progress({ thinking, answer }) {                                     // a few updates a second are plenty
-      if (Date.now() - lastAt < 300) return;
+      if (performance.now() - lastAt < 300) return;            // not Date.now: a clock set back would hold the rest of the answer back
       const line = JSON.stringify(answer ? { answer } : { thinking: thinking.replace(/\s+/g, ' ').slice(-600) });
       if (line === lastLine) return;
-      lastAt = Date.now(); lastLine = line;
+      lastAt = performance.now(); lastLine = line;
       if (!res.writableEnded) res.write(line + '\n');
     },
     end(obj) { write(obj); res.end(); },

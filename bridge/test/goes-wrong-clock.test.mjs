@@ -6,6 +6,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { cleanEnv, stopped } from './helpers.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
@@ -62,8 +65,9 @@ test('the computer clock set back a day does not keep an old "can not be reached
 });
 
 test('a clock so wrong that certificates fail: the date and time are named, not the internet connection', async (t) => {
-  for (const code of ['CERT_NOT_YET_VALID', 'CERT_HAS_EXPIRED']) {
-    t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('certificate'), { code }) }); });
+  let code = '';
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('certificate'), { code }) }); });
+  for (code of ['CERT_NOT_YET_VALID', 'CERT_HAS_EXPIRED']) {
     const ai = openAiCompatible({ name: 'OpenAI', cloud: true, url: 'https://api.openai.example/v1', apiKey: 'sk-made-up', wanted: 'gpt-x', maxTokens: 100 });
     await assert.rejects(ai.model(), /date and time on the computer/);
     await assert.rejects(checkForUpdate({ current: '0.1.0' }), /date and time on the computer/);
@@ -71,7 +75,7 @@ test('a clock so wrong that certificates fail: the date and time are named, not 
     await assert.rejects(claude.model(), /date and time on the computer/);
   }
   // what a company network does to the traffic is something else
-  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed', { cause: { code: 'SELF_SIGNED_CERT_IN_CHAIN' } }); });
+  code = 'SELF_SIGNED_CERT_IN_CHAIN';
   await assert.rejects(checkForUpdate({ current: '0.1.0' }), /company network/);
 });
 
@@ -168,4 +172,47 @@ test("the computer's clock set forward during a first download does not call the
   const set = setTimeout(() => clock.set(3600e3), 1200);                  // a new computer setting its clock by itself
   t.after(() => clearTimeout(set));
   assert.deepEqual(await fetchProgram({ dir, local: path.join(root, '.local'), stuckMs: 2000, env: { ...process.env, FAKE_FETCH: 'slow', FAKE_FETCH_INTO: dir } }), { ok: true });
+});
+
+test('the computer clock set back a day, with the bridge running: the answer still streams, and the conversation is still forgotten when idle', async (t) => {
+  const asked = [], dir = folder(), clockFile = path.join(dir, 'clock');
+  const setClock = (ms) => fs.writeFileSync(clockFile, String(ms));
+  const lm = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', async () => {
+      if (req.url === '/v1/models') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"data":[{"id":"a-model"}]}'); }
+      if (req.url !== '/v1/chat/completions') { res.writeHead(404); return res.end(); }
+      const q = JSON.parse(body);
+      asked.push(q.messages.length);
+      const piece = (content) => res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      piece('One, ');
+      if (asked.length === 1) { await sleep(500); setClock(-86400e3); await sleep(500); piece('two, '); await sleep(1500); }
+      piece('three.');
+      return res.end('data: [DONE]\n\n');
+    });
+  });
+  servers.push(lm);
+  await new Promise((r) => { lm.listen(0, '127.0.0.1', r); });
+  const port = await new Promise((r) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const KEY = 'made-up-key-made-up-key-1234';
+  const bridge = spawn(process.execPath, ['--import', new URL('./fixtures/no-internet.mjs', import.meta.url).href, '--import', new URL('./fixtures/set-clock.mjs', import.meta.url).href, fileURLToPath(new URL('../server.mjs', import.meta.url))], {
+    env: cleanEnv({ NO_INTERNET_LOG: path.join(dir, 'internet'), TEST_CLOCK_FILE: clockFile, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'),
+      OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`, STT_CMD: 'x', FORGET_AFTER_MIN: '0.05' }),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let said = '';
+  bridge.stdout.on('data', (d) => { said += d; });
+  bridge.stderr.on('data', (d) => { said += d; });
+  t.after(() => stopped(bridge));
+  const at = (p) => `http://127.0.0.1:${port}/k/${KEY}/${p}`;
+  for (let i = 0; ; i++) { try { if ((await fetch(at('health'))).ok) break; } catch (e) { if (i > 100) throw new Error(`the bridge did not start: ${e.cause?.code} ${said}`); } await sleep(200); }
+  const ask = async (text, stream = '') => (await fetch(at(`ask-text${stream}`), { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify({ text }) })).text();
+  const lines = (await ask('tell me about otters', '?stream=1')).trim().split('\n').map((l) => JSON.parse(l));
+  assert.ok(lines.some((l) => /two/.test(l.answer ?? '')), `the answer was still shown as it came: ${JSON.stringify(lines)}`);
+  await ask('set a timer for five minutes');                            // not for the model: the idle time goes on
+  await sleep(4000);                                                    // more than the idle time
+  await ask('why is that');
+  assert.equal(asked.at(-1), asked[0], 'nothing of the old conversation goes to the model');
 });
