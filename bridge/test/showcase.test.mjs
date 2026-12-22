@@ -92,6 +92,8 @@ test('Ready Together hears dishes and minutes, however they are said', () => {
     ['chicken at 200 for 45 minutes', 'Chicken 45'], ['Chicken 75 minutes at 180', 'Chicken 75'], ['beans 8 to 10 minutes', 'Beans 10'], ['beans 8-10 minutes, rice 20', 'Beans 10 Rice 20'], ['Chicken 1 hour, 15 minutes, beans 8', 'Chicken 75 Beans 8'], ['rice for 4 people 20 minutes', 'Rice 20'], ['stew three quarters of an hour', 'Stew 45'], ['stew an hour and a quarter', 'Stew 75'],
     ['米饭二十分钟，六点三刻吃饭', '米饭 20', '18:45'], ['米饭二十分钟，中午一点吃饭', '米饭 20', '13:00'], ['米饭二十分钟，晚上十二点半吃饭', '米饭 20', '0:30'], ['鱼一刻钟', '鱼 15'], ['米饭二十分钟，两个小时后吃饭', '米饭 20', '19:00'],
     ['鸡75分钟，土豆40分钟，青菜8分钟', '鸡 75 土豆 40 青菜 8'], ['三文鱼二十分钟，米饭半个小时，六点半吃饭', '三文鱼 20 米饭 30', '18:30'], ['牛肉一个半小时，晚上七点开饭', '牛肉 90', '19:00'],
+    // the minutes of a clock time stay with it, and "吃饭" is no dish
+    ['土豆四十分钟，七点二十分吃饭', '土豆 40', '19:20'], ['土豆四十分钟，七点二十吃饭', '土豆 40', '19:20'], ['土豆四十分钟，七点四十五吃饭', '土豆 40', '19:45'], ['土豆四十分钟，六点五十开饭', '土豆 40', '18:50'], ['土豆40分钟，7点20分吃饭', '土豆 40', '19:20'], ['土豆四十分钟，七点二十上桌', '土豆 40', '19:20'], ['米饭二十分钟，七点二十左右吃饭', '米饭 20', '19:20'], ['米饭二十分钟，七点半吃饭', '米饭 20', '19:30'],
   ]) {
     const got = inside.understand(said, at);
     assert.equal(got.dishes.map((d) => `${d.name} ${d.min}`).join(' '), dishes, said); assert.equal(got.eat ? clock(got.eat) : '', eat, said);

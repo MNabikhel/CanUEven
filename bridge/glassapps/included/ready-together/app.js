@@ -47,7 +47,7 @@ function zhNumber(s) {
 const plainNumbers = (text) => text.toLowerCase().replace(/[’]/g, "'").replace(/\b([ap])\.m\b\.?/g, '$1m')
   .replace(new RegExp(`\\b(${Object.keys(TENS).join('|')})(?:[ -](${ONES.slice(1, 10).join('|')}))?\\b`, 'g'), (_, t, o) => TENS[t] + (o ? ONES.indexOf(o) : 0))
   .replace(new RegExp(`\\b(${ONES.join('|')})\\b`, 'g'), (o) => ONES.indexOf(o))
-  .replace(/[零一二两兩三四五六七八九十百]+(?=\s*(?:分|个|個|小|点|點|刻|度|人|$|[,，。、]))/g, zhNumber);
+  .replace(/[零一二两兩三四五六七八九十百]+(?=\s*(?:分|个|個|小|点|點|刻|度|人|吃|[开開][饭飯]|上桌|$|[,，。、]))|(?<=[零一二两兩三四五六七八九十][点點])[二三四五]?十[一二三四五六七八九]?/g, zhNumber);
 /** Numbers that are not minutes: the heat of the oven and how many people come. */
 const noise = (s) => s.replace(/(?:\bat )?\b\d{2,3} ?(?:degrees|°)(?: (?:celsius|fahrenheit|c|f)\b)?|\d{2,3} ?度/g, ' ').replace(/\b(?:at|on) (?:1[2-9]\d|[2-4]\d\d)\b(?! ?min)/g, ' ').replace(/\b(?:at |on )?gas mark \d\b/g, ' ')
   .replace(/\b(?:for |serves )?\d+ (?:people|persons|guests|of us|servings|portions)\b/g, ' ').replace(/\d+\s*(?:个人|個人|人份?)/g, ' ');
@@ -62,7 +62,7 @@ const plainMinutes = (s) => {
     .replace(/\b(\d+(?:\.\d+)?|an?) ?(?:hours?|hrs?|h)\b/g, (_, n) => ` ${Math.round(h(n) * 60)} min `)
     .replace(/(\d+)\s*[个個]半[小钟鐘]?[时時头頭]?/g, (_, n) => ` ${n * 60 + 30} min `).replace(/半[个個]?[小钟鐘][时時头頭]/g, ' 30 min ').replace(/([123])\s*刻[钟鐘]/g, (_, n) => ` ${n * 15} min `)
     .replace(/(\d+)\s*[个個]?小[时時]\s*(?:(\d+)\s*分[钟鐘]?|(半))?/g, (_, n, m, half) => ` ${n * 60 + (half ? 30 : Number(m ?? 0))} min `)
-    .replace(/(\d+)\s*(?:min(?:ute)?s?\b|分[钟鐘]?)/g, ' $1 min ')
+    .replace(/(?<!\d\s*[点點]\s*\d*)(\d+)\s*(?:min(?:ute)?s?\b|分[钟鐘]?)/g, ' $1 min ')   // not the minutes of a clock time
     .replace(/(?<!\b(?:at|by) \d?)(\d+)(?: min)?\s*(?:to|or|-|–|到|至)\s*(\d+)(?= min|\s*(?:$|[,，.。、]))/g, (_, a, b) => Math.max(a, b));   // "8 to 10 minutes"
 };
 /** Takes "eat at half past six" or "eat in two hours" out of the text: [the rest, the moment or 0]. */
