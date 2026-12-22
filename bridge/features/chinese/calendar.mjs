@@ -5,11 +5,11 @@
 const NUM = '[一二三四五六七八九十\\d]{1,3}';
 const PART = '早上|早晨|上午|中午|下午|傍晚|晚上|凌晨';
 // 上周, 下下周 and 下周末 are not matched whole, so what is left of them spoils the sentence
-const DAY = new RegExp(`(?<today>今天|今日|今儿个?)|(?<tomorrow>明天|明日|明儿个?)|(?<night>[今明]晚)|(?<after>(?<!大)后天)`
+const DAY = new RegExp(`(?<today>今天|今日|今儿个?|today)|(?<tomorrow>明天|明日|明儿个?|tomorrow|tmr)|(?<night>[今明]晚)|(?<after>(?<!大)后天)`
   + `|(?<which>这个?|下个?)?(?:周|星期|礼拜)(?<weekday>[一二三四五六日天])|(?<weekend>(?:这个?)?(?:周末|weekend))|(?<week>(?:这个?|本|下个?)(?:周|星期|礼拜)(?!末))`
-  + `|(?<month>[这下]个月)|(?<date>(?:${NUM}月)?${NUM}[号日](?!线))`, 'gu');
+  + `|(?<month>[这下]个月)|(?<english>(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?<date>(?:${NUM}月)?${NUM}[号日](?!线))`, 'gu');
 const dayWords = (g) => (g.today ? '今天' : g.tomorrow ? '明天' : g.night ?? g.after ?? (g.weekday ? `${g.which ? g.which[0] : ''}周${g.weekday}`
-  : g.weekend ? '这周末' : g.week ? (g.week[0] === '下' ? '下周' : '这周') : g.month ?? g.date));
+  : g.weekend ? '这周末' : g.week ? (g.week[0] === '下' ? '下周' : '这周') : g.month ?? (g.english ? `周${'一二三四五六日'[['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'].indexOf(g.english.slice(0, 2))]}` : g.date)));
 
 const HOUR = `(?:\\d{1,2}|[一二两三四五六七八九十]{1,3})(?:[:：]\\d\\d|点(?:半|整|钟|[一三]刻|[\\d一二三四五六七八九十]{1,3}分)?)`;
 const BARE = '(?:\\d{1,2}|[一二两三四五六七八九十]{1,3})';
@@ -46,6 +46,7 @@ const ASK = '(?:吗|么|嘛|没有|没|不)';
 const WHENABOUT = '(?:什么时候|什么时间|几点钟?|几时|哪个时间|哪些时间|哪段时间)';
 
 const DAYS = [
+  `(?:我)?(?:都|还)?(?:要)?忙(?:些|点)?(?:什么|啥)`,
   `(?:我)?(?:的)?(?:都|还)?(?:有|要开)(?:什么|啥|哪些|几个|哪几个)(?:${PLAN})(?:要开)?(?:吗)?`,
   `我(?:都|还)?有(?:什么|啥|哪些)(?:事情?|活动)(?:要做)?`,
   `(?:我)?(?:都|还)?有没有(?:要开的?)?(?:${PLAN})(?:要开)?`,
@@ -57,11 +58,16 @@ const DAYS = [
 ].map((p) => new RegExp(`^${p}$`, 'u'));
 const FREE = new RegExp(`^(?:我)?(?:(?:有没有|有)(?:空档?|时间|事情?|约|被排(?:了)?(?:事情?|会议?|东西))${ASK}|有没有(?:空档?|时间|事情?|约|被排(?:了)?(?:事情?|会议?|东西))`
   + `|(?:得空|得闲|空着|是空的|空闲)${ASK}|空吗|空不空|忙不忙|忙不|忙吗|会不会忙|会忙吗|(?:free|available|busy)(?:${ASK}|不(?:free|available|busy))|free不free)$`, 'u');
-const FREE_WHEN = new RegExp(`^(?:我)?(?:${WHENABOUT}(?:我)?(?:有空|得空|有时间|是空|空着|空|free|available)|(?:有空|空着|free)的时间是${WHENABOUT})$`, 'u');
+const FREE_WHEN = new RegExp(`^(?:我)?(?:${WHENABOUT}(?:我)?(?:有空|得空|有时间|是空|空着|空|free|available)|(?:有空|空着|free)的时间是${WHENABOUT}|(?:哪一?天|几点到几点|什么时间)(?:我)?(?:比较|最)?(?:有空|得空|空闲|闲|空着|是空的?|空的|free))$`, 'u');
 const NEXT = [
   `(?:我)?(?:的)?(?:下一?(?:个|场|次)|next(?:个|一个)?)的?(?:开会|${PLAN})(?:是|在)?(?:什么时候|几点钟?|几时|什么|啥|哪里|哪儿|哪间(?:房间?|会议室)?)?(?:开始|开)?`,
   `接下来(?:的)?(?:我)?(?:是|有|要开)?(?:什么|啥|哪个)${PLAN}(?:要开)?`,
   `接下来(?:我)?(?:要|得)?(?:去|在)?(?:哪里|哪儿|哪间(?:房间?|会议室)?|几点|几时|什么时候)开(?:会|meeting)`,
+  `(?:下一场)(?:是)?(?:什么时候|几点钟?|几时)(?:开始)?`,
+  `(?:我)?(?:的)?下一?(?:个|场)(?:开会|${PLAN})(?:是)?跟(?:谁|什么人)(?:什么时候|几点钟?|几时)?`,
+  `(?:等一?下|等等|待会儿?)(?:我)?(?:接着)?(?:是|到)什么了`,
+  `(?:等一?下|等等|待会儿?|接下来)?我(?:接着)?(?:要|得)(?:赶|去|开)(?:哪|什么)(?:个|场)?(?:约|会|meeting|appointment)`,
+  `(?:接下来|接着)我(?:要|得)(?:去|赶去)(?:哪里|哪儿|哪)`,
 ].map((p) => new RegExp(`^${p}$`, 'u'));
 // only with the calendar named: "接下来要干嘛" in a recipe is not about it
 const NEXT_ON_CALENDAR = /^接下来(?:我)?(?:要|该|得|有)?(?:干嘛|干什么|干啥|做什么|做啥|什么事情?|什么)$/u;
@@ -75,9 +81,18 @@ const JOIN = '(?:连接|连上|连起来|链接|绑定|绑上|接入|接上来?|
 const WANT = '(?:(?:我)?(?:要|想要?|需要)|(?:可不可以|能不能|可以|能否)(?:帮我)?|怎么|如何)?';
 const LINK = new RegExp(`^${WANT}(?:(?:帮我)?${JOIN}(?:一下)?${WHAT}|把${WHAT}(?:给)?${JOIN}(?:一下)?)(?:吗|一下)?$`, 'u');
 
+// "怎么又断了，重新连上": nothing named but the computer, and at most a word that the line is down
+const DOWN = /^(?:怎么)?(?:好像)?(?:又)?(?:断了|断线了|掉线了|disconnect了|(?:还)?没(?:有)?(?:接|连)(?:上|到))(?:好像)?$/u;
+const AGAIN = /^(?<how>(?:(?:帮|给)我|重新|再)*)(?:连接|连线|连上|接上|重连|connect|link)(?<once>一下)?(?:(?:去|到)?(?:我的?)?(?<to>电脑|computer))?(?:啦|吧)?$/u;
+function again(s) {
+  const parts = s.split(/[，,。！!？?]+/u).map((c) => c.replace(/\s+/g, '').replace(/(?:啊|呀|啦|吧|喔|哦)+$/u, '')).filter(Boolean);
+  const wish = parts.filter((c) => !DOWN.test(c)), m = wish.length === 1 && wish[0].match(AGAIN);
+  return !!m && !!(m.groups.how || m.groups.once || m.groups.to || parts.length > 1);
+}
+
 export function means({ s }) {
   let t = s.replace(/\s+/g, '');
-  if (LINK.test(t)) return '连接日历';
+  if (LINK.test(t) || again(s)) return '连接日历';
   const named = ON_CALENDAR.test(t);
   t = t.replace(ON_CALENDAR, '').replace(WHY, '').replace(/[，,。；;、]/g, '').replace(BEFORE, '').replace(AFTER, '').replace(/(?:啊|呀|呢)$/u, '')
     .replace(/(?<![\d:：])(1[0-2]|[1-9])(?:[:：]([0-5]\d))?([ap])\.?m\.?/g, (_, h, m, a) => `${a === 'a' ? '上午' : '下午'}${h}点${m ? `${m}分` : ''}`);
@@ -94,6 +109,9 @@ export function means({ s }) {
     return part === '凌晨' ? null : `我${when}有空吗`;
   }
   if (at || part === '凌晨') return null;
-  if ((day || part) && (FREE_WHEN.test(rest) || DAYS.some((p) => p.test(rest)))) return `我${when}有什么安排`;
+  // "要干嘛" is about the calendar only when it is said of oneself or asked to be looked up
+  const mine = /^(?:我(?:要|得)?|要)(?:干嘛?|干什么|干啥|做什么|做啥)$/u.test(rest) && (rest.startsWith('我') || /帮我|看/u.test(s));
+  const whole = /周末|这周|下周|个月/u.test(on) ? on : when;                                     // connect.mjs knows no part of a week
+  if ((day || part) && (mine || FREE_WHEN.test(rest) || DAYS.some((p) => p.test(rest)))) return `我${whole}有什么安排`;
   return null;
 }

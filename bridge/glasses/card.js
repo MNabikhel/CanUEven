@@ -8,6 +8,7 @@
 // than the room there is: text that does not fit makes the glasses scroll it, and a swipe then
 // never reaches the page.
 import { TOUCH } from './menu.js';
+import { glued, keepCompany } from './text.js';
 
 export const PAGE_WIDTH = 540;
 export const PAGE_LINES = 7;               // lines of an answer on one page
@@ -21,11 +22,13 @@ const WIDTHS = {
 };
 const WIDTH = new Map(Object.entries(WIDTHS).flatMap(([w, letters]) => [...letters].map((l) => [l, Number(w)])));
 const CJK = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
+const SIGN_20 = /[\u2103\u2109\u2160-\u217f\u2460-\u24ff\u25a0-\u25ff\u2605\u2606]/;   // as wide as a Chinese character
 function letterWidth(ch) {
   const known = WIDTH.get(ch);
   if (known) return known;
   if (/[\p{M}\u200b-\u200f\ufe00-\ufe0f]/u.test(ch)) return 0;
-  if (CJK.test(ch) || ch.codePointAt(0) > 0xffff) return 20;
+  if (ch.codePointAt(0) > 0xffff || ch === '❤') return 24;
+  if (CJK.test(ch) || SIGN_20.test(ch)) return 20;
   const plain = ch.normalize('NFD')[0];                                 // é is as wide as e
   return WIDTH.get(plain) ?? (/[\u0400-\u04ff]/.test(ch) ? 14 : 17);
 }
@@ -36,20 +39,25 @@ const bytesOf = (text) => utf8.encode(text).length;
 /** The lines the glasses make of a text. Joined again they are the text itself, letter for letter. */
 export function linesOf(text, width = PAGE_WIDTH) {
   const lines = [];
+  const fits = (s) => widthOf(s) <= width;
   for (const part of String(text ?? '').split(/(?<=\n)/)) {
-    let line = '', w = 0;
-    const push = () => { lines.push(line); line = ''; w = 0; };
-    // words with the space after them; Chinese and Japanese break anywhere, but no line starts with a full stop
-    for (const word of part.match(/[^\s\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60]+[^\S\n]*|[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60][，。！？、：；）」』”’]*|\s/gu) ?? []) {
+    const rows = [];
+    let row = [], w = 0;
+    const push = () => { rows.push(row); row = []; w = 0; };
+    // words with the space after them; Chinese and Japanese break anywhere but where a mark would stand at the edge
+    for (const word of glued(part.match(/[^\s\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60]+[^\S\n]*|[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60][，。！？、：；）」』”’]*|\s/gu) ?? [])) {
       const ww = widthOf(word.trimEnd());
-      if (line && w + ww > width) push();
-      if (ww <= width) { line += word; w += widthOf(word.replace(/\n$/, '')); continue; }
+      if (row.length && w + ww > width) push();
+      if (ww <= width) { row.push(word); w += widthOf(word.replace(/\n$/, '')); continue; }
       for (const ch of word) {                                           // longer than a line: broken where the line is full
-        if (line && w + letterWidth(ch) > width) push();
-        line += ch; w += letterWidth(ch);
+        if (row.length && w + letterWidth(ch) > width) push();
+        row.push(ch); w += letterWidth(ch);
       }
     }
-    if (line) push();
+    if (row.length) push();
+    // while an answer is still arriving, its last line is left as it is
+    if (/[。！？!?.…”」』）)\n]\s*$/.test(part)) keepCompany(rows, fits);
+    lines.push(...rows.map((r) => r.join('')));
   }
   return lines;
 }
@@ -57,12 +65,14 @@ export function linesOf(text, width = PAGE_WIDTH) {
 /** An answer as pages. Pages that are full stay as they are while more text arrives behind them. */
 export function pagesOf(text) {
   const pages = [];
-  let page = '', lines = 0;
+  let page = '', lines = 0, before = '';
   const done = () => { if (page.trim()) pages.push(page.replace(/^\n+/, '').trimEnd()); page = ''; lines = 0; };
   for (const line of linesOf(String(text ?? '').trim())) {
     if (lines === PAGE_LINES || bytesOf(page + line) > MAX_BYTES) done();
     if (!lines && !line.trim()) continue;                                 // no page starts with an empty line
-    page += line; lines++;
+    // Chinese is broken here, not by the glasses: they would begin a line with a comma and cut a number in two
+    if (lines && !page.endsWith('\n') && (CJK.test(before) || CJK.test(line))) page = `${page.trimEnd()}\n`;
+    page += line; lines++; before = line;
   }
   done();
   return pages.length ? pages : [''];

@@ -172,8 +172,8 @@ test('free at three: during, between, back to back, a whole day, and after the l
   assert.match(await say('am I free tomorrow at 1'), /\nNo\. Team lunch until 1:30 PM\./, 'during');
   assert.match(await say('am I free tomorrow at 4 pm'), /No\. Dentist until 4:45 PM, then Review until 5:30 PM\./, 'back to back');
   assert.match(await say('am I free tomorrow at half past five in the afternoon'), /Yes\. Nothing after that/, 'the last one is just over');
-  assert.match(await say('明天下午三点有空吗', { zh: true, hour12: false }), /有空。16:00之前没有安排，之后是Dentist。/); assert.match(await say('明天下午一点有空吗', { zh: true, hour12: false }), /没空。Team lunch到13:30。/);
-  assert.match(await say('am I free tomorrow from 3 to 4'), /Yes\. Free until 4:00 PM/); assert.match(await say('am I free tomorrow from 3 to 5'), /No\. Dentist until 4:45 PM/, 'free at three, but not until five'); assert.match(await say('明天下午三点到五点有空吗', { zh: true, hour12: false }), /没空。Dentist到16:45。/);
+  assert.match(await say('明天下午三点有空吗', { zh: true, hour12: false }), /有空。16:00之前没有安排，之后是Dentist。/); assert.match(await say('明天下午一点有空吗', { zh: true, hour12: false }), /没空。Team lunch（到13:30）。/);
+  assert.match(await say('am I free tomorrow from 3 to 4'), /Yes\. Free until 4:00 PM/); assert.match(await say('am I free tomorrow from 3 to 5'), /No\. Dentist until 4:45 PM/, 'free at three, but not until five'); assert.match(await say('明天下午三点到五点有空吗', { zh: true, hour12: false }), /没空。Dentist（到16:45）。/);
   const two = new Date(2026, 11, 22, 14).getTime(), hour = (text) => { const x = new Date(askedMoment(calendarRequest(text), two)); return [x.getDate(), x.getHours()]; };
   assert.deepEqual([hour('am I free at 3'), hour('am I free at 1'), hour('am I free at 9 am'), hour('am I free tonight at 8'), hour('am I free at 8 today')], [[22, 15], [23, 13], [23, 9], [22, 20], [22, 20]], 'the next one that comes, and nobody means three in the night');
 });

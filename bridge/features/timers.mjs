@@ -216,7 +216,7 @@ const ZH_ACTION = '(?:去|开会|开會|吃(?!的)|喝(?!的)|起床|睡|出发|
 const ZH_REST = '(?:钟|半|整|[一三]刻|[\\d一二三四五六七八九十]{1,3}分|[二三四五]?十)';
 const ZH_NO_TIME = `(?!一点(?!${ZH_REST}|${ZH_ACTION}))(?!(?:\\d{1,2}|[一二两三四五六七八九十]{1,3})点(?:注意|小?事(?!后)|建议|建議|意见|意見|要求|内容|內容|重点|重點|原因|东西|東西|[:：]))`;
 // "Who is it that wakes me at ten?", "the thing that ...", "not a word to remind me"
-const ZH_ASKS = /(?:谁|誰|什么|的(?:人|事|事情|原因|声音|聲音))$|的(?:人)?是|(?:都|也)[没沒]/u;
+const ZH_ASKS = /(?:提醒|叫)我的(?:话|話|时候|時候)|(?:铃声|鈴聲|歌曲?)(?:推荐|推薦)|(?:谁|誰|什么|的(?:人|事|事情|原因|声音|聲音))$|的(?:人)?是|(?:都|也)[没沒]/u;   // the first two: talk about reminding, not an order
 const ZH_CLOCKS = [`^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?${ZH_CLOCK}的?闹钟$`, `^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?闹钟[，, ]*(?:到)?${ZH_CLOCK}$`, `^(?:在)?${ZH_CLOCK}(?:的时候)?[，, ]*(?:提醒|叫醒|叫)我.*$`, `^(?:提醒|叫醒|叫)我(?:在|${ZH_NO_TIME})${ZH_CLOCK}.*$`].map((r) => new RegExp(r, 'u'));
 const ZH_SET = '(?:设定|设置?|定|加|新建|添加)(?:一)?(?:个)?';
 const zhWhich = (words) => (/^(?:所有|全部)/u.test(words) ? { all: true } : /^(?:我|那个|这个)?$/u.test(words) ? {} : which(words.replace(/^(?:我的|那个|这个)/u, '')));
@@ -257,7 +257,7 @@ function zhTimer(text) {
   const gone = s.match(new RegExp(`^(?:忘掉(?!关于|有关)${ZH_WHICH}|(?:忘了|忘记)((?:所有|全部|我|那个|这个)?)的?)${ZH_TIMER}$`, 'du')) ?? s.match(new RegExp(`^把${ZH_WHICH}${ZH_TIMER}(?:都)?(?:忘掉|忘了|忘记)$`, 'du'));
   if (gone) return { kind: 'timer', do: 'stop', ...(gone[1] === undefined ? zhWhich(gone[2]) : meant(gone)) };
   const left = s.match(new RegExp(`^(?:(.{0,12}?)的?${ZH_TIMER})?还[剩有]多(?:久|少时间|长时间)$`, 'du'));
-  if (left) return { kind: 'timer', do: 'show', ...(left[1] ? meant(left) : {}) };
+  if (left && !/[节節年考假]|生日/u.test(left[1] ?? '')) return { kind: 'timer', do: 'show', ...(left[1] ? meant(left) : {}) };
 
   // the lengths of time, with everything else at a known place in the sentence as it was said
   const times = [], parts = [];

@@ -1,7 +1,8 @@
 // Ways of saying, see ../chinese.mjs. Timers: start ("十分钟，煮面", "过俩小时叫我吃药"), stop, pause, go on, how
-// long is left, more time. The sentence is taken apart at its commas, and every part has to be a known one: an
-// order, a name for the timer, or something said along with it ("我接个电话"). One part that is none of these, and
-// the whole sentence is left to the model.
+// long is left, more time. The sentence is taken apart at its commas (and before "到时候"), and every part has to be
+// a known one, in any order: an order, a length of time, a name for the timer, or something said along with it (why
+// it is wanted, what is going on: "我怕忘了", "面还硬着呢"). One part that is none of these, and the whole sentence
+// is left to the model.
 import { zhNumber } from '../said.mjs';
 
 // ---- lengths of time --------------------------------------------------------------------
@@ -32,7 +33,7 @@ const CORRECTED = /^(?:不对|不是|错了|说错了|讲错了|不不|不不对
 /** The parts between the commas, each with its lengths of time as "~". from[i]: where m[i] stands in s. */
 function parts(s) {
   const out = [];
-  for (const got of s.matchAll(/(?:(?:说|讲)?错了|不对|[^，,。；;！!？?、：:…~]+?(?=(?:说|讲)?错了|不对|[，,。；;！!？?、：:…~]|$))/gu)) {
+  for (const got of s.matchAll(/(?:(?:说|讲)?错了|不对|[^，,。；;！!？?、：:…~]+?(?=(?:说|讲)?错了|不对|(?:你|(?<!你))到时候?(?:记得|要)?(?:提醒|叫|喊|招呼|跟我|告诉|吱)|[，,。；;！!？?、：:…~]|$))/gu)) {
     let text = got[0], a = got.index;
     const lead = text.match(/^\s*/u)[0].length; text = text.slice(lead).trimEnd(); a += lead;
     const front = text.match(FRONT)?.[0].length ?? 0; text = text.slice(front).replace(BACK, ''); a += front;
@@ -55,9 +56,9 @@ const named = (said, p, got, n) => (got?.[n] ? said.cut(p.from[got.indices[n][0]
 const re = (source) => new RegExp(source, 'du');
 
 // ---- starting one -----------------------------------------------------------------------
-const TW = '(?:计时器|定时器|倒数计时器?|倒计时器?|倒数|计时|定时|闹钟|timer|countdown)';
+const TW = '(?:计时器|定时器|倒数计时器?|倒计时器?|倒数|计时|定时|闹钟|闹铃|timer|countdown)';
 const FOOD = '(?:泡面|方便面|面条|面包|面|鸡蛋|蛋糕|蛋|鱼|汤|米饭|饭|粥|肉|排骨|菜|包子|饺子|馒头|玉米|红薯|茶)';
-const ACT = '(?:(?:煮|蒸|炖|泡(?!澡堂)|烤|煎|焖|熬|炸|热(?!不)|敷|卤|焯|腌|醒)(?:一下)?[^~的吗不要多几什怎]{0,4}|面膜|午睡|小睡|休息|眯一下|眯一会儿?|做运动|拉伸|看火)';
+const ACT = '(?:(?:煮|蒸|炖|泡(?!澡堂)|烤|煎|焖|熬|炸|热(?!不)|敷|卤|焯|腌|醒)(?:一下)?[^~的吗不要多几什怎]{0,4}|面膜|午睡|小睡|休息|眯一下|眯一会儿?|做运动|拉伸|看火|平板支撑|深蹲|俯卧撑|拉筋|冥想|跳绳)';
 // a part that asks for a timer by itself
 const ORDER = [
   `^(?:set|start|设定|设置|设|定|开始|开|来|启动|弄|搞|整|上|放|做|加|起|记|算|on)?(?:一)?(?:个|下)?\\s*(?:~的?)?\\s*${TW}(?:一下)?\\s*(?:~)?(?:吗)?$`,
@@ -66,31 +67,53 @@ const ORDER = [
   '^(?:定|设|设定|设置)(?:一)?(?:个|下)?\\s*~$',                                              // "定五分钟"
 ].map(re);
 const SETS = re('^(?:set|start|来|弄|开)(?:一)?(?:个|下)?\\s*(?:~)?$');                        // "开个五分钟": only with a correction
-const WATCH = re('^(?:你)?(?:看着点儿?|看着|看着时间|看(?:一下|下)?时间|盯着(?:点儿?|时间)?|记(?:一下|着)?时间|掐(?:一下|个)?表|计(?:一下)?时|计时(?:一下)?)$');
+const WATCH = re('^(?:你)?(?:看着点儿?|看着|看着时间|看(?:一下|下)?时间|盯着(?:点儿?|时间)?|记(?:一下|着)?时间|掐(?:一下|个)?表|计(?:一下)?时|计时(?:一下)?|(?:count|数)(?:一下|着)?)$');
 const AROUND = re('^(?:快+(?:点)?|谢谢(?:你|啦)?|对|好|行|等一下|一下|赶紧)$');
 const NAMES = [re(`^(?:我(?:要|在|想|先|去|来|准备)?)?(${ACT})$`), re(`^(?:我(?:要|在|想|先|去|来|准备)?)?(${FOOD})$`)];
 const WITH = [re(`^(${ACT})(?:要)?~$`), re(`^(${FOOD})(?:要)?(?:煮|蒸|炖|泡|烤|焖|煎|热)~$`), re(`^~(?:的)?(${ACT})$`)];
-const REMIND = re('^(?:(?:再)?(过|等)(?:个)?)?~(?:钟)?(?:左右)?(后|之后|以后|过后)?(?:的时候)?(?:记得|要)?(?:提醒|叫醒|叫|喊|通知|call)(?:一下)?我(?:一下)?(?!一次)(.*)$');
-const BECAUSE = re('^(?:别.{1,4}了|不然.{1,8}|免得.{1,8}|我(?:要|先|想)?.{0,4}(?:一下|一会儿?|电话))$');
+// the words for "tell me when": to call, to shout, to say a word
+const TELL = '(?:(?:提醒|叫醒|叫|喊|通知|招呼|告诉|知会|call|remind|wake|挖|摇醒)(?:一下|一声)?(?:我|me)(?:一下|一声)?|跟我(?:说|讲)(?:一声|一下)?|(?:跟我)?吱(?:一)?声)';
+const REMIND = re(`^(?:(?:再)?(过|等)(?:个)?)?~(?:钟)?(?:左右)?(后|之后|以后|过后)?(?:的时候)?(?:记得|要)?${TELL}(?!一次)(.*)$`);
+// "到时候吱一声": the length is said in another part
+const THEN = re(`^(?:你)?(?:到时候?|到点儿?)(?:记得|要)?${TELL}$`);
+const NEEDS = re('^(?![他她])[^~说]{0,10}?(?:要|得|需要)~$');
+
+// ---- said along with it -------------------------------------------------------------------
+// Why it is wanted and what is going on, by their shape. Only ever next to a part that is an order.
+const SIDE = [
+  '(?:不然|要不然|否则|免得|省得|别)[^~]{1,10}', '(?:我)?怕(?:我)?(?:会)?(?:忘记?|过头|糊)了?',
+  '(?:不然)?我?(?:很|老是?|总是?|经常|又)(?:容易|会)?忘[^~]{0,6}', '(?:今天)?来不及了',
+  '(?![他她])[^~不算取]{1,8}?(?:快)?要(?!不)[^~]{1,3}了', '[^~]{0,6}(?:还没(?:好|熟|弄完)|还[^~没]{1,3}着呢?)',
+  '[^~不]{1,5}(?:已经)?(?:好|熟)了', '[^~]{1,5}要[^~]{1,5}(?:熟|点)的', '我不[^~]{1,3}了', '我回来了',
+  '(?:有人)?(?:敲门|按门铃)了?', '我(?:要|得|先)?去(?:开|接|拿|回|上|看)[^~]{0,5}', '我(?:要|得|先|去)?(?:接|回|打)(?:个|一个|一下)?电话',
+  '我(?:要|先)?(?:走开|离开)(?:一下)?', '我(?:想|要|先)?(?:躺|眯|睡|歇|休息)(?:一)?(?:下+|会儿?)?', '吵死了?', '快+(?:点)?', '对', '好',
+].join('|');
+const BECAUSE = re(`^(?:${SIDE}|我(?:要|先|想)?.{0,4}(?:一下|一会儿?|电话))$`);
+// "只是两分钟罢了": the length once more
+const AGAIN = re('^(?:只是|就是|就)~(?:罢了|而已|就好|就行)?$');
 
 const start = (s, name) => (name ? `${plain(s)}后提醒我${name}` : `设一个${plain(s)}的计时器`);
 
 /** { seconds, name } when these parts ask for one timer, else null. corrected: "定五分钟" is enough. */
 function asks(said, list, corrected) {
+  if (list.some((p) => p.times.length && !AGAIN.test(p.m))) list = list.filter((p) => !AGAIN.test(p.m));
   const times = list.flatMap((p) => p.times);
   if (times.length !== 1) return null;
+  // "衣服要一个半钟头，你到时候吱一声": the asking and the length in two parts
+  if (list.some((p) => THEN.test(p.m)) && list.every((p) => THEN.test(p.m) || p.m === '~' || NEEDS.test(p.m) || BECAUSE.test(p.m) || AROUND.test(p.m)) && list.some((p) => p.m === '~' || NEEDS.test(p.m))) return { seconds: times[0].seconds, name: '' };
   let order = false, watch = false, alone = false, name = '', bare = false;
   for (const [i, p] of list.entries()) {
     const remind = p.m.match(REMIND);
     if (remind && (remind[1] || remind[2]) && !/(?:吗|么)$/u.test(remind[3])) {
       if (!list.slice(i + 1).every((q) => BECAUSE.test(q.m) || AROUND.test(q.m))) return null;
       if (!list.slice(0, i).every((q) => BECAUSE.test(q.m) || AROUND.test(q.m) || NAMES.some((r) => r.test(q.m)))) return null;
-      return { seconds: times[0].seconds, name: named(said, p, remind, 3) };
+      return { seconds: times[0].seconds, name: /^(?:起来|起床|up)?$/u.test(remind[3]) ? '' : named(said, p, remind, 3) };
     }
     if (ORDER.some((r) => r.test(p.m)) || (corrected && SETS.test(p.m))) { order = true; continue; }
     if (WATCH.test(p.m)) { watch = true; continue; }
     if (p.m === '~') { alone = true; continue; }
     if (AROUND.test(p.m)) continue;
+    if (BECAUSE.test(p.m) && !NAMES.some((r) => r.test(p.m))) continue;
     let got = null;
     const shape = [...WITH, ...NAMES].find((r) => (got = p.m.match(r)));
     if (!shape || name) return null;
@@ -122,10 +145,10 @@ const NAME = '(?:(~)的|((?:煮|蒸|泡|炖|烤|煎|焖|熬|炸|敷)[^~]{0,3}?|�
 const REF = `(?:(所有|全部)(?:的)?|${DET})${NAME}${TW}`;                       // groups: all, length, name
 const which = (said, p, got) => (got[1] ? '所有' : got[2] ? `${plain(p.times[0].seconds)}的` : got[3] ? `${named(said, p, got, 3)}的` : '');
 
-const STOP = '(?:停止|取消|关掉|关闭|停掉|结束|删掉|删除|去掉|按掉|cancel掉?|stop掉?|off掉?|关)';
-const PAUSE = '(?:暂停|pause|停住|停一下|停一停|hold住?)';
-const GO = '(?:继续|接着|接著|恢复|resume)';
-const shapes = (before, after) => [re(`^(?:把)?${before}(?:掉|了)?\\s*${REF}(?:一下|了)?$`), re(`^(?:把)?${REF}\\s*(?:给我|都)?${after}$`)];
+const STOP = '(?:停止|取消|关掉|关闭|停掉|结束|删掉|删除|去掉|按掉|cancel掉?|stop掉?|off掉?|关)+';
+const PAUSE = '(?:暂停|pause|停住|卡住|停一下|停一停|hold住?)';
+const GO = '(?:继续|接着|接下去|恢复|resume)';
+const shapes = (before, after) => [re(`^(?:把)?${before}(?:掉|了)?\\s*${REF}(?:一下|了)?$`), re(`^(?:把)?${REF}\\s*(?:给我|帮我|都)?${after}$`)];
 const DOES = [
   ['停止', [...shapes(STOP, `(?:${STOP}|关了|停了|不要了|不用了|可以停了)(?:掉|了)?`),
     re(`^(?:不用|不要|别)(?:再)?${REF}(?:了)$`)], re('^别(?:再)?响了$')],
@@ -134,11 +157,12 @@ const DOES = [
 ];
 // with no timer named: only when nothing else is on the glasses
 const BARE = [
-  ['暂停', /^(?:先)?pause(?:一下)?(?:先)?$/u],
-  ['继续', /^(?:刚刚?才?)(?:暂停|停)(?:了)?的那个(?:可以)?(?:继续|接着|接著)(?:走|跑|计时|数|倒数)?(?:了)?$/u],
-  ['继续', /^(?:继续|接着|接著)(?:计时|倒数|倒计时)$/u],
+  ['停止', /^(?:cancel|stop)掉?(?:它|他)$/u],
+  ['暂停', /^(?:先)?(?:pause|暂停|卡住)(?:一下)?(?:先)?$/u],
+  ['继续', /^(?:刚刚?才?)(?:暂停|停)(?:了)?的?那个(?:可以)?(?:继续|接着|接下去)(?:走起?|跑|计时|数|倒数)?(?:了)?$/u],
+  ['继续', /^(?:继续|接着|接下去)(?:计时|倒数|倒计时|数)$/u],
 ];
-const ALONG = re('^(?:我(?:要|得|先|去)?(?:接|回|打)(?:个|一个|一下)?电话|我(?:要|先)?(?:走开|离开)(?:一下)?|(?:有人)?(?:敲门|按门铃)了?|不用了|不要了|等一下|等等|好|对|暂停|停|快+(?:点)?)$');
+const ALONG = re(`^(?:${SIDE}|不用(?:算|数|计)?了|不要了|等一下|等等|暂停|停)$`);
 const WHAT = '(?:多久|多长时间|多少时间|多少分钟|几分钟|多少秒|几秒钟?)';
 const LOOK = '(?:(?:帮我)?(?:看看|看一下|看下|看|查一下|查下))?';
 const SHOW = [
@@ -147,7 +171,7 @@ const SHOW = [
   `^${LOOK}${REF}(?:现在)?(?:到哪(?:儿|里)?了|到几(?:分|秒)了|走到哪(?:儿|里)?了)$`,
   `^(?:我的)?(?:泡面|面|鸡蛋|蛋|鱼|汤|饭|粥|肉|排骨|蛋糕|面包|包子|饺子)还(?:要|得|需要)(?:再)?(?:煮|蒸|等|泡|炖|烤|焖)?${WHAT}(?:啊)?$`,
 ].map(re);
-const MORE = re(`^(?:把|给)?(${DET}(?:${TW})?(?:的时间)?)(再|多|还)?(?:给我|帮我)?(再|多)?(?:要)?(加多|多加|增加|加|延长|续|给我|给)(?:上|多|个|了)?~(?:好了|的时间|时间)?$`);
+const MORE = re(`^(?:把|给)?(${DET}(?:${TW})?(?:的时间)?)(再|多|还)?(?:给我|帮我)?(再|多)?(?:要)?(加多|多加|增加|加|延长|续|extend|给我|给)(?:上|多|个|了)?~(?:好了|的时间|时间)?$`);
 const SHORT = re('^时间不够了?$');
 
 /** The one part that is an order, when all the others are only said along with it. */
@@ -168,6 +192,8 @@ export function means(said, ctx) {
   const free = !ctx?.about || ctx.about.kind === 'timer';
   const begun = starting(said, list);
   if (begun) return begun;
+  // "吵死了，停": a bare "停" only with the noise it is about
+  if (free && list.length === 2 && /^吵死了?$/u.test(list[0].m) && /^停+$/u.test(list[1].m)) return '停止计时器';
   for (const [word, forms, alone] of DOES) {
     const got = only(list, (p) => {
       for (const form of forms) { const m = p.m.match(form); if (m) return `${word}${which(said, p, m)}计时器`; }

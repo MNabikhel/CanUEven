@@ -215,7 +215,7 @@ test('Chinese, both kinds; every sentence of its own in both languages', async (
   assert.deepEqual(Object.keys(WORDS.zh), Object.keys(WORDS.en));
   const s = await screen(t, { lang: 'zh' }); await s.start();
   assert.equal(s.field.placeholder, '需要什么？'); assert.equal(s.send.textContent, '发送'); assert.ok(s.button('只听普通话'));
-  s.lang = 'zh-Hant'; await s.chat.look(); assert.equal(s.send.textContent, '發送'); assert.equal(s.field.placeholder, '需要什麼？');
+  s.lang = 'zh-Hant'; await s.chat.look(); assert.equal(s.send.textContent, '傳送'); assert.equal(s.field.placeholder, '需要什麼？');
 });
 
 test('every place of the design is known, marked where it is on the page, and only its screen opens where it is not', async (t) => {

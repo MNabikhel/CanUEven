@@ -17,7 +17,8 @@
 //   - black hides the text behind it. A new arrangement of texts and pictures redraws the whole
 //     page, with a flicker: keep the places the same from one screen to the next.
 import { makePicture, digits, DIM, HALF, BRIGHT } from './raster.js';
-import { cut } from './text.js';
+import { glued, keepCompany, seen } from './text.js';
+import { oneLine } from './card.js';
 
 export const LINE = 27;                    // from one line of text to the next, in pixels
 const LEFT = 8, WIDE = 560;
@@ -68,7 +69,7 @@ export function bars(rows, { top = [], bottom = [], words }) {
   const { texts } = around(top, [], bottom);
   return {
     words,
-    texts: [...texts, { x: LEFT, y, w: 171, h: h + 2, text: rows.map((r) => cut(r.name, 17)).join('\n') }, { x: 432, y, w: 140, h: h + 2, text: rows.map((r) => cut(r.text, 12)).join('\n') }],
+    texts: [...texts, { x: LEFT, y, w: 171, h: h + 2, text: rows.map((r) => oneLine(seen(r.name), 168)).join('\n') }, { x: 432, y, w: 140, h: h + 2, text: rows.map((r) => oneLine(seen(r.text), 138)).join('\n') }],
     pictures: [{ x: 180, y, w, h, key: JSON.stringify(rows.map((r) => r.value)), draw }],
   };
 }
@@ -101,13 +102,16 @@ export function bigWords(text, w, most) {
   if (!pen) return null;
   const font = (px) => `600 ${px}px system-ui, sans-serif`;
   let px = 96, lines;
+  // Chinese and Japanese break between any two characters, but not before a comma; other writing at its spaces
+  const words = glued(text.match(/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uff60]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uff60]+\s*|\s+/gu) ?? []);
   const fits = () => {
     pen.font = font(px);
-    lines = [''];
-    for (const word of text.match(/\S+\s*/gu) ?? []) {
-      if (lines.at(-1) && pen.measureText((lines.at(-1) + word).trimEnd()).width > w - 8) lines.push('');
-      lines[lines.length - 1] += word;
+    const rows = [[]], room = (line) => pen.measureText(line).width <= w - 8;
+    for (const word of words) {
+      if (rows.at(-1).length && !room((rows.at(-1).join('') + word).trimEnd())) rows.push([]);
+      rows.at(-1).push(word);
     }
+    lines = keepCompany(rows, room).map((row) => row.join(''));
     return lines.length * px * 1.25 <= most && lines.every((l) => pen.measureText(l.trimEnd()).width <= w - 8);
   };
   while (!fits() && px > 24) px -= 4;

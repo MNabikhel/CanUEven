@@ -156,9 +156,9 @@ export default {
         if (view.one) {
           const it = at(), many = timers.length > 1;
           if (it.at && !it.pausedAt) {
-            const [time, half] = timeText(it.end).split(' '), name = cut(nameOf(it)), when = [until(it), ...(view.first ? [t.whileOpen] : [])];
+            const time = timeText(it.end, { short: true }), half = timeText(it.end, { lang }).replace(time, '').trim(), name = cut(nameOf(it)), when = [until(it), ...(view.first ? [t.whileOpen] : [])];
             const keys = waiting() ? [waiting() === 'steps' ? t.backKeys : t.backHere] : [`${voice() ? `${t.talk}   ` : ''}${t.atKeys}`, many ? fill(t.others, { n: timers.length }) : t.runsOn];
-            return bigTime(time, { top: [name], bottom: [...when, ...keys], beside: half, words: [name, '', timeText(it.end), ...when, ...keys] });
+            return bigTime(time, { top: [name], bottom: [...when, ...keys], beside: half, words: [name, '', timeText(it.end, { lang }), ...when, ...keys] });
           }
           const keys = waiting() ? [waiting() === 'steps' ? t.backKeys : t.backHere, many ? fill(t.downAll, { n: timers.length }) : it.pausedAt ? t.downGo : t.downPause]
             : [it.pausedAt ? t.pausedKeys : t.timerKeys, many ? fill(it.pausedAt ? t.pausedOthers : t.others, { n: timers.length }) : it.pausedAt ? t.leave : t.runsOn];
@@ -169,14 +169,14 @@ export default {
         }
         const all = sorted(), here = Math.max(0, all.indexOf(at())), from = Math.max(0, Math.min(here - 2, all.length - ROWS));
         return page([cut(view.head ?? (view.pick ? fill(t[view.pick], { t: clock(view.seconds ?? 0) }) : fill(t.timers, { n: all.length }))),
-          ...all.slice(from, from + ROWS).map((each, i) => cut(`${from + i === here ? '>' : '  '} ${each.at && !each.pausedAt ? timeText(each.end) : clock(shown(each))}   ${nameOf(each)}${each.pausedAt ? `  (${t.paused})` : ''}`))],
+          ...all.slice(from, from + ROWS).map((each, i) => cut(`${from + i === here ? '>' : '  '} ${each.at && !each.pausedAt ? timeText(each.end, { lang }) : clock(shown(each))}   ${nameOf(each)}${each.pausedAt ? `  (${t.paused})` : ''}`))],
         [view.pick ? t.pickKeys : t.listKeys, ...(view.pick ? [] : [waiting() ? t.backList : t.theyRunOn])]);
       },
       /** The large digits are a picture: this is what they say. */
       words() {
         const t = w(), up = ringing();
         if (up) return `${t.timeUp} ${nameOf(up)}`;
-        if (view.one && at().at && !at().pausedAt) return `${nameOf(at())}: ${timeText(at().end)}, ${until(at())}${view.first ? `. ${t.whileOpen}` : ''}`;
+        if (view.one && at().at && !at().pausedAt) return `${nameOf(at())}: ${timeText(at().end, { lang })}, ${until(at())}${view.first ? `. ${t.whileOpen}` : ''}`;
         if (view.one) return `${nameOf(at())}: ${clock(shown(at()))}${at().pausedAt ? `, ${t.paused}` : ''}`;
         return [view.head ?? (view.pick ? fill(t[view.pick], { t: clock(view.seconds ?? 0) }) : ''), ...sorted().map((each) => `${nameOf(each)}: ${clock(shown(each))}`)].filter(Boolean).join('\n');
       },
@@ -231,7 +231,7 @@ export default {
         if (!next) return '';
         if (next.pausedAt) return cut(fill(t.pausedAt, { n: lasts(next), t: clock(left(next)) }));
         // the time it is up, not what is left: this line is not drawn again as time goes by
-        const values = { n: cut(lasts(next), 22), k: all.length, t: timeText(next.end) };
+        const values = { n: cut(lasts(next), 22), k: all.length, t: timeText(next.end, { lang }) };
         return cut(fill(all.length > 1 ? t.untilMany : t.until, values), LINE_WIDTH + 4);
       },
       tick() {

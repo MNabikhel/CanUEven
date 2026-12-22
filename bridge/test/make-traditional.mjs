@@ -36,7 +36,7 @@ export async function simplifiedTexts() {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const file = at('glasses/traditional.js');
-  const write = (from, to, words) => fs.writeFileSync(file, `// Written by test/make-traditional.mjs: the Traditional characters for the words of the screens. Not by hand.\nconst FROM = '${from}';\nconst TO = '${to}';\nconst WORDS = ${JSON.stringify(words)};   // where one character has two forms\nconst MAP = new Map([...FROM].map((c, i) => [c, [...TO][i]]));\nexport const traditional = (text) => WORDS.reduce((t, [a, b]) => t.split(a).join(b), [...String(text)].map((c) => MAP.get(c) ?? c).join(''));\n`);
+  const write = (from, to, words) => fs.writeFileSync(file, `// Written by test/make-traditional.mjs: the Traditional characters for the words of the screens. Not by hand.\nconst FROM = '${from}';\nconst TO = '${to}';\nconst WORDS = ${JSON.stringify(words)};   // where one character has two forms\nexport const TAIWAN = ${JSON.stringify(TAIWAN)};   // words Taiwan has its own for\nconst MAP = new Map([...FROM].map((c, i) => [c, [...TO][i]]));\nexport const traditional = (text) => WORDS.reduce((t, [a, b]) => t.split(a).join(b), [...String(text)].map((c) => MAP.get(c) ?? c).join(''));\n`);
   if (!fs.existsSync(file)) write('', '', []);
   const texts = await simplifiedTexts(), chars = new Map();
   for (const t of texts) { const a = [...t], b = [...convert(t)]; if (a.length === b.length) a.forEach((c, i) => { const n = chars.get(c) ?? new Map(); n.set(b[i], (n.get(b[i]) ?? 0) + 1); chars.set(c, n); }); }

@@ -1,9 +1,10 @@
 // Reminders for a time of day or another day, "wake me", alarms and "remind me to ..." as people say them, see
 // ../chinese.mjs: "帮我设四点的提醒，要回电话给王小姐" is features/timers.mjs's "4:00提醒我回电话给王小姐".
 //
-// A sentence is taken apart at its commas. One part asks ("提醒我", "叫我", "设个闹钟"), with nothing before the
-// asking but a time, a day and words such as "麻烦" or "到时候". Each other part has to be a time, what the
-// reminder is for, or a thing said on the way ("不要忘记"). Anything else is a story or a question: null.
+// A sentence is taken apart at its commas. One part asks ("提醒我", "招呼我", "设个闹钟"), with nothing before the
+// asking but a time, a day and words such as "麻烦" or "到时候". Each other part, before or after, has to be a time
+// or a part of the day ("下午那个"), a correction, what the reminder is for, or a thing said on the way (why it is
+// wanted: "不然又忘记"). Anything else is a story or a question: null.
 import { lengthOfTime, zhNumber } from '../said.mjs';
 
 // ---- times and days, in Simplified characters ------------------------------------------
@@ -44,19 +45,30 @@ const timeWords = ({ part, h, m }) => `${part}${h}:${String(m).padStart(2, '0')}
 
 // ---- the words around the asking -------------------------------------------------------
 const MARK = '[\\u0001\\u0002]';
-const REMINDING = '记得|记住|别忘了?|别忘记|不要忘了|不要忘记|到时候?|到点|等下|等一下|等会儿?|待会儿?|一会儿?|回头|稍后|晚点';
-const BEFORE = `(?:${MARK}|${REMINDING}|那个|欸|诶|嗯|麻烦|拜托|请|你|帮我|帮忙|给我|可以|可不可以|能不能|能|一定要?|千万|我想要?|我要|我需要|要|也|再|就|咯|啊|喔|哦|的时候|的|在|时|帮|\\s)*?`;
+const REMINDING = '记得|记住|别忘了?|别忘记|不要忘了|不要忘记|到时候?|到点儿?|等下|等一下|等会儿?|待会儿?|一会儿?|回头|稍后|晚点|等等';
+const BEFORE = `(?:${MARK}|${REMINDING}|那个|欸|诶|嗯|麻烦|拜托|请|你|帮我|帮忙|给我|可以|可不可以|能不能|能|一定要?|千万|我想要?|我要|我需要|要|也|再|就|咯|你负责|负责|啊|喔|哦|的时候|的|在|时|帮|\\s)*?`;
 // "叫我妈起床" is calling someone else
 const KIN = '妈|爸|老公|老婆|儿子|女儿|哥|姐|弟|妹';
 const ASK = new RegExp(`^(?<before>${BEFORE})(?:`
-  + '(?<wake>(?:叫|喊)醒我|把我(?:叫|喊)(?:醒|起床|起来|起)|(?:叫|喊)(?:一下)?我(?:一下)?(?:起床|起来|醒来))'
+  + '(?<wake>(?:叫|喊|摇)醒我|把我(?:叫|喊|摇|吵)(?:醒|起床|起来|起)|(?:叫|喊|挖)(?:一下)?我(?:一下)?(?:起床|起来|醒来)|wake我(?:up)?|wake me(?: up)?|[当做]我的(?:起床号|闹钟)|睡醒(?:那边)?靠你叫)'
   + `|(?<alarm>(?:设定|设置|设|定|上|放|开|调|弄|整|加|set|on)\\s*(?:一下)?\\s*(?:一)?(?:个)?\\s*(?:${MARK}的?)*\\s*(?:闹钟|闹铃|alarm)(?:一下)?|(?:闹钟|闹铃|alarm)\\s*(?:帮我)?(?:设定|设置|设|定|开|上|调|set)(?:一)?(?:个|下|一下)?)`
   + `|(?<set>(?:设定|设置|设|定|加|建|开|弄|放|set)\\s*(?:一下)?\\s*(?:一)?(?:个)?\\s*(?:${MARK}的?)*\\s*(?:reminder|提醒(?!我)))`
-  + '|(?<call>(?:叫|喊)(?:一下|下)?我(?!们|的|家|' + KIN + ')(?:一下|一声)?)'
-  + '|(?<remind>(?:(?:提醒|通知)(?:一下|下)?我(?!们|的|' + KIN + ')(?:一下|一声)?)|(?<=帮我|帮)提醒(?:一下|下)|^提醒(?:一下|下)(?=要)|给我提个醒)'
+  + '|(?<call>(?:(?:叫|喊|招呼)(?:一下|下)?我(?!们|的|家|' + KIN + ')(?:一下|一声)?|跟我(?:说|讲)(?:一声|一下)?(?=要|一声|一下|$)|(?<=记得)让我(?=带|拿|去|回|打|买|交)))'
+  + '|(?<remind>(?:(?:提醒|通知)(?:一下|下)?我(?!们|的|' + KIN + ')(?:一下|一声)?)|(?<=帮我|帮)提醒(?:一下|下)|^提醒(?:一下|下)(?=要)|给我提个醒|remind(?:一下)?(?:我| me))'
   + ')', 'du');
-const ASIDE = /^(?:(?:千万)?(?:别|不要)(?:忘记?了?|让我睡过(?:头)?了?|迟到了?)|谢谢你?|拜托了?|那个|欸|嗯|好不好|就(?:好|行|可以)了?|开一下)[啊喔哦啦了哈]*$/u;
-const NAP = /^(?:我)?(?:现在)?(?:想|要|先|去)?(?:先)?(?:眯|睡|小睡|小憩|午睡|躺|打个?盹|歇|休息)(?:一|个)?(?:午)?(?:下下?|会儿?|觉)?$/u;
+// Said on the way, by its shape: lead-ins, why it is wanted, how one feels. Only ever next to a part that asks.
+const ASIDE = new RegExp(`^(?:${[
+  '(?:千万)?(?:别|不要)(?:忘记?了?|让我睡过(?:头)?了?|迟到了?)', '谢谢你?', '拜托了?', '那个', '欸', '哎', '嗯', '好不好', '就(?:好|行|可以)了?', '开一下', '快+(?:点)?',
+  '(?:不然|要不然|否则|免得|省得)[^\\u0001\\u0002]{1,10}', '(?:我)?怕(?:我)?(?:会)?忘记?了?', '我?(?:很|老是?|总是?|经常|又)(?:容易|会)?忘[^\\u0001]{0,8}',
+  '(?:今天)?来不及了', '(?![他她])[^\\u0001\\u0002]{0,6}会(?:check|查|看|问)的', '[^\\u0001\\u0002他她]{1,6}要(?!不)[^\\u0001]{1,5}的',
+  '(?:我)?(?:的)?(?:眼皮|眼睛)[^他她]{0,8}', '我?(?:好|很|太)(?:困|累)了?', '\\u0002*(?:我)?(?:(?:不能|不可以)睡过(?:头)?|(?:要|得)早起)',
+].join('|')})[啊喔哦啦了哈咯呢]*$`.replace('^(?:', '^(?:[哎欸唉] *)?(?:'), 'u');
+// "flash sale要开了": why, and what it is for when nothing else says
+const SOON = /^(?![他她我])[^\u0001\u0002不算取]{1,10}?(?:快)?要(?!不)[^\u0001]{1,3}了$/u;
+const NAP = /^(?:我)?(?:现在)?(?:想|要|先|去)?(?:先)?(?:眯|瞇|睡|小睡|小憩|午睡|躺|打个?盹|歇|休息|nap)(?:一|个)?(?:午)?(?:下下?|会儿?|觉)?(?:先)?[啊喔哦啦了咯]*$/u;
+// a part that is only the part of the day: "下午那个", "晚上的喔"
+const HALF = new RegExp(`^(?:是)?(?<half>${PART})(?:的)?(?:那个)?[啊喔哦啦咯]*$`, 'u');
+const WRONG = /^(?:不对|不是|错了|说错了|讲错了|不不|啊不|不对不对|改一下)$/u;
 const ASKS = /为什么|什么|怎么|怎样|怎麼|咋|如何|哪|谁|多少|是不是|有没有|会不会|要不要|几[点号个]|吗|么$/u;
 const PAST = /昨|上次|刚才|刚刚|已经|前天|上(?:个)?(?:周|星期|礼拜|月)/u;
 // "叫我老王" gives a name: without a time, what follows 叫我 has to be something to do
@@ -77,7 +89,7 @@ export function means(said) {
   let s = said.s;
   if (/(?:^|[，,]\s*)(?:请问)?(?:你)?(?:可以|可不可以|能不能|能|方便)[^，,]*吗$/u.test(s)) s = s.slice(0, -1);
   if (/^(?:放|设|定|上|开|弄)(?:一)?个[^，,]*吗$/u.test(s)) s = s.slice(0, -1);
-  if (!/提醒|叫|喊|闹钟|闹铃|alarm|reminder|通知/iu.test(s) || ASKS.test(s) || PAST.test(s)) return null;
+  if (!/提醒|提个醒|叫|喊|招呼|跟我|让我|醒|起床号|wake|remind|闹钟|闹铃|alarm|通知/iu.test(s) || ASKS.test(s) || PAST.test(s)) return null;
 
   // every time and day becomes marks of the same length, so that places stay places
   const times = [];
@@ -91,7 +103,9 @@ export function means(said) {
   m = m.replace(DAY, (word, ...rest) => { days.push({ at: rest.at(-3), end: rest.at(-3) + word.length }); return '\u0002'.repeat(word.length); });
   m = m.replace(AROUND, (word) => '\u0002'.repeat(word.length));
 
-  if (/^(?:闹钟|闹铃|alarm)[，,]\s*(?:开一下[，,]\s*)?(?:帮我)?(?:设|定|开)(?:一)?(?:个|下|一下)$/u.test(s)) return '设个闹钟';
+  // "闹钟，定一个，快", "alarm帮我放一个可以吗": the alarm first, the rest in any order
+  const bare = s.replace(/[，,](?:快+(?:点)?|开一下)(?=[，,]|$)|帮我|可(?:以|不可以)吗$|[，,\s]/gu, '');
+  if (/^(?:闹钟|闹铃|alarm)(?:(?:设|定|开|上|放|弄|调)(?:一)?(?:个|下|一下)|用(?:一)?下)$/u.test(bare)) return '设个闹钟';
 
   // "十分钟后提醒我" is a timer's, not said again here; only "半个小时后把我叫醒" is waking
   const open = m.replace(/[\u0001\u0002]/gu, '，'), length = lengthOfTime(open);
@@ -102,7 +116,11 @@ export function means(said) {
     m = `${m.slice(0, length.from).replace(/(?:再)?过$/u, (w) => ' '.repeat(w.length))}${' '.repeat(end - length.from)}${m.slice(end)}`;
   }
 
-  const parts = partsOf(m), asking = parts.filter((p) => ASK.test(m.slice(p.a, p.b)));
+  let parts = partsOf(m);
+  // "三点，不对，四点叫我": what was only a time before the correction is dropped
+  const wrong = parts.findLastIndex((p) => WRONG.test(m.slice(p.a, p.b)));
+  if (wrong >= 0) parts = parts.filter((p, i) => i > wrong || (i < wrong && !/^[\u0001\u0002的吧啊]+$/u.test(m.slice(p.a, p.b)) && !WRONG.test(m.slice(p.a, p.b))));
+  const asking = parts.filter((p) => ASK.test(m.slice(p.a, p.b)));
   if (!asking.length) return null;
   // "记得叫我…，不要忘记": the first part that asks; a second asking is not held by the plain words
   const main = asking[0];
@@ -129,13 +147,20 @@ export function means(said) {
   if (/^(?:了|过|的|才)/u.test(rest()) || /的(?:是|人|时候|话|事)/u.test(rest())) return null;
   tidyLabel();
 
+  let half = '', why = '';
   for (const part of parts) {
     if (part === main) continue;
     const text = m.slice(part.a, part.b);
+    const of = text.match(HALF);
+    if (of && !half) { half = of.groups.half; continue; }
     if (ASIDE.test(text)) continue;
+    if (SOON.test(text)) { why = said.cut(part.a, part.b); continue; }
+    // "八点半有球赛，到点招呼我": the event is what it is for
+    const event = part.a < main.a && /到时|到点/u.test(ask.groups.before) && text.match(/^[\u0001\u0002]+(?:的时候)?有(?![没人空事])/u);
+    if (event && !rest()) { counted.push([part.a, part.a + event[0].length]); label = [part.a + event[0].length, part.b]; tidyLabel(); continue; }
     if (NAP.test(text)) { nap = true; continue; }
     // a part that is only the time: "帮我上个闹钟，早上七点一刻的"
-    if (/^(?:(?:就|在|是|大概|[\u0001\u0002])(?:的时候|钟|的|吧)?\s*)+$/u.test(text) && /[\u0001\u0002]/u.test(text)) { counted.push([part.a, part.b]); continue; }
+    if (/^(?:(?:就|在|是|改成|大概|[\u0001\u0002])(?:的时候|钟|的|吧)?\s*)+$/u.test(text) && /[\u0001\u0002]/u.test(text)) { counted.push([part.a, part.b]); continue; }
     // what it is for, after the asking ("要回电话给王小姐") or before it with its time ("大后天早上要看牙医")
     const after = part.a > main.a && text.match(/^(?:我)?(?:要|得|需要)(?!不)/u);
     const before = part.a < main.a && /[\u0001\u0002]/u.test(text) && text.match(/^(?:我)?[\u0001\u0002]+(?:的时候)?(?:我)?(?:要|得|需要)(?!不)/u);
@@ -162,7 +187,11 @@ export function means(said) {
   if (wake) return !what || /^(?:起床|起来|起)$/u.test(plain) ? '叫我起床' : null;
   if (nap && !what && kind === 'call') return '叫我起床';
   if (later) return `明天提醒我${what}`;
-  if (at.length) return `${timeWords(at[0])}提醒我${what}`;
+  if (at.length) {
+    if (half && !at[0].part) at[0].part = half.replace('今早', '今天早上').replace(/清晨|一早/u, '早上').replace('晚间', '晚上').replace('半夜', '夜里').replace('今日', '今天');
+    return `${timeWords(at[0])}提醒我${what || why}`;
+  }
+  if (half) return null;
   if (kind === 'call' && (!new RegExp(REMINDING, 'u').test(ask.groups.before) || (what && !DOING.test(plain)))) return null;
   if (length) what = '';
   return `提醒我${what}`;

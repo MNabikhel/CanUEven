@@ -73,7 +73,7 @@ function zhAsked(s, known) {
   const make = s.match(new RegExp(`^(?:做|写|寫|制作|製作|生成|来|來|准备|準備)${n}(?:关于|關於)?(.{1,40}?)的?${ZH_CARDS}$`, 'u'));
   if (make && !/生日|贺|賀|圣诞|聖誕|邀请|邀請|感谢|感謝/u.test(make[2])) return { do: 'make', words: new RegExp(ZH_LANGUAGES, 'u').test(make[2]), topic: tidy(make[2]), count: /^一$/.test(make[1] ?? '') ? USUAL : howMany(make[1] ?? '', zhNumber) };
   const teach = s.match(new RegExp(`^教我${n}(.{0,8}?${ZH_LANGUAGES}.{0,12}?(?:单词|單詞|词|詞|短语|短語|句子|数字|數字|问候语|問候語|动词|動詞|字母))$`, 'u'));
-  if (teach) return { do: 'make', words: true, topic: tidy(teach[2].replace(/^(?:常用的?|的)/u, (m) => (m === '的' ? '' : m))), count: howMany(teach[1] ?? '', zhNumber) };
+  if (teach && !/怎么|怎麼|如何/u.test(teach[2])) return { do: 'make', words: true, topic: tidy(teach[2].replace(/^(?:常用的?|的)/u, (m) => (m === '的' ? '' : m))), count: howMany(teach[1] ?? '', zhNumber) };
   return null;
 }
 
