@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import kept from '../features/kept.mjs';
@@ -12,6 +16,7 @@ import { cardStore } from '../features/cards.mjs';
 import { makeStore } from '../connectors/store.mjs';
 import { makeStore as makeStore2 } from '../apps.mjs';
 
+const here = path.dirname(fileURLToPath(import.meta.url));
 const folder = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-goes-wrong-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
 const LIST = `app({ start(g) { g.show('has ' + g.load('all', []).length); } });`;
@@ -62,4 +67,15 @@ test('an app is really on the disk before it takes the old one\'s place, so that
   store.keep(store.save('', { name: 'A' }, 'one'), { a: 1 });
   pages.save('abcdefabcdef', { name: 'P' }, '<p>x</p>');
   assert.deepEqual(unflushed, []);
+});
+
+test('a half written settings file or key, left when CanUEven was stopped, is gone after the next start', async (t) => {
+  const dir = folder(t), port = await freePort(), left = ['.env.new', '.bridge-token.new'];
+  for (const f of left) fs.writeFileSync(path.join(dir, f), 'OPENAI_API_KEY=made-up-key-that-was-being-removed\n');
+  const bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', LLM_URL: 'http://127.0.0.1:9/v1', STT_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-stt.mjs')}"` }), stdio: ['ignore', 'pipe', 'pipe'] });
+  t.after(() => stopped(bridge));
+  let log = ''; for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
+  for (let i = 0; i < 300 && !log.includes('CanUEven is running') && bridge.exitCode === null; i++) await new Promise((r) => { setTimeout(r, 100); });
+  assert.match(log, /CanUEven is running/);
+  assert.deepEqual(left.filter((f) => fs.existsSync(path.join(dir, f))), []);
 });

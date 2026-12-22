@@ -1932,6 +1932,7 @@ export const ready = new Promise((resolve) => {
     saveNewKey();
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
     removeLeftHalves(paths.kept); removeLeftHalves(paths.apps);
+    for (const file of [paths.settings, paths.token]) try { fs.rmSync(`${file}.new`, { force: true }); } catch { /* in use: next time */ }   // they hold keys
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();
