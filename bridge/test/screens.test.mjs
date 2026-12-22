@@ -220,17 +220,19 @@ test('Home gives the way that works on this computer, and says how much a downlo
   assert.ok(screen('home').includes(`id="lm-unopened" hidden>${NOT_OPENED}<`), 'the words the computer uses too');
   draw({ missing: true, get: { can: true, url: 'https://lmstudio.ai/download/latest/win32/x64' } }); assert.equal(first(), 'way-local'); assert.equal(els['lm-direct'].hidden, false); assert.equal(els['lm-get'].href, 'https://lmstudio.ai/download/latest/win32/x64'); assert.equal(els['lm-steps'].hidden, false); assert.equal(els['lm-unopened'].hidden, true);
   draw({ missing: true, get: { can: true, url: '' } }); assert.equal(els['lm-direct'].hidden, true); assert.equal(els['lm-steps'].hidden, false);
-  draw({ unopened: true, get: { can: true, url: 'https://lmstudio.ai/x' } }); assert.equal(els['lm-direct'].hidden, true); assert.equal(els['lm-steps'].hidden, true); assert.equal(els['lm-unopened'].hidden, false);
+  draw({ unopened: true, get: { can: true, url: 'https://lmstudio.ai/x' } }); assert.equal(els['lm-direct'].hidden, true); assert.equal(els['lm-steps'].hidden, true); assert.equal(els['lm-unopened'].hidden, false); assert.equal(els['lm-opened'].hidden, false, 'a way on for whoever did open it');
   for (const [why, says] of [['intel', /^LM Studio does not run on a Mac with an Intel chip\. Use Claude or ChatGPT/], ['macos', /^LM Studio needs macOS 14 or newer\. Use/]]) {
     draw({ missing: true, get: { can: false, why } }); assert.equal(first(), 'way-key'); assert.match(els['lm-cannot'].textContent, says); assert.ok(chinese(t(els['lm-cannot'].textContent)));
     for (const id of ['lm-direct', 'lm-steps', 'lm-unopened', 'lm-about']) assert.equal(els[id].hidden, true, id);
   }
   const E4B = { name: 'Gemma 4 E4B', gb: 6.3 }, E2B = { name: 'Gemma 4 E2B', gb: 4.4 }, words = (lm) => { page.lm = lm; return h.run('offerWords()'); };
   assert.deepEqual({ ...words({ suggestion: E4B, smaller: E2B, low: null }) }, { button: 'Download Gemma 4 E4B (6.3 GB)', smaller: 'Quicker, but makes more mistakes: Gemma 4 E2B (4.4 GB)', low: '' });
-  const low = words({ suggestion: E4B, smaller: E2B, low: { freeGb: 8, smaller: false } }); assert.equal(low.button, 'Download anyway (6.3 GB)'); assert.equal(low.low, 'This computer has about 8 GB free, and Gemma 4 E4B needs 6.3 GB. Free some space first, or take the smaller one.');
+  const low = words({ suggestion: E4B, smaller: E2B, low: { freeGb: 8, smaller: false } }); assert.equal(low.button, 'Download anyway (6.3 GB)'); assert.equal(low.low, 'This computer has about 8 GB free, and Gemma 4 E4B needs 6.3 GB. That leaves too little for the computer itself. Free some space first, or take the smaller one.');
+  const inSettings = h.run('offerWords(false)').low; assert.match(inSettings, /Free some space first\.$/, 'Settings has no button for the smaller one'); assert.match(read('panel.js').slice(read('panel.js').indexOf('function drawLm()')), /offerWords\(false\)/);
+  const five = words({ suggestion: E4B, smaller: E2B, low: { freeGb: 5, smaller: false } }).low; assert.equal(five, 'This computer has about 5 GB free, and Gemma 4 E4B needs 6.3 GB. Free some space first, or take the smaller one.');
   const none = words({ suggestion: E4B, smaller: E2B, low: { freeGb: 5, smaller: true } }); assert.match(none.low, /Free some space first\.$/, 'the smaller one has no room either');
   assert.equal(words({ suggestion: E2B, smaller: null, low: null }).smaller, '');
-  for (const x of [low.button, low.low, none.low, low.smaller, 'The model in LM Studio needs more memory than this computer has. Gemma 4 E2B (4.4 GB) fits.']) assert.ok(chinese(t(x)), x);
+  for (const x of [inSettings, five, low.button, low.low, none.low, low.smaller, 'The model in LM Studio needs more memory than this computer has. Gemma 4 E2B (4.4 GB) fits.']) assert.ok(chinese(t(x)), x);
   assert.equal(t(low.button), '仍然下载（6.3 GB）');
 });
 

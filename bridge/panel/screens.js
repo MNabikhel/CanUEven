@@ -68,6 +68,7 @@ export const ZH = {
   'All set: the phone, the glasses and your first question work. Ask the glasses "What can you do?" to see more.': '都好了：手机、眼镜和第一个问题都没问题。对眼镜说“你能做什么？”，可以了解更多。',
   // Home: a model that works (LM Studio not opened yet, a key pasted there, a download that fits)
   'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。',
+  'Already opened it, and this stays here? In LM Studio, go to the Developer tab and switch the server on.': '已经打开过，但这里没有变化？请在 LM Studio 的 Developer 页里打开服务器。',
   'Download LM Studio for this computer': '下载适合这台电脑的 LM Studio', 'About 700 MB, from lmstudio.ai. You install it yourself.': '大约 700 MB，来自 lmstudio.ai。需要你自己安装。',
   'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.': 'LM Studio 不能在 Intel 芯片的 Mac 上运行。请用你自己的密钥使用 Claude 或 ChatGPT。', 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.': 'LM Studio 需要 macOS 14 或更新的版本。请用你自己的密钥使用 Claude 或 ChatGPT。',
   'CanUEven needs an AI model for its answers. On this computer that is Claude or ChatGPT, with your own key.': 'CanUEven 需要一个 AI 模型来回答。在这台电脑上，可以用你自己的密钥使用 Claude 或 ChatGPT。',
@@ -86,6 +87,8 @@ export const FORMS = {
   'Download anyway ({n} GB)': '仍然下载（{n} GB）', 'Quicker, but makes more mistakes: {m} ({n} GB)': '更快，但错误更多：{m}（{n} GB）',
   'This computer has about {f} GB free, and {m} needs {n} GB. Free some space first, or take the smaller one.': '这台电脑大约还有 {f} GB 空间，而 {m} 需要 {n} GB。请先腾出一些空间，或者选较小的那个。',
   'This computer has about {f} GB free, and {m} needs {n} GB. Free some space first.': '这台电脑大约还有 {f} GB 空间，而 {m} 需要 {n} GB。请先腾出一些空间。',
+  'This computer has about {f} GB free, and {m} needs {n} GB. That leaves too little for the computer itself. Free some space first, or take the smaller one.': '这台电脑大约还有 {f} GB 空间，而 {m} 需要 {n} GB，留给电脑自己的空间就太少了。请先腾出一些空间，或者选较小的那个。',
+  'This computer has about {f} GB free, and {m} needs {n} GB. That leaves too little for the computer itself. Free some space first.': '这台电脑大约还有 {f} GB 空间，而 {m} 需要 {n} GB，留给电脑自己的空间就太少了。请先腾出一些空间。',
   'The model in LM Studio needs more memory than this computer has. {m} ({n} GB) fits.': 'LM Studio 里的模型需要的内存比这台电脑的多。{m}（{n} GB）合适。',
   'With this choice, questions for the AI and its answers go to {c} over the internet, and {d} charges your account for each one.': '选择这一项后，给 AI 的问题和它的回答会通过互联网发送给 {c}，每个问题都由 {d} 从你的账户收费。',
   'Tick the box to confirm that questions may be sent to {c}.': '请勾选方框，确认可以把问题发送给 {c}。', '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。',

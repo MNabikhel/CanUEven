@@ -807,6 +807,26 @@ test('LM Studio is installed, then opened, while Home is open: its server starts
   } finally { await l.off().catch(() => {}); await b.stop(); }
 });
 
+test('lms that cannot be run yet, because LM Studio is still putting it in place, is tried once more; one this computer refuses is not', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-half-')), dir = path.join(home, '.lmstudio', 'bin'), url = `http://127.0.0.1:${await freePort()}/v1`;
+  // a child whose spawn answers as Windows does for a file that is still being written, then as lms that has a reason of its own
+  const at = (code) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; import { EventEmitter } from 'node:events';
+      let runs = 0; cp.spawn = () => { const c = new EventEmitter(); c.stdout = new EventEmitter(); const first = ++runs === 1;
+        setImmediate(() => { if (first) c.emit('error', Object.assign(new Error('x'), { code: ${JSON.stringify(code)} })); else { c.stdout.emit('data', 'Error: not yet'); c.emit('close', 1, null); } }); return c; };
+      syncBuiltinESMExports();
+      const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = await startLmStudio(${JSON.stringify(url)}); process.stdout.write(JSON.stringify({ ...r, runs }), () => process.exit(0));`], { env: cleanEnv({ HOME: home, USERPROFILE: home }) });
+    let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
+    child.on('close', () => { try { resolve(JSON.parse(out)); } catch { reject(new Error(out)); } });
+  });
+  try {
+    fs.mkdirSync(dir, { recursive: true }); for (const name of ['lms', 'lms.exe']) fs.writeFileSync(path.join(dir, name), '');
+    const [busy, refused] = await Promise.all([at('EBUSY'), at('EACCES')]);
+    assert.equal(busy.runs, 2); assert.match(busy.why, /it said: Error: not yet/);
+    assert.equal(refused.runs, 1); assert.match(refused.why, /did not let CanUEven run/);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
 test('LM Studio is not started by itself when it was there from the first look, when that is switched off, or for a cloud service', noLms, async () => {
   const at = async () => `http://127.0.0.1:${await freePort()}/v1`, port5 = await freePort();
   const [there, off, cloud, fails, on] = await Promise.all([ownBridge({ LLM_URL: await at() }), ownBridge({ LLM_URL: await at(), START_LM_STUDIO: '0' }),
@@ -853,5 +873,9 @@ test('the only model is too big for this computer: one that fits is offered, unl
     // the model the person has is still tried, and used if it loads after all
     l.noRoom = false; assert.equal((await b.ask('POST', 'ask-text', { text: 'Capital of France?' })).json.reply, 'Paris.');
     const now = await b.view(); assert.equal(now.model.loaded, true); assert.equal(now.suggestion, null);
+    // LM Studio puts it away after an idle hour: it did load here, so nobody is told that it is too big
+    l.models[0].loaded_instances = []; const away = await b.view(); assert.equal(away.model.loaded, false); assert.equal('tooBig' in away.model, false); assert.equal(away.suggestion, null);
+    // also when nobody looked while it was in memory
+    assert.equal((await less.ask('POST', 'lmstudio/reload')).status, 200); l.models[0].loaded_instances = []; assert.equal('tooBig' in (await less.view()).model, false);
   } finally { await Promise.all(all.map((x) => x.stop())); await l.off(); }
 });

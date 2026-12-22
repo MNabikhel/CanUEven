@@ -66,6 +66,9 @@ const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
 //   context: the room, in tokens, to load a model with (0: LM Studio's own setting)
 //   here:    is LM Studio on this computer? Looked for only when its server does not answer
+// Models that were in memory since CanUEven started: whatever their size says, this computer can load them (a graphics
+// card has memory of its own), so nobody is told that they are too big once LM Studio has put them away.
+const didLoad = new Set();
 export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const nativeBase = url.replace(/\/v1$/, '');
@@ -150,7 +153,10 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       const r = await call(`${url}/models`);                            // any OpenAI-compatible server
       if (r.ok) openai = await r.json().catch(() => null);
     }
-    return { native, picked: pickModel({ native, openai, wanted, memory }) };
+    const picked = pickModel({ native, openai, wanted, memory });
+    if (picked.loaded) didLoad.add(modelFacts(native, picked.id)?.key ?? picked.id);
+    else if (picked.tooBig && didLoad.has(picked.id)) delete picked.tooBig;
+    return { native, picked };
   }
   async function model(opts) {
     return cloud ? cloudModel(opts) : (await chosen()).picked;
@@ -380,7 +386,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ model: facts.key, input: 'Hi', max_output_tokens: 1, store: false, ...(room ? { context_length: room } : {}) }),
         }, 300000);
-        if (r.ok) { await r.arrayBuffer(); return id; }
+        if (r.ok) { await r.arrayBuffer(); didLoad.add(facts.key); return id; }
         const said = await r.clone().text().catch(() => '');
         if (r.status === 404 && !/model_not_found/.test(said)) break;       // an LM Studio from before 0.4: the older way below
         // No room on this computer for that much context: try the next, smaller one.
@@ -393,6 +399,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       }, 300000);
       if (!r.ok) throw new Error(await problem(r));
       await r.arrayBuffer();
+      didLoad.add(facts?.key ?? id);
       return id;
     })();
     loadingNow = run;

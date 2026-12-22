@@ -225,7 +225,7 @@ function drawWaysToAnswer() {
   const cannot = lm.get?.can === false, open = !cannot && Boolean(lm.unopened), url = cannot || open ? '' : lm.get?.url ?? '';
   $('lm-cannot').hidden = !cannot;
   if (cannot) news($('lm-cannot'), CANNOT[lm.get.why] ?? '');
-  $('lm-about').hidden = cannot; $('lm-unopened').hidden = !open; $('lm-steps').hidden = cannot || open;
+  $('lm-about').hidden = cannot; $('lm-unopened').hidden = $('lm-opened').hidden = !open; $('lm-steps').hidden = cannot || open;
   $('lm-direct').hidden = !url;
   if (url && $('lm-get').href !== url) $('lm-get').href = url;
   // the way that works comes first, also for the keyboard and a screen reader
@@ -235,13 +235,14 @@ function drawWaysToAnswer() {
   $('home-key-box').hidden = workIq;
   if (workIq) forgetHomeKey();
 }
-/** What stands on the buttons for a download, and what to say when the disk is nearly full. */
-function offerWords() {
+/** What stands on the buttons for a download, and what to say when the disk is nearly full.
+ *  both: the button for the smaller one is on this screen too. */
+function offerWords(both = true) {
   const { suggestion: usual, smaller, low } = lm;
   return {
     button: low ? `Download anyway (${usual.gb} GB)` : `Download ${usual.name} (${usual.gb} GB)`,
     smaller: smaller ? `Quicker, but makes more mistakes: ${smaller.name} (${smaller.gb} GB)` : '',
-    low: low ? `This computer has about ${low.freeGb} GB free, and ${usual.name} needs ${usual.gb} GB. Free some space first${smaller && !low.smaller ? ', or take the smaller one' : ''}.` : '',
+    low: low ? `This computer has about ${low.freeGb} GB free, and ${usual.name} needs ${usual.gb} GB. ${low.freeGb > usual.gb ? 'That leaves too little for the computer itself. ' : ''}Free some space first${both && smaller && !low.smaller ? ', or take the smaller one' : ''}.` : '',
   };
 }
 /** What choosing a company means, sentence by sentence: on Home and in Settings. */
@@ -350,7 +351,7 @@ function drawLm() {
   else if (fetching()) { state = 'busy'; text = `LM Studio is downloading ${d.name}: ${d.state === 'paused' ? 'paused in LM Studio' : progress(d)}. It is loaded by itself when it is here.`; }
   else if (lmDoing === 'load' || lm.loading) { state = 'busy'; text = `LM Studio is loading ${m?.name ?? 'it'}, which can take a minute...`; }
   else if (lm.code === 'no model' && lm.suggestion) {
-    const words = offerWords();
+    const words = offerWords(false);
     state = 'bad'; button = words.button;
     text = d?.error || words.low || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory. Any other chat model works too.`;
   } else if (!m) { state = 'bad'; text = lm.problem; }

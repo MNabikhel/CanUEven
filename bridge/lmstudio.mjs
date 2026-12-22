@@ -131,7 +131,10 @@ async function startOnce(llmUrl, waitMs) {
   let result = { missing: true };
   for (const lms of [...lmsPlaces(os.homedir(), path.join, exe), exe]) {
     if (path.isAbsolute(lms) && !fs.existsSync(lms)) continue;
-    result = await run(lms, ['server', 'start', '--port', String(u.port || 80)], waitMs);
+    const start = () => run(lms, ['server', 'start', '--port', String(u.port || 80)], waitMs);
+    result = await start();
+    // LM Studio may be putting lms in place at this moment: half a file does not run. Not after a refusal: that stands.
+    if (result.spawnFailed && !result.missing && !result.blocked) { await sleep(2000); result = await start(); }
     if (!result.missing) break;                                           // not installed there: try the next place
   }
   for (let i = 0; result.ok && i < 20 && !(await serverAnswers(llmUrl)); i++) await sleep(500);
