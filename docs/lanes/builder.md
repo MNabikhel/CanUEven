@@ -163,7 +163,7 @@ working week. No repair round was played.
 
 **Four of the wishes for work became included apps**: Time Plan (`two-hour-plan`), My Week, Speaking Time (`fair-talk`)
 and Work Time (`work-bars`). A helper each wrote them anew, with English, Simplified and Traditional Chinese; another
-helper, who wrote none of it, read every line and played working days with them, twice. The first look found 25 faults,
+helper, who wrote none of it, read every line and played working days with them, twice. The first look found 20 faults and 4 screens that are easily misread,
 the second nine more, some of them made by the first corrections. All are corrected, most with a check in
 `bridge/test/showcase-plan.test.mjs`. The last corrections were not looked at by that helper again.
 - **The names are the ones that are heard.** Said by a computer voice to the real speech recognition, in four voices, "Fair
