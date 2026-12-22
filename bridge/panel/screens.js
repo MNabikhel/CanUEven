@@ -23,7 +23,7 @@ export const ZH = {
   'The answer was cut off. Try again.': '回答中断了，请再试一次。', 'The question before it is still being answered. Press Ask when it is done.': '上一个问题还在回答。回答完再按“提问”。', 'That did not work. Home shows what is not ready.': '没有成功。“主页”会显示哪里还没有就绪。', 'Wait a moment, then try again.': '请稍等，然后再试。',
   'The simulator is not installed for this kind of computer.': '这种电脑没有安装模拟器。', 'The simulator is already open. Look for its window.': '模拟器已经打开，请找一下它的窗口。', 'The simulator is opening in its own window.': '模拟器正在单独的窗口里打开。',
   // Home: the title and the sentence under it, state by state
-  'Starting...': '正在启动……', 'Checking the model and the hearing.': '正在检查模型和语音识别。', 'Checking the phone and the glasses.': '正在检查手机和眼镜。',
+  'Starting...': '正在启动……', 'starting': '正在开始', 'paused in LM Studio': '在 LM Studio 里暂停了', 'Checking the model and the hearing.': '正在检查模型和语音识别。', 'Checking the phone and the glasses.': '正在检查手机和眼镜。',
   'CanUEven has stopped': 'CanUEven 已停止', 'This screen comes back by itself.': '这个页面会自动恢复。', 'This screen goes on by itself.': '这个页面会自动继续。',
   'To start it again, double-click windows-start.bat in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 windows-start.bat，并让它的窗口开着。', 'To start it again, double-click CanUEven on the desktop and leave its window open.': '要重新启动，请双击桌面上的 CanUEven，并让它的窗口开着。',
   'To start it again, double-click mac-start.command in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 mac-start.command，并让它的窗口开着。', 'To start it again, open CanUEven from Applications in your home folder and leave its window open.': '要重新启动，请从个人文件夹里的“应用程序”打开 CanUEven，并让它的窗口开着。',
@@ -91,6 +91,8 @@ export const FORMS = {
   'From anywhere: {a}': '在任何地方：{a}', 'From anywhere, with the VPN on: {a}': '在任何地方，打开 VPN：{a}', 'Same Wi-Fi: {a}': '同一个 Wi-Fi：{a}',
   'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}',
   'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动载入。', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
+  // how far it is ({p} above): the longer ones first
+  '{g} of {t} GB, about {n} minutes left': '已下载 {g}，共 {t} GB，大约还要 {n} 分钟', '{g} of {t} GB, about a minute left': '已下载 {g}，共 {t} GB，大约还要 1 分钟', '{g} of {t} GB': '已下载 {g}，共 {t} GB',
   "A good fit for this computer's {n} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. Any other chat model works too: download it in LM Studio's Discover tab.": '适合这台电脑的 {n} GB 内存。LM Studio 会从自己的目录下载，下载好后 CanUEven 会载入它。也可以在 LM Studio 的 Discover 页下载别的聊天模型。',
   // 'Ready, ...' of the model and of the hearing, with what comes after it
   'Ready, {w}. {r}': '就绪，{w}。{r}', 'Ready, at {c}, over the internet': '就绪，在 {c}，通过互联网',

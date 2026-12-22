@@ -524,3 +524,21 @@ test('the line "Thinking" on Settings has its own Chinese, not the words for "th
   assert.match(read('panel.html'), /<span>Thinking&#8203;<\/span>/);
   assert.equal(t('Thinking\u200b'), '思考'); assert.equal(t('Thinking'), '正在思考');
 });
+
+test('a download on a Chinese Home says how far it is in Chinese too', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS);
+  for (const p of ['starting', 'paused in LM Studio', '2.1 of 6.3 GB', '2.1 of 6.3 GB, about a minute left', '2.1 of 6.3 GB, about 4 minutes left']) {
+    const said = t(`LM Studio is downloading Model A: ${p}. It is loaded by itself when it is here.`);
+    assert.doesNotMatch(said.replace(/LM Studio|Model A|GB/g, ''), /[A-Za-z]{2}/, said);
+  }
+});
+
+test('nothing in the frame jumps or is squeezed: room is kept while things load, and a narrow closed line keeps its name in one piece', () => {
+  const nav = panel.slice(panel.indexOf('<nav'), panel.indexOf('</nav>')), from = panel.indexOf('@media (max-width: 800px)'), narrow = panel.slice(from, panel.indexOf('@media (prefers-reduced-motion', from));
+  assert.deepEqual([...nav.matchAll(/<button[^>]*data-go="(\w+)"[^>]*\shidden/g)].map((m) => m[1]), [], 'a menu entry that comes later pushes the ones under it down');
+  assert.equal((screen('home').match(/<li class="card wait"/g) ?? []).length, 3, 'the three pictures have their room before they are painted');
+  assert.match(panel, /\.card\.wait \{[^}]*visibility: hidden/);
+  assert.match(narrow, /summary \{ grid-template-columns: fit-content\(60%\) minmax\(0, 1fr\)/);
+  assert.match(panel, /#home-wait \{[^}]*flex-wrap: nowrap/);
+  assert.match(panel, /\.menu \.news \{[^}]*display: inline-block/, 'read out as two words, not "Try itnew"');
+});

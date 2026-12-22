@@ -59,7 +59,7 @@
   .rail footer { margin-top: auto; }
   .rail footer .where { max-width: 15em; margin-bottom: 4px; } .rail footer .away { color: var(--ink); }
   .where > summary { display: inline; } .where > summary:hover { text-decoration: underline; text-underline-offset: 5px; } .where > .in { margin: 0; padding: 4px 0 8px; }
-  .menu .news { color: var(--ink); font-weight: 400; margin-left: 4px; }
+  .menu .news { display: inline-block; color: var(--ink); font-weight: 400; margin-left: 4px; }
   .lang { height: 32px; }
   /* position: the line a screen reader hears from (#say) is taken out of the flow, and this part of the page has to hold it */
   main { position: relative; padding: 56px 0 64px; min-width: 0; }
@@ -68,6 +68,8 @@
   #stopped { margin: -32px 0 8px; }
   .gap { margin-top: 56px; }
   .near { margin-top: 32px; }
+  #home-wait { flex-wrap: nowrap; }                                          /* a long line beside the ring wraps itself */
+  .card.wait { visibility: hidden; } .card.wait b::before { content: "\a0"; }                                         /* room for the pictures that are being painted */
   .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; }
   .pair { display: grid; grid-template-columns: var(--third) minmax(0, 1fr); column-gap: 24px; align-items: start; }
   .pair > :first-child { padding-right: 16px; }
@@ -264,6 +266,7 @@
     .gap { margin-top: 40px; } #stopped { margin-top: 0; }
     .near, .stage { margin-top: 24px; }
     .setup, .pair, .stage { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
+    .setup { row-gap: 32px; }                                                 /* the white border of the code lies outside its column */
     .pair { row-gap: 16px; } .pair > :first-child { padding: 0; }
     .setup .code { width: 240px; }
     .three { gap: 24px 16px; }
@@ -271,7 +274,8 @@
     .home-shots { gap: 12px; }
     .cards { grid-template-columns: 1fr 1fr; }
     .cards .title { display: block; } .cards .title small { display: block; } .cards p { display: none; }
-    summary { grid-template-columns: minmax(0, 1fr) auto; min-height: 52px; } details > .in { margin-left: 0; }
+    summary { grid-template-columns: fit-content(60%) minmax(0, 1fr); min-height: 52px; } details > .in { margin-left: 0; }
+    summary > span:last-child { justify-content: flex-end; text-align: right; }
     .touches { grid-template-columns: 1fr 1fr; }
     #things-send textarea { font-size: 16px; }
     #things summary { grid-template-columns: minmax(0, 1fr) auto; } #things summary > .title { grid-column: 1; } #things summary .about { display: none; }
@@ -406,7 +410,7 @@
     <button class="go" data-go="home" aria-current="page">Home</button>
     <button class="go" data-go="try">Try it<span class="news" id="try-news" hidden>new</span></button>
     <button class="go" data-go="apps">Apps</button>
-    <button class="go" data-go="things" id="go-things" hidden>My things</button>
+    <button class="go" data-go="things" id="go-things">My things</button>
     <button class="go" data-go="connectors">Connectors</button>
     <button class="go" data-go="settings">Settings</button>
   </div>
@@ -481,7 +485,7 @@
     <div class="gap" id="home-build" hidden>
       <label class="above big" for="home-want">What app do you want on your glasses?</label>
       <div class="field"><input type="text" id="home-want" maxlength="600" placeholder="Count my push-ups" autocomplete="off"><button type="button" class="btn" id="home-build-go">Build it</button></div>
-      <ul class="three home-shots near" id="home-apps"></ul>
+      <ul class="three home-shots near" id="home-apps"><li class="card wait"><span class="shot"></span><span class="title"><b></b></span></li><li class="card wait"><span class="shot"></span><span class="title"><b></b></span></li><li class="card wait"><span class="shot"></span><span class="title"><b></b></span></li></ul>
     </div>
     <div class="gap" id="works" hidden>
       <div class="ends" id="shortcut-home" hidden></div>
