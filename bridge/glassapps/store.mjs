@@ -74,9 +74,23 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
   let lastHidden = [];
   const hiddenForSure = () => { const h = parsed(readKept(path.join(dir, 'hidden.json'))); return (lastHidden = Array.isArray(h) ? h.filter((x) => typeof x === 'string') : []); };
   const hidden = () => { try { return hiddenForSure(); } catch { return lastHidden; } };
-  function get(id) {
-    if (!isOwn(id) && hidden().includes(id)) throw gone();
-    const text = readKept(path.join(home(id), 'about.json')), raw = parsed(text);
+  // about.json of an app that comes with CanUEven changes only with an update: read again only when the file has changed
+  const shipped = new Map();                                               // id -> { mark, text }
+  function aboutText(id) {
+    const file = path.join(home(id), 'about.json');
+    if (isOwn(id)) return readKept(file);
+    let mark = '';
+    try { const s = fs.statSync(file, { throwIfNoEntry: false }); if (s) mark = `${s.mtimeMs} ${s.size}`; } catch { /* the reading says what is wrong */ }
+    const was = shipped.get(id);
+    if (mark && was?.mark === mark) return was.text;
+    const text = readKept(file);
+    if (mark && text !== null) shipped.set(id, { mark, text });
+    return text;
+  }
+  /** away: the ones put away, when the caller has read them already. */
+  function get(id, away = null) {
+    if (!isOwn(id) && (away ?? hidden()).includes(id)) throw gone();
+    const text = aboutText(id), raw = parsed(text);
     if (raw?.kind !== 'glasses') throw isOwn(id) && (text !== null || fs.existsSync(path.join(home(id), 'app.js'))) ? damaged() : gone();
     // a line of "hears" that cannot be used keeps no app from opening: it then hears nothing
     let tidy; try { tidy = checkAbout(raw); } catch (e) { if (!raw.hears) throw e; tidy = checkAbout({ ...raw, hears: undefined }); }
@@ -87,7 +101,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     get,
     /** The owner's own, newest first, then the ones that came with CanUEven, those for work first. fun: one to play with friends. */
     list() {
-      const all = [...names(dir, OWN), ...names(included, COMES_WITH)].map((id) => { try { return get(id); } catch (e) { return e.status === 404 || (!isOwn(id) && e.code !== 'held') ? null : { ...unreadable(id, e, isOwn(id) && versions(id).length > 0), uses: [], included: !isOwn(id) }; } }).filter(Boolean);
+      const put = hidden();                                                 // read once, not once for each app
+      const all = [...names(dir, OWN), ...names(included, COMES_WITH)].map((id) => { try { return get(id, put); } catch (e) { return e.status === 404 || (!isOwn(id) && e.code !== 'held') ? null : { ...unreadable(id, e, isOwn(id) && versions(id).length > 0), uses: [], included: !isOwn(id) }; } }).filter(Boolean);
       return all.sort((a, b) => a.included - b.included || (b.updated || 0) - (a.updated || 0) || (a.included ? place(a.id) - place(b.id) : 0) || a.name.localeCompare(b.name));
     },
     code(id) {
