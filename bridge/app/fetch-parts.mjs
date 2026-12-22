@@ -115,25 +115,21 @@ async function myTurn(local, say) {
 // ---- using again what is here ------------------------------------------------------------------
 /** The folder of the part a file belongs to: "a", "@s/b" or "a/node_modules/c". */
 const partOf = (file) => file.match(/^(?:(?:@[^/]+\/)?[^/]+\/node_modules\/)*(?:@[^/]+\/)?[^/]+/)[0];
-/** Some bytes from the start of the file, all of them zero: what a power cut can leave behind,
- *  with the right size. */
-function blank(file) {
-  const head = Buffer.alloc(64), handle = fs.openSync(file, 'r');
-  try { const n = fs.readSync(handle, head, 0, head.length, 0); return n > 0 && head.subarray(0, n).every((b) => b === 0); } finally { fs.closeSync(handle); }
-}
+/** A fingerprint of what is in a file. It finds a file that changed and kept its size. */
+export const sumOf = (file) => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('base64');
 /** Puts the whole parts of "from" into "to", so that npm only fetches the others. A file is not
- *  copied: it gets a second name (a hard link), which takes no time and no room. A part with a
- *  file that differs from the list of the last start (.local/parts.json) is left out, and without
- *  such a list nothing is used. Answers how many bytes did not have to be fetched; when anything
+ *  copied: it gets a second name (a hard link), which takes no time and no room. Every file is read
+ *  and compared with the list made when the parts were new (.local/parts.json: size and content);
+ *  a part with a file that differs is left out, and without such a list nothing is used. Answers how many bytes did not have to be fetched; when anything
  *  goes wrong, "to" is removed and it answers 0. */
 export function useAgain(from, to, listFile) {
   try {
     const list = JSON.parse(read(listFile));
-    if (list.lock !== crypto.createHash('sha256').update(fs.readFileSync(path.join(from, '.package-lock.json'))).digest('hex') || forOtherComputer(from)) return 0;
+    if (!list.sums || list.lock !== crypto.createHash('sha256').update(fs.readFileSync(path.join(from, '.package-lock.json'))).digest('hex') || forOtherComputer(from)) return 0;
     const bad = new Set();
     for (const [file, size] of Object.entries(list.files)) {
       const at = path.join(from, file);
-      if (fs.statSync(at, { throwIfNoEntry: false })?.size !== size || blank(at)) bad.add(partOf(file));
+      if (fs.statSync(at, { throwIfNoEntry: false })?.size !== size || sumOf(at) !== list.sums[file]) bad.add(partOf(file));
     }
     let bytes = 0;
     const walk = (dir) => {
@@ -271,8 +267,10 @@ async function fetchParts(base, window, meanwhile = () => false) {
     await prepare();
     const had = whole(modules) ? useAgain(modules, fresh, path.join(local, 'parts.json')) : 0;
     let failed = await runNpm(place, window, had);
-    // with what was here, npm can stumble where an empty folder works: then once more from nothing
-    if (had && (failed || !whole(fresh))) { await prepare(); failed = await runNpm(place, window); }
+    // With what was here, npm can stumble where an empty folder works: then once more from nothing.
+    // Not without internet, a refusal or a full disk: that would only take as long again.
+    const noUse = [FULL, OFFLINE, NOT_REACHED, REFUSED, CHECKED].includes(reason(failed));
+    if (had && !noUse && (failed || !whole(fresh))) { await prepare(); failed = await runNpm(place, window); }
     if (failed) return failed;
     if (!whole(fresh)) return '?';
     if (!window) for (const scope of ['@electron', '@electron-internal']) try { fs.rmdirSync(path.join(fresh, scope)); } catch { /* npm leaves these two behind, empty */ }
