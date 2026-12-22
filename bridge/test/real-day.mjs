@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const me = fileURLToPath(import.meta.url);
 const here = path.dirname(me);
 
-if (process.argv[1] !== me) {
+if (new URL(import.meta.url).searchParams.has('app')) {   // (said in the address: paths can be spelled two ways)
   // ---- inside the app: a clock that the day can move forward ------------------------------
   const Real = Date;
   let ahead = 0;
@@ -50,13 +50,13 @@ const data = path.join(temp, "José's data & more"), home = path.join(temp, 'hom
 fs.mkdirSync(data); fs.mkdirSync(home);
 const saidFile = path.join(temp, 'said.txt'), watchedLog = path.join(temp, 'watched.jsonl');
 // Made-up words that must never be on disk (questions and answers are not saved), and some that are kept on purpose.
-const UNSAVED = ['zumbrella', 'tamarind', 'marzipan', 'marigold', 'sassafras'], KEPT = 'Quokkalane';
+const UNSAVED = ['zumbrella', 'tamarind', 'marzipan', 'marigold', 'sassafras', 'snapdragon', 'persimmon', 'hollyhock', 'foxgloves'], KEPT = 'Quokkalane';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const began = Date.now();
 
 // ---- the report ------------------------------------------------------------------------------
 const faults = [];
-let current = '';
+let current = '', unseen = false;
 const fault = (what) => { faults.push(`${current}: ${what}`); console.log(`        FAULT  ${what}`); };
 const expect = (ok, what) => { if (!ok) fault(what); return Boolean(ok); };
 const shows = (got, pattern, what) => expect(pattern.test(got ?? ''), `${what}: expected ${pattern}, the person saw ${JSON.stringify(String(got ?? '').slice(0, 200))}`);
@@ -82,7 +82,7 @@ function answerFor(asked) {
   if (/add-task/.test(all) && !/find-tasks result/.test(all)) return 'add-task\ncontent: buy lamp oil';
   if (/find-tasks/.test(all)) return 'find-tasks\nquery: lamp';
   const wish = last.split('\n')[0];
-  return chinese(wish) ? '这是模型的回答。' : `The model says: noted.`;
+  return chinese(wish) ? '这是模型的回答。snapdragon' : 'The model says: noted, snapdragon.';
 }
 function standInModel(into) {
   return http.createServer((req, res) => {
@@ -127,11 +127,12 @@ const env = cleanEnv({
 let app = null, key = '', printed = '', clockAhead = 0;
 /** also, extra: further stand-ins to load into it, and settings that differ (undefined: not set). */
 async function startApp({ also = [], extra = {} } = {}) {
-  const hooks = [me, ...also.map((f) => path.join(here, 'fixtures', f))].flatMap((f) => ['--import', pathToFileURL(f).href]);
+  const hooks = [`${pathToFileURL(me).href}?app`, ...also.map((f) => pathToFileURL(path.join(here, 'fixtures', f)).href)].flatMap((f) => ['--import', f]);
   const set = Object.fromEntries(Object.entries({ ...env, ...extra }).filter(([, v]) => v !== undefined));
   const at = Date.now();
   const child = spawn(process.execPath, [...hooks, path.join(here, '..', 'start.mjs')], { env: set, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (t) => { printed += t; if (verbose) process.stdout.write(t); });
+  child.on('error', () => {});
   app = { child, gone: new Promise((r) => child.once('exit', r)) };
   const from = printed.length;
   for (; ; await sleep(50)) {
@@ -150,7 +151,8 @@ async function endApp({ outright = false } = {}) {
 }
 function moveClock(ms) {
   clockAhead += ms;
-  return new Promise((r) => { app.child.once('message', r); app.child.send({ ahead: clockAhead }); });
+  const gone = app.gone.then(() => { throw new Error('the app is not running any more'); });
+  return Promise.race([gone, new Promise((r) => { app.child.once('message', r); app.child.send({ ahead: clockAhead }, () => {}); })]);
 }
 
 // ---- what the computer's screen and the phone send -------------------------------------------
@@ -183,8 +185,9 @@ async function ok(route, body, opts) {
   return r.json ?? r.text;
 }
 const phone = (route, body) => ok(route, body, { from: 'phone' });
-let lastTool = null;
-const tools = () => ({ 'X-Tools': Buffer.from(JSON.stringify({ about: lastTool?.about ?? null })).toString('base64') });
+const tools = () => ({ 'X-Tools': Buffer.from(JSON.stringify({ about: null })).toString('base64') });
+/** Everything the model was given for the last question. */
+const told = () => JSON.stringify(model.local.at(-1)?.messages ?? '');
 /** Typed on the phone page. */
 async function ask(text) {
   const r = await call('ask-text?stream=live', { text }, { from: 'phone', headers: tools() });
@@ -278,7 +281,7 @@ await step('questions and orders, typed and spoken, English and Chinese', async 
   // [how, sentence, what the person sees: a tool that opens, or words of the reply]
   const MODEL = /The model says|这是模型的回答|這是模型的回答/;
   const day = [
-    ['ask', 'Why is the sky blue?', MODEL], ['ask', 'Why is that?', MODEL], ['ask', '天为什么是蓝色的？', MODEL], ['speak', 'What goes well with roast fennel?', MODEL], ['speak', '烤茴香配什么好吃？', MODEL],
+    ['ask', 'Why is the sky blue?', MODEL], ['ask', 'Why is that?', MODEL], ['ask', '天为什么是蓝色的？', MODEL], ['speak', 'What goes well with roast persimmon?', MODEL], ['speak', '烤茴香配什么好吃？', MODEL],
     ['ask', `Tell me something about a ${UNSAVED[0]}`, MODEL],
     ['ask', 'What is a 20% tip on $64?', /12\.80/], ['speak', 'What is 15 times 12?', /180/], ['ask', '120块四个人平分每人多少钱？', /30/], ['ask', 'What time is it in Tokyo?', /Tokyo/i], ['ask', '东京现在几点？', /东京/], ['ask', 'How many days until Christmas?', /\d|today|tomorrow/i],
     ['ask', 'Set a timer for ten minutes', { kind: 'timer' }], ['speak', 'Set a timer for five minutes', { kind: 'timer' }], ['ask', '十分钟计时', { kind: 'timer' }], ['ask', 'Remind me in an hour to call home', { kind: 'timer' }], ['ask', '一小时后提醒我打电话回家', { kind: 'timer' }],
@@ -296,9 +299,9 @@ await step('questions and orders, typed and spoken, English and Chinese', async 
     current = `questions and orders: "${text}"`;
     const at = Date.now();
     const got = await (how === 'speak' ? speak(text) : ask(text));
+    if (text === 'Why is that?') expect(told().includes('Why is the sky blue?'), 'the model is not told what was asked just before, so a follow-up cannot be understood');
     const took = Date.now() - at;
     total += took; slowest = Math.max(slowest, took);
-    lastTool = null;
     if (want instanceof RegExp) shows(got.reply, want, `"${text}"`);
     else expect(got.tool && (want.kind instanceof RegExp ? want.kind.test(got.tool.kind) : got.tool.kind === want.kind), `"${text}" should open ${want.kind} on the glasses, got ${got.tool?.kind ?? 'no tool'} and ${JSON.stringify(got.reply?.slice(0, 120))}`);
     if (chinese(text) && got.reply && got.tool?.kind !== 'glassapp') expect(chinese(got.reply), `"${text}" was answered without Chinese: ${JSON.stringify(got.reply.slice(0, 120))}`);
@@ -384,17 +387,19 @@ await step('an app asked for, built, opened and tapped', async () => {
 await step('a calendar and a service connected, read, changed after the tap', async () => {
   await ok('pc/connect-calendar', { address: calendar.address, name: 'Home' });
   shows((await ask('What is on my calendar tomorrow?')).reply, /Quillfeather dentist/, 'the calendar');
-  const { id } = await ok('pc/connect-service', { address: service.address, name: 'Notes box' });
+  await ok('pc/connect-service', { address: service.address, name: 'Notes box' });
   expect((await ok('pc/connect')).list.length === 2, 'Connectors lists both');
-  shows((await ask('Ask Notes box for the lamp task')).reply, /Notes box|The model says/, 'a look in the service');
+  shows((await ask('Ask Notes box for the lamp task')).reply, /The model says[^]*Notes box/, 'a look in the service');
+  expect(service.calls.some((c) => c[0] === 'find-tasks'), 'the service was not asked');
+  expect(told().includes('Buy lamp wick'), 'what the service answered did not reach the model');
   const before = service.calls.length;
   const change = await ask('In Notes box, add buy lamp oil');
   if (!expect(change.tool?.kind === 'connect' && change.tool.id, `a change should wait for a tap: ${JSON.stringify(change.reply)}`)) return;
   expect(!service.calls.slice(before).some((c) => c[0] === 'add-task'), 'nothing was sent before the tap');
   expect((await phone('do/connect-yes', { id: change.tool.id })).ok === true, 'the tap did it');
   expect(service.calls.slice(before).filter((c) => c[0] === 'add-task').length === 1, 'and it was sent once');
-  expect((await phone('do/connect-yes', { id: change.tool.id })) !== null && service.calls.slice(before).filter((c) => c[0] === 'add-task').length === 1, 'a second tap sends nothing more');
-  expect(id, 'the service has a name of its own');
+  await call('do/connect-yes', { id: change.tool.id }, { from: 'phone' });
+  expect(service.calls.slice(before).filter((c) => c[0] === 'add-task').length === 1, 'a second tap sends nothing more');
 });
 
 await step('Wi-Fi lost and back', async () => {
@@ -456,11 +461,14 @@ await step('Settings changed in two windows at once', async () => {
 });
 
 await step('"Forget everything", and deleting what was kept', async () => {
-  await ask('Remember the word sassafras for this conversation, please explain it');
-  shows((await ask('Forget everything')).reply, /./, '"Forget everything"');
-  await ask('What did we talk about?');
-  expect(!JSON.stringify(model.local.at(-1)?.messages ?? '').includes('sassafras'), 'the model is told nothing of before');
-  await ask('忘掉一切');
+  for (const [word, say] of [['sassafras', 'Forget everything'], ['hollyhock', '忘掉一切'], ['foxgloves', 'New conversation']]) {
+    await ask(`Please explain the word ${word}`);
+    await ask('Why is that?');
+    expect(told().includes(word), `before "${say}", the model is not told what was just asked`);
+    shows((await ask(say)).reply, /gone|forgot|清除|忘/i, `"${say}"`);
+    await ask('What did we talk about?');
+    expect(!told().includes(word), `after "${say}" the model is still told what was asked before`);
+  }
   await ok('pc/kept-delete-all', {});
   await ok('pc/papers-clear', {});
   const connected = JSON.stringify(await ok('pc/connect'));
@@ -485,6 +493,9 @@ await step('the evening', async () => {
   const watched = readLog(watchedLog);
   const out = [...new Set(watched.filter((e) => e.outside).map((e) => `${e.host}${e.port ? `:${e.port}` : ''}`))];
   expect(!out.length, `the app tried to reach the internet: ${out.join(', ')}`);
+  const ours = [port, 9, ...[lmUrl, cloudUrl, service.address, service.auth, calendar.address].filter(Boolean).map((u) => Number(new URL(u).port))];
+  const others = [...new Set(watched.filter((e) => e.did === 'connect' && !e.outside && !ours.includes(e.port)).map((e) => e.port))];
+  expect(!others.length, `the app connected to something else on this computer, port ${others.join(', ')}`);
   expect(watched.some((e) => e.did === 'write'), 'the watcher saw no file being written, so it did not watch');
   // every write of the whole day, also of files that are gone again
   for (const word of UNSAVED) expect(!watched.some((e) => e.marks?.includes(word)), `a question ("${word}") was written to disk or given to a program`);
@@ -503,14 +514,14 @@ await step('the evening', async () => {
   if (keep) console.log(`The day's folder is kept: ${temp}`);
   else try { fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (e) { console.log(`The temporary folder was not removed: ${e.message}`); }
 }
-console.log(`\n${faults.length ? `${faults.length} FAULT${faults.length === 1 ? '' : 'S'}:\n  ${faults.join('\n  ')}` : 'All of it worked.'}\nThe day took ${Math.round((Date.now() - began) / 1000)} s.`);
+console.log(`\n${faults.length ? `${faults.length} FAULT${faults.length === 1 ? '' : 'S'}:\n  ${faults.join('\n  ')}` : unseen ? 'All that was tried worked. The screens were NOT tried: there is no browser here.' : 'All of it worked.'}\nThe day took ${Math.round((Date.now() - began) / 1000)} s.`);
 process.exitCode = faults.length ? 1 : 0;
 
 // ---- the screens, when there is a browser ------------------------------------------------------
 async function browser() {
   let chromium, b;
   try { ({ chromium } = createRequire(import.meta.url)('playwright')); b = await chromium.launch(); }
-  catch (e) { note(`NOT CHECKED: the screens, because no browser is here (${e.message.split('\n')[0]})`); return; }
+  catch (e) { unseen = true; note(`NOT CHECKED: the screens, because no browser is here (${e.message.split('\n')[0]})`); note('To check them too: npm install --no-save playwright, then npx playwright install chromium'); return; }
   try {
     for (const [name, route, size] of [["the computer's screen", 'panel', { width: 1200, height: 800 }], ["the computer's screen, narrow window", 'panel', { width: 390, height: 780 }], ['the phone page', '', { width: 390, height: 780 }]]) {
       const context = await b.newContext({ viewport: size });
@@ -527,6 +538,10 @@ async function browser() {
       // What would change this computer or go out to the internet (a shortcut, the simulator, LM
       // Studio, an update, a new connection) is only played.
       await p.route(/\/(shortcut|simulator|start-lm-studio|lmstudio\/|update\/|app-window|quit|connect-(service|program|calendar|again))/, (r) => (r.request().method() === 'POST' ? r.fulfill({ json: { ok: true } }) : r.continue()));
+      // While buttons are tried, what the page does by itself every few seconds stands still: it would
+      // make a button that does nothing look as if it did something.
+      await p.addInitScript(() => { for (const name of ['setTimeout', 'setInterval']) { const real = window[name].bind(window); window[name] = (f, ms, ...a) => real(typeof f === 'function' && ms >= 1000 ? (...b) => { if (!window.__still) f(...b); } : f, ms, ...a); } });
+      p.on('request', (r) => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol) && u.hostname !== 'localhost') errors.push(`it asks ${u.host}`); });
       await p.goto(`http://localhost:${port}/k/${key}/${route}`);
       await p.waitForTimeout(1200);
       const sideways = () => p.evaluate(() => [document.documentElement, document.body, ...document.querySelectorAll('main')].some((e) => e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX !== 'hidden'));
@@ -534,7 +549,7 @@ async function browser() {
       // the menu: whatever moves between the screens of one page (not the choice of language)
       const items = () => p.$$('nav button:visible:not([lang]), nav a[href^="#"]:visible');
       const screens = route === 'panel' ? await Promise.all((await items()).map((e) => e.evaluate((x) => x.firstChild?.textContent.trim() || x.textContent.trim()))) : [''];
-      expect(screens.length, `${name}: there is no menu`);
+      expect(route !== 'panel' || screens.length >= 3, `${name}: the menu has ${screens.length} entries`);
       const goTo = async (i) => { if (route === 'panel') { await (await items())[i]?.click({ timeout: 2000 }).catch(() => fault(`${name}: the menu item "${screens[i]}" cannot be pressed`)); await p.waitForTimeout(200); } };
       const dead = [], looked = new Set();
       const inScreen = () => p.$$(route === 'panel' ? 'main button:visible' : 'button:visible');
@@ -545,27 +560,29 @@ async function browser() {
         // every button that can be seen does something a person can notice
         // (in the narrow window only the look is compared: the buttons are the same ones)
         const count = size.width < 600 && route === 'panel' ? 0 : (await inScreen()).length;
-        for (let n = 0; n < Math.min(count, 30); n += 1) {
+        for (let n = 0; n < Math.min(count, 60); n += 1) {
           await goTo(i);
           // a button that asks or saves what is typed needs something typed
           if (route === '') for (const f of await p.$$('textarea:visible, input[type="text"]:visible')) if (!(await f.inputValue())) await f.fill('Why is the sea salty?');
           const button = (await inScreen())[n];
           if (!button) continue;
           const label = await button.evaluate((e) => (e.getAttribute('aria-label') || e.textContent || e.id || '').trim().replace(/\s+/g, ' ').slice(0, 50)).catch(() => null);
-          if (label === null || looked.has(label) || !(await button.isEnabled().catch(() => false))) continue;
-          looked.add(label);
+          if (label === null || looked.has(`${screen}/${label}`) || !(await button.isEnabled().catch(() => false))) continue;
+          looked.add(`${screen}/${label}`);
           await p.evaluate(() => { window.__moved = 0; window.__watch?.disconnect(); window.__watch = new MutationObserver(() => { window.__moved += 1; }); window.__watch.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true }); });
           const before = { requests, url: p.url(), focus: await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 100)) };
           let asked = false;
           const chooser = () => { asked = true; };
           p.once('filechooser', chooser); p.once('dialog', chooser);
-          if (!(await button.click({ timeout: 1000 }).then(() => true, () => false))) continue;
+          await p.evaluate(() => { window.__still = true; });
+          if (!(await button.click({ timeout: 2000 }).then(() => true, () => false))) { if (await button.isVisible().catch(() => false)) fault(`${name}: ${screen}: "${label}" cannot be pressed`); await p.evaluate(() => { window.__still = false; }); continue; }
           await p.waitForTimeout(250);
           p.off('filechooser', chooser); p.off('dialog', chooser);
           const moved = await p.evaluate(() => ({ n: window.__moved, focus: document.activeElement?.outerHTML.slice(0, 100) })).catch(() => ({ n: 1 }));
           const pressed = await button.evaluate((e) => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-current') !== null || e.getAttribute('aria-selected') === 'true').catch(() => false);
           if (!asked && !pressed && !moved.n && requests === before.requests && p.url() === before.url && (moved.focus === before.focus || moved.focus?.startsWith('<button'))) dead.push(`${screen ? `${screen}: ` : ''}"${label}"`);
           await p.keyboard.press('Escape').catch(() => {});
+          await p.evaluate(() => { window.__still = false; }).catch(() => {});
         }
       }
       if (route === '') {
