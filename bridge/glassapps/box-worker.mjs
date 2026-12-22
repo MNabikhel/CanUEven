@@ -11,7 +11,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
 import { checkShapes, wordsIn, fewWords } from './picture.mjs';
-import { parts } from './spoken.mjs';
+import { parts, find } from './spoken.mjs';
 import { timeText } from '../glasses/text.js';
 import engine from '@jitl/quickjs-wasmfile-release-sync';
 
@@ -44,8 +44,10 @@ const sizeOf = (s) => Buffer.byteLength(s);
 const DRAWS = /\bg\.draw\s*\(/.test(code);
 const OPS = {
   lang: () => ({ value: lang }),
-  time: (ms) => (Number.isFinite(ms) ? { value: timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),
-  parts: (said) => ({ value: parts(said, real()) }),
+  // a Chinese screen has 上午 and 下午, not AM and PM
+  time: (ms) => (Number.isFinite(ms) ? { value: lang !== 'en' && hour12 ? `${new Date(ms).getHours() < 12 ? '上午' : '下午'}${timeText(ms, { hour12, short: true })}` : timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),
+  parts: ({ said, past }) => ({ value: parts(said, real(), past) }),
+  find: ({ said, names }) => ({ value: find(said, names) }),
   home(h) {
     if (h === null || !String(h.text).trim()) { asked.push({ t: 'home', none: true }); return { value: true }; }
     const lines = [h, ...(Array.isArray(h.then) ? h.then.slice(0, 12) : [])].map((l) => ({ text: String(l?.text ?? '').trim().slice(0, 200), until: l?.until === null ? 0 : Number(l?.until) }));

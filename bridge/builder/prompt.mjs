@@ -40,6 +40,7 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 ## The screen
 - Draw. The main screen is a g.draw with one hero that comes from the data: the ring, the line, the bars, the row of boxes that shows how much, how far, how many or when. A large number belongs in or beside such a picture. Lines of text with a small icon in the corner are not a drawing. g.show is for text that has to be read in full, such as an answer from g.ask, and for errors.
+- What is the wearer's own (their questions, their list, their people) starts empty, with one touch to tell it: never fill it with made-up entries.
 - The wearer looks for two seconds. The screen after opening already answers the wish, without a touch: what matters most is the largest and brightest, the rest smaller and dimmer, and what can be left out is left out. Before there is anything to show, draw the empty picture and say what to do first, with an example.
 - A length of time is one text of one size ("1 h 30"), and a time says what it is ("in 25 min", "until 14:30"). A number the app worked out or guessed says so ("about 117 kg").
 - Large filled areas glare: draw a glass, a jar, a card or a moon as an outline, or fill it with 1 or 2. Lines, letters and small spots get 12 to 15, bars that are the answer 6 to 9, the one that counts now 12 to 15, the empty frame behind them 2 to 4. On a fill use words of a clearly different brightness: bright on 1 to 3, light: 0 (black) on a bright one.
@@ -55,9 +56,10 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 ## Speaking
 - Speaking is the only way to enter words and the quick way to enter numbers: g.listen, called from tap, in try/catch, with an example of what to say. When the wish says "I tell it", build that, not swipes. Its own screen covers the app's, so draw again afterwards.
-- Never write a reader for numbers or times yourself: g.parts(said) does it. Use all the numbers it found, or say which one you took. When it says instead, the wearer corrects: replace the last entry, do not add one.
+- Never write a reader for numbers, times or days yourself: g.parts(said) does it. Use all the numbers it found, or say which one you took. Two amounts in one sentence are two entries: split it at "and" and the commas and take each piece apart.
+- When it says instead, the wearer corrects: replace the last entry, do not add one. A new value for the same thing or day replaces the old one, it is not added to it.
+- People do not speak in your form. Never refuse or drop what was said: what you cannot split, keep whole and show. g.find(said, names) finds the kept entry it means.
 - Then show what was understood, in the words and numbers that are now kept ("Lunch 12.50"). When something is missing, keep nothing and say what was heard and what to say.
-- A name that is there already, in small or capital letters, is the same one.
 
 ## What stays
 - Keep with g.save what the wearer would be annoyed to lose, when it changes: there is no closing step. Use plain names for the keys and one function for each action.
