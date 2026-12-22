@@ -1,0 +1,90 @@
+// Promises of docs/security.md that were broken once (docs/lanes/faults/privacy.md), watched from outside.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { watched, fakeModel } from './fixtures/watch.mjs';
+
+const KEY = 'sk-made-up-key';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (what, holds) => { for (const end = Date.now() + 15000; !(await holds()); await wait(20)) if (Date.now() > end) throw new Error(`It did not happen: ${what}`); };
+const onPc = { from: 'computer', headers: { 'Content-Type': 'application/json' } };
+const js = { headers: { 'Content-Type': 'application/json' } };
+const choose = async (w, more) => { const r = await w.post('settings', { model: 'made-up/model', cloudOk: true, ...more }, onPc); assert.equal(r.status, 200, r.text); };
+const service = async (t) => { const far = await fakeModel(); t.after(() => far.close()); return far; };
+/** A model that holds back its answer to the question with "first" in it, until go(). */
+function held() { let go; const gate = new Promise((r) => { go = r; }); return { go, answer: async (q) => { if (/first/i.test(q)) await gate; return 'Four.'; } }; }
+
+test('a question that was asked of LM Studio, and waits its turn, does not go to the cloud service chosen meanwhile', async (t) => {
+  const far = await service(t), h = held();
+  const w = await watched(t, { marks: ['Quastelhof'], env: { OPENAI_BASE_URL: far.url }, answer: h.answer });
+  const first = w.ask('What was the first bridge?'); await until('the first question is being answered', () => w.model.asked.length);
+  const second = w.ask('Who built Quastelhof?'); await wait(300);
+  await choose(w, { provider: 'openai', apiKey: KEY }); h.go();
+  const [, refused] = await Promise.all([first, second]);
+  assert.ok(!far.got('Quastelhof'), 'it was asked of LM Studio');
+  assert.match(JSON.stringify(refused), /settings were just changed/);
+});
+
+test('nor when the service is switched while its speech is being turned into text', async (t) => {
+  const far = await service(t); let go; const gate = new Promise((r) => { go = r; }); let got = false;
+  const stt = http.createServer(async (req, res) => { for await (const c of req) void c; got = true; await gate; res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: 'Who built Quastelhof?' })); });
+  await new Promise((r) => stt.listen(0, '127.0.0.1', r)); t.after(() => { stt.closeAllConnections(); stt.close(); });
+  const w = await watched(t, { marks: ['Quastelhof'], env: { OPENAI_BASE_URL: far.url, STT_URL: `http://127.0.0.1:${stt.address().port}/v1` } });
+  const loud = Buffer.alloc(32000); for (let i = 16000; i < loud.length; i += 2) loud.writeInt16LE(Math.round(8000 * Math.sin(i / 20)), i);
+  const asked = w.post('ask-audio', loud, { headers: { 'Content-Type': 'application/octet-stream' } });
+  await until('the speech is with the speech program', () => got);
+  await choose(w, { provider: 'openai', apiKey: KEY }); go();
+  const r = await asked;
+  assert.ok(!far.got('Quastelhof'), 'it was said while LM Studio was chosen');
+  assert.match(r.text, /settings were just changed/);
+});
+
+test('a wish for an app that waits for another one is not sent to a company chosen meanwhile', async (t) => {
+  const far = await service(t), h = held();
+  const w = await watched(t, { marks: ['Quastelhof'], env: { OPENAI_BASE_URL: far.url }, answer: h.answer });
+  assert.equal((await w.post('apps', { request: 'the first game' }, onPc)).status, 200);
+  await until('the first app is being built', () => w.model.asked.length);
+  assert.equal((await w.post('apps', { request: 'a Quastelhof quiz' }, onPc)).status, 200);
+  const r = await w.post('settings', { build: { provider: 'openai', apiKey: KEY, cloudOk: true } }, onPc); assert.equal(r.status, 200, r.text);
+  h.go();
+  await until('the second one is settled', async () => (await w.get('apps', onPc)).json.apps.some((a) => a.state === 'failed'));
+  assert.ok(!far.got('Quastelhof'), 'it was wished while nothing left the computer');
+});
+
+test('a wish said into the glasses is not sent to a company chosen while its speech was being turned into text', async (t) => {
+  const far = await service(t); let go; const gate = new Promise((r) => { go = r; }); let got = false;
+  const stt = http.createServer(async (req, res) => { for await (const c of req) void c; got = true; await gate; res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: 'Make me an app that counts Quastelhof laps' })); });
+  await new Promise((r) => stt.listen(0, '127.0.0.1', r)); t.after(() => { stt.closeAllConnections(); stt.close(); });
+  const w = await watched(t, { marks: ['Quastelhof'], env: { OPENAI_BASE_URL: far.url, STT_URL: `http://127.0.0.1:${stt.address().port}/v1` } });
+  const loud = Buffer.alloc(32000); for (let i = 16000; i < loud.length; i += 2) loud.writeInt16LE(Math.round(8000 * Math.sin(i / 20)), i);
+  const asked = w.post('ask-audio', loud, { headers: { 'Content-Type': 'application/octet-stream', 'X-Tools': Buffer.from('{}').toString('base64') } });
+  await until('the speech is with the speech program', () => got);
+  const r = await w.post('settings', { build: { provider: 'openai', apiKey: KEY, cloudOk: true } }, onPc); assert.equal(r.status, 200, r.text);
+  go(); await asked;
+  await until('the wish is settled', async () => (await w.get('pc/own-apps', onPc)).json.jobs.some((j) => j.state === 'failed'));
+  assert.ok(!far.got('Quastelhof'), 'it was said while nothing left the computer');
+});
+
+test('with LOG_TEXT=1, an error that repeats what a tool was given is not printed', async (t) => {
+  const bad = http.createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; if (req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: [{ id: 'made-up/model' }] })); } res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: `cannot read this: ${body}` } })); });
+  await new Promise((r) => bad.listen(0, '127.0.0.1', r)); t.after(() => { bad.closeAllConnections(); bad.close(); });
+  const b = await watched(t, { marks: ['Quastelhof'], env: { LOG_TEXT: '1', LLM_URL: `http://127.0.0.1:${bad.address().port}/v1` } });
+  const tool = (await b.ask('Let me practise telling my boss about the budget')).tool;
+  const r = await b.post('do/practice-reply', { about: 'Quastelhof', lang: 'en', since: tool?.since, role: 'the boss', talk: [{ me: 'Quastelhof' }] }, js);
+  assert.match(r.text, /cannot read this.*Quastelhof/i, 'the one who asked gets the reason, with the words in it');
+  assert.doesNotMatch(b.printed(), /Quastelhof/);
+});
+
+test('a page of another website is not listened to, even with the key; the pages of CanUEven are', async (t) => {
+  const w = await watched(t, { env: { REMOTE_URL: 'https://my-mac.example.net' } });
+  const send = (route, headers) => w.post(route, { text: 'What is one and one?' }, { headers: { 'Content-Type': 'text/plain', ...headers } });
+  for (const Origin of ['https://evil.example', `http://localhost:${w.port + 1}`, 'https://my-mac.example.net:8443', `http://my-mac.example.net:${w.port + 1}`, 'null']) {
+    assert.equal((await send('ask-text', { Origin })).status, 403, Origin);
+    assert.equal((await send('do/kept-yes', { Origin })).status, 403, Origin);
+  }
+  assert.deepEqual(w.model.asked, []);
+  for (const headers of [{}, { Origin: `http://192.168.1.20:${w.port}` }, { Origin: 'https://my-mac.example.net' },
+    { Origin: 'https://proxy.example.net', 'X-Forwarded-Host': 'proxy.example.net' }, { Origin: 'https://proxy.example.net', 'Sec-Fetch-Site': 'same-origin' }]) {
+    assert.equal((await send('ask-text', headers)).status, 200, JSON.stringify(headers));
+  }
+});

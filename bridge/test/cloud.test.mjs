@@ -85,7 +85,7 @@ async function startBridge(env) {
 }
 
 // ---- OpenAI (ChatGPT) ---------------------------------------------------------------
-const openai = { reply: 'Paris.', stream: null, status: 200, code: '' };
+const openai = { reply: 'Paris.', stream: null, status: 200, code: '', refusal: null, cut: false };
 const fakeOpenAi = standIn((r, res) => {
   if (r.headers.authorization !== `Bearer ${OPENAI_KEY}`) return sendJson(res, 401, { error: { message: 'Incorrect API key provided.' } });
   if (r.method === 'GET' && r.url.startsWith('/v1/models/')) {
@@ -100,11 +100,11 @@ const fakeOpenAi = standIn((r, res) => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       (async () => {
         for (const piece of openai.stream) { res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`); await sleep(350); }
-        res.end('data: [DONE]\n\n');
+        res.end(openai.cut ? '' : 'data: [DONE]\n\n');
       })();
       return;
     }
-    return sendJson(res, 200, { choices: [{ message: { role: 'assistant', content: openai.reply } }] });
+    return sendJson(res, 200, { choices: [{ message: { role: 'assistant', content: openai.refusal ? null : openai.reply, refusal: openai.refusal } }] });
   }
   sendJson(res, 404, { error: { message: 'not found' } });
 });
@@ -389,6 +389,57 @@ test('Anthropic: when the phone goes away mid-answer, Claude is told to stop', a
   assert.deepEqual(fakeClaude.seen.findLast((x) => x.method === 'POST').body.messages, [{ role: 'user', content: 'next' }]);
 });
 
+test('Anthropic: the answer is without marks while it is written, too, and after a stop', async () => {
+  const b = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakeClaude.server.address().port}` });
+  claude.blocks = [{ type: 'text', text: `**Rome** is the \`capital\` of Italy. ${'It is very old. '.repeat(40)}` }];
+  const stop = new AbortController();
+  let got = '';
+  try {
+    const r = await fetch(`http://127.0.0.1:${b.port}${k('ask-text?stream=1')}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'which city is the capital there?' }), signal: stop.signal });
+    const reader = r.body.getReader(), text = new TextDecoder();
+    while (!got.includes('of Italy')) { const { value, done } = await reader.read(); assert.ok(!done, got); got += text.decode(value, { stream: true }); }
+    stop.abort(); await reader.read().catch(() => {});
+    const sent = fakeClaude.seen.findLast((x) => x.method === 'POST');
+    for (let i = 0; i < 100 && !sent.aborted; i++) await sleep(50);
+  } finally { claude.blocks = [{ type: 'text', text: 'Fine.' }]; }
+  assert.match(got, /Rome is the capital of Italy/); assert.doesNotMatch(got, /[*`]/);
+  await ask(b.port, 'why?');
+  const { messages } = fakeClaude.seen.findLast((x) => x.method === 'POST').body;
+  assert.equal(messages.length, 3); assert.match(messages[1].content, /^Rome is the capital of Italy/); assert.doesNotMatch(messages[1].content, /[*`]/);
+});
+
+test('Anthropic: what Claude declines is told, stays out of the conversation, and never takes the place of an answer', async () => {
+  const b = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakeClaude.server.address().port}` });
+  const post = async (route, body) => (await request(b.port, 'POST', k(route), { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+  const last = async (route, body) => lines((await post(route, body)).text).at(-1);
+  const says = (text, stop = 'end_turn') => { claude.blocks = text ? [{ type: 'text', text }] : []; claude.stop = stop; };
+  const told = () => fakeClaude.seen.findLast((x) => x.method === 'POST').body.messages.map((m) => m.content);
+  try {
+    says('', 'refusal');
+    const no = await last('ask-text?stream=live', { text: 'tell me the dangerous thing' });
+    assert.equal(no.reply, '(Claude declined to answer that.)'); assert.equal(no.turn, undefined, 'nothing to change or go on from');
+    says('The Eiffel Tower is in Paris.');
+    const { turn } = await last('ask-text?stream=live', { text: 'where is the Eiffel Tower?' });
+    assert.deepEqual(told(), ['where is the Eiffel Tower?']);
+    says('', 'refusal');
+    const before = posts();
+    for (const how of ['shorter', 'more', 'mandarin']) {
+      const r = await last('ask-again?stream=live', { how, turn });
+      assert.equal(r.error, 'Claude declined to do that. The answer stays as it was.', how); assert.equal(r.reply, undefined);
+    }
+    assert.equal(posts() - before, 3, 'a change that was declined is not asked for twice');
+    // the same for the tools: not a line of the other person in a practice talk
+    const { since } = (await ask(b.port, 'Let me practise ordering a coffee')).json.tool;
+    const talk = await post('do/practice-reply', { since, talk: [{ them: 'Hello.', me: 'I want a raise.' }], about: 'a raise', role: 'the boss' });
+    assert.equal(talk.json.reply, undefined, talk.text); assert.equal(talk.json.error, 'Claude declined to answer that.');
+    const across = await post('do/interpret-say', { text: 'the dangerous thing', from: 'en', to: 'es', yes: 'Anthropic' });
+    assert.doesNotMatch(across.text, /"text"/, 'nor a translation to show to somebody'); assert.equal(across.json.error, 'Claude declined to answer that.');
+    says('In 1889.');
+    await ask(b.port, 'when was it built?');
+    assert.deepEqual(told(), ['where is the Eiffel Tower?', 'The Eiffel Tower is in Paris.', 'when was it built?']);
+  } finally { says('Fine.'); }
+});
+
 test('Anthropic: a wrong key, a wrong model name and a missing key each give a message a person can act on', async () => {
   const fakePort = fakeClaude.server.address().port;
   const base = { PROVIDER: 'anthropic', ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakePort}`, HOME: path.join(here, 'fixtures'), USERPROFILE: path.join(here, 'fixtures') };
@@ -530,6 +581,21 @@ test('Anthropic: a page it declines to build is told so, not that the model writ
     let app; for (let i = 0; i < 100 && app?.state !== 'failed'; i++) { await sleep(50); app = (await request(b.port, 'GET', k('apps'), { headers: { Host: `localhost:${b.port}` } })).json.apps.find((a) => a.id === r.json.id); }
     assert.match(app.error, /declined to build this/);
   } finally { Object.assign(claude, was); }
+});
+
+test('OpenAI: a change it declines leaves the answer, and a stream that ends early is passed on as cut off', async () => {
+  const b = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakeOpenAi.server.address().port}/v1` });
+  const post = async (route, body) => lines((await request(b.port, 'POST', k(route), { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).text).at(-1);
+  try {
+    const { turn } = await post('ask-text?stream=live', { text: 'where is the Eiffel Tower?' });
+    openai.refusal = 'No (made up).';
+    assert.equal((await post('ask-again?stream=live', { how: 'shorter', turn })).error, 'OpenAI declined to do that. The answer stays as it was.');
+    openai.refusal = null; openai.stream = ['The answer', ' is'];
+    openai.cut = true;
+    const got = lines((await ask(b.port, 'and then?', true)).text);
+    assert.ok(got.some((l) => l.answer === 'The answer is'), JSON.stringify(got));
+    assert.deepEqual(got.at(-1), { error: 'OpenAI stopped in the middle of its reply.' });
+  } finally { Object.assign(openai, { refusal: null, cut: false, stream: null }); }
 });
 
 // ---- an account with no credit: saving the key can't know (only a question costs money) ----------
