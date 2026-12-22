@@ -142,7 +142,10 @@ function read(g) {
   const list = (Array.isArray(f?.list) ? f.list : []).filter((t) => time(t?.t) && t.m >= 0 && t.m <= 1440 && typeof t.m === 'number' && (t.stump || seed(t.s)));
   forest = { all: seed(f?.all) ? f.all : list.filter((t) => !t.stump).length, list, next: seed(f?.next) ? f.next : 0 };
   run = time(r?.start) && Number.isInteger(r.minutes) && r.minutes > 0 && r.minutes <= 1440 && seed(r.seed) && (!r.paused || time(r.paused)) ? r : null;
-  if (run) run.start = Math.min(run.start, run.paused || now(g));
+  if (run?.paused) {                                        // a resting tree has grown for no less than nothing, and has a second or more to go
+    const spent = Math.min(Math.max(0, run.paused - run.start), run.minutes * MINUTE - 1000);
+    run.paused = Math.min(run.paused, now(g)); run.start = run.paused - spent;
+  } else if (run) run.start = Math.min(run.start, now(g));
 }
 /** Set again when the app is opened: reminders are gone when CanUEven was closed. */
 function remind(g) { g.remind(null); if (run && !run.done && !run.paused) g.remind(new Date(run.start + run.minutes * MINUTE), w.remind); }

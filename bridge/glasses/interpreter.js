@@ -3,7 +3,7 @@
 // here too, with what it means when it is turned back, so that a mistake is noticed.
 //
 // The sound of the last turn stays in this page's memory until the next one, for "it was the other
-// one who spoke" (a swipe up). Closing the interpreter forgets everything.
+// one who spoke" (a swipe up), and to send it again when it did not get through. Closing the interpreter forgets everything.
 import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { keys, touchWords } from './menu.js';
 import { canPaint } from './pick.js';
@@ -16,7 +16,7 @@ const SHORT_MS = 400;                            // no words fit into a hold sho
 const WORDS = {
   en: {
     you: 'English', title: 'Interpreter', both: '{a} and {b}', start: 'Tap, then one of you speaks', phone: 'Their words here, yours on the phone',
-    wasMe: 'Up: I spoke', wasThem: 'Up: they spoke',
+    wasMe: 'Up: I spoke', wasThem: 'Up: they spoke', resend: 'Up: send again',
     starting: 'Wait...', listening: 'Listening...', tooShort: 'Hold, speak, then let go.', hearing: 'Reading the words...', translating: 'Translating...',
     means: 'Means:', heard: 'Heard:', onPhone: '(The words are on the phone.)', checkBack: 'Checking what it means...', noBack: '(Could not check the meaning.)',
     nothing: 'No words were heard.\nSpeak close by, then tap.', failed: 'The model could not translate this.\nTry shorter words, or a bigger\nmodel on the computer.',
@@ -27,7 +27,7 @@ const WORDS = {
   },
   zh: {
     you: '中文', title: '翻译', both: '{a}和{b}', start: '轻点，然后其中一人说话', phone: '对方的话显示在这里，你的话显示在手机上',
-    wasMe: '上滑：是我说的', wasThem: '上滑：是对方说的',
+    wasMe: '上滑：是我说的', wasThem: '上滑：是对方说的', resend: '上滑：再发一次',
     starting: '请稍等……', listening: '正在听……', tooShort: '按住，说话，再松开。', hearing: '正在识别……', translating: '正在翻译……',
     means: '意思是：', heard: '听到的是：', onPhone: '（文字在手机上。）', checkBack: '正在核对意思……', noBack: '（无法核对意思。）',
     nothing: '没有听到说话。\n请靠近一点说，再轻点一下。', failed: '模型没能翻译这句话。\n请说短一点，或在电脑上换大一点的模型。',
@@ -38,7 +38,7 @@ const WORDS = {
   },
   'zh-Hant': {
     you: '中文', title: '翻譯', both: '{a}和{b}', start: '輕點，然後其中一人說話', phone: '對方的話顯示在這裡，你的話顯示在手機上',
-    wasMe: '上滑：是我說的', wasThem: '上滑：是對方說的',
+    wasMe: '上滑：是我說的', wasThem: '上滑：是對方說的', resend: '上滑：再傳一次',
     starting: '請稍等……', listening: '正在聽……', tooShort: '按住，說話，再放開。', hearing: '正在辨識……', translating: '正在翻譯……',
     means: '意思是：', heard: '聽到的是：', onPhone: '（文字在手機上。）', checkBack: '正在核對意思……', noBack: '（無法核對意思。）',
     nothing: '沒有聽到說話。\n請靠近一點說，再輕點一下。', failed: '模型沒能翻譯這句話。\n請說短一點，或在電腦上換大一點的模型。',
@@ -85,7 +85,7 @@ export default {
   create({ now, open, leave, isOpen, redraw, hear, deaf, post, sure, voice = () => true, sheet = () => {} }) {
     let talk = null;                         // { lang, mine, them, online, yes, mark }: who speaks what
     let phase = 'ready';                     // 'choose' 'consent' 'ready' 'starting' 'listening' 'hearing' 'translating'
-    let turn = null;                         // the last one: { side, heard, text, parts, back, check, sound, role }
+    let turn = null;                         // the last one: { side, heard, text, parts, back, check, sound, role, retry }
     let page = 0, says = '';                 // the page of the turn that is shown; something to say instead of it
     let next = 'them';                       // whose turn it probably is
     let sound = [], bytes = 0, self = 0, other = 0, since = 0, round = 0, used = 0, asking = null;
@@ -125,6 +125,7 @@ export default {
     async function listen() {
       if (!voice()) { says = w().typeIt; return show(); }
       const mineNow = ++round;
+      if (turn?.retry) turn = null;                                        // somebody says it anew: the one that did not get through goes
       drop(); says = ''; phase = 'starting'; since = now(); show();
       const on = await hear((pcm, role) => {
         if (mineNow !== round || !mic() || bytes >= MAX_BYTES) return;
@@ -142,21 +143,22 @@ export default {
       quiet(); drop();
       return take({ sound: all, role });
     }
-    /** One turn from the beginning: a recording or a typed sentence. side: who it was, when that is certain. */
-    async function take({ sound: pcm = null, role = '', typed = '', side = '' }) {
+    /** One turn from the beginning: a recording or a typed sentence. side: who it was, when that is certain.
+     *  heard: the words of the recording, when only the translation did not get through. */
+    async function take({ sound: pcm = null, role = '', typed = '', side = '', heard = '' }) {
       const mine = ++round, off = () => mine !== round;
       asking?.abort();                                                   // turning the last one back is no longer needed
       const { signal } = asking = new AbortController();
-      const was = turn;
+      const was = turn?.retry ? null : turn;
       // a service on the internet was chosen meanwhile: nothing went there, and the yes goes on with this turn
       const askFirst = (name, who) => { talk.online = name; talk.yes = ''; waiting = () => take({ sound: pcm, role, typed, side: who }); turn = null; phase = 'consent'; show(); };
-      turn = { sound: pcm, typed, role, side, heard: typed, text: '' }; page = 0; says = '';
-      phase = pcm ? 'hearing' : 'translating'; show();
+      const it = turn = { sound: pcm, typed, role, side, heard: typed || heard, text: '' }; page = 0; says = '';
+      phase = pcm && !heard ? 'hearing' : 'translating'; show();
       const wait = !back || sure();                                      // typed or swiped: no tap to wait for
       if (wait !== true) { const ok = await wait; if (off()) return; if (!ok) return untap(); }   // the tap opened Even's menu
       back = null;
       try {
-        if (pcm) {
+        if (pcm && !heard) {
           const r = await post(`interpret-hear?mine=${talk.mine}&them=${talk.them.code}&turn=${next}&role=${role}${side ? `&side=${side}` : ''}${talk.yes ? `&yes=${encodeURIComponent(talk.yes)}` : ''}`, pcm, signal);
           if (off()) return;
           if (r.online) return askFirst(r.online, side);
@@ -173,7 +175,13 @@ export default {
         Object.assign(turn, r); next = turn.side === 'me' ? 'them' : 'me';
         show();
         if (turn.side === 'me') await turnBack(turn);
-      } catch (e) { if (!off()) { phase = 'ready'; says = String(e.message); show(); } }
+      } catch (e) {
+        if (off()) return;
+        // nobody has to say it twice: a swipe up sends the same again, as the same speaker's
+        const words = pcm ? it.heard : '';
+        it.retry = () => take({ sound: pcm, role, typed, side: it.side, heard: words });
+        phase = 'ready'; says = `${e.message}${it.heard && !(it.side === 'them' && talk.them.dark) ? `\n${w().heard} ${it.heard}` : ''}`; show();
+      }
     }
     /** What the wearer's sentence means when it is turned back. It never holds up the sentence itself. */
     async function turnBack(t) {
@@ -239,7 +247,7 @@ export default {
         if (phase === 'listening') return whole(both, ['', t.listening], keys(l, held === round ? 'letGo' : 'translate', 'end'));
         if (phase === 'hearing') return whole(both, ['', t.hearing], end);
         if (phase === 'translating') return whole(both, ['', ...(turn.side === 'them' && talk.them.dark ? [] : wrap(turn.heard, LINE_WIDTH, 4)), '', t.translating], end);
-        if (says) return whole(both, says.split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 5)), turn?.failed ? `${talks}   ${turn.side === 'me' ? t.wasThem : t.wasMe}` : ready);
+        if (says) return whole(both, says.split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 5)), turn?.retry ? `${talks}   ${t.resend}` : turn?.failed ? `${talks}   ${turn.side === 'me' ? t.wasThem : t.wasMe}` : ready);
         if (!turn?.text) return whole(both, [`${t.start}${/[a-z]$/.test(t.start) ? '.' : '。'}`, t.phone, ...wrap(talk.them.note, LINE_WIDTH, 3)], ready);
         const all = pages(), me = turn.side === 'me';
         page = Math.min(page, all.length - 1);
@@ -282,6 +290,7 @@ export default {
       talk() { if (phase === 'ready' || phase === 'listening') this.tap(); },
       up() {
         if (phase === 'choose') { choice.at = Math.max(0, choice.at - 1); return; }
+        if (phase === 'ready' && turn?.retry) return void turn.retry();
         if (phase !== 'ready' || !turn || !turn.failed && (!turn.text || says || page === 0)) return;
         if (!turn.failed && (turn.phrase || page < pages().length - 1)) { page--; return; }
         const { sound: pcm, typed, side } = turn;                          // on the last page, which says so: it was the other one

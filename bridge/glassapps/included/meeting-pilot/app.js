@@ -67,7 +67,7 @@ function read(g) {
   const k = g.load('meeting', null), all = (list, kind) => Array.isArray(list) && list.every((x) => typeof x === kind);
   if (!k || typeof k !== 'object') return null;
   const key = typeof k.key === 'string' ? k.key : '', steps = k.steps ?? [], ended = k.ended || 0;
-  return all([k.start, k.end, k.plan, k.from, ended], 'number') && k.end > k.start && k.start < ms(g) + 60 * MIN && all(k.points, 'string') && all(k.ticks, 'number') && all(steps, 'number') ? { ...k, key, steps, ended } : { key };
+  return all([k.start, k.end, k.plan, k.from, ended], 'number') && k.end > k.start && k.start < ms(g) + 60 * MIN && all(k.points, 'string') && all(k.ticks, 'number') && all(steps, 'number') ? { ...k, key, ticks: k.ticks.slice(0, k.points.length), steps, ended } : { key };      // no tick without its point
 }
 
 async function look(g) {

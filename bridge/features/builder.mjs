@@ -129,9 +129,12 @@ export default {
   },
   /** The screen Apps on the computer. */
   pc: {
-    'GET own-apps': (ctx) => ({ apps: ctx.maker.list(), jobs: ctx.maker.jobs(), putAway: glassApps(ctx).store.putAway().length, builder: ctx.builderView(), ideas: IDEAS,
-      connectors: connectorsFor(ctx.folder).list().map(({ id, name }) => ({ id, name })),
-      has: ['calendar', 'todos'].filter((kind) => connectorsFor(ctx.folder).find(kind).length) }),
+    'GET own-apps': (ctx) => {
+      let there = [], has = [];
+      // a connections file that cannot be read is told under Connectors; it does not take the list of apps with it
+      try { const all = connectorsFor(ctx.folder); there = all.list().map(({ id, name }) => ({ id, name })); has = ['calendar', 'todos'].filter((kind) => all.find(kind).length); } catch { /* as if nothing is connected */ }
+      return { apps: ctx.maker.list(), jobs: ctx.maker.jobs(), putAway: glassApps(ctx).store.putAway().length, builder: ctx.builderView(), ideas: IDEAS, connectors: there, has };
+    },
     /** How the apps that came with CanUEven look, by id. They do not change, so the screen asks once. */
     'GET own-apps-samples': (ctx) => { const { store } = glassApps(ctx); return { samples: Object.fromEntries(store.list().filter((a) => a.included).map(({ id }) => [id, store.sample(id)])) }; },
     'POST own-apps-build': (ctx, { body }) => {

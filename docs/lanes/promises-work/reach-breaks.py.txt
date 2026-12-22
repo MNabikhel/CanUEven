@@ -1,0 +1,59 @@
+import subprocess,sys,re
+R='/tmp/claude-0/s/984388905459/scratchpad/team/reach/repo/bridge/'
+S='server.mjs'
+def run(name,file,old,new,tests):
+    p=R+file; src=open(p,encoding='utf8',newline='').read()
+    assert src.count(old)>=1,(name,'not found'); 
+    open(p,'w',encoding='utf8',newline='').write(src.replace(old,new,1))
+    try:
+        for tf,pat in tests:
+            cmd=['node','--test']+(['--test-name-pattern='+pat] if pat else [])+['test/'+tf]
+            r=subprocess.run(cmd,cwd=R,capture_output=True,text=True,timeout=400)
+            bad=[l.strip()[:130] for l in r.stdout.split('\n') if re.match(r'\s*not ok',l) and 'TODO' not in l]
+            ran=re.search(r'# tests (\d+)',r.stdout)
+            print(f'[{name}] {tf} {pat or "(all)"} tests={ran and ran[1]}:', 'FAILED '+' | '.join(bad) if bad else 'passed',flush=True)
+    finally: open(p,'w',encoding='utf8',newline='').write(src)
+ME=('promises-reach.test.mjs','')
+SV=('server.test.mjs',''); 
+B=[
+('key not looked at',S,'if (m) return tokenOk(m[1], TOKEN) ?','if (m) return true ?',[SV]),
+('key: only the local side needs none',S,'if (m) return tokenOk(m[1], TOKEN) ?','if (m) return (tokenOk(m[1], TOKEN) || onThisPc(req)) ?',[SV]),
+('bare / leads this pc to the key',S,"    const bare = pathname","    if (pathname === '/' && onThisPc(req)) return send(res, 302, 'text/plain', '', { Location: `/k/${TOKEN}/panel` });\n    const bare = pathname",[SV]),
+('short key','lib.mjs','crypto.randomBytes(24)','crypto.randomBytes(12)',[SV]),
+('host names',S,'if (!hostAllowed(req.headers.host, cfg.allowedHosts))','if (!req.headers.host)',[SV]),
+('host names lib suffix','lib.mjs',"return h === 'localhost' ||","return h.startsWith('localhost') || h.startsWith('127.') ||",[('lib.test.mjs','hostAllowed')]),
+('cors header',S,"const baseHeaders = {","const baseHeaders = { 'Access-Control-Allow-Origin': '*',",[SV,ME]),
+('screens: no remote address check',S,'return isLoopbackAddress(req.socket.remoteAddress)\n    &&','return true\n    &&',[SV,('settings.test.mjs',''),('update.test.mjs',''),ME]),
+('screens: no forwarded check',S,"    && !req.headers['x-forwarded-for'] && !req.headers.forwarded;",';',[SV,ME]),
+('screens: no host check',S,"    && /^(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?$/.test(String(req.headers.host).toLowerCase())",'',[SV,ME]),
+('panel files for all',S,"  const part = req.method === 'GET' && route.match(/^glasses","  const pf = req.method === 'GET' && route.match(/^panel\\/([a-z-]+\\.js)$/); if (pf) return send(res, 200, 'text/javascript', fs.readFileSync(path.join(here, 'panel', pf[1])));\n  const part = req.method === 'GET' && route.match(/^glasses",[SV,ME]),
+('pc features under do/','features/index.mjs',"if (Object.hasOwn(feature[where] ?? {}, `${method} ${name}`)) return feature[where][`${method} ${name}`];","{ const f = feature[where]?.[`${method} ${name}`] ?? feature.pc?.[`${method} ${name}`]; if (f) return f; }",[ME]),
+('a pc address moved to the phone','features/kept.mjs',"    'POST kept-ask': (ctx","    'POST kept-delete-all': (ctx) => ({}),\n    'POST kept-ask': (ctx",[('kept.test.mjs',''),ME]),
+('origin unchecked for pc/',S,"return fromOwnScreen(req) ? featureAnswer","return true ? featureAnswer",[ME]),
+('origin unchecked for the rest',S,"  if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');","",[('settings.test.mjs','a change must come'),ME]),
+('origin: other port ok',S,"\n      && url.host === String(req.headers.host || '').toLowerCase()","",[('settings.test.mjs','a change must come'),ME]),
+('csp scripts from a cdn',S,"script-src 'self'; style-src","script-src 'self' https://cdn.example; style-src",[SV,ME]),
+('csp pictures from anywhere',S,"img-src 'self'; connect-src 'self'","img-src *; connect-src 'self'",[SV,ME]),
+('csp framing',S,"; frame-ancestors 'none'\" };","\" };",[SV,('apps.test.mjs','apps can be seen'),ME]),
+('phone page external script','app.html','<script type="module" async src="glasses/look.js"></script>','<script type="module" async src="glasses/look.js"></script><script src="https://cdn.example/x.js"></script>',[SV,ME]),
+('built app frame rules',"apps.mjs","connect-src 'none'","connect-src *",[('apps.test.mjs','throwaway')]),
+('frame for other devices',S,"const ticket = frame && onThisPc(req) &&","const ticket = frame &&",[('apps.test.mjs','throwaway')]),
+('ask-audio 30 s',S,"await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')\n      :","await readBody(req)\n      :",[('server.test.mjs','30 seconds is refused'),ME]),
+('hear pieces 30 s','listening.mjs',"if (end > most)","if (end > most * 9)",[('hearing.test.mjs',''),ME]),
+('2 MB',S,"const MAX_BODY = 2 * 1024 * 1024;","const MAX_BODY = 20 * 1024 * 1024;",[('server.test.mjs','over-long'),('papers.test.mjs','')]),
+('2 MB, one address','features/stage.mjs',"    'POST stage-save': async (ctx, { body }) => save(ctx, body),","    'POST stage-save': Object.assign(async (ctx, { body }) => save(ctx, body), { most: 9e6 }),",[('stage.test.mjs',''),ME]),
+('papers no bigger','features/papers.mjs',"}, { most: MOST_FILE }),","}, {}),",[('papers.test.mjs','')]),
+('cancel: question',S,"await chat(text, { onProgress: progress, cancel: gone.signal,","await chat(text, { onProgress: progress,",[('server.test.mjs','phone goes away')]),
+('cancel: feature question',S,"zone: query.get('zone') ?? '', turn, cameIn });","zone: query.get('zone') ?? '', turn, cameIn, cancel: null });",[SV,('papers.test.mjs',''),('steps.test.mjs',''),('practice.test.mjs',''),('touch.test.mjs',''),('interpreter.test.mjs',''),('photo.test.mjs','')]),
+('cancel: do/',S,"here: onThisPc(req), cancel: gone.signal })","here: onThisPc(req) })",[SV]),
+('cancel: shorter',S,"onProgress: progress, cancel: gone.signal, encrypted }).catch(fromQuestion);","onProgress: progress, encrypted }).catch(fromQuestion);",[('answers.test.mjs','')]),
+('key sent to phone',S,"    if (refused) h.workIq.needsEncryption = true;","    h.k = env.OPENAI_API_KEY;",[ME,('cloud.test.mjs','')]),
+('second start sends key',S,"  if (await runningCopyAnswers(","  await fetch(startPage.replace('localhost', '127.0.0.1'), { signal: AbortSignal.timeout(500) }).catch(() => {});\n  if (await runningCopyAnswers(",[('server.test.mjs','started a second time')]),
+]
+for f in ['touch','practice','interpreter','glassapps','captions','stage']:
+    src=open(R+f'features/{f}.mjs',encoding='utf8').read()
+    m=re.search(r'const M\w+_SOUND = [^;]+;',src)[0]
+    B.append((f'30 s in {f}',f'features/{f}.mjs',m,m.replace(m.split('= ')[1],'32000 * 300;'),[(f'{f}.test.mjs',''),ME]))
+only=sys.argv[1:]
+for b in B:
+    if not only or any(o in b[0] for o in only): run(*b)

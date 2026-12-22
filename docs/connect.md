@@ -40,20 +40,37 @@ You sign in at the service, in your browser. CanUEven never sees your password.
 | Service | For |
 | --- | --- |
 | Todoist, TickTick, Any.do | To-dos |
-| Notion | Notes and pages |
+| Linear, ClickUp | Tasks and projects of a team |
+| Sunsama, Morgen | Your day: calendar and tasks together |
+| Notion, Evernote, Capacities | Notes and pages |
+| Granola | Notes from meetings |
 | Fastmail | Mail, contacts, calendars |
+| Attio, Close | Customers, deals and calls |
+| Intercom | Conversations with customers |
+| Everhour | Your timer and time sheet |
 | Home Assistant | Lights, heating and sensors at home |
+
+Some need a paid plan at the service, and one that belongs to a team or a company can need a yes from the
+person who runs it there. The line under each name on the screen says what we know.
 
 Say the name when you ask: "In Todoist, add buy milk", "Search my Notion for the packing list". With one
 to-do list connected, "What is on my to-do list?" and "Add milk to my to-do list" are enough.
+
+After an answer you can go on without the name, for five minutes: "Read me the second one", "Tell me more
+about it", "Move it to Friday", "Finish the first one". A question about something else ends that.
+
+One question goes to one service. "What do I need to know before my meeting with Priya?" is not put
+together from several of them.
 
 **Another service**, at the end of the list, can be added by its address, if it has an "MCP server" (its help pages say so). People
 who know what that is can also connect a program on the computer. Such a program can do everything you
 can on this computer, so add only one you trust.
 
-Not on the list, because their makers do not allow it, offer nothing official, or need more set-up than
-we could make easy: Google's own connectors, Microsoft To Do, Apple Reminders, Spotify, Slack,
-Google Home.
+Not on the list, because their makers let in only programs they know, offer nothing official, or need more
+set-up than we could make easy: Google's own connectors (Gmail, Drive, Calendar), Outlook.com mail, Microsoft
+To Do, Apple Reminders, Slack, Zoom, Asana, Jira, HubSpot, Salesforce, QuickBooks, Dropbox, Spotify, Google
+Home. Which others were looked at, and which of them can probably be added by their address, is in
+[lanes/connect-more.md](lanes/connect-more.md).
 
 ## Nothing changes without your tap
 

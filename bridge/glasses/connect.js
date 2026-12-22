@@ -4,11 +4,11 @@
 import { wrap, inLanguage, LINE_WIDTH, PASS } from './text.js';
 import { pagesOf } from './kept.js';
 
-const STAY = 'stay', EARLY_MS = 600, SLOW_MS = 25000;
+const STAY = 'stay', EARLY_MS = 600, WAITING_MS = 10000, SLOW_MS = 30000;     // the computer gives up after 25 s, with words of its own
 const WORDS = {
-  en: { ask: 'Do this?', yes: "Tap: do it   Double tap: don't", read: "Down: read on   Double tap: don't", removes: 'This can not be undone here.', busy: 'One moment...', done: 'Done.', no: 'Not done.', slow: 'No answer yet. It may have been done: look before you say it again.', talk: 'Tap: talk   Double tap: close' },
-  zh: { ask: '要这样做吗？', yes: '轻点：执行   点两下：不要', read: '下滑：继续看   点两下：不要', removes: '这里无法撤销。', busy: '请稍等……', done: '完成了。', no: '没有执行。', slow: '还没有回应，可能已经执行。再说一次之前请先看看。', talk: '轻点：说话   点两下：关闭' },
-  'zh-Hant': { ask: '要這樣做嗎？', yes: '輕點：執行   點兩下：不要', read: '下滑：繼續看   點兩下：不要', removes: '這裡無法復原。', busy: '請稍等……', done: '完成了。', no: '沒有執行。', slow: '還沒有回應，可能已經執行。再說一次之前請先看看。', talk: '輕點：說話   點兩下：關閉' },
+  en: { ask: 'Do this?', yes: "Tap: do it   Double tap: don't", read: "Down: read on   Double tap: don't", removes: 'This can not be undone here.', busy: 'One moment...', waiting: 'It is slow. Still waiting...', done: 'Done.', no: 'Not done.', slow: 'No answer yet. It may have been done: look before you say it again.', talk: 'Tap: talk   Double tap: close' },
+  zh: { ask: '要这样做吗？', yes: '轻点：执行   点两下：不要', read: '下滑：继续看   点两下：不要', removes: '这里无法撤销。', busy: '请稍等……', waiting: '回应较慢，还在等……', done: '完成了。', no: '没有执行。', slow: '还没有回应，可能已经执行。再说一次之前请先看看。', talk: '轻点：说话   点两下：关闭' },
+  'zh-Hant': { ask: '要這樣做嗎？', yes: '輕點：執行   點兩下：不要', read: '下滑：繼續看   點兩下：不要', removes: '這裡無法復原。', busy: '請稍等……', waiting: '回應較慢，還在等……', done: '完成了。', no: '沒有執行。', slow: '還沒有回應，可能已經執行。再說一次之前請先看看。', talk: '輕點：說話   點兩下：關閉' },
 };
 
 export default {
@@ -29,8 +29,9 @@ export default {
     }
     function go(was, over) {
       const slow = setTimeout(() => { if (was.step === 'busy') { over(w().slow); again(was); } }, SLOW_MS);
+      const lasting = setTimeout(() => { if (was.step === 'busy') { was.lasting = true; if (it === was && isOpen()) redraw(); } }, WAITING_MS);
       send('connect-yes', { id: was.id }).then((r) => { if (r.ok) was.step = 'done'; else over(was.lang.startsWith('zh') ? r.zh : r.en); }, () => over(inLanguage(WORDS, was.lang).slow))
-        .then(() => { clearTimeout(slow); again(was); });
+        .then(() => { clearTimeout(slow); clearTimeout(lasting); again(was); });
     }
     const no = () => { send('connect-no', { id: it.id }).catch(() => {}); };
     return {
@@ -43,7 +44,7 @@ export default {
         const t = w(), many = it.pages.length > 1, title = [`${it.step === 'done' ? t.done : it.step === 'not' ? t.no : t.ask}${many && it.step === 'ask' ? `   ${it.page + 1}/${it.pages.length}` : ''}`];
         if (it.step === 'over') return [...wrap(it.why, LINE_WIDTH, 7), '', t.talk];
         if (it.step !== 'ask' && it.step !== 'busy') return [...title, '', ...it.pages[0].slice(0, 5), '', t.talk];
-        return [...title, ...it.pages[it.page], ...(it.removes ? [t.removes] : []), it.step === 'busy' ? t.busy : last() ? t.yes : t.read];
+        return [...title, ...it.pages[it.page], ...(it.removes ? [t.removes] : []), it.step === 'busy' ? (it.lasting ? t.waiting : t.busy) : last() ? t.yes : t.read];
       },
       tap() {
         if (it.step === 'busy') return undefined;
