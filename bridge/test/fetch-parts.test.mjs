@@ -3,6 +3,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -203,6 +204,7 @@ test('where nothing may be saved: a start says so instead of waiting for ever, a
   const refuse = (name, code, windows) => {
     const file = path.join(tmp, `refuse-${name}.mjs`);
     fs.writeFileSync(file, `import fs from 'node:fs';
+import crypto from 'node:crypto';
       ${windows ? "Object.defineProperty(process, 'platform', { value: 'win32' });" : ''}
       for (const f of ['writeFileSync', 'mkdirSync']) { const real = fs[f]; fs[f] = (p, ...rest) => { if (String(p).endsWith(${JSON.stringify(name)})) throw Object.assign(new Error('no'), { code: '${code}' }); return real(p, ...rest); }; }`);
     return ['--import', pathToFileURL(file).href];
@@ -307,6 +309,22 @@ test('npmInstall in update.mjs answers true or false, and fetches the same parts
   assert.deepEqual([ask()[0], c.npm()], ['true', 2], 'an update that is carried on after it broke off');
   assert.deepEqual([ask({}, ', { withWindow: true }')[0], c.npm(), c.asked()], ['true', 3, 'npm install --no-audit --no-fund']);
   assert.doesNotMatch(ask({ NPM: 'silent' }, ', { withWindow: false }')[1], /Warning/, 'no warning from Node.js');
+});
+
+test('an update uses again the parts that are here; without a list of them, or with a part that is damaged, npm fetches those', () => {
+  const PARTS = { 'kept/package.json': '{"version":"1.0.0"}', 'kept/index.js': 'kept', 'hurt/package.json': '{"version":"1.0.0"}', 'hurt/index.js': 'was longer' };
+  for (const listed of [true, false]) {
+    const c = copy(PARTS, { deps: '' });
+    const stamp = crypto.createHash('sha256').update(c.read('node_modules/.package-lock.json')).digest('hex');
+    if (listed) c.write({ '.local/parts.json': JSON.stringify({ lock: stamp, first: 0, files: Object.fromEntries(Object.entries(PARTS).map(([f, t]) => [f, f === 'hurt/index.js' ? 99 : t.length])) }) });
+    const before = fs.statSync(c.at('node_modules', 'kept', 'index.js')).ino;
+    const r = c.run({}, ['fetch', c.base]);
+    assert.equal(r.code, 0, r.out);
+    assert.equal(c.npm(), 1);
+    assert.equal(c.read('node_modules/kept/index.js'), listed ? 'kept' : null, 'a whole part is there for npm to keep (this stand-in adds its own and removes nothing)');
+    if (listed) assert.equal(fs.statSync(c.at('node_modules', 'kept', 'index.js')).ino, before, 'not copied: the same file under a second name');
+    assert.equal(c.read('node_modules/hurt/index.js'), null, 'a damaged part is left for npm to fetch');
+  }
 });
 
 test('what an old download of Node.js left behind goes; one that may still run stays', () => {
