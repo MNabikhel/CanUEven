@@ -23,7 +23,7 @@
 | tools-1, 3 | Repaired. |
 | apps-1, 2, 3 | Repaired; what is left is listed below. |
 | apps-4 to 8 | Repaired. |
-| Five from lane-hunt: full disk says nothing, connections file, ninth dish, "the 31st", two pages | Repaired. |
+| Six from lane-hunt: full disk says nothing, connections file, ninth dish, "the 31st", two pages, "I stopped working" | Repaired. |
 
 ## Left
 - Last Time, sentences that are still read wrong and should ask: "a week ago on Sunday", "at a quarter to",
