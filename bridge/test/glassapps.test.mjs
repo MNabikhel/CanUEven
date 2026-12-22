@@ -236,6 +236,13 @@ test('reading: one yes for the connector, bound to that connection; a no holds u
   assert.equal(store.allowed(id).yes[0].made, 1);
 });
 
+test('g.has says whether a connector is there, asks nobody and looks at nothing', async () => {
+  const code = `app({ async start(g) { const out = []; for (const c of ['todos', 'other']) try { out.push(await g.has(c)); } catch (e) { out.push(e.code); } g.show(out.join(' ')); } });`, uses = [{ connector: 'todos', tools: ['add_todo'] }];
+  const said = async (more) => { const { page, store, id } = await opened(code, { uses, ...more }); await page.shows(/true|false/); assert.equal(Boolean(store.allowed(id).looked), false); assert.deepEqual(store.allowed(id).yes, []); return page.text(); };
+  const connectors = standInConnectors(); assert.match(await said({ connectors }), /true not-allowed/); assert.equal(connectors.calls.length, 0);
+  assert.match(await said({}), /false not-allowed/); connectors.connected = []; assert.match(await said({ connectors }), /false not-allowed/);
+  const off = standInConnectors(), tools = await off.tools(); off.tools = async () => tools.map((t) => ({ ...t, on: t.name !== 'add_todo' })); assert.match(await said({ connectors: off }), /false/, 'switched off under Connectors');
+});
 test('only what about.json names, and nothing without a connection', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['events'] }];
   const code = (c, t) => `app({ async start(g) { try { await g.use('${c}', '${t}'); g.show('done'); } catch (e) { g.show(e.code); } } });`;
