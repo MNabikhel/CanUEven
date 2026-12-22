@@ -61,7 +61,7 @@ const ALIKE = { for: 4, to: 2, too: 2, ate: 8 }, HAN = { 一: 1, 二: 2, 两: 2,
 /** "four", "there are 4 of us", "for people", "我们四个人": the number. Anything else: null. Of "six or seven" the last one. */
 function readNumber(said) {
   const han = said.replace(/[\s，。、！,.!]/g, '').match(/^(?:我们|我們|一共|总共|總共|大概|今天|有|是)*(\d+|[一二两兩三四五六七八九十]{1,3})(?:个人|個人|个|個|位|人|名)?$/);
-  if (han) return Number(han[1]) || (han[1].length > 1 ? 10 : HAN[han[1]]);        // more than ten is too many in any case
+  if (han) return /^\d/.test(han[1]) ? Number(han[1]) : han[1].length > 1 ? 10 : HAN[han[1]];        // more than ten is too many in any case
   const words = said.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((x) => x && !/^(people|persons?|of|us|we|are|there|about|just|only|or|maybe|be|will|in|all|it|is|the|a|group|total)$/.test(x));
   const read = words.map((x) => (/^\d+$/.test(x) ? Number(x) : NUMBERS.includes(x) ? NUMBERS.indexOf(x) : ALIKE[x] ?? null));
   return read.length && !read.includes(null) ? read.at(-1) : null;
