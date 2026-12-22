@@ -40,7 +40,7 @@ set "NODE_SUM=4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "NODE_DIR=node-%NODE_VERSION%-win-arm64"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "NODE_SUM=05f458a6f16a9f035b1ee8e007416892b081fc3e3ce89f8f60feba99a8efae61"
 set "MISSING=not on this PC"
-where node >nul 2>nul && set "SEEN=1"
+call node --version >nul 2>nul && set "SEEN=1"
 if defined SEEN set "MISSING=the one on this PC is too old or incomplete"
 echo   Node.js:     %MISSING%, fetching a private copy into this folder, about 35 MB, one time...
 rem It is put together in a folder of its own, NEW, with the first number that is free. It gets its

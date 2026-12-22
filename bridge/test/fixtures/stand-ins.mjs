@@ -23,7 +23,7 @@ if (process.argv[1] === me) {
   const { env } = process, [name, ...args] = process.argv.slice(2), after = (word) => args[args.indexOf(word) + 1];
   fs.appendFileSync(env.STUB_LOG, `${[name, ...args].join(' ')}\n`);
   const works = {
-    node: () => 1,                                                        // too old
+    node: () => (env.NODE_OLD && args[0] === '--version' ? 0 : 1),         // does not run at all, or with NODE_OLD is too old
     async curl() {
       if (env.CURL_WAITS) for (fs.writeFileSync(`${env.CURL_WAITS}.here`, ''); !fs.existsSync(env.CURL_WAITS);) await new Promise((r) => setTimeout(r, 50));
       if (env.CURL === '18') fs.writeFileSync(after('-o'), 'half');
