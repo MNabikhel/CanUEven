@@ -646,6 +646,7 @@ const tools = makeTools({
     if (toolText?.picture) homeKey = JSON.stringify(toolText.picture);
     if (why && !under) st(notReady(), `not ready: ${notReady()}`);
   },
+  before: () => { if (!card || !askedOver || busy || micWanted() || closed) return false; notice = null; toolText = null; showCard(); return true; },   // after the visit of an app: the answer it was asked over (glasses/index.js)
   talks: () => promised !== null && $('lens').textContent === promised,
   // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),

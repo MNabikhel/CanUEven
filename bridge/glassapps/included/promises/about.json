@@ -15,5 +15,18 @@
       "why": "to add a promise when you ask for it",
       "whyZh": "你要求时，把承诺加到待办"
     }
-  ]
+  ],
+  "hears": {
+    "en": [
+      { "say": "what (did I promise|have I promised|are my promises) [to do]", "ask": true },
+      { "say": "what (did I promise|have I promised) {name}", "ask": true },
+      "I [just] promised {name} {text}"
+    ],
+    "zh": [
+      { "say": "我[都]答应(了|过)(什么|什么事|哪些事|做什么)", "ask": true },
+      { "say": "我[都]有(什么|哪些)承诺", "ask": true },
+      { "say": "我[都]答应(了|过){name}(什么|什么事|哪些事|做什么)", "ask": true },
+      "我[刚|刚刚]答应[了|过]{name}{text}"
+    ]
+  }
 }

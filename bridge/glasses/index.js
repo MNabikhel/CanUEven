@@ -42,6 +42,8 @@
 //                     goes to the computer with the question (ctx.about in features/index.mjs), or null
 //   empty()           true: there is nothing to show (any more), so do not go back to this tool
 //   comesBack()       true: when a question or another tool has had the display, this one gets it back
+//   passes()          true: it is only there for a moment (the visit of an app). What was there before the
+//                     question comes back after it: the tool that waits keeps its place, and an answer is shown again (before)
 //   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
 //                     this tool, which then says so with tell()
 //   holds()           true while nothing may take over from this tool (a timer that rings)
@@ -54,6 +56,8 @@
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
 //                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
+//   before()          only used here, after a tool that passes(): shows the answer again that the question was asked
+//                     over, and answers whether it did. A page may leave it out: then it is as after any other tool.
 //   others()          one line about what runs on behind this tool, or ''
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
@@ -127,14 +131,14 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const openUp = (which) => {
     if (open && open !== which) { const was = tools[open]; open = ''; deaf(); was.covered?.(which); if (!tools[which].holds?.()) was.aside?.(true); }
     if (open !== which) tools[which].comesUp?.();
-    open = which; tools[which].aside?.(false); last = ''; show(); aloud(); if (under === which) under = ''; return true;
+    open = which; tools[which].aside?.(false); last = ''; show(); aloud(); if (under === which && !tools[which].passes?.()) under = ''; return true;
   };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */
   const leave = (all = false) => {
-    let back = all ? null : covered;
-    while (back?.which && tools[back.which].empty?.()) back = back.then;   // it ended while something else covered it
+    let back = all ? null : covered, passed = !all && tools[open]?.passes?.();
+    while (back?.which && tools[back.which].empty?.()) { passed ||= tools[back.which].passes?.(); back = back.then; }   // it ended while something else covered it
     deaf(); open = ''; last = ''; covered = back?.then ?? null;
-    if (back?.which) openUp(back.which); else if (!all && !back && waits()) openUp(under); else home(back?.text ?? '');
+    if (back?.which) openUp(back.which); else if (passed && !back && more.before?.()) return true; else if (!all && !back && waits()) openUp(under); else home(back?.text ?? '');
     return true;
   };
   const notes = (but) => Object.entries(tools).filter(([kind]) => kind !== but).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n');

@@ -16,6 +16,7 @@ its own screens: your week as columns, a ring that empties, one large number.
 | --- | --- |
 | Open one | Say "open" and its name: "open Time Plan" (打开两小时计划) |
 | See them all | Say "show my apps", swipe to one and tap |
+| Use one without opening it | Say what you did or want to know. See [below](#say-it-without-opening-the-app) |
 | Close it | Double tap. Is an answer or Help in front of it? Then the first double tap brings the app back |
 | Delete your own | Say "delete" and its name, then tap; or use **Delete** on the screen **Apps** |
 | Try it without glasses | On the computer, open **Apps** and press **Try it** |
@@ -23,6 +24,22 @@ its own screens: your week as columns, a ring that empties, one large number.
 
 What a touch does is on the bottom line of each screen. If a name is not understood, use "show
 my apps".
+
+### Say it without opening the app
+
+**Last Time**, **Friend Sky**, **My Habits**, **Promises**, **Work Time** and **Score** also do what you say while
+they are closed. Say "I just watered the plants" (我刚浇了花): Last Time notes it and shows its picture for about four
+seconds. Then what was on the display before is back.
+
+| While you see the picture | What it does |
+| --- | --- |
+| Swipe up | Takes it back |
+| Tap | Opens the app |
+| Swipe down or double tap | Closes the picture. What was noted stays |
+
+A question changes nothing: "When did I last water the plants?" (我上次浇花是什么时候？). When two apps fit, the
+glasses ask "Which one?" and wait for your tap. If they say "Not taken back", open the app and look. The app gets
+that one sentence and no other, and no AI is asked. Apps that an AI wrote do not take part.
 
 ## The 19 apps that are included
 
@@ -142,7 +159,8 @@ usually produce something broken. Without a graphics chip a build can take ten m
   your settings, keys or conversation.
 - **It gets nothing unless you say yes.** To look at your calendar, it asks once, on the glasses. To
   change something, it asks every time and shows what will be sent.
-- **It hears you only after your tap**, while the display says "Listening".
+- **It hears you only after your tap**, while the display says "Listening". Some apps that came with CanUEven also
+  get a sentence you say [without opening them](#say-it-without-opening-the-app).
 - **It can leave one line on the first screen**, such as when your focus time ends. It can leave the
   next lines too, each for its own time: Time Plan shows the next step by itself. A line goes at its
   time, or when you say "forget everything".

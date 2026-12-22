@@ -50,7 +50,7 @@ test('a sentence as speech really writes it: fillers, "I\'ve", a left-out "I", m
 });
 test('a sentence told to get an answer is not for an app, unless the app is asked', async () => {
   const a = app({ en: ['I (took|fed|washed|promised) {text}', { say: 'when did I last {text}', ask: true }], zh: ['我(吃|换|浇)了{text}', '我答应了{text}'] });
-  for (const no of ['I took the wrong train', 'I took the pill what should I do', 'I took the pill and feel sick', 'I took the pill but it hurts', 'I washed my phone help', 'I fed the dog chocolate is that dangerous', 'I took two pills by mistake', 'I took a photo can you look at it', '我吃了很多怎么办', '我吃了药还是不舒服', '我换了灯泡但是还不亮', '我換了手機怎麼傳照片', '我吃了太多']) assert.equal(await whatFits(no, a), null, no);
+  for (const no of ['I took the wrong train', 'I took the pill what should I do', 'I took the pill and feel sick', 'I took the pill but it hurts', 'I washed my phone help', 'I fed the dog chocolate is that dangerous', 'I took two pills by mistake', 'I promised Anna something and now I regret it', 'I took a photo can you look at it', '我吃了很多怎么办', '我吃了药还是不舒服', '我换了灯泡但是还不亮', '我換了手機怎麼傳照片', '我吃了太多']) assert.equal(await whatFits(no, a), null, no);
   for (const yes of ['I took the pain killers', 'I promised Anna to show her how to cook', 'I fed the cat and the dog', 'When did I last do what I should do?', '我吃了止痛药', '我浇了很多花', '我答应了安娜教她怎么做饭']) assert.ok(await whatFits(yes, a), yes);
 });
 test('marks in a line are only marks, and an odd sentence takes no time', async () => {
