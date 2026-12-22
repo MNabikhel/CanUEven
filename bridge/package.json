@@ -13,7 +13,7 @@
     "qr": "node tools.mjs qr",
     "sim": "node tools.mjs sim",
     "url": "node tools.mjs url",
-    "test": "node --test --test-timeout=180000 test/lib.test.mjs test/window.test.mjs test/update.test.mjs test/server.test.mjs test/cloud.test.mjs test/settings.test.mjs test/apps.test.mjs test/providers.test.mjs test/lmstudio.test.mjs test/workiq.test.mjs test/workiq-program.test.mjs test/start-files.test.mjs test/speech.test.mjs test/app.test.mjs test/tools.test.mjs test/kept.test.mjs test/look.test.mjs test/photo.test.mjs test/touch.test.mjs"
+    "test": "node --test --test-timeout=180000 test/lib.test.mjs test/window.test.mjs test/update.test.mjs test/server.test.mjs test/cloud.test.mjs test/settings.test.mjs test/apps.test.mjs test/providers.test.mjs test/lmstudio.test.mjs test/workiq.test.mjs test/workiq-program.test.mjs test/start-files.test.mjs test/speech.test.mjs test/app.test.mjs test/tools.test.mjs test/kept.test.mjs test/look.test.mjs test/photo.test.mjs test/touch.test.mjs test/connectors.test.mjs"
   },
   "engines": {
     "node": ">=20.17"
