@@ -9,7 +9,7 @@ import { clocksOf } from '../features/sure/bands.mjs';
 import { wall, fullHour, fairHours, nextFair, hourText } from '../glasses/zones.js';
 import { makeTools } from '../glasses/index.js';
 import { pieces } from '../glasses/display.js';
-import { pixelsOf } from '../glasses/text.js';
+import { pixelsOf, LINES } from '../glasses/text.js';
 
 const HOUR = 3600000, DAY = 24 * HOUR, at = (iso) => Date.parse(iso);
 const NOW = at('2026-12-21T15:24:10Z');                                      // Monday, 16:24 in Berlin
@@ -166,4 +166,75 @@ test('the screen: a band for each place, a swipe takes all of them an hour, and 
   g.tools.down(); assert.equal(g.row(0), 'Here\n5:00 pm Mon'); assert.equal(g.row(1), 'Tokyo\n1:00 am Tue'); assert.match(g.head(), /^In 36 min /); assert.notEqual(g.shapes(), shapes);
   g.tools.up(); assert.match(g.head(), /^Now /, 'back over now, the line is at now again');
   g.tools.up(); assert.equal(g.row(0), 'Here\n4:00 pm Mon'); assert.match(g.head(), /^24 min ago /);
+});
+
+test('more ways to ask are not left to the model', async () => {
+  for (const [said, want] of [
+    ['什么时候适合给东京打电话', ['here', '东京']], ['什麼時候適合給東京打電話？', ['here', '东京']], ['什么时候可以打给东京', ['here', '东京']],
+    ['现在给伦敦打电话合适吗？', ['here', '伦敦']], ['Can I call Tokyo now?', ['here', 'Tokyo']], ['When is a good time to call Tokyo from here?', ['here', 'Tokyo']],
+    ["What's the local time in Tokyo and Delhi?", ['here', 'Tokyo', 'Delhi']], ['What time is it in Tokyo and London today?', ['here', 'Tokyo', 'London']],
+  ]) { const got = await ask(said); assert.ok(got?.zones, said); assert.deepEqual(names(got), want, said); }
+  for (const said of ['Can I call Mum now?', 'Can I call you now?', '现在给妈妈打电话合适吗', '什么时候可以打给客服', 'Time in Range', 'The time in Lieu']) assert.equal(await ask(said), null, said);
+});
+
+test('a person or a firm "over there" is no city', async () => {
+  for (const said of ['老板那边现在几点', '妈妈那边几点了', '公司那边现在几点', '我朋友那边现在几点', '客户那边现在几点了', '老家那边几点']) assert.equal(await ask(said), null, said);
+});
+
+test('every name that is not shown can be seen on the glasses', async () => {
+  const got = await ask('What time is it in Tokyo, Atlantis and Narnia?');
+  assert.equal(got.zones.head, 'Not shown: Atlantis, Narnia');
+  const five = await ask('What time is it in Atlantis, London, New York, Tokyo and Paris?');
+  assert.equal(five.zones.head, 'Not shown: Atlantis, Paris');
+  assert.equal((await ask('东京、伦敦、纽约、巴黎和火星那边现在几点')).zones.head, '没有显示：火星、巴黎');
+  assert.match((await ask('东京和亚特兰蒂斯现在几点')).text, /\n我不知道亚特兰蒂斯的时间，请说一个大城市$/);
+  for (const said of ['去东京和伦敦几点', '东京和那个几点', '超市和公司现在几点']) assert.equal(await ask(said), null, said);
+  assert.equal((await ask('When can we call the US?')).text, 'The US has several clocks: say a city');
+});
+
+test('words for glasses without pictures fit the screen, and say each place once', async () => {
+  for (const said of ['What time is it in London and Tokyo?', 'What time is it in London, New York, Tokyo and Paris?', 'Is it a good time to call London, Tokyo and Los Angeles now?', 'When is a good time to call London, New York and Paris?', '纽约、伦敦、东京和巴黎现在几点']) {
+    const got = await ask(said), lang = /\p{Script=Han}/u.test(said) ? 'zh' : 'en', g = worn(got.zones);
+    g.tools.take({ ...got.zones, lang });
+    const lines = g.text.split('\n');
+    assert.ok(lines.length <= LINES, `${said}: ${lines.length} lines\n${g.text}`);
+    if (/What time|现在几点/.test(said)) assert.equal(lines.filter((l) => /^(?:London|伦敦)/.test(l)).length, 1, g.text);
+  }
+});
+
+test('a long answer is broken into lines, not cut off, on glasses without pictures', async () => {
+  for (const [said, end, lang] of [['When can I call New York and San Francisco?', /San Francisco 8 am to 12 pm/, 'en'], ['什么时候给伦敦、纽约和旧金山打电话合适', /旧金山早上8点到中午12点/, 'zh']]) {
+    const got = await ask(said), g = worn(got.zones);
+    g.tools.take({ ...got.zones, lang });
+    assert.match(g.text.replace(/\n/g, lang === 'en' ? ' ' : ''), end, g.text);
+    assert.ok(g.text.split('\n').length <= LINES, g.text);
+    for (const line of g.text.split('\n').slice(0, -1)) assert.ok(pixelsOf(line) <= 560, line);
+  }
+});
+
+test('a screen about another moment goes on counting down to it', async () => {
+  const got = await ask('What is a good time to call Tokyo?'), g = worn(got.zones);
+  g.tools.take({ ...got.zones, lang: 'en' });
+  const head = g.head();
+  g.now += 2 * HOUR; g.tools.tick();
+  assert.notEqual(g.head(), head, 'the time until then stood still');
+  assert.match(g.text, /^Call Tokyo: /);
+});
+
+test('"it is morning there now, 10:24" is not left standing once it is later', async () => {
+  const got = await ask('When is it morning in New York?'), g = worn(got.zones);
+  g.tools.take({ ...got.zones, lang: 'en' });
+  assert.match(g.head(), /^It is morning in New York now: 10:24 am/);
+  g.now += 2 * HOUR; g.tools.tick();
+  assert.doesNotMatch(g.head(), /10:24/);
+});
+
+test('one moon and one sun a day, also in the night the clocks are changed', async () => {
+  for (const [zone, now] of [['America/New_York', '2027-11-06T22:00:00Z'], ['Europe/London', '2027-03-27T18:00:00Z']]) {
+    const got = await ask('What time is it in Tokyo?', { now: at(now), zone }), g = worn(got.zones);
+    g.tools.take({ ...got.zones, lang: 'en' });
+    for (let i = 0; i < 6; i++) g.tools.down();
+    const icons = JSON.parse(g.shapes()).filter((s) => s.icon === 'moon' && s.at[1] < 60);
+    assert.equal(icons.length, 1, `${zone}: ${JSON.stringify(icons)}`);
+  }
 });

@@ -41,6 +41,11 @@ const NAMED = /^\p{Lu}[\p{L}'’.-]*(?:,? (?:(?:of|de|del|upon|on|la|the) )*\p{L
 // "Paris, Texas" is one name, also in a list
 const STATE = /^(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|ontario|england|france)$/i;
 
+// A person or a firm can be "over there" too, and is no city
+const ZH_SOMEBODY = /老板|老師|老师|经理|领导|妈|爸|爷爷|奶奶|哥哥|姐姐|弟弟|妹妹|老公|老婆|孩子|儿子|女儿|对象|朋友|同事|客户|团队|公司|单位|家里|老家|学校|医院|办公室|总部|超市|客服/;
+/** In "东京和亚特兰蒂斯现在几点" the second is meant as a place, and is said when it is not known here. */
+const zhPlaceMeant = (s) => /^\p{Script=Han}{2,6}$/u.test(s) && !/[我你他她它这那哪去到的几点开关会飞车]/.test(s) && !ZH_SOMEBODY.test(s);
+
 /** One name as it was said: { city, name } | { two } | { many } | { unknown } | { old } (clocks this Node.js has wrong) | null (no name at all). */
 function lookUp(said, zh) {
   const key = zh ? said : said.toLowerCase().replace(/[’]/g, "'"), two = zh ? ZH_TWO : EN_TWO;
@@ -71,18 +76,26 @@ const both = (names, zh) => (names.length < 2 ? names.join('') : zh ? names.join
 /** What has to be said about names that are not shown. */
 function notShown(bad, left, zh) {
   const lines = bad.map((b) => (b.two ? (zh ? `${b.two}可以是${b.which}，请说清楚` : `${b.two} can be ${b.which}: say which`)
-    : b.many ? (zh ? `${b.many}有几个时区，请说一个城市` : `${b.many} has several clocks: say a city`)
+    : b.many ? (zh ? `${b.many}有几个时区，请说一个城市` : `${b.many[0].toUpperCase()}${b.many.slice(1).replace(/\bus(?=a?$)/, 'US')} has several clocks: say a city`)
       : zh ? `我不知道${b.unknown}的时间，请说一个大城市` : `I do not know the clocks of ${b.unknown}`));
   if (left.length) lines.push(zh ? `最多三个城市，没有显示${both(left, zh)}` : `Three cities at most: left out ${both(left, zh)}`);
   return lines;
 }
 
+/** The one line above the bands: it has to name all of them. */
+function headLine(bad, left, zh) {
+  if (bad.length + left.length < 2) return notShown(bad, left, zh)[0] ?? '';
+  const names = [...bad.map((b) => b.two ?? b.many ?? b.unknown), ...left];
+  return zh ? `没有显示：${names.join('、')}` : `Not shown: ${names.join(', ')}`;
+}
+
 /** The names of one question, sorted out. null: this is not for the bands (a name is no name, or its
  *  clocks are old here): then nothing is said about any of it. */
-function sortOut(names, zh) {
+function sortOut(names, zh, meant = false) {
   const cities = [], bad = [], left = [];
+  const listed = zh && meant && names.length > 1 && names.some((n) => lookUp(n, zh)?.city);
   for (const said of names) {
-    const hit = lookUp(said, zh);
+    const hit = lookUp(said, zh) ?? (listed && zhPlaceMeant(said) ? { unknown: said } : null);
     if (!hit || hit.old) return null;
     if (!hit.city) bad.push(hit);
     else if (cities.some((c) => c.name === hit.name)) continue;
@@ -111,8 +124,8 @@ function dayName(here, ms, now, zh) {
 
 // ---- what time is it ------------------------------------------------------------------------------
 /** hit: what times.mjs answered to the same sentence, or null. withHere: "here and in Tokyo" was said. */
-function timeAsked(names, ctx, zh, hit, withHere = false) {
-  const got = sortOut(names, zh);
+function timeAsked(names, ctx, zh, hit, withHere = false, meant = false) {
+  const got = sortOut(names, zh, meant);
   if (!got) return null;
   const { cities, bad, left } = got;
   // one city that times.mjs has understood: its words stay, the bands come with them
@@ -124,7 +137,7 @@ function timeAsked(names, ctx, zh, hit, withHere = false) {
   const it = tool(cities, ctx), notes = notShown(bad, left, zh);
   const rows = it.places.map((p) => { const w = wall(p, ctx.now); return `${p.here ? (zh ? '这里' : 'Here') : p.name}${zh ? '：' : ': '}${hourText(w.min, zh)}${zh ? `，周${ZH_WEEK[(w.day + 4) % 7]}` : `, ${WEEK[(w.day + 4) % 7]}`}`; });
   const text = [...rows, ...notes].join('\n');
-  return { text, zones: { ...it, head: notes[0] ?? '', answer: text } };
+  return { text, zones: { ...it, head: headLine(bad, left, zh), answer: text, listed: true } };
 }
 
 // ---- morning, evening ... -------------------------------------------------------------------------
@@ -152,7 +165,7 @@ function partAsked(name, part, ctx, zh) {
     lines = zh ? [`${city}的${zhName}：${span(there, next, zh)}`, `这里：${day}${span(here, next, zh)}`] : [`${Name} in ${city}: ${span(there, next, zh)}`, `Here: ${span(here, next, zh)}, ${day}`];
   }
   const text = lines.join('\n');
-  return { text, zones: { ...it, head, answer: text, ...(now ? {} : { at: from }) } };
+  return { text, zones: { ...it, head, answer: text, ...(now ? { passing: true } : { at: from }) } };
 }
 
 // ---- when to call ---------------------------------------------------------------------------------
@@ -176,11 +189,13 @@ function callAsked(names, ctx, zh, isNow) {
       : [...(isNow ? [`Not now: ${theirs((p) => clock(p, ctx.now, zh, false))}`] : []), `Call ${who}: ${span(here, first, zh)} here, ${day}`, `There: ${theirs((p) => span(p, first, zh))}`];
   }
   const text = [...lines, ...notes].join('\n');
-  return { text, zones: { ...it, head: notes[0] ?? (first ? '' : lines[0]), answer: text, ...(first && !fair && !isNow ? { at: first[0] } : {}) } };
+  return { text, zones: { ...it, head: headLine(bad, left, zh) || (first ? '' : lines[0]), answer: text, ...(first && !fair && !isNow ? { at: first[0] } : {}) } };
 }
 
 // ---- the sentences --------------------------------------------------------------------------------
-const TIME = /^(?:what time is it|what's the time|what is the time|what time it is|what the time is|the time|the current time|current time|what is the current time|what's the current time|what is the local time|time)(?: right now| now| at the moment| currently)? (?:(?:over )?(?:in|at) |(?=here and ))(.+?)(?: right now| now| at the moment| currently)?$/i;
+const TIME = /^(?:what time is it|what's the time|what is the time|what time it is|what the time is|the time|the current time|current time|what is the current time|what's the current time|what is the local time|what's the local time|time)(?: right now| now| at the moment| currently| today)? (?:(?:over )?(?:in|at) |(?=here and ))(.+?)(?: right now| now| at the moment| currently| today)?$/i;
+// a heading like "Time in Range" is not a question about a city that is not known
+const BARE = /^(?:the )?(?:current )?time /i;
 const PART = '(morning|noon|midday|afternoon|evening|night|midnight)';
 const PART_ASKED = [
   new RegExp(`^(?:when|what time) (?:is it|will it be|does it get|it is|it's|it will be) (?:the )?${PART} (?:over )?(?:in|at) (.+)$`, 'i'),
@@ -194,6 +209,7 @@ const CALL_ASKED = [
   /^(?:a )?(?:good|best) time to (?:call|phone|ring) (.+)$/i,
 ];
 const CALL_NOW = /^is (?:it|now) (?:a )?(?:good|bad) (?:time|hour) (?:now )?to (?:call|phone|ring) (.+?)(?: now| right now)?$/i;
+const CAN_CALL_NOW = /^(?:can|should|could) (?:i|we) (?:call|phone|ring) (.+?) (?:right )?now$/i;
 
 /** An English sentence without its lead-in ("can you tell me"), as written. ctx: { now, zone }.
  *  { text, zones?, plain? } like an answer of workOut, or null. */
@@ -201,11 +217,12 @@ export function bandsEn(s, ctx, hit = null) {
   if (!reliable(ctx.zone)) return null;
   let m;
   for (const re of PART_ASKED) if ((m = s.match(re))) return partAsked(m[2].replace(/ (?:today|tomorrow)$/i, ''), EN_PART[m[1].toLowerCase()] ?? m[1].toLowerCase(), ctx, false);
-  const called = (who) => listOf(who.replace(SOMEBODY, '').replace(/ (?:today|tomorrow)$/i, ''));
-  if ((m = s.match(CALL_NOW))) return callAsked(called(m[1]), ctx, false, true);
+  const called = (who) => listOf(who.replace(SOMEBODY, '').replace(/ (?:today|tomorrow|from here)$/i, ''));
+  if ((m = s.match(CALL_NOW) ?? s.match(CAN_CALL_NOW))) return callAsked(called(m[1]), ctx, false, true);
   for (const re of CALL_ASKED) if ((m = s.match(re))) return callAsked(called(m[1]), ctx, false, false);
   if ((m = s.match(TIME))) {
     const names = listOf(m[1].replace(/^here and /i, '')).map((n) => n.replace(/^(?:in|at) /i, '')).filter((n) => !/^here$/i.test(n));
+    if (BARE.test(s) && !names.some((n) => { const got = lookUp(n, false); return got && !got.unknown; })) return null;
     return names.length ? timeAsked(names, ctx, false, hit, /^here and /i.test(m[1])) : null;
   }
   // "Tokyo time": only with a name that times.mjs has understood
@@ -220,10 +237,11 @@ const ZH_PART_ASKED = [
   new RegExp(`^(?<p>.+?)(?:那边)?的${ZH_PARTS}是?(?:这里|这边|我这里|我们这里)?(?:的)?(?:几点|什么时候)$`),
 ];
 const ZH_CALL_ASKED = [
-  /^(?:我|我们)?(?:什么时候|几点)(?:可以|能)?给(?<p>.+?)打电话(?:比较|最)?(?:合适|好|方便)?$/,
+  /^(?:我|我们)?(?:什么时候|几点)(?:可以|能|适合|方便)?给(?<p>.+?)打电话(?:比较|最)?(?:合适|好|方便)?$/,
+  /^(?:我|我们)?(?:什么时候|几点)(?:可以|能|适合|方便)?(?:打电话给|打给)(?<p>.+?)(?:比较|最)?(?:合适|好|方便)?$/,
   /^(?:我|我们)?给(?<p>.+?)打电话(?:什么时候|几点)(?:比较|最)?(?:合适|好|方便)?$/,
 ];
-const ZH_CALL_NOW = /^现在(?:适合|方便|可以)给(?<p>.+?)打电话吗?$/;
+const ZH_CALL_NOW = /^现在(?:(?:适合|方便|可以)给(?<p>.+?)打电话吗?|给(?<q>.+?)打电话(?:合适|方便|好|可以|行)吗)$/;
 const ZH_TIME = [
   /^(?:现在|此刻|目前)?(?:在)?(?<p>.+?)(?:现在)?(?:分别|各自)?(?:是)?(?:几点(?:钟|几分)?|什么时间|几时)(?:了)?$/,
   /^(?<p>.+?)现在(?:的)?时间(?:是多少)?$/,
@@ -237,7 +255,7 @@ export function bandsZh(s, ctx, hit = null) {
   if (!reliable(ctx.zone)) return null;
   let m;
   for (const re of ZH_PART_ASKED) if ((m = s.match(re))) return partAsked(zhName(m.groups.p), ZH_PART[m[2]], ctx, true);
-  if ((m = s.match(ZH_CALL_NOW))) return callAsked(zhList(m.groups.p), ctx, true, true);
+  if ((m = s.match(ZH_CALL_NOW))) return callAsked(zhList(m.groups.p ?? m.groups.q), ctx, true, true);
   for (const re of ZH_CALL_ASKED) if ((m = s.match(re))) return callAsked(zhList(m.groups.p), ctx, true, false);
   for (const re of ZH_TIME) {
     if (!(m = s.match(re))) continue;
@@ -245,8 +263,8 @@ export function bandsZh(s, ctx, hit = null) {
     if (!names.length) return null;
     // only "X那边现在几点" says that X is a place: then one that is not known here is said
     const there = /^(?<x>[^我你他她它这那哪]{2,8})(?:那边|那里)(?:现在)?(?:是)?几点(?:钟)?(?:了)?$/.exec(s);
-    if (there && names.length === 1 && !hit && !lookUp(names[0], true)) return { text: notShown([{ unknown: names[0] }], [], true).join('\n'), plain: true };
-    return timeAsked(names, ctx, true, hit, /^(?:现在)?(?:这里|这边)(?:和|跟)/.test(m.groups.p));
+    if (there && names.length === 1 && !hit && !lookUp(names[0], true) && !ZH_SOMEBODY.test(names[0])) return { text: notShown([{ unknown: names[0] }], [], true).join('\n'), plain: true };
+    return timeAsked(names, ctx, true, hit, /^(?:现在)?(?:这里|这边)(?:和|跟)/.test(m.groups.p), s.includes('现在'));
   }
   return null;
 }

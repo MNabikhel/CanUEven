@@ -6,7 +6,7 @@
 // The phone's own time zone data is not used, it can be older or wrong. The computer sends for every place
 // clocks: [[from (ms), minutes ahead of UTC], ...], with each change of the clocks in the time that can be
 // reached; here it is only added. features/sure/bands.mjs works with the same functions.
-import { cut, cutDots, atTheEnd, inLanguage, pixelsOf, LINE_PIXELS, PASS } from './text.js';
+import { cut, cutDots, wrapDots, atTheEnd, inLanguage, pixelsOf, LINE_PIXELS, LINES, PASS } from './text.js';
 import { keys } from './menu.js';
 import { picture, canPaint } from './pick.js';
 import { LINE } from './draw.js';
@@ -93,6 +93,7 @@ function shapes(places, { from, at, now, fair, pitch, thick }) {
   const field = fair.map(([a, b]) => [Math.max(0, x(a)), Math.min(WIDE, x(b))]).filter(([a, b]) => b > a);
   if (places.length > 1) for (const [a, b] of field) out.push({ box: [a, top(0), b - a, top(places.length - 1) + thick - top(0)], fill: DAWN });
   places.forEach((p, i) => {
+    const drawn = new Set();                                           // the night the clocks go back has 1 o'clock twice
     for (let t = from, begun = from; t < end; t += QUARTER) {             // pieces of the same light in one
       const light = levelAt(wall(p, t).min), next = t + QUARTER;
       if (next < end && levelAt(wall(p, next).min) === light) continue;
@@ -100,8 +101,10 @@ function shapes(places, { from, at, now, fair, pitch, thick }) {
     }
     if (places.length > 1) for (const [a, b] of field) out.push({ box: [a, top(i), b - a, thick], fill: FIELD });
     for (let t = from; t < end; t += QUARTER) {
-      const { min } = wall(p, t), icon = min === 12 * 60 ? 'sun' : min === 60 ? 'moon' : '', mid = x(t);
-      if (icon && mid > 16 && mid < WIDE - 16) out.push({ icon, at: [mid, i * pitch + pitch / 2], size: Math.min(28, thick * 0.6), light: icon === 'sun' ? 15 : 6, width: 2 });
+      const { min, day } = wall(p, t), icon = min >= 12 * 60 && min < 13 * 60 ? 'sun' : min >= 60 && min < 3 * 60 ? 'moon' : '', mid = x(t);   // 1 o'clock can be skipped
+      if (!icon || drawn.has(`${day}${icon}`)) continue;
+      drawn.add(`${day}${icon}`);
+      if (mid > 16 && mid < WIDE - 16) out.push({ icon, at: [mid, i * pitch + pitch / 2], size: Math.min(28, thick * 0.6), light: icon === 'sun' ? 15 : 6, width: 2 });
     }
   });
   const line = (ms, light, width, more = {}) => { const at = Math.min(WIDE - 3, Math.max(3, x(ms))); return [{ path: [at, 0, at, high], line: 0, width: width + 6, blunt: true }, { path: [at, 2, at, high - 2], line: light, width, ...more }]; };
@@ -155,10 +158,15 @@ export default {
         const when = at === null ? t.now : ms >= is ? t.after(long) : t.before(long);
         const next = nextFair(tool.places, ms).map((s) => s.map((x) => hant(hours(wall(hereIs(), x).min, true)))), call = tool.places.length < 2 ? '' : next.length ? t.call(next) : t.never;
         // the answer to a question about another moment stands there until the first swipe
-        const own = !moved && tool.head, head = own ? cutDots(tool.head) : pixelsOf(when) + pixelsOf(call) + 15 < LINE_PIXELS ? atTheEnd(when, call) : cutDots(`${when}   ${call}`);
         // an answer that tells the time now is right only in its own minute
-        const answer = !moved && tool.answer && (at !== null || Math.floor(is / MIN) === Math.floor(tool.now / MIN)) ? tool.answer.split('\n').map((l) => cut(l)) : [];
-        const words = [...(answer.length ? answer : [when]), ...rows.map((r) => cut(`${r.name}${t.colon}${r.time}${t.comma}${r.part}`)), ...(call ? [cut(call)] : []), t.keys];
+        const fresh = Math.floor(is / MIN) === Math.floor(tool.now / MIN);
+        const own = !moved && (fresh || !tool.passing) && tool.head, head = own ? cutDots(tool.head) : pixelsOf(when) + pixelsOf(call) + 15 < LINE_PIXELS ? atTheEnd(when, call) : cutDots(`${when}   ${call}`);
+        const answer = !moved && tool.answer && (at !== null || fresh) ? tool.answer.split('\n').flatMap((l) => wrapDots(l, LINE_PIXELS, 2)) : [];
+        // later on, how long it still is to the moment looked at: a change of the words also draws the picture anew
+        const said = !answer.length ? [when] : at !== null && !fresh ? [...answer, when] : answer, tail = [...(call ? [cut(call)] : []), t.keys];
+        // without the clocks once more when the answer has just listed them, or when they would not fit
+        const again = answer.length && (tool.listed || said.length + rows.length + tail.length > LINES);
+        const words = [...said, ...(again ? [] : rows.map((r) => cut(`${r.name}${t.colon}${r.time}${t.comma}${r.part}`))), ...tail];
         if (!canPaint()) return words;
         return zonesScene({ rows, head, keys: t.keys, words, places: tool.places, from, at: ms, now: is, fair: fairHours(tool.places, from, from + DAY) });
       },
