@@ -31,7 +31,7 @@
   makes the whole Apps list fail.
 - In Chinese, a damaged page app is still named "A damaged app".
 - Fair Talk and Meeting Pilot drop a whole damaged record (the names, or the meeting), not only its bad part.
-- Time Plan's code is 15 characters under its limit of 40,000 (test/showcase-plan.test.mjs).
+- Time Plan's code is 29 characters under its limit of 40,000 (test/showcase-plan.test.mjs).
 - Contacts by themselves not looked into: transformers with a model on the disk, the Anthropic SDK, the simulator,
   Work IQ's own telemetry, linux-start.sh. The window looked up the name of an outside link that was never opened.
 
