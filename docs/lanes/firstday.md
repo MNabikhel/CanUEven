@@ -1,6 +1,6 @@
 # lane-firstday: where it stands
 
-Part 1 (first-start faults) and part 2 (a first walk) are done. The second walk, on the new screens, is not.
+Part 1 (first-start faults), part 2 (a first walk) and a second walk on the new screens are done.
 README proposal: firstday/readme-proposal.md.
 
 ## What a person can do now
@@ -27,21 +27,38 @@ README proposal: firstday/readme-proposal.md.
 | Phone page | - | 183 | - | typed answer 1 s |
 No "before" numbers exist: the first ten helpers were stopped before they counted.
 
-## Faults left, for whoever owns them
-Screens, glasses and phone page (being rebuilt):
-1. "Not ready" still invites a question: Listening, record, send, then the same message.
-2. Model fails to load: first screen says ready, ~27 s of Thinking, then the server's own words, no next step.
-3. While a model loads the glasses say only "Thinking": nothing says it is loading.
-4. Glasses say "Home" without saying it is on the computer ("Home offers to download one", "Open Home and choose").
-5. Phone, not ready: the same 30-word sentence 3 to 4 times.
-6. Camera or Even app? The connect card and README say camera, the Phone row and the start window say Even app.
-   Proposed everywhere, first time: "Scan the code with the phone's camera."
-7. Swiping down on the first screen shows "Q: show my apps" as if the wearer had asked.
-Start files (sent to lane-instant): no-terminal start on Linux runs unseen (seen with setsid; a file manager not tried);
-proxy wording; a blocked Node.js is fetched again at each start and names no file for IT; silent unpacking;
-"Documents". Its first four wishes are in b1d2d6a on claude/lane-instant.
+## Second walk, on the new screens (Linux, stand-ins; Mac and Intel Mac by overriding what the server reports)
+Seen: with a model ready the phone code is on Home with no click; a typed question on the computer takes 2 clicks; the
+glasses take 2 taps to send. Words and seconds were not counted this time.
+
+Repaired, each with a check that failed before: the "Shall I remember what you say?" card on the new Home; the QR code
+cut off at 1366x768 and 400% zoom; a quote mark before a key; the no-credit words say where to ask (also in Chinese);
+a model that a question could not load left Home "Ready"; hearing that does not work hid the code for the phone (every
+Intel Mac); the Chinese for "No Scan QR button?" said the opposite; a computer too small for any model, with LM Studio
+open, showed no way on.
+
+## Faults left
+lane-instant's files (start files, fetch-parts):
+1. Behind a blocking proxy the first start never ends and shows no error: `npm install` loops (403, 407, closed port).
+   The worst fault found. Sent to lane-instant; its session was no longer active.
+2. A proxy's 403 on the Node.js download reads "could not be reached", not "refused".
+3. On a Chinese computer the first 6 lines and the no-browser block are English. No-terminal start on Linux runs unseen.
+Checks:
+4. Around midnight UTC two checks fail, in builder.test.mjs ("drawn screens: the four examples") and
+   connectors.test.mjs ("nothing is connected until"). Both pass in another time zone. Same on every system at that hour.
+Screens, glasses, phone page:
+5. Home on a 4 GB computer without LM Studio still offers "This computer" first; that it cannot work is learned after
+   installing. A downloaded model that is too big says "choose a smaller one" when there is none.
+6. A company's block page (403) on a cloud service is blamed on the key or the account. "Can't reach OpenAI" names no
+   proxy or IT, and says "this PC" on Linux.
+7. Camera or Even app? Home says Even app; the camera advice is folded under "It does not connect".
+8. Glasses and phone say "Home" or "Settings" without "on your computer".
+9. After CanUEven restarts, Try it still shows "has stopped". Stopped is worded two ways (app menu, start file).
+10. One question heard or typed with no Chinese characters turns the glasses' words English. The simulator with a
+    computer voice heard Mandarin as English nonsense; no real speaker was tried.
+11. Calendar steps name English buttons that a Chinese account shows in Chinese.
 README (main chat): the proposal; ufw and port 8787 give no next step; CanUEven may move to another port.
-Small, mine, not done: a double double-click on a first day opens two browser tabs.
+Small, mine: a double double-click on a first day opens two browser tabs.
 
 ## What the next pass should remove
 - The step "Open it once" for LM Studio, and the button for the model: CanUEven could fetch and open LM Studio's
@@ -52,6 +69,5 @@ Small, mine, not done: a double double-click on a first day opens two browser ta
 - "Press Return to close this window" after a second start: nothing to decide.
 
 ## Checked, and not
-npm test: 1689 passed, 3 skipped. test/real-start.mjs on Linux: all worked. Both on the code of cdde313. Not tried: Windows,
-Mac, real keys or companies' "no credit" answers, a real Even app, glasses, a real LM Studio, spoken Mandarin from a
-person.
+npm test and test/real-start.mjs on Linux: running on the code of 15c3556, result not in yet. Not tried: Windows, Mac, real keys or companies' "no credit"
+answers, a real Even app, glasses, a real LM Studio, spoken Mandarin from a person.
