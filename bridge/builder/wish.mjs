@@ -139,7 +139,7 @@ const ZH_ON_SCREEN = zhOnScreen(ZH_SURE), ZH_ON_IT_NOW = zhOnScreen(ZH_ANY);
 const ZH_JUST_NOW = /^(?:让它|讓它|把它|它应该|它應該|它要|改成|改短|改大|改小|短一点|短一點|加一个|加一個|加个|加個|去掉|删掉|刪掉|不要显示|不要顯示|只显示|只顯示|也显示|也顯示|还要显示|還要顯示)/u;
 const ZH_ASKS = /什么|什麼|怎么|怎麼|多少|为什么|為什麼|吗|嗎|呢$|哪|几|幾|方法|翻译|翻譯/u;
 const UNDO = new RegExp(String.raw`^(?:undo(?: (?:it|that|this|the (?:last )?change|the last one))?|(?:change|put|take|switch) it back|(?:go|change it|put it|take it|switch) back to (?:the (?:version|way it was) before|the (?:last|earlier|previous|old) (?:one|version)|how it was|what it was)|(?:i )?liked? it better before|(?:the )?(?:previous|earlier|last) version(?: please)?)$`, 'i');
-const ZH_UNDO = /^(?:撤回|撤回|撤回|取消(?:刚才的|剛才的)?(?:修改|更改)|(?:恢复|恢復|回到|改回|退回)(?:到)?(?:上一个|上一個|上个|上個|之前的?|原来的?|原來的?)(?:版本|样子|樣子)?|还是之前的好|還是之前的好)$/u;
+const ZH_UNDO = /^(?:撤销|撤銷|撤回|取消(?:刚才的|剛才的)?(?:修改|更改)|(?:恢复|恢復|回到|改回|退回)(?:到)?(?:上一个|上一個|上个|上個|之前的?|原来的?|原來的?)(?:版本|样子|樣子)?|还是之前的好|還是之前的好)$/u;
 const REDO = /^(?:redo(?: (?:it|that|this|the (?:last )?change))?|put the (?:last )?change back|undo the undo|重做|(?:恢复|恢復)(?:刚才的|剛才的)?(?:修改|更改)|把(?:修改|更改)(?:加|改)回(?:来|來))$/iu;
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const about = (s, near) => {
@@ -166,7 +166,7 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
     // A name of one word is also just a word ("Score", "Promises"): it needs "app" beside it, or "so that" behind it
     const sure = String.raw`(?:(?:the |my )?${n} app|the app ${n})`, oneWord = /^[\w'-]+$/.test(bare(name)) && id !== current;
     const app = oneWord ? sure : String.raw`(?:${sure}|(?:the |my )?${n})`;
-    if (new RegExp(`^(?:undo (?:the )?(?:last )?changes? (?:to|in|of) (?:${app}|${n})|(?:撤回|撤回)(?:对|對)?${n}(?:的)?(?:修改|更改)?|(?:恢复|恢復)${n}(?:的)?(?:上一个版本|上一個版本))$`, 'iu').test(s)) return { id, undo: true };
+    if (new RegExp(`^(?:undo (?:the )?(?:last )?changes? (?:to|in|of) (?:${app}|${n})|(?:撤销|撤銷)(?:对|對)?${n}(?:的)?(?:修改|更改)?|(?:恢复|恢復)${n}(?:的)?(?:上一个版本|上一個版本))$`, 'iu').test(s)) return { id, undo: true };
     const said = s.match(new RegExp(`^(?:change|fix|improve|update) ${app}(?:$|[\\s,:]+(.+)$)`, 'iu')) ?? s.match(new RegExp(`^(?:change|fix|improve|update) (?:the )?${n},? (so (?:that )?.+)$`, 'iu'))
       ?? s.match(new RegExp(`^(?:修改|改一下)${n}(?:$|[\\s，,：:]*(.+)$)`, 'iu')) ?? s.match(new RegExp(`^把${n}(?:里|裡|这个应用|這個應用)?[\\s，,：:]*((?:的|改|变|變|换|換|做|加|减|減|修|里|裡).+)$`, 'iu'));
     if (said) {

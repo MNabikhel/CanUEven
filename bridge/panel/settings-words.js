@@ -61,7 +61,7 @@ export const ZH = {
   'it could not be used on this computer': '在这台电脑上用不了', 'what arrived was not the program (most likely a page saying that it is blocked)': '收到的不是这个程序（多半是一个说明被阻止的页面）', 'the disk is full': '磁盘已满', "this computer's Node.js is too old for it": '这台电脑的 Node.js 太旧',
   'this computer did not allow it to be saved or unpacked': '这台电脑不允许保存或解压它', 'the download address could not be reached from this computer': '这台电脑连不上下载地址', 'the download stopped arriving': '下载中断了', 'it did not arrive whole': '没有下载完整',
   // saving
-  'Not saved yet': '还没有保存', Save: '保存', Undo: '撤回', 'Settings: not saved': '设置：未保存', 'Saving...': '正在保存……', 'Saved. In use from the next question.': '已保存。从下一个问题开始生效。',
+  'Not saved yet': '还没有保存', Save: '保存', Undo: '撤销', 'Settings: not saved': '设置：未保存', 'Saving...': '正在保存……', 'Saved. In use from the next question.': '已保存。从下一个问题开始生效。',
   'Saved. What you changed on this page after that is not saved yet: save again to keep it.': '已保存。之后在这个页面上的更改还没有保存：要保留就再保存一次。',
   'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...': '正在启动 Work IQ 程序。第一次要下载，可能需要几分钟……', 'Checking with LM Studio, which can take a minute if the model is not loaded...': '正在向 LM Studio 核对。如果模型还没有载入，可能要一分钟……',
   'Saved. It opens in its own window from the next start: close CanUEven, then start it again.': '已保存。下次启动时会在独立窗口里打开：请关闭 CanUEven，再重新启动。', 'Saved. It opens in its own window from the next start: close CanUEven, then start it again. The first time, the window is downloaded.': '已保存。下次启动时会在独立窗口里打开：请关闭 CanUEven，再重新启动。第一次会下载这个窗口的程序。',
