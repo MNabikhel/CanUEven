@@ -158,6 +158,9 @@ const DOES = [
 ];
 function enTimer(text) {
   const s = order(bare(text));
+  // "remove two minutes from the pasta timer" stops nothing: it is less time
+  const off = lengthOfTime(s), less = off && /^(?:remove|delete|clear|cancel|take|cut|drop|knock|shave|subtract|deduct)(?: off)? (?:(?:another|the) )?$/i.test(s.slice(0, off.from)) && s.slice(off.to).match(new RegExp(`^ (?:from|off)(?: of)? ${THE}$`, 'i'));
+  if (less) return { kind: 'timer', do: 'add', seconds: -off.seconds, ...meantIn(less) };
   for (const [does, words] of DOES) {
     const got = s.match(new RegExp(`^${words} ${THE}$`, 'i'));
     if (got && !(got[2] && lengthOfTime(got[2]))) { const w = meantIn(got); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
@@ -251,6 +254,8 @@ function zhTimer(text) {
   const { s, said } = zhOrder(bareZh(text));
   const asSaid = (got, n) => (got[n] === undefined ? '' : said.slice(got.indices[n][0], got.indices[n][1]));
   const meant = (got) => zhWhich(/^(?:所有|全部|我|那个|这个)/u.test(got[1]) ? got[1] : asSaid(got, 1));
+  const less = s.match(new RegExp(`^(?:从|把|给|将)?${ZH_WHICH}${ZH_TIMER}(?:里面?|上)?(?:再)?(?:减(?:去|掉|少)?|去掉|扣[掉除去]?|删[掉除去]|缩短|少)(.+)$`, 'du')), off = less && lengthOfTime(less[2]);
+  if (off && !off.from && off.to === less[2].length) return { kind: 'timer', do: 'add', seconds: -off.seconds, ...meant(less) };
   for (const [does, words] of ZH_DOES) {
     const got = s.match(new RegExp(`^${words}${ZH_WHICH}${ZH_TIMER}$`, 'du')) ?? s.match(new RegExp(`^把${ZH_WHICH}${ZH_TIMER}(?:都)?${words}$`, 'du'));
     if (got) { const w = meant(got); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
