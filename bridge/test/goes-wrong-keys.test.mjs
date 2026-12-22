@@ -202,3 +202,17 @@ test("a network's block page is not called a wrong key, or an account that may n
     }
   }
 });
+
+test('a reply with no answer in it is said as that; a model server on this computer is not blamed on the Wi-Fi', async (t) => {
+  let reply;
+  const url = await standIn(t, (req) => [200, 'application/json', req.method === 'GET' ? (req.url.startsWith('/api/') ? 'null' : { id: 'x', data: [{ id: 'x' }] }) : reply]);
+  for (reply of ['null', '{}', '{"hello":"world"}', '{"choi', '']) {
+    for (const live of [{}, { onProgress: () => {} }]) {
+      const cloud = await said(makeProvider(both(url)[0]).ask({ ...question, ...live }));
+      assert.match(cloud, /not an answer/, `OpenAI, ${reply}`);
+      const local = await said(makeProvider({ LLM_URL: `${url}/v1`, LLM_MODEL: 'x' }).ask({ ...question, ...live }));
+      assert.match(local, /^The model server sent something that is not an answer\./, `local, ${reply}`);
+      assert.doesNotMatch(local, /Wi-Fi|internet/, reply);
+    }
+  }
+});

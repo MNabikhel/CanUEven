@@ -185,7 +185,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     passedOn: `The model server at ${url} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`,
   };
   // A reply that broke off. When the server said why (an error sent in the stream), say that too.
-  const brokeOff = (e) => (e instanceof SyntaxError ? notAnAnswer(cloud ? name : 'The model server') : (!cloud && inPlainWords(e?.said ?? '')) || `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`);
+  // The Wi-Fi advice is for a company: a model server of your own is on this computer or your own network.
+  const brokeOff = (e) => (e instanceof SyntaxError ? (cloud ? notAnAnswer(name) : 'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.') : (!cloud && inPlainWords(e?.said ?? '')) || `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`);
 
   const notThereYet = () => new Error(`${onThisComputer(url) ? 'LM Studio' : 'The model server'} ${NOT_THERE_YET}`);
 
@@ -374,9 +375,11 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (streamed) {
         ({ usage: spent, ...message } = await readChatStream(r.body, onProgress));
       } else {
-        const said = await r.json(), choice = said.choices?.[0];
+        const said = await r.json(), choice = said?.choices?.[0];
+        if (said?.error?.message) throw Object.assign(new Error('refused'), { said: said.error.message });
+        if (!choice?.message) throw new SyntaxError('no reply in it');
         spent = said.usage;
-        message = choice?.finish_reason === 'length' && choice.message ? { ...choice.message, stopped: 'length' } : choice?.message;
+        message = choice.finish_reason === 'length' ? { ...choice.message, stopped: 'length' } : choice.message;
       }
       return { message, model: id, canThinkLess, ...(count && spent ? { usage: { in: Number(spent.prompt_tokens) || 0, out: Number(spent.completion_tokens) || 0 } } : {}) };
     } catch (e) {
