@@ -11,7 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
-import { splitReply } from './lib.mjs';
+import { splitReply, plainSaveError } from './lib.mjs';
+import { replaceFile } from './update.mjs';
 import { joined } from './builder/stays.mjs';
 
 /** The rules the browser enforces on a built app: scripts and styles from its own file
@@ -285,6 +286,32 @@ export function withReporter(html) {
 }
 
 export const newAppId = () => crypto.randomBytes(6).toString('hex');
+
+// ---- files that are there but cannot be opened (a virus scanner, a backup, another program) ----
+let patient = 0;                           // no waiting before this: one that stays held does not hold every page up
+const wait = (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+/** Reads; null when nothing is there. Whatever else keeps it from being opened is an error (code "held") after a few
+ *  short tries, never "nothing there": who takes it for empty writes over it. */
+export function readOrNone(read) {
+  for (let tries = 0; ; tries++) {
+    try { return read(); } catch (e) {
+      if (['ENOENT', 'ENOTDIR'].includes(e.code)) return null;
+      if (['EBUSY', 'EPERM', 'EACCES'].includes(e.code) && Date.now() >= patient) {
+        if (tries < 3) { wait(50); continue; }
+        patient = Date.now() + 10000;
+      }
+      throw Object.assign(new Error('A file of this app could not be opened just now. Another program may be using it, such as a virus scanner or a backup. Nothing was changed. Try again in a moment.'), { status: 503, code: 'held' });
+    }
+  }
+}
+/** The text of a file, without the mark some editors put at its start; null when it is not there. */
+export const readKept = (file) => readOrNone(() => fs.readFileSync(file, 'utf8'))?.replace(/^\uFEFF/, '') ?? null;
+/** How an app whose files cannot be read stands in the lists. e: why; canUndo: a version before it is there. */
+export const unreadable = (id, e, canUndo) => (e.code === 'held'
+  ? { id, name: 'An app that cannot be opened now', about: 'Its files could not be opened just now. Another program may be using them, such as a virus scanner or a backup. Nothing is lost.', updated: 0, broken: true, held: true, canUndo: false }
+  : { id, name: 'A damaged app', about: canUndo ? 'Its files are damaged, but the version before the last change is still there.' : 'Its files cannot be read. It can only be deleted.', updated: 0, broken: true, canUndo });
+export const damaged = () => Object.assign(new Error('The files of this app are damaged. The screen Apps on the computer says what can be done.'), { status: 409, code: 'damaged' });
+
 const missing = () => Object.assign(new Error('That app is not here any more.'), { status: 404 });
 
 /** The apps on disk: "<id>.html" and "<id>.json" (its name and the request it came from). */
@@ -294,21 +321,30 @@ export function makeStore(dir) {
     return path.join(dir, `${id}.${ext}`);
   };
   const write = (target, text) => {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(`${target}.tmp`, text, { mode: 0o600 });
-    fs.renameSync(`${target}.tmp`, target);
+    const fresh = `${target}.${process.pid}.new`;
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(fresh, text, { mode: 0o600 });
+      replaceFile(fresh, target);
+    } catch (e) { try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ } throw Object.assign(new Error(plainSaveError(e, dir)), { status: 500 }); }
   };
+  const away = (files) => { try { for (const f of files) fs.rmSync(f, { force: true, maxRetries: 3, retryDelay: 50 }); } catch (e) { throw Object.assign(new Error(plainSaveError(e, dir)), { status: 500 }); } };
   const earlier = (id) => ['html', 'json'].every((ext) => fs.existsSync(file(id, `prev.${ext}`)));
   function get(id) {
-    try { return { id, ...JSON.parse(fs.readFileSync(file(id, 'json'), 'utf8')), canUndo: earlier(id) }; } catch { throw missing(); }
+    const text = readKept(file(id, 'json'));
+    if (text === null && !fs.existsSync(file(id, 'html'))) throw missing();
+    let meta = null;
+    try { meta = JSON.parse(text); } catch { /* told below */ }
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) throw damaged();
+    return { id, ...meta, canUndo: earlier(id) };
   }
   return {
     get,
-    html(id) { try { return fs.readFileSync(file(id, 'html'), 'utf8'); } catch { throw missing(); } },
+    html(id) { const text = readKept(file(id, 'html')); if (text === null) throw missing(); return text; },
     list() {
       let names = [];
       try { names = fs.readdirSync(dir); } catch { return []; }
-      return names.filter((n) => /^[a-f0-9]{12}\.json$/.test(n)).map((n) => { try { return get(n.slice(0, 12)); } catch { return null; } })
+      return [...new Set(names.filter((n) => /^[a-f0-9]{12}\.(?:json|html)$/.test(n)).map((n) => n.slice(0, 12)))].map((id) => { try { return get(id); } catch (e) { return e.status === 404 ? null : unreadable(id, e, earlier(id)); } })
         .filter(Boolean).sort((a, b) => (b.updated || 0) - (a.updated || 0));
     },
     /** keep: set the version there is now aside first, so that a change can be undone. */
@@ -316,25 +352,30 @@ export function makeStore(dir) {
       if (keep) meta = { ...meta, stays: joined(get(id).stays, meta.stays) };
       // the mark first: if the rest cannot be written, new code never stands beside an old "free"
       if (keep) { const { id: _, canUndo, ...now } = get(id); if (now.stays !== meta.stays) write(file(id, 'json'), JSON.stringify({ ...now, stays: meta.stays }, null, 1)); }
-      if (keep) for (const ext of ['html', 'json']) write(file(id, `prev.${ext}`), fs.readFileSync(file(id, ext), 'utf8'));
+      if (keep) for (const ext of ['html', 'json']) { const text = readKept(file(id, ext)); if (text === null) throw missing(); write(file(id, `prev.${ext}`), text); }
       write(file(id, 'html'), html);
       write(file(id, 'json'), JSON.stringify(meta, null, 1));
     },
     /** Go back to the version from before the last change. */
     undo(id) {
+      let stays = true, old = null;                                        // a damaged one: its mark is not known, so it stays here
+      try { ({ stays } = get(id)); } catch (e) { if (e.code !== 'damaged') throw e; }
       if (!earlier(id)) throw Object.assign(new Error('There is no earlier version to go back to.'), { status: 409 });
-      const { stays } = get(id), old = JSON.parse(fs.readFileSync(file(id, 'prev.json'), 'utf8'));
-      write(file(id, 'prev.json'), JSON.stringify({ ...old, stays: joined(old.stays, stays) }, null, 1));      // the mark does not go away with the change
-      for (const ext of ['html', 'json']) fs.renameSync(file(id, `prev.${ext}`), file(id, ext));
+      const html = readKept(file(id, 'prev.html')), meta = readKept(file(id, 'prev.json'));
+      try { old = JSON.parse(meta); } catch { /* told below */ }
+      if (html === null || !old || typeof old !== 'object' || Array.isArray(old)) throw Object.assign(new Error('The earlier version is damaged, so the app stays as it is.'), { status: 409 });
+      write(file(id, 'html'), html);
+      write(file(id, 'json'), JSON.stringify({ ...old, stays: joined(old.stays, stays) }, null, 1));      // the mark does not go away with the change
+      away(['prev.html', 'prev.json'].map((ext) => file(id, ext)));                                       // last: until here it can be done again
     },
     /** Those from before there was a mark (builder/stays.mjs) are marked: Work IQ is or was in use here. */
     markUnknown() {
       let failed = null;
-      for (const { id, stays, canUndo, ...meta } of this.list()) if (stays !== true && stays !== false) try { write(file(id, 'json'), JSON.stringify({ ...meta, stays: true }, null, 1)); } catch (e) { failed = e; }
+      for (const { id, stays, canUndo, ...meta } of this.list()) if (meta.broken) { if (meta.held) failed ??= new Error(meta.about); } else if (stays !== true && stays !== false) try { write(file(id, 'json'), JSON.stringify({ ...meta, stays: true }, null, 1)); } catch (e) { failed = e; }
       if (failed) throw failed;                                            // the others are marked all the same
     },
     remove(id) {
-      for (const ext of ['html', 'json', 'prev.html', 'prev.json']) fs.rmSync(file(id, ext), { force: true });
+      away(['prev.html', 'prev.json', 'html', 'json'].map((ext) => file(id, ext)));
     },
   };
 }

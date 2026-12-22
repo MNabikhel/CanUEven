@@ -338,12 +338,25 @@ function touch(g, what) {
   draw(g);
 }
 
+/** Can what was kept be read? A damaged list of names or meeting is deleted, and it begins anew. */
+const isNumber = (n) => typeof n === 'number' && Number.isFinite(n), listOf = (list, is) => Array.isArray(list) && list.every(is), named = (n) => n === null || (typeof n === 'string' && n !== '');
+const oneKind = (names) => names.every((n) => n === null) || !names.includes(null);
+const goodPeople = (p) => listOf(p?.names, named) && p.names.length > 1 && p.names.length <= MOST && oneKind(p.names) && isNumber(p.at);
+function goodMeeting(x) {
+  const n = x?.people?.length, place = (i) => Number.isInteger(i) && i >= 0 && i < n;
+  return listOf(x?.people, (p) => p && named(p.name) && isNumber(p.no) && isNumber(p.ms) && listOf(p.then, isNumber)) && n > 0 && n <= MOST && oneKind(x.people.map((p) => p.name))
+    && listOf(x.order, place) && new Set(x.order).size === n && x.order.length === n && (place(x.who) || (x.who === -1 && x.on === false)) && typeof x.on === 'boolean' && isNumber(x.since) && isNumber(x.seen)
+    && listOf(x.sure, isNumber) && x.sure.length === n && (!x.asks || (isNumber(x.asks) && place(x.who))) && (!x.walk || (place(x.walk.at) && isNumber(x.walk.moved)));
+}
+
 app({
   start(g) {
     const now = ms(g);
     w = g.lang === 'en' ? EN : g.lang === 'zh' ? ZH : HANT;
     note = last = ''; busy = false; walk = null; touched = now; number = 4;
     people = g.load('people', null); m = g.load('meeting', null);
+    if (people && !goodPeople(people)) { people = null; g.save('people', null); }
+    if (m && !goodMeeting(m)) { m = null; g.save('meeting', null); }
     if (people && now - people.at > KEEP) { people = null; g.save('people', null); }
     // The same meeting goes on, paused: what was said while this was closed is nobody's time. An older one is over, and its times
     // are deleted now: a meeting that was closed without "finish" stays on the computer until this app is opened the next time.

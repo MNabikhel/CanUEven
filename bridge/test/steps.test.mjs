@@ -145,6 +145,34 @@ test('steps: one at a time, a timer is offered on the way past a step with a tim
   g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '', 'finished steps are gone');
 });
 
+test("steps: a step's timer that was taken away is offered again, and only one that rang is done", () => {
+  const EGGS = { kind: 'steps', do: 'start', title: 'Eggs', need: [], steps: [{ text: 'Boil the eggs for 8 minutes.', seconds: 480 }, { text: 'Rest them for 2 minutes.', seconds: 120 }], lang: 'en' };
+  const T = (does, more = {}) => ({ kind: 'timer', do: does, lang: 'en', ...more }), started = () => { const g = setUp(); g.tools.take(EGGS); g.tools.down(); g.tools.tap(); assert.match(g.screen, /Timer: 8:00 left/); return g; };
+  const back = (g) => { g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); return g.screen; };
+  for (const [how, take] of [
+    ['stopped', (g) => g.tools.take(T('stop'))], ['all stopped', (g) => g.tools.take(T('stop', { all: true }))], ['chosen from the list and stopped', (g) => { g.tools.take(T('start', { seconds: 900, label: 'rice' })); g.tools.take(T('stop')); g.tools.tap(); }],
+    ['closed while it was paused', (g) => { g.tools.close(); g.tools.take(T('pause')); assert.match(g.screen, /Double tap: remove/); g.tools.close(); }], ['stopped while it was paused', (g) => { g.tools.take(T('pause')); g.tools.take(T('stop')); }],
+    ['started by a tap that was meant for the menu', (g) => { g.tools.untap(); g.tools.up(); }], ['from the start again, then stopped', (g) => { g.tools.take(T('restart')); g.tools.take(T('stop')); }],
+  ]) {
+    const g = started(); g.pass(5); take(g);
+   
+    assert.doesNotMatch(back(g), /Timer: /, how); assert.match(g.screen, /Down: 8 min timer$/, how);
+    g.tools.take({ kind: 'steps', do: 'timer', lang: 'en' }); assert.match(g.screen, /Timer: 8:00 left/, `${how}: it starts again`);
+  }
+  // misheard: only what that request started goes, the timer of the step runs on
+  const misheard = started(); misheard.tools.take(T('start', { seconds: 300, label: '' })); misheard.tools.take(T('stop', { instead: [{ seconds: 300, label: '' }] })); assert.match(back(misheard), /Timer: 8:00 left/);
+  for (const [how, end] of [['a tap', (g) => g.tools.tap()], ['a double tap', (g) => g.tools.close()], ['the glasses taken off', (g) => g.tools.away()], ['a minute more, then stopped', (g) => { g.tools.up(); g.tools.take(T('stop')); }]]) {
+    const g = started(); g.pass(480); assert.match(g.screen, /Time's up!/); end(g);
+    assert.match(back(g), /Timer: done\nTap: ask {3}Down: next$/, how);
+  }
+  // two that are up at the same moment: the one still waiting to be shown has run out as well
+  const two = started(); two.pass(360); two.tools.down(); two.tools.down(); two.tools.tap(); assert.match(two.screen, /Timer: 2:00 left/);
+  two.pass(120); assert.match(two.screen, /One more is up too/); two.tools.take(T('stop', { all: true })); assert.match(back(two), /Timer: done/);
+  two.tools.take({ kind: 'steps', do: 'go', to: 1, lang: 'en' }); assert.match(two.screen, /Timer: done/);
+  // everything forgotten, and the same steps asked for anew: nothing of the old timers is left
+  const g = started(); g.tools.take({ kind: 'touch', do: 'forget', lines: ['Gone.'], lang: 'en' }); assert.match(back(g), /There are no steps yet/); g.tools.take(EGGS); assert.match(g.screen, /Down: 8 min timer$/); assert.doesNotMatch(g.screen, /Timer: /);
+});
+
 test('steps: with nothing to get ready, the first step is there at once', () => {
   const g = setUp();
   g.tools.take({ ...PANCAKES, need: [] }); assert.match(g.screen, /^1 of 3[\s\S]*Mix it all[\s\S]*can be wrong/);
