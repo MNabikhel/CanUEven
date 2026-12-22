@@ -19,7 +19,7 @@ export const flat = (args, before = '') => args.flatMap((a) => (a.fields?.length
 const parts = (name) => String(name).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/ies$/, 'y').replace(/([^s])s$/, '$1') : w));
 // The same thing under the names people and services have for it.
 const SAME = [
-  ['task', 'todo', 'issue', 'ticket', 'card', 'item', 'story', 'board', 'work', 'plan', 'backlog'], ['mail', 'email', 'message', 'inbox', 'thread', 'conversation', 'wrote', 'write', 'written', 'answered', 'customer'],
+  ['task', 'todo', 'issue', 'ticket', 'card', 'item', 'story', 'board', 'work', 'plan', 'backlog'], ['mail', 'email', 'message', 'inbox', 'thread', 'conversation', 'wrote', 'write', 'written', 'answered', 'customer', 'newsletter'],
   ['event', 'meeting', 'calendar', 'appointment', 'booking', 'schedule', 'call', 'called', 'free', 'busy', 'agenda', 'meet', 'met', 'lunch', 'dinner', 'dentist', 'review', 'away', 'coming', 'invited'], ['note', 'page', 'doc', 'document', 'wiki', 'highlight', 'daily'],
   ['contact', 'person', 'people', 'customer', 'client', 'lead', 'company', 'phone', 'number', 'record', 'colleague'], ['deal', 'opportunity', 'pipeline', 'offer', 'quote', 'record'],
   ['time', 'timer', 'hour', 'timesheet', 'tracked', 'entry', 'worked', 'timecard', 'long', 'focus', 'dashboard'], ['transcript', 'said', 'say', 'discussed', 'recording', 'agreed', 'decided', 'summary', 'meeting', 'talk'], ['light', 'lamp', 'heating', 'temperature', 'sensor', 'door', 'state', 'device', 'live', 'context', 'window', 'warm', 'blind'],
@@ -335,6 +335,8 @@ function unasked(got, spec, want, there) {
 }
 
 /** Picks one tool and fills in its fields, before anything is looked up. */
+/** A question for one fact about somebody: "the email of Dana", "Dana's phone number". */
+const ASKS_OF = /\b(e-?mail|phone|address|birthday)(?: address| number)? (?:of|for) \S|['’]s (e-?mail|phone|address|birthday)\b/i;
 async function choose(c, conn, asked, ctx, { dates, dayName }) {
   // A question is offered only what looks. What changes something is offered only to an order to change it.
   const tools0 = await c.tools(conn.id, { signal: ctx.cancel }), on = tools0.filter((t) => t.on && !t.via), all = on.filter((t) => t.reads || asked.changes);
@@ -360,6 +362,8 @@ async function choose(c, conn, asked, ctx, { dates, dayName }) {
   const same = verb ? pool.filter((t) => { const w = parts(t.name).filter((x) => !commonIn(on).has(x)), f = targetOf(t); return verb.test(w[0] ?? '') && f && !/subtask|project|section|recurring|comment|label|tag|folder|group/i.test(t.name); }) : [];
   // "check off my reading habit": what was named by its kind is not among them
   const common = commonIn(on), told = parts(want), kindSaid = (t) => nounsOf(t.name, common).some((n) => told.includes(n)); if (same.length && !same.some(kindSaid) && pool.some(kindSaid)) same.length = 0;
+  // "delete the newsletter" is a mail, not a note: a word for the kind of thing leaves only the tools of that kind
+  const kin = same.filter((t) => told.some((w) => nounsOf(t.name, common).some((n) => near(w, SAME).has(n)))); if (kin.length && kin.length < same.length) same.splice(0, same.length, ...kin);
   // something that was just shown is meant by its name: "the comments on the login page"
   const before = things(ctx.folder), known = !asked.changes && !thing && before?.conn === conn.id && before.made === conn.made ? before.things.filter((t) => t.id !== undefined) : [], words = telling(want), tools = likely(same.length ? same : pool, want, 12, known.some((t) => telling(t.title).some((w) => words.includes(w))));
   let subject = subject0;
@@ -377,6 +381,12 @@ async function choose(c, conn, asked, ctx, { dates, dayName }) {
     // a filter nobody asked for hides what is there: "status: upcoming" for "what is due today?", or only today for "what did Priya say about the price?"
     if (got.tool.reads && !A_DAY.test(want) && !spec.some((f) => f.needed && isDay(f))) for (const f of spec) { const v = look(got.args, f.name), in0 = v && typeof v === 'object' && !Array.isArray(v) ? Object.values(v) : null; if (!f.needed && (isDay(f) || (in0?.length && in0.every((x) => momentOf(x))))) drop(got.args, f.name); }
     if (got.tool.reads) for (const f of spec) { const v = look(got.args, f.name); if (v !== undefined && !f.needed && !f.choices && ['string', 'array'].includes(f.type) && /(?:status(?:es)?|state|stage|priority|labels?|tags?|category)$/i.test(f.name) && ![].concat(v).some(saidIt)) drop(got.args, f.name); }
+    // "the email of Dana" is looked for as "Dana": a service looks for every word, and "Dana email" finds nobody
+    const asks = got.tool.reads && want.match(ASKS_OF);
+    if (asks) for (const f of spec) {
+      const v = f.type === 'string' && !f.choices && look(got.args, f.name); if (typeof v !== 'string' || v.includes('@')) continue;
+      const rest = v.replace(new RegExp(`\\b${asks[1] ?? asks[2]}(?: address| number)?\\b|\\bof\\b`, 'gi'), ' ').replace(/['’]s\b/g, '').replace(/\s+/g, ' ').trim(); if (rest && rest !== v) put(got.tool, got.args, f.name, rest);
+    }
     // "tomorrow" is a day, not a word to look for: nothing would be found, and that would be said
     if (got.tool.reads) { const f = wordsField(got.tool), v = f && !f.needed && look(got.args, f.name); if (typeof v === 'string' && !v.replace(NAMES, ' ').replace(FILL, ' ').replace(/\b(?:tonight|yesterday|month|weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi, ' ').trim()) drop(got.args, f.name); }
     // "Add milk to the list" must not become a list with nothing but milk
