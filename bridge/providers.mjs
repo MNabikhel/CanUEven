@@ -211,6 +211,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     if (/^\s*</.test(detail)) {                                          // an error page: keep its words, not its markup
       detail = (detail.match(/<pre>([^<]*)<\/pre>/i)?.[1] || detail.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim() || r.statusText;
     }
+    // a company's account codes and error pages mean nothing on the glasses
+    if (r.status === 429 && cloud) return `${name} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at ${name}.`;
+    if (cloud && r.status >= 500 && /^\s*</.test(text)) return `${name} had a problem answering (error ${r.status}). Try again in a minute.`;
     if (r.status === 429) return `${name} says: too many requests, or the account is out of credit. ${detail}`.slice(0, 300);
     return `${cloud ? name : 'The model server'} answered ${r.status}: ${detail}`.slice(0, 300);
   }

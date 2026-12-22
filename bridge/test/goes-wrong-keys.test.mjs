@@ -77,3 +77,10 @@ test('a question answered with nonsense: a plain sentence', async () => {
     }
   }
 });
+
+test('an error page or "too many" from OpenAI: its words are not the page or the account codes', async () => {
+  for (const how of ['asked:page503', 'asked:rate']) {
+    service = how;
+    assert.doesNotMatch(await said(makeProvider(env('openai')).ask(question)), TECHNICAL, how);
+  }
+});
