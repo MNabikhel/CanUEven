@@ -28,6 +28,7 @@
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
+//   zone              the time zone the phone says it is in ("Europe/Berlin"), or ''. Not checked
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
@@ -53,6 +54,7 @@
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import stage from './stage.mjs';
+import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
@@ -61,6 +63,7 @@ export const FEATURES = [
   touch,
   basics,
   stage,
+  sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
   interpreter,
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   photo,                                   // it says last: true, with a picture held it wants every question

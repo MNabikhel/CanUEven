@@ -82,7 +82,7 @@ text, or over a microphone; Even's menu calls `tools.rest()`; a long press does 
 
 ## Merged with other lanes
 
-The development branch at f1ba7a1 (look, kept, photo, touch, interpreter, the apps) is merged in. For it:
+The development branch at 6b24963 (look, kept, photo, touch, interpreter, sure, the apps) is merged in. For it:
 
 - "What do you hold?" said that the microphone is on only while the display says "Listening". It now adds
   "or, in a talk, Mic on". It also names the talks on disk, a paused talk and a text on its way.
