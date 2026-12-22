@@ -779,13 +779,15 @@ test('"only over an encrypted connection" holds for what an app kept: not shown 
   assert.ok(!other.store.allowed(other.id).looked); assert.match(other.page.text(), /no: /);
 });
 
-test('many boxes that come and go do not stop CanUEven, and it can end', { timeout: 120000 }, async () => {
-  const code = `import { openBox } from ${JSON.stringify(new URL('../glassapps/box.mjs', import.meta.url).href)};
+test('boxes that come and go do not stop CanUEven: the part of Node.js that can wait for itself is off', { timeout: 120000 }, async () => {
+  // It stands still only now and then, so the check also asks Node.js whether that part is on (%IsMaglevEnabled; Node.js 20 may not know the question).
+  const code = `const { openBox } = await import(${JSON.stringify(new URL('../glassapps/box.mjs', import.meta.url).href)});
+    let on = false; try { on = (0, eval)('%IsMaglevEnabled()'); } catch (e) { if (e.name !== 'SyntaxError') throw e; }
     const one = async () => { const b = openBox({ code: "app({ start(g) { g.show('hi'); } });", on: {} }); await b.ready; b.end(); };
-    for (let i = 0; i < 10; i++) await Promise.all(Array.from({ length: 30 }, one));
-    console.log('all of them');`;
-  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
+    for (let i = 0; i < 4; i++) await Promise.all(Array.from({ length: 30 }, one));
+    console.log(on ? 'it is on' : 'all of them');`;
+  const child = spawn(process.execPath, ['--allow-natives-syntax', '--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
   let said = ''; child.stdout.on('data', (d) => { said += d; });
   const timer = setTimeout(() => child.kill('SIGKILL'), 100000), [end] = await once(child, 'exit'); clearTimeout(timer);
-  assert.equal(said.trim(), 'all of them', 'it stood still: Node.js waits for itself (glassapps/box.mjs)'); assert.equal(end, 0);
+  assert.equal(said.trim(), 'all of them', 'see the top of glassapps/box.mjs'); assert.equal(end, 0);
 });
