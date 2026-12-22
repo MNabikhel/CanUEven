@@ -65,7 +65,7 @@ import cards from './cards.mjs';
 import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
-import connect from './connect.mjs';
+import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
 import glassapps from './glassapps.mjs';
@@ -73,6 +73,7 @@ import glassapps from './glassapps.mjs';
 export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
   touch,
+  connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   glassapps,
   captions,

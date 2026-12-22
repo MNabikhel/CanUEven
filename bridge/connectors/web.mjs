@@ -30,6 +30,7 @@ export function typedAddress(text) {
   let t = String(text ?? '').trim();
   if (!t || t.length > 2000 || /[\s\u0000-\u001f\u007f]/.test(t)) throw plain('Paste the whole address, with no spaces in it.', 'address');
   t = t.replace(/^webcals?:\/\//i, 'https://');
+  if (!/[.:/]/.test(t) && !/^localhost$/i.test(t)) throw plain('That is not a web address. It should start with https://', 'address');
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = `${isLocalHost(t.split(/[/:?#]/)[0]) ? 'http' : 'https'}://${t}`;
   let u;
   try { u = new URL(t); } catch { throw plain('That is not a web address. It should start with https://', 'address'); }
@@ -65,7 +66,7 @@ function lookupPublic(host, options, done) {
 const unreachable = (host, e) => {
   if (e.code === 'INSIDE') return plain(`The address ${host} leads into your own network. It was not used.`, 'refused');
   if (/CERT|SSL|TLS|SELF_SIGNED|ALTNAME|LEAF_SIGNATURE/i.test(e.code ?? '')) return plain(`${host} could not prove that it is ${host} (its certificate is not in order), so nothing was sent.`, 'unreachable', 502);
-  return plain(`${host} did not answer${e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN' ? ': no such address was found, or this computer is offline' : ''}.`, 'unreachable', 502);
+  return plain(`${host} did not answer${e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN' ? ': no such address was found, or this computer is offline' : ''}. Check the address and the internet connection, and try again.`, 'unreachable', 502);
 };
 
 /** One request, no redirect followed. allowed: from guard().

@@ -6,7 +6,11 @@
 import { seen } from './rules.mjs';
 import { plain } from './store.mjs';
 
-const DAY = 86400000, MOST_EVENTS = 60000, MOST_STEPS = 400000;
+const DAY = 86400000, MOST_EVENTS = 60000, MOST_STEPS = 400000, MOST_EX = 3000;
+/** Reading and working out are done in one go, and nothing else is answered meanwhile: so there is a last moment for it. */
+let lastMoment = Infinity;
+const inTime = () => { if (performance.now() > lastMoment) throw plain('This calendar is too complicated to read in time.', 'too-big', 502); };
+function within(ms, how) { const before = lastMoment; lastMoment = Math.min(before, performance.now() + ms); try { return how(); } finally { lastMoment = before; } }
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
 /** The lines of the file with long ones put together again: [{ name, params, value }]. */
@@ -48,6 +52,13 @@ function duration(v) {
 }
 
 // ---- time zones --------------------------------------------------------------------------
+// What Windows and Outlook call a zone, without the words "Standard Time".
+const WINDOWS = { 'Pacific': 'America/Los_Angeles', 'Mountain': 'America/Denver', 'US Mountain': 'America/Phoenix', 'Central': 'America/Chicago', 'Eastern': 'America/New_York', 'US Eastern': 'America/New_York', 'Atlantic': 'America/Halifax', 'Newfoundland': 'America/St_Johns', 'Alaskan': 'America/Anchorage', 'Hawaiian': 'Pacific/Honolulu', 'Canada Central': 'America/Regina', 'SA Pacific': 'America/Bogota', 'SA Western': 'America/La_Paz', 'SA Eastern': 'America/Cayenne', 'E. South America': 'America/Sao_Paulo', 'Argentina': 'America/Argentina/Buenos_Aires', 'Pacific SA': 'America/Santiago', 'Venezuela': 'America/Caracas', 'GMT': 'Europe/London', 'Greenwich': 'Atlantic/Reykjavik', 'Morocco': 'Africa/Casablanca', 'W. Europe': 'Europe/Berlin', 'Central Europe': 'Europe/Budapest', 'Central European': 'Europe/Warsaw', 'Romance': 'Europe/Paris', 'W. Central Africa': 'Africa/Lagos', 'GTB': 'Europe/Bucharest', 'E. Europe': 'Europe/Chisinau', 'FLE': 'Europe/Kiev', 'Egypt': 'Africa/Cairo', 'South Africa': 'Africa/Johannesburg', 'Israel': 'Asia/Jerusalem', 'Turkey': 'Europe/Istanbul', 'Arab': 'Asia/Riyadh', 'Arabic': 'Asia/Baghdad', 'Arabian': 'Asia/Dubai', 'Russian': 'Europe/Moscow', 'E. Africa': 'Africa/Nairobi', 'Iran': 'Asia/Tehran', 'Pakistan': 'Asia/Karachi', 'India': 'Asia/Kolkata', 'Sri Lanka': 'Asia/Colombo', 'Nepal': 'Asia/Kathmandu', 'Bangladesh': 'Asia/Dhaka', 'Myanmar': 'Asia/Yangon', 'SE Asia': 'Asia/Bangkok', 'China': 'Asia/Shanghai', 'Singapore': 'Asia/Singapore', 'Taipei': 'Asia/Taipei', 'W. Australia': 'Australia/Perth', 'Tokyo': 'Asia/Tokyo', 'Korea': 'Asia/Seoul', 'AUS Eastern': 'Australia/Sydney', 'E. Australia': 'Australia/Brisbane', 'AUS Central': 'Australia/Darwin', 'Cen. Australia': 'Australia/Adelaide', 'Tasmania': 'Australia/Hobart', 'New Zealand': 'Pacific/Auckland' };
+/** The usual name of a zone that is written another way: Windows' names, and long ones that end in it ("/citadel.org/20250101_1/Asia/Shanghai"). */
+function usual(zone) {
+  const w = zone.replace(/ Standard Time$/, '');
+  return w !== zone && Object.hasOwn(WINDOWS, w) ? WINDOWS[w] : zone.match(/^\/.*\/((?:Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\/[\w+/-]+)$/)?.[1] ?? '';
+}
 const clocks = new Map();
 /** How far this zone is from Greenwich at that moment, or null for a name this computer does not know. */
 function offsetAt(zone, ms) {
@@ -66,15 +77,15 @@ const minutesOf = (v) => { const m = String(v).match(/^([+-])(\d{2})(\d{2})(\d{2
 
 /** The rules a file brings for a zone of its own ("W. Europe Standard Time"), as a function from the wall clock to the offset. */
 function ownZone(parts) {
-  const rules = parts.filter((p) => p.start && p.to !== null);
+  const rules = parts.filter((p) => p.start && p.to !== null).slice(-300);
   if (!rules.length) return null;
   const years = new Map();
   return (at) => {
     const y = new Date(at).getUTCFullYear();
     if (!years.has(y)) {
-      const turns = [];
+      const turns = [], budget = { left: 20000 };
       for (const r of rules) {
-        const first = wall(r.start), found = r.rule ? [...times(r.start, r.rule, { from: Date.UTC(y - 1, 0, 1), to: Date.UTC(y + 1, 0, 1), budget: { left: 5000 } })] : [];
+        const first = wall(r.start), found = r.rule ? [...times(r.start, r.rule, { from: Date.UTC(y - 1, 0, 1), to: Date.UTC(y + 1, 0, 1), budget })] : [];
         for (const t of [first, ...r.dates.map(wall), ...found]) if (t <= Date.UTC(y + 1, 0, 1)) turns.push({ t, to: r.to });
       }
       years.set(y, turns.sort((a, b) => a.t - b.t));
@@ -92,6 +103,7 @@ function moment(t, zone, own) {
   if (t.utc) return w;
   if (t.day) return new Date(t.y, t.m - 1, t.d).getTime();
   const known = offsetAt(zone, w);
+  if (known === null && !own.has(zone) && usual(zone)) return moment(t, usual(zone), own);
   if (known === null) return own.has(zone) ? w - own.get(zone)(w) : new Date(t.y, t.m - 1, t.d, t.h, t.i, t.s).getTime();
   const guess = w - known, better = w - offsetAt(zone, guess);
   return offsetAt(zone, better) === w - better ? better : Math.max(guess, better);   // an hour the clocks jump over: the time after it
@@ -101,10 +113,10 @@ function moment(t, zone, own) {
 function ruleOf(v) {
   const r = Object.fromEntries(String(v).toUpperCase().split(';').map((p) => p.split('=')).filter((p) => p.length === 2));
   if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(r.FREQ)) return null;
-  const nums = (x, lo, hi) => String(x ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n !== 0 && n >= lo && n <= hi).slice(0, 400);
+  const nums = (x, lo, hi) => String(x ?? '').split(',').slice(0, 1000).map(Number).filter((n, i, all) => Number.isInteger(n) && n !== 0 && n >= lo && n <= hi && all.indexOf(n) === i);
   return {
     freq: r.FREQ, every: Math.max(1, Math.min(1000, parseInt(r.INTERVAL, 10) || 1)), count: r.COUNT ? Math.max(1, parseInt(r.COUNT, 10) || 1) : Infinity, until: r.UNTIL ? stamp(r.UNTIL) : null,
-    days: (r.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean).map((m) => ({ nth: Number(m[1] ?? 0), day: DAYS.indexOf(m[2]) })),
+    days: [...new Set((r.BYDAY ?? '').split(','))].slice(0, 60).map((d) => d.match(/^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean).map((m) => ({ nth: Number(m[1] ?? 0), day: DAYS.indexOf(m[2]) })),
     monthDays: nums(r.BYMONTHDAY, -31, 31), months: nums(r.BYMONTH, 1, 12), yearDays: nums(r.BYYEARDAY, -366, 366), weeks: nums(r.BYWEEKNO, -53, 53), pick: nums(r.BYSETPOS, -366, 366), week: Math.max(0, DAYS.indexOf(r.WKST ?? 'MO')),
   };
 }
@@ -129,6 +141,7 @@ function* times(start, rule, { from, to, until = Infinity, budget }) {
   const step = { DAILY: DAY, WEEKLY: 7 * DAY, MONTHLY: 31 * DAY, YEARLY: 366 * DAY }[freq] * every;
   let n = left === Infinity && from > first ? Math.max(0, Math.floor((from - first) / step) - 2) : 0;
   for (; ; n++) {
+    inTime();
     if (--budget.left < 0) return;
     let set = [], begin;
     if (freq === 'DAILY') { begin = d0 + n * every * DAY; set = [begin]; }
@@ -146,7 +159,7 @@ function* times(start, rule, { from, to, until = Infinity, budget }) {
       if (rule.yearDays.length) set = rule.yearDays.map((d) => begin + (d > 0 ? d - 1 : length + d) * DAY);
       else if (rule.weeks.length) {
         const jan4 = Date.UTC(y, 0, 4), week1 = jan4 - ((new Date(jan4).getUTCDay() - rule.week + 7) % 7) * DAY;
-        const wanted = days.length ? days.map((d) => d.day) : [s.getUTCDay()];
+        const wanted = days.length ? [...new Set(days.map((d) => d.day))] : [s.getUTCDay()];
         set = rule.weeks.filter((w) => w > 0).flatMap((w) => wanted.map((d) => week1 + (w - 1) * 7 * DAY + ((d - rule.week + 7) % 7) * DAY));
       } else if (months.length) set = months.flatMap((m) => inOneMonth(y, m));
       else if (days.length) set = namedDays(days, begin, Date.UTC(y + 1, 0, 1));
@@ -178,7 +191,7 @@ function* times(start, rule, { from, to, until = Infinity, budget }) {
 
 /** The file read once: { name, events(from, to) }; events gives [{ title, start, end, allDay, where }]. */
 export function readCalendar(text) {
-  if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(text)) throw plain('There is no calendar at that address.', 'not-calendar');
+  if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(text)) throw plain('There is no calendar at that address, but something else. Copy the address of the calendar itself, as the steps say, and paste it.', 'not-calendar');
   const events = [], zones = new Map(), stack = [];
   let name = '', now = null, zone = null, part = null;
   for (const { name: key, params, value } of linesIn(text)) {
@@ -191,7 +204,7 @@ export function readCalendar(text) {
     }
     if (key === 'END') {
       const what = stack.pop();
-      if (what === 'VEVENT' && now) { if (now.start && now.status !== 'CANCELLED') events.push(now); else if (now.start && now.uid && now.instead) events.push({ ...now, gone: true }); now = null; if (events.length > MOST_EVENTS) break; }
+      if (what === 'VEVENT' && now) { if (now.start && now.status !== 'CANCELLED') events.push(now); else if (now.uid && now.instead) events.push({ ...now, gone: true }); now = null; if (events.length > MOST_EVENTS) break; }
       if (part && ['STANDARD', 'DAYLIGHT'].includes(what)) { zone.parts.push(part); part = null; }
       if (what === 'VTIMEZONE' && zone) { if (zone.id) zones.set(zone.id, ownZone(zone.parts)); zone = null; }
       continue;
@@ -203,21 +216,22 @@ export function readCalendar(text) {
       if (key === 'DTSTART') now.start = when(); else if (key === 'DTEND') now.end = when(); else if (key === 'DURATION') now.lasts = duration(value);
       else if (key === 'SUMMARY') now.title = words(value, 300); else if (key === 'LOCATION') now.where = words(value, 300);
       else if (key === 'RRULE') now.rule = ruleOf(value); else if (key === 'UID') now.uid = value; else if (key === 'STATUS') now.status = value.trim().toUpperCase();
-      else if (key === 'RECURRENCE-ID') now.instead = when(); else if (key === 'EXDATE') now.ex.push(...value.split(',').slice(0, 3000).map((v) => when(v)).filter(Boolean)); else if (key === 'RDATE') now.extra.push(...value.split(',').slice(0, 3000).map((v) => when(v.split('/')[0])).filter(Boolean));
+      else if (key === 'RECURRENCE-ID') now.instead = when(); else if (key === 'EXDATE') now.ex.push(...value.split(',').slice(0, Math.max(0, MOST_EX - now.ex.length)).map((v) => when(v)).filter(Boolean)); else if (key === 'RDATE') now.extra.push(...value.split(',').slice(0, Math.max(0, MOST_EX - now.extra.length)).map((v) => when(v.split('/')[0])).filter(Boolean));
     } else if (at === 'VCALENDAR' && key === 'X-WR-CALNAME') name = words(value, 60);
   }
-  if (!text.includes('END:VCALENDAR')) throw plain('The calendar at that address is cut off in the middle.', 'not-calendar');
+  if (!text.includes('END:VCALENDAR')) throw plain('The calendar came only in part. Try again in a minute.', 'not-calendar');
   const own = new Map([...zones].filter(([, f]) => f));
   const ms = (w) => moment(w.t, w.zone, own);
   // Changed or removed single times of a repeating event: by the event and the time it had.
   const instead = new Map();
-  for (const e of events) if (e.instead && e.uid) { if (!instead.has(e.uid)) instead.set(e.uid, new Set()); instead.get(e.uid).add(ms(e.instead)); }
+  within(5000, () => { for (const e of events) if (e.instead && e.uid) { inTime(); if (!instead.has(e.uid)) instead.set(e.uid, new Set()); instead.get(e.uid).add(ms(e.instead)); } });
 
   return {
     name, count: events.length,
-    events(from, to) {
+    events: (from, to) => within(1500, () => {
       const out = [], budget = { left: MOST_STEPS };
       for (const e of events) {
+        inTime();
         if (e.gone) continue;
         const allDay = e.start.t.day, base = { title: e.title || '(no title)', where: e.where ?? '', allDay }, start = ms(e.start);
         // A whole day is a day on the wall, 23 or 25 hours twice a year: its length is counted on the wall clock.
@@ -228,17 +242,17 @@ export function readCalendar(text) {
           if (at < to && (end > from || at >= from)) out.push({ ...base, start: at, end });
         };
         if (!e.rule && !e.extra.length) { put(start, e.start.t); continue; }
-        const skip = new Set(e.ex.map(ms)), moved = (!e.instead && instead.get(e.uid)) || new Set(), given = new Set();
-        const show = (t) => { const at = moment(t, e.start.zone, own); if (given.has(at) || skip.has(at) || moved.has(at) || (e.ex.length && e.ex.some((x) => x.t.day && wall(x.t) === Math.floor(wall(t) / DAY) * DAY))) return; given.add(at); put(at, t); };
+        const skip = e.skip ??= new Set(e.ex.map(ms)), days = e.skipDays ??= new Set(e.ex.filter((x) => x.t.day).map((x) => wall(x.t))), moved = (!e.instead && instead.get(e.uid)) || new Set(), given = new Set();
+        const show = (t) => { const at = moment(t, e.start.zone, own); if (given.has(at) || skip.has(at) || moved.has(at) || days.has(Math.floor(wall(t) / DAY) * DAY)) return; given.add(at); put(at, t); };
         const split = (w) => { const d = new Date(w); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), i: d.getUTCMinutes(), s: d.getUTCSeconds(), utc: e.start.t.utc, day: allDay }; };
         if (e.rule) {
           // "until" is given in Greenwich time; a day more than enough either side covers every zone
-          const u = e.rule.until, until = !u ? Infinity : u.utc && !e.start.t.utc ? wall(u) + (offsetAt(e.start.zone, wall(u)) ?? own.get(e.start.zone)?.(wall(u)) ?? 0) : u.day && !allDay ? wall(u) + DAY - 1 : wall(u);
+          const u = e.rule.until, until = !u ? Infinity : u.utc && !e.start.t.utc ? wall(u) + (offsetAt(e.start.zone, wall(u)) ?? own.get(e.start.zone)?.(wall(u)) ?? (usual(e.start.zone) ? offsetAt(usual(e.start.zone), wall(u)) : 0)) : u.day && !allDay ? wall(u) + DAY - 1 : wall(u);
           for (const w of times(e.start.t, e.rule, { from: from - onWall - 2 * DAY, to: to + 2 * DAY, until, budget })) show(split(w));
         } else show(e.start.t);
         for (const x of e.extra) if (x.zone === e.start.zone || x.t.day) show(x.t); else { const at = ms(x); if (!given.has(at) && !skip.has(at)) { given.add(at); put(at, x.t); } }
       }
       return out;
-    },
+    }),
   };
 }

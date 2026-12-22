@@ -66,7 +66,7 @@ import app from './app.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, practice, cards, decide, interpreter, kept, photo, touch, stage, papers, app, captions, connect, builder];
+const TOOLS = [timer, list, quiz, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app, builder];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 

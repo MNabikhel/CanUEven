@@ -22,6 +22,14 @@ import { hasTodos, withShared } from './shared.mjs';
 const MOST_TEXT = 200000;                  // characters of one answer
 const PER_MINUTE = 30;                     // uses of connectors by one app, or by questions
 const MOST_CONNECTED = 30;
+/** Takes every key, sign-in and address of this connection out of a text: a service or a program can repeat what it was given. */
+function hider(connection, all = true) {
+  const secret = connection?.secret ?? {}, found = [secret.key, secret.auth?.keys?.access, secret.auth?.keys?.refresh, secret.auth?.client?.secret];
+  if (connection?.kind === 'calendar' && secret.address) { const u = new URL(secret.address); found.push(secret.address, u.pathname + u.search, u.pathname, u.search.slice(1)); }
+  if (all) for (const a of secret.command?.slice(1) ?? []) found.push(a, a.slice(a.indexOf('=') + 1));
+  const list = [...new Set(found)].filter((s) => typeof s === 'string' && s.length >= 6).sort((a, b) => b.length - a.length);
+  return (s) => list.reduce((t, x) => t.replaceAll(x, '[hidden]'), String(s ?? ''));
+}
 const TOOL_NAME = /^[\w.\/-]{1,128}$/;
 const DRIVERS = { example: exampleDriver, calendar: calendarDriver, web: webDriver, program: programDriver };
 
@@ -78,6 +86,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
         const o = open.get(c.id); if (o && e.challenge) o.again = e.challenge;
         if (!c.needs) change(c.id, (x) => { x.needs = 'sign-in'; });
       }
+      e.message = hider(store.find(c.id))(hider(c)(e.message));
       throw e;
     }
   }
@@ -121,7 +130,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       store.change((d) => { if (d.list.some((x) => x.id === fresh.id)) throw plain('That was just connected.'); d.list.push(fresh); });
       open.set(fresh.id, { made: fresh.made, tools, driver, again: null });
       return { id: fresh.id, name: fresh.name, tools: tools.length, ...(more ? { events: more.count } : {}) };
-    } catch (e) { driver.stop(); throw e; }
+    } catch (e) { driver.stop(); e.message = hider(fresh)(e.message); throw e; }
   }
 
   const notWorkIq = (text) => { if (/work-?iq/i.test(text)) throw plain('Work IQ is not a connector: it has rules of its own. Switch it on in Settings.', 'refused'); };
@@ -134,12 +143,14 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     flows.set(flow, f);
     s.done.then((auth) => { if (f.state === 'waiting') { f.state = 'connecting'; return what(auth); } throw plain('The sign-in was stopped.', 'stopped'); })
       .then((r) => { f.state = 'done'; f.result = r; }, (e) => { f.state = 'failed'; f.error = e.status ? e.message : 'The sign-in did not work. Try again.'; f.code = e.code; });
-    return { state: 'sign-in', flow, url: s.url, host: s.host };
+    return { state: 'sign-in', flow, url: s.url, host: s.host, at: new URL(address).host };
   }
 
   const planOf = (c, tool, sent, by) => {
     const lines = Object.freeze(linesOf(sent)), title = viewOf(c, tool).title;
-    return Object.freeze({ connector: c.name, title, tool: tool.name, by: by?.name ? oneLine(by.name, 60) : '', removes: removes(tool), lines, text: [`${c.name}: ${title}`, ...lines].join('\n') });
+    // exactly this: the lines are for reading, and two different things can read the same
+    const mark = crypto.createHash('sha256').update(JSON.stringify([c.id, c.made, tool.name, sent, removes(tool), tool.description ?? '', tool.inputSchema ?? null])).digest('hex');
+    return Object.freeze({ mark, connector: c.name, title, tool: tool.name, by: by?.name ? oneLine(by.name, 60) : '', removes: removes(tool), lines, text: [`${c.name}: ${title}`, ...lines].join('\n') });
   };
   async function usable(id, name, signal) {
     const c = connected(id), tool = (await rawTools(c, { signal })).find((t) => t.name === name);
@@ -190,9 +201,10 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
         throw e;
       }
       if (store.find(c.id)?.made !== c.made) throw plain('This was disconnected meanwhile.', 'not-connected', 409);
-      const text = seen(r?.text), long = text.length > MOST_TEXT;
+      const secretsIn = (v) => { const now = store.find(c.id); return hider(now, Boolean(r?.failed))(hider(c, Boolean(r?.failed))(v)); };
+      const text = secretsIn(seen(r?.text)), long = text.length > MOST_TEXT;
       if (r?.failed) throw plain(`${c.name} could not do that. It said: ${oneLine(text, 300) || 'nothing'}`, 'failed', 502);
-      return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data) };
+      return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, secretsIn) };
     },
 
     /** What a tool that changes something would do, without doing it: the same plan confirm() is given. */
@@ -209,14 +221,14 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     /** The made-up calendar and to-do list. */
     async addExample() {
       if (store.read().list.some((c) => c.kind === 'example')) return 'example';
-      return (await add({ id: 'example', name: 'Sample calendar and to-dos', kind: 'example' })).id;
+      return (await add({ id: 'example', name: 'Sample', kind: 'example' })).id;
     },
 
     // ---- for the screen Connectors only (features/connect.mjs) ----
     /** For the screen: list() and where each one is. Never a whole address: it can be the key. */
     view() {
       const d = store.read();
-      return { encryptedOnly: d.encryptedOnly, cloudOk: d.cloudOk, list: d.list.map((c, i) => ({ ...api.list()[i], service: c.service ?? '', where: c.kind === 'program' ? 'A program on this computer' : c.secret?.address ? new URL(c.secret.address).host : '' })) };
+      return { encryptedOnly: d.encryptedOnly, cloudOk: d.cloudOk, list: d.list.map((c, i) => ({ ...api.list()[i], service: c.service ?? '', again: c.kind === 'web' && !c.secret?.key, where: c.kind === 'program' ? 'A program on this computer' : c.secret?.address ? new URL(c.secret.address).host : '' })) };
     },
     /** A calendar by its private address. */
     async addCalendar({ address, name = '' }) {
