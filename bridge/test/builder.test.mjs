@@ -372,7 +372,7 @@ test('"open Tea Timer" opens the app of that name, not the timer; without such a
 test('drawn screens: the three examples the model gets run as they are, and what cannot be read is found', async () => {
   const { EXAMPLES, instructions } = await import('../builder/prompt.mjs'), { drawingProblems } = await import('../builder/drawing.mjs');
   const parts = EXAMPLES.split(/The wish: /).slice(1);
-  assert.equal(parts.length, 3); assert.ok(instructions().endsWith(EXAMPLES)); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
+  assert.equal(parts.length, 3); assert.ok(instructions().endsWith(EXAMPLES)); assert.doesNotMatch(instructions(), /\r/, 'one kind of line ending, also from a copy that git fetched on Windows'); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
   const example = [{ id: 'x', name: 'Example', kind: 'example', tools: (await (await import('../connectors/example.mjs')).exampleDriver({ now: Date.now }).tools()).map((t) => ({ name: t.name, about: t.description, reads: t.name === 'events', on: true, args: Object.entries(t.inputSchema.properties ?? {}).map(([name, a]) => ({ name, type: a.type, needed: Boolean(t.inputSchema.required?.includes(name)), about: '' })) })) }];
   for (const part of parts) {
     const r = readReply(part), seen = await checkApp({ code: r.code, about: r.about, connected: example, draws: true });
@@ -589,6 +589,7 @@ test('a correction that puts one fault right goes on to the next one', async () 
   await w.settled(id); assert.equal(w.asked.length, 3);
 });
 test('Work IQ: the words of a refused wish stay known on the screen Apps, and typed ones too while it is on', async () => {
+  if (!globalThis.navigator) globalThis.navigator = { languages: ['en'] };         // Node.js 20 has none, every browser does
   const { makeOwnApps } = await import('../panel/builder.js'), els = {}, sent = [], pages = []; let refuse = true, workIq = false;
   const el = () => { const l = {}; return new Proxy({ value: '', textContent: '', dataset: {}, style: {}, classList: { toggle() {}, add() {}, remove() {} }, addEventListener: (n, f) => { l[n] = f; }, fire: (n) => l[n]?.(), focus() {}, replaceChildren() {}, append() {}, querySelector: () => null, querySelectorAll: () => [], contains: () => false, setAttribute() {}, add() {}, options: [], children: [], childNodes: [] }, { get: (t, k) => (k in t ? t[k] : undefined) }); };
   const was = globalThis.document; globalThis.document = { createElement: el, getElementsByName: () => [], addEventListener() {}, activeElement: null, hidden: false, querySelector: () => null, getElementById: () => null };

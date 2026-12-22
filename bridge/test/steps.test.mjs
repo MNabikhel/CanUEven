@@ -396,9 +396,9 @@ const fake = http.createServer((req, res) => {
   req.on('end', async () => {
     if (req.url === '/v1/models') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ data: [{ id: 'stand-in' }] })); }
     if (req.url !== '/v1/chat/completions') { res.statusCode = 404; return res.end('{}'); }
-    lm.requests.push(JSON.parse(body));
+    const mine = JSON.parse(body); lm.requests.push(mine);
     res.on('close', () => { if (!res.writableEnded) lm.stopped++; });
-    if (!lm.requests.at(-1).stream) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: lm.lines.join('') } }] })); }
+    if (!mine.stream) { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: lm.lines.join('') } }] })); }
     res.setHeader('Content-Type', 'text/event-stream');
     for (const line of lm.lines) {
       if (res.destroyed) return undefined;
@@ -415,7 +415,8 @@ before(async () => {
   bridge = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
     DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lmPort}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x' }) });
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/k/${KEY}/health`)).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
+  // not kept open: the checks above take longer than the bridge keeps a quiet connection, and the first question would go into a closed one
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/k/${KEY}/health`, { headers: { Connection: 'close' } })).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
   throw new Error(`the bridge did not start:\n${log}`);
 });
 after(async () => {

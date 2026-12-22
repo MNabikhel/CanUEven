@@ -326,10 +326,10 @@ const fake = http.createServer((req, res) => {
     const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.url === '/api/v1/models') return out(200, { models: lm.models });
     if (req.url !== '/v1/chat/completions') return out(404, {});
-    lm.requests.push(JSON.parse(Buffer.concat(parts)));
+    const mine = JSON.parse(Buffer.concat(parts)); lm.requests.push(mine);
     await new Promise((r) => setTimeout(r, lm.slow));
     if (lm.refuse) return out(400, { error: { message: lm.refuse } });
-    if (!lm.requests.at(-1).stream) return out(200, { choices: [{ message: { role: 'assistant', content: lm.pieces.join('') } }] });
+    if (!mine.stream) return out(200, { choices: [{ message: { role: 'assistant', content: lm.pieces.join('') } }] });
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     for (const p of lm.pieces) { if (res.destroyed) return; res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`); await new Promise((r) => setTimeout(r, lm.pause)); }
     res.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: lm.finish ?? 'stop' }] })}\n\ndata: [DONE]\n\n`);

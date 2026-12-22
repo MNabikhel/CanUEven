@@ -8,8 +8,10 @@ import { kindsOf } from './kinds.mjs';
 
 export const MAX_CODE = 100 * 1024;
 let api = '';
+/** A text of ours, with one kind of line ending: a copy fetched with git on Windows can have the other. */
+const ours = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 // Without the part about about.json: NAME, ABOUT and USES stand for it here
-const theApi = () => (api ||= fs.readFileSync(new URL('../glassapps/api.md', import.meta.url), 'utf8').replace(/\n## about\.json\n[^]*?(?=\n## )/, '').trim());
+const theApi = () => (api ||= ours('../glassapps/api.md').replace(/\n## about\.json\n[^]*?(?=\n## )/, '').trim());
 
 const RULES = `You write small personal apps for smart glasses. The wearer said in one sentence what they want. You answer with a finished app that works the first time. They are not a developer and never see the code.
 
@@ -64,7 +66,7 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Three complete answers', 'A complete answer') : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.
-export const EXAMPLES = fs.readFileSync(new URL('./examples.md', import.meta.url), 'utf8').trim();
+export const EXAMPLES = ours('./examples.md').trim();
 
 const oneLine = (s, most) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return [...t].length > most ? `${[...t].slice(0, most - 3).join('')}...` : t; };
 const words = (s) => new Set(String(s).toLowerCase().match(/[a-z]{3,}|[\u3400-\u9fff]/g) ?? []);
