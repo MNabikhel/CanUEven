@@ -72,6 +72,7 @@ const OPS = {
     const at = Number(r.at), text = String(r.text).trim();
     if (!Number.isFinite(at)) return no('g.remind needs a time first: g.remind(new Date(...), "text").', 'limit');
     if (!text) return no('g.remind needs a text to show.', 'limit');
+    if (at < real() - 60000) return no('That time is already over. For tomorrow, add a day: when.setDate(when.getDate() + 1).', 'limit');
     if (at - real() > L.remindMs) return no('A reminder can be 30 days ahead at most.', 'limit');
     const why = mayCall('remind');
     if (why) return no(why, 'limit');

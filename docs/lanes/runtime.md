@@ -17,12 +17,14 @@ Beside them the runtime keeps `data.json` (what `g.save` kept) and `allowed.json
 
 `bridge/glassapps/trial.mjs`, for the builder:
 
-    await tryApp({ code, about, lang, steps, answers })
+    await tryApp({ code, about, lang, steps, answers, tools })
       steps     ['tap', 'down', 'up', 'tick', { wait: 3000 }, { say: 'a spoken answer' }]
       answers   { ask: (text) => '...', use: (connector, tool, args) => ({...}) }    made-up ones; both may be async
+      tools     { calendar: ['events'] }: what is really connected, so that a made-up connector or tool is found
       ->        { ok, error, line, screens: [{ after: 'start' | 'tap' ..., lines: [] }], calls: [], log: [], warnings: [] }
 
-`error` is a sentence for the model, `line` is the line of app.js it is about (0 when not known). A trial
+`error` is a sentence for the model, `line` is the line of app.js it is about (0 when not known). At the
+end the app is opened a second time with what it kept. Code between ``` marks is taken out of them, here and by `save`. A trial
 touches no storage, connector, model or display.
 
 Connectors are used exactly as `bridge/connectors/api.md` of the lane connect says (`connectorsFor(ctx.folder)`:

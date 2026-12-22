@@ -28,9 +28,9 @@ const example = (name) => ({ code: fs.readFileSync(path.join(here, 'glassapps', 
 // ---- the box -----------------------------------------------------------------------------------
 /** Runs an app in a box and writes down what comes out of it. */
 async function box(code, { events = ['start'], limits, after: rest = 60, ...more } = {}) {
-  const heard = { show: [], failed: [], call: [], save: [], log: [], late: 0, ended: '', closed: false };
+  const heard = { show: [], failed: [], call: [], save: [], log: [], remind: [], late: 0, ended: '', closed: false };
   const b = openBox({ code, limits, ...more, on: {
-    show: (s) => heard.show.push(s), failed: (e) => heard.failed.push(e), call: (c) => heard.call.push(c), save: (m) => heard.save.push(m), log: (l) => heard.log.push(l),
+    show: (s) => heard.show.push(s), failed: (e) => heard.failed.push(e), call: (c) => heard.call.push(c), save: (m) => heard.save.push(m), log: (l) => heard.log.push(l), remind: (r) => heard.remind.push(r),
     late: () => { heard.late++; }, ended: (why) => { heard.ended = why; }, close: () => { heard.closed = true; },
   } });
   const ready = await b.ready;
@@ -84,8 +84,8 @@ test('memory has an end, and so have depth and size', async () => {
 test('an app cannot flood the rest of CanUEven: screens, saves, calls and timers', async () => {
   const shows = await box(`app({ start(g) { for (let i = 0; i < 2000; i++) { g.show('n' + i); g.save('n', i); } } });`);
   assert.deepEqual([shows.show.length, shows.body, shows.save.length], [1, 'n1999', 1]);
-  const calls = await box(`app({ async start(g) { let no = 0; await Promise.all(Array.from({ length: 500 }, () => g.ask('x').catch(() => { no++; if (no === 499) g.show(String(no)); }))); } });`);
-  assert.deepEqual([calls.call.length, calls.body], [1, '499']);
+  const calls = await box(`app({ async start(g) { let no = 0; await Promise.all(Array.from({ length: 500 }, () => g.ask('x').catch(() => { no++; if (no === 497) g.show(String(no)); }))); } });`);
+  assert.deepEqual([calls.call.length, calls.body], [3, '497']);
   const often = await box(`app({ async start(g) { let said = ''; for (let i = 0; i < 3; i++) await g.ask('x').catch((e) => { said = e.code; }); g.show(said); } });`, { limits: { often: { ...LIMITS.often, ask: 0 } } });
   assert.deepEqual([often.call.length, often.body], [0, 'limit']);
   const timers = await box(`app({ start(g) { let n = 0; try { for (;;) { setInterval(() => {}, 0); n++; } } catch (e) { g.show(n + ' ' + e.code); } } });`);
@@ -103,7 +103,7 @@ test('storage is small, and comes back as it was', async () => {
   } });`);
   assert.equal(r.failed[0].message, 'An app can keep 100 things at most.');
   const two = await box(`app({ start(g) { g.save('when', g.now()); g.show([typeof g.load('when'), g.load('list')[1].a, g.load('no'), g.load('no', 7)]); } });`, { kept: { list: [0, { a: 'yes' }] } });
-  assert.equal(two.body, 'number\nyes\n\n7');
+  assert.equal(two.body, 'object\nyes\n\n7');
   const proto = await box(`app({ start(g) { g.save('__proto__', { a: 1 }); g.show(JSON.stringify(g.load('__proto__')) + ({}).a); } });`);
   assert.equal(proto.body, '{"a":1}undefined');
   assert.ok(proto.save[0].has('__proto__'));
@@ -139,6 +139,10 @@ test('whatever an app sends fits the display', () => {
     }
   }
   assert.equal(seen('a\u202eb\u200bc😀'), 'abc');
+});
+
+test('the parts of the line with the touches stay apart', () => {
+  assert.equal(layout({ body: 'x', bottom: 'Tap: done     Swipe: choose' }).lines.at(-1), 'Tap: done   Swipe: choose');
 });
 
 test('more than fits becomes pages, and nothing is lost', () => {
@@ -249,6 +253,14 @@ test('changing: every time a yes, for exactly what is shown', async () => {
   assert.deepEqual(connectors.calls.map((c) => c.args.id), ['t1']);
 });
 
+test('the question before a change names the entry, in the words of the connector, not of the app', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['todos', 'finish_todo'] }];
+  const { page } = await opened(`app({ async start(g) { await g.use('example', 'todos'); g.show('ready'); }, async tap(g) { await g.use('example', 'finish_todo', { id: 't2' }); g.show('done'); } });`, { connectors, uses });
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/ready/);
+  await page.touch('tap'); await page.shows(/wants to change/);
+  assert.match(page.text(), /Post the parcel\nid: t2/);
+});
+
 test('the microphone needs a touch for each recording', async () => {
   const { page, runner, ctx } = await opened(`app({ async start(g) { g.show(['got', await g.listen('Say a name')]); g.show(['then', await g.listen('Another')]); } });`);
   await page.shows(/Say a name[^]*Tap: speak/); assert.equal(page.view.hear, '');
@@ -312,7 +324,7 @@ test('reminders: ten at most, called off, and gone with the app', async () => {
   const list = runner.reminders();
   assert.equal(list.length, 10);
   const texts = list.map((r) => runner.due(r.id).text); assert.ok(texts.includes('instead') && !texts.includes('r0'));
-  assert.deepEqual(runner.due(list[0].id), {});
+  assert.equal(runner.due(list[0].id).text, texts[0], 'the page may ask again when the answer was lost'); assert.equal(runner.reminders().length, 0);
   const other = await opened(`app({ start(g) { g.remind(g.now() + 90000, 'x'); g.show('ok'); }, tap(g) { g.remind(null); } });`);
   assert.equal(other.runner.reminders().length, 1); await other.page.touch('tap'); assert.equal(other.runner.reminders().length, 0);
   runner.drop(id); assert.equal(runner.reminders().length, 0);
@@ -333,10 +345,111 @@ test('a trial run names what is wrong, for the model that repairs it', async () 
   assert.match((await run('let a = 1;')).error, /never calls app/);
   assert.match((await run('app({ start(g) { for (;;); } });')).error, /loop/);
   assert.match((await run(`app({ async start(g) { g.show('x'); await g.use('mail', 'send'); } });`)).error, /about\.json does not name/);
-  const w = await run(`app({ start(g) { g.show({ body: ['😀 ' + {}, '**bold**'], bottom: 'Tap: this line is far too long to fit on the display' }); } });`);
-  assert.equal(w.ok, true); assert.equal(w.warnings.length, 4);
+  const w = await run(`app({ start(g) { g.show({ body: ['😀 hi'], bottom: 'Tap: this line is far too long to fit on the display' }); } });`);
+  assert.equal(w.ok, true); assert.equal(w.warnings.length, 2);
   const t = Date.now(); const long = await run(`app({ start(g) { this.at = g.now(); g.show('0'); }, tick(g) { g.show(String(Math.round((g.now() - this.at) / 1000))); } });`, { steps: [{ wait: 300000 }] });
   assert.match(long.screens.at(-1).lines.join(' '), /300/); assert.ok(Date.now() - t < 10000);
+});
+
+// ---- what helpers found: reading the code, and writing apps in a hurry ----------------------------------------------
+test('a yes needs the question to have been on the display: not under another tool', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['finish_todo'] }];
+  const { runner, ctx, id, store } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('wait'); await g.use('example', 'finish_todo', { id: 't1' }); } });`, { connectors, uses });
+  store.allow(id, { looked: true, yes: [{ connector: 'example', made: 1, name: 'x', tools: ['finish_todo'] }] });
+  const p = phone(runner, ctx); p.tools.take({ kind: 'timer', do: 'start', seconds: 2, name: '', lang: 'en' });
+  p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  p.tools.tap(); p.wait(3000); p.tools.tick(); assert.equal(p.tools.open, 'timer');           // it rings over the app, and the question arrives below
+  await sleep(300); p.wait(5000);
+  p.tools.tap(); await p.shows(/wants to change/); p.tools.tap(); await sleep(150);
+  assert.equal(connectors.calls.length, 0, 'the second tap was meant for the timer');
+  p.wait(1000); p.tools.tap(); await until(() => connectors.calls.length === 1);
+});
+test('a question that needs a yes leaves nothing out', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['finish_todo'] }], note = `${'कल सुबह दस बजे '.repeat(8)}बैठक`;
+  const { page, store, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { await g.use('example', 'finish_todo', { note: ${JSON.stringify(note)}, b: 'a\\u200bb😀' }); } });`, { connectors, uses });
+  store.allow(id, { looked: true, yes: [{ connector: 'example', made: 1, name: 'x', tools: ['finish_todo'] }] });
+  await page.touch('tap'); await page.shows(/wants to change/);
+  let all = page.text(); for (let i = 0; i < 6 && !/Tap: do it/.test(page.text()); i++) { await page.touch('down'); all += `\n${page.text()}`; }
+  assert.equal(all.split('कल').length, 9); assert.match(all, /बैठक/); assert.match(all, /a\[\?\]b\[\?\]/); assert.doesNotMatch(all, /\.\.\./);
+});
+test('what went wrong in an app that has looked at something connected is kept without its words', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['events'] }];
+  const { page, runner, store, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { const e = await g.use('example', 'events'); throw new Error('No picture for ' + e.events[0].title); } });`, { connectors, uses });
+  store.allow(id, { looked: false, yes: [{ connector: 'example', made: 1, name: 'x', tools: ['events'] }] });
+  await page.touch('tap'); await page.shows(/has a mistake/);
+  assert.doesNotMatch(runner.fault(id).message, /Priya|picture/); assert.equal(runner.fault(id).line, 1);
+});
+test('two entries that mean the same connector are two questions, not more', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'calendar', tools: ['events'] }, { connector: 'todo', tools: ['todos'] }];
+  const { page, store, id } = await opened(`app({ async start(g) { g.show('x'); const r = await Promise.all([g.use('calendar', 'events'), g.use('todo', 'todos')]); await g.use('calendar', 'events'); g.show('both ' + r.length); } });`, { connectors, uses });
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/both 2/);
+  assert.deepEqual(store.allowed(id).yes.map((y) => y.tools), [['events', 'todos']]);
+});
+test('the microphone: only after a tap the app got, and no app holds the wearer by listening', async () => {
+  const holds = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { for (let i = 0; i < 9; i++) { await g.listen('Say it'); } g.show('out'); } });`);
+  await holds.page.touch('tap'); await holds.page.shows(/Listening/); await holds.page.touch('no'); await holds.page.shows(/out/);
+  const swipe = await opened(`app({ start(g) { g.show('hi'); }, async down(g) { await g.listen('Say it'); } });`);
+  await swipe.page.touch('down'); await swipe.page.shows(/Tap: speak/); assert.equal(swipe.page.view.hear, '');
+});
+test('the phone goes away: the model stops', async () => {
+  let off = null;
+  const { page } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { await g.ask('long'); } });`, { write: ({ unless }) => new Promise((_, no) => { off = unless; unless.addEventListener('abort', () => no(new Error('stopped'))); }) });
+  await page.touch('tap'); await until(() => off); assert.equal(off.aborted, false);
+  await until(() => off.aborted, 8000);
+});
+test('a recording that got lost on the way is sent again', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  p.tools.tap(); await until(() => p.mic); p.mic(new Uint8Array(Buffer.from('hello')));
+  p.online = false; p.tools.tap(); await sleep(50); p.online = true;
+  p.wait(4000); p.tools.tick(); await p.shows(/heard hello/);
+});
+test('files that are damaged: the rule for cloud models stays, nothing half is put back, and the app can be deleted', () => {
+  const dir = folder(), store = makeGlassStore(dir, { included: folder() }), id = store.save('', { name: 'A' }, 'one');
+  assert.equal(store.allowed(id).looked, false);
+  fs.writeFileSync(path.join(dir, id, 'allowed.json'), '{"loo'); assert.equal(store.allowed(id).looked, true);
+  store.save(id, { name: 'B' }, 'two'); fs.writeFileSync(path.join(dir, id, 'before', fs.readdirSync(path.join(dir, id, 'before'))[0], 'about.json'), '');
+  assert.throws(() => store.undo(id), /stays as it is/); assert.equal(store.code(id), 'two');
+  fs.writeFileSync(path.join(dir, id, 'data.json'), '{"a":'); store.kept(id); store.keep(id, { b: 1 }); assert.equal(fs.readFileSync(path.join(dir, id, 'data.damaged.json'), 'utf8'), '{"a":');
+  fs.writeFileSync(path.join(dir, id, 'about.json'), ''); assert.equal(store.list()[0].broken, true); store.remove(id); assert.equal(store.list().length, 0);
+});
+test('names: short ones have to fit, deleting takes no near miss, two of one name are asked about', () => {
+  const apps = ['Water', 'Talking', 'Notes', 'Tea Notes', 'The Tea-Notes'].map((name, i) => ({ id: String(i), name }));
+  for (const said of ['start later', 'run later', 'delete later', 'stop walking', 'show me votes', 'delete the t notes', 'open an app', 'Open the app store', 'launch a mobile app', 'launch a successful app', 'open a web app', '打开一个应用', '打开手机应用']) assert.equal(appWish(said, apps, { heard: true }), null, said);
+  for (const said of ['open tea notes', 'delete tea notes']) assert.equal(appWish(said, apps, { heard: true }).do, 'several', said);
+  for (const said of ['顯示我的應用程式', '我的应用程序', 'show my applications']) assert.equal(appWish(said, apps)?.do, 'list', said);
+});
+test('what a hurried model writes, continued: other names, a class, fences, import, state on g', async () => {
+  const same = [
+    'Here is your app:\n```js\napp({ start(g) { g.show("ok"); } });\n```\nEnjoy!', 'import { app } from "glasses";\nexport default app({ start(g) { g.show("ok"); } });',
+    'app({ onStart() { g.show({ title: "T", text: "ok", footer: "f" }); } });', 'class A { constructor() { this.x = "ok"; } start(g) { g.n = this.x; g.show("T", g.n); } }\napp(A);',
+    'app({ start(g) { g.show([{ title: "ok" }]); } });', 'app({ start(g) { g.show({ body: new Error("ok") }); } });', 'app({ start(g) { g.show("**ok**<br>"); } });',
+  ];
+  for (const r of await Promise.all(same.slice(0, 4).map((c) => box(c)))) { assert.deepEqual(r.failed, []); assert.equal(r.body.trim(), 'ok'); }
+  for (const r of await Promise.all(same.slice(4).map((c) => box(c)))) assert.equal(r.body.trim(), 'ok');
+  const time = await box(`app({ start(g) { const t = g.load('at'); g.show([t.getTime(), t - 5, t + 5, new Date(undefined).toLocaleTimeString()]); g.save('at', { deep: [new Date(7)] }); } });`, { kept: { at: { $time: 1000 } } });
+  assert.equal(time.body, '1000\n995\n1005\nInvalid Date'); assert.equal(time.save[0].get('at'), '{"deep":[{"$time":7}]}');
+  const late = await box(`app({ start(g) { try { g.remind(g.now() - 3600000, 'x'); } catch (e) { g.show(e.message); } g.remind(600000, 'y'); } });`);
+  assert.match(late.body, /already over/); assert.ok(Math.abs(late.remind[0].at - Date.now() - 600000) < 5000);
+});
+test('a long list with a chosen line: the page follows it, and swipes go to the app', async () => {
+  const { page } = await opened(`app({ start(g) { this.at = 0; this.draw(g); }, draw(g) { g.show(Array.from({ length: 12 }, (_, i) => (i === this.at ? '> ' : '  ') + 'item' + i)); }, up(g) { this.at--; this.draw(g); }, down(g) { this.at++; this.draw(g); } });`);
+  for (let i = 1; i < 12; i++) { await page.touch('down'); assert.match(page.text(), new RegExp(`> item${i}\\n`)); }
+});
+test('a tap while the app still waits for what it needs to begin is not passed on', async () => {
+  const { page } = await opened(`app({ async start(g) { g.show('One moment...'); this.a = await g.ask('x'); g.show(this.a); }, tap(g) { g.show(this.a.toUpperCase()); } });`, { write: async () => { await sleep(400); return 'fine'; } });
+  await page.touch('tap'); await page.shows(/^My App\n\nfine/); await page.touch('tap'); assert.match(page.text(), /FINE/);
+});
+test('the trial finds what only goes wrong for the wearer, and says what to write instead', async () => {
+  for (const [code, want] of [
+    ["app({ start(g) { const l = g.load('l'); g.show(l ? l.foo.bar : 'x'); }, tap(g) { g.save('l', { a: 1 }); } });", /opened again/],
+    ["app({ start(g) { g.show('n: ' + undefined); } });", /undefined/], ["app({ start(g) { g.show('Loading...'); this.load(g); }, async load(g) { await null; nothing(); } });", /still says/],
+    ["app({ begin(g) { g.show('x'); }, touch() {} });", /no start\(g\)\. It has: begin, touch/], ["app({ start(g) { g.show(g.ask('x')); } });", /write "await"/], ["app({ async start(g) { g.show('x'); await g.ask({ q: 1 }); } });", /\[object/],
+    ["app({ start(g) { g.speak('x'); } });", /g\.speak does not exist/], ["app({ start(g) { localStorage.setItem('a', 1); } });", /g\.save/], ["app({ start(g) { fetch('x'); } });", /no network/],
+    ["app({ start(g) { this.draw(); }, draw(g) {\n g.show('x'); } });", /g is missing/], ["app({ start(g) { const a = await g.ask('x'); g.show(a); } });", /async function/],
+  ]) { const r = await tryApp({ code }); assert.equal(r.ok, false, code); assert.match(r.error, want); }
+  const about = { name: 'A', uses: [{ connector: 'example', tools: ['add'] }] };
+  assert.match((await tryApp({ code: '', about, tools: { example: ['todos', 'finish_todo'] } })).error, /no tool "add"\. It has: todos, finish_todo/);
 });
 
 // ---- what a sentence asks for -----------------------------------------------------------------------------------

@@ -411,7 +411,7 @@ const tools = makeTools({
   draw: drawTool, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => { const text = under || homeText(); drawTool(text); say(text); },
   free: () => !listening && !starting && !busy && !closed,   // never over the microphone or a question
-  get: (name) => call(`do/${name}`), post: (name, body) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
+  get: (name, ms) => call(`do/${name}`, {}, ms), post: (name, body, ms) => call(`do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }, ms),
   ask: (text) => askText(text), hear, deaf, again: () => glasses && first.again(), forgot: () => { $('q').value = ''; },
   photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
     $('photo-note').textContent = note; markChinese($('photo-note'), note); $('photo-note').hidden = !note;
@@ -429,8 +429,9 @@ $('photo-done').onclick = () => { touched = true; tools.take({ kind: 'photo', do
 // The microphone for a tool that listens while it is open. Not the one for questions: a tap
 // that asks a question closes the tool first, and this goes off with it.
 let onSound = null, hearGen = 0;
+let inFront = true;                        // false: another app or Even's menu has the glasses, so a tool must not start to listen
 async function hear(gets) {
-  if (!glasses || listening || starting) return false;
+  if (!glasses || listening || starting || !inFront || offHead) return false;
   const gen = ++hearGen;
   onSound = gets;
   const on = await bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
@@ -748,17 +749,19 @@ if (glasses) {
     if (type === undefined) return;
     // a tap that comes with letting go is part of the hold, not a new question
     if (type === OsEventTypeList.CLICK_EVENT && letGoAt && performance.now() - letGoAt < 400) return;
+    if ([OsEventTypeList.CLICK_EVENT, OsEventTypeList.LONG_PRESS_EVENT, OsEventTypeList.SCROLL_TOP_EVENT, OsEventTypeList.SCROLL_BOTTOM_EVENT].includes(type)) inFront = true;   // a touch reaches only the app in front
     if (type === OsEventTypeList.LONG_PRESS_EVENT) holdStart();
     else if (type === OsEventTypeList.LONG_PRESS_RELEASE_EVENT) holdEnd();
     else if (type === OsEventTypeList.CLICK_EVENT) { tappedAt = performance.now(); if (closed) openAgain(); else if (!toolDoes('tap')) toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) toolDoes('up');
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) toolDoes('down');
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { held = 0; deaf(); dropRecording(); }
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { inFront = false; held = 0; if (onSound) { tools.away(); toolButtons(); } deaf(); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
-    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { held = 0; if (onSound) { tools.away(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
+    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { inFront = false; held = 0; if (onSound) { tools.away(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
+      inFront = true;
       if (held && (listening || starting)) { held = 0; dropRecording().then(stopped); return; }
       const say = dropped && !listening && !starting && !busy;
       dropped = false;

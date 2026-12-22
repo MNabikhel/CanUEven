@@ -32,14 +32,14 @@ export default {
       const detail = make('div', { className: 'detail', textContent: details.join(' ') }), buttons = make('div', { className: 'row-buttons' });
       if (asking === `delete ${a.id}`) {
         detail.textContent = a.included ? 'Put it away, and delete what it kept?' : "Delete it, with everything it kept? It can't be brought back.";
-        buttons.append(button('Delete', 'plain', () => act('glassapp-delete', { id: a.id }, `${a.name} is deleted.`), `Delete ${a.name} for good`), button('Keep it', 'act', no));
+        buttons.append(button(a.included ? 'Put away' : 'Delete', 'plain', () => act('glassapp-delete', { id: a.id }, a.included ? `${a.name} is put away. It can be brought back below.` : `${a.name} is deleted.`), a.included ? `Put ${a.name} away` : `Delete ${a.name} for good`), button('Keep it', 'act', no));
       } else if (asking === `forget ${a.id}`) {
         detail.textContent = "Delete what it kept? The app stays, and starts afresh. This can't be undone.";
         buttons.append(button('Delete what it kept', 'plain', () => act('glassapp-forget', { id: a.id }, `What ${a.name} kept is deleted.`)), button('Leave it', 'act', no));
       } else {
         for (const x of a.allowed) buttons.append(button(`Take back: ${x.name || x.connector}`, 'plain', () => act('glassapp-deny', { id: a.id, connector: x.connector }, `${a.name} has to ask again before it looks at ${x.name || x.connector}.`), `${a.name} may no longer look at ${x.name || x.connector}`));
         if (a.kept) buttons.append(button('Delete what it kept', 'plain', ask('forget', a.id), `Delete what ${a.name} kept`));
-        buttons.append(button('Delete', 'plain', ask('delete', a.id), `Delete ${a.name}`));
+        buttons.append(button(a.included ? 'Put away' : 'Delete', 'plain', ask('delete', a.id), `${a.included ? 'Put away' : 'Delete'} ${a.name}`));
       }
       return make('li', {}, make('span', { className: 'title', textContent: a.name }), detail, buttons);
     }

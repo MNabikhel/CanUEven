@@ -10,7 +10,8 @@ phone and not in a browser. The glasses show the text it asks for and send back 
 
 ## What happens when
 
-Every part may be left out except `start`. Each may be `async`. `g` is the same object everywhere.
+The names are exactly these. Every part may be left out except `start`. Each may be `async`. Hand `g` on to your own
+functions (`this.draw(g)`), keep your own values in `this`, and use `() => { ... }` in callbacks.
 
 | Part | When it runs |
 | --- | --- |
@@ -23,7 +24,7 @@ Every part may be left out except `start`. Each may be `async`. `g` is the same 
 - There is no other input: no keyboard, no pointer, no holding, no head movement.
 - When the app closes, everything in its variables is gone. Keep what must last with `g.save`.
 - Nothing runs while the app is closed or something else is on the display. After a pause the next `tick` simply comes
-  later, so work out times from `g.now()`, never by counting ticks.
+  later, so work out times from `g.now()`, never by counting ticks. Do not start a timer of your own beside `tick`.
 
 ## The display
 
@@ -37,6 +38,8 @@ One colour, text only: no pictures, no colours, no sizes, no HTML, no Markdown. 
 - A line holds about **44 Latin letters or 22 Chinese characters**. The body has **7 lines** (5 look best).
 - More body than fits becomes pages. The glasses then say `1/3`, and swipes turn the pages; `up` runs only on a
   swipe up from the first page, and `down` only on a swipe down from the last.
+- A list to choose from: put `> ` before the chosen line and nothing before the others. With `up` and `down` in the app,
+  the glasses then show the page with that line, and every swipe goes to the app.
 - The font is proportional: columns made with spaces do not line up. Use one thing on each line.
 - Calling `g.show` often is safe, but only the newest screen is drawn, about twice a second.
 - Letters, digits, punctuation and Chinese draw well. Emoji do not: do not use them.
@@ -46,14 +49,14 @@ One colour, text only: no pictures, no colours, no sizes, no HTML, no Markdown. 
 | Call | What it does |
 | --- | --- |
 | `g.show({ top, body, bottom })` | draws the screen |
-| `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put everything it needs into `text`, and say how short the answer must be. |
-| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said. `hint` is shown while listening ("Say a name"). The microphone needs the wearer's own tap: call it from `tap`. Called from elsewhere, the glasses ask for a tap first. |
-| `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
-| `g.save(key, value)` | keeps a value (anything JSON can hold) on the computer, for this app only |
+| `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put everything it needs into `text`, and say how short the answer must be. For JSON: ask for JSON only, and use `try` around `JSON.parse`. |
+| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said. `hint` is shown while listening ("Say a name"). The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Numbers may come as words ("five"). |
+| `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). `args` is always an object: `{ id: 't1' }`. Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
+| `g.save(key, value)` | keeps a value (anything JSON can hold, and a `Date`) on the computer, for this app only |
 | `g.load(key, otherwise)` | the value kept before; `otherwise` (or `null`) when there is none |
 | `g.now()` | the time now, a `Date`. `g.now() - start` gives milliseconds. |
 | `g.lang` | the wearer's language: `'en'`, `'zh'` or `'zh-Hant'` |
-| `g.remind(when, text)` | shows one line on the glasses later, also when the app is closed. `when` is a `Date` or milliseconds. Works while CanUEven is running and open on the phone. `g.remind(null)` calls off all of this app's reminders. |
+| `g.remind(when, text)` | shows one line on the glasses later, also when the app is closed. `when` is a moment, not yet over: `g.now() + 10 * 60000` is in ten minutes. Works while CanUEven is running and open on the phone. `g.remind(null)` calls off all of this app's reminders. |
 | `g.close()` | closes the app |
 
 - The first `g.use` of a connector asks the wearer once whether the app may look at it. **A tool that changes, sends
@@ -89,7 +92,7 @@ There is **no** `window`, `document`, `fetch`, `XMLHttpRequest`, `localStorage`,
 | working time | half a second for each call of `start`, `tap`, `tick` and so on (waiting for `await g...` does not count) |
 | memory | 16 MB |
 | `g.save` | 64 KB in all, 100 keys |
-| `g.ask` | one at a time, 4,000 characters, 30 in ten minutes |
+| `g.ask` | 3 at a time, answered one after the other, 4,000 characters, 30 in ten minutes |
 | `g.use` | 4 at a time, 120 in ten minutes |
 | `g.listen` | one at a time, 30 seconds each |
 | `g.remind` | 10 waiting, at most 30 days ahead, 120 characters. A new one within a minute of another takes its place. |

@@ -11,6 +11,7 @@
 //                     answers PASS belongs to the page: it asks a question. All may be left out.
 //   close()           a double tap: the tool leaves the display (forget what should not stay). One that
 //                     answers STAY has something to say first: it is drawn again, and stays.
+//   comesUp()         it is about to be on the display, for the first time or after something covered it
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
 //   note()            one line for the first screen about what runs on behind it, or ''
@@ -62,7 +63,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     const screen = tools[open].screen(), text = Array.isArray(screen) ? screen.join('\n') : screen;
     if (text !== last) { last = text; draw(text); }
   };
-  const openUp = (which) => { if (open && open !== which) deaf(); open = which; last = ''; show(); say(last); return true; };
+  const openUp = (which) => { if (open !== which) { if (open) deaf(); tools[which].comesUp?.(); } open = which; last = ''; show(); say(last); return true; };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */
   const leave = () => {
     const back = covered;
