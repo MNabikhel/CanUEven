@@ -278,7 +278,9 @@ export default {
         const later = end(r.words) > end(was.words), fuller = end(r.words) >= 0 && end(r.words) === end(was.words) && bare(r.words).length > bare(was.words).length;
         // more of the same one is worth a change when it was cut in the middle of a sentence, or when only the whole of it is found in a paper
         const cutOff = !/[.!?。！？]$/.test(r.words.slice(0, Math.max(0, r.words.length - was.words.length)).trim());
-        if (!later && !(fuller && panel.stop <= 0 && (places.length ? cutOff || !was.places.length : cutOff && !was.places.length))) return;
+        // the whole of it is found in no paper, though its end was: what stands there answers half a question, and goes
+        const half = fuller && was.places.length && !places.length;
+        if (!later && !half && !(fuller && panel.stop <= 0 && (places.length ? cutOff || !was.places.length : cutOff && !was.places.length))) return;
       }
       panel.q = question(r.words, r.after ?? '', places, { late: Boolean(r.late), waiting: Boolean(r.late) });
       if (!panel.reading && !(panel.stop < 0 && s.up)) Object.assign(panel, { stop: 0, at: now() });

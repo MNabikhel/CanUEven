@@ -38,14 +38,14 @@ const PERSONAL_ZH = /你|您|他(?!们)|她|昨天|今天|明天|后天|昨晚|�
 // How a question begins. The speech models often write none of its question mark, least of all in a noisy room, and join it to
 // the sentence before with a comma: "I'm booking for the fair, what's the limit for a hotel room, the cheap one is full."
 const HELPS = "(?:is|are|was|were|do|does|did|can|could|will|would|should|shall|may|must|has|have|had)\\b(?:n't)?", OWNER = "(?:the|a|an|we|i|you|they|he|she|it|there|this|that|these|those|our|my|your|their|his|her|any|anyone|anybody|someone|somebody|everyone|all|\\p{Lu}\\p{Ll}+)\\b";
-const WHICH = `(?:(?:up to|until|till|by|from|since|for|at|on|in|with) )?(?:(?:what|who|whom|when|where|why|how)(?:'s|'re|'ll|'d)\\b|(?:what|who|whom|when|where|why|how) (?:[a-z]+ )?${HELPS}|(?:what|which|whose) (?!(?:i|we|you|he|she|it|they|the|this|that)\\b)(?:[\\w-]+ ){1,3}${HELPS}|how (?:many|much|long|often|big|far|high|late|early|soon|old|large|quickly|fast|heavy)\\b(?! (?:i|we|you|he|she|it|they|the|this|that)\\b))`, WHETHER = `${HELPS} (?:even )?${OWNER}`;
+const WHICH = `(?:(?:up to|until|till|by|from|since|for|at|on|in|with) )?(?:(?:what|who|whom|when|where|why|how)(?:'s|'re|'ll|'d)\\b|(?:what|who|whom|when|where|why|how) (?!(?:i|we|you|he|she|it|they)\\b)(?:[a-z]+ )?${HELPS}|(?:what|which|whose) (?!(?:i|we|you|he|she|it|they|the|this|that)\\b)(?:[\\w-]+ ){1,3}${HELPS}|how (?:many|much|long|often|big|far|high|late|early|soon|old|large|quickly|fast|heavy)\\b(?! (?:i|we|you|he|she|it|they|the|this|that)\\b))`, WHETHER = `${HELPS} (?:even )?(?!(?:what|why|how|which|who)\\b)${OWNER}`;
 const TALK = "(?:(?:so|and|but|okay|ok|well|sorry|hey|then|now|right|oh|um|uh|remind me|tell me)[, ]+)*";
 const OPENS = { which: new RegExp(`^${TALK}${WHICH}`, 'iu'), whether: new RegExp(`^${TALK}(?:${WHETHER})`, 'iu') };
 const OPENS_ZH = /多少|多久|多[大长長高重宽寬远遠快]|[几幾哪谁誰](?!乎)|什[么麼]|怎[么麼]|[为為]何|[吗嗎呢]$|能不能|可不可以|是不是|有[没沒]有|[会會]不[会會]|要不要/u;
 /** Is a sentence a question, though it has no question mark? Not "What we need is time", "Which is fine" or "没什么". */
 export function asksAloud(sentence) {
-  if (HAN.test(sentence)) { return sentence.replace(/[。.!！\s]+$/u, '').split(/[，,]/u).some((c) => OPENS_ZH.test(c) && !/[没沒](?:什[么麼]|多少|[几幾])|[几幾多什哪谁誰怎].{0,6}[都也]|不知道|不管|[无無][论論]|好[几幾]|有[几幾]个|有[几幾]個|多少有|[哪那][里裡]哪|[几幾]乎|十[几幾]|[几幾]十/u.test(c)); }
-  return !/^\W*(?:is|was) (?:that|this|it) (?:right|so|ok|okay|true|correct)\W*$/i.test(sentence) && clausesOf(plain(sentence).trim()).some((c) => OPENS.which.test(c) || OPENS.whether.test(c)) && !/!\s*$/.test(sentence);
+  if (HAN.test(sentence)) { return sentence.replace(/[。.!！\s]+$/u, '').split(/[，,]/u).some((c) => OPENS_ZH.test(c) && !/再(?:说|說|聊|看|定)|[他她][问問]我|[没沒](?:什[么麼]|多少|[几幾])|[几幾多什哪谁誰怎].{0,6}[都也]|不知道|不管|[无無][论論]|好[几幾]|有[几幾]个|有[几幾]個|多少有|[哪那][里裡]哪|[几幾]乎|十[几幾]|[几幾]十/u.test(c)); }
+  return !/^\W*(?:so |and |but )?which (?:is|was) (?:why|what|how|where|when)\b/i.test(sentence) && !/^\W*(?:is|was) (?:that|this|it) (?:right|so|ok|okay|true|correct)\W*$/i.test(sentence) && clausesOf(plain(sentence).trim()).some((c) => OPENS.which.test(c) || OPENS.whether.test(c)) && !/!\s*$/.test(sentence);
 }
 const clausesOf = (s) => s.split(/[,;]\s+|\s(?=(?:then|so|and|but) (?:are|is|do|does|can|what|when|how|who|which) )/i);
 // what belongs to the question though it stands before or after it: "If we pay late, ...", "About the lift, ..."
@@ -87,7 +87,7 @@ const TURNS = [
 const TURNS_ZH = [[/房租/gu, '租金'], [/养(?=[猫狗宠])/gu, '饲养 '], [/猫|狗/gu, '宠物'], [/电动车|电瓶车/gu, '电动自行车'], [/(?<![维装])修(?![理改正])/gu, '维修'], [/退房|搬走|搬出/gu, '退租'], [/到期|到什么时候为止/gu, '届满'], [/坏了|出故障/gu, '损坏'], [/涨(?:价|租|多少)?/gu, '上调'], [/打孔|钻洞|打洞/gu, '钻孔'], [/加班费/gu, '加班'], [/(?:一|每)个?(?:月|年|天|次|周)|几[天晚次个]|要是|如果|能不能|可不可以|是不是|多久|之内|以内|还是|以后|之后|的话|自己|我们|他们|可以|一般|等等|告诉|东西|时候|推到|规定|最多|最少|最晚|至少|现在|公寓里|一[张个次份](?!月)|啊|呀|哦|嘛/gu, ' ']];
 // Other words for the same thing, besides those in find.mjs
 const SAME = `guarantee warranty; fix repair maintain mend service; office premise; dog cat pet animal; car vehicle; cap limit exceed maximum more; permission consent approval permit allow; sign signage; interest; staff employee; probation trial; receipt expense voucher; technician engineer; lift elevator
-  hotel accommodation overnight; flight plane air; train rail; taxi cab; meal food lunch dinner subsistence; broken fault defect faulty damage; laptop computer notebook; insurer insurance; excess deductible; invoice bill; interval frequency often; attendee participant; venue hall; delay late; doctor medical physician; certificate note
+  hotel accommodation overnight; flight plane air; train rail; taxi cab; meal food subsistence; lunch meal; dinner meal; breakfast meal; broken fault defect faulty damage; laptop computer notebook; insurer insurance; excess deductible; invoice bill; interval frequency often; attendee participant; venue hall; delay late; doctor medical physician; certificate note
   present gift; pension retirement; paint repaint; record recording; recommend referral refer; discount reduction; total sum price; yearly annual annually year; monthly month; weekly week; daily day; cancel cancellation withdraw; expire expiry end; vacate handed; deliver delivery; submit hand claim; death bereavement; overtime extra; training course session; wedding marriage; children child; reachable reached; home remote; lose lost; door entrance; raise increase; gear equipment device; weight load; contract agreement lease; run last; removal removed remove; bonus reward; hire hired; ship delivery; phone telephone; ask request; sit withhold; guest visitor; wall partition alteration; pick collect; rubbish refuse; walk enter; fitter installation`
   .split(/;|\n/).map((g) => g.trim().split(/\s+/).map((w) => stem(w)));
 const SAME_ZH = '年假 特休 特别休假; 薪水 薪资 工资; 上课 课程 进修; 奖金 奖励; 介绍 推荐; 离职 辞职 解除; 电动车 电动自行车; 晚上 每晚; 识别证 门禁; 掉 遗失 丢失; 丢 遗失; 弄丢 遗失; 不见 遗失; 请假 休假; 在家 远距 远程; 办公 工作; 维修 报修 修理; 最多 不得 上限 为限; 朋友 第三人; 房东 甲方 出租; 租客 乙方 承租; 押金 保证金; 交 付 支付 缴纳; 客人 访客; 转租 转借; 暖气 取暖 供暖; 水电 水费 电费; 车位 停车; 婚假 结婚; 产假 生育; 报销 费用; 密码 口令; 加班 延长; 试用 试用期; 迟交 逾期 拖欠; 罚 违约金; 宽带 网络; 保险 投保; 赔 赔偿; 发票 单据'.split(';').map((g) => g.trim().split(' '));
@@ -146,7 +146,8 @@ const PEOPLE = new Set('tenant landlord company employee staff employer supplier
 export const BAR = { kind: 0.52, strange: 0.7, plain: 0.8, own: 0.3, plainOwn: 0.7, ahead: 0.1 };
 
 // who does it: the landlord's duty is not the tenant's. The one named first in the question has to be the one named first in the sentence
-const SIDES = [/\blandlord\b|\blessor\b|房东|甲方|出租人/i, /\btenants?\b|\blessee\b|租客|乙方|承租人/i, /\b(?:company|employer)\b|公司/i, /\b(?:suppliers?|contractors?|insurers?|customers?|clients?|bank)\b|供应商|客户|银行/i];
+const SIDES = [/\blandlords?\b|\blessor\b|房东|出租(?:人|方)|甲方/i, /\btenants?\b|\blessee\b|租客|承租(?:人|方)|乙方/i, /\b(?:company|employer)\b|公司/i, /\b(?:suppliers?|sellers?|vendors?)\b|供应商|供方|卖方/i, /\b(?:customers?|clients?|buyers?|purchasers?)\b|客户|需方|买方/i,
+  /\bcontractors?\b|承包(?:人|方|商)/i, /\binsurers?\b|保险人|保险公司/i, /\bbank\b|银行/i];
 const firstOf = (t) => SIDES.map((x, i) => [t.search(x), i]).filter(([at]) => at >= 0).sort((a, b) => a[0] - b[0])[0]?.[1] ?? -1;
 // The right words with the wrong meaning. [what the sentence says, what the question then has to say, only when the question says this]
 const TWISTS = [
@@ -171,16 +172,43 @@ const SPARE = /\b(?:back-?up|fall-?back|spare|reserve|alternative|second)\b|备�
 const otherOne = (asked, key) => SPARE.test(asked) && !SPARE.test(key);
 // "how many pallets": pallets are what is counted, so the sentence or its heading has to name them, not only the paper
 const COUNTED = /\bhow many (?!times\b)([a-z][\w-]+)/i;
+// The other end of the same thing: what the question asks about, the sentence says the opposite of, and not the thing itself
+const OPPOSITES = [[/\bbefore\b|之前|以前|[点點日天]前|前(?=[\d一二两三四五六七八九十]+(?:个)?[天日周月年])/i, /\bafter\b|之后|以后|过了|[点點]后/i], [/\bduring\b|期间|期內|期内/i, /\bafter\b|之后|以后|过了|期满/i], [/\b(?:valid|open|effective|available) from\b|\bstarts?\b|\bbegins?\b|开始|起始/i, /\buntil\b|\bends?\b|\bexpires?\b|\bup to\b|截止|结束|有效期至|为止/i],
+  [/\bpart[- ]?time\b|兼职|非全日/i, /\bfull[- ]?time\b|全职|全日制/i], [/(?<!un)\bopened\b|(?<![未没不])(?:开封|拆封|开过)/i, /\bunopened\b|[未没不](?:开封|拆封|开过)/i], [/(?<![未没不])使用过|\bused\b/i, /[未没不]使用|\bunused\b/i]];
+const opposed = (asked, key) => OPPOSITES.some(([a, b]) => [[a, b], [b, a]].some(([mine, theirs]) => mine.test(asked) && !mine.test(key) && theirs.test(key)));
+// what is asked to be done has to be what the sentence does: the day an invoice is paid is not the day it is made out
+const ACTIONS = [[/\bback\b(?!-)/i, /\bback\b(?!-)|\breturn|\brefund|\brepa/i], [/\b(?:ends?|finish(?:es|ed)?)\b/i, /\bends?\b|\bfinish|\buntil\b|\bclos|\bto \d|[–—]|\d ?- ?\d/i], [/到账|到帳|退款/, /到账|到帳|退款|退还[^，。]{0,8}[款金]|返还/], [/(?:什么时候|几点|何时)开(?![始具票])/, /开(?![具票发])|启|供/],
+  [/\bpa(?:y|ys|id|ying)\b|支付|缴|[付交]/i, /\bpa(?:y|ys|id|ying|yable|yments?)\b|\bdue\b|支付|缴|[付交]/i], [/\breturn(?:ed)?\b|\brefund|退|归还|返还/i, /\breturn|\brefund|\brepa|\bback\b|退|还/i],
+  [/\bissu(?:e|ed|ing)\b|开(?:具|票|出)|发票.{0,12}开(?![始封门])/i, /\bissu|\bsen[dt]\b|\braise|开(?:具|票|出)|出具/i], [/\bship(?:ped|ping)?\b|\bdispatch|发货/i, /\bship|\bdispatch|\bsen[dt]\b|\bdeliver|发货|发出|寄/i]];
+const actionMissing = (asked, key) => ACTIONS.some(([asks, does]) => asks.test(asked) && !does.test(key));
+// "in the first year" is not "in the first three months", nor "after the second year"
+const PERIOD = /\b(?:first|second|third|fourth|fifth|final|last) (?:year|month|week)\b|第[一二三四五\d]+(?:个)?(?:年|月|周)/gi;
+const otherPeriod = (asked, key) => [...asked.matchAll(PERIOD)].some(([p]) => !key.toLowerCase().includes(p.toLowerCase()));
+// "without a receipt" is not "with receipts"; "each extra hour" is not what it costs; "25 in each hall" is not how many halls
+const otherCase = (asked, key) => [...asked.matchAll(/\b(?:no|without(?: an?| the| any)?) (\w{4,})/gi)].some(([, w]) => new RegExp(`\\bwith (?:an? |the )?${w.replace(/s$/, '')}`, 'i').test(key))
+  || (/\b(?:extra|additional)\b|额外|超时|加收/i.test(key) && !/\b(?:extra|additional|more|over)\b|额外|超|加/i.test(asked))
+  || (!asked.includes('每') && /一共|总共|共有/.test(asked) && asked.includes(/每[个間间]?(\p{Script=Han}{3})/u.exec(key)?.[1] ?? '\0'));
 // "when does it start": what it is was said before, and nobody knows whether one word is enough
 const BEFORE = /\b(?:it|that|those|these|them)\b|[这那它]/i;
 const inARow = (all, a, b) => all.some((x, i) => x === a && all[i + 1] === b);
 /** At most two places { name, page, key, ... }, the best first and the second out of another paper; [] in doubt.
  *  told: gets the numbers of the best place, for tuning. */
 export function overheard(papers, said, how = {}) {
-  for (const core of coresOf(String(said ?? ''), how.simple)) { const found = answerTo(papers, core, how); if (found.length) return found; }
+  const whole = String(said ?? ''), turned = how.simple && HAN.test(whole) ? how.simple(whole) : whole;
+  for (const core of coresOf(whole, how.simple)) { const found = answerTo(papers, core, { ...how, cut: cutOff(turned, core) }); if (found.length) return found; }
   return [];
 }
-function answerTo(papers, core, { simple, bar = BAR, told }) {
+// What was said in the same breath and left out of the search can name another thing: "we rented a warehouse as well,
+// how much notice ...". Words that are only talk do not count.
+const TALKING = new Set("do you know remember recall tell me us remind hey hi ok okay so um uh well wait sorry and but now oh right listen look actually by the way quick question one more thing just again please any idea guys can could would will did does say check confirm find out have see that is was it i we forget forgot wonder wondering off top of your head what who anyone someone".split(' ').map(stem));
+function cutOff(said, core) {
+  if (HAN.test(said)) return said.replace(AROUND_ZH, ' ').split(/[，,；;]/u).filter((c) => !core.includes(c.replace(/[。？！?!.\s]+$/u, '').trim())).join(' ');
+  const kept = new Set(wordsOf(core));
+  return wordsOf(plain(said).replace(CALLED, '').replace(AROUND, ' ')).filter((w) => !kept.has(w) && !TALKING.has(w)).join(' ');
+}
+// talk that points at something else: another deal, another place, "that one"
+const ELSEWHERE = /\b(?:another|other|separate|their own|that was|that's|talking about|contract|agreement|policy|subscription|membership|warehouse|branch|flat|gym|phone|printer|cleaners|rented|storage)\b|另外|另一|那边|那個|那个|说的是|合同|租约|租的|仓库|宿舍|分公司|分店|健身房|手机|打印机/i;
+function answerTo(papers, core, { simple, bar = BAR, told, cut = '' }) {
   const kind = kindOf(core), wants = inPaperWords(core);
   if (kind && !kind[1]) return [];
   const asked1 = simple ? simple(core) : core, asked = wordsOf(simple ? simple(wants) : wants);
@@ -201,7 +229,9 @@ function answerTo(papers, core, { simple, bar = BAR, told }) {
   // the same clause in two papers: the one added last goes first (papers come newest first)
   const age = (p) => papers.findIndex((x) => x.id === p.id), twin = sized.find((p) => p.id !== sized[0].id && sized[0].total - p.total < 0.06 && age(p) < age(sized[0]));
   if (twin) sized.unshift(...sized.splice(sized.indexOf(twin), 1));
-  const side = firstOf(asked1), sure = (p) => !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && !otherOne(asked1, p.plain) && !p.uncounted && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 && !(BEFORE.test(core) && p.telling.filter((w) => Math.max(w.own, w.head) >= 0.5).length < 2) || (p.telling.length === 1 && p.telling[0].df <= 2 && !BEFORE.test(core)));
+  const aside = wordsOf(inPaperWords(cut)).filter((w) => !EMPTY.has(w) && !TALKING.has(w));
+  const elsewhere = ELSEWHERE.test(cut), named = (p) => { if (!elsewhere) return true; const its = new Set(wordsOf(`${p.plain} ${papers.find((x) => x.id === p.id).name}`)); return aside.every((w) => its.has(w)); };
+  const side = firstOf(asked1), sure = (p) => named(p) && !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && !opposed(asked1, p.plain) && !actionMissing(asked1, p.plain) && !otherPeriod(asked1, p.plain) && !otherCase(asked1, p.plain) && !otherOne(asked1, p.plain) && !p.uncounted && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 && !(BEFORE.test(core) && p.telling.filter((w) => Math.max(w.own, w.head) >= 0.5).length < 2) || (p.telling.length === 1 && p.telling[0].df <= 2 && !BEFORE.test(core)));
   const [best] = sized, rival = best && sized.find((p) => p !== best && p.id === best.id);
   told?.({ core, wants, kind: Boolean(kind), sized });
   if (!best || !sure(best) || (rival && best.total - rival.total < bar.ahead)) return [];
