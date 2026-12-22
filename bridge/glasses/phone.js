@@ -28,7 +28,7 @@ export const ZH = {
   'More to say': '还可以说', 'The touchpad': '触控板', 'Talk, then send': '说话，再点一次发送', Hold: '按住', 'Talk until you let go': '按住说话，松开发送', Swipe: '滑动', Move: '移动', 'Tap, then hold': '轻点，再按住', 'The menu': '菜单', Close: '关闭',
   // what is running
   'What is running': '运行情况', 'Everything works': '一切正常', 'What is not ready': '还没有就绪的', 'Model: checking...': '模型：正在检查……', 'Hearing: checking...': '语音识别：正在检查……', 'Glasses: checking...': '眼镜：正在检查……',
-  'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：不清楚', 'Glasses: connected': '眼镜：已连接',
+  'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：不清楚', 'Glasses: connected': '眼镜：已连接', 'The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.': '电脑和这部手机的日期或时间不一致。请把两边都设为自动设置时间，然后再看看。',
   'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.': '眼镜：Even 应用开着，但眼镜没有显示这个页面。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
   'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.': '眼镜：未连接。这是普通浏览器，用来试一试没问题。要用眼镜，请用 Even 应用扫描电脑上显示的二维码。',
   'Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".': 'Work IQ 已打开。答案里可能有来自 Microsoft 365 的公司内容。每个答案的结尾都会注明是否来自 Work IQ。',

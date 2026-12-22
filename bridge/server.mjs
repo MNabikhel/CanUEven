@@ -1685,6 +1685,7 @@ async function api(req, res, route, query) {
     }
     if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
     if (refused) h.workIq.needsEncryption = true;
+    h.now = Date.now();                                                    // the phone says so when this computer's clock is off
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
     // A load that failed is not tried again on every sign of life: only after a pause.

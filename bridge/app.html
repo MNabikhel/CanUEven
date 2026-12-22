@@ -190,6 +190,7 @@
         <li id="c-llm">Model: checking...</li>
         <li id="c-stt">Hearing: checking...</li>
         <li id="c-glasses">Glasses: checking...</li>
+        <li id="c-clock" hidden></li>
       </ul></div></details>
     <!-- one word: the other language -->
     <button id="lang-en" class="lang" lang="en" hidden>English</button><button id="lang-zh" class="lang" lang="zh">中文</button>
@@ -1431,6 +1432,11 @@ async function checkHealth() {
     if (goes.join() !== goesTo) $('cloud').replaceChildren(...goes.map((s) => `${s} `));   // a sentence each: that is how phone.js finds their Chinese
     goesTo = goes.join();
     ownLanguage();
+    // a wrong clock makes reminders, "today" on the calendar and secure connections go wrong, and nothing else names it
+    const off = Number.isFinite(health.now) && Math.abs(health.now - Date.now()) > 10 * 60000;
+    $('c-clock').hidden = !off;
+    if (off) check('c-clock', false, "The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.");
+    else $('c-clock').className = '';
     check('c-stt', health.stt.ok, health.stt.ok ? 'Hearing: ready' : `Hearing: ${health.stt.error}`);
   } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Hearing: unknown'); }
   wayOn();

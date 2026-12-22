@@ -9,6 +9,7 @@ import path from 'node:path';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
+import { runPage } from './page.mjs';
 import { checkForUpdate } from '../update.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits } from '../glasses/blocks.js';
@@ -130,4 +131,14 @@ test('the phone clock set back an hour does not stop a timer or a focus session'
   f.t -= HOUR;
   f.pass(24 * 60 + 5);
   assert.match(f.screen(), /rest/i, 'the rest begins after 25 minutes of work');
+});
+
+test("the phone page says so when the computer's date or time is wrong, and only then", async () => {
+  const ready = { ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } };
+  const [wrong, right] = await Promise.all([Date.UTC(2019, 0, 1), Date.now() + 60000].map((now) => runPage({ healthAfterStarting: { ...ready, now } })));
+  assert.match(wrong.elements['c-clock']?.textContent ?? '', /date or time .*computer.*phone/i);
+  assert.equal(wrong.elements['c-clock'].hidden, false);
+  assert.notEqual(right.elements['c-clock']?.hidden, false, 'a minute apart is not worth a word');
+  const server = fs.readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
+  assert.match(server, /h\.now = Date\.now\(\)/, 'the computer sends its time with the status');
 });
