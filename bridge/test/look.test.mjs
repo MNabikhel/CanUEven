@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { SAYINGS, GROUPS, sayingsFor, sayingsOff, sayingsLanguage } from '../glasses/sayings.js';
 import { mostlyChinese } from '../glasses/keyboard.js';
 import { makeTools } from '../glasses/index.js';
+import { buttonsFor, saidTwice, sentences } from '../glasses/phone.js';
 import { makeLook } from '../panel/look.js';
 import { featureFor } from '../features/index.mjs';
 import { appRequest } from '../apps.mjs';
@@ -46,21 +47,22 @@ function enough(file, most, pairs) {
 
 test('words can be read on every colour they stand on, light and dark (4.5 to 1)', () => {
   enough('panel.html', 4.5, {
-    ink: 'paper surface calm calm-over go-tint care-tint', soft: 'paper surface', stop: 'paper surface', go: 'paper surface', 'on-press': 'press press-over',
-    'care-ink': 'care-tint', 'work-ink': 'work-tint', lens: 'black',
+    ink: 'paper fill fill-over', soft: 'paper fill', stop: 'paper fill', 'on-next': 'next next-over', lens: 'black',
   });
-  enough('app.html', 4.5, { ink: 'page surface calm', soft: 'page surface', good: 'page', bad: 'page', 'on-press': 'press', 'on-care': 'care', lens: 'black', 'lens-soft': 'black' });
+  enough('app.html', 4.5, { ink: 'paper fill fill-over', soft: 'paper fill', 'on-next': 'next next-over', stop: 'paper', lens: 'black' });
   enough('app/splash.html', 4.5, { ink: 'paper calm', soft: 'paper', stop: 'paper', 'on-press': 'press' });
 });
 
-test('field borders, the focus ring, the marks and the menu dot can be seen (3 to 1)', () => {
-  enough('panel.html', 3, { edge: 'paper surface', ring: 'paper surface go-tint care-tint calm', go: 'paper surface go-tint', stop: 'paper surface', 'on-mark': 'go stop', 'care-line': 'care-tint' });
-  enough('app.html', 3, { edge: 'page surface', ring: 'page surface' });
+test('field borders, the focus ring, and the marks can be seen (3 to 1)', () => {
+  enough('panel.html', 3, { edge: 'paper', ink: 'paper fill', paper: 'ink stop' });          // ink: the focus ring, the ring of a wait and a tick; paper: the sign in them
+  // the screens that are not rebuilt yet use their old names, each of them one of these colours
+  for (const [, name, is] of read('panel.html').match(/\.screen\[data-old\] \{([^}]*)\}/)[1].matchAll(/--([\w-]+): var\(--([\w-]+)\)/g)) assert.ok(['font', ...Object.keys(colours('panel.html')[0])].includes(is), `${name}: ${is}`);
+  enough('app.html', 3, { edge: 'paper', ink: 'paper fill' });
   enough('app/splash.html', 3, { ring: 'paper', go: 'line' });
-  // "not ready" is an empty ring, not only another colour
-  assert.match(read('panel.html'), /\.rail \.dot\.bad \{ background: none;/);
+  // what is chosen in the menu has a line at the edge, not only another colour
+  assert.match(read('panel.html'), /\.menu::before \{[^}]*background: var\(--ink\)/);
   // the camera of a phone needs the code on white, also on a dark screen
-  assert.match(read('panel.html'), /#qr \{[^}]*background: #fff/);
+  assert.match(read('panel.html'), /\.code \{ background: #fff;/); assert.match(read('panel.html'), /#qr \{[^}]*background: #fff/);
 });
 
 test('the pages bring no colours of their own outside the two lists, so nothing is left light on a dark screen', () => {
@@ -73,6 +75,88 @@ test('the pages bring no colours of their own outside the two lists, so nothing 
     assert.deepEqual([...css.matchAll(/\b(?:rgba?|hsla?)\([^)]*\)/g)].map((m) => m[0]).filter((c) => !c.startsWith('rgb(11 101 64 / ')), [], file);
     assert.doesNotMatch(css, /[:\s](?:white|black|gr[ae]y|silver|red|green|blue|orange|yellow)\s*[;}]/, file);
   }
+});
+
+test('the page on the phone has the colours of the menu, name for name', () => {
+  const [light, dark] = colours('app.html');
+  assert.deepEqual(light, { paper: '#ffffff', ink: '#16181a', soft: '#5a6065', edge: '#80878c', fill: '#eceeef', 'fill-over': '#dfe2e4', next: '#1d3fd0', 'next-over': '#1631ab', 'on-next': '#ffffff', stop: '#b3261e', lens: '#4df08c' });
+  assert.deepEqual(dark, { ...light, paper: '#191b1d', ink: '#eceeef', soft: '#a3aaaf', edge: '#737b81', fill: '#2a2e31', 'fill-over': '#363b3f', next: '#4164f5', 'next-over': '#3556e0', stop: '#ff9e92' });
+  // the menu gets the same list in its own change: from then on the two are held together
+  const menu = colours('panel.html');
+  if (menu[0].next) for (const [i, c] of [light, dark].entries()) for (const name of Object.keys(c)) assert.equal(c[name], menu[i][name], `${name}, ${i ? 'dark' : 'light'}`);
+});
+
+test('the page on the phone: display and buttons stay in view, only what is between them scrolls, and every button is large enough', () => {
+  const page = read('app.html'), css = page.match(/<style>([^]*?)<\/style>/)[1], rule = (name) => css.slice(css.indexOf(`\n  ${name} {`)).match(/\{([^}]*)\}/)[1];
+  assert.match(rule('body'), /height: 100vh; height: 100dvh;/); assert.match(rule('body'), /overflow: hidden/);
+  assert.match(rule('main'), /flex: 1; min-height: 0; overflow: auto/); assert.match(rule('#low'), /flex: none/); assert.match(rule('#low'), /safe-area-inset-bottom/);
+  assert.match(rule('#lens'), /height: 100%;[^}]*overflow: auto/, 'a long answer scrolls in the display');
+  assert.match(page, /viewport-fit=cover,interactive-widget=resizes-content/);
+  for (const name of ['.btn', '.btn.large', '.text', '#s', 'summary', '.lang']) assert.ok(Number(rule(name).match(/min-height: (\d+)px/)[1]) >= 44, name);
+  // the display, then the middle, then the buttons, in this order also for a screen reader; and one place says an answer aloud
+  assert.deepEqual([...page.matchAll(/<(?:div class="display"|main id="middle"|div id="low")/g)].length, 3);
+  assert.ok(page.indexOf('class="display"') < page.indexOf('id="middle"') && page.indexOf('id="middle"') < page.indexOf('id="low"'));
+  assert.equal([...page.matchAll(/aria-live="polite"/g)].length, 1); assert.doesNotMatch(page.match(/<pre id="lens"[^>]*>/)[0], /aria-live|role/);
+});
+
+test('the page on the phone: which buttons stand at the thumb', () => {
+  const at = { where: 'glasses' };
+  assert.equal(buttonsFor({ ...at }), 'talk more'); assert.equal(buttonsFor({ ...at, types: true }), 'type more');
+  assert.equal(buttonsFor({ ...at, tool: true }), 'touch'); assert.equal(buttonsFor({ ...at, tool: true, words: true }), 'touch type', 'a tool that waits for words'); assert.equal(buttonsFor({ ...at, tool: true, asking: true }), 'talk more');
+  for (const where of ['browser', 'refused']) {                                       // no microphone: nothing says Talk, except to stop
+    for (const more of [{}, { asking: true, tool: true }]) assert.equal(buttonsFor({ where, ...more }), 'type more');
+    assert.equal(buttonsFor({ where, picture: false }), 'type', 'no empty row'); assert.equal(buttonsFor({ where, busy: true }), 'type talk');
+  }
+  // while the microphone is on or an answer is on its way, the button that ends it is always there
+  for (const where of ['', 'glasses', 'browser', 'refused']) for (const now of ['busy', 'hears']) for (const tool of [true, false]) for (const types of [true, false]) assert.match(buttonsFor({ where, tool, types, [now]: true }), /\btalk\b/);
+});
+
+test('the page on the phone: a status stands in the display or above the buttons, never in both, and never in neither', () => {
+  for (const [status, display] of [['Ready.', 'Local AI ready.\nTap to talk.'], ['Listening.', 'Listening...\nTap to send.'], ['Answered.', 'Q: x\n\nFour.'], ['The computer did not answer. Try again.', 'The computer did not answer.\nTap to talk.'], ['', 'Four.']]) assert.ok(saidTwice(status, display), status);
+  for (const status of ['The microphone is on. Press "Tap to send", or tap the glasses, to send what you said first. Then ask your typed question.', 'The glasses do not answer.']) assert.ok(!saidTwice(status, 'Q: x\n\nFour.'), status);
+  assert.ok(saidTwice('The computer did not answer.', '电脑没有\n回答。', () => '电脑没有回答。'), 'also in Chinese');
+  // while the display still shows what stood there before the question, only the line above the buttons says that it is on its way
+  for (const status of ['Sending your question...', 'Asking the model...']) { assert.ok(saidTwice(status, 'Thinking...'), status); assert.ok(!saidTwice(status, 'Local AI ready.', undefined, true), status); }
+});
+
+test('the page on the phone: a question on its way is not said both in the display and above the buttons', async () => {
+  // phone.js on a page of stand-ins: only what it reads and writes
+  const elements = new Map(), watchers = [], element = () => ({
+    hidden: false, textContent: '', className: '', dataset: {}, attributes: {}, childNodes: [], children: [], style: { setProperty() {} }, firstElementChild: {}, scrollHeight: 0, clientHeight: 0,
+    getAttribute(name) { return this.attributes[name] ?? null; }, setAttribute(name, value) { this.attributes[name] = String(value); }, removeAttribute(name) { delete this.attributes[name]; },
+    getClientRects: () => [], contains: () => false, after() {}, before() {}, prepend() {}, append() {}, focus() {},
+  });
+  const $ = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
+  const had = { document: globalThis.document, MutationObserver: globalThis.MutationObserver, add: globalThis.addEventListener, dispatch: globalThis.dispatchEvent };
+  globalThis.document = { getElementById: $, createElement: element, body: element(), documentElement: element(), activeElement: null };
+  globalThis.MutationObserver = class { constructor(does) { this.does = does; } observe(el) { watchers.push([el, this.does]); } };
+  globalThis.addEventListener = () => {}; globalThis.dispatchEvent = () => true;
+  try {
+    let shown;                                    // the Chinese of the line stands beside it
+    $('st').after = (el) => { shown = el; };
+    const above = () => !($('st').hidden && shown.hidden);
+    $('lens').textContent = 'Local AI ready.';
+    $('tool-row').hidden = $('answer-row').hidden = true;
+    await import('../glasses/phone.js?as-a-page');
+    const changed = (id) => { for (const [el, does] of watchers) if (el === $(id)) does([]); };
+    // one press: the display is marked busy, the line says so, and the display has the question, all before the page looks
+    $('lens').setAttribute('aria-busy', 'true'); $('st').textContent = 'Asking the model...'; $('lens').textContent = 'Q: x\n\nThinking...';
+    changed('lens'); changed('st');
+    assert.equal(above(), false, 'the display says it');
+    // while the display still shows what stood there before, the line is what says that it is on its way
+    $('lens').removeAttribute('aria-busy'); $('lens').textContent = 'Four.'; changed('lens');
+    $('lens').setAttribute('aria-busy', 'true'); $('st').textContent = 'Asking the model...'; changed('lens'); changed('st');
+    assert.equal(above(), true);
+  } finally { globalThis.document = had.document; globalThis.MutationObserver = had.MutationObserver; globalThis.addEventListener = had.add; globalThis.dispatchEvent = had.dispatch; }
+});
+
+test('the page on the phone: four sentences first, and none twice', () => {
+  for (const lang of ['en', 'zh', 'zh-Hant']) for (const health of [{}, { off: ['kept', 'todos'] }, { off: SAYINGS.map((s) => s.by) }]) {
+    const { first, more } = sentences(health, lang), all = [...first, ...more.flatMap(([, list]) => list)].map(([, text]) => text);
+    assert.equal(new Set(all).size, all.length, lang); assert.equal(first.length, Math.min(4, sayingsFor(health).filter((s) => s.needs !== 'picture' && s.by !== 'apps').length));
+    for (const [s] of first) assert.notEqual(s.by, 'apps', 'building an app is not one of the first');
+  }
+  assert.deepEqual(sentences({}, 'en').first.map(([s]) => s.id), ['open', 'sums', 'timer', 'list']);
 });
 
 test('every example of what to say does what it is listed under, in every language', async () => {
@@ -104,7 +188,7 @@ test('every example of what to say does what it is listed under, in every langua
   const work = { off: ['calendar', 'todos'], workIq: { on: true } }; assert.ok(ids(sayingsFor(work)).includes('workiq') && !ids(sayingsFor(work)).includes('calendar')); assert.deepEqual(sayingsOff(work), []);
   for (const g of GROUPS) for (const lang of ['en', 'zh', 'zh-Hant']) assert.equal(g.words[lang].length, 2, g.id);
   // an app costs minutes and perhaps money: on the phone its example is filled in, not sent
-  assert.match(read('glasses/look.js'), /s\.by === 'apps'\) \{ \$\('q'\)\.focus\(\); return; \}/);
+  assert.match(read('glasses/look.js'), /s\.by === 'apps'\) \{ \$\('q'\)\.value = text; toType\(\); return; \}/);
 });
 
 test('the examples are in a language the computer listens for, and in the reader\'s own when it is one of them', () => {
@@ -184,7 +268,7 @@ test('Try it on the computer: a closed timer shows when it is up, and one that r
 });
 
 test('the large letters cover the whole phone: the margins of the page around them do not count', () => {
-  assert.match(read('app.html'), /\n  section \{ padding: 0 24px; margin-top: 30px; \}/);
+  assert.doesNotMatch(read('app.html').match(/<style>([^]*?)<\/style>/)[1], /(?:^|[\s,}])section\b/, 'no rule of the page is for every section');
   assert.match(read('glasses/sheet.js'), /\n#sheet \{[^}]*inset: 0;[^}]*margin: 0; padding: 0;/);
 });
 

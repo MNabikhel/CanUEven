@@ -264,7 +264,7 @@ const SAY = {
     slowly: (c) => `${c} is slow. Still waiting...`,
     none: "I can't see your calendar. Add it on the computer, under Connectors.", link: 'That is done on the computer: open CanUEven, then Connectors.',
     isFree: (t, e) => `Yes. Free until ${t}, then ${e}.`, restFree: 'Yes. Nothing after that on this day.', isBusy: (all) => `No. ${all.map(([e, t]) => `${e} until ${t}`).join(', then ')}.`, wholeDay: (e) => `All day: ${e}`,
-    free: (d) => `Nothing in your calendar ${d}.`, onlyLook: 'CanUEven can only look at your calendar, not change it. Nothing was done.', which: 'Which day? Say it like "on my calendar on Friday" or "on my calendar on December 24th".', elsewhen: 'The rest of that day:', online: 'Online', broken: (m) => `Your calendar could not be read. ${m}`, brokenList: (m) => `Your to-do list could not be read, so nothing was changed. ${m}`, slow: 'It is slow to answer. Ask again in a moment.', then: 'After that:', more: (n) => `and ${n} more`, allDay: 'All day', now: 'now', until: (t) => `until ${t}`, inMin: (n) => `in ${n} min`, old: (n) => `(as of ${n} min ago)`,
+    free: (d) => `Nothing in your calendar ${d}.`, onlyLook: 'CanUEven can only look at your calendar, not change it. Nothing was done.', whichDay: 'Which day? Say it like "on my calendar on Friday" or "on my calendar on December 24th".', elsewhen: 'The rest of that day:', online: 'Online', broken: (m) => `Your calendar could not be read. ${m}`, brokenList: (m) => `Your to-do list could not be read, so nothing was changed. ${m}`, slow: 'It is slow to answer. Ask again in a moment.', then: 'After that:', more: (n) => `and ${n} more`, allDay: 'All day', now: 'now', until: (t) => `until ${t}`, inMin: (n) => `in ${n} min`, old: (n) => `(as of ${n} min ago)`,
     noNext: 'Nothing in your calendar in the next two months.',
     cloud: (c, p) => `To answer from ${c}, what it finds would be sent to ${p}. If you want that, tick it under Connectors in CanUEven on the computer.`,
     unsure: (c) => `I could not work out what to ask ${c}. Say it another way, for example "in ${c}, find ...".`, noReads: (c) => `Everything that could answer that is switched off for ${c}.`,
@@ -276,7 +276,7 @@ const SAY = {
     slowly: (c) => `${c} 回应较慢，还在等……`,
     none: '看不到你的日历。请在电脑上的“连接”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
     isFree: (t, e) => `有空。到${t}，然后是${e}。`, restFree: '有空。这天之后没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}到${t}`).join('，然后')}。`, wholeDay: (e) => `全天：${e}`,
-    free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', which: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
+    free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', whichDay: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
     noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开“连接”勾选。`,
     unsure: (c) => `我不确定要向 ${c} 查什么。请换个说法，例如“在 ${c} 里找……”。`, noReads: (c) => `${c} 里能回答这个问题的功能都已关闭。`,
@@ -394,15 +394,29 @@ async function calendarAnswer(c, asked, ctx) {
   return [...lines, ...tail(got)].join('\n');
 }
 
+/** A to-do to add or to tick off can be asked as a sentence: only when its own words, and a day, are all that is sent. What is
+ *  ticked off is sent as a number, so that is shown too. */
+async function asTodo(c, conn, tool, args, ctx) {
+  if (!c.find('todos').some((x) => x.id === conn.id)) return {};
+  const only = (...names) => Object.keys(args).every((k) => names.includes(k)), oneLine = (s) => typeof s === 'string' && s.trim() && !/[\r\n]/.test(s);
+  if (tool === 'add_todo' && only('text', 'due') && oneLine(args.text) && Object.keys(args)[0] === 'text') return { todo: { do: 'add', text: args.text } };
+  if (tool !== 'finish_todo' || !only('id')) return {};
+  const { todos = [] } = (await c.call(conn.id, 'todos', {}, { signal: ctx.cancel, encrypted: ctx.encrypted }).catch(() => ({}))).data ?? {}, one = todos.find((t) => t.id === args.id);
+  return oneLine(one?.text) ? { todo: { do: 'tick', text: one.text } } : {};
+}
+
 const offers = new Map();                  // id -> { conn, made, tool, args, mark, until, doing }
 const fresh = (o) => (o && o.until > Date.now() ? o : null);
-function offer(conn, tool, args, plan) {
+/** The lines the glasses show under their question. With a to-do in words the question names it already. */
+const offered = (tool, lines) => (tool.todo ? tool : { ...tool, lines });
+/** more: what the question on the glasses says in words of its own (glasses/connect.js). What is sent stays in lines, whole. */
+function offer(conn, tool, args, plan, more = {}) {
   for (const [k, o] of offers) if (!fresh(o)) offers.delete(k);
   while (offers.size >= 10) offers.delete(offers.keys().next().value);
   const id = crypto.randomBytes(8).toString('hex');
   offers.set(id, { conn: conn.id, made: conn.made, tool, args, mark: plan.mark, until: Date.now() + WAITS_MS });
   setTimeout(() => { if (!fresh(offers.get(id))) offers.delete(id); }, WAITS_MS + 1000).unref();
-  return { kind: 'connect', id, connector: plan.connector, title: plan.title, lines: plan.lines, removes: plan.removes };
+  return { kind: 'connect', id, connector: plan.connector, title: plan.title, lines: plan.lines, removes: plan.removes, ...(conn.kind === 'example' ? { sample: true } : {}), ...more };
 }
 
 /** The to-do list, by code: no model sees it. when: only what is due by then, with what is late. */
@@ -423,7 +437,7 @@ async function aboutList(c, conn, asked, ctx) {
   if (/^(?:(?:please|now|ok|okay)[\s,]+)*(?:finish|complete|tick|check off|mark .*(?:done|complete))|完成|划掉|做完/iu.test(asked.want)) {
     if (!(await c.tools(conn.id, { signal: ctx.cancel })).some((x) => x.on && x.name === 'finish_todo')) return { reply: say.cannot(conn.name) };
     const args = { id: t.id }, plan = await c.plan(conn.id, 'finish_todo', args), lines = [`${say.which}: ${t.title}`, ...plan.lines];
-    return { reply: say.offer({ text: [`${conn.name}: ${plan.title}`, ...lines].join('\n') }), tool: { ...offer(conn, 'finish_todo', args, plan), lines } };
+    return { reply: say.offer({ text: [`${conn.name}: ${plan.title}`, ...lines].join('\n') }), tool: offered(offer(conn, 'finish_todo', args, plan, await asTodo(c, conn, 'finish_todo', args, ctx)), lines) };
   }
   if (/^(?:(?:please|now|ok|okay)[\s,]+)*(?:delete|remove|move|change|rename|update|set)\b|删|移|改/iu.test(asked.want)) return { reply: say.cannot(conn.name) };
   return { reply: [t.title, ...(t.due ? [`${say.due} ${dayName(t.due, ctx.zh)}`] : []), ...(conn.kind === 'example' ? [say.sample] : [])].join('\n') };
@@ -439,7 +453,7 @@ export function datesIn(text, now = Date.now()) {
   }
   return [...out].slice(0, 3).map(([k, v]) => `"${k}" is ${v}`).join(', ');
 }
-const lentTo = (ctx) => ({ say: words(ctx), offer, WHEN, daysOf, dayName, dates: datesIn, clock: (m) => (ctx.hour12 ? phoneTime(new Date(`${m.day}T${m.time}`).getTime(), { hour12: true }) : m.time) });
+const lentTo = (ctx) => ({ say: words(ctx), offer, asTodo, WHEN, daysOf, dayName, dates: datesIn, clock: (m) => (ctx.hour12 ? phoneTime(new Date(`${m.day}T${m.time}`).getTime(), { hour12: true }) : m.time) });
 
 /** A sentence for the screen or the glasses; anything not made for a person is not shown. */
 const told = (e) => (e.status ? e.message : 'That did not work. Try again.');
@@ -541,7 +555,7 @@ const connect = {
     if (asked.do === 'link') return { reply: say.link };
     if (asked.do === 'no-todos') return { reply: say.noTodos };
     if (asked.do === 'alter') return { reply: say.onlyLook };
-    if (asked.do === 'which') return { reply: say.which };
+    if (asked.do === 'which') return { reply: say.whichDay };
     if (asked.do === 'broken') return { reply: (asked.list ? say.brokenList : say.broken)(asked.code === 'stopped' ? say.slow : problem(ctx, asked.why)) };
     try {
       if (asked.do === 'slots' && calendars(c).length) { c.mayShow({ encrypted: ctx.encrypted }); return await slotsAnswer(c, asked, ctx, { slow: say.broken(say.slow) }); }
@@ -555,7 +569,7 @@ const connect = {
       const shared = easy.plain || easy.task ? (await c.tools(conn.id, { signal: ctx.cancel })).filter((t) => t.on).map((t) => t.name) : [];
       if ((easy.plain && shared.includes('todos')) || (easy.task && shared.includes('add_todo'))) forgetThings();
       if (easy.plain && shared.includes('todos')) return { reply: await todosPlain(c, conn, easy.when, ctx) };
-      if (easy.task && shared.includes('add_todo')) { const day = dayIn(easy.task), args = { text: (day?.text ?? easy.task).replace(/^./u, (x) => x.toUpperCase()), ...(day ? { due: day.due } : {}) }, plan = await c.plan(conn.id, 'add_todo', args); return { reply: say.offer(plan), tool: offer(conn, 'add_todo', args, plan) }; }
+      if (easy.task && shared.includes('add_todo')) { const day = dayIn(easy.task), args = { text: (day?.text ?? easy.task).replace(/^./u, (x) => x.toUpperCase()), ...(day ? { due: day.due } : {}) }, plan = await c.plan(conn.id, 'add_todo', args); return { reply: say.offer(plan), tool: offer(conn, 'add_todo', args, plan, await asTodo(c, conn, 'add_todo', args, ctx)) }; }
       return await serviceAnswer(c, conn, asked, ctx, lentTo(ctx));
     } catch (e) {
       // the model's own trouble. Its server can repeat what it was given, so only the plain cases keep their words.

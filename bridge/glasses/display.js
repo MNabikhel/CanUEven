@@ -45,7 +45,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
       layout = '';
       const ok = await within(bridge().rebuildPageContainer({
         ...plain, containerTotalNum: plain.textObject.length + texts.length + images.length,
-        textObject: [...plain.textObject, ...texts.map((t) => ({ ...box(t), content: t.text || ' ', isEventCapture: 0, ...(t.dim ? { textColor: 2 } : {}) }))],
+        textObject: [...plain.textObject, ...texts.map((t) => ({ ...box(t), content: t.text || ' ', isEventCapture: 0, ...(t.dim ? { textColor: 1 } : {}) }))],
         imageObject: images.map(box),
       }));
       if (!ok) return false;
@@ -53,7 +53,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
     }
     said = String(screen.words);
     for (const [i, t] of texts.entries()) {
-      if (t.text === shown[i]) continue;
+      if (t.text === shown[i] || t.under) continue;
       if (!await within(bridge().textContainerUpgrade({ containerID: t.containerID, containerName: t.containerName, content: t.text || ' ' }))) return false;
       shown[i] = t.text;
     }
@@ -96,14 +96,14 @@ export function mirrorDrawn(canvas, screen) {
   pen.fillStyle = '#000'; pen.fillRect(0, 0, 576, 288);
   pen.textBaseline = 'middle'; pen.font = '20px system-ui, sans-serif';
   for (const t of screen.texts) {
-    pen.fillStyle = t.dim ? '#2a2' : '#3f3';
+    pen.fillStyle = t.dim ? '#37ad65' : '#4df08c';
     t.text.split('\n').forEach((line, i) => pen.fillText(line, t.x, t.y + i * 27 + 14, t.w));
   }
   for (const p of screen.pictures) {
     const { w, h, light } = p.draw(), image = pen.createImageData(w, h);
     for (let i = 0; i < light.length; i++) {
       const glow = Math.sqrt(light[i] / 15);   // the faint levels are easier to see on the glasses than on a phone
-      image.data.set([51 * glow, 255 * glow, 51 * glow, 255], i * 4);
+      image.data.set([77 * glow, 240 * glow, 140 * glow, 255], i * 4);
     }
     pen.putImageData(image, p.x, p.y);
   }
