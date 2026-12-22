@@ -121,6 +121,8 @@ export const damaged = (folder) => load(folder).damaged;
 
 /** Adds one line. Answers it. */
 export function add(folder, { id = crypto.randomBytes(8).toString('hex'), at = Date.now(), said, answer = '', looked = false, via = '', app = '', used = [] }) {
+  // a line that stood beside the question was deleted while the answer was on its way: it may quote it
+  if (used?.some((u) => deleted.has(u))) { answer = ''; used = []; }
   const line = { id, at, said: [...String(said)].slice(0, MOST_SAID).join(''), ...(answer ? { answer: cut(answer, MOST_ANSWER) } : {}), ...(looked ? { looked: true } : {}), ...(via ? { via } : {}), ...(app ? { app } : {}), ...(used?.length ? { used: used.slice(-30) } : {}) };
   const held = load(folder), month = monthOf(at);
   let file;
@@ -164,6 +166,7 @@ function traces(lines) {
   return out.filter((t) => t.length >= 4);
 }
 
+const deleted = new Set();                 // ids taken out since the start
 /** Takes the lines that goes(line) names out of the files. Answers how many. */
 export function removeWhere(folder, goes) {
   const held = load(folder), gone = held.lines.filter(goes);
@@ -187,6 +190,7 @@ export function removeWhere(folder, goes) {
     }
   } catch (e) { cache.delete(folder); throw fail(e, folder); }
   cache.delete(folder);
+  for (const id of ids) deleted.add(id);
   return gone.length;
 }
 export const remove = (folder, ids) => { const set = new Set(ids); return removeWhere(folder, (l) => set.has(l.id)); };

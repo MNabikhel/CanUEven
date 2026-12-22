@@ -10,7 +10,8 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
-import { checkShapes, wordsIn } from './picture.mjs';
+import { checkShapes, wordsIn, fewWords } from './picture.mjs';
+import { parts } from './spoken.mjs';
 import { timeText } from '../glasses/text.js';
 import engine from '@jitl/quickjs-wasmfile-release-sync';
 
@@ -43,14 +44,19 @@ const sizeOf = (s) => Buffer.byteLength(s);
 // Remembered lines the app was given (box.guard): shown, but not kept for later.
 const guarded = new Set();
 let guardWords = '';
-const held = (value) => { if (!guarded.size) return false; const text = JSON.stringify(value); return [...guarded].some((t) => text.includes(t)); };
+// a long enough piece of one counts too, so that changing it a little does not get it kept
+const bare = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const piece = (line, text) => { const most = /\p{sc=Han}/u.test(line) ? 6 : 12; for (let i = 0; i + most <= line.length; i += 1) if (text.includes(line.slice(i, i + most))) return true; return false; };
+const held = (value) => { if (!guarded.size) return false; const text = JSON.stringify(value), plain = bare(text); return [...guarded].some((t) => text.includes(t) || piece(bare(t), plain)); };
 const notKept = () => no(guardWords, 'not-allowed');
 
 // A box for one sentence (said): the app is not open, so nobody is there to be asked anything, and nothing runs after it.
 const NOT_NOW = 'That does not work in said(g, words, found): the app is not open.';
+const DRAWS = /\bg\.draw\s*\(/.test(code);
 const OPS = {
   lang: () => ({ value: lang }),
   time: (ms) => (Number.isFinite(ms) ? { value: timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),
+  parts: (said) => ({ value: parts(said, real()) }),
   home(h) {
     if (h === null || !String(h.text).trim()) { asked.push({ t: 'home', none: true }); return { value: true }; }
     if (held(h)) return notKept();
@@ -61,7 +67,10 @@ const OPS = {
     return { value: true };
   },
   has: (names) => { has = Array.isArray(names) ? names.map(String).slice(0, 6) : []; },
-  show(s) { screen = { top: s.top === null ? null : String(s.top), body: (Array.isArray(s.body) ? s.body : []).slice(0, 200).map(String), bottom: s.bottom === null ? null : String(s.bottom) }; },
+  show(s) {
+    const it = { top: s.top === null ? null : String(s.top), body: (Array.isArray(s.body) ? s.body : []).slice(0, 200).map(String), bottom: s.bottom === null ? null : String(s.bottom) }, shapes = DRAWS ? fewWords(it) : null;
+    screen = shapes ? { shapes, odd: [], words: [it.top, ...it.body].filter((l) => l?.trim()).join('\n'), mute: false, bottom: it.bottom } : it;
+  },
   draw(s) {
     let p;
     try { p = checkShapes(s.shapes); } catch (e) { return no(e.message, 'limit'); }

@@ -181,6 +181,8 @@ export default {
     if (asked.do === 'stop') { setSettings(folder, { on: false }); return done({ reply: say.stopped }); }
     if (asked.do === 'off') return done({ reply: say.offNow });
     if (asked.do === 'workiq') return done({ reply: say.workIq });
+    // with Work IQ on nothing remembered is shown, also not to ask what to forget
+    if (ctx.cfg.workIq && (asked.do === 'forgetLast' || asked.do === 'forget')) return done({ reply: say.workIq });
     if (asked.do === 'forgetLast') {
       // only the sentence just before this one, or the lines it showed: never something older by guess
       const turn = lastTurn(), lines = together(folder), by = (id) => lines.find((l) => l.id === id);

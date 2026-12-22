@@ -21,11 +21,13 @@ export function ways(text) {
   const s = String(text ?? '').replace(/\s+/g, ' ').trim().replace(FILL, (_, a, b) => a || b).replace(FILL_ZH, '，').replace(/^(?:first|firstly)[ ,]+/i, '').trim();
   if (s.length < 5 || s.length > LONGEST) return [];
   const zh = HAN.test(s), report = (zh ? REPORT_ZH : REPORT).exec(plain(s)), cuts = [];
+  // what follows "open Water and ..." is for that app, whose verbs nobody else knows: "pour", "brew"
+  const opening = (zh ? /^(?:请|請|帮我|幫我)?(?:打开|打開|启动|啟動)/u : /^(?:please )?(?:open|launch)\b/i).test(s);
   for (const m of s.matchAll(zh ? JOINT_ZH : JOINT)) {
     const to = m.index + m[0].length;
     if (!m.index || to >= s.length) continue;
     const next = s.slice(to, to + 60).replace(POLITE, ''), same = Boolean(report && (zh ? DONE_ZH.test(next) : DONE.test(next) && !BEGINS.test(next)));
-    if (!same && !(zh ? BEGINS_ZH : BEGINS).test(next)) continue;
+    if (!same && !(opening && !cuts.length) && !(zh ? BEGINS_ZH : BEGINS).test(next)) continue;
     // a question stays one without the words that follow it: "did I water the plants? And ..."
     cuts.push({ from: m.index + (/^[?？]/.test(m[0]) ? 1 : 0), to, same });
     if (cuts.length > MOST_CUTS) return [];                                // that is a text, not an order

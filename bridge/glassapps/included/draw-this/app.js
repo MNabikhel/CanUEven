@@ -101,12 +101,13 @@ const PENCIL = { group: [A(-9, -64, 9, -64, 9, 24, 0, 46, -9, 24), L(-9, 24, 9, 
 app({
   start(g) {
     this.w = WORDS[g.lang] ?? (g.lang.startsWith('zh') ? WORDS.zh : WORDS.en);
-    this.secs = g.load('secs', 60);
-    this.deck = g.load('deck', []);                                  // the pictures not seen yet, so that the next party gets new ones
+    this.secs = g.load('secs', 60); if (![45, 60, 90].includes(this.secs)) this.secs = 60;
+    this.deck = [g.load('deck', [])].flat().filter((i) => Number.isInteger(i) && PICTURES[i]);                                  // the pictures not seen yet, so that the next party gets new ones
     const kept = g.load('game');
-    this.game = kept && g.now() - kept.when < 6 * 3600e3 ? kept : null;
+    const count = (n) => Number.isInteger(n) && n >= 0, whole = kept && kept.round > 0 && kept.round <= ROUNDS && [kept.round, kept.side, kept.add ?? 0].every(count) && kept.side < 2 && Array.isArray(kept.score) && kept.score.length === 2 && kept.score.every(count);
+    this.game = whole && Math.abs(g.now() - kept.when) < 6 * 3600e3 ? kept : null;                    // a damaged one is none
     this.ticks = 9; this.face = Math.floor(Math.random() * PICTURES.length);
-    if (this.game?.add === undefined) return this.go(g, this.game ? 'ready' : 'home');
+    if (typeof this.game?.add !== 'number') return this.go(g, this.game ? 'ready' : 'home');
     this.endTurn(g, this.game.add);                                  // closed while the pictures of a turn were up
   },
   go(g, view) { this.view = view; this.since = +g.now(); this[view](g); },

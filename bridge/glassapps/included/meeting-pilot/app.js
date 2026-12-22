@@ -58,14 +58,22 @@ function mark(text) { let a = 7, b = 52711; for (const c of text) { const n = c.
 
 // ---- keeping: the times and the points said here; the name of a meeting stays in the calendar. 
 function keep(g) { if (m) { const { title, ...rest } = m; g.save('meeting', rest); } }
-function remind(g) {
-  if (!m) return;
-  try { g.remind(null); if (!m.ended && m.end - ms(g) > 6 * MIN) g.remind(m.end - 5 * MIN, w.remind); } catch { /* the ring says it too */ }
+function remind(g, it = m, least = 6 * MIN) {
+  if (!it) return;
+  try { g.remind(null); if (!it.ended && it.end - ms(g) > least) g.remind(it.end - 5 * MIN, w.remind); } catch { /* the ring says it too */ }
+}
+/** The meeting that was kept. Of one that is damaged, or has not begun by this clock, only the mark is left. */
+function read(g) {
+  const k = g.load('meeting', null), all = (list, kind) => Array.isArray(list) && list.every((x) => typeof x === kind);
+  if (!k || typeof k !== 'object') return null;
+  const key = typeof k.key === 'string' ? k.key : '', steps = k.steps ?? [], ended = k.ended || 0;
+  return all([k.start, k.end, k.plan, k.from, ended], 'number') && k.end > k.start && k.start < ms(g) + 60 * MIN && all(k.points, 'string') && all(k.ticks, 'number') && all(steps, 'number') ? { ...k, key, steps, ended } : { key };
 }
 
 async function look(g) {
   busy = true; screen = 'wait'; draw(g);
-  const kept = m ?? g.load('meeting', null); let known = [];
+  const kept = m ?? read(g); let known = [];
+  if (!m && kept?.end) remind(g, kept, 5 * MIN);                                  // gone when CanUEven was closed. Set before the calendar is asked: that can take a while
   try {
     // a calendar leaves out what is over: the meeting that was kept is asked for from its start, for its name
     const since = !m && kept?.key && kept.end > ms(g) - 60 * MIN && kept.start < ms(g) ? new Date(kept.start) : null, two = (n) => String(n).padStart(2, '0');
@@ -79,7 +87,7 @@ async function look(g) {
   const now = ms(g), live = events.filter((e) => e.start <= now + MIN && !over.includes(e.key) && e.key !== kept?.key).at(-1);
   if (live && kept && !m && now > kept.end + (kept.points?.length ? 5 * MIN : 0)) return begin(g, live);              // the one before was never finished
   if (kept?.end && !m && now < kept.end + 60 * MIN && (!kept.ended || now - kept.ended < 10 * MIN)) {   // opened again during or just after a meeting
-    m = { ...kept, steps: kept.steps ?? [], title: known.find((e) => e.key === kept.key)?.title ?? w.meeting }; screen = m.ended ? 'sum' : 'run'; return draw(g);
+    m = { ...kept, title: known.find((e) => e.key === kept.key)?.title ?? w.meeting }; screen = m.ended ? 'sum' : 'run'; return draw(g);
   }
   if (live) return begin(g, live);
   return choose(g);

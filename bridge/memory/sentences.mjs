@@ -15,8 +15,8 @@ function en(text, now) {
     || /^(?:don't|do not) (?:remember|save|keep|record) (?:this|that|it|what i (?:just )?said)$/i.test(whole)
     || /^(?:forget|delete|erase) (?:that|this|what i (?:just )?said)$/i.test(whole)) return { do: 'forgetLast', plain: /^(?:forget|delete|erase) (?:that|this)$/i.test(whole) };
   if (/^(?:forget|delete|erase|clear|wipe)(?: all(?: of)?| every(?: one of)?)?(?: (?:my|your|the))?(?: whole| entire)? memor(?:y|ies)(?: of me)?$|^(?:forget|delete|erase|clear|wipe) (?:everything|all(?: that)?) (?:you (?:know|remember|have)(?: (?:about|on) me)?|i(?:'ve| have)? (?:ever )?(?:said|told you))(?: to you)?$/i.test(whole)) return { do: 'forgetAll' };
-  if (/^(?:forget|delete|erase|wipe) all(?: of)? my data$/i.test(whole)) return { do: 'forgetAll' };
-  if (/^(?:stop|quit) (?:remembering|recording)(?: what i say| things| me| this)?$|^(?:don't|do not) remember (?:what i say|anything(?: i say)?)(?: any ?more)?$|^(?:turn|switch) (?:off (?:the |your )?memory|(?:the |your )?memory off)$/i.test(whole)) return { do: 'stop' };
+  if (/^(?:forget|delete|erase|wipe) all(?: of)? my data$|^(?:delete|clear|erase|wipe) (?:my )?history$/i.test(whole)) return { do: 'forgetAll' };
+  if (/^(?:stop|quit) (?:remembering|recording|saving|keeping|logging)(?: what i say| things| me| this)?$|^(?:don't|do not) remember (?:what i say|anything(?: i say)?)(?: any ?more)?$|^(?:turn|switch) (?:off (?:the |your )?memory|(?:the |your )?memory off)$/i.test(whole)) return { do: 'stop' };
   if (/^(?:start remembering(?: what i say)?|remember what i say(?: from now on)?)$/i.test(whole)) return { do: 'start' };
   const t = when(whole, now), s = t.rest.replace(/[.,\s]+$/u, ''), time = t.from === undefined ? {} : { from: t.from, to: t.to };
   let m = s.match(new RegExp(`^(?:forget|delete|erase|remove) (?:everything |all |what )?(?:(?:that )?i(?:'ve| have)? ${SAID}|my (?:words|questions))(?: to you)?(?: (?:about|on|regarding) (.+))?$`, 'i'));
@@ -54,6 +54,7 @@ const ZH_FORMS = Object.fromEntries('記记 說说 這这 個个 問问 憶忆 �
 const simple = (s) => plainZh([...s].map((c) => ZH_FORMS[c] ?? c).join(''));
 function zh(text, now) {
   const whole = simple(text.replace(/[.!?。！？\s]+$/u, '').replace(ZH_POLITE, '')).replace(/[啊呀呢]$/u, '');
+  if (/^把(?:我)?刚才(?:说)?的(?:话)?(?:删|删掉|删除)了?$/u.test(whole)) return { do: 'forgetLast' };
   if (/^(?:别|不要|不用)(?:记|记住|保存)(?:这个|这句|这条|它|刚才的|我刚才说的)(?:话)?$|^(?:忘掉|忘了|删掉|删除)(?:这个|这句|这条|那句|(?:我)?刚才(?:说)?(?:的)?(?:那|这)?(?:个|句|条)?(?:话)?)$|^别记下来$/u.test(whole)) return { do: 'forgetLast', plain: /^(?:忘掉|忘了|删掉|删除)(?:这个|这句|这条)$/u.test(whole) };
   if (/^(?:把(?:我的|你的)?记忆(?:都|全部)?(?:删掉|删除|清除|清空)|(?:清除|清空|删除|删掉)(?:所有的?|全部的?)?(?:我的|你的)?记忆|(?:忘掉|忘记)(?:所有|全部)?我(?:说过|告诉你)的(?:所有)?(?:话|事))$/u.test(whole)) return { do: 'forgetAll' };
   if (/^(?:别|不要|停止)(?:再)?记(?:住|录)?我(?:说的话|说的)(?:了)?$|^(?:别|不要)(?:再)?(?:记|记住|记录)了$|^停止(?:记忆|记住|记录)$|^(?:关闭|关掉)记忆$/u.test(whole)) return { do: 'stop' };
@@ -85,6 +86,6 @@ export function memoryRequest(text, now = Date.now()) {
 }
 /** Said so that it is not remembered: "Don't remember this, ..." */
 // Said anywhere in the sentence: leaving a harmless one out costs little, keeping one that was not to be kept a lot.
-export const notToKeep = (text) => /\boff the record\b|\b(?:don't|don’t|do not) (?:remember|save|keep|record|write down) (?:this|that|it)\b|(?:别|別|不要|不用)(?:记|記|记住|記住|保存|记录|記錄)(?:下来|下來)?(?:这|這|下|了)|私下[说說]/i.test(text);
+export const notToKeep = (text) => /\b(?:don't|don’t|do not|never) (?:remember|save|keep|record|store|write|note|log) (?:(?:any|all) of (?:this|that|it)\b|(?:this|that|it) down\b)|\bkeep (?:this|that|it) (?:between us|to yourself)\b|\bforget (?:that )?i (?:ever )?said (?:this|that|it)\b|\bstop (?:saving|recording|keeping|logging) what i say\b|^\s*(?:please )?(?:forget everything|(?:delete|clear|erase) (?:my |the )?history)\b|(?:这个|這個|这话|這話|这句|這句)(?:话)?(?:别|別|不要|不用)(?:记|記)|不要[记記][录錄]|(?:别|別|不要)把[^。，]{0,6}(?:记|記)(?:下来|下來)|把?(?:刚才|剛才)(?:说|說)的(?:话)?(?:删|刪)|\boff the record\b|\b(?:don't|don’t|do not) (?:remember|save|keep|record|store|note|log|write down) (?:this|that|it)\b|(?:别|別|不要|不用)(?:记|記|记住|記住|保存|记录|記錄)(?:下来|下來)?(?:这|這|下|了)|私下[说說]/i.test(text);
 /** A sentence that asks something to be forgotten or stopped: never itself remembered, found or not. */
 export const isMemoryOrder = (text) => ['forget', 'forgetAll', 'forgetLast', 'stop', 'start'].includes(memoryRequest(text)?.do);

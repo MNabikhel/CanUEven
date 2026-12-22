@@ -6,8 +6,9 @@
 //   Siobhan = shivawn, chiffon
 //
 // What follows "=" is what was heard instead, for a word that is not written as it sounds.
-import fs from 'node:fs';
+// A line that begins with # is the person's own note, and stays.
 import path from 'node:path';
+import { plainSaveError, readLines, writeText, removeFile } from '../lib.mjs';
 
 export const MOST_WORDS = 200, LONGEST_WORD = 40;
 const FILE = 'my-words.txt';
@@ -20,17 +21,24 @@ export function readLine(line) {
 }
 const written = ({ word, says }) => `${word}${says.length ? ` = ${says.join(', ')}` : ''}`;
 
-export function readWords(folder) {
-  try {
-    return fs.readFileSync(path.join(folder, FILE), 'utf8').replace(/^\ufeff/, '').split(/\r?\n/).map(readLine).filter(Boolean).slice(0, MOST_WORDS);
-  } catch { return []; }                                                  // no file: no words yet
-}
-function saveWords(folder, words) {
+const problem = (message) => Object.assign(new Error(message), { status: 500 });
+/** The lines of the file, none when there is no file yet. Throws a plain sentence for one that is there and cannot
+ *  be read, so that it is never written over with an empty list. */
+function linesOf(folder, tries) {
   const file = path.join(folder, FILE);
-  if (!words.length) { fs.rmSync(file, { force: true }); return; }
-  fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(`${file}.new`, words.map(written).join('\n') + '\n', { mode: 0o600 });
-  fs.renameSync(`${file}.new`, file);
+  try { return readLines(file, tries).split(/\r?\n/); } catch (e) {
+    if (e.code === 'ENOENT') return [];
+    if (e.code === 'DAMAGED') throw problem(`The file with your names and words is damaged: ${file}. Nothing was changed in it. Move it somewhere else to start again with an empty list.`);
+    throw problem(`The file with your names and words cannot be opened: ${file}. Close other programs that use it, then try again.`);
+  }
+}
+export const readWords = (folder, tries) => linesOf(folder, tries).map(readLine).filter(Boolean);
+/** For hearing. A question is answered without them when the file cannot be read: the list on My things says what is wrong. */
+export function wordsToHear(folder) { try { return readWords(folder, 0).slice(0, MOST_WORDS); } catch { return []; } }
+function saveWords(folder, words, notes) {
+  const file = path.join(folder, FILE);
+  if (!words.length && !notes.length) return removeFile(file);
+  try { writeText(file, [...notes, ...words.map(written)].join('\n') + '\n'); } catch (e) { throw problem(plainSaveError(e, folder)); }
 }
 
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
@@ -56,14 +64,15 @@ const view = (folder) => ({ words: readWords(folder), most: MOST_WORDS });
 export default {
   name: 'speech',
   held(ctx) {
-    const n = readWords(ctx.folder).length;
+    let n; try { n = readWords(ctx.folder, 0).length; } catch { return { en: 'On disk: names and words you added. The file cannot be read: see My things.', zh: '磁盘上：你添加的名字和词语。文件无法读取，请看“我的内容”。' }; }
     return n ? { en: `On disk: ${n} ${n === 1 ? 'name or word' : 'names and words'} you added. Delete under My things.`, zh: `磁盘上：你添加的 ${n} 个名字或词语。在“我的内容”里删除。` } : null;
   },
   pc: {
     'GET words': (ctx) => view(ctx.folder),
     /** { add: 'Priya', heard: 'prayer' }, { remove: 'Priya' } or { removeAll: true } */
     'POST words'(ctx, { body }) {
-      let words = readWords(ctx.folder);
+      const lines = body?.removeAll === true ? [] : linesOf(ctx.folder), notes = lines.filter((l) => l.trim().startsWith('#'));
+      let words = lines.map(readLine).filter(Boolean);
       if (body?.removeAll === true) words = [];
       else if (body?.remove !== undefined) words = words.filter((w) => w.word !== String(body.remove));
       else {
@@ -83,7 +92,7 @@ export default {
         else if (words.length >= MOST_WORDS) fail(`There is room for ${MOST_WORDS} words. Remove one you no longer need first.`);
         else words.push({ word, says });
       }
-      saveWords(ctx.folder, words);
+      saveWords(ctx.folder, words, notes);
       return view(ctx.folder);
     },
   },

@@ -44,7 +44,7 @@ export function remember(folder, cfg, what, { at = Date.now(), log = () => {} } 
 const OWN_ANSWERS = new Set(['basics', 'sure', 'drawn', 'builder', 'captions', 'stage', 'timers', 'lostReminder']);
 // About the memory and the notes themselves, or about CanUEven: not something to remember.
 const NOT_KEPT = new Set(['memory', 'kept', 'touch', 'speech', 'shortcut']);
-const LOOKS = new Set(['connect', 'connectedTodos', 'papers', 'everywhere']);
+const LOOKS = new Set(['connect', 'connectedTodos', 'papers', 'assistant']);
 
 /** Is what this feature says part of the conversation something that may be written down later? */
 export const answerIsOwn = (feature) => OWN_ANSWERS.has(feature);
@@ -60,10 +60,12 @@ export function fromFeature(feature, said, reply, tool) {
 
 // said, but nothing anybody would ask for again
 const NOISE = /^\s*(?:(?:oh |um+ |uh+ )?(?:never ?mind|scratch that|forget it|no|nope|yes|yeah|okay|ok|thanks|thank you|stop|cancel)|好的?|算了|不用了?|没事|沒事|谢谢|謝謝|嗯+)[\s.!?,。！？，]*$/i;
+// "..., and remember that ...": a note, which is kept with the notes (and no model gets those)
+const NOTE = /(?:^|[,;.] *|\b(?:and|then|also) )(?:please )?remember (?:that|this|to)\b|(?:^|[，,。]|然后|然後|还有|還有) *(?:请|請)?(?:记住|記住|记下|記下)/i;
 let latest = null;                         // { turn, id, at }: so that a misheard sentence does not stay
 export function rememberTurn(folder, cfg, turn, what, more) {
   // askedAt: when everything was deleted while the answer was on its way, the question goes with it
-  const stays = what && !wipedSince(folder, more?.askedAt) && !notToKeep(what.said) && !isMemoryOrder(what.said) && !NOISE.test(what.said);
+  const stays = what && !wipedSince(folder, more?.askedAt) && !notToKeep(what.said) && !isMemoryOrder(what.said) && !NOISE.test(what.said) && !NOTE.test(what.said);
   const line = stays ? remember(folder, cfg, what, { log: more?.log }) : null;
   turnDone(line?.id ?? null);
   if (line) latest = { turn, id: line.id, at: line.at };

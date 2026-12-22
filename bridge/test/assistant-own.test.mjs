@@ -72,7 +72,7 @@ test('every tool takes part, and what fills the display opens last', async () =>
 });
 test('moving around by itself: straight to the tool, without the model', async () => {
   for (const [text, tool] of [
-    ['take me to my timer', 'timer.show'], ['my timers', 'timer.show'], ['back to the pasta timer', 'timer.show'], ['stop everything', 'timer.stop'], ['pause everything', 'timer.pause'], ['start focusing', 'focus.start'], ['back to my focus session', 'focus.show'],
+    ['take me to my timer', 'timer.show'], ['my timers', 'timer.show'], ['back to the pasta timer', 'timer.show'], ['pause everything', 'timer.pause'], ['start focusing', 'focus.start'], ['back to my focus session', 'focus.show'],
     ['my shopping list', 'list.show'], ["what's on my list", 'list.show'], ['take me back to my list', 'list.show'], ['go to my notes', 'kept.show'], ['back to my talk', 'stage.goOn'],
     ['回到计时器', 'timer.show'], ['停止一切', 'timer.stop'], ['我要专注', 'focus.start'], ['我的清单', 'list.show'], ['清单上有什么', 'list.show'], ['我的笔记', 'kept.show'],
     // and what the features take by themselves

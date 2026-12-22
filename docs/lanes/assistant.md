@@ -47,6 +47,9 @@ The contract is `bridge/assistant/api.md`.
   was before the assistant too.
 - "Set a timer for five minutes and send an email to Bob" makes a timer with all of that as its name (`basics.mjs`).
 - An app a model wrote can remove its own reminders without a tap.
+- "Add milk to my tea" names an app called Tea, because of "my" (the board's "whole word" allows it).
+- "Send Priya a message ..." is left to lane-desk, which keeps a draft. Nothing here sends by a person's name, so
+  lane-desk's `ctx.sends` hook is not built.
 - "Look for a job everywhere" answers that nothing about a job was found.
 - "Set a timer for ten minutes and add eggs to the pan" becomes a reminder at ten o'clock.
 - "What is my first meeting?" without a day is not understood.

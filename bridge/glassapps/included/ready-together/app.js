@@ -231,6 +231,11 @@ async function sayAgain(g, dish) {
   if (!plan.dishes.length) { plan = blank(); view = 'hello'; keep(g); } else take(g, [], 0);
   return draw(g);
 }
+/** The plan that was kept. One that is damaged, or dinner days ahead by a clock that was wrong, is none. */
+function read(g) {
+  const p = g.load('plan'), number = (n, most = 8e15) => typeof n === 'number' && n > 0 && n < most;
+  return number(p?.eat, ms(g) + 48 * 60 * MIN) && Array.isArray(p.dishes) && p.dishes.length <= 8 && p.dishes.every((d) => d && typeof d.name === 'string' && d.name && number(d.min, 1441) && (!d.on || number(d.on))) ? p : blank();
+}
 const blank = () => ({ eat: 0, dishes: [], going: false });
 const example = (g) => { plan = { ...blank(), example: true }; take(g, w.sample.map(([name, min]) => ({ name, min })), 0, true); };
 function later(g, min) { plan.eat = Math.max(plan.eat, waiting()[0] ? ms(g) + waiting()[0].min * MIN : 0) + min * MIN; keep(g); }
@@ -239,7 +244,7 @@ function start(g, dish) { dish.was = plan.eat; dish.on = ms(g); settle(); keep(g
 app({
   start(g) {
     w = g.lang === 'en' ? WORDS.en : WORDS.zh; if (g.time) time = (t) => g.time(t);
-    plan = g.load('plan') ?? blank();
+    plan = read(g);
     if (!plan.dishes.length || plan.eat < ms(g) - 3 * 60 * MIN) { plan = blank(); view = 'hello'; } else if (plan.going) { view = 'run'; remind(g); } else take(g, [], 0);
     draw(g);
   },

@@ -1,0 +1,131 @@
+// Lists, the way people ask for them: "uh, new list: tape, sandpaper", "can you write me up a list of what we need for
+// the beach", "where's my list gone?". What is said about the list on the display is read in on-list.mjs.
+import { LOST, loosen } from './words.mjs';
+import { plain, thing } from './things.mjs';
+import { ASKS, FIX, SMALL_TALK, TYPE, ZH, ZH_ASKS, ZH_LIST, changes, clean, things } from './on-list.mjs';
+import { findLine } from '../glasses/list.js';
+import { isOccasion, MOST_ITEMS, changeText, toolText } from '../features/basics.mjs';
+
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const UNDO = /^(?:no,? )?(?:un-?do|re-?do|revert|(?:take|put|bring|change) (?:that|it|this|them) back(?: (?:how|as|the way) it was)?|un-?do (?:that|it|this|the last (?:one|change|thing))|put (?:it|that) back in|that was (?:a mistake|an accident|wrong)|i (?:did not|didn't) (?:mean|want) (?:that|to do that))(?: again)?$/;
+const ZH_UNDO = /^(?:把|将)?(?:刚才的?|刚刚的?|上一步|那个|它|这个)*(?:撤销|撤消|撤回|还原|恢复|重做|放回去|加回来|加回去|改回去|改回来|退回去)(?:一下|上一步|刚才的?|它|吧|修改|操作)*$/u;
+const ENOUGH = /^(?:never ?mind|stop|(?:close|hide)(?: (?:this|that|it|the list|my list))?|enough|that(?:'s| is) (?:all|it|enough|everything)|go away|(?:i(?:'m| am) )?(?:done|finished) with (?:this|it|that|the list|my list|shopping)|put (?:it|the list|this) away)$/;
+const ZH_ENOUGH = /^(?:算了|关掉|关闭|关上|关了|够了|不用了|收起来|就这些|就这样|退出|停)(?:它|清单|这个|单子)*(?:了|吧)?$/u;
+const LEFT = /^(?:what(?:'s| is| else is)? (?:left|missing|still (?:open|left|missing|to (?:get|buy|do)))(?: on (?:the|my) list| to (?:get|buy|do))?|what (?:else )?do (?:i|we) still (?:need|have)(?: to (?:get|buy|do))?|what else do (?:i|we) need(?: to (?:get|buy))?|(?:我们?|单子上|清单上)?(?:还差|还剩|还缺|还要买|还有)(?:什么|哪些|哪几[样个])(?:没买|没拿|要买|要拿|东西)?)$/u;
+const CLEAR = new RegExp(`^(?:(?:clear|empty|wipe|delete|remove|erase|throw away|scrap|bin|get rid of) (?:(?:the|my|that|this|whole|entire|all of|everything (?:on|off|from)) )+(?:${TYPE} ?)?list|(?:clear|remove|delete|take off) everything|(?:把)?(?:整个|这个|这张|我的)*${ZH_LIST}(?:都|全部?)*(?:清空|删掉?|删除|不要)了?|(?:清空|删掉|删除)(?:整个|这个|这张|我的)*${ZH_LIST})$`, 'u');
+
+// ---- "where's my list gone?" ---------------------------------------------------------------
+const MINE = new RegExp(`\\b(?:my|the|that|this|our)\\b (?:(?:last|old|same|previous|whole|current|little|other|first) )?(?:${TYPE} ?)?list\\b(?! of\\b)`);
+const SEE = /\b(?:see|show|where|pull|bring|get|go|look|read|display|open|again|back|gone|view|give|there|what (?:was|is)|what's|what do (?:i|we) have|need|check(?= (?:my|the)\b))\b|^is .+ on my\b/;
+const NOT_SEE = /\b(?:add|remove|delete|off|cross|tick|why|how|should|best|clear|empty|share|send|print|email|long|too|means?|mistakes?|better|order|new|another)\b/;
+const ZH_MINE = new RegExp(`${ZH_LIST}|(?:记|列|写)(?:下来?|好|过)?的(?:那|这|东西|菜|些|个)`, 'u'), ZH_SEE = /看|调出|打开|显示|在哪|去哪|哪儿|哪里|回[到去]|show|呢$|咧|拿出来|找出来|翻出来|再/u, ZH_NOT_SEE = /为什么|怎么[写列做样]|是什么|什么是|意思|加[上到入]?|删|去掉|换成|改成|新的?|(?:[写列做建]|(?<!打)开)[一个张份]|发给|好看|电影|讲|一回事/u;
+function shows(s, zh) {
+  if (s.length > 160) return false;
+  if (zh) return ZH_MINE.test(s) && !ZH_NOT_SEE.test(s) && (ZH_SEE.test(s) || new RegExp(`^(?:我的|这个?|那个?|刚才的?)*${ZH_LIST}(?:(?:里|上)面?有(?:些)?(?:什么|哪些|啥).*)?$`, 'u').test(s));
+  return MINE.test(s) && !NOT_SEE.test(s) && (SEE.test(s) || new RegExp(`^(?:the|my|that) (?:${TYPE} ?)?list(?: again| from (?:before|earlier))?$`).test(s));
+}
+
+// ---- "make a list, uh, soy sauce, ginger" ---------------------------------------------------
+const MAKE = '(?:make|write(?: up| down| out)?|do|\\w+ up|draft|create|prepare|put together|give|come up with|need|build|compile|start|open|begin|set up|generate|get|want|help(?: me| us)?(?: to)?(?: (?:make|with|write|do|create))?)(?: me| us| up| out)*';
+const HEAD = new RegExp(`^(?:${MAKE} )?(?:(?:a|an|one|the|my|some|another|new|quick|little|short|simple) )*(?:(?<type>${TYPE}) ?-?)?list\\b(?: for (?:me|us))?(?: ah| lah| down)?(?: (?<of>with|of|that has))?(?: (?<rest>.+))?$`);
+const JOT = /^(?:(?:note|jot|write|take|put)(?: (?:this|that|these|those|the following|it|them|all that|all of that|there|for me|a note))* down(?: for me)?(?: (?:the following|this|these))?|(?:note|take a note)(?: there| this| the following| for me| down)*)(?: (?<rest>.+))?$/;
+const ZH_HEAD = new RegExp(`^(?:(?:写|做|列|开|建|来|记|弄|整|make|new)(?:下|出)?(?:一|个|张|份|a)*)?\\s*(?:新的?)?(?<type>${ZH_LIST})(?:上|里)?(?:有|写)?(?<rest>.*)$`, 'u');
+const ZH_JOT = /^(?:我们?|今天)*(?:记(?:一下|下来|下|到|住|个东西|几样东西|几样)+|(?:要|需要|得)(?:去)?(?:买|进货|带|采购|拿)的(?:东西)?(?:有|是)?)(?<rest>.*)$/u;
+/** What is named for a new list: { type, items }, or null. */
+function named(raw, zh) {
+  const clauses = raw.split(zh ? /[，,。；;！!？?：:…、]+/u : /[.,;:!?]+(?=\s|$)/).map((c) => c.trim()).filter(Boolean), items = [];
+  let head = null, jot = false, fix = false, wanted = false, swapped = false;
+  const take = (x) => {
+    const no = x.match(zh ? /^(?:不是|不要)(.+)$/u : /^not (.+)$/), gone = no && things(no[1]);
+    if (gone && items.includes(gone[0])) { items.splice(items.indexOf(gone[0]), 1); swapped = true; return; }
+    const all = things(fix || swapped ? x.replace(/^是/u, '') : x);
+    if (!all) return;
+    if (fix) items.pop();
+    fix = swapped = false; for (const i of all) if (!items.includes(i)) items.push(i);
+  };
+  for (const c of clauses) {
+    if (FIX.test(c)) { fix = items.length > 0; continue; }
+    if (zh ? ZH_ASKS.test(c) : ASKS.test(c) && !SMALL_TALK.test(c)) return null;
+    const b = loosen(c).s, h = b.match(zh ? ZH_HEAD : HEAD), j = h ? null : b.match(zh ? ZH_JOT : JOT);
+    if ((h || j) && !head) {
+      if (h && /^of$/.test(h.groups.of ?? '') && !(things(h.groups.rest ?? '') ?? []).some((i) => thing(i) >= 0)) return null;     // "a list of games" is a question
+      if (h && h.groups.rest && !things(h.groups.rest)) return null;
+      head = h ?? j; jot = Boolean(j);
+      if (!wanted) items.length = 0;                              // said before it: only talk
+      if (head.groups.rest) take(head.groups.rest);
+      continue;
+    }
+    if (/^(?:(?:i|we)(?:'ll)? )?(?:need|have|got)(?: to (?:get|buy|pick up))? |^(?:我们?)?(?:要|需要|得)买/u.test(c)) wanted = true;
+    take(clean(b.replace(/^(?:(?:i|we)(?:'ll)? )?(?:need|have|got)? ?(?:to )?(?:get|buy|pick up) /, '')));
+  }
+  if (!head || !items.length || (items.length === 1 && thing(items[0]) < 0) || (!head.groups.type && !zh && !jot && items.length < 2)) return null;
+  return { type: head.groups.type ?? '', sure: jot && items.length > 1 && (wanted || items.filter((i) => thing(i) >= 0).length * 2 >= items.length), items: items.slice(0, MOST_ITEMS) };
+}
+
+// ---- "write me a checklist for ..." ------------------------------------------------------------
+const WANTED = new RegExp(`^(?:${MAKE} )?(?:(?:a|an|one|the|my|some|quick|short|proper|full|little|nice|simple|new|good|complete|detailed|kind of) )*(?<adj>(?:(?!(?:i|we|he|she|they|you|my|your|his|her|made|gave|got|had|has|is|was|of|to|a|the)\\b)[\\w'-]+ ){0,3}?)(?<type>${TYPE} ?-?)?list\\b(?: for (?:me|us)\\b)?(?<rest>.*)$`);
+const FOR_DOING = /^\s*(?:for|of|with|on|about|like|which|that|to|showing|where)?\s*(?:.{0,30}\b)?(?:things?|stuff|items|everything|what|all)\b.*\b(?:needs?|needed|bring|take|pack|buy|prepare|get|must|should|have to|check|before|do)\b/, PLACES = /\bthings to (?:do|see) (?:in|at|near|around|on|with)\b/;
+const ZH_VERB = /(?:写|列|做|拟|弄|整|开|来|要|准备|生成|整理|想|make|给我|搞)/u, ZH_DOING = /要带|带什么|带啥|准备|需要|要做|要买|该带|该买|要检查|检查|行李|待办|打包|注意|必备|出行|物品|东西|packing|check/u;
+const ZH_REQUEST = new RegExp(`(?:你|请|麻烦|帮我|帮忙|给我|我(?=想要|要|需要))*(?:help me |make |do )?(?:想要|要|需要|写|列|做|拟|弄|整|开|来|准备|生成|整理)?(?:出来?|一下|成)?(?:一)?(?:个|份|张|a |some |些)*(?<inner>.*?)的?(?<list>${ZH_LIST})(?:给我|出来|嘛|吗)*`, 'u');
+/** What the list to be written is for, as an order that basics.mjs knows, or ''. */
+function wish(raw, zh, back) {
+  const clauses = raw.split(zh ? /[，,。；;！!？?：:]+/u : /[.,;:!?]+(?=\s|$)/).map((c) => c.trim()).filter((c) => c && !/^(?:please|thanks|thank you|imagine|你?帮我写出来|写出来|谢谢|好吗)$/.test(c));
+  if (zh) {
+    if (!new RegExp(ZH_LIST, 'u').test(raw) || !ZH_VERB.test(raw) || !ZH_DOING.test(raw) || /为什么|怎么[写列做]|是什么|什么是|意思|区别|不同|[吗呢]$/u.test(raw.replace(/给我吗$/u, ''))) return '';
+    const inner = clauses.map((c) => c.replace(ZH_REQUEST, (m, x) => (x ?? '')).replace(/^(?:你?帮我想一下|写一[份个张]|列一[份个张]|(?:你|请)?(?:帮我|给我)(?:写|列)(?:出来|一下)?)$/u, '').replace(/^(?:那个?|就是|我们?(?!班))/u, '').trim()).filter(Boolean);
+    const type = /packing|行李|打包/.test(raw) ? '行李' : /checklist|检查/.test(raw) ? '检查' : '', topic = inner.map(back).join('，').replace(/的$/u, '');
+    return topic ? `写一份${topic.slice(0, 100)}${topic.includes(type) ? '' : type}清单` : '';
+  }
+  for (const [n, c] of clauses.entries()) {
+    const b = loosen(c).s.replace(/^help (?:me|us) (?:to )?(?=\w)/, ''), m = b.match(WANTED);
+    if (!m) continue;
+    const { type, adj } = m.groups, rest = m.groups.rest.trim(), after = clauses.slice(n + 1).filter((x) => !FIX.test(x) && !/^only the important/.test(x)), before = clauses.slice(0, n);
+    if (/^(?:of|with|about)\b.{0,20}\b(?:reasons|questions|names|words|countries|ideas|games|films|movies|books|songs|facts|places|people)\b/.test(rest) || PLACES.test(rest) || (/\b(?:is|was|are|has)\b/.test(rest) && !/^(?:for|of)\b/.test(rest))) return '';
+    if (/\b(?:the|my)\b/.test(b.slice(0, b.indexOf('list'))) && !rest && !before.length) return '';
+    const generic = !type && !FOR_DOING.test(rest) && !(!rest && before.some((x) => /^what (?:do|should|must) (?:i|we)\b.*\b(?:need|pack|bring|take|do|buy)\b/.test(x))) && !/^for (?!me\b|us\b)\w/.test(rest);
+    if (generic || (type && !rest && !adj.trim() && !after.length && !before.length)) return '';
+    if (type && !rest.match(/^(?:for|to|of|on|about|before|when|if|with|what|so)\b/) && rest && !isOccasion(type, rest)) return '';
+    const about = rest.replace(/^(?:for|of|about|on|with)\s+/, ''), thin = !about || /^(?:the same|it|that|this|(?:what|things?|stuff|everything)(?: all| that)? ?(?:i|we) (?:need|must|should|have)(?: to)? ?(?:do|bring|take|pack|buy|get)?)$/.test(about) || /^(?:what|everything|things|stuff) (?:all )?(?:i|we)\b/.test(about);
+    const doing = (x) => loosen(x).s.replace(/^(?:hey|so|okay)\s+/, '').replace(/\b(?:i|we)(?:'m|'re|'ll| am| are| will| have| need| want| had)*(?: going to| gonna| having| to)*\b\s*/, ''), where = thin ? before.filter((x) => !ASKS.test(x)).map(doing) : [];
+    const parts = [...where, ...(thin && where.length ? [] : [about]), ...after.map(doing)].map((x) => back(x.trim())).filter(Boolean);
+    const kind = type ? `${type.trim().replace(/^check.*/, 'check').replace(/^groceries/, 'grocery')}${/^check/.test(type) ? '' : ' '}list` : /\b(?:pack|bring|take)\b/.test(rest) ? 'packing list' : 'checklist';
+    return parts.length || adj.trim() ? `Make a ${adj}${kind}${parts.length ? ` for ${parts.join(', ')}` : ''}` : '';
+  }
+  return '';
+}
+
+export function means(said, now) {
+  const whole = String(said.raw).normalize('NFC').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(), zh = ZH.test(whole);
+  const spoken = whole.replace(/^(?:naw|nah|nope)\b[,.]?\s*/i, '').replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
+  const s = plain(spoken), loose = plain(said.s), about = now.about?.kind === 'list' ? now.about : null, lines = (Array.isArray(about?.items) ? about.items : []).filter((i) => typeof i?.text === 'string').slice(0, 60);
+  const last = now.about?.last?.kind === 'list' ? now.about.last : null, has = Boolean(about) || now.has.includes('list');
+  /** As it was said: with its capitals and in its own characters. */
+  const back = (x) => { const at = s.indexOf(x); return at === -1 || lines.some((l) => l.text === x) ? x : spoken.slice(at, at + x.length); };
+  // "no eggs for me, thanks" declines an offer and "got milk?" asks; emptying and filling in one breath is two orders
+  if (/^(?:oh )?no\b[^,.]{0,30}\bfor me\b(?!.*\b(?:take|remove|delete|cross)\b)|^(?:oh |hey |so )?got [a-z' ]+\?$|\b(?:clear|empty|wipe|delete|scrap)\b[^,.]{0,20}\blist\b.*(?:\band\b|\bthen\b|,).*\b(?:add|put)\b|(?:清空|清掉|删掉).*[，,].*(?:加|放)/i.test(whole)) return null;
+  // after an answer, "undo" does not take a whole new list away
+  if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (UNDO.test(loose) || ZH_UNDO.test(loose))) return null;
+  if (last && (UNDO.test(loose) || ZH_UNDO.test(loose))) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
+  if (about && (ENOUGH.test(loose) || ZH_ENOUGH.test(loose))) return { leave: true, reply: zh ? '好的，清单还在。' : 'OK. The list is still there.' };
+  const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+  if (about && LEFT.test(loose)) return show;
+  if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text) }; return lines.length ? { tool, reply: changeText(tool, zh) } : show; }
+  if (has && (shows(loose, zh) || shows(s, zh))) return { ...show, sure: true };
+  const fresh = zh ? new RegExp(`(?:写|做|列|开|建|新)(?:一|个|份|张|的)*${ZH_LIST}`, 'u').test(s) : /\b(?:new|make|start|write|create|another|do|draw|draft|give|prepare)\b[^.,]*list\b/.test(s);
+  if (!fresh && has) {
+    const did = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null);
+    if (did && !Object.keys(did).length) return show;
+    if (did) {
+      const own = (x) => (x.from ? { from: back(x.from), to: back(x.to) } : back(x)), tool = { kind: 'list', do: 'change', ...Object.fromEntries(Object.entries(did).map(([k, l]) => [k, l.slice(0, MOST_ITEMS).map(own)])) };
+      const none = about ? ['off', 'tick', 'untick'].flatMap((k) => (tool[k] ?? []).filter((x) => findLine(lines, x) === -1)) : [], really = Object.fromEntries(Object.entries(tool).map(([k, l]) => [k, Array.isArray(l) ? l.filter((x) => !none.includes(x)) : l]));
+      return { tool, reply: `${none.length ? (zh ? `清单上没有${none.join('、')}。` : `There is no ${none.join(', ')} on this list. `) : ''}${changeText(really, zh)}`.trim() };
+    }
+  }
+  const made = about && !fresh && !new RegExp(zh ? ZH_LIST : 'list\\b', 'u').test(s) ? null : named(s, zh);
+  if (made) {
+    const type = made.type.trim(), title = zh ? (/购物|买菜|采购|行李|待办/.test(type) ? type : '清单') : type ? `${capital(type.replace(/^groceries/, 'grocery'))}${/^check/.test(type) ? '' : ' '}list` : 'List', tool = { kind: 'list', do: 'start', title, items: made.items.map(back) };
+    return { tool, reply: toolText(tool, zh), ...(made.sure ? { sure: true } : {}) };
+  }
+  const say = wish(s, zh, back);
+  return say ? { say } : null;
+}

@@ -22,7 +22,7 @@
 //   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
 //   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
-import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage } from './lib.mjs';
+import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords } from './lib.mjs';
 import { memoryHere, wantedContext, lmStudioHere } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
@@ -46,6 +46,23 @@ function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
       finally { at = Date.now(); pending = null; }
     })();
     return pending;
+  };
+}
+
+/** An account with no credit still passes the check, which asks nothing: only a question, which
+ *  costs money, shows it. So a question that failed for that is remembered, the status says so,
+ *  and the next question that is answered forgets it. check: the status check; ask: a question. */
+function creditAware(company, check, ask, isOut) {
+  let out = false;
+  return {
+    model: async (opts) => {
+      if (out) throw new Error(`The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`);
+      return check(opts);
+    },
+    ask: async (question) => {
+      try { const reply = await ask(question); out = false; return reply; }
+      catch (e) { if (isOut(e)) out = true; throw e; }
+    },
   };
 }
 
@@ -100,6 +117,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 
   /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself. */
   async function call(target, init = {}, timeoutMs = 5000, cancel = null, plain = false) {
+    if (apiKey && oddKey(apiKey)) throw Object.assign(new Error(oddKeyWords(cloud ? 'key' : 'token')), { code: 'token' });   // see lib.mjs
     const signal = cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
     let r;
     try {
@@ -231,6 +249,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (/v1\/responses|not a chat model|not supported in (the )?v1\/chat\/completions/i.test(said)) {
         throw new Error(`This ${name} model cannot be used here. Choose another in Settings.`);
       }
+    }
+    if (cloud && r.status === 429 && /insufficient_quota/.test(await r.clone().text().catch(() => ''))) {   // no credit, not too many questions
+      throw Object.assign(new Error(`The ${name} account is out of credit. Add credit at ${name}, or choose LM Studio in Settings.`), { noCredit: true });
     }
     if (!r.ok) throw new Error(await problem(r));
     const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
@@ -470,7 +491,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return { state: String(said.status || 'failed'), got: Number(said.downloaded_bytes) || 0, total: Number(said.total_size_bytes) || 0, perSecond: Number(said.bytes_per_second) || 0 };
   }
 
-  return { name, cloud, model, ask, load, list, choices, checkWorkIq, look, sees, fetchModel, fetched };
+  return { name, cloud, model, ask, load, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit) : {}) };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
@@ -481,6 +502,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   let sdk = null, client = null;
 
   async function start() {
+    if (apiKey && oddKey(apiKey)) throw new Error(oddKeyWords());           // see lib.mjs
     if (client) return;
     try { sdk = (await import('@anthropic-ai/sdk')).default; } catch (e) {
       throw new Error(claudePartMessage(e));
@@ -504,7 +526,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // Only the service's own sentence is shown: the SDK's message adds the status, request id
     // and address, which mean nothing on the glasses.
     const reason = String(e?.error?.error?.message || 'no reason given').slice(0, 200);
-    if (outOfCredit(e)) return new Error('The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.');
+    if (outOfCredit(e)) return Object.assign(new Error('The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.'), { noCredit: true });
     // A streamed answer that breaks off reports the trouble without a status, only its type.
     if (e instanceof sdk.OverloadedError || (e instanceof sdk.APIError && e.type === 'overloaded_error')) return new Error('Anthropic is busy right now. Try again in a minute.');
     if (e instanceof sdk.InternalServerError || (e instanceof sdk.APIError && e.type === 'api_error')) return new Error('Anthropic had a problem answering. Try again in a minute.');
@@ -593,7 +615,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking'), ...stopped }, model: reply.model || id, ...usage };
   }
 
-  return { name, cloud: true, model, ask, load: async () => id, list: async () => [], choices };
+  return { name, cloud: true, ...creditAware(name, model, ask, (e) => e?.noCredit), load: async () => id, list: async () => [], choices };
 }
 
 /** An API key must not cross the internet unencrypted. */
