@@ -39,6 +39,7 @@ DECIDED BY THE OWNER (2026-12-22): "yes have it connected to everything! maybe i
 - One question may look in several connected services, apps, tools and own things (lists, notes, papers, calendar). All of it is ON by default. This replaces "one question is one look-up" in docs/security.md; the main chat changes that text when the piece goes in.
 - Settings gets one short list, "What the assistant may use": every app, service and kind of own things with a switch, all on. Off means: not looked in, not named to a model, not changed, also not by way of another app. lane-assistant builds the rule, the keeping and the address; the screen follows on the new Settings.
 - Notes may be read by a model on this computer.
+- "Put that on my computer" / "Write a reply to Priya": YES. The text waits in memory only, until the person copies it or closes CanUEven; it is not written to a file, and CanUEven never sends it. While Work IQ is on, only the person's own words can be put there. Lane: lane-desk (new files; one card on Home, on the new look).
 - Unchanged: a change in a service, deleting, sending and spending need the person's tap; the plan is fixed before anything is read, and content never adds a step; looking happens only after a question; what leaves the computer for a cloud model still needs the person's tick for it; Work IQ content stays with the local model and goes to no app or other service.
 
 NOT DECIDED BY THE OWNER, so not built: apps written by a model hearing sentences; one tap for several to-dos; anything that listens longer or looks again by itself.
