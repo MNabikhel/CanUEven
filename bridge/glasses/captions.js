@@ -81,16 +81,19 @@ export default {
     const later = (ms) => new Promise((go) => { waits.push({ at: now() + ms, go }); });
     const goOn = (all = false) => { const due = waits.filter((x) => all || now() >= x.at); waits = waits.filter((x) => !due.includes(x)); for (const x of due) x.go(); };
     const forget = () => { round++; s?.panel?.off?.abort(); s = null; goOn(true); };
-    const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases(), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: 0,
+    const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases(), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: -NEW_LINE,
       sending: false, again: null, tries: 0, failedAt: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '' });
 
     async function start() {
       const mine = ++round, { lang, listen } = s;
-      s = { lang, listen, stage: 'starting' };
+      // starting again within the minute: what was said is still there to read back. Its last sentence, cut off, stays as it is
+      const said = s.stage === 'off' ? [...s.said, ...(s.early ? [{ ...s.early, text: unfinished(s.early.text) }] : [])] : [];
+      s = { lang, listen, stage: 'starting', said };
       const on = await Promise.resolve(hear((pcm) => { if (mine === round && s?.stage === 'on') sound(pcm); })).catch(() => false);
       if (mine !== round) return;          // closed, or stopped, while it was starting
       if (!on) return stop('mic');
-      s = { lang, listen, ...fresh() };
+      s = { lang, listen, ...fresh(), said: s.said };
+      forgetOld();
       redraw();
     }
     /** The microphone goes off and the screen says so and why. What was said stays readable for a while. */
@@ -141,11 +144,12 @@ export default {
       if (!s.tries++) s.failedAt = now();
       if (s.tries >= TRIES && (!onTheWay(e) || now() - s.failedAt >= GONE)) stop('lost', words); else redraw();
     }
+    const unfinished = (text) => `${text.replace(/[.。…]+$/u, '')}...`;
     const enough = (text) => (/[\u2e80-\u9fff]/.test(text) ? [...text].length >= 5 : text.trim().split(/\s+/).length >= 3);
     function write(piece, { text = '', held = [] }) {
       const before = s.up ? lines().length : 0;
       if (!piece.done) {                   // a word or two are mostly a wrong guess, and vanish again
-        if (enough(text)) s.early = { id: piece.id, text, gap: piece.from - s.spokeTo };
+        if (enough(text)) s.early = { id: piece.id, text, gap: piece.from - s.spokeTo, at: now() };
       } else {
         const early = s.early;
         if (early && early.id <= piece.id) s.early = null;
@@ -171,7 +175,7 @@ export default {
     /** Everything said, as lines: phrases run on in one line until somebody pauses for longer. */
     function lines() {
       const parts = [];
-      for (const p of [...s.said, ...(s.early ? [{ ...s.early, text: `${s.early.text.replace(/[.。…]+$/u, '')}...` }] : [])]) {
+      for (const p of [...s.said, ...(s.early ? [{ ...s.early, text: unfinished(s.early.text) }] : [])]) {
         if (parts.length && p.gap < NEW_LINE && parts.at(-1).length < 300) parts[parts.length - 1] += (/[\u2e80-\u9fff\uff00-\uffef]$/.test(parts.at(-1)) ? '' : ' ') + p.text;
         else parts.push(p.text);
       }

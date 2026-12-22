@@ -368,6 +368,21 @@ test('a phone clock that is set back changes no time limit', async () => {
 test('starting again a while later asks about the others again', async () => {
   const g = setUp(); await g.begin(); g.tools.rest(); await g.pass(70000); g.tools.tap(); await settle(); assert.ok(!g.micOn); assert.match(g.screen, /Ask the people around you first/); g.tools.tap(); await settle(); assert.ok(g.micOn);
 });
+test('starting again soon keeps what was said, also the sentence that was not finished, and it is forgotten when it always is', async () => {
+  const g = setUp(); await g.begin(); await g.say('We meet on Thursday.'); await g.hear(3000, ROOM); g.words = 'Anna brings the'; await g.hear(1900, VOICE); assert.match(g.screen, /Anna brings the\.\.\./);
+  g.tools.rest(); await g.pass(30000); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON); assert.match(g.screen, /We meet on Thursday\.\nAnna brings the\.\.\./);
+  await g.hear(500, ROOM); await g.say('Any questions?'); assert.match(g.screen, /Thursday\.\nAnna brings the\.\.\.\nAny questions\?/, 'on a line of its own');
+  g.tools.tap(); await settle(); assert.equal(g.posts.at(-1).body.text, 'We meet on Thursday.\nAnna brings the...\nAny questions?'); g.tools.tap();
+  await g.hear(280000, ROOM); await g.say('Later.'); await g.hear(290000, ROOM); assert.ok(g.micOn); assert.doesNotMatch(g.screen, /Thursday|Anna/, 'ten minutes count from when it was said'); assert.match(g.screen, /Later\./);
+  // the ten minutes run out while the microphone is off, and no second has been counted
+  const old = setUp(); await old.begin(); await old.say('Secret one.'); await old.hear(280000, ROOM); await old.say('Later.'); await old.hear(280000, ROOM); old.tools.rest(); assert.match(old.screen, /Secret/); old.t += 50000; old.tools.tap(); await settle();
+  assert.ok(old.micOn); assert.doesNotMatch(old.screen, /Secret/); assert.match(old.screen, /Later\./);
+  // a microphone that does not start the second time loses nothing either
+  let works = true; const no = setUp({ mic: () => works }); await no.begin(); await no.say('Not lost.'); no.tools.rest(); works = false; no.tools.tap(); await settle(); assert.match(no.screen, /did not start[\s\S]*Not lost\./);
+  works = true; no.tools.tap(); await settle(); assert.match(no.screen, /Not lost\./); no.tools.close(); await no.begin(); assert.doesNotMatch(no.screen, /Not lost/, 'closing forgets it');
+  // while it starts, closing is closing
+  const shut = setUp(); await shut.begin(); await shut.say('Secret one.'); shut.tools.rest(); let open; shut.gate = new Promise((ok) => { open = ok; }); shut.tools.tap(); shut.tools.close(); open(); await settle(); shut.gate = null; await shut.begin(); assert.doesNotMatch(shut.screen, /Secret/);
+});
 test('the first screen always says how to start, in each language', () => {
   for (const [lang, key] of [['en', /^Tap: start/], ['zh', /^轻点：开始/], ['zh-Hant', /^輕點：開始/]]) for (const listen of [false, true]) { const g = setUp(); g.tools.take({ kind: 'captions', do: 'start', listen, lang }); assert.match(g.screen.split('\n').at(-1), key, g.screen); }
 });
