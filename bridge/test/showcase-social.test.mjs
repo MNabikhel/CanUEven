@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Converter } from 'opencc-js';
 import { tryApp } from '../glassapps/trial.mjs';
-import { open, aboutOf, codeOf } from './fixtures/glassapp.mjs';
+import { open, aboutOf, codeOf, aFewAtATime } from './fixtures/glassapp.mjs';
 
 const MINE = ['draw-this', 'spin-it', 'friend-sky', 'three-cards'];
 const inBox = (x) => JSON.parse(JSON.stringify(x));                        // what comes out of another context, to compare it
@@ -53,11 +53,11 @@ test('Whoever reads Traditional characters sees no others', async () => {
 });
 test('In the locked box: names said without a pause, long ones, and no bottom line is cut', async () => {
   const says = { 'spin-it': ['Anna Ben Maximilian Tom', '小明下一个小红下一个欧阳娜娜', '小明下一個小紅下一個歐陽娜娜'], 'friend-sky': ['Ben and Wilhelmina Featherstone from the neighbourhood', '同事的小明和小红', '同事的小明和小紅'] };
-  await Promise.all(MINE.flatMap((id) => ['en', 'zh', 'zh-Hant'].map(async (lang, i) => {
-    const say = { say: says[id]?.[i] ?? '' }, wait = { wait: 7000 };
+  await aFewAtATime(MINE.flatMap((id) => ['en', 'zh', 'zh-Hant'].map((lang, n) => [id, lang, n])), async ([id, lang, n]) => {
+    const say = { say: says[id]?.[n] ?? '' }, wait = { wait: 7000 };
     const r = await tryApp({ code: codeOf(id), about: aboutOf(id), lang, answers: { listen: '' }, steps: ['tap', 'tap', wait, 'up', 'tap', say, 'tap', 'up', say, 'tap', 'tap', 'tap', wait, 'down', 'tap', wait, 'up', 'up', say, 'tap', 'tap', 'down', wait, 'tap'] });
     assert.deepEqual([r.error, r.warnings], ['', []], `${id} ${lang}`); assert.ok(r.screens.length > 8 && r.screens.every((s) => s.shapes), `${id} ${lang}`);
-  })));
+  });
 });
 
 // ---- Spin It
