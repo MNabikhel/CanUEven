@@ -56,7 +56,7 @@ import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
-import { material } from './features/memory.mjs';
+import { material, warm } from './features/memory.mjs';
 import { rememberTurn, misheardTurn, fromFeature, answerIsOwn } from './memory/note.mjs';
 import { readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
@@ -1812,6 +1812,7 @@ export const ready = new Promise((resolve) => {
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
+    setTimeout(() => warm(paths.kept), 1000).unref();
     const ways = await targets();
     const { provider, llmUrl, workIq } = cfg;
     const opened = Boolean(openScreen?.(startPage));

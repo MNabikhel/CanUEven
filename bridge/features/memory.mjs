@@ -6,7 +6,7 @@
 import { isChinese } from '../lib.mjs';
 import { dayOf } from '../glasses/kept.js';
 import { memoryRequest } from '../memory/sentences.mjs';
-import { search, helpful, isStatement, mentions } from '../memory/find.mjs';
+import { search, helpful, isStatement, mentions, ready } from '../memory/find.mjs';
 import { settings, setSettings, all, remove, removeAll, damaged, memoryFolder, KEEP_DAYS } from '../memory/store.mjs';
 import { mayTellModel } from '../memory/note.mjs';
 import { mayUse, cloudMemory, setCloudMemory } from '../assistant/allowed.mjs';
@@ -81,6 +81,9 @@ function ask(ctx, lines, what) {
   const text = what.all ? head : [...list, ...(lines.length > 5 ? [say.more(lines.length - 5)] : [])].join('\n');
   return { reply: [head, ...list, say.tap].join('\n\n'), tool: { kind: 'kept', do: 'forget', items: [{ id, at: lines.at(-1)?.at ?? Date.now(), text }] } };
 }
+
+/** Reads the lines and readies them after a start, so that the first question is not the slow one. */
+export const warm = (folder) => { try { if (settings(folder).on) ready(all(folder)); } catch { /* said when it is asked for */ } };
 
 /** The tap on "Forget this?" (features/kept.mjs sends it here). */
 export function forgetOffered(ctx, id) {
@@ -191,6 +194,9 @@ export default {
   },
 
   pc: {
+    // "Shall I remember what you say? It stays on this computer." Asked once, on the computer's Home.
+    'GET memory-ask': (ctx) => ({ ask: !settings(ctx.folder).asked }),
+    'POST memory-answer': (ctx, { body }) => { if (typeof body?.yes === 'boolean' && !settings(ctx.folder).asked) setSettings(ctx.folder, { on: body.yes }); return { on: settings(ctx.folder).on }; },
     'GET memory': (ctx, { query }) => {
       const s = settings(ctx.folder), lines = linesOf(ctx.folder), q = String(query?.get('q') ?? '').trim(), day = String(query?.get('day') ?? '');
       const dayKey = (at) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

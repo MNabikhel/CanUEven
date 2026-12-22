@@ -85,6 +85,21 @@ test('a cloud model gets remembered lines only after a tick of its own', async (
   assert.equal(far.got('Mondfalter'), true);
 });
 
+test('asked once: nothing is remembered until somebody says yes, and a no is not asked again', async (t) => {
+  const w = await watched(t, { marks: ['Sumpfdotter'] }), ask = async () => (await see(w, 'memory-ask')).ask;
+  assert.equal(await ask(), true);
+  await w.ask('My bike is called Sumpfdotter');
+  assert.equal(fs.existsSync(path.join(w.dir, 'kept', 'memory')), false);
+  assert.equal((await w.post('do/memory-answer', { yes: true }, { headers: json })).status >= 400, true, 'a phone does not answer it');
+  await pc(w, 'memory-switch', { keep: 'month' });
+  assert.equal(await ask(), true, 'choosing how long is no answer');
+  assert.equal((await pc(w, 'memory-answer', { yes: false })).json.on, false);
+  assert.equal(await ask(), false);
+  assert.equal((await pc(w, 'memory-answer', { yes: true })).json.on, false, 'answered once; after that the switch under My things');
+  await w.ask('My bike is called Sumpfdotter');
+  assert.equal(memoryText(w.dir).includes('Sumpfdotter'), false);
+});
+
 test('never written down: passwords, codes, card and account numbers', (t) => {
   for (const said of ['My wifi password is sunflower', 'The door code is 4471', 'PIN 0000 for the card', 'My card number is 4111 1111 1111 1111', 'account 12345678', 'the code is one two three four', 'GB82 WEST 1234 5698 7654 32', '门禁密码是4471', '銀行卡号 6222 0000 1111 2222', 'sk-made0123456789abcdefgh']) assert.equal(isSecret(said), true, said);
   for (const said of ['My shoes are 43', 'I parked on level 3, row F', "Priya's birthday is 4 May 1990", 'What is a zip code?', 'Call me on 07700 900123', '我的鞋子是43码']) assert.equal(isSecret(said), false, said);

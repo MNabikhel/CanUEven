@@ -1,6 +1,6 @@
 // The memory: what the person said to CanUEven, on this computer only, in one folder (kept/memory/).
 //
-//   settings.json          { on, keep: 'month' | 'year' | 'always' }
+//   settings.json          { on, keep: 'month' | 'year' | 'always', asked }
 //   lines-2026-12.jsonl    one line of JSON for each thing said, the month it was said in (UTC)
 //
 // A new line is added at the end of its file, so what is there is never written over. A file is
@@ -13,7 +13,8 @@ import crypto from 'node:crypto';
 import { plainSaveError } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 
-/** Whether "Remember what I say" is on before the person has set it. The owner decides: this line only. */
+/** Whether "Remember what I say" is on before the person has answered. The owner decided: no. The app asks
+ *  once, on the computer's Home (pc/memory-ask), and nothing is remembered until somebody says yes. */
 export const ON_FROM_THE_START = false;
 
 export const KEEP_DAYS = { month: 30, year: 366, always: 0 };
@@ -47,27 +48,28 @@ function writeWhole(file, text) {
 }
 
 // ---- the switch and how long ----------------------------------------------------------
-/** { on, keep, damaged }. A settings file that cannot be read: off, so that nothing is kept that may not be. */
+/** { on, keep, asked, damaged }. asked: the person has answered, or set the switch. A settings file that cannot be read: off, so that nothing is kept that may not be. */
 export function settings(folder) {
   let text;
   try { text = fs.readFileSync(path.join(memoryFolder(folder), SETTINGS), 'utf8'); }
-  catch (e) { return { on: e.code === 'ENOENT' ? ON_FROM_THE_START : false, keep: KEEP_USUAL, damaged: e.code !== 'ENOENT' }; }
+  catch (e) { return { on: e.code === 'ENOENT' ? ON_FROM_THE_START : false, keep: KEEP_USUAL, asked: e.code !== 'ENOENT', damaged: e.code !== 'ENOENT' }; }
   let data = null;
   try { data = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { /* below */ }
-  if (!data || typeof data !== 'object') return { on: false, keep: KEEP_USUAL, damaged: true };
-  return { on: typeof data.on === 'boolean' ? data.on : ON_FROM_THE_START, keep: Object.hasOwn(KEEP_DAYS, data.keep) ? data.keep : KEEP_USUAL, damaged: false };
+  if (!data || typeof data !== 'object') return { on: false, keep: KEEP_USUAL, asked: true, damaged: true };
+  return { on: typeof data.on === 'boolean' ? data.on : ON_FROM_THE_START, keep: Object.hasOwn(KEEP_DAYS, data.keep) ? data.keep : KEEP_USUAL, asked: typeof data.on === 'boolean', damaged: false };
 }
 
 export function setSettings(folder, patch = {}) {
   const now = settings(folder), file = path.join(memoryFolder(folder), SETTINGS);
-  const next = { on: typeof patch.on === 'boolean' ? patch.on : now.on, keep: Object.hasOwn(KEEP_DAYS, patch.keep ?? '') ? patch.keep : now.keep };
+  // `on` is written only once the person has said yes or no: until then they are still asked
+  const next = { ...(typeof patch.on === 'boolean' || (now.asked && !now.damaged) ? { on: typeof patch.on === 'boolean' ? patch.on : now.on } : {}), keep: Object.hasOwn(KEEP_DAYS, patch.keep ?? '') ? patch.keep : now.keep };
   try {
     makeFolder(folder);
     if (now.damaged && fs.existsSync(file)) fs.copyFileSync(file, `${file}.damaged`);       // not written over without a trace
     writeWhole(file, `${JSON.stringify(next)}\n`);
   } catch (e) { throw fail(e, folder); }
   if (next.keep !== now.keep) prune(folder);
-  return { ...next, damaged: false };
+  return settings(folder);
 }
 
 // ---- the lines --------------------------------------------------------------------------

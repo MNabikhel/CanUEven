@@ -56,8 +56,8 @@ export function when(text, now = Date.now()) {
 // ---- words -----------------------------------------------------------------------------
 // Words that are about one subject, for "that restaurant I mentioned" and "what size should I buy?"
 const TOPICS = [
-  { ask: 'restaurant cafe place bar 餐厅 饭店 馆子 咖啡店', line: 'restaurant cafe bistro pizzeria diner sushi ate eat dinner lunch brunch supper pizza noodle food 餐厅 饭店 面馆 咖啡 火锅 吃了 吃饭 好吃' },
-  { ask: 'size fit 尺码 尺寸 几码 多大码', line: 'size shoe shirt trouser jeans waist jacket dress ring hat glove wear 码 尺码 鞋 衬衫 裤 腰围 外套' },
+  { ask: 'restaurant cafe place bar 餐厅 饭店 馆子 咖啡店', line: 'restaurant cafe bistro pizzeria diner sushi ate dinner lunch brunch supper pizza noodle 餐厅 饭店 面馆 咖啡 火锅 吃了 吃饭 好吃' },
+  { ask: 'size 尺码 尺寸 几码 多大码', line: 'size shoe shirt trouser jeans waist jacket dress hat glove 码 尺码 鞋 衬衫 裤 腰围 外套' },
   { ask: 'eat cook dinner lunch breakfast meal food recipe order drink 吃 做饭 晚饭 午饭 早饭 点菜 喝', line: 'allergic allergy vegetarian vegan gluten lactose intolerant diet hate dislike 过敏 素 不吃 忌口 不能吃 不喝 喜欢吃' },
   { ask: 'gift present 礼物 送什么', line: 'birthday likes loves wants wishes hobby collects 生日 喜欢 想要 爱好' },
 ];
@@ -132,6 +132,8 @@ const OF_ME = /\b(?:i|my|mine|me|we|our|i'm|i've|i'll|i'd)\b|我|咱/iu;
 /** Something the person said about themselves or their world, not something they asked. */
 export const isStatement = (said) => !QUESTION.test(said);
 
+// names in a question: capitalised words that do not start it
+const names = (text) => [...String(text).matchAll(/(?<=[\p{L}\p{N},] )\p{Lu}\p{Ll}{2,}/gu)].map((m) => m[0]);
 /** Up to `most` things the person said that plainly help with this question; [] for most questions. */
 export function helpful(lines, question, { most = 3, skip = null } = {}) {
   if (!OF_ME.test(question)) return [];
@@ -142,7 +144,8 @@ export function helpful(lines, question, { most = 3, skip = null } = {}) {
   const found = [];
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];
-    if (line === skip || line.said === question || !isStatement(line.said)) continue;
+    // only what is surely the person's own matter: a wrong memory in an answer is worse than none
+    if (line === skip || line.said === question || !isStatement(line.said) || !(OF_ME.test(line.said) || names(question).some((n) => line.said.includes(n)))) continue;
     const p = prep(line);
     const onSubject = subjects.some((t) => (zh ? t.zhLine.some((w) => p.zh.includes(w)) : [...p.mine].some((w) => t.line.has(w))));
     let score = onSubject ? 2 : 0;
