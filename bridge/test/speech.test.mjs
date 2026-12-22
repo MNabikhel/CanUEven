@@ -275,6 +275,15 @@ test('a model named in STT_MODEL without generation_config.json asks for it, and
   }
 });
 
+test('a model named in STT_MODEL is not held back by a download that never answers', async () => {
+  const name = 'Xenova/whisper-small', m = withModel({ 'generation_config.json': null }, name), from = Date.now();
+  const b = await startBridge({ DATA_DIR: m.dir, STT_MODEL: name, FAKE_ASR_FAIL: 'files', FAKE_ASR_DOWNLOAD_MS: '60000' });
+  assert.equal((await sttOf(b)).ok, true);
+  assert.ok(Date.now() - from < 30000, 'speech is used without waiting for the download');
+  await until('the start summary', () => b.log.includes('Speech-to-text: built-in'));
+  assert.match(b.log, /has no file generation_config\.json on this computer/);
+});
+
 test('a speech model named in STT_MODEL is never deleted, and no message names its folder', async () => {
   for (const name of ['Xenova/whisper-small', 'Xenova/whisper-base']) {
     const m = withModel({ [DECODER]: 9000000 }, name), b = await startBridge({ DATA_DIR: m.dir, STT_MODEL: name, FAKE_ASR_FAIL: 'files' });
