@@ -2,7 +2,25 @@
 
 Everything that does not fit on the [front page](../README.md): setting up step by step, company
 computers, the phone away from home, languages, cloud models, Work IQ, updates, the screens, how it
-works, where things are kept and what to do when something does not work.
+works, where things are kept and what to do when something does not work. First: [How do I ...?](#how-do-i-)
+
+## How do I ...?
+
+Short answers to what people looked for on their first day. Say the words in quotes, after a tap.
+
+| How do I ... | Do this |
+| --- | --- |
+| talk, when a timer or a screen is in the way? | Hold the touchpad, speak and let go. On a timer a tap pauses it |
+| time several things? | "Set a tea timer for four minutes", "How long left on the tea timer?", "Add five minutes to the tea timer", "Stop the tea timer" |
+| be reminded? | "Remind me at three to call Sam", later "Cancel the Sam reminder". Reminders come while CanUEven runs and is open on the phone, and they cannot repeat |
+| make a shopping list? | "Add milk to my shopping list" |
+| keep a note? | "Remember that the gate code is in the blue folder", then tap. Switch this on first, under **My things** |
+| see what people say as text? | "Start captions", then "Stop captions". Ask the others first |
+| see how to spell something? | "How do you spell Siobhan?" |
+| count things, or use a stopwatch? | There is none built in. Say "Make me a tally counter" and the AI writes one |
+| open an app, and get out again? | "Open my habits". A double tap closes it; a spoken order inside an app may go to the app itself |
+| change an answer? | "Shorter", "Tell me more", or "No, I said Australia" |
+| know what CanUEven can do? | "What can you do?" |
 
 ## Set it up, step by step
 

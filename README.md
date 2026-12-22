@@ -164,7 +164,7 @@ apps run in. No native reader has read the Chinese words. The details are in
 
 ## More
 
-[Full guide](docs/guide.md) · [Glasses](docs/glasses.md) · [Apps](docs/apps.md) ·
+[Full guide](docs/guide.md) · [How do I ...?](docs/guide.md#how-do-i-) · [Glasses](docs/glasses.md) · [Apps](docs/apps.md) ·
 [Connectors](docs/connect.md) · [Privacy and security](docs/security.md) ·
 [What was tested](docs/tested.md) · [Other people's work](docs/licences.md) ·
 [What changed](CHANGELOG.md) ·
