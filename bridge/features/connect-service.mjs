@@ -200,6 +200,8 @@ export function aboutShown(text, ctx) {
   if (!p || (p.alone && !h.order)) return null;
   const base = { do: 'service', id: h.conn, want: p.want, changes: p.alone ? true : p.changes };
   // numbers count only when the display showed them, and "it" only when there is one
+  // of several things, only a clear order or "tell me about it" asks which one: "when is it" may be about anything
+  if (p.at === 'it' && h.things.length > 1 && !p.changes && !/^(?:(?:please|now|ok|okay)[\s,]+)*(?:open|read|show|tell me|more about|summari)/i.test(String(text).trim()) && !/它|这个|那个/u.test(text)) return null;
   if (p.at === 'it' ? h.things.length !== 1 : !h.shown) return { ...base, which: true };
   const thing = p.at === 'it' ? h.things[0] : p.at === 'last' ? h.things.at(-1) : h.things[p.at];
   return thing ? { ...base, thing, made: h.made, of: h.tool } : { ...base, which: true };

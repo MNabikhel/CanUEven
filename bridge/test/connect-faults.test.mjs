@@ -11,6 +11,8 @@ import { calendarDriver, calendarAddress } from '../connectors/calendar.mjs';
 import { serviceClient } from '../connectors/service.mjs';
 import { readCalendar } from '../connectors/ics.mjs';
 import connect, { daysOf } from '../features/connect.mjs';
+import { dayText } from '../connectors/events.mjs';
+import { aboutShown } from '../features/connect-service.mjs';
 import { fakeService, fakeCalendar, TOOLS } from './fixtures/connect-servers.mjs';
 
 const running = [];
@@ -175,4 +177,42 @@ test('connectors-10: stopping one question does not stop another that waits for 
   one.abort();
   await assert.rejects(a, (e) => e.code === 'stopped');
   assert.equal((await b).length, 3);
+});
+
+// ---- found by a reviewer of this branch -----------------------------------------------------
+test('review: a day with a to-do is only taken out of the words where it is surely the due day', async () => {
+  const dir = folder(), ctx = asks(dir); await connectorsFor(dir).addExample();
+  const due = (n) => dayText(Date.now() + n * 86400000);
+  const offered = async (sentence) => { const r = await say(ctx, sentence), lines = r.reply.split('\n'); return [lines.find((l) => /^text:/.test(l))?.slice(6), lines.find((l) => /^due:/.test(l))?.slice(5) ?? '']; };
+  const add = (x) => offered(`add ${x} to my to-do list`);
+  assert.deepEqual(await add('call mum day after tomorrow'), ['Call mum', due(2)]);
+  assert.deepEqual(await add('pay the bill, due tomorrow'), ['Pay the bill', due(1)]);
+  assert.deepEqual(await add('a task to call mum tomorrow'), ['Call mum', due(1)]);
+  for (const kept of ['Tomorrow Never Dies on dvd', 'call John about Friday', 'the notes from today', 'return the parcel not on Friday', 'order a Ruby Tuesday']) {
+    const [text, d] = await add(kept);
+    assert.equal(text.toLowerCase(), kept.toLowerCase()); assert.equal(d, '', kept);
+  }
+  const before = await add('buy presents before Christmas');
+  assert.equal(before[0], 'Buy presents before Christmas'); assert.match(before[1], /-12-25$/);
+  assert.deepEqual(await offered('add call mum to my to-do list tomorrow'), ['Call mum', due(1)]);
+  assert.deepEqual(await offered('明天把给妈妈打电话加到我的待办清单'), ['给妈妈打电话', due(1)]);
+  assert.equal((await offered('把周五前交报告加到我的待办清单'))[0], '周五前交报告');
+  assert.equal((await offered('把今天的账单加到我的待办清单'))[0], '今天的账单');
+  assert.deepEqual(await offered('把学习一日加到我的待办清单'), ['学习一日', '']);
+});
+
+test('review: after a list, an ordinary question with "it" stays one, and everyday words stay ordinary', async () => {
+  const s = await service({ tools: [{ name: 'list-tasks', description: 'Lists tasks.', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: {} } }, { name: 'delete-task', annotations: { readOnlyHint: false }, inputSchema: { type: 'object', properties: { id: { type: 'string' } } } }], twist: { call: (m, res, answer) => answer({ content: [], structuredContent: { tasks: [{ id: '1', title: 'Send offer to Bob' }, { id: '2', title: 'Book flights' }] } }) } });
+  const dir = folder(), ctx = asks(dir); await connectorsFor(dir).addService({ address: s.address, name: 'Close' });
+  ctx.write = async ({ system }) => (/one tool call/.test(system) ? 'list-tasks' : 'What the model says.');
+  await say(ctx, 'in Close, show my tasks');
+  for (const q of ['why do people care about it', 'what does that mean', 'when is it', 'what does it cost', 'what is the best thing to do about it']) assert.equal(aboutShown(q, ctx), null, q);
+  assert.ok(aboutShown('tell me more about it', ctx));
+  assert.ok(aboutShown('delete the second one', ctx));
+  // something else on the display ends it
+  await connectorsFor(dir).addExample();
+  await say(ctx, 'what is on my calendar tomorrow');
+  assert.equal(aboutShown('delete the second one', ctx), null);
+  for (const q of ['what is a good name for my close friend', 'add honey to my granola']) assert.equal(await connect.match(q, ctx), null, q);
+  assert.ok(await connect.match('what is in my Close', ctx));
 });

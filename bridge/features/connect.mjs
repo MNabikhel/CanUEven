@@ -24,6 +24,7 @@ import { T, ZH_HOUR, clockOf, zhClockOf } from './hours.mjs';
 const WAITS_MS = 3 * 60000;                // how long "Do this?" is good for
 const FOLLOW_MS = 5 * 60000;               // how long "and tomorrow?" is about the calendar
 const FIND_MS = 3000;                      // how long "when is my flight?" waits for the calendar
+const EVERYDAY = /^(?:close|granola|linear)$/i;
 const TASKS = ['ticktick', 'anydo'];         // to-do lists that are asked through the model; the others have todos() (connectors/shared.mjs)
 
 // ---- days ---------------------------------------------------------------------------------
@@ -196,6 +197,8 @@ export function namedRequest(text, names) {
     for (const [form, sure] of forms) {
       const m = s.match(form);
       if (!m) continue;
+      // some services are called by an everyday word: "my close friend" and "add honey to my granola" are not for them
+      if (EVERYDAY.test(key) && new RegExp(`\\bmy ${n}\\b(?!\\s+(?:list|app|account|tasks|notes|issues|leads|deals)\\b)`, 'i').test(s) && !new RegExp(`(?:^(?:in|on|ask|check|search)\\s+my ${n}\\b|\\b(?:in|from) my ${n}$)`, 'i').test(s)) continue;
       const rest = m.slice(1).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), changes = CHANGE.test(rest);
       // "What is new in Notion?" is a question about Notion, not for it
       if (!sure && !changes && !(/\b(?:i|my|me|mine|our|we)\b/i.test(rest) || /^(?:find|search|show|look|list|read|get|check)\b/i.test(rest))) continue;
@@ -211,25 +214,36 @@ function todoRequest(text) {
   let m = s.match(new RegExp(`^what(?:'s| is) due (${WHEN})$|^(?:what|which|any) tasks (?:do i have |are due )?(${WHEN})$`, 'i')) ?? s.match(new RegExp(`^(?:(?:what(?:'s| is| are)(?: on| in)?|show|read|check|list|open|do i have (?:any|anything)(?: on)?) )?my (?:own )?${list}(?: (?:for |due )?(${WHEN}))?$`, 'i')) ?? s.match(/^what do i (?:have|need) to do(?: (today|tomorrow|this week))?$/i) ?? plainZh(s).match(/^(?:请问?)?(?:看看?|查看|显示)?我?(?:的)?(今天|明天)?(?:的)?(?:待办(?:事项|清单)?|任务清单)(?:里|上)?(?:有(?:什么|哪些))?$/u) ?? plainZh(s).match(/^我?(今天|明天)有(?:什么|哪些)(?:待办|任务)(?:事项)?$/u);
   const when = m?.[1] ?? m?.[2] ?? '';
   if (m) return { want: `List my open tasks${when ? ` for ${when}` : ''}`, changes: false, plain: true, when };
-  m = s.match(new RegExp(`^(?:add|put) (.+?) (?:to|on|in|onto) my (?:own )?${list}$`, 'i')) ?? plainZh(s).match(/^(?:把|添加|加)(.+?)(?:加到|加进|放到|写进|到)我?的?(?:待办(?:事项|清单)?|任务(?:清单)?)(?:里|中)?$/u);
-  return m ? { want: `Add a task: ${m[1]}`, changes: true, task: m[1] } : null;
+  m = s.match(new RegExp(`^(?:add|put) (.+?) (?:to|on|in|onto) my (?:own )?${list}(?: (?:for |due )?((?:the )?day after tomorrow|today|tonight|tomorrow|(?:on |next )?(?:${WEEK.join('|')})))?$`, 'i'));
+  let task = m && `${m[1]}${m[2] ? ` ${m[2]}` : ''}`;
+  if (!m) { m = plainZh(s).match(/^(今天|明天|后天)?(?:把|添加|加)(.+?)(?:加到|加进|放到|写进|到)我?的?(?:待办(?:事项|清单)?|任务(?:清单)?)(?:里|中)?$/u); task = m && `${m[1] ?? ''}${m[2]}`; }
+  task = task?.replace(/^a (?:new )?(?:task|to-?do)(?: to|:)\s+/i, '');
+  return task ? { want: `Add a task: ${task}`, changes: true, task } : null;
 }
 
 /** One single day at the beginning or the end of what is to be added: { text, due, bare }; bare is without the day.
  *  A day in the middle ("prepare the Monday meeting notes") and "this week" stay part of the words. */
 function dayIn(task, now = Date.now()) {
-  const found = (day, rest, zh) => {
-    const d = daysOf(day, now);
-    if (!d || d.days !== 1 || /\b(?:black|good|every)$/i.test(rest) || !rest.trim()) return null;
-    const due = d.from || dayText(now), bare = rest.trim();
+  const zh = isChinese(task), said = task.trim();
+  const found = (day, rest, first) => {
+    const d = daysOf(day, now), bare = rest.trim().replace(/[\s,;，；]+$/u, '');
+    if (!d || d.days !== 1 || !bare) return null;
+    // a name with a day in it ("Ruby Tuesday", "Tomorrow Never Dies"), and words that would be left hanging: the words stay, with no day
+    if (/\b(?:black|good|ruby|every)$/i.test(bare) || (first && !zh && /^[A-Z][a-z]+ [A-Z]/.test(bare))) return null;
+    if (/\b(?:after|about|from|of|not|got|since|than|called|named|like)$/i.test(bare) || (zh && /^(?:的|后|之后)|(?:不是?|从|关于)$/u.test(bare))) return null;
+    const due = d.from || dayText(now);
+    // "by the end of Friday", "before Christmas", "周五前": the day is the due day, and the words need it too
+    const kept = /\b(?:before|until|till|end of)$/i.test(bare) || (zh && /^(?:之?前)/u.test(bare));
     // "tomorrow morning": the day goes into its field, the part of the day stays in the words
-    return { text: hoursOf(day) && !/tonight|今晚|明晚/i.test(day) ? (zh ? task : task.trim()) : bare, due, bare };
+    return { text: kept || (hoursOf(day) && !/tonight|今晚|明晚/i.test(day)) ? said : bare, due, bare };
   };
-  const zh = isChinese(task);
-  let m = task.match(zh ? new RegExp(`^(${ZH_WHEN})(.+)$`, 'u') : new RegExp(`^(today|tonight|tomorrow(?: ${PART})?|the day after tomorrow)\\s+(.+)$`, 'i'));
-  if (m) return found(m[1], m[2], zh);
-  m = task.match(zh ? new RegExp(`^(.+?)(${ZH_WHEN})$`, 'u') : new RegExp(`^(.+?)\\s+(?:(?:for|on|by|due) )?(${WHEN})$`, 'i'));
-  return m ? found(m[2], m[1], zh) : null;
+  const EARLY = `today|tonight|tomorrow(?: ${PART})?|(?:the )?day after tomorrow`;
+  let m = said.match(zh ? new RegExp(`^(${ZH_WHEN})(.+)$`, 'u') : new RegExp(`^(${EARLY})\\s+(.+)$`, 'i'));
+  if (m) return /^(?:'s|’s)/.test(m[2]) ? null : found(m[1], m[2], true);
+  // "一日" alone is as often "one day" as the first of a month: only with a month, or said as 号
+  m = said.match(zh ? new RegExp(`^(.+?)(${ZH_WHEN})$`, 'u') : new RegExp(`^(.+?)(?:\\s+|,\\s*)(?:(?:for|on|by|due) )?((?:the )?day after tomorrow|${WHEN})$`, 'i'));
+  if (!m || (zh && /^[一二三四五六七八九十\d]+日$/u.test(m[2]))) return null;
+  return found(m[2], m[1], false);
 }
 
 /** The same, said to a list by its name ("what is on my Todoist?", "in Todoist, add buy milk"): when code can do all of it. */
@@ -480,6 +494,8 @@ const connect = {
 
   async run(asked, ctx) {
     const say = words(ctx), c = connectorsFor(ctx.folder);
+    // "the second one" is about what was last on the display: a calendar or a plain line in between ends it
+    if (asked.do !== 'service') forgetThings();
     if (asked.do === 'none') return { reply: say.none };
     if (asked.do === 'link') return { reply: say.link };
     if (asked.do === 'no-todos') return { reply: say.noTodos };
@@ -491,9 +507,10 @@ const connect = {
       if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx); followable = Date.now(); return { reply }; }
       const conn = c.list().find((x) => x.id === asked.id);
       if (!conn) return { reply: say.none };
-      if (conn.kind === 'calendar') { const reply = await calendarAnswer(c, { ...asked, do: 'day' }, ctx); followable = Date.now(); return { reply }; }
+      if (conn.kind === 'calendar') { forgetThings(); const reply = await calendarAnswer(c, { ...asked, do: 'day' }, ctx); followable = Date.now(); return { reply }; }
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
       const shared = easy.plain || easy.task ? (await c.tools(conn.id, { signal: ctx.cancel })).filter((t) => t.on).map((t) => t.name) : [];
+      if ((easy.plain && shared.includes('todos')) || (easy.task && shared.includes('add_todo'))) forgetThings();
       if (easy.plain && shared.includes('todos')) return { reply: await todosPlain(c, conn, easy.when, ctx) };
       if (easy.task && shared.includes('add_todo')) { const day = dayIn(easy.task), args = { text: (day?.text ?? easy.task).replace(/^./u, (x) => x.toUpperCase()), ...(day ? { due: day.due } : {}) }, plan = await c.plan(conn.id, 'add_todo', args); return { reply: say.offer(plan), tool: offer(conn, 'add_todo', args, plan) }; }
       return await serviceAnswer(c, conn, asked, ctx, lentTo(ctx));
