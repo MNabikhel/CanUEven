@@ -221,6 +221,7 @@ const OWN = {
   stage: 'Tap: start | Tap: tick | Swipe: more | Swipe: turn the page | 轻点：开始 | 轻点：打勾 | 滑动：更多 | 滑动：翻页 | 輕點：開始 | 輕點：打勾 | 滑動：更多 | 滑動：翻頁',
   steps: 'Down: next | Down: finish | Down: {t} timer | Up: back | Down: start | Tap: yes | Down: no, next step | Tap: close | Tap: back to step {n} | Tap: back to the steps | Swipe: page {n} of {k} | 下滑：下一步 | 下滑：完成 | 下滑：{t}计时 | 上滑：上一步 | 下滑：开始 | 轻点：开始 | 下滑：不用，下一步 | 轻点：关闭 | 上滑：返回 | 轻点：回到第 {n} 步 | 轻点：回到步骤 | 滑动：第 {n}/{k} 页 | 下滑：{t}計時 | 下滑：開始 | 輕點：開始 | 輕點：關閉 | 輕點：回到第 {n} 步 | 輕點：回到步驟 | 滑動：第 {n}/{k} 頁',
   timer: 'Tap: pause | Up: +1 min | Tap: go on | Double tap: remove | Double tap: close, it runs on | Down: all {n} | Double tap: close, all run on | Tap: back to the steps | Down: pause the timer | Down: go on | Down: all {n} timers | Double tap: back to the steps | 轻点：暂停 | 上滑：加1分钟 | 轻点：继续 | 点两下：删除 | 点两下：关闭，继续计时 | 下滑：全部 {n} 个 | 轻点：回到步骤 | 下滑：暂停 | 下滑：继续 | 下滑：全部 {n} 个计时 | 点两下：回到步骤 | 輕點：暫停 | 上滑：加1分鐘 | 輕點：繼續 | 點兩下：刪除 | 點兩下：關閉，繼續計時 | 下滑：全部 {n} 個 | 輕點：回到步驟 | 下滑：暫停 | 下滑：繼續 | 下滑：全部 {n} 個計時 | 點兩下：回到步驟',
+  zones: 'Down: later | Up: earlier | 下滑：晚一小时 | 上滑：早一小时 | 下滑：晚一小時 | 上滑：早一小時',
   write: 'Tap: stroke by stroke | Tap: next stroke | Tap: next character | Tap: back to the word | Up: one stroke back | Down: next character | 轻点：看笔顺 | 轻点：下一笔 | 轻点：下一个字 | 轻点：回到整个词 | 上滑：退回一笔 | 下滑：下一个字 | 輕點：看筆順 | 輕點：下一筆 | 輕點：下一個字 | 輕點：回到整個詞 | 上滑：退回一筆 | 下滑：下一個字',
 };
 const PART = /^(?:Tap|Swipe|Up|Down|Double tap|Let go|轻点|輕點|滑动|滑動|上滑|下滑|点两下|點兩下|松开|放開)(?:: |：)\S/u;
