@@ -81,13 +81,23 @@ test('done early, five minutes more, and back again: the rest moves along, and s
   await a.tap(); await a.tap(); await a.tap(); assert.equal(hero(a), 'All done'); assert.match(painted(a), /Free until 19:00/); assert.deepEqual(told(a), []);
   await a.up(); assert.equal(hero(a), '1 h 25 left'); assert.equal(told(a).length, 1);
 });
-test('a wrong block is taken off with a swipe and a tap, before the start and while it runs', async () => {
-  const a = await planned('report, the summary, call Sam');
-  await a.down(); await a.down(); assert.equal(a.screen.bottom, 'Tap: take it off   Swipe: move'); await a.tap(); assert.equal(blocks(a), 'Report 60 | Call Sam 60');
-  await a.up(); await a.up(); await a.tap(); assert.equal(hero(a), '1 h left');
-  await a.wait(10); await a.down(); await a.down(); await a.tap(); assert.equal(blocks(a), 'Call Sam 110', 'the one of now: the next begins'); assert.deepEqual(told(a), ['19:00 Time is up: that was your last block']);
-  await a.tap(); assert.match(painted(a), /What do you want to do/); assert.deepEqual(told(a), [], 'dropped: no reminder is left');
+test('a wrong block is taken off by saying so, before the start and while it runs', async () => {
+  const a = await planned('report, the summary, call Sam'); await more(a, 'skip the summary'); assert.match(a.hints.at(-1), /or "skip the walk"/); assert.equal(blocks(a), 'Report 60 | Call Sam 60');
+  await a.tap(); assert.equal(hero(a), '1 h left');
+  await a.wait(10); await more(a, 'skip the report'); assert.equal(blocks(a), 'Call Sam 110', 'the one of now: the next begins'); assert.deepEqual(told(a), ['19:00 Time is up: that was your last block']);
+  await more(a, 'skip call Sam'); assert.match(painted(a), /What do you want to do/); assert.deepEqual(told(a), [], 'dropped: no reminder is left');
   await a.up(); assert.match(painted(a), /Call Sam/); assert.equal(a.screen.bottom, 'Tap: start   Swipe: change');
+});
+test('a tap in the list takes nothing off: before the start it brings a block to the front, and while it runs it begins now', async () => {
+  const sum = (a) => a.kept.plan.blocks.reduce((n, b) => n + b.min, 0), names = (a) => a.kept.plan.blocks.map((b) => b.title).join(' | '), a = await planned('report 50 minutes, mails, call Sam 20 minutes, a walk'), had = sum(a);
+  await a.down(); assert.equal(a.screen.bottom, 'Swipe: move', 'it is the first already'); await a.tap(); await a.many('down', 2); assert.equal(a.screen.bottom, 'Tap: do this first   Swipe: move'); await a.many('tap', 2); assert.equal(blocks(a), 'Call Sam 20 | Report 50 | Mails 25 | Walk 25'); assert.match(a.screen.text, /> Call Sam/);
+  await a.up(); await a.tap(); assert.equal(hero(a), '20 min left'); await a.tap(); assert.equal(hero(a), '20 min left', 'the second press of a double one is no "done"');
+  await a.wait(5); await a.down(); assert.match(painted(a), /Until 19:00/); assert.match(painted(a), /15 min left/); assert.doesNotMatch(JSON.stringify(a.screen.shapes), /cross/); await a.down(); assert.equal(a.screen.bottom, 'Tap: go on   Swipe: change'); await a.tap(); assert.equal(hero(a), '15 min left'); assert.equal(sum(a), had);
+  await a.down(); await a.many('down', 3); assert.equal(a.screen.bottom, 'Tap: do this now   Swipe: move'); assert.match(a.screen.text, /> Mails, 25 min/); await a.tap(); await a.tap();
+  assert.equal(hero(a), '25 min left'); assert.match(painted(a), /^Mails .*until 17:30, then Call Sam/); assert.equal(blocks(a), 'Call Sam 5 | Mails 25 | Call Sam 15 | Report 50 | Walk 25'); assert.equal(sum(a), had); assert.deepEqual(told(a).map((x) => x.slice(0, 15)), ['17:30 Now: Call', '17:45 Now: Repo', '18:35 Now: Walk', '19:00 Time is u']);
+  await a.wait(0.5); await a.down(); await a.many('down', 2); assert.match(a.screen.text, /> Call Sam, 15 min/); await a.tap(); assert.equal(hero(a), '15 min left'); assert.equal(blocks(a), 'Call Sam 20 | Mails 25 | Report 50 | Walk 25', 'taken back: in one piece again'); assert.equal(sum(a), had);
+  await a.wait(3); await a.down(); await a.many('down', 2); await a.tap(); const b = open(ID, { kept: structuredClone(a.kept), at: at(22) }); await b.start(); await b.up(); assert.equal(names(b), 'Mails | Call Sam | Report | Walk', 'offered again: each once'); assert.deepEqual(b.kept.plan.blocks.map((x) => x.said), [0, 20, 50, 0]);
+  const zh = await running('写报告，回邮件，散步', { lang: 'zh' }); await zh.wait(5); await zh.down(); assert.match(painted(zh), /到19:00/); assert.match(painted(zh), /剩35分钟/); await zh.many('down', 2); assert.equal(zh.screen.bottom, '轻点：现在做这个   滑动：移动');
 });
 test('say more: something new is added, and new minutes for a known one count', async () => {
   const a = await planned('report, a walk');
@@ -123,6 +133,7 @@ test('any touch in any order: every touch that is offered changes the picture, a
   for (const lang of ['en', 'zh', 'zh-Hant']) {
     const a = open(ID, { lang, at: at(17), says: Array.from({ length: 700 }, () => said[random(said.length)]) }); await a.start();
     for (let i = 0; i < 700; i += 1) {
+      await a.wait(0.02);                                                    // no double press: that one is checked above
       const what = random(12), touch = what < 4 ? 'tap' : what < 7 ? 'down' : what < 10 ? 'up' : '', before = JSON.stringify(a.screen), keys = a.screen.bottom, n = a.drawn.length;
       if (!touch) { await a.wait([0.02, 1, 3, 17, 45, 200, 1500][random(7)]); continue; }
       const offered = { tap: /Tap|轻点|輕點/, up: /Up|Swipe|上滑|滑动|滑動/, down: /Down|Swipe|下滑|滑动|滑動/ }[touch].test(keys); await a[touch]();
@@ -175,13 +186,13 @@ test('a correction changes or takes off the block, and is no new one', async () 
   ]) { const a = await planned('write the report, a walk'); await more(a, said); assert.equal(blocks(a), want, said); }
   for (const [said, want] of [['散步改成四十分钟', '写报告 80 | 散步 40'], ['把散步改成40分钟', '写报告 80 | 散步 40'], ['散步只要十分钟', '写报告 110 | 散步 10'], ['不要散步', '写报告 120'], ['把散步去掉', '写报告 120'], ['算了', '写报告 60 | 散步 60']]) { const a = await planned('写报告，散步', { lang: 'zh' }); await more(a, said); assert.equal(blocks(a), want, said); }
   const a = await running('write the report, a walk'); await a.wait(10); await more(a, 'remove the report'); assert.equal(blocks(a), 'Walk 110', 'the one of now'); assert.equal(told(a).length, 1);
-  const b = await planned('no email, the report'); assert.equal(blocks(b), 'No email 60 | The report 60', 'nothing there has that name: seen, and one tap takes it off');
+  const b = await planned('no email, the report'); assert.equal(blocks(b), 'No email 60 | The report 60', 'nothing there has that name: it is seen, and can be taken off');
   const c = open(ID, { at: at(17), says: ['never mind'] }); await c.start(); await c.tap(); assert.equal(c.kept.plan?.blocks.length ?? 0, 0);
 });
 test('the frame stays on its block when another block begins', async () => {
   const a = await running('tea 10 minutes, email, call Sam, slides'); await a.wait(9.5); await a.down(); await a.down(); await a.down(); await a.down();
-  const framed = () => texts(a).filter((s) => s.bold && s.size === 22).map((s) => s.text).join(); assert.equal(framed(), 'Call Sam');
-  await a.wait(0.8); assert.equal(framed(), 'Call Sam'); await a.tap(); assert.deepEqual(a.kept.plan.blocks.map((b) => b.title), ['Tea', 'Email', 'Slides']);
+  const framed = () => texts(a).filter((s) => s.bold && s.size === 22 && s.text.length > 1).map((s) => s.text).join(); assert.equal(framed(), 'Call Sam');
+  await a.wait(0.8); assert.equal(framed(), 'Call Sam'); await a.tap(); assert.deepEqual(a.kept.plan.blocks.map((b) => b.title), ['Tea', 'Call Sam', 'Email', 'Slides']);
 });
 test('the clock is put back: the plan goes on with the time it had left', async () => {
   const a = await running('report, mails, call Sam'); await a.wait(20);                                     // 17:20, and the clock goes back to 16:50

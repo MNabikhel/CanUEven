@@ -34,7 +34,7 @@ my apps".
 
 | App | What it does |
 | --- | --- |
-| **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. |
+| **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. In the plan, a tap does another block first. To take one off, say "skip the walk". |
 | **Work Time** | Counts how long you work on each project today, and shows it as bars. A tap starts and stops. |
 | **My Week** | The next seven days as columns. The busier the day, the higher. A tap shows what is on it. |
 | **Day Board** | Your to-dos, already sorted: what is late or due today lies under Now, the rest under Later. One tap, and you see only the first one. Swipe up to sort them yourself; what you put under Now or Later stays there the next day. No list connected? Say your tasks with "next" between them. |
