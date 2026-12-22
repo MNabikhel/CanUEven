@@ -101,8 +101,9 @@ for anything that matters.
 **Pictures that explain.** Ask how something works or forms, for its history, its stages or a life
 cycle, and the answer grows as a small picture: a row of steps, a line of years or a circle. Swipe
 to move from one station to the next; after the last one you see all of it at once. Tap to ask about
-the part you are looking at. "Close the picture" closes it. Questions about your health, a medicine or
-an emergency, and about your own things, are answered in words. The AI writes the picture, so it can
+the part you are looking at. "Close the picture" closes it. After an answer, "draw that" (画出来) asks for
+a picture of it. Questions about your health, a medicine or an emergency, and about your own things, are
+answered in words, and while Work IQ is on there are no pictures. The AI writes the picture, so it can
 be wrong.
 
 **Your calendar.** Once it is connected on the computer, also ask "What is my day like?", "What is

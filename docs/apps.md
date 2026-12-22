@@ -27,19 +27,30 @@ my apps".
 
 ### Say it without opening the app
 
-**Last Time**, **Friend Sky**, **My Habits**, **Promises**, **Work Time** and **Score** also do what you say while
-they are closed. Say "I just watered the plants" (我刚浇了花): Last Time notes it and shows its picture for about four
-seconds. Then what was on the display before is back.
+Six of the included apps also do what you say while they are closed. You see the app's picture for about four
+seconds, then what was on the display before is back.
+
+| App | Say, for example | In Mandarin | It has to know already |
+| --- | --- | --- | --- |
+| **Last Time** | "I just watered the plants", "When did I last water the plants?" | 我刚浇了花 | No, for everyday chores |
+| **My Habits** | "I did my reading", "Which habits are still open?" | 我读了十页书 | The habit |
+| **Friend Sky** | "I just called Anna", "When did I last see Anna?" | 我刚见了小明 | The person |
+| **Promises** | "I promised Anna the report by Friday", "What did I promise Anna?" | 我答应了安娜什么 | No |
+| **Work Time** | "Start working on the report", "I stopped working", "What am I working on?" | 收工 | The project |
+| **Score** | "Point for us", "What's the score?" | 对方得一分 | A match that is going on |
 
 | While you see the picture | What it does |
 | --- | --- |
-| Swipe up | Takes it back |
+| Swipe up | Takes back what was just noted |
 | Tap | Opens the app |
 | Swipe down or double tap | Closes the picture. What was noted stays |
 
-A question changes nothing: "When did I last water the plants?" (我上次浇花是什么时候？). When two apps fit, the
-glasses ask "Which one?" and wait for your tap. If they say "Not taken back", open the app and look. The app gets
-that one sentence and no other, and no AI is asked. Apps that an AI wrote do not take part.
+If noting it would also remove something the app has kept, nothing changes yet: tap to do it, or double tap to leave
+it. After 20 seconds without an answer, nothing is done.
+
+A question changes nothing. When two apps fit, the glasses ask "Which one?" and wait for your tap. If they say "Not
+taken back", open the app and look. The app gets that one sentence and no other, and no AI is asked. Apps that an AI
+wrote do not take part, and neither does a copy you made with **Make it my own**.
 
 ## The 19 apps that are included
 
@@ -58,7 +69,7 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
 | **My Habits** | Up to six small habits. A tap closes today's ring and lights a star, and the next open one comes by itself. A missed day takes nothing away. |
 | **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
-| **Promises** | Say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
+| **Promises** | In the app, say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
 | **Ready Together** | Say "chicken 75 minutes, potatoes 40, beans 8, eat at half past six". It says when to start each dish. |
 
 **For meetings**
@@ -164,7 +175,8 @@ usually produce something broken. Without a graphics chip a build can take ten m
   next lines too, each for its own time: Time Plan shows the next step by itself. A line goes at its
   time, or when you say "forget everything".
 - **It can remind you** when it is closed, as long as CanUEven runs on the computer and is open on the
-  phone. When CanUEven closes, the reminders are gone.
+  phone. When CanUEven closes, the reminders are gone; open an
+  included app again and it sets its own anew.
 - **It can keep things**, 64 KB at most, in a plain file on your computer. An app that may look at your
   calendar can keep what it saw there. The screen Apps shows how much each has kept and deletes it.
 - **If it hangs or fails, it is stopped**, and the glasses say so. **Have it repaired** gives the mistake
