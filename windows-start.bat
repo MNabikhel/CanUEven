@@ -3,6 +3,10 @@ rem Double-click this file to start CanUEven on Windows.
 rem Everything this downloads or saves stays inside this project folder.
 rem Each start first checks what is already here, and downloads only what is missing.
 setlocal
+rem Names used further down. This PC may have variables of its own with the same names.
+set "OLD="
+set "NEW="
+set "PROBLEM="
 title CanUEven
 cd /d "%~dp0bridge" 2>nul
 if not exist "app\launch.mjs" goto alone
@@ -16,6 +20,7 @@ set "npm_config_update_notifier=false"
 rem Node.js runs the app, and npm, which comes with it, fetches the app's parts. Use the ones on
 rem this PC if they are new enough; otherwise keep a private copy inside this folder, so nothing
 rem has to be installed. npm.cmd is one of the last files unpacked, so with it the copy is whole.
+if exist ".local\node" set "OLD=1"
 if exist ".local\node\npm.cmd" set "PATH=%CD%\.local\node;%PATH%"
 echo Checking what is already on this PC...
 set "NODE_OK=1"
@@ -27,25 +32,30 @@ if errorlevel 1 set "NODE_OK=0"
 if "%NODE_OK%"=="1" echo   Node.js:     already here, nothing to download
 if "%NODE_OK%"=="1" goto parts
 
+set "HERE=%CD%"
+if not "%HERE:;=%"=="%HERE%" goto semicolon
 set "NODE_DIR=node-%NODE_VERSION%-win-x64"
 set "NODE_SUM=4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "NODE_DIR=node-%NODE_VERSION%-win-arm64"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "NODE_SUM=05f458a6f16a9f035b1ee8e007416892b081fc3e3ce89f8f60feba99a8efae61"
 echo   Node.js:     not on this PC, fetching a private copy into this folder, about 35 MB, one time...
-rem It is put together in a folder of its own, NEW, and gets its name only when it is whole: a
-rem start that breaks off, or a second start at the same time, does no harm.
-set "NEW=.local\node-new-%RANDOM%%TIME:~-2%"
-mkdir "%NEW%" 2>nul
+rem It is put together in a folder of its own, NEW, with the first number that is free. It gets its
+rem name only when it is whole, so a start that breaks off does no harm. One that does not work goes
+rem away first, so that at the end only a second start can have put one there: that one is whole,
+rem may be in use by now, and stays.
+for /l %%i in (1,1,99) do if not defined NEW mkdir ".local\node-new-%%i" 2>nul && set "NEW=.local\node-new-%%i"
+set "CODE=23"
+if not defined NEW goto not_fetched
+if defined OLD move ".local\node" "%NEW%\old" >nul 2>nul
 call curl -fL --progress-bar -o "%NEW%\node.zip" "https://nodejs.org/dist/%NODE_VERSION%/%NODE_DIR%.zip"
 set "CODE=%errorlevel%"
 if not "%CODE%"=="0" goto not_fetched
 call certutil -hashfile "%NEW%\node.zip" SHA256 | findstr /i /c:"%NODE_SUM%" >nul
 if errorlevel 1 goto not_official
-call tar -xf "%NEW%\node.zip" -C "%NEW%"
+call tar -xf "%NEW%\node.zip" -C "%NEW%" 2>nul
 if errorlevel 1 goto not_unpacked
 rem Windows does not move a folder while a virus scanner still reads the new files in it, so this
-rem is tried ten times. A copy that another start is using by now stays where it is and is used.
-if exist ".local\node" move ".local\node" "%NEW%\old" >nul 2>nul
+rem is tried ten times.
 for /l %%i in (1,1,10) do if not exist ".local\node" move "%NEW%\%NODE_DIR%" ".local\node" >nul 2>nul || ping -n 2 127.0.0.1 >nul
 rmdir /s /q "%NEW%" 2>nul
 echo.
@@ -63,7 +73,6 @@ if not errorlevel 0 goto stop
 rem The last step is one block: it is read in full before the app starts, so an update
 rem that replaces this file while the app is running cannot confuse it. A crash of Node.js
 rem itself ends with a code below 0, which "errorlevel 1" does not see.
-set "PROBLEM="
 (
   call node app\launch.mjs
   if errorlevel 1 set "PROBLEM=1"
@@ -79,6 +88,11 @@ echo This file was started without the rest of CanUEven.
 echo If you opened the ZIP: close this window, right-click the ZIP, choose Extract All, and start the file in the new folder.
 echo If you moved this file: put it back in the CanUEven folder. For the desktop, make a shortcut to it instead of a copy.
 echo If the folder is on a network drive: copy it to this PC, for example to Documents.
+goto stop
+
+:semicolon
+echo The name of the CanUEven folder, or of a folder around it, has a ; in it.
+echo Rename that folder without it, then double-click this file again.
 goto stop
 
 rem Why the download of Node.js failed, from curl's code

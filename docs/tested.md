@@ -246,7 +246,7 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   before and after: each next start opened the new version or the one before, never none. The
   Windows start file and its step for the parts ran in a Windows command emulator (Wine 9) with
   stand-ins for curl, tar and npm. The emulator does not pass on some exit codes and lacks part
-  of `findstr`, so two lines were replaced for that. The Mac steps also ran with bash 3.2. The same
+  of `findstr`, so a few lines were replaced for that. The Mac steps also ran with bash 3.2. The same
   `real-start.mjs` is written for Windows and the Mac, but had not run there when this was written.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
   speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:

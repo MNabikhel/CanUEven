@@ -49,8 +49,9 @@ why() {
 }
 
 # A private copy of Node.js inside this folder, so nothing has to be installed. It is put
-# together in a folder of its own ($new) and gets its name only when it is whole: a start that
-# breaks off, or a second start at the same time, does no harm.
+# together in a folder of its own ($new) and gets its name only when it is whole, so a start that
+# breaks off does no harm. One that does not work goes away first, so that at the end only a
+# second start can have put one there: that one is whole, may be in use by now, and stays.
 get_node() {
   case "$PWD" in *:*) stop "The name of the CanUEven folder, or of a folder around it, has a \"/\" or a \":\" in it. Rename that folder without it, then $again." ;; esac
   machine=$(uname -m); if apple_chip; then machine=arm64; fi
@@ -65,13 +66,13 @@ get_node() {
   new=".local/node-new-$$"
   trap 'rm -rf "$new"' EXIT
   mkdir -p "$new/node" 2>/dev/null || stop "$(why 23)"
+  if [ -n "$old" ]; then mv .local/node "$new/old" 2>/dev/null; fi
   download "$new/$file" "https://nodejs.org/dist/$NODE_VERSION/$file"; code=$?
   if [ $code != 0 ]; then stop "$(why $code)"; fi
   if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$new/$file" | cut -d' ' -f1); else got=$(sha256sum "$new/$file" | cut -d' ' -f1); fi
   if [ "$got" != "$sum" ]; then stop "The download does not match Node.js's official checksum, so it was not used. Try again. On a company computer, ask IT whether nodejs.org is allowed."; fi
-  tar -xzf "$new/$file" -C "$new/node" --strip-components 1 || stop "Node.js could not be unpacked. The disk may be full: free about 1 GB, then $again."
-  mv .local/node "$new/old" 2>/dev/null
-  mv "$new/node" .local/node || stop "$(why 23)"
+  tar -xzf "$new/$file" -C "$new/node" --strip-components 1 2>/dev/null || stop "Node.js could not be unpacked. The disk may be full: free about 1 GB, then $again."
+  [ -d .local/node ] || mv "$new/node" .local/node || stop "$(why 23)"
   rm -rf "$new"
   export PATH="$PWD/.local/node/bin:$PATH"
   echo
@@ -81,6 +82,7 @@ get_node() {
 # double-clicked file.
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 if [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; fi
+old=""; if [ -d .local/node ]; then old=1; fi
 if [ -x ".local/node/bin/node" ]; then export PATH="$PWD/.local/node/bin:$PATH"; fi
 echo "Checking what is already on this computer..."
 if node_ok; then

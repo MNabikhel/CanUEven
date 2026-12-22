@@ -56,7 +56,11 @@ test('the start file alone, without the rest of CanUEven: it says what to do, an
     const dir = path.join(tmp, `alone & ${name}`);
     fs.mkdirSync(dir);
     fs.copyFileSync(path.join(root, name), path.join(dir, name));
-    const r = await run(dir, {}, { name });
+    const own = path.join(tmp, 'a folder of the person'), theirs = path.join(own, 'thesis.txt');
+    fs.mkdirSync(own, { recursive: true });
+    fs.writeFileSync(theirs, '');
+    const r = await run(dir, { NEW: own, new: own }, { name });
+    assert.ok(fs.existsSync(theirs), 'a variable of the person that has the name of one in the file changes nothing');
     assert.match(r.out, /This file was started without the rest of CanUEven\.\nIf you opened the ZIP: /);
     assert.match(r.out, windows ? /choose Extract All, and start the file in the new folder\.\n/ : /put it back in the CanUEven folder and start it there\.\n/);
     assert.doesNotMatch(r.out, /internet|Node\.js/);
@@ -118,6 +122,7 @@ test('why Node.js could not be fetched: one plain sentence for each case, and no
 
   r = await c.run({ TAR: 'breaks' });
   assert.match(r.out, /Node\.js could not be unpacked\. The disk may be full: free about 1 GB, then /);
+  assert.doesNotMatch(r.out, /Cannot write/, 'without the thousands of lines tar can print');
   assert.deepEqual([r.code, r.npm, c.local()], [1, 0, []], 'half a Node.js is not kept');
   r = await c.run();
   assert.deepEqual([r.code, r.curl, r.launched], [0, 1, 1], `and the next start fetches it again:\n${r.out}`);
@@ -129,10 +134,25 @@ test('a private Node.js without npm, left by an earlier version, is replaced', {
   fs.rmSync(path.join(bin, windows ? 'npm.cmd' : 'npm'));
   const none = path.join(tmp, 'no-npm');
   standIns(none, ['curl', 'tar', 'node', ...(windows ? ['certutil'] : ['shasum', 'sha256sum'])]);
+  fs.writeFileSync(path.join(bin, 'broken'), '');
   const r = await c.run({}, { stand: none });
   const elsewhere = !windows && [...system, '/opt/homebrew/bin', '/usr/local/bin'].some((d) => fs.existsSync(path.join(d, 'npm')));
   if (!elsewhere) assert.equal(r.curl, 1, r.out);                         // the start file also looks in those folders
+  if (!elsewhere) assert.ok(!fs.existsSync(path.join(bin, 'broken')), 'the whole folder is a new one');
   assert.deepEqual([r.code, r.launched], [0, 1], r.out);
+});
+
+test('two starts fetch Node.js at once: the slower one leaves the copy of the other, which is in use by now', { skip }, async () => {
+  const c = copy(), go = path.join(tmp, 'curl may end');
+  const slow = c.run({ CURL_WAITS: go });
+  for (let i = 0; !fs.existsSync(`${go}.here`); i++) { assert.ok(i < 300, 'curl did not start'); await new Promise((r) => setTimeout(r, 100)); }
+  const fast = await c.run(), mark = path.join(c.bridge, '.local', 'node', 'in use');
+  assert.equal(fast.code, 0, fast.out);
+  fs.writeFileSync(mark, '');
+  fs.writeFileSync(go, '');
+  const r = await slow;
+  assert.deepEqual([r.code, r.launched > 0, fs.existsSync(mark)], [0, true, true], r.out);
+  assert.deepEqual(c.local(), ['deps-4', 'node']);
 });
 
 test('two first starts at once: both open the app, and the parts are fetched once', { skip }, async () => {
@@ -144,9 +164,9 @@ test('two first starts at once: both open the app, and the parts are fetched onc
   assert.equal(both.filter((r) => /App parts: +downloaded\./.test(r.out)).length, 1);
 });
 
-test('a folder name with a colon: said before anything is fetched', { skip: skip || (windows && 'Windows allows no colon in a name') }, async () => {
-  const c = copy('12:22 AI'), r = await c.run();
-  assert.match(r.out, /has a "\/" or a ":" in it\. Rename that folder/);
+test('a folder name with the character that stands between folders in the PATH: said before anything is fetched', { skip }, async () => {
+  const c = copy(windows ? 'mine; yours & (his)' : '12:22 AI'), r = await c.run();
+  assert.match(r.out, windows ? /has a ; in it\.\nRename that folder/ : /has a "\/" or a ":" in it\. Rename that folder/);
   assert.deepEqual([r.code, r.curl], [1, 0]);
 });
 

@@ -41,7 +41,7 @@ function copy(parts, { deps = '4' } = {}) {
     local: () => fs.readdirSync(at('.local')).sort(),
     /** One start; before: Node.js options, such as a file to load first. */
     run(more = {}, args = ['start', '4'], before = []) {
-      const r = spawnSync(process.execPath, [...before, 'app/fetch-parts.mjs', ...args], { cwd: base, env: env(more), encoding: 'utf8', timeout: 100000 });
+      const r = spawnSync(process.execPath, [...before, 'app/fetch-parts.mjs', ...args], { cwd: base, env: env(more), encoding: 'utf8', timeout: 60000, killSignal: 'SIGKILL' });
       return { code: r.status, out: r.stdout + r.stderr };
     },
     begin(more = {}) {
@@ -182,6 +182,60 @@ test('broken off between the two moves at the very end: the parts from before co
   assert.deepEqual([c.read('node_modules/one/index.js'), c.local()], ['new', ['deps-4']], 'the marker of the parts from before is gone');
 });
 
+test('broken off after the new parts were in place: the next start clears up, and the window is not lost', () => {
+  const electron = (dir, files) => Object.fromEntries(Object.entries({ 'package.json': '{"version":"45.7.0"}', ...files }).map(([f, t]) => [`${dir}/electron/${f}`, t]));
+  const program = { 'dist/program': 'the window' }, name = { 'path.txt': 'program' };
+  for (const [when, old, now] of [['before the window moved over', { ...program, ...name }, {}], ['half way through that', name, program], ['after it', {}, { ...program, ...name }]]) {
+    const c = copy({ ...OLD, 'one/index.js': 'new' });
+    c.write({ '.local/parts-before/.package-lock.json': '{}', ...electron('.local/parts-before', old), ...electron('node_modules', now), '.local/npm-cache/_cacache/x': '', '.local/parts-999999999/x': '' });
+    const r = c.run();
+    assert.deepEqual([r.out, r.code, c.npm(), c.local()], [HERE, 0, 0, ['deps-4']], when);
+    assert.deepEqual([c.read('node_modules/one/index.js'), c.read('node_modules/electron/dist/program'), c.read('node_modules/electron/path.txt')], ['new', 'the window', 'program'], when);
+  }
+  const c = copy(OLD);
+  c.write({ '.local/parts-before/x': '', [`.local/parts-${process.pid}/x`]: '' });
+  assert.equal(c.run().out, HERE);
+  assert.ok(fs.existsSync(c.at('.local', 'parts-before')), 'not while another start is still at work');
+});
+
+test('where nothing may be saved: a start says so instead of waiting for ever, and one that needs nothing goes on', () => {
+  // What Windows and a read-only disk answer, played by a file that is loaded first.
+  const refuse = (name, code, windows) => {
+    const file = path.join(tmp, `refuse-${name}.mjs`);
+    fs.writeFileSync(file, `import fs from 'node:fs';
+      ${windows ? "Object.defineProperty(process, 'platform', { value: 'win32' });" : ''}
+      for (const f of ['writeFileSync', 'mkdirSync']) { const real = fs[f]; fs[f] = (p, ...rest) => { if (String(p).endsWith(${JSON.stringify(name)})) throw Object.assign(new Error('no'), { code: '${code}' }); return real(p, ...rest); }; }`);
+    return ['--import', pathToFileURL(file).href];
+  };
+  const said = /^\nCanUEven may not save in this folder\. Move the CanUEven folder to Documents, then start it there\.\n$/;
+  for (const how of [['parts-busy', 'EPERM', true], ['.local', 'EPERM', true], ['.local', 'ENOENT', false]]) {
+    const r = copy().run({}, ['start', '4'], refuse(...how));
+    assert.match(r.out, said, how.join(' '));
+    assert.equal(r.code, 1);
+  }
+  const c = copy();
+  c.run();
+  fs.rmSync(c.at('.local', 'deps-4'));
+  let r = c.run({}, ['start', '4'], refuse('deps-4', 'EROFS', false));
+  assert.deepEqual([r.out, r.code], [HERE, 0], 'whole parts, and only the marker cannot be written');
+  c.write({ '.local/deps-4': '', '.local/parts-before/x': '' });
+  r = c.run({}, ['start', '4'], refuse('parts-busy', 'EROFS', false));
+  assert.deepEqual([r.out, r.code], [HERE, 0], 'nor does something left over stop a start');
+});
+
+test("npm's copies of downloads go when they are of no more use, and Microsoft's Work IQ program in the same folder stays", () => {
+  for (const [NPM, left] of [['works', false], ['code ENOSPC', false], ['code ECONNRESET', true]]) {
+    const c = copy();
+    c.write({ '.local/npm-cache/_cacache/x': '' });
+    c.run({ NPM });
+    assert.equal(fs.existsSync(c.at('.local', 'npm-cache')), left, NPM);
+    c.write({ '.local/npm-cache/_cacache/x': '', '.local/npm-cache/_npx/work-iq': 'program' });
+    fs.rmSync(c.at('node_modules'), { recursive: true, force: true });
+    c.run({ NPM });
+    assert.deepEqual([c.read('.local/npm-cache/_npx/work-iq'), fs.existsSync(c.at('.local', 'npm-cache', '_cacache'))], ['program', left], NPM);
+  }
+});
+
 test('an update that was cut off, without internet: the parts stay, and the start goes on so that the version before comes back', () => {
   const c = copy(OLD, { deps: '3' });
   c.write({ '.local/update/ready.json': '{}' });
@@ -209,6 +263,11 @@ test('what npm of an earlier version had set aside goes back to its place, so th
   assert.equal(c.run({ NPM: 'code ENOTFOUND' }).code, 0);
   assert.deepEqual(fs.readdirSync(c.at('node_modules')).sort(), ['.bin', '.package-lock.json', '@s', 'one', 'two']);
   assert.deepEqual([c.read('node_modules/one/index.js'), c.read('node_modules/two/index.js'), fs.readdirSync(c.at('node_modules', '@s'))], ['before', 'good', ['three']]);
+
+  // Also when the marker says that all is well: the update that goes on after this step compares the
+  // parts before and after, and must not take the repair for damage (it would remove the marker).
+  const d = copy({ '.package-lock.json': JSON.stringify(lock), '.one-AbCd1234/package.json': v('1.0.0'), '.one-AbCd1234/index.js': 'before' });
+  assert.deepEqual([d.run().out, d.read('node_modules/one/index.js')], [HERE, 'before']);
 });
 
 test('parts made for another kind of computer are fetched again; without internet they are kept', () => {
@@ -243,7 +302,7 @@ test('npmInstall in update.mjs answers true or false, and fetches the same parts
     return [r.stdout.match(/answer (\w+)/)?.[1], r.stdout + r.stderr];
   };
   const [no, said] = ask({ NPM: 'code ENOSPC' });
-  assert.deepEqual([no, said, c.read('node_modules/one/index.js')], ['false', '  App parts:   The disk is full.\nanswer false\n', 'old'], 'the caller says how it goes on');
+  assert.deepEqual([no, said, c.read('node_modules/one/index.js')], ['false', '  App parts:   The disk is full. This needs about 1 GB of free space.\nanswer false\n', 'old'], 'the caller says how it goes on');
   assert.deepEqual([ask()[0], c.npm(), c.read('node_modules/one/index.js')], ['true', 2, 'new']);
   assert.deepEqual([ask()[0], c.npm()], ['true', 2], 'an update that is carried on after it broke off');
   assert.deepEqual([ask({}, ', { withWindow: true }')[0], c.npm(), c.asked()], ['true', 3, 'npm install --no-audit --no-fund']);

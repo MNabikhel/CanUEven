@@ -1,7 +1,7 @@
 // Plays the programs that the start files and app/fetch-parts.mjs run, so that nothing is
 // downloaded: curl, tar, the checksum tool, npm, and a Node.js that is too old. standIns() puts
 // them in a folder for the front of the PATH, on Windows as .cmd files. What each does is said
-// in variables: CURL, TAR, SUM_IS and NPM. Each writes down in STUB_LOG that it ran.
+// in variables: CURL, CURL_WAITS, TAR, SUM_IS and NPM. Each writes down in STUB_LOG that it ran.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,8 @@ if (process.argv[1] === me) {
   fs.appendFileSync(env.STUB_LOG, `${[name, ...args].join(' ')}\n`);
   const works = {
     node: () => 1,                                                        // too old
-    curl() {
+    async curl() {
+      if (env.CURL_WAITS) for (fs.writeFileSync(`${env.CURL_WAITS}.here`, ''); !fs.existsSync(env.CURL_WAITS);) await new Promise((r) => setTimeout(r, 50));
       if (env.CURL === '18') fs.writeFileSync(after('-o'), 'half');
       if (Number(env.CURL)) return Number(env.CURL);
       fs.writeFileSync(after('-o'), path.basename(args.at(-1)).replace(/\.(zip|tar\.gz)$/, ''));
@@ -33,7 +34,7 @@ if (process.argv[1] === me) {
     tar() {                                                               // node comes early in the archive, npm late
       const to = windows ? path.join(after('-C'), fs.readFileSync(args[1], 'utf8')) : path.join(after('-C'), 'bin');
       program(to, 'node', `"${process.execPath}"`);
-      if (env.TAR === 'breaks') return 1;
+      if (env.TAR === 'breaks') { console.error('tar: npm: Cannot write: No space left on device'); return 1; }
       program(to, 'npm');
     },
     async npm() {

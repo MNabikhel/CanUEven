@@ -458,8 +458,6 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
       }
       return giveUp('the parts the new version needs could not be downloaded');
     }
-    // as the start files do after fetching parts: the download cache is not kept
-    try { fs.rmSync(path.join(localDir, 'npm-cache'), { recursive: true, force: true }); } catch { /* it only takes up room */ }
     // tell the start file that the parts are the right ones, so it does not fetch them again
     try {
       const mark = fs.readFileSync(live('mac-start.command'), 'utf8').match(/^DEPS=(\d+)/m)?.[1];

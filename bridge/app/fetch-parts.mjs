@@ -58,6 +58,13 @@ export function codeFrom(text) {
     || named(read(text.match(/log of this run can be found in: (.+?)\s*$/m)?.[1] ?? ''), /\bfailed with ([A-Z][A-Z0-9_]{2,40})\b/g);
 }
 
+/** A folder of CanUEven's own. When it cannot be made, the place is to blame: Windows says EPERM
+ *  where nobody may save, which elsewhere means a file that is held; a read-only disk can say ENOENT. */
+function makeFolder(dir) {
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { throw notSaved(e); }
+}
+const notSaved = (e) => (['EPERM', 'ENOENT'].includes(e.code) ? Object.assign(e, { code: 'EACCES' }) : e);
+
 // ---- which parts are here ----------------------------------------------------------------------
 const whole = (modules) => fs.existsSync(path.join(modules, '.package-lock.json'));   // npm writes it last
 const hasWindow = (modules) => fs.existsSync(path.join(modules, 'electron', 'package.json'));
@@ -80,18 +87,23 @@ export function forOtherComputer(modules) {
  *  process is gone, or (the number was given to another program) nobody touches it any more. */
 async function myTurn(local, say) {
   const file = path.join(local, 'parts-busy'), mine = String(process.pid);
-  let last = '', still = 0, said = false;
+  let last = '', still = 0, said = false, refused = 0;
+  // Windows also says EPERM for a moment, while the file of the turn before is being removed.
+  const onceMore = async (e) => { if (!(windows && e.code === 'EPERM') || ++refused > 10) throw notSaved(e); await sleep(200); };
   for (;;) {
     try {
       fs.writeFileSync(file, mine, { flag: 'wx' });
       await sleep(150);                                                   // two that found an old one at once: only one of them is still in it
       if (read(file) === mine) break;
-    } catch (e) { if (e.code !== 'EEXIST' && !(windows && e.code === 'EPERM')) throw e; }
+    } catch (e) { if (e.code !== 'EEXIST') { await onceMore(e); continue; } }
     let now = '';
-    try { now = `${read(file)} ${fs.statSync(file).mtimeMs}`; } catch { continue; }   // just ended
+    try { now = `${read(file)} ${fs.statSync(file).mtimeMs}`; } catch { await sleep(50); continue; }   // just ended
     still = now === last ? still + 1 : 0;
     last = now;
-    if (still >= 15 || (Number.parseInt(now, 10) && !alive(Number.parseInt(now, 10)))) { fs.rmSync(file, { force: true }); continue; }
+    if (still >= 15 || (Number.parseInt(now, 10) && !alive(Number.parseInt(now, 10)))) {
+      try { fs.rmSync(file, { force: true }); } catch (e) { await onceMore(e); }
+      continue;
+    }
     if (!said) say(`${LINE}another start is fetching them. Waiting for it...`);
     said = true;
     await sleep(1000);
@@ -149,17 +161,21 @@ async function move(from, to) {
   }
 }
 /** The new parts are here: the old ones go. The window's program (about 100 MB) is no part that
- *  npm brings, so it moves over when it belongs to the same version. */
+ *  npm brings, so it moves over when it belongs to the same version. Broken off at any moment, this
+ *  is done once more at the next start: path.txt, which names the program, always goes last. */
 async function letGo(before, modules) {
   const [old, now] = [before, modules].map((dir) => path.join(dir, 'electron'));
   const version = (dir) => { try { return JSON.parse(read(path.join(dir, 'package.json'))).version; } catch { return ''; } };
   try {
     if (version(now) && version(now) === version(old) && fs.existsSync(path.join(old, 'path.txt')) && !fs.existsSync(path.join(now, 'path.txt'))) {
-      await remove(path.join(now, 'dist'));
-      await move(path.join(old, 'dist'), path.join(now, 'dist'));
-      await move(path.join(old, 'path.txt'), path.join(now, 'path.txt'));
+      if (fs.existsSync(path.join(old, 'dist'))) {
+        await remove(path.join(now, 'dist'));
+        await move(path.join(old, 'dist'), path.join(now, 'dist'));
+      }
+      if (fs.existsSync(path.join(now, 'dist'))) await move(path.join(old, 'path.txt'), path.join(now, 'path.txt'));
     }
   } catch { /* the window is fetched again when it is wanted */ }
+  await remove(path.join(old, 'path.txt'));                               // half a program is never moved over
   await remove(before);
 }
 async function swap(fresh, modules, before) {
@@ -201,10 +217,9 @@ export function putBackSetAside(modules) {
 /** One fetch, from an empty folder to parts in their place. Answers like runNpm. */
 async function fetchParts(base, window, meanwhile = () => false) {
   const local = path.join(base, '.local'), modules = path.join(base, 'node_modules'), place = path.join(local, `parts-${process.pid}`), fresh = path.join(place, 'node_modules');
-  for (const name of names(local)) if (/^parts-\d+$/.test(name) && !alive(Number(name.slice(6)))) await remove(path.join(local, name));   // of a start that broke off
   try {
     await remove(place);
-    fs.mkdirSync(place, { recursive: true });
+    makeFolder(place);
     for (const name of ['package.json', 'package-lock.json', '.npmrc']) if (fs.existsSync(path.join(base, name))) fs.copyFileSync(path.join(base, name), path.join(place, name));
     const failed = await runNpm(place, window);
     if (failed) return failed;
@@ -226,19 +241,26 @@ async function run({ base, deps = '', window }) {
   const here = () => (marked() && !forOtherComputer(modules)) || noted(start ? hasWindow(modules) : window);
   const mark = () => {
     if (!start || fs.existsSync(marker)) return;
-    for (const name of names(local)) if (/^deps-\d+$/.test(name)) fs.rmSync(path.join(local, name), { force: true });   // they named the parts from before
-    fs.writeFileSync(marker, '');
+    try {
+      for (const name of names(local)) if (/^deps-\d+$/.test(name)) fs.rmSync(path.join(local, name), { force: true });   // they named the parts from before
+      fs.writeFileSync(marker, '');
+    } catch { /* the note inside the parts says the same */ }
   };
+  // Folders of a start that broke off. Nothing is cleared while another start still works on parts.
+  const places = () => names(local).filter((name) => /^parts-\d+$/.test(name)), ended = (name) => !alive(Number(name.slice(6)));
+  const leftOver = () => places().every(ended) && (places().length > 0 || fs.existsSync(before));
   // what a start file's own download of Node.js left behind when it was cut off: not a new one, which may still be running
   for (const name of names(local)) if (name.startsWith('node-')) try { if (Date.now() - fs.statSync(path.join(local, name)).mtimeMs > 3600e3) await remove(path.join(local, name)); } catch { /* gone */ }
 
-  let failed = '', done = () => {}, waited = false;
-  if (here()) mark();
-  else {
+  putBackSetAside(modules);                                               // first: during an update, a repair at the end would look like damage
+  let failed = '', waited = false;
+  if (!here() || leftOver()) {
+    let done = () => {};
     try {
-      fs.mkdirSync(local, { recursive: true });
+      makeFolder(local);
       done = await myTurn(local, (text) => { waited = true; say(text); });
       process.once('exit', done);
+      for (const name of places().filter(ended)) await remove(path.join(local, name));
       if (fs.existsSync(before)) {                                        // broke off at the very end, between two moves
         if (whole(modules)) await letGo(before, modules);
         else { await remove(modules); await move(before, modules); }
@@ -249,16 +271,19 @@ async function run({ base, deps = '', window }) {
         if (!failed) say(`${LINE}downloaded.`);
         waited = true;
       }
-      if (!failed) mark();
-    } catch (e) { failed = e.code || '?'; }
-    if (failed) putBackSetAside(modules);
-    if (start && !failed) await remove(path.join(local, 'npm-cache'));
+    } catch (e) { failed = here() ? '' : e.code || '?'; }                   // only clearing up did not work: the next start tries again
+    // npm's copies of downloads only take up room now; after another failure they save the next try
+    // time. Microsoft's Work IQ program, if it was chosen, is in the same folder (_npx) and stays.
+    if (!failed || reason(failed) === FULL) await remove(path.join(local, 'npm-cache', fs.existsSync(path.join(local, 'npm-cache', '_npx')) ? '_cacache' : ''));
     done();
   }
-  if (!failed) { if (start && !waited) say(`${LINE}already here, nothing to download`); return true; }
+  if (!failed) { mark(); if (start && !waited) say(`${LINE}already here, nothing to download`); return true; }
 
   const [what, todo] = reason(failed === '?' ? '' : failed);
-  if (!start) { say(`${LINE}${what}`); return false; }                    // the caller says how it goes on
+  if (!start) {                                                           // the caller says how it goes on
+    say(`${LINE}${what}${what === FULL[0] ? ' This needs about 1 GB of free space.' : ''}`);
+    return false;
+  }
   if (whole(modules) && (marked() || fs.existsSync(path.join(local, 'update', 'ready.json')))) {
     // Parts from before are here. With an update that was cut off, the app puts the version before back.
     say(`${LINE}${what}\n${' '.repeat(LINE.length)}CanUEven goes on with the parts that are here.`);

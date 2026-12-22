@@ -73,7 +73,8 @@ are for the person who owns the glasses.
   own, and only for typed questions. Spoken ones need a speech-to-text program of
   your own on the same computer (`STT_URL` or `STT_CMD` in `bridge/.env.example`).
 - About 1.5 GB of free disk space for CanUEven, plus room for a model in LM Studio.
-  "Hears better" in Settings needs about 250 MB more.
+  "Hears better" in Settings needs about 250 MB more. Some updates need about 1 GB free
+  while they are being installed.
 - An internet connection for the first start. After that it works without one.
 - For steps 4 to 6: G2 glasses, and a phone with the Even app.
 - On a company computer: read [On a company computer](#on-a-company-computer) before Step 2.
@@ -820,7 +821,7 @@ Outside the folder, and not under CanUEven's control:
 | The start window says `This file was started without the rest of CanUEven` | The ZIP was not unpacked, or the start file was moved or copied. Do [Step 1](#step-1-download-canueven-once) again, and start the file inside the unpacked folder. On Windows, a folder on a network drive has to be copied to the PC. |
 | The start window says the download did not finish or was cut off, or that it could not find the internet | Check the internet connection and that about 1.5 GB of disk space is free, then start the file again. Nothing half-done is used. |
 | The start window says that nodejs.org or registry.npmjs.org could not be reached, that the download was refused, or that a security check stands in between | On a company computer, ask IT whether the site it names is allowed. On your own network, try again later. |
-| The start window says `The disk is full`, or that CanUEven may not save in this folder | Free about 1 GB, or move the CanUEven folder to Documents, and start it there. |
+| The start window says `The disk is full`, or that CanUEven may not save in this folder | Free about 1 GB, or move the CanUEven folder to Documents, and start it there. If it happened during an update, CanUEven goes on as it was: free about 1 GB, then download the new version again in Settings. |
 | The start window says `Another program is holding a file` | Often a virus scanner that looks at the new files, or a CanUEven that still runs. Close CanUEven, wait a minute, then start again. |
 | The start window says `another start is fetching them` | Nothing to do: the start file was opened twice, and this window waits for the other one. |
 | Windows says `Smart App Control` blocked the start file | There is no **Run anyway** for it: see **First start on Windows** in [Step 2](#step-2-start-canueven). |
