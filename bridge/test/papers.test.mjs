@@ -119,7 +119,34 @@ test('PDF: a scan, letters that mean nothing, and running headers', () => {
   assert.throws(() => readFile('odd.pdf', makePdf(onePage('BT /F1 12 Tf 50 700 Td <00010002> Tj ET', strange))), /cannot be turned back into text/);
   const pages = { 1: '<< /Type /Catalog /Pages 2 0 R >>', 2: '<< /Type /Pages /Kids [10 0 R 11 0 R 12 0 R 13 0 R] /Count 4 /Resources << /Font << /F1 5 0 R >> >> >>', 5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>' };
   ['one', 'two', 'three', 'four'].forEach((w, i) => { pages[10 + i] = `<< /Type /Page /Parent 2 0 R /Contents ${20 + i} 0 R >>`; pages[20 + i] = { dict: '', data: Buffer.from(`BT /F1 10 Tf 50 780 Td (House rules, version 3) Tj 0 -300 Td (Body ${w}.) Tj 0 -440 Td (Page ${i + 1} of 4) Tj ET`) }; });
-  assert.equal(textOf(pages), 'Body one.\fBody two.\fBody three.\fBody four.');
+  assert.equal(textOf(pages), 'House rules, version 3\n\nBody one.\fBody two.\fBody three.\fBody four.');
+});
+
+test('PDF: nothing is left out or changed without a word about it', () => {
+  // six payslips in one file: their last lines differ in the sums only
+  const slips = { 1: '<< /Type /Catalog /Pages 2 0 R >>', 2: '<< /Type /Pages /Kids [10 0 R 11 0 R 12 0 R 13 0 R] /Count 4 /Resources << /Font << /F1 5 0 R >> >> >>', 5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>' };
+  [2311, 2290, 2345, 2307].forEach((sum, i) => { slips[10 + i] = `<< /Type /Page /Parent 2 0 R /Contents ${20 + i} 0 R >>`; slips[20 + i] = { dict: '', data: Buffer.from(`BT /F1 10 Tf 50 780 Td (Policy PN-4821) Tj 0 -300 Td (Hello.) Tj 0 -440 Td (Net pay: ${sum}.40 euros) Tj ET`) }; });
+  assert.equal(textOf(slips), 'Policy PN-4821\n\nHello.\n\nNet pay: 2311.40 euros\fHello.\n\nNet pay: 2290.40 euros\fHello.\n\nNet pay: 2345.40 euros\fHello.\n\nNet pay: 2307.40 euros');
+  // the mark of a footnote is not a digit of the sum
+  const note = textOf(onePage('BT /F1 12 Tf 50 700 Td (The deposit is EUR 2,500) Tj /F1 7 Tf 5 Ts (1) Tj ET')); assert.equal(note, 'The deposit is EUR 2,500¹');
+  assert.equal(readLine('It is EUR 2,500.', { question: '', text: note }), 'It is EUR 2,500.');
+  // a clause that hangs behind its number
+  assert.equal(textOf(onePage('BT /F1 11 Tf 1 0 0 1 50 700 Tm (4.2) Tj 1 0 0 1 90 700 Tm (The landlord may enter the premises only after giving the tenant no less than) Tj 1 0 0 1 90 687 Tm (notice of the day and the hour in writing, and never with less than twenty-) Tj 1 0 0 1 90 674 Tm (four hours in between.) Tj 1 0 0 1 50 661 Tm (4.3) Tj 1 0 0 1 90 661 Tm (Pets are allowed.) Tj ET')),
+    '4.2 The landlord may enter the premises only after giving the tenant no less than notice of the day and the hour in writing, and never with less than twenty-four hours in between.\n4.3 Pets are allowed.');
+  // letters without a meaning in the middle of a sentence
+  const cmap = 'begincodespacerange <00> <FF> endcodespacerange beginbfrange <41> <5A> <0041> <61> <7A> <0061> <20> <20> <0020> endbfrange';
+  const font = '<< /Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Q /Encoding /Identity-H /ToUnicode 6 0 R /DescendantFonts [<< /Subtype /CIDFontType0 /DW 500 >>] >>', wide = (t) => [...t].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+  const holes = readFile('a.pdf', makePdf(onePage(`BT /F1 12 Tf 50 700 Td <${wide('The rent for the apartment is 12 euros')}> Tj ET`, font, { 6: { dict: '', data: Buffer.from(cmap.replace(/<(\w\w)> <(\w\w)> <(\w{4})>/g, '<00$1> <00$2> <$3>').replace('<00> <FF>', '<0000> <FFFF>')) } })));
+  assert.equal(holes.text, 'The rent for the apartment is [?] euros'); assert.match(holes.note, /page 1 could not be read. They are shown as \[\?\]/);
+  // a field that was filled in and never drawn
+  assert.equal(textOf(onePage('BT /F1 12 Tf 50 700 Td (Tenant name) Tj ET', undefined, { 7: '<< /Subtype /Widget /FT /Tx /Rect [150 695 300 715] /V (Robin Example) >>' }, '/Annots [7 0 R]')), 'Tenant name Robin Example');
+  // a page that is damaged halfway
+  const lines = Buffer.from(`BT /F1 12 Tf 14 TL 50 780 Td ${Array.from({ length: 400 }, (_, i) => `(Clause ${i * 7919 % 1000} of it) Tj T*`).join(' ')} ET`), packed = zlib.deflateSync(lines), hurt = onePage(''); packed.fill(0xff, packed.length / 2, packed.length / 2 + 40); hurt[4] = { dict: '/Filter /FlateDecode', data: packed };
+  assert.match(readFile('a.pdf', makePdf(hurt)).note, /Page 1 is damaged, and part of the text may be missing/);
+});
+test('PDF: writing from right to left is refused, not stored backwards', () => {
+  const cmap = '1 beginbfrange <0001> <0010> <05D0> endbfrange', type0 = '<< /Type /Font /Subtype /Type0 /BaseFont /AAAAAA+X /Encoding /Identity-H /ToUnicode 6 0 R /DescendantFonts [<< /Subtype /CIDFontType2 >>] >>';
+  assert.throws(() => readFile('a.pdf', makePdf(onePage('BT /F1 12 Tf 50 700 Td <000100020003> Tj ET', type0, { 6: { dict: '', data: Buffer.from(cmap) } }))), /paste it here/);
 });
 
 // ---- a small Word file ------------------------------------------------------------------
@@ -154,6 +181,13 @@ test('Word: paragraphs, tables, the numbers Word writes by itself, and nothing t
   assert.equal(readFile('a.docx', makeWord(wp('Stored as it is.'), {}, { pack: false })).text, 'Stored as it is.');
 });
 
+test('Word: empty cells keep their place, a header is read once, a page break does not cut a sentence, other names for the text part', () => {
+  const row = (...c) => `<w:tr>${c.map((x) => `<w:tc>${wp(x)}</w:tc>`).join('')}</w:tr>`, head = (t) => `<w:hdr ${W}>${wp(t)}</w:hdr>`;
+  const got = readFile('a.docx', makeWord(`<w:tbl>${row('Plan', 'Setup', 'Monthly')}${row('Basic', '', '€20')}</w:tbl><w:p><w:r><w:t>Notice is</w:t></w:r><w:r><w:br w:type="page"/><w:t>three months.</w:t></w:r></w:p>`, { 'word/header1.xml': head('Contract number HX-7741'), 'word/header2.xml': head('Contract number HX-7741'), 'word/footer1.xml': head('Page 3 of 6') }));
+  assert.deepEqual(got.text.split('\n').filter(Boolean), ['Contract number HX-7741', 'Plan   Setup   Monthly', 'Basic   –   €20', 'Notice is three months.']);
+  const other = makeZip({ '_rels/.rels': '<Relationships><Relationship Id="r" Type="http://x/relationships/officeDocument" Target="word/document2.xml"/></Relationships>', 'word/document2.xml': `<w:document ${W}><w:body>${wp('From the web.')}</w:body></w:document>` });
+  assert.equal(readFile('a.docx', other).text, 'From the web.');
+});
 test('other kinds of file are refused with what to do', () => {
   const ole = Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(600)]);
   assert.throws(() => readFile('old.doc', ole), /save it as \.docx/);
@@ -165,7 +199,9 @@ test('other kinds of file are refused with what to do', () => {
 });
 
 test('a file made to do harm is stopped: it unpacks to far too much, or takes too long', async () => {
-  const bomb = makeWord('', { 'word/numbering.xml': '' }); void bomb;
+  const deep = (n) => makeWord(wp('x', num(1, n)), { 'word/numbering.xml': `<w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="${n}"><w:start w:val="99999999999"/><w:numFmt w:val="upperRoman"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>` });
+  assert.equal((await readApart('deep.docx', deep(900000000), { ms: 8000 })).text, 'I. x', 'a list 900 million levels deep');
+  await assert.rejects(readApart('memory.txt', Buffer.alloc(25e6, 'word and '), { mb: 20 }), /too much in it|longer than/, 'a reader that runs out of memory ends alone');
   const huge = zlib.deflateRawSync(Buffer.alloc(200 * 1024 * 1024, 32), { level: 1 });
   const page = onePage(''); page[4] = { dict: '/Filter /FlateDecode', data: zlib.deflateSync(Buffer.alloc(80 * 1024 * 1024, 32), { level: 1 }) };
   assert.ok(huge.length < 2e6);
@@ -174,6 +210,12 @@ test('a file made to do harm is stopped: it unpacks to far too much, or takes to
   assert.equal((await readApart('fine.txt', Buffer.from('Fine.'))).text, 'Fine.');
 });
 
+test('texts made to be slow are not slow to search', () => {
+  const t0 = performance.now(), words = (w) => Array.from({ length: 1000 }, (_, i) => `${w}${i.toString(36)}x`).join(' ');
+  for (const text of ['!'.repeat(60000) + 'x', 'a'.repeat(200000), '@a'.repeat(30000), `${words('kitchen')} ${words('window')}`]) find([takeApart({ id: 'x', name: 'x', text })], 'where is the kitchen window, what is the phone number');
+  for (const text of [`a${' '.repeat(50000)}x`, `[a](b${' '.repeat(20000)}`, `# ${'#'.repeat(20000)}x`, '['.repeat(20000), '**a '.repeat(10000), '<!--'.repeat(20000), 'some words that are wrapped at the same width as all of the other lines, and\n'.repeat(12000)]) { plainMarkdown(text); unwrapped(text); }
+  assert.ok(performance.now() - t0 < 6000, `${performance.now() - t0} ms`);
+});
 test('text files: the ways Notepad and old programs save them', () => {
   const zh = '押金为两个月租金，在租约结束后三十天内退还。', le = Buffer.from(zh, 'utf16le');
   assert.equal(decodeText(Buffer.from(`\ufeff${zh}`)), zh);
@@ -183,6 +225,14 @@ test('text files: the ways Notepad and old programs save them', () => {
   assert.equal(decodeText(Buffer.from('Un caf\xe9 \xe0 la cr\xe8me co\xfbte 3 \x80, pr\xe8s de la fen\xeatre.', 'latin1')), 'Un café à la crème coûte 3 €, près de la fenêtre.');
 });
 
+test('old text files in Russian and Polish, one broken byte, and lines between rules in Markdown', () => {
+  assert.equal(decodeText(Buffer.from('d1f0eeea20f3e2e5e4eeecebe5ede8ff20f2f0e820ece5f1fff6e02e', 'hex')), 'Срок уведомления три месяца.');
+  assert.equal(decodeText(Buffer.from('57b3619c63696369656c20706f6b6f6a75', 'hex')), 'Właściciel pokoju');
+  assert.equal(decodeText(Buffer.concat([Buffer.from('Kündigungsfrist für Räume, Schlüssel, Türen '), Buffer.from([0xfc]), Buffer.from(' ab')])), 'Kündigungsfrist für Räume, Schlüssel, Türen \ufffd ab');
+  assert.match(plainMarkdown('---\n# Lease\nThe rent is 900 euros.\nPets are not allowed.\n---\nSigned in May.'), /900 euros[\s\S]*Signed/);
+  assert.equal(plainMarkdown('---\ntitle: x\ntags:\n  - a\n---\nText.').trim(), 'Text.');
+  assert.match(plainMarkdown('| Plan | Setup | Monthly |\n|--|--|--|\n| Basic | | 20 |'), /Basic   –   20/);
+});
 test('Markdown reads as text, and nothing else is taken for a mark', () => {
   assert.equal(plainMarkdown('# Notice *period*\n**Three** months, see [the law](http://x.example "t").\n- one\n- [x] two\n\n| Item | Cost |\n|---|---:|\n| Tea | 2.50 |\n').trim(), 'Notice period\n\nThree months, see the law.\n• one\n☑ two\n\nItem   Cost\nTea   2.50');
   for (const same of ['2*3*4 = 24', 'snake_case_name and __init__', 'a * b * c', '5 < 6 and 7 > 3', 'C:\\Temp\\new']) assert.equal(plainMarkdown(same).replace('init', '__init__').replace('____init____', '__init__'), same);

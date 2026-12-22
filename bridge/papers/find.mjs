@@ -11,7 +11,7 @@ const set = (s) => new Set(s.split(/\s+/));
 const STOP = set(`a an the and or but if of in on at to for from by with without as is are was were be been being am do does did done have has had having i me my mine we us our you your he she it its they them their this that these
   those there here what which who whom whose when where why how will would can could should shall may might must not no so than then too very just also any some all each about into over under out up down
   please tell show find look search check say says said mention mentions mentioned paper papers document documents file files according get gets got give given need want know much many long far often soon anything something
-  s t d ll re ve m let long's go goes happen happens exactly actually again ok okay hey use used back until during while via per there's`);
+  s t d ll re ve m let long's go goes happen happens exactly actually again ok okay hey use used back until during while via per there's mean means meant meaning`);
 // words too general to carry a search by themselves
 const WEAK = set('period time amount number date day days week weeks month months year years hour hours rule rules policy thing things part section clause kind type person people case way new old first last total current name word words detail details information allowed allow possible take make pay paid keep before after during end start bring ask pick put receive provide include apply help');
 const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90, hundred: 100 };
@@ -21,14 +21,14 @@ const ALIKE = [
   'doctor physician gp', 'price cost fee charge expense', 'phone telephone mobile call', 'start begin commence commencement', 'buy purchase', 'child kid', 'boss manager supervisor employer', 'landlord lessor owner', 'tenant lessee renter',
   'fix repair maintenance mend', 'warranty guarantee', 'baby maternity paternity parental', 'late overdue delay', 'fine penalty charge', 'job employment work position', 'home house flat apartment premises', 'rubbish trash garbage bin waste refuse',
   'send return post ship', 'refund reimburse repay return', 'refundable returned', 'deadline due', 'email e-mail mail', 'quit resign resignation notice terminate', 'fire dismiss dismissal terminate', 'sublet sublease', 'heating boiler radiator', 'break pause rest', 'party guest visitor', 'insurance insured cover coverage',
-  'allowed permitted permission', 'forbidden prohibited', 'password code pin', 'bike bicycle', 'overtime extra', 'raise increase', 'garage parking', 'money sum payment', 'website site online', 'medicine medication drug tablet', 'eat food meal', 'arrive arrival check-in', 'depart departure check-out', 'luggage baggage bag',
+  'allowed permitted permission', 'forbidden prohibited', 'password code pin', 'bike bicycle', 'overtime extra', 'raise increase', 'garage parking', 'money sum payment', 'website site online', 'medicine medication drug tablet', 'eat food meal', 'arrive arrival check-in', 'depart departure check-out', 'luggage baggage bag suitcase',
 ];
 const ALIKE_ZH = ['押金 保证金 定金', '工资 薪资 薪水 报酬 月薪', '解除 终止 解约 取消 退租', '年假 休假 假期 放假', '宠物 猫 狗 动物', '租金 房租', '费用 价格 收费 价钱', '电话 手机 号码', '开始 起始 生效', '结束 到期 届满', '维修 修理 保修', '辞职 离职', '病假 生病', '邮件 邮箱', '违约金 罚款', '医生 大夫', '房东 出租人', '租客 承租人', '老板 雇主 用人单位', '退款 退还 退回'];
 
 /** A word without its ending, so that "terminated" finds "termination". */
 export function stem(word) {
   let w = word;
-  if (w.length < 4 || /\d/.test(w)) return w;
+  if (w.length < 4 || w.length > 40 || /\d/.test(w)) return w;
   if (w.endsWith('ies') && w.length > 4) w = `${w.slice(0, -3)}y`;
   else if (/(?:ss|sh|ch|x|z)es$/.test(w)) w = w.slice(0, -2);
   else if (w.endsWith('s') && !/(?:ss|us|is)$/.test(w)) w = w.slice(0, -1);
@@ -42,7 +42,7 @@ export function stem(word) {
   if (w.endsWith('y') && w.length > 3) w = `${w.slice(0, -1)}i`;
   return w;
 }
-const plain = (s) => String(s ?? '').normalize('NFKC').toLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[’‘ʼ]/g, "'");
+const plain = (s) => String(s ?? '').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, ' ').normalize('NFKC').toLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[’‘ʼ]/g, "'");
 const HAN = /[\u3400-\u9fff\uf900-\ufaff]/, KANA = /[\u3040-\u30ff\uac00-\ud7a3]/;
 /** The words of a text as they are looked up: endings off, "three" as 3, Chinese in pairs of characters. */
 export function wordsOf(text) {
@@ -62,7 +62,7 @@ const SHORT = /(?:^|[\s(])(?:mr|mrs|ms|dr|prof|st|no|nos|nr|art|sec|para|fig|vol
 /** The sentences of a paragraph, word for word. */
 export function sentences(text) {
   const out = []; let from = 0;
-  for (const m of text.matchAll(/[.!?…]+["'”’)\]]*(?=\s)|[。！？；]+[”’」』）]*|\n/gu)) {
+  for (const m of text.matchAll(/(?<![.!?…])[.!?…]+["'”’)\]]*(?=\s)|[。！？；]+[”’」』）]*|\n/gu)) {
     const to = m.index + m[0].length, sofar = text.slice(from, to), after = text.slice(to).trimStart();
     if (m[0] === '\n' || HAN.test(sofar.at(-2) ?? '')) { /* always an end */ }
     else if (/^\.["')]*$/.test(m[0]) && ((SHORT.test(sofar) && !(/[ap]\.m\.$/i.test(sofar) && /^\p{Lu}\p{Ll}/u.test(after))) || /^\p{Ll}/u.test(after) || /^\s*(?:\(?[\w]{1,3}|\d+(?:\.\d+)*)\.$/.test(sofar))) continue;
@@ -95,7 +95,7 @@ export function takeApart(paper, simple = (t) => t) {
     const line = l.trim(), last = lines.at(-1);
     if (!line) return;
     // a sentence that goes on over the page
-    if (k === 0 && last && last.page === i && !ENDS.test(last.text) && (/^\p{Ll}/u.test(line) || (HAN.test(last.text.at(-1)) && HAN.test(line[0]))) && last.text.length > 40) last.text += (HAN.test(line[0]) ? '' : ' ') + line;
+    if (k === 0 && last && last.page === i && !ENDS.test(last.text) && (/^(?:\p{Ll}|\d+ \p{Ll})/u.test(line) || (HAN.test(last.text.at(-1)) && HAN.test(line[0]))) && last.text.length > 40) last.text += (HAN.test(line[0]) ? '' : ' ') + line;
     else lines.push({ text: line, page: i + 1 });
   }));
   const all = [], where = new Map();
@@ -119,7 +119,7 @@ const KINDS = {
   when: [/\bwhen\b|\bwhat (?:date|day|time)\b|\bdeadline\b|\bdue\b|\buntil what\b|什么时候|什麼時候|哪天|几点|幾點|何时|何時|日期|截止/i,
     new RegExp(`\\b${MONTH}\\b|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|\\b\\d{1,2}[:.]\\d{2}\\b|\\b\\d{1,2} ?(?:[ap]\\.?m\\b)|\\b\\d{4}-\\d\\d|\\b\\d{1,2}[./]\\d{1,2}[./]\\d{2,4}|\\bwithin\\b|\\bday of\\b|\\bnoon\\b|\\bmidnight\\b|[\\d一二三四五六七八九十]+\\s*(?:月|日|号|號|点|點)|星期|之前|以前`, 'i')],
   count: [/\bhow many\b|\bwhat number\b|多少(?!钱|錢)|几个|幾個/i, new RegExp(`\\b(?:\\d+|${Object.keys(NUMBERS).join('|')})\\b|[\\d一二两兩三四五六七八九十]`, 'i')],
-  reach: [/\b(?:phone|telephone|number|call|e-?mail|address|contact)\b|电话|電話|邮箱|郵箱|地址|联系|聯繫/i, /\b\d[\d ()/-]{5,}\d\b|\S@\S+\.\w|\b\d+[a-z]? [A-Z]\w+ (?:street|st|road|rd|lane|ave|avenue|way|square)\b|[路街号號]\s*\d+/i],
+  reach: [/\b(?:phone|telephone|number|call|e-?mail|address|contact)\b|电话|電話|邮箱|郵箱|地址|联系|聯繫/i, /\b\d[\d ()/-]{5,}\d\b|\S@[^\s@]{1,100}\.\w|\b\d+[a-z]? [A-Z]\w+ (?:street|st|road|rd|lane|ave|avenue|way|square)\b|[路街号號]\s*\d+/i],
   who: [/\bwho\b|\bwhom\b|谁|誰/i, /\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u],
 };
 const ZH_EMPTY = /(?:是|有|要|需要|可以|能|能不能|可不可以|会|會)?(?:多久|多长时间|多長時間|多少钱|多少錢|多少天|多少|几个月|幾個月|几天|幾天|几点|幾點|什么时候|什麼時候|什么|什麼|怎么样|怎麼樣|怎么|怎麼|怎样|怎樣|哪里|哪裡|哪天|哪个|哪個|谁|誰|为什么|為什麼|如何|是否|有没有|有沒有|吗|嗎|呢|吧)|[的了是在和与與就把被]|需要|可以|关于|關於|我们|我們|他们|我|你|您|请|請|告诉|告訴|规定|規定|提到|写|寫|说|說/gu;
@@ -183,6 +183,7 @@ export function find(papers, question, { simple, other = [] } = {}) {
     let df = spread(t.word);
     if (!df && t.word.length >= 5 && !HAN.test(t.word)) {                   // not there as it was heard: a longer form of it, or a slip of one or two letters
       for (const p of papers) for (const w of p.where.keys()) {
+        if (forms.size > 25) break;
         if (w[0] !== t.word[0] || HAN.test(w)) continue;
         if ((w.length > t.word.length && w.startsWith(t.word)) || (w.length >= 5 && t.word.startsWith(w) && t.word.length - w.length <= 3)) forms.set(w, 0.85);
         // a short one only beside a word that is right: "novice period" is "notice period" misheard

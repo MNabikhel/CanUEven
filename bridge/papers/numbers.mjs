@@ -38,7 +38,7 @@ function digits(s) {
 /** The numbers in a text: [{ is: [values], time?: ['22:00'], unit }]. */
 function numbersOf(text) {
   const out = [];
-  let rest = text.normalize('NFKC');
+  let rest = text.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, ' ').normalize('NFKC');
   const take = (pattern, read) => { rest = rest.replace(pattern, (...m) => { const at = m.findLast((x) => typeof x === 'number'), n = read(...m); if (!n) return m[0]; const unit = rest.slice(at + m[0].length).match(UNIT)?.[1].toLowerCase(); out.push({ unit: unit ? UNITS[unit] ?? unit.replace(/s$/, '') : '', ...n }); return ' '.repeat(m[0].length); }); };
   const clock = (h, m) => `${h % 24}:${m ?? '00'}`;
   take(/\b(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?\s?m\b\.?/gi, (_, h, m, half) => ({ is: [], hour: Number(h), time: [clock((Number(h) % 12) + (half.toLowerCase() === 'p' ? 12 : 0), m)] }));

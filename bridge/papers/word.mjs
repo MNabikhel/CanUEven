@@ -4,7 +4,7 @@
 // the text, so they are counted here the way Word counts them. Macros, pictures and links are left alone.
 import zlib from 'node:zlib';
 
-const MOST_PART = 120 * 1024 * 1024;       // bytes one part may unpack to
+const MOST_PART = 40 * 1024 * 1024;       // bytes one part may unpack to
 const broken = () => Object.assign(new Error('not a Word file'), { say: 'broken' });
 
 /** The parts of a ZIP file: get(name) -> its bytes, or null. */
@@ -21,6 +21,7 @@ export function openZip(buf) {
     at += 46 + names + more + note;
   }
   return {
+    names: [...parts.keys()],
     has: (name) => parts.has(name),
     get(name) {
       const p = parts.get(name);
@@ -65,8 +66,10 @@ export function walkXml(xml, { open = () => {}, close = () => {}, text = () => {
 }
 
 // ---- the numbers Word writes by itself ----------------------------------------------------
-const roman = (n) => { let out = ''; for (const [v, s] of [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]) while (n >= v) { out += s; n -= v; } return out; };
-const letters = (n) => String.fromCharCode(97 + (n - 1) % 26).repeat(Math.min(5, Math.floor((n - 1) / 26) + 1));
+// a damaged or hostile file can hold any number: Word has nine levels, and counts to 32767
+const levelOf = (v) => (/^[0-8]$/.test(v ?? '') ? Number(v) : 0), startOf = (v) => (/^\d{1,5}$/.test(v ?? '') ? Number(v) : 1);
+const roman = (n) => { if (n > 3999) return String(n); let out = ''; for (const [v, s] of [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]) while (n >= v) { out += s; n -= v; } return out; };
+const letters = (n) => n < 1 ? '' : String.fromCharCode(97 + (n - 1) % 26).repeat(Math.min(5, Math.floor((n - 1) / 26) + 1));
 const zhNumber = (n) => { const d = '零一二三四五六七八九'; return n < 10 ? d[n] : n < 20 ? `十${n % 10 ? d[n % 10] : ''}` : n < 100 ? `${d[Math.floor(n / 10)]}十${n % 10 ? d[n % 10] : ''}` : String(n); };
 const written = (n, how) => ({ lowerLetter: () => letters(n), upperLetter: () => letters(n).toUpperCase(), lowerRoman: () => roman(n), upperRoman: () => roman(n).toUpperCase(), decimalZero: () => String(n).padStart(2, '0'),
   chineseCounting: () => zhNumber(n), chineseCountingThousand: () => zhNumber(n), japaneseCounting: () => zhNumber(n), taiwaneseCountingThousand: () => zhNumber(n), ideographTraditional: () => '甲乙丙丁戊己庚辛壬癸'[n - 1] ?? String(n) }[how] ?? (() => String(n)))();
@@ -79,11 +82,11 @@ function readNumbering(xml) {
       if (name === 'abstractNum') kinds.set(a('abstractNumId'), kind = { levels: [] });
       else if (name === 'num') lists.set(a('numId'), list = { kind: '', starts: {} });
       else if (name === 'abstractNumId' && list) list.kind = a('val');
-      else if (name === 'lvlOverride') over = Number(a('ilvl'));
-      else if (name === 'startOverride' && list && over !== null) list.starts[over] = Number(a('val'));
-      else if (name === 'lvl' && kind && !list) kind.levels[Number(a('ilvl'))] = level = { start: 1, how: 'decimal', text: '', style: '' };
+      else if (name === 'lvlOverride') over = levelOf(a('ilvl'));
+      else if (name === 'startOverride' && list && over !== null) list.starts[over] = startOf(a('val'));
+      else if (name === 'lvl' && kind && !list) kind.levels[levelOf(a('ilvl'))] = level = { start: 1, how: 'decimal', text: '', style: '' };
       else if (level && !list) {
-        if (name === 'start') level.start = Number(a('val'));
+        if (name === 'start') level.start = startOf(a('val'));
         else if (name === 'numFmt') level.how = a('val');
         else if (name === 'lvlText') level.text = a('val') ?? '';
         else if (name === 'pStyle') level.style = a('val');
@@ -117,7 +120,7 @@ function readStyles(xml) {
       else if (!now) return;
       else if (name === 'basedOn') now.based = a('val');
       else if (name === 'numId') now.numId = a('val');
-      else if (name === 'ilvl') now.depth = Number(a('val'));
+      else if (name === 'ilvl') now.depth = levelOf(a('val'));
       else if (name === 'outlineLvl') now.heading = Number(a('val')) < 9;
     },
     close(name) { if (name === 'style') now = null; },
@@ -146,12 +149,12 @@ function readPart(xml, numbering, styleOf) {
         case 'pPr': if (p) p.props = true; break;
         case 'pStyle': if (p) p.style = a('val'); break;
         case 'numId': if (p?.props) p.numId = a('val'); break;
-        case 'ilvl': if (p?.props) p.depth = Number(a('val')); break;
+        case 'ilvl': if (p?.props) p.depth = levelOf(a('val')); break;
         case 'r': inRun = true; hidden = false; break;
         case 'vanish': if (inRun && !p?.props && a('val') !== '0' && a('val') !== 'false') hidden = true; break;
         case 't': inText = true; break;
         case 'tab': if (p && !p.props) p.text += '   '; break;
-        case 'br': case 'cr': if (p) p.text += '\n'; break;
+        case 'br': case 'cr': if (p) p.text += /^(?:page|column)$/.test(a('type') ?? '') ? ' ' : '\n'; break;
         case 'noBreakHyphen': if (p) p.text += '-'; break;
         case 'sym': if (p) { const c = parseInt(a('char') ?? '', 16); p.text += c >= 0xf000 ? ({ 0xf0fc: '✓', 0xf0fe: '☑', 0xf0a8: '☐', 0xf06f: '☐', 0xf0b7: '•' }[c] ?? '') : c ? String.fromCodePoint(c) : ''; } break;
         default:
@@ -171,7 +174,7 @@ function readPart(xml, numbering, styleOf) {
         p = outer.pop() ?? null;
       } else if (name === 'tc' && table.length) { const t = table.at(-1); t.row?.push(t.cell.map((x) => x.text).join(' ').replace(/\s*\n\s*/g, ' ')); t.cell = null; }
       else if (name === 'tr' && table.length) {
-        const t = table.at(-1), cells = (t.row ?? []).filter(Boolean); t.row = null; t.cell = null;
+        const t = table.at(-1), cells = filled(t.row ?? []); t.row = null; t.cell = null;
         const up = table.at(-2)?.cell ?? out;
         if (cells.length) up.push({ text: cells.join('   '), row: true });
       } else if (name === 'tbl') table.pop();
@@ -181,15 +184,22 @@ function readPart(xml, numbering, styleOf) {
   return out;
 }
 
+/** The cells of a row; an empty one between others is marked, so that a sum stays under its heading. */
+export const filled = (row) => { const last = row.findLastIndex(Boolean); return row.slice(0, last + 1).map((c) => c || '–'); };
 /** The text of a Word file, a paragraph on each line and an empty line before headings and after them. */
 export function readWord(buf) {
   if (buf.length > 8 && buf.readUInt32BE(0) === 0xd0cf11e0) {              // an old .doc, or a .docx with a password: both are wrapped like this
     throw Object.assign(new Error('old or locked'), { say: buf.includes(Buffer.from('EncryptedPackage', 'utf16le')) ? 'password' : 'oldWord' });
   }
   const zip = openZip(buf), xml = (name) => zip.get(name)?.toString('utf8') ?? '';
-  if (!zip.has('word/document.xml')) throw Object.assign(new Error('no text part'), { say: 'broken' });
+  // the main part is called word/document.xml, or what the file says it is called
+  const main = zip.has('word/document.xml') ? 'word/document.xml' : (xml('_rels/.rels').match(/<Relationship\b[^>]{0,2000}\/officeDocument"[^>]{0,2000}>/)?.[0].match(/Target="\/?([^"]{1,300})"/)?.[1] ?? '');
+  if (!zip.has(main)) throw Object.assign(new Error('no text part'), { say: 'broken' });
   const numbering = readNumbering(xml('word/numbering.xml')), styleOf = readStyles(xml('word/styles.xml'));
-  const lines = readPart(xml('word/document.xml'), numbering, styleOf);
+  const lines = readPart(xml(main), numbering, styleOf);
+  // headers and footers once each: a contract number often stands nowhere else
+  const edges = new Set(zip.names.filter((n) => /^word\/(?:header|footer)\d*\.xml$/.test(n)).slice(0, 30).flatMap((n) => readPart(xml(n), numbering, styleOf)).map((l) => l.text).filter((t) => /\p{L}{2}/u.test(t) && !/^(?:page|seite|第)?[\s\d/|–-]*(?:of|von|页|頁)?[\s\d/|–-]*$/iu.test(t)));
+  lines.unshift(...[...edges].map((text) => ({ text, item: true })));
   for (const notes of ['word/footnotes.xml', 'word/endnotes.xml']) lines.push(...readPart(xml(notes), numbering, styleOf));
   return lines.map((l, i) => {
     const row = (l.row && lines[i - 1]?.row) || (l.item && lines[i - 1]?.item);

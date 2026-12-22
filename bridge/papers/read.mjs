@@ -1,10 +1,12 @@
-// Turns a file the owner adds into plain text, in a thread of its own. The file can be damaged or
+// Turns a file the owner adds into plain text, in a program of its own. The file can be damaged or
 // made to do harm (a small file that unpacks to a huge one, a loop), and a question must not wait
-// for it: the thread gets a limited time and limited memory, and is stopped when it goes over.
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+// for it: that program gets a limited time and limited memory, and is stopped when it goes over. (A thread would
+// not do: a file that uses up the memory there takes the whole bridge down with it.)
+import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readPdf } from './pdf.mjs';
 import { readWord } from './word.mjs';
+import { takeApart } from './find.mjs';
 import { decodeText, plainMarkdown, unwrapped } from './plain.mjs';
 
 export const MOST_TEXT = 2_000_000;        // characters in one paper: about 800 pages
@@ -39,6 +41,8 @@ function readAny(name, bytes) {
     kind = 'pdf'; pages = got.pages.length; text = got.pages.map(clean).join(PAGE);
     if (!text.replaceAll(PAGE, '').trim()) throw refuse(got.unreadable.length ? 'unreadable' : got.empty.length ? 'scanned' : 'empty');
     if (missing.length) note = `${missing.length === 1 ? 'Page' : 'Pages'} ${some(missing)} of ${pages} could not be read (${got.unreadable.length ? 'unusual letters or ' : ''}pictures of text).`;
+    if (got.partly.length) note += `${note ? ' ' : ''}Some letters on ${got.partly.length === 1 ? 'page' : 'pages'} ${some(got.partly)} could not be read. They are shown as [?].`;
+    if (got.damaged.length) note += `${note ? ' ' : ''}${got.damaged.length === 1 ? 'Page' : 'Pages'} ${some(got.damaged)} ${got.damaged.length === 1 ? 'is' : 'are'} damaged, and part of the text may be missing.`;
   } else if (buf.subarray(0, 2).equals(Buffer.from('PK')) || (buf.length > 8 && buf.readUInt32BE(0) === 0xd0cf11e0)) {
     if (/^(xlsx?|pptx?|zip|odt|ods|epub|pages|numbers|key)$/.test(end)) throw refuse('notText');
     kind = 'word'; text = clean(readWord(buf));
@@ -61,21 +65,28 @@ export function readPasted(text) {
   return { kind: 'pasted', text: plain, pages: 0, note: '' };
 }
 
-/** The same as readFile (or readPasted, for a text), in a thread that is stopped after a while. */
+/** The same as readFile (or readPasted, for a text), in a program that is stopped after a while. */
 export function readApart(name, bytes, { ms = 45000, mb = 700, pasted = false } = {}) {
   return new Promise((resolve, reject) => {
-    // its own copy of the environment is empty: this thread needs no key
-    const thread = new Worker(fileURLToPath(import.meta.url), { workerData: { name, bytes, pasted }, env: {}, resourceLimits: { maxOldGenerationSizeMb: mb }, stdout: true, stderr: true });
+    // it gets none of the environment, for it needs no key (Windows cannot start a program without SystemRoot)
+    const env = process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {};
+    const child = fork(fileURLToPath(import.meta.url), [PART], { env, execArgv: [`--max-old-space-size=${mb}`], serialization: 'advanced', stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
     let done = false;
-    const end = (fn, v) => { if (done) return; done = true; clearTimeout(timer); thread.terminate().catch(() => {}); fn(v); };
+    const end = (fn, v) => { if (done) return; done = true; clearTimeout(timer); child.kill('SIGKILL'); fn(v); };
     const timer = setTimeout(() => end(reject, refuse('slow')), ms);
-    thread.on('message', (m) => (m.ok ? end(resolve, m.ok) : end(reject, refuse(m.say))));
-    thread.on('error', () => end(reject, refuse('tooBig')));              // out of memory
-    thread.on('exit', () => end(reject, refuse('broken')));
+    child.on('message', (m) => (m.ok ? end(resolve, m.ok) : end(reject, refuse(m.say))));
+    child.on('error', () => end(reject, refuse('broken')));
+    child.on('exit', () => end(reject, refuse('tooBig')));                 // it answers before it ends, unless the memory ran out
+    child.send({ name, bytes, pasted }, () => { /* a file that cannot be sent ends with 'exit' or the time */ });
   });
 }
-if (!isMainThread && workerData?.bytes !== undefined) {
+const PART = 'read-one-paper';
+if (process.argv[2] === PART && process.send) process.once('message', ({ name, bytes, pasted }) => {
   let answer;
-  try { answer = { ok: workerData.pasted ? readPasted(workerData.bytes) : readFile(workerData.name, workerData.bytes) }; } catch (e) { answer = { say: e.say }; }
-  parentPort.postMessage(answer);
-}
+  try {
+    const ok = pasted ? readPasted(bytes) : readFile(name, bytes), t0 = Date.now();
+    takeApart({ id: '', name, text: ok.text });                            // the bridge does this again at a question, where nothing may take long
+    answer = Date.now() - t0 > 8000 ? { say: 'tooBig' } : { ok };
+  } catch (e) { answer = { say: e.say }; }
+  process.send(answer);
+});

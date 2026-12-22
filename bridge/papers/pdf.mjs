@@ -12,7 +12,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { glyphText, BASE_ENCODINGS, HELVETICA, TIMES } from './glyphs.mjs';
 
-const MOST_STREAM = 60 * 1024 * 1024;      // bytes one compressed part may unpack to
+const MOST_STREAM = 30 * 1024 * 1024;      // bytes one compressed part may unpack to
 const MOST_IN_ALL = 300 * 1024 * 1024;     // and all of them together
 const MOST_PAGES = 3000;
 const MOST_TEXT = 4_000_000;               // characters
@@ -160,6 +160,7 @@ class Lexer {
   }
 }
 
+let hurt = false;                          // a compressed part was damaged in the middle
 // ---- unpacking -----------------------------------------------------------------------
 function inflate(bytes) {
   const limit = { maxOutputLength: MOST_STREAM, finishFlush: zlib.constants.Z_SYNC_FLUSH };
@@ -169,6 +170,7 @@ function inflate(bytes) {
   // damaged at the end, or without its two bytes in front: take what can be had
   try { return zlib.inflateRawSync(bytes.subarray(2), limit); } catch { /* below */ }
   try { return zlib.inflateRawSync(bytes, limit); } catch { /* below */ }
+  hurt = true;
   let low = 0, high = bytes.length, best = Buffer.alloc(0);               // the longest front part that unpacks
   for (let i = 0; i < 24 && low < high; i++) {
     const mid = (low + high + 1) >> 1;
@@ -215,6 +217,7 @@ function ascii85(bytes) {
   };
   for (const c of bytes) {
     if (c === 126) break;
+    if (out.length > MOST_STREAM) throw tooBig();
     if (c === 122 && !group.length) { out.push(0, 0, 0, 0); continue; }
     if (c < 33 || c > 117) continue;
     group.push(c - 33);
@@ -707,6 +710,7 @@ function run(pdf, data, resources, put, state, depth = 0) {
   const next = (x, y) => { line = times([1, 0, 0, 1, x, y], line); tm = line; };
   const show = (bytes) => {
     if (!Buffer.isBuffer(bytes) || !s.font) return;
+    if (bytes.length > 200000) bytes = bytes.subarray(0, 200000);           // no line of text is that long
     let text = '', startM = null, adv = 0;
     const flush = () => {
       if (!startM) return;
@@ -810,8 +814,12 @@ function toLines(pieces) {
       lines.push(now);
       continue;
     }
+    // a small raised number behind a word is the mark of a footnote: "2,500" and a 1 are not 25001
+    if (size < now.size * 0.85 && p.y > now.y + now.size * 0.1 && /^\s*\d{1,3}\s*$/.test(p.text) && /\S$/.test(now.text)) { now.text += p.text.trim().replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]); now.end = Math.max(now.end, p.x + p.w); continue; }
     const gap = p.x - now.end, em = Math.min(size, now.size) || 1;
-    if (gap > em * 1.8 && p.text.trim() && now.text.trim()) now.text = `${now.text.trimEnd()}   `;                  // the next cell of a table
+    // "4.2" and, further on, its clause: the lines after it start below the clause, not below the number
+    if (gap > em * 0.18 && now.start === undefined && p.text.trim() && NUMBERED.test(now.text.trim())) { now.text = `${now.text.trim()} `; now.start = p.x; }
+    else if (gap > em * 1.8 && p.text.trim() && now.text.trim()) now.text = `${now.text.trimEnd()}   `;                  // the next cell of a table
     else if (gap > em * 0.18 && !/\s$/.test(now.text) && !/^\s/.test(p.text) && !(HAN.test(now.text.at(-1)) && HAN.test(p.text[0]))) now.text += ' ';
     now.text += p.text;
     if (p.text.trim()) { if (size > now.size * 0.8) { if (size > now.size) now.y = p.y; now.size = Math.max(now.size, size); } now.end = Math.max(now.end, p.x + p.w); }
@@ -830,7 +838,8 @@ function rows(lines) {
   return out;
 }
 
-const BULLET = /^(?:[•●▪‣◦·*–—-]|\(?[0-9]{1,3}[.)]|\(?[a-z][.)]|\([ivx]+\)|[0-9]+(?:\.[0-9]+)+\.?|第[一二三四五六七八九十百0-9]+[条條章节節]|[一二三四五六七八九十]+、|[（(][一二三四五六七八九十0-9]+[)）])(?:\s|$|(?<=[、）)条條章节節]))/u;
+const NUMBERED = /^(?:[•●▪‣◦·*–—-]|\(?[0-9]{1,3}[.)]|\(?[a-z][.)]|\([ivx]+\)|[0-9]+(?:\.[0-9]+)+(?:\([a-z0-9]\))?\.?)$/u;
+const BULLET = /^(?:[•●▪‣◦·*–—-]|\(?[0-9]{1,3}[.)]|\(?[a-z][.)]|\([ivx]+\)|[0-9]+(?:\.[0-9]+)+(?:\([a-z0-9]\))?\.?|第[一二三四五六七八九十百0-9]+[条條章节節]|[一二三四五六七八九十]+、|[（(][一二三四五六七八九十0-9]+[)）])(?:\s|$|(?<=[、）)条條章节節]))/u;
 /** Lines that belong to one sentence are joined; a new paragraph, heading, row or bullet stays on a line of its own. */
 function toParagraphs(lines, words) {
   if (!lines.length) return '';
@@ -843,43 +852,52 @@ function toParagraphs(lines, words) {
   for (let i = 1; i <= lines.length; i++) {
     const a = lines[i - 1], b = lines[i];
     if (!b) { out.push(text); break; }
-    const down = (a.y - b.y) / (a.size || 1), room = Math.max(...rights.slice(Math.max(0, i - 6), i + 6).filter((_, k) => { const l = lines[Math.max(0, i - 6) + k]; return Math.abs(l.x - a.x) < a.size * 6; }), a.end) - a.end;
+    const down = (a.y - b.y) / (a.size || 1), room = Math.max(...rights.slice(Math.max(0, i - 6), i + 6).filter((_, k) => { const l = lines[Math.max(0, i - 6) + k]; return Math.abs(l.x - a.x) < a.size * 6 || Math.abs((l.start ?? l.x) - (a.start ?? a.x)) < a.size * 2; }), a.end) - a.end;
     const firstWord = b.text.split(' ')[0].length * a.size * 0.5;
     const goesOn = a.turn === b.turn && down > 0.5 && down < Math.max(usual * 1.35, 1.35) && Math.abs(a.size - b.size) < a.size * 0.12
       && (a.text.length >= 25 || /^\p{Ll}/u.test(b.text) || !/\p{Ll}/u.test(a.text + b.text) && a.text.length >= 10)                     // two short lines are a list or an address, unless the second plainly goes on
       && !BULLET.test(b.text) && !/ {3}/.test(a.text) && !/ {3}/.test(b.text)
-      && b.x < a.x + a.size * 3.2 && b.x > a.x - a.size * (before === null || BULLET.test(a.text) ? 4 : 3)
+      && b.x < (a.start ?? a.x) + a.size * 3.2 && b.x > a.x - a.size * (before === null || BULLET.test(a.text) ? 4 : 3)
       && room < Math.max(firstWord + a.size * 1.2, a.size * 2.5);                                                                        // the line was full: its next word had no room
     if (!goesOn) { out.push(text); text = down > usual * 1.35 || down < 0 ? `\n${b.text}` : b.text; before = null; continue; }
     before = a;
     const cut = text.match(/([\p{L}]{2,})[-\u2010]$/u), rest = b.text.match(/^\p{Ll}+/u);
     if (cut && rest) {                                                     // "agree-" "ment": one word, unless it is written with the hyphen elsewhere
       const whole = (cut[1] + rest[0]).toLowerCase(), hyphened = `${cut[1]}-${rest[0]}`.toLowerCase();
-      text = (words.has(hyphened) && !words.has(whole) ? text : text.slice(0, -1)) + b.text;
+      text = ((words.has(hyphened) && !words.has(whole)) || /^(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)$/i.test(cut[1]) ? text : text.slice(0, -1)) + b.text;
     } else text += joinWith(text, b.text) + b.text;
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/** Headers and footers: the same line (its numbers aside) at the top or bottom of most pages. */
+// "Page 3 of 6", "3/6", "- 3 -", 第3页
+const PAGE_NUMBER = /(?:\b(?:page|seite|pagina|página|pg\.?|p\.)\s*)?\d{1,4}\s*(?:of|von|de|di|sur|van|\/)\s*\d{1,4}\b|\b(?:page|seite|pagina|página)\s*\d{1,4}\b|第\s*\d{1,4}\s*[页頁](?:\s*[，,/]?\s*共\s*\d{1,4}\s*[页頁])?/giu;
+/** Headers and footers: a line that stands at the top or bottom of most pages is kept once, where it comes first.
+ *  Only page numbers may differ: "Net pay: 2,311.40" at the foot of every payslip is not a footer. */
 function withoutRunningLines(pages) {
   const full = pages.filter((p) => p.length);
   if (full.length < 3) return pages;
-  const key = (l) => `${l.text.replace(/\d+/g, '#').replace(/\s+/g, ' ')}|${Math.round(l.y / 4)}`, seen = new Map();
+  const bare = (l) => (/^[-–—\s]*\d{1,4}[-–—\s]*$/.test(l.text) ? '#' : l.text.replace(PAGE_NUMBER, '#').replace(/\s+/g, ' ').trim());
+  const key = (l) => `${bare(l)}|${Math.round(l.y / 4)}`, seen = new Map(), shown = new Set();
   const edge = (p) => { const ys = p.map((l) => l.y), top = Math.max(...ys), low = Math.min(...ys), room = (top - low) * 0.08; return p.filter((l) => l.y >= top - room || l.y <= low + room); };
   for (const p of full) for (const k of new Set(edge(p).map(key))) seen.set(k, (seen.get(k) ?? 0) + 1);
   const often = new Set([...seen].filter(([, n]) => n >= Math.max(3, full.length * 0.4)).map(([k]) => k));
-  return pages.map((p) => { const at = new Set(p.length ? edge(p) : []); const left = p.filter((l) => !(at.has(l) && often.has(key(l)))); return left.length ? left : p; });
+  return pages.map((p) => {
+    const at = new Set(p.length ? edge(p) : []);
+    const left = p.filter((l) => { const k = key(l); if (!at.has(l) || !often.has(k)) return true; if (/^[#\s|·-]*$/.test(bare(l)) || shown.has(k)) return false; shown.add(k); return true; });
+    return left.length ? left : p;
+  });
 }
 
-/** The text of a PDF: { pages: [text], empty: [numbers of pages with pictures and no text], unreadable: [numbers] }. */
+/** The text of a PDF: { pages: [text], empty: [numbers of pages with pictures and no text], unreadable: [numbers],
+ *  partly: [pages with some letters that could not be read, "[?]" in the text], damaged: [pages that may be incomplete] }. */
 export function readPdf(buf) {
   if (buf.subarray(0, 1024).indexOf('%PDF-') < 0) throw Object.assign(new Error('not a PDF'), { say: 'broken' });
-  const pdf = new Pdf(buf), got = [], empty = [], unreadable = [];
+  const pdf = new Pdf(buf), got = [], empty = [], unreadable = [], partly = [], damaged = [];
   pdf.fonts = new Map(); pdf.formsDrawn = 0;
   let size = 0;
   for (const [i, { node, resources }] of pdf.pages.entries()) {
-    const pieces = []; pdf.pictures = false;
+    const pieces = []; pdf.pictures = false; hurt = false;
     let where = pieces;
     const put = (p) => { if ((size += p.text.length) > MOST_TEXT) throw tooBig(); where.push(p); };
     const start = () => ({ ctm: [1, 0, 0, 1, 0, 0], font: null, size: 1, charGap: 0, wordGap: 0, wide: 1, leading: 0, rise: 0 });
@@ -887,7 +905,7 @@ export function readPdf(buf) {
     try {
       const contents = [pdf.get(node.get('Contents'))].flat().map((c) => pdf.get(c)).filter((c) => c instanceof Stream);
       run(pdf, Buffer.concat(contents.flatMap((c) => [pdf.unpack(c), Buffer.from('\n')])), resources, put, start());
-    } catch (e) { if (e.say) throw e; }                                   // a damaged page: what came before the damage
+    } catch (e) { if (e.say) throw e; hurt = true; }                      // a damaged page: what came before the damage
     try {
       for (const ref of pdf.get(node.get('Annots')) ?? []) {               // what was filled in on a form
         const a = pdf.get(ref);
@@ -895,7 +913,14 @@ export function readPdf(buf) {
         let look = pdf.get(pdf.get(a.get('AP'))?.get?.('N'));
         if (isDict(look)) look = pdf.get(look.get(nameOf(pdf.get(a.get('AS')))));
         const rect = pdf.get(a.get('Rect'))?.map?.((v) => pdf.get(v));
-        if (!(look instanceof Stream) || !Array.isArray(rect)) continue;
+        if (!Array.isArray(rect)) continue;
+        if (!(look instanceof Stream)) {                                     // filled in, and left to the reader to draw
+          let from = a, value; for (let up = 0; isDict(from) && up < 8 && value === undefined; up++, from = pdf.get(from.get('Parent'))) value = pdf.get(from.get('V')) ?? undefined;
+          if (!Buffer.isBuffer(value) || !value.length) continue;
+          const text = (value[0] === 0xfe && value[1] === 0xff ? new TextDecoder('utf-16be').decode(value) : value.latin1Slice()).replace(/\s+/g, ' ').trim().slice(0, 5000), x = Math.min(rect[0], rect[2]), low = Math.min(rect[1], rect[3]), high = Math.abs(rect[3] - rect[1]);
+          if (text) fields.push({ text, x, y: high > 24 ? low + high - 12 : low + (high - 10) / 2 + 2, end: x + text.length * 5, size: 10, turn: 0, field: true });
+          continue;
+        }
         const box = pdf.get(look.dict.get('BBox'))?.map?.((v) => pdf.get(v)) ?? [0, 0, 0, 0];
         where = [];
         drawForm(pdf, look, null, put, { ...start(), ctm: [1, 0, 0, 1, Math.min(rect[0], rect[2]) - box[0], Math.min(rect[1], rect[3]) - box[1]] }, 0);
@@ -904,11 +929,19 @@ export function readPdf(buf) {
     } catch (e) { if (e.say) throw e; }
     const lines = rows([...toLines(pieces), ...fields]), all = lines.map((l) => l.text).join('');
     const odd = (all.match(/[\ufffd\ue000-\uf8ff]/g) ?? []).length;
+    if (hurt) damaged.push(i + 1);
+    // right-to-left letters are stored in the order they are seen, which would be read backwards
+    const letters = (all.match(/\p{L}/gu) ?? []).length, turned = (all.match(/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/g) ?? []).length;
     if (!all.trim()) { if (pdf.pictures) empty.push(i + 1); got.push([]); }
-    else if (odd > all.length * 0.3) { unreadable.push(i + 1); got.push([]); }
-    else got.push(lines.map((l) => ({ ...l, text: l.text.replace(/[\ufffd\ue000-\uf8ff]+/g, ' ').replace(/^ +/, '') })).filter((l) => l.text));
+    else if (odd > all.length * 0.3 || turned > letters * 0.3) { unreadable.push(i + 1); got.push([]); }
+    else {
+      // a letter that cannot be read is marked, for "1250" could be hidden there; a lone sign of a font of symbols is a bullet or an icon
+      const marked = lines.map((l) => ({ ...l, text: l.text.replace(/\ufffd+|[\ue000-\uf8ff]{2,}|(?<=[\p{L}\d])[\ue000-\uf8ff](?=[\p{L}\d])/gu, '[?]').replace(/[\ue000-\uf8ff]/g, ' ').replace(/^ +/, '') })).filter((l) => l.text);
+      if (marked.some((l) => l.text.includes('[?]'))) partly.push(i + 1);
+      got.push(marked);
+    }
   }
   const pages = withoutRunningLines(got), words = new Set();
   for (const p of pages) for (const l of p) for (const w of l.text.toLowerCase().match(/\p{L}+(?:-\p{L}+)*/gu) ?? []) words.add(w);
-  return { pages: pages.map((p) => toParagraphs(p, words)), empty, unreadable };
+  return { pages: pages.map((p) => toParagraphs(p, words)), empty, unreadable, partly, damaged };
 }
