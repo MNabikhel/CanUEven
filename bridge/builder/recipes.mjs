@@ -1,13 +1,15 @@
 // Small apps that need no model: a wish that surely is one of five proven kinds (a counter, rounds of work and rest,
 // a daily checklist, a countdown to a day, a picker) becomes its fields here, and a template in recipes/ does the rest.
-// Rules only. Every part of the sentence has to end up in a field or be plain filler ("a small", "please"); with one
-// word left over the answer is null and the ordinary builder takes the wish. A wrong app at once is worse than a
-// right one later, so in doubt it is null.
+// Rules only, and the whole wish has to be understood. Every part of the sentence has to end up in a field or be plain
+// filler ("a small", "please"), and where a person can say anything (what is counted, a line, a choice, the day) the words
+// have to be ones we know (recipes-words.mjs). With one word left over the answer is null and the ordinary builder takes
+// the wish. A wrong app at once is worse than a right one later, so in doubt it is null.
 //
 // How it reads: politeness and "an app that" are taken off at both ends, then one grammar for each kind has to fit
 // the whole rest. The patterns are anchored, and what repeats in them is short or cut off by a mark, so that no
 // sentence takes long.
 import fs from 'node:fs';
+import * as known from './recipes-words.mjs';
 
 const LONGEST = 600, NAME = 40, ITEM = 40, CHOICE = 30, MOST_ITEMS = 8, MOST_CHOICES = 12;
 
@@ -22,8 +24,8 @@ const wordsIn = (s) => s.split(' ').length;
 const rx = (source, flags = 'iu') => new RegExp(source, flags);
 
 // Traditional characters the rules know, as Simplified ones, one for one: a place in the one is the same place in the other.
-const OLD = '數記錄統計鐘鬧設開關閉顯還個給後間繼續複專練習鍛鍊這裡裏幾應簡單點頭來從讓幫請寫製發創麼煩腦鏡訓組輪兩時動運離誕節慶勞兒婦師萬聖歲農曆陰週禮鈴聲樂圖圓錢買賣熱體雞鴨隻條顆頁塊張雙選擇擲決誰東觀簽籤鬮項會紀畢業試標準達為換變刪題聯與過飯聽麵說話響連總內歷誌訊郵錶碼戰擊鳥參飲現視顏紅綠藍黃處種邊謝嗎撐臥舉鐵騎車遊戲燈臉書讀詞馬鬆飛機電隨號壓彈國減將沒環線進學見畫結當議務絲無強慣並別順們價帳銷獨課藥頓華廳齡';
-const NEW = '数记录统计钟闹设开关闭显还个给后间继续复专练习锻炼这里里几应简单点头来从让帮请写制发创么烦脑镜训组轮两时动运离诞节庆劳儿妇师万圣岁农历阴周礼铃声乐图圆钱买卖热体鸡鸭只条颗页块张双选择掷决谁东观签签阄项会纪毕业试标准达为换变删题联与过饭听面说话响连总内历志讯邮表码战击鸟参饮现视颜红绿蓝黄处种边谢吗撑卧举铁骑车游戏灯脸书读词马松飞机电随号压弹国减将没环线进学见画结当议务丝无强惯并别顺们价账销独课药顿华厅龄';
+const OLD = '數記錄統計鐘鬧設開關閉顯還個給後間繼續複專練習鍛鍊這裡裏幾應簡單點頭來從讓幫請寫製發創麼煩腦鏡訓組輪兩時動運離誕節慶勞兒婦師萬聖歲農曆陰週禮鈴聲樂圖圓錢買賣熱體雞鴨隻條顆頁塊張雙選擇擲決誰東觀簽籤鬮項會紀畢業試標準達為換變刪題聯與過飯聽麵說話響連總內歷誌訊郵錶碼戰擊鳥參飲現視顏紅綠藍黃處種邊謝嗎撐臥舉鐵騎車遊戲燈臉書讀詞馬鬆飛機電隨號壓彈國減將沒環線進學見畫結當議務絲無強慣並別順們價帳銷獨課藥頓華廳齡維媽鋪澆貓餵壽餃漢館場網圍爺親園劃搖滾傘蘋煙聞髒顧擁薩繩籃罰揮餅幹噴閱煉魚疊掃鋼語韓腳護膚鍋燒燙湯粵門撲劉陳楊趙吳孫羅鄭許馮鄧蕭於蔣餘葉蘇呂盧鍾譚陸範賈韋鄒閻龍賀龔嚴壞寶賽預產復賬';
+const NEW = '数记录统计钟闹设开关闭显还个给后间继续复专练习锻炼这里里几应简单点头来从让帮请写制发创么烦脑镜训组轮两时动运离诞节庆劳儿妇师万圣岁农历阴周礼铃声乐图圆钱买卖热体鸡鸭只条颗页块张双选择掷决谁东观签签阄项会纪毕业试标准达为换变删题联与过饭听面说话响连总内历志讯邮表码战击鸟参饮现视颜红绿蓝黄处种边谢吗撑卧举铁骑车游戏灯脸书读词马松飞机电随号压弹国减将没环线进学见画结当议务丝无强惯并别顺们价账销独课药顿华厅龄维妈铺浇猫喂寿饺汉馆场网围爷亲园划摇滚伞苹烟闻脏顾拥萨绳篮罚挥饼干喷阅炼鱼叠扫钢语韩脚护肤锅烧烫汤粤门扑刘陈杨赵吴孙罗郑许冯邓萧于蒋余叶苏吕卢钟谭陆范贾韦邹阎龙贺龚严坏宝赛预产复账';
 const SIMPLE = new Map([...OLD].map((c, i) => [c, [...NEW][i]]));
 const simple = (s) => [...s].map((c) => SIMPLE.get(c) ?? c).join('');
 /** Matches a pattern in Simplified characters and gives the groups as they were said. */
@@ -228,7 +230,7 @@ function thingOf(text) {
   const of = words.findIndex((w) => /^of$/i.test(w)), head = words[of < 0 ? words.length - 1 : of - 1];
   if (of === 0 || of === words.length - 1 || !head) return '';
   if (words.slice(1).some((w) => /^\p{Lu}\p{Ll}/u.test(w) && !/(?:ish|ese|ian|Ups?)$/.test(w) && !/^\p{Lu}/u.test(words[0]))) return '';       // somebody's name
-  return HAN.test(s) || (/s$/i.test(head) && !/(?:ss|us|is)$/i.test(head)) || (of < 0 && NO_PLURAL.test(head)) ? s.toLowerCase() : '';
+  return known.countable(s.toLowerCase()) && (HAN.test(s) || /s$/i.test(head) || (of < 0 && NO_PLURAL.test(head))) ? s.toLowerCase() : '';
 }
 const plural = (s) => (/s$/i.test(s) && !/ss$/i.test(s) ? s : NO_PLURAL.test(s.split(' ').at(-1)) ? s : /(?:ss|sh|ch|x)$/i.test(s) ? `${s}es` : /[^aeiou]y$/i.test(s) ? `${s.slice(0, -1)}ies` : `${s}s`);
 const goodGoal = (n) => Number.isInteger(n) && n >= 1 && n <= 9999;
@@ -247,6 +249,7 @@ function count(body, lang, name) {
   if (seen.has('goal') && seen.has('none')) return null;
   const all = '(?:(?:my|the|all my|all the|all) )?', ing = '(?:counts?|counting|tall(?:y|ies)|tallying|keeps? (?:a )?(?:count|track|tally) of|keeping (?:count|track) of|tracks?|tracking|logs?|logging|records?|recording)';
   let m = s.match(rx(`^${ing} (?:how many|the number of|number of) ${all}(.+?)(${I_DID})?$`)), thing = '';
+  if (m && /\bi have$/i.test(m[2] ?? '')) return null;           // "how many eggs I have": what is there, not what is done
   if (m && (m[2] || !/^\S+ how many/i.test(s))) thing = thingOf(m[1]);
   else if (!m && (m = s.match(rx(`^${ing} ${all}(?:(${NUM}) )?(.+?)${I_DID}?$`)))) {
     if (m[1]) { if (goal || !goodGoal(goal = numberOf(m[1]))) return null; }
@@ -260,7 +263,7 @@ function count(body, lang, name) {
 }
 const ZH_UNIT = '(?:个|下|次|遍|杯|瓶|页|圈|支|根|碗|片|本|组|口|章|粒|颗|只|条|首|道|集|块)', ZH_DID = '(?:做完|做|喝|吃|跑|读|看|写|背|抽|游|跳|投|练|打|举|进|拍|洗|见|骑|爬|弹|唱|画|修|学)';
 const ZH_NOT_COUNTED = /钱|元|花费|开销|账|卡路里|热量|大卡|步数?$|步$|走|时间|心跳|心率|脉搏|呼吸|睡|体重|公斤|公里|米|毫升|日子|天$|字数|消息|短信|会议|任务|粉丝|分数|得分|比分|和|跟|与|或|及|的|到|用|按|把|我|你|他|她|它|不|太|了|是|有|在|数|目标/u;
-const zhThing = (text) => { const s = simple(text ?? ''); return s && size(s) <= 8 && /^[\p{L}]+$/u.test(s) && !ZH_NOT_COUNTED.test(s) && !ZH_MORE.test(s) && !/^(?:学|据|独|码|落|字|一|二|三|十)/u.test(s) ? text : ''; };
+const zhThing = (text) => { const s = simple(text ?? ''); return s && size(s) <= 8 && /^[\p{L}]+$/u.test(s) && !ZH_NOT_COUNTED.test(s) && !ZH_MORE.test(s) && known.zhCountable(s) ? text : ''; };
 function zhCount(body, lang, name) {
   let s = body, goal = 0, unit = '';
   const g = match(s, rx(`[,.;]?(?:我的)?(?:每天|每日|一天)?(?:的)?目标(?:是|为|定为|:)?(?:每天|每日)?(${ZN})(${ZH_UNIT})?([^,.;:]{0,8})$`)) ?? match(s, rx(`[,;](?:每天|每日|一天)(?:做|喝|吃)?(${ZN})(${ZH_UNIT})([^,.;:]{0,8})$`));
@@ -280,7 +283,7 @@ function zhCount(body, lang, name) {
     || (m = match(s, rx(`^${verb}(?:一下)?(?:我们?的?)?${when}(?:做的|喝的|吃的)?(.{1,8}?)(?:的)?(?:个数|次数|数量)$`)))
     || (goal && (m = match(s, rx(`^(?:记录|记|统计)(?:我们?的?)?${when}(.{1,8})$`))))
     || (m = match(s, /^(?:我的)?(.{2,8}?)的?(?:计数器|计数)$/u))) thing = what = zhThing(m[1]);
-  if (!thing) return null;
+  if (!thing || !known.zhCountable(simple(thing))) return null;
   const rest = simple(g?.[3] ?? '');
   if (rest && rest !== simple(thing) && !simple(thing).endsWith(rest)) return null;
   if (unit && measure && unit !== measure && !/[个次下遍]/u.test(unit)) return null;
@@ -292,26 +295,26 @@ const WORK = '(?:work(?:ing)?(?: ?out)?|exercis(?:e|ing)|on|effort|training|acti
 const ROUND = '(?:rounds?|sets?|intervals?|times|cycles?|repeats|repetitions|x)(?![a-z])';
 const EN_ROUNDS = {
   steps: [
-    ['rounds', rx(`(${NUM}) ?${ROUND}(?: in total| altogether)?`, 'iy')], ['adjective', rx(`(${NUM}) (${DUR}) rounds?\\b`, 'iy')],
+    ['rounds', rx(`(${NUM}) ?${ROUND}`, 'iy')], ['adjective', rx(`(${NUM}) (${DUR}) rounds?\\b`, 'iy')],
     ['work', rx(`(${DUR})(?: of)? ${WORK}`, 'iy')], ['rest', rx(`(${DUR})(?: of)? ${REST}`, 'iy')],
     ['work', rx(`${WORK}(?: time)?(?: for| of| is| to|:| =)? ?(${DUR})`, 'iy')], ['rest', rx(`${REST}(?: time)?(?: for| of| is| to|:| =)? ?(${DUR})`, 'iy')],
     ['noRest', /(?:no|without(?: any)?|zero) (?:rest|breaks?|pauses?)\b/iy],
     ['workBare', rx(`(${NUM}) ${WORK}`, 'iy')], ['restBare', rx(`(${NUM}) ${REST}`, 'iy')], ['workBare', rx(`${WORK} (${NUM})`, 'iy')], ['restBare', rx(`${REST} (${NUM})`, 'iy')],
     ['bare', rx(`(${DUR})(?: each\\b| per round\\b)?`, 'iy')],
     ['kind', /(?:(?:interval|hiit|tabata|circuit|fitness|gym|exercise|round)\b ?)*(?:(boxing|workout|training) )?(?:interval |round )?(?:timer|training|workout|session)\b/iy],
-    ['skip', /(?:in between|between(?: (?:the rounds|each round|rounds|them|each|sets|the sets))?|after (?:each|every)(?: (?:round|one|set))?|(?:each|every|per) (?:round|set)|(?:followed|separated) by|alternating(?: between)?|alternates?|(?:an?|the|and|with|of|for|then|that|which|does|do|has|times|each|in total|altogether)(?![a-z])|[,.;:])/iy],
+    ['skip', /(?:in between|between(?: (?:the rounds|each round|rounds|them|each|sets|the sets))?|after (?:each|every)(?: (?:round|one|set))?|(?:each|every|per) (?:round|set)|(?:followed|separated) by|alternating(?: between)?|alternates?|(?:an?|the|and|with|of|for|then|that|which|does|do|has|times|each)(?![a-z])|[,.;:])/iy],
   ], seconds: secondsOf, number: numberOf,
 };
 const ZH_WORK = '(?:练习|训练|运动|锻炼|工作|动作|练|做|动)', ZH_REST = '(?:休息|歇|停)', ZH_TO = '(?:时间)?(?:改成|改为|换成|变成|改到|设为|是|为|:)?', ZH_ROUND = '(?:组|轮|个?回合|遍|次)';
 const ZH_ROUNDS = {
   steps: [
-    ['rounds', rx(`(?:组数|轮数|回合数)${ZH_TO}(${ZN})${ZH_ROUND}?`, 'iuy')], ['rounds', rx(`(?:做|来)?(${ZN})${ZH_ROUND}`, 'iuy')],
+    ['rounds', rx(`(?:组数|轮数|回合数)${ZH_TO}(${ZN})${ZH_ROUND}?`, 'iuy')], ['rounds', rx(`(?:一共|总共|共)?(?:做|来)?(${ZN})${ZH_ROUND}`, 'iuy')],
     ['noRest', /(?:不休息|不用休息|无休息|没有休息|不要休息)/uy],
     ['work', rx(`${ZH_WORK}${ZH_TO}(${ZDUR})`, 'iuy')], ['rest', rx(`${ZH_REST}${ZH_TO}(${ZDUR})`, 'iuy')],
     ['work', rx(`(${ZDUR})的?${ZH_WORK}(?!${ZN})`, 'iuy')], ['rest', rx(`(${ZDUR})的?${ZH_REST}(?!${ZN})`, 'iuy')],
     ['bare', rx(`(${ZDUR})`, 'iuy')],
     ['kind', /(?:间歇|高强度|健身|hiit|运动|锻炼)*(拳击|训练)?(?:间歇)?(?:计时器|定时器|计时|训练)的?/iuy],
-    ['skip', /(?:每(?:一)?(?:组|轮|个?回合|次|遍)|各?组(?:之)?间|中间|之间|一共|总共|共|然后|和|再|[,.;:、])/uy],
+    ['skip', /(?:每(?:一)?(?:组|轮|个?回合|次|遍)|各?组(?:之)?间|中间|之间|然后|和|再|[,.;:、])/uy],
   ], seconds: zhSeconds, number: zhNumber,
 };
 /** Reads the sentence from left to right, part by part: { work, rest, rounds, boxing | workout }, or null when something is left over. */
@@ -332,11 +335,12 @@ function partsOfRounds(s, { steps, seconds, number }) {
     else if (is === 'noRest') { if (!set('rest', 0)) return null; }
     else if (is === 'workBare' || is === 'restBare') { const key = is.slice(0, 4); if (!set(key, number(m[1]))) return null; out.unitless = key; }
     // a time without a word for it is the work, but only right behind the rounds: "40 seconds rest 20 seconds" can be read two ways
-    else if (is === 'bare') { if ((steps === EN_ROUNDS.steps && before !== 'rounds') || !set('work', seconds(m[1]))) return null; out.guessed = true; }
+    else if (is === 'bare') { if ((steps === EN_ROUNDS.steps && before !== 'rounds') || !set('work', seconds(m[1]))) return null; out.guessed = true; if (!/(?:\bof|\beach|per round|per set|每[组轮次]?|每个?回合)\s*$/iu.test(s.slice(0, at - m[0].length)) && !/\b(?:each|per round)$/i.test(m[0])) out.unsaid = true; }
     else if (is === 'kind') { if (out.kind) return null; out.kind = true; if (/^(?:boxing|拳击)$/i.test(m[1] ?? '')) out.style = 'boxing'; else if (/workout|training$|训练/i.test(m[0]) && !/interval|间歇|hiit/i.test(m[0])) out.style = 'workout'; }
     if (is !== 'skip') before = is;
   }
   if (out.unitless && !plainUnits.some((k) => k !== out.unitless)) return null;      // "40 seconds on, 20 off" is clear, "3 minutes on, 30 off" is not
+  if (out.unsaid && !('rest' in out)) return null;      // "8 rounds, 20 minutes": of each, or all of them?
   return out;
 }
 const goodPart = (n) => Number.isInteger(n) && n >= 10 && n <= 3600, goodRest = (n) => n === 0 || goodPart(n), goodRounds = (n) => Number.isInteger(n) && n >= 2 && n <= 30;
@@ -362,11 +366,12 @@ const ZH_DAILY = [
 ];
 const NEW_DAY = /,?(?: and| that| which)?(?: it)? (?:resets?|is empty(?: again)?|starts? (?:again|over|empty|fresh)) (?:every|each) (?:day|morning|night)$/i;
 const lines = (items) => { const out = items?.map((i) => i.replace(/^(?:to |my )/i, '')); return out && new Set(out.map((i) => i.toLowerCase())).size === out.length ? out : null; };
+const knownLine = (line) => (HAN.test(line) ? known.zhHabit(simple(line)) : known.habit(line));
 function daily(body, lang, name) {
   const zh = HAN.test(body), s = zh ? body : body.replace(NEW_DAY, '');
   for (const re of zh ? [...ZH_DAILY, ...DAILY] : DAILY) {
     const m = match(s, re), items = m && lines(listOf(m[1], ITEM, 1, MOST_ITEMS));
-    if (items) return recipe('daily', { name: name || ownName('daily', written(body, lang)), items });
+    if (items?.every(knownLine)) return recipe('daily', { name: name || ownName('daily', written(body, lang)), items });
   }
   return null;
 }
@@ -419,8 +424,8 @@ const NOT_AN_EVENT = /\b(?:and|or|by|leave|we|he|she|they|days?(?= (?:until|to|o
 function eventOf(text) {
   const s = tidy(text).replace(/^(?:my|our|the|his|her|their) (?=\S)/i, '');
   if (!s) return '';
-  if (HAN.test(s)) { const e = match(s, /^(?:我们的?|我的?|是|的|要去|要|去|有)*(.{1,12}?)(?:那天|当天|那一天|这天)?$/u)?.[1]; return e && /^[\p{L}\d·]+$/u.test(e) && !/\d|月|农历|阴历|初[一二三四五六七八九十]|[和与跟的]|工作日/u.test(simple(e)) && !ZH_MORE.test(simple(e).replace(/会议?|聚会/gu, '')) ? e : null; }
-  return size(s) <= NAME && wordsIn(s) <= 6 && /^[\p{L}\d][\p{L}\d'. -]*$/u.test(s) && !MORE.test(s) && !DOES.test(s) && !NOT_AN_EVENT.test(s) && !rx(DATE).test(s) ? s : null;
+  if (HAN.test(s)) { const e = match(s, /^(?:我们的?|我的?|是|的|要去|要|去|有)*(.{1,12}?)(?:那天|当天|那一天|这天)?$/u)?.[1]; return e && (known.zhOccasion(simple(e)) || feastOf(e)) ? e : null; }
+  return size(s) <= NAME && wordsIn(s) <= 6 && /^[\p{L}\d][\p{L}\d'. -]*$/u.test(s) && !MORE.test(s) && !DOES.test(s) && !NOT_AN_EVENT.test(s) && !rx(DATE).test(s) && (known.occasion(tidy(text)) || known.occasion(s) || feastOf(s)) ? s : null;
 }
 function targetOf(text, now) {
   let s = tidy(text).replace(/^[,:]+|[,:. ]+$/g, ''), yearly = false;
@@ -465,6 +470,7 @@ function countdown(body, lang, name, now, app) {
 const PICK = '(?:(?:randomly|fairly) )?(?:pick|choose|decide)s?(?! up\\b| me up\\b)(?: (?:at random|randomly|for (?:me|us)))?';
 const WHO = "(?:who|what|where|which)(?: [\\p{L}'-]+){1,5}?", WHO_SURE = '(?:who (?:pays|cooks|drives|starts|begins|goes first|plays first|washes up|does the dishes))';
 const PICKER = [
+  rx(`^${PICK} ((?:an? )?(?:dinner|lunch|breakfast))(?: ?[:,]| from| between| among) ?(.+)$`),
   rx(`^${PICK} (${WHO})(?::| ?,| from| between| among| out of) ?(.+)$`), rx(`^${PICK} (an? (?:random )?[\\p{L}]+(?: [\\p{L}]+)?|some(?:one|body))(?: at random| randomly)?(?::| from| between| among| out of|,) ?(.+)$`),
   rx(`^${PICK} ()(?:one(?: of these| of them)?(?: at random| randomly)?(?::| of| from| between| among| out of)|from|between|among|out of|:) ?(.+)$`),
   rx(`^${PICK} ()(?!an? )(.+?)(?: at random| randomly)?$`), rx(`^draws? (an? (?:random )?name)(?: from|:) ?(.+)$`), rx(`^random(?: name| choice)? picker(?: for| with|:| between)() (.+)$`),
@@ -475,15 +481,17 @@ const ZH_PICKER = [
   rx(`^(?:${ZH_PICK})?(?:[,:]?(?:来)?决定)?(${ZH_WHO}|${ZH_WHAT})?[:,]${ZH_LIST_IS}(.+)$`),
   rx(`^()(?:从|在)(.+)(?:里面|当中|之中|之间|里|中)(?:随机|抽签|帮我|来)*(?:选择|选|抽|挑)(?:出)?(?:一个人|一个|一位|一种|一人)$`),
 ];
+const knownChoice = (one) => (HAN.test(one) ? known.zhChoice(simple(one)) : known.choice(one));
 function choicesOf(text) {
   const items = listOf(text, CHOICE, 2, MOST_CHOICES);
-  return items && !items.every((c) => COLOURS.test(simple(c))) ? items : null;
+  return items?.every(knownChoice) ? items : null;
 }
 function picker(body, lang, name) {
   const make = (own, choices) => choices && recipe('picker', { name: name || cut(own || ownName('picker', written(body, lang)), NAME), choices });
   if (!HAN.test(body) || /^[a-z]/i.test(body)) {
+    const plainName = (w) => /^[\p{L}'-]+$/u.test(w) && (known.choice(w) || known.choice(title(w)));
     const sure = body.match(rx(`^${PICK} (${WHO_SURE}) (.+)$`)), who = sure && !/[,:]/.test(sure[2]) && sure[2].split(/ or /i);
-    if (who && who.length > 1 && who.every((w) => !w.includes(' '))) return make(title(sure[1]), choicesOf(sure[2]));
+    if (who && who.length > 1 && who.every(plainName) && known.subject(sure[1])) return make(title(sure[1]), sure[2].split(/ or /i));
     for (const re of PICKER) {
       const m = body.match(re);
       if (!m) continue;
@@ -491,7 +499,7 @@ function picker(body, lang, name) {
       if (what && (/^an? (?:number|colou?r|card|letter|date|day|time|word|song|photo|team)s?\b/i.test(what) || MORE.test(what.replace(/^(?:who|what|which|where)\b/i, '')) || /\b(?:and|or|near|recipe|two|three)\b/i.test(what))) return null;
       if (/^(?:one|two|three|\d+) of\b|^(?:up|me|whether|a number|numbers)\b/i.test(m[2])) return null;
       const own = !what || /^(?:some(?:one|body)|an? (?:name|person|one|winner|option))$/i.test(what) ? '' : /^an? /i.test(what) ? title(`pick ${what}`) : title(what);
-      const choices = choicesOf(m[2]);
+      const choices = !what || known.subject(what) ? choicesOf(m[2]) : null;
       if (choices) return make(own, choices);
       if (what) return null;
     }
@@ -503,7 +511,7 @@ function picker(body, lang, name) {
     let what = m[1] ?? '', list = m[2];
     const who = match(list, rx(`^(.+?)(${ZH_WHO})$`));
     if (who) { if (what) return null; list = who[1]; what = who[2]; }
-    if (what && ZH_MORE.test(simple(what).replace(/谁|什么|哪/gu, ''))) return null;
+    if (what && !known.zhSubject(simple(what))) return null;
     const own = !what ? '' : /谁|什么|哪/u.test(simple(what)) ? what.replace(/^一[个個种種]/u, '') : `${written(body, lang) === 'zh-Hant' ? '選' : '选'}${what}`;
     return make(own, choicesOf(list));
   }
