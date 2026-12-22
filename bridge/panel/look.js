@@ -1,0 +1,91 @@
+// Two things for the computer's own screens: the examples on "What to say", and the tools (a
+// timer, a list, a quiz) on Try it, run by the same code as on the glasses (glasses/index.js).
+import { SAYINGS, sayingsLanguage } from '../glasses/sayings.js';
+import { makeTools } from '../glasses/index.js';
+import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
+
+const HOME = 'The answer appears here.';
+const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+
+/** $: an element by its id. draw(text): into the black box. say(text): read out. busy(): is a
+ *  question on its way. tryIt(text): ask it on Try it. build(text, examples): fill it in on Apps,
+ *  unless something other than one of the examples is written there. */
+export function makeLook({ $, draw, say, busy, call, post, tryIt, build }) {
+  keepKeyboard();
+  for (const id of ['lens', 'say']) {
+    new MutationObserver(() => {
+      const el = $(id), zh = mostlyChinese(el.textContent);
+      if (zh) el.setAttribute('lang', 'zh'); else el.removeAttribute('lang');
+    }).observe($(id), { childList: true });
+  }
+
+  // ---- the examples ----
+  let picked = '', shown = '', stt = {};
+  function sayings(health) {
+    stt = health?.stt ?? stt;                                   // CanUEven has stopped: as it was
+    const heard = stt.languages, has = (l) => !heard?.length || heard.includes(l), both = has('en') && has('zh');
+    const lang = both && picked ? sayingsLanguage([picked], navigator.languages, stt.chinese) : sayingsLanguage(heard, navigator.languages, stt.chinese);
+    const work = Boolean(health?.workIq?.on);
+    $('sayings-langs').hidden = !both;
+    $('sayings-en').setAttribute('aria-pressed', String(lang === 'en'));
+    $('sayings-zh').setAttribute('aria-pressed', String(lang !== 'en'));
+    for (const l of ['en', 'zh']) $(`sayings-${l}`).onclick = () => { picked = l; sayings(health); };
+    const key = `${lang} ${work}`;
+    if (key === shown) return;                                  // the same examples: the keyboard stays where it is
+    shown = key;
+    const list = $('sayings-list');
+    list.lang = lang;
+    list.replaceChildren(...SAYINGS.filter((s) => s.needs !== 'workiq' || work).map((s) => {
+      const { title, about, say: lines } = s.words[lang];
+      const box = make('div', 'kind'), head = make('div'), ul = make('ul');
+      head.append(make('h2', '', title));
+      if (about) head.append(make('p', 'help', about));
+      ul.append(...lines.map((text) => {
+        const li = make('li'), b = make('button', 'plain small', 'Try');
+        b.type = 'button'; b.setAttribute('aria-label', `Try: ${text}`);
+        b.onclick = () => (s.by === 'apps' ? build(text, Object.values(s.words).flatMap((w) => w.say)) : tryIt(text));
+        li.append(make('span', '', text), b);
+        return li;
+      }));
+      box.append(head, ul);
+      return box;
+    }));
+  }
+
+  // ---- the tools ----
+  // The box with nothing open: what runs on behind it, such as a timer, and how long it has left.
+  let home = HOME;                                              // as it was drawn last
+  const atHome = () => $('lens').textContent === home;
+  const drawHome = () => { home = [tools.note, HOME].filter(Boolean).join('\n\n'); draw(home); };
+  const buttons = () => {
+    const row = $('tool-row'), had = row.contains(document.activeElement);
+    row.hidden = !tools.open;
+    // A tool says itself what matters: a timer's every second is not read out, and nothing twice.
+    // The box is read out again from the next question on.
+    if (tools.open) $('lens').setAttribute('aria-live', 'off');
+    if (row.hidden && had) $('q').focus();                      // the button just pressed is gone
+  };
+  const tools = makeTools({
+    draw, say, free: () => !busy(),
+    current: () => (atHome() ? '' : $('lens').textContent),     // the empty box is drawn afresh, not put back: its time has moved on
+    home(under) { if (under) draw(under); else drawHome(); say($('lens').textContent); },
+    get: (name) => call(`do/${name}`), post: (name, body) => post(`do/${name}`, body),
+    ask: tryIt, hear: async () => false, deaf() {}, voice: () => false,             // there is no microphone on this screen
+  });
+  for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { tools[what](); buttons(); };
+  setInterval(() => {
+    const was = tools.open;
+    if (!was && atHome() && home !== HOME) drawHome();
+    tools.tick(); buttons();
+    if (tools.open !== was && $('try').hidden) $('try-news').hidden = false;   // it rang while another screen was open
+    if (!$('try').hidden) $('try-news').hidden = true;
+  }, 1000);
+
+  return {
+    sayings,
+    /** Opens what the computer sent for the glasses. False when this page does not know it. */
+    open(tool) { $('lens').setAttribute('aria-live', 'off'); const done = tools.take(tool); buttons(); return done; },
+    /** A question takes the black box; a running timer runs on. */
+    away() { tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
+  };
+}

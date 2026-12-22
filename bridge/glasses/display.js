@@ -1,8 +1,7 @@
-// Puts drawn screens (draw.js) on the glasses, and takes them off again for ordinary text.
+// Puts drawn screens (draw.js) on the glasses. The page itself puts ordinary text there.
 //
-// The page the glasses hold at the start is one text over the whole display. A drawn screen is
-// another page: that same text, empty and behind, which goes on taking the taps and swipes, with
-// texts and images in front of it. Pages are changed as a whole; within one, only the texts and
+// A drawn screen is a page of its own: the ordinary text over the whole display, empty and behind,
+// which goes on taking the taps and swipes, with texts and images in front of it. Pages are changed as a whole; within one, only the texts and
 // the pieces of a picture that differ are sent, one at a time.
 import { gray4 } from './raster.js';
 
@@ -17,41 +16,33 @@ export function pieces({ x, y, w, h }) {
   return out;
 }
 
-/** bridge(): Even's bridge. page(content): the ordinary page with this text.
- *  text(content): changes the text of the ordinary page, and answers whether it worked. */
-export function makeDisplay({ bridge, page, text, longestMs = 6000, restMs = 60000 }) {
-  let layout = '';                         // the arrangement on the glasses now; '' is the ordinary page
-  let shown = [], sent = [];               // the texts, and the bytes of each piece, on the glasses now
-  let unsure = false;                      // a call was not answered in time: nobody knows which page is on the glasses
+/** bridge(): Even's bridge. page(): the ordinary page, empty.
+ *  The page of the app calls these one at a time, in the same queue as its ordinary text (draw in app.html). */
+export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 }) {
+  let layout = '';                         // the arrangement on the glasses now; '' is an ordinary page, or not known
+  let said = '', shown = [], sent = [];    // the words, the texts, and the bytes of each piece, on the glasses now
   let wordsUntil = 0;                      // the glasses refused a picture: words until then, not a new page every second
-  let newest = 0, last = Promise.resolve();
-  /** What a call answers, or false when it has not answered in time. It may still arrive on the glasses later. */
+  /** What a call answers, or false when it has not answered in time. */
   const within = (call) => {
     let timer;
-    const late = new Promise((r) => { timer = setTimeout(() => { unsure = true; r(false); }, longestMs); });
+    const late = new Promise((r) => { timer = setTimeout(() => r(false), longestMs); });
     return Promise.race([call, late]).finally(() => clearTimeout(timer));
-  };
-  /** One after another. A drawing that something newer waits for stops between two images. */
-  const inTurn = (job) => {
-    const mine = ++newest, run = last.then(() => job(() => mine !== newest));
-    last = run.catch(() => {});               // every call in a job has its time limit, so this always ends
-    return run;
   };
   const names = (screen) => {
     const cut = screen.pictures.flatMap((p, n) => pieces(p).map((piece) => ({ ...piece, n })));
-    return { texts: screen.texts.map((t, i) => ({ ...t, containerID: i + 2, containerName: `text${i + 1}` })),
+    return { texts: screen.texts.map((t, i) => ({ ...t, containerID: i + 10, containerName: `text${i + 1}` })),
       images: cut.map((p, i) => ({ ...p, containerID: 20 + i, containerName: `image${i + 1}` })) };
   };
   const box = ({ x, y, w, h, containerID, containerName }) => ({ xPosition: x, yPosition: y, width: w, height: h, containerID, containerName });
 
   async function draw(screen, stale) {
-    if (stale()) return true;
-    const { texts, images } = names(screen);
+    const { texts, images } = names(screen), plain = page();
     if (images.length > MOST_IMAGES) return false;
-    const now = JSON.stringify([...texts.map((t) => [box(t), Boolean(t.dim)]), ...images.map(box)]);
-    if (now !== layout || unsure) {
-      unsure = false;
-      const plain = page(' ');
+    const now = JSON.stringify([plain, ...texts.map((t) => [box(t), Boolean(t.dim)]), ...images.map(box)]);
+    // the very same screen again: the app came back, and the glasses may have lost it
+    const again = now === layout && String(screen.words) === said && images.every((p, i) => sent[i]?.key === screen.pictures[p.n].key);
+    if (now !== layout || again) {
+      layout = '';
       const ok = await within(bridge().rebuildPageContainer({
         ...plain, containerTotalNum: plain.textObject.length + texts.length + images.length,
         textObject: [...plain.textObject, ...texts.map((t) => ({ ...box(t), content: t.text || ' ', isEventCapture: 0, ...(t.dim ? { textColor: 2 } : {}) }))],
@@ -60,6 +51,7 @@ export function makeDisplay({ bridge, page, text, longestMs = 6000, restMs = 600
       if (!ok) return false;
       layout = now; shown = texts.map((t) => t.text); sent = [];
     }
+    said = String(screen.words);
     for (const [i, t] of texts.entries()) {
       if (t.text === shown[i]) continue;
       if (!await within(bridge().textContainerUpgrade({ containerID: t.containerID, containerName: t.containerName, content: t.text || ' ' }))) return false;
@@ -80,25 +72,19 @@ export function makeDisplay({ bridge, page, text, longestMs = 6000, restMs = 600
     }
     return true;
   }
-  /** Ordinary text over the whole display. */
-  async function plain(content, stale = () => false) {
-    if (!layout && !unsure) return within(text(content));
-    if (stale()) return true;
-    unsure = false;
-    const ok = await within(bridge().rebuildPageContainer(page(content)));
-    if (ok) { layout = ''; shown = []; sent = []; }
-    return ok;
-  }
   return {
-    text: (content) => inTurn((stale) => plain(content, stale)),
-    /** A drawn screen. Where the glasses do not take the pictures, its words are shown instead. */
-    drawing: (screen, words) => inTurn(async (stale) => {
-      if (Date.now() >= wordsUntil) {
-        if (await draw(screen, stale).catch(() => false)) return true;
-        wordsUntil = Date.now() + restMs;
-      }
-      return stale() || plain(words, stale);
-    }),
+    /** false for a minute after the glasses did not take a picture: show words then. */
+    wanted: () => Date.now() >= wordsUntil,
+    /** Puts a drawn screen on the glasses. False: they did not take it, and an ordinary page has to follow.
+     *  stale(): something newer waits; the drawing then stops between two images and answers true. */
+    async show(screen, stale = () => false) {
+      if (stale()) return true;
+      if (await draw(screen, stale).catch(() => false)) return true;
+      layout = ''; wordsUntil = Date.now() + restMs;
+      return false;
+    },
+    /** An ordinary page takes its place. */
+    gone() { layout = ''; },
   };
 }
 

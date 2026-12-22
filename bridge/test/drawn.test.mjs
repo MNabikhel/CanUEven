@@ -7,7 +7,7 @@ import { toolRequest } from '../features/basics.mjs';
 import { makeTools, PASS } from '../glasses/index.js';
 import { makePicture, gray4, digits } from '../glasses/raster.js';
 import { readStrokes, bigTime, bigWords } from '../glasses/draw.js';
-import { makeDisplay, pieces } from '../glasses/display.js';
+import { makePictures, pieces } from '../glasses/display.js';
 import { widthOf } from '../glasses/text.js';
 
 const write = (text, to = 'chinese') => ({ kind: 'write', text, to });
@@ -104,7 +104,7 @@ test('what is surely not a translation is not shown as one', async () => {
   for (const [text, to, ok] of [['ありがとう', 'japanese', true], ['お礼 hello', 'japanese', false], ['Merci', 'french', true], ['不用谢', 'french', false], ['धन्यवाद', 'hindi', true], ['Merci '.repeat(20), 'french', false], ['', 'french', false]]) assert.equal(looksRight(text, to, 'thank you'), ok, text);
   let sent; const c = ctx({ zh: true, write: async (w) => { sent = w; return 'ありがとう\narigatou'; } });
   const { tool } = await drawn.run(write('谢谢', 'japanese'), c);
-  assert.equal(tool.text, 'ありがとう'); assert.equal(sent.note, false, 'the model is not told to answer in Chinese');
+  assert.equal(tool.text, 'ありがとう'); assert.equal(sent.asIs, true, 'the model is not told to answer in Chinese');
 });
 
 test('a translation is read out of an untidy reply', () => {
@@ -197,47 +197,34 @@ function glasses({ slow = 0 } = {}) {
     },
   } };
 }
-const onGlasses = (g, more) => makeDisplay({ ...more, bridge: () => g.bridge, page: (content) => ({ containerTotalNum: 1, textObject: [{ containerID: 1, containerName: 'main', isEventCapture: 1, content }] }),
-  text: (content) => g.bridge.textContainerUpgrade({ containerID: 1, containerName: 'main', content }) });
-const time = (t) => bigTime(t, { top: ['Timer'], bottom: ['keys'], words: ['words'] });
+const onGlasses = (g, more) => makePictures({ ...more, bridge: () => g.bridge, page: () => ({ containerTotalNum: 1, textObject: [{ containerID: 1, containerName: 'main', isEventCapture: 1, content: ' ' }] }) });
+const time = (t) => bigTime(t, { top: ['Timer'], bottom: ['keys'], words: ['words', t] });
 
-test('only what has changed is sent, and ordinary text takes the display back', async () => {
-  const g = glasses(), d = onGlasses(g);
-  await d.text('hello'); await d.drawing(time('4:59'), 'words'); await d.drawing(time('4:58'), 'words'); await d.drawing(time('4:58'), 'words'); await d.text('bye'); await d.text('again');
-  assert.deepEqual(g.did, ['text 1: hello', 'page 2: ', 'image 20', 'image 21', 'image 21', 'page 0: bye', 'text 1: again']);
+test('only what has changed is sent; the same screen again, or one after ordinary text, is sent whole', async () => {
+  const g = glasses(), d = onGlasses(g), whole = ['page 2: ', 'image 20', 'image 21'];
+  await d.show(time('4:59')); await d.show(time('4:58'));
+  assert.deepEqual(g.did.splice(0), [...whole, 'image 21']);
+  await d.show(time('4:58')); assert.deepEqual(g.did.splice(0), whole, 'the app came back to the front');
+  d.gone(); await d.show(time('4:57')); assert.deepEqual(g.did.splice(0), whole);
 });
 
-test('text that cannot wait stops a drawing between two images', async () => {
+test('something newer stops a drawing between two images', async () => {
   const g = glasses({ slow: 20 }), d = onGlasses(g);
-  const drawing = d.drawing(time('1:02:03'), 'words');
-  await new Promise((r) => { setTimeout(r, 5); });
-  await Promise.all([drawing, d.text('Listening...')]);
-  assert.deepEqual(g.did, ['page 3: ', 'image 20', 'page 0: Listening...']);
+  let newer = false; setTimeout(() => { newer = true; }, 5);
+  assert.equal(await d.show(time('1:02:03'), () => newer), true);
+  assert.deepEqual(g.did, ['page 3: ', 'image 20']);
+  assert.equal(await d.show(time('1:02:02'), () => true), true); assert.equal(g.did.length, 2, 'nor is one begun');
 });
 
-test('glasses that refuse an image, or a page with images, get the words', async () => {
-  for (const broken of ['updateImageRawData', 'rebuildPageContainer']) {
-    const g = glasses(), was = g.bridge[broken];
-    g.bridge[broken] = async (p) => (broken === 'updateImageRawData' ? 'sendFailed' : p.imageObject ? false : was(p));
-    await onGlasses(g).drawing(time('4:59'), 'the words');
-    assert.match(g.now(), /the words$/, broken);
+test('glasses that refuse an image, or a page with images, or never answer, get words for a while', async () => {
+  for (const [call, answer] of [['updateImageRawData', async () => 'sendFailed'], ['rebuildPageContainer', async () => false], ['rebuildPageContainer', () => new Promise(() => {})]]) {
+    const g = glasses(), d = onGlasses(g, { longestMs: 30, restMs: 60 }), was = g.bridge[call];
+    g.bridge[call] = answer;
+    assert.equal(d.wanted(), true); assert.equal(await d.show(time('4:59')), false, call); assert.equal(d.wanted(), false);
+    g.bridge[call] = was; await new Promise((r) => { setTimeout(r, 80); });
+    assert.equal(d.wanted(), true); g.did.length = 0;
+    assert.equal(await d.show(time('4:58')), true); assert.equal(g.did[0], 'page 2: ', 'a whole page again');
   }
-});
-
-test('glasses that refuse pictures are not given a new page every second', async () => {
-  const g = glasses(), d = onGlasses(g);
-  g.bridge.updateImageRawData = async () => 'sendFailed';
-  for (const t of ['0:50', '0:49', '0:48', '0:47']) await d.drawing(time(t), `left ${t}`);
-  assert.deepEqual(g.did, ['page 2: ', 'page 0: left 0:50', 'text 1: left 0:49', 'text 1: left 0:48', 'text 1: left 0:47']);
-});
-
-test('a page that is never answered does not come back over newer text, and the next text sets the page right', async () => {
-  const g = glasses(), d = onGlasses(g, { longestMs: 60 }), was = g.bridge.rebuildPageContainer;
-  g.bridge.rebuildPageContainer = (p) => (p.imageObject ? new Promise(() => {}) : was(p));
-  const drawing = d.drawing(time('4:59'), 'old words');
-  await new Promise((r) => { setTimeout(r, 10); });
-  await Promise.all([drawing, d.text('Listening...')]); await d.text('later');
-  assert.deepEqual(g.did, ['page 0: Listening...', 'text 1: later']);
 });
 
 // ---- the tools -------------------------------------------------------------------------------

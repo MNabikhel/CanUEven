@@ -41,7 +41,8 @@ how, with the limits. `words` is the same screen as lines of text, for a screen 
 glasses that take no pictures. Ready to use: `bigTime("4:59", { top, bottom, words })`,
 `bars(rows, { top, bottom, words })`, `character(...)`, `bigWords(text, w, h)`, and in
 `glasses/raster.js` `makePicture(w, h)` with `line`, `box`, `dot` and `ring` (a part of a circle, for
-breathing or progress). `glasses/display.js` sends only the pieces that changed.
+breathing or progress). `glasses/display.js` sends only the pieces that changed. The page's `draw()` keeps its one
+queue and calls it for a screen that has pictures; ordinary text afterwards gets its own page again.
 
 ## What images can do
 
@@ -64,6 +65,7 @@ breathing or progress). `glasses/display.js` sends only the pieces that changed.
 - **The strokes are a file in the repository (1.4 MB), not a package.** The package holds 9,580
   files, which is slow to install on Windows.
 - Digits, bars and strokes are drawn by code, not with the phone's fonts: the same on every phone.
+- Glasses that do not take a picture get the same screen in words, and pictures again after a minute.
 - A comparison is drawn only for things that are measured in the world (calories, height,
   population ...) or when "chart" is said. Others stay ordinary questions.
 
@@ -74,6 +76,9 @@ breathing or progress). `glasses/display.js` sends only the pieces that changed.
   only changed pieces sent, glasses that refuse pictures or do not answer.
 - **Simulated glasses** (0.9.5), with a computer voice through the built-in Whisper: Chinese words and
   strokes, Japanese, Arabic, charts, the clock, a timer to its end. The model was a stand-in there.
+- **After joining the other lanes' work:** all checks (895), and once more on the simulated glasses: a timer
+  running behind an answer, a chart, strokes and the clock, ringing over the clock, and the glasses' menu
+  over a drawn screen. The phone page in Chromium at phone width.
 - **Two reviews** by helpers who did not write it: one for faults, one as the wearer. Their main
   finds, fixed: a slow picture could cover "Listening..." while the microphone was on; half of an
   Arabic phrase was outside its picture; "1.5M" was drawn as 1.5; questions about the wearer's own

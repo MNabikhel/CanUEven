@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isChinese } from '../lib.mjs';
 import { saidItems } from './basics.mjs';
+import { zoneName } from './sure/times.mjs';
 
 const HAN = /[\u3400-\u9fff]/u;
 const MOST_CHARS = 8, MOST_BARS = 7;       // what fits on the display
@@ -408,7 +409,7 @@ async function simplified(text) {
 
 async function otherWord(asked, ctx) {
   const language = capital(asked.to);
-  let { text, say } = readWords(await ctx.write({ system: wordsRules(language, Boolean(LETTERS[asked.to])), want: asked.text, note: false, history: turns((/[\u3400-\u9fff]/u.test(asked.text) ? ['晚上好', '朋友'] : ['good evening', 'friend']).map((q, i) => [q, BEFORE[asked.to][i].replace('|', '\n')])), most: 300, enough: (t) => t.split('\n').filter((l) => l.trim()).length > 2 }));
+  let { text, say } = readWords(await ctx.write({ system: wordsRules(language, Boolean(LETTERS[asked.to])), want: asked.text, asIs: true, history: turns((/[\u3400-\u9fff]/u.test(asked.text) ? ['晚上好', '朋友'] : ['good evening', 'friend']).map((q, i) => [q, BEFORE[asked.to][i].replace('|', '\n')])), most: 300, enough: (t) => t.split('\n').filter((l) => l.trim()).length > 2 }));
   const title = ctx.zh ? `${asked.text}（${LANGUAGES[asked.to]}）` : `${capital(asked.text)} in ${language}`;
   if (!LETTERS[asked.to]) say = '';                                       // Latin letters need no help
   if (!looksRight(text, asked.to, asked.text)) return { reply: ctx.zh ? '模型没有写出来，请换个说法再试一次。' : 'The model did not write it. Say it another way and try again.' };
@@ -440,9 +441,14 @@ async function chart(asked, ctx) {
 
 export default {
   name: 'drawn',
+  says: [
+    { en: 'How do you write thank you in Chinese?', zh: '谢谢怎么写？', command: true, about: { en: 'Large, with its sound, stroke by stroke.', zh: '大字、拼音，一笔一笔写给你看。' } },
+    { en: 'Compare calories of rice and bread', zh: '比较米饭和面包的热量', command: true, about: { en: 'As bars. The AI gives the numbers.', zh: '画成条形图，数字来自 AI。' } },
+    { en: 'Show the clock', zh: '显示时钟', command: true, about: { en: 'The time in large digits.', zh: '大字显示时间。' } },
+  ],
   match: (text, ctx) => drawnRequest(text, { workIq: Boolean(ctx?.cfg?.workIq) }),
   async run(asked, ctx) {
-    if (asked.kind === 'clock') return { reply: new Date().toLocaleTimeString(ctx.zh ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit' }), tool: { kind: 'clock' } };
+    if (asked.kind === 'clock') return { reply: new Date().toLocaleTimeString(ctx.zh ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zoneName(ctx.zone) || undefined }), tool: { kind: 'clock' } };
     if (asked.kind === 'spell') return { reply: `${asked.text}\n${[...asked.text].join(' ')}`, tool: { kind: 'words', title: 'Spelling', text: asked.text, say: '', heard: !ctx.typed, byAi: false, mark: '' } };
     const out = asked.kind === 'bars' ? await chart(asked, ctx) : asked.to === 'chinese' ? await chineseWord(asked, ctx) : await otherWord(asked, ctx);
     if (out.tool) ctx.keepInTalk(ctx.text, out.reply);                    // so that "and pasta?" is understood
