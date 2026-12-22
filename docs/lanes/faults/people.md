@@ -27,6 +27,10 @@ About one moment in three did what was meant on the first wording (lane-joined, 
 | a timer on the glasses never says that hold speaks; a tap meant to talk pauses it | joined | people | open |
 | "how long till quarter past eight" reaches the model with no clock | joined | people | repaired 5a2a795 |
 
+Re-tried on lane-talk 374a996: the talk rows above are repaired, except "how long left on the blood pressure" (that
+timer running, goes to the model). Captions by voice ("write down what people are saying", "subtitles off") still not
+taken. The timer screen's missing "Hold: talk" and the system text are left to the main chat and lane-assistant.
+
 ## Wishes shared by five or more
 Stopwatch or count-up (about 8); a reminder for another day that survives closing (about 7); "move it, make it
 eight" for what was just set (about 6); a tally counter by voice (5); bigger writing by voice (5).
