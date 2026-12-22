@@ -4,11 +4,13 @@
 // A <details> around the marked element, or the marked element itself, is opened without being listed.
 const on = (screen, names) => Object.fromEntries(names.split(' ').map((name) => [name, { screen }]));
 export const PLACES = {
-  ...on('home', 'home.choose home.model home.connect home.connect-help home.trouble home.sayings'),
+  ...on('home', 'home.choose home.model home.connect-help home.trouble'),
+  'home.connect': { screen: 'home', reveal: 'works-code' },          // closed behind "Show the code for the phone"
+  ...on('try', 'home.sayings glasses.virtual'),                       // the sentences and the virtual glasses stand on Try it
   ...on('apps', 'apps.list apps.build apps.building apps.open apps.better'),
-  ...on('things', 'things.notes things.cards things.talks things.papers'),
+  ...on('things', 'things.notes things.cards things.talks things.papers hearing.words'),
   ...on('connectors', 'connect.list connect.add'),
-  ...on('settings', 'answers.from answers.cloud answers.key answers.model answers.think hearing.language hearing.chinese hearing.better hearing.pause hearing.words assistant.may work.iq away.address window.own window.shortcut update glasses.virtual'),
+  ...on('settings', 'answers.from answers.cloud answers.key answers.model answers.think hearing.language hearing.chinese hearing.better hearing.pause assistant.may work.iq away.address window.own window.shortcut update'),
   ...on('', 'page.language'),
 };
 
@@ -32,10 +34,16 @@ export async function show(place, values, go, { at, wanted = () => true, below =
   if (!known) return null;
   const app = values?.app, now = at?.();
   if (known.screen && (app || now?.screen !== known.screen || now?.app)) go(known.screen, app ? { app } : {});
+  const button = known.reveal ? document.querySelector(`#${known.reveal}`) : null;
+  if (button && !button.hidden && button.getAttribute?.('aria-expanded') !== 'true') button.click?.();
+  // a cloud service's part of Settings is there once that service is picked. Picking it is the person's own press:
+  // until then the choice itself is what is marked
+  const pick = values?.company ? () => document.querySelector(`input[value="${values.company === 'anthropic' ? 'anthropic' : 'openai'}"]`) : null;
   let el = null;
   for (let i = 0; i < TRIES; i++) {
     if (!wanted()) return null;
-    const found = document.querySelector(`[data-place="${place}"]`);
+    const choice = pick?.();
+    const found = choice && !choice.checked ? choice.parentElement : document.querySelector(`[data-place="${place}"]`);
     if (found) {
       for (const id of known.open ?? []) { const d = document.querySelector(`#${id}`); if (d) d.open = true; }
       for (let e = found; e; e = e.parentElement) if (String(e.tagName ?? e.tag).toLowerCase() === 'details') e.open = true;

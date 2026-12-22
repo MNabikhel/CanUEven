@@ -3,9 +3,16 @@
 One line at the foot of the computer's page where a person asks for anything. The design and the contract are in
 `chat/design.md`; section 7 there holds over section 4.
 
-**The chat is not on the page yet.** The new look was not in `claude/peaceful-gates-7kx47g` when this was finished.
-The engine and the written help run behind `chat/*` (this computer only); the screen's files exist and are tested against
-a stand-in.
+The chat is on the computer's page, in the new look. `panel/chat-page.js` puts it there.
+
+On the page:
+
+- One field at the foot of every screen. The "Try it" question field and the wish fields on Home and Apps stay away
+  while they are empty, so there is one place to type. With a cloud service building apps the Apps field stays, since
+  "Build it" is pressed there. "Make it my own" on an app's screen stays.
+- The "Try it" menu entry and screen stay.
+- The Save bar in Settings sits just above the chat line.
+- If the chat cannot start, the page is as it was without one.
 
 ## What it can do
 
@@ -20,18 +27,6 @@ a stand-in.
   service. With a cloud service that builds apps, a typed app wish needs a press too.
 - **A key pasted into the line** is caught, not sent and not kept.
 - Nothing of it is saved or logged beyond `chat: <action>`. It is forgotten like questions.
-
-## Putting it into the page, when the new look is there
-
-1. Put `<div id="chat"></div>` last in `main`, stuck to the foot.
-2. In the page's script, import `startChat` from `./panel/chat.js` and call it once with
-   `host, go(screen, {app}), at, language, tool, confirm, changed` (design.md 4.6; `confirm` answers the `ok` of
-   `connect-yes` / `kept-yes`).
-3. Call `look()` after a change of screen or language and with each look at the state, `change()` from the controls in
-   Settings, `did()` after the page's own buttons.
-4. Add the `data-place` marks of `panel/chat-places.js`. Company and app arrive as a `chat-show` event.
-5. Then: design.md test 9 in a browser (every place found, one blue button at most), and read the help once more
-   against the new screens. It follows the drawing, not today's menus ("Try it" is gone, the sentences are on Home).
 
 ## For the main chat
 
@@ -50,7 +45,9 @@ a stand-in.
 
 ## Left
 
-- The page (above), and the Save bar in Settings: it stays (decided), only the chat gives "Take back".
+- The written help follows the new look's drawing: read it once more against the screens as they are now.
+- A place that is hidden in the present state (a field behind a choice) opens its screen without a mark.
+- The page asks for `pc/assistant-may`, which answers 404 until lane-assistant is merged (the page's own code does that).
 - `assistant.may` waits for lane-assistant: the chat says "not built yet" until its address is there. Check the names
   in `chat/assistant.mjs` when that lane is merged. With a cloud service the chat only switches things off.
 - No typed rules for making, changing or opening apps: those are the glasses' rules. None for renaming or switching a
@@ -62,8 +59,8 @@ a stand-in.
 ## Not tried
 
 - A real model, LM Studio or cloud service; glasses or the simulator; Work IQ through the running bridge.
-- The screen in the real page. It was tried on a test page in Chromium only (1360 and 390 wide, English and Chinese,
-  light and dark): no Safari, Firefox, screen reader or Chinese input method.
+- The page with the chat was tried in Chromium only, against stand-ins (1440 and 390 wide, English and Chinese, light
+  and dark): no Safari, Firefox, screen reader or Chinese input method.
 - Windows, macOS and other Node versions than 22 (no pull request, so GitHub ran nothing).
 - No native speaker has read the Chinese.
 - Sentences: about 430 orders and 120 non-orders were written by the builder of the rules, so they flatter them.
