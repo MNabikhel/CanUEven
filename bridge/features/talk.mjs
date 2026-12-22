@@ -46,10 +46,13 @@ export function meaning(text, there, sure = false) {
   for (const area of AREAS) { const got = area.means(said, there); if (got && (!sure || got.sure)) return got; }
   return null;
 }
+// "OK." alone would sound as if that had stopped
+const STILL = { en: '\nYour app is still being built. To end that, say: stop building the app.', zh: '\n你的应用还在制作。要停止，请说：停止制作应用。' };
 const others = (ctx) => ctx.features.filter((f) => !f.talks && f.name !== 'builder');   // no app is ever built by a guess
 /** Who does it: { feature, asked, ctx }, or null when no feature knows the plain words either. */
 async function doer(got, ctx) {
-  if (got.tool || got.leave) return { ...got };
+  if (got.leave) return { ...got, do: 'leave', reply: `${got.reply}${ctx.maker?.jobs?.().some((j) => j.state === 'building') ? STILL[ctx.zh ? 'zh' : 'en'] : ''}` };
+  if (got.tool) return { ...got };
   const plain = { ...ctx, text: got.say, typed: true };                   // typed: nothing in it can be misheard any more
   for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked) return { feature, asked, ctx: plain }; }
   return null;

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nextTime } from '../features/hours.mjs';
 import { clockAnswer, timerRequest } from '../features/timers.mjs';
+import { featureFor } from '../features/index.mjs';
 import { loosen } from '../talk/words.mjs';
 import { wishFor, needsInternet, answerKind } from '../builder/wish.mjs';
 
@@ -49,4 +50,10 @@ test('several timers of one length, a thousands comma, and names without "an"', 
 
 test('what is taken off the front of a sentence never turns it into its opposite', () => {
   for (const t of ['能不能简单一点', '你能不能讲简单点']) assert.doesNotMatch(loosen(t).s, /^不能/, t);
+});
+
+test('"stop" with nothing to stop is a short OK, and does not sound as if an app had stopped being built', async () => {
+  const of = async (text, state) => { const ctx = { text, zh: /[\u3400-\u9fff]/u.test(text), lang: 'en', typed: true, about: null, cfg: {}, script: (t) => t, maker: { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], look() {}, passed() {}, jobs: () => (state ? [{ id: 'j', name: 'Water', state }] : []), job: () => null, news: () => ({ state: 'gone' }) } }; const got = await featureFor(text, ctx); return got.feature.run(got.asked, ctx); };
+  assert.equal((await of('stop')).reply, 'OK.');
+  assert.match((await of('stop', 'building')).reply, /still being built.*stop building the app/); assert.match((await of('算了', 'building')).reply, /还在制作/);
 });

@@ -128,6 +128,7 @@ export const FEATURES = [
 
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
+  ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
