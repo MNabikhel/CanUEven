@@ -640,7 +640,8 @@ test('how something drawn should look is a change right after it was on the disp
   for (const s of ['make the glass a bit wider', 'Can you make the glass a bit wider?', 'draw a star instead of the microphone when we loved the song', 'make the little book bigger']) {
     assert.ok(changeFor(s, { ...app, open: true })?.change, s); assert.equal(changeFor(s, app), null, s);
   }
-  for (const s of ['make the soup thicker with flour', 'make the room in the office bigger', 'use a knife instead of the scissors to open it', 'can I use a lemon instead of a lime?', 'what makes the sky darker?']) assert.equal(changeFor(s, { ...app, open: true }), null, s);
+  for (const s of ['make the soup thicker with flour', 'make the room in the office bigger', 'use a knife instead of the scissors to open it', 'can I use a lemon instead of a lime?', 'what makes the sky darker?',
+    'Make the living room a bit brighter', 'make the lights a bit brighter', 'make the lamp darker', 'make the kitchen lights a bit darker']) assert.equal(changeFor(s, { ...app, open: true }), null, s);
 });
 test('two tools of one connector: the wearer reads both reasons before the yes, and a change keeps them', () => {
   const reply = (a, b) => `NAME: Lights\nABOUT: Lights.\nUSES: home | look | ${a}\nUSES: home | off | ${b}\n\`\`\`js\napp({ start(g) { g.show('x'); } });\n\`\`\``;
