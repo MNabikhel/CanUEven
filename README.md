@@ -122,7 +122,8 @@ Double-click the start file in the project folder:
 | Windows | `windows-start.bat` |
 
 A small start window lists what it checks, then CanUEven opens in your web browser.
-Leave the start window open while you use CanUEven: closing it stops the app.
+Leave the start window open while you use CanUEven: closing it stops the app. It also gives
+the address to copy, should the browser not open.
 
 **Each start checks what is already on the computer and downloads only what is missing.**
 The first start takes a few minutes; later starts take a few seconds and download nothing.
@@ -243,13 +244,18 @@ where the problem is.
 | 1. The app | **Home** says **Ready for the glasses**, with a tick at Model and at Hearing. | The download, LM Studio's server, a model and the speech model are in place. |
 | 2. The model | Open **Try it**, type `What is the capital of France?`, press **Ask**. | The model answers, and how long it takes on this computer. (The AI writes this answer. A sum would not test it: CanUEven works those out itself.) |
 | 3. The voice | On **Try it**, press **Open the simulator**. Press **Click**, ask out loud, press **Click** again. | The microphone, speech-to-text and the glasses display work together. If Mandarin will be used, ask once in Mandarin. |
-| 4. The phone | Put the phone on the same Wi-Fi. Scan the code on **Home** with the phone's **camera**, open the link, and type a question on the page. | The phone can reach the computer through the Wi-Fi and the firewall. **Home** shows the phone as connected. |
+| 4. The phone | Put the phone on the same Wi-Fi. Scan the code on **Home** with the phone's **camera**, open the link, and type a question on the page. | The phone can reach the computer through the Wi-Fi and the firewall. **Home** shows the phone as connected. The card at the top of the page says how to go on to the glasses. |
 
 If check 4 fails and the first three pass, the cause is the network, not the app: see
 the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi).
 When all four pass, what is left for the glasses is steps 4 to 6.
 
 ### Step 4. Prepare the phone (once)
+
+The quickest way: scan the code on CanUEven's **Home** screen with the phone's **camera**. The
+page it opens shows that the phone reaches the computer, and a card at its top has a link for
+the sign-in below and says what comes next. Close that page afterwards: its address holds the
+key to your CanUEven.
 
 1. In any web browser, sign in at [hub.evenrealities.com](https://hub.evenrealities.com)
    with the same account the Even app on the phone uses. This switches on Even's
@@ -289,6 +295,12 @@ Double-click the start file and scan the code. LM Studio does not have to be ope
 first: CanUEven starts its server and loads the model. Leave the start window open
 while the glasses are in use; closing it stops the answers.
 
+The computer must not go to sleep while you use the glasses: a sleeping computer does not
+answer. On Windows, look in **Settings**, **System**, **Power** (on a laptop **Power & battery**)
+for the time until sleep. On a Mac, look in **System Settings** under **Energy**, or on a MacBook under
+**Battery**, **Options**, for the setting that prevents automatic sleeping. On a company
+computer, keep the setting your company chose.
+
 The code uses Even's developer mode, so the app on the glasses stops when the phone
 locks or the Even app goes to the background. Scan the code again to bring it back. A
 question you were still speaking then is not answered. Timers, reminders and lists stop too.
@@ -305,6 +317,11 @@ The default, with nothing to set up.
 - Office and guest Wi-Fi often stop devices from reaching each other. If the phone
   can't connect, use a home network, or the phone's hotspot with the computer joined to it.
 - The connection is not encrypted on that Wi-Fi. Use a network you trust.
+- A computer can have more connections than its Wi-Fi: a work VPN, or those that Docker, WSL
+  and virtual machines make. Home puts the Wi-Fi or cable first and calls the others
+  **Another connection, probably not for the phone**. It goes by their names, so it can be
+  wrong: every connection stays in the list for you to pick.
+- Some work VPNs keep other devices out while they are on. If the phone can't connect then, ask IT.
 
 ### From anywhere
 
@@ -446,17 +463,21 @@ see [above](#apps-included-and-made-for-you).)
    for OpenAI, or [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)
    for Anthropic. A key is separate from a ChatGPT or Claude subscription, and usage is
    billed to the account that owns it.
-2. In **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)** and paste
+2. While nothing answers your questions yet, paste the key on **Home**, under **Claude or
+   ChatGPT, with your own key**. CanUEven sees whose key it is. Tick the box that confirms you
+   understand questions will leave the computer, and press **Use Claude** or **Use ChatGPT**.
+   The key is tried, then saved, and you can go on with step 4. (With Work IQ on, or to choose
+   the model yourself, use Settings as in step 3.)
+3. At any other time: in **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)** and paste
    the key. It is checked with the company straight away (or press **Check the key**),
    and the **Model** list then shows the models that key can use. Leave it on **The
-   usual one** if you are unsure.
-3. Tick the box that confirms you understand questions will leave the computer, and
-   save.
+   usual one** if you are unsure. Tick the box that confirms you understand questions will
+   leave the computer, and save.
 4. The app now shows **Cloud model in use**, and the glasses show `Cloud AI ready.` A practice
    talk, steps or a quiz from before get no more answers from the AI: start them again.
 
 Checking a key only asks the company for its list of models. No question is sent, and
-nothing is saved until you press **Save settings**.
+nothing is saved until you press **Save settings** (on Home: **Use Claude** or **Use ChatGPT**).
 
 The key is saved only in `bridge/.env` on this computer. The app never shows it again
 and never sends it to the phone. To go back, choose **LM Studio on this computer** in
@@ -750,7 +771,7 @@ them, so keep no passwords or card numbers there.
 | --- | --- |
 | `bridge/node_modules/` | The app's parts, and the program that draws the window if you switched that on |
 | `bridge/models/` | The speech model. With **Hears better** also `sensevoice-small/`; untick it in Settings before you delete that folder |
-| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
+| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
 | `bridge/window-not-available.txt` | Only where the window of its own was switched on and the computer did not allow it: the reason, and what stops another try at every start |
 
 **On the phone**, the page keeps a small note of which first steps and tips it has shown. It holds
@@ -782,10 +803,14 @@ Outside the folder, and not under CanUEven's control:
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. Switch it off there (Developer tab, Server Settings), or create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
-| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on **Try it** work meanwhile. |
+| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on **Try it** work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
+| The start window says files `are damaged or gone` | Nothing to do: CanUEven fetches its parts again, once, and then opens. It needs the internet and about 1 GB of free room for that. If it did not work, connect to the internet and start CanUEven again. |
+| The start window says files `that were just repaired are damaged or gone again` | A security tool, or a program that synchronises the folder, may be changing them, so CanUEven does not fetch them at every start. On a company computer, ask IT. On your own computer, keep the folder out of the synchronised ones; then close CanUEven, delete the folder `bridge/node_modules` and start again. |
+| The start window says `A program file of CanUEven is gone` | A security tool may have removed it, so CanUEven does not fetch it again by itself. On a company computer, ask IT. On your own computer, once you know why it went: close CanUEven, delete the folder `bridge/node_modules` and start again. |
 | `CanUEven couldn't start` | It says why. Another copy running: close it, then press **Try again**. Another program using the address CanUEven needs: close that program, or set `PORT` to another number in `bridge/.env`, then press **Try again**. |
 | The start window says `CanUEven is already running` | It was still running from before, and nothing is wrong. Its screen comes back by itself; if it does not, copy the address shown below that line into a web browser on this computer. |
-| The start window says `Another program on this computer is using the address CanUEven needs` | Close that program and start CanUEven again. Or add the line `PORT=8788` to `bridge/.env`, start again, and scan the new code on Home with the phone. |
+| The start window says `Another program on this computer is using port 8787` | Nothing to do on the computer: CanUEven took the next free number and keeps it. If a phone was connected before, scan the new code on Home. On a company computer, tell IT the new number. If CanUEven is still open in another window, close that one. |
+| The start window says `Another program on this computer is using the address CanUEven needs` | CanUEven keeps to a number that was chosen before (the line `PORT` in `bridge/.env`), or that your own address (`REMOTE_URL`) leads to. Close the other program and start CanUEven again. Or change the line to another number, such as `PORT=8790`, start again, and scan the new code on Home with the phone. |
 | The start window says the download did not finish | Check the internet connection and double-click the start file again. It carries on with what is missing. |
 | A security prompt or a block that names **Electron** | That is the program for the window of its own. From 0.5.0 it is fetched and started only when the box in **Settings**, **Where CanUEven opens** is ticked. Untick it, save and start again. |
 | The window of its own is switched on, but the app opens in the web browser | The program could not be fetched or started on this computer. Settings says why under **Where CanUEven opens**; tick the box and save to try once more. The browser shows the same screens. |
@@ -794,7 +819,7 @@ Outside the folder, and not under CanUEven's control:
 | The start window says `Update: the downloaded version was not installed` | Everything was put back and CanUEven started as it was. **Settings > Updates** says why; download it again there. |
 | The simulator's display says `Closed with a double tap` | A double click is the double tap that closes an app on the glasses. Press **Click** once to open it again. |
 | The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 3](#step-3-start-canueven) and [Same Wi-Fi](#same-wi-fi). Home names the port CanUEven listens on, under the code: on a company computer, that is the number IT needs. |
-| The computer has several network addresses | Pick another one under the code on Home. |
+| The computer has several network addresses | The likeliest one comes first. If the phone can't connect, pick another one under the code on Home. |
 | No **Scan QR** button in the Even app | Do [Step 4](#step-4-prepare-the-phone-once). |
 | Glasses: `The bridge key is wrong or old` | Scan the code on Home again. |
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings, then tap to try again. It also shows when the microphone did not come on within 30 seconds. |
@@ -919,8 +944,9 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | File | What it is |
 | --- | --- |
 | `mac-start.command`, `windows-start.bat` | The start files |
-| `bridge/app/` | `launch.mjs` opens the app in the browser or, when the window is switched on, finds or fetches Electron; `window.mjs` holds those rules; `main.cjs` is the window, `splash.html` its starting screen, and `preload.cjs` passes that starting screen its lines (and nothing to the bridge's own screens) |
+| `bridge/app/` | `launch.mjs` opens the app in the browser or, when the window is switched on, finds or fetches Electron; `window.mjs` holds those rules; `main.cjs` is the window, `splash.html` its starting screen, and `preload.cjs` passes that starting screen its lines (and nothing to the bridge's own screens); `parts.mjs` looks for damaged parts at a start and fetches them again; `again.mjs` asks a CanUEven that is running already to show itself |
 | `bridge/start.mjs` | Starts LM Studio's server and the bridge |
+| `bridge/app/print.mjs` | What the start window says, and the small helper that prints it, so that a window that stands still does not hold up the answers |
 | `bridge/server.mjs` | The bridge |
 | `bridge/panel.html`, `bridge/panel.js` | The app's screens |
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
@@ -979,7 +1005,7 @@ takes the new value, the others are removed).
 | `REMOTE_URL` | not set | An `https://` address for use away from the Wi-Fi |
 | `SYSTEM` | short plain answers | The instruction given to the model. Your own replaces CanUEven's, and with it the reminder to answer Chinese questions in Chinese. |
 | `MAX_TOKENS` | `1024` with LM Studio | Longest answer |
-| `PORT` | `8787` | The bridge's port |
+| `PORT` | `8787` | The bridge's port. If another program holds 8787, CanUEven writes the next free one here (up to 8807). |
 | `OWN_WINDOW` | not set | `1` opens the app in a window of its own (Electron, fetched at the next start), `0` or not set in the web browser. Settings writes it. |
 | `LOG_TEXT` | `0` | `1` prints questions and answers, for troubleshooting |
 

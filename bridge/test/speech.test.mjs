@@ -150,6 +150,74 @@ test('built-in speech: when the speech part is missing, the screens say how to f
   assert.doesNotMatch(h.stt.error + b.log, /npm install/);
 });
 
+// ---- a model that is damaged --------------------------------------------------------------------
+const BYTES = { 'onnx/encoder_model_quantized.onnx': 23200850, 'onnx/decoder_model_merged_quantized.onnx': 53707539 };
+/** A data folder of its own with a speech model in it. change: { file: size, or the text it holds, or null for a file that is not there }. */
+function withModel(change = {}, name = 'Xenova/whisper-base') {
+  const dir = fs.mkdtempSync(path.join(tmp, 'model-')), folder = path.join(dir, 'models', ...name.split('/'));
+  const files = { ...BYTES, ...Object.fromEntries(['config.json', 'generation_config.json', 'preprocessor_config.json', 'tokenizer.json', 'tokenizer_config.json'].map((n) => [n, '{ "ours": 1 }'])), ...change };
+  for (const [file, what] of Object.entries(files)) {
+    if (what === null) continue;
+    fs.mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
+    fs.writeFileSync(path.join(folder, file), typeof what === 'string' ? what : '');
+    if (typeof what === 'number') fs.truncateSync(path.join(folder, file), what);
+  }
+  return { dir, sizeOf: (file) => { try { return fs.statSync(path.join(folder, file)).size; } catch { return -1; } }, read: (file) => fs.readFileSync(path.join(folder, file), 'utf8') };
+}
+const sttOf = async (b) => (await request(b.port, 'GET', k('health'))).json.stt;
+const DECODER = 'onnx/decoder_model_merged_quantized.onnx';
+const noPlace = (text) => assert.doesNotMatch(text, /models[\\/]|g2-speech-test/, 'no message names a folder of this computer');
+
+test('a speech model that is damaged is fetched again by itself, once', async () => {
+  for (const change of [{ [DECODER]: 9000000 }, { 'tokenizer.json': '{ "cut sho' }]) {
+    const m = withModel({ ...change, [`${DECODER}.tmp.77.abc`]: 'half' });
+    const b = await startBridge({ DATA_DIR: m.dir, FAKE_ASR_FAIL: 'files' });
+    await until('the repair', () => b.log.includes('Speech-to-text: ready.'));
+    assert.match(b.log, /The speech model on this computer is damaged\. Fetching it again\.\.\.\nDownloading the speech model/);
+    assert.equal((await sttOf(b)).ok, true);
+    assert.equal(downloads(b).length, 1);
+    assert.equal(m.sizeOf(DECODER), BYTES[DECODER]);
+    assert.equal(m.read('tokenizer.json'), '{}', 'the new file');
+    noPlace(b.log);
+  }
+});
+
+test('a damaged speech model with no internet: one try, and the usual words for no internet', async () => {
+  const m = withModel({ [DECODER]: 9000000 });
+  const b = await startBridge({ DATA_DIR: m.dir, FAKE_ASR_FAIL: 'no-internet' });
+  await until('the failed download', () => b.log.includes('Speech-to-text: NOT READY'));
+  assert.match((await sttOf(b)).error, /huggingface\.co could not be reached/);
+  assert.match((await sttOf(b)).error, /huggingface\.co could not be reached/);
+  assert.equal(b.log.match(/is damaged/g).length, 1); assert.equal(downloads(b).length, 1);
+});
+
+test('a speech model whose files are right but that does not open: nothing is deleted or downloaded, and it says what to do', async () => {
+  const m = withModel(), b = await startBridge({ DATA_DIR: m.dir, FAKE_ASR_FAIL: 'memory' });
+  for (let i = 0; i < 3; i++) assert.equal((await sttOf(b)).error, 'The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.');
+  assert.equal(downloads(b).length, 0);
+  assert.equal(b.calls().filter((c) => c.call === 'pipeline').length, 1, 'and it is not read again at every status check');
+  assert.equal(m.read('config.json'), '{ "ours": 1 }'); assert.equal(m.sizeOf(DECODER), BYTES[DECODER]);
+  noPlace(b.log);
+});
+
+test('a download of the speech model that was cut off goes on: what is here stays, half a file goes', async () => {
+  const m = withModel({ [DECODER]: null, [`${DECODER}.tmp.77.abc`]: 'half' }), b = await startBridge({ DATA_DIR: m.dir, FAKE_ASR_FAIL: 'files' });
+  await until('the download', () => b.log.includes('Speech-to-text: ready.'));
+  assert.doesNotMatch(b.log, /damaged/);
+  assert.equal(m.read('config.json'), '{ "ours": 1 }'); assert.equal(m.sizeOf(`${DECODER}.tmp.77.abc`), -1);
+});
+
+test('a speech model named in STT_MODEL is never deleted, and no message names its folder', async () => {
+  for (const name of ['Xenova/whisper-small', 'Xenova/whisper-base']) {
+    const m = withModel({ [DECODER]: 9000000 }, name), b = await startBridge({ DATA_DIR: m.dir, STT_MODEL: name, FAKE_ASR_FAIL: 'files' });
+    await until('the failed try', () => b.log.includes('Speech-to-text: NOT READY'));
+    assert.equal(m.sizeOf(DECODER), 9000000); assert.equal(m.read('config.json'), '{ "ours": 1 }');
+    const { error } = await sttOf(b);
+    assert.match(error, /that did not work: the speech model could not be opened\./);
+    noPlace(error + b.log);
+  }
+});
+
 test('built-in speech: the language heard is passed on, so Chinese is not read as English', async () => {
   for (const lang of ['zh', 'en']) {
     const b = await startBridge({ FAKE_ASR_LANG: lang });

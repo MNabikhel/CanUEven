@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import touch, { touchRequest, helpItems, helpGroups, heldLines, report } from '../features/touch.mjs';
+import touch, { touchRequest, helpItems, helpGroups, heldLines, report, furthest } from '../features/touch.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { sayingsFor } from '../glasses/sayings.js';
@@ -340,6 +340,28 @@ test('Home: the steps tick themselves off, and the one that is stuck says why', 
   assert.match(on(''), /^4 +Tap/); assert.match(on('microphone'), /^4 bad .*Allow the microphone/); assert.match(on('silent'), /heard nothing/); assert.match(on('failed'), /got no answer[\s\S]*Try it/); assert.equal(on('answered'), 'done');
 });
 
+test("Home: the phone's browser got through and no Even app followed", () => {
+  const now = 1e9, min = 60000, wifi = { targets: [{ kind: 'wifi' }], phoneSeenAt: now - 5 * min };
+  const second = (setup, pc = {}) => setupSteps({ health: { ok: true }, pc: { ...wifi, ...pc }, setup: { glasses: 'browser', asked: '', ...setup }, openFor: 1e6, now })[1];
+  const through = /^Your phone's browser reached this computer/;
+  assert.match(second({ browserAt: now - 5 * min }).detail, through); assert.equal(second({ browserAt: now - 5 * min }).state, 'bad');
+  assert.doesNotMatch(second({ browserAt: now - 1.5 * min }).detail, through, 'not before two minutes'); assert.doesNotMatch(second({ browserAt: now - 31 * min }).detail, through, 'nor after half an hour');
+  for (const kind of ['remote', 'vpn']) { const other = second({ browserAt: now - 5 * min }, { targets: [{ kind }, { kind: 'wifi' }] }); assert.match(other.detail, through); assert.doesNotMatch(other.detail, /Wi-Fi|firewall|Local Network/, 'the code on show is for another way in'); }
+  assert.match(second({ browserAt: 0 }).detail, /^It was connected before/); assert.equal(second({ browserAt: now - 5 * min }, { phoneSeenAt: now - 1000 }).state, 'ok');
+  assert.match(second({ browserAt: now - 5 * min }, { phoneOldCodeAt: now - 9000 }).detail, /old code/);
+  assert.match(second({ browserAt: now - 5 * min }, { encryptedOnly: true, phoneRefusedAt: now - 9000 }).detail, /Work IQ/);
+  assert.doesNotMatch(second({ browserAt: now - 5 * min }, { encryptedOnly: true, phoneRefusedAt: now - 4 * min }).detail, through, 'turned away since then');
+});
+
+test("when the phone's browser last got through is remembered until an Even app comes or the ways in change", () => {
+  let now = 1e12; const seen = (glasses, page, ways = 'home') => report({ glasses, page }, now += 1000, ways), at = (ways = 'home') => furthest(now, ways).browserAt;
+  assert.equal(furthest(now, 'home').met, false); assert.equal(at(), 0);
+  seen('browser', 'b1'); assert.equal(at(), now); assert.equal(at('office'), 0, 'other ways in'); assert.equal(furthest(now, 'home').met, false);
+  seen('refused', 'e1'); assert.equal(at(), 0); assert.equal(furthest(now, 'home').met, false, 'the glasses did not take it');
+  seen('browser', 'b1'); assert.equal(at(), 0, 'the page that was open before the Even app came');
+  seen('browser', 'b2'); assert.equal(at(), now, 'opened after it'); seen('glasses', 'e1'); assert.equal(at(), 0); assert.equal(furthest(now, 'home').met, true);
+});
+
 test("the page's report holds nothing but known words", () => {
   for (const bad of [null, {}, { glasses: 'x' }, { glasses: 'glasses', asked: 'what I said' }, { glasses: 'glasses', page: 'what I said' }]) assert.throws(() => report(bad), /not a report/);
 });
@@ -389,7 +411,8 @@ test('bridge: help needs no model, and "forget everything" empties the conversat
 test("bridge: the phone's report reaches Home, the simulator's does not, and the phone can't read it", async () => {
   const seen = (more) => call('POST', 'do/seen', { ...phone(), ...more });
   await seen({ host: undefined, body: { glasses: 'glasses', asked: 'answered' } }); assert.equal((await call('GET', 'pc/setup')).json.glasses, '');
-  await seen({ body: { glasses: 'browser' } }); assert.equal((await call('GET', 'pc/setup')).json.glasses, 'browser');
+  let home = (await call('GET', 'pc/setup')).json; assert.deepEqual([home.met, home.browserAt], [false, 0], 'nothing from this computer itself');
+  await seen({ body: { glasses: 'browser' } }); home = (await call('GET', 'pc/setup')).json; assert.equal(home.glasses, 'browser'); assert.ok(home.browserAt > 0); assert.equal(home.met, false);
   await seen({ body: { glasses: 'glasses', asked: 'answered' } }); await seen({ body: { glasses: 'glasses', asked: 'silent' } }); assert.equal((await call('GET', 'pc/setup')).json.asked, 'answered');
   assert.equal((await seen({ body: { glasses: 'my secret' } })).status, 400);
   assert.equal((await call('GET', 'pc/setup', phone())).status, 404);

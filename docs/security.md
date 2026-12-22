@@ -11,7 +11,7 @@ change something. The right column says what you would have to choose first.
 | What | Where it goes | What changes that |
 | --- | --- | --- |
 | **Your voice** | From the glasses to the phone, then to CanUEven on this computer, which turns it into text here. | A speech server or speech program of your own, set by hand. |
-| **A question, and its answer** | To the model in LM Studio on this computer. | Choosing ChatGPT or Claude in Settings: then questions go to OpenAI or Anthropic. |
+| **A question, and its answer** | To the model in LM Studio on this computer. | Choosing ChatGPT or Claude, in Settings or with a key on Home: then questions go to OpenAI or Anthropic. |
 | **A question about your work** | Like any other question. Nothing is looked up. | Switching on Work IQ: then a look-up goes to Microsoft. The answer is written on this computer and never goes to a cloud AI service. |
 | **A wish for an app** ("make me an app that ...") | To the model that answers your questions. | Choosing a cloud service under "The model that builds": then wishes and the apps' code go there, and your questions do not. While Work IQ is on, they stay here. |
 | **A picture** | To the model on this computer. It is never saved. | Only an LM Studio on another computer in your own network. Pictures never go to a cloud service. |
@@ -55,7 +55,7 @@ latest. Two settings, made only by hand in the settings file, change where the s
 `ALLOW_REMOTE=1`. The box at the side of the computer's screen says where questions and sound
 go now.
 
-**With a cloud service** (off unless you choose it in Settings), step 4 goes to OpenAI or
+**With a cloud service** (off unless you choose it, in Settings or with a key on Home), step 4 goes to OpenAI or
 Anthropic over an encrypted connection, with your API key. They get:
 
 - the question, the last few questions and answers, and the instruction to answer briefly;
@@ -103,11 +103,12 @@ cloud services, Microsoft's program and connected services.
 - **Nothing by accident.** With LM Studio, CanUEven refuses to start if the model or speech
   address is on the internet, unless you allowed that by hand (`ALLOW_REMOTE=1`). Switching to a cloud service for questions needs three things:
   choosing it, ticking the box that says questions will leave the computer, and a key that the
-  service accepts. A cloud address that isn't encrypted is refused. A server that tries to pass
+  service accepts. The key can be pasted in Settings, or on Home while nothing answers questions yet.
+  On Home, how the key begins says which company it is for, the box names that company, and any change of the key takes the tick away. A cloud address that isn't encrypted is refused. A server that tries to pass
   a question or a recording on to another address is refused, and nothing is sent there.
 - **API keys stay put.** A cloud service's key is saved only in `bridge/.env` (on a Mac or Linux
   readable only by your user account). The app shows only its last four characters. It is never
-  sent to the phone and never logged. The programs CanUEven starts, such as Microsoft's or a
+  sent to the phone and never logged. The field on Home is emptied when the key is saved and when you leave the screen. The programs CanUEven starts, such as Microsoft's or a
   speech program, are started without it.
 - **A switch starts afresh.** When you choose another model or service, or switch Work IQ on or
   off, the conversation and the picture are forgotten. The phone can still have a practice talk,
@@ -376,7 +377,8 @@ service only for building. That takes your own key and a tick. Your questions do
   versions are pinned in `bridge/package-lock.json`), a speech model from
   huggingface.co (a second one only if you choose "Hears better"), and, if the computer
   has no Node.js, a copy from nodejs.org that is checked against Node.js's official checksum before it is used. All of it is kept
-  inside the project folder. Two more downloads happen only when their owner asks for
+  inside the project folder. When parts or the standard speech model are found damaged at a later start, they are downloaded again from the same
+  two places, the npm registry and huggingface.co; a program file that is gone is not, because a security tool may have removed it. Two more downloads happen only when their owner asks for
   them in the app: the program that draws a window of its own (Electron, from GitHub),
   and a first chat model, which LM Studio fetches from its own catalogue.
 - **Updates.** CanUEven looks for a new version only when its owner presses the button

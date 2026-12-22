@@ -217,7 +217,7 @@ test('every screen fits, and long words are all there over several pages', async
   for (const text of [long, zh, url, 'one\n\n- two\n- three']) {
     assert.equal(pagesOf(text, 6).flat().join('').replace(/\s/g, ''), text.replace(/\s/g, ''), 'nothing is left out');
     for (const lang of ['en', 'zh', 'zh-Hant']) for (const tool of [{ ...offer, text }, { ...offer, text, question: long }, { ...recall, items: [{ id: 'n', at: 0, text, question: zh }] }, { ...recall, ask: 'x', items: [{ id: 'n', at: 0, text }] }, { ...recall, do: 'forget', items: [{ id: 'n', at: 0, text }] }]) {
-      const g = setUp({ answer: async () => { throw new Error('Can\'t reach the computer. Is the app running there, and is the phone on the same Wi-Fi?'); } });
+      const g = setUp({ answer: async () => { throw new Error('Can\'t reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?'); } });
       g.tools.take({ ...tool, lang }); for (let i = 0; i < 30; i++) g.tools.down();
       await g.later(); g.tools.tap(); await g.later();
       for (const s of g.drawn) {

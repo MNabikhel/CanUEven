@@ -1,7 +1,7 @@
 // The first hour and every day: "help" and "what can you do", "what do you hold?" and "forget
 // everything", answered at once from facts, without the model. So they work while the model is
 // not ready too. How far the phone got is kept here as well, for the steps on Home.
-import { hostOnInternet } from '../lib.mjs';
+import { hostOnInternet, lanInterfaces } from '../lib.mjs';
 import { isHere } from './said.mjs';
 import { GROUPS, SAYINGS } from '../glasses/sayings.js';
 import { askedBefore, pictureHeld } from './photo.mjs';
@@ -173,19 +173,28 @@ const HERE_MS = 75000, MOST_PAGES = 8;                     // a page gives a sig
 // (a random name it gives itself): the code may be open on a phone and in a browser at once.
 const pages = new Map();
 let answered = false;                                      // a spoken question was answered since CanUEven started
-export function report(body, now = Date.now()) {
+let met = false;                                           // glasses have shown the page since CanUEven started
+// When the phone's own browser last got through (its camera opens the code there), and over which ways in: Home
+// says so when no Even app follows. An Even app that came makes it old news, also when that browser stays open.
+let browser = { at: 0, ways: '' }, evenAppAt = 0;
+export function report(body, now = Date.now(), ways = '') {
   const { glasses, asked = '', page = '' } = body ?? {};
   if (!GLASSES.includes(glasses) || !ASKED.includes(asked) || !/^[a-z0-9]{0,16}$/.test(page)) throw Object.assign(new Error('That is not a report from the page.'), { status: 400 });
   if (asked === 'answered') answered = true;
-  pages.delete(page); pages.set(page, { glasses, asked, at: now });
+  if (glasses === 'glasses') met = true;
+  const since = pages.get(page)?.glasses === glasses ? pages.get(page).since : now;
+  if (glasses !== 'browser') { evenAppAt = now; browser = { at: 0, ways: '' }; } else if (!evenAppAt || since > evenAppAt) browser = { at: now, ways };
+  pages.delete(page); pages.set(page, { glasses, asked, at: now, since });
   if (pages.size > MOST_PAGES) pages.delete(pages.keys().next().value);
 }
 /** How far the phone got: of the pages that are open now, the one that got furthest; else the last one. */
-export function furthest(now = Date.now()) {
+export function furthest(now = Date.now(), ways = '') {
   const all = [...pages.values()].reverse(), open = all.filter((p) => now - p.at < HERE_MS);
   const best = open.find((p) => p.glasses === 'glasses') ?? open[0] ?? all[0];
-  return { glasses: best?.glasses ?? '', asked: answered ? 'answered' : best?.asked ?? '' };
+  return { glasses: best?.glasses ?? '', asked: answered ? 'answered' : best?.asked ?? '', met, browserAt: browser.ways === ways ? browser.at : 0 };
 }
+/** The ways in, as one text: when they change, what got through before says nothing any more. */
+const waysNow = ({ cfg }) => JSON.stringify([lanInterfaces().map((a) => a.address).sort(), cfg.remoteUrl, Boolean(cfg.workIq)]);
 
 export default {
   name: 'touch',
@@ -238,6 +247,6 @@ export default {
     if (!ctx.cfg.provider.cloud) lines.push(zh ? 'LM Studio 自己的日志文件没有动。' : "LM Studio's own log files are not touched.");
     return done(lines.join('\n'), { do: 'forget', lines });
   },
-  phone: { 'POST seen': (ctx, { body }) => { if (!ctx.here) report(body); return {}; } },   // the simulator on this computer is not the phone
-  pc: { 'GET setup': () => furthest() },
+  phone: { 'POST seen': (ctx, { body }) => { if (!ctx.here) report(body, Date.now(), waysNow(ctx)); return {}; } },   // the simulator on this computer is not the phone
+  pc: { 'GET setup': (ctx) => furthest(Date.now(), waysNow(ctx)) },
 };

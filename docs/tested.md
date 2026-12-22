@@ -48,7 +48,10 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 | Drawn screens: the first screen, lists, steps, a quiz, Help in groups, the list of apps | Painted from the glasses' drawing code and looked at; a stand-in for the Even app; the simulator with a made-up model: the first screen, a list, a quiz answer, focus, and an app's question for a yes, in English | The Chinese ones, a rest after focus, "keep that" and a quiz still being written were only painted; how fast such pictures reach real glasses |
 | The Chinese words | Checks for left-out words, and for one word for each touch | Nobody who grew up with Chinese has read them |
 | Screens on the computer and the phone | Chromium on Linux, light and dark, wide and narrow, with the keyboard. Saving and removing a cloud key: with a made-up key and a stand-in for the company | Safari, Firefox, a real phone, a screen reader |
+| The first model, from Home | Stand-ins for LM Studio, its command `lms`, OpenAI and Anthropic, with made-up keys; Chromium on Linux: nothing installed, installed but not opened, a Mac with an Intel chip, a nearly full disk, a model too big for the computer | A real LM Studio's first opening; real keys; LM Studio's download links from a real Mac or PC; whether an Intel program on a newer Mac is recognised there |
+| The way to the phone: which connection comes first, the card on the phone's page, what Home says when no Even app follows | Made-up lists of connections for Windows, Mac and Linux; the page and Home in Chromium on Linux at phone and computer size, in English and Chinese | A real work VPN, Tailscale or virtual machine; the Even app itself and the steps on the card; the iPhone's switch for the local network; the firewall and sleep settings of a real Windows PC or Mac |
 | Start files | On Linux, and by a program on GitHub's Windows machine and Mac: first start, second start, an update | Double-clicking them on a person's own Mac or PC |
+| A start window that stands still | On Linux, in a made terminal held with Ctrl+S: questions were answered, and closing it left no program behind | The click in a real Windows console that holds it; a Mac's own Terminal |
 
 **Hearing, measured.** The share of words (English) or characters (Mandarin) that came out wrong, with the
 same 40 recordings of people for each line:
@@ -237,6 +240,13 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   stand-in for GitHub and was a scratch copy of this project with a higher number.
   Nobody double-clicked anything, no question was asked, and LM Studio was not there.
   GitHub now does this on both for every change that is proposed.
+- **Repairs at a start (Dec 22).** On Linux, for real: one of the app's parts was cut short
+  between two starts, and the next start fetched the parts again and opened the screen, in 37
+  seconds. Looking at all 8,419 files took about 0.1 seconds. The standard speech model was cut
+  short too: it was fetched again from huggingface.co and was ready. A program file that is gone,
+  too little room, a failed download, a window closed halfway and another program on the port were tried with stand-ins
+  only. The time the look takes on Windows and a Mac is printed by `bridge/test/real-start.mjs`.
+  Nobody has seen a real security tool take a file away.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
   speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:
   a computer voice with chatter and rumble mixed in, at two strengths, was heard word for

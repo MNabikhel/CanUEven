@@ -311,7 +311,7 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
   const root = tempDir('launch');
   const bridge = path.join(root, 'CanUEven', 'bridge'), electron = path.join(bridge, 'node_modules', 'electron'), bin = path.join(root, 'bin');
   fs.mkdirSync(path.join(bridge, 'app'), { recursive: true });
-  for (const file of ['app/launch.mjs', 'app/window.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));
+  for (const file of ['app/launch.mjs', 'app/window.mjs', 'app/parts.mjs', 'app/again.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));
   fs.writeFileSync(path.join(bridge, 'package.json'), '{ "name": "canueven", "version": "0.5.0", "type": "module" }\n');
   // what the fetching parts ask of Node.js: any version, unless a check says otherwise
   fs.writeFileSync(path.join(bridge, 'package-lock.json'), JSON.stringify({ packages: {
@@ -332,7 +332,7 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
   const start = (how = 'refused') => {
     const r = spawnSync(process.execPath, [path.join(bridge, 'app', 'launch.mjs')], {
       encoding: 'utf8', timeout: 60000,
-      env: cleanEnv({ PATH: `${bin}${path.delimiter}${process.env.PATH}`, DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '', OWN_WINDOW: undefined, APP_WINDOW: undefined,
+      env: cleanEnv({ PATH: `${bin}${path.delimiter}${process.env.PATH}`, DATA_DIR: '', SETTINGS_FILE: '', PORT: '0', CANUEVEN_UPDATED: '', OWN_WINDOW: undefined, APP_WINDOW: undefined,   // PORT 0: whatever runs on this computer does not matter
         FAKE_FETCH: how, FAKE_FETCH_INTO: electron, FAKE_PROGRAM_RUNS: '1' }),
     });
     return `${r.stdout}${r.stderr}`;

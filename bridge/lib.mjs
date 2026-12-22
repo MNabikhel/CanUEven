@@ -191,9 +191,16 @@ export function makeForgetting(forget) {
   };
 }
 
+/** The first line of a library's own words for the start window or a screen. A line that names a
+ *  folder of this computer is not passed on: it often holds the name of the person. */
+export function withoutPaths(message, instead = 'the speech model could not be opened') {
+  const said = String(message ?? '').split(/\r?\n/).map((l) => l.trim()).find(Boolean) || 'no reason was given';
+  return /[\\/]/.test(said.replace(/\bhttps?:\/\/[^\s"'`]+/g, '')) ? instead : said;
+}
+
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
- *  person. Anything not recognised is kept (on one line), so nothing is lost. */
+ *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
 export function speechModelProblem(message, model, { isDefault = false, mb = 77 } = {}) {
   const text = String(message ?? '');
   const full = /ENOSPC/.test(text);
@@ -202,7 +209,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
         : /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text)
           ? 'huggingface.co could not be reached from this computer'
-          : (text.split(/\r?\n/).map((l) => l.trim()).find(Boolean) || 'no reason was given').replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
+          : withoutPaths(text).replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
   const wrongName = !isDefault && /Could not locate file/.test(text) && !full;
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
@@ -213,25 +220,38 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
 }
 
 // Deleting bridge/node_modules makes the start files fetch the parts again on the next start:
-// they skip that step only while node_modules/.package-lock.json is there.
+// they skip that step only while node_modules/.package-lock.json is there. That advice is for
+// what a start leaves alone: a program file a security tool may have taken away, or an optional
+// part that never arrived. Ordinary files that are damaged are repaired by a start (app/parts.mjs).
 const FETCH_AGAIN = 'close CanUEven, delete the folder node_modules inside the bridge folder, and start CanUEven again '
   + 'while connected to the internet (this takes a few minutes).';
+const START_AGAIN = 'close CanUEven and start it again while connected to the internet (this can take a few minutes).';
+
+/** Is this error one that the next start repairs: a file of a part that is here, but cut short or gone? */
+function nextStartRepairs(error) {
+  const text = String(error?.message ?? '').split('\n')[0];
+  if (/\.(node|dll|dylib|exe|so)\b/i.test(text)) return false;             // a program file
+  if (error instanceof SyntaxError || error?.code === 'ERR_INVALID_PACKAGE_CONFIG') return true;
+  return /Cannot find (module|package) '(\.|\/|[a-z]:|file:)/i.test(text);          // one file, by its place; a whole part goes by its name
+}
 
 /** What to tell a person when the built-in speech library could not be loaded. Its runtime
  *  ships no part for Intel Macs, so there the library installs but can never load, and
  *  fetching it again would not help. Elsewhere the part is missing, most likely because an
- *  optional download was skipped or blocked when CanUEven was set up. */
+ *  optional download was skipped or blocked when CanUEven was set up, or damaged. */
 export function speechPartMessage(error, platform = process.platform, arch = process.arch) {
   if (platform === 'darwin' && arch === 'x64') {
     return "Spoken questions can't be turned into text on a Mac with an Intel chip: the speech part CanUEven uses "
       + 'works only on Macs with Apple silicon. Typed questions on Try it still work.';
   }
+  if (nextStartRepairs(error)) return `The speech-to-text part of CanUEven is damaged. Typed questions on Try it still work. To repair it: ${START_AGAIN}`;
   return 'The speech-to-text part of CanUEven is missing; its download may have been blocked when CanUEven was set up. '
     + `Typed questions on Try it still work. To fetch it again: ${FETCH_AGAIN} On a company computer, ask IT if it is blocked again.`;
 }
 
 /** What to tell a person when the part for Claude (Anthropic's software) could not be loaded. */
-export function claudePartMessage() {
+export function claudePartMessage(error) {
+  if (nextStartRepairs(error)) return `The part CanUEven needs to talk to Claude is damaged. Choose another model service in Settings, or repair it: ${START_AGAIN}`;
   return 'The part CanUEven needs to talk to Claude is missing; its download may have been blocked when CanUEven was set up. '
     + `Choose another model service in Settings, or fetch it again: ${FETCH_AGAIN}`;
 }
@@ -312,6 +332,7 @@ export function oneAtATime() {
  *  wanted: the model chosen in the settings (LLM_MODEL), if any
  *  memory: this computer's memory in bytes, if known. With nothing chosen and nothing loaded,
  *          a model that cannot fit in it is passed over.
+ *  tooBig in the answer: nothing is chosen or loaded, and none of the models fits in this memory.
  *  Returns { id, loaded, note } or throws with a message a person can act on, also when LM
  *  Studio no longer has the model chosen in the settings (code "model gone"). */
 export function pickModel({ native, openai, wanted, memory = 0 }) {
@@ -332,9 +353,9 @@ export function pickModel({ native, openai, wanted, memory = 0 }) {
     const loaded = llms.find((m) => m.loaded_instances?.length);
     if (loaded) return { id: loaded.loaded_instances[0].id || loaded.key, loaded: true, note: 'loaded in LM Studio' };
     if (llms.length) {
-      const first = llms.find((m) => fitsMemory(m.size_bytes, memory))
-        ?? llms.reduce((a, b) => ((b.size_bytes || Infinity) < (a.size_bytes || Infinity) ? b : a));   // none fits: the smallest
-      return { id: first.key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow' };
+      const fits = llms.find((m) => fitsMemory(m.size_bytes, memory));
+      const first = fits ?? llms.reduce((a, b) => ((b.size_bytes || Infinity) < (a.size_bytes || Infinity) ? b : a));   // none fits: the smallest
+      return { id: first.key, loaded: false, note: 'not loaded yet; LM Studio will load it on first use, which can be slow', ...(fits ? {} : { tooBig: true }) };
     }
     throw Object.assign(new Error('LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.'), { code: 'no model' });
   }
@@ -778,10 +799,10 @@ export async function readChatStream(body, onProgress) {
   return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(usage ? { usage } : {}) };
 }
 
-/** This PC's addresses on its networks, with the name of each connection. */
+/** This PC's addresses on its networks, with the name and hardware address (mac) of each connection. */
 export function lanInterfaces() {
   return Object.entries(os.networkInterfaces()).flatMap(([name, list]) => (list ?? [])
-    .filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address, netmask: a.netmask })));
+    .filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address, netmask: a.netmask, mac: a.mac })));
 }
 export const lanAddresses = () => lanInterfaces().map((a) => a.address);
 
@@ -797,12 +818,6 @@ export function defaultRouteAddress() {
     sock.once('error', () => done(null));
     try { sock.connect(9, '192.0.2.1', () => { try { done(sock.address().address); } catch { done(null); } }); } catch { done(null); }
   });
-}
-
-/** Addresses to offer the phone, best guess first. */
-export function phoneAddresses(all, preferred) {
-  const list = [...new Set(all)];
-  return preferred && list.includes(preferred) ? [preferred, ...list.filter((a) => a !== preferred)] : list;
 }
 
 /** True for a connection whose name says it is a private VPN such as Tailscale
@@ -842,22 +857,47 @@ export function cameOverVpn({ local, remote, interfaces }) {
   return inTailscaleRange(here) ? inTailscaleRange(there) : true;
 }
 
+// Adapters that programs make for themselves, and names work VPNs are known by. Names are a guess, so
+// they decide only the order and the label of a way, never whether it is offered or counts as encrypted.
+const VIRTUAL = /^(?:docker|br-|virbr|veth|vmnet|vboxnet|podman|lxc|lxdbr|cni|bridge\d|vnic|vEthernet)|virtualbox|vmware|hyper-v|\bWSL\b|host-only/i;
+const VPN_LIKE = /^(?:u?tun|tap|ppp|ipsec|gpd|cscotun|ztun|zcc)|vpn|anyconnect|globalprotect|pangp|fortinet|forticlient|zscaler|cloudflare/i;
+const MOBILE = /^ww(?:an|p)|cellular|mobile broadband|mobilfunk/i;                 // a phone network's card: no way in for the phone, and no VPN
+const OWN_VPN = /tailscale|zerotier|wireguard|^(?:wg|zt(?!un))/i;
+/** The connections, those a phone most likely reaches first; none is left out. Each gets its sort: 'usual' (the
+ *  connection this PC uses by default), 'ordinary', 'own vpn' (Tailscale and the like), 'other vpn', 'mobile'
+ *  (a card for the mobile network), 'virtual', or 'no network' (169.254: nobody gave it an address). */
+export function sortWays(list, usual) {
+  const ORDER = ['usual', 'ordinary', 'own vpn', 'other vpn', 'mobile', 'virtual', 'no network'];
+  const sort = ({ name, address, netmask, mac }) => {
+    if (address.startsWith('169.254.')) return 'no network';
+    // On a Mac, Tailscale is one of several "utun": its address tells it from a work VPN
+    if (isVpnAddress(address, name) && (OWN_VPN.test(name) || (/^u?tun/i.test(name) && inTailscaleRange(address)))) return 'own vpn';
+    if (VPN_LIKE.test(name)) return 'other vpn';
+    // Hyper-V can take over the real network card: the default connection is then a "vEthernet"
+    if (VIRTUAL.test(name)) return address === usual ? 'usual' : 'virtual';
+    if (MOBILE.test(name)) return 'mobile';
+    if (mac === '00:00:00:00:00:00' || netmask === '255.255.255.255') return 'other vpn';
+    return address === usual ? 'usual' : 'ordinary';
+  };
+  return list.map((a) => ({ ...a, sort: sort(a) })).sort((a, b) => ORDER.indexOf(a.sort) - ORDER.indexOf(b.sort));
+}
+
 /** The ways the phone can reach this PC, best first. Each has a label for the start page,
  *  the first step to tell the user, and the address the QR code holds. */
-export async function phoneTargets({ port, token, remoteUrl = '' }) {
+export async function phoneTargets({ port, token, remoteUrl = '', mine = lanInterfaces(), usual }) {
   const out = [];
   if (remoteUrl) {
     out.push({ kind: 'remote', label: `From anywhere: ${new URL(remoteUrl).host}`, url: `${remoteUrl}/k/${token}/`,
       step: 'Give the phone an internet connection (and switch on the VPN, if this address needs one).' });
   }
-  const mine = lanInterfaces();
-  for (const address of phoneAddresses(mine.map((a) => a.address), await defaultRouteAddress())) {
-    const name = mine.find((a) => a.address === address).name;
+  const once = mine.filter((a, i) => mine.findIndex((b) => b.address === a.address) === i);
+  for (const { address, name, sort } of sortWays(once, usual === undefined ? await defaultRouteAddress() : usual)) {
     const vpn = isVpnAddress(address, name);
     out.push({
       kind: vpn ? 'vpn' : 'wifi', url: `http://${address}:${port}/k/${token}/`,
-      label: `${vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
+      label: `${['other vpn', 'mobile', 'virtual'].includes(sort) ? 'Another connection, probably not for the phone' : vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
       step: vpn ? 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.' : 'Put the phone on the same Wi-Fi as this computer.',
+      ...(sort === 'other vpn' && { otherVpn: true }),
     });
   }
   return out;
@@ -928,9 +968,11 @@ export function qrTerminal(text, { color = true } = {}) {
 }
 
 /** Opens an address in the computer's web browser, only for a person at a terminal window and
- *  unless OPEN_BROWSER=0. Says whether it tried; with no browser to open, the caller prints the address. */
+ *  unless OPEN_BROWSER=0. Says whether it should open in front of that person: not over SSH, on a Linux without
+ *  a desktop, or with nothing to open it with. It is still tried there, and the caller says everything in the window. */
 export function openInBrowser(url, env = process.env) {
   if (env.OPEN_BROWSER === '0' || !process.stdout.isTTY) return false;
+  const seen = !process.env.SSH_CONNECTION && (process.platform !== 'linux' || ['DISPLAY', 'WAYLAND_DISPLAY', 'BROWSER'].some((name) => process.env[name]));
   const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   try {
@@ -938,6 +980,6 @@ export function openInBrowser(url, env = process.env) {
     const p = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true, env: withoutSecrets(process.env) });
     p.on('error', () => {});                                              // no browser to open: the address is printed
     p.unref();
-  } catch { /* same */ }
-  return true;
+    return Boolean(p.pid) && seen;
+  } catch { return false; }
 }

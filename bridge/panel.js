@@ -35,6 +35,7 @@ function go(name, fromPage = false) {
   for (const b of document.querySelectorAll('.rail [data-go]')) {
     if (b.dataset.go === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
+  if (name !== 'home') forgetHomeKey();
   if (location.hash.slice(1) !== name) history.replaceState(null, '', `#${name}`);
   document.querySelector('main').scrollTop = 0;
   window.scrollTo(0, 0); // in a narrow window the whole page scrolls instead of main
@@ -93,11 +94,16 @@ function drawStatus() {
   // LM Studio's server could not be started: say why, rather than ask again whether it is running
   const llmError = (h && !h.llm.ok && !cloud && lm?.startWhy ? lm.startWhy : h?.llm.error)?.replace(" on CanUEven's Home screen", '');   // this is that screen
   // LM Studio is nowhere on this computer: a choice is offered, not a button that cannot work
-  const nowhere = Boolean(h && !h.llm.ok && !cloud && lm?.missing);
+  // (or it was never opened: only that puts in place what the button needs)
+  const nowhere = Boolean(h && !h.llm.ok && !cloud && (lm?.missing || lm?.unopened));
   $('where-from').hidden = !nowhere;
+  if (nowhere) drawWaysToAnswer(); else if (h && lm) forgetHomeKey();
+  // it has models, and all of them are too big for this computer: they are tried all the same, and one that fits is offered
+  const tooBig = Boolean(h?.llm.ok && !cloud && h.llm.loaded === false && !h.llm.loading && lm?.model?.tooBig && lm.suggestion);
   if (!h) check('c-llm', 'bad', 'CanUEven has stopped.');
-  else if (noModel && fetching()) check('c-llm', 'busy', `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.`);
+  else if ((noModel || tooBig) && fetching()) check('c-llm', 'busy', `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.`);
   else if (nowhere) check('c-llm', '', 'Not chosen yet. Choose above where the answers come from.');
+  else if (tooBig) check('c-llm', 'bad', `The model in LM Studio needs more memory than this computer has. ${lm.suggestion.name} (${lm.suggestion.gb} GB) fits.`);
   else if (!h.llm.ok) check('c-llm', lm?.starting && !cloud ? 'busy' : 'bad', llmError);
   else {
     const { at } = h.llm, where = cloud ? `${cloud}, over the internet` : at === 'network' ? 'On another computer in your network' : at && at !== 'here' ? `At ${at}, over the internet` : 'LM Studio on this computer';
@@ -107,14 +113,16 @@ function drawStatus() {
   }
   $('fix-llm').hidden = nowhere || !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
   // LM Studio has no chat model: one that suits this computer is a button away
-  const offer = noModel && !fetching() ? lm.suggestion : null;
+  const offer = (noModel || tooBig) && !fetching() ? lm.suggestion : null;
   $('fix-model').hidden = !offer;
   if (offer) {
-    $('get-model').textContent = `Download ${offer.name} (${offer.gb} GB)`;
-    const help = lm.download?.error ? lm.download.error
-      : `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. `
+    const words = offerWords();
+    news($('get-model'), words.button); news($('get-smaller'), words.smaller);
+    $('get-smaller-row').hidden = !words.smaller;
+    const help = lm.download?.error || words.low
+      || `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. `
         + "Any other chat model works too: download it in LM Studio's Discover tab.";
-    modelHelp(help, Boolean(lm.download?.error));
+    modelHelp(help, Boolean(lm.download?.error || words.low));
   }
   // Work IQ, when it is switched on
   const work = Boolean(h?.workIq?.on);
@@ -148,7 +156,8 @@ function drawStatus() {
   // runs every few seconds, so rewriting the same words would have a screen reader repeat them
   const head = { textContent: '', className: '' }, lead = { textContent: '' };
   if (!h) { head.textContent = 'CanUEven has stopped'; head.className = 'bad'; lead.textContent = 'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows) and leave its window open. This screen notices by itself when it is back.'; }
-  else if (noModel && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'Nothing else needs doing: it is used as soon as it is here.'; }
+  else if ((noModel || tooBig) && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'Nothing else needs doing: it is used as soon as it is here.'; }
+  else if (nowhere && lm.get?.can === false) { head.textContent = 'Choose where the answers come from'; lead.textContent = 'CanUEven needs an AI model for its answers. On this computer that is Claude or ChatGPT, with your own key.'; }
   else if (nowhere) { head.textContent = 'Choose where the answers come from'; lead.textContent = 'CanUEven needs an AI model for its answers. There are two ways, and you can change your mind later in Settings.'; }
   else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = 'Under Model, below, it says why and what to do.'; }
   else if (!h.stt.ok && h.stt.loading) { head.textContent = 'Getting the speech model'; lead.textContent = 'Nothing else needs doing. Under Hearing, below, it says how far it is.'; }
@@ -210,6 +219,82 @@ function buildFromHome() {
 }
 $('home-build-go').onclick = buildFromHome;
 $('home-want').onkeydown = (e) => { if (typedEnter(e)) buildFromHome(); };
+// ---- Home: where the answers come from ----
+const CANNOT = { intel: 'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.', macos: 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.' };
+function drawWaysToAnswer() {
+  const cannot = lm.get?.can === false, open = !cannot && Boolean(lm.unopened), url = cannot || open ? '' : lm.get?.url ?? '';
+  $('lm-cannot').hidden = !cannot;
+  if (cannot) news($('lm-cannot'), CANNOT[lm.get.why] ?? '');
+  $('lm-about').hidden = cannot; $('lm-unopened').hidden = $('lm-opened').hidden = !open; $('lm-steps').hidden = cannot || open;
+  $('lm-direct').hidden = !url;
+  if (url && $('lm-get').href !== url) $('lm-get').href = url;
+  // the way that works comes first, also for the keyboard and a screen reader
+  const first = $(cannot ? 'way-key' : 'way-local'), ways = first.parentElement;
+  if (ways.firstElementChild !== first) ways.append($(cannot ? 'way-local' : 'way-key'));
+  const workIq = Boolean(health?.workIq?.on);                  // company information: no key is asked for next to it
+  $('home-key-box').hidden = workIq;
+  if (workIq) forgetHomeKey();
+}
+/** What stands on the buttons for a download, and what to say when the disk is nearly full.
+ *  both: the button for the smaller one is on this screen too. */
+function offerWords(both = true) {
+  const { suggestion: usual, smaller, low } = lm;
+  return {
+    button: low ? `Download anyway (${usual.gb} GB)` : `Download ${usual.name} (${usual.gb} GB)`,
+    smaller: smaller ? `Quicker, but makes more mistakes: ${smaller.name} (${smaller.gb} GB)` : '',
+    low: low ? `This computer has about ${low.freeGb} GB free, and ${usual.name} needs ${usual.gb} GB. ${low.freeGb > usual.gb ? 'That leaves too little for the computer itself. ' : ''}Free some space first${both && smaller && !low.smaller ? ', or take the smaller one' : ''}.` : '',
+  };
+}
+/** What choosing a company means, sentence by sentence: on Home and in Settings. */
+const cloudWarning = (company) => [`With this choice, questions for the AI and its answers go to ${company} over the internet, and ${company} charges your account for each one.`,
+  'Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors.', "Don't use it for company or confidential information unless that is approved.", speechGoes(health)];
+/** Whose key is this? Anthropic's begin with sk-ant-, OpenAI's with sk-. '': neither. */
+const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : '');
+let homeKeyBusy = false;
+const homeKey = () => $('home-key').value.trim();
+function drawHomeKey() {
+  const p = whoseKey(homeKey());
+  $('home-key-part').hidden = !p;
+  $('home-key').readOnly = $('home-key-ok').disabled = homeKeyBusy;
+  $('home-key-use').disabled = homeKeyBusy || !p || !$('home-key-ok').checked;
+  if (!p) return;
+  const said = cloudWarning(SERVICES[p].company), warn = $('home-key-warn');
+  if (wrote.get(warn) !== said.join(' ')) { wrote.set(warn, said.join(' ')); warn.replaceChildren(...said.map((s) => `${s} `)); }
+  news($('home-key-ok-text'), `I understand. Send questions to ${SERVICES[p].company}.`);
+  news($('home-key-use'), p === 'anthropic' ? 'Use Claude' : 'Use ChatGPT');
+}
+/** The key is not left lying in the page: gone once it is saved, and when the screen is left. */
+function forgetHomeKey() {
+  if (!$('home-key').value) return;
+  $('home-key').value = ''; $('home-key-ok').checked = false;
+  if (!homeKeyBusy) note('home-key-note', '');
+  drawHomeKey();
+}
+addEventListener('pagehide', forgetHomeKey);
+for (const p of ['anthropic', 'openai']) $(`keys-${p}`).href = KEYS_AT[p];
+$('home-key').oninput = () => {
+  const key = homeKey();
+  $('home-key-ok').checked = false;                            // the yes was for the key and the company that stood there
+  note('home-key-note', whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
+  drawHomeKey();
+};
+$('home-key-ok').onchange = drawHomeKey;
+$('home-key').onkeydown = (e) => { if (typedEnter(e) && !$('home-key-use').disabled) $('home-key-use').click(); };
+$('home-key-use').onclick = async () => {
+  const key = homeKey(), p = whoseKey(key), cloudOk = $('home-key-ok').checked;
+  if (!p || !cloudOk || homeKeyBusy) return;
+  homeKeyBusy = true; drawHomeKey();
+  note('home-key-note', `Checking with ${SERVICES[p].company}...`);
+  try {
+    settings = await post('settings', { provider: p, model: '', apiKey: key, cloudOk });
+    forgetHomeKey(); note('home-key-note', '');
+    // something typed in Settings and not saved yet stays there; only the choice of the service is the new one
+    if (dirty) { form.elements.provider.value = settings.provider; drawProviderPart(); } else drawSettings();
+    await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
+    if (!$('home').hidden) { $('headline').tabIndex = -1; $('headline').focus({ preventScroll: true }); }   // the button that had the keyboard is gone
+  } catch (e) { note('home-key-note', e.message, 'bad'); }
+  homeKeyBusy = false; drawHomeKey();
+};
 /** Settings, with the part for a key of one's own open. Nothing is changed before Save. */
 $('use-cloud').onclick = async () => {
   go('settings', true);
@@ -223,7 +308,7 @@ async function refreshHealth() {
   try { health = await call('health'); } catch { health = null; }
   askedHealth = true;
   if (!$('sayings').hidden) showSayings();                      // Work IQ or the language may have changed
-  if (health && !health.llm.cloud && (!health.llm.ok || !$('settings').hidden)) await refreshLm(); else drawStatus();
+  if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) await refreshLm(); else drawStatus();
 }
 
 // ---- LM Studio: what CanUEven looks after in it ------------------------------------------
@@ -248,8 +333,8 @@ function drawLm() {
   const busy = Boolean(lmDoing);
   // its server
   check('lm-server', lm.server ? 'ok' : lmDoing === 'start' || lm.starting ? 'busy' : 'bad', lm.server ? 'Running.'
-    : lmDoing === 'start' ? "Asking LM Studio to start it..." : lmError || lm.startWhy || (lm.missing ? 'LM Studio is not on this computer. Get it from lmstudio.ai and open it once, or choose ChatGPT or Claude above.' : 'Not running. Press the button, or open LM Studio.'));
-  $('lm-server-fix').hidden = lm.server || lm.missing;
+    : lm.get?.can === false ? CANNOT[lm.get.why] : lmDoing === 'start' ? "Asking LM Studio to start it..." : lmError || lm.startWhy || (lm.missing ? 'LM Studio is not on this computer. Get it from lmstudio.ai and open it once, or choose ChatGPT or Claude above.' : 'Not running. Press the button, or open LM Studio.'));
+  $('lm-server-fix').hidden = lm.server || lm.missing || lm.unopened;
   $('lm-start').disabled = busy;
   // the token: only when LM Studio asks for one
   $('lm-key').hidden = !lm.server || (lm.token === 'none' && !viaLm);
@@ -266,8 +351,9 @@ function drawLm() {
   else if (fetching()) { state = 'busy'; text = `LM Studio is downloading ${d.name}: ${d.state === 'paused' ? 'paused in LM Studio' : progress(d)}. It is loaded by itself when it is here.`; }
   else if (lmDoing === 'load' || lm.loading) { state = 'busy'; text = `LM Studio is loading ${m?.name ?? 'it'}, which can take a minute...`; }
   else if (lm.code === 'no model' && lm.suggestion) {
-    state = 'bad'; button = `Download ${lm.suggestion.name} (${lm.suggestion.gb} GB)`;
-    text = d?.error || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory. Any other chat model works too.`;
+    const words = offerWords(false);
+    state = 'bad'; button = words.button;
+    text = d?.error || words.low || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory. Any other chat model works too.`;
   } else if (!m) { state = 'bad'; text = lm.problem; }
   else if (m.loaded !== true) { text = `${m.name} is not in memory. CanUEven loads it at the next question, or now.`; button = 'Load it now'; }
   else {
@@ -289,12 +375,12 @@ function drawLm() {
 }
 
 let lmErrorFor = '';
-async function lmStep(what, route, forRow) {
+async function lmStep(what, route, forRow, data) {
   if (lmDoing) return;
   lmDoing = what; lmError = ''; lmErrorFor = forRow;
   drawLm();
   try {
-    const r = await post(route);
+    const r = await post(route, data);
     if (r.running === false) lmError = r.why;                  // the server could not be started: why
     else if (r.inUse !== undefined) lm = r;
   } catch (e) { lmError = e.message; }
@@ -305,23 +391,28 @@ async function lmStep(what, route, forRow) {
 }
 $('lm-start').addEventListener('click', () => lmStep('start', 'start-lm-studio', 'server'));
 $('lm-do').addEventListener('click', () => (lm?.code === 'no model' ? lmStep('fetch', 'lmstudio/download', 'model') : lmStep('load', 'lmstudio/reload', 'model')));
-$('get-model').addEventListener('click', async () => {
-  $('get-model').disabled = true;
-  await lmStep('fetch', 'lmstudio/download', 'model');
-  $('get-model').disabled = false;
-  if (lmError) modelHelp(lmError, true);
-});
+for (const [id, which] of [['get-model', 'usual'], ['get-smaller', 'smaller']]) {
+  $(id).addEventListener('click', async () => {
+    $('get-model').disabled = $('get-smaller').disabled = true;
+    await lmStep('fetch', 'lmstudio/download', 'model', { which });
+    $('get-model').disabled = $('get-smaller').disabled = false;
+    if (lmError) modelHelp(lmError, true);
+  });
+}
 
 // ---- Home: the code for the phone ---------------------------------------------------
-let waysKey = '';
+let waysKey = '', chosenWay = '';
+/** Which connection a way is, whatever heading it stands under: its address and name. */
+const wayOf = (w) => w.label.slice(w.label.indexOf(': '));
 function drawWays() {
   const ways = pc?.targets ?? [], key = JSON.stringify(ways);
   if (key === waysKey) return;
+  const pick = $('way');
   waysKey = key;
-  const pick = $('way'), before = pick.value;
   pick.innerHTML = '';
   ways.forEach((w, i) => pick.add(new Option(w.label, i)));
-  if (before && before < ways.length) pick.value = before;
+  // the connection the person chose, wherever it stands in the list now; if none was chosen or it is gone, the likeliest
+  pick.value = String(Math.max(0, ways.findIndex((w) => wayOf(w) === chosenWay)));
   $('qr').hidden = !ways.length;
   // listening to this computer only is the reason there is no code, whatever else is set
   $('local-only').hidden = ways.length > 0 || !pc?.localOnly;
@@ -335,14 +426,16 @@ function drawCode() {
   // a firewall is the usual reason a phone on the Wi-Fi or the VPN gets nowhere; IT needs the port to allow it.
   // An address from anywhere comes in another way, so the note is left out for it.
   const fw = `Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port ${pc?.port}.${
-    pc?.platform === 'win32' ? ' When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. On a company computer, IT may need to allow it.' : ''}`;
+    pc?.platform === 'darwin' ? ' If you did not allow node or Electron when the Mac asked: System Settings, Network, Firewall, Options.'
+      : pc?.platform === 'win32' ? ' When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. If you pressed Cancel when Windows asked, it does not ask again: open Windows Security, Firewall & network protection, Allow an app through firewall, and tick Private for Node.js or Electron. On a company computer, IT may need to allow it.' : ''}`;
   // help that is always there, not news: shown without being read out each time the screen opens
   note('fw-note', (way?.kind === 'wifi' || way?.kind === 'vpn') && !pc?.localOnly && pc?.port ? fw : '', '', true);
+  $('vpn-note').hidden = !(way?.kind === 'wifi' && pc.targets.some((w) => w.otherVpn));
   if (!way) return;
   $('qr').src = `qr.svg?t=${$('way').value}&v=${encodeURIComponent(way.label)}`;
   $('step1').textContent = way.step;
 }
-$('way').onchange = drawCode;
+$('way').onchange = () => { const way = pc?.targets?.[$('way').value]; chosenWay = way ? wayOf(way) : ''; drawCode(); };
 
 async function refreshPc() {
   try { pc = await call('pc'); setup = await call('pc/setup'); } catch { return; }
@@ -629,7 +722,7 @@ let ownApps = null;
 import('./panel/builder.js').then((m) => {
   ownApps = m.makeOwnApps({ $, call: post, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
     say(text) { $('say').textContent = text; }, tryIt: tryThis, go: (name) => go(name, true),
-    model: () => ({ ok: !health || health.llm.ok, missing: Boolean(lm?.missing), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing) }),
+    model: () => ({ ok: !health || health.llm.ok, missing: Boolean(lm?.missing || lm?.unopened), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
     async startModel() { const r = await post('start-lm-studio').catch((e) => ({ why: e.message })); await refreshHealth(); return r.running ? '' : r.why; },
     spoken(words) { t = words; drawApps(); } });
   drawStatus();
@@ -797,10 +890,7 @@ function drawProviderPart() {
   drawWorkIqPart();
   if (!service) return;
   const switching = settings && settings.provider !== p;
-  $('cloud-warn-text').textContent = `With this choice, questions for the AI and its answers go to ${service.company} over the internet, `
-    + `and ${service.company} charges your account for each one. Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors. `
-    + "Don't use it for company or confidential information unless that is approved. "
-    + speechGoes(health);
+  $('cloud-warn-text').textContent = cloudWarning(service.company).join(' ');
   $('cloud-ok-row').hidden = !switching;
   $('cloud-ok-text').textContent = `I understand. Send questions to ${service.company}.`;
   $('cloud-ok').checked = false;
